@@ -348,11 +348,14 @@ function initFootyUIRuntime(global) {
         if (ocGameId && ocGameId !== 'lobby') {
           const ocIsEs = isSpanishLocale();
           const ocLabel = _tKey('oc_title', ocIsEs ? 'Reto Abierto' : 'Open Challenge');
-          const ocOnClick = (b) =>
-            openOpenChallengeModal({
+          const ocOnClick = (b) => {
+            const src = b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn';
+            return openOpenChallengeModal({
               triggerEl: b,
-              shareSurface: b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn',
+              shareSurface: src,
+              entrySource: src,
             });
+          };
           for (const [anchor, id, cls, aria] of [
             [
               document.querySelector?.('header') && $id('how-to-play-btn'),
