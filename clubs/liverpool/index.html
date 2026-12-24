@@ -24,8 +24,8 @@
     <meta property="og:title" content="Liverpool Trivia, Record Transfers &amp; Lineups | Playmaker"/>
     <meta property="og:description" content="Play free Liverpool football trivia backed by Transfermarkt: record signing Alexander Isak (€145.0M), Passport FC stamps, and 57 Lin&#x27;em Up classics."/>
     <meta property="og:url" content="https://playmaker.best/clubs/liverpool/"/>
-    <meta property="og:image" content="https://playmaker.best/assets/og/default-en.png"/>
-    <meta property="og:image:secure_url" content="https://playmaker.best/assets/og/default-en.png"/>
+    <meta property="og:image" content="https://playmaker.best/assets/og/club-liverpool-en.png"/>
+    <meta property="og:image:secure_url" content="https://playmaker.best/assets/og/club-liverpool-en.png"/>
     <meta property="og:image:type" content="image/png"/>
     <meta property="og:image:width" content="1200"/>
     <meta property="og:image:height" content="630"/>
@@ -36,7 +36,7 @@
     <meta name="twitter:card" content="summary_large_image"/>
     <meta name="twitter:title" content="Liverpool Trivia, Record Transfers &amp; Lineups | Playmaker"/>
     <meta name="twitter:description" content="Play free Liverpool football trivia backed by Transfermarkt: record signing Alexander Isak (€145.0M), Passport FC stamps, and 57 Lin&#x27;em Up classics."/>
-    <meta name="twitter:image" content="https://playmaker.best/assets/og/default-en.png"/>
+    <meta name="twitter:image" content="https://playmaker.best/assets/og/club-liverpool-en.png"/>
     <meta name="twitter:image:alt" content="Playmaker — Liverpool Trivia, Record Transfers &amp; Lineups"/>
 
     <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(function(){var t="dark",e="default";try{var d=localStorage.getItem("footy_v2_display_prefs");if(d){var n=JSON.parse(d);n&&typeof n=="object"&&((n.theme==="light"||n.theme==="dark")&&(t=n.theme),(n.contrast==="high"||n.contrast==="default")&&(e=n.contrast))}}catch{}var o=typeof document<"u"?document.documentElement:null;if(o&&(o.setAttribute("data-theme",t),o.setAttribute("data-contrast",e),o.classList&&(t==="light"?o.classList.remove("dark"):o.classList.add("dark"))),typeof document<"u"&&typeof document.querySelector=="function"){var i=t==="light"?"#f6f7f9":"#0e0e0e",a=document.querySelector('meta[name="theme-color"]');!a&&document.head&&typeof document.createElement=="function"&&(a=document.createElement("meta"),a.setAttribute("name","theme-color"),document.head.appendChild(a)),a&&typeof a.setAttribute=="function"&&a.setAttribute("content",i)}})(),(function(){var t=null;try{t=localStorage.getItem("playmaker_cookie_consent")||(localStorage.getItem("footy_consent")==="accepted"?"granted":localStorage.getItem("footy_consent")==="declined"?"denied":null)}catch{}t==="granted"?gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"}):gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500}),gtag("js",new Date),gtag("config","G-8BC1041NX3")})(),(function(){var t=window;if(t.addEventListener){var e=t.__faPwaBuffer={prompt:null,installed:!1,onPrompt:function(d){d.preventDefault(),e.prompt=d},onInstalled:function(){e.installed=!0,e.prompt=null}};t.addEventListener("beforeinstallprompt",e.onPrompt),t.addEventListener("appinstalled",e.onInstalled)}})();</script>
@@ -132,7 +132,73 @@
           },
           "breadcrumb": {
             "@id": "https://playmaker.best/clubs/liverpool/#breadcrumb"
+          },
+          "about": {
+            "@id": "https://playmaker.best/clubs/liverpool/#team"
           }
+        },
+        {
+          "@type": "SportsTeam",
+          "@id": "https://playmaker.best/clubs/liverpool/#team",
+          "name": "Liverpool",
+          "sport": "Association football",
+          "url": "https://playmaker.best/clubs/liverpool/",
+          "sameAs": [
+            "https://www.wikidata.org/entity/Q1130849"
+          ],
+          "memberOf": {
+            "@type": "SportsOrganization",
+            "name": "Premier League",
+            "url": "https://playmaker.best/leagues/premier-league/"
+          }
+        },
+        {
+          "@type": "Dataset",
+          "@id": "https://playmaker.best/#dataset",
+          "name": "Playmaker Football Trivia Dataset",
+          "description": "Verified Transfermarkt football records through June 2026 (1990/2026-06, June 2026, for More or Less) plus official UEFA/FIFA match sheets for Lin'em Up.",
+          "url": "https://playmaker.best/clubs/liverpool/",
+          "license": "https://playmaker.best/terms.html",
+          "inLanguage": "en",
+          "isAccessibleForFree": true,
+          "creator": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "isBasedOn": {
+            "@type": "WebSite",
+            "name": "Transfermarkt",
+            "url": "https://www.transfermarkt.com/"
+          },
+          "temporalCoverage": "1990/2026-06",
+          "dateModified": "2026-12-24",
+          "keywords": [
+            "football trivia",
+            "Transfermarkt",
+            "transfer fees EUR",
+            "top scorers",
+            "UEFA/FIFA lineups"
+          ],
+          "variableMeasured": [
+            "Transfer fees in Euros (EUR)",
+            "Senior club appearances",
+            "Goalscoring tallies",
+            "Historic match lineups"
+          ],
+          "distribution": [
+            {
+              "@type": "DataDownload",
+              "encodingFormat": "application/json",
+              "contentUrl": "https://playmaker.best/games.json"
+            },
+            {
+              "@type": "DataDownload",
+              "encodingFormat": "text/plain",
+              "contentUrl": "https://playmaker.best/llms-full.txt"
+            }
+          ]
         },
         {
           "@type": "BreadcrumbList",
@@ -146,8 +212,8 @@
             {
               "@type": "ListItem",
               "position": 2,
-              "name": "Leagues",
-              "item": "https://playmaker.best/leagues/"
+              "name": "Clubs",
+              "item": "https://playmaker.best/clubs/"
             },
             {
               "@type": "ListItem",
@@ -279,7 +345,7 @@
             <nav aria-label="Breadcrumb" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/" class="hover:text-on-background transition-colors">Home</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
-                <a href="/leagues/" class="hover:text-on-background transition-colors">Leagues</a>
+                <a href="/clubs/" class="hover:text-on-background transition-colors">Clubs</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="/leagues/premier-league/" class="hover:text-on-background transition-colors">Premier League</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -590,6 +656,14 @@
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORE MORE CLUBS, NATIONS &amp; GUIDES</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="/clubs/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
+                    <span class="font-headline text-lg italic uppercase text-accent">All Club Hubs</span>
+                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/nations/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">All Nations</span>
+                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
                 <a href="/clubs/real-madrid/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Real Madrid</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/clubs/barcelona/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Barcelona</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/clubs/arsenal/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Arsenal</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/clubs/manchester-united/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Manchester United</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/clubs/bayern-munich/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Bayern Munich</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/clubs/ac-milan/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">AC Milan</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/clubs/juventus/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Juventus</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>
                 <a href="/nations/brazil/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-cyan">Brazil</span><span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/france/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-cyan">France</span><span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/england/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-cyan">England</span><span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/germany/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-cyan">Germany</span><span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a>
                 <a href="/guides/football-trivia-mistakes/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">

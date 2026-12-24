@@ -2060,6 +2060,10 @@ def _resolve_hub_og_image_url(canonical_path, lang):
         category = "trivia"
     elif norm.startswith(("/answers/", "/es/respuestas/")):
         category = "answers"
+    elif norm.startswith(("/clubs/", "/es/clubes/")):
+        category = "clubs"
+    elif norm.startswith(("/nations/", "/es/selecciones/")):
+        category = "nations"
     else:
         return f"{SITE_URL}/assets/og/default-{lang_code}.png"
     return f"{SITE_URL}/assets/og/hub-{category}-{lang_code}.png"
@@ -2908,6 +2912,116 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
                     </div>
                 </details>""")
 
+    from scripts import build_entity_hubs
+
+    entity_cards = []
+    if league_slug == "world-cup":
+        entity_cards.append(
+            (
+                "/es/selecciones/" if is_es else "/nations/",
+                "Todas las Selecciones" if is_es else "All Nation Hubs",
+                "lime",
+            )
+        )
+        for n in build_entity_hubs.NATION_HUB_CONFIGS:
+            entity_cards.append(
+                (
+                    n["es_path"] if is_es else n["en_path"],
+                    n["name_es"] if is_es else n["name_en"],
+                    "cyan",
+                )
+            )
+        entity_cards.append(
+            (
+                "/es/clubes/" if is_es else "/clubs/",
+                "Hubs de Clubes" if is_es else "All Club Hubs",
+                "amber",
+            )
+        )
+    elif league_slug == "champions-league":
+        entity_cards.append(
+            (
+                "/es/clubes/" if is_es else "/clubs/",
+                "Todos los Clubes" if is_es else "All Club Hubs",
+                "amber",
+            )
+        )
+        for c in build_entity_hubs.CLUB_HUB_CONFIGS:
+            entity_cards.append(
+                (
+                    c["es_path"] if is_es else c["en_path"],
+                    c["name_es"] if is_es else c["name_en"],
+                    "cyan",
+                )
+            )
+        entity_cards.append(
+            (
+                "/es/selecciones/" if is_es else "/nations/",
+                "Selecciones Campeonas" if is_es else "All Nation Hubs",
+                "lime",
+            )
+        )
+    elif league_slug == "ligue-1":
+        entity_cards.append(
+            (
+                "/es/selecciones/francia/" if is_es else "/nations/france/",
+                "Selección de Francia" if is_es else "France World Cup Hub",
+                "cyan",
+            )
+        )
+        entity_cards.append(
+            (
+                "/es/selecciones/" if is_es else "/nations/",
+                "Todas las Selecciones" if is_es else "All Nation Hubs",
+                "lime",
+            )
+        )
+        entity_cards.append(
+            (
+                "/es/clubes/" if is_es else "/clubs/",
+                "Todos los Clubes" if is_es else "All Club Hubs",
+                "amber",
+            )
+        )
+    else:
+        matching_clubs = [
+            c for c in build_entity_hubs.CLUB_HUB_CONFIGS if c["league_slug"] == league_slug
+        ]
+        for c in matching_clubs:
+            entity_cards.append(
+                (
+                    c["es_path"] if is_es else c["en_path"],
+                    c["name_es"] if is_es else c["name_en"],
+                    "cyan",
+                )
+            )
+        entity_cards.append(
+            (
+                "/es/clubes/" if is_es else "/clubs/",
+                "Todos los Clubes" if is_es else "All Club Hubs",
+                "amber",
+            )
+        )
+        entity_cards.append(
+            (
+                "/es/selecciones/" if is_es else "/nations/",
+                "Selecciones Campeonas" if is_es else "All Nation Hubs",
+                "lime",
+            )
+        )
+
+    entity_links_html = "\n".join(
+        f'                <a href="{e_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-{e_hue} transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase fa-accent-{e_hue}">{esc(e_lbl)}</span>'
+        f'<span class="material-symbols-outlined fa-accent-{e_hue} text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        for e_href, e_lbl, e_hue in entity_cards
+    )
+    entity_section_h2 = (
+        f"CLUBES Y SELECCIONES RELACIONADOS · {league_name.upper()}"
+        if is_es
+        else f"FEATURED CLUB & NATION HUBS · {league_name.upper()}"
+    )
+
     other_leagues = [c for c in LEAGUE_CONFIGS if c["slug"] != cfg["slug"]]
     cross_links_html = []
     for c in other_leagues:
@@ -3039,6 +3153,13 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(faq_h2)}</h2>
             <div class="space-y-4">
 {chr(10).join(faq_html)}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(entity_section_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+{entity_links_html}
             </div>
         </section>
 

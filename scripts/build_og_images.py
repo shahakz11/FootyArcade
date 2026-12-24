@@ -427,6 +427,34 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
             "VER RESPUESTAS →",
             "playmaker.best/es/respuestas/",
         ),
+        (
+            "clubs",
+            "#f59e0b",
+            "Club Football Trivia Hubs",
+            "Real Madrid, Barcelona, Arsenal, Man United, Liverpool, Bayern Munich, AC Milan & Juventus hubs.",
+            "CLUB DIRECTORY · EN",
+            "BROWSE CLUBS →",
+            "playmaker.best/clubs/",
+            "Hubs de Clubes de Fútbol",
+            "Real Madrid, Barcelona, Arsenal, Man United, Liverpool, Bayern Munich, AC Milan y Juventus.",
+            "DIRECTORIO CLUBES · ES",
+            "VER CLUBES →",
+            "playmaker.best/es/clubes/",
+        ),
+        (
+            "nations",
+            "#39ff14",
+            "World Cup Nation Hubs",
+            "All 8 FIFA World Cup champions: Brazil, France, England, Germany, Argentina, Uruguay, Spain & Italy.",
+            "NATION DIRECTORY · EN",
+            "BROWSE NATIONS →",
+            "playmaker.best/nations/",
+            "Hubs de Selecciones Campeonas",
+            "Las 8 selecciones campeonas del Mundial: Brasil, Francia, Inglaterra, Alemania, Argentina, Uruguay, España e Italia.",
+            "SELECCIONES · ES",
+            "VER SELECCIONES →",
+            "playmaker.best/es/selecciones/",
+        ),
     ]
 
     for (
@@ -466,6 +494,74 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
                 accent_hex=accent,
                 domain_label=es_domain,
                 out_path=og_dir / f"hub-{slug}-es.png",
+                logo=logo,
+            )
+        )
+
+    # 4. Curated club & nation entity hub cards (32 cards: 16 EN + 16 ES)
+    import sys
+
+    if str(ROOT_DIR) not in sys.path:
+        sys.path.insert(0, str(ROOT_DIR))
+    from scripts.build_entity_hubs import CLUB_HUB_CONFIGS, NATION_HUB_CONFIGS
+
+    for club in CLUB_HUB_CONFIGS:
+        slug = club["slug"]
+        accent = club["accent"]
+        written.append(
+            render_og_card(
+                title=f"{club['name_en']} Trivia Hub",
+                subtitle=_clean_tagline(club["blurb_en"]),
+                badge=f"CLUB HUB · {club['league_en'].upper()}",
+                chips=[club["league_en"], "Transfermarkt EUR", "Lineups & Legends"],
+                cta="EXPLORE CLUB →",
+                accent_hex=accent,
+                domain_label=f"playmaker.best{club['en_path']}",
+                out_path=og_dir / f"club-{slug}-en.png",
+                logo=logo,
+            )
+        )
+        written.append(
+            render_og_card(
+                title=f"Hub de {club['name_es']}",
+                subtitle=_clean_tagline(club["blurb_es"]),
+                badge=f"HUB DE CLUB · {club['league_es'].upper()}",
+                chips=[club["league_es"], "Transfermarkt EUR", "Onces y Leyendas"],
+                cta="VER CLUB →",
+                accent_hex=accent,
+                domain_label=f"playmaker.best{club['es_path']}",
+                out_path=og_dir / f"club-{slug}-es.png",
+                logo=logo,
+            )
+        )
+
+    for nation in NATION_HUB_CONFIGS:
+        slug = nation["slug"]
+        accent = nation["accent"]
+        titles = nation["titles_count"]
+        written.append(
+            render_og_card(
+                title=f"{nation['name_en']} World Cup Hub",
+                subtitle=_clean_tagline(nation["blurb_en"]),
+                badge=f"WORLD CUP CHAMPION · {titles}★",
+                chips=[f"{titles} World Cups", "Transfermarkt EUR", "Verified Legends"],
+                cta="EXPLORE NATION →",
+                accent_hex=accent,
+                domain_label=f"playmaker.best{nation['en_path']}",
+                out_path=og_dir / f"nation-{slug}-en.png",
+                logo=logo,
+            )
+        )
+        written.append(
+            render_og_card(
+                title=f"Selección de {nation['name_es']}",
+                subtitle=_clean_tagline(nation["blurb_es"]),
+                badge=f"CAMPEONA MUNDIAL · {titles}★",
+                chips=[f"{titles} Mundiales", "Transfermarkt EUR", "Leyendas"],
+                cta="VER SELECCIÓN →",
+                accent_hex=accent,
+                domain_label=f"playmaker.best{nation['es_path']}",
+                out_path=og_dir / f"nation-{slug}-es.png",
                 logo=logo,
             )
         )

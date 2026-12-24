@@ -28,6 +28,7 @@ from scripts.jsonld_graph import (
     SITE_URL,
     build_breadcrumb_node,
     build_collection_page_node,
+    build_dataset_node,
     build_faq_node,
     build_item_list_node,
     build_organization_node,
@@ -60,6 +61,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/la-liga/",
         "country_en": "Spain",
         "country_es": "España",
+        "wikidata_url": "https://www.wikidata.org/entity/Q8682",
         "accent": "#f59e0b",
         "icon": "military_tech",
         "blurb_en": (
@@ -104,6 +106,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/la-liga/",
         "country_en": "Spain",
         "country_es": "España",
+        "wikidata_url": "https://www.wikidata.org/entity/Q7156",
         "accent": "#a855f7",
         "icon": "sports_soccer",
         "blurb_en": (
@@ -146,6 +149,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/premier-league/",
         "country_en": "England",
         "country_es": "Inglaterra",
+        "wikidata_url": "https://www.wikidata.org/entity/Q9617",
         "accent": "#fb7185",
         "icon": "shield",
         "blurb_en": (
@@ -188,6 +192,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/premier-league/",
         "country_en": "England",
         "country_es": "Inglaterra",
+        "wikidata_url": "https://www.wikidata.org/entity/Q18656",
         "accent": "#fb7185",
         "icon": "stadium",
         "blurb_en": (
@@ -230,6 +235,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/premier-league/",
         "country_en": "England",
         "country_es": "Inglaterra",
+        "wikidata_url": "https://www.wikidata.org/entity/Q1130849",
         "accent": "#00f0ff",
         "icon": "emoji_events",
         "blurb_en": (
@@ -272,6 +278,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/bundesliga/",
         "country_en": "Germany",
         "country_es": "Alemania",
+        "wikidata_url": "https://www.wikidata.org/entity/Q15789",
         "accent": "#fb7185",
         "icon": "bolt",
         "blurb_en": (
@@ -314,6 +321,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/serie-a/",
         "country_en": "Italy",
         "country_es": "Italia",
+        "wikidata_url": "https://www.wikidata.org/entity/Q1543",
         "accent": "#39ff14",
         "icon": "workspace_premium",
         "blurb_en": (
@@ -356,6 +364,7 @@ CLUB_HUB_CONFIGS = [
         "league_es_path": "/es/ligas/serie-a/",
         "country_en": "Italy",
         "country_es": "Italia",
+        "wikidata_url": "https://www.wikidata.org/entity/Q1422",
         "accent": "#00f0ff",
         "icon": "stars",
         "blurb_en": (
@@ -392,6 +401,8 @@ NATION_HUB_CONFIGS = [
         "name_en": "Brazil",
         "name_es": "Brasil",
         "dataset_nationality": "Brazil",
+        "country_wikidata_url": "https://www.wikidata.org/entity/Q155",
+        "team_wikidata_url": "https://www.wikidata.org/entity/Q83459",
         "titles_count": 5,
         "title_years": "1958, 1962, 1970, 1994, 2002",
         "accent": "#39ff14",
@@ -426,6 +437,8 @@ NATION_HUB_CONFIGS = [
         "name_en": "France",
         "name_es": "Francia",
         "dataset_nationality": "France",
+        "country_wikidata_url": "https://www.wikidata.org/entity/Q142",
+        "team_wikidata_url": "https://www.wikidata.org/entity/Q47774",
         "titles_count": 2,
         "title_years": "1998, 2018",
         "accent": "#00f0ff",
@@ -460,6 +473,8 @@ NATION_HUB_CONFIGS = [
         "name_en": "England",
         "name_es": "Inglaterra",
         "dataset_nationality": "England",
+        "country_wikidata_url": "https://www.wikidata.org/entity/Q21",
+        "team_wikidata_url": "https://www.wikidata.org/entity/Q47762",
         "titles_count": 1,
         "title_years": "1966",
         "accent": "#fb7185",
@@ -494,6 +509,8 @@ NATION_HUB_CONFIGS = [
         "name_en": "Germany",
         "name_es": "Alemania",
         "dataset_nationality": "Germany",
+        "country_wikidata_url": "https://www.wikidata.org/entity/Q183",
+        "team_wikidata_url": "https://www.wikidata.org/entity/Q43310",
         "titles_count": 4,
         "title_years": "1954, 1974, 1990, 2014",
         "accent": "#f59e0b",
@@ -528,6 +545,8 @@ NATION_HUB_CONFIGS = [
         "name_en": "Argentina",
         "name_es": "Argentina",
         "dataset_nationality": "Argentina",
+        "country_wikidata_url": "https://www.wikidata.org/entity/Q414",
+        "team_wikidata_url": "https://www.wikidata.org/entity/Q79800",
         "titles_count": 3,
         "title_years": "1978, 1986, 2022",
         "accent": "#00f0ff",
@@ -562,6 +581,8 @@ NATION_HUB_CONFIGS = [
         "name_en": "Uruguay",
         "name_es": "Uruguay",
         "dataset_nationality": "Uruguay",
+        "country_wikidata_url": "https://www.wikidata.org/entity/Q77",
+        "team_wikidata_url": "https://www.wikidata.org/entity/Q134916",
         "titles_count": 2,
         "title_years": "1930, 1950",
         "accent": "#06b6d4",
@@ -596,6 +617,8 @@ NATION_HUB_CONFIGS = [
         "name_en": "Spain",
         "name_es": "España",
         "dataset_nationality": "Spain",
+        "country_wikidata_url": "https://www.wikidata.org/entity/Q29",
+        "team_wikidata_url": "https://www.wikidata.org/entity/Q42267",
         "titles_count": 1,
         "title_years": "2010",
         "accent": "#f59e0b",
@@ -630,6 +653,8 @@ NATION_HUB_CONFIGS = [
         "name_en": "Italy",
         "name_es": "Italia",
         "dataset_nationality": "Italy",
+        "country_wikidata_url": "https://www.wikidata.org/entity/Q38",
+        "team_wikidata_url": "https://www.wikidata.org/entity/Q676899",
         "titles_count": 4,
         "title_years": "1934, 1938, 1982, 2006",
         "accent": "#a855f7",
@@ -658,7 +683,12 @@ NATION_HUB_CONFIGS = [
 ]
 
 ALL_ENTITY_HUB_CONFIGS = CLUB_HUB_CONFIGS + NATION_HUB_CONFIGS
+ENTITY_DIRECTORY_ROUTES = [
+    ("/clubs/", "/es/clubes/"),
+    ("/nations/", "/es/selecciones/"),
+]
 ENTITY_HUB_ROUTES = [(c["en_path"], c["es_path"]) for c in ALL_ENTITY_HUB_CONFIGS]
+ALL_ENTITY_ROUTES = ENTITY_DIRECTORY_ROUTES + ENTITY_HUB_ROUTES
 
 
 def _format_eur(amount):
@@ -1061,7 +1091,10 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
     canonical_url = f"{SITE_URL}{canonical_path}"
     home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
     home_href = "/es/" if is_es else "/"
-    leagues_href = "/es/ligas/" if is_es else "/leagues/"
+    clubs_dir_href = "/es/clubes/" if is_es else "/clubs/"
+    clubs_dir_label = "Clubes" if is_es else "Clubs"
+    nations_dir_href = "/es/selecciones/" if is_es else "/nations/"
+    nations_dir_label = "Todas las Selecciones" if is_es else "All Nations"
     league_href = cfg["league_es_path"] if is_es else cfg["league_en_path"]
     league_name = cfg["league_es"] if is_es else cfg["league_en"]
     name = cfg["name_es"] if is_es else cfg["name_en"]
@@ -1155,6 +1188,20 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
     faqs = _build_club_faqs(cfg, rec, is_es)
     itemlist_id = f"{canonical_url}#itemlist"
     breadcrumb_id = f"{canonical_url}#breadcrumb"
+    team_id = f"{canonical_url}#team"
+    sports_team_node = {
+        "@type": "SportsTeam",
+        "@id": team_id,
+        "name": name,
+        "sport": "Association football",
+        "url": canonical_url,
+        "sameAs": [cfg["wikidata_url"]],
+        "memberOf": {
+            "@type": "SportsOrganization",
+            "name": league_name,
+            "url": f"{SITE_URL}{league_href}",
+        },
+    }
     jsonld_obj = {
         "@context": "https://schema.org",
         "@graph": [
@@ -1168,11 +1215,18 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
                 date_modified=resolved_date_modified,
                 itemlist_id=itemlist_id,
                 breadcrumb_id=breadcrumb_id,
+                about={"@id": team_id},
+            ),
+            sports_team_node,
+            build_dataset_node(
+                lang=lang,
+                date_modified=resolved_date_modified,
+                canonical_url=canonical_url,
             ),
             build_breadcrumb_node(
                 [
                     ("Inicio" if is_es else "Home", home_url),
-                    ("Ligas" if is_es else "Leagues", f"{SITE_URL}{leagues_href}"),
+                    (clubs_dir_label, f"{SITE_URL}{clubs_dir_href}"),
                     (league_name, f"{SITE_URL}{league_href}"),
                     (name, canonical_url),
                 ],
@@ -1306,6 +1360,7 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         for n in NATION_HUB_CONFIGS[:4]
     )
 
+    og_image_url = f"{SITE_URL}/assets/og/club-{cfg['slug']}-{lang}.png"
     head_html = hubs_mod.render_head(
         lang,
         title,
@@ -1316,6 +1371,7 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         asset_prefix,
         jsonld_obj,
         og_type="website",
+        og_image_url=og_image_url,
     )
     header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
     footer_html = hubs_mod.render_footer(lang, asset_prefix)
@@ -1328,7 +1384,7 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
-                <a href="{leagues_href}" class="hover:text-on-background transition-colors">{"Ligas" if is_es else "Leagues"}</a>
+                <a href="{clubs_dir_href}" class="hover:text-on-background transition-colors">{_esc(clubs_dir_label)}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="{league_href}" class="hover:text-on-background transition-colors">{_esc(league_name)}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -1385,6 +1441,14 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(explore_h2)}</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="{clubs_dir_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
+                    <span class="font-headline text-lg italic uppercase text-accent">{"Todos los Clubes" if is_es else "All Club Hubs"}</span>
+                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{nations_dir_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">{_esc(nations_dir_label)}</span>
+                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
                 {peer_clubs_html}
                 {sample_nations_html}
                 <a href="{var_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
@@ -1408,7 +1472,10 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
     canonical_url = f"{SITE_URL}{canonical_path}"
     home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
     home_href = "/es/" if is_es else "/"
-    leagues_href = "/es/ligas/" if is_es else "/leagues/"
+    nations_dir_href = "/es/selecciones/" if is_es else "/nations/"
+    nations_dir_label = "Selecciones" if is_es else "Nations"
+    clubs_dir_href = "/es/clubes/" if is_es else "/clubs/"
+    clubs_dir_label = "Todos los Clubes" if is_es else "All Club Hubs"
     wc_href = "/es/ligas/mundial/" if is_es else "/leagues/world-cup/"
     wc_name = "Mundial" if is_es else "World Cup"
     name = cfg["name_es"] if is_es else cfg["name_en"]
@@ -1499,6 +1566,24 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
     faqs = _build_nation_faqs(cfg, rec, is_es)
     itemlist_id = f"{canonical_url}#itemlist"
     breadcrumb_id = f"{canonical_url}#breadcrumb"
+    country_id = f"{canonical_url}#country"
+    team_id = f"{canonical_url}#team"
+    country_node = {
+        "@type": "Country",
+        "@id": country_id,
+        "name": name,
+        "sameAs": [cfg["country_wikidata_url"]],
+    }
+    team_name = f"Selección de fútbol de {name}" if is_es else f"{name} national football team"
+    sports_team_node = {
+        "@type": "SportsTeam",
+        "@id": team_id,
+        "name": team_name,
+        "sport": "Association football",
+        "url": canonical_url,
+        "sameAs": [cfg["team_wikidata_url"]],
+        "location": {"@id": country_id},
+    }
     jsonld_obj = {
         "@context": "https://schema.org",
         "@graph": [
@@ -1512,11 +1597,19 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
                 date_modified=resolved_date_modified,
                 itemlist_id=itemlist_id,
                 breadcrumb_id=breadcrumb_id,
+                about=[{"@id": country_id}, {"@id": team_id}],
+            ),
+            country_node,
+            sports_team_node,
+            build_dataset_node(
+                lang=lang,
+                date_modified=resolved_date_modified,
+                canonical_url=canonical_url,
             ),
             build_breadcrumb_node(
                 [
                     ("Inicio" if is_es else "Home", home_url),
-                    ("Ligas" if is_es else "Leagues", f"{SITE_URL}{leagues_href}"),
+                    (nations_dir_label, f"{SITE_URL}{nations_dir_href}"),
                     (wc_name, f"{SITE_URL}{wc_href}"),
                     (name, canonical_url),
                 ],
@@ -1627,6 +1720,7 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         for c in CLUB_HUB_CONFIGS[:4]
     )
 
+    og_image_url = f"{SITE_URL}/assets/og/nation-{cfg['slug']}-{lang}.png"
     head_html = hubs_mod.render_head(
         lang,
         title,
@@ -1637,6 +1731,7 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         asset_prefix,
         jsonld_obj,
         og_type="website",
+        og_image_url=og_image_url,
     )
     header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
     footer_html = hubs_mod.render_footer(lang, asset_prefix)
@@ -1649,7 +1744,7 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
             <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
-                <a href="{leagues_href}" class="hover:text-on-background transition-colors">{"Ligas" if is_es else "Leagues"}</a>
+                <a href="{nations_dir_href}" class="hover:text-on-background transition-colors">{_esc(nations_dir_label)}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <a href="{wc_href}" class="hover:text-on-background transition-colors">{_esc(wc_name)}</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
@@ -1705,6 +1800,14 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(explore_h2)}</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="{nations_dir_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/30 hover:border-accent/60 transition-colors">
+                    <span class="font-headline text-lg italic uppercase text-accent">{"Todas las Selecciones" if is_es else "All Nation Hubs"}</span>
+                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{clubs_dir_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-cyan">{_esc(clubs_dir_label)}</span>
+                    <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
                 {peer_nations_html}
                 {sample_clubs_html}
                 <a href="{var_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
@@ -1718,14 +1821,461 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
 """
 
 
+def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
+    """Renders /clubs/ (EN) and /es/clubes/ (ES) curated club trivia directory index."""
+    resolved_date_modified = resolve_date_modified(date_modified)
+    is_es = lang == "es"
+    mode_count = len(games)
+    asset_prefix = "../../" if is_es else "../"
+    en_path = "/clubs/"
+    es_path = "/es/clubes/"
+    canonical_path = es_path if is_es else en_path
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+
+    if is_es:
+        title = "Directorio de Hubs de Clubes de Fútbol | Playmaker"
+        description = (
+            "Explora los 8 hubs verificados de clubes en Playmaker: Real Madrid, Barcelona, "
+            "Arsenal, Man United, Liverpool, Bayern Munich, AC Milan y Juventus."
+        )
+        h1_html = (
+            'HUBS DE TRIVIA <span class="text-primary-container neon-text-glow">DE CLUBES</span>'
+        )
+        subtitle = (
+            f"Directorio curado de 8 gigantes europeos con fichajes récord en euros de Transfermarkt, "
+            f"sellos de Pasaporte FC, onces históricos y acceso directo a los {mode_count} modos diarios."
+        )
+        crumb_label = "Clubes"
+        itemlist_name = "Directorio de Hubs de Clubes de Playmaker"
+        cta_label = "Explorar Club"
+        explore_h2 = "EXPLORA SELECCIONES, LIGAS Y GUÍAS"
+        cross_cards = [
+            ("/es/selecciones/", "Selecciones Campeonas", "8 campeonas del Mundial", "cyan"),
+            ("/es/ligas/", "Todas las Ligas", "7 competiciones y paquetes", "amber"),
+            ("/es/guias/", "Todas las Guías", "Reglas y estrategia diaria", "purple"),
+            ("/es/trivia/", "Banco de Trivia", "60+ preguntas verificadas", "emerald"),
+        ]
+    else:
+        title = "Football Club Trivia Hubs Directory | Playmaker"
+        description = (
+            "Browse all 8 verified club trivia hubs on Playmaker: Real Madrid, Barcelona, "
+            "Arsenal, Man United, Liverpool, Bayern Munich, AC Milan, and Juventus."
+        )
+        h1_html = (
+            'FOOTBALL CLUB <span class="text-primary-container neon-text-glow">TRIVIA HUBS</span>'
+        )
+        subtitle = (
+            f"Curated directory of 8 global football clubs with verified Transfermarkt Euro transfer "
+            f"ledgers, Passport FC stamps, historic lineups, and direct links to all {mode_count} daily modes."
+        )
+        crumb_label = "Clubs"
+        itemlist_name = "Playmaker Curated Football Club Hubs"
+        cta_label = "Explore Club"
+        explore_h2 = "EXPLORE NATIONS, LEAGUES & GUIDES"
+        cross_cards = [
+            ("/nations/", "World Cup Nation Hubs", "All 8 FIFA World Cup champions", "cyan"),
+            ("/leagues/", "All League Hubs", "7 competitions & League × Mode packs", "amber"),
+            ("/guides/", "All Strategy Guides", "Rules, VAR fact-checks & tips", "purple"),
+            ("/trivia/", "Football Trivia Bank", "60+ verified Q&As by tier", "emerald"),
+        ]
+
+    club_items = []
+    for cfg in CLUB_HUB_CONFIGS:
+        rec = club_records[cfg["slug"]]
+        href = cfg["es_path"] if is_es else cfg["en_path"]
+        name = cfg["name_es"] if is_es else cfg["name_en"]
+        league_name = cfg["league_es"] if is_es else cfg["league_en"]
+        top0 = (
+            rec["top_transfers"][0]
+            if rec["top_transfers"]
+            else {"player_name": "—", "fee_str": "—"}
+        )
+        badge = f"{league_name.upper()} · {rec['linem_count']} {'ONCES' if is_es else 'LINEUPS'}"
+        stat_line = (
+            f"Récord: {top0['player_name']} ({top0['fee_str']}) · {rec['legends_total']} leyendas"
+            if is_es
+            else f"Record: {top0['player_name']} ({top0['fee_str']}) · {rec['legends_total']} legends"
+        )
+        club_items.append(
+            {
+                "href": href,
+                "url": f"{SITE_URL}{href}",
+                "name": name,
+                "badge": badge,
+                "desc": cfg["blurb_es"] if is_es else cfg["blurb_en"],
+                "stat_line": stat_line,
+                "accent": cfg["accent"],
+                "icon": cfg["icon"],
+            }
+        )
+
+    itemlist_id = f"{canonical_url}#itemlist"
+    breadcrumb_id = f"{canonical_url}#breadcrumb"
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            build_organization_node(games=games, lang=lang),
+            build_website_node(lang=lang),
+            build_collection_page_node(
+                canonical_url=canonical_url,
+                name=title.replace(" | Playmaker", ""),
+                description=description,
+                lang=lang,
+                date_modified=resolved_date_modified,
+                itemlist_id=itemlist_id,
+                breadcrumb_id=breadcrumb_id,
+            ),
+            build_breadcrumb_node(
+                [("Inicio" if is_es else "Home", home_url), (crumb_label, canonical_url)],
+                node_id=breadcrumb_id,
+            ),
+            build_item_list_node(
+                name=itemlist_name,
+                items=[(item["name"], item["url"]) for item in club_items],
+                node_id=itemlist_id,
+            ),
+            build_dataset_node(
+                lang=lang,
+                date_modified=resolved_date_modified,
+                canonical_url=canonical_url,
+            ),
+        ],
+    }
+
+    cards_html = "\n".join(
+        f"""            <a href="{item["href"]}" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-{accent_hue_from_hex(item["accent"])}">{_esc(item["badge"])}</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-{accent_hue_from_hex(item["accent"])}">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{item["icon"]}</span>
+                        </span>
+                    </div>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">{_esc(item["name"])}</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">{_esc(item["desc"])}</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">{_esc(item["stat_line"])}</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-{accent_hue_from_hex(item["accent"])}">
+                    <span>{_esc(cta_label)}</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>"""
+        for item in club_items
+    )
+
+    cross_html = "\n".join(
+        f"""                <a href="{href}" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 fa-accent-hover-{hue} transition-colors group">
+                    <div>
+                        <span class="block font-headline text-lg uppercase italic fa-accent-{hue}">{_esc(lbl)}</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">{_esc(sub)}</span>
+                    </div>
+                    <span class="material-symbols-outlined fa-accent-{hue} text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </a>"""
+        for href, lbl, sub, hue in cross_cards
+    )
+
+    og_image_url = f"{SITE_URL}/assets/og/hub-clubs-{lang}.png"
+    head_html = hubs_mod.render_head(
+        lang,
+        title,
+        description,
+        canonical_path,
+        en_path,
+        es_path,
+        asset_prefix,
+        jsonld_obj,
+        og_type="website",
+        og_image_url=og_image_url,
+    )
+    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = hubs_mod.render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-4">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">{_esc(crumb_label)}</span>
+            </nav>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border fa-accent-badge-amber font-mono text-[11px] uppercase tracking-widest">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">shield</span>
+                <span>{"8 CLUBES VERIFICADOS · TRANSFERMARKT + WIKIDATA" if is_es else "8 VERIFIED CLUBS · TRANSFERMARKT + WIKIDATA"}</span>
+            </div>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{_esc(subtitle)}</p>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
+{cards_html}
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(explore_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+{cross_html}
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
+def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=None):
+    """Renders /nations/ (EN) and /es/selecciones/ (ES) World Cup champion nation directory index."""
+    resolved_date_modified = resolve_date_modified(date_modified)
+    is_es = lang == "es"
+    mode_count = len(games)
+    asset_prefix = "../../" if is_es else "../"
+    en_path = "/nations/"
+    es_path = "/es/selecciones/"
+    canonical_path = es_path if is_es else en_path
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+
+    if is_es:
+        title = "Directorio de Selecciones Campeonas del Mundial | Playmaker"
+        description = (
+            "Explora las 8 selecciones campeonas del Mundial: Brasil, Francia, Inglaterra, "
+            "Alemania, Argentina, Uruguay, España e Italia con datos de Transfermarkt."
+        )
+        h1_html = 'SELECCIONES <span class="text-primary-container neon-text-glow">CAMPEONAS DEL MUNDIAL</span>'
+        subtitle = (
+            f"Directorio curado de las 8 selecciones campeonas de la Copa del Mundo con récords de "
+            f"fichajes en euros de Transfermarkt, leyendas verificadas y acceso a los {mode_count} modos diarios."
+        )
+        crumb_label = "Selecciones"
+        itemlist_name = "Directorio de Selecciones Campeonas del Mundial de Playmaker"
+        cta_label = "Explorar Selección"
+        explore_h2 = "EXPLORA CLUBES, LIGAS Y GUÍAS"
+        cross_cards = [
+            ("/es/clubes/", "Hubs de Clubes", "8 clubes gigantes de Europa", "amber"),
+            ("/es/ligas/mundial/", "Hub del Mundial", "Modos jugables de Copa del Mundo", "cyan"),
+            ("/es/ligas/", "Todas las Ligas", "7 competiciones y paquetes", "purple"),
+            ("/es/trivia/", "Banco de Trivia", "60+ preguntas verificadas", "emerald"),
+        ]
+    else:
+        title = "World Cup Champion Nation Trivia Hubs | Playmaker"
+        description = (
+            "Browse all 8 World Cup champion nation hubs: Brazil, France, England, "
+            "Germany, Argentina, Uruguay, Spain, and Italy backed by Transfermarkt."
+        )
+        h1_html = 'WORLD CUP <span class="text-primary-container neon-text-glow">NATION HUBS</span>'
+        subtitle = (
+            f"Curated directory of all 8 FIFA World Cup champion nations with verified Transfermarkt "
+            f"Euro transfer ledgers, World Cup & UCL legends, and direct links to all {mode_count} daily modes."
+        )
+        crumb_label = "Nations"
+        itemlist_name = "Playmaker World Cup Champion Nation Hubs"
+        cta_label = "Explore Nation"
+        explore_h2 = "EXPLORE CLUBS, LEAGUES & GUIDES"
+        cross_cards = [
+            ("/clubs/", "Football Club Hubs", "8 curated global club hubs", "amber"),
+            ("/leagues/world-cup/", "World Cup Hub", "Playable World Cup trivia modes", "cyan"),
+            ("/leagues/", "All League Hubs", "7 competitions & League × Mode packs", "purple"),
+            ("/trivia/", "Football Trivia Bank", "60+ verified Q&As by tier", "emerald"),
+        ]
+
+    nation_items = []
+    for cfg in NATION_HUB_CONFIGS:
+        rec = nation_records[cfg["slug"]]
+        href = cfg["es_path"] if is_es else cfg["en_path"]
+        name = cfg["name_es"] if is_es else cfg["name_en"]
+        top0 = (
+            rec["top_transfers"][0]
+            if rec["top_transfers"]
+            else {"player_name": "—", "fee_str": "—"}
+        )
+        badge = (
+            f"{cfg['titles_count']}★ {'MUNDIAL' if is_es else 'WORLD CUP'} · {cfg['title_years']}"
+        )
+        stat_line = (
+            f"Récord: {top0['player_name']} ({top0['fee_str']}) · {rec['tracked_players_count']:,} jugadores"
+            if is_es
+            else f"Record: {top0['player_name']} ({top0['fee_str']}) · {rec['tracked_players_count']:,} players"
+        )
+        nation_items.append(
+            {
+                "href": href,
+                "url": f"{SITE_URL}{href}",
+                "name": name,
+                "badge": badge,
+                "desc": cfg["blurb_es"] if is_es else cfg["blurb_en"],
+                "stat_line": stat_line,
+                "accent": cfg["accent"],
+                "icon": cfg["icon"],
+            }
+        )
+
+    itemlist_id = f"{canonical_url}#itemlist"
+    breadcrumb_id = f"{canonical_url}#breadcrumb"
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            build_organization_node(games=games, lang=lang),
+            build_website_node(lang=lang),
+            build_collection_page_node(
+                canonical_url=canonical_url,
+                name=title.replace(" | Playmaker", ""),
+                description=description,
+                lang=lang,
+                date_modified=resolved_date_modified,
+                itemlist_id=itemlist_id,
+                breadcrumb_id=breadcrumb_id,
+            ),
+            build_breadcrumb_node(
+                [("Inicio" if is_es else "Home", home_url), (crumb_label, canonical_url)],
+                node_id=breadcrumb_id,
+            ),
+            build_item_list_node(
+                name=itemlist_name,
+                items=[(item["name"], item["url"]) for item in nation_items],
+                node_id=itemlist_id,
+            ),
+            build_dataset_node(
+                lang=lang,
+                date_modified=resolved_date_modified,
+                canonical_url=canonical_url,
+            ),
+        ],
+    }
+
+    cards_html = "\n".join(
+        f"""            <a href="{item["href"]}" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-{accent_hue_from_hex(item["accent"])}">{_esc(item["badge"])}</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-{accent_hue_from_hex(item["accent"])}">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{item["icon"]}</span>
+                        </span>
+                    </div>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">{_esc(item["name"])}</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">{_esc(item["desc"])}</p>
+                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">{_esc(item["stat_line"])}</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-{accent_hue_from_hex(item["accent"])}">
+                    <span>{_esc(cta_label)}</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>"""
+        for item in nation_items
+    )
+
+    cross_html = "\n".join(
+        f"""                <a href="{href}" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 fa-accent-hover-{hue} transition-colors group">
+                    <div>
+                        <span class="block font-headline text-lg uppercase italic fa-accent-{hue}">{_esc(lbl)}</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">{_esc(sub)}</span>
+                    </div>
+                    <span class="material-symbols-outlined fa-accent-{hue} text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </a>"""
+        for href, lbl, sub, hue in cross_cards
+    )
+
+    og_image_url = f"{SITE_URL}/assets/og/hub-nations-{lang}.png"
+    head_html = hubs_mod.render_head(
+        lang,
+        title,
+        description,
+        canonical_path,
+        en_path,
+        es_path,
+        asset_prefix,
+        jsonld_obj,
+        og_type="website",
+        og_image_url=og_image_url,
+    )
+    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = hubs_mod.render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-4">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">{_esc(crumb_label)}</span>
+            </nav>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border fa-accent-badge-lime font-mono text-[11px] uppercase tracking-widest">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">public</span>
+                <span>{"8 CAMPEONAS DEL MUNDO · TRANSFERMARKT + WIKIDATA" if is_es else "8 WORLD CUP CHAMPIONS · TRANSFERMARKT + WIKIDATA"}</span>
+            </div>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{_esc(subtitle)}</p>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
+{cards_html}
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(explore_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+{cross_html}
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
 def generate_all_entity_hubs(hubs_mod, root_dir, games, date_modified=None):
-    """Generates all 32 curated club & nation entity hub pages (16 EN + 16 ES)."""
+    """Generates 4 bilingual parent directory indexes plus all 32 club & nation entity hub pages (36 total)."""
     datasets = load_entity_datasets(root_dir)
     written = []
     resolved_date = resolve_date_modified(date_modified)
 
+    club_records = {cfg["slug"]: compute_club_records(cfg, datasets) for cfg in CLUB_HUB_CONFIGS}
+    nation_records = {
+        cfg["slug"]: compute_nation_records(cfg, datasets) for cfg in NATION_HUB_CONFIGS
+    }
+
+    written.append(
+        hubs_mod.write_manifest_page(
+            root_dir,
+            "/clubs/",
+            lambda dm: render_clubs_index(hubs_mod, club_records, games, "en", date_modified=dm),
+            build_date=resolved_date,
+        )
+    )
+    written.append(
+        hubs_mod.write_manifest_page(
+            root_dir,
+            "/es/clubes/",
+            lambda dm: render_clubs_index(hubs_mod, club_records, games, "es", date_modified=dm),
+            build_date=resolved_date,
+        )
+    )
+    written.append(
+        hubs_mod.write_manifest_page(
+            root_dir,
+            "/nations/",
+            lambda dm: render_nations_index(
+                hubs_mod, nation_records, games, "en", date_modified=dm
+            ),
+            build_date=resolved_date,
+        )
+    )
+    written.append(
+        hubs_mod.write_manifest_page(
+            root_dir,
+            "/es/selecciones/",
+            lambda dm: render_nations_index(
+                hubs_mod, nation_records, games, "es", date_modified=dm
+            ),
+            build_date=resolved_date,
+        )
+    )
+
     for cfg in CLUB_HUB_CONFIGS:
-        rec = compute_club_records(cfg, datasets)
+        rec = club_records[cfg["slug"]]
         written.append(
             hubs_mod.write_manifest_page(
                 root_dir,
@@ -1748,7 +2298,7 @@ def generate_all_entity_hubs(hubs_mod, root_dir, games, date_modified=None):
         )
 
     for cfg in NATION_HUB_CONFIGS:
-        rec = compute_nation_records(cfg, datasets)
+        rec = nation_records[cfg["slug"]]
         written.append(
             hubs_mod.write_manifest_page(
                 root_dir,

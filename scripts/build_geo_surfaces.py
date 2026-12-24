@@ -1009,6 +1009,18 @@ LLMS_FULL_GUIDES = [
 
 LLMS_FULL_ENTITY_HUBS = [
     (
+        "Football Club Hubs Directory / Directorio de Clubes",
+        "/clubs/",
+        "/es/clubes/",
+        "Curated directory of all 8 verified European club trivia hubs (Real Madrid, Barcelona, Arsenal, Manchester United, Liverpool, Bayern Munich, AC Milan, Juventus).",
+    ),
+    (
+        "World Cup Nation Hubs Directory / Directorio de Selecciones",
+        "/nations/",
+        "/es/selecciones/",
+        "Curated directory of all 8 FIFA World Cup champion nation trivia hubs (Brazil, France, England, Germany, Argentina, Uruguay, Spain, Italy).",
+    ),
+    (
         "Real Madrid Club Hub",
         "/clubs/real-madrid/",
         "/es/clubes/real-madrid/",
@@ -2302,6 +2314,7 @@ FOOTER_HUB_LINKS = {
         ("/leagues/bundesliga/", "Bundesliga Trivia"),
         ("/leagues/ligue-1/", "Ligue 1 Trivia"),
         ("/leagues/world-cup/", "World Cup Trivia"),
+        ("/clubs/", "All Club Hubs"),
         ("/clubs/real-madrid/", "Real Madrid Hub"),
         ("/clubs/barcelona/", "Barcelona Hub"),
         ("/clubs/arsenal/", "Arsenal Hub"),
@@ -2310,6 +2323,7 @@ FOOTER_HUB_LINKS = {
         ("/clubs/bayern-munich/", "Bayern Munich Hub"),
         ("/clubs/ac-milan/", "AC Milan Hub"),
         ("/clubs/juventus/", "Juventus Hub"),
+        ("/nations/", "All Nation Hubs"),
         ("/nations/brazil/", "Brazil Hub"),
         ("/nations/france/", "France Hub"),
         ("/nations/england/", "England Hub"),
@@ -2331,6 +2345,7 @@ FOOTER_HUB_LINKS = {
         ("/es/ligas/bundesliga/", "Bundesliga"),
         ("/es/ligas/ligue-1/", "Ligue 1"),
         ("/es/ligas/mundial/", "Mundial"),
+        ("/es/clubes/", "Todos los Clubes"),
         ("/es/clubes/real-madrid/", "Real Madrid"),
         ("/es/clubes/barcelona/", "Barcelona"),
         ("/es/clubes/arsenal/", "Arsenal"),
@@ -2339,6 +2354,7 @@ FOOTER_HUB_LINKS = {
         ("/es/clubes/bayern-munich/", "Bayern Munich"),
         ("/es/clubes/ac-milan/", "AC Milan"),
         ("/es/clubes/juventus/", "Juventus"),
+        ("/es/selecciones/", "Todas las Selecciones"),
         ("/es/selecciones/brasil/", "Brasil"),
         ("/es/selecciones/francia/", "Francia"),
         ("/es/selecciones/inglaterra/", "Inglaterra"),

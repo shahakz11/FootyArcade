@@ -632,7 +632,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), 90)
-        expected_total = 208 + 2 * len(dated_dirs)
+        expected_total = 212 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_total,

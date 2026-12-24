@@ -814,8 +814,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             *(
                 f"https://playmaker.best{en_path}"
                 for en_path, _ in __import__(
-                    "scripts.build_entity_hubs", fromlist=["ENTITY_HUB_ROUTES"]
-                ).ENTITY_HUB_ROUTES
+                    "scripts.build_entity_hubs", fromlist=["ALL_ENTITY_ROUTES"]
+                ).ALL_ENTITY_ROUTES
             ),
             "https://playmaker.best/trivia/",
             "https://playmaker.best/answers/",
@@ -857,8 +857,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             *(
                 f"https://playmaker.best{es_path}"
                 for _, es_path in __import__(
-                    "scripts.build_entity_hubs", fromlist=["ENTITY_HUB_ROUTES"]
-                ).ENTITY_HUB_ROUTES
+                    "scripts.build_entity_hubs", fromlist=["ALL_ENTITY_ROUTES"]
+                ).ALL_ENTITY_ROUTES
             ),
             "https://playmaker.best/es/trivia/",
             "https://playmaker.best/es/respuestas/",
@@ -1056,7 +1056,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 "xhtml": "http://www.w3.org/1999/xhtml",
             }
             url_nodes = tree.getroot().findall("sm:url", ns)
-            self.assertEqual(len(url_nodes), 208 + 2 * len(retained_dates))
+            self.assertEqual(len(url_nodes), 212 + 2 * len(retained_dates))
 
             by_loc = {}
             for node in url_nodes:
@@ -1335,7 +1335,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 208 + 2 * len(dated_dirs)
+        expected_canonical_count = 212 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
             expected_canonical_count,
@@ -1779,7 +1779,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(url_nodes), 208 + 2 * len(dated_dirs))
+        self.assertEqual(len(url_nodes), 212 + 2 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -2192,8 +2192,13 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            180,
-            f"Expected exactly 180 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            184,
+            f"Expected exactly 184 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+        )
+        self.assertEqual(
+            set(routes.keys()),
+            set(jsonld_graph.NON_DAILY_MANIFEST_ROUTES),
+            "NON_DAILY_MANIFEST_ROUTES must match all 184 routes in data/lastmod_manifest.json",
         )
         for rel_route in jsonld_graph.NON_DAILY_MANIFEST_ROUTES:
             self.assertIn(rel_route, routes, f"Manifest missing non-daily route: {rel_route}")
@@ -2252,7 +2257,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in tree.getroot().findall("sm:url", ns)
             }
-            self.assertEqual(len(future_locs), 222)
+            self.assertEqual(len(future_locs), 226)
 
             future_base_dt = datetime.strptime(future_date, "%Y-%m-%d").date()
             future_dated_urls = {}
@@ -2323,6 +2328,174 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 future_date,
             )
 
+    def test_entity_directory_indexes_rich_schema_og_cards_and_core_inlinks(self):
+        """Verify all 4 entity directory indexes, 32 entity hubs (SportsTeam/Country/Dataset/sameAs/OG), and below-the-fold <main> inlinks."""
+        from scripts import build_entity_hubs, jsonld_graph
+
+        ld_re = re.compile(
+            r'<script\s+type="application/ld\+json">\s*(.*?)\s*</script>',
+            re.DOTALL,
+        )
+        og_re = re.compile(r'<meta\s+property="og:image"\s+content="([^"]+)"')
+        main_re = re.compile(r"<main\b[^>]*>(.*?)</main>", re.DOTALL)
+
+        def _graph_nodes(html_text):
+            nodes = []
+            for m in ld_re.finditer(html_text):
+                payload = json.loads(m.group(1))
+                if isinstance(payload, dict) and "@graph" in payload:
+                    nodes.extend(payload["@graph"])
+                elif isinstance(payload, dict):
+                    nodes.append(payload)
+            return nodes
+
+        # 1. Verify all 4 bilingual parent directory index pages
+        for en_path, es_path in build_entity_hubs.ENTITY_DIRECTORY_ROUTES:
+            en_url = f"{jsonld_graph.SITE_URL}{en_path}"
+            es_url = f"{jsonld_graph.SITE_URL}{es_path}"
+            for _lang, path, expected_url in (("en", en_path, en_url), ("es", es_path, es_url)):
+                rel = path.strip("/") + "/index.html"
+                fpath = os.path.join(self.root_dir, rel)
+                self.assertTrue(os.path.isfile(fpath), f"Missing directory index: {rel}")
+                with open(fpath, encoding="utf-8") as fh:
+                    html = fh.read()
+                self.assertIn(f'<link rel="canonical" href="{expected_url}"', html)
+                self.assertIn(f'<link rel="alternate" hreflang="en" href="{en_url}"', html)
+                self.assertIn(f'<link rel="alternate" hreflang="es" href="{es_url}"', html)
+                self.assertIn(f'<link rel="alternate" hreflang="x-default" href="{en_url}"', html)
+                types = {n.get("@type") for n in _graph_nodes(html)}
+                for req_type in (
+                    "Organization",
+                    "WebSite",
+                    "CollectionPage",
+                    "BreadcrumbList",
+                    "ItemList",
+                    "Dataset",
+                ):
+                    self.assertIn(req_type, types, f"{rel} missing {req_type} JSON-LD")
+                og_m = og_re.search(html)
+                self.assertIsNotNone(og_m, f"{rel} missing og:image")
+                og_rel = og_m.group(1).removeprefix(f"{jsonld_graph.SITE_URL}/")
+                og_path = os.path.join(self.root_dir, og_rel)
+                self.assertTrue(os.path.isfile(og_path), f"Missing OG image on disk: {og_rel}")
+                self.assertLess(os.path.getsize(og_path), 150 * 1024)
+
+        # 2. Verify all 16 club hubs emit SportsTeam + Dataset + CollectionPage.about + Wikidata sameAs + custom OG
+        for cfg in build_entity_hubs.CLUB_HUB_CONFIGS:
+            for lang, path in (("en", cfg["en_path"]), ("es", cfg["es_path"])):
+                rel = path.strip("/") + "/index.html"
+                with open(os.path.join(self.root_dir, rel), encoding="utf-8") as fh:
+                    html = fh.read()
+                nodes = _graph_nodes(html)
+                by_type = {n.get("@type"): n for n in nodes}
+                self.assertIn("SportsTeam", by_type, f"{rel} missing SportsTeam")
+                self.assertIn("Dataset", by_type, f"{rel} missing Dataset")
+                self.assertIn("CollectionPage", by_type, f"{rel} missing CollectionPage")
+                self.assertIn(
+                    "about", by_type["CollectionPage"], f"{rel} missing CollectionPage.about"
+                )
+                self.assertIn(cfg["wikidata_url"], by_type["SportsTeam"].get("sameAs", []))
+                expected_og = f"{jsonld_graph.SITE_URL}/assets/og/club-{cfg['slug']}-{lang}.png"
+                self.assertIn(f'property="og:image" content="{expected_og}"', html)
+                og_file = os.path.join(
+                    self.root_dir, "assets", "og", f"club-{cfg['slug']}-{lang}.png"
+                )
+                self.assertTrue(os.path.isfile(og_file), f"Missing club OG PNG: {og_file}")
+                self.assertLess(os.path.getsize(og_file), 150 * 1024)
+
+        # 3. Verify all 16 nation hubs emit Country + SportsTeam + Dataset + CollectionPage.about + Wikidata sameAs + custom OG
+        for cfg in build_entity_hubs.NATION_HUB_CONFIGS:
+            for lang, path in (("en", cfg["en_path"]), ("es", cfg["es_path"])):
+                rel = path.strip("/") + "/index.html"
+                with open(os.path.join(self.root_dir, rel), encoding="utf-8") as fh:
+                    html = fh.read()
+                nodes = _graph_nodes(html)
+                by_type = {n.get("@type"): n for n in nodes}
+                self.assertIn("Country", by_type, f"{rel} missing Country")
+                self.assertIn("SportsTeam", by_type, f"{rel} missing SportsTeam")
+                self.assertIn("Dataset", by_type, f"{rel} missing Dataset")
+                self.assertIn(
+                    "about", by_type["CollectionPage"], f"{rel} missing CollectionPage.about"
+                )
+                self.assertIn(cfg["country_wikidata_url"], by_type["Country"].get("sameAs", []))
+                self.assertIn(cfg["team_wikidata_url"], by_type["SportsTeam"].get("sameAs", []))
+                expected_og = f"{jsonld_graph.SITE_URL}/assets/og/nation-{cfg['slug']}-{lang}.png"
+                self.assertIn(f'property="og:image" content="{expected_og}"', html)
+                og_file = os.path.join(
+                    self.root_dir, "assets", "og", f"nation-{cfg['slug']}-{lang}.png"
+                )
+                self.assertTrue(os.path.isfile(og_file), f"Missing nation OG PNG: {og_file}")
+                self.assertLess(os.path.getsize(og_file), 150 * 1024)
+
+        # 4. Verify index.html, es/index.html, and all 14 league hubs link to entity hubs & directories inside <main>
+        for rel, required_hrefs in (
+            ("index.html", ("/clubs/", "/nations/", "/clubs/real-madrid/", "/nations/argentina/")),
+            (
+                "es/index.html",
+                (
+                    "/es/clubes/",
+                    "/es/selecciones/",
+                    "/es/clubes/real-madrid/",
+                    "/es/selecciones/argentina/",
+                ),
+            ),
+        ):
+            with open(os.path.join(self.root_dir, rel), encoding="utf-8") as fh:
+                html = fh.read()
+            m = main_re.search(html)
+            self.assertIsNotNone(m, f"{rel} missing <main>")
+            main_html = m.group(1)
+            for href in required_hrefs:
+                self.assertIn(f'href="{href}"', main_html, f"{rel} <main> missing link to {href}")
+
+        for rel, dir_hrefs in (
+            ("leagues/premier-league/index.html", ("/clubs/", "/nations/", "/clubs/arsenal/")),
+            ("leagues/la-liga/index.html", ("/clubs/", "/nations/", "/clubs/real-madrid/")),
+            (
+                "leagues/champions-league/index.html",
+                ("/clubs/", "/nations/", "/clubs/real-madrid/"),
+            ),
+            ("leagues/serie-a/index.html", ("/clubs/", "/nations/", "/clubs/juventus/")),
+            ("leagues/bundesliga/index.html", ("/clubs/", "/nations/", "/clubs/bayern-munich/")),
+            ("leagues/ligue-1/index.html", ("/clubs/", "/nations/", "/nations/france/")),
+            ("leagues/world-cup/index.html", ("/clubs/", "/nations/", "/nations/brazil/")),
+            (
+                "es/ligas/premier-league/index.html",
+                ("/es/clubes/", "/es/selecciones/", "/es/clubes/arsenal/"),
+            ),
+            (
+                "es/ligas/la-liga/index.html",
+                ("/es/clubes/", "/es/selecciones/", "/es/clubes/real-madrid/"),
+            ),
+            (
+                "es/ligas/champions-league/index.html",
+                ("/es/clubes/", "/es/selecciones/", "/es/clubes/real-madrid/"),
+            ),
+            (
+                "es/ligas/serie-a/index.html",
+                ("/es/clubes/", "/es/selecciones/", "/es/clubes/juventus/"),
+            ),
+            (
+                "es/ligas/bundesliga/index.html",
+                ("/es/clubes/", "/es/selecciones/", "/es/clubes/bayern-munich/"),
+            ),
+            (
+                "es/ligas/ligue-1/index.html",
+                ("/es/clubes/", "/es/selecciones/", "/es/selecciones/francia/"),
+            ),
+            (
+                "es/ligas/mundial/index.html",
+                ("/es/clubes/", "/es/selecciones/", "/es/selecciones/brasil/"),
+            ),
+        ):
+            with open(os.path.join(self.root_dir, rel), encoding="utf-8") as fh:
+                html = fh.read()
+            m = main_re.search(html)
+            self.assertIsNotNone(m, f"{rel} missing <main>")
+            main_html = m.group(1)
+            for href in dir_hrefs:
+                self.assertIn(f'href="{href}"', main_html, f"{rel} <main> missing link to {href}")
+
     def test_all_72_canonical_pages_have_bilingual_og_cards_and_complete_social_tags(self):
         """Verify all 120 canonical pages emit og:site_name, og:image:alt, twitter:image:alt, and valid 1200x630 localized PNGs <= 150 KB."""
         tree = ET.parse(self.sitemap_xml_path)
@@ -2338,7 +2511,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 208 + 2 * len(dated_dirs)
+        expected_canonical_count = 212 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_canonical_count,
