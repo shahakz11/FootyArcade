@@ -2814,7 +2814,14 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                 # Settings modal + unchecked .fa-switch-thumb non-text contrast (>= 3:1)
                 page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="networkidle")
                 page.locator("#fa-settings-btn").click()
-                page.wait_for_timeout(150)
+                page.wait_for_function(
+                    """() => {
+                        const modal = document.querySelector('#fa-settings-modal');
+                        if (!modal || modal.classList.contains('hidden')) return false;
+                        return parseFloat(getComputedStyle(modal).opacity) >= 0.99;
+                    }""",
+                    timeout=2000,
+                )
                 violations = run_axe(page)
                 self.assertEqual(
                     len(violations),
@@ -2844,7 +2851,18 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
 
                 # Feedback modal
                 page.locator("#fa-feedback-btn").click()
-                page.wait_for_timeout(150)
+                page.wait_for_function(
+                    """() => {
+                        const modal = document.querySelector('#fa-feedback-modal');
+                        const card = modal && modal.querySelector('.fa-feedback-modal-card');
+                        if (!modal || !card || modal.classList.contains('hidden')) return false;
+                        return (
+                            parseFloat(getComputedStyle(modal).opacity) >= 0.99 &&
+                            parseFloat(getComputedStyle(card).opacity) >= 0.99
+                        );
+                    }""",
+                    timeout=2000,
+                )
                 violations = run_axe(page)
                 self.assertEqual(
                     len(violations),

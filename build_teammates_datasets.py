@@ -22,7 +22,13 @@ try:
 except ImportError:
     pd = None
 
-from scripts.alias_utils import get_canonical_player_resolver
+from scripts.alias_utils import (
+    build_normalized_club_alias_map,
+    canonical_club_name,
+    get_club_alias_map,
+    get_canonical_player_resolver,
+    load_aliases_config,
+)
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_scores_utils import (
     CLUB_ALIASES as ALIASES,  # noqa: F401
@@ -63,13 +69,24 @@ def load_dataset(dc_path: str | None = None):
     if not valid_big5:
         valid_big5 = BIG5_COMPETITION_IDS
 
+    aliases_cfg = load_aliases_config()
+    club_alias_map = get_club_alias_map(aliases_cfg)
+    club_norm_alias_map = build_normalized_club_alias_map(club_alias_map)
+
     df_clubs = pd.read_csv(os.path.join(dc_path, "clubs.csv"), low_memory=False)
     club_map = {}
     for _, r in df_clubs.iterrows():
         cid = r.get("club_id")
         if pd.notna(cid):
-            cleaned = clean_club_name(r.get("name", ""))
-            club_map[int(cid)] = cleaned or str(r.get("name", "")).strip()
+            raw_name = str(r.get("name", "") or "").strip()
+            cleaned = clean_club_name(raw_name) or raw_name
+            canonical = (
+                canonical_club_name(
+                    cleaned, alias_map=club_alias_map, normalized_alias_map=club_norm_alias_map
+                )
+                or cleaned
+            )
+            club_map[int(cid)] = canonical
 
     df_players = pd.read_csv(os.path.join(dc_path, "players.csv"), low_memory=False)
     df_players["highest_market_value_in_eur"] = pd.to_numeric(
@@ -151,22 +168,19 @@ def load_dataset(dc_path: str | None = None):
     teammate_shared_clubs = defaultdict(lambda: defaultdict(set))
 
     for (gid, cid), pids_set in game_teams.items():
-        if cid not in club_map:
-            continue
         mains_in_game = pids_set & main_candidate_pids
         if not mains_in_game:
             continue
         eligible_in_game = pids_set & teammate_eligible_pids
         if len(eligible_in_game) < 2:
             continue
-        cname = club_map[cid]
-        if not cname:
-            continue
+        cname = club_map.get(cid, "")
         for m_pid in mains_in_game:
             for tm_pid in eligible_in_game:
                 if tm_pid != m_pid:
                     teammate_matrix[m_pid][tm_pid] += 1
-                    teammate_shared_clubs[m_pid][tm_pid].add(cname)
+                    if cname:
+                        teammate_shared_clubs[m_pid][tm_pid].add(cname)
 
     return p_info, main_candidate_pids, teammate_matrix, teammate_shared_clubs
 
@@ -223,6 +237,9 @@ def generate_puzzles(
             tm_info = p_info.get(tm_pid)
             if not tm_info:
                 continue
+            shared_clubs = sorted(teammate_shared_clubs[pid][tm_pid])
+            if not shared_clubs:
+                continue
             eligible_tms.append(
                 {
                     "player_id": tm_pid,
@@ -231,7 +248,7 @@ def generate_puzzles(
                     "position": tm_info["position"],
                     "peak_value_eur": tm_info["peak_value_eur"],
                     "image_url": tm_info["image_url"],
-                    "shared_clubs": sorted(teammate_shared_clubs[pid][tm_pid]),
+                    "shared_clubs": shared_clubs,
                     "matches_together": int(matches_cnt),
                 }
             )
