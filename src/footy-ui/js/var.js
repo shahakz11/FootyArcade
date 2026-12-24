@@ -16,6 +16,7 @@ import {
   getActiveGameMetadata,
   getVisitorId,
   getSessionId,
+  isPassAndPlayActive,
   trackEvent,
   withEventHold,
 } from './analytics.js';
@@ -79,7 +80,11 @@ export function showFeedback(opts) {
   const alreadyChecked = normGuess && varState.checkedPlayers.has(normGuess);
   const hasToken = varState.tokens > 0 && varState.successfulUses < varState.maxSuccess;
   const isVarEligibleGuess =
-    !opts.isCorrect && opts.canVar !== false && isVarSupportedGame(gameId) && Boolean(opts.guess);
+    !isPassAndPlayActive() &&
+    !opts.isCorrect &&
+    opts.canVar !== false &&
+    isVarSupportedGame(gameId) &&
+    Boolean(opts.guess);
   const canShowVar = isVarEligibleGuess && !alreadyChecked && hasToken;
 
   const lc = resolveLivesCtrl(opts);

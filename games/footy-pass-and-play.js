@@ -1485,6 +1485,53 @@
   // ── Internal State (Strictly In-Memory) ───────────────────
   let activeAdapter = null;
   let matchState = null;
+  let soloVarSnapshot = null;
+
+  function captureSoloVarState() {
+    if (soloVarSnapshot) return;
+    const vs = global.FootyUI?.getVarState?.();
+    if (!vs) return;
+    soloVarSnapshot = {
+      checkedPlayers: vs.checkedPlayers ? Array.from(vs.checkedPlayers) : [],
+      tokens: typeof vs.tokens === 'number' ? vs.tokens : 1,
+      successfulUses: typeof vs.successfulUses === 'number' ? vs.successfulUses : 0,
+      maxSuccess: typeof vs.maxSuccess === 'number' ? vs.maxSuccess : 3,
+    };
+  }
+
+  function resetVarStateForMatch() {
+    if (typeof global.FootyUI?.resetVarState === 'function') {
+      global.FootyUI.resetVarState();
+    } else {
+      const vs = global.FootyUI?.getVarState?.();
+      if (vs) {
+        vs.checkedPlayers?.clear?.();
+        vs.tokens = 1;
+        vs.successfulUses = 0;
+        vs.maxSuccess = 3;
+      }
+    }
+  }
+
+  function restoreSoloVarState() {
+    if (!soloVarSnapshot) return;
+    const snap = soloVarSnapshot;
+    soloVarSnapshot = null;
+    if (typeof global.FootyUI?.resetVarState === 'function') {
+      global.FootyUI.resetVarState(snap);
+    } else {
+      const vs = global.FootyUI?.getVarState?.();
+      if (vs) {
+        if (vs.checkedPlayers && typeof vs.checkedPlayers.clear === 'function') {
+          vs.checkedPlayers.clear();
+          snap.checkedPlayers.forEach((p) => vs.checkedPlayers.add(p));
+        }
+        vs.tokens = snap.tokens;
+        vs.successfulUses = snap.successfulUses;
+        vs.maxSuccess = snap.maxSuccess;
+      }
+    }
+  }
   let packCache = Object.create(null); // slug:gameId -> { manifest, chunks: {} }
   let originalPromptText = null;
   let hiddenSoloNodes = [];
@@ -2422,6 +2469,8 @@
     };
 
     hideSoloControls();
+    captureSoloVarState();
+    resetVarStateForMatch();
     if (typeof activeAdapter.resetBoardForMatch === 'function') {
       activeAdapter.resetBoardForMatch(loaded ? loaded.puzzleData : null, {
         puzzleNum: curPuzzleNum,
@@ -2902,6 +2951,7 @@
     }
 
     closeResultModal();
+    resetVarStateForMatch();
 
     if (typeof activeAdapter.resetBoardForMatch === 'function') {
       activeAdapter.resetBoardForMatch(next ? next.puzzleData : null, {
@@ -2943,6 +2993,7 @@
     restoreSoloControls();
     const adapter = activeAdapter;
     matchState = null;
+    restoreSoloVarState();
     if (adapter && typeof adapter.exitToSolo === 'function') {
       adapter.exitToSolo();
     }

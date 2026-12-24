@@ -689,7 +689,15 @@ FootyUI.bootGamePermalink(
 
       // Real-time Cloud Synchronization of Community VAR Overrides
       if (FootyUI.syncPuzzleOverrides) {
-        FootyUI.syncPuzzleOverrides('player_chain', puzzleId, (overrides) => {
+        const bootPuzzleId = activePuzzleId;
+        FootyUI.syncPuzzleOverrides('player_chain', bootPuzzleId, (overrides) => {
+          if (
+            activePuzzleId !== bootPuzzleId ||
+            (typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive()) ||
+            gameOver
+          ) {
+            return;
+          }
           if (!activeGameData || !Array.isArray(activeGameData.steps)) return;
           overrides.forEach((ov) => {
             const playerName = ov.player_name;
@@ -1566,22 +1574,10 @@ FootyUI.bootGamePermalink(
             guess: matched,
           });
           const activeClubsStr = currStep.active_clubs.join(' & ');
-          FootyUI.showFeedback({
-            isCorrect: false,
-            title: FootyI18n.t('pc_wrong_guess_title', 'WRONG GUESS'),
-            message: FootyI18n.t('pc_wrong_guess_msg', { player: matched, clubs: activeClubsStr }),
-            guess: matched,
-            gameId: 'player_chain',
-            puzzleNum: activeGameData.puzzle_num,
-            puzzleId: activePuzzleId,
-            step_number: currStep.step_number,
-            player_id: resolvedObj && resolvedObj.player_id != null ? resolvedObj.player_id : null,
-            clubs: Array.isArray(currStep.active_clubs) ? currStep.active_clubs.slice() : [],
-            theme: `Target Player: ${activeGameData.target_player}`,
-            context: `Player Chain Step ${currStep.step_number}. Constraint: Must have played for ${activeClubsStr}.`,
-            livesCtrl,
-            onVarAccepted: (res) => handleVarApproved(matchedEntry, res, guessStepIdx),
-          });
+          FootyUI.toast(
+            FootyI18n.t('pc_wrong_guess_msg', { player: matched, clubs: activeClubsStr }),
+            'error'
+          );
           if (pnpRes?.ended) endGame(false, false);
           return;
         }
@@ -1635,6 +1631,9 @@ FootyUI.bootGamePermalink(
     }
 
     function handleVarApproved(matchedEntry, res, expectedStep) {
+      if (typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive()) {
+        return false;
+      }
       const applyApproval = () => {
         if (!res || typeof res !== 'object' || res.accepted === false) return false;
         const currStep =
@@ -1665,11 +1664,7 @@ FootyUI.bootGamePermalink(
           matchedEntry && typeof matchedEntry === 'object'
             ? matchedEntry.Name || matchedEntry.name || ''
             : matchedEntry;
-        const pnpActive =
-          typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive();
-        if (!pnpActive) {
-          livesCtrl.add(1, 'var');
-        }
+        livesCtrl.add(1, 'var');
         if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
           wrongGuesses.delete(matchedEntry);
         }
@@ -1680,7 +1675,6 @@ FootyUI.bootGamePermalink(
         if (wrongEl) wrongEl.textContent = '0';
 
         const solvedIdx = activeStepIndex;
-        const boardExhausted = solvedIdx + 1 >= activeGameData.steps.length;
         guessedPlayers.push(matchedEntry);
         const record = {
           step_number: currStep.step_number,
@@ -1693,18 +1687,6 @@ FootyUI.bootGamePermalink(
           isVar: true,
         };
         stepRecords[solvedIdx] = record;
-        const pnpRes = pnpActive
-          ? FootyEngineKit.onGuessResult({
-              isCorrect: true,
-              points: 1,
-              slotId: solvedIdx,
-              guess: matched,
-              boardExhausted,
-            })
-          : null;
-        if (pnpRes?.owner) {
-          record.pnpOwner = pnpRes.owner;
-        }
         saveSessionProgress();
 
         FootyUI.toast(
@@ -1713,7 +1695,7 @@ FootyUI.bootGamePermalink(
         );
 
         activeStepIndex++;
-        if (activeStepIndex >= activeGameData.steps.length || pnpRes?.ended) {
+        if (activeStepIndex >= activeGameData.steps.length) {
           endGame(true, false);
         } else {
           renderChainUI();
