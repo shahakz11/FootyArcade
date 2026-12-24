@@ -1433,28 +1433,41 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
                 f"Row {idx} ({club} / {nat}) resolved to wrong pool",
             )
 
-        # Explicitly verify Ireland vs Northern Ireland collision rows (1114, 1150, 1217)
-        for row_num, expected_club, expected_nat in (
-            (1114, "Manchester City", "Northern Ireland"),
-            (1150, "Newcastle United", "Northern Ireland"),
-            (1217, "Manchester United", "Ireland"),
-        ):
-            row = rows[row_num - 1]
-            self.assertEqual(row["club"], expected_club)
-            self.assertEqual(row["nationality"], expected_nat)
-            expected_players = json.loads(row["valid_players"])
-
-            for caption in (
-                f"Name ONE {expected_nat} player for {expected_club} (No one else will say) ⚽️ #Shorts",
-                f"Name ONE {expected_nat} player to play for {expected_club} that NO ONE ELSE in the comments will say.",
-                f"Nombra UN jugador de {expected_nat} en {expected_club} (Nadie más lo dirá) ⚽️ #Shorts",
+        # Explicitly verify Ireland vs Northern Ireland collision rows for shared clubs
+        ireland_rows = {
+            r["club"]: (idx, r)
+            for idx, r in enumerate(rows, start=1)
+            if r["nationality"] == "Ireland"
+        }
+        ni_rows = {
+            r["club"]: (idx, r)
+            for idx, r in enumerate(rows, start=1)
+            if r["nationality"] == "Northern Ireland"
+        }
+        colliding_clubs = sorted(set(ireland_rows) & set(ni_rows))
+        self.assertTrue(
+            colliding_clubs,
+            "Expected at least one club with both Ireland and Northern Ireland rows",
+        )
+        for expected_club in colliding_clubs:
+            for expected_nat, lookup in (
+                ("Ireland", ireland_rows),
+                ("Northern Ireland", ni_rows),
             ):
-                extracted = extract_pool_from_caption(caption, passport_pools)
-                self.assertEqual(
-                    extracted,
-                    expected_players,
-                    f"Collision on row {row_num} ({expected_club} / {expected_nat}) for {caption!r}",
-                )
+                row_num, row = lookup[expected_club]
+                expected_players = json.loads(row["valid_players"])
+
+                for caption in (
+                    f"Name ONE {expected_nat} player for {expected_club} (No one else will say) ⚽️ #Shorts",
+                    f"Name ONE {expected_nat} player to play for {expected_club} that NO ONE ELSE in the comments will say.",
+                    f"Nombra UN jugador de {expected_nat} en {expected_club} (Nadie más lo dirá) ⚽️ #Shorts",
+                ):
+                    extracted = extract_pool_from_caption(caption, passport_pools)
+                    self.assertEqual(
+                        extracted,
+                        expected_players,
+                        f"Collision on row {row_num} ({expected_club} / {expected_nat}) for {caption!r}",
+                    )
 
         # Verify multi-word and hyphenated nationalities resolve in both EN and ES
         for target_nat in (
@@ -1462,7 +1475,7 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
             "Guinea-Bissau",
             "Central African Republic",
             "Trinidad and Tobago",
-            "United Arab Emirates",
+            "United States",
         ):
             sample = next(r for r in rows if r["nationality"] == target_nat)
             expected_players = json.loads(sample["valid_players"])
