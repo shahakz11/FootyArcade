@@ -694,20 +694,16 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
     async def test_this_and_that_captions_use_chrono_pnum_while_loader_and_renderer_use_content_id(
         self,
     ):
-        """On 2026-12-25 (chrono=54, content_id!=54), EN/ES captions show #54 while renderer/CSV use content_id."""
-        with open(
-            os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.json"), encoding="utf-8"
-        ) as f:
-            ledger = json.load(f)
-        schedule_map = ledger.get("schedule", ledger)
-        expected_content_id = int(schedule_map["2026-12-25"]["puzzles"]["this_and_that"])
+        """On 2026-12-25 (chrono=54, ledger content_id!=54), EN/ES captions show #54 while renderer/CSV use content_id."""
+        ledger = sr.load_schedule_ledger()
+        expected_content_id = int(ledger["2026-12-25"]["puzzles"]["this_and_that"])
         self.assertNotEqual(expected_content_id, 54)
         self.assertEqual(
             uds._resolve_short_game_day("this_and_that", date_override="2026-12-25"),
             (54, expected_content_id),
         )
         tat_df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
-        row_content = tat_df[tat_df["game_day"] == expected_content_id].iloc[0]
+        expected_row = tat_df[tat_df["game_day"] == expected_content_id].iloc[0]
 
         for lang, expected_prefix in (
             ("en", "⚡ THIS & THAT #54:"),
@@ -774,8 +770,8 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
                     self.assertNotIn(f"#{expected_content_id}:", yt_desc)
                     self.assertNotIn(f"#{expected_content_id}:", ig_caption)
                     if lang == "en":
-                        self.assertIn(str(row_content["statement_a"]), yt_desc)
-                        self.assertIn(str(row_content["statement_b"]), ig_caption)
+                        self.assertIn(str(expected_row["statement_a"]), yt_desc)
+                        self.assertIn(str(expected_row["statement_b"]), ig_caption)
                 finally:
                     if captured.get("output_mp4") and os.path.exists(captured["output_mp4"]):
                         os.remove(captured["output_mp4"])
