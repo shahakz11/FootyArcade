@@ -1198,6 +1198,190 @@ class TestClaspDeployUtils(unittest.TestCase):
                 deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP,
             )
 
+    def test_validate_clasp_config_missing_wrong_script_id_wrong_root_dir_and_valid(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            missing_path = os.path.join(tmpdir, "missing.clasp.json")
+            with self.assertRaises(RuntimeError) as cm_missing:
+                clasp_deploy_utils.validate_clasp_config(
+                    missing_path,
+                    expected_script_id="script-123",
+                    missing_label="Custom .clasp.json",
+                )
+            self.assertIn("Custom .clasp.json missing", str(cm_missing.exception))
+            self.assertIn(missing_path, str(cm_missing.exception))
+
+            clasp_path = os.path.join(tmpdir, ".clasp.json")
+            with open(clasp_path, "w", encoding="utf-8") as fh:
+                json.dump({"scriptId": "wrong-id", "rootDir": "gas_outreach"}, fh)
+
+            with self.assertRaises(RuntimeError) as cm_bad_id:
+                clasp_deploy_utils.validate_clasp_config(
+                    clasp_path,
+                    expected_script_id="script-123",
+                    project_label="Outreach",
+                )
+            self.assertIn("Unexpected scriptId", str(cm_bad_id.exception))
+            self.assertIn("expected Outreach scriptId 'script-123'", str(cm_bad_id.exception))
+
+            with self.assertRaises(RuntimeError) as cm_bad_id_no_label:
+                clasp_deploy_utils.validate_clasp_config(
+                    clasp_path,
+                    expected_script_id="script-123",
+                )
+            self.assertIn("expected scriptId 'script-123'", str(cm_bad_id_no_label.exception))
+
+            with open(clasp_path, "w", encoding="utf-8") as fh:
+                json.dump({"scriptId": "script-123", "rootDir": "wrong_dir"}, fh)
+
+            with self.assertRaises(RuntimeError) as cm_bad_root:
+                clasp_deploy_utils.validate_clasp_config(
+                    clasp_path,
+                    expected_script_id="script-123",
+                    expected_root_dir="gas_outreach",
+                )
+            self.assertIn("Unexpected rootDir", str(cm_bad_root.exception))
+            self.assertIn("'gas_outreach'", str(cm_bad_root.exception))
+
+            # Valid when expected_root_dir is omitted
+            cfg_no_root_check = clasp_deploy_utils.validate_clasp_config(
+                clasp_path,
+                expected_script_id="script-123",
+            )
+            self.assertEqual(cfg_no_root_check["scriptId"], "script-123")
+
+            # Valid when both scriptId and rootDir match
+            with open(clasp_path, "w", encoding="utf-8") as fh:
+                json.dump({"scriptId": "script-123", "rootDir": "gas_outreach"}, fh)
+            cfg_valid = clasp_deploy_utils.validate_clasp_config(
+                clasp_path,
+                expected_script_id="script-123",
+                expected_root_dir="gas_outreach",
+                project_label="Outreach",
+            )
+            self.assertEqual(cfg_valid, {"scriptId": "script-123", "rootDir": "gas_outreach"})
+
+    def test_run_clasp_push_and_deploy_push_failure_exits_without_deploy(self):
+        push_fail = subprocess.CompletedProcess(
+            args=["clasp", "push", "-f"],
+            returncode=2,
+            stdout="stdout push detail",
+            stderr="stderr push detail",
+        )
+        buf = io.StringIO()
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run", return_value=push_fail
+            ) as mock_run,
+            redirect_stdout(buf),
+        ):
+            with self.assertRaises(SystemExit) as cm:
+                clasp_deploy_utils.run_clasp_push_and_deploy(
+                    cwd="/tmp/gas",
+                    deployment_id="DEP_123",
+                )
+        self.assertEqual(cm.exception.code, 2)
+        self.assertEqual(mock_run.call_count, 1)
+        self.assertEqual(mock_run.call_args.kwargs["cwd"], "/tmp/gas")
+        self.assertIn("clasp push failed:", buf.getvalue())
+        self.assertIn("stderr push detail", buf.getvalue())
+
+    def test_run_clasp_push_and_deploy_deploy_failure_falls_back_to_stdout(self):
+        push_ok = subprocess.CompletedProcess(
+            args=["clasp", "push", "-f"], returncode=0, stdout="Pushed 2 files.\n", stderr=""
+        )
+        deploy_fail = subprocess.CompletedProcess(
+            args=["clasp", "deploy"], returncode=3, stdout="stdout deploy error", stderr=""
+        )
+        buf = io.StringIO()
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run", side_effect=[push_ok, deploy_fail]
+            ) as mock_run,
+            redirect_stdout(buf),
+        ):
+            with self.assertRaises(SystemExit) as cm:
+                clasp_deploy_utils.run_clasp_push_and_deploy(
+                    cwd="/tmp/gas",
+                    deployment_id="DEP_123",
+                    description="Custom release",
+                )
+        self.assertEqual(cm.exception.code, 3)
+        self.assertEqual(mock_run.call_count, 2)
+        self.assertIn("Pushed 2 files.", buf.getvalue())
+        self.assertIn("clasp deploy failed:", buf.getvalue())
+        self.assertIn("stdout deploy error", buf.getvalue())
+
+    def test_run_clasp_push_and_deploy_default_utc_description_and_empty_stdout_skipping(self):
+        empty_ok = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="   \n", stderr=""
+        )
+        buf = io.StringIO()
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run", side_effect=[empty_ok, empty_ok]
+            ) as mock_run,
+            redirect_stdout(buf),
+        ):
+            desc = clasp_deploy_utils.run_clasp_push_and_deploy(
+                cwd="/tmp/root",
+                deployment_id="DEP_UTC",
+                description="   ",
+                default_description_prefix="Automated outreach deployment",
+                push_label="Running clasp push -f from repository root...",
+                deploy_label="outreach deployment",
+            )
+        self.assertRegex(
+            desc, r"^Automated outreach deployment: \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC$"
+        )
+        self.assertEqual(mock_run.call_count, 2)
+        push_call, deploy_call = mock_run.call_args_list
+        self.assertEqual(push_call.args[0][-2:], ["push", "-f"])
+        self.assertEqual(deploy_call.args[0][-5:], ["deploy", "-i", "DEP_UTC", "-d", desc])
+        self.assertEqual(deploy_call.kwargs["cwd"], "/tmp/root")
+        lines = buf.getvalue().splitlines()
+        self.assertEqual(
+            lines,
+            [
+                "📤 Running clasp push -f from repository root...",
+                f"📦 Redeploying outreach deployment DEP_UTC with description: '{desc}'...",
+            ],
+        )
+
+    def test_run_clasp_push_and_deploy_custom_description_and_stdout_printing(self):
+        push_ok = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="  Pushed files.  \n", stderr=""
+        )
+        deploy_ok = subprocess.CompletedProcess(
+            args=["clasp"], returncode=0, stdout="  Deployed @42.  \n", stderr=""
+        )
+        buf = io.StringIO()
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.subprocess.run", side_effect=[push_ok, deploy_ok]
+            ) as mock_run,
+            redirect_stdout(buf),
+        ):
+            desc = clasp_deploy_utils.run_clasp_push_and_deploy(
+                cwd="/tmp/gas",
+                deployment_id="DEP_CUSTOM",
+                description="  CI deploy abc1234  ",
+            )
+        self.assertEqual(desc, "CI deploy abc1234")
+        self.assertEqual(mock_run.call_count, 2)
+        deploy_call = mock_run.call_args_list[1]
+        self.assertEqual(
+            deploy_call.args[0][-5:], ["deploy", "-i", "DEP_CUSTOM", "-d", "CI deploy abc1234"]
+        )
+        self.assertEqual(
+            buf.getvalue().splitlines(),
+            [
+                "📤 Running clasp push...",
+                "Pushed files.",
+                "📦 Redeploying deployment DEP_CUSTOM with description: 'CI deploy abc1234'...",
+                "Deployed @42.",
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
