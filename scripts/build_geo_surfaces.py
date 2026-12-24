@@ -2636,19 +2636,28 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
             ]
         )
 
-    guide_back_lines = [f'        <a href="{home_url}">{_escape_text(back_text)}</a>']
+    target_link_classes = (
+        "inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5"
+    )
+    guide_back_lines = [
+        f'        <a href="{home_url}" class="{target_link_classes}">{_escape_text(back_text)}</a>'
+    ]
     mode_guide = MODE_STRATEGY_GUIDES.get(current_game_id, {}).get("es" if is_es else "en")
     if mode_guide:
         g_href, g_label = mode_guide
         guide_back_lines.append('        <span aria-hidden="true"> · </span>')
-        guide_back_lines.append(f'        <a href="{g_href}">{_escape_text(g_label)}</a>')
+        guide_back_lines.append(
+            f'        <a href="{g_href}" class="{target_link_classes}">{_escape_text(g_label)}</a>'
+        )
     alt_href, alt_label = (
         ("/es/guias/alternativas-trivia-futbol-diaria/", "Alternativas de Trivia Diaria")
         if is_es
         else ("/guides/daily-football-trivia-alternatives/", "Daily Trivia Alternatives")
     )
     guide_back_lines.append('        <span aria-hidden="true"> · </span>')
-    guide_back_lines.append(f'        <a href="{alt_href}">{_escape_text(alt_label)}</a>')
+    guide_back_lines.append(
+        f'        <a href="{alt_href}" class="{target_link_classes}">{_escape_text(alt_label)}</a>'
+    )
 
     league_strip_lines = []
     league_links = PROMOTED_MODE_LEAGUE_LINKS.get(current_game_id, {}).get("es" if is_es else "en")
@@ -2658,7 +2667,7 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
             ("/es/ligas/", "Todas las Ligas") if is_es else ("/leagues/", "All Leagues")
         )
         league_strip_lines.append(
-            '    <div class="fa-suggestions-leagues mt-4 pt-4 border-t border-white/10 text-center text-xs font-mono text-on-surface-variant flex flex-wrap items-center justify-center gap-2">'
+            '    <div class="fa-suggestions-leagues mt-4 pt-4 border-t border-white/10 text-center text-xs font-mono text-on-surface-variant flex flex-wrap items-center justify-center gap-x-2 gap-y-1">'
         )
         league_strip_lines.append(
             f'        <span class="uppercase tracking-wider font-bold text-on-background">{_escape_text(strip_label)}</span>'
@@ -2667,11 +2676,11 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
             if idx > 0:
                 league_strip_lines.append('        <span aria-hidden="true">·</span>')
             league_strip_lines.append(
-                f'        <a href="{l_href}" class="text-accent hover:underline font-semibold">{_escape_text(l_label)}</a>'
+                f'        <a href="{l_href}" class="{target_link_classes} text-accent hover:underline font-semibold">{_escape_text(l_label)}</a>'
             )
         league_strip_lines.append('        <span aria-hidden="true">·</span>')
         league_strip_lines.append(
-            f'        <a href="{all_leagues_href}" class="hover:text-accent hover:underline transition-colors">{_escape_text(all_leagues_label)}</a>'
+            f'        <a href="{all_leagues_href}" class="{target_link_classes} hover:text-accent hover:underline transition-colors">{_escape_text(all_leagues_label)}</a>'
         )
         league_strip_lines.append("    </div>")
 
@@ -2686,7 +2695,7 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
             *card_lines,
             "    </div>",
             *league_strip_lines,
-            '    <div class="fa-suggestions-back">',
+            '    <div class="fa-suggestions-back mt-4 text-center">',
             *guide_back_lines,
             "    </div>",
             "</section>",
