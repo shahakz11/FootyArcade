@@ -807,34 +807,39 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             self.assertEqual(es_manifest["lang"], "es")
             self.assertIn("/es/", es_manifest["start_url"])
 
+            guard.assert_no_errors("precached es manifest")
+
             for route, expected_lang, expected_manifest in (
                 ("/leagues/premier-league/top-transfers/", "en", "/manifest.json"),
                 ("/es/games/top_transfers.html", "es", "/es/manifest.json"),
             ):
                 with self.subTest(route=route):
-                    page.goto("about:blank")
-                    page.goto(f"{self.base_url}{route}", wait_until="load")
-                    page.wait_for_selector("#offline-heading", timeout=10000)
-                    head_check = page.evaluate(
-                        """async () => {
-                            const manifestEl = document.querySelector('link[rel="manifest"]');
-                            const appleEl = document.querySelector('link[rel="apple-touch-icon"]');
-                            const manifestHref = manifestEl ? manifestEl.getAttribute('href') : null;
-                            const appleHref = appleEl ? appleEl.getAttribute('href') : null;
-                            const manifestRes = manifestHref ? await fetch(manifestHref) : null;
-                            return {
-                                lang: document.documentElement.lang,
-                                manifestHref,
-                                appleHref,
-                                manifestStatus: manifestRes ? manifestRes.status : null,
-                            };
-                        }"""
-                    )
-                    self.assertEqual(head_check["lang"], expected_lang)
-                    self.assertEqual(head_check["manifestHref"], expected_manifest)
-                    self.assertEqual(head_check["appleHref"], "/assets/apple-touch-icon.png")
-                    self.assertEqual(head_check["manifestStatus"], 200)
-                    guard.assert_no_errors(f"nested route offline head links ({route})")
+                    route_page, route_guard = self._open_page(context)
+                    try:
+                        route_page.goto(f"{self.base_url}{route}", wait_until="load")
+                        route_page.wait_for_selector("#offline-heading", timeout=10000)
+                        head_check = route_page.evaluate(
+                            """async () => {
+                                const manifestEl = document.querySelector('link[rel="manifest"]');
+                                const appleEl = document.querySelector('link[rel="apple-touch-icon"]');
+                                const manifestHref = manifestEl ? manifestEl.getAttribute('href') : null;
+                                const appleHref = appleEl ? appleEl.getAttribute('href') : null;
+                                const manifestRes = manifestHref ? await fetch(manifestHref) : null;
+                                return {
+                                    lang: document.documentElement.lang,
+                                    manifestHref,
+                                    appleHref,
+                                    manifestStatus: manifestRes ? manifestRes.status : null,
+                                };
+                            }"""
+                        )
+                        self.assertEqual(head_check["lang"], expected_lang)
+                        self.assertEqual(head_check["manifestHref"], expected_manifest)
+                        self.assertEqual(head_check["appleHref"], "/assets/apple-touch-icon.png")
+                        self.assertEqual(head_check["manifestStatus"], 200)
+                        route_guard.assert_no_errors(f"nested route offline head links ({route})")
+                    finally:
+                        route_page.close()
         finally:
             context.close()
 

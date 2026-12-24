@@ -120,9 +120,9 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "47"
+ASSET_VERSION = "48"
 CATALOG_SEED_LIMIT = 500
-CATALOG_SPLIT_THRESHOLD = 2000
+CATALOG_SPLIT_THRESHOLD = 800
 
 
 def load_inline_consent_init_code(root_dir=ROOT_DIR):

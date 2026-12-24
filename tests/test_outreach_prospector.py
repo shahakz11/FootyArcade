@@ -1465,6 +1465,248 @@ class TestOutreachProspector(unittest.TestCase):
         for idx in range(len(crawled_per_week) - 1):
             self.assertEqual(set(crawled_per_week[idx]) & set(crawled_per_week[idx + 1]), set())
 
+    def test_scan_continues_to_contact_subpage_when_homepage_only_has_blocked_or_parked_emails(
+        self,
+    ):
+        fetched_urls: list[str] = []
+
+        def fake_fetch(url, **_kwargs):
+            fetched_urls.append(url)
+            if url == "https://footyblog.example":
+                return (
+                    "<html><head><title>Footy Blog</title></head><body>"
+                    "<p>Premier League football analysis. Privacy: privacy@footyblog.example</p>"
+                    "<a href='/contact'>Contact Us</a></body></html>",
+                    "https://footyblog.example",
+                )
+            if url == "https://footyblog.example/contact":
+                return (
+                    "<html><body><p>Partnerships: partners@footyblog.example</p></body></html>",
+                    "https://footyblog.example/contact",
+                )
+            return None, "https://footyblog.example"
+
+        with (
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            res = outreach_prospector.scan_prospect_domain("footyblog.example", language="en")
+
+        self.assertEqual(res["primary_email"], "partners@footyblog.example")
+        self.assertEqual(res["verified_emails"], ["partners@footyblog.example"])
+        self.assertIn("privacy@footyblog.example", res["rejected_emails"])
+        self.assertTrue(res["mx_verified"])
+        self.assertEqual(
+            fetched_urls,
+            ["https://footyblog.example", "https://footyblog.example/contact"],
+        )
+
+        # Also verify a parked/mismatched-domain email on homepage continues crawling
+        parked_domain = next(iter(sorted(outreach_prospector.KNOWN_PARKED_OR_MISMATCHED_DOMAINS)))
+        parked_fetches: list[str] = []
+
+        def fake_fetch_parked_email(url, **_kwargs):
+            parked_fetches.append(url)
+            if url == "https://matchdayhub.example":
+                return (
+                    f"<html><head><title>Matchday Hub</title></head><body>"
+                    f"<p>Football transfers: info@{parked_domain}</p>"
+                    f"<a href='/contact'>Contact</a></body></html>",
+                    "https://matchdayhub.example",
+                )
+            if url == "https://matchdayhub.example/contact":
+                return (
+                    "<html><body><p>Editorial: editorial@matchdayhub.example</p></body></html>",
+                    "https://matchdayhub.example/contact",
+                )
+            return None, "https://matchdayhub.example"
+
+        with (
+            mock.patch.object(
+                outreach_prospector, "fetch_url", side_effect=fake_fetch_parked_email
+            ),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            res2 = outreach_prospector.scan_prospect_domain("matchdayhub.example", language="en")
+
+        self.assertEqual(res2["primary_email"], "editorial@matchdayhub.example")
+        self.assertEqual(
+            parked_fetches,
+            ["https://matchdayhub.example", "https://matchdayhub.example/contact"],
+        )
+
+    def test_extract_contacts_ranks_direct_contact_and_advertise_above_dated_blog_slugs(self):
+        html = """
+        <html>
+          <body>
+            <a href="/2026/01/help-your-fpl-team">FPL Help Guide</a>
+            <a href="/2026/02/advertise-vs-sponsor-guide">Advertise vs Sponsor</a>
+            <a href="/2026/03/support-local-clubs">Support Local Clubs</a>
+            <a href="/contact">Contact</a>
+          </body>
+        </html>
+        """
+        extracted = outreach_prospector.extract_contacts_from_html(
+            html, "https://footyblog.example"
+        )
+        self.assertIn("https://footyblog.example/contact", extracted["contact_forms"])
+        self.assertEqual(extracted["contact_forms"][0], "https://footyblog.example/contact")
+        self.assertEqual(len(extracted["contact_forms"]), 3)
+
+    def test_run_discovery_pipeline_pushes_per_language_flushes_on_time_budget_and_aggregates(self):
+        call_log: list[tuple[str, list[str]]] = []
+        clock = {"now": 100.0}
+
+        def fake_discover(lang, _norm, _fetch, **_kwargs):
+            if lang == "en":
+                return [
+                    {"domain": "en-footy-1.example", "language": "en", "source": "itunes_podcasts"},
+                    {"domain": "en-footy-2.example", "language": "en", "source": "itunes_podcasts"},
+                ]
+            return [
+                {"domain": "es-futbol-1.example", "language": "es", "source": "wikidata_sparql"},
+                {"domain": "es-futbol-2.example", "language": "es", "source": "wikidata_sparql"},
+            ]
+
+        def fake_scan(domain, *, language="en", source="manual"):
+            call_log.append(("scan", [domain]))
+            # Expire time budget right after scanning the first Spanish domain
+            if domain == "es-futbol-1.example":
+                clock["now"] += 20.0
+            return {
+                "domain": domain,
+                "company": domain.split(".")[0].title(),
+                "verified_emails": [f"partners@{domain}"],
+                "unverified_emails": [],
+                "rejected_emails": [],
+                "primary_email": f"partners@{domain}",
+                "mx_verified": True,
+                "reachable": True,
+                "parked": False,
+                "relevance_score": 6,
+                "is_relevant": True,
+                "language": language,
+                "source": source,
+                "contact_forms": [f"https://{domain}/contact"],
+                "socials": {},
+            }
+
+        def fake_push(batch):
+            domains = [p["domain"] for p in batch]
+            call_log.append(("push", domains))
+            return {
+                "status": "ok",
+                "action": "ingest_verified_prospects",
+                "chunks": 1,
+                "result": {
+                    "insertedReady": len(batch),
+                    "insertedPendingReview": 0,
+                    "insertedNeedsFallback": 0,
+                    "skippedDuplicate": 0,
+                    "skippedSuppressed": 0,
+                    "rejectedInvalid": 0,
+                    "truncatedCount": 0,
+                    "truncated": False,
+                    "details": [{"domain": d, "status": "READY"} for d in domains],
+                },
+            }
+
+        with (
+            mock.patch.object(
+                outreach_prospector.time, "monotonic", side_effect=lambda: clock["now"]
+            ),
+            mock.patch.object(
+                outreach_prospector,
+                "fetch_existing_sheet_domains",
+                return_value=(set(), set()),
+            ),
+            mock.patch.object(
+                outreach_prospector, "discover_candidate_domains", side_effect=fake_discover
+            ),
+            mock.patch.object(outreach_prospector, "scan_prospect_domain", side_effect=fake_scan),
+            mock.patch.object(
+                outreach_prospector, "push_verified_prospects_batch", side_effect=fake_push
+            ),
+        ):
+            summary = outreach_prospector.run_discovery_pipeline(
+                languages=("en", "es"),
+                max_prospects=5,
+                dry_run=False,
+                push_verified=True,
+                time_budget_seconds=10.0,
+            )
+
+        self.assertTrue(summary["ok"])
+        self.assertTrue(summary["push_ok"])
+        self.assertTrue(summary["time_budget_exceeded"])
+        # EN batch pushed BEFORE ES scanning starts, and partial ES lead flushed on budget expiry
+        self.assertEqual(
+            call_log,
+            [
+                ("scan", ["en-footy-1.example"]),
+                ("scan", ["en-footy-2.example"]),
+                ("push", ["en-footy-1.example", "en-footy-2.example"]),
+                ("scan", ["es-futbol-1.example"]),
+                ("push", ["es-futbol-1.example"]),
+            ],
+        )
+        self.assertEqual(summary["accepted"], 3)
+        self.assertEqual(summary["push_response"]["chunks"], 2)
+        self.assertEqual(summary["push_response"]["result"]["insertedReady"], 3)
+        self.assertEqual(len(summary["push_response"]["result"]["details"]), 3)
+
+    def test_cli_parses_time_budget_seconds_and_workflow_hardening(self):
+        parser = outreach_prospector.build_arg_parser()
+        parsed = parser.parse_args(["--discover", "--time-budget-seconds", "660"])
+        self.assertEqual(parsed.time_budget_seconds, 660.0)
+
+        wf = (REPO_ROOT / ".github" / "workflows" / "weekly_outreach_discovery.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("tests/test_outreach_domain_checks.py", wf)
+        self.assertIn("--time-budget-seconds 660", wf)
+        self.assertGreaterEqual(wf.count("json.JSONDecodeError"), 2)
+
+        # Execute both embedded step-summary Python blocks against empty & invalid JSON files
+        import subprocess
+        import textwrap
+
+        py_blocks = re.findall(r"python3 - <<'PY'\n(.*?)\n\s+PY\b", wf, re.DOTALL)
+        self.assertEqual(len(py_blocks), 2)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = pathlib.Path(tmpdir)
+            for idx, (block, target_json) in enumerate(
+                zip(
+                    py_blocks,
+                    (
+                        "/tmp/outreach_discovery_summary.json",
+                        "/tmp/outreach_leads_live_report.json",
+                    ),
+                    strict=True,
+                )
+            ):
+                script = textwrap.dedent(block)
+                for label, content in (("empty", ""), ("invalid", "{bad json")):
+                    fake_json = tmp / f"report_{idx}_{label}.json"
+                    fake_json.write_text(content, encoding="utf-8")
+                    step_summary = tmp / f"summary_{idx}_{label}.md"
+                    patched_script = script.replace(target_json, str(fake_json))
+                    proc = subprocess.run(
+                        [sys.executable, "-c", patched_script],
+                        env={**os.environ, "GITHUB_STEP_SUMMARY": str(step_summary)},
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(
+                        proc.returncode,
+                        0,
+                        f"Summary block {idx} failed on {label} JSON: {proc.stderr}",
+                    )
+                    summary_text = step_summary.read_text(encoding="utf-8")
+                    self.assertTrue(summary_text.strip())
+
 
 PLAYMAKER_URL_RE = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)
 OUTREACH_OPTOUT_EN = (

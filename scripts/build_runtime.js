@@ -835,12 +835,27 @@ function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
   );
   return out;
 }
+function compactPlayersManifestExpr(manifestObj) {
+  const split2 = Array.isArray(manifestObj?.split2) ? manifestObj.split2 : [];
+  const split3 = Array.isArray(manifestObj?.split3) ? manifestObj.split3 : [];
+  const encode = (arr, len) => {
+    if (arr.length === 0) return '[]';
+    if (arr.every((s) => typeof s === 'string' && s.length === len)) {
+      return `${JSON.stringify(arr.join(''))}.match(/${'.'.repeat(len)}/g)`;
+    }
+    return JSON.stringify(arr);
+  };
+  return `({split2:${encode(split2, 2)},split3:${encode(split3, 3)}})`;
+}
+
 async function buildFootyUiJs(bilingualKeys) {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const gamesDir = path.join(ROOT, 'games');
   const devOutfile = path.join(gamesDir, 'footy-ui.js');
   const manifestPath = path.join(gamesDir, 'catalog', 'players', '_manifest.json');
-  const playersManifestJson = JSON.stringify(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
+  const playersManifestObj = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const playersManifestJson = JSON.stringify(playersManifestObj);
+  const playersManifestMinExpr = compactPlayersManifestExpr(playersManifestObj);
   const registryMetaMap = loadGamesRegistryMetadataMap();
 
   const chunks = [];
@@ -926,7 +941,10 @@ async function buildFootyUiJs(bilingualKeys) {
             );
             const base = path.basename(args.path);
             if (base === 'catalog.js') {
-              contents = contents.replace(/\b__FOOTY_PLAYERS_MANIFEST__\b/g, playersManifestJson);
+              contents = contents.replace(
+                /\b__FOOTY_PLAYERS_MANIFEST__\b/g,
+                playersManifestMinExpr
+              );
             }
             if (base === 'var.js') {
               contents = contents.replace(
