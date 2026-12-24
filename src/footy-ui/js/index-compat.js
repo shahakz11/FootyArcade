@@ -7,12 +7,12 @@ import {
   _tKey,
   createHeaderIconBtn,
   ICON_EMOJI_EVENTS,
-  mountHeaderOverflowMenu,
   formatSolveTime,
   playSfx,
   isPendingLeagueLoad,
   buildEmojiGrid,
 } from './core.js';
+import { mountHeaderOverflowMenu } from './header-overflow.js';
 import { varState, resetVarState } from './state.js';
 import {
   normalizeStr,

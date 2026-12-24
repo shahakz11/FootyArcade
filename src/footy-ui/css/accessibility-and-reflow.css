@@ -473,84 +473,6 @@ footer {
 }
 
 /* ── Shared Game Header Mobile Reflow (WCAG 2.2 SC 1.4.10 / C31) ── */
-#fa-header-more-btn,
-#fa-header-overflow-menu,
-#game-note-bar .fa-note-toggle {
-  display: none;
-}
-
-.fa-header-overflow-menu {
-  position: fixed;
-  top: 3.75rem;
-  right: 0.75rem;
-  z-index: 100001;
-  min-width: 13rem;
-  max-width: calc(100vw - 1.5rem);
-  padding: 0.375rem;
-  border-radius: 0.875rem;
-  background: var(--fa-surface, #141619);
-  border: 1px solid var(--fa-border, rgba(255, 255, 255, 0.12));
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.fa-header-overflow-menu.hidden {
-  display: none !important;
-}
-
-.fa-overflow-item {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  width: 100%;
-  min-height: 44px;
-  padding: 0.5rem 0.75rem;
-  border: 0;
-  border-radius: 0.625rem;
-  background: transparent;
-  color: var(--fa-text-primary, #f1f5f9);
-  font-family:
-    'Space Grotesk',
-    system-ui,
-    -apple-system,
-    sans-serif;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-  box-sizing: border-box;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-
-.fa-overflow-item:hover,
-.fa-overflow-item:focus-visible {
-  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.12);
-  color: var(--fa-text-strong, #ffffff);
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
-  outline-offset: -2px;
-}
-
-.fa-overflow-divider {
-  height: 1px;
-  margin: 0.25rem 0.5rem;
-  background: var(--fa-border, rgba(255, 255, 255, 0.1));
-}
-
-:root[data-theme='light'] .fa-header-overflow-menu {
-  background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.16);
-  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.18);
-}
-
-:root[data-theme='light'] .fa-overflow-item {
-  color: #0f172a;
-}
-
 @media (max-width: 639px) {
   header.fa-game-header {
     position: fixed;
@@ -572,7 +494,10 @@ footer {
     flex-shrink: 0;
   }
 
-  header.fa-game-header > #lang-switcher {
+  header.fa-game-header > #lang-switcher,
+  header.fa-game-header
+    .fa-game-header-controls
+    > :not(#how-to-play-btn):not(#fa-header-more-btn):not(#fa-header-overflow-menu) {
     display: none;
   }
 
@@ -581,120 +506,10 @@ footer {
     flex-shrink: 0;
   }
 
-  header.fa-game-header
-    .fa-game-header-controls
-    > :not(#how-to-play-btn):not(#fa-header-more-btn):not(#fa-header-overflow-menu) {
-    display: none;
-  }
-
-  header.fa-game-header #fa-header-more-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 8px;
-    box-sizing: border-box;
-    flex-shrink: 0;
-  }
-
-  header.fa-game-header #fa-header-overflow-menu:not(.hidden) {
-    display: flex;
-  }
-
   .fa-game-header-title {
     width: 100%;
     justify-content: center;
     flex-wrap: wrap;
-  }
-
-  .fa-title-stepper-row {
-    width: 100%;
-    flex-direction: row !important;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  .fa-title-stepper-row h1 {
-    text-align: left;
-    font-size: 1.2rem;
-    line-height: 1.05;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .fa-title-stepper-row #puzzle-badge {
-    min-height: 30px;
-    padding: 4px 8px;
-    font-size: 0.6875rem;
-    white-space: nowrap;
-  }
-
-  .fa-title-stepper-row #nav-back-btn,
-  .fa-title-stepper-row #nav-front-btn {
-    min-height: 30px;
-    padding: 4px 6px;
-  }
-
-  #game-note-bar.fa-note-collapsible {
-    text-align: center;
-  }
-
-  #game-note-bar.fa-note-collapsible .fa-note-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.375rem;
-    padding: 0.25rem 0.625rem;
-    border-radius: 9999px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.04);
-    color: var(--fa-text-muted, #94a3b8);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.6875rem;
-    line-height: 1.2;
-    cursor: pointer;
-    max-width: 100%;
-  }
-
-  #game-note-bar.fa-note-collapsible > div {
-    display: none;
-    margin-top: 0.375rem;
-    text-align: left;
-  }
-
-  #game-note-bar.fa-note-collapsible.is-expanded > div {
-    display: flex;
-  }
-}
-
-@media (max-width: 420px) {
-  header.fa-game-header {
-    height: 3.5rem;
-    min-height: 3.5rem;
-    flex-wrap: nowrap;
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-
-  header.fa-game-header > .fa-game-header-controls {
-    width: auto;
-    justify-content: flex-end;
-  }
-
-  header.fa-game-header ~ main {
-    padding-top: 4rem;
-  }
-}
-
-@media (min-width: 640px) {
-  #fa-header-more-btn,
-  #fa-header-overflow-menu,
-  #game-note-bar .fa-note-toggle {
-    display: none !important;
   }
 }
 

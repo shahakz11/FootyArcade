@@ -699,29 +699,6 @@ export function initGameNote(note, opts) {
   text.textContent = note;
   bar.classList.remove('hidden');
   bar.classList.add?.('fa-note-collapsible');
-  if (
-    typeof document !== 'undefined' &&
-    typeof document.createElement === 'function' &&
-    typeof bar.querySelector === 'function' &&
-    !bar.querySelector('.fa-note-toggle')
-  ) {
-    const isEs = isSpanishLocale();
-    const toggle = document.createElement('button');
-    toggle.type = 'button';
-    toggle.className = 'fa-note-toggle';
-    toggle.setAttribute('aria-expanded', 'false');
-    toggle.setAttribute('aria-controls', text.id || 'game-note-text');
-    toggle.innerHTML = `<span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span><span>${isEs ? 'Info de datos' : 'Data info'}</span>`;
-    toggle.addEventListener('click', () => {
-      const expanded = bar.classList.toggle('is-expanded');
-      toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-    });
-    if (bar.firstChild && typeof bar.insertBefore === 'function') {
-      bar.insertBefore(toggle, bar.firstChild);
-    } else {
-      bar.appendChild?.(toggle);
-    }
-  }
   return true;
 }
 
