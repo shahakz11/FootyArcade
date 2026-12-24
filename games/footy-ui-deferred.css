@@ -3576,7 +3576,10 @@ textarea.fa-feedback-input:focus-visible,
   border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.42);
   box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 57, 255, 20), 0.14);
 }
-#fa-challenge-banner.hidden {
+#fa-challenge-banner.hidden,
+#fa-modal-h2h.hidden,
+#fa-modal-open-challenge.hidden,
+.fa-oc-error.hidden {
   display: none;
 }
 #fa-challenge-banner.fa-challenge-banner--invalid {
@@ -3600,12 +3603,7 @@ textarea.fa-feedback-input:focus-visible,
   flex-shrink: 0;
 }
 .fa-challenge-banner-text {
-  font-family:
-    "JetBrains Mono",
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.35;
@@ -3640,9 +3638,6 @@ textarea.fa-feedback-input:focus-visible,
   background: var(--fa-surface-subtle-bg);
   border: 1px solid var(--fa-border-default);
   text-align: center;
-}
-#fa-modal-h2h.hidden {
-  display: none;
 }
 #fa-modal-h2h.is-win {
   border-color: var(--fa-badge-solved-border);
@@ -3694,11 +3689,7 @@ textarea.fa-feedback-input:focus-visible,
   min-width: 0;
 }
 .fa-h2h-label {
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.65rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -3718,17 +3709,14 @@ textarea.fa-feedback-input:focus-visible,
   line-height: 1.2;
 }
 .fa-h2h-lives {
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.6875rem;
   color: var(--fa-text-secondary);
 }
 .fa-h2h-vs {
   font-family:
     "Barlow Condensed",
+    "Space Grotesk",
     system-ui,
     sans-serif;
   font-size: 0.75rem;
@@ -3789,11 +3777,18 @@ textarea.fa-feedback-input:focus-visible,
   transform: scale(0.98);
 }
 #fa-challenge-back-btn:focus-visible,
-#fa-h2h-image-btn:focus-visible {
+#fa-h2h-image-btn:focus-visible,
+.fa-modal-oc-btn:focus-visible,
+.fa-modal-oc-create-btn:focus-visible,
+.fa-oc-action-btn:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
   outline-offset: 2px;
 }
-#fa-h2h-image-btn:disabled {
+#fa-h2h-image-btn:disabled,
+.fa-modal-oc-btn:disabled,
+.fa-oc-action-btn:disabled,
+.fa-oc-primary-btn:disabled,
+.fa-oc-retry-btn:disabled {
   opacity: 0.65;
   cursor: wait;
 }
@@ -3805,11 +3800,7 @@ textarea.fa-feedback-input:focus-visible,
   margin: 0.35rem 0 0.25rem;
 }
 .fa-challenge-name-label {
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
+  font-family: var(--fa-font-mono);
   font-size: 0.65rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -3881,9 +3872,6 @@ textarea.fa-feedback-input:focus-visible,
   width: 100%;
   margin: 0.5rem 0;
 }
-#fa-modal-open-challenge.hidden {
-  display: none;
-}
 #fa-modal-open-challenge.is-active {
   padding: 0.7rem 0.85rem;
   border-radius: 0.875rem;
@@ -3915,7 +3903,7 @@ textarea.fa-feedback-input:focus-visible,
   color: rgb(var(--fa-accent-rgb, 57, 255, 20));
 }
 .fa-modal-oc-sub {
-  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--fa-font-mono);
   font-size: 0.6875rem;
   color: var(--fa-text-muted);
 }
@@ -3960,17 +3948,6 @@ textarea.fa-feedback-input:focus-visible,
 .fa-modal-oc-btn:hover,
 .fa-modal-oc-create-btn:hover {
   filter: brightness(1.08);
-}
-.fa-modal-oc-btn:focus-visible,
-.fa-modal-oc-create-btn:focus-visible,
-.fa-oc-action-btn:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
-  outline-offset: 2px;
-}
-.fa-modal-oc-btn:disabled,
-.fa-oc-action-btn:disabled {
-  opacity: 0.65;
-  cursor: wait;
 }
 .fa-modal-oc-create-btn {
   width: 100%;
@@ -4044,7 +4021,6 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   -webkit-backdrop-filter: blur(4px);
   animation: fa-modal-in 0.2s ease-out;
   overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
 }
 #fa-open-challenge-modal.hidden {
   display: none !important;
@@ -4088,12 +4064,12 @@ html[data-contrast=high] .fa-oc-lobby-btn {
 }
 .fa-oc-subtitle {
   margin: 0.3rem 0 0;
-  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--fa-font-mono);
   font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgb(var(--fa-accent-rgb, 0, 240, 255));
+  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
 }
 .fa-oc-close-btn {
   display: inline-flex;
@@ -4140,7 +4116,7 @@ html[data-contrast=high] .fa-oc-lobby-btn {
 }
 .fa-oc-count-meta {
   margin: -0.25rem 0 0;
-  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--fa-font-mono);
   font-size: 0.75rem;
   color: var(--fa-text-muted);
 }
@@ -4150,7 +4126,7 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   gap: 0.6rem;
 }
 .fa-oc-label {
-  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--fa-font-mono);
   font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -4170,18 +4146,19 @@ html[data-contrast=high] .fa-oc-lobby-btn {
 .fa-oc-input:focus {
   border-color: rgb(var(--fa-accent-rgb, 57, 255, 20));
 }
+.fa-oc-input[aria-invalid=true] {
+  border-color: var(--fa-error-hex);
+}
 .fa-oc-error {
   margin: 0;
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--fa-badge-missed-text);
 }
-.fa-oc-error.hidden {
-  display: none;
-}
 .fa-oc-primary-btn,
 .fa-oc-secondary-btn,
-.fa-oc-action-btn {
+.fa-oc-action-btn,
+.fa-oc-retry-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4216,10 +4193,6 @@ html[data-contrast=high] .fa-oc-lobby-btn {
 .fa-oc-action-btn:hover {
   filter: brightness(1.08);
 }
-.fa-oc-primary-btn:disabled {
-  opacity: 0.65;
-  cursor: wait;
-}
 .fa-oc-secondary-btn {
   min-height: 40px;
   padding: 0.5rem 0.9rem;
@@ -4246,7 +4219,7 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   background: var(--fa-surface-input-bg);
   border: 1px solid var(--fa-border-subtle);
   color: var(--fa-text-secondary);
-  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--fa-font-mono);
   font-size: 0.75rem;
 }
 .fa-oc-share-actions {
@@ -4306,7 +4279,7 @@ html[data-contrast=high] .fa-oc-lobby-btn {
 }
 .fa-oc-metric-lbl {
   margin-top: 0.2rem;
-  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--fa-font-mono);
   font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -4320,6 +4293,19 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   border: 1px solid var(--fa-border-subtle);
   background: var(--fa-surface-subtle-bg);
 }
+.fa-oc-table-wrap:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline-offset: 2px;
+  border-radius: 0.75rem;
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
+}
+@media (forced-colors: active) {
+  .fa-oc-table-wrap:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+}
 .fa-oc-table {
   width: 100%;
   border-collapse: collapse;
@@ -4328,7 +4314,7 @@ html[data-contrast=high] .fa-oc-lobby-btn {
 .fa-oc-table th {
   padding: 0.55rem 0.6rem;
   text-align: left;
-  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--fa-font-mono);
   font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -4351,7 +4337,7 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   box-shadow: inset 3px 0 0 rgb(var(--fa-accent-rgb, 57, 255, 20));
 }
 .fa-oc-cell-rank {
-  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--fa-font-mono);
   font-weight: 800;
   white-space: nowrap;
   width: 2.6rem;
@@ -4369,7 +4355,7 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   display: inline-block;
   padding: 0.1rem 0.35rem;
   border-radius: 999px;
-  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--fa-font-mono);
   font-size: 0.5625rem;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -4389,7 +4375,7 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   display: inline-block;
   padding: 0.15rem 0.45rem;
   border-radius: 0.4rem;
-  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--fa-font-mono);
   font-size: 0.75rem;
   font-weight: 800;
   white-space: nowrap;
@@ -4412,20 +4398,20 @@ html[data-contrast=high] .fa-oc-lobby-btn {
 .fa-oc-substat {
   display: block;
   margin-top: 0.15rem;
-  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--fa-font-mono);
   font-size: 0.65rem;
   color: var(--fa-text-muted);
 }
 .fa-oc-cell-lives,
 .fa-oc-cell-time {
-  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--fa-font-mono);
   font-size: 0.75rem;
   white-space: nowrap;
   color: var(--fa-text-secondary);
 }
 .fa-oc-tiebreak {
   margin: 0;
-  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--fa-font-mono);
   font-size: 0.65rem;
   color: var(--fa-text-muted);
   text-align: center;
@@ -4526,26 +4512,22 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   align-items: center;
   gap: 0.3rem;
   width: fit-content;
-  font-family: var(--fa-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--fa-font-mono);
   font-size: 0.65rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--fa-partial-text);
 }
-.fa-modal-oc-sync-text {
-  flex: 1 1 10rem;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
+.fa-modal-oc-sync-text,
 .fa-oc-sync-text {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.fa-modal-oc-sync-text {
+  flex: 1 1 10rem;
+}
 .fa-oc-retry-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   gap: 0.35rem;
   min-height: 32px;
   padding: 0.35rem 0.7rem;
@@ -4553,24 +4535,12 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   border: 1px solid rgba(var(--fa-partial-rgb), 0.65);
   background: rgba(var(--fa-partial-rgb), 0.22);
   color: var(--fa-text-strong);
-  font-family:
-    "Barlow Condensed",
-    "Space Grotesk",
-    system-ui,
-    sans-serif;
   font-size: 0.78rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   white-space: nowrap;
-  cursor: pointer;
 }
 .fa-oc-retry-btn:hover {
   background: rgba(var(--fa-partial-rgb), 0.32);
-}
-.fa-oc-retry-btn:disabled {
-  opacity: 0.65;
-  cursor: wait;
 }
 @media (max-width: 520px), (pointer: coarse) {
   #fa-challenge-banner.fa-challenge-banner--open {
