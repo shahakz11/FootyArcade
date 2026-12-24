@@ -36,6 +36,7 @@ from scripts.alias_utils import (  # noqa: E402
 
 FIXTURES_FILE = os.path.join(BASE_DIR, "data", "fixtures_calendar.json")
 DEFAULT_RAW_CACHE_FILE = os.path.join(BASE_DIR, "data", "raw_api", "football_data_raw.json")
+DEFAULT_LEDGER_FILE = os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.json")
 ALL_CLUBS_FILE = os.path.join(BASE_DIR, "all_clubs.json")
 REQUIRED_COMPETITIONS = ("PL", "PD", "SA", "BL1", "FL1", "CL")
 ESPN_COMPETITION_SLUGS = {
@@ -61,6 +62,7 @@ ESPN_STATUS_MAP = {
     "STATUS_HALFTIME": "PAUSED",
     "STATUS_SUSPENDED": "SUSPENDED",
 }
+NON_PLAYABLE_STATUSES = frozenset({"POSTPONED", "CANCELLED", "SUSPENDED"})
 TOP_TEAMS = {
     "Real Madrid",
     "Barcelona",
@@ -439,14 +441,32 @@ def deduplicate_fixtures(api_events, curated_events=None, window_days=DEDUP_WIND
     return [rec["event"] for rec in merged_records]
 
 
+def _has_non_empty_matches(payload):
+    """Return True iff payload is a dict containing a non-empty list under 'matches'."""
+    if not isinstance(payload, dict):
+        return False
+    matches = payload.get("matches")
+    return isinstance(matches, list) and len(matches) > 0
+
+
+def _is_non_playable_match(match):
+    """Return True if match has a normalized status in NON_PLAYABLE_STATUSES."""
+    if not isinstance(match, dict):
+        return False
+    raw_status = match.get("status")
+    if raw_status is None:
+        return False
+    return str(raw_status).strip().upper() in NON_PLAYABLE_STATUSES
+
+
 def validate_raw_api_cache(
     raw_cache_path=DEFAULT_RAW_CACHE_FILE,
     max_age_hours=None,
     now_utc=None,
 ):
     """
-    Validate raw API cache for all 6 required competitions, non-null valid ISO-8601
-    fetched_at timestamps, and optional maximum cache age (TTL staleness).
+    Validate raw API cache for all 6 required competitions, non-empty matches lists,
+    non-null valid ISO-8601 fetched_at timestamps, and optional maximum cache age (TTL staleness).
     Returns (is_valid: bool, errors: list[str]).
     """
     errors = []
@@ -466,6 +486,8 @@ def validate_raw_api_cache(
         if not isinstance(entry, dict):
             errors.append(f"Raw API cache missing required competition '{comp}'")
             continue
+        if not _has_non_empty_matches(entry):
+            errors.append(f"Raw API cache competition '{comp}' has empty or missing matches list")
         fetched_at = entry.get("fetched_at")
         if _parse_iso_utc(fetched_at) is None:
             errors.append(
@@ -497,7 +519,12 @@ def _load_raw_api_club_match_dates(raw_cache_path):
     for comp_code, comp_data in raw_data.items():
         if not isinstance(comp_data, dict):
             continue
-        for m in comp_data.get("matches", []):
+        matches = comp_data.get("matches")
+        if not isinstance(matches, list):
+            continue
+        for m in matches:
+            if not isinstance(m, dict) or _is_non_playable_match(m):
+                continue
             d_str = str(m.get("utcDate") or "")[:10]
             if len(d_str) == 10:
                 home = (m.get("homeTeam") or {}).get("name", "")
@@ -506,12 +533,99 @@ def _load_raw_api_club_match_dates(raw_cache_path):
     return club_dates
 
 
+def _collect_horizon_warnings(
+    raw_cache_path,
+    ledger_path=DEFAULT_LEDGER_FILE,
+    curated_fixtures=None,
+    now_date=None,
+):
+    """
+    Compare per-competition raw cache coverage and future curated international fixtures
+    against the schedule ledger horizon, returning non-blocking warning strings.
+    """
+    if not ledger_path or not os.path.exists(ledger_path):
+        return []
+    try:
+        with open(ledger_path, encoding="utf-8") as f:
+            ledger_data = json.load(f)
+    except Exception:
+        return []
+    if not isinstance(ledger_data, dict):
+        return []
+
+    ledger_dates = [d for d in (_parse_iso_date(k) for k in ledger_data.keys()) if d is not None]
+    if not ledger_dates:
+        return []
+    ledger_horizon = max(ledger_dates)
+
+    warnings = []
+
+    if raw_cache_path and os.path.exists(raw_cache_path):
+        try:
+            with open(raw_cache_path, encoding="utf-8") as f:
+                raw_data = json.load(f)
+        except Exception:
+            raw_data = None
+        if isinstance(raw_data, dict):
+            for comp in REQUIRED_COMPETITIONS:
+                entry = raw_data.get(comp)
+                if not isinstance(entry, dict):
+                    continue
+                matches = entry.get("matches")
+                if not isinstance(matches, list):
+                    continue
+                comp_dates = []
+                for m in matches:
+                    if not isinstance(m, dict) or _is_non_playable_match(m):
+                        continue
+                    d_obj = _parse_iso_date(str(m.get("utcDate") or "")[:10])
+                    if d_obj is not None:
+                        comp_dates.append(d_obj)
+                if comp_dates:
+                    max_comp_date = max(comp_dates)
+                    if max_comp_date < ledger_horizon:
+                        gap_days = (ledger_horizon - max_comp_date).days
+                        warnings.append(
+                            f"Competition '{comp}' raw cache coverage ends on "
+                            f"{max_comp_date.isoformat()}, falling short of schedule ledger "
+                            f"horizon {ledger_horizon.isoformat()} by {gap_days} days"
+                        )
+
+    curated_list = CURATED_TOURNAMENT_FIXTURES if curated_fixtures is None else curated_fixtures
+    ref_date = now_date or datetime.datetime.now(datetime.UTC).date()
+    future_curated_dates = [
+        d_obj
+        for ev in curated_list
+        if isinstance(ev, dict)
+        and (d_obj := _parse_iso_date(ev.get("date"))) is not None
+        and d_obj >= ref_date
+    ]
+    if not future_curated_dates:
+        warnings.append(
+            f"CURATED_TOURNAMENT_FIXTURES has 0 future international entries "
+            f"(as of {ref_date.isoformat()}); schedule ledger horizon extends to "
+            f"{ledger_horizon.isoformat()}"
+        )
+    else:
+        max_curated_date = max(future_curated_dates)
+        if max_curated_date < ledger_horizon:
+            gap_days = (ledger_horizon - max_curated_date).days
+            warnings.append(
+                f"CURATED_TOURNAMENT_FIXTURES future coverage ({len(future_curated_dates)} "
+                f"entries) ends on {max_curated_date.isoformat()}, falling short of schedule "
+                f"ledger horizon {ledger_horizon.isoformat()} by {gap_days} days"
+            )
+
+    return warnings
+
+
 def validate_fixtures(
     fixtures=None,
     raw_cache_path=DEFAULT_RAW_CACHE_FILE,
     check_raw_cache=False,
     window_days=DEDUP_WINDOW_DAYS,
     max_cache_age_hours=None,
+    ledger_path=DEFAULT_LEDGER_FILE,
 ):
     """
     Validate fixtures dataset for format, dates, canonical club normalization, +/-2-day
@@ -613,6 +727,13 @@ def validate_fixtures(
                 print(f"⚠️ Raw API cache warnings ({len(raw_errors)}):")
                 for w in raw_errors:
                     print(f"  • {w}")
+
+    # Emit non-blocking horizon warnings when competition or curated coverage trails the ledger
+    horizon_warnings = _collect_horizon_warnings(raw_cache_path, ledger_path=ledger_path)
+    if horizon_warnings:
+        print(f"⚠️ Coverage horizon warnings ({len(horizon_warnings)}):")
+        for w in horizon_warnings:
+            print(f"  • {w}")
 
     if errors:
         print(f"❌ Found {len(errors)} validation errors:")
@@ -1228,20 +1349,35 @@ def sync_football_data_api(
             source = None
             if token:
                 print(f"Fetching {comp} from Football-Data API (rate limit safety: 6.5s delay)...")
-                data = _fetch_competition_matches(comp, headers)
-                if isinstance(data, dict):
+                primary_data = _fetch_competition_matches(comp, headers)
+                if _has_non_empty_matches(primary_data):
+                    data = primary_data
                     source = "football-data.org"
                 else:
-                    print(f"  ⚠️ {comp} primary fetch failed; trying free zero-key ESPN fallback...")
+                    if isinstance(primary_data, dict):
+                        print(
+                            f"  ⚠️ {comp} primary fetch returned empty or invalid matches payload; "
+                            "trying free zero-key ESPN fallback..."
+                        )
+                    else:
+                        print(
+                            f"  ⚠️ {comp} primary fetch failed; trying free zero-key ESPN fallback..."
+                        )
                 time.sleep(6.5)  # respect 10 calls/min rate limit
 
-            if not isinstance(data, dict):
+            if not _has_non_empty_matches(data):
                 print(f"Fetching {comp} from free zero-key ESPN Soccer fallback...")
-                data = _fetch_espn_competition_matches(comp, now_utc=now_utc)
-                if isinstance(data, dict):
-                    source = data.get("source") or "espn"
+                fallback_data = _fetch_espn_competition_matches(comp, now_utc=now_utc)
+                if _has_non_empty_matches(fallback_data):
+                    data = fallback_data
+                    source = fallback_data.get("source") or "espn"
+                elif isinstance(fallback_data, dict):
+                    print(
+                        f"  ⚠️ {comp} ESPN fallback returned empty or invalid matches payload; "
+                        "preserving existing cache entry."
+                    )
 
-            if isinstance(data, dict):
+            if _has_non_empty_matches(data):
                 data["fetched_at"] = datetime.datetime.now(datetime.UTC).strftime(
                     "%Y-%m-%dT%H:%M:%SZ"
                 )
@@ -1287,7 +1423,9 @@ def sync_football_data_api(
         if not isinstance(comp_data, dict):
             continue
         comp_name = COMP_NAMES.get(comp_code, "Champions League")
-        for m in comp_data.get("matches", []):
+        for m in comp_data.get("matches") or []:
+            if not isinstance(m, dict) or _is_non_playable_match(m):
+                continue
             h = normalize_club_name(m.get("homeTeam", {}).get("name", ""))
             a = normalize_club_name(m.get("awayTeam", {}).get("name", ""))
             d = m.get("utcDate", "")[:10]

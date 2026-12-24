@@ -53,6 +53,7 @@ jobs:
         env:
           CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
           GITHUB_CRON_TOKEN: ${{ secrets.GITHUB_CRON_TOKEN }}
+          DISABLE_NATIVE_SHORTS_SCHEDULE: ${{ vars.DISABLE_NATIVE_SHORTS_SCHEDULE || 'false' }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_ACTION: ${{ github.event.inputs.action }}
           INPUT_FORCE: ${{ github.event.inputs.force }}
@@ -79,6 +80,12 @@ jobs:
               ;;
           esac
 
+          if [ "${DISABLE_NATIVE_SHORTS_SCHEDULE:-false}" = "true" ]; then
+            NATIVE_SHORTS_SCHEDULE_STATUS="Disabled (\`DISABLE_NATIVE_SHORTS_SCHEDULE=true\`)"
+          else
+            NATIVE_SHORTS_SCHEDULE_STATUS="Active (\`daily_shorts_reels.yml\` native GitHub Actions schedule enabled)"
+          fi
+
           write_summary() {
             local outcome="$1"
             local verified="$2"
@@ -92,6 +99,7 @@ jobs:
               echo "| Operation mode | \`${MODE}\` |"
               echo "| Sync outcome | ${outcome} |"
               echo "| Verified jobs | ${verified} |"
+              echo "| Native shorts schedule | ${NATIVE_SHORTS_SCHEDULE_STATUS} |"
               if [ -n "$remediation" ]; then
                 echo ""
                 echo "#### Remediation"
@@ -146,19 +154,24 @@ jobs:
           fi
 
           if [ -z "${CRONJOB_API_KEY:-}" ]; then
+            if [ "${DISABLE_NATIVE_SHORTS_SCHEDULE:-false}" = "true" ]; then
+              NATIVE_NOTE="Native GitHub Actions scheduling in \`daily_shorts_reels.yml\` is currently **disabled** (\`DISABLE_NATIVE_SHORTS_SCHEDULE=true\`). Unset \`DISABLE_NATIVE_SHORTS_SCHEDULE\` or provision \`CRONJOB_API_KEY\` to ensure bilingual shorts run."
+            else
+              NATIVE_NOTE="Native GitHub Actions scheduling in \`daily_shorts_reels.yml\` is **active** for all 10 bilingual publishing slots while \`CRONJOB_API_KEY\` is unconfigured."
+            fi
             if is_automated_event; then
-              echo "::warning::CRONJOB_API_KEY secret is not configured; skipping automated cron-job.org ${MODE} on ${EVENT_NAME}."
+              echo "::warning::CRONJOB_API_KEY secret is not configured; skipping automated cron-job.org ${MODE} on ${EVENT_NAME}. Native shorts schedule: ${NATIVE_SHORTS_SCHEDULE_STATUS}."
               write_summary \
                 "Skipped: unprovisioned secrets (CRONJOB_API_KEY missing)" \
                 "0 (skipped)" \
-                "Add a valid cron-job.org API key to **Settings -> Secrets and variables -> Actions -> \`CRONJOB_API_KEY\`**, then re-run this workflow."
+                "${NATIVE_NOTE} Add a valid cron-job.org API key to **Settings -> Secrets and variables -> Actions -> \`CRONJOB_API_KEY\`**, then re-run this workflow."
               exit 0
             fi
             echo "::error::CRONJOB_API_KEY secret is required to check or sync cron-job.org schedules." >&2
             write_summary \
               "Failed: missing CRONJOB_API_KEY" \
               "0 (not run)" \
-              "Add a valid cron-job.org API key to **Settings -> Secrets and variables -> Actions -> \`CRONJOB_API_KEY\`**, then re-run this workflow."
+              "${NATIVE_NOTE} Add a valid cron-job.org API key to **Settings -> Secrets and variables -> Actions -> \`CRONJOB_API_KEY\`**, then re-run this workflow."
             exit 1
           fi
 
