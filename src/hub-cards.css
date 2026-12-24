@@ -350,24 +350,6 @@ details[open] > summary .fa-chev {
   background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.06);
 }
 
-.fa-tcell {
-  display: inline-block;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.5rem;
-  background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.05));
-  border: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.1));
-  color: var(--fa-text-primary, #e5e2e1);
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
-}
-
-.fa-tcell:hover {
-  background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.2);
-  color: var(--fa-correct-hex, #39ff14);
-}
-
 /* ── Light Mode Surfaces & Borders (matches .glass-card treatment) ── */
 
 :root[data-theme='light'] :is(.fa-acard, .fa-qcard, .fa-faq, .fa-dlink) {
@@ -385,18 +367,6 @@ details[open] > summary .fa-chev {
 :root[data-theme='light'] .fa-adetails {
   background: var(--fa-surface-subtle-bg);
   border-color: var(--fa-border-subtle);
-}
-
-:root[data-theme='light'] .fa-tcell {
-  background: var(--fa-surface-subtle-bg);
-  border-color: var(--fa-border-default);
-  color: var(--fa-text-primary);
-}
-
-:root[data-theme='light'] .fa-tcell:hover {
-  background: rgba(var(--fa-correct-rgb), 0.12);
-  border-color: rgba(var(--fa-correct-rgb), 0.45);
-  color: var(--fa-correct-hex);
 }
 
 :root[data-theme='light'] .fa-actr.opacity-60 {
@@ -433,11 +403,6 @@ details[open] > summary .fa-chev {
   border-color: var(--fa-border-default, rgba(255, 255, 255, 0.2));
 }
 
-:root[data-contrast='high'] .fa-tcell {
-  background: var(--fa-surface-subtle-bg, rgba(255, 255, 255, 0.06));
-  border-color: var(--fa-border-strong, rgba(255, 255, 255, 0.25));
-}
-
 :root[data-contrast='high'] .fa-qbadge-easy {
   background: rgba(var(--fa-correct-rgb), 0.16);
   border-color: rgba(var(--fa-correct-rgb), 0.6);
@@ -467,12 +432,6 @@ details[open] > summary .fa-chev {
 :root[data-theme='light'][data-contrast='high'] .fa-adetails {
   background: var(--fa-surface-subtle-bg);
   border-color: var(--fa-border-strong);
-}
-
-:root[data-theme='light'][data-contrast='high'] .fa-tcell {
-  background: var(--fa-surface-subtle-bg);
-  border-color: var(--fa-border-strong);
-  color: var(--fa-text-strong);
 }
 
 :root[data-theme='light'][data-contrast='high'] .fa-actr.opacity-60 {
