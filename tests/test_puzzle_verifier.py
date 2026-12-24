@@ -7399,6 +7399,251 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         self.assertIn("career goal", combined)
         self.assertIn("trophy or award", combined)
 
+    def test_verify_player_id_in_catalog_memoizes_passing_checks_and_isolates_instances(self):
+        """Passing verify_player_id_in_catalog checks skip repeated catalog work and stay isolated per instance."""
+        from scripts.alias_utils import normalize_search_text as real_norm_search
+
+        v1 = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        v1.player_ids_in_all = frozenset({"9001"})
+        v1.players_by_id = {
+            "9001": {"player_id": 9001, "Name": "Test Striker", "Aliases": ["T. Striker"]}
+        }
+        v1._shard_player_ids = frozenset({"9001"})
+
+        with patch(
+            "scripts.verify_daily_puzzles.normalize_search_text", wraps=real_norm_search
+        ) as mock_norm:
+            self.assertTrue(v1.verify_player_id_in_catalog(9001, "Test Striker", "player_chain", 1))
+            first_calls = mock_norm.call_count
+            self.assertGreater(first_calls, 0)
+
+            # Repeated passing call on same instance hits memoization cache and skips normalize_search_text
+            self.assertTrue(v1.verify_player_id_in_catalog(9001, "Test Striker", "player_chain", 2))
+            self.assertEqual(mock_norm.call_count, first_calls)
+
+            # Alias lookup for same pid reuses cached accepted_norms (1 call for csv name, none for catalog/aliases)
+            self.assertTrue(v1.verify_player_id_in_catalog(9001, "T. Striker", "player_chain", 3))
+            self.assertEqual(mock_norm.call_count, first_calls + 1)
+
+        # Replacing catalog attributes on the same instance invalidates the cache
+        v1.player_ids_in_all = frozenset()
+        self.assertFalse(v1.verify_player_id_in_catalog(9001, "Test Striker", "player_chain", 4))
+        self.assertEqual(len(v1.issues), 1)
+        self.assertEqual(v1.issues[0]["puzzle_num"], 4)
+
+        # Separate instance never shares cached passing results
+        v2 = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        v2.player_ids_in_all = frozenset()
+        v2.players_by_id = {}
+        v2._shard_player_ids = frozenset()
+        self.assertFalse(v2.verify_player_id_in_catalog(9001, "Test Striker", "player_chain", 5))
+        self.assertEqual(len(v2.issues), 1)
+
+    def test_failing_player_checks_never_suppressed_by_memoization(self):
+        """Failing verify_player_id_in_catalog and ensure_player_exists checks log an issue for every puzzle and step."""
+        v = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        v.player_ids_in_all = frozenset({"9002"})
+        v.players_by_id = {"9002": {"player_id": 9002, "Name": "Real Name"}}
+        v._shard_player_ids = frozenset({"9002"})
+        v.player_set = frozenset({"real name"})
+
+        # Missing player_id across two puzzles -> two issues
+        self.assertFalse(v.verify_player_id_in_catalog(999999, "Ghost Player", "player_chain", 10))
+        self.assertFalse(v.verify_player_id_in_catalog(999999, "Ghost Player", "player_chain", 11))
+        # Mismatched catalog name across two puzzles -> two issues
+        self.assertFalse(v.verify_player_id_in_catalog(9002, "Wrong Name", "player_chain", 12))
+        self.assertFalse(v.verify_player_id_in_catalog(9002, "Wrong Name", "player_chain", 13))
+        # Missing player in ensure_player_exists across two puzzles -> two issues
+        v.ensure_player_exists("Unknown Star", "player_chain", 14)
+        v.ensure_player_exists("Unknown Star", "player_chain", 15)
+
+        puzzle_nums = [i["puzzle_num"] for i in v.issues]
+        self.assertEqual(puzzle_nums, [10, 10, 11, 11, 12, 13, 14, 15])
+
+    def test_ensure_player_exists_and_player_chain_normalize_once_and_reuse_nationalities(self):
+        """audit_player_chain normalizes each player name once per instance and never calls get_canonical_nationalities in step loop."""
+        from scripts.alias_utils import normalize_verifier_text as real_norm_str
+
+        v = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        v.player_set = frozenset({"lionel messi", "sergio busquets"})
+        v.player_ids_in_all = frozenset({"28003", "65230"})
+        v.players_by_id = {
+            "28003": {"player_id": 28003, "Name": "Lionel Messi"},
+            "65230": {"player_id": 65230, "Name": "Sergio Busquets"},
+        }
+        v._shard_player_ids = frozenset({"28003", "65230"})
+        v.club_set = frozenset({"fc barcelona", "inter miami cf"})
+
+        fake_puzzle = {
+            "target_player": "Lionel Messi",
+            "target_player_id": 28003,
+            "target_nationality": "Argentina",
+            "steps": [
+                {
+                    "step_number": 1,
+                    "club": "FC Barcelona",
+                    "active_clubs": ["FC Barcelona"],
+                    "valid_players": ["Lionel Messi", "Sergio Busquets"],
+                    "valid_player_ids": [28003, 65230],
+                },
+                {
+                    "step_number": 2,
+                    "club": "Inter Miami CF",
+                    "active_clubs": ["FC Barcelona", "Inter Miami CF"],
+                    "valid_players": ["Lionel Messi", "Sergio Busquets"],
+                    "valid_player_ids": [28003, 65230],
+                },
+            ],
+        }
+        fake_ref_data = {
+            "hist_clubs_by_pid": {
+                "28003": {"FC Barcelona", "Inter Miami CF"},
+                "65230": {"FC Barcelona", "Inter Miami CF"},
+            },
+            "stats_clubs_by_pid": {},
+        }
+
+        with (
+            patch(
+                "scripts.verify_daily_puzzles.load_player_chain",
+                return_value=(fake_puzzle, None),
+            ),
+            patch(
+                "scripts.verify_daily_puzzles._get_anyone_but_ref_data",
+                return_value=fake_ref_data,
+            ),
+            patch(
+                "scripts.verify_daily_puzzles.get_canonical_nationalities",
+                side_effect=AssertionError(
+                    "get_canonical_nationalities must not be called in loop"
+                ),
+            ),
+            patch(
+                "scripts.verify_daily_puzzles.normalize_str",
+                wraps=real_norm_str,
+            ) as mock_norm_str,
+            patch.object(v, "ensure_club_exists"),
+        ):
+            v.audit_player_chain(1)
+            v.audit_player_chain(2)
+
+        self.assertEqual(v.issues, [])
+        # Each unique player name ('Lionel Messi', 'Sergio Busquets') normalized at most once across 2 puzzles x 2 steps
+        player_calls = [
+            c.args[0]
+            for c in mock_norm_str.call_args_list
+            if c.args and c.args[0] in {"Lionel Messi", "Sergio Busquets"}
+        ]
+        self.assertEqual(sorted(player_calls), ["Lionel Messi", "Sergio Busquets"])
+
+    def test_legend_crosswalk_pids_cached_once_per_instance(self):
+        """_legend_crosswalk_pids is built once per instance across repeated anyone_but checks."""
+        v = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        v.player_ids_in_all = frozenset({"101", "102", "201", "202"})
+        v.players_by_id = {
+            "101": {"player_id": 101, "Name": "Legend One"},
+            "102": {"player_id": 102, "Name": "Legend Two"},
+            "201": {"player_id": 201, "Name": "Modern One"},
+            "202": {"player_id": 202, "Name": "Modern Two"},
+        }
+        v._shard_player_ids = frozenset({"101", "102", "201", "202"})
+        v._legend_crosswalk_cache = {
+            "Legend One": {"player_id": 101, "clubs": ["FC Barcelona"]},
+            "Legend Two": {"player_id": 102, "clubs": ["Real Madrid"]},
+        }
+
+        self.assertIsNone(v._legend_crosswalk_pids)
+        self.assertTrue(v.verify_player_id_in_catalog(101, "Legend One", "anyone_but", 1))
+        first_pids_obj = v._legend_crosswalk_pids
+        self.assertEqual(first_pids_obj, frozenset({"101", "102"}))
+
+        # Distinct anyone_but checks reuse the exact same cached _legend_crosswalk_pids object
+        self.assertTrue(v.verify_player_id_in_catalog(102, "Legend Two", "anyone_but", 2))
+        self.assertTrue(v.verify_player_id_in_catalog(201, "Modern One", "anyone_but", 3))
+        self.assertIs(v._legend_crosswalk_pids, first_pids_obj)
+
+        # Replacing _legend_crosswalk_cache rebuilds _legend_crosswalk_pids cleanly
+        v._legend_crosswalk_cache = {
+            "Legend One": {"player_id": 101, "clubs": ["FC Barcelona"]},
+            "Legend Three": {"player_id": 103, "clubs": ["AC Milan"]},
+        }
+        self.assertTrue(v.verify_player_id_in_catalog(202, "Modern Two", "anyone_but", 4))
+        self.assertEqual(v._legend_crosswalk_pids, frozenset({"101", "103"}))
+        self.assertIsNot(v._legend_crosswalk_pids, first_pids_obj)
+
+    def test_indexed_frankencareer_check_matches_linear_scan_valid_and_multi_entity(self):
+        """Indexed norm_name -> frozenset[eid] Frankencareer check matches linear scan on valid and multi-entity targets."""
+        c2e = {
+            "Club A": {1, 2, 10},
+            "Club B": {1, 3, 20},
+            "Club C": {2, 3},
+        }
+        ename = {
+            1: "Single Entity",
+            2: "Franken Target",
+            3: "Franken Target",
+            10: "Other One",
+            20: "Other Two",
+        }
+
+        # 1. Valid single-entity target (eid 1 is in both Club A and Club B)
+        v_ok = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        v_ok.player_set = frozenset({"single entity"})
+        v_ok._career_db_entities_cache = (c2e, ename, {})
+        puzzle_ok = {
+            "target_player": "Single Entity",
+            "target_player_id": None,
+            "steps": [
+                {
+                    "step_number": 1,
+                    "club": "Club A",
+                    "active_clubs": ["Club A", "Club B"],
+                    "valid_players": ["Single Entity"],
+                    "valid_player_ids": [1],
+                }
+            ],
+        }
+        with (
+            patch("scripts.verify_daily_puzzles.load_player_chain", return_value=(puzzle_ok, None)),
+            patch.object(v_ok, "ensure_club_exists"),
+            patch.object(v_ok, "verify_player_id_in_catalog", return_value=True),
+            patch("scripts.verify_daily_puzzles._get_anyone_but_ref_data", return_value=None),
+        ):
+            v_ok.audit_player_chain(1)
+        franken_ok = [i for i in v_ok.issues if "Frankencareer" in i["message"]]
+        self.assertEqual(franken_ok, [])
+        self.assertIsNotNone(v_ok._career_db_norm_name_to_eids)
+
+        # 2. Multi-entity Frankencareer target (eid 2 has Club A & C, eid 3 has Club B & C, neither has Club A & B)
+        v_bad = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        v_bad.player_set = frozenset({"franken target"})
+        v_bad._career_db_entities_cache = (c2e, ename, {})
+        puzzle_bad = {
+            "target_player": "Franken Target",
+            "target_player_id": None,
+            "steps": [
+                {
+                    "step_number": 1,
+                    "club": "Club A",
+                    "active_clubs": ["Club A", "Club B"],
+                    "valid_players": ["Franken Target"],
+                    "valid_player_ids": [2],
+                }
+            ],
+        }
+        with (
+            patch(
+                "scripts.verify_daily_puzzles.load_player_chain", return_value=(puzzle_bad, None)
+            ),
+            patch.object(v_bad, "ensure_club_exists"),
+            patch.object(v_bad, "verify_player_id_in_catalog", return_value=True),
+            patch("scripts.verify_daily_puzzles._get_anyone_but_ref_data", return_value=None),
+        ):
+            v_bad.audit_player_chain(2)
+        franken_bad = [i for i in v_bad.issues if "Frankencareer" in i["message"]]
+        self.assertEqual(len(franken_bad), 1)
+        self.assertIn("Franken Target", franken_bad[0]["message"])
+
 
 if __name__ == "__main__":
     unittest.main()
