@@ -93,6 +93,7 @@ def fetch_last_successful_deploy_sha(
         timeout=timeout,
         user_agent=user_agent,
         job_name=job_name,
+        allow_skipped=False,
     )
 
 
@@ -107,6 +108,7 @@ def detect_outreach_changes(
     current_run_id: str = "",
     repo_dir: str = ROOT_DIR,
     job_name: str = DEPLOY_JOB_NAME,
+    auto_detect_gas: str = "",
 ) -> tuple[bool, list[str], str]:
     """Determine whether Outreach Apps Script deployment should run for the given CI event."""
     return _detect_target_changes(
@@ -122,6 +124,8 @@ def detect_outreach_changes(
         repo_dir=repo_dir,
         user_agent=USER_AGENT,
         job_name=job_name,
+        allow_skipped=False,
+        auto_detect_gas=auto_detect_gas,
     )
 
 
@@ -135,6 +139,8 @@ def run_detect_changes_cli(repo_dir: str = ROOT_DIR) -> int:
         user_agent=USER_AGENT,
         repo_dir=repo_dir,
         job_name=DEPLOY_JOB_NAME,
+        allow_skipped=False,
+        auto_detect_env_var="DISPATCH_AUTO_DETECT_GAS",
     )
 
 

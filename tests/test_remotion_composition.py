@@ -76,7 +76,7 @@ class TestRemotionComposition(unittest.TestCase):
         self.assertTrue((VIDEO_ENGINE_DIR / "src" / "types.ts").exists())
 
     def test_02_typescript_interfaces_and_audio_assets(self):
-        """Verify types.ts supports dual-case fields and audio assets exist."""
+        """Verify types.ts declares canonical snake_case interfaces and audio assets exist."""
         types_path = VIDEO_ENGINE_DIR / "src" / "types.ts"
         content = types_path.read_text(encoding="utf-8")
         self.assertIn("LineUpVideoPayload", content)
@@ -312,21 +312,16 @@ class TestRemotionComposition(unittest.TestCase):
             start = round(2.0 + (idx - 1) * 3.6, 2)
             decision = round(start + 0.8, 2)
             end = round(start + 3.6, 2)
-            r["start_sec"] = r["startSec"] = start
-            r["decision_sec"] = r["decisionSec"] = decision
-            r["end_sec"] = r["endSec"] = end
+            r["start_sec"] = start
+            r["decision_sec"] = decision
+            r["end_sec"] = end
             # Left uses an existing local portrait asset; right uses a broken URL to test silhouette fallback
-            for key in ("player_left", "playerLeft"):
-                r[key]["image_url"] = "assets/portraits/tm_288230.jpg"
-                r[key]["imageUrl"] = "assets/portraits/tm_288230.jpg"
-            for key in ("player_right", "playerRight"):
-                r[key]["image_url"] = "assets/portraits/nonexistent_portrait_404.jpg"
-                r[key]["imageUrl"] = "assets/portraits/nonexistent_portrait_404.jpg"
+            r["player_left"]["image_url"] = "assets/portraits/tm_288230.jpg"
+            r["player_right"]["image_url"] = "assets/portraits/nonexistent_portrait_404.jpg"
 
-        payload["outro_cta"]["start_sec"] = payload["outro_cta"]["startSec"] = 20.0
-        payload["outro_cta"]["duration_sec"] = payload["outro_cta"]["durationSec"] = 3.0
-        payload["outroCta"] = payload["outro_cta"]
-        payload["duration_sec"] = payload["durationSec"] = 23.0
+        payload["outro_cta"]["start_sec"] = 20.0
+        payload["outro_cta"]["duration_sec"] = 3.0
+        payload["duration_sec"] = 23.0
 
         props_path = OUTPUT_DIR / "test_dynamic_5rounds.json"
         out_frame = OUTPUT_DIR / "test_dynamic_decision_frame.png"

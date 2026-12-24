@@ -220,8 +220,8 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
                     self.assertEqual(mock_build.call_count, 1)
                     self.assertIs(e2c_1, e2c_2)
                     self.assertIs(alias_1, alias_2)
-                    self.assertIsNot(homonyms_1, homonyms_2)
-                    self.assertIsNot(pid_to_nat_1, pid_to_nat_2)
+                    self.assertIs(homonyms_1, homonyms_2)
+                    self.assertIs(pid_to_nat_1, pid_to_nat_2)
                     self.assertIn("barcelona", e2c_1["1002"])
                     self.assertNotIn("juventus", e2c_1["1002"])
 

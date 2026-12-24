@@ -2706,8 +2706,8 @@ def get_static_footy_shell_chunks(root_dir=ROOT_DIR):
 
 
 def get_precache_footy_ui_chunks(root_dir=ROOT_DIR):
-    """Extracts sorted static + offline-essential ESM chunks (with transitive static deps) for sw.js precaching."""
-    return get_static_footy_ui_chunks(root_dir=root_dir, include_offline_essential=True)
+    """Extracts sorted static ESM chunks (with transitive static deps) for sw.js precaching."""
+    return get_static_footy_ui_chunks(root_dir=root_dir, include_offline_essential=False)
 
 
 def inject_static_chunk_modulepreloads(html_text, root_dir=ROOT_DIR, static_chunks=None):
@@ -3051,7 +3051,7 @@ def _get_club_connect_answer_clubs_json(csv_index):
     return answer_clubs_json
 
 
-def load_top_transfers(puzzle_num):
+def load_top_transfers(puzzle_num, players_by_id=None):
     """Returns (game_data_dict, extra_data_dict) for the top_transfers game."""
     game_mode = "nationality" if puzzle_num % 2 == 0 else "club"
     game_data = {"mode": game_mode, "name": "", "transfers": []}
@@ -3068,7 +3068,10 @@ def load_top_transfers(puzzle_num):
         print(f"  ERROR: {csv_path} not found.")
         return None, None
 
-    _, _, by_player_id = _get_player_catalog_index()
+    if players_by_id is not None:
+        by_player_id = players_by_id
+    else:
+        _, _, by_player_id = _get_player_catalog_index()
 
     for r in index["rows_by_day"].get(puzzle_num, ()):
         if not game_data["name"]:
@@ -3581,7 +3584,7 @@ def compact_player_chain_game_data(
     return {**game_data, "steps": new_steps}
 
 
-def load_player_chain(puzzle_num):
+def load_player_chain(puzzle_num, include_rarity=True):
     """Returns (game_data_dict, extra_data_dict) for the player_chain game."""
     csv_path = "daily_player_chain_games.csv"
     index = _get_csv_row_index(csv_path)
@@ -3596,7 +3599,7 @@ def load_player_chain(puzzle_num):
 
     rows = sorted(day_rows, key=lambda x: int(x.get("step_number", 1)))
     first = rows[0]
-    mv_map = _get_player_market_value_map()
+    mv_map = _get_player_market_value_map() if include_rarity else None
 
     game_data = {
         "target_player": first.get("target_player", ""),
@@ -3621,10 +3624,11 @@ def load_player_chain(puzzle_num):
             "active_constraints": json.loads(r.get("active_constraints", "[]")),
             "active_clubs": json.loads(r.get("active_clubs", "[]")),
             "valid_players": valid_players,
-            "rarity_weights": encode_rarity_weights(
-                valid_players, pool_size=len(valid_players), mv_map=mv_map
-            ),
         }
+        if include_rarity:
+            step_obj["rarity_weights"] = encode_rarity_weights(
+                valid_players, pool_size=len(valid_players), mv_map=mv_map
+            )
         if valid_player_ids:
             step_obj["valid_player_ids"] = valid_player_ids
         game_data["steps"].append(step_obj)
@@ -4331,15 +4335,37 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         base_dt = datetime.strptime(daily_lastmod, "%Y-%m-%d").date()
     except ValueError:
         base_dt = datetime.now(UTC).date()
+    from scripts.build_trivia_and_answers import DATED_ARCHIVE_RETENTION_DAYS
+
+    cutoff_dt = base_dt - timedelta(days=DATED_ARCHIVE_RETENTION_DAYS)
+    en_answers_dir = os.path.join(root_dir, "answers")
+    es_answers_dir = os.path.join(root_dir, "es", "respuestas")
+    discovered_dates = []
+    if os.path.isdir(en_answers_dir) and os.path.isdir(es_answers_dir):
+        for entry in sorted(os.listdir(en_answers_dir), reverse=True):
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", entry):
+                continue
+            try:
+                entry_dt = datetime.strptime(entry, "%Y-%m-%d").date()
+            except ValueError:
+                continue
+            if not (cutoff_dt <= entry_dt < base_dt):
+                continue
+            if os.path.isfile(os.path.join(en_answers_dir, entry, "index.html")) and os.path.isfile(
+                os.path.join(es_answers_dir, entry, "index.html")
+            ):
+                discovered_dates.append(entry)
+    if not discovered_dates:
+        discovered_dates = [(base_dt - timedelta(days=d)).strftime("%Y-%m-%d") for d in range(1, 8)]
     dated_answer_pairs = [
         (
-            f"answers/{(base_dt - timedelta(days=d)).strftime('%Y-%m-%d')}/",
-            f"es/respuestas/{(base_dt - timedelta(days=d)).strftime('%Y-%m-%d')}/",
-            (base_dt - timedelta(days=d)).strftime("%Y-%m-%d"),
+            f"answers/{archive_date}/",
+            f"es/respuestas/{archive_date}/",
+            archive_date,
             "weekly",
             "0.75",
         )
-        for d in range(1, 8)
+        for archive_date in discovered_dates
     ]
 
     for g in live_games:
@@ -4364,7 +4390,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         sections.append(_url_block(en_url, en_lastmod, changefreq, priority, alts))
 
     sections.append("")
-    sections.append("  <!-- English Rolling 7-Day Dated Answer Archives -->")
+    sections.append("  <!-- English Rolling 90-Day Dated Answer Archives -->")
     for en_path, es_path, archive_date, changefreq, priority in dated_answer_pairs:
         en_url = f"{site_url}/{en_path}"
         es_url = f"{site_url}/{es_path}"
@@ -4396,7 +4422,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         sections.append(_url_block(es_url, es_lastmod, changefreq, priority, alts))
 
     sections.append("")
-    sections.append("  <!-- Spanish Rolling 7-Day Dated Answer Archives -->")
+    sections.append("  <!-- Spanish Rolling 90-Day Dated Answer Archives -->")
     for en_path, es_path, archive_date, changefreq, priority in dated_answer_pairs:
         en_url = f"{site_url}/{en_path}"
         es_url = f"{site_url}/{es_path}"

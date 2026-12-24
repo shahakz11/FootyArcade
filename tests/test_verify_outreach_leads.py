@@ -659,6 +659,83 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             self.assertEqual(m_open.call_count, 1)
             m_sleep.assert_not_called()
 
+    def test_is_football_trivia_directory_excludes_podcast_rows(self):
+        real_en = _make_valid_row("Daily Football Quiz Hub", "hello@footyquizhub.example")
+        real_en["Category"] = "Football Trivia & Daily Football Game Directory"
+        real_es = _make_valid_row(
+            "Juegos de Fútbol Hub", "hola@juegosfutbol.example", is_spanish=True
+        )
+        real_es["Category"] = "Directorio de Juegos de Fútbol y Trivia"
+        pod_en = _make_valid_row("Away Day Football Trivia", "host@awayday.example")
+        pod_en["Category"] = "Football Trivia & Quiz Podcast"
+        pod_es = _make_valid_row("Historias de Fútbol", "host@historias.example", is_spanish=True)
+        pod_es["Category"] = "Podcast de Historia y Trivia de Fútbol (México / LatAm)"
+
+        self.assertTrue(verifier.is_football_trivia_directory(real_en))
+        self.assertTrue(verifier.is_football_trivia_directory(real_es))
+        self.assertFalse(verifier.is_football_trivia_directory(pod_en))
+        self.assertFalse(verifier.is_football_trivia_directory(pod_es))
+
+    def test_live_checks_flag_spotify_creators_soft_404_pages(self):
+        soft_404_html = (
+            "<html><head><title>Spotify for Creators - The easiest way to make a podcast</title>"
+            "</head><body>Start your podcast</body></html>"
+        )
+        live_show_html = "<html><head><title>Active Show | Listen to the Podcast on Spotify</title></head></html>"
+        self.assertTrue(
+            verifier.is_spotify_creators_soft_404(
+                "https://creators.spotify.com/pod/show/dead-show",
+                "https://creators.spotify.com/pod/show/dead-show",
+                soft_404_html,
+            )
+        )
+        self.assertFalse(
+            verifier.is_spotify_creators_soft_404(
+                "https://podcasters.spotify.com/pod/show/live-show",
+                "https://open.spotify.com/show/12345",
+                live_show_html,
+            )
+        )
+
+        en = [
+            _make_valid_row(
+                "Broken Pod Co",
+                "host@brokenpod.example",
+                fallback_url="https://creators.spotify.com/pod/show/dead-show",
+            )
+        ]
+        es = [
+            _make_valid_row(
+                "Live Pod ES",
+                "hola@livepod.example",
+                fallback_url="https://podcasters.spotify.com/pod/show/live-show",
+                is_spanish=True,
+            )
+        ]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertTrue(report.ok)
+
+        def fake_resolve_mx(_domain: str, timeout: int = 8):
+            return "ok", ["aspmx.l.google.com"]
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
+            if url == "https://creators.spotify.com/pod/show/dead-show":
+                return 200, url, soft_404_html, None
+            if url == "https://podcasters.spotify.com/pod/show/live-show":
+                return 200, "https://open.spotify.com/show/12345", live_show_html, None
+            return 200, url, "<html>OK</html>", None
+
+        with (
+            mock.patch.object(verifier, "resolve_mx_records", side_effect=fake_resolve_mx),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks(en, es, report, max_workers=2)
+
+        self.assertFalse(report.ok)
+        joined = "\n".join(report.errors)
+        self.assertIn("Spotify for Creators soft-404 marketing page", joined)
+        self.assertNotIn("live-show", joined)
+
     def test_scheduled_workflow_runs_live_checks_while_pr_ci_stays_offline(self):
         weekly_wf = (
             REPO_ROOT / ".github" / "workflows" / "weekly_outreach_discovery.yml"
@@ -670,6 +747,286 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
 
         ci_wf = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
         self.assertNotIn("verify_outreach_leads.py --live", ci_wf)
+
+    def test_fetch_http_status_reads_and_closes_http_error_bodies(self):
+        class TrackedBytesIO(io.BytesIO):
+            def __init__(self, data: bytes):
+                super().__init__(data)
+                self.was_closed = False
+
+            def close(self) -> None:
+                self.was_closed = True
+                super().close()
+
+        fp_429 = TrackedBytesIO(b"<html>Cloudflare Ray ID: cf-ray-12345</html>")
+        err_429 = urllib.error.HTTPError(
+            "https://waf-target.example/contact",
+            429,
+            "Too Many Requests",
+            hdrs={},
+            fp=fp_429,
+        )
+        with mock.patch("urllib.request.urlopen", side_effect=[err_429]):
+            status, final_url, body, err = verifier.fetch_http_status(
+                "https://waf-target.example/contact", max_bytes=24, retries=2
+            )
+        self.assertEqual(status, 429)
+        self.assertEqual(final_url, "https://waf-target.example/contact")
+        self.assertEqual(body, "<html>Cloudflare Ray ID:")
+        self.assertEqual(err, "HTTP 429")
+        self.assertTrue(fp_429.was_closed)
+
+        fp_503_retry = TrackedBytesIO(b"<html>Akamai temporary block</html>")
+        fp_503_final = TrackedBytesIO(b"<html>Attention Required! Cloudflare</html>")
+        err_503_retry = urllib.error.HTTPError(
+            "https://waf-503.example/contact",
+            503,
+            "Service Unavailable",
+            hdrs={},
+            fp=fp_503_retry,
+        )
+        err_503_final = urllib.error.HTTPError(
+            "https://waf-503.example/contact",
+            503,
+            "Service Unavailable",
+            hdrs={},
+            fp=fp_503_final,
+        )
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=[err_503_retry, err_503_final]),
+            mock.patch("time.sleep") as m_sleep,
+        ):
+            status, _final, body, err = verifier.fetch_http_status(
+                "https://waf-503.example/contact", retries=1, backoff_seconds=0.05
+            )
+        self.assertEqual(status, 503)
+        self.assertIn("Cloudflare", body)
+        self.assertEqual(err, "HTTP 503")
+        self.assertTrue(fp_503_retry.was_closed)
+        self.assertTrue(fp_503_final.was_closed)
+        m_sleep.assert_called_once_with(0.05)
+
+    def test_is_waf_challenge_and_live_checks_classify_429_503_406_challenges(self):
+        self.assertTrue(verifier.is_waf_challenge(403, ""))
+        self.assertTrue(verifier.is_waf_challenge(429, "Attention Required! Cloudflare"))
+        self.assertTrue(verifier.is_waf_challenge(503, "Error cf-ray 8a1b2c"))
+        self.assertTrue(verifier.is_waf_challenge(503, "Access Denied - Akamai"))
+        self.assertTrue(verifier.is_waf_challenge(406, "<title>Client Challenge</title>"))
+        self.assertTrue(verifier.is_waf_challenge(406, "Blocked by Cloudflare"))
+        self.assertFalse(verifier.is_waf_challenge(406, "Not Acceptable"))
+        self.assertFalse(verifier.is_waf_challenge(429, "Rate limit exceeded"))
+        self.assertFalse(verifier.is_waf_challenge(503, "Scheduled maintenance"))
+        self.assertFalse(verifier.is_waf_challenge(404, "Cloudflare 404"))
+
+        en = [
+            _make_valid_row(
+                "WAF 429 Co",
+                "press@waf429.example",
+                fallback_url="https://waf429.example/contact",
+            ),
+            _make_valid_row(
+                "WAF 503 Co",
+                "press@waf503.example",
+                fallback_url="https://waf503.example/contact",
+            ),
+        ]
+        es = [
+            _make_valid_row(
+                "WAF 406 ES",
+                "hola@waf406.example",
+                fallback_url="https://waf406.example/contacto",
+                is_spanish=True,
+            )
+        ]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertTrue(report.ok)
+
+        def fake_urlopen(req, timeout=10):
+            url = req.full_url
+            if url == "https://waf429.example/contact":
+                raise urllib.error.HTTPError(
+                    url, 429, "Too Many Requests", {}, io.BytesIO(b"Cloudflare cf-ray challenge")
+                )
+            if url == "https://waf503.example/contact":
+                raise urllib.error.HTTPError(
+                    url, 503, "Service Unavailable", {}, io.BytesIO(b"Akamai bot challenge")
+                )
+            if url == "https://waf406.example/contacto":
+                raise urllib.error.HTTPError(
+                    url, 406, "Not Acceptable", {}, io.BytesIO(b"<html>Client Challenge</html>")
+                )
+            return FakeResponse("<html>OK</html>", status=200, url=url)
+
+        with (
+            mock.patch.object(
+                verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
+            ),
+            mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            mock.patch("time.sleep"),
+        ):
+            verifier.run_live_checks(en, es, report, max_workers=2)
+
+        self.assertTrue(report.ok, f"WAF 429/503/406 should warn, not fail: {report.errors}")
+        joined_warnings = "\n".join(report.warnings)
+        self.assertIn("HTTP 429: https://waf429.example/contact", joined_warnings)
+        self.assertIn("HTTP 503: https://waf503.example/contact", joined_warnings)
+        self.assertIn("HTTP 406: https://waf406.example/contacto", joined_warnings)
+
+    def test_extract_emails_decodes_obfuscated_forms_and_blocks_email_com(self):
+        self.assertEqual(
+            verifier.extract_emails_from_html("<p>press&#64;realclub.com</p>"),
+            {"press@realclub.com"},
+        )
+        self.assertEqual(
+            verifier.extract_emails_from_html("<p>media&#x40;realclub.com</p>"),
+            {"media@realclub.com"},
+        )
+        self.assertEqual(
+            verifier.extract_emails_from_html("<p>desk\\u0040realclub.com</p>"),
+            {"desk@realclub.com"},
+        )
+        self.assertEqual(
+            verifier.extract_emails_from_html(
+                '<a href="mailto:tips%40realclub.com?subject=Hello">Email us</a>'
+            ),
+            {"tips@realclub.com"},
+        )
+        self.assertEqual(
+            verifier.extract_emails_from_html(
+                "<p>Placeholder your@email.com and foo@sub.email.com; real: editor@realclub.com</p>"
+            ),
+            {"editor@realclub.com"},
+        )
+
+    def test_social_hosts_skip_email_scraping_and_detect_spotify_and_x_soft_404s(self):
+        for url in (
+            "https://x.com/thisisanfield",
+            "https://twitter.com/footy",
+            "https://mobile.twitter.com/footy",
+            "https://www.youtube.com/@Tifo",
+            "https://open.spotify.com/show/123",
+            "https://creators.spotify.com/pod/show/abc",
+            "https://podcasters.spotify.com/pod/show/abc",
+            "https://soundcloud.com/armchair-football-quiz",
+            "https://thefootballwriter.substack.com/about",
+        ):
+            with self.subTest(url=url):
+                self.assertTrue(verifier.is_social_or_platform_url(url))
+
+        for url in (
+            "https://playfootball.games/contact",
+            "https://notx.com/contact",
+            "https://example.com/about",
+        ):
+            with self.subTest(url=url):
+                self.assertFalse(verifier.is_social_or_platform_url(url))
+
+        self.assertIsNotNone(
+            verifier.detect_soft_404(
+                "https://creators.spotify.com/pod/show/missing",
+                "<html><title>Page not found</title><h1>We couldn\u2019t find that page</h1></html>",
+            )
+        )
+        self.assertIsNotNone(
+            verifier.detect_soft_404(
+                "https://x.com/ghostaccount",
+                "<html><span>This account doesn\u2019t exist</span></html>",
+            )
+        )
+        self.assertIsNone(
+            verifier.detect_soft_404(
+                "https://open.spotify.com/show/valid",
+                "<html><title>Valid Football Podcast</title></html>",
+            )
+        )
+
+        en = [
+            _make_valid_row(
+                "Healthy X Co",
+                "team@healthyx.example",
+                fallback_url="https://x.com/healthyx",
+            ),
+            _make_valid_row(
+                "Dead X Co",
+                "team@deadx.example",
+                fallback_url="https://x.com/deadx",
+            ),
+            _make_valid_row(
+                "Broken YouTube Co",
+                "team@brokenyt.example",
+                fallback_url="https://www.youtube.com/@brokenyt",
+            ),
+        ]
+        es = [
+            _make_valid_row(
+                "Healthy Spotify ES",
+                "hola@healthyspotify.example",
+                fallback_url="https://open.spotify.com/show/healthy",
+                is_spanish=True,
+            ),
+            _make_valid_row(
+                "Soft 404 Spotify ES",
+                "hola@deadspotify.example",
+                fallback_url="https://creators.spotify.com/pod/show/missing",
+                is_spanish=True,
+            ),
+        ]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertTrue(report.ok)
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
+            if url == "https://x.com/healthyx":
+                return 200, url, "<html><body>Healthy X profile (no email)</body></html>", None
+            if url == "https://x.com/deadx":
+                return 200, url, "<html><body>This account doesn't exist</body></html>", None
+            if url == "https://www.youtube.com/@brokenyt":
+                return 404, url, "<html>Not Found</html>", "HTTP 404"
+            if url == "https://open.spotify.com/show/healthy":
+                return 200, url, "<html><body>Great podcast show</body></html>", None
+            if url == "https://creators.spotify.com/pod/show/missing":
+                return 200, url, "<html><title>Page not found</title></html>", None
+            return 200, url, "<html>OK</html>", None
+
+        with (
+            mock.patch.object(
+                verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
+            ),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks(en, es, report, max_workers=2)
+
+        self.assertFalse(report.ok)
+        joined_errors = "\n".join(report.errors)
+        joined_warnings = "\n".join(report.warnings)
+        self.assertIn("HTTP 200 soft-404", joined_errors)
+        self.assertIn("https://x.com/deadx", joined_errors)
+        self.assertIn("https://creators.spotify.com/pod/show/missing", joined_errors)
+        self.assertIn(
+            "Fallback URL returned HTTP 404: https://www.youtube.com/@brokenyt", joined_errors
+        )
+        self.assertNotIn("[LIVE FALLBACK EMAIL]", joined_warnings)
+
+    def test_is_football_trivia_directory_excludes_podcasts(self):
+        trivia_dir = {
+            "Target Company": "PlayFootball.Games",
+            "Category": "Football Trivia & Daily Football Game Directory",
+        }
+        en_podcast = {
+            "Target Company": "Away Day Football Trivia",
+            "Category": "Football Trivia & Quiz Podcast",
+        }
+        es_podcast = {
+            "Target Company": "Historias de Fútbol (México)",
+            "Category": "Podcast de Historia y Trivia de Fútbol (México / LatAm)",
+        }
+        company_podcast = {
+            "Target Company": "Daily Football Quiz Podcast",
+            "Category": "Football Trivia",
+        }
+        self.assertTrue(verifier.is_football_trivia_directory(trivia_dir))
+        self.assertFalse(verifier.is_football_trivia_directory(en_podcast))
+        self.assertFalse(verifier.is_football_trivia_directory(es_podcast))
+        self.assertFalse(verifier.is_football_trivia_directory(company_podcast))
 
 
 if __name__ == "__main__":

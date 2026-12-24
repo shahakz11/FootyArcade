@@ -23,6 +23,7 @@ import os
 from collections import defaultdict
 
 from scripts.build_geo_surfaces import accent_hue_from_hex
+from scripts.i18n_es import translate_passport_tier_es
 from scripts.jsonld_graph import (
     SITE_URL,
     build_breadcrumb_node,
@@ -1219,15 +1220,9 @@ def render_club_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
                     </tbody>
                 </table>"""
 
-    diff_es_map = {
-        "Easy": "Fácil",
-        "Medium": "Medio",
-        "Hard": "Difícil",
-        "The Unicorn": "El Unicornio",
-    }
     pf_rows_html = "\n".join(
         f"""                        <tr class="hover:bg-white/5 transition-colors">
-                            <td class="py-3 pr-4 font-mono text-xs fa-accent-amber whitespace-nowrap">{_esc(diff_es_map.get(r["difficulty"], r["difficulty"]) if is_es else r["difficulty"])}</td>
+                            <td class="py-3 pr-4 font-mono text-xs fa-accent-amber whitespace-nowrap">{_esc(translate_passport_tier_es(r["difficulty"]) if is_es else r["difficulty"])}</td>
                             <td class="py-3 px-4 font-bold text-on-background whitespace-nowrap">{_esc(r["nationality"])}</td>
                             <td class="py-3 px-4 font-mono text-xs text-on-surface-variant">{r["pool_size"]}</td>
                             <td class="py-3 pl-4 text-on-surface-variant">{_esc(r["sample_players"])}</td>

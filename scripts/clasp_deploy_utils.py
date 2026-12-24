@@ -60,13 +60,16 @@ def fetch_last_successful_deploy_sha(
     user_agent: str = "PlaymakerDeployDetector/1.0",
     job_name: str = "",
     max_runs: int = MAX_WORKFLOW_RUNS_TO_INSPECT,
+    allow_skipped: bool = True,
 ) -> str | None:
     """Query GitHub Actions API for the most recent successful push deploy commit.
 
     When ``job_name`` is provided, inspect recent completed push runs (bounded by
     ``max_runs``, capped at ``MAX_WORKFLOW_RUNS_TO_INSPECT``) via the Jobs API and
-    return the latest ``head_sha`` where ``job_name`` concluded ``success``, or where
-    the overall run concluded ``success`` and ``job_name`` was ``skipped``.
+    return the latest ``head_sha`` where ``job_name`` concluded ``success``, or
+    (when ``allow_skipped`` is ``True``) where the overall run concluded ``success``
+    and ``job_name`` was ``skipped``. When ``allow_skipped`` is ``False``, only
+    ``job_conclusion == "success"`` advances the deployed watermark.
     """
     if not repo:
         return None
@@ -130,7 +133,7 @@ def fetch_last_successful_deploy_sha(
                 continue
             job_conclusion = job.get("conclusion")
             if job_conclusion == "success" or (
-                run_conclusion == "success" and job_conclusion == "skipped"
+                allow_skipped and run_conclusion == "success" and job_conclusion == "skipped"
             ):
                 return head_sha
 
@@ -148,6 +151,7 @@ def resolve_push_base_sha(
     repo_dir: str = ROOT_DIR,
     user_agent: str = "PlaymakerDeployDetector/1.0",
     job_name: str = "",
+    allow_skipped: bool = True,
 ) -> tuple[str | None, str]:
     """Resolve the best reachable diff base commit for a push event."""
     api_sha = fetch_last_successful_deploy_sha(
@@ -158,6 +162,7 @@ def resolve_push_base_sha(
         current_run_id=current_run_id,
         user_agent=user_agent,
         job_name=job_name,
+        allow_skipped=allow_skipped,
     )
     if api_sha and is_commit_reachable(api_sha, repo_dir=repo_dir):
         return api_sha, "last_successful_deploy"
@@ -213,12 +218,17 @@ def detect_target_changes(
     repo_dir: str = ROOT_DIR,
     user_agent: str = "PlaymakerDeployDetector/1.0",
     job_name: str = "",
+    allow_skipped: bool = True,
+    auto_detect_gas: str = "",
 ) -> tuple[bool, list[str], str]:
     """Determine whether an Apps Script deployment should run for the given CI event."""
     if event_name == "workflow_dispatch":
-        return dispatch_flag.strip().lower() == "true", [], "workflow_dispatch"
+        if str(dispatch_flag).strip().lower() == "true":
+            return True, [], "workflow_dispatch"
+        if str(auto_detect_gas).strip().lower() != "true":
+            return False, [], "workflow_dispatch"
 
-    if event_name in ("push", "schedule"):
+    if event_name in ("push", "schedule", "workflow_dispatch"):
         base_sha, source = resolve_push_base_sha(
             current_sha=current_sha,
             before_sha=before_sha,
@@ -229,6 +239,7 @@ def detect_target_changes(
             repo_dir=repo_dir,
             user_agent=user_agent,
             job_name=job_name,
+            allow_skipped=allow_skipped,
         )
         changed_files = list_changed_paths(
             current_sha=current_sha,
@@ -249,12 +260,15 @@ def run_detect_changes_cli(
     user_agent: str = "PlaymakerDeployDetector/1.0",
     repo_dir: str = ROOT_DIR,
     job_name: str = "",
+    allow_skipped: bool = True,
+    auto_detect_env_var: str = "DISPATCH_AUTO_DETECT_GAS",
 ) -> int:
     """Evaluate Apps Script deploy necessity from CI environment variables."""
     event_name = os.environ.get("EVENT_NAME", "").strip()
     before_sha = os.environ.get("BEFORE_SHA", "").strip()
     current_sha = os.environ.get("CURRENT_SHA", "").strip() or "HEAD"
     dispatch_flag = os.environ.get(dispatch_env_var, "").strip()
+    auto_detect_gas = os.environ.get(auto_detect_env_var, "").strip()
     repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
     token = os.environ.get("GITHUB_TOKEN", "").strip()
     branch = os.environ.get("GITHUB_REF_NAME", "").strip() or "main"
@@ -274,6 +288,8 @@ def run_detect_changes_cli(
         repo_dir=repo_dir,
         user_agent=user_agent,
         job_name=job_name,
+        allow_skipped=allow_skipped,
+        auto_detect_gas=auto_detect_gas,
     )
 
     if changed_files:

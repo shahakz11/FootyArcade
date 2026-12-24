@@ -325,7 +325,13 @@ class TestDeployWorkflowContract(unittest.TestCase):
             git("commit", "-m", "backend change")
             sha_gas = git("rev-parse", "HEAD")
 
-            def run_detect(event_name, before_sha="", current_sha="", dispatch_input=""):
+            def run_detect(
+                event_name,
+                before_sha="",
+                current_sha="",
+                dispatch_input="",
+                auto_detect_input="",
+            ):
                 gh_out = os.path.join(tmpdir, "github_output.txt")
                 if os.path.exists(gh_out):
                     os.remove(gh_out)
@@ -334,6 +340,7 @@ class TestDeployWorkflowContract(unittest.TestCase):
                     "BEFORE_SHA": before_sha,
                     "CURRENT_SHA": current_sha,
                     "DISPATCH_DEPLOY_GAS": dispatch_input,
+                    "DISPATCH_AUTO_DETECT_GAS": auto_detect_input,
                     "GITHUB_REPOSITORY": "",
                     "GITHUB_TOKEN": "",
                     "GITHUB_REF_NAME": "main",
@@ -358,6 +365,18 @@ class TestDeployWorkflowContract(unittest.TestCase):
             )
             self.assertEqual(
                 run_detect("workflow_dispatch", "", sha_gas, "true"), "deploy_gas=true"
+            )
+            self.assertEqual(
+                run_detect("workflow_dispatch", sha_base, sha_frontend, "false", "true"),
+                "deploy_gas=false",
+            )
+            self.assertEqual(
+                run_detect("workflow_dispatch", sha_frontend, sha_gas, "false", "true"),
+                "deploy_gas=true",
+            )
+            self.assertEqual(
+                run_detect("workflow_dispatch", sha_frontend, sha_gas, "false", "false"),
+                "deploy_gas=false",
             )
             self.assertEqual(
                 run_detect("pull_request", sha_frontend, sha_gas, ""), "deploy_gas=false"
@@ -654,6 +673,75 @@ class TestDetectGasChanges(unittest.TestCase):
             self.assertFalse(should_deploy)
             self.assertEqual(changed, [])
             self.assertEqual(source, "last_successful_deploy")
+
+    def test_workflow_dispatch_auto_detect_gas_true_and_false_via_api(self):
+        """workflow_dispatch with auto_detect_gas='true' runs stateful detection; 'false' skips it."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend, sha_frontend = self._init_repo_with_history(tmpdir)
+
+            # auto_detect_gas="true" with pending backend change since sha_initial -> True
+            with mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(
+                    [{"id": 611, "conclusion": "success", "head_sha": sha_initial}],
+                    {611: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"}]},
+                ),
+            ):
+                should_deploy, changed, source = deploy_gas.detect_gas_changes(
+                    event_name="workflow_dispatch",
+                    current_sha=sha_frontend,
+                    before_sha="",
+                    dispatch_deploy_gas="false",
+                    auto_detect_gas="true",
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, ["google-apps-script.js"])
+            self.assertEqual(source, "last_successful_deploy")
+
+            # auto_detect_gas="true" with no backend change since sha_backend -> False
+            with mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(
+                    [{"id": 612, "conclusion": "success", "head_sha": sha_backend}],
+                    {612: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"}]},
+                ),
+            ):
+                should_deploy, changed, source = deploy_gas.detect_gas_changes(
+                    event_name="workflow_dispatch",
+                    current_sha=sha_frontend,
+                    before_sha="",
+                    dispatch_deploy_gas="false",
+                    auto_detect_gas="true",
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertFalse(should_deploy)
+            self.assertEqual(changed, [])
+            self.assertEqual(source, "last_successful_deploy")
+
+            # auto_detect_gas="false" keeps manual workflow_dispatch off without querying API
+            with mock.patch("scripts.deploy_gas.urllib.request.urlopen") as mock_urlopen:
+                should_deploy, changed, source = deploy_gas.detect_gas_changes(
+                    event_name="workflow_dispatch",
+                    current_sha=sha_frontend,
+                    before_sha="",
+                    dispatch_deploy_gas="false",
+                    auto_detect_gas="false",
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertFalse(should_deploy)
+            self.assertEqual(changed, [])
+            self.assertEqual(source, "workflow_dispatch")
+            mock_urlopen.assert_not_called()
 
 
 if __name__ == "__main__":

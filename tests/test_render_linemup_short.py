@@ -484,7 +484,8 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertTrue(out_file.exists())
             self.assertGreater(out_file.stat().st_size, 0)
-            self.assertEqual(captured_props["musicTrack"], "assets/audio/modern_trap_pulse.wav")
+            self.assertEqual(captured_props["music_track"], "assets/audio/modern_trap_pulse.wav")
+            self.assertNotIn("musicTrack", captured_props)
             self.assertNotIn("narrationAudio", captured_props)
             self.assertNotIn("narration_audio", captured_props)
 

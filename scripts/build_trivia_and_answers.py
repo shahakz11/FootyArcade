@@ -2522,12 +2522,92 @@ def render_dated_answers_archive_page(
 
 
 _DATED_ARCHIVE_DIR_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+DATED_ARCHIVE_RETENTION_DAYS = 90
 
 
-def prune_stale_dated_archives(root_dir, valid_dates):
-    """Removes YYYY-MM-DD directories under answers/ and es/respuestas/ outside the active 7-day window."""
+def _parse_iso_date(value):
+    """Parses a YYYY-MM-DD string or date/datetime object into a date, returning None if invalid."""
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if hasattr(value, "year") and hasattr(value, "month") and hasattr(value, "day"):
+        return value
+    if isinstance(value, str) and _DATED_ARCHIVE_DIR_RE.match(value):
+        try:
+            return datetime.strptime(value, "%Y-%m-%d").date()
+        except ValueError:
+            return None
+    return None
+
+
+def register_retired_dated_archive_redirects(root_dir, retired_dates):
+    """Emits explicit per-date 301 redirects in firebase.json for retired dated answer archives."""
+    dates = sorted({d for d in (retired_dates or ()) if _parse_iso_date(d) is not None})
+    if not dates:
+        return []
+    firebase_path = os.path.join(root_dir, "firebase.json")
+    if not os.path.isfile(firebase_path):
+        return []
+    with open(firebase_path, encoding="utf-8") as f:
+        config = json.load(f)
+    hosting = config.setdefault("hosting", {})
+    redirects = hosting.setdefault("redirects", [])
+    existing_sources = {r.get("source") for r in redirects if isinstance(r, dict)}
+
+    new_rules = []
+    for date_str in dates:
+        candidates = (
+            (f"/answers/{date_str}", "/answers/"),
+            (f"/answers/{date_str}/", "/answers/"),
+            (f"/es/respuestas/{date_str}", "/es/respuestas/"),
+            (f"/es/respuestas/{date_str}/", "/es/respuestas/"),
+        )
+        for source, destination in candidates:
+            if source not in existing_sources:
+                rule = {"source": source, "destination": destination, "type": 301}
+                new_rules.append(rule)
+                existing_sources.add(source)
+
+    if not new_rules:
+        return []
+
+    insert_idx = next(
+        (
+            i
+            for i, r in enumerate(redirects)
+            if isinstance(r, dict) and r.get("source") == "/templates/**"
+        ),
+        len(redirects),
+    )
+    for offset, rule in enumerate(new_rules):
+        redirects.insert(insert_idx + offset, rule)
+    with open(firebase_path, "w", encoding="utf-8") as f:
+        json.dump(config, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    return new_rules
+
+
+def prune_stale_dated_archives(
+    root_dir,
+    valid_dates,
+    reference_date=None,
+    retention_days=DATED_ARCHIVE_RETENTION_DAYS,
+    sync_firebase_redirects=True,
+):
+    """Removes YYYY-MM-DD directories under answers/ and es/respuestas/ outside the rolling retention window."""
     keep = set(valid_dates or ())
+    ref_dt = _parse_iso_date(reference_date)
+    if ref_dt is None:
+        parsed_valid = [dt for d in keep if (dt := _parse_iso_date(d)) is not None]
+        if parsed_valid:
+            ref_dt = max(parsed_valid) + timedelta(days=1)
+        else:
+            ref_dt = datetime.now(UTC).date()
+    cutoff_dt = ref_dt - timedelta(days=max(int(retention_days), 1))
+
     removed = []
+    retired_dates = set()
     for base_rel in ("answers", os.path.join("es", "respuestas")):
         base_dir = os.path.join(root_dir, base_rel)
         if not os.path.isdir(base_dir):
@@ -2536,9 +2616,20 @@ def prune_stale_dated_archives(root_dir, valid_dates):
             if not _DATED_ARCHIVE_DIR_RE.match(entry):
                 continue
             full_path = os.path.join(base_dir, entry)
-            if os.path.isdir(full_path) and entry not in keep:
-                shutil.rmtree(full_path)
-                removed.append(os.path.join(base_rel, entry))
+            if not os.path.isdir(full_path):
+                continue
+            if entry in keep:
+                continue
+            entry_dt = _parse_iso_date(entry)
+            if entry_dt is not None and cutoff_dt <= entry_dt < ref_dt:
+                continue
+            shutil.rmtree(full_path)
+            removed.append(os.path.join(base_rel, entry))
+            if entry_dt is not None and entry_dt < cutoff_dt:
+                retired_dates.add(entry)
+
+    if sync_firebase_redirects and retired_dates:
+        register_retired_dated_archive_redirects(root_dir, sorted(retired_dates))
     return removed
 
 
@@ -2636,5 +2727,9 @@ def generate_trivia_and_answer_hubs(
             )
         )
 
-    prune_stale_dated_archives(root_dir, answers_data["archive_dates"])
+    prune_stale_dated_archives(
+        root_dir,
+        answers_data["archive_dates"],
+        reference_date=resolved_date,
+    )
     return written
