@@ -960,10 +960,10 @@ _UNTRANSLATED_ES_POSITION_TD_RE = re.compile(
 
 
 def _verify_entity_hubs(dist_dir: Path) -> list[str]:
-    """Verify all 32 curated club & nation entity hubs exist with metadata, bilingual parity, and clean copy."""
+    """Verify all 36 entity hub & directory index pages exist with canonical, hreflang, sitemap, llms.txt, OG image parity, and clean copy."""
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
-    from scripts.build_entity_hubs import ENTITY_HUB_ROUTES
+    from scripts.build_entity_hubs import ALL_ENTITY_ROUTES, ENTITY_HUB_ROUTES
     from scripts.jsonld_graph import SITE_URL
 
     if not any(
@@ -978,8 +978,10 @@ def _verify_entity_hubs(dist_dir: Path) -> list[str]:
     sitemap_text = sitemap_path.read_text(encoding="utf-8") if sitemap_path.is_file() else ""
     llms_path = dist_dir / "llms.txt"
     llms_text = llms_path.read_text(encoding="utf-8") if llms_path.is_file() else ""
+    og_image_re = re.compile(r'<meta\s+property="og:image"\s+content="([^"]+)"')
+    max_og_bytes = 150 * 1024
 
-    for en_path, es_path in ENTITY_HUB_ROUTES:
+    for en_path, es_path in ALL_ENTITY_ROUTES:
         en_url = f"{SITE_URL}{en_path}"
         es_url = f"{SITE_URL}{es_path}"
         for rel_path, expected_canon in ((en_path, en_url), (es_path, es_url)):
@@ -1013,6 +1015,28 @@ def _verify_entity_hubs(dist_dir: Path) -> list[str]:
                 errors.append(f"Entity hub URL missing from dist/sitemap.xml: {expected_canon}")
             if llms_text and expected_canon not in llms_text:
                 errors.append(f"Entity hub URL missing from dist/llms.txt: {expected_canon}")
+
+            og_match = og_image_re.search(html_text)
+            if not og_match:
+                errors.append(f"Entity hub page missing og:image meta tag: {rel_path}")
+            else:
+                og_url = og_match.group(1)
+                prefix = f"{SITE_URL}/assets/og/"
+                if not og_url.startswith(prefix) or og_url.endswith(
+                    ("/default-en.png", "/default-es.png")
+                ):
+                    errors.append(
+                        f"Entity hub page must use dedicated OG image (not default): {rel_path} -> {og_url}"
+                    )
+                else:
+                    og_rel = og_url.removeprefix(f"{SITE_URL}/")
+                    og_file = dist_dir / og_rel
+                    if not og_file.is_file():
+                        errors.append(f"Entity hub og:image missing in dist/: {og_rel}")
+                    elif og_file.stat().st_size >= max_og_bytes:
+                        errors.append(
+                            f"Entity hub og:image exceeds 150 KB budget ({og_file.stat().st_size} bytes): {og_rel}"
+                        )
             if "[&quot;" in html_text:
                 errors.append(
                     f"Entity hub page contains raw JSON array artifact '[&quot;': {rel_path}"
@@ -1279,7 +1303,7 @@ def verify_staged_dist(
     # 13. Verify all curated League x Mode canonical pages exist with canonical + hreflang parity.
     errors.extend(_verify_curated_league_mode_pages(dist_dir))
 
-    # 14. Verify all 32 club & nation entity hubs exist with canonical, hreflang, and clean copy.
+    # 14. Verify all 36 entity hub & parent directory pages exist with canonical, hreflang, sitemap, llms.txt, OG parity, and clean copy.
     errors.extend(_verify_entity_hubs(dist_dir))
 
     return errors, {
