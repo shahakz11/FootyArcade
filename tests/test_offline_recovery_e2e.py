@@ -694,6 +694,88 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         finally:
             context.close()
 
+    def test_offline_lazy_chunk_failure_toast_and_online_retry(self) -> None:
+        """Clicking a lazy feature modal while offline shows localized load_err toast without poisoning _once(), and retrying online opens the modal."""
+        cases = [
+            (
+                "en",
+                "/games/played_with.html",
+                "Could not load. Check your connection.",
+            ),
+            (
+                "es",
+                "/es/games/played_with.html",
+                "No se pudo cargar. Comprueba tu conexión.",
+            ),
+        ]
+
+        for lang, route, expected_toast in cases:
+            with self.subTest(lang=lang, route=route):
+                context = self._new_context()
+                try:
+                    page, guard = self._open_page(
+                        context,
+                        allowed_http_errors=[(503, "/games/chunks/challenge-")],
+                        allowed_console_errors=[
+                            re.compile(
+                                r"status of 503\b|Failed to fetch dynamically imported module|MIME type"
+                            )
+                        ],
+                    )
+                    self._register_and_activate_sw(page)
+                    page.evaluate(
+                        """() => {
+                            localStorage.setItem('footy_v2_played_with_htp_seen', '1');
+                        }"""
+                    )
+
+                    page.goto(f"{self.base_url}{route}", wait_until="load")
+                    oc_btn = page.locator("#fa-open-challenge-btn")
+                    oc_btn.wait_for(state="visible", timeout=10000)
+
+                    # Confirm challenge-*.js lazy chunk is not precached before going offline
+                    has_cached_challenge = page.evaluate(
+                        """async (cacheName) => {
+                            const cache = await caches.open(cacheName);
+                            const keys = await cache.keys();
+                            return keys.some((req) => /\\/games\\/chunks\\/challenge-[^/]+\\.js/.test(req.url));
+                        }""",
+                        self.cache_name,
+                    )
+                    self.assertFalse(
+                        has_cached_challenge,
+                        "challenge-*.js must not be precached prior to clicking #fa-open-challenge-btn",
+                    )
+
+                    # Go offline and click Open Challenge -> uncached lazy chunk fails -> localized error toast
+                    context.set_offline(True)
+                    page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+                    oc_btn.click()
+
+                    toast_el = page.locator("#fa-toast-container .fa-toast-error").last
+                    toast_el.wait_for(state="visible", timeout=5000)
+                    self.assertEqual(toast_el.inner_text().strip(), expected_toast)
+                    self.assertEqual(
+                        page.locator("#fa-open-challenge-modal:not(.hidden)").count(),
+                        0,
+                        "Open Challenge modal must remain closed when lazy chunk fails offline",
+                    )
+
+                    # Restore connectivity and retry the same control -> _once() retries and opens modal
+                    context.set_offline(False)
+                    page.wait_for_function("() => navigator.onLine === true", timeout=5000)
+                    oc_btn.click()
+
+                    oc_modal = page.locator("#fa-open-challenge-modal")
+                    oc_modal.wait_for(state="visible", timeout=10000)
+                    self.assertTrue(
+                        oc_modal.evaluate("el => !el.classList.contains('hidden')"),
+                        "Open Challenge modal must open after retrying online",
+                    )
+                    guard.assert_no_errors(f"offline lazy chunk retry ({lang})")
+                finally:
+                    context.close()
+
 
 if __name__ == "__main__":
     unittest.main()

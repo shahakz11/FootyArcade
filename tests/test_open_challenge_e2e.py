@@ -1230,6 +1230,158 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 )
                 self.assert_no_page_errors(guard, context=f"oc_dashboard_png_{lang}")
 
+    def test_endgame_pending_sync_queue_and_automatic_recovery_en_and_es(self) -> None:
+        """Verify end-game transient failure queues pending_sync + unsynced toast and auto-retries on recovery."""
+        cases = [
+            (
+                "en",
+                "/games/played_with.html",
+                "oc_penden01",
+                "HostAlex",
+                "Riley",
+                "Score saved on this device, but couldn't sync to the live leaderboard right now.",
+            ),
+            (
+                "es",
+                "/es/games/played_with.html",
+                "oc_pendes01",
+                "HostCarlos",
+                "Valeria",
+                "Puntuación guardada en este dispositivo, pero no se pudo sincronizar con la clasificación en vivo.",
+            ),
+        ]
+
+        for (
+            lang,
+            route_path,
+            challenge_id,
+            host_name,
+            joiner_name,
+            expected_unsynced_toast,
+        ) in cases:
+            with self.subTest(lang=lang, route=route_path):
+                backend = _MockOpenChallengeBackend()
+                backend.seed_room(
+                    {
+                        "id": challenge_id,
+                        "createdAt": "2026-12-23T09:00:00Z",
+                        "gameId": "played_with",
+                        "puzzleNum": 0,
+                        "leagueSlug": "",
+                        "creatorName": host_name,
+                        "creatorParticipantId": "p_host_1",
+                        "lang": lang,
+                        "entries": [
+                            {
+                                "participantId": "p_host_1",
+                                "playerName": host_name,
+                                "score": 4,
+                                "maxScore": 5,
+                                "lives": 3,
+                                "outcome": "win",
+                                "solveTimeSec": 65,
+                                "submittedAt": "2026-12-23T09:05:00Z",
+                            }
+                        ],
+                    }
+                )
+                fail_submit = {"fail": False}
+
+                def _flaky_submit_route(route: Route) -> None:
+                    if fail_submit["fail"] and route.request.method.upper() == "POST":
+                        backend._fulfill_json(
+                            route,
+                            {"status": "error", "message": "Service temporarily unavailable"},
+                        )
+                        return
+                    backend.handle_route(route)
+
+                page, guard = self._open_oc_page(
+                    extra_init_script=f"window.__FA_OPEN_CHALLENGE_API_URL = {json.dumps(MOCK_GAS_API_URL)};"
+                )
+                page.route(MOCK_GAS_ROUTE_PATTERN, _flaky_submit_route)
+                page.goto(
+                    f"{self.url_for(route_path)}?oc={challenge_id}",
+                    wait_until="domcontentloaded",
+                )
+
+                # Join active Open Challenge
+                page.locator("#fa-oc-join-form").wait_for(state="visible", timeout=5000)
+                page.locator("#fa-oc-join-name-input").fill(joiner_name)
+                page.locator("#fa-oc-join-submit-btn").click()
+                page.locator("#fa-open-challenge-modal").wait_for(state="hidden", timeout=5000)
+                page.locator("#fa-challenge-banner.fa-challenge-banner--open").wait_for(
+                    state="visible", timeout=5000
+                )
+
+                # Simulate Apps Script outage during end-game score submission
+                fail_submit["fail"] = True
+                self._show_endgame_modal(
+                    page,
+                    score=5,
+                    max_score=5,
+                    lives=4,
+                    won=True,
+                    outcome="win",
+                    solve_time_sec=35,
+                )
+
+                # Assert pending_sync card, unsynced toast, and persisted localStorage queue
+                pending_card = page.locator("#fa-modal-open-challenge.is-pending-sync")
+                pending_card.wait_for(state="visible", timeout=5000)
+                page.locator("#fa-open-challenge-retry-btn").wait_for(state="visible", timeout=5000)
+
+                toast_el = page.locator("#fa-toast-container .fa-toast-error").last
+                toast_el.wait_for(state="visible", timeout=5000)
+                self.assertIn(expected_unsynced_toast, toast_el.inner_text())
+
+                joined_pending = page.evaluate(
+                    "(cid) => JSON.parse(localStorage.getItem(`fa_oc_joined_${cid}`) || 'null')",
+                    challenge_id,
+                )
+                self.assertIsNotNone(joined_pending)
+                self.assertEqual(joined_pending["syncStatus"], "pending_sync")
+                self.assertFalse(joined_pending["submitted"])
+                self.assertIsNotNone(joined_pending.get("pendingEntry"))
+                self.assertEqual(joined_pending["pendingEntry"]["score"], 5)
+                self.assertEqual(joined_pending["pendingEntry"]["playerName"], joiner_name)
+                self.assertEqual(len(backend.rooms[challenge_id]["entries"]), 1)
+
+                # Restore mock backend and reload -> initOpenChallenge() automatically retries and syncs
+                fail_submit["fail"] = False
+                page.reload(wait_until="domcontentloaded")
+
+                table = page.locator(".fa-oc-table")
+                table.wait_for(state="visible", timeout=5000)
+                page.wait_for_function(
+                    "() => document.querySelectorAll('.fa-oc-table tbody tr').length === 2",
+                    timeout=5000,
+                )
+
+                rows = page.locator(".fa-oc-table tbody tr")
+                self.assertIn(joiner_name, rows.nth(0).inner_text())
+                self.assertIn("🥇", rows.nth(0).locator(".fa-oc-cell-rank").inner_text())
+                self.assertIn(host_name, rows.nth(1).inner_text())
+
+                joined_synced = page.evaluate(
+                    "(cid) => JSON.parse(localStorage.getItem(`fa_oc_joined_${cid}`) || 'null')",
+                    challenge_id,
+                )
+                self.assertTrue(joined_synced["submitted"])
+                self.assertEqual(joined_synced["syncStatus"], "synced")
+                self.assertIsNone(joined_synced["pendingEntry"])
+
+                submit_posts = [
+                    r
+                    for r in backend.requests
+                    if r["method"] == "POST"
+                    and r["payload"].get("type") == "submit_open_challenge_entry"
+                ]
+                self.assertEqual(len(submit_posts), 1)
+                self.assertEqual(submit_posts[0]["payload"]["playerName"], joiner_name)
+                self.assertEqual(submit_posts[0]["payload"]["score"], 5)
+                self.assert_no_page_errors(guard, context=f"pending_sync_recovery_{lang}")
+
 
 if __name__ == "__main__":
     unittest.main()
