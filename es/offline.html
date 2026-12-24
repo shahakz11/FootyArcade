@@ -407,52 +407,50 @@ Prefer English? <a href="/offline.html">View in English</a>
 </footer>
 
 <script>
-(function () {
-var QUEUE_KEY = 'playmaker_offline_telemetry_queue';
-var MAX_ITEMS = 20;
-var TTL_MS = 7 * 24 * 60 * 60 * 1000;
-var RECOVERY_QS = '?utm_source=offline_fallback&utm_medium=cached_game';
-var cachedCount = 0;
-var shownQueued = false;
-function isConsentGranted() {
+(() => {
+const QUEUE_KEY = 'playmaker_offline_telemetry_queue';
+const MAX_ITEMS = 20;
+const TTL_MS = 6048e5;
+const RECOVERY_QS = '?utm_source=offline_fallback&utm_medium=cached_game';
+let cachedCount = 0;
+let shownQueued = false;
+const isConsentGranted = () => {
 try {
-var c = localStorage.getItem('playmaker_cookie_consent');
+const c = localStorage.getItem('playmaker_cookie_consent');
 return c === 'granted' || (c !== 'denied' && localStorage.getItem('footy_consent') === 'accepted');
-} catch (e) { return false; }
-}
-function getSanitizedUrl() {
-var loc = window.location || {};
-var raw = loc.href || (loc.origin || '') + ('es' === 'es' ? '/es' : '') + '/offline.html';
+} catch { return false; }
+};
+const getSanitizedUrl = () => {
+const loc = window.location || {};
+const raw = loc.href || `${loc.origin || ''}${'es' === 'es' ? '/es' : ''}/offline.html`;
 try {
-var u = new URL(raw, loc.origin || undefined);
+const u = new URL(raw, loc.origin || undefined);
 u.searchParams.delete('c');
 if (/(?:^|[#&])c=/.test(u.hash)) u.hash = '';
 return u.toString();
-} catch (e) { return raw; }
-}
-function getDisplayMode() {
+} catch { return raw; }
+};
+const getDisplayMode = () => {
 try {
-if ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
-(window.navigator && window.navigator.standalone === true) ||
-(document.referrer && document.referrer.indexOf('android-app://') !== -1)) {
-return 'standalone';
-}
-} catch (e) {}
+if (window.matchMedia?.('(display-mode: standalone)').matches ||
+window.navigator?.standalone === true ||
+document.referrer?.includes('android-app://')) return 'standalone';
+} catch {}
 return 'browser';
-}
-function queueEvent(eventName, params) {
+};
+const queueEvent = (eventName, params) => {
 if (!isConsentGranted()) return;
 try {
-var now = Date.now();
-var raw = localStorage.getItem(QUEUE_KEY);
-var q = raw ? JSON.parse(raw) : [];
+const now = Date.now();
+const raw = localStorage.getItem(QUEUE_KEY);
+let q = raw ? JSON.parse(raw) : [];
 if (!Array.isArray(q)) q = [];
-q = q.filter(function (it) {
-var ts = it && typeof it.timestamp === 'string' ? Date.parse(it.timestamp) : NaN;
+q = q.filter((it) => {
+const ts = it && typeof it.timestamp === 'string' ? Date.parse(it.timestamp) : NaN;
 return !isNaN(ts) && now - ts <= TTL_MS;
 });
 q.push({
-eventName: eventName,
+eventName,
 params: params || {},
 timestamp: new Date(now).toISOString(),
 gameId: 'offline',
@@ -464,40 +462,28 @@ display_mode: getDisplayMode()
 });
 if (q.length > MAX_ITEMS) q = q.slice(q.length - MAX_ITEMS);
 localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
-} catch (e) {}
-}
-function recordShown(count) {
+} catch {}
+};
+const recordShown = (count) => {
 if (shownQueued) return;
 shownQueued = true;
 cachedCount = count;
 queueEvent('offline_fallback_shown', { cached_game_count: count });
-}
-var btn = document.getElementById('retry-btn');
-if (btn) {
-btn.addEventListener('click', function () {
+};
+document.getElementById('retry-btn')?.addEventListener('click', () => {
 queueEvent('offline_retry_click', { cached_game_count: cachedCount });
 window.location.reload();
 });
-}
-var lobbyBtn = document.getElementById('lobby-btn');
-if (lobbyBtn) {
-lobbyBtn.addEventListener('click', function () {
+const lobbyBtn = document.getElementById('lobby-btn');
+lobbyBtn?.addEventListener('click', () => {
 queueEvent('offline_cached_game_click', { to_game: 'lobby', cached_game_count: cachedCount });
 });
-}
-window.addEventListener('online', function () {
-window.location.reload();
-});
-if (!window.caches) {
-recordShown(0);
-return;
-}
-caches.keys().then(function (names) {
-var pm = names.filter(function (n) { return n.indexOf('playmaker-v') === 0; });
-pm.sort(function (a, b) { return (parseInt(b.slice(11), 10) || 0) - (parseInt(a.slice(11), 10) || 0); });
-if (!pm.length) return null;
-return caches.open(pm[0]);
-}).then(function (cache) {
+window.addEventListener('online', () => window.location.reload());
+if (!window.caches) { recordShown(0); return; }
+caches.keys().then((names) => {
+const pm = names.filter((n) => n.startsWith('playmaker-v')).sort((a, b) => (parseInt(b.slice(11), 10) || 0) - (parseInt(a.slice(11), 10) || 0));
+return pm.length ? caches.open(pm[0]) : null;
+}).then((cache) => {
 if (!cache) {
 if (lobbyBtn) lobbyBtn.hidden = true;
 recordShown(0);
@@ -505,35 +491,31 @@ return;
 }
 return Promise.all([
 cache.keys(),
-cache.match('/games.json').then(function (r) { return r ? r.json() : null; }).catch(function () { return null; })
-]).then(function (res) {
-var reqs = res[0] || [], catalog = res[1] || [];
-var titles = {}, hasLobby = false, games = {};
-for (var i = 0; i < catalog.length; i++) {
-if (catalog[i] && catalog[i].id) titles[catalog[i].id] = catalog[i].name_es || catalog[i].name || '';
+cache.match('/games.json').then((r) => (r ? r.json() : null)).catch(() => null)
+]).then(([reqs = [], catalog = []]) => {
+const titles = {}, games = {};
+let hasLobby = false;
+for (let i = 0; i < catalog.length; i++) {
+if (catalog[i]?.id) titles[catalog[i].id] = catalog[i].name_es || catalog[i].name || '';
 }
-for (var j = 0; j < reqs.length; j++) {
-var p = new URL(reqs[j].url, location.origin).pathname;
+for (let j = 0; j < reqs.length; j++) {
+const p = new URL(reqs[j].url, location.origin).pathname;
 if (p === '/es/' || p === '/es' || p === '/es/index.html') hasLobby = true;
-var m = p.match(/^\/es\/games\/(?![a-z0-9_-]*_d\d+(?:_p\d+)?\.html$)([a-z0-9_-]+?)(?:_p\d+)?\.html$/);
-if (m && !/_d\d+$/.test(m[1]) && !games[m[1]]) games[m[1]] = '/es/games/' + m[1] + '.html';
+const m = p.match(/^\/es\/games\/(?![a-z0-9_-]*_d\d+(?:_p\d+)?\.html$)([a-z0-9_-]+?)(?:_p\d+)?\.html$/);
+if (m && !/_d\d+$/.test(m[1]) && !games[m[1]]) games[m[1]] = `/es/games/${m[1]}.html`;
 }
 if (lobbyBtn && !hasLobby) lobbyBtn.hidden = true;
-var ids = Object.keys(games), wrap = document.getElementById('cached-games'), list = document.getElementById('cached-list');
+const ids = Object.keys(games), wrap = document.getElementById('cached-games'), list = document.getElementById('cached-list');
 recordShown(ids.length);
 if (!ids.length || !wrap || !list) return;
-for (var k = 0; k < ids.length; k++) {
-var id = ids[k], a = document.createElement('a');
+for (const id of ids) {
+const a = document.createElement('a');
 a.className = 'cached-link';
 a.href = games[id] + RECOVERY_QS;
-(function (gameId) {
-a.addEventListener('click', function () {
-queueEvent('offline_cached_game_click', { to_game: gameId, cached_game_count: ids.length });
-});
-})(id);
-var label = document.createElement('span');
-label.textContent = titles[id] || id.replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
-var arrow = document.createElement('span');
+a.addEventListener('click', () => queueEvent('offline_cached_game_click', { to_game: id, cached_game_count: ids.length }));
+const label = document.createElement('span');
+label.textContent = titles[id] || id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+const arrow = document.createElement('span');
 arrow.className = 'cached-arrow';
 arrow.setAttribute('aria-hidden', 'true');
 arrow.textContent = '→';
@@ -543,7 +525,7 @@ list.appendChild(a);
 }
 wrap.hidden = false;
 });
-}).catch(function () { recordShown(0); });
+}).catch(() => recordShown(0));
 })();
 </script>
 </body>
