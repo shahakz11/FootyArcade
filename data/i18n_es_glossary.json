@@ -113,6 +113,7 @@
     "Azerbaijan": "Azerbaiyán",
     "Belarus": "Bielorrusia",
     "Benin": "Benín",
+    "Bosnia & Herzegovina": "Bosnia y Herzegovina",
     "Cape Verde": "Cabo Verde",
     "Central African Republic": "República Centroafricana",
     "China": "China",
@@ -145,9 +146,11 @@
     "Suriname": "Surinam",
     "Syria": "Siria",
     "The Gambia": "Gambia",
+    "Togo": "Togo",
     "United Arab Emirates": "Emiratos Árabes Unidos",
     "United Kingdom": "Reino Unido",
-    "Uzbekistan": "Uzbekistán"
+    "Uzbekistan": "Uzbekistán",
+    "Zimbabwe": "Zimbabue"
   },
   "demonyms_by_country": {
     "Germany": "alemán",

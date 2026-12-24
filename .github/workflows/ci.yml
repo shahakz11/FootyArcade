@@ -99,6 +99,7 @@ jobs:
             tests/test_trivia_and_answer_hubs.py \
             tests/test_unicode_normalization_and_reconciliation.py \
             tests/test_var_retry_feedback_404.py \
+            tests/test_verify_daily_puzzles_perf.py \
             tests/test_verify_outreach_leads.py \
             tests/test_video_hud_copy_i18n.py
 
