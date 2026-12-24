@@ -50,6 +50,7 @@ AUTO_REPLY_WORKFLOW_PATH = WORKFLOWS_DIR / "auto_reply_comments.yml"
 WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH = WORKFLOWS_DIR / "weekly_fixtures_sync.yml"
 SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH = WORKFLOWS_DIR / "sync_approved_overrides.yml"
 DAILY_PUZZLE_AI_AUDIT_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_puzzle_ai_audit.yml"
+SYNC_BRANCH_PROTECTION_WORKFLOW_PATH = WORKFLOWS_DIR / "sync_branch_protection.yml"
 FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH = WORKFLOWS_DIR / "fetch_footballer_broll.yml"
 SYNC_AUTOMATION_PR_ACTION_PATH = ACTIONS_DIR / "sync-automation-pr" / "action.yml"
 PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
@@ -1881,10 +1882,10 @@ jobs:
             r"(?m)^\s*shellcheck\s+",
             "repo-hygiene job must run pinned shellcheck via pre-commit instead of system shellcheck",
         )
-        self.assertIn(
+        self.assertNotIn(
             "python3 scripts/lint_composite_actions.py",
             hygiene_block,
-            "lint.yml repo-hygiene job must run python3 scripts/lint_composite_actions.py",
+            "lint.yml repo-hygiene job must run lint-composite-actions via pre-commit instead of unpinned python3 scripts/lint_composite_actions.py",
         )
         self.assertIn("sha256sum -c -", hygiene_block)
         self.assertIn("uses: actions/cache@", hygiene_block)
@@ -1926,6 +1927,7 @@ jobs:
             "trailing-whitespace",
             "end-of-file-fixer",
             "shellcheck",
+            "lint-composite-actions",
         ):
             self.assertIn(
                 hook_id,
@@ -1997,16 +1999,32 @@ jobs:
             r"entry:\s*bash -n[\s\S]*?files:\s*\\.\(sh\|command\)\$",
             "pre-commit config must include a bash -n hook targeting .sh and .command files",
         )
+        shellcheck_py_rev_match = re.search(
+            r"repo:\s*https://github\.com/shellcheck-py/shellcheck-py\n\s+rev:\s*v(\d+\.\d+\.\d+\.\d+)",
+            pre_commit_text,
+        )
+        self.assertIsNotNone(
+            shellcheck_py_rev_match,
+            ".pre-commit-config.yaml must pin shellcheck-py/shellcheck-py rev: vX.Y.Z.W",
+        )
+        assert shellcheck_py_rev_match is not None
+        shellcheck_py_ver = shellcheck_py_rev_match.group(1)
         self.assertRegex(
             pre_commit_text,
             r"- id: lint-composite-actions\n"
             r"\s+name: [^\n]+\n"
-            r"\s+entry: python3 scripts/lint_composite_actions\.py\n"
-            r"\s+language: system\n"
+            r"\s+entry: python scripts/lint_composite_actions\.py\n"
+            r"\s+language: python\n"
+            rf"\s+additional_dependencies: \[shellcheck-py=={re.escape(shellcheck_py_ver)}\]\n"
             r"\s+files: \^\\\.github/actions/\.\+/action\\\.ya\?ml\$",
-            "pre-commit config must include lint-composite-actions hook targeting .github/actions/*/action.y{ml,aml}",
+            "pre-commit config must run lint-composite-actions in a Python env with pinned shellcheck-py matching shellcheck-py/shellcheck-py rev",
         )
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        self.assertIn(
+            "pre-commit run lint-composite-actions --all-files",
+            agents_text,
+            "AGENTS.md must document pre-commit run lint-composite-actions --all-files in Verification Commands",
+        )
         self.assertIn(
             "python3 scripts/lint_composite_actions.py",
             agents_text,
@@ -4229,6 +4247,69 @@ updates:
                 expected,
                 agents_text,
                 f"AGENTS.md must document {expected!r} for branch protection ruleset parity",
+            )
+
+    def test_sync_branch_protection_workflow_hardens_triggers_tokens_and_docs(self):
+        self.assertTrue(
+            SYNC_BRANCH_PROTECTION_WORKFLOW_PATH.is_file(),
+            ".github/workflows/sync_branch_protection.yml must exist",
+        )
+        workflow_text = SYNC_BRANCH_PROTECTION_WORKFLOW_PATH.read_text(encoding="utf-8")
+
+        # Minimal top-level permissions and non-cancelling concurrency
+        self.assertRegex(
+            workflow_text,
+            r"(?ms)^permissions:\s*\n  contents: read\s*$",
+        )
+        self.assertRegex(
+            workflow_text,
+            r"(?ms)^concurrency:\s*\n  group: sync-branch-protection\s*\n  cancel-in-progress: false\s*$",
+        )
+
+        # Path-filtered push trigger on main covering ruleset, script, workflow, and aggregators
+        for expected_path in (
+            ".github/rulesets/main-branch-protection.json",
+            "scripts/sync_branch_protection.py",
+            ".github/workflows/sync_branch_protection.yml",
+            ".github/workflows/ci.yml",
+            ".github/workflows/lint.yml",
+            ".github/workflows/deploy.yml",
+        ):
+            self.assertIn(
+                f"- '{expected_path}'",
+                workflow_text,
+                f"sync_branch_protection.yml push.paths must include {expected_path!r}",
+            )
+
+        # Daily schedule and manual workflow_dispatch with diff/apply choices defaulting to diff
+        self.assertRegex(workflow_text, r"(?m)^\s*-\s*cron:\s*'[^']+'\s*$")
+        self.assertIn("workflow_dispatch:", workflow_text)
+        self.assertIn("default: 'diff'", workflow_text)
+        self.assertRegex(workflow_text, r"(?m)^\s*- diff\s*$")
+        self.assertRegex(workflow_text, r"(?m)^\s*- apply\s*$")
+
+        # Read-only default for push/schedule and opt-in apply gated on ADMIN_RULESET_TOKEN
+        self.assertIn("ADMIN_RULESET_TOKEN: ${{ secrets.ADMIN_RULESET_TOKEN }}", workflow_text)
+        self.assertIn("DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", workflow_text)
+        self.assertIn("python3 scripts/sync_branch_protection.py --validate", workflow_text)
+        self.assertIn("python3 scripts/sync_branch_protection.py --apply", workflow_text)
+        self.assertIn("python3 scripts/sync_branch_protection.py --diff", workflow_text)
+        self.assertNotIn("pull_request:", workflow_text)
+
+        # AGENTS.md must document ADMIN_RULESET_TOKEN, workflow dispatch, and classic cleanup
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        for expected in (
+            ".github/workflows/sync_branch_protection.yml",
+            "ADMIN_RULESET_TOKEN",
+            "Administration: Read and write",
+            "action: diff",
+            "action: apply",
+            "branches/main/protection",
+        ):
+            self.assertIn(
+                expected,
+                agents_text,
+                f"AGENTS.md must document {expected!r} for automated branch protection sync",
             )
 
     def test_workflow_aggregator_parity_rejects_omitted_new_jobs(self):

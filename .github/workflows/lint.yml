@@ -151,13 +151,10 @@ jobs:
             bash -n "$script"
           done
 
-      - name: Lint composite actions
-        run: python3 scripts/lint_composite_actions.py
-
       - name: Install pinned pre-commit
         run: python -m pip install --disable-pip-version-check pre-commit==4.7.0
 
-      - name: Run structural and ShellCheck pre-commit hooks
+      - name: Run structural, ShellCheck, and composite action pre-commit hooks
         run: |
           set -euo pipefail
           for hook in \
@@ -167,6 +164,7 @@ jobs:
             check-merge-conflict \
             trailing-whitespace \
             end-of-file-fixer \
+            lint-composite-actions \
             shellcheck; do
             pre-commit run "$hook" --all-files
           done
