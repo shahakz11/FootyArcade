@@ -211,6 +211,47 @@ class TestOutreachAttributionReporting(unittest.TestCase):
         self.assertEqual(attr["totals"]["press_kit_downloads"], 3)
         self.assertEqual(attr["top_partners"][0]["utm_source"], "the_athletic")
 
+    def test_summarize_social_items_computes_engagement_and_timing_buckets(self):
+        items = [
+            {
+                "title": "Evening Short",
+                "views": 4000,
+                "likes": 250,
+                "comments": 18,
+                "publishedAt": "2026-12-20T19:30:00Z",  # Sunday, 18-23_utc
+            },
+            {
+                "title": "Morning Short",
+                "views": 1000,
+                "likes": 50,
+                "comments": 4,
+                "publishedAt": "2026-12-21T09:00:00Z",  # Monday, 06-11_utc
+            },
+        ]
+        summary = send_stitch_loop_streams._summarize_social_items(items, "youtube")
+        self.assertEqual(summary["total_views"], 5000)
+        self.assertEqual(summary["avg_views"], 2500.0)
+        self.assertEqual(summary["total_likes"], 300)
+        self.assertEqual(summary["by_weekday"]["Sun"]["posts"], 1)
+        self.assertEqual(summary["by_weekday"]["Sun"]["avg_views"], 4000.0)
+        self.assertEqual(summary["by_weekday"]["Tue"]["posts"], 0)
+        self.assertEqual(summary["by_utc_hour_bucket"]["18-23_utc"]["avg_views"], 4000.0)
+        self.assertEqual(summary["by_utc_hour_bucket"]["06-11_utc"]["avg_views"], 1000.0)
+        self.assertEqual(summary["top_performers"][0]["label"], "Evening Short")
+
+    def test_extract_low_ctr_pages_filters_and_sorts_by_impressions(self):
+        pages = [
+            {"page": "https://playmaker.best/a", "impressions": 500, "ctr": 0.012},
+            {"page": "https://playmaker.best/b", "impressions": 1200, "ctr": 0.021},
+            {"page": "https://playmaker.best/c", "impressions": 900, "ctr": 0.085},
+            {"page": "https://playmaker.best/d", "impressions": 40, "ctr": 0.005},
+        ]
+        candidates = send_stitch_loop_streams._extract_low_ctr_pages(pages)
+        self.assertEqual(
+            [c["page"] for c in candidates],
+            ["https://playmaker.best/b", "https://playmaker.best/a"],
+        )
+
 
 class TestDailyOutreachAttributionRollupWorkflowContract(unittest.TestCase):
     ROLLUP_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "daily_outreach_attribution_rollup.yml"

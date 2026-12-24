@@ -1068,12 +1068,14 @@ class TestMonotonicPuzzleNumbersCycleBoundary(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmpdir:
             archive_dir = Path(tmpdir) / "puzzles" / "top_transfers"
-            archive_dir.mkdir(parents=True, exist_ok=True)
-            for existing_num in range(1, 361):
-                (archive_dir / f"p{existing_num}.json").write_text(
-                    json.dumps({"puzzleNum": existing_num, "puzzleId": existing_num, "data": {}}),
-                    encoding="utf-8",
-                )
+            day360_stats = fetch_daily.export_published_puzzle_archive(
+                tt_cfg,
+                today_puzzle_num=360,
+                output_dir=tmpdir,
+                force=False,
+                schedule_ledger={},
+            )
+            self.assertEqual(day360_stats["written"], 360)
 
             stats = fetch_daily.export_published_puzzle_archive(
                 tt_cfg,

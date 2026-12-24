@@ -1370,11 +1370,9 @@ FootyUI.bootGamePermalink(
         lives: livesLeft,
         ...(resolvedReason ? { outcomeReason: resolvedReason } : {}),
       });
-      try {
-        const leagueScope = FootyEngineKit.getLeagueScope(GAME_ID);
-        const stepKey = `passport_fc${leagueScope}_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
-        localStorage.setItem(stepKey, JSON.stringify(stepRecords));
-      } catch (_) {}
+      const leagueScope = FootyEngineKit.getLeagueScope(GAME_ID);
+      const stepKey = `passport_fc${leagueScope}_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
+      FootyEngineKit.writeJsonStorage(stepKey, stepRecords, GAME_ID);
 
       // Populate End-Game Summary Breakdown
       populateSummaryBreakdown();

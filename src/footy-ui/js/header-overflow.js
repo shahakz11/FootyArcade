@@ -162,3 +162,5 @@ export function mountHeaderOverflowMenu() {
   btn.setAttribute('aria-controls', 'fa-header-overflow-menu');
   controls.appendChild(btn);
 }
+
+export const _mo = mountHeaderOverflowMenu;
