@@ -246,6 +246,7 @@ _FOOTY_CLUB_SUFFIX_RE = re.compile(
     r"\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|united|city|hotspur|wanderers|albion|b|ii)$"
 )
 _FOOTY_TRAILING_ALL_RE = re.compile(r"(?:\s*\(\s*all\s*\)|\s+all)$", re.IGNORECASE)
+_CONSECUTIVE_WHITESPACE_RE = re.compile(r"\s{2,}")
 
 
 def footy_normalize_club_str(s):
@@ -312,20 +313,6 @@ def _build_master_club_set(clubs_path):
     return frozenset(club_set)
 
 
-def _build_master_player_set(players_path):
-    all_players = load_raw_all_players(players_path)
-    player_set = set()
-    for p in all_players:
-        if isinstance(p, dict) and p.get("Name"):
-            player_set.add(normalize_str(p["Name"]))
-            for alias in p.get("Aliases") or p.get("aliases") or []:
-                if alias:
-                    player_set.add(normalize_str(alias))
-        elif isinstance(p, str):
-            player_set.add(normalize_str(p))
-    return frozenset(player_set)
-
-
 def load_master_entities():
     all_clubs = []
     all_players = []
@@ -342,11 +329,7 @@ def load_master_entities():
 
     if os.path.exists("all_players.json"):
         all_players = list(load_raw_all_players("all_players.json"))
-        player_set = set(
-            load_cached_derived_stat_view(
-                "verify_master_player_set", "all_players.json", _build_master_player_set
-            )
-        )
+        player_set = load_cached_verifier_player_indexes("all_players.json")["player_set"]
 
     return all_clubs, all_players, club_set, player_set
 
@@ -1618,6 +1601,12 @@ class PuzzleVerifier:
         self._player_nationalities_by_norm = player_indexes["_player_nationalities_by_norm"]
         self.player_exact_names = player_indexes["player_exact_names"]
         self.player_exact_nationalities = player_indexes["player_exact_nationalities"]
+        self.player_set = player_indexes["player_set"]
+        self._pid_to_nationality = player_indexes["pid_to_nationality"]
+        self._homonyms_by_norm_nat = player_indexes["homonyms_by_norm_nat"]
+        self.raw_nationalities = player_indexes["raw_nationalities"]
+        self._player_indexes_list_ref = self.all_players
+        self._player_indexes_all_players_len = len(self.all_players)
 
         self._played_with_pair_clubs = None
         self._played_with_pair_counts = None
@@ -1637,6 +1626,8 @@ class PuzzleVerifier:
         if self.fix_mode and not self.dry_run:
             self.all_clubs = list(self.all_clubs)
             self.all_players = list(self.all_players)
+            self._player_indexes_list_ref = self.all_players
+            self._player_indexes_all_players_len = len(self.all_players)
             self.club_set = set(self.club_set)
             self.player_set = set(self.player_set)
             self._selectable_club_norms = set(club_indexes["_selectable_club_norms"])
@@ -2014,11 +2005,15 @@ class PuzzleVerifier:
         """
         issues_before = len(self.issues)
 
-        # 1. Audit all_players.json
+        # 1. Audit all_players.json in a single pass
         seen_player_ids = {}
-        numeric_players_by_key = {}
-        records_by_key = {}
         nat_lower_cache = {}
+        players_by_norm_name = {}
+        clubs_by_pid = self._get_entity_senior_clubs_map() if self.all_players else {}
+        numeric_with_clubs = []
+        custom_entries = []
+        collect_ap_name_by_id = len(self.all_players) >= 1000
+        ap_name_by_id = {}
 
         for idx, p in enumerate(self.all_players):
             if not isinstance(p, dict):
@@ -2039,19 +2034,40 @@ class PuzzleVerifier:
             aliases = p.get("Aliases") or p.get("aliases") or []
 
             # Invisible Unicode checks
-            for field_label, val in (("Name", name), ("Nationality", nat), ("Position", pos)):
-                if isinstance(val, str) and INVISIBLE_UNICODE_RE.search(val):
-                    self.log_issue(
-                        "master_entities",
-                        0,
-                        "ERROR",
-                        f"all_players.json[{idx}] ({pid}): invisible Unicode character in {field_label} {val!r}",
-                        "player",
-                        name,
-                    )
+            if isinstance(name, str) and not name.isascii() and INVISIBLE_UNICODE_RE.search(name):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_players.json[{idx}] ({pid}): invisible Unicode character in Name {name!r}",
+                    "player",
+                    name,
+                )
+            if isinstance(nat, str) and not nat.isascii() and INVISIBLE_UNICODE_RE.search(nat):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_players.json[{idx}] ({pid}): invisible Unicode character in Nationality {nat!r}",
+                    "player",
+                    name,
+                )
+            if isinstance(pos, str) and not pos.isascii() and INVISIBLE_UNICODE_RE.search(pos):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_players.json[{idx}] ({pid}): invisible Unicode character in Position {pos!r}",
+                    "player",
+                    name,
+                )
             if isinstance(aliases, list):
                 for alias in aliases:
-                    if isinstance(alias, str) and INVISIBLE_UNICODE_RE.search(alias):
+                    if (
+                        isinstance(alias, str)
+                        and not alias.isascii()
+                        and INVISIBLE_UNICODE_RE.search(alias)
+                    ):
                         self.log_issue(
                             "master_entities",
                             0,
@@ -2062,7 +2078,7 @@ class PuzzleVerifier:
                         )
 
             # Double-space name check
-            if isinstance(name, str) and re.search(r"\s{2,}", name):
+            if isinstance(name, str) and _CONSECUTIVE_WHITESPACE_RE.search(name):
                 self.log_issue(
                     "master_entities",
                     0,
@@ -2084,11 +2100,10 @@ class PuzzleVerifier:
                 )
 
             # Canonical player_id validation & duplicate check
-            valid_id = is_numeric_entity_id(pid) or (
-                isinstance(pid, str)
-                and pid.startswith("custom:player:")
-                and len(pid) > len("custom:player:")
-            )
+            is_numeric_pid = is_numeric_entity_id(pid)
+            is_custom_pid = isinstance(pid, str) and pid.startswith("custom:player:")
+            valid_id = is_numeric_pid or (is_custom_pid and len(pid) > len("custom:player:"))
+            pid_key = str(pid) if pid is not None else ""
             if not valid_id:
                 self.log_issue(
                     "master_entities",
@@ -2099,7 +2114,6 @@ class PuzzleVerifier:
                     name,
                 )
             else:
-                pid_key = str(pid)
                 if pid_key in seen_player_ids:
                     self.log_issue(
                         "master_entities",
@@ -2117,15 +2131,36 @@ class PuzzleVerifier:
             if nat:
                 norm_nat = nat_lower_cache.get(nat)
                 if norm_nat is None:
-                    norm_nat = canonicalize_country(nat).strip().lower()
+                    norm_nat = canonicalize_country(str(nat).strip()).strip().lower()
                     nat_lower_cache[nat] = norm_nat
             else:
                 norm_nat = ""
             if norm_name:
-                key = (norm_name, norm_nat)
-                records_by_key.setdefault(key, []).append((idx, pid, name, pos))
-                if is_numeric_entity_id(pid):
-                    numeric_players_by_key.setdefault(key, []).append((pid, name, pos))
+                bucket = players_by_norm_name.get(norm_name)
+                entry = (idx, pid, name, norm_nat, pos, is_numeric_pid, p)
+                if bucket is None:
+                    players_by_norm_name[norm_name] = [entry]
+                else:
+                    bucket.append(entry)
+
+            if clubs_by_pid and name and nat and norm_nat:
+                if is_numeric_pid:
+                    n_clubs = clubs_by_pid.get(pid_key)
+                    if n_clubs and len(n_clubs) >= 2:
+                        numeric_with_clubs.append((pid, pid_key, name, norm_nat, n_clubs))
+                elif is_custom_pid:
+                    c_clubs = clubs_by_pid.get(pid_key)
+                    if c_clubs and len(c_clubs) >= 2:
+                        custom_entries.append((idx, pid, pid_key, name, norm_nat))
+
+            if collect_ap_name_by_id and pid is not None:
+                if isinstance(pid, int) and not isinstance(pid, bool) and pid > 0:
+                    npid_key = pid_key
+                else:
+                    npid = normalize_entity_id(pid)
+                    npid_key = str(npid) if npid is not None else None
+                if npid_key is not None and npid_key not in ap_name_by_id:
+                    ap_name_by_id[npid_key] = str(name or "").strip()
 
         # Check custom:player:* collisions with numeric IDs (same role bucket or unknown position)
         # & duplicate player records with conflicting positions
@@ -2135,86 +2170,113 @@ class PuzzleVerifier:
                 return "unknown"
             return "gk" if p_low == "goalkeeper" else "outfield"
 
-        for (norm_name, norm_nat), recs in records_by_key.items():
-            if len(recs) < 2:
-                continue
-            numeric_recs = numeric_players_by_key.get((norm_name, norm_nat), [])
-            custom_or_broken = [
-                (idx, pid, name, pos)
-                for (idx, pid, name, pos) in recs
-                if not is_numeric_entity_id(pid)
-            ]
-            if not custom_or_broken:
-                continue
+        dup_norm_name_groups = [
+            (nm, entries) for nm, entries in players_by_norm_name.items() if len(entries) >= 2
+        ]
 
-            if numeric_recs:
-                num_ids = [r[0] for r in numeric_recs]
-                num_positions = {r[2] for r in numeric_recs if r[2] and r[2] != "Unknown"}
-                for idx, pid, name, pos in custom_or_broken:
-                    if isinstance(pid, str) and pid.startswith("custom:player:"):
-                        pos_note = ""
-                        if pos and pos != "Unknown" and num_positions and pos not in num_positions:
-                            pos_note = (
-                                f" with conflicting position '{pos}' vs {sorted(num_positions)}"
+        for _nm, entries in dup_norm_name_groups:
+            by_nat = {}
+            for idx, pid, name, norm_nat, pos, is_numeric_pid, _p in entries:
+                by_nat.setdefault(norm_nat, []).append((idx, pid, name, pos, is_numeric_pid))
+            for norm_nat, recs in by_nat.items():
+                if len(recs) < 2:
+                    continue
+                numeric_recs = [
+                    (pid, name, pos) for (_idx, pid, name, pos, is_num) in recs if is_num
+                ]
+                custom_or_broken = [
+                    (idx, pid, name, pos) for (idx, pid, name, pos, is_num) in recs if not is_num
+                ]
+                if not custom_or_broken:
+                    continue
+
+                if numeric_recs:
+                    num_ids = [r[0] for r in numeric_recs]
+                    num_positions = {r[2] for r in numeric_recs if r[2] and r[2] != "Unknown"}
+                    for idx, pid, name, pos in custom_or_broken:
+                        if isinstance(pid, str) and pid.startswith("custom:player:"):
+                            pos_note = ""
+                            if (
+                                pos
+                                and pos != "Unknown"
+                                and num_positions
+                                and pos not in num_positions
+                            ):
+                                pos_note = (
+                                    f" with conflicting position '{pos}' vs {sorted(num_positions)}"
+                                )
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"all_players.json[{idx}] ('{name}', {norm_nat or 'unknown'}): "
+                                f"custom player_id '{pid}' collides with numeric Transfermarkt player_id(s) {num_ids}{pos_note}",
+                                "player",
+                                name,
                             )
+
+                # Flag duplicate non-numeric records sharing (norm_name, norm_nat) with conflicting positions
+                # within the same role bucket (allowing distinct Goalkeeper vs outfield homonyms)
+                if not numeric_recs:
+                    outfield_positions = sorted(
+                        {pos for _, _, _, pos, _ in recs if _role_bucket_audit(pos) == "outfield"}
+                    )
+                    has_unknown = any(
+                        _role_bucket_audit(pos) == "unknown" for _, _, _, pos, _ in recs
+                    )
+                    if len(outfield_positions) > 1 or (has_unknown and len(recs) > 1):
+                        sample_name = recs[0][2]
+                        pids = [r[1] for r in recs]
+                        distinct_positions = sorted(
+                            {pos for _, _, _, pos, _ in recs if pos and pos != "Unknown"}
+                        )
                         self.log_issue(
                             "master_entities",
                             0,
                             "ERROR",
-                            f"all_players.json[{idx}] ('{name}', {norm_nat or 'unknown'}): "
-                            f"custom player_id '{pid}' collides with numeric Transfermarkt player_id(s) {num_ids}{pos_note}",
+                            f"all_players.json ('{sample_name}', {norm_nat or 'unknown'}): "
+                            f"duplicate player records {pids} have conflicting positions {distinct_positions}",
                             "player",
-                            name,
+                            sample_name,
                         )
-
-            # Flag duplicate non-numeric records sharing (norm_name, norm_nat) with conflicting positions
-            # within the same role bucket (allowing distinct Goalkeeper vs outfield homonyms)
-            if not numeric_recs:
-                outfield_positions = sorted(
-                    {pos for _, _, _, pos in recs if _role_bucket_audit(pos) == "outfield"}
-                )
-                has_unknown = any(_role_bucket_audit(pos) == "unknown" for _, _, _, pos in recs)
-                if len(outfield_positions) > 1 or (has_unknown and len(recs) > 1):
-                    sample_name = recs[0][2]
-                    pids = [r[1] for r in recs]
-                    distinct_positions = sorted(
-                        {pos for _, _, _, pos in recs if pos and pos != "Unknown"}
-                    )
-                    self.log_issue(
-                        "master_entities",
-                        0,
-                        "ERROR",
-                        f"all_players.json ('{sample_name}', {norm_nat or 'unknown'}): "
-                        f"duplicate player records {pids} have conflicting positions {distinct_positions}",
-                        "player",
-                        sample_name,
-                    )
 
         # 1a-ii. Fuzzy custom:player:* collision gate against numeric Transfermarkt IDs:
         # Flag any custom:player:* record sharing nationality, >= 2 senior clubs, and a
         # token-reordered, mononym, prefix, or transliterated name match with a numeric player_id.
-        self._audit_fuzzy_custom_legend_collisions()
+        if clubs_by_pid and custom_entries:
+            custom_nat_clubs = set()
+            for _idx, _cpid, cpid_key, _cname, cnat in custom_entries:
+                for club in clubs_by_pid.get(cpid_key, ()):
+                    custom_nat_clubs.add((cnat, club))
+            numeric_by_nat_club = {}
+            numeric_info_by_key = {}
+            for pid, pid_key, name, norm_nat, n_clubs in numeric_with_clubs:
+                matched = False
+                for club in n_clubs:
+                    nc_key = (norm_nat, club)
+                    if nc_key in custom_nat_clubs:
+                        matched = True
+                        bucket = numeric_by_nat_club.get(nc_key)
+                        if bucket is None:
+                            numeric_by_nat_club[nc_key] = [pid_key]
+                        else:
+                            bucket.append(pid_key)
+                if matched:
+                    numeric_info_by_key[pid_key] = (pid, name, n_clubs)
+            self._audit_fuzzy_custom_legend_collisions(
+                precomputed=(
+                    clubs_by_pid,
+                    numeric_by_nat_club,
+                    numeric_info_by_key,
+                    custom_entries,
+                )
+            )
 
         # 1b. Audit cloned high-tier MarketValue (>= €5M) across same-name homonyms
         #     and ensure every colliding (Name, Nationality, Position) group has distinct Disambiguators
-        players_by_norm_name = {}
-        players_by_nnp = {}
-        for p in self.all_players:
-            if not isinstance(p, dict):
-                continue
-            nm = normalize_search_text(p.get("Name", ""))
-            if not nm:
-                continue
-            players_by_norm_name.setdefault(nm, []).append(p)
-            nat_k = canonicalize_country(str(p.get("Nationality") or "").strip()).lower()
-            pos_k = str(p.get("Position") or "").strip().lower()
-            players_by_nnp.setdefault((nm, nat_k, pos_k), []).append(p)
-
-        for nm, recs in players_by_norm_name.items():
-            if len(recs) < 2:
-                continue
+        for nm, entries in dup_norm_name_groups:
             mv_buckets = {}
-            for r in recs:
+            for _idx, _pid, _name, _norm_nat, _pos, _is_num, r in entries:
                 mv_val = int(float(r.get("MarketValue") or 0))
                 if mv_val >= 5000000:
                     mv_buckets.setdefault(mv_val, []).append(r)
@@ -2232,32 +2294,37 @@ class PuzzleVerifier:
                         sample_name,
                     )
 
-        for (nm, nat_k, pos_k), recs in players_by_nnp.items():
-            if len(recs) < 2:
-                continue
-            sample_name = recs[0].get("Name", nm)
-            disambigs = [str(r.get("Disambiguator") or "").strip() for r in recs]
-            missing = [r.get("player_id") for r, d in zip(recs, disambigs) if not d]
-            if missing:
-                self.log_issue(
-                    "master_entities",
-                    0,
-                    "ERROR",
-                    f"all_players.json ('{sample_name}', {nat_k}, {pos_k}): colliding homonym row(s) "
-                    f"{missing} missing non-empty Disambiguator",
-                    "player",
-                    sample_name,
-                )
-            elif len({normalize_search_text(d) for d in disambigs}) < len(recs):
-                self.log_issue(
-                    "master_entities",
-                    0,
-                    "ERROR",
-                    f"all_players.json ('{sample_name}', {nat_k}, {pos_k}): colliding homonym rows "
-                    f"have non-distinct Disambiguators {disambigs}",
-                    "player",
-                    sample_name,
-                )
+        for nm, entries in dup_norm_name_groups:
+            by_np = {}
+            for _idx, _pid, _name, norm_nat, pos, _is_num, r in entries:
+                pos_k = str(pos or "").strip().lower()
+                by_np.setdefault((norm_nat, pos_k), []).append(r)
+            for (nat_k, pos_k), recs in by_np.items():
+                if len(recs) < 2:
+                    continue
+                sample_name = recs[0].get("Name", nm)
+                disambigs = [str(r.get("Disambiguator") or "").strip() for r in recs]
+                missing = [r.get("player_id") for r, d in zip(recs, disambigs) if not d]
+                if missing:
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_players.json ('{sample_name}', {nat_k}, {pos_k}): colliding homonym row(s) "
+                        f"{missing} missing non-empty Disambiguator",
+                        "player",
+                        sample_name,
+                    )
+                elif len({normalize_search_text(d) for d in disambigs}) < len(recs):
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_players.json ('{sample_name}', {nat_k}, {pos_k}): colliding homonym rows "
+                        f"have non-distinct Disambiguators {disambigs}",
+                        "player",
+                        sample_name,
+                    )
 
         # 1c. Audit data/aliases_config.json for orphaned '(All)' player groups & normalized alias conflicts
         repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -2304,16 +2371,7 @@ class PuzzleVerifier:
                 )
 
         # 1b. Tier-1 cross-check: verify every CSV player_id exists in all_players.json and player shards
-        if len(self.all_players) >= 1000:
-            from scripts.alias_utils import normalize_entity_id
-
-            ap_name_by_id = {}
-            for p in self.all_players:
-                if isinstance(p, dict) and p.get("player_id") is not None:
-                    npid = normalize_entity_id(p.get("player_id"))
-                    if npid is not None and str(npid) not in ap_name_by_id:
-                        ap_name_by_id[str(npid)] = str(p.get("Name") or "").strip()
-
+        if collect_ap_name_by_id:
             shard_ids = self._get_shard_player_ids()
             csv_id_specs = [
                 ("daily_scorers_games.csv", [("player_id", "player_name")], None),
@@ -2545,15 +2603,21 @@ class PuzzleVerifier:
                                 lname,
                             )
                 # Check any high-value numeric record in all_players.json matching this legend
-                for rec in players_by_norm_name.get(l_norm, []):
-                    rpid = rec.get("player_id")
-                    if not is_numeric_entity_id(rpid):
+                for (
+                    _idx,
+                    rpid,
+                    _rname,
+                    rnat,
+                    rpos_raw,
+                    is_num_rpid,
+                    rec,
+                ) in players_by_norm_name.get(l_norm, ()):
+                    if not is_num_rpid:
                         continue
                     rmv = int(float(rec.get("MarketValue") or 0))
                     if rmv < 50_000_000:
                         continue
-                    rnat = canonicalize_country(str(rec.get("Nationality") or "")).lower()
-                    rpos = str(rec.get("Position") or "").strip().lower()
+                    rpos = str(rpos_raw or "").strip().lower()
                     if l_nat and rnat and l_nat != rnat:
                         continue
                     if l_pos and rpos and rpos != "player" and l_pos != rpos:
@@ -3216,7 +3280,7 @@ class PuzzleVerifier:
         if not self._all_transfer_csv_days_checked:
             self._all_transfer_csv_days_checked = True
             self.audit_all_transfer_csv_days()
-        game_data, _ = load_top_transfers(puzzle_num)
+        game_data, _ = load_top_transfers(puzzle_num, players_by_id=self.players_by_id)
         if not game_data:
             self.log_issue("top_transfers", puzzle_num, "ERROR", "Failed to load puzzle data")
             return None, "", {}
@@ -3783,45 +3847,50 @@ class PuzzleVerifier:
             return "transliterated"
         return None
 
-    def _audit_fuzzy_custom_legend_collisions(self):
+    def _audit_fuzzy_custom_legend_collisions(self, precomputed=None):
         """
         Flags custom:player:* entries in all_players.json that share nationality, >= 2 senior
         clubs, and a token-reordered, mononym, prefix, or transliterated name match with a
         numeric Transfermarkt player_id.
         """
-        clubs_by_pid = self._get_entity_senior_clubs_map()
-        if not clubs_by_pid:
-            return
+        if precomputed is not None:
+            clubs_by_pid, numeric_by_nat_club, numeric_info_by_key, custom_entries = precomputed
+            if not clubs_by_pid or not custom_entries:
+                return
+        else:
+            clubs_by_pid = self._get_entity_senior_clubs_map()
+            if not clubs_by_pid:
+                return
 
-        numeric_by_nat_club = {}
-        numeric_info_by_key = {}
-        custom_entries = []
-        nat_cache = {}
+            numeric_by_nat_club = {}
+            numeric_info_by_key = {}
+            custom_entries = []
+            nat_cache = {}
 
-        for idx, p in enumerate(self.all_players):
-            if not isinstance(p, dict):
-                continue
-            pid = p.get("player_id")
-            name = p.get("Name", "")
-            nat = p.get("Nationality", "")
-            if not name or not nat:
-                continue
-            norm_nat = nat_cache.get(nat)
-            if norm_nat is None:
-                norm_nat = canonicalize_country(nat).strip().lower()
-                nat_cache[nat] = norm_nat
-            if not norm_nat:
-                continue
-            pid_key = str(pid)
-            if is_numeric_entity_id(pid):
-                n_clubs = clubs_by_pid.get(pid_key)
-                if not n_clubs or len(n_clubs) < 2:
+            for idx, p in enumerate(self.all_players):
+                if not isinstance(p, dict):
                     continue
-                numeric_info_by_key[pid_key] = (pid, name, n_clubs)
-                for club in n_clubs:
-                    numeric_by_nat_club.setdefault((norm_nat, club), []).append(pid_key)
-            elif isinstance(pid, str) and pid.startswith("custom:player:"):
-                custom_entries.append((idx, pid, pid_key, name, norm_nat))
+                pid = p.get("player_id")
+                name = p.get("Name", "")
+                nat = p.get("Nationality", "")
+                if not name or not nat:
+                    continue
+                norm_nat = nat_cache.get(nat)
+                if norm_nat is None:
+                    norm_nat = canonicalize_country(nat).strip().lower()
+                    nat_cache[nat] = norm_nat
+                if not norm_nat:
+                    continue
+                pid_key = str(pid)
+                if is_numeric_entity_id(pid):
+                    n_clubs = clubs_by_pid.get(pid_key)
+                    if not n_clubs or len(n_clubs) < 2:
+                        continue
+                    numeric_info_by_key[pid_key] = (pid, name, n_clubs)
+                    for club in n_clubs:
+                        numeric_by_nat_club.setdefault((norm_nat, club), []).append(pid_key)
+                elif isinstance(pid, str) and pid.startswith("custom:player:"):
+                    custom_entries.append((idx, pid, pid_key, name, norm_nat))
 
         for idx, cpid, cpid_key, cname, cnat in custom_entries:
             c_clubs = clubs_by_pid.get(cpid_key)
@@ -3855,18 +3924,34 @@ class PuzzleVerifier:
         """Lazily maps str(player_id) -> canonical nationality from self.all_players."""
         if hasattr(self, "_pid_to_nationality_cache"):
             return self._pid_to_nationality_cache
+        shared_map = getattr(self, "_pid_to_nationality", None)
+        if (
+            shared_map is not None
+            and getattr(self, "all_players", None)
+            is getattr(self, "_player_indexes_list_ref", None)
+            and len(self.all_players) == getattr(self, "_player_indexes_all_players_len", -1)
+        ):
+            self._pid_to_nationality_cache = shared_map
+            return shared_map
         mapping = {}
+        nat_cache = {}
         for p in self.all_players:
             if not isinstance(p, dict) or p.get("player_id") is None:
                 continue
-            nat = normalize_nationality(p.get("Nationality", ""), root_dir=PROJECT_ROOT)
+            raw_nat = (p.get("Nationality") or "").strip()
+            if not raw_nat:
+                continue
+            nat = nat_cache.get(raw_nat)
+            if nat is None:
+                nat = normalize_nationality(raw_nat, root_dir=PROJECT_ROOT)
+                nat_cache[raw_nat] = nat
             if nat:
                 mapping[str(p["player_id"]).strip()] = nat
         self._pid_to_nationality_cache = mapping
         return mapping
 
     def audit_player_chain(self, puzzle_num):
-        game_data, _ = load_player_chain(puzzle_num)
+        game_data, _ = load_player_chain(puzzle_num, include_rarity=False)
         if not game_data:
             self.log_issue("player_chain", puzzle_num, "ERROR", "Failed to load puzzle data")
             return None, "", {}
@@ -4088,23 +4173,43 @@ class PuzzleVerifier:
         if hasattr(self, "_passport_fc_career_index_cache"):
             return self._passport_fc_career_index_cache
         from build_passport_fc_datasets import load_offline_career_club_index
-        from scripts.alias_utils import normalize_entity_id, normalize_search_text
 
         entity_to_clubs, club_alias_norm = load_offline_career_club_index(PROJECT_ROOT)
-        homonyms_by_norm_nat = {}
-        pid_to_nat = {}
-        for p in self.all_players:
-            if not isinstance(p, dict):
-                continue
-            pid = normalize_entity_id(p.get("player_id"))
-            name = (p.get("Name") or "").strip()
-            nat = normalize_nationality(p.get("Nationality", ""))
-            if pid is None or not name or not nat:
-                continue
-            pid_key = str(pid)
-            pid_to_nat[pid_key] = nat
-            nk = (normalize_search_text(name), nat)
-            homonyms_by_norm_nat.setdefault(nk, set()).add(pid_key)
+        shared_homonyms = getattr(self, "_homonyms_by_norm_nat", None)
+        shared_pid_to_nat = getattr(self, "_pid_to_nationality", None)
+        if (
+            shared_homonyms is not None
+            and shared_pid_to_nat is not None
+            and getattr(self, "all_players", None)
+            is getattr(self, "_player_indexes_list_ref", None)
+            and len(self.all_players) == getattr(self, "_player_indexes_all_players_len", -1)
+        ):
+            homonyms_by_norm_nat = shared_homonyms
+            pid_to_nat = shared_pid_to_nat
+        else:
+            from scripts.alias_utils import normalize_entity_id, normalize_search_text
+
+            homonyms_by_norm_nat = {}
+            pid_to_nat = {}
+            nat_cache = {}
+            for p in self.all_players:
+                if not isinstance(p, dict):
+                    continue
+                pid = normalize_entity_id(p.get("player_id"))
+                name = (p.get("Name") or "").strip()
+                raw_nat = (p.get("Nationality") or "").strip()
+                if pid is None or not name or not raw_nat:
+                    continue
+                nat = nat_cache.get(raw_nat)
+                if nat is None:
+                    nat = normalize_nationality(raw_nat)
+                    nat_cache[raw_nat] = nat
+                if not nat:
+                    continue
+                pid_key = str(pid)
+                pid_to_nat[pid_key] = nat
+                nk = (normalize_search_text(name), nat)
+                homonyms_by_norm_nat.setdefault(nk, set()).add(pid_key)
         self._passport_fc_career_index_cache = (
             entity_to_clubs,
             club_alias_norm,
@@ -9684,13 +9789,28 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
     # 1. all_players.json
     ap_path = os.path.join(root_dir, "all_players.json")
     if os.path.exists(ap_path):
-        ap_data = load_raw_all_players(ap_path)
-        seen_ap = set()
-        for p in ap_data:
-            nat = p.get("Nationality", "")
-            if nat and nat not in seen_ap:
-                seen_ap.add(nat)
+        verifier_ap_path = getattr(verifier, "_cached_players_path", None)
+        verifier_raw_nats = getattr(verifier, "raw_nationalities", None)
+        if (
+            verifier is not None
+            and verifier_raw_nats is not None
+            and verifier_ap_path is not None
+            and os.path.realpath(ap_path) == os.path.realpath(verifier_ap_path)
+            and getattr(verifier, "all_players", None)
+            is getattr(verifier, "_player_indexes_list_ref", None)
+            and len(verifier.all_players)
+            == getattr(verifier, "_player_indexes_all_players_len", -1)
+        ):
+            for nat in sorted(verifier_raw_nats):
                 _check_value("all_players.json", nat)
+        else:
+            ap_data = load_raw_all_players(ap_path)
+            seen_ap = set()
+            for p in ap_data:
+                nat = p.get("Nationality", "")
+                if nat and nat not in seen_ap:
+                    seen_ap.add(nat)
+                    _check_value("all_players.json", nat)
 
     # 2. .player_career_db.pkl
     pkl_path = os.path.join(root_dir, ".player_career_db.pkl")
