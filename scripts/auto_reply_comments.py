@@ -49,6 +49,11 @@ try:
 except ImportError:
     from i18n_es import NATIONALITIES_ES
 
+try:
+    from scripts.schedule_resolver import resolve_chrono_puzzle_id
+except ImportError:
+    from schedule_resolver import resolve_chrono_puzzle_id
+
 _NATIONALITY_ES_TO_EN_NORM: dict[str, set[str]] = {}
 for _en_nat, _es_nat in NATIONALITIES_ES.items():
     _norm_es_nat = _shared_normalize_text(_es_nat)
@@ -946,6 +951,51 @@ def get_all_active_daily_answer_pools():
     return pools
 
 
+def _resolve_caption_day_to_content_id(game_id, parsed_num):
+    """Resolve a chronological caption number `#N` to its ledger content_id."""
+    _, content_id = resolve_chrono_puzzle_id(game_id, parsed_num)
+    return content_id
+
+
+def _match_played_with_by_teammates(norm_text, all_pools):
+    """Match a Played With pool when >= 2 teammate clues appear in norm_text."""
+    best_match = None
+    max_hits = 0
+    for pool in all_pools:
+        if pool.get("type") == "played_with":
+            teammates = pool.get("teammates", [])
+            hits = 0
+            for tm in teammates:
+                norm_tm = normalize_text(tm)
+                if not norm_tm:
+                    continue
+                if re.search(r"\b" + re.escape(norm_tm) + r"\b", norm_text):
+                    hits += 1
+                    continue
+                parts = norm_tm.split()
+                if len(parts) >= 2:
+                    compound_last = " ".join(parts[-2:])
+                    if len(compound_last) >= 5 and re.search(
+                        r"\b" + re.escape(compound_last) + r"\b", norm_text
+                    ):
+                        hits += 1
+                        continue
+                    last = parts[-1]
+                    if len(last) >= 3 and re.search(r"\b" + re.escape(last) + r"\b", norm_text):
+                        hits += 1
+                        continue
+                elif len(norm_tm) >= 3 and re.search(r"\b" + re.escape(norm_tm) + r"\b", norm_text):
+                    hits += 1
+                    continue
+            if hits > max_hits:
+                max_hits = hits
+                best_match = pool
+
+    if max_hits >= 2 and best_match:
+        return best_match.get("players", [])
+    return None
+
+
 def extract_pool_from_caption(caption_or_title, all_pools=None):
     """
     Parses a video title or caption to extract the corresponding answer pool.
@@ -975,7 +1025,7 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
     ) or re.search(r"#(?:moreorless|masomenos)(?:_?\d+)?\b", caption_or_title, re.IGNORECASE):
         return None
 
-    # ── Pattern 0: This & That / Esto y Aquello (Day Number or Criteria Match) ──
+    # ── Pattern 0: This & That / Esto y Aquello (Semantic Criteria First, then Ledger Day) ──
     tt_name_es = normalize_text(get_game_name("this_and_that", lang="es"))
     pattern_tt = r"\bthis\s+(?:&|and)\s+that\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
     pattern_tt_es = r"\besto\s+y\s+aquello\b\s*(?:(?:dia|reto|puzzle)\b\s*)?(\d+)\b"
@@ -985,14 +1035,10 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
         or re.search(pattern_tt_es, norm_text, re.IGNORECASE)
         or re.search(pattern_tt_tag, caption_or_title, re.IGNORECASE)
     )
-    if m_tt:
-        tt_day = int(next(g for g in m_tt.groups() if g is not None))
-        for pool in all_pools:
-            if pool.get("type") == "this_and_that" and pool.get("game_day") == tt_day:
-                return pool.get("players", [])
 
     if (
-        "this that" in norm_text
+        m_tt
+        or "this that" in norm_text
         or "this and that" in norm_text
         or "esto y aquello" in norm_text
         or "nombra un jugador de " in norm_text
@@ -1010,20 +1056,25 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
                 if sa_es and sb_es and sa_es in norm_text and sb_es in norm_text:
                     return pool.get("players", [])
 
-    # ── Pattern 0b: Lin'em Up (Day Number or Clash Name) ──
-    pattern_lu = r"\bline['’]?m\s+up\b[^\w\d\n\r]*(?:(?:day|dia|puzzle|reto)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
+    if m_tt:
+        tt_day = int(next(g for g in m_tt.groups() if g is not None))
+        tt_content_id = _resolve_caption_day_to_content_id("this_and_that", tt_day)
+        if tt_content_id is not None:
+            for pool in all_pools:
+                if pool.get("type") == "this_and_that" and pool.get("game_day") == tt_content_id:
+                    return pool.get("players", [])
+
+    # ── Pattern 0b: Lin'em Up (Clash Name First, then Ledger Day) ──
+    pattern_lu = r"\blin(?:e['’]?|['’]e?)m\s+up\b[^\w\d\n\r]*(?:(?:day|dia|puzzle|reto)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
     pattern_lu_tag = r"#linemup_?(\d+)\b"
     m_lu = re.search(pattern_lu, caption_or_title, re.IGNORECASE) or re.search(
         pattern_lu_tag, caption_or_title, re.IGNORECASE
     )
-    if m_lu:
-        lu_day = int(next(g for g in m_lu.groups() if g is not None))
-        for pool in all_pools:
-            if pool.get("type") == "linem_up" and pool.get("game_day") == lu_day:
-                return pool.get("players", [])
 
     if (
-        "line m up" in norm_text
+        m_lu
+        or "lin em up" in norm_text
+        or "line m up" in norm_text
         or "linem up" in norm_text
         or "linemup" in norm_text
         or "hidden starters" in norm_text
@@ -1032,6 +1083,14 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
             if pool.get("type") == "linem_up":
                 norm_clash = normalize_text(pool.get("clash_name", ""))
                 if norm_clash and norm_clash in norm_text:
+                    return pool.get("players", [])
+
+    if m_lu:
+        lu_day = int(next(g for g in m_lu.groups() if g is not None))
+        lu_content_id = _resolve_caption_day_to_content_id("linem_up", lu_day)
+        if lu_content_id is not None:
+            for pool in all_pools:
+                if pool.get("type") == "linem_up" and pool.get("game_day") == lu_content_id:
                     return pool.get("players", [])
 
     # ── Pattern 0c: Career Flight (Player Header Match, EN & ES) ──
@@ -1056,7 +1115,7 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
                     if p_name and cand == p_name:
                         return pool.get("players", [])
 
-    # ── Pattern 0d: Anyone But / Cualquiera Menos (Day Number, Excluded Player, or Table Label) ──
+    # ── Pattern 0d: Anyone But / Cualquiera Menos (Excluded Player/Table First, then Ledger Day) ──
     ab_name_es = normalize_text(get_game_name("anyone_but", lang="es"))
     pattern_ab = r"\banyone\s+but\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
     pattern_ab_es = r"\bcualquiera\s+menos\b\s*(?:(?:dia|reto|puzzle)\b\s*)?(\d+)\b"
@@ -1066,14 +1125,10 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
         or re.search(pattern_ab_es, norm_text, re.IGNORECASE)
         or re.search(pattern_ab_tag, caption_or_title, re.IGNORECASE)
     )
-    if m_ab:
-        ab_day = int(next(g for g in m_ab.groups() if g is not None))
-        for pool in all_pools:
-            if pool.get("type") == "anyone_but" and pool.get("game_day") == ab_day:
-                return pool.get("players", [])
 
     if (
-        "anyone but" in norm_text
+        m_ab
+        or "anyone but" in norm_text
         or "cualquiera menos" in norm_text
         or (ab_name_es and ab_name_es in norm_text)
     ):
@@ -1089,7 +1144,15 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
                     if norm_lbl and norm_lbl in norm_text:
                         return pool.get("players", [])
 
-    # ── Pattern 0e: Top Scorers / Máximos Goleadores (Day Number or Target) ──
+    if m_ab:
+        ab_day = int(next(g for g in m_ab.groups() if g is not None))
+        ab_content_id = _resolve_caption_day_to_content_id("anyone_but", ab_day)
+        if ab_content_id is not None:
+            for pool in all_pools:
+                if pool.get("type") == "anyone_but" and pool.get("game_day") == ab_content_id:
+                    return pool.get("players", [])
+
+    # ── Pattern 0e: Top Scorers / Máximos Goleadores (Target First, then Ledger Day) ──
     ts_name_es = normalize_text(get_game_name("top_scorers", lang="es"))
     pattern_ts = (
         r"\btop\s+scorers?\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
@@ -1101,14 +1164,10 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
         or re.search(pattern_ts_es, norm_text, re.IGNORECASE)
         or re.search(pattern_ts_tag, caption_or_title, re.IGNORECASE)
     )
-    if m_ts:
-        ts_day = int(next(g for g in m_ts.groups() if g is not None))
-        for pool in all_pools:
-            if pool.get("type") == "top_scorers" and pool.get("game_day") == ts_day:
-                return pool.get("players", [])
 
     if (
-        "top scorers" in norm_text
+        m_ts
+        or "top scorers" in norm_text
         or "top scorer" in norm_text
         or "maximos goleadores" in norm_text
         or "maximo goleador" in norm_text
@@ -1125,7 +1184,15 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
             if norm_base and re.search(r"\b" + re.escape(norm_base) + r"\b", norm_text):
                 return pool.get("players", [])
 
-    # ── Pattern 0f: Teammates / Compañeros (Day Number or Main Player) ──
+    if m_ts:
+        ts_day = int(next(g for g in m_ts.groups() if g is not None))
+        ts_content_id = _resolve_caption_day_to_content_id("top_scorers", ts_day)
+        if ts_content_id is not None:
+            for pool in all_pools:
+                if pool.get("type") == "top_scorers" and pool.get("game_day") == ts_content_id:
+                    return pool.get("players", [])
+
+    # ── Pattern 0f: Teammates / Compañeros (Main Player First, then Ledger Day) ──
     tm_name_es = normalize_text(get_game_name("teammates", lang="es"))
     pattern_tm_en = (
         r"\b(?:guess\s+(?:the\s+|[^\n!?#]+?['’]s\s+)teammate|teammates?)"
@@ -1141,14 +1208,10 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
         or re.search(pattern_tm_es, norm_text, re.IGNORECASE)
         or re.search(pattern_tm_tag, caption_or_title, re.IGNORECASE)
     )
-    if m_tm:
-        tm_day = int(next(g for g in m_tm.groups() if g is not None))
-        for pool in all_pools:
-            if pool.get("type") == "teammates" and pool.get("game_day") == tm_day:
-                return pool.get("players", [])
 
     if (
-        "guess the teammate" in norm_text
+        m_tm
+        or "guess the teammate" in norm_text
         or "teammates" in norm_text
         or "adivina al companero" in norm_text
         or "companeros" in norm_text
@@ -1160,7 +1223,15 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
                 if main_p and re.search(r"\b" + re.escape(main_p) + r"\b", norm_text):
                     return pool.get("players", [])
 
-    # ── Pattern 0g: Top Transfers / Top Fichajes (Day Number or Club/Nationality Target) ──
+    if m_tm:
+        tm_day = int(next(g for g in m_tm.groups() if g is not None))
+        tm_content_id = _resolve_caption_day_to_content_id("teammates", tm_day)
+        if tm_content_id is not None:
+            for pool in all_pools:
+                if pool.get("type") == "teammates" and pool.get("game_day") == tm_content_id:
+                    return pool.get("players", [])
+
+    # ── Pattern 0g: Top Transfers / Top Fichajes (Target First, then Ledger Day) ──
     tr_name_es = normalize_text(get_game_name("top_transfers", lang="es"))
     pattern_tr = (
         r"\btop\s+transfers?\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
@@ -1188,21 +1259,9 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
                     return True
         return False
 
-    if m_tr:
-        tr_day = int(next(g for g in m_tr.groups() if g is not None))
-        day_matches = [p for p in tr_pools if p.get("game_day") == tr_day]
-        for pool in day_matches:
-            if _top_transfer_target_in_text(pool):
-                return pool.get("players", [])
-        expected_variant = "nationality" if tr_day % 2 == 0 else "club"
-        for pool in day_matches:
-            if pool.get("variant") == expected_variant:
-                return pool.get("players", [])
-        if day_matches:
-            return day_matches[0].get("players", [])
-
     if (
-        "top transfers" in norm_text
+        m_tr
+        or "top transfers" in norm_text
         or "top transfer" in norm_text
         or "top fichajes" in norm_text
         or "top fichaje" in norm_text
@@ -1214,7 +1273,22 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
             if _top_transfer_target_in_text(pool):
                 return pool.get("players", [])
 
-    # ── Pattern 0h: Club Connect / Conexión de Clubes (Day Number or Clue Players) ──
+    if m_tr:
+        tr_day = int(next(g for g in m_tr.groups() if g is not None))
+        tr_content_id = _resolve_caption_day_to_content_id("top_transfers", tr_day)
+        if tr_content_id is not None:
+            day_matches = [p for p in tr_pools if p.get("game_day") == tr_content_id]
+            for pool in day_matches:
+                if _top_transfer_target_in_text(pool):
+                    return pool.get("players", [])
+            expected_variant = "nationality" if tr_content_id % 2 == 0 else "club"
+            for pool in day_matches:
+                if pool.get("variant") == expected_variant:
+                    return pool.get("players", [])
+            if day_matches:
+                return day_matches[0].get("players", [])
+
+    # ── Pattern 0h: Club Connect / Conexión de Clubes (Clue Players First, then Ledger Day) ──
     cc_name_es = normalize_text(get_game_name("club_connect", lang="es"))
     pattern_cc = (
         r"\bclub\s+connect\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
@@ -1226,14 +1300,10 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
         or re.search(pattern_cc_es, norm_text, re.IGNORECASE)
         or re.search(pattern_cc_tag, caption_or_title, re.IGNORECASE)
     )
-    if m_cc:
-        cc_day = int(next(g for g in m_cc.groups() if g is not None))
-        for pool in all_pools:
-            if pool.get("type") == "club_connect" and pool.get("game_day") == cc_day:
-                return pool.get("players", [])
 
     if (
-        "club connect" in norm_text
+        m_cc
+        or "club connect" in norm_text
         or "conexion de clubes" in norm_text
         or (cc_name_es and cc_name_es in norm_text)
     ):
@@ -1252,7 +1322,15 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
         if best_cc_hits >= 2 and best_cc is not None:
             return best_cc.get("players", [])
 
-    # ── Pattern 1: Played With / Who Am I / Jugó Con / ¿Quién soy? Day Number ──
+    if m_cc:
+        cc_day = int(next(g for g in m_cc.groups() if g is not None))
+        cc_content_id = _resolve_caption_day_to_content_id("club_connect", cc_day)
+        if cc_content_id is not None:
+            for pool in all_pools:
+                if pool.get("type") == "club_connect" and pool.get("game_day") == cc_content_id:
+                    return pool.get("players", [])
+
+    # ── Pattern 1: Played With / Who Am I / Jugó Con / ¿Quién soy? (Teammates First, then Ledger Day) ──
     # Matches "Played With #19", "Played With Day 19", "Who Am I? #19", "Jugó Con #19", "¿Quién soy? #19", etc.
     pw_name_es = normalize_text(get_game_name("played_with", lang="es"))
     pattern_pw = (
@@ -1286,10 +1364,24 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
         if m_pw_dyn:
             day_num = int(m_pw_dyn.group(1))
 
+    if (
+        day_num is not None
+        or "played with" in norm_text
+        or "who am i" in norm_text
+        or "jugo con" in norm_text
+        or "quien soy" in norm_text
+        or (pw_name_es and pw_name_es in norm_text)
+    ):
+        tm_pool = _match_played_with_by_teammates(norm_text, all_pools)
+        if tm_pool is not None:
+            return tm_pool
+
     if day_num is not None:
-        for pool in all_pools:
-            if pool.get("type") == "played_with" and pool.get("game_day") == day_num:
-                return pool.get("players", [])
+        pw_content_id = _resolve_caption_day_to_content_id("played_with", day_num)
+        if pw_content_id is not None:
+            for pool in all_pools:
+                if pool.get("type") == "played_with" and pool.get("game_day") == pw_content_id:
+                    return pool.get("players", [])
 
     # ── Pattern 2: Passport FC / Pasaporte FC: Country + Club ──
     # ("Name ONE France player to play for Chelsea" / "Nombra UN jugador de France que jugó en Chelsea")
@@ -1363,44 +1455,7 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
 
     # ── Pattern 4: Played With Teammate Clue List ──
     # Match if >= 2 teammates mentioned in caption match a puzzle's teammate list
-    best_match = None
-    max_hits = 0
-    for pool in all_pools:
-        if pool.get("type") == "played_with":
-            teammates = pool.get("teammates", [])
-            hits = 0
-            for tm in teammates:
-                norm_tm = normalize_text(tm)
-                if not norm_tm:
-                    continue
-                # Full teammate name match
-                if re.search(r"\b" + re.escape(norm_tm) + r"\b", norm_text):
-                    hits += 1
-                    continue
-                # Compound last name or single last name (min 3 chars)
-                parts = norm_tm.split()
-                if len(parts) >= 2:
-                    compound_last = " ".join(parts[-2:])
-                    if len(compound_last) >= 5 and re.search(
-                        r"\b" + re.escape(compound_last) + r"\b", norm_text
-                    ):
-                        hits += 1
-                        continue
-                    last = parts[-1]
-                    if len(last) >= 3 and re.search(r"\b" + re.escape(last) + r"\b", norm_text):
-                        hits += 1
-                        continue
-                elif len(norm_tm) >= 3 and re.search(r"\b" + re.escape(norm_tm) + r"\b", norm_text):
-                    hits += 1
-                    continue
-            if hits > max_hits:
-                max_hits = hits
-                best_match = pool
-
-    if max_hits >= 2 and best_match:
-        return best_match.get("players", [])
-
-    return None
+    return _match_played_with_by_teammates(norm_text, all_pools)
 
 
 CHATTER_WORDS = {
