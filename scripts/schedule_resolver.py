@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 # First date where contextual matchday scheduling in data/puzzle_schedule_ledger.json
 # activates (matches scripts/contextual_puzzle_scheduler.py TODAY_DATE = 2026-09-15).
@@ -163,3 +163,52 @@ def resolve_game_puzzle_ids(
         cutover_date=cutover_date,
         default_cycle_days=default_cycle_days,
     )
+
+
+def resolve_chrono_puzzle_id(
+    game_id: str,
+    chrono_pnum: int,
+    *,
+    games_json_path: str = DEFAULT_GAMES_JSON_PATH,
+    ledger_path: str = DEFAULT_SCHEDULE_LEDGER_PATH,
+    schedule_ledger=None,
+    cycle_days=None,
+    cutover_date=LEDGER_CUTOVER_DATE,
+    default_cycle_days=DEFAULT_TOTAL_DAYS,
+) -> tuple[date | None, int | None]:
+    """Reverse-resolve `(game_id, chrono_pnum)` to `(target_date, content_id)`.
+
+    Uses `games.json` launchDate/cycleDays and `data/puzzle_schedule_ledger.json`,
+    preserving historical immutability before `cutover_date`.
+    Returns `(None, None)` if `game_id` is empty or `chrono_pnum` is invalid (< 1).
+    """
+    if not game_id or isinstance(chrono_pnum, bool):
+        return None, None
+    try:
+        pnum_int = int(chrono_pnum)
+    except (TypeError, ValueError):
+        return None, None
+    if pnum_int < 1:
+        return None, None
+
+    launch_date_str, config_cycle_days = load_game_schedule_config(
+        game_id, games_json_path=games_json_path
+    )
+    launch_d = _to_date(launch_date_str) if launch_date_str else DEFAULT_LAUNCH_DATE
+    target_d = launch_d + timedelta(days=pnum_int - 1)
+    effective_cycle = cycle_days if (cycle_days and int(cycle_days) > 0) else config_cycle_days
+    ledger = (
+        schedule_ledger
+        if schedule_ledger is not None
+        else load_schedule_ledger(ledger_path=ledger_path)
+    )
+    _, content_id = resolve_puzzle_ids(
+        target_d,
+        launch_date_str=launch_date_str,
+        game_id=game_id,
+        cycle_days=effective_cycle,
+        schedule_ledger=ledger,
+        cutover_date=cutover_date,
+        default_cycle_days=default_cycle_days,
+    )
+    return target_d, content_id

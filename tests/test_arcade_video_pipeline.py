@@ -46,6 +46,21 @@ class TestArcadeVideoPipeline(unittest.TestCase):
         self.assertIn("transfers", payload_td)
         self.assertGreater(len(payload_td["transfers"]), 0)
 
+    def test_game_payload_loading_ledger_date_and_day_override(self):
+        payload_tt = load_game_payload("top_transfers", target_date="2026-12-24")
+        self.assertEqual(payload_tt["chrono_pnum"], 151)
+        self.assertEqual(payload_tt["content_id"], 157)
+        self.assertGreater(len(payload_tt["transfers"]), 0)
+
+        payload_td = load_game_payload("transfer_destination", target_date="2026-12-24")
+        self.assertEqual(payload_td["chrono_pnum"], 151)
+        self.assertEqual(payload_td["content_id"], 161)
+        self.assertGreater(len(payload_td["transfers"]), 0)
+
+        payload_override = load_game_payload("top_transfers", day=5, target_date="2026-12-24")
+        self.assertEqual(payload_override["chrono_pnum"], 5)
+        self.assertEqual(payload_override["content_id"], 5)
+
     def test_arcade_timeline_without_narration(self):
         for game_id in ("top_transfers", "transfer_destination"):
             sfx_timeline, total_duration = build_arcade_timeline(game_id)

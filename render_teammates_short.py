@@ -243,14 +243,22 @@ def download_or_cache_portrait(
         return create_placeholder_portrait(player_name, size=size)
 
 
-def get_puzzle_day_for_date(date_obj: datetime.date, total_puzzles: int = 365) -> int:
-    """Maps calendar date to 1-indexed puzzle content ID via schedule_resolver."""
-    _, content_id = resolve_game_puzzle_ids(
+def get_puzzle_ids_for_date(date_obj: datetime.date, total_puzzles: int = 365) -> tuple[int, int]:
+    """Maps calendar date to `(chrono_pnum, content_id)` via schedule_resolver."""
+    chrono_pnum, content_id = resolve_game_puzzle_ids(
         "teammates",
         target_date=date_obj,
         default_cycle_days=max(1, total_puzzles),
     )
-    return content_id if content_id is not None else 1
+    if content_id is None:
+        return 1, 1
+    return (chrono_pnum if chrono_pnum is not None else content_id), content_id
+
+
+def get_puzzle_day_for_date(date_obj: datetime.date, total_puzzles: int = 365) -> int:
+    """Maps calendar date to 1-indexed puzzle content ID via schedule_resolver."""
+    _, content_id = get_puzzle_ids_for_date(date_obj, total_puzzles=total_puzzles)
+    return content_id
 
 
 def _parse_shared_clubs(raw_val: Any) -> list[str]:
@@ -303,6 +311,7 @@ def load_teammates_puzzle(
             raise ValueError(f"puzzle_num must be an integer, got {puzzle_num}")
         if target_num < 1:
             raise ValueError(f"puzzle_num {target_num} must be >= 1")
+        chrono_pnum = target_num
     elif date_str is not None:
         try:
             dt = (
@@ -312,9 +321,11 @@ def load_teammates_puzzle(
             )
         except Exception as e:
             raise ValueError(f"Invalid date format '{date_str}', expected YYYY-MM-DD: {e}")
-        target_num = get_puzzle_day_for_date(dt, total_puzzles=total_puzzles)
+        chrono_pnum, target_num = get_puzzle_ids_for_date(dt, total_puzzles=total_puzzles)
     else:
-        target_num = get_puzzle_day_for_date(get_n_minus_2_date(), total_puzzles=total_puzzles)
+        chrono_pnum, target_num = get_puzzle_ids_for_date(
+            get_n_minus_2_date(), total_puzzles=total_puzzles
+        )
 
     if id_col:
         # Wrap around if target_num exceeds available puzzles
@@ -422,7 +433,9 @@ def load_teammates_puzzle(
         raise ValueError(f"No teammates found in puzzle #{sel_num}")
 
     return {
-        "puzzle_num": int(sel_num),
+        "puzzle_num": int(chrono_pnum),
+        "chrono_pnum": int(chrono_pnum),
+        "content_id": int(sel_num),
         "main_player": main_player,
         "teammates": teammates,
     }
@@ -433,7 +446,7 @@ def generate_social_copy(
 ) -> dict[str, Any]:
     """Generates YouTube Shorts title (<95 chars), caption, and hashtags."""
     norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
-    p_num = puzzle_data.get("puzzle_num", 1)
+    p_num = puzzle_data.get("chrono_pnum") or puzzle_data.get("puzzle_num", 1)
     main_name = puzzle_data.get("main_player", {}).get(
         "name", "esta estrella" if norm_lang == "es" else "this star"
     )

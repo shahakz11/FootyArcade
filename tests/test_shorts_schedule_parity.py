@@ -266,15 +266,15 @@ class TestShortsScheduleParity(unittest.TestCase):
             )
 
     def test_upload_daily_shorts_played_with_dated_target_name_uses_n_minus_2(self):
-        """Dated played_with target name applies N-2 offset instead of resolving live N-0 puzzle."""
-        # 2026-12-22 minus 2 days = 2026-12-20, whose ledger content_id for played_with is 269
-        expected_n_minus_2_day = _expected_from_fetch_daily(
+        """Dated played_with target name applies N-2 offset and emits chrono_pnum."""
+        # 2026-12-22 minus 2 days = 2026-12-20, whose played_with (chrono_pnum, content_id) is (85, 269)
+        expected_chrono, expected_content = _expected_pair_from_fetch_daily(
             "played_with", datetime.date(2026, 12, 20), self.games_by_id
         )
-        self.assertEqual(expected_n_minus_2_day, 269)
+        self.assertEqual((expected_chrono, expected_content), (85, 269))
         self.assertEqual(
             uds.get_target_name_from_game("played_with", date_str="2026-12-22"),
-            f"WHO AM I? #{expected_n_minus_2_day}",
+            f"WHO AM I? #{expected_chrono}",
         )
         # Explicit day override still takes precedence over date_str
         self.assertEqual(
@@ -851,6 +851,113 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
                 finally:
                     if captured.get("output") and os.path.exists(captured["output"]):
                         os.remove(captured["output"])
+
+    def test_played_with_and_teammates_2026_12_24_numbering_parity(self):
+        """On 2026-12-24, Played With loads row 88 / emits #89 and Teammates loads row 8 / emits #9."""
+        pw_puzzle = rps.load_played_with_puzzle(date_str="2026-12-24")
+        self.assertEqual(pw_puzzle["content_id"], 88)
+        self.assertEqual(pw_puzzle["game_day"], 88)
+        self.assertEqual(pw_puzzle["chrono_pnum"], 89)
+
+        pw_live, _ = fetch_daily.load_played_with(88)
+        self.assertEqual(pw_puzzle["mystery_player"], pw_live["mystery_player"])
+
+        pw_copy_en = rps.generate_social_copy(pw_puzzle, lang="en")
+        self.assertIn("WHO AM I? #89", pw_copy_en["youtube_title"])
+        self.assertIn("WHO AM I? #89", pw_copy_en["caption"])
+        self.assertIn("#playedwith_89", pw_copy_en["hashtags"])
+        self.assertNotIn("#88", pw_copy_en["youtube_title"])
+
+        pw_copy_es = rps.generate_social_copy(pw_puzzle, lang="es")
+        self.assertIn("¿QUIÉN SOY? #89", pw_copy_es["youtube_title"])
+        self.assertIn("¿QUIÉN SOY? #89", pw_copy_es["caption"])
+        self.assertIn("#jugocon_89", pw_copy_es["hashtags"])
+
+        # 2026-12-26 minus 2 days = 2026-12-24 -> WHO AM I? #89
+        self.assertEqual(
+            uds.get_target_name_from_game("played_with", date_str="2026-12-26"),
+            "WHO AM I? #89",
+        )
+
+        tm_puzzle = rts.load_teammates_puzzle(date_str="2026-12-24")
+        self.assertEqual(tm_puzzle["content_id"], 8)
+        self.assertEqual(tm_puzzle["chrono_pnum"], 9)
+        self.assertEqual(tm_puzzle["puzzle_num"], 9)
+
+        tm_live, _ = fetch_daily.load_teammates(8)
+        self.assertEqual(tm_puzzle["main_player"]["name"], tm_live["main_player"]["name"])
+
+        tm_copy_en = rts.generate_social_copy(tm_puzzle, lang="en")
+        self.assertIn("#9", tm_copy_en["youtube_title"])
+        self.assertIn("GUESS THE TEAMMATE #9", tm_copy_en["caption"])
+        self.assertIn("#teammates_9", tm_copy_en["hashtags"])
+        self.assertNotIn("#8", tm_copy_en["youtube_title"])
+
+        tm_copy_es = rts.generate_social_copy(tm_puzzle, lang="es")
+        self.assertIn("#9", tm_copy_es["youtube_title"])
+        self.assertIn("ADIVINA AL COMPAÑERO #9", tm_copy_es["caption"])
+        self.assertIn("#companeros_9", tm_copy_es["hashtags"])
+
+    def test_arcade_upload_and_real_ui_resolve_arbitrary_date_without_static_html(self):
+        """Arcade, upload_daily_shorts, and record_real_ui_short resolve 2026-12-24 without reading games/*.html."""
+        import tempfile
+        import render_arcade_short as ras
+
+        real_open = open
+
+        def _forbid_static_game_html_open(file, *args, **kwargs):
+            path_str = os.fspath(file)
+            norm = os.path.normpath(os.path.abspath(path_str))
+            static_games_dir = os.path.normpath(os.path.join(BASE_DIR, "games"))
+            if norm.startswith(static_games_dir + os.sep) and norm.endswith(".html"):
+                raise AssertionError(f"Unexpected read of static checked-in HTML: {norm}")
+            return real_open(file, *args, **kwargs)
+
+        expected_tt, _ = fetch_daily.load_top_transfers(157)
+        expected_td, _ = fetch_daily.load_transfer_destination(161)
+        expected_ts, _ = fetch_daily.load_top_scorers(48)
+        expected_cc, _ = fetch_daily.load_club_connect(8)
+
+        with patch("builtins.open", side_effect=_forbid_static_game_html_open):
+            tt_payload = ras.load_game_payload("top_transfers", target_date="2026-12-24")
+            self.assertEqual(tt_payload["chrono_pnum"], 151)
+            self.assertEqual(tt_payload["content_id"], 157)
+            self.assertEqual(tt_payload["target_name"], expected_tt["name"])
+
+            td_payload = ras.load_game_payload("transfer_destination", target_date="2026-12-24")
+            self.assertEqual(td_payload["chrono_pnum"], 151)
+            self.assertEqual(td_payload["content_id"], 161)
+            self.assertEqual(td_payload["target_name"], expected_td["player_name"])
+
+            self.assertEqual(
+                uds.get_target_name_from_game("top_transfers", date_str="2026-12-24"),
+                expected_tt["name"],
+            )
+            self.assertEqual(
+                uds.get_target_name_from_game("transfer_destination", date_str="2026-12-24"),
+                expected_td["player_name"],
+            )
+            self.assertEqual(
+                uds.get_target_name_from_game("top_scorers", date_str="2026-12-24"),
+                expected_ts["name"],
+            )
+            self.assertEqual(
+                uds.get_target_name_from_game("club_connect", date_str="2026-12-24"),
+                expected_cc["club"],
+            )
+
+            with tempfile.TemporaryDirectory() as tmpdir:
+                compiled = rru.compile_game_html_to_temp_dir(
+                    "top_scorers", tmpdir, target_date="2026-12-24"
+                )
+                self.assertEqual(compiled["chrono_pnum"], 151)
+                self.assertEqual(compiled["content_id"], 48)
+                self.assertTrue(os.path.exists(compiled["en_html"]))
+                with real_open(compiled["en_html"], encoding="utf-8") as f:
+                    html = f.read()
+                self.assertIn("const PUZZLE_NUMBER    = 151;", html)
+                self.assertIn("const PUZZLE_ID        = 48;", html)
+                self.assertIn(expected_ts["name"], html)
 
 
 class TestDailyShortsNativeScheduleParity(unittest.TestCase):
