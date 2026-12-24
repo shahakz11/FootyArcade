@@ -8,6 +8,7 @@
  * - Bilingual i18n key parity and lazy chunk isolation
  */
 const assert = require('assert');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -1641,6 +1642,590 @@ async function runTests() {
         standaloneMin.includes('renderOpenChallengeScorecardCanvas'),
       'footy-scorecard-image.min.js must export H2H and Open Challenge renderers'
     );
+  }
+
+  // 18. Deterministic Canvas 2D command-log parity across all 5 renderers (EN, ES, Dark, Light, High Contrast)
+  {
+    const createCommandLogFactory = () => {
+      const ops = [];
+      const factory = (w, h) => {
+        const stack = [];
+        let state = {
+          fillStyle: '#000000',
+          strokeStyle: '#000000',
+          lineWidth: 1,
+          font: '10px sans-serif',
+          textAlign: 'start',
+          textBaseline: 'alphabetic',
+        };
+        let currentPath = [];
+        const serializeStyle = (v) =>
+          typeof v === 'object' && v !== null && v._grad ? v._grad : v;
+        const ctx = {
+          get fillStyle() {
+            return state.fillStyle;
+          },
+          set fillStyle(v) {
+            state.fillStyle = serializeStyle(v);
+          },
+          get strokeStyle() {
+            return state.strokeStyle;
+          },
+          set strokeStyle(v) {
+            state.strokeStyle = serializeStyle(v);
+          },
+          get lineWidth() {
+            return state.lineWidth;
+          },
+          set lineWidth(v) {
+            state.lineWidth = v;
+          },
+          get font() {
+            return state.font;
+          },
+          set font(v) {
+            state.font = v;
+          },
+          get textAlign() {
+            return state.textAlign;
+          },
+          set textAlign(v) {
+            state.textAlign = v;
+          },
+          get textBaseline() {
+            return state.textBaseline;
+          },
+          set textBaseline(v) {
+            state.textBaseline = v;
+          },
+          save() {
+            stack.push({ ...state });
+          },
+          restore() {
+            if (stack.length) state = stack.pop();
+          },
+          beginPath() {
+            currentPath = [];
+          },
+          closePath() {
+            currentPath.push(['Z']);
+          },
+          moveTo(x, y) {
+            currentPath.push(['M', x, y]);
+          },
+          lineTo(x, y) {
+            currentPath.push(['L', x, y]);
+          },
+          quadraticCurveTo(cx, cy, x, y) {
+            currentPath.push(['Q', cx, cy, x, y]);
+          },
+          arc(x, y, r, s, e) {
+            currentPath.push(['A', x, y, r, s, e]);
+          },
+          fill() {
+            ops.push({ op: 'fill', fillStyle: state.fillStyle, path: currentPath.slice() });
+          },
+          stroke() {
+            ops.push({
+              op: 'stroke',
+              strokeStyle: state.strokeStyle,
+              lineWidth: state.lineWidth,
+              path: currentPath.slice(),
+            });
+          },
+          fillRect(x, y, rw, rh) {
+            ops.push({ op: 'fillRect', x, y, w: rw, h: rh, fillStyle: state.fillStyle });
+          },
+          strokeRect(x, y, rw, rh) {
+            ops.push({
+              op: 'strokeRect',
+              x,
+              y,
+              w: rw,
+              h: rh,
+              strokeStyle: state.strokeStyle,
+              lineWidth: state.lineWidth,
+            });
+          },
+          fillText(text, x, y) {
+            ops.push({
+              op: 'fillText',
+              text: String(text),
+              x,
+              y,
+              font: state.font,
+              fillStyle: state.fillStyle,
+              textAlign: state.textAlign,
+              textBaseline: state.textBaseline,
+            });
+          },
+          measureText: (text) => ({ width: String(text).length * 14 }),
+          createLinearGradient(x0, y0, x1, y1) {
+            const stops = [];
+            return {
+              _grad: { type: 'linear', x0, y0, x1, y1, stops },
+              addColorStop(o, c) {
+                stops.push([o, c]);
+              },
+            };
+          },
+          createRadialGradient(x0, y0, r0, x1, y1, r1) {
+            const stops = [];
+            return {
+              _grad: { type: 'radial', x0, y0, r0, x1, y1, r1, stops },
+              addColorStop(o, c) {
+                stops.push([o, c]);
+              },
+            };
+          },
+        };
+        return {
+          width: w || 0,
+          height: h || 0,
+          getContext: (type) => (type === '2d' ? ctx : null),
+        };
+      };
+      return { factory, ops };
+    };
+
+    const GOLDEN_COMMAND_LOGS = {
+      game_league_rarity__en_dark: {
+        count: 70,
+        hash: '6c7cc756d7748c76d937973e1a143207702a44de0d3ff3975ecc19634fef3d19',
+      },
+      game_plain__en_dark: {
+        count: 60,
+        hash: '2e15eed981c6a57179285ee0f373365ad5d7e9c10211d6abb94ae3e014c903bc',
+      },
+      daily__en_dark: {
+        count: 109,
+        hash: '5118761fb3416048f3235d1cebb1984079f57fb6ad213c9722af2b68e2b5910e',
+      },
+      pass_and_play_full__en_dark: {
+        count: 49,
+        hash: '798cf86abba39a4755af15536706686bdaf39086311082259303208029563214',
+      },
+      pass_and_play_draw__en_dark: {
+        count: 42,
+        hash: 'b36ff0082e1163201c6d3c3603cfc3680f02dc437e67d0f7d990b5eeea9f2327',
+      },
+      h2h_win_rarity__en_dark: {
+        count: 52,
+        hash: 'b05c84958e46d5c64d5ef9953676c5d6e5d90f42f9d44942d7244d9d7ec5d0a3',
+      },
+      h2h_loss_time__en_dark: {
+        count: 47,
+        hash: '02af7982f6c8a27893611c3e6cc19ca9e8a0bf30a7d66ea979b53b60f71528b7',
+      },
+      open_challenge_top5_pinned__en_dark: {
+        count: 101,
+        hash: '167fd7dbe17b867bdce651eef0bddda0c9f507cbaa557f688117c27a0cb38dc8',
+      },
+      open_challenge_empty__en_dark: {
+        count: 42,
+        hash: 'dec87593d87608e7962aa3901558a89b7e6a4cbb9af4110bbeb01f0287db0cbd',
+      },
+      game_league_rarity__es_light: {
+        count: 70,
+        hash: '60590fad48bd8584676ad522b7bd8968bafc6e9b5b04c7fb0480e62c49c4c295',
+      },
+      game_plain__es_light: {
+        count: 60,
+        hash: 'c541a62eb8bd13adba53b3de893a2ae3915a08c14d39c7a79cac2f1390f5298d',
+      },
+      daily__es_light: {
+        count: 109,
+        hash: 'abd96a7fc2483684caf88a1e76fcb4e229d1fbb228ed31ad894e8734814df46e',
+      },
+      pass_and_play_full__es_light: {
+        count: 49,
+        hash: 'fe1b9a825eaeb6886b6fb95812827d2065a0227329ac429a93e62ba1755afedf',
+      },
+      pass_and_play_draw__es_light: {
+        count: 42,
+        hash: 'bc2dc685624a569b1870cebf7bd381e9ed76b7472bfa16aad5fb8d1fbbd8e702',
+      },
+      h2h_win_rarity__es_light: {
+        count: 52,
+        hash: 'e494b693bbf34d0fe2c4c4e9079b509225a62af1460c3be1603b3e97a2ffdf71',
+      },
+      h2h_loss_time__es_light: {
+        count: 47,
+        hash: '63c5550473c71a3213ba0e4f1fd54b81a60717bffed375afc118c23e078e4825',
+      },
+      open_challenge_top5_pinned__es_light: {
+        count: 101,
+        hash: '103bfce299194266976edcdc69883144f37af58faade889863908c0e292ad843',
+      },
+      open_challenge_empty__es_light: {
+        count: 42,
+        hash: 'b28c5b0dff71690d98dfc67cd02d53c4a419f0e29d7aec74d2b44bf98675a7dd',
+      },
+      game_league_rarity__en_hc_dark: {
+        count: 70,
+        hash: 'c064100408a583ed8e231edd1f47aa02cd30dda0cff8e7e4cec32214f06eea27',
+      },
+      game_plain__en_hc_dark: {
+        count: 60,
+        hash: 'c8e9aa15cfa56a0bca7429ba364871533471fa8325413dcb54a7795c36da6e2c',
+      },
+      daily__en_hc_dark: {
+        count: 109,
+        hash: '02d382be125a2a8dd29e93a81fc6ab9206ab7b3d386d6ce327e0d165295f1424',
+      },
+      pass_and_play_full__en_hc_dark: {
+        count: 49,
+        hash: '1a323be86e06f4f1e7a74373ac72bc6bca1f2dfd17f50874a958b81576c8e853',
+      },
+      pass_and_play_draw__en_hc_dark: {
+        count: 42,
+        hash: 'd28aa1767bfe68844f6af0a297a2ee5ed0c27538357323c63b2574ac42709e52',
+      },
+      h2h_win_rarity__en_hc_dark: {
+        count: 52,
+        hash: '36eeaadfa248f229485eac6a65d9b4ace9a65bef387808fad5d769ae450bcc1a',
+      },
+      h2h_loss_time__en_hc_dark: {
+        count: 47,
+        hash: '0b024a7b7be9fb5896e23a1c6516768f7a8879320b44eda56db7605d39c8192c',
+      },
+      open_challenge_top5_pinned__en_hc_dark: {
+        count: 101,
+        hash: '983be04eedb3652e7451d95e5085855803447380a4a96f70a1efc87c224ba6a7',
+      },
+      open_challenge_empty__en_hc_dark: {
+        count: 42,
+        hash: '304d59750c7dd1b8641f6e398f2f5c44783ae2590ee7a508ffd6a096f038ad9d',
+      },
+      game_league_rarity__es_hc_light: {
+        count: 70,
+        hash: '2d67f2a19c35f3f6fa8bd91fb74c428c83af89eb09e918d3d98e5010c1491618',
+      },
+      game_plain__es_hc_light: {
+        count: 60,
+        hash: '11e9cf12dc6a203d76cf85c4d2032a33d42428e1fda032ba934b3b5de2dd44ec',
+      },
+      daily__es_hc_light: {
+        count: 109,
+        hash: 'eff86bc5030f4fae603459bb9eda3c77a097814da429c6aa63aa0d2ffc24385c',
+      },
+      pass_and_play_full__es_hc_light: {
+        count: 49,
+        hash: 'fedd604b4da5ce66ea7761ffa2a77b808b81dfbe9949d3039897a7a0d6f2b46e',
+      },
+      pass_and_play_draw__es_hc_light: {
+        count: 42,
+        hash: 'f2561c5837428ce7403f0881b6565d34a93e4e7364b382e817795c0390208d10',
+      },
+      h2h_win_rarity__es_hc_light: {
+        count: 52,
+        hash: '31793a2542f8429bb2148b6319cb98e958c66ba09c579a92214954984ac30111',
+      },
+      h2h_loss_time__es_hc_light: {
+        count: 47,
+        hash: '1c861c944460f250915459197b028ec2954968eb747e944371dd69e9db51079c',
+      },
+      open_challenge_top5_pinned__es_hc_light: {
+        count: 101,
+        hash: 'c72385c2883fd44d20f53c6a34d7268d1e29a883e84f42365cac5abd8fc960a5',
+      },
+      open_challenge_empty__es_hc_light: {
+        count: 42,
+        hash: 'a18840440f88e39f3de828718f57f55338d57032f29e238ace751c597e0461cf',
+      },
+    };
+
+    const parityModes = [
+      { label: 'en_dark', lang: 'en', displayPrefs: { theme: 'dark', contrast: 'default' } },
+      { label: 'es_light', lang: 'es', displayPrefs: { theme: 'light', contrast: 'default' } },
+      { label: 'en_hc_dark', lang: 'en', displayPrefs: { theme: 'dark', contrast: 'high' } },
+      { label: 'es_hc_light', lang: 'es', displayPrefs: { theme: 'light', contrast: 'high' } },
+    ];
+    const parityGames = Array.from({ length: 12 }, (_, i) => ({
+      id: `game_${i + 1}`,
+      title: `Game ${i + 1}`,
+      status: i < 4 ? 'won' : i === 4 ? 'partial' : i === 5 ? 'loss' : 'unplayed',
+    }));
+    const parityTop5 = [
+      {
+        rank: 1,
+        playerName: 'Diego',
+        scoreText: '10/10',
+        outcome: 'win',
+        solveTimeSec: 42,
+        isHost: true,
+      },
+      {
+        rank: 2,
+        playerName: 'Sofía',
+        scoreText: '10/10',
+        outcome: 'win',
+        solveTimeSec: 51,
+        isCurrentPlayer: true,
+      },
+      { rank: 3, playerName: 'Alex', scoreText: '9/10', outcome: 'partial', solveTimeSec: 68 },
+      { rank: 4, playerName: 'Marco', scoreText: '8/10', outcome: 'partial', solveTimeSec: 75 },
+      { rank: 5, playerName: 'Elena', scoreText: '7/10', outcome: 'loss', solveTimeSec: 89 },
+    ];
+
+    for (const m of parityModes) {
+      const parityCases = [
+        [
+          'game_league_rarity',
+          (f) =>
+            scorecardMod.renderGameScorecardCanvas(
+              {
+                gameId: 'passport_fc',
+                gameName: 'Passport FC',
+                puzzleNum: 142,
+                leagueName: 'Premier League',
+                subtitle: 'Arsenal',
+                emojiGrid: '🟩🟩🟩🟨🟥\n🟩🟩🟩⬛⬛',
+                score: 7,
+                maxScore: 10,
+                lives: 2,
+                won: false,
+                isPartial: true,
+                outcome: 'partial',
+                streak: 5,
+                rarityScore: 92,
+                rarityTier: 'Legendary',
+                lang: m.lang,
+                displayPrefs: m.displayPrefs,
+              },
+              f
+            ),
+        ],
+        [
+          'game_plain',
+          (f) =>
+            scorecardMod.renderGameScorecardCanvas(
+              {
+                gameId: 'top_transfers',
+                gameName: 'Top Transfers',
+                puzzleNum: 88,
+                emojiGrid: '🟩🟩🟩🟩🟩\n🟩🟩🟩🟩🟩',
+                score: 10,
+                maxScore: 10,
+                lives: 4,
+                won: true,
+                lang: m.lang,
+                displayPrefs: m.displayPrefs,
+              },
+              f
+            ),
+        ],
+        [
+          'daily',
+          (f) =>
+            scorecardMod.renderDailyScorecardCanvas(
+              {
+                games: parityGames,
+                completed: 6,
+                total: 12,
+                arcadeStreak: 5,
+                dateStr: '2026-12-22',
+                lang: m.lang,
+                displayPrefs: m.displayPrefs,
+              },
+              f
+            ),
+        ],
+        [
+          'pass_and_play_full',
+          (f) =>
+            scorecardMod.renderPassAndPlayScorecardCanvas(
+              {
+                gameId: 'this_and_that',
+                gameName: 'This & That',
+                puzzleNum: 51,
+                leagueName: 'La Liga',
+                p1: { name: 'Alex', score: 4, lives: 4, maxLives: 5 },
+                p2: { name: 'Sam', score: 4, lives: 2, maxLives: 5 },
+                winnerIndex: 0,
+                isDraw: false,
+                tiebreaker: 'lives',
+                series: { p1Wins: 2, p2Wins: 1, draws: 1 },
+                lang: m.lang,
+                displayPrefs: m.displayPrefs,
+              },
+              f
+            ),
+        ],
+        [
+          'pass_and_play_draw',
+          (f) =>
+            scorecardMod.renderPassAndPlayScorecardCanvas(
+              {
+                gameId: 'top_transfers',
+                gameName: 'Top Transfers',
+                puzzleNum: 88,
+                p1: { name: 'Lucía', score: 3, lives: 2, maxLives: 5 },
+                p2: { name: 'Mateo', score: 3, lives: 2, maxLives: 5 },
+                winnerIndex: -1,
+                isDraw: true,
+                lang: m.lang,
+                displayPrefs: m.displayPrefs,
+              },
+              f
+            ),
+        ],
+        [
+          'h2h_win_rarity',
+          (f) =>
+            scorecardMod.renderH2HScorecardCanvas(
+              {
+                gameId: 'passport_fc',
+                gameName: 'Passport FC',
+                puzzleNum: 142,
+                leagueName: 'Premier League',
+                verdict: 'win',
+                tieBreaker: 'rarity',
+                you: {
+                  name: 'Alex',
+                  score: 10,
+                  maxScore: 10,
+                  scoreText: '10/10',
+                  lives: 4,
+                  showLives: true,
+                  rarityScore: 28,
+                  solveTimeSec: 52,
+                },
+                challenger: {
+                  name: 'Carlos',
+                  score: 10,
+                  maxScore: 10,
+                  scoreText: '10/10',
+                  lives: 4,
+                  showLives: true,
+                  rarityScore: 41,
+                  solveTimeSec: 64,
+                },
+                lang: m.lang,
+                displayPrefs: m.displayPrefs,
+              },
+              f
+            ),
+        ],
+        [
+          'h2h_loss_time',
+          (f) =>
+            scorecardMod.renderH2HScorecardCanvas(
+              {
+                gameId: 'club_connect',
+                gameName: 'Club Connect',
+                puzzleNum: 105,
+                verdict: 'loss',
+                tieBreaker: 'time',
+                you: {
+                  name: 'Sam',
+                  score: 8,
+                  maxScore: 10,
+                  lives: 2,
+                  showLives: true,
+                  solveTimeSec: 94,
+                },
+                challenger: {
+                  name: '',
+                  score: 8,
+                  maxScore: 10,
+                  lives: 2,
+                  showLives: true,
+                  solveTimeSec: 61,
+                },
+                lang: m.lang,
+                displayPrefs: m.displayPrefs,
+              },
+              f
+            ),
+        ],
+        [
+          'open_challenge_top5_pinned',
+          (f) =>
+            scorecardMod.renderOpenChallengeScorecardCanvas(
+              {
+                gameId: 'top_transfers',
+                gameName: 'Top Transfers',
+                puzzleNum: 142,
+                leagueName: 'Serie A',
+                creatorName: 'Diego',
+                challengeId: 'oc7x9k',
+                totalPlayers: 7,
+                solvedPct: 29,
+                bestTimeSec: 42,
+                entries: parityTop5.map((r) => ({ ...r, isCurrentPlayer: false })),
+                currentPlayerRow: {
+                  rank: 7,
+                  playerName: 'Sam',
+                  scoreText: '5/10',
+                  outcome: 'loss',
+                  solveTimeSec: 119,
+                  isCurrentPlayer: true,
+                },
+                lang: m.lang,
+                displayPrefs: m.displayPrefs,
+              },
+              f
+            ),
+        ],
+        [
+          'open_challenge_empty',
+          (f) =>
+            scorecardMod.renderOpenChallengeScorecardCanvas(
+              {
+                gameId: 'passport_fc',
+                gameName: 'Passport FC',
+                puzzleNum: 99,
+                creatorName: 'Alex',
+                challengeId: 'oc4m2p',
+                totalPlayers: 0,
+                solvedPct: 0,
+                entries: [],
+                lang: m.lang,
+                displayPrefs: m.displayPrefs,
+              },
+              f
+            ),
+        ],
+      ];
+
+      for (const [name, renderCase] of parityCases) {
+        const key = `${name}__${m.label}`;
+        const rec = createCommandLogFactory();
+        renderCase(rec.factory);
+        const expected = GOLDEN_COMMAND_LOGS[key];
+        const actualHash = crypto
+          .createHash('sha256')
+          .update(JSON.stringify(rec.ops))
+          .digest('hex');
+        assert.strictEqual(
+          rec.ops.length,
+          expected.count,
+          `Canvas 2D draw-call count drifted for ${key}`
+        );
+        assert.strictEqual(
+          actualHash,
+          expected.hash,
+          `Canvas 2D command-log digest drifted for ${key}`
+        );
+      }
+    }
+
+    // All five renderers must throw the exact error message when 2D context is null
+    const nullCtxFactory = () => ({ width: 0, height: 0, getContext: () => null });
+    for (const fn of [
+      scorecardMod.renderGameScorecardCanvas,
+      scorecardMod.renderDailyScorecardCanvas,
+      scorecardMod.renderPassAndPlayScorecardCanvas,
+      scorecardMod.renderH2HScorecardCanvas,
+      scorecardMod.renderOpenChallengeScorecardCanvas,
+    ]) {
+      assert.throws(
+        () => fn({}, nullCtxFactory),
+        /^Error: Could not initialize Canvas 2D context$/,
+        `${fn.name} must throw exact Canvas 2D context initialization error`
+      );
+    }
   }
 
   console.log('✓ All scorecard image generator tests passed!');
