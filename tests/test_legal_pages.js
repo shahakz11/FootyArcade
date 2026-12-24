@@ -394,9 +394,12 @@ for (const page of trustPages) {
     html.includes('https://playmaker.best/#organization'),
     `${page.rel} must include unified Organization @id`
   );
+  const expectedContactUrl = page.rel.startsWith('es/')
+    ? 'https://playmaker.best/es/contact.html'
+    : 'https://playmaker.best/contact.html';
   assert(
-    html.includes('https://playmaker.best/contact.html'),
-    `${page.rel} must include Organization contactPoint pointing to /contact.html`
+    html.includes(expectedContactUrl),
+    `${page.rel} must include Organization contactPoint pointing to ${expectedContactUrl}`
   );
   assert(
     html.includes('https://github.com/shahakz11/FootyArcade'),
@@ -410,9 +413,12 @@ for (const homeRel of ['index.html', 'es/index.html']) {
     homeHtml.includes('https://playmaker.best/#organization'),
     `${homeRel} must include unified Organization @id`
   );
+  const expectedHomeContactUrl = homeRel.startsWith('es/')
+    ? 'https://playmaker.best/es/contact.html'
+    : 'https://playmaker.best/contact.html';
   assert(
-    homeHtml.includes('https://playmaker.best/contact.html'),
-    `${homeRel} must include Organization contactPoint pointing to /contact.html`
+    homeHtml.includes(expectedHomeContactUrl),
+    `${homeRel} must include Organization contactPoint pointing to ${expectedHomeContactUrl}`
   );
   assert(
     homeHtml.includes('https://github.com/shahakz11/FootyArcade'),
