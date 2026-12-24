@@ -56,14 +56,14 @@ content="Juega gratis al quiz diario de 10 rondas de retratos. Identifica a 10 c
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=41" />
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=41" />
-<link rel="modulepreload" href="../../games/chunks/chunk-7EB3YXX2.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-ID3WNJJJ.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=41"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=41" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=42" />
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=42" />
+<link rel="modulepreload" href="../../games/chunks/chunk-AIRYDEEK.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-ARPBG5EA.js"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=42"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=42" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=41"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=42"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -792,9 +792,9 @@ Guía de Estrategia de Compañeros
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=41"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=41"></script>
-<script defer src="../../games/footy-permalink.min.js?v=41"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=42"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=42"></script>
+<script defer src="../../games/footy-permalink.min.js?v=42"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 8, "main_player": {"player_id": 640428, "name": "Eduardo Camavinga", "nationality": "France", "position": "Midfield", "peak_value_eur": 100000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/640428-1668500874.jpg?lm=1"}, "teammates": [{"player_id": 371998, "name": "Vinicius Junior", "nationality": "Brazil", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/371998-1761575144.jpg?lm=1", "shared_clubs": ["Real Madrid"], "matches_together": 203, "flag": "🇧🇷"}, {"player_id": 296622, "name": "Marco Asensio", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 90000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/296622-1765459707.png?lm=1", "shared_clubs": ["Real Madrid"], "matches_together": 79, "flag": "🇪🇸"}, {"player_id": 486049, "name": "Jérémy Doku", "nationality": "Belgium", "position": "Attack", "peak_value_eur": 75000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/486049-1743670159.jpg?lm=1", "shared_clubs": ["Stade Rennais"], "matches_together": 35, "flag": "🇧🇪"}, {"player_id": 192279, "name": "Kepa Arrizabalaga", "nationality": "Spain", "position": "Goalkeeper", "peak_value_eur": 60000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/192279-1661855851.jpg?lm=1", "shared_clubs": ["Real Madrid"], "matches_together": 18, "flag": "🇪🇸"}, {"player_id": 319745, "name": "Dani Ceballos", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 45000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/319745-1723666162.jpg?lm=1", "shared_clubs": ["Real Madrid"], "matches_together": 113, "flag": "🇪🇸"}, {"player_id": 538977, "name": "Georginio Rutter", "nationality": "France", "position": "Attack", "peak_value_eur": 32000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/538977-1727785742.jpg?lm=1", "shared_clubs": ["Stade Rennais"], "matches_together": 5, "flag": "🇫🇷"}, {"player_id": 404839, "name": "Andriy Lunin", "nationality": "Ukraine", "position": "Goalkeeper", "peak_value_eur": 25000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/404839-1701294131.jpg?lm=1", "shared_clubs": ["Real Madrid"], "matches_together": 60, "flag": "🇺🇦"}, {"player_id": 659543, "name": "Matthis Abline", "nationality": "France", "position": "Attack", "peak_value_eur": 22000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/659543-1704213657.jpg?lm=1", "shared_clubs": ["Stade Rennais"], "matches_together": 1, "flag": "🇫🇷"}, {"player_id": 157501, "name": "M'Baye Niang", "nationality": "Senegal", "position": "Attack", "peak_value_eur": 15000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/157501-1695124679.png?lm=1", "shared_clubs": ["Stade Rennais"], "matches_together": 44, "flag": "🇸🇳"}, {"player_id": 711969, "name": "Lorenz Assignon", "nationality": "France", "position": "Defender", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/711969-1753307527.jpg?lm=1", "shared_clubs": ["Stade Rennais"], "matches_together": 1, "flag": "🇫🇷"}]};
@@ -816,7 +816,7 @@ Guía de Estrategia de Compañeros
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=41"></script>
-<script defer src="../../games/engines/teammates.min.js?v=41"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=42"></script>
+<script defer src="../../games/engines/teammates.min.js?v=42"></script>
 </body>
 </html>

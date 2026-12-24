@@ -2108,20 +2108,244 @@ def refresh_existing_player_chain_metadata(out_file="daily_player_chain_games.cs
     print(f"Refreshed {updated} step rows in {out_file} from canonicalized career database.")
 
 
+def _build_verified_pid_clubs_index(entity_clubs, base_dir=None):
+    """Build normalized str(player_id) -> set[club_name] across career DB, historical_careers, and stats summary."""
+    root = base_dir or os.path.dirname(os.path.abspath(__file__))
+    pid_clubs = defaultdict(set)
+
+    def _add_clubs(pid_val, clubs_iter):
+        npid = normalize_entity_id(pid_val)
+        if npid is None:
+            return
+        pkey = str(npid)
+        for c in clubs_iter or ():
+            if not c:
+                continue
+            pid_clubs[pkey].add(c)
+            cleaned = clean_club_name(c)
+            if cleaned:
+                pid_clubs[pkey].add(cleaned)
+
+    for eid, clubs in (entity_clubs or {}).items():
+        _add_clubs(eid, clubs)
+
+    hist_path = os.path.join(root, "historical_careers.json")
+    if os.path.exists(hist_path):
+        try:
+            with open(hist_path, encoding="utf-8") as f:
+                hist_data = json.load(f)
+            for hdata in hist_data.values():
+                if isinstance(hdata, dict) and hdata.get("player_id") is not None:
+                    _add_clubs(hdata["player_id"], hdata.get("clubs"))
+        except Exception:
+            pass
+
+    stats_path = os.path.join(root, "data", "player_career_stats_summary.json")
+    if os.path.exists(stats_path):
+        try:
+            with open(stats_path, encoding="utf-8") as f:
+                profiles = json.load(f).get("profiles", {})
+            if isinstance(profiles, dict):
+                for pid_str, prof in profiles.items():
+                    if isinstance(prof, dict):
+                        sclubs = (prof.get("club") or {}).get("clubs") or []
+                        if sclubs:
+                            _add_clubs(prof.get("player_id", pid_str), sclubs)
+        except Exception:
+            pass
+
+    return pid_clubs
+
+
+def _rebuild_chain_for_target_entity(
+    target_eid,
+    canon_target,
+    canon_nat,
+    entity_clubs,
+    club_to_entities,
+    fixed_entity_name,
+    pid_clubs,
+    ap_nat_by_id,
+    catalog_clubs,
+    canonical_countries,
+    desired_steps=4,
+):
+    """Deterministically build a valid monotonic club/country chain from entity_clubs[target_eid]."""
+    import itertools
+
+    raw_clubs = set()
+    if target_eid in entity_clubs:
+        raw_clubs.update(entity_clubs[target_eid])
+    if str(target_eid) in entity_clubs:
+        raw_clubs.update(entity_clubs[str(target_eid)])
+    t_pid_key = str(target_eid)
+    t_verified_clubs = pid_clubs.get(t_pid_key, set())
+
+    cand_clubs = []
+    seen_c = set()
+    for c in sorted(raw_clubs):
+        if not c:
+            continue
+        is_country = c in canonical_countries and c != "Monaco"
+        if is_country:
+            if canon_nat and c == canon_nat and c not in seen_c:
+                cand_clubs.append(c)
+                seen_c.add(c)
+            continue
+        norm_c = clean_club_name(c) or c
+        if norm_c in seen_c:
+            continue
+        if norm_c not in t_verified_clubs:
+            continue
+        if catalog_clubs and norm_c not in catalog_clubs:
+            continue
+        if not club_to_entities.get(norm_c):
+            continue
+        cand_clubs.append(norm_c)
+        seen_c.add(norm_c)
+
+    if len(cand_clubs) < 3:
+        return None
+
+    step_len = min(desired_steps, len(cand_clubs))
+    ap_valid_ids = set(ap_nat_by_id.keys())
+
+    # Precompute valid entity sets per candidate club/country
+    club_valid_eids = {}
+    for c in cand_clubs:
+        is_country = c in canonical_countries and c != "Monaco"
+        eids = set()
+        for eid in club_to_entities.get(c, set()):
+            if eid not in fixed_entity_name:
+                continue
+            neid = normalize_entity_id(eid)
+            if neid is None:
+                continue
+            pk = str(neid)
+            if ap_valid_ids and pk not in ap_valid_ids:
+                continue
+            if is_country:
+                if pk in ap_nat_by_id and not is_entity_allowed_for_country(
+                    pk, c, canonical_nationality=ap_nat_by_id[pk]
+                ):
+                    continue
+            else:
+                if c not in pid_clubs.get(pk, set()):
+                    continue
+            eids.add(neid)
+        eids.add(target_eid)
+        club_valid_eids[c] = eids
+
+    best_chain = None
+    best_score = None
+    for perm in itertools.permutations(cand_clubs, step_len):
+        # Require at least one non-country club and avoid country-only final step narrowing to huge pool
+        non_countries = [c for c in perm if not (c in canonical_countries and c != "Monaco")]
+        if not non_countries:
+            continue
+        cur = None
+        sizes = []
+        for c in perm:
+            cur = club_valid_eids[c].copy() if cur is None else (cur & club_valid_eids[c])
+            sizes.append(len(cur))
+        # Prefer smooth narrowing funnel: wide start, strictly narrowing where possible, final pool >= 1
+        final_sz = sizes[-1]
+        strict_drops = sum(1 for a, b in zip(sizes, sizes[1:]) if b < a)
+        # Ideal final pool 1..25, ideal step 1 >= 50
+        final_bonus = 20 if 1 <= final_sz <= 15 else (10 if final_sz <= 40 else -final_sz)
+        start_bonus = 15 if sizes[0] >= 80 else (5 if sizes[0] >= 25 else 0)
+        # Prefer putting country step first or second rather than last if sizes tie
+        country_pos_bonus = 0
+        for idx_c, c in enumerate(perm):
+            if c in canonical_countries and c != "Monaco" and idx_c <= 1:
+                country_pos_bonus += 3
+        score = (
+            strict_drops * 10 + final_bonus + start_bonus + country_pos_bonus,
+            -abs(final_sz - 3),
+            sizes[0],
+            perm,
+        )
+        if best_score is None or score > best_score:
+            best_score = score
+            best_chain = list(perm)
+
+    if not best_chain:
+        return None
+
+    # Build step payloads
+    steps_out = []
+    cum_clubs = []
+    cum_constraints = []
+    cur_eids = None
+    for idx, c in enumerate(best_chain, 1):
+        cum_clubs.append(c)
+        c_text = f"Played for {c}"
+        cum_constraints.append(c_text)
+        cur_eids = (
+            club_valid_eids[c].copy() if cur_eids is None else (cur_eids & club_valid_eids[c])
+        )
+        cur_eids.add(target_eid)
+        pairs = []
+        seen_pk = set()
+        for eid in cur_eids:
+            pk = str(eid)
+            if pk in seen_pk:
+                continue
+            seen_pk.add(pk)
+            disp = canon_target if pk == t_pid_key else fixed_entity_name.get(eid, "")
+            if disp:
+                pairs.append((disp, eid))
+        pairs.sort(key=lambda pair: (pair[0], str(pair[1])))
+        steps_out.append(
+            {
+                "step_number": idx,
+                "total_steps": len(best_chain),
+                "club": c,
+                "new_constraint": c_text,
+                "active_clubs": list(cum_clubs),
+                "active_constraints": list(cum_constraints),
+                "valid_players": [p[0] for p in pairs],
+                "valid_player_ids": [p[1] for p in pairs],
+            }
+        )
+    return steps_out
+
+
 def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", preserve_max_day=11):
     """
     Canonicalize existing Player Chain rows offline using .player_career_db.pkl and all_players.json.
     Strictly preserves played launch days (<= preserve_max_day).
     For days > preserve_max_day:
       - Resolves target_player to its exact canonical Name in all_players.json.
+      - Rebuilds chains for corrupted target_player_id days from entity_clubs[target_eid].
+      - Prunes valid_player_ids entries failing entity-ID club membership for active_clubs.
       - Re-aligns valid_players spellings across steps using fixed per-entity canonical spellings
         so consecutive steps are strictly monotonic (step[i+1] <= step[i]) and target_player is
         present by exact match in every step.
     """
-    _, player_metadata, club_to_entities, entity_name, _ = build_player_career_database()
+    import sys
+
+    csv.field_size_limit(sys.maxsize)
+    _, player_metadata, club_to_entities, entity_name, entity_clubs = build_player_career_database()
     fixed_entity_name, ap_by_exact, ap_by_norm_nat, ap_by_norm = _build_canonical_entity_name_map(
         entity_name, player_metadata=player_metadata
     )
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    pid_clubs = _build_verified_pid_clubs_index(entity_clubs, base_dir=base_dir)
+    canonical_countries = get_canonical_nationalities(root_dir=base_dir)
+    ap_valid_ids, ap_nat_by_id = _load_all_players_nationality_map(base_dir=base_dir)
+    catalog_clubs = set()
+    clubs_json_path = os.path.join(base_dir, "all_clubs.json")
+    if os.path.exists(clubs_json_path):
+        try:
+            with open(clubs_json_path, encoding="utf-8") as f:
+                catalog_clubs = {
+                    c["name"].strip()
+                    for c in json.load(f)
+                    if isinstance(c, dict) and isinstance(c.get("name"), str) and c["name"].strip()
+                }
+        except Exception:
+            catalog_clubs = set()
 
     with open(out_file, encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
@@ -2144,14 +2368,71 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
         )
         canon_nat = normalize_nationality(raw_nat)
         target_norm = normalize_player_name(canon_target)
+        raw_target_pid = normalize_entity_id(drows[0].get("target_player_id"))
+        target_pid_key = str(raw_target_pid) if raw_target_pid is not None else ""
+
+        # Check whether target_player_id satisfies all non-country club steps in this chain.
+        # If corrupted (e.g. legacy homonym Frankencareer), rebuild chain from entity_clubs[target_eid].
+        if raw_target_pid is not None:
+            t_clubs = pid_clubs.get(target_pid_key, set())
+            all_day_club_steps = []
+            for r in drows:
+                for c in json.loads(r.get("active_clubs") or "[]"):
+                    nc = _normalize_step_country_token(c)
+                    if not (nc in canonical_countries and nc != "Monaco"):
+                        all_day_club_steps.append(clean_club_name(nc) or nc)
+            target_missing = [c for c in all_day_club_steps if c not in t_clubs]
+            if target_missing:
+                rebuilt = _rebuild_chain_for_target_entity(
+                    raw_target_pid,
+                    canon_target,
+                    canon_nat,
+                    entity_clubs,
+                    club_to_entities,
+                    fixed_entity_name,
+                    pid_clubs,
+                    ap_nat_by_id,
+                    catalog_clubs,
+                    canonical_countries,
+                    desired_steps=len(drows),
+                )
+                if rebuilt:
+                    print(
+                        f"  Day {day} ({canon_target}, player_id={raw_target_pid}): "
+                        f"rebuilt corrupted chain (missing {sorted(set(target_missing))}) -> "
+                        f"{[s['club'] for s in rebuilt]}"
+                    )
+                    template = dict(drows[0])
+                    new_drows = []
+                    for st in rebuilt:
+                        nr = dict(template)
+                        nr["game_day"] = str(day)
+                        nr["target_player"] = canon_target
+                        nr["target_player_id"] = target_pid_key
+                        if canon_nat:
+                            nr["target_nationality"] = canon_nat
+                        nr["total_steps"] = str(st["total_steps"])
+                        nr["step_number"] = str(st["step_number"])
+                        nr["club"] = st["club"]
+                        nr["new_constraint"] = st["new_constraint"]
+                        nr["active_clubs"] = json.dumps(st["active_clubs"], ensure_ascii=False)
+                        nr["active_constraints"] = json.dumps(
+                            st["active_constraints"], ensure_ascii=False
+                        )
+                        nr["valid_players"] = json.dumps(st["valid_players"], ensure_ascii=False)
+                        nr["valid_player_ids"] = json.dumps(
+                            st["valid_player_ids"], ensure_ascii=False
+                        )
+                        new_drows.append(nr)
+                    rows_by_day[day] = new_drows
+                    updated_steps += len(new_drows)
+                    continue
 
         # Build a single stable spelling map across all steps of this day:
         # prefer fixed_entity_name by player_id when aligned IDs exist, or the final/most-specific
         # step's spelling for normalized names without IDs, and always pin target_player to canon_target.
         day_norm_to_spelling = {}
         day_pid_to_spelling = {}
-        raw_target_pid = normalize_entity_id(drows[0].get("target_player_id"))
-        target_pid_key = str(raw_target_pid) if raw_target_pid is not None else ""
         # First pass: inspect from last step to first step so surviving entities dictate stable spelling
         for r in reversed(drows):
             step_names = json.loads(r["valid_players"])
@@ -2194,6 +2475,7 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
             day_pid_to_spelling[target_pid_key] = canon_target
 
         # Second pass: rewrite each step deduplicating by player_id (when aligned IDs exist),
+        # pruning valid_player_ids failing entity-ID club membership for active_clubs,
         # normalizing country tokens in club/active_clubs/new_constraint/active_constraints,
         # and enforcing strict subset monotonicity across consecutive steps.
         prev_keys = None
@@ -2208,6 +2490,11 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
             norm_active_constraints = [
                 _normalize_constraint_label(c) for c in orig_active_constraints
             ]
+            step_club_constraints = [
+                clean_club_name(c) or c
+                for c in norm_active_clubs
+                if not (c in canonical_countries and c != "Monaco")
+            ]
 
             orig_valid = json.loads(r["valid_players"])
             orig_valid_ids = json.loads(r.get("valid_player_ids") or "[]")
@@ -2221,6 +2508,10 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
                 pid = normalize_entity_id(orig_valid_ids[idx]) if has_aligned else None
                 if pid is not None:
                     pk = str(pid)
+                    if step_club_constraints and pk != target_pid_key:
+                        e_clubs = pid_clubs.get(pk, set())
+                        if any(c not in e_clubs for c in step_club_constraints):
+                            continue
                     disp = day_pid_to_spelling.get(
                         pk, day_norm_to_spelling.get(nk, clean) if nk else clean
                     )
@@ -2291,7 +2582,7 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
         out_rows.extend(sorted(rows_by_day[day], key=lambda r: int(r["step_number"])))
 
     with open(out_file, "w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()
         writer.writerows(out_rows)
     from scripts.player_id_backfill import backfill_player_chain_csv_player_ids

@@ -56,14 +56,14 @@ content="Adivina el Jugador misterioso con 5 compañeros ordenados del 20.º al 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=41"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=41" />
-<link rel="modulepreload" href="../../games/chunks/chunk-7EB3YXX2.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-ID3WNJJJ.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=41"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=41" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=42"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=42" />
+<link rel="modulepreload" href="../../games/chunks/chunk-AIRYDEEK.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-ARPBG5EA.js"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=42"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=42" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=41"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=42"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -734,9 +734,9 @@ Guía de Estrategia de Jugó Con (Adivina el Jugador)
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=41"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=41"></script>
-<script defer src="../../games/footy-permalink.min.js?v=41"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=42"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=42"></script>
+<script defer src="../../games/footy-permalink.min.js?v=42"></script>
 
 <script id="daily-game-data">
         const DAILY_PLAYEDWITH_GAME = {"mystery_player": "Bernardo Silva", "mystery_id": 241641, "mystery_nationality": "Portugal", "mystery_position": "Midfield", "mystery_peak_value": 100000000, "total_steps": 5, "steps": [{"step_number": 1, "clue_tier": "20th Most Frequent", "teammate_name": "Manuel Akanji", "teammate_id": 284730, "teammate_nationality": "Switzerland", "shared_clubs": ["Manchester City"], "appearances_together": 119}, {"step_number": 2, "clue_tier": "10th Most Frequent", "teammate_name": "Riyad Mahrez", "teammate_id": 171424, "teammate_nationality": "Algeria", "shared_clubs": ["Manchester City"], "appearances_together": 185}, {"step_number": 3, "clue_tier": "5th Most Frequent", "teammate_name": "Kyle Walker", "teammate_id": 95424, "teammate_nationality": "England", "shared_clubs": ["Manchester City"], "appearances_together": 265}, {"step_number": 4, "clue_tier": "2nd Most Frequent", "teammate_name": "Phil Foden", "teammate_id": 406635, "teammate_nationality": "England", "shared_clubs": ["Manchester City"], "appearances_together": 295}, {"step_number": 5, "clue_tier": "Most Frequent", "teammate_name": "Ederson", "teammate_id": 238223, "teammate_nationality": "Brazil", "shared_clubs": ["Manchester City"], "appearances_together": 321}]};
@@ -759,7 +759,7 @@ Guía de Estrategia de Jugó Con (Adivina el Jugador)
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=41"></script>
-<script defer src="../../games/engines/played_with.min.js?v=41"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=42"></script>
+<script defer src="../../games/engines/played_with.min.js?v=42"></script>
 </body>
 </html>
