@@ -1294,13 +1294,13 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
     # ── Pattern 2: Passport FC / Pasaporte FC: Country + Club ──
     # ("Name ONE France player to play for Chelsea" / "Nombra UN jugador de France que jugó en Chelsea")
     m_country = re.search(
-        r"name one ([\w'-]+(?:\s+[\w'-]+)*?) player (?:to play for|for) (.+?)(?: that|\r?\n|\.(?=\s*$)|(?<!\b\w)(?<!\b\w\w)\.(?!\S)|\(|$)",
+        r"name one ([\w'-]+(?:\s+[\w'-]+)*?) player (?:to play for|for) (.+?)(?: that|\r?\n|\.(?=\s*(?:\r?\n|$))|\(|$)",
         caption_or_title,
         re.IGNORECASE,
     )
     if not m_country:
         m_country = re.search(
-            r"nombra (?:a )?un jugador de ([\w'-]+(?:\s+[\w'-]+)*?) (?:que jug[oó] en|que jug[oó] para|en|para) (.+?)(?: que|\r?\n|\.(?=\s*$)|(?<!\b\w)(?<!\b\w\w)\.(?!\S)|\(|$)",
+            r"nombra (?:a )?un jugador de ([\w'-]+(?:\s+[\w'-]+)*?) (?:que jug[oó] en|que jug[oó] para|en|para) (.+?)(?: que|\r?\n|\.(?=\s*(?:\r?\n|$))|\(|$)",
             caption_or_title,
             re.IGNORECASE,
         )
@@ -1341,13 +1341,13 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
     # ── Pattern 3: Player Chain / Cadena de Jugadores: Club A + Club B ──
     # ("played for BOTH Barcelona and Benfica" / "jugó en AMBOS Barcelona y Benfica")
     m_clubs = re.search(
-        r"(?:played for both|for|played for) (.+?) (?:and|&|\+) (.+?)(?: that|\r?\n|\.|\(|$)",
+        r"(?:played for both|for|played for) (.+?) (?:and|&|\+) (.+?)(?: that|\r?\n|\.(?=\s*(?:\r?\n|$))|\(|$)",
         caption_or_title,
         re.IGNORECASE,
     )
     if not m_clubs:
         m_clubs = re.search(
-            r"(?:jug[oó] en ambos|jug[oó] para ambos|jug[oó] en|jug[oó] para|jugador de|para) (.+?) (?:y|e|&|\+) (.+?)(?: que|\r?\n|\.|\(|$)",
+            r"(?:jug[oó] en ambos|jug[oó] para ambos|jug[oó] en|jug[oó] para|jugador de|para) (.+?) (?:y|e|&|\+) (.+?)(?: que|\r?\n|\.(?=\s*(?:\r?\n|$))|\(|$)",
             caption_or_title,
             re.IGNORECASE,
         )
