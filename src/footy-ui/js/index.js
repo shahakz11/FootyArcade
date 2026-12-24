@@ -268,7 +268,6 @@ bootstrapFootyRuntime(
     announceHint: (...a) => FootyAnnouncer.announceHint(...a),
     announceReveal: (...a) => FootyAnnouncer.announceReveal(...a),
     FootyCatalog,
-    loadCatalog: (type) => FootyCatalog.loadSeed(type),
     moveFocusSafely,
     preserveFocusOnRemoval,
     FootyDropdown,
