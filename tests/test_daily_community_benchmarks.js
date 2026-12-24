@@ -1044,6 +1044,27 @@ async function runTests() {
     const errBenchEl = errH.elementsById.get('modal-community-benchmark');
     assert.ok(errBenchEl && errBenchEl.classList.contains('hidden'));
     assert.strictEqual(errH.consoleErrors.length, 0);
+
+    // 4d. Archive routes (_dN.html / _pN.html) gate fetchDailyBenchmark in FootyStats
+    let archiveFetchCount = 0;
+    const archH = createBrowserHarness({
+      pathname: '/games/top_transfers_d1.html',
+      lang: 'en',
+      fetchImpl: (url) => {
+        if (String(url).includes('action=get_daily_benchmarks')) archiveFetchCount += 1;
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(readyPayload) });
+      },
+    });
+    archH.sandbox.FootyUI.openStatsModal('top_transfers');
+    await new Promise((r) => setTimeout(r, 20));
+    assert.strictEqual(
+      archiveFetchCount,
+      0,
+      'openStatsModal on archive route must fire zero get_daily_benchmarks requests'
+    );
+    const archBenchEl = archH.elementsById.get('stats-community-benchmark');
+    assert.ok(archBenchEl && archBenchEl.classList.contains('hidden'));
+    assert.strictEqual(archH.consoleErrors.length, 0);
   }
   console.log(
     '✓ 4. FootyModal & FootyStats EN/ES rendering, low-sample fallback, and silent network failure passed'

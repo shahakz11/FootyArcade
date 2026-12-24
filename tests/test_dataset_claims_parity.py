@@ -356,6 +356,70 @@ class TestDatasetClaimsParity(unittest.TestCase):
         self.assertIn("/es/ligas/serie-a/", content)
         self.assertIn("test_dataset_claims_parity.py", content)
 
+    def test_top_scorers_season_count_matches_csv_across_all_canonical_pages(self):
+        """Derive exact Top Scorers season count and range from daily_scorers_games.csv and reject stale 13-season / 2012/13-2024/25 claims."""
+        import xml.etree.ElementTree as ET
+
+        csv_path = os.path.join(ROOT_DIR, "daily_scorers_games.csv")
+        self.assertTrue(os.path.exists(csv_path), "daily_scorers_games.csv must exist")
+
+        season_re = re.compile(r"(\d{4}/\d{2})$")
+        seasons_by_comp = {}
+        with open(csv_path, encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                target = (row.get("selected_target") or "").strip()
+                m = season_re.search(target)
+                if not m:
+                    continue
+                comp = target[: m.start()].strip()
+                seasons_by_comp.setdefault(comp, set()).add(m.group(1))
+
+        expected_comps = (
+            "Premier League",
+            "La Liga",
+            "Serie A",
+            "Bundesliga",
+            "Ligue 1",
+            "UEFA Champions League",
+        )
+        for comp in expected_comps:
+            comp_seasons = sorted(seasons_by_comp.get(comp, set()))
+            self.assertEqual(
+                len(comp_seasons),
+                14,
+                f"Expected 14 seasons for {comp} in daily_scorers_games.csv, got {len(comp_seasons)}",
+            )
+            self.assertEqual(comp_seasons[0], "2012/13", f"{comp} start season mismatch")
+            self.assertEqual(comp_seasons[-1], "2025/26", f"{comp} end season mismatch")
+
+        stale_season_re = re.compile(
+            r"\b13\s+(?:seasons|temporadas|Golden Boot|Pichichi|UCL|Capocannoniere|Torjägerkanone|scoring|campañas)\b"
+            r"|2012/13\s*(?:[–-]|through|to|a|hasta|y)\s*2024/25",
+            re.IGNORECASE,
+        )
+
+        site_url = "https://playmaker.best"
+        tree = ET.parse(os.path.join(ROOT_DIR, "sitemap.xml"))
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        surfaces = [
+            ("llms.txt", _read_text("llms.txt")),
+            ("llms-full.txt", _read_text("llms-full.txt")),
+        ]
+        for u in tree.getroot().findall("sm:url", ns):
+            loc = u.findtext("sm:loc", default="", namespaces=ns).strip()
+            rel = loc.replace(site_url, "", 1).lstrip("/")
+            if not rel or rel.endswith("/"):
+                rel = f"{rel}index.html"
+            surfaces.append((rel, _read_text(rel)))
+
+        for label, text in surfaces:
+            m = stale_season_re.search(text)
+            self.assertIsNone(
+                m,
+                f"{label} contains stale 13-season / 2012/13–2024/25 claim '{m.group(0) if m else ''}' "
+                f"contradicting daily_scorers_games.csv (14 seasons: 2012/13–2025/26)",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

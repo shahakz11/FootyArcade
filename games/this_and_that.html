@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=58"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=58"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=60"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=60"/>
 <link rel="modulepreload" href="../games/chunks/chunk-CQ4OVYU3.js"/>
 <link rel="modulepreload" href="../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=58" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=60" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=58"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=60"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -85,171 +85,7 @@
         }
     </style>
 <!-- GEO:JSONLD_START -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "Organization",
-          "@id": "https://playmaker.best/#organization",
-          "name": "Playmaker",
-          "url": "https://playmaker.best/",
-          "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026 (June 2026 for More or Less).",
-          "logo": {
-            "@type": "ImageObject",
-            "url": "https://playmaker.best/assets/logo.png",
-            "width": 512,
-            "height": 512
-          },
-          "contactPoint": {
-            "@type": "ContactPoint",
-            "contactType": "customer support",
-            "url": "https://playmaker.best/contact.html",
-            "availableLanguage": [
-              "English",
-              "Spanish"
-            ]
-          },
-          "sameAs": [
-            "https://www.instagram.com/playmaker.best1",
-            "https://www.tiktok.com/@playmaker.best",
-            "https://www.youtube.com/@best.playmaker",
-            "https://github.com/shahakz11/FootyArcade"
-          ]
-        },
-        {
-          "@type": "WebSite",
-          "@id": "https://playmaker.best/#website",
-          "name": "Playmaker",
-          "url": "https://playmaker.best/",
-          "inLanguage": "en",
-          "publisher": {
-            "@id": "https://playmaker.best/#organization"
-          }
-        },
-        {
-          "@type": "VideoGame",
-          "name": "Football Grid Trivia Quiz - This & That",
-          "description": "Play a daily Football Grid trivia quiz. Name every footballer who matches both career statements using verified Transfermarkt records on Playmaker.",
-          "inLanguage": "en",
-          "url": "https://playmaker.best/games/this_and_that.html",
-          "image": "https://playmaker.best/assets/social_share.png",
-          "datePublished": "2026-11-02",
-          "dateModified": "2026-12-24",
-          "genre": [
-            "Trivia",
-            "Sports"
-          ],
-          "gamePlatform": "Web",
-          "operatingSystem": "Web",
-          "playMode": [
-            "SinglePlayer",
-            "MultiPlayer"
-          ],
-          "numberOfPlayers": {
-            "@type": "QuantitativeValue",
-            "minValue": 1,
-            "maxValue": 2
-          },
-          "applicationCategory": "GameApplication",
-          "isAccessibleForFree": true,
-          "isPartOf": {
-            "@id": "https://playmaker.best/#website"
-          },
-          "author": {
-            "@id": "https://playmaker.best/#organization"
-          },
-          "publisher": {
-            "@id": "https://playmaker.best/#organization"
-          },
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-          }
-        },
-        {
-          "@type": "BreadcrumbList",
-          "itemListElement": [
-            {
-              "@type": "ListItem",
-              "position": 1,
-              "name": "Home",
-              "item": "https://playmaker.best/"
-            },
-            {
-              "@type": "ListItem",
-              "position": 2,
-              "name": "This & That",
-              "item": "https://playmaker.best/games/this_and_that.html"
-            }
-          ]
-        },
-        {
-          "@type": "HowTo",
-          "name": "How to Play This & That (Football Grid)",
-          "description": "Step-by-step instructions for playing This & That, Playmaker's daily Football Grid intersection quiz.",
-          "step": [
-            {
-              "@type": "HowToStep",
-              "position": 1,
-              "name": "Read Both Career Statements",
-              "text": "Inspect the two criteria shown at the top of the board, such as dual-club histories, club-and-nation pairings, league spells, or major honours."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 2,
-              "name": "Find Every Matching Player",
-              "text": "Search and submit footballers who satisfy both statements simultaneously before running out of 5 lives."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 3,
-              "name": "Clear the Full Intersection Board",
-              "text": "Use hints if needed to uncover the remaining players and keep your daily streak alive."
-            }
-          ]
-        },
-        {
-          "@type": "FAQPage",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "What is This & That?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "This & That is Playmaker's daily Football Grid and Immaculate Grid-style intersection quiz where you name every player who satisfies two career statements at once."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "How many lives do I get in This & That?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Players receive 5 lives in This & That. Incorrect guesses cost 1 life while valid matches fill the board."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Where is This & That player data verified?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "All club spells, nationalities, and league rosters are verified against Transfermarkt records updated to June 2026, with UEFA Champions League, FIFA World Cup (1990–2026), and Ballon d'Or (1956–2026) honours synced from Wikidata."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Can I play This & That in 2-Player Pass & Play mode?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Yes. Tap Pass & Play in This & That for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard."
-              }
-            }
-          ]
-        }
-      ]
-    }
-    </script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://playmaker.best/#organization","name":"Playmaker","url":"https://playmaker.best/","description":"Independent free daily football trivia arcade with 12 browser game modes in English and Spanish; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026.","logo":{"@type":"ImageObject","url":"https://playmaker.best/assets/logo.png","width":512,"height":512},"contactPoint":{"@type":"ContactPoint","contactType":"customer support","url":"https://playmaker.best/contact.html","availableLanguage":["English","Spanish"]},"sameAs":["https://www.instagram.com/playmaker.best1","https://www.tiktok.com/@playmaker.best","https://www.youtube.com/@best.playmaker","https://github.com/shahakz11/FootyArcade"]},{"@type":"WebSite","@id":"https://playmaker.best/#website","name":"Playmaker","url":"https://playmaker.best/","inLanguage":"en","publisher":{"@id":"https://playmaker.best/#organization"}},{"@type":"VideoGame","name":"Football Grid Trivia Quiz - This & That","description":"Play a daily Football Grid trivia quiz. Name every footballer who matches both career statements using verified Transfermarkt records on Playmaker.","inLanguage":"en","url":"https://playmaker.best/games/this_and_that.html","image":"https://playmaker.best/assets/social_share.png","datePublished":"2026-11-02","dateModified":"2026-12-24","genre":["Trivia","Sports"],"gamePlatform":"Web","operatingSystem":"Web","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":2},"applicationCategory":"GameApplication","isAccessibleForFree":true,"isPartOf":{"@id":"https://playmaker.best/#website"},"author":{"@id":"https://playmaker.best/#organization"},"publisher":{"@id":"https://playmaker.best/#organization"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://playmaker.best/"},{"@type":"ListItem","position":2,"name":"This & That","item":"https://playmaker.best/games/this_and_that.html"}]},{"@type":"HowTo","name":"How to Play This & That (Football Grid)","description":"Step-by-step instructions for playing This & That, Playmaker's daily Football Grid intersection quiz.","step":[{"@type":"HowToStep","position":1,"name":"Read Both Career Statements","text":"Inspect the two criteria shown at the top of the board, such as dual-club histories, club-and-nation pairings, league spells, or major honours."},{"@type":"HowToStep","position":2,"name":"Find Every Matching Player","text":"Search and submit footballers who satisfy both statements simultaneously before running out of 5 lives."},{"@type":"HowToStep","position":3,"name":"Clear the Full Intersection Board","text":"Use hints if needed to uncover the remaining players and keep your daily streak alive."}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is This & That?","acceptedAnswer":{"@type":"Answer","text":"This & That is Playmaker's daily Football Grid and Immaculate Grid-style intersection quiz where you name every player who satisfies two career statements at once."}},{"@type":"Question","name":"How many lives do I get in This & That?","acceptedAnswer":{"@type":"Answer","text":"Players receive 5 lives in This & That. Incorrect guesses cost 1 life while valid matches fill the board."}},{"@type":"Question","name":"Where is This & That player data verified?","acceptedAnswer":{"@type":"Answer","text":"All club spells, nationalities, and league rosters are verified against Transfermarkt records updated to June 2026, with UEFA Champions League, FIFA World Cup (1990–2026), and Ballon d'Or (1956–2026) honours synced from Wikidata."}},{"@type":"Question","name":"Can I play This & That in 2-Player Pass & Play mode?","acceptedAnswer":{"@type":"Answer","text":"Yes. Tap Pass & Play in This & That for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard."}}]}]}</script>
 <!-- GEO:JSONLD_END -->
 </head>
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24 antialiased selection:bg-accent selection:text-black">
@@ -430,152 +266,152 @@ Review all matching players and their verified career credentials above.
 
 <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Game Guide and More Challenges">
 <!-- GEO:ARTICLE_START -->
-            <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
-                <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                    What is This &amp; That?
-                </h2>
-                <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    This &amp; That is Playmaker's daily football grid and soccer Immaculate Grid-style trivia quiz where fans name every footballer satisfying two career criteria simultaneously. Daily boards feature dual-club rivalries, club-and-nationality pairings, MLS and Saudi Pro League spells, and major honour winners (UEFA Champions League &amp; FIFA World Cup 1990–2026, Ballon d'Or 1956–2026). Search qualifying names to clear every slot before losing 5 lives. Play solo, duel in 2-Player Pass &amp; Play on one device, or share an Open Challenge live leaderboard. Fresh puzzles publish daily at 00:00 UTC with a 7-day archive.
-                </p>
-                <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
-                    <p><strong>Database Coverage:</strong> Senior club spells, nationalities, and MLS/Saudi Pro League rosters from Transfermarkt (1990–June 2026), plus UCL &amp; World Cup (1990–2026) and Ballon d'Or (1956–2026) honours from Wikidata.</p>
-                    <p><strong>VAR Verification:</strong> Players can submit any disputed answer to the automated VAR engine to appeal real-world transfer and appearance records.</p>
-                </div>
-            </article>
+<article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
+<h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
+What is This &amp; That?
+</h2>
+<p class="font-body text-on-surface-variant text-sm leading-relaxed">
+This &amp; That is Playmaker's daily football grid and soccer Immaculate Grid-style trivia quiz where fans name every footballer satisfying two career criteria simultaneously. Daily boards feature dual-club rivalries, club-and-nationality pairings, MLS and Saudi Pro League spells, and major honour winners (UEFA Champions League &amp; FIFA World Cup 1990–2026, Ballon d'Or 1956–2026). Search qualifying names to clear every slot before losing 5 lives. Play solo, duel in 2-Player Pass &amp; Play on one device, or share an Open Challenge live leaderboard. Fresh puzzles publish daily at 00:00 UTC with a 7-day archive.
+</p>
+<div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
+<p><strong>Database Coverage:</strong> Senior club spells, nationalities, and MLS/Saudi Pro League rosters from Transfermarkt (1990–June 2026), plus UCL &amp; World Cup (1990–2026) and Ballon d'Or (1956–2026) honours from Wikidata.</p>
+<p><strong>VAR Verification:</strong> Players can submit any disputed answer to the automated VAR engine to appeal real-world transfer and appearance records.</p>
+</div>
+</article>
 <!-- GEO:ARTICLE_END -->
 <!-- GEO:HOWTO_FAQ_START -->
-            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
-                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                    This &amp; That Quick Facts
-                </h2>
-                <div class="overflow-x-auto">
-                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
-                        <tbody class="divide-y divide-white/5">
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">Dual-criteria intersection board with club and position hints</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Lives</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt &amp; Wikidata (updated to June 2026)</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
-                <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                    How to Play This &amp; That (Football Grid)
-                </h2>
-                <ol class="space-y-4">
-                    <li class="flex items-start gap-3">
-                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
-                        <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Read Both Career Statements</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Inspect the two criteria shown at the top of the board, such as dual-club histories, club-and-nation pairings, league spells, or major honours.</p>
-                        </div>
-                    </li>
-                    <li class="flex items-start gap-3">
-                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
-                        <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Find Every Matching Player</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Search and submit footballers who satisfy both statements simultaneously before running out of 5 lives.</p>
-                        </div>
-                    </li>
-                    <li class="flex items-start gap-3">
-                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
-                        <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Clear the Full Intersection Board</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Use hints if needed to uncover the remaining players and keep your daily streak alive.</p>
-                        </div>
-                    </li>
-                </ol>
-            </section>
-            <section class="space-y-4" aria-labelledby="faq-heading">
-                <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">FREQUENTLY ASKED QUESTIONS</h2>
-                <div class="space-y-3">
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors" open>
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>What is This &amp; That?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>This &amp; That is Playmaker's daily Football Grid and Immaculate Grid-style intersection quiz where you name every player who satisfies two career statements at once.</p>
-                        </div>
-                    </details>
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>How many lives do I get in This &amp; That?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>Players receive 5 lives in This &amp; That. Incorrect guesses cost 1 life while valid matches fill the board.</p>
-                        </div>
-                    </details>
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>Where is This &amp; That player data verified?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>All club spells, nationalities, and league rosters are verified against Transfermarkt records updated to June 2026, with UEFA Champions League, FIFA World Cup (1990–2026), and Ballon d'Or (1956–2026) honours synced from Wikidata.</p>
-                        </div>
-                    </details>
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>Can I play This &amp; That in 2-Player Pass &amp; Play mode?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>Yes. Tap Pass &amp; Play in This &amp; That for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard.</p>
-                        </div>
-                    </details>
-                </div>
-            </section>
-            <section class="bg-surface/60 border border-accent/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="strategy-guide-heading">
-                <div class="space-y-1.5">
-                    <h2 id="strategy-guide-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                        This &amp; That (Football Grid) Strategy Guide
-                    </h2>
-                    <p class="font-body text-sm text-on-surface-variant leading-relaxed">Master Playmaker's dual-criteria football grid with 5 lives, club and nation overlaps, position hints, and live Check VAR appeals.</p>
-                </div>
-                <a href="/guides/this-and-that-strategy/" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent/25 transition-colors">
-                    <span>Read Full This &amp; That Strategy Guide</span>
-                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
-                </a>
-            </section>
-            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="league-editions-heading">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div class="space-y-1">
-                        <h2 id="league-editions-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                            This &amp; That League Editions
-                        </h2>
-                        <p class="font-body text-sm text-on-surface-variant leading-relaxed">Play dedicated This &amp; That competition packs without affecting your global daily streak.</p>
-                    </div>
-                    <a href="/leagues/" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">All Leagues →</a>
-                </div>
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-                    <a href="/leagues/premier-league/this-and-that/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Premier League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/la-liga/this-and-that/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>La Liga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/champions-league/this-and-that/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Champions League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/world-cup/this-and-that/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>World Cup</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/serie-a/this-and-that/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/bundesliga/this-and-that/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/ligue-1/this-and-that/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                </div>
-            </section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+<h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+This &amp; That Quick Facts
+</h2>
+<div class="overflow-x-auto">
+<table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+<tbody class="divide-y divide-white/5">
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">Dual-criteria intersection board with club and position hints</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">5 Lives</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt &amp; Wikidata (updated to June 2026)</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
+<h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+How to Play This &amp; That (Football Grid)
+</h2>
+<ol class="space-y-4">
+<li class="flex items-start gap-3">
+<span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
+<div class="min-w-0">
+<h3 class="font-title text-sm font-bold text-on-background">Read Both Career Statements</h3>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Inspect the two criteria shown at the top of the board, such as dual-club histories, club-and-nation pairings, league spells, or major honours.</p>
+</div>
+</li>
+<li class="flex items-start gap-3">
+<span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
+<div class="min-w-0">
+<h3 class="font-title text-sm font-bold text-on-background">Find Every Matching Player</h3>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Search and submit footballers who satisfy both statements simultaneously before running out of 5 lives.</p>
+</div>
+</li>
+<li class="flex items-start gap-3">
+<span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
+<div class="min-w-0">
+<h3 class="font-title text-sm font-bold text-on-background">Clear the Full Intersection Board</h3>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Use hints if needed to uncover the remaining players and keep your daily streak alive.</p>
+</div>
+</li>
+</ol>
+</section>
+<section class="space-y-4" aria-labelledby="faq-heading">
+<h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">FREQUENTLY ASKED QUESTIONS</h2>
+<div class="space-y-3">
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors" open>
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>What is This &amp; That?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>This &amp; That is Playmaker's daily Football Grid and Immaculate Grid-style intersection quiz where you name every player who satisfies two career statements at once.</p>
+</div>
+</details>
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>How many lives do I get in This &amp; That?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>Players receive 5 lives in This &amp; That. Incorrect guesses cost 1 life while valid matches fill the board.</p>
+</div>
+</details>
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>Where is This &amp; That player data verified?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>All club spells, nationalities, and league rosters are verified against Transfermarkt records updated to June 2026, with UEFA Champions League, FIFA World Cup (1990–2026), and Ballon d'Or (1956–2026) honours synced from Wikidata.</p>
+</div>
+</details>
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>Can I play This &amp; That in 2-Player Pass &amp; Play mode?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>Yes. Tap Pass &amp; Play in This &amp; That for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard.</p>
+</div>
+</details>
+</div>
+</section>
+<section class="bg-surface/60 border border-accent/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="strategy-guide-heading">
+<div class="space-y-1.5">
+<h2 id="strategy-guide-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+This &amp; That (Football Grid) Strategy Guide
+</h2>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">Master Playmaker's dual-criteria football grid with 5 lives, club and nation overlaps, position hints, and live Check VAR appeals.</p>
+</div>
+<a href="/guides/this-and-that-strategy/" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent/25 transition-colors">
+<span>Read Full This &amp; That Strategy Guide</span>
+<span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+</a>
+</section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="league-editions-heading">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+<div class="space-y-1">
+<h2 id="league-editions-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+This &amp; That League Editions
+</h2>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">Play dedicated This &amp; That competition packs without affecting your global daily streak.</p>
+</div>
+<a href="/leagues/" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">All Leagues →</a>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+<a href="/leagues/premier-league/this-and-that/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Premier League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/la-liga/this-and-that/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>La Liga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/champions-league/this-and-that/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Champions League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/world-cup/this-and-that/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>World Cup</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/serie-a/this-and-that/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/bundesliga/this-and-that/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/ligue-1/this-and-that/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+</div>
+</section>
 <!-- GEO:HOWTO_FAQ_END -->
 
 <div id="fa-game-suggestions" data-current-game="this_and_that">
@@ -968,9 +804,9 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../games/footy-i18n.en.min.js?v=58"></script>
-<script type="module" src="../games/footy-ui.min.js?v=58"></script>
-<script defer src="../games/footy-permalink.min.js?v=58"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=60"></script>
+<script type="module" src="../games/footy-ui.min.js?v=60"></script>
+<script defer src="../games/footy-permalink.min.js?v=60"></script>
 
 <script id="daily-game-data">
         const DAILY_THISANDTHAT_GAME = {"category": "club_nation", "statement_a": "Played for Galatasaray", "statement_b": "Represented Argentina internationally", "statement_a_es": "Jugó en el Galatasaray", "statement_b_es": "Representó a Argentina a nivel internacional", "total_answers": 7, "answer_names": ["Mauro Icardi", "Emiliano Insúa", "Leo Franco", "Emmanuel Culio", "Guillermo Burdisso", "Lucas Ontivero", "Armando Güner"], "answer_details": [{"name": "Mauro Icardi", "nationality": "Argentina", "position": "Attack", "market_value": 100000000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 68863}, {"name": "Emiliano Insúa", "nationality": "Argentina", "position": "Defender", "market_value": 10000000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 45599}, {"name": "Leo Franco", "nationality": "Argentina", "position": "Goalkeeper", "market_value": 8500000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 7669}, {"name": "Emmanuel Culio", "nationality": "Argentina", "position": "Midfield", "market_value": 4000000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 30846}, {"name": "Guillermo Burdisso", "nationality": "Argentina", "position": "Defender", "market_value": 3500000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 104233}, {"name": "Lucas Ontivero", "nationality": "Argentina", "position": "Attack", "market_value": 1500000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 265916}, {"name": "Armando Güner", "nationality": "Argentina", "position": "Attack", "market_value": 500000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 1070983}], "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "rarity_weights": "9665554", "valid_player_ids": [68863, 45599, 7669, 30846, 104233, 265916, 1070983]};
@@ -982,7 +818,7 @@ CLOSE
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../games/footy-engine-kit.min.js?v=58"></script>
-<script defer src="../games/engines/this_and_that.min.js?v=58"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=60"></script>
+<script defer src="../games/engines/this_and_that.min.js?v=60"></script>
 </body>
 </html>
