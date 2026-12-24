@@ -153,8 +153,7 @@ export function createVarLifecycleController(cfg = {}) {
   };
   const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
   const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
-  const canOfferVar = (g, meta) =>
-    Boolean(g) && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
+  const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
   const clearTimer = () => {
     if (timer) {
       clearTimeout(timer);
@@ -190,21 +189,14 @@ export function createVarLifecycleController(cfg = {}) {
       toMs(ms, defMs)
     );
   };
-  const handleLifeLoss = ({
-    livesCtrl,
-    guessName,
-    player_id,
-    step_number,
-    onEndGame,
-    delayMs = defMs,
-    amount = 1,
-  } = {}) => {
+  const handleLifeLoss = (opts = {}) => {
+    const { livesCtrl, guessName, onEndGame, delayMs = defMs, amount = 1 } = opts;
     const lc = getLc(livesCtrl);
     if (lc) lastLc = lc;
     if (isFn(onEndGame)) lastEnd = onEndGame;
     if (!lc?.lose) return { isFinalLife: false, varAvailable: false, isDead: false };
     const isFinalLife = lc.get ? lc.get() <= amount : false;
-    const varAvailable = isFinalLife && canOfferVar(guessName, { player_id, step_number });
+    const varAvailable = isFinalLife && canOfferVar(guessName, opts);
     suppress = varAvailable;
     try {
       lc.lose(amount, { deferDead: varAvailable });
@@ -298,7 +290,7 @@ export function FootyWrongGuesses(sectionId, containerId) {
     const appealOpts = varAppeals.get(entryKey);
     const entry = entries.get(entryKey);
     const eligible =
-      Boolean(appealOpts) &&
+      !!appealOpts &&
       canAppealGuessWithVar({
         ...appealOpts,
         guess: appealOpts.guess || entry?.norm || entryKey,

@@ -32,18 +32,17 @@
   function buildVarCheckKey(input) {
     if (!input) return '';
     if (typeof input === 'string') return normalizeStr(input);
-    const pid = String(input.player_id ?? '').trim();
+    const pid = `${input.player_id ?? ''}`.trim();
     const base =
       pid && pid !== '0' ? `id:${pid}` : normalizeStr(input.guess ?? input.guessName ?? '');
-    if (!base) return '';
     const step = parseInt(input.step_number, 10);
-    return step > 0 ? `${base}|step:${step}` : base;
+    return base ? (step > 0 ? `${base}|step:${step}` : base) : '';
   }
 
   function canAppealGuessWithVar(input) {
     const checkKey = buildVarCheckKey(input);
-    if (!checkKey) return false;
     return (
+      !!checkKey &&
       varState.tokens > 0 &&
       varState.successfulUses < varState.maxSuccess &&
       !varState.checkedPlayers.has(checkKey)
@@ -4232,8 +4231,7 @@
     };
     const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
     const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
-    const canOfferVar = (g, meta) =>
-      Boolean(g) && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
+    const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
     const clearTimer = () => {
       if (timer) {
         clearTimeout(timer);
@@ -4269,21 +4267,14 @@
         toMs(ms, defMs)
       );
     };
-    const handleLifeLoss = ({
-      livesCtrl,
-      guessName,
-      player_id,
-      step_number,
-      onEndGame,
-      delayMs = defMs,
-      amount = 1,
-    } = {}) => {
+    const handleLifeLoss = (opts = {}) => {
+      const { livesCtrl, guessName, onEndGame, delayMs = defMs, amount = 1 } = opts;
       const lc = getLc(livesCtrl);
       if (lc) lastLc = lc;
       if (isFn(onEndGame)) lastEnd = onEndGame;
       if (!lc?.lose) return { isFinalLife: false, varAvailable: false, isDead: false };
       const isFinalLife = lc.get ? lc.get() <= amount : false;
-      const varAvailable = isFinalLife && canOfferVar(guessName, { player_id, step_number });
+      const varAvailable = isFinalLife && canOfferVar(guessName, opts);
       suppress = varAvailable;
       try {
         lc.lose(amount, { deferDead: varAvailable });
@@ -4377,7 +4368,7 @@
       const appealOpts = varAppeals.get(entryKey);
       const entry = entries.get(entryKey);
       const eligible =
-        Boolean(appealOpts) &&
+        !!appealOpts &&
         canAppealGuessWithVar({
           ...appealOpts,
           guess: appealOpts.guess || entry?.norm || entryKey,
@@ -8437,10 +8428,7 @@
       if (typeof setInterval !== 'function') return () => {};
       const timerId = setInterval(() => onTick?.(formatUtcCountdown()), intervalMs);
       timerId?.unref?.();
-      let stopped = false;
       return () => {
-        if (stopped) return;
-        stopped = true;
         if (typeof clearInterval === 'function') clearInterval(timerId);
       };
     }
@@ -8554,15 +8542,7 @@
       const candidates = enriched
         .filter((g) => !g.isCompleted && g.id !== excludeGameId)
         .map((g) => ({ ...g, rank: NEXT_PRIORITY[g.status] || 1 }))
-        .sort((a, b) =>
-          a.isNew !== b.isNew
-            ? a.isNew
-              ? -1
-              : 1
-            : a.rank !== b.rank
-              ? a.rank - b.rank
-              : cmpNewOrder(a, b)
-        );
+        .sort((a, b) => (a.isNew === b.isNew && a.rank - b.rank) || cmpNewOrder(a, b));
 
       return {
         completed,
@@ -8629,7 +8609,7 @@
           ? `<span class="fa-suggestion-badge-new fa-new-game-tag">${newText}</span>`
           : '';
         return (
-          `<a href="${game.url}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${game.status}" data-is-new="${game.isNew ? 'true' : 'false'}">` +
+          `<a href="${game.url}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${game.status}" data-is-new="${!!game.isNew}">` +
           `<div class="fa-suggestion-icon-wrap" style="color: ${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
           `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color: ${game.color}">${gameTitle}</span>` +
           `<div class="fa-suggestion-badges">${newBadge}${statusBadge}</div></div><p class="fa-suggestion-tagline">${gameTagline}</p></div></a>`
@@ -8642,7 +8622,7 @@
 
     container.innerHTML =
       `<section class="fa-suggestions-wrapper"><div class="fa-suggestions-header"><span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span><h3>${sectionTitle}</h3></div>` +
-      `<div class="fa-suggestions-grid">${cardsHtml}</div>${leaguesStripHtml}<div class="fa-suggestions-back"><a href="${homeUrl}">${backText}</a></div></section>`;
+      `<div class="fa-suggestions-grid">${cardsHtml}</div>${leaguesStripHtml}<div class="fa-suggestions-back mt-4 text-center"><a href="${homeUrl}" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5">${backText}</a></div></section>`;
 
     container.querySelectorAll('.fa-suggestion-card').forEach((card, index) => {
       card.addEventListener('click', () => {
