@@ -4711,7 +4711,7 @@ BASE_CAREERS = {
         "nationality": "Kenya",
         "position": "Defender",
         "clubs": [
-            "Enköpings SK",
+            "Enköpings",
             "Helsingborgs IF",
             "Parma",
             "Inter",
