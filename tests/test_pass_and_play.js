@@ -56,6 +56,13 @@ function createFakeElement(tag) {
     getAttribute(k) {
       return this.attributes[k] ?? null;
     },
+    hasAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(this.attributes, k);
+    },
+    removeAttribute(k) {
+      delete this.attributes[k];
+      if (k === 'id') this.id = '';
+    },
     appendChild(child) {
       if (!child) return child;
       child.parentNode = this;
@@ -107,6 +114,15 @@ function findById(root, id) {
     if (found) return found;
   }
   return null;
+}
+
+function collectMatchingNodes(root, predicate, out = []) {
+  if (!root) return out;
+  if (predicate(root)) out.push(root);
+  for (const ch of root.children || []) {
+    collectMatchingNodes(ch, predicate, out);
+  }
+  return out;
 }
 
 function createTestEnv(opts = {}) {
@@ -197,6 +213,16 @@ function createTestEnv(opts = {}) {
       if (sel.startsWith('#')) return findById(body, sel.slice(1)) || findById(head, sel.slice(1));
       return null;
     },
+    querySelectorAll: (sel) => {
+      if (sel.includes('aria-modal="true"') || sel.includes('role="dialog"')) {
+        return collectMatchingNodes(
+          body,
+          (el) =>
+            el.getAttribute?.('aria-modal') === 'true' || el.getAttribute?.('role') === 'dialog'
+        );
+      }
+      return [];
+    },
     addEventListener(evt, fn) {
       if (!docListeners[evt]) docListeners[evt] = [];
       docListeners[evt].push(fn);
@@ -205,6 +231,7 @@ function createTestEnv(opts = {}) {
       if (!docListeners[evt]) return;
       docListeners[evt] = docListeners[evt].filter((f) => f !== fn);
     },
+    _listeners: docListeners,
     _dispatch(evt) {
       (docListeners[evt] || []).forEach((fn) => fn({ type: evt }));
     },
@@ -255,8 +282,21 @@ function createTestEnv(opts = {}) {
     return defaultFetch(url);
   };
 
+  const winListeners = {};
   const windowObj = {
     document,
+    addEventListener(evt, fn) {
+      if (!winListeners[evt]) winListeners[evt] = [];
+      winListeners[evt].push(fn);
+    },
+    removeEventListener(evt, fn) {
+      if (!winListeners[evt]) return;
+      winListeners[evt] = winListeners[evt].filter((f) => f !== fn);
+    },
+    _listeners: winListeners,
+    _dispatch(evt) {
+      (winListeners[evt] || []).forEach((fn) => fn({ type: evt }));
+    },
     location: {
       hostname: opts.hostname || 'playmaker.best',
       pathname: opts.pathname || '/games/this_and_that.html',
@@ -282,6 +322,7 @@ function createTestEnv(opts = {}) {
       announce(msg) {
         announces.push(msg);
       },
+      ...(opts.footyDialog ? { FootyDialog: opts.footyDialog } : {}),
     },
     FootyI18n: {
       isSpanish: () => opts.lang === 'es',
@@ -4529,6 +4570,209 @@ async function runTests() {
       'Pass & Play analytics payloads must never contain player names or PII'
     );
     env.pnp.exitToSolo();
+  }
+
+  // Shot clock pauses on FootyDialog.isOpen(), visible [aria-modal="true"]/[role="dialog"] overlays,
+  // ignores hidden pre-mounted dialogs & non-modal overlays, updates badge via footy:dialog-change,
+  // and cleans up both visibilitychange and footy:dialog-change listeners on match end / solo exit.
+  {
+    let dialogOpen = false;
+    const footyDialog = {
+      isOpen: () => dialogOpen,
+    };
+    const env = createTestEnv({ footyDialog });
+    const { pnp, window: win, document, intervals, tickSeconds, getLsWrites } = env;
+    const adapter = {
+      gameId: 'this_and_that',
+      initialLives: 2,
+      getPuzzleNum: () => 25,
+      resetBoardForMatch() {},
+      revealAllRemaining() {},
+      exitToSolo() {},
+    };
+
+    pnp.startMatch(adapter, {
+      p1Name: 'Alex',
+      p2Name: 'Sam',
+      livesPerPlayer: 2,
+      shotClockSeconds: 15,
+    });
+
+    // Attach a live badge node so updateTimerBadge() mutations are directly observable
+    const badge = createFakeElement('span');
+    badge.id = 'fa-pnp-timer-badge';
+    badge.classList.add('fa-pnp-timer-pill');
+    document.body.appendChild(badge);
+
+    assert.strictEqual(
+      (document._listeners.visibilitychange || []).length,
+      1,
+      'startTurnTimer must attach visibilitychange listener'
+    );
+    assert.strictEqual(
+      (win._listeners['footy:dialog-change'] || []).length,
+      1,
+      'startTurnTimer must attach footy:dialog-change listener'
+    );
+
+    // Pre-mounted hidden dialogs and non-modal elements must NOT pause the timer
+    const hiddenClassDlg = createFakeElement('div');
+    hiddenClassDlg.id = 'fa-settings-modal';
+    hiddenClassDlg.setAttribute('role', 'dialog');
+    hiddenClassDlg.setAttribute('aria-modal', 'true');
+    hiddenClassDlg.classList.add('hidden');
+    document.body.appendChild(hiddenClassDlg);
+
+    const hiddenAttrDlg = createFakeElement('div');
+    hiddenAttrDlg.id = 'stats-modal';
+    hiddenAttrDlg.setAttribute('role', 'dialog');
+    hiddenAttrDlg.setAttribute('hidden', '');
+    document.body.appendChild(hiddenAttrDlg);
+
+    const ariaHiddenDlg = createFakeElement('div');
+    ariaHiddenDlg.id = 'fa-feedback-modal';
+    ariaHiddenDlg.setAttribute('aria-modal', 'true');
+    ariaHiddenDlg.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(ariaHiddenDlg);
+
+    const displayNoneDlg = createFakeElement('div');
+    displayNoneDlg.id = 'fa-open-challenge-modal';
+    displayNoneDlg.setAttribute('role', 'dialog');
+    displayNoneDlg.style.display = 'none';
+    document.body.appendChild(displayNoneDlg);
+
+    const toastContainer = createFakeElement('div');
+    toastContainer.id = 'fa-toast-container';
+    toastContainer.setAttribute('role', 'dialog');
+    document.body.appendChild(toastContainer);
+
+    const cookieBanner = createFakeElement('div');
+    cookieBanner.id = 'fa-cookie-consent-banner';
+    cookieBanner.setAttribute('role', 'dialog');
+    document.body.appendChild(cookieBanner);
+
+    tickSeconds(3); // 15 -> 12
+    assert.strictEqual(
+      pnp.getState().turnTimeRemaining,
+      12,
+      'Hidden pre-mounted dialogs and non-modal overlays must not stall timer'
+    );
+    assert.strictEqual(badge.textContent, '⏱ 12s');
+    assert.strictEqual(badge.classList.contains('is-paused'), false);
+
+    // 1) FootyDialog.isOpen() pauses timer and footy:dialog-change updates badge immediately
+    dialogOpen = true;
+    win._dispatch('footy:dialog-change');
+    assert.strictEqual(badge.textContent, '⏸ 12s', 'footy:dialog-change must show paused badge');
+    assert.strictEqual(badge.classList.contains('is-paused'), true);
+    assert.strictEqual(badge.getAttribute('data-paused'), 'true');
+
+    tickSeconds(4);
+    assert.strictEqual(
+      pnp.getState().turnTimeRemaining,
+      12,
+      'Timer must not decrement while FootyDialog.isOpen() is true'
+    );
+
+    dialogOpen = false;
+    win._dispatch('footy:dialog-change');
+    assert.strictEqual(badge.textContent, '⏱ 12s', 'Closing dialog must clear paused badge');
+    assert.strictEqual(badge.classList.contains('is-paused'), false);
+
+    // Resume cleanly from exact remaining second (12 -> 5, entering urgent zone)
+    tickSeconds(7);
+    assert.strictEqual(pnp.getState().turnTimeRemaining, 5);
+    assert.strictEqual(badge.classList.contains('is-urgent'), true, 'Badge should be urgent at 5s');
+
+    // Opening a dialog during urgent countdown (<= 5s) must pause urgent state and show is-paused
+    dialogOpen = true;
+    win._dispatch('footy:dialog-change');
+    assert.strictEqual(badge.classList.contains('is-paused'), true);
+    assert.strictEqual(
+      badge.classList.contains('is-urgent'),
+      false,
+      'Urgent pulse must pause while dialog is open'
+    );
+    assert.strictEqual(badge.textContent, '⏸ 5s');
+
+    tickSeconds(3);
+    assert.strictEqual(pnp.getState().turnTimeRemaining, 5, 'Urgent timer must stay frozen at 5s');
+
+    dialogOpen = false;
+    win._dispatch('footy:dialog-change');
+    assert.strictEqual(badge.classList.contains('is-paused'), false);
+    assert.strictEqual(
+      badge.classList.contains('is-urgent'),
+      true,
+      'Closing dialog at <= 5s must restore is-urgent'
+    );
+    assert.strictEqual(badge.textContent, '⏱ 5s');
+
+    // 2) Fallback DOM scan: visible [aria-modal="true"] overlay without FootyDialog.isOpen()
+    const customModal = createFakeElement('div');
+    customModal.id = 'fa-custom-var-dialog';
+    customModal.setAttribute('aria-modal', 'true');
+    document.body.appendChild(customModal);
+
+    tickSeconds(3);
+    assert.strictEqual(
+      pnp.getState().turnTimeRemaining,
+      5,
+      'Visible [aria-modal="true"] overlay must pause timer via DOM fallback'
+    );
+    assert.strictEqual(badge.classList.contains('is-paused'), true);
+    assert.strictEqual(badge.textContent, '⏸ 5s');
+
+    // Hide custom modal -> resumes cleanly on next tick (5 -> 4)
+    customModal.style.visibility = 'hidden';
+    tickSeconds(1);
+    assert.strictEqual(pnp.getState().turnTimeRemaining, 4);
+    assert.strictEqual(badge.classList.contains('is-paused'), false);
+    assert.strictEqual(badge.textContent, '⏱ 4s');
+
+    // 3) Visible Settings modal (#fa-settings-modal) pauses timer
+    hiddenClassDlg.classList.remove('hidden');
+    tickSeconds(2);
+    assert.strictEqual(
+      pnp.getState().turnTimeRemaining,
+      4,
+      'Visible #fa-settings-modal must pause timer'
+    );
+    hiddenClassDlg.classList.add('hidden');
+
+    // 4) onMatchEnd cleans up both visibilitychange and footy:dialog-change listeners and interval
+    pnp.onMatchEnd({ reason: 'manual_end' });
+    assert.strictEqual(intervals.size, 0, 'onMatchEnd must clear shotClockInterval');
+    assert.strictEqual(
+      (document._listeners.visibilitychange || []).length,
+      0,
+      'onMatchEnd must remove visibilitychange listener'
+    );
+    assert.strictEqual(
+      (win._listeners['footy:dialog-change'] || []).length,
+      0,
+      'onMatchEnd must remove footy:dialog-change listener'
+    );
+
+    // 5) Rematch re-attaches listeners and exitToSolo removes both cleanly
+    await pnp.rematch();
+    assert.strictEqual(intervals.size, 1);
+    assert.strictEqual((document._listeners.visibilitychange || []).length, 1);
+    assert.strictEqual((win._listeners['footy:dialog-change'] || []).length, 1);
+
+    pnp.exitToSolo();
+    assert.strictEqual(intervals.size, 0, 'exitToSolo must clear shotClockInterval');
+    assert.strictEqual(
+      (document._listeners.visibilitychange || []).length,
+      0,
+      'exitToSolo must remove visibilitychange listener'
+    );
+    assert.strictEqual(
+      (win._listeners['footy:dialog-change'] || []).length,
+      0,
+      'exitToSolo must remove footy:dialog-change listener'
+    );
+    assert.strictEqual(getLsWrites(), 0, 'Dialog pause handling must never write to localStorage');
   }
 
   console.log('test_pass_and_play.js: all checks passed');

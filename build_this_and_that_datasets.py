@@ -66,8 +66,15 @@ HONOURS_REGISTRY_PATH = os.path.join(ROOT_DIR, "data", "honours_registry.json")
 CYCLE_LENGTH = 360
 MIN_ANSWERS = 4
 MAX_ANSWERS = 9
+TROPHY_CLUB_MAX_ANSWERS = 10
 STAR_MV = 30_000_000  # At least 1 player must exceed this in every puzzle
 RANDOM_SEED = 42
+
+
+def max_answers_for_category(category=""):
+    """Return the maximum allowed answer pool size for a This & That category."""
+    return TROPHY_CLUB_MAX_ANSWERS if category == "trophy_club" else MAX_ANSWERS
+
 
 # ─────────────────────────────────────────────────────────────
 # Canonical Club Names (must match club_to_entities keys in .player_career_db.pkl)
@@ -748,12 +755,13 @@ class ThisAndThatEngine:
                 result[name] = mv
         return result
 
-    def _validate_pool(self, pool, scenario_key=""):
+    def _validate_pool(self, pool, scenario_key="", category=""):
         """Validate pool meets Goldilocks criteria. Returns (is_valid, sorted_names)."""
         if not pool:
             return False, []
         n = len(pool)
-        if not (MIN_ANSWERS <= n <= MAX_ANSWERS):
+        max_answers = max_answers_for_category(category)
+        if not (MIN_ANSWERS <= n <= max_answers):
             return False, []
         top_mv = max(pool.values())
         if top_mv < STAR_MV:
@@ -855,7 +863,7 @@ class ThisAndThatEngine:
         for trophy in self.honours:
             for club in ELITE_CLUBS:
                 pool = self.get_trophy_club_members(trophy["id"], club)
-                valid, sorted_names = self._validate_pool(pool)
+                valid, sorted_names = self._validate_pool(pool, category="trophy_club")
                 if valid:
                     candidates.append(
                         {
@@ -1064,8 +1072,9 @@ def verify_output(output_path):
         game_days.add(gd)
 
         n = int(r["total_answers"])
-        if not (MIN_ANSWERS <= n <= MAX_ANSWERS):
-            errors.append(f"game_day {gd}: total_answers={n} out of [{MIN_ANSWERS},{MAX_ANSWERS}]")
+        max_answers = max_answers_for_category(r.get("category", ""))
+        if not (MIN_ANSWERS <= n <= max_answers):
+            errors.append(f"game_day {gd}: total_answers={n} out of [{MIN_ANSWERS},{max_answers}]")
 
         names = json.loads(r["answer_names"])
         if len(names) != n:
