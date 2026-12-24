@@ -94,7 +94,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
         return create_service_worker_context(
             self.browser,
             viewport={"width": 1280, "height": 800},
-            init_script="""() => {
+            init_script="""(() => {
                 try {
                     localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
                         essential: true, analytics: false, timestamp: Date.now()
@@ -103,7 +103,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
                     localStorage.setItem('footy_v2_club_connect_htp_seen', '1');
                 } catch (e) {}
-            }""",
+            })()""",
         )
 
     def _open_page(self, context, **guard_kwargs):

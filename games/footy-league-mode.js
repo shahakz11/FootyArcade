@@ -793,6 +793,19 @@
       if (dailyBtn && typeof dailyBtn.addEventListener === 'function') {
         dailyBtn.addEventListener('click', () => {
           if (banner.parentNode) banner.parentNode.removeChild(banner);
+          if (parsed && parsed.isStatic) {
+            const gameId =
+              (opts && opts.gameId) || (typeof window !== 'undefined' && window.GAME_ID) || '';
+            if (gameId && typeof window !== 'undefined' && window.location) {
+              const target = es ? `/es/games/${gameId}.html` : `/games/${gameId}.html`;
+              if (typeof window.location.assign === 'function') {
+                window.location.assign(target);
+              } else {
+                window.location.href = target;
+              }
+              return;
+            }
+          }
           fallbackToDaily(opts, startFn, origBoot);
         });
       }
