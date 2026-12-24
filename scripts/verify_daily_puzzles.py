@@ -3633,7 +3633,7 @@ class PuzzleVerifier:
             )
 
         is_club_era = "(2012–2026)" in name or "(2012-2026)" in name
-        seen_player_names = set()
+        seen_player_names = {}
         seen_player_ids = set()
         rows_goals_gt_apps = 0
         rows_goals_ge_apps = 0
@@ -3669,17 +3669,28 @@ class PuzzleVerifier:
             else:
                 self.ensure_player_exists(p_name, "top_scorers", puzzle_num, nationality=nat)
                 norm_p = normalize_search_text(p_name)
+                norm_pid = normalize_entity_id(p_id)
+                pid_token = (
+                    str(norm_pid)
+                    if norm_pid is not None
+                    and (not self.players_by_id or str(norm_pid) in self.players_by_id)
+                    else None
+                )
                 if norm_p in seen_player_names:
-                    self.log_issue(
-                        "top_scorers",
-                        puzzle_num,
-                        "ERROR",
-                        f"Duplicate scorer player_name '{p_name}' on Top Scorers board",
-                        "player",
-                        p_name,
-                    )
+                    prev_pids = seen_player_names[norm_p]
+                    if pid_token is None or None in prev_pids or pid_token in prev_pids:
+                        self.log_issue(
+                            "top_scorers",
+                            puzzle_num,
+                            "ERROR",
+                            f"Duplicate scorer player_name '{p_name}' on Top Scorers board",
+                            "player",
+                            p_name,
+                        )
+                    else:
+                        prev_pids.add(pid_token)
                 else:
-                    seen_player_names.add(norm_p)
+                    seen_player_names[norm_p] = {pid_token}
 
             if p_id is None or str(p_id).strip() == "":
                 self.log_issue(
@@ -8317,6 +8328,35 @@ def _resolve_catalog_player_record(player_id):
         return None
 
 
+def _canonicalize_override_player(item, raw_player_name):
+    """Resolves (canonical_name, resolved_pid) for a player override using all_players.json.
+
+    Falls back to the raw sheet name only when no matching catalog record exists.
+    """
+    resolved_pid = _resolve_override_player_id(item, raw_player_name)
+    canonical_name = str(raw_player_name or "").strip()
+    if resolved_pid is not None:
+        cat_rec = _resolve_catalog_player_record(resolved_pid)
+        if isinstance(cat_rec, dict):
+            cat_name = str(cat_rec.get("Name") or "").strip()
+            if cat_name:
+                canonical_name = cat_name
+    return canonical_name, resolved_pid
+
+
+def _row_matches_override_player(row, norm_incoming_pid, norm_names):
+    """Returns True if an existing CSV row represents the same player as an incoming override.
+
+    Compares normalized player_id when both existing and incoming entries have valid IDs so
+    distinct-ID homonyms are not collapsed; falls back to normalized name only when either
+    side lacks a valid player_id.
+    """
+    existing_pid = normalize_entity_id(row.get("player_id"))
+    if existing_pid is not None and norm_incoming_pid is not None:
+        return str(existing_pid) == str(norm_incoming_pid)
+    return normalize_str(str(row.get("player_name", ""))) in norm_names
+
+
 def _sync_pool_player_ids(
     row, fieldnames, id_col, old_names, new_names, extra_name_to_id=None, explicit_ids=None
 ):
@@ -8486,12 +8526,17 @@ def load_approved_override_index(ledger_path=None):
         target_slot = str(entry.get("target_slot") or "").strip()
         raw_norm = entry.get("normalized_player_name") or entry.get("player_name") or ""
         norm_name = _normalize_override_ledger_name(raw_norm)
+        raw_canon = entry.get("normalized_canonical_name") or entry.get("canonical_name") or ""
+        norm_canon = _normalize_override_ledger_name(raw_canon)
         try:
             pnum = int(entry.get("puzzleNum"))
         except (TypeError, ValueError):
             continue
-        if gid and pnum > 0 and target_slot and norm_name:
-            index.add((gid, pnum, target_slot, norm_name))
+        if gid and pnum > 0 and target_slot:
+            if norm_name:
+                index.add((gid, pnum, target_slot, norm_name))
+            if norm_canon:
+                index.add((gid, pnum, target_slot, norm_canon))
     return index
 
 
@@ -8539,6 +8584,11 @@ def record_approved_override_ledger_entries(new_entries, ledger_path=None):
                 updated["rowIndex"] = entry["rowIndex"]
             if entry.get("player_id") and not updated.get("player_id"):
                 updated["player_id"] = entry["player_id"]
+            if entry.get("canonical_name") and not updated.get("canonical_name"):
+                updated["canonical_name"] = entry["canonical_name"]
+                updated["normalized_canonical_name"] = entry.get(
+                    "normalized_canonical_name"
+                ) or _normalize_override_ledger_name(entry["canonical_name"])
             if updated != existing:
                 entries[by_key[key]] = updated
                 changed = True
@@ -8591,7 +8641,7 @@ def extract_applied_manifest_from_merge(ledger_path=None, base_ledger_json=None,
         pnum = raw_entry.get("puzzleNum")
         puzzle_id = str(raw_entry.get("puzzleId") or pnum or "").strip()
         player_name = str(raw_entry.get("player_name") or "").strip()
-        dedup_key = (row_index_int, gid, puzzle_id, _normalize_override_ledger_name(player_name))
+        dedup_key = (row_index_int, gid, puzzle_id)
         if dedup_key in seen:
             return
         seen.add(dedup_key)
@@ -9875,10 +9925,25 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
     if raw_item_pid == "0":
         raw_item_pid = ""
 
+    is_club_override = gid in ("club_connect", "transfer_destination")
+    if is_club_override:
+        canonical_player_name = player_name
+        resolved_override_pid = None
+    else:
+        canonical_player_name, resolved_override_pid = _canonicalize_override_player(
+            item, player_name
+        )
+    norm_canonical_target = normalize_str(canonical_player_name)
+    norm_override_names = {n for n in (norm_target, norm_canonical_target) if n}
+    norm_incoming_pid = normalize_entity_id(resolved_override_pid)
+
     row_changed = False
     ledger_slots = []
     ledger_player_name = player_name
+    ledger_canonical_name = canonical_player_name
     ledger_player_id = raw_item_pid
+    if resolved_override_pid is not None and not ledger_player_id:
+        ledger_player_id = str(resolved_override_pid).strip()
 
     if gid == "top_transfers":
         try:
@@ -9890,7 +9955,8 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
 
         day_rows = [rows[idx] for idx in day_indices]
         already_present = any(
-            normalize_str(str(r.get("player_name", ""))) == norm_target for r in day_rows
+            _row_matches_override_player(r, norm_incoming_pid, norm_override_names)
+            for r in day_rows
         )
         ledger_slots = ["transfers"]
         if not already_present:
@@ -9919,7 +9985,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             from_club = _canonicalize_override_club(item.get("from_club"), fallback="Unknown")
             new_row = {col: "" for col in fieldnames}
             new_row["game_day"] = str(pnum)
-            new_row["player_name"] = player_name
+            new_row["player_name"] = canonical_player_name
             new_row["from_club_name"] = from_club
             new_row["transfer_fee"] = str(fee_val)
             new_row["transfer_date"] = transfer_date
@@ -9942,8 +10008,9 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                     fallback="Unknown",
                 )
             if "player_id" in fieldnames:
-                resolved_pid = _resolve_override_player_id(item, player_name)
-                new_row["player_id"] = "" if resolved_pid is None else str(resolved_pid).strip()
+                new_row["player_id"] = (
+                    "" if resolved_override_pid is None else str(resolved_override_pid).strip()
+                )
 
             combined = day_rows + [new_row]
             combined.sort(key=lambda r: float(r.get("transfer_fee", 0) or 0), reverse=True)
@@ -9958,7 +10025,8 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
 
         day_rows = [rows[idx] for idx in day_indices]
         already_present = any(
-            normalize_str(str(r.get("player_name", ""))) == norm_target for r in day_rows
+            _row_matches_override_player(r, norm_incoming_pid, norm_override_names)
+            for r in day_rows
         )
         ledger_slots = ["scorers"]
         if not already_present:
@@ -9980,7 +10048,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             new_row["game_day"] = str(pnum)
             if "selected_target" in fieldnames:
                 new_row["selected_target"] = template_row.get("selected_target", "")
-            new_row["player_name"] = player_name
+            new_row["player_name"] = canonical_player_name
             if "club_name" in fieldnames:
                 new_row["club_name"] = _canonicalize_override_club(
                     item.get("club") or item.get("to_club") or item.get("from_club"),
@@ -9992,8 +10060,9 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             if "nationality" in fieldnames:
                 new_row["nationality"] = str(item.get("nationality") or "").strip()
             if "player_id" in fieldnames:
-                resolved_pid = _resolve_override_player_id(item, player_name)
-                new_row["player_id"] = "" if resolved_pid is None else str(resolved_pid).strip()
+                new_row["player_id"] = (
+                    "" if resolved_override_pid is None else str(resolved_override_pid).strip()
+                )
 
             combined = day_rows + [new_row]
             combined.sort(key=lambda r: int(r.get("goals", 0) or 0), reverse=True)
@@ -10030,10 +10099,6 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             step_indices = exact_step_indices
             ledger_slots = [f"step:{step_num}"]
 
-        resolved_pid = _resolve_override_player_id(item, player_name)
-        if resolved_pid is not None and not ledger_player_id:
-            ledger_player_id = str(resolved_pid).strip()
-
         for idx in step_indices:
             r = rows[idx]
             row_step = _parse_positive_int(r.get("step_number")) or step_num
@@ -10052,8 +10117,8 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                 fieldnames,
                 "valid_player_ids",
                 existing_list,
-                player_name,
-                resolved_pid,
+                canonical_player_name,
+                resolved_override_pid,
             )
             r["valid_players"] = json.dumps(new_list, ensure_ascii=False)
             if new_ids is not None:
@@ -10069,10 +10134,8 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
 
     elif gid == "this_and_that":
         ledger_slots = ["answer_names"]
-        resolved_pid = _resolve_override_player_id(item, player_name)
-        if resolved_pid is not None and not ledger_player_id:
-            ledger_player_id = str(resolved_pid).strip()
-        norm_resolved_pid = normalize_entity_id(resolved_pid)
+        resolved_pid = resolved_override_pid
+        norm_resolved_pid = norm_incoming_pid
 
         for idx in day_indices:
             r = rows[idx]
@@ -10088,7 +10151,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                 fieldnames,
                 "valid_player_ids",
                 existing_list,
-                player_name,
+                canonical_player_name,
                 resolved_pid,
             )
             if not (4 <= len(new_list) <= 9):
@@ -10120,7 +10183,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                                 )
                                 or (
                                     (norm_resolved_pid is None or d.get("player_id") is None)
-                                    and normalize_str(str(d.get("name", ""))) == norm_target
+                                    and normalize_str(str(d.get("name", ""))) in norm_override_names
                                 )
                             )
                             for d in details
@@ -10150,7 +10213,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                                 except (TypeError, ValueError):
                                     detail_mv = 0
                             detail_entry = {
-                                "name": player_name,
+                                "name": canonical_player_name,
                                 "nationality": detail_nat,
                                 "position": detail_pos,
                                 "market_value": detail_mv,
@@ -10197,9 +10260,6 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             )
 
         ledger_slots = [f"table:{tnum}" for tnum in target_tables]
-        resolved_pid = _resolve_override_player_id(item, player_name)
-        if resolved_pid is not None and not ledger_player_id:
-            ledger_player_id = str(resolved_pid).strip()
 
         for tnum in target_tables:
             r = rows[table_row_map[tnum]]
@@ -10218,8 +10278,8 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                 fieldnames,
                 "answer_player_ids",
                 existing_list,
-                player_name,
-                resolved_pid,
+                canonical_player_name,
+                resolved_override_pid,
             )
             r["answers"] = json.dumps(new_list, ensure_ascii=False)
             if new_ids is not None:
@@ -10244,7 +10304,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             fieldnames = list(fieldnames) + ["accepted_clubs"]
         norm_canon = normalize_str(canonical_club)
         ledger_slots = ["accepted_clubs"]
-        ledger_player_name = canonical_club
+        ledger_canonical_name = canonical_club
         for idx in day_indices:
             r = rows[idx]
             raw_acc = str(r.get("accepted_clubs") or "").strip()
@@ -10301,7 +10361,7 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             existing_clubs = []
         norm_canon = normalize_str(canonical_club)
         ledger_slots = [f"step:{step_num}"]
-        ledger_player_name = canonical_club
+        ledger_canonical_name = canonical_club
         already_has = any(normalize_str(str(c)) == norm_canon for c in existing_clubs)
         if not already_has:
             existing_clubs.append(canonical_club)
@@ -10315,10 +10375,8 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
     effective_ledger_path = _resolve_override_ledger_path(
         csv_path=csv_path, ledger_path=ledger_path
     )
-    if not ledger_player_id and gid not in ("club_connect", "transfer_destination"):
-        resolved_ledger_pid = _resolve_override_player_id(item, player_name)
-        if resolved_ledger_pid is not None:
-            ledger_player_id = str(resolved_ledger_pid).strip()
+    if not ledger_player_id and not is_club_override and resolved_override_pid is not None:
+        ledger_player_id = str(resolved_override_pid).strip()
 
     now_iso = datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     ledger_entries = []
@@ -10330,6 +10388,8 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
             "target_slot": slot,
             "player_name": ledger_player_name,
             "normalized_player_name": _normalize_override_ledger_name(ledger_player_name),
+            "canonical_name": ledger_canonical_name,
+            "normalized_canonical_name": _normalize_override_ledger_name(ledger_canonical_name),
             "applied_at": now_iso,
         }
         if ledger_player_id:
