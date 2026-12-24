@@ -235,7 +235,15 @@ FootyUI.bootGamePermalink(
         restoreInProgressState();
       }
       if (typeof FootyUI.syncPuzzleOverrides === 'function') {
-        FootyUI.syncPuzzleOverrides(GAME_ID, puzzleId, (overrides) => {
+        const syncBootPuzzleId = puzzleId;
+        FootyUI.syncPuzzleOverrides(GAME_ID, syncBootPuzzleId, (overrides) => {
+          if (
+            puzzleId !== syncBootPuzzleId ||
+            (typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive()) ||
+            gameOver
+          ) {
+            return;
+          }
           if (!Array.isArray(overrides) || !Array.isArray(activeGameData.transfers)) return;
           overrides.forEach((ov) => {
             const clubName = String(ov.player_name || ov.from_club || ov.club || '').trim();
@@ -785,23 +793,7 @@ FootyUI.bootGamePermalink(
             isCorrect: false,
             guess: guessedName,
           });
-          FootyUI.showFeedback({
-            isCorrect: false,
-            title: FootyI18n.t('top10_incorrect_title', 'INCORRECT!'),
-            message: FootyI18n.t('td_incorrect_club_msg', { club: guessedName }),
-            guess: guessedName,
-            gameId: GAME_ID,
-            puzzleNum,
-            puzzleId,
-            step_number: stepNumber,
-            destination_club: destClub,
-            transfer_year: transferYear,
-            theme: activeGameData.player_name,
-            context: `Transfer Destination Step ${stepNumber}${transferYear ? ` (${transferYear})` : ''}: ${activeGameData.player_name} transferred TO ${destClub}. Player guessed "${guessedName}" as the previous club (FROM club) immediately before joining ${destClub}.`,
-            canVar: true,
-            livesCtrl,
-            onVarAccepted: (res) => handleVarApproved(guessedName, guessStepIdx, res),
-          });
+          FootyUI.toast(FootyI18n.t('td_incorrect_club_msg', { club: guessedName }), 'error');
           if (pnpRes?.ended) endGame(false);
           return;
         }
@@ -854,36 +846,20 @@ FootyUI.bootGamePermalink(
     }
 
     function handleVarApproved(guessedClub, stepIdx, res) {
+      if (typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive()) {
+        return false;
+      }
       const applyApproval = () => {
         if (!res || typeof res !== 'object' || res.accepted === false) return false;
-        const pnpActive =
-          typeof FootyEngineKit !== 'undefined' && FootyEngineKit.isPassAndPlayActive();
-        if (!pnpActive) {
-          livesCtrl.add(1, 'var');
-        }
+        livesCtrl.add(1, 'var');
         if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
           wrongGuesses.delete(guessedClub);
         }
         wrongGuesses.clear();
-        const solvedIdx = activeStep;
-        const boardExhausted = solvedIdx + 1 >= activeGameData.transfers.length;
         score++;
         activeStep++;
         const progEl = document.getElementById('progress-counter');
         if (progEl) progEl.textContent = score;
-
-        const pnpRes = pnpActive
-          ? FootyEngineKit.onGuessResult({
-              isCorrect: true,
-              points: 1,
-              slotId: solvedIdx,
-              guess: guessedClub,
-              boardExhausted,
-            })
-          : null;
-        if (pnpRes?.owner) {
-          stepOwners.set(solvedIdx, pnpRes.owner);
-        }
 
         const doneContent = document.getElementById(`step-content-${activeStep - 1}`);
         if (doneContent) {
@@ -892,10 +868,6 @@ FootyUI.bootGamePermalink(
         }
 
         updateStepState();
-        if (pnpActive) {
-          if (pnpRes?.ended || boardExhausted) endGame(true);
-          return true;
-        }
         checkWinLoss();
         saveCurrentProgress();
         return true;

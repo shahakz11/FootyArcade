@@ -2806,6 +2806,194 @@ class TestSpanishLocalization(unittest.TestCase):
                 f"played_with and teammates share identical H1 subtitle in {lang_prefix}: {pw_mod.group(1)}",
             )
 
+    def test_all_live_modes_have_static_day_nav_anchors(self):
+        """Verify all 12 live modes emit static #nav-back-btn and #nav-front-btn anchors in EN and ES."""
+        self.assertGreaterEqual(len(self.live_games), 12)
+        for game in self.live_games:
+            gid = game["id"]
+            for lang_dir in ("games", os.path.join("es", "games")):
+                for offset in range(0, 8):
+                    fname = f"{gid}.html" if offset == 0 else f"{gid}_d{offset}.html"
+                    fpath = os.path.join(self.root_dir, lang_dir, fname)
+                    if not os.path.exists(fpath):
+                        if offset == 0 or gid == "this_and_that":
+                            self.fail(f"Expected compiled game file to exist: {fpath}")
+                        continue
+
+                    with open(fpath, encoding="utf-8") as f:
+                        content = f.read()
+
+                    back_m = re.search(
+                        r'<a\b[^>]*\bid=["\']nav-back-btn["\'][^>]*>', content, flags=re.IGNORECASE
+                    )
+                    front_m = re.search(
+                        r'<a\b[^>]*\bid=["\']nav-front-btn["\'][^>]*>', content, flags=re.IGNORECASE
+                    )
+                    self.assertIsNotNone(back_m, f"{fpath} missing static <a id='nav-back-btn'>")
+                    self.assertIsNotNone(front_m, f"{fpath} missing static <a id='nav-front-btn'>")
+
+                    back_tag = back_m.group(0)
+                    front_tag = front_m.group(0)
+
+                    # Detect puzzle number to verify boundary disabling when puzzle_num <= 1
+                    pnum_m = re.search(r"const\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;", content)
+                    pnum = int(pnum_m.group(1)) if pnum_m else 0
+
+                    if offset == 0:
+                        self.assertIn(
+                            'aria-disabled="true"', front_tag, f"{fpath} d0 front must be disabled"
+                        )
+                        self.assertIn(
+                            'tabindex="-1"', front_tag, f"{fpath} d0 front must have tabindex=-1"
+                        )
+                        self.assertNotIn("href=", front_tag, f"{fpath} d0 front must omit href")
+                    else:
+                        expected_front = (
+                            f"{gid}.html" if offset == 1 else f"{gid}_d{offset - 1}.html"
+                        )
+                        self.assertIn(
+                            f'href="{expected_front}"',
+                            front_tag,
+                            f"{fpath} front anchor must link to {expected_front}",
+                        )
+
+                    if offset >= 7 or (pnum > 0 and pnum <= 1):
+                        self.assertIn(
+                            'aria-disabled="true"',
+                            back_tag,
+                            f"{fpath} boundary back anchor must be disabled",
+                        )
+                        self.assertIn(
+                            'tabindex="-1"',
+                            back_tag,
+                            f"{fpath} boundary back anchor must have tabindex=-1",
+                        )
+                        self.assertNotIn("href=", back_tag, f"{fpath} boundary back must omit href")
+                    else:
+                        expected_back = f"{gid}_d{offset + 1}.html"
+                        self.assertIn(
+                            f'href="{expected_back}"',
+                            back_tag,
+                            f"{fpath} back anchor must link to {expected_back}",
+                        )
+
+    def test_spanish_more_or_less_ssr_placeholders_localized(self):
+        """Verify all Spanish more_or_less pages localize multiline SSR placeholder labels."""
+        es_mol_files = [
+            os.path.join(self.root_dir, "es", "games", "more_or_less.html"),
+            *[
+                os.path.join(self.root_dir, "es", "games", f"more_or_less_d{d}.html")
+                for d in range(1, 5)
+            ],
+        ]
+        for fpath in es_mol_files:
+            self.assertTrue(os.path.exists(fpath), f"Missing {fpath}")
+            with open(fpath, encoding="utf-8") as f:
+                content = f.read()
+
+            self.assertRegex(
+                content,
+                r'id="anchor-role-badge"[^>]*>\s*BASE\s*<',
+                f"{fpath} #anchor-role-badge must be localized to BASE",
+            )
+            self.assertRegex(
+                content,
+                r'id="challenger-role-badge"[^>]*>\s*RETADOR\s*<',
+                f"{fpath} #challenger-role-badge must be localized to RETADOR",
+            )
+            self.assertRegex(
+                content,
+                r'id="anchor-stat-label"[^>]*>\s*Goles en Clubes\s*<',
+                f"{fpath} #anchor-stat-label must be localized to Goles en Clubes",
+            )
+            self.assertRegex(
+                content,
+                r'id="challenger-stat-label"[^>]*>\s*Partidos Internacionales\s*<',
+                f"{fpath} #challenger-stat-label must be localized to Partidos Internacionales",
+            )
+            for english_label in ("ANCHOR", "CHALLENGER", "Club Goals", "International Caps"):
+                self.assertNotRegex(
+                    content,
+                    rf">\s*{re.escape(english_label)}\s*<",
+                    f"{fpath} still contains untranslated SSR label '{english_label}'",
+                )
+
+    def test_spanish_player_chain_ssr_placeholders_localized(self):
+        """Verify all Spanish player_chain pages localize revealed target placeholders without mutating scripts."""
+        es_pc_files = [
+            os.path.join(self.root_dir, "es", "games", "player_chain.html"),
+            *[
+                os.path.join(self.root_dir, "es", "games", f"player_chain_d{d}.html")
+                for d in range(1, 8)
+            ],
+        ]
+        for fpath in es_pc_files:
+            self.assertTrue(os.path.exists(fpath), f"Missing {fpath}")
+            with open(fpath, encoding="utf-8") as f:
+                content = f.read()
+
+            self.assertRegex(
+                content,
+                r'<strong\b[^>]*\bid="revealed-target-nat"[^>]*>\s*Italia\s*</strong>',
+                f"{fpath} #revealed-target-nat must be localized to Italia",
+            )
+            self.assertRegex(
+                content,
+                r'<strong\b[^>]*\bid="revealed-target-pos"[^>]*>\s*Delantero - Segundo Delantero\s*</strong>',
+                f"{fpath} #revealed-target-pos must be localized to Delantero - Segundo Delantero",
+            )
+
+        # Confirm script blocks containing Italy / Attack - Second Striker are never mutated
+        pc_cfg = next(g for g in self.live_games if g["id"] == "player_chain")
+        sample_html = (
+            '<!DOCTYPE html><html lang="en"><head><title>Player Chain</title></head><body>'
+            '<span>Nationality: <strong id="revealed-target-nat" class="font-bold">Italy</strong></span>'
+            '<span>Position: <strong id="revealed-target-pos" class="font-bold">Attack - Second Striker</strong></span>'
+            "<p>Italy</p>"
+            '<script>const sample = { nat: "Italy", pos: "Attack - Second Striker" };</script>'
+            "</body></html>"
+        )
+        localized = fetch_daily.localize_for_spanish(
+            sample_html, pc_cfg, puzzle_num=104, is_back_in_time=False, all_games=self.games
+        )
+        self.assertIn(
+            '<span>Nacionalidad: <strong id="revealed-target-nat" class="font-bold">Italia</strong></span>',
+            localized,
+        )
+        self.assertIn(
+            '<span>Posición: <strong id="revealed-target-pos" class="font-bold">Delantero - Segundo Delantero</strong></span>',
+            localized,
+        )
+        self.assertIn("<p>Italy</p>", localized)
+        self.assertIn(
+            '<script>const sample = { nat: "Italy", pos: "Attack - Second Striker" };</script>',
+            localized,
+        )
+
+    def test_localize_for_spanish_forwards_day_offset(self):
+        """Verify localize_for_spanish forwards day_offset to render_head_metadata_and_jsonld."""
+        from unittest import mock
+
+        tt_cfg = next(g for g in self.live_games if g["id"] == "this_and_that")
+        sample_html = '<!DOCTYPE html><html lang="en"><head><title>This &amp; That</title></head><body></body></html>'
+        with mock.patch.object(
+            fetch_daily,
+            "render_head_metadata_and_jsonld",
+            wraps=fetch_daily.render_head_metadata_and_jsonld,
+        ) as spy:
+            fetch_daily.localize_for_spanish(
+                sample_html,
+                tt_cfg,
+                puzzle_num=49,
+                is_back_in_time=True,
+                all_games=self.games,
+                day_offset=3,
+            )
+            spy.assert_called_once()
+            self.assertEqual(spy.call_args.kwargs.get("day_offset"), 3)
+            self.assertEqual(spy.call_args.kwargs.get("puzzle_num"), 49)
+            self.assertTrue(spy.call_args.kwargs.get("is_back_in_time"))
+
 
 if __name__ == "__main__":
     unittest.main()
