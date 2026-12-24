@@ -554,13 +554,17 @@
       '.fa-lm-err-btn.is-primary{background:var(--fa-cta-start);color:var(--fa-cta-text);border-color:var(--fa-cta-start);}' +
       '.fa-lm-err-btn.is-primary:hover{filter:brightness(1.08);}' +
       '@media(max-width:639px){' +
-      '#fa-league-mode-bar{padding:.45rem .625rem;gap:.4rem;margin-bottom:.625rem;}' +
-      '#fa-league-mode-bar .fa-lm-actions{width:100%;flex-wrap:nowrap;justify-content:space-between;gap:.35rem;}' +
-      '#fa-league-mode-bar .fa-lm-btn{font-size:.68rem;}' +
-      '#fa-league-mode-bar #fa-lm-prev,#fa-league-mode-bar #fa-lm-next{flex:0 0 36px;width:36px;min-width:36px;min-height:36px;padding:0;gap:0;position:relative;}' +
-      '#fa-league-mode-bar #fa-lm-prev>span:not(.material-symbols-outlined),#fa-league-mode-bar #fa-lm-next>span:not(.material-symbols-outlined){position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0;}' +
-      '#fa-league-mode-bar #fa-lm-hub,#fa-league-mode-bar #fa-lm-daily{flex:1 1 0;min-width:0;min-height:36px;padding:.35rem .45rem;overflow:hidden;text-overflow:ellipsis;}' +
-      '#fa-league-mode-bar #fa-lm-hub>span:not(.material-symbols-outlined){overflow:hidden;text-overflow:ellipsis;}' +
+      '#fa-league-mode-bar{flex-wrap:nowrap;align-items:center;justify-content:space-between;padding:.35rem .5rem;gap:.35rem;margin-bottom:.5rem;}' +
+      '#fa-league-mode-bar .fa-lm-left{min-width:0;flex:1 1 auto;flex-wrap:nowrap;gap:.3rem;overflow:hidden;}' +
+      '#fa-league-mode-bar .fa-lm-badge{min-width:0;overflow:hidden;font-size:.68rem;gap:.25rem;}' +
+      '#fa-league-mode-bar .fa-lm-badge>span:not(.material-symbols-outlined){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
+      '#fa-league-mode-bar .fa-lm-counter{flex-shrink:0;padding:.1rem .4rem;font-size:.65rem;}' +
+      '#fa-league-mode-bar .fa-lm-actions{width:auto;flex:0 0 auto;flex-wrap:nowrap;justify-content:flex-end;gap:.25rem;}' +
+      '#fa-league-mode-bar .fa-lm-btn{font-size:.65rem;}' +
+      '#fa-league-mode-bar #fa-lm-prev,#fa-league-mode-bar #fa-lm-next{flex:0 0 44px;width:44px;min-width:44px;min-height:44px;padding:0;gap:0;position:relative;}' +
+      '#fa-league-mode-bar #fa-lm-prev>span:not(.material-symbols-outlined),#fa-league-mode-bar #fa-lm-next>span:not(.material-symbols-outlined),#fa-league-mode-bar #fa-lm-hub>span:not(.material-symbols-outlined),#fa-league-mode-bar #fa-lm-daily>span:not(.material-symbols-outlined){position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0;}' +
+      '#fa-league-mode-bar #fa-lm-hub,#fa-league-mode-bar #fa-lm-daily{flex:0 0 44px;width:44px;min-width:44px;min-height:44px;padding:0;gap:0;position:relative;}' +
+      '#fa-league-mode-bar #fa-lm-daily>svg{display:block;}' +
       '#fa-league-hub-progress{padding:.85rem 1rem;}' +
       '.fa-lm-hub-cta,.fa-lm-hub-bar-wrap{width:100%;}' +
       '.fa-lm-hub-track{flex:1 1 auto;width:auto;}' +
@@ -618,8 +622,8 @@
         `<div class="fa-lm-actions">` +
         prevHtml +
         nextHtml +
-        `<a id="fa-lm-hub" class="fa-lm-btn" href="${escapeHtml(state.hubUrl)}">${lmIcon('arrow_back', 15)}<span>${hubLabel}</span></a>` +
-        `<a id="fa-lm-daily" class="fa-lm-btn fa-lm-daily" href="${escapeHtml(state.dailyUrl)}">${dailyLabel}</a>` +
+        `<a id="fa-lm-hub" class="fa-lm-btn" href="${escapeHtml(state.hubUrl)}" title="${escapeHtml(hubLabel)}">${lmIcon('arrow_back', 15)}<span>${hubLabel}</span></a>` +
+        `<a id="fa-lm-daily" class="fa-lm-btn fa-lm-daily" href="${escapeHtml(state.dailyUrl)}" title="${escapeHtml(dailyLabel)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>${dailyLabel}</span></a>` +
         `</div>`;
 
       if (typeof bar.addEventListener === 'function') {
@@ -683,14 +687,15 @@
         }
       }
 
-      const updateBadge = () => {
+      const hideDuplicateBadge = () => {
         const badge = document.getElementById('puzzle-badge');
         if (badge) {
-          badge.textContent = `${state.leagueName.toUpperCase()} • ${state.index + 1} / ${state.total}`;
+          badge.classList?.add?.('hidden');
+          badge.setAttribute?.('data-fa-lm-hidden', '1');
         }
       };
-      updateBadge();
-      if (typeof setTimeout === 'function') setTimeout(updateBadge, 50);
+      hideDuplicateBadge();
+      if (typeof setTimeout === 'function') setTimeout(hideDuplicateBadge, 50);
     };
 
     if (document.readyState !== 'loading') {
@@ -710,6 +715,11 @@
         typeof existing.parentNode.removeChild === 'function'
       ) {
         existing.parentNode.removeChild(existing);
+      }
+      const badge = document.getElementById('puzzle-badge');
+      if (badge && badge.getAttribute?.('data-fa-lm-hidden') === '1') {
+        badge.classList?.remove?.('hidden');
+        badge.removeAttribute?.('data-fa-lm-hidden');
       }
     };
     remove();

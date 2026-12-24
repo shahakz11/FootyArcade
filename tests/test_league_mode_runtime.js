@@ -397,7 +397,14 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     assert.ok(bar.innerHTML.includes('/leagues/premier-league/'));
     assert.ok(bar.innerHTML.includes('Daily Puzzle'));
     assert.ok(bar.innerHTML.includes('top_scorers.html?league=premier-league&amp;p=2'));
-    assert.ok(badge.textContent.includes('PREMIER LEAGUE'));
+    assert.ok(
+      badge.classList.contains('hidden') && badge.getAttribute('data-fa-lm-hidden') === '1',
+      'Duplicate #puzzle-badge must be hidden while #fa-league-mode-bar is mounted'
+    );
+    assert.ok(
+      !badge.textContent.includes('PREMIER LEAGUE'),
+      'League progress string must not duplicate inside #puzzle-badge'
+    );
 
     // Share URL must preserve League Mode query params instead of rewriting to _p1.html
     const enLeagueShareUrl = sandbox.FootyUI.buildShareUrl(
@@ -644,10 +651,10 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     );
     assert.ok(
       mobileCss.includes('#fa-league-mode-bar #fa-lm-prev,#fa-league-mode-bar #fa-lm-next{') &&
-        mobileCss.includes('flex:0 0 36px') &&
-        mobileCss.includes('min-width:36px') &&
-        mobileCss.includes('min-height:36px'),
-      'Mobile #fa-lm-prev and #fa-lm-next must be fixed 36px square icon buttons'
+        mobileCss.includes('flex:0 0 44px') &&
+        mobileCss.includes('min-width:44px') &&
+        mobileCss.includes('min-height:44px'),
+      'Mobile #fa-lm-prev and #fa-lm-next must be fixed 44px square icon buttons'
     );
     assert.ok(
       mobileCss.includes('#fa-lm-prev>span:not(.material-symbols-outlined)') &&
@@ -657,9 +664,9 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     );
     assert.ok(
       mobileCss.includes('#fa-league-mode-bar #fa-lm-hub,#fa-league-mode-bar #fa-lm-daily{') &&
-        mobileCss.includes('flex:1 1 0') &&
-        mobileCss.includes('min-width:0'),
-      'Mobile #fa-lm-hub and #fa-lm-daily must share remaining row width with flex:1 1 0 and min-width:0'
+        mobileCss.includes('min-width:44px') &&
+        mobileCss.includes('min-height:44px'),
+      'Mobile #fa-lm-hub and #fa-lm-daily must maintain >=44px touch targets on the single-row league bar'
     );
 
     const bar = main.children.find((c) => c.id === 'fa-league-mode-bar');

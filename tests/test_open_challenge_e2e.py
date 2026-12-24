@@ -1433,7 +1433,10 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
 
                 # 1. Create form: invalid submit sets aria-invalid/aria-describedby, typing clears them
                 page.goto(self.url_for(route_path), wait_until="domcontentloaded")
-                page.locator("#fa-open-challenge-btn").click()
+                page.locator("#fa-header-more-btn").click()
+                page.locator(
+                    '#fa-header-overflow-menu [data-source-id="fa-open-challenge-btn"]'
+                ).click()
                 page.locator("#fa-oc-create-form").wait_for(state="visible", timeout=5000)
                 create_input = page.locator("#fa-oc-name-input")
                 create_input.fill("   ")

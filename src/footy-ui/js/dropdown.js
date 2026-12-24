@@ -62,10 +62,7 @@ export function formatPlayerBadge(p) {
 export function FootyDropdown(cfg) {
   const input = $id(cfg.inputId);
   const list = $id(cfg.listId);
-  if (!input || !list) {
-    console.warn('FootyDropdown:', cfg);
-    return;
-  }
+  if (!input || !list) return;
 
   function getItemLabel(item) {
     if (cfg.labelFn) {
@@ -1516,21 +1513,22 @@ export function FootyDropdown(cfg) {
 }
 
 export function reportCatalogError(dropdown, opts = {}) {
-  const isFetchErr = Boolean(dropdown?.hasFetchError?.());
+  const isFetchErr = !!dropdown?.hasFetchError?.();
   const errEl =
     typeof opts.errorEl === 'string' ? $id(opts.errorEl) : opts.errorEl || $id('error-message');
-  if (errEl?.dataset && !errEl.dataset.defaultMsg && errEl.textContent) {
-    errEl.dataset.defaultMsg = errEl.textContent.trim();
+  const ds = errEl?.dataset;
+  if (ds && !ds.defaultMsg && errEl.textContent) {
+    ds.defaultMsg = errEl.textContent.trim();
   }
   const isClub = opts.entity === 'clubs' || opts.entity === 'club';
   const msg = isFetchErr
     ? _tKey(
-        isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players',
+        `catalog_submit_error_${isClub ? 'clubs' : 'players'}`,
         isSpanishLocale()
           ? `No se pudo verificar el ${isClub ? 'club' : 'jugador'} — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.`
           : `Could not verify ${isClub ? 'club' : 'player'} — connection issue. Check your connection and try again.`
       )
-    : opts.fallbackMsg || errEl?.dataset?.defaultMsg || '';
+    : opts.fallbackMsg || ds?.defaultMsg || '';
   showGuessError(msg, errEl);
   if (opts.clearSelection !== false) dropdown?.clearSelection?.();
   return isFetchErr;

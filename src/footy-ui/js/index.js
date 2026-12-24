@@ -85,6 +85,7 @@ const ONBOARDING_REGISTRY = {};
 
 // Cached dynamic imports grouped by on-demand feature
 const _noop = () => {};
+const _isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
 const _runLazy = (load, fn) => load().then(fn, _noop);
 const _openLazy = (load, fn) => load().then(fn, notifyLoadError);
 const loadVar = _once(() => import('./var.js'));
@@ -155,8 +156,7 @@ function scheduleModalPrefetch() {
     evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
     playSfx();
     const run = () => {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-      _runLazy(loadModal, _noop);
+      if (_isOnline()) _runLazy(loadModal, _noop);
     };
     window.requestIdleCallback?.(run, { timeout: 4000 }) ?? setTimeout(run, 1500);
   };
@@ -400,6 +400,9 @@ bootstrapFootyRuntime(
     }
     mountOpenChallengeTrigger(daily, gameId);
     mountSettingsTrigger();
+    if (_isOnline()) {
+      import('./header-overflow.js').then((m) => m.mountHeaderOverflowMenu(), _noop);
+    }
     scheduleModalPrefetch();
     if (daily) {
       autoInitChallenge();
