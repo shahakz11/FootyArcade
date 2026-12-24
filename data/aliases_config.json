@@ -625,6 +625,146 @@
         "hidden": false
       },
       {
+        "display_name": "Genoa",
+        "aliases": [
+          "Genoa CFC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Sampdoria",
+        "aliases": [
+          "UC Sampdoria"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "KRC Genk",
+        "aliases": [
+          "Genk"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Sheffield United",
+        "aliases": [
+          "Sheff Utd"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Luton",
+        "aliases": [
+          "Luton Town"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Molde",
+        "aliases": [
+          "Molde FK"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Willem II",
+        "aliases": [
+          "Willem"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Hajduk Split",
+        "aliases": [
+          "HNK Hajduk Split"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Tianjin Tianhai",
+        "aliases": [
+          "TJ Quanjian"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Stoke City",
+        "aliases": [
+          "Stoke"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Birmingham",
+        "aliases": [
+          "Birmingham City"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Coventry",
+        "aliases": [
+          "Coventry City"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Hertha Berlin",
+        "aliases": [
+          "Hertha BSC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "West Brom",
+        "aliases": [
+          "West Bromwich Albion"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Hamburger",
+        "aliases": [
+          "Hamburg"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Orlando",
+        "aliases": [
+          "Orlando City"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Peterborough",
+        "aliases": [
+          "Peterborough United"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Minnesota",
+        "aliases": [
+          "Minnesota United"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Shrewsbury",
+        "aliases": [
+          "Shrewsbury Town"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Dundee United",
+        "aliases": [
+          "Dundee Utd"
+        ],
+        "hidden": false
+      },
+      {
         "display_name": "Olympiacos",
         "aliases": [
           "Olympiakos Syndesmos Filathlon Peiraios",

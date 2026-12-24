@@ -52,6 +52,7 @@ _INT_FLOAT_ID_RE = re.compile(r"\d+\.0+")
 _CYRILLIC_RE = re.compile(r"[\u0400-\u04FF]")
 _LATIN_ASCII_RE = re.compile(r"[A-Za-z]")
 _CLUB_PLACEHOLDER_NORMS = frozenset({"unknown", "n a", "none", "tbd"})
+_CLUB_JUNK_TOKEN_NORMS = frozenset({"city", "united", "utd", "rm"})
 
 _CYRILLIC_HOMOGLYPH_MAP = {
     "А": "A",
@@ -189,7 +190,7 @@ def transliterate_cyrillic_to_latin(text):
 
 
 def is_placeholder_or_punctuation_club_name(name):
-    """Return True if *name* is empty, punctuation-only, or an unknown placeholder."""
+    """Return True if *name* is empty, punctuation-only, a status string, or an ambiguous junk token."""
     if not name or not isinstance(name, str):
         return True
     s = name.strip()
@@ -198,7 +199,11 @@ def is_placeholder_or_punctuation_club_name(name):
     norm = normalize_search_text(transliterate_cyrillic_to_latin(s))
     if not norm or not re.search(r"[a-z0-9]", norm):
         return True
-    return norm in _CLUB_PLACEHOLDER_NORMS
+    return (
+        norm in _CLUB_PLACEHOLDER_NORMS
+        or norm in DUMMY_STATUS_CLUBS
+        or norm in _CLUB_JUNK_TOKEN_NORMS
+    )
 
 
 LATIN_MAPS = {
@@ -570,6 +575,8 @@ CLUB_CANONICAL_ALIASES = {
     "germ beerschot": "beerschot",
     "kfco beerschot": "beerschot",
     "vac beerschot": "beerschot",
+    "birmingham": "birmingham",
+    "birmingham city": "birmingham",
     "bologna": "bologna",
     "bologna fc 1909": "bologna",
     "borussia dortmund": "borussia dortmund",
@@ -600,6 +607,8 @@ CLUB_CANONICAL_ALIASES = {
     "bruges": "club brugge",
     "brugge": "club brugge",
     "club brugge kv": "club brugge",
+    "coventry": "coventry",
+    "coventry city": "coventry",
     "cska moscow": "cska moscow",
     "pfk cska moskva": "cska moscow",
     "dep la coruna": "dep la coruna",
@@ -612,6 +621,8 @@ CLUB_CANONICAL_ALIASES = {
     "d zagreb": "dinamo zagreb",
     "din zagreb": "dinamo zagreb",
     "gnk dinamo zagreb": "dinamo zagreb",
+    "dundee united": "dundee united",
+    "dundee utd": "dundee united",
     "eintracht frankfurt": "eintracht frankfurt",
     "e frankfurt": "eintracht frankfurt",
     "frankfurt": "eintracht frankfurt",
@@ -640,8 +651,16 @@ CLUB_CANONICAL_ALIASES = {
     "girondins de bordeaux": "g bordeaux",
     "galatasaray": "galatasaray",
     "galatasaray sk": "galatasaray",
+    "genoa": "genoa",
+    "genoa cfc": "genoa",
     "hacken": "hacken",
     "bk hacken": "hacken",
+    "hajduk split": "hajduk split",
+    "hnk hajduk split": "hajduk split",
+    "hamburger": "hamburger",
+    "hamburg": "hamburger",
+    "hertha berlin": "hertha berlin",
+    "hertha bsc": "hertha berlin",
     "hull city": "hull city",
     "hull": "hull city",
     "indep santa fe": "indep santa fe",
@@ -659,6 +678,8 @@ CLUB_CANONICAL_ALIASES = {
     "juve": "juventus",
     "juve e": "juventus",
     "juventus fc": "juventus",
+    "krc genk": "krc genk",
+    "genk": "krc genk",
     "lask": "lask",
     "lask linz": "lask",
     "leeds united": "leeds united",
@@ -677,6 +698,8 @@ CLUB_CANONICAL_ALIASES = {
     "lokomotiv moscow": "lokomotiv moscow",
     "fc lokomotiv moscow": "lokomotiv moscow",
     "lokomotiv moskva": "lokomotiv moscow",
+    "luton": "luton",
+    "luton town": "luton",
     "lyngby": "lyngby",
     "lyngby bk": "lyngby",
     "lyngby boldklub": "lyngby",
@@ -700,6 +723,10 @@ CLUB_CANONICAL_ALIASES = {
     "olympique de marseille": "marseille",
     "olympique marseille": "marseille",
     "om": "marseille",
+    "minnesota": "minnesota",
+    "minnesota united": "minnesota",
+    "molde": "molde",
+    "molde fk": "molde",
     "new york city": "new york city",
     "new york red bulls": "new york red bulls",
     "newcastle united": "newcastle united",
@@ -714,9 +741,13 @@ CLUB_CANONICAL_ALIASES = {
     "olympiacos": "olympiacos",
     "olympiakos": "olympiacos",
     "olympiakos syndesmos filathlon peiraios": "olympiacos",
+    "orlando": "orlando",
+    "orlando city": "orlando",
     "paris saint germain": "paris saint germain",
     "paris sg": "paris saint germain",
     "psg": "paris saint germain",
+    "peterborough": "peterborough",
+    "peterborough united": "peterborough",
     "psv eindhoven": "psv eindhoven",
     "eindhovense voetbalvereniging philips sport vereniging": "psv eindhoven",
     "psv": "psv eindhoven",
@@ -752,6 +783,8 @@ CLUB_CANONICAL_ALIASES = {
     "salzburg": "red bull salzburg",
     "sabah": "sabah",
     "sabah fk": "sabah",
+    "sampdoria": "sampdoria",
+    "uc sampdoria": "sampdoria",
     "san martin san juan": "san martin san juan",
     "san martin de san juan": "san martin san juan",
     "schalke 04": "schalke 04",
@@ -763,6 +796,10 @@ CLUB_CANONICAL_ALIASES = {
     "shakhtar d": "shakhtar d",
     "fc shakhtar donetsk": "shakhtar d",
     "shakhtar donetsk": "shakhtar d",
+    "sheffield united": "sheffield united",
+    "sheff utd": "sheffield united",
+    "shrewsbury": "shrewsbury",
+    "shrewsbury town": "shrewsbury",
     "sl benfica": "sl benfica",
     "benfica": "sl benfica",
     "sporting cp": "sporting cp",
@@ -776,8 +813,12 @@ CLUB_CANONICAL_ALIASES = {
     "stade rennais": "stade rennais",
     "rennes": "stade rennais",
     "stade rennais fc": "stade rennais",
+    "stoke city": "stoke city",
+    "stoke": "stoke city",
     "swansea city": "swansea city",
     "swansea": "swansea city",
+    "tianjin tianhai": "tianjin tianhai",
+    "tj quanjian": "tianjin tianhai",
     "tottenham hotspur": "tottenham hotspur",
     "spurs": "tottenham hotspur",
     "tottenham": "tottenham hotspur",
@@ -802,8 +843,12 @@ CLUB_CANONICAL_ALIASES = {
     "vitoria de guimaraes": "vit guimaraes",
     "vitoria guimaraes": "vit guimaraes",
     "vitoria sc": "vit guimaraes",
+    "west brom": "west brom",
+    "west bromwich albion": "west brom",
     "west ham united": "west ham united",
     "west ham": "west ham united",
+    "willem ii": "willem ii",
+    "willem": "willem ii",
     "wolverhampton wanderers": "wolverhampton wanderers",
     "wolverhampton": "wolverhampton wanderers",
     "wolves": "wolverhampton wanderers",
@@ -852,9 +897,9 @@ _CLUB_TRAILING_LEGAL_PHRASE_RE = re.compile(
     r"\s+(?:union\s+deportiva|futebol\s+clube|calcio(?:\s+(?:18|19)\d{2})?)$"
 )
 _CLUB_SHORT_PREFIX_RE = re.compile(
-    r"^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf)\s+"
+    r"^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|krc|hnk|uc|kv)\s+"
 )
-_CLUB_SHORT_SUFFIX_RE = re.compile(r"\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$")
+_CLUB_SHORT_SUFFIX_RE = re.compile(r"\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|cfc|fk|kv)$")
 
 
 @lru_cache(maxsize=65536)
@@ -2249,6 +2294,7 @@ KNOWN_CANONICAL_CLUBS = {
     "tj tianhai": "Tianjin Tianhai",
     "tianjin quanjian": "Tianjin Tianhai",
     "tianjin tianhai": "Tianjin Tianhai",
+    "willem ii": "Willem II",
 }
 
 
@@ -2272,7 +2318,7 @@ CLUB_PREFIX_RE = re.compile(
     re.I,
 )
 CLUB_SUFFIX_RE = re.compile(
-    r"\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD|Res|Reserves|Youth|Yth|Academy|Junioren|Castilla|II|B|U-?\d+|Sub-?\d+|Sub\s*\d+|Under-?\d+|Under\s*\d+)\b",
+    r"\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD|Res|Reserves|Youth|Yth|Academy|Junioren|Castilla|(?<!Willem )II|B|U-?\d+|Sub-?\d+|Sub\s*\d+|Under-?\d+|Under\s*\d+)\b",
     re.I,
 )
 

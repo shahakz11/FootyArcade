@@ -343,7 +343,7 @@ BIG5_EXTRA_CLUBS: dict[str, tuple[str, ...]] = {
         "Ipswich Town",
         "Middlesbrough",
         "Norwich City",
-        "Sheff Utd",
+        "Sheffield United",
         "Stoke City",
         "West Brom",
     ),
