@@ -977,11 +977,21 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
                     os.path.join(ROOT_DIR, "es", "respuestas", "**", "*.html"), recursive=True
                 )
             )
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "clubs", "**", "*.html"), recursive=True))
+            + sorted(
+                glob.glob(os.path.join(ROOT_DIR, "es", "clubes", "**", "*.html"), recursive=True)
+            )
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "nations", "**", "*.html"), recursive=True))
+            + sorted(
+                glob.glob(
+                    os.path.join(ROOT_DIR, "es", "selecciones", "**", "*.html"), recursive=True
+                )
+            )
         )
         self.assertEqual(
             len(non_game_pages),
-            83,
-            f"Expected 83 non-game HTML pages, found {len(non_game_pages)}",
+            117,
+            f"Expected 117 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, encoding="utf-8") as f:
@@ -1002,8 +1012,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         ) + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "*", "*", "index.html")))
         self.assertEqual(
             len(league_mode_pages),
-            54,
-            f"Expected 54 curated playable League x Mode pages, found {len(league_mode_pages)}",
+            82,
+            f"Expected 82 curated playable League x Mode pages, found {len(league_mode_pages)}",
         )
         deployed_pages = (
             non_game_pages
@@ -1542,11 +1552,21 @@ vm.createContext(sandbox);
                     os.path.join(ROOT_DIR, "es", "respuestas", "**", "*.html"), recursive=True
                 )
             )
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "clubs", "**", "*.html"), recursive=True))
+            + sorted(
+                glob.glob(os.path.join(ROOT_DIR, "es", "clubes", "**", "*.html"), recursive=True)
+            )
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "nations", "**", "*.html"), recursive=True))
+            + sorted(
+                glob.glob(
+                    os.path.join(ROOT_DIR, "es", "selecciones", "**", "*.html"), recursive=True
+                )
+            )
         )
         self.assertEqual(
             len(non_game_pages),
-            85,
-            f"Expected 85 non-game HTML pages, found {len(non_game_pages)}",
+            119,
+            f"Expected 119 non-game HTML pages, found {len(non_game_pages)}",
         )
         shell_mod_re = re.compile(
             r'<script\s+type="module"\s+src="[^"]*games/footy-shell\.min\.js\?v='
