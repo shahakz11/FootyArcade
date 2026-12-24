@@ -93,6 +93,15 @@ function createMockElement(tagName, opts = {}) {
         if (sel === '.fa-game-header-controls') {
           return node.classList.contains('fa-game-header-controls');
         }
+        if (sel === '#lang-switcher') {
+          return node.id === 'lang-switcher';
+        }
+        if (sel === 'a[href], button') {
+          return (node.tagName === 'A' && node.hasAttribute('href')) || node.tagName === 'BUTTON';
+        }
+        if (sel === 'h1, h2, h3, h4, h5, h6') {
+          return /^H[1-6]$/.test(node.tagName);
+        }
         if (sel === 'div:last-child') {
           return node === this.children[this.children.length - 1] && node.tagName === 'DIV';
         }
@@ -256,6 +265,7 @@ function runRuntimeHarness({ bundleSrc, lang = 'en', reducedMotion = false, buil
       const header = el('header');
       header.appendChild(el('a', { attrs: { href: '/' } }));
       controlsDiv = el('div', { className: 'flex items-center gap-3' });
+      controlsDiv.appendChild(el('a', { attrs: { href: '/es/' }, textContent: 'ES' }));
       header.appendChild(controlsDiv);
       b.appendChild(header);
       const m = el('main');
@@ -338,6 +348,7 @@ function runRuntimeHarness({ bundleSrc, lang = 'en', reducedMotion = false, buil
       const header = el('header');
       header.appendChild(el('div', { className: 'flex items-center' }));
       controlsDiv = el('div', { className: 'flex items-center gap-3' });
+      controlsDiv.appendChild(el('button', { textContent: 'Menu' }));
       header.appendChild(controlsDiv);
       b.appendChild(header);
       const m = el('main');
@@ -354,7 +365,112 @@ function runRuntimeHarness({ bundleSrc, lang = 'en', reducedMotion = false, buil
   assert.strictEqual(doc.querySelectorAll('nav, [role="navigation"]').length, 2);
 }
 
-// 4. Built CSS contract checks (.fa-skip-link before reduced-motion block + scroll-margin-top)
+// 4. Press-kit-style <header> (marketing.html / es/marketing.html): #lang-switcher gets nav role, hero <h1> div does not
+{
+  for (const [lang, expectedLabel, href] of [
+    ['en', 'Primary navigation', 'es/marketing.html'],
+    ['es', 'Navegación principal', '../marketing.html'],
+  ]) {
+    let langSwitcher;
+    let bannerDiv;
+    let heroDiv;
+    const { doc } = runRuntimeHarness({
+      bundleSrc: FOOTY_SHELL_SRC,
+      lang,
+      buildDom(b, el) {
+        const header = el('header', { className: 'text-center space-y-6' });
+        langSwitcher = el('div', { id: 'lang-switcher', className: 'flex justify-end' });
+        langSwitcher.appendChild(el('a', { attrs: { href }, textContent: 'Switch' }));
+        header.appendChild(langSwitcher);
+
+        bannerDiv = el('div', { className: 'rounded-2xl overflow-hidden' });
+        bannerDiv.appendChild(el('img', { attrs: { src: 'banner.png', alt: 'Banner' } }));
+        header.appendChild(bannerDiv);
+
+        heroDiv = el('div', { className: 'space-y-4 pt-4' });
+        heroDiv.appendChild(el('h1', { textContent: 'DOMINATE THE PITCH' }));
+        heroDiv.appendChild(el('p', { textContent: 'Welcome to Playmaker.' }));
+        header.appendChild(heroDiv);
+
+        b.appendChild(header);
+        const m = el('main');
+        b.appendChild(m);
+        return { header, main: m };
+      },
+    });
+
+    assert.strictEqual(langSwitcher.getAttribute('role'), 'navigation');
+    assert.strictEqual(langSwitcher.getAttribute('aria-label'), expectedLabel);
+    assert.strictEqual(
+      heroDiv.getAttribute('role'),
+      null,
+      'Hero <h1> container must not receive role="navigation"'
+    );
+    assert.strictEqual(
+      bannerDiv.getAttribute('role'),
+      null,
+      'Banner image container must not receive role="navigation"'
+    );
+    assert.strictEqual(doc.querySelectorAll('nav, [role="navigation"]').length, 1);
+  }
+}
+
+// 5. Nested #lang-switcher fallback when direct <div> children contain headings
+{
+  let wrapperDiv;
+  let langSwitcher;
+  const { doc } = runRuntimeHarness({
+    bundleSrc: FOOTY_SHELL_SRC,
+    lang: 'en',
+    buildDom(b, el) {
+      const header = el('header');
+      wrapperDiv = el('div', { className: 'hero-wrapper' });
+      langSwitcher = el('div', { id: 'lang-switcher' });
+      langSwitcher.appendChild(el('a', { attrs: { href: '/es/' }, textContent: 'ES' }));
+      wrapperDiv.appendChild(langSwitcher);
+      wrapperDiv.appendChild(el('h1', { textContent: 'Title' }));
+      header.appendChild(wrapperDiv);
+      b.appendChild(header);
+      const m = el('main');
+      b.appendChild(m);
+      return { header, main: m };
+    },
+  });
+
+  assert.strictEqual(wrapperDiv.getAttribute('role'), null);
+  assert.strictEqual(langSwitcher.getAttribute('role'), 'navigation');
+  assert.strictEqual(langSwitcher.getAttribute('aria-label'), 'Primary navigation');
+  assert.strictEqual(doc.querySelectorAll('nav, [role="navigation"]').length, 1);
+}
+
+// 6. Header with zero interactive controls injects no role="navigation"
+{
+  let imageDiv;
+  let headingDiv;
+  const { doc } = runRuntimeHarness({
+    bundleSrc: FOOTY_SHELL_SRC,
+    lang: 'en',
+    buildDom(b, el) {
+      const header = el('header');
+      imageDiv = el('div');
+      imageDiv.appendChild(el('img', { attrs: { src: 'logo.png', alt: 'Logo' } }));
+      header.appendChild(imageDiv);
+      headingDiv = el('div');
+      headingDiv.appendChild(el('h1', { textContent: 'Static Banner' }));
+      header.appendChild(headingDiv);
+      b.appendChild(header);
+      const m = el('main');
+      b.appendChild(m);
+      return { header, main: m };
+    },
+  });
+
+  assert.strictEqual(imageDiv.getAttribute('role'), null);
+  assert.strictEqual(headingDiv.getAttribute('role'), null);
+  assert.strictEqual(doc.querySelectorAll('nav, [role="navigation"]').length, 0);
+}
+
+// 7. Built CSS contract checks (.fa-skip-link before reduced-motion block + scroll-margin-top)
 {
   const skipIdx = FOOTY_UI_CSS.indexOf('.fa-skip-link:focus-visible');
   const reducedIdx = FOOTY_UI_CSS.indexOf('@media (prefers-reduced-motion: reduce)');
