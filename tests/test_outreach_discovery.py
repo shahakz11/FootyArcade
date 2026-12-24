@@ -437,9 +437,22 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
 
     def test_discover_candidate_domains_dedupes_before_budget_and_prioritizes_dynamic_sources(self):
         call_order: list[str] = []
+        captured_dedupe: dict[str, set[str]] = {}
+        captured_weeks: dict[str, int | None] = {}
 
-        def fake_itunes(lang, _norm, *, fetch_url_fn=None, limit=20, http_get=None):
+        def fake_itunes(
+            lang,
+            _norm,
+            *,
+            fetch_url_fn=None,
+            limit=20,
+            http_get=None,
+            dedupe_domains=None,
+            rotation_week=None,
+        ):
             call_order.append("itunes")
+            captured_dedupe["itunes"] = set(dedupe_domains or ())
+            captured_weeks["itunes"] = rotation_week
             self.assertIsNotNone(fetch_url_fn)
             return [
                 {"domain": "known-itunes.example", "language": lang, "source": "itunes_podcasts"},
@@ -447,15 +460,23 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
                 {"domain": "fresh-itunes-2.example", "language": lang, "source": "itunes_podcasts"},
             ]
 
-        def fake_wikidata(lang, _norm, *, limit=20, http_get=None):
+        def fake_wikidata(
+            lang, _norm, *, limit=20, http_get=None, dedupe_domains=None, rotation_week=None
+        ):
             call_order.append("wikidata")
+            captured_dedupe["wikidata"] = set(dedupe_domains or ())
+            captured_weeks["wikidata"] = rotation_week
             return [
                 {"domain": "known-wiki.example", "language": lang, "source": "wikidata_sparql"},
                 {"domain": "fresh-wiki-1.example", "language": lang, "source": "wikidata_sparql"},
             ]
 
-        def fake_outbound(_seeds, lang, _norm, _fetch, *, limit=15):
+        def fake_outbound(
+            _seeds, lang, _norm, _fetch, *, limit=15, dedupe_domains=None, rotation_week=None
+        ):
             call_order.append("outbound")
+            captured_dedupe["outbound"] = set(dedupe_domains or ())
+            captured_weeks["outbound"] = rotation_week
             return [
                 {"domain": "fresh-outbound-1.example", "language": lang, "source": "outbound:seed"},
             ]
@@ -480,6 +501,11 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
                 },
             ]
 
+        known_set = {
+            "known-itunes.example",
+            "known-wiki.example",
+            "known-curated.example",
+        }
         with (
             mock.patch.object(
                 outreach_discovery, "discover_itunes_podcast_domains", side_effect=fake_itunes
@@ -500,15 +526,16 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
                 outreach_prospector.fetch_url,
                 max_candidates=5,
                 verified_seed_domains=["seed.example"],
-                dedupe_domains={
-                    "known-itunes.example",
-                    "known-wiki.example",
-                    "known-curated.example",
-                },
+                dedupe_domains=known_set,
+                rotation_week=7,
             )
 
         # Dynamic sources ran first, then curated backfilled the 5th slot
         self.assertEqual(call_order, ["itunes", "wikidata", "outbound", "curated"])
+        self.assertEqual(
+            captured_dedupe, {"itunes": known_set, "wikidata": known_set, "outbound": known_set}
+        )
+        self.assertEqual(captured_weeks, {"itunes": 7, "wikidata": 7, "outbound": 7})
         self.assertEqual(
             [c["domain"] for c in candidates],
             [
@@ -975,12 +1002,29 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
 
     def test_run_discovery_pipeline_splits_en_es_seeds_filters_excluded_and_rotates(self):
         captured_by_week: dict[int, dict[str, list[str]]] = {}
+        selected_by_week: dict[int, dict[str, list[str]]] = {}
 
         for week in (1, 2):
             captured_seeds: dict[str, list[str]] = {}
+            selected_seeds: dict[str, list[str]] = {}
 
-            def fake_discover(lang, _norm, _fetch, _cap=captured_seeds, **kwargs):
-                _cap[lang] = list(kwargs.get("verified_seed_domains") or [])
+            def fake_discover(
+                lang,
+                norm,
+                _fetch,
+                _cap=captured_seeds,
+                _sel=selected_seeds,
+                **kwargs,
+            ):
+                seeds = list(kwargs.get("verified_seed_domains") or [])
+                _cap[lang] = seeds
+                _sel[lang] = outreach_discovery.select_rotated_seeds(
+                    seeds,
+                    norm,
+                    max_seeds=4,
+                    step=4,
+                    rotation_week=kwargs.get("rotation_week"),
+                )
                 return []
 
             with (
@@ -995,6 +1039,7 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
                     dry_run=True,
                 )
             captured_by_week[week] = captured_seeds
+            selected_by_week[week] = selected_seeds
 
         en_w1 = captured_by_week[1]["en"]
         es_w1 = captured_by_week[1]["es"]
@@ -1003,14 +1048,19 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
 
         self.assertTrue(en_w1)
         self.assertTrue(es_w1)
-        # EN and ES receive separate language-specific seed lists
+        # EN and ES receive separate full sorted language-specific seed lists (single-point rotation)
         self.assertNotEqual(en_w1, es_w1)
-        # Excluded domains are filtered out
-        for dom in en_w1 + es_w1 + en_w2 + es_w2:
+        self.assertEqual(en_w1, en_w2)
+        self.assertEqual(es_w1, es_w2)
+        self.assertGreater(len(en_w1), 8)
+        self.assertGreater(len(es_w1), 8)
+        # Excluded and public webmail domains are filtered out
+        for dom in en_w1 + es_w1:
             self.assertFalse(outreach_discovery.is_excluded_discovery_domain(dom))
-        # Seed lists rotate across weeks instead of repeating the same static 4 seeds
-        self.assertNotEqual(en_w1[:4], en_w2[:4])
-        self.assertNotEqual(es_w1[:4], es_w2[:4])
+            self.assertNotIn(dom, outreach_discovery.PUBLIC_WEBMAIL_DOMAINS)
+        # Outbound seed rotation selects disjoint 4-seed slices across consecutive weeks
+        self.assertEqual(set(selected_by_week[1]["en"]) & set(selected_by_week[2]["en"]), set())
+        self.assertEqual(set(selected_by_week[1]["es"]) & set(selected_by_week[2]["es"]), set())
 
     def test_select_candidates_with_quotas_interleaves_categories_and_regions_within_max_prospects(
         self,
@@ -1082,6 +1132,401 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
         for reg, count in summary["by_region"].items():
             if reg != "GLOBAL":
                 self.assertLessEqual(count, max_per_region)
+
+    def test_public_webmail_domains_excluded_from_discovery_and_live_csv_seeds(self):
+        import verify_outreach_leads
+
+        for webmail in verify_outreach_leads.PUBLIC_WEBMAIL_DOMAINS:
+            with self.subTest(webmail=webmail):
+                self.assertTrue(outreach_discovery.is_excluded_discovery_domain(webmail))
+                self.assertTrue(outreach_discovery.is_excluded_discovery_domain(f"mail.{webmail}"))
+
+        for csv_path in (
+            REPO_ROOT / "outreach_english_leads.csv",
+            REPO_ROOT / "outreach_spanish_leads.csv",
+        ):
+            raw_domains = outreach_prospector._load_dedupe_domains_from_csv([str(csv_path)])
+            selected = outreach_discovery.select_rotated_seeds(
+                sorted(raw_domains),
+                outreach_prospector.validate_and_normalize_domain,
+                rotation_week=0,
+            )
+            self.assertTrue(selected)
+            self.assertNotIn("gmail.com", selected)
+            for webmail in verify_outreach_leads.PUBLIC_WEBMAIL_DOMAINS:
+                self.assertNotIn(webmail, selected)
+
+    def test_dedupe_aware_itunes_wikidata_and_outbound_preserve_caps(self):
+        norm = outreach_prospector.validate_and_normalize_domain
+
+        # 1. iTunes: known direct URLs do not consume RSS fetch budget or per_country_cap
+        rss_fetched: list[str] = []
+        itunes_payload = {
+            "results": [
+                {
+                    "collectionName": "Known Direct 1",
+                    "collectionViewUrl": "https://known-pod-1.example/show",
+                    "feedUrl": "https://feeds.buzzsprout.com/known1.rss",
+                },
+                {
+                    "collectionName": "Known Direct 2",
+                    "collectionViewUrl": "https://known-pod-2.example/show",
+                    "feedUrl": "https://feeds.buzzsprout.com/known2.rss",
+                },
+                {
+                    "collectionName": "Fresh RSS 1",
+                    "collectionViewUrl": "https://podcasts.apple.com/podcast/id1",
+                    "feedUrl": "https://feeds.buzzsprout.com/fresh1.rss",
+                },
+                {
+                    "collectionName": "Fresh Direct 2",
+                    "collectionViewUrl": "https://fresh-pod-2.example/show",
+                },
+            ]
+        }
+
+        def fake_rss_fetch(url, **_kwargs):
+            rss_fetched.append(url)
+            return (
+                "<rss><channel><link>https://fresh-rss-1.example/</link></channel></rss>",
+                url,
+            )
+
+        itunes_results = outreach_discovery.discover_itunes_podcast_domains(
+            "en",
+            norm,
+            fetch_url_fn=fake_rss_fetch,
+            limit=2,
+            countries=("US",),
+            http_get=lambda _u, **_kw: json.dumps(itunes_payload),
+            dedupe_domains={"known-pod-1.example", "known-pod-2.example"},
+            request_delay_seconds=0.0,
+            rotation_week=0,
+        )
+        self.assertEqual(
+            [r["domain"] for r in itunes_results],
+            ["fresh-rss-1.example", "fresh-pod-2.example"],
+        )
+        self.assertEqual(rss_fetched, ["https://feeds.buzzsprout.com/fresh1.rss"])
+
+        # 2. Wikidata: known domains are filtered before slicing to limit
+        wiki_payload = {
+            "results": {
+                "bindings": [
+                    {
+                        "itemLabel": {"value": "Known Wiki 1"},
+                        "website": {"value": "https://known-wiki-1.example/"},
+                    },
+                    {
+                        "itemLabel": {"value": "Known Wiki 2"},
+                        "website": {"value": "https://known-wiki-2.example/"},
+                    },
+                    {
+                        "itemLabel": {"value": "Fresh Wiki 1"},
+                        "website": {"value": "https://fresh-wiki-1.example/"},
+                    },
+                    {
+                        "itemLabel": {"value": "Fresh Wiki 2"},
+                        "website": {"value": "https://fresh-wiki-2.example/"},
+                    },
+                ]
+            }
+        }
+        wiki_results = outreach_discovery.discover_wikidata_football_domains(
+            "en",
+            norm,
+            limit=2,
+            http_get=lambda _u, **_kw: json.dumps(wiki_payload),
+            dedupe_domains={"known-wiki-1.example", "known-wiki-2.example"},
+            rotation_week=0,
+        )
+        self.assertEqual(
+            [r["domain"] for r in wiki_results],
+            ["fresh-wiki-1.example", "fresh-wiki-2.example"],
+        )
+
+        # 3. Outbound: known domains do not consume max_per_seed or limit
+        seed_html = (
+            '<a href="https://known-out-1.example">K1</a>'
+            '<a href="https://known-out-2.example">K2</a>'
+            '<a href="https://fresh-out-1.example">F1</a>'
+            '<a href="https://fresh-out-2.example">F2</a>'
+        )
+        outbound_results = outreach_discovery.discover_outbound_links(
+            ["seed-one.example"],
+            "en",
+            norm,
+            lambda url: (seed_html, url),
+            limit=2,
+            max_seeds=1,
+            max_per_seed=2,
+            rotation_week=0,
+            dedupe_domains={"known-out-1.example", "known-out-2.example"},
+        )
+        self.assertEqual(
+            [r["domain"] for r in outbound_results],
+            ["fresh-out-1.example", "fresh-out-2.example"],
+        )
+
+    def test_discover_wikidata_paginates_with_order_by_offset_and_empty_page_fallback(self):
+        norm = outreach_prospector.validate_and_normalize_domain
+        queries_by_week: dict[int, list[str]] = {}
+
+        for week in (0, 1, 2):
+            seen_queries: list[str] = []
+
+            def fake_http_get(url, _bucket=seen_queries, **_kwargs):
+                qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+                sparql = qs["query"][0]
+                _bucket.append(sparql)
+                # Simulate empty rotated page on week 2 (OFFSET > 0), populated on OFFSET 0
+                if "OFFSET 0" not in sparql and week == 2:
+                    return json.dumps({"results": {"bindings": []}})
+                return json.dumps(
+                    {
+                        "results": {
+                            "bindings": [
+                                {
+                                    "itemLabel": {"value": f"Footy Site W{week}"},
+                                    "website": {"value": f"https://footy-w{week}.example/"},
+                                }
+                            ]
+                        }
+                    }
+                )
+
+            results = outreach_discovery.discover_wikidata_football_domains(
+                "en",
+                norm,
+                limit=5,
+                http_get=fake_http_get,
+                rotation_week=week,
+            )
+            queries_by_week[week] = seen_queries
+            self.assertEqual([r["domain"] for r in results], [f"footy-w{week}.example"])
+
+        # Deterministic ORDER BY ?item and rotating OFFSET across consecutive weeks
+        self.assertIn("ORDER BY ?item", queries_by_week[0][0])
+        self.assertIn("LIMIT 10 OFFSET 0", queries_by_week[0][0])
+        self.assertIn("ORDER BY ?item", queries_by_week[1][0])
+        self.assertIn("LIMIT 10 OFFSET 10", queries_by_week[1][0])
+        # Week 2 rotated to OFFSET 20, got empty bindings, and fell back once to OFFSET 0
+        self.assertEqual(len(queries_by_week[2]), 2)
+        self.assertIn("LIMIT 10 OFFSET 20", queries_by_week[2][0])
+        self.assertIn("LIMIT 10 OFFSET 0", queries_by_week[2][1])
+
+    def test_discover_itunes_paces_requests_and_backs_off_on_429_and_403(self):
+        norm = outreach_prospector.validate_and_normalize_domain
+
+        # 1. Sequential requests are paced by request_delay_seconds
+        sleeps: list[float] = []
+        call_count = 0
+
+        def fake_http_ok(url, **_kwargs):
+            nonlocal call_count
+            call_count += 1
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+            country = qs["country"][0].lower()
+            return json.dumps(
+                {
+                    "results": [
+                        {
+                            "collectionName": f"Pod {call_count}",
+                            "collectionViewUrl": f"https://{country}-pod-{call_count}.example/show",
+                        }
+                    ]
+                }
+            )
+
+        with mock.patch.object(outreach_discovery.time, "sleep", side_effect=sleeps.append):
+            results = outreach_discovery.discover_itunes_podcast_domains(
+                "en",
+                norm,
+                limit=4,
+                countries=("US", "GB"),
+                http_get=fake_http_ok,
+                request_delay_seconds=0.3,
+                rotation_week=0,
+            )
+
+        self.assertEqual(len(results), 4)
+        self.assertEqual(sleeps, [0.3, 0.3, 0.3])
+
+        # 2. HTTP 429 with Retry-After backs off within time_budget_seconds and retries
+        clock = {"now": 100.0}
+        backoff_sleeps: list[float] = []
+        attempts = {"count": 0}
+
+        def fake_sleep(secs: float):
+            backoff_sleeps.append(secs)
+            clock["now"] += secs
+
+        def fake_urlopen(req, timeout=10):
+            attempts["count"] += 1
+            if attempts["count"] == 1:
+                hdrs = email.message.Message()
+                hdrs["Retry-After"] = "2"
+                raise urllib.error.HTTPError(
+                    req.full_url, 429, "Too Many Requests", hdrs, io.BytesIO(b"")
+                )
+            payload = json.dumps(
+                {
+                    "results": [
+                        {
+                            "collectionName": "Recovered Pod",
+                            "collectionViewUrl": "https://recovered-pod.example/show",
+                        }
+                    ]
+                }
+            ).encode("utf-8")
+            return _make_fake_response(payload, "application/json")
+
+        with (
+            mock.patch.object(
+                outreach_discovery.time, "monotonic", side_effect=lambda: clock["now"]
+            ),
+            mock.patch.object(outreach_discovery.time, "sleep", side_effect=fake_sleep),
+            mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
+        ):
+            recovered = outreach_discovery.discover_itunes_podcast_domains(
+                "en",
+                norm,
+                limit=1,
+                countries=("US",),
+                time_budget_seconds=10.0,
+                request_delay_seconds=0.0,
+                max_rate_limit_retries=2,
+                backoff_base_seconds=1.0,
+                max_backoff_seconds=5.0,
+                rotation_week=0,
+            )
+
+        self.assertEqual([r["domain"] for r in recovered], ["recovered-pod.example"])
+        self.assertEqual(backoff_sleeps, [2.0])
+        self.assertEqual(attempts["count"], 2)
+
+        # 3. Repeated HTTP 403/429 stops cleanly after max_consecutive_rate_limits
+        rate_limit_calls = 0
+        rate_limit_sleeps: list[float] = []
+
+        def always_403(req, timeout=10):
+            nonlocal rate_limit_calls
+            rate_limit_calls += 1
+            raise urllib.error.HTTPError(
+                req.full_url, 403, "Forbidden", email.message.Message(), io.BytesIO(b"")
+            )
+
+        with (
+            mock.patch.object(
+                outreach_discovery.time, "sleep", side_effect=rate_limit_sleeps.append
+            ),
+            mock.patch("urllib.request.urlopen", side_effect=always_403),
+        ):
+            empty = outreach_discovery.discover_itunes_podcast_domains(
+                "es",
+                norm,
+                limit=10,
+                request_delay_seconds=0.0,
+                max_rate_limit_retries=1,
+                max_consecutive_rate_limits=2,
+                backoff_base_seconds=0.5,
+                max_backoff_seconds=2.0,
+                rotation_week=0,
+            )
+
+        self.assertEqual(empty, [])
+        # 2 consecutive rate-limited requests * (1 initial + 1 retry) = 4 total calls (not 66)
+        self.assertEqual(rate_limit_calls, 4)
+        self.assertEqual(rate_limit_sleeps, [0.5, 0.5])
+
+        # 4. _http_get_text_with_status preserves SSRF allowlist protections
+        with mock.patch("urllib.request.urlopen") as mock_open:
+            self.assertEqual(
+                outreach_discovery._http_get_text_with_status("https://evil.example/api"),
+                (None, None, None),
+            )
+            mock_open.assert_not_called()
+
+    def test_extract_website_domain_from_atom_feeds_valid_and_truncated(self):
+        norm = outreach_prospector.validate_and_normalize_domain
+
+        # 1. Valid Atom feed ignores rel="self" and extracts rel="alternate"
+        valid_atom = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<feed xmlns="http://www.w3.org/2005/Atom">'
+            "<title>Tactical Footy Atom</title>"
+            '<link rel="self" type="application/atom+xml" href="https://feeds.example.org/atom.xml"/>'
+            '<link rel="alternate" type="text/html" href="https://www.tacticalatom.co.uk/"/>'
+            '<entry><title>Ep 1</title><link href="https://entry-only.example/1"/></entry>'
+            "</feed>"
+        )
+        self.assertEqual(
+            outreach_discovery.extract_website_domain_from_rss(valid_atom, norm),
+            "tacticalatom.co.uk",
+        )
+
+        # 2. Atom feed prefers rel="alternate" over omitted rel regardless of order
+        atom_pref = (
+            '<?xml version="1.0"?>'
+            '<feed xmlns="http://www.w3.org/2005/Atom">'
+            '<link href="https://fallback-omitted.example/"/>'
+            '<link rel="alternate" href="https://preferred-alt.example/"/>'
+            "</feed>"
+        )
+        self.assertEqual(
+            outreach_discovery.extract_website_domain_from_rss(atom_pref, norm),
+            "preferred-alt.example",
+        )
+
+        # 3. Atom feed with omitted rel still resolves publisher domain
+        atom_omitted_rel = (
+            '<?xml version="1.0"?>'
+            '<feed xmlns="http://www.w3.org/2005/Atom">'
+            '<link rel="self" href="https://self-feed.example/atom.xml"/>'
+            '<link href="https://omitted-rel-footy.es/"/>'
+            "</feed>"
+        )
+        self.assertEqual(
+            outreach_discovery.extract_website_domain_from_rss(atom_omitted_rel, norm),
+            "omitted-rel-footy.es",
+        )
+
+        # 4. Truncated Atom feed cut inside <entry> (> 64 KiB)
+        truncated_atom_entry = (
+            '<?xml version="1.0"?>'
+            '<feed xmlns="http://www.w3.org/2005/Atom">'
+            "<title>Big Atom Show</title>"
+            '<link rel="alternate" href="https://truncated-atom.com/"/>'
+            f"<entry><title>Ep 1</title><content>{'x' * 70000}"
+        )
+        self.assertEqual(
+            outreach_discovery.extract_website_domain_from_rss(truncated_atom_entry, norm),
+            "truncated-atom.com",
+        )
+
+        # 5. Malformed XML + mid-tag truncation exercises Atom regex fallback
+        malformed_atom = (
+            '<?xml version="1.0"?>'
+            '<feed xmlns="http://www.w3.org/2005/Atom">'
+            "<title>Footy & Quiz Atom</title>"
+            '<link rel="self" href="https://self.example/atom.xml" />'
+            '<link rel="alternate" href="https://regex-atom.com.ar/show" />'
+            "<subtitle>Cut mid <tag"
+        )
+        self.assertEqual(
+            outreach_discovery.extract_website_domain_from_rss(malformed_atom, norm),
+            "regex-atom.com.ar",
+        )
+
+        # 6. Atom feed with only rel="self" never leaks <entry><link>
+        self_only_atom = (
+            '<?xml version="1.0"?>'
+            '<feed xmlns="http://www.w3.org/2005/Atom">'
+            '<link rel="self" href="https://self-only.example/atom.xml"/>'
+            '<entry><link rel="alternate" href="https://entry-leak.example/ep1"/></entry>'
+            "</feed>"
+        )
+        self.assertIsNone(outreach_discovery.extract_website_domain_from_rss(self_only_atom, norm))
 
 
 if __name__ == "__main__":
