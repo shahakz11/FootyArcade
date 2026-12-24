@@ -2832,6 +2832,14 @@ class PuzzleVerifier:
                     if payload_bd_match
                     else None
                 )
+                _c2e, _ename, career_entity_clubs = self._get_career_db_entities()
+                check_honours_clubs = (
+                    bool(career_entity_clubs) or hasattr(self, "_career_db_entities_cache")
+                ) and (
+                    len(self.all_players) >= 1000
+                    or getattr(self, "_honours_registry_path", None) is not None
+                )
+                country_tokens = get_canonical_nationalities() if check_honours_clubs else set()
                 for h_obj in hr_payload.get("honours", []):
                     hid = h_obj.get("id", "unknown")
                     entries = h_obj.get("entries", [])
@@ -2936,6 +2944,28 @@ class PuzzleVerifier:
                                 "player",
                                 cname,
                             )
+                        if check_honours_clubs and epid is not None:
+                            raw_clubs = (
+                                career_entity_clubs.get(epid)
+                                or career_entity_clubs.get(str(epid))
+                                or (
+                                    career_entity_clubs.get(int(epid))
+                                    if isinstance(epid, str) and epid.isdigit()
+                                    else None
+                                )
+                                or set()
+                            )
+                            senior_clubs = {c for c in raw_clubs if c not in country_tokens}
+                            if not senior_clubs:
+                                self.log_issue(
+                                    "master_entities",
+                                    0,
+                                    "ERROR",
+                                    f"data/honours_registry.json ({hid}): player_id={epid} ('{cname}') "
+                                    f"has 0 club records in .player_career_db.pkl",
+                                    "player",
+                                    cname,
+                                )
             except Exception as exc:
                 self.log_issue(
                     "master_entities",
@@ -5616,12 +5646,15 @@ class PuzzleVerifier:
         if not answers or len(answers) == 0:
             self.log_issue("this_and_that", puzzle_num, "ERROR", "This & That puzzle has 0 answers")
         else:
-            if not (4 <= len(answers) <= 9):
+            from build_this_and_that_datasets import max_answers_for_category
+
+            max_tat_answers = max_answers_for_category(game_data.get("category", ""))
+            if not (4 <= len(answers) <= max_tat_answers):
                 self.log_issue(
                     "this_and_that",
                     puzzle_num,
                     "ERROR",
-                    f"This & That pool size {len(answers)} outside allowed [4, 9] range",
+                    f"This & That pool size {len(answers)} outside allowed [4, {max_tat_answers}] range",
                 )
             seen_norms = set()
             for ans in answers:
@@ -10507,10 +10540,13 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                 canonical_player_name,
                 resolved_pid,
             )
-            if not (4 <= len(new_list) <= 9):
+            from build_this_and_that_datasets import max_answers_for_category
+
+            max_tat_answers = max_answers_for_category(r.get("category", ""))
+            if not (4 <= len(new_list) <= max_tat_answers):
                 return (
                     False,
-                    f"This & That pool size {len(new_list)} outside allowed [4, 9] range for [{gid} #{pnum}]",
+                    f"This & That pool size {len(new_list)} outside allowed [4, {max_tat_answers}] range for [{gid} #{pnum}]",
                 )
             prev_answer_names = r.get("answer_names", "")
             prev_valid_ids = r.get("valid_player_ids", "")

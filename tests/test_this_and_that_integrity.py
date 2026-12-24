@@ -33,7 +33,9 @@ from build_this_and_that_datasets import (
     MAX_ANSWERS,
     MIN_ANSWERS,
     OUTPUT_CSV,
+    TROPHY_CLUB_MAX_ANSWERS,
     ThisAndThatEngine,
+    max_answers_for_category,
 )
 from scripts.alias_utils import normalize_search_text
 from scripts.sync_honours_registry import CatalogResolver
@@ -231,8 +233,9 @@ class TestThisAndThatIntegrity(unittest.TestCase):
             seen_scenarios.add(scenario_key)
 
             answers = json.loads(row["answer_names"])
+            max_ans = max_answers_for_category(row.get("category", ""))
             self.assertGreaterEqual(len(answers), MIN_ANSWERS, f"Day {day} below MIN_ANSWERS")
-            self.assertLessEqual(len(answers), MAX_ANSWERS, f"Day {day} above MAX_ANSWERS")
+            self.assertLessEqual(len(answers), max_ans, f"Day {day} above max answers ({max_ans})")
 
             expected_pool = verifier._compute_expected_this_and_that_pool(st_a, st_b)
             self.assertIsNotNone(
@@ -377,6 +380,218 @@ class TestThisAndThatIntegrity(unittest.TestCase):
         subotic_hc = hc["Neven Subotic"]
         self.assertEqual(subotic_ap["Nationality"], "Serbia")
         self.assertEqual(subotic_hc["nationality"], "Serbia")
+
+    def test_backfilled_14_orphaned_legends_have_clubs_in_historical_careers_and_career_db(self):
+        """All 14 backfilled custom:player:* honours legends have verified clubs in historical_careers.json and .player_career_db.pkl."""
+        from scripts.nationality_utils import get_canonical_nationalities
+
+        expected_legends = {
+            "Alfredo Di Stéfano": (
+                "custom:player:alfredo-di-stefano-argentina-attack",
+                "Q164546",
+                "Real Madrid",
+            ),
+            "Bobby Charlton": (
+                "custom:player:bobby-charlton-england-midfield",
+                "Q171583",
+                "Manchester United",
+            ),
+            "Daniel Van Buyten": (
+                "custom:player:daniel-van-buyten-belgium-defender",
+                "Q44309",
+                "Bayern Munich",
+            ),
+            "Felix": (
+                "custom:player:felix-brazil-defender",
+                "Q372058",
+                "Fluminense",
+            ),
+            "Ferenc Puskás": (
+                "custom:player:ferenc-puskas-hungary-attack",
+                "Q482931",
+                "Real Madrid",
+            ),
+            "Florent Malouda": (
+                "custom:player:florent-malouda-france-attack",
+                "Q1913",
+                "Chelsea",
+            ),
+            "Garrincha": (
+                "custom:player:garrincha-brazil-attack",
+                "Q180642",
+                "Botafogo",
+            ),
+            "George Best": (
+                "custom:player:george-best-northern-ireland-attack",
+                "Q164521",
+                "Manchester United",
+            ),
+            "Joan Capdevila": (
+                "custom:player:joan-capdevila-spain-defender",
+                "Q188793",
+                "Villarreal",
+            ),
+            "John O'Shea": (
+                "custom:player:john-o-shea-ireland-defender",
+                "Q306351",
+                "Manchester United",
+            ),
+            "John Robertson": (
+                "custom:player:john-robertson-scotland-attack",
+                "Q579743",
+                "Nottingham Forest",
+            ),
+            "Lev Yashin": (
+                "custom:player:lev-yashin-russia-goalkeeper",
+                "Q167828",
+                "Dynamo Moscow",
+            ),
+            "McDonald Mariga": (
+                "custom:player:mcdonald-mariga-kenya-defender",
+                "Q313893",
+                "Inter",
+            ),
+            "Tom Starke": (
+                "custom:player:tom-starke-germany-goalkeeper",
+                "Q312115",
+                "Bayern Munich",
+            ),
+        }
+
+        with open(os.path.join(PROJECT_ROOT, "historical_careers.json"), encoding="utf-8") as f:
+            hc = json.load(f)
+
+        country_tokens = get_canonical_nationalities()
+        for name, (expected_pid, expected_qid, anchor_club) in expected_legends.items():
+            self.assertIn(name, hc, f"{name} missing from historical_careers.json")
+            rec = hc[name]
+            self.assertEqual(rec.get("player_id"), expected_pid)
+            self.assertEqual(rec.get("wikidata_qid"), expected_qid)
+            self.assertGreater(len(rec.get("clubs", [])), 0, f"{name} has empty clubs list")
+
+            db_clubs = {
+                c
+                for c in self.engine.entity_clubs.get(expected_pid, set())
+                if c not in country_tokens
+            }
+            self.assertGreater(
+                len(db_clubs), 0, f"{name} ({expected_pid}) has 0 clubs in .player_career_db.pkl"
+            )
+            self.assertIn(
+                anchor_club,
+                db_clubs,
+                f"{name} ({expected_pid}) missing anchor club '{anchor_club}' in entity_clubs",
+            )
+            self.assertIn(
+                expected_pid,
+                self.engine.club_to_entities.get(anchor_club, set()),
+                f"{name} ({expected_pid}) missing from club_to_entities['{anchor_club}']",
+            )
+
+        # Zero entries across the entire honours registry may have 0 club records
+        for hid, h_obj in self.honours_by_id.items():
+            for entry in h_obj.get("entries", []):
+                epid = entry.get("player_id")
+                raw = self.engine.entity_clubs.get(epid) or self.engine.entity_clubs.get(
+                    str(epid), set()
+                )
+                senior_clubs = {c for c in raw if c not in country_tokens}
+                self.assertGreater(
+                    len(senior_clubs),
+                    0,
+                    f"data/honours_registry.json ({hid}): {entry.get('canonical_name')} ({epid}) has 0 club records",
+                )
+
+    def test_real_madrid_ballon_dor_pool_includes_alfredo_di_stefano_in_daily_and_league_pack(self):
+        """Day 216 and la-liga-tat-40 both accept 10 Real Madrid Ballon d'Or winners including Alfredo Di Stéfano."""
+        self.assertEqual(TROPHY_CLUB_MAX_ANSWERS, 10)
+        self.assertEqual(MAX_ANSWERS, 9)
+
+        rm_bd_pool = self.engine.get_trophy_club_members("ballon_dor", "Real Madrid")
+        self.assertEqual(len(rm_bd_pool), 10)
+        self.assertIn("Alfredo Di Stéfano", rm_bd_pool)
+        valid, sorted_names = self.engine._validate_pool(rm_bd_pool, category="trophy_club")
+        self.assertTrue(valid)
+        self.assertEqual(len(sorted_names), 10)
+
+        di_stefano_id = "custom:player:alfredo-di-stefano-argentina-attack"
+        day216 = next(r for r in self.rows if int(r["game_day"]) == 216)
+        self.assertEqual(day216["statement_a"], "Won the Ballon d'Or")
+        self.assertEqual(day216["statement_b"], "Played for Real Madrid")
+        self.assertEqual(int(day216["total_answers"]), 10)
+        day216_answers = json.loads(day216["answer_names"])
+        day216_pids = json.loads(day216["valid_player_ids"])
+        self.assertEqual(len(day216_answers), 10)
+        self.assertIn("Alfredo Di Stéfano", day216_answers)
+        self.assertIn(di_stefano_id, day216_pids)
+
+        c3_path = os.path.join(
+            PROJECT_ROOT, "games", "league-packs", "la-liga", "this_and_that", "c3.json"
+        )
+        with open(c3_path, encoding="utf-8") as f:
+            c3_payload = json.load(f)
+        puzzles = c3_payload if isinstance(c3_payload, list) else c3_payload.get("puzzles", [])
+        la_liga_40 = next(p for p in puzzles if p.get("id") == "la-liga-tat-40")
+        la_data = la_liga_40["data"]
+        self.assertEqual(la_data["total_answers"], 10)
+        self.assertIn("Alfredo Di Stéfano", la_data["answer_names"])
+        self.assertIn(di_stefano_id, la_data["valid_player_ids"])
+
+    def test_verifier_flags_zero_club_honours_entry_as_tier1_error(self):
+        """PuzzleVerifier.audit_master_entities reports a Tier 1 ERROR when an honours entry has 0 club records."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            hr_path = os.path.join(tmpdir, "honours_registry.json")
+            synthetic_registry = {
+                "schema_version": 1,
+                "coverage_window": "1990–2026 (plus historic Ballon d'Or legends 1956–2025)",
+                "honours": [
+                    {
+                        "id": "ucl_winner",
+                        "players": ["Ghost Legend"],
+                        "entries": [
+                            {
+                                "canonical_name": "Ghost Legend",
+                                "player_id": "custom:player:ghost-legend-spain-attack",
+                                "wikidata_qid": "Q99999999",
+                                "match_method": "custom_legend",
+                            }
+                        ],
+                    }
+                ],
+            }
+            with open(hr_path, "w", encoding="utf-8") as f:
+                json.dump(synthetic_registry, f)
+
+            verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier.all_players = [
+                {
+                    "player_id": "custom:player:ghost-legend-spain-attack",
+                    "Name": "Ghost Legend",
+                    "Nationality": "Spain",
+                    "Position": "Attack",
+                    "MarketValue": 0,
+                }
+            ]
+            verifier.all_clubs = []
+            verifier._honours_registry_path = hr_path
+            verifier._career_db_entities_cache = ({}, {}, {})
+            verifier.audit_master_entities()
+
+            orphan_errors = [
+                i
+                for i in verifier.issues
+                if i["severity"] == "ERROR"
+                and i["game_id"] == "master_entities"
+                and "Ghost Legend" in i["message"]
+                and "0 club records" in i["message"]
+            ]
+            self.assertEqual(
+                len(orphan_errors),
+                1,
+                f"Expected 1 zero-club honours ERROR for Ghost Legend, got: {verifier.issues}",
+            )
 
 
 if __name__ == "__main__":

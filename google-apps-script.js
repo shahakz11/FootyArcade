@@ -47,6 +47,8 @@ const OVERRIDE_KEYS_CACHE_KEY = 'override_keys_v1';
 const OVERRIDE_KEYS_CACHE_TTL_SECONDS = 300; // 5 minutes (short TTL to prevent stale dedup keys)
 const OUTREACH_REFERRALS_SHEET_NAME = 'Outreach_Referrals';
 const OUTREACH_ROLLUP_SHEET_NAME = 'Outreach_Attribution_Rollup';
+const OUTREACH_ATTRIBUTION_CACHE_KEY = 'outreach_attribution_rollup_v1';
+const OUTREACH_ATTRIBUTION_CACHE_TTL_SECONDS = 300; // 5 minutes
 const OUTREACH_UTM_MEDIUM = 'outreach_email';
 const OUTREACH_UTM_MEDIUMS = {
   outreach_email: true,
@@ -2247,7 +2249,7 @@ function doPost(e) {
       if (!isValidAdminToken(payload.adminToken)) {
         return buildUnauthorizedResponse();
       }
-      return handleGetOutreachAttribution();
+      return handleGetOutreachAttribution(payload);
     }
 
     // ── 1h. Trigger Outreach Attribution Rollup & Optional Sync (Admin Auth Required) ──
@@ -6373,12 +6375,192 @@ function handleOutreachReferral(payload) {
 }
 
 /**
+ * Converts a 0-based column index into an A1 notation column letter (e.g. 0 -> 'A', 26 -> 'AA').
+ */
+function columnIndexToA1Letter_(colIndex) {
+  let num = colIndex + 1;
+  let letters = '';
+  while (num > 0) {
+    const rem = (num - 1) % 26;
+    letters = String.fromCharCode(65 + rem) + letters;
+    num = Math.floor((num - 1) / 26);
+  }
+  return letters;
+}
+
+/**
+ * Resolves the spreadsheet ID from persisted cache/properties or spreadsheet.getId().
+ */
+function resolveSpreadsheetIdForSheetsApi_(spreadsheet) {
+  let spreadsheetId = getPersistedSpreadsheetId_();
+  if (!spreadsheetId && spreadsheet && typeof spreadsheet.getId === 'function') {
+    spreadsheetId = String(spreadsheet.getId() || '').trim();
+    if (spreadsheetId) {
+      persistSpreadsheetId_(spreadsheetId);
+    }
+  }
+  return spreadsheetId;
+}
+
+/**
+ * Reads row 1 of the Events sheet only, reusing cached headers from
+ * SHEET_HEADERS_CACHE_KEY_EVENTS when valid.
+ */
+function readEventsHeaderRow_(eventsSheet, spreadsheetId) {
+  const cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_EVENTS);
+  if (Array.isArray(cachedHeaders) && cachedHeaders.length > 0) {
+    return cachedHeaders.slice();
+  }
+
+  const sheetName =
+    eventsSheet && typeof eventsSheet.getName === 'function'
+      ? eventsSheet.getName() || 'Events'
+      : 'Events';
+  const escapedSheetName = sheetName.replace(/'/g, "''");
+  let headers = null;
+
+  if (spreadsheetId && hasSheetsValuesMethod_('get')) {
+    try {
+      const headerResp = Sheets.Spreadsheets.Values.get(
+        spreadsheetId,
+        "'" + escapedSheetName + "'!1:1"
+      );
+      if (
+        headerResp &&
+        Array.isArray(headerResp.values) &&
+        Array.isArray(headerResp.values[0]) &&
+        headerResp.values[0].length > 0
+      ) {
+        headers = headerResp.values[0].slice();
+      }
+    } catch (headerErr) {
+      console.warn(
+        'Sheets v4 header read failed for Events; falling back to SpreadsheetApp row 1:',
+        headerErr
+      );
+    }
+  }
+
+  if (!headers && eventsSheet) {
+    const lastCol =
+      typeof eventsSheet.getLastColumn === 'function' ? eventsSheet.getLastColumn() : 0;
+    if (lastCol > 0) {
+      headers = eventsSheet.getRange(1, 1, 1, lastCol).getValues()[0] || [];
+    } else {
+      headers = [];
+    }
+  }
+
+  if (
+    Array.isArray(headers) &&
+    headers.length > 0 &&
+    hasValidSheetHeaders_(headers, getEventsSheetHeaderConfig_())
+  ) {
+    safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_EVENTS, headers, SHEET_HEADERS_CACHE_TTL_SECONDS);
+  }
+
+  return Array.isArray(headers) ? headers : [];
+}
+
+/**
+ * Reads only the requested 0-based column indices (from row 2 downward) from Events.
+ * Uses a single Sheets v4 batchGet call with majorDimension: 'COLUMNS' when available,
+ * falling back to column-scoped SpreadsheetApp getRange calls. Never calls getDataRange().
+ */
+function readProjectedEventsColumns_(eventsSheet, spreadsheetId, lastRow, colIndices) {
+  const uniqueCols = [];
+  const seen = {};
+  for (let i = 0; i < colIndices.length; i++) {
+    const idx = colIndices[i];
+    if (typeof idx === 'number' && idx >= 0 && !seen[idx]) {
+      seen[idx] = true;
+      uniqueCols.push(idx);
+    }
+  }
+
+  const columnsByIndex = {};
+  if (uniqueCols.length === 0 || lastRow <= 1) {
+    return { columnsByIndex: columnsByIndex, rowCount: 0 };
+  }
+
+  const sheetName =
+    eventsSheet && typeof eventsSheet.getName === 'function'
+      ? eventsSheet.getName() || 'Events'
+      : 'Events';
+  const escapedSheetName = sheetName.replace(/'/g, "''");
+
+  if (spreadsheetId && hasSheetsValuesMethod_('batchGet')) {
+    const ranges = uniqueCols.map((colIdx) => {
+      const colLetter = columnIndexToA1Letter_(colIdx);
+      return "'" + escapedSheetName + "'!" + colLetter + '2:' + colLetter;
+    });
+    try {
+      const batch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+        ranges: ranges,
+        majorDimension: 'COLUMNS',
+      });
+      if (
+        batch &&
+        Array.isArray(batch.valueRanges) &&
+        batch.valueRanges.length === uniqueCols.length
+      ) {
+        let rowCount = 0;
+        for (let k = 0; k < uniqueCols.length; k++) {
+          const vr = batch.valueRanges[k];
+          const colValues =
+            vr && Array.isArray(vr.values) && Array.isArray(vr.values[0]) ? vr.values[0] : [];
+          columnsByIndex[uniqueCols[k]] = colValues;
+          if (colValues.length > rowCount) {
+            rowCount = colValues.length;
+          }
+        }
+        return { columnsByIndex: columnsByIndex, rowCount: rowCount };
+      }
+    } catch (batchErr) {
+      console.warn(
+        'Sheets v4 batchGet failed for Events attribution projection; falling back to column-scoped getRange:',
+        batchErr
+      );
+    }
+  }
+
+  const numRows = lastRow - 1;
+  for (let k = 0; k < uniqueCols.length; k++) {
+    const colIdx = uniqueCols[k];
+    const rawCol = eventsSheet.getRange(2, colIdx + 1, numRows, 1).getValues();
+    const flatCol = new Array(rawCol.length);
+    for (let r = 0; r < rawCol.length; r++) {
+      flatCol[r] = rawCol[r] ? rawCol[r][0] : '';
+    }
+    columnsByIndex[colIdx] = flatCol;
+  }
+  return { columnsByIndex: columnsByIndex, rowCount: numRows };
+}
+
+/**
+ * Validates a cached outreach attribution rollup object read from ScriptCache.
+ */
+function isValidOutreachAttributionRollup_(value) {
+  return Boolean(
+    value &&
+    typeof value === 'object' &&
+    typeof value.generatedAt === 'string' &&
+    value.totals &&
+    typeof value.totals === 'object' &&
+    value.byPartner &&
+    typeof value.byPartner === 'object' &&
+    Array.isArray(value.partners) &&
+    Array.isArray(value.bySegment)
+  );
+}
+
+/**
  * Aggregates Outreach_Referrals cookieless landings and consented Events
  * (page_view, game_start, press_kit_download) where UTM Medium === 'outreach_email'.
  * Keeps cookieless_landings strictly separate from consented_visits.
  */
 function computeOutreachAttributionRollup(doc) {
-  const spreadsheet = doc || SpreadsheetApp.getActiveSpreadsheet();
+  const spreadsheet = doc || getActiveSpreadsheetAndPersistId_();
   const generatedAt = new Date().toISOString();
   const partnerMap = {};
   const segmentMap = {};
@@ -6473,11 +6655,13 @@ function computeOutreachAttributionRollup(doc) {
     }
   }
 
-  // 2. Aggregate consented Events rows where UTM Medium === 'outreach_email'
+  // 2. Aggregate consented Events rows where UTM Medium is a supported outreach medium
   const eventsSheet = spreadsheet ? spreadsheet.getSheetByName('Events') : null;
-  if (eventsSheet && eventsSheet.getLastRow() > 1) {
-    const evData = eventsSheet.getDataRange().getValues();
-    const evHeaders = buildHeaderIndexMap_(evData[0] || []);
+  const eventsLastRow = eventsSheet ? eventsSheet.getLastRow() : 0;
+  if (eventsSheet && eventsLastRow > 1) {
+    const spreadsheetId = resolveSpreadsheetIdForSheetsApi_(spreadsheet);
+    const evHeaderRow = readEventsHeaderRow_(eventsSheet, spreadsheetId);
+    const evHeaders = buildHeaderIndexMap_(evHeaderRow);
     const tsIdx = evHeaders['timestamp'] !== undefined ? evHeaders['timestamp'] : 0;
     const eventNameIdx = evHeaders['event name'] !== undefined ? evHeaders['event name'] : 1;
     const sourceIdx =
@@ -6508,25 +6692,40 @@ function computeOutreachAttributionRollup(doc) {
           : -1;
 
     if (mediumIdx >= 0 && sourceIdx >= 0) {
-      for (let i = 1; i < evData.length; i++) {
-        const row = evData[i];
-        const medium = String(row[mediumIdx] || '')
+      const projected = readProjectedEventsColumns_(eventsSheet, spreadsheetId, eventsLastRow, [
+        tsIdx,
+        eventNameIdx,
+        sourceIdx,
+        mediumIdx,
+        campaignIdx,
+        contentIdx,
+      ]);
+      const cols = projected.columnsByIndex;
+      const tsCol = cols[tsIdx] || [];
+      const eventNameCol = cols[eventNameIdx] || [];
+      const sourceCol = cols[sourceIdx] || [];
+      const mediumCol = cols[mediumIdx] || [];
+      const campaignCol = campaignIdx >= 0 ? cols[campaignIdx] || [] : null;
+      const contentCol = contentIdx >= 0 ? cols[contentIdx] || [] : null;
+
+      for (let i = 0; i < projected.rowCount; i++) {
+        const medium = String(mediumCol[i] || '')
           .trim()
           .toLowerCase();
         if (!isSupportedOutreachMedium_(medium)) continue;
 
-        const eventName = String(row[eventNameIdx] || '')
+        const eventName = String(eventNameCol[i] || '')
           .trim()
           .toLowerCase();
         const metricField = OUTREACH_CONVERSION_EVENTS[eventName];
         if (!metricField) continue;
 
-        const source = normalizeOutreachSlug_(row[sourceIdx]);
+        const source = normalizeOutreachSlug_(sourceCol[i]);
         if (!source) continue;
 
-        const campaign = campaignIdx >= 0 ? normalizeOutreachSlug_(row[campaignIdx]) : '';
-        const content = contentIdx >= 0 ? normalizeOutreachSlug_(row[contentIdx]) : '';
-        const ts = toIsoTimestampCellString_(row[tsIdx]);
+        const campaign = campaignCol ? normalizeOutreachSlug_(campaignCol[i]) : '';
+        const content = contentCol ? normalizeOutreachSlug_(contentCol[i]) : '';
+        const ts = toIsoTimestampCellString_(tsCol[i]);
 
         const partner = ensurePartner(source);
         partner[metricField] += 1;
@@ -6593,10 +6792,26 @@ function computeOutreachAttributionRollup(doc) {
 }
 
 /**
- * Admin endpoint handler returning the live outreach attribution rollup.
+ * Admin endpoint handler returning the outreach attribution rollup (with ScriptCache).
+ * Pass { forceRefresh: true } to bypass the cache and recompute fresh totals.
  */
-function handleGetOutreachAttribution() {
-  const rollup = computeOutreachAttributionRollup(SpreadsheetApp.getActiveSpreadsheet());
+function handleGetOutreachAttribution(payload) {
+  const forceRefresh = Boolean(payload && payload.forceRefresh);
+  let rollup = null;
+  if (!forceRefresh) {
+    const cached = safeCacheGetJson_(OUTREACH_ATTRIBUTION_CACHE_KEY);
+    if (isValidOutreachAttributionRollup_(cached)) {
+      rollup = cached;
+    }
+  }
+  if (!rollup) {
+    rollup = computeOutreachAttributionRollup(getActiveSpreadsheetAndPersistId_());
+    safeCachePutJson_(
+      OUTREACH_ATTRIBUTION_CACHE_KEY,
+      rollup,
+      OUTREACH_ATTRIBUTION_CACHE_TTL_SECONDS
+    );
+  }
   return jsonResponse_({
     status: 'success',
     generatedAt: rollup.generatedAt,
@@ -6613,7 +6828,7 @@ function handleGetOutreachAttribution() {
  * when OUTREACH_WEBHOOK_URL and OUTREACH_API_TOKEN are set in Script Properties.
  */
 function runOutreachAttributionRollup() {
-  const doc = SpreadsheetApp.getActiveSpreadsheet();
+  const doc = getActiveSpreadsheetAndPersistId_();
   const rollup = computeOutreachAttributionRollup(doc);
 
   const lockHandle = acquireSheetWriteLock_(10000);
@@ -6660,6 +6875,8 @@ function runOutreachAttributionRollup() {
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Outreach attribution rollup');
   }
+
+  safeCachePutJson_(OUTREACH_ATTRIBUTION_CACHE_KEY, rollup, OUTREACH_ATTRIBUTION_CACHE_TTL_SECONDS);
 
   let syncResult = { synced: false, reason: 'not_configured' };
   try {
