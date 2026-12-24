@@ -577,12 +577,11 @@ async function runTests() {
       'Versioned footy-sfx.min.js?v=... must skip background revalidation on warm hits'
     );
 
-    // Immutable shard prefixes (/games/catalog/*.json, /games/pools/*.json, /games/puzzles/*.json):
+    // Immutable shard prefixes (/games/catalog/*.json, /games/pools/*.json):
     // warm hits must serve Cache-First without background revalidation
     for (const [label, shardUrl] of [
       ['catalog shard', 'https://playmaker.best/games/catalog/players_a.json'],
       ['pool shard', 'https://playmaker.best/games/pools/played_with_pool.json'],
-      ['puzzle shard', 'https://playmaker.best/games/puzzles/played_with/p42.json'],
     ]) {
       const shardFirst = await harness.dispatchFetch(shardUrl);
       assert.strictEqual(shardFirst.response.status, 200);
@@ -596,6 +595,43 @@ async function runTests() {
         `${label} (${shardUrl}) must skip background revalidation`
       );
     }
+
+    // Versioned puzzle JSON (?v=...): Cache-First warm hit skips background revalidation
+    const versionedPuzzleUrl = 'https://playmaker.best/games/puzzles/played_with/p42.json?v=60';
+    const vPuzzleFirst = await harness.dispatchFetch(versionedPuzzleUrl);
+    assert.strictEqual(vPuzzleFirst.response.status, 200);
+    const callsAfterVPuzzleMiss = fetchCalls;
+
+    const vPuzzleSecond = await harness.dispatchFetch(versionedPuzzleUrl);
+    assert.strictEqual(vPuzzleSecond.response._body, vPuzzleFirst.response._body);
+    assert.strictEqual(
+      fetchCalls,
+      callsAfterVPuzzleMiss,
+      'Versioned (?v=...) puzzle JSON must skip background revalidation'
+    );
+
+    // Unversioned puzzle JSON: Cache-First warm hit serves cached response AND revalidates in background
+    const unversionedPuzzleUrl = 'https://playmaker.best/games/puzzles/played_with/p42.json';
+    const uvPuzzleFirst = await harness.dispatchFetch(unversionedPuzzleUrl);
+    assert.strictEqual(uvPuzzleFirst.response.status, 200);
+    const callsAfterUvPuzzleMiss = fetchCalls;
+
+    const uvPuzzleSecond = await harness.dispatchFetch(unversionedPuzzleUrl);
+    assert.strictEqual(
+      uvPuzzleSecond.response._body,
+      uvPuzzleFirst.response._body,
+      'Unversioned puzzle JSON must immediately return cached response'
+    );
+    assert.strictEqual(
+      fetchCalls,
+      callsAfterUvPuzzleMiss + 1,
+      'Unversioned puzzle JSON must revalidate in background'
+    );
+    assert.strictEqual(
+      harness.cachesByName.get(activeCacheName).get(unversionedPuzzleUrl)._body,
+      `asset-${fetchCalls}:${unversionedPuzzleUrl}`,
+      'Background revalidation must update cached unversioned puzzle JSON'
+    );
 
     // Versioned league-pack JSON (?v=...): Cache-First warm hit skips background revalidation
     const versionedPackUrl =

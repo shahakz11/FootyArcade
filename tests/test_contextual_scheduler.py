@@ -824,15 +824,14 @@ class TestContextualScheduler(unittest.TestCase):
         # 4. export_published_puzzle_archive on day 361 retains p1..p360 and writes p361.json with wrapped puzzleId
         with tempfile.TemporaryDirectory() as tmpdir:
             archive_dir = os.path.join(tmpdir, "puzzles", "top_transfers")
-            os.makedirs(archive_dir, exist_ok=True)
-            for existing_num in range(1, 361):
-                with open(
-                    os.path.join(archive_dir, f"p{existing_num}.json"), "w", encoding="utf-8"
-                ) as f:
-                    json.dump(
-                        {"puzzleNum": existing_num, "puzzleId": existing_num, "data": {}},
-                        f,
-                    )
+            day360_stats = fetch_daily.export_published_puzzle_archive(
+                tt_cfg,
+                today_puzzle_num=360,
+                output_dir=tmpdir,
+                force=False,
+                schedule_ledger=empty_ledger,
+            )
+            self.assertEqual(day360_stats["written"], 360)
 
             stats = fetch_daily.export_published_puzzle_archive(
                 tt_cfg,
