@@ -385,12 +385,15 @@ def compute_scheduled_slots(num_videos, start_dt=None, slot_hours=None, immediat
 
 
 def _resolve_short_game_day(game_id, day=None, date_override=None):
-    """Resolve puzzle content ID for a Short, preserving explicit day overrides."""
+    """Resolve `(chrono_pnum, content_id)` for a Short, preserving explicit day overrides."""
     if day is not None:
-        return int(day)
+        explicit_day = int(day)
+        return explicit_day, explicit_day
     op_date = get_operational_date(date_override)
-    _, content_id = resolve_game_puzzle_ids(game_id, target_date=op_date)
-    return content_id if content_id is not None else 1
+    chrono_pnum, content_id = resolve_game_puzzle_ids(game_id, target_date=op_date)
+    if content_id is None:
+        return 1, 1
+    return (chrono_pnum if chrono_pnum is not None else content_id), content_id
 
 
 def get_target_name_from_game(game_id, day=None, date_str=None):
@@ -435,10 +438,12 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
             import pandas as pd
 
             df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
-            game_day = _resolve_short_game_day("this_and_that", day=day, date_override=date_str)
+            _, content_id = _resolve_short_game_day(
+                "this_and_that", day=day, date_override=date_str
+            )
             row = (
-                df[df["game_day"] == game_day].iloc[0]
-                if len(df[df["game_day"] == game_day]) > 0
+                df[df["game_day"] == content_id].iloc[0]
+                if len(df[df["game_day"] == content_id]) > 0
                 else df.iloc[0]
             )
             return f"{row['statement_a']} & {row['statement_b']}"
@@ -452,8 +457,8 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
             json_path = os.path.join(BASE_DIR, "data", "daily_linem_up_games.json")
             with open(json_path, encoding="utf-8") as f:
                 games_list = json.load(f)
-            game_day = _resolve_short_game_day("linem_up", day=day, date_override=date_str)
-            game_day_cycled = ((game_day - 1) % len(games_list)) + 1
+            _, content_id = _resolve_short_game_day("linem_up", day=day, date_override=date_str)
+            game_day_cycled = ((content_id - 1) % len(games_list)) + 1
             row = next(
                 (g for g in games_list if g.get("game_day") == game_day_cycled), games_list[0]
             )
@@ -1090,10 +1095,12 @@ async def process_all_games(
                     import pandas as pd
 
                     df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
-                    game_day = _resolve_short_game_day("this_and_that", day=day, date_override=date)
+                    chrono_pnum, content_id = _resolve_short_game_day(
+                        "this_and_that", day=day, date_override=date
+                    )
                     row = (
-                        df[df["game_day"] == game_day].iloc[0]
-                        if len(df[df["game_day"] == game_day]) > 0
+                        df[df["game_day"] == content_id].iloc[0]
+                        if len(df[df["game_day"] == content_id]) > 0
                         else df.iloc[0]
                     )
                     target_name = f"{row['statement_a']} & {row['statement_b']}"
@@ -1128,7 +1135,7 @@ async def process_all_games(
                             f"Nombra UN jugador de {stmt_a_es} y {stmt_b_es} ⚽️ #Shorts"
                         )
                         custom_yt_desc = (
-                            f"⚡ ESTO Y AQUELLO #{game_day}: {stmt_a_es} y {stmt_b_es}\n\n"
+                            f"⚡ ESTO Y AQUELLO #{chrono_pnum}: {stmt_a_es} y {stmt_b_es}\n\n"
                             f"¿Puedes nombrar jugadores que cumplan AMBOS? ¡Déjalos en los comentarios 👇\n\n"
                             f"🎮 Juega el reto diario completo en {yt_tat_url}\n\n"
                             f"#Shorts #futbol #fútbol #quizdefutbol #triviafutbol #playmaker #estoyaquello"
@@ -1143,7 +1150,7 @@ async def process_all_games(
                             "playmaker",
                         ]
                         custom_ig_caption = (
-                            f"⚡ ESTO Y AQUELLO #{game_day}: {stmt_a_es} y {stmt_b_es}\n\n"
+                            f"⚡ ESTO Y AQUELLO #{chrono_pnum}: {stmt_a_es} y {stmt_b_es}\n\n"
                             f"¿Puedes nombrar jugadores que cumplan AMBOS?\n\n"
                             f"💬 ¡Deja tus nombres en los comentarios abajo!\n\n"
                             f"🎮 Juega el reto interactivo completo hoy en {ig_tat_url} (enlace en la bio) ⚽\n\n"
@@ -1152,7 +1159,7 @@ async def process_all_games(
                     else:
                         custom_yt_title = f"Name ONE player for {row['statement_a']} & {row['statement_b']} ⚽️ #Shorts"
                         custom_yt_desc = (
-                            f"⚡ THIS & THAT #{game_day}: {row['statement_a']} & {row['statement_b']}\n\n"
+                            f"⚡ THIS & THAT #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
                             f"Can you name the players who match BOTH? Drop your names in the comments 👇\n\n"
                             f"🎮 Play the full daily puzzle at {yt_tat_url}\n\n"
                             f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #thisandthat"
@@ -1168,7 +1175,7 @@ async def process_all_games(
                             "playmaker",
                         ]
                         custom_ig_caption = (
-                            f"⚡ THIS & THAT #{game_day}: {row['statement_a']} & {row['statement_b']}\n\n"
+                            f"⚡ THIS & THAT #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
                             f"Can you name the players who match BOTH?\n\n"
                             f"💬 Drop your names in the comments below!\n\n"
                             f"🎮 Play today's full interactive puzzle at {ig_tat_url} (link in bio) ⚽\n\n"
@@ -1182,10 +1189,10 @@ async def process_all_games(
                     video_out = os.path.join(
                         BASE_DIR,
                         "output_shorts",
-                        f"this_and_that_day_{game_day}_{today_str}{lang_suffix}.mp4",
+                        f"this_and_that_day_{content_id}_{today_str}{lang_suffix}.mp4",
                     )
                     video_path = await render_video(
-                        game_day=game_day, output_mp4=video_out, lang=norm_lang
+                        game_day=content_id, output_mp4=video_out, lang=norm_lang
                     )
 
                 elif game_id == "linem_up":
@@ -1194,8 +1201,10 @@ async def process_all_games(
                         encoding="utf-8",
                     ) as f:
                         games_list = json.load(f)
-                    game_day = _resolve_short_game_day("linem_up", day=day, date_override=date)
-                    game_day_cycled = ((game_day - 1) % len(games_list)) + 1
+                    chrono_pnum, content_id = _resolve_short_game_day(
+                        "linem_up", day=day, date_override=date
+                    )
+                    game_day_cycled = ((content_id - 1) % len(games_list)) + 1
                     match_entry = next(
                         (g for g in games_list if g.get("game_day") == game_day_cycled),
                         games_list[0],
@@ -1223,7 +1232,7 @@ async def process_all_games(
                     if norm_lang == "es":
                         custom_yt_title = f"{clash_name}: ¿Quién fue MEJOR en su prime? ⚔️ #Shorts"
                         custom_yt_desc = (
-                            f"⚔️ LINE'M UP #{game_day}: {clash_name} ({season} {round_name})\n\n"
+                            f"⚔️ LINE'M UP #{chrono_pnum}: {clash_name} ({season} {round_name})\n\n"
                             f"¡8 duelos de titulares cara a cara! ¿Quién fue mejor en su mejor momento?\n"
                             f"Si no estás de acuerdo con alguna elección, ¡comenta abajo! 👇\n\n"
                             f"🎮 Juega Line'm Up hoy gratis (sin app ni registro):\n"
@@ -1241,7 +1250,7 @@ async def process_all_games(
                             "alineacion",
                         ]
                         custom_ig_caption = (
-                            f"⚔️ LINE'M UP #{game_day}: {clash_name} ({season} {round_name})\n\n"
+                            f"⚔️ LINE'M UP #{chrono_pnum}: {clash_name} ({season} {round_name})\n\n"
                             f"¡8 duelos de titulares en su mejor momento!\n"
                             f"💬 SI NO ESTÁS DE ACUERDO, ¡DEJA UN COMENTARIO ABAJO! 👇\n\n"
                             f"🎮 Juega el reto interactivo de Line'm Up hoy en {ig_linemup_url} (enlace en la bio) ⚽\n\n"
@@ -1250,7 +1259,7 @@ async def process_all_games(
                     else:
                         custom_yt_title = f"{clash_name}: Who was BETTER in their prime? ⚔️ #Shorts"
                         custom_yt_desc = (
-                            f"⚔️ LINE'M UP #{game_day}: {clash_name} ({season} {round_name})!\n\n"
+                            f"⚔️ LINE'M UP #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
                             f"8 Starter Head-to-Head Battles! Who was better in their absolute prime?\n"
                             f"If you disagree with any pick, drop a comment below! 👇\n\n"
                             f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
@@ -1270,7 +1279,7 @@ async def process_all_games(
                             "lineup",
                         ]
                         custom_ig_caption = (
-                            f"⚔️ LINE'M UP #{game_day}: {clash_name} ({season} {round_name})!\n\n"
+                            f"⚔️ LINE'M UP #{chrono_pnum}: {clash_name} ({season} {round_name})!\n\n"
                             f"8 Starter Head-to-Head Battles in their absolute prime!\n"
                             f"💬 IF YOU DISAGREE WITH MARCO'S PICKS, DROP A COMMENT BELOW! 👇\n\n"
                             f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
@@ -1308,7 +1317,7 @@ async def process_all_games(
                         video_out = os.path.join(
                             BASE_DIR,
                             "output_shorts",
-                            f"linemup_day_{game_day}_{today_str}{lang_suffix}.mp4",
+                            f"linemup_day_{content_id}_{today_str}{lang_suffix}.mp4",
                         )
                         is_ci = os.environ.get("CI") == "true"
                         default_timeout = (

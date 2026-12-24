@@ -359,7 +359,7 @@ def normalize_text(
     return s.strip()
 
 
-@lru_cache(maxsize=131072)
+@lru_cache(maxsize=262144)
 def _normalize_search_text_cached(text):
     return normalize_text(text, replace_ampersand=True)
 
@@ -393,6 +393,8 @@ def normalize_verifier_text(text):
     """
     if not text or not isinstance(text, str):
         return ""
+    if text.isascii():
+        return text.lower().strip()
     return normalize_text(
         text,
         strip_invisible=True,

@@ -250,8 +250,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertIn("/games/catalog/", sw)
         self.assertNotIn("ignoreSearch: true", sw)
 
-        # Core shell bundles, static + offline-essential footy-ui ESM chunks, deferred CSS,
-        # local Pass & Play engine, and localized offline fallbacks must be precached
+        # Core shell bundles, static footy-ui ESM chunks, and localized offline fallbacks must be precached;
+        # deferred CSS, Pass & Play, and lazy UI chunks are cached on demand instead of precached.
         static_ui_chunks = fetch_daily.get_static_footy_ui_chunks(ROOT_DIR)
         precache_ui_chunks = fetch_daily.get_precache_footy_ui_chunks(ROOT_DIR)
         self.assertGreaterEqual(
@@ -259,14 +259,15 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             1,
             "Expected at least one static ESM chunk imported by games/footy-ui.min.js",
         )
-        self.assertTrue(
-            set(static_ui_chunks).issubset(set(precache_ui_chunks)),
-            "Static footy-ui ESM chunks must be a subset of precached chunks",
+        self.assertEqual(
+            precache_ui_chunks,
+            static_ui_chunks,
+            "Precached footy-ui ESM chunks must match only static entry chunks (no lazy UI chunks)",
         )
-        for required_prefix in fetch_daily.OFFLINE_ESSENTIAL_CHUNK_PREFIXES:
-            self.assertTrue(
-                any(chunk.startswith(f"{required_prefix}-") for chunk in precache_ui_chunks),
-                f"Expected offline-essential {required_prefix}-*.js chunk in precache_ui_chunks",
+        for lazy_prefix in fetch_daily.OFFLINE_ESSENTIAL_CHUNK_PREFIXES:
+            self.assertFalse(
+                any(chunk.startswith(f"{lazy_prefix}-") for chunk in precache_ui_chunks),
+                f"Lazy UI chunk {lazy_prefix}-*.js must not be in precache_ui_chunks",
             )
         precache_match = re.search(r"const\s+PRECACHE_ASSETS\s*=\s*\[(.*?)\];", sw, re.DOTALL)
         self.assertIsNotNone(precache_match, "PRECACHE_ASSETS not found in sw.js")
@@ -280,44 +281,51 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "./assets/favicon-192.png",
             f"./games/tailwind.min.css?v={expected_v}",
             f"./games/footy-ui.min.css?v={expected_v}",
-            f"./games/footy-ui-deferred.min.css?v={expected_v}",
             f"./games/fonts/material-symbols-outlined.woff2?v={expected_v}",
             f"./games/footy-shell.min.js?v={expected_v}",
             f"./games/footy-ui.min.js?v={expected_v}",
             *[f"./games/chunks/{chunk}" for chunk in precache_ui_chunks],
             f"./games/footy-lobby.min.js?v={expected_v}",
-            f"./games/footy-pass-and-play.min.js?v={expected_v}",
             f"./games/footy-sfx.min.js?v={expected_v}",
         ]
         self.assertEqual(
             precache_entries,
             expected_precache_entries,
-            "sw.js PRECACHE_ASSETS must match core shell, deferred CSS, tiered offline-essential ESM chunks, Pass & Play, icon font, and offline fallback entries",
+            "sw.js PRECACHE_ASSETS must match core shell, static ESM chunks, icon font, and offline fallback entries",
         )
-        # Network-only and optional non-core chunks must never be precached
+        # Lazy UI, deferred, network-only, and optional non-core chunks must never be precached
         all_disk_chunks = sorted(
             os.path.basename(p)
             for p in glob.glob(os.path.join(ROOT_DIR, "games", "chunks", "*.js"))
         )
-        for excluded_prefix in ("feedback", "challenge", "var", "pwa", "scorecard-image"):
+        for excluded_prefix in (
+            *fetch_daily.OFFLINE_ESSENTIAL_CHUNK_PREFIXES,
+            "feedback",
+            "challenge",
+            "var",
+            "pwa",
+            "scorecard-image",
+        ):
             self.assertFalse(
                 any(
                     entry.startswith(f"./games/chunks/{excluded_prefix}-")
                     for entry in precache_entries
                 ),
-                f"Network-only/optional chunk {excluded_prefix}-*.js must not be precached in sw.js",
+                f"Lazy/optional chunk {excluded_prefix}-*.js must not be precached in sw.js",
             )
         for chunk_name in all_disk_chunks:
             if chunk_name not in precache_ui_chunks:
                 self.assertNotIn(
                     f"./games/chunks/{chunk_name}",
                     precache_entries,
-                    f"Non-allowlisted chunk {chunk_name} must not be precached in sw.js",
+                    f"Non-static chunk {chunk_name} must not be precached in sw.js",
                 )
         for removed_entry in (
             "./",
             "./es/",
             "./assets/favicon.png",
+            f"./games/footy-ui-deferred.min.css?v={expected_v}",
+            f"./games/footy-pass-and-play.min.js?v={expected_v}",
             f"./games/footy-i18n.min.js?v={expected_v}",
             f"./games/footy-i18n.en.min.js?v={expected_v}",
             f"./games/footy-i18n.es.min.js?v={expected_v}",
@@ -335,8 +343,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 f"Non-essential entry {removed_entry} must not be precached in sw.js",
             )
 
-        # Regression cap: total gzipped precache payload must stay at or below 213 KiB
-        # (212 KiB baseline + ~234 B from the 20 split-club alias groups added to normalization.js)
+        # Regression cap: total gzipped precache payload must stay at or below 160 KiB
         total_precache_gzip_bytes = 0
         for entry in precache_entries:
             rel_path = entry.split("?", 1)[0].lstrip("./")
@@ -349,7 +356,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
             with open(full_path, "rb") as asset_f:
                 total_precache_gzip_bytes += len(gzip.compress(asset_f.read(), compresslevel=9))
-        max_precache_gzip_bytes = 213 * 1024
+        max_precache_gzip_bytes = 160 * 1024
         self.assertLessEqual(
             total_precache_gzip_bytes,
             max_precache_gzip_bytes,
@@ -1854,26 +1861,24 @@ vm.createContext(sandbox);
                     "const CACHE_NAME = 'playmaker-v20';\n"
                     "const PRECACHE_ASSETS = [\n"
                     "  './games.json',\n"
-                    "  './games/footy-ui-deferred.min.css?v=20',\n"
+                    "  './games/footy-ui.min.css?v=20',\n"
                     "  './games/footy-ui.min.js?v=20',\n"
                     "  './games/chunks/chunk-OLD00000.js',\n"
                     "  './games/footy-lobby.min.js?v=20',\n"
-                    "  './games/footy-pass-and-play.min.js?v=20',\n"
                     "  './games/footy-sfx.min.js',\n"
                     "];\n"
                 )
             fetch_daily.sync_service_worker_and_homepages(root_dir=tmpdir, version="21")
             with open(os.path.join(tmpdir, "sw.js"), encoding="utf-8") as f:
                 updated_sw = f.read()
-            self.assertIn("'./games/footy-ui-deferred.min.css?v=21'", updated_sw)
-            self.assertIn("'./games/footy-pass-and-play.min.js?v=21'", updated_sw)
+            self.assertIn("'./games/footy-ui.min.css?v=21'", updated_sw)
             self.assertIn("'./games/footy-sfx.min.js?v=21'", updated_sw)
             self.assertIn("'./games/chunks/chunk-NEW11111.js'", updated_sw)
-            self.assertIn("'./games/chunks/chunk-SHARED99.js'", updated_sw)
-            self.assertIn("'./games/chunks/modal-AAA11111.js'", updated_sw)
-            self.assertIn("'./games/chunks/share-BBB22222.js'", updated_sw)
             self.assertNotIn("chunk-OLD00000.js", updated_sw)
             for excluded in (
+                "chunk-SHARED99.js",
+                "modal-AAA11111.js",
+                "share-BBB22222.js",
                 "var-LAZY.js",
                 "feedback-LAZY.js",
                 "challenge-LAZY.js",
@@ -1951,6 +1956,7 @@ vm.createContext(sandbox);
             "played_with",
             "player_chain",
             "teammates",
+            "this_and_that",
             "transfer_destination",
         )
         nav_tag_re = {

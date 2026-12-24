@@ -403,7 +403,7 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
                 "career_flight": (7, 0),
                 "played_with": (14, 0),
                 "short": (17, 0),
-                "this_and_that": (23, 0),
+                "this_and_that": (0, 30),
             },
         )
         self.assertEqual(other_workflows, {"deploy.yml", "auto_reply_comments.yml"})
