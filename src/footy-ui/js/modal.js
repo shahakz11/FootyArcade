@@ -1106,7 +1106,12 @@ export function FootyModal(cfg, facade) {
             retryBtn.onclick = () => {
               retryBtn.disabled = true;
               retryBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 14)}<span>${escapeStatsHtml(uiT('oc_retrying', isEs ? 'Sincronizando...' : 'Syncing...'))}</span>`;
-              Promise.resolve(challengeApi.retryPendingOpenChallengeSync?.(challenge.id))
+              Promise.resolve(
+                challengeApi.retryPendingOpenChallengeSync?.(challenge.id, {
+                  method: 'manual_retry',
+                  shareSurface: 'end_modal',
+                })
+              )
                 .then((res) => {
                   if (res?.status === 'success' && res.challenge) {
                     challengeApi.renderOpenChallengeBanner?.(res.challenge);
@@ -1266,6 +1271,7 @@ export function FootyModal(cfg, facade) {
                   puzzleNum: resolvedPuzzleNum,
                   leagueSlug: meta.leagueSlug,
                   triggerEl: createBtn,
+                  entrySource: 'end_modal',
                   initialEntry:
                     opts.score !== undefined
                       ? {
