@@ -14,13 +14,14 @@ Sets up all Playmaker daily automated cloud cron jobs:
 8. Hourly at :30: Social Media Auto-Reply Bot
 """
 
+import argparse
+import getpass
+import hmac
+import json
 import os
 import sys
-import json
-import getpass
-import argparse
-import urllib.request
 import urllib.error
+import urllib.request
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
@@ -295,6 +296,13 @@ def _extract_job_key(url_str, body_val, title_str):
     return None
 
 
+EXPECTED_NON_SECRET_HEADERS = {
+    "Accept": "application/vnd.github+json",
+    "Content-Type": "application/json",
+    "User-Agent": "Playmaker-Cron",
+}
+
+
 def _build_job_payload(spec: dict, github_token: str) -> dict:
     dispatch_url = _build_dispatch_url(spec["workflow"])
     body_json = json.dumps(spec["body"])
@@ -309,9 +317,7 @@ def _build_job_payload(spec: dict, github_token: str) -> dict:
             "extendedData": {
                 "headers": {
                     "Authorization": f"Bearer {github_token}",
-                    "Accept": "application/vnd.github+json",
-                    "Content-Type": "application/json",
-                    "User-Agent": "Playmaker-Cron",
+                    **EXPECTED_NON_SECRET_HEADERS,
                 },
                 "body": body_json,
             },
@@ -332,7 +338,11 @@ def _parse_body_dict(body_val):
     return None
 
 
-def _compute_job_drift(spec: dict, existing_job: dict) -> list[str]:
+def _compute_job_drift(
+    spec: dict,
+    existing_job: dict,
+    github_token: str | None = None,
+) -> list[str]:
     """Return a list of drift reasons between a JOB_SPECS entry and a live cron-job.org job."""
     drifts: list[str] = []
     expected_url = _build_dispatch_url(spec["workflow"])
@@ -364,8 +374,36 @@ def _compute_job_drift(spec: dict, existing_job: dict) -> list[str]:
         actual_body = _parse_body_dict(ext_data.get("body"))
         if actual_body != spec["body"]:
             drifts.append(f"body={actual_body!r} (expected {spec['body']!r})")
+
+        raw_headers = ext_data.get("headers")
+        if isinstance(raw_headers, dict):
+            normalized_headers: dict[str, str] = {}
+            for header_key, header_val in raw_headers.items():
+                if isinstance(header_key, str):
+                    normalized_headers[header_key.strip().lower()] = (
+                        "" if header_val is None else str(header_val).strip()
+                    )
+
+            for header_name, expected_val in EXPECTED_NON_SECRET_HEADERS.items():
+                actual_val = normalized_headers.get(header_name.lower())
+                if actual_val != expected_val:
+                    drifts.append(
+                        f"headers.{header_name}={actual_val!r} (expected {expected_val!r})"
+                    )
+
+            actual_auth = normalized_headers.get("authorization", "")
+            normalized_token = github_token.strip() if isinstance(github_token, str) else ""
+            if not actual_auth:
+                drifts.append("headers.Authorization missing")
+            elif normalized_token:
+                expected_auth = f"Bearer {normalized_token}"
+                if not hmac.compare_digest(actual_auth, expected_auth):
+                    drifts.append("headers.Authorization mismatch (redacted)")
+        else:
+            drifts.append("missing extendedData.headers")
     else:
         drifts.append("missing extendedData.body")
+        drifts.append("missing extendedData.headers")
 
     return drifts
 
@@ -406,8 +444,12 @@ def _api_request_json(
     payload: dict | None = None,
     label: str = "",
     max_attempts: int = 4,
+    timeout: float = 20.0,
 ):
     import time
+
+    if timeout <= 0:
+        raise ValueError(f"timeout must be positive, got {timeout!r}")
 
     data_bytes = json.dumps(payload).encode("utf-8") if payload is not None else None
     headers = {
@@ -426,7 +468,7 @@ def _api_request_json(
             method=method,
         )
         try:
-            with urllib.request.urlopen(req) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
                 raw = resp.read().decode("utf-8")
                 return json.loads(raw) if raw.strip() else {}
         except urllib.error.HTTPError as e:
@@ -508,8 +550,8 @@ def print_manual_setup(github_token):
         print("-" * 78)
 
 
-def check_cronjob_api(api_key: str) -> bool:
-    """Verify all JOB_SPECS exist, are enabled, and match expected schedules/bodies on cron-job.org."""
+def check_cronjob_api(api_key: str, github_token: str | None = None) -> bool:
+    """Verify all JOB_SPECS exist, are enabled, and match expected schedules/bodies/headers on cron-job.org."""
     print("\n" + "=" * 78)
     print("      🔎 CHECKING PLAYMAKER JOBS IN CRON-JOB.ORG VIA REST API")
     print("=" * 78)
@@ -529,7 +571,7 @@ def check_cronjob_api(api_key: str) -> bool:
             issues += 1
             continue
 
-        drifts = _compute_job_drift(spec, matched_job)
+        drifts = _compute_job_drift(spec, matched_job, github_token=github_token)
         if drifts:
             print(f"  ❌ DRIFT: '{title}' (Job ID: {matched_id}) -> {', '.join(drifts)}")
             issues += 1
@@ -544,7 +586,7 @@ def check_cronjob_api(api_key: str) -> bool:
     return True
 
 
-def deploy_via_cronjob_api(api_key, github_token) -> bool:
+def deploy_via_cronjob_api(api_key, github_token, *, force: bool = False) -> bool:
     import time
 
     print("\n" + "=" * 78)
@@ -593,14 +635,17 @@ def deploy_via_cronjob_api(api_key, github_token) -> bool:
         job_payload = _build_job_payload(spec, github_token)
 
         if matched_id is not None and matched_job is not None:
-            drifts = _compute_job_drift(spec, matched_job)
-            if not drifts:
+            drifts = _compute_job_drift(spec, matched_job, github_token=github_token)
+            if not drifts and not force:
                 print(f"  ℹ️ '{title}' already in sync (Job ID: {matched_id}). Skipping update.")
                 continue
 
-            print(
-                f"  🔄 Updating '{title}' (Job ID: {matched_id}) due to drift: {', '.join(drifts)}"
-            )
+            if drifts:
+                print(
+                    f"  🔄 Updating '{title}' (Job ID: {matched_id}) due to drift: {', '.join(drifts)}"
+                )
+            else:
+                print(f"  🔄 Force-updating '{title}' (Job ID: {matched_id})...")
             try:
                 _api_request_json(
                     f"https://api.cron-job.org/jobs/{matched_id}",
@@ -658,7 +703,15 @@ def main():
         action="store_true",
         help="Non-interactive sync: create missing jobs and update any drifted/disabled jobs on cron-job.org.",
     )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="With --sync, send PATCH updates for all matched jobs even when no drift is detected.",
+    )
     args = parser.parse_args()
+
+    if args.force and not args.sync:
+        parser.error("--force can only be used with --sync.")
 
     cron_api_key = os.getenv("CRONJOB_API_KEY", "").strip()
     gh_token = os.getenv("GITHUB_CRON_TOKEN", "").strip()
@@ -667,7 +720,7 @@ def main():
         if not cron_api_key:
             print("❌ Missing CRONJOB_API_KEY environment variable for --check.")
             sys.exit(1)
-        ok = check_cronjob_api(cron_api_key)
+        ok = check_cronjob_api(cron_api_key, github_token=gh_token or None)
         sys.exit(0 if ok else 1)
 
     if args.sync:
@@ -677,7 +730,7 @@ def main():
         if not gh_token:
             print("❌ Missing GITHUB_CRON_TOKEN environment variable for --sync.")
             sys.exit(1)
-        ok = deploy_via_cronjob_api(cron_api_key, gh_token)
+        ok = deploy_via_cronjob_api(cron_api_key, gh_token, force=args.force)
         sys.exit(0 if ok else 1)
 
     if not gh_token:

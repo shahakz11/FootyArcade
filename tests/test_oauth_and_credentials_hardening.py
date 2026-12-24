@@ -372,7 +372,9 @@ class TestCronjobOrgHardening(unittest.TestCase):
     def test_deploy_via_cronjob_api_sets_save_responses_false(self):
         put_payloads = []
 
-        def fake_urlopen(req):
+        def fake_urlopen(req, timeout=None):
+            self.assertIsNotNone(timeout)
+            self.assertGreater(timeout, 0)
             if req.get_method() == "GET":
                 return _make_json_response({"jobs": []})
             if req.get_method() == "PUT":
