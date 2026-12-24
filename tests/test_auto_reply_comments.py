@@ -2869,6 +2869,137 @@ class TestTikTokAutoReplySupport(unittest.TestCase):
             "Every active mode in games.json must be either loaded or explicitly unsupported",
         )
 
+    def test_resolve_chrono_puzzle_id_reverse_lookup(self):
+        """resolve_chrono_puzzle_id maps (game_id, chrono_pnum) -> (target_date, content_id)."""
+        import datetime
+        from scripts.schedule_resolver import resolve_chrono_puzzle_id
+
+        # Divergent post-cutover ledger dates
+        self.assertEqual(
+            resolve_chrono_puzzle_id("linem_up", 32),
+            (datetime.date(2026, 12, 24), 36),
+        )
+        self.assertEqual(
+            resolve_chrono_puzzle_id("this_and_that", 54),
+            (datetime.date(2026, 12, 25), 66),
+        )
+        self.assertEqual(
+            resolve_chrono_puzzle_id("played_with", 89),
+            (datetime.date(2026, 12, 24), 88),
+        )
+        self.assertEqual(
+            resolve_chrono_puzzle_id("teammates", 9),
+            (datetime.date(2026, 12, 24), 8),
+        )
+
+        # Pre-cutover historical immutability (< 2026-09-16)
+        self.assertEqual(
+            resolve_chrono_puzzle_id("top_transfers", 1),
+            (datetime.date(2026, 7, 27), 1),
+        )
+        self.assertEqual(
+            resolve_chrono_puzzle_id("top_transfers", 2),
+            (datetime.date(2026, 7, 28), 2),
+        )
+
+        # Empty ledger fallback wraps cleanly by cycleDays
+        self.assertEqual(
+            resolve_chrono_puzzle_id("linem_up", 32, schedule_ledger={}),
+            (datetime.date(2026, 12, 24), 32),
+        )
+
+        # Invalid inputs return (None, None)
+        self.assertEqual(resolve_chrono_puzzle_id("", 1), (None, None))
+        self.assertEqual(resolve_chrono_puzzle_id("linem_up", 0), (None, None))
+        self.assertEqual(resolve_chrono_puzzle_id("linem_up", -3), (None, None))
+        self.assertEqual(resolve_chrono_puzzle_id("linem_up", True), (None, None))
+
+    def test_divergent_ledger_dates_extract_pool_with_100_percent_overlap(self):
+        """extract_pool_from_caption resolves 2026-12-24 linem_up (#32->36) and 2026-12-25 this_and_that (#54->66) with 100% overlap."""
+        import fetch_daily
+
+        all_pools = get_all_active_daily_answer_pools()
+
+        # 2026-12-24 linem_up: #32 -> content_id=36
+        lu_live, _ = fetch_daily.load_linem_up(36)
+        expected_lu_players = set(lu_live["home_hidden_players"] + lu_live["away_hidden_players"])
+        self.assertGreater(len(expected_lu_players), 0)
+
+        for caption in (
+            "Lin'em Up #32 | Name all 6 hidden starters! #Shorts",
+            "Line'm Up #32 | Name all 6 hidden starters! #Shorts",
+            "Who was better in their prime? #linemup_32",
+        ):
+            with self.subTest(caption=caption):
+                extracted = extract_pool_from_caption(caption, all_pools)
+                self.assertIsNotNone(extracted)
+                self.assertEqual(set(extracted), expected_lu_players)
+
+        # 2026-12-25 this_and_that: #54 -> content_id=66
+        tat_live, _ = fetch_daily.load_this_and_that(66)
+        expected_tat_players = set(tat_live["answer_names"])
+        self.assertGreater(len(expected_tat_players), 0)
+
+        for caption in (
+            "⚡ THIS & THAT #54 | Can you name one player who matches BOTH?",
+            "⚡ ESTO Y AQUELLO #54 | ¿Puedes nombrar uno?",
+            "Drop your shout below! #thisandthat_54",
+        ):
+            with self.subTest(caption=caption):
+                extracted = extract_pool_from_caption(caption, all_pools)
+                self.assertIsNotNone(extracted)
+                self.assertEqual(set(extracted), expected_tat_players)
+
+        # 2026-12-24 played_with (#89 -> content_id=88) and teammates (#9 -> content_id=8)
+        pw_live, _ = fetch_daily.load_played_with(88)
+        self.assertEqual(
+            extract_pool_from_caption("WHO AM I? #89 | Guess below! #playedwith_89", all_pools),
+            [pw_live["mystery_player"]],
+        )
+        tm_live, _ = fetch_daily.load_teammates(8)
+        expected_tm_names = {t["name"] for t in tm_live["teammates"]}
+        extracted_tm = extract_pool_from_caption("Guess the Teammate #9 #teammates_9", all_pools)
+        self.assertIsNotNone(extracted_tm)
+        self.assertEqual(set(extracted_tm), expected_tm_names)
+
+    def test_semantic_clues_prioritized_over_legacy_content_id_numbers_and_safe_none(self):
+        """Legacy content_id-numbered posts with semantic clues still resolve safely; invalid numbers return None."""
+        all_pools = get_all_active_daily_answer_pools()
+
+        # Legacy Played With caption numbered with content_id #88 (not chrono #89) + row 88 teammates
+        pw_88 = next(p for p in all_pools if p.get("type") == "played_with" and p["game_day"] == 88)
+        legacy_pw_caption = (
+            f"WHO AM I? #88\n"
+            f"• I played 50 games with {pw_88['teammates'][0]}\n"
+            f"• I played 80 games with {pw_88['teammates'][1]}\n"
+            f"#playedwith_88"
+        )
+        self.assertEqual(extract_pool_from_caption(legacy_pw_caption, all_pools), pw_88["players"])
+
+        # Legacy Lin'em Up caption numbered with content_id #36 + clash name from row 36
+        lu_36 = next(p for p in all_pools if p.get("type") == "linem_up" and p["game_day"] == 36)
+        legacy_lu_caption = f"Lin'em Up #36: {lu_36['clash_name']}!"
+        self.assertEqual(extract_pool_from_caption(legacy_lu_caption, all_pools), lu_36["players"])
+
+        # Legacy This & That caption numbered with content_id #66 + statements from row 66
+        tat_66 = next(
+            p for p in all_pools if p.get("type") == "this_and_that" and p["game_day"] == 66
+        )
+        legacy_tat_caption = f"THIS & THAT #66: {tat_66['statement_a']} & {tat_66['statement_b']}"
+        self.assertEqual(
+            extract_pool_from_caption(legacy_tat_caption, all_pools), tat_66["players"]
+        )
+
+        # Safe None when neither semantic clues nor ledger resolution finds a pool
+        self.assertIsNone(extract_pool_from_caption("Lin'em Up #0", all_pools))
+        self.assertIsNone(extract_pool_from_caption("THIS & THAT #0", all_pools))
+        self.assertIsNone(
+            extract_pool_from_caption(
+                "Lin'em Up #32",
+                [p for p in all_pools if p.get("type") == "linem_up" and p["game_day"] == 32],
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

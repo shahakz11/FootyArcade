@@ -30,7 +30,7 @@ export function FootyLives(cfg, onDeadCb) {
   const addBtn = options.addBtnId ? $id(options.addBtnId) : null;
   const maxForAdd = options.maxLivesForAdd ?? initialLives;
 
-  const isOver = () => Boolean(options.isGameOver?.());
+  const isOver = () => !!options.isGameOver?.();
 
   function syncAddBtn() {
     if (!addBtn?.classList) return;
@@ -642,7 +642,7 @@ export function renderOutcomeBadge(status, opts) {
     revealed: ['visibility', 'Revealed', 'Revelado'],
   }[key];
   if (!cfg) return '';
-  const o = opts && typeof opts === 'object' ? opts : {};
+  const o = opts || {};
   const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
   const cls = [
     'fa-outcome-badge',
@@ -665,16 +665,14 @@ const EN_SHORT_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(
 const ES_SHORT_MONTHS = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 
 export function formatCompetition(slug) {
-  const raw = String(slug ?? '').trim();
+  const raw = trimLowOverride(slug);
   if (!raw) return '';
-  const hit = COMPETITION_LABELS[raw.toLowerCase()];
+  const hit = COMPETITION_LABELS[raw];
   if (typeof hit === 'string') return hit;
   return raw
     .replace(/[-_]+/g, ' ')
     .trim()
-    .split(/\s+/)
-    .map((w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''))
-    .join(' ');
+    .replace(/\S+/g, (w) => w[0].toUpperCase() + w.slice(1));
 }
 
 export function formatMatchDate(isoDate, lang) {

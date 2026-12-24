@@ -73,7 +73,7 @@ import {
   trackEvent,
   bindGameStartListeners,
 } from './analytics.js';
-import { initGameSuggestions, autoInitSuggestions } from './daily-progress.js';
+import { initGameSuggestions } from './daily-progress.js';
 import { initPwaBoot } from './pwa-prompt-buffer.js';
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 
@@ -85,21 +85,19 @@ const ONBOARDING_REGISTRY = {};
 
 // Cached dynamic imports grouped by on-demand feature
 const _noop = () => {};
+const _isOnline = () => globalThis.navigator?.onLine !== false;
 const _runLazy = (load, fn) => load().then(fn, _noop);
 const _openLazy = (load, fn) => load().then(fn, notifyLoadError);
 const loadVar = _once(() => import('./var.js'));
 const loadShare = _once(() => import('./share.js'));
 const loadChallenge = _once(() =>
-  import('./challenge.js').then((mod) => {
-    if (window.FootyUI) window.FootyUI._challengeApi = mod;
-    return mod;
-  })
+  import('./challenge.js').then((m) => ((window.FootyUI || {})._challengeApi = m))
 );
 const loadFeedback = _once(() => import('./feedback.js'));
 const loadStats = _once(() => import('./stats.js'));
 const loadOnboarding = _once(() =>
   import('./onboarding.js').then((mod) => {
-    if (mod?.ONBOARDING_REGISTRY) Object.assign(ONBOARDING_REGISTRY, mod.ONBOARDING_REGISTRY);
+    Object.assign(ONBOARDING_REGISTRY, mod?.ONBOARDING_REGISTRY);
     return mod;
   })
 );
@@ -107,11 +105,9 @@ const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _once(() => import('./modal.js'));
 const loadLeaderboard = _once(() => import('./leaderboard.js'));
-const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
 
 function FootyModal(cfg) {
   const safeCfg = cfg && typeof cfg === 'object' ? cfg : {};
-  const facade = this;
   let impl = null;
   let seq = 0;
 
@@ -126,7 +122,7 @@ function FootyModal(cfg) {
   };
 
   this.hide = () => {
-    seq += 1;
+    seq++;
     return impl ? impl.hide() : hideEl();
   };
 
@@ -134,17 +130,15 @@ function FootyModal(cfg) {
     const reqSeq = ++seq;
     return impl
       ? impl.show(opts)
-      : loadModal()
-          .then((mod) => {
-            if (reqSeq === seq) {
-              impl ??= new mod.FootyModal(safeCfg, facade);
-              return impl.show(opts);
-            }
-          })
-          .catch((err) => {
-            console?.error?.('[FootyModal]', err);
+      : loadModal().then(
+          (mod) => {
+            if (reqSeq === seq) return (impl ??= new mod.FootyModal(safeCfg, this)).show(opts);
+          },
+          (err) => {
+            console.error?.('[FootyModal]', err);
             hideEl();
-          });
+          }
+        );
   };
 }
 
@@ -155,10 +149,7 @@ function scheduleModalPrefetch() {
   const onFirstInteract = () => {
     evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
     playSfx();
-    const run = () => {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-      _runLazy(loadModal, _noop);
-    };
+    const run = () => _isOnline() && _runLazy(loadModal, _noop);
     window.requestIdleCallback?.(run, { timeout: 4000 }) ?? setTimeout(run, 1500);
   };
   evs.forEach((ev) =>
@@ -248,13 +239,14 @@ function mountOpenChallengeTrigger(showLobbyBtn, gameId) {
     ],
     [showLobbyBtn && ($id('pnp-trigger-btn') || $id('give-up-btn')), 'fa-oc-lobby-btn'],
   ]) {
-    if (!anchor?.parentNode || $id(id)) continue;
+    const p = anchor?.parentNode;
+    if (!p || $id(id)) continue;
     const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, onClick);
     if (!cls) {
       b.className = `fa-filter-chip ${id}`;
       b.innerHTML += `<span>${label}</span>`;
     }
-    anchor.parentNode.insertBefore(b, anchor.nextSibling || null);
+    p.insertBefore(b, anchor.nextSibling || null);
   }
 }
 
@@ -266,8 +258,8 @@ const _te = (name) => (params) => trackEvent(name, params);
 bootstrapFootyRuntime(
   window,
   {
-    announceHint: (...a) => FootyAnnouncer.announceHint(...a),
-    announceReveal: (...a) => FootyAnnouncer.announceReveal(...a),
+    announceHint: FootyAnnouncer.announceHint,
+    announceReveal: FootyAnnouncer.announceReveal,
     FootyCatalog,
     moveFocusSafely,
     preserveFocusOnRemoval,
@@ -401,13 +393,13 @@ bootstrapFootyRuntime(
     }
     mountOpenChallengeTrigger(daily, gameId);
     mountSettingsTrigger();
-    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-      _runLazy(loadHeaderOverflow, (m) => m.mountHeaderOverflowMenu());
+    if (_isOnline()) {
+      import('./header-overflow.js').then((m) => m._mo(), _noop);
     }
     scheduleModalPrefetch();
     if (daily) {
       autoInitChallenge();
-      autoInitSuggestions();
+      initGameSuggestions();
     }
   },
   true

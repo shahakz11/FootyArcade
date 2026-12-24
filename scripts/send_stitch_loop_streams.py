@@ -183,6 +183,102 @@ def collect_backend_status() -> dict:
     }
 
 
+def _parse_iso_utc(raw_ts: str | None) -> datetime | None:
+    if not raw_ts or not isinstance(raw_ts, str):
+        return None
+    cleaned = raw_ts.strip().replace("Z", "+00:00")
+    try:
+        dt = datetime.fromisoformat(cleaned)
+        return dt.astimezone(UTC) if dt.tzinfo else dt.replace(tzinfo=UTC)
+    except ValueError:
+        return None
+
+
+def _hour_bucket_utc(hour: int) -> str:
+    if hour < 6:
+        return "00-05_utc"
+    if hour < 12:
+        return "06-11_utc"
+    if hour < 18:
+        return "12-17_utc"
+    return "18-23_utc"
+
+
+def _summarize_social_items(items: list[dict], platform: str) -> dict:
+    """Aggregate views, engagement, weekday, and UTC hour-bucket performance for Stitch Loop."""
+    weekday_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    by_weekday = {d: {"posts": 0, "total_views": 0} for d in weekday_names}
+    by_bucket = {
+        b: {"posts": 0, "total_views": 0}
+        for b in ("00-05_utc", "06-11_utc", "12-17_utc", "18-23_utc")
+    }
+    scored = []
+    total_views = 0
+    total_likes = 0
+    total_comments = 0
+
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        stats = item.get("statistics") if isinstance(item.get("statistics"), dict) else {}
+        snippet = item.get("snippet") if isinstance(item.get("snippet"), dict) else {}
+
+        if platform == "youtube":
+            label = str(item.get("title") or snippet.get("title") or "").strip()[:80]
+            views = int(item.get("views", stats.get("viewCount", 0)) or 0)
+            likes = int(item.get("likes", stats.get("likeCount", 0)) or 0)
+            comments = int(item.get("comments", stats.get("commentCount", 0)) or 0)
+            ts_raw = item.get("publishedAt") or snippet.get("publishedAt")
+        else:
+            label = str(item.get("caption") or "").strip()[:80]
+            views = int(item.get("views", item.get("plays", item.get("impressions", 0))) or 0)
+            likes = int(item.get("likes", item.get("like_count", 0)) or 0)
+            comments = int(item.get("comments", item.get("comments_count", 0)) or 0)
+            ts_raw = item.get("timestamp") or item.get("publishedAt")
+
+        total_views += views
+        total_likes += likes
+        total_comments += comments
+
+        dt = _parse_iso_utc(ts_raw)
+        if dt is not None:
+            wd = weekday_names[dt.weekday()]
+            by_weekday[wd]["posts"] += 1
+            by_weekday[wd]["total_views"] += views
+            bucket = _hour_bucket_utc(dt.hour)
+            by_bucket[bucket]["posts"] += 1
+            by_bucket[bucket]["total_views"] += views
+
+        scored.append(
+            {
+                "label": label,
+                "views": views,
+                "likes": likes,
+                "comments": comments,
+                "published_utc": dt.isoformat() if dt else "",
+            }
+        )
+
+    post_count = len(scored)
+    for stats_map in (by_weekday, by_bucket):
+        for entry in stats_map.values():
+            entry["avg_views"] = (
+                round(entry["total_views"] / entry["posts"], 1) if entry["posts"] else 0.0
+            )
+
+    ranked = sorted(scored, key=lambda x: (x["views"], x["likes"]), reverse=True)
+    return {
+        "total_views": total_views,
+        "avg_views": round(total_views / post_count, 1) if post_count else 0.0,
+        "total_likes": total_likes,
+        "total_comments": total_comments,
+        "by_weekday": by_weekday,
+        "by_utc_hour_bucket": by_bucket,
+        "top_performers": ranked[:5],
+        "bottom_performers": list(reversed(ranked[-3:])) if len(ranked) > 5 else [],
+    }
+
+
 def collect_social_media_performance() -> dict:
     """Collect YouTube, Instagram, and TikTok content & performance from local caches and ledgers."""
     private_dir = ROOT / "private"
@@ -207,6 +303,7 @@ def collect_social_media_performance() -> dict:
                     for v in videos[:5]
                     if isinstance(v, dict)
                 ]
+                yt_summary["performance"] = _summarize_social_items(videos, "youtube")
         except Exception as e:
             yt_summary["error"] = str(e)
 
@@ -224,6 +321,7 @@ def collect_social_media_performance() -> dict:
                 ig_summary["recent_captions"] = [
                     (m.get("caption") or "")[:80] for m in media[:5] if isinstance(m, dict)
                 ]
+                ig_summary["performance"] = _summarize_social_items(media, "instagram")
         except Exception as e:
             ig_summary["error"] = str(e)
 
@@ -248,7 +346,10 @@ def collect_social_media_performance() -> dict:
 
     return {
         "dataSource": "football-social-media-performance",
-        "description": "YouTube, Instagram, and TikTok cached content counts, recent titles/captions, and upload ledger summaries.",
+        "description": (
+            "YouTube, Instagram, and TikTok cached content counts, engagement metrics, "
+            "weekday/UTC-hour performance buckets, top/bottom performers, and upload ledger summaries."
+        ),
         "annotations": {"project": "football", "stream": "social_media_performance"},
         "data": {
             "collected_at_utc": datetime.now(UTC).isoformat(),
@@ -257,6 +358,19 @@ def collect_social_media_performance() -> dict:
             "tiktok": tt_summary,
         },
     }
+
+
+def _extract_low_ctr_pages(
+    page_rows: list[dict], min_impressions: int = 100, max_ctr: float = 0.03
+) -> list[dict]:
+    """Identify high-impression, low-CTR pages as direct SEO/UX optimization candidates."""
+    candidates = [
+        row
+        for row in page_rows
+        if row.get("impressions", 0) >= min_impressions and row.get("ctr", 1.0) < max_ctr
+    ]
+    candidates.sort(key=lambda r: r.get("impressions", 0), reverse=True)
+    return candidates[:10]
 
 
 def collect_gsc_and_ga4_performance() -> dict:
@@ -293,7 +407,7 @@ def collect_gsc_and_ga4_performance() -> dict:
                         "startDate": start_date.isoformat(),
                         "endDate": end_date.isoformat(),
                         "dimensions": ["query"],
-                        "rowLimit": 10,
+                        "rowLimit": 25,
                     },
                 )
                 .execute()
@@ -301,6 +415,30 @@ def collect_gsc_and_ga4_performance() -> dict:
             rows = resp.get("rows", [])
             total_clicks = sum(r.get("clicks", 0) for r in rows)
             total_impressions = sum(r.get("impressions", 0) for r in rows)
+
+            page_resp = (
+                service.searchanalytics()
+                .query(
+                    siteUrl=site_url,
+                    body={
+                        "startDate": start_date.isoformat(),
+                        "endDate": end_date.isoformat(),
+                        "dimensions": ["page"],
+                        "rowLimit": 25,
+                    },
+                )
+                .execute()
+            )
+            top_pages = [
+                {
+                    "page": r["keys"][0],
+                    "clicks": r.get("clicks", 0),
+                    "impressions": r.get("impressions", 0),
+                    "ctr": round(r.get("ctr", 0), 4),
+                    "position": round(r.get("position", 0), 2),
+                }
+                for r in page_resp.get("rows", [])
+            ]
 
             gsc_summary = {
                 "available": True,
@@ -318,6 +456,8 @@ def collect_gsc_and_ga4_performance() -> dict:
                     }
                     for r in rows
                 ],
+                "top_pages": top_pages,
+                "high_impression_low_ctr_pages": _extract_low_ctr_pages(top_pages),
             }
         except Exception as e:
             gsc_summary["error"] = str(e)
@@ -329,7 +469,10 @@ def collect_gsc_and_ga4_performance() -> dict:
 
     return {
         "dataSource": "football-gsc-ga4-performance",
-        "description": "Google Search Console 28-day search analytics (clicks, impressions, top queries) and GA4 property status.",
+        "description": (
+            "Google Search Console 28-day search analytics (top queries, top pages, "
+            "high-impression low-CTR opportunities) and GA4 property status."
+        ),
         "annotations": {"project": "football", "stream": "gsc_ga4_performance"},
         "data": {
             "collected_at_utc": datetime.now(UTC).isoformat(),
