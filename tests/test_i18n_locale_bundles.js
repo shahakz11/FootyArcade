@@ -165,6 +165,114 @@ function loadI18n(code, pathname = '/', hreflangMap = {}) {
     assert.strictEqual(min.storage.playmaker_lang, target);
     assert.strictEqual(min.sandbox.location.href, src.sandbox.location.href);
   }
+
+  // 4b. All 54 League x Mode routes + all 7 league hubs across source and minified locale bundles
+  const modePairs = [
+    ['club-connect', 'conexion-de-clubes'],
+    ['top-transfers', 'top-fichajes'],
+    ['top-scorers', 'maximos-goleadores'],
+    ['linem-up', 'once-inicial'],
+  ];
+  const leagueHubPairs = [
+    ['/leagues/premier-league/', '/es/ligas/premier-league/'],
+    ['/leagues/la-liga/', '/es/ligas/la-liga/'],
+    ['/leagues/champions-league/', '/es/ligas/champions-league/'],
+    ['/leagues/serie-a/', '/es/ligas/serie-a/'],
+    ['/leagues/bundesliga/', '/es/ligas/bundesliga/'],
+    ['/leagues/ligue-1/', '/es/ligas/ligue-1/'],
+    ['/leagues/world-cup/', '/es/ligas/mundial/'],
+  ];
+  const leagueModePairs = [];
+  for (const league of [
+    'premier-league',
+    'la-liga',
+    'champions-league',
+    'serie-a',
+    'bundesliga',
+    'ligue-1',
+  ]) {
+    for (const [mEn, mEs] of modePairs) {
+      leagueModePairs.push([`/leagues/${league}/${mEn}/`, `/es/ligas/${league}/${mEs}/`]);
+    }
+  }
+  for (const [mEn, mEs] of modePairs) {
+    if (mEn === 'club-connect') continue;
+    leagueModePairs.push([`/leagues/world-cup/${mEn}/`, `/es/ligas/world-cup/${mEs}/`]);
+  }
+  assert.strictEqual(
+    leagueModePairs.length,
+    27,
+    'Expected 27 bidirectional League x Mode pairs (54 routes)'
+  );
+
+  for (const [enPath, esPath] of [...leagueHubPairs, ...leagueModePairs]) {
+    for (const code of [SRC_CODE, EN_CODE]) {
+      const enEnv = loadI18n(code, enPath);
+      enEnv.sandbox.location.search = '?match=7';
+      enEnv.sandbox.location.hash = '#board';
+      assert.strictEqual(
+        enEnv.i18n.getCounterpartUrl('es'),
+        `${esPath}?match=7#board`,
+        `EN->ES mismatch for ${enPath}`
+      );
+      assert.strictEqual(
+        enEnv.i18n.getCounterpartUrl('en'),
+        `${enPath}?match=7#board`,
+        `EN->EN self mismatch for ${enPath}`
+      );
+    }
+    for (const code of [SRC_CODE, ES_CODE]) {
+      const esEnv = loadI18n(code, esPath);
+      esEnv.sandbox.location.search = '?match=7';
+      esEnv.sandbox.location.hash = '#board';
+      assert.strictEqual(
+        esEnv.i18n.getCounterpartUrl('en'),
+        `${enPath}?match=7#board`,
+        `ES->EN mismatch for ${esPath}`
+      );
+      assert.strictEqual(
+        esEnv.i18n.getCounterpartUrl('es'),
+        `${esPath}?match=7#board`,
+        `ES->ES self mismatch for ${esPath}`
+      );
+    }
+  }
+
+  // Verify nonexistent world-cup/club-connect route is NOT explicitly registered
+  assert.notStrictEqual(
+    loadI18n(EN_CODE, '/leagues/world-cup/club-connect/').i18n.getCounterpartUrl('es'),
+    '/es/ligas/world-cup/conexion-de-clubes/'
+  );
+
+  // 4c. hreflang-first precedence over naive /leagues/ <-> /es/ligas/ prefix replacement
+  for (const code of [SRC_CODE, EN_CODE]) {
+    const enCustom = loadI18n(code, '/leagues/eredivisie/linem-up/', {
+      es: 'https://playmaker.best/es/ligas/eredivisie/once-inicial/',
+    });
+    assert.strictEqual(
+      enCustom.i18n.getCounterpartUrl('es'),
+      '/es/ligas/eredivisie/once-inicial/',
+      'DOM hreflang must take precedence over naive /leagues/ prefix swap'
+    );
+    const enCrossOrigin = loadI18n(code, '/leagues/eredivisie/linem-up/', {
+      es: 'https://evil.example/es/ligas/eredivisie/once-inicial/',
+    });
+    assert.strictEqual(
+      enCrossOrigin.i18n.getCounterpartUrl('es'),
+      '/es/ligas/eredivisie/linem-up/',
+      'Cross-origin hreflang must be ignored in favor of fallback'
+    );
+  }
+  for (const code of [SRC_CODE, ES_CODE]) {
+    const esCustom = loadI18n(code, '/es/ligas/eredivisie/once-inicial/', {
+      en: 'https://playmaker.best/leagues/eredivisie/linem-up/',
+    });
+    assert.strictEqual(
+      esCustom.i18n.getCounterpartUrl('en'),
+      '/leagues/eredivisie/linem-up/',
+      'DOM hreflang must take precedence over naive /es/ligas/ prefix swap'
+    );
+  }
 }
 
 // 5. modal.js national-team detection works identically with EN bundle

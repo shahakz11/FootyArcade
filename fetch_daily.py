@@ -4311,6 +4311,18 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             "monthly",
             "0.85",
         ),
+        (
+            "guides/football-trivia-mistakes/",
+            "es/guias/errores-trivia-futbol/",
+            "monthly",
+            "0.85",
+        ),
+        *(
+            (en_path.lstrip("/"), es_path.lstrip("/"), "weekly", "0.85")
+            for en_path, es_path in __import__(
+                "scripts.build_entity_hubs", fromlist=["ENTITY_HUB_ROUTES"]
+            ).ENTITY_HUB_ROUTES
+        ),
         *(
             (en_path.lstrip("/"), es_path.lstrip("/"), "weekly", "0.85")
             for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES

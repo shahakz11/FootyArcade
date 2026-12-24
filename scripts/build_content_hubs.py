@@ -1666,6 +1666,10 @@ GUIDE_ROUTES = {
         "en_path": "/guides/2-player-football-trivia/",
         "es_path": "/es/guias/trivia-futbol-2-jugadores/",
     },
+    "football_trivia_mistakes": {
+        "en_path": "/guides/football-trivia-mistakes/",
+        "es_path": "/es/guias/errores-trivia-futbol/",
+    },
 }
 
 MODE_STRATEGY_TIPS = {
@@ -4798,6 +4802,584 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
 """
 
 
+def render_var_mistakes_pillar(games, lang, date_modified=None):
+    """
+    Renders the VAR-grounded Football Trivia Mistakes & Traps pillar page
+    (/guides/football-trivia-mistakes/ & /es/guias/errores-trivia-futbol/)
+    with 5 verified 134-167 word citable Transfermarkt answer blocks,
+    a quick-reference myth-vs-fact table, 5 FAQs, and Article + Dataset +
+    BreadcrumbList + FAQPage JSON-LD.
+    """
+    from scripts import build_entity_hubs
+
+    resolved_date_modified = resolve_date_modified(date_modified)
+    is_es = lang == "es"
+    mode_count = len(games)
+    games_by_id = {g["id"]: g for g in games}
+    linem_name = games_by_id.get("linem_up", {}).get(
+        "name_es" if is_es else "name", "Once Inicial" if is_es else "Lin'em Up"
+    )
+    asset_prefix = "../../../" if is_es else "../../"
+    en_path = GUIDE_ROUTES["football_trivia_mistakes"]["en_path"]
+    es_path = GUIDE_ROUTES["football_trivia_mistakes"]["es_path"]
+    canonical_path = es_path if is_es else en_path
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+    guides_anchor = (
+        GUIDE_ROUTES["guides_index"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["guides_index"]["en_path"]
+    )
+    game_prefix = "/es/games/" if is_es else "/games/"
+    var_modes, fixed_modes = get_var_mode_lists(games, lang=lang)
+    var_list_str = format_localized_list(var_modes, lang=lang)
+
+    if is_es:
+        title = "Errores de Trivia de Fútbol y Trampas VAR | Playmaker"
+        description = (
+            "Guía VAR de Playmaker: 5 errores clave en trivia de fútbol "
+            "(cesiones, euros vs. libras, cantera, doble nacionalidad y cortes de época)."
+        )
+        h1_html = (
+            'ERRORES Y TRAMPAS DE <span class="text-primary-container neon-text-glow">'
+            "TRIVIA DE FÚTBOL</span>"
+        )
+        subtitle = (
+            "Los 5 fallos más repetidos en el motor VAR de Playmaker, explicados con bloques "
+            "verificados en Transfermarkt (actualizados a junio de 2026) para proteger tu racha."
+        )
+        crumb_label = "Errores y Trampas VAR"
+        table_h2 = "RESUMEN VAR: 5 TRAMPAS FRECUENTES FRENTE A LA REGLA VERIFICADA"
+        table_pill = "TRANSFERMARKT · JUNIO 2026"
+        th_cat = "Categoría VAR"
+        th_myth = "Error Habitual del Jugador"
+        th_rule = "Regla Verificada en Playmaker"
+        th_example = "Ejemplo Verificado"
+        summary_rows = [
+            (
+                "Cesiones vs. Traspasos Permanentes",
+                "Contar préstamos con opción o cesiones previas en Top Fichajes y Conexión de Clubes.",
+                "Solo entran traspasos permanentes con coste en euros (€) en el año de compra definitiva.",
+                "Kylian Mbappé: 2018 (€180.0M), no la cesión de 2017.",
+            ),
+            (
+                "Euros (€) vs. Libras Esterlinas (£)",
+                "Ordenar fichajes ingleses según titulares en libras con variables máximas.",
+                "Todos los importes se normalizan en euros (€) según Transfermarkt sin variables no cumplidas.",
+                "Declan Rice (€116.6M) supera a Moisés Caicedo (€116.0M).",
+            ),
+            (
+                "Cantera vs. Partidos Sénior",
+                "Usar etapas juveniles, Primavera o filiales sin debut oficial con el primer equipo.",
+                "Pasaporte FC, Esto y Aquello y Cadena de Jugadores exigen partidos oficiales sénior.",
+                "Solo cuentan presencias sénior oficiales desde 1990 en Pasaporte FC.",
+            ),
+            (
+                "Doble Nacionalidad y Pasaportes",
+                "Asumir que un pasaporte comunitario europeo cuenta como selección en Pasaporte FC.",
+                "Cada futbolista se asigna únicamente a su nacionalidad FIFA principal en Transfermarkt.",
+                "Alexis Sánchez es el sello único de Chile en el Arsenal.",
+            ),
+            (
+                "Cortes de Época y Rondas Previas",
+                "Incluir goles de rondas previas de Champions o suplentes de prórroga en Once Inicial.",
+                "Máximos Goleadores cubre 2012/13–2024/25 desde fase de grupos; Once Inicial usa solo titulares.",
+                "13 temporadas verificadas de liga y Champions (2012/13–2024/25).",
+            ),
+        ]
+        var_blocks = [
+            (
+                "loan-vs-permanent",
+                "TRAMPA VAR #1 · MERCADO DE FICHAJES",
+                "Cesiones frente a traspasos permanentes en Top Fichajes y Destino de Fichaje",
+                "#39ff14",
+                (
+                    "Una de las apelaciones más repetidas en el motor VAR de Playmaker surge cuando un "
+                    "jugador introduce una cesión célebre en Top Fichajes, Conexión de Clubes o Destino "
+                    "de Fichaje. Según la metodología oficial de Transfermarkt actualizada a junio de "
+                    "2026, las cesiones puras y las tarifas de préstamo quedan excluidas de los tableros "
+                    "de fichajes permanentes. El caso más icónico es Kylian Mbappé: su llegada inicial "
+                    "del AS Monaco al Paris Saint-Germain en 2017 fue una cesión, por lo que su traspaso "
+                    "verificado de €180.0M computa estrictamente en 2018 cuando se ejecutó la compra "
+                    "definitiva. Lo mismo sucede con Romelu Lukaku y Álvaro Morata, cuyas cesiones "
+                    "temporales no generan entradas en Top Fichajes ni eslabones en Destino de Fichaje. "
+                    "En cambio, si el préstamo incluyó apariciones oficiales sénior con el primer equipo, "
+                    "ese club sí cuenta en Esto y Aquello, Jugó Con y Pasaporte FC. Distinguir entre "
+                    "traspasos permanentes con coste y apariciones sénior evita perder vidas evitables."
+                ),
+            ),
+            (
+                "euro-vs-pound",
+                "TRAMPA VAR #2 · TIPO DE CAMBIO",
+                "Conversiones de euros (€) frente a libras esterlinas (£) en la Premier League",
+                "#00f0ff",
+                (
+                    "Los titulares de la prensa británica expresan habitualmente los grandes fichajes "
+                    "en libras esterlinas (£) e incluyen bonus futuros que rara vez se cumplen por "
+                    "completo, provocando constantes tropiezos en los tableros de la Premier League y "
+                    "de la selección de Inglaterra. Playmaker elimina esa inconsistencia estandarizando "
+                    "todos los importes definitivos en euros (€) conforme al libro histórico de "
+                    "Transfermarkt actualizado a junio de 2026. Por esa razón, Enzo Fernández figura "
+                    "en €121.0M, Declan Rice alcanza €116.6M justo por delante de Moisés Caicedo "
+                    "(€116.0M), Jude Bellingham marca €127.0M en el Real Madrid y Florian Wirtz "
+                    "lidera los registros alemanes con €125.0M para el Liverpool. Al comparar traspasos "
+                    "separados por pocos millones en Chelsea, Arsenal o Manchester United, convierte "
+                    "mentalmente la cifra fija a euros y desconfía de los totales inflados con variables. "
+                    "Si detectas una discrepancia real en un fichaje reciente, puedes activar el botón "
+                    "Revisar VAR en cualquiera de los modos habilitados."
+                ),
+            ),
+            (
+                "academy-vs-senior",
+                "TRAMPA VAR #3 · APARICIONES OFICIALES",
+                "Etapas de cantera y equipos filiales frente a partidos sénior oficiales",
+                "#f59e0b",
+                (
+                    "Muchos aficionados recuerdan que una estrella creció en La Masia, La Fábrica, "
+                    "Carrington o el filial Primavera de un club italiano, pero fallan al usar ese club "
+                    "en Pasaporte FC, Esto y Aquello o Cadena de Jugadores. La regla verificada de "
+                    "Playmaker es estricta: un futbolista solo queda vinculado a un club si disputó al "
+                    "menos un partido oficial con el primer equipo sénior en Transfermarkt. Un paso "
+                    "exclusivo por categorías sub-19, reservas, Castilla o equipos B sin debut oficial "
+                    "en liga o copa profesional no desbloquea casillas ni eslabones de trayectoria. "
+                    "Del mismo modo, un futbolista fichado y cedido inmediatamente antes de debutar "
+                    "con su club propietario tampoco computa para ese equipo en modos de apariciones. "
+                    "Esta distinción resulta decisiva en clubes con grandes redes de cesiones como "
+                    "Chelsea, Manchester City, Real Madrid o Juventus, donde comprobar si existió "
+                    "debut sénior real protege tus vidas y mantiene intacta tu racha diaria."
+                ),
+            ),
+            (
+                "dual-nationality",
+                "TRAMPA VAR #4 · SELECCIONES Y PASAPORTES",
+                "Doble nacionalidad, pasaportes comunitarios y selección FIFA principal",
+                "#a855f7",
+                (
+                    "En el fútbol europeo moderno, decenas de estrellas sudamericanas y africanas "
+                    "poseen pasaporte español, italiano o francés para liberar plazas extracomunitarias, "
+                    "lo que genera un error clásico en Pasaporte FC, Esto y Aquello y Top Fichajes "
+                    "por selección. Playmaker asigna a cada uno de los más de 108,000 futbolistas "
+                    "indexados en Transfermarkt una única nacionalidad deportiva FIFA principal. "
+                    "Por ejemplo, los internacionales argentinos, brasileños y uruguayos con pasaporte "
+                    "comunitario español cuentan exclusivamente para Argentina, Brasil o Uruguay, y "
+                    "Alexis Sánchez aparece como sello único de Chile en el Arsenal dentro de las "
+                    "1,440 filas verificadas de Pasaporte FC desde 1990. Cuando un jugador representó "
+                    "a una selección juvenil y luego cambió de federación absoluta bajo normativa FIFA, "
+                    "prevalece siempre su selección absoluta oficial en Transfermarkt. Verificar qué "
+                    "camiseta defendió en torneos oficiales FIFA resuelve la mayoría de dudas antes "
+                    "de arriesgar una vida en el nivel Difícil o El Unicornio."
+                ),
+            ),
+            (
+                "era-cutoffs",
+                "TRAMPA VAR #5 · CORTES HISTÓRICOS",
+                "Cortes de temporada, rondas previas de Champions y titulares de Once Inicial",
+                "#fb7185",
+                (
+                    "El último gran grupo de errores en trivia futbolística proviene de mezclar eras, "
+                    "rondas preliminares o suplentes que decidieron un partido desde el banquillo. "
+                    "Cada modo de Playmaker aplica ventanas verificadas transparentes: Máximos "
+                    "Goleadores cubre exactamente 13 temporadas completas desde 2012/13 hasta 2024/25 "
+                    "en las cinco grandes ligas y la UEFA Champions League, contando únicamente goles "
+                    "desde la fase de grupos o fase de liga hasta la final y excluyendo rondas "
+                    "clasificatorias previas. En Pasaporte FC, el corte arranca en 1990 con partidos "
+                    "sénior oficiales para mantener plantillas reconocibles. Por último, en "
+                    f"{linem_name} solo entran los 22 futbolistas que saltaron al campo en el once "
+                    "inicial según actas oficiales de la UEFA, FIFA y ligas nacionales: ningún "
+                    "suplente de prórroga ni goleador que entró en el minuto 80 puede ocupar una "
+                    "casilla oculta. Recordar estas fronteras temporales te ahorra fallos frustrantes "
+                    "en los retos diarios y en los packs por competición."
+                ),
+            ),
+        ]
+        faqs = [
+            (
+                "¿Qué modos de Playmaker permiten enviar una apelación al VAR en vivo?",
+                f"El botón Revisar VAR está activo en {len(var_modes)} modos de Playmaker ({var_list_str}). Los modos de respuesta fija usan el botón Reportar Problema o /es/report-bug.",
+            ),
+            (
+                "¿Por qué no cuenta la cesión de Kylian Mbappé de 2017 en Top Fichajes?",
+                "Transfermarkt clasifica el primer año de Mbappé en el PSG como cesión y registra su compra permanente de €180.0M en 2018; Top Fichajes y Conexión de Clubes excluyen préstamos.",
+            ),
+            (
+                "¿Por qué Declan Rice aparece por encima de Moisés Caicedo en euros (€)?",
+                "Playmaker usa el libro histórico de Transfermarkt en euros (€) sin variables no ejecutadas: Declan Rice figura en €116.6M y Moisés Caicedo en €116.0M.",
+            ),
+            (
+                "¿Cuenta un canterano que nunca debutó con el primer equipo en Pasaporte FC?",
+                "No: Pasaporte FC, Esto y Aquello y Cadena de Jugadores exigen al menos un partido oficial sénior con el primer equipo del club desde 1990.",
+            ),
+            (
+                "¿Qué pasa si un jugador tiene doble nacionalidad en Esto y Aquello o Pasaporte FC?",
+                "Se valida únicamente su nacionalidad deportiva FIFA principal en Transfermarkt, no pasaportes comunitarios secundarios ni ascendencia familiar.",
+            ),
+        ]
+        modes_h2 = f"PRACTICA ESTAS REGLAS EN LOS {mode_count} MODOS DIARIOS"
+        explore_h2 = "EXPLORA HUBS DE CLUBES, SELECCIONES Y GUÍAS RELACIONADAS"
+        companion_links = [
+            (GUIDE_ROUTES["transfer_fact_check"]["es_path"], "Verificación de Fichajes", "#10b981"),
+            (
+                GUIDE_ROUTES["how_to_play"]["es_path"],
+                f"Cómo Jugar los {mode_count} Modos",
+                "#f59e0b",
+            ),
+            ("/es/ligas/", "Hubs de Ligas y Mundial", "#00f0ff"),
+        ]
+    else:
+        title = "Football Trivia Mistakes & VAR Traps | Playmaker"
+        description = (
+            "Playmaker's VAR guide to 5 common football trivia traps: loans vs. fees, "
+            "EUR vs. GBP, academy caps, dual nationality, and era cutoffs."
+        )
+        h1_html = (
+            'FOOTBALL TRIVIA <span class="text-primary-container neon-text-glow">'
+            "MISTAKES &amp; VAR TRAPS</span>"
+        )
+        subtitle = (
+            "The 5 most common near-misses submitted to Playmaker's VAR engine—explained with "
+            "Transfermarkt-verified answers (updated to June 2026) so you never lose a streak."
+        )
+        crumb_label = "Trivia Mistakes & VAR Traps"
+        table_h2 = "VAR QUICK REFERENCE: 5 COMMON TRAPS VS. VERIFIED PLAYMAKER RULES"
+        table_pill = "TRANSFERMARKT · JUNE 2026"
+        th_cat = "VAR Trap Category"
+        th_myth = "Common Player Mistake"
+        th_rule = "Verified Playmaker Rule"
+        th_example = "Verified Benchmark"
+        summary_rows = [
+            (
+                "Loan vs. Permanent Fees",
+                "Guessing loan-fee moves or initial loans in Top Transfers and Club Connect.",
+                "Only paid permanent transfers in Euros (€) count, recorded in the permanent purchase year.",
+                "Kylian Mbappé: 2018 (€180.0M), not his 2017 loan.",
+            ),
+            (
+                "Euro (€) vs. Pound (£) Conversions",
+                "Ranking Premier League deals by British tabloid GBP totals including max add-ons.",
+                "All fees are standardized in Euros (€) via Transfermarkt's base permanent ledger.",
+                "Declan Rice (€116.6M) ranks above Moisés Caicedo (€116.0M).",
+            ),
+            (
+                "Academy vs. Senior Appearances",
+                "Counting U19, Primavera, or B-team spells without an official first-team debut.",
+                "Passport FC, This & That, and Player Chain require official senior first-team appearances.",
+                "Passport FC tracks official senior club apps since 1990.",
+            ),
+            (
+                "Dual-Nationality Caps",
+                "Assuming an EU second passport counts as a player's nationality in Passport FC.",
+                "Every player maps strictly to their primary FIFA sporting nationality on Transfermarkt.",
+                "Alexis Sánchez is Arsenal's single verified Chile unicorn.",
+            ),
+            (
+                "Competition-Era Cutoffs",
+                "Counting UCL qualifying-round goals or extra-time subs in Lin'em Up lineups.",
+                "Top Scorers covers 2012/13–2024/25 group stage onward; Lin'em Up uses starting XIs only.",
+                "13 verified league & UCL seasons (2012/13–2024/25).",
+            ),
+        ]
+        var_blocks = [
+            (
+                "loan-vs-permanent",
+                "VAR TRAP #1 · TRANSFER LEDGERS",
+                "Loan moves vs. permanent transfer fees in Top Transfers & Transfer Destination",
+                "#39ff14",
+                (
+                    "The single most common appeal sent to Playmaker's VAR engine happens when a "
+                    "player enters a high-profile loan spell inside Top Transfers, Club Connect, or "
+                    "Transfer Destination. Under Transfermarkt's verified transfer ledger (updated "
+                    "to June 2026), temporary loans and paid loan fees are excluded from permanent "
+                    "transfer boards. Kylian Mbappé is the textbook example: his initial 2017 move "
+                    "from AS Monaco to Paris Saint-Germain was structured as a loan, so his verified "
+                    "€180.0M transfer is recorded strictly in 2018 when the permanent buyout took "
+                    "effect. The same rule applies to Romelu Lukaku, Álvaro Morata, and João Félix, "
+                    "whose temporary loans never appear as Top Transfers entries or Transfer "
+                    "Destination steps. However, if a player logged official senior appearances "
+                    "during a loan spell, that club still counts in appearance-based modes like "
+                    "This & That, Played With, and Passport FC. Separating permanent paid transfers "
+                    "from senior appearances immediately protects your daily lives."
+                ),
+            ),
+            (
+                "euro-vs-pound",
+                "VAR TRAP #2 · CURRENCY NORMALIZATION",
+                "Euro (€) vs. British Pound (£) fee conversions in Premier League trivia",
+                "#00f0ff",
+                (
+                    "British media headlines routinely quote Premier League transfers in Pounds "
+                    "Sterling (£) and bundle hypothetical performance add-ons into the headline "
+                    "figure, creating constant traps on English club and England nationality boards. "
+                    "Playmaker eliminates currency distortion by normalizing every permanent fee "
+                    "into Euros (€) directly from Transfermarkt's historical ledger (updated to "
+                    "June 2026). That is why Enzo Fernández sits at €121.0M, Declan Rice (€116.6M) "
+                    "ranks narrowly ahead of Moisés Caicedo (€116.0M), Jude Bellingham stands at "
+                    "€127.0M for Real Madrid, and Florian Wirtz heads Germany's transfer ledger at "
+                    "€125.0M for Liverpool. When separating closely packed €55M–€85M signings at "
+                    "Chelsea, Manchester United, or Arsenal, always think in base Euros at the "
+                    "historical exchange rate rather than maximum GBP add-on totals. If a freshly "
+                    "confirmed permanent move looks off, you can submit a live Check VAR appeal in "
+                    "any VAR-enabled Playmaker mode."
+                ),
+            ),
+            (
+                "academy-vs-senior",
+                "VAR TRAP #3 · SENIOR DEBUT THRESHOLD",
+                "Academy, U19, and reserve spells vs. official senior first-team appearances",
+                "#f59e0b",
+                (
+                    "Every football fan knows famous academy graduates from La Masia, La Fábrica, "
+                    "Cobham, or Italian Primavera squads, yet guessing a youth-only spell is one "
+                    "of the fastest ways to lose a life in Passport FC, This & That, or Player "
+                    "Chain. Playmaker enforces one unambiguous Transfermarkt standard: a player "
+                    "only qualifies for a club if they made at least one official senior first-team "
+                    "appearance in competitive football. Youth-team minutes, U21 fixtures, B-team "
+                    "matches, and preseason friendlies never unlock a club stamp or career-chain "
+                    "link. Likewise, prospects signed by a club and immediately loaned out without "
+                    "ever making a competitive senior debut for the parent club do not count for "
+                    "that parent club in appearance-based puzzles. Checking whether a player "
+                    "actually stepped onto the pitch in an official senior match for Chelsea, "
+                    "Real Madrid, Manchester City, or Juventus saves crucial lives on hard boards."
+                ),
+            ),
+            (
+                "dual-nationality",
+                "VAR TRAP #4 · INTERNATIONAL ELIGIBILITY",
+                "Dual-nationality passports vs. primary FIFA sporting nationality",
+                "#a855f7",
+                (
+                    "Across Europe's top five leagues, dozens of South American and African stars "
+                    "hold Spanish, Italian, or French passports for EU squad-registration rules, "
+                    "which frequently trips up players in Passport FC, This & That, and World Cup "
+                    "Top Transfers. Playmaker maps every one of the 108,000+ indexed footballers "
+                    "in Transfermarkt to a single primary FIFA sporting nationality. For instance, "
+                    "Argentine, Brazilian, and Uruguayan internationals holding Spanish EU "
+                    "passports count strictly for Argentina, Brazil, or Uruguay, and Alexis "
+                    "Sánchez stands as Arsenal's verified Chile unicorn inside Playmaker's 1,440 "
+                    "Passport FC rows since 1990. When a player represented one nation at youth "
+                    "level before filing a one-time FIFA switch to another senior national team, "
+                    "their official senior FIFA allegiance in Transfermarkt governs all boards. "
+                    "Thinking strictly about senior international caps—rather than dual passports "
+                    "or family heritage—eliminates guesswork on Hard and Unicorn tiers."
+                ),
+            ),
+            (
+                "era-cutoffs",
+                "VAR TRAP #5 · COMPETITION WINDOWS",
+                "Season cutoffs, Champions League qualifiers, and Lin'em Up starting XIs",
+                "#fb7185",
+                (
+                    "A final cluster of near-misses comes from mixing competition eras, preliminary "
+                    "qualifiers, or impact substitutes who entered after kickoff. Every Playmaker "
+                    "mode publishes explicit dataset boundaries so daily runs stay fair and "
+                    "verifiable. Top Scorers covers 13 complete verified campaigns from 2012/13 "
+                    "through 2024/25 across Europe's top five leagues and the UEFA Champions "
+                    "League, counting Champions League goals strictly from the group stage or "
+                    "league phase through the final while excluding preliminary qualifying rounds. "
+                    "Passport FC applies a clean 1990 senior-appearance cutoff so club pools stay "
+                    "verifiable across modern football history. Finally, "
+                    f"{linem_name} reconstructs only the 22 official starters named on UEFA, FIFA, "
+                    "and domestic league match sheets—never extra-time substitutes, unused bench "
+                    "players, or late match-winners who entered after kickoff. Keeping these exact "
+                    "competition cutoffs and match-sheet rules in mind turns frustrating near-misses "
+                    "into clean sweeps across both daily and league-pack boards."
+                ),
+            ),
+        ]
+        faqs = [
+            (
+                "Which Playmaker modes support live Check VAR appeals?",
+                f"Live Check VAR is enabled across {len(var_modes)} Playmaker modes ({var_list_str}). Fixed-answer modes use the in-game Report Issue button or /report-bug.",
+            ),
+            (
+                "Why doesn't Kylian Mbappé's 2017 PSG loan count in Top Transfers?",
+                "Transfermarkt logs Mbappé's first season in Paris as a loan and records his €180.0M permanent transfer in 2018; Top Transfers and Club Connect exclude loans.",
+            ),
+            (
+                "Why is Declan Rice ranked ahead of Moisés Caicedo in Euros (€)?",
+                "Playmaker uses Transfermarkt's Euro (€) base permanent ledger without speculative add-ons: Declan Rice is €116.6M compared to Moisés Caicedo at €116.0M.",
+            ),
+            (
+                "Do academy or B-team players without a senior debut count in Passport FC?",
+                "No. Passport FC, This & That, and Player Chain require at least one official senior first-team appearance for the club since 1990.",
+            ),
+            (
+                "How are dual-nationality players handled in Passport FC and This & That?",
+                "Every footballer maps exclusively to their primary FIFA sporting nationality in Transfermarkt—EU registration passports and secondary heritage do not qualify.",
+            ),
+        ]
+        modes_h2 = f"PUT THESE RULES TO THE TEST ACROSS ALL {mode_count} DAILY MODES"
+        explore_h2 = "EXPLORE CLUB HUBS, NATION HUBS & COMPANION GUIDES"
+        companion_links = [
+            (
+                GUIDE_ROUTES["transfer_fact_check"]["en_path"],
+                "Transfer Trivia Fact-Check",
+                "#10b981",
+            ),
+            (
+                GUIDE_ROUTES["how_to_play"]["en_path"],
+                f"How to Play All {mode_count} Modes",
+                "#f59e0b",
+            ),
+            ("/leagues/", "League & World Cup Hubs", "#00f0ff"),
+        ]
+
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            build_organization_node(games=games, lang=lang),
+            build_website_node(lang=lang),
+            build_dataset_node(lang=lang, date_modified=resolved_date_modified),
+            build_article_node(
+                canonical_url=canonical_url,
+                headline=title.replace(" | Playmaker", ""),
+                description=description,
+                lang=lang,
+                date_modified=resolved_date_modified,
+            ),
+            build_breadcrumb_node(
+                [
+                    ("Inicio" if is_es else "Home", home_url),
+                    ("Guías" if is_es else "Guides", f"{SITE_URL}{guides_anchor}"),
+                    (crumb_label, canonical_url),
+                ]
+            ),
+            build_faq_node(faqs),
+        ],
+    }
+
+    rows_html = "\n".join(
+        f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">{esc(cat)}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{esc(myth)}</td>
+                            <td class="py-3 px-4 text-on-background">{esc(rule)}</td>
+                            <td class="py-3 pl-4 font-mono text-xs fa-accent-cyan">{esc(ex)}</td>
+                        </tr>"""
+        for cat, myth, rule, ex in summary_rows
+    )
+    summary_table_html = f"""                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">{esc(th_cat)}</th>
+                            <th scope="col" class="py-3 px-4">{esc(th_myth)}</th>
+                            <th scope="col" class="py-3 px-4">{esc(th_rule)}</th>
+                            <th scope="col" class="py-3 pl-4">{esc(th_example)}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{rows_html}
+                    </tbody>
+                </table>"""
+
+    blocks_html = "\n".join(
+        f"""            <article id="{esc(bid)}" data-var-trap-block="true" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-3">
+                <div class="font-mono text-xs uppercase tracking-widest font-bold fa-accent-{accent_hue_from_hex(col)}">{esc(badge)}</div>
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">{esc(heading)}</h2>
+                <p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(body)}</p>
+            </article>"""
+        for bid, badge, heading, col, body in var_blocks
+    )
+
+    mode_pills_html = "\n".join(
+        f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}">{esc(g["name_es"] if is_es else g["name"])}</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue_from_hex(g.get("accentHex", "#39ff14"))}" aria-hidden="true">arrow_forward</span>
+                </a>"""
+        for g in games
+    )
+
+    faq_html = "\n".join(
+        f"""                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{esc(q)}</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>{esc(a)}</p></div>
+                </details>"""
+        for q, a in faqs
+    )
+
+    entity_links_html = "".join(
+        f'<a href="{e["es_path"] if is_es else e["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase text-on-background">{esc(e["name_es"] if is_es else e["name_en"])}</span>'
+        f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        for e in (build_entity_hubs.CLUB_HUB_CONFIGS[:4] + build_entity_hubs.NATION_HUB_CONFIGS[:4])
+    )
+    companion_html = "".join(
+        f'<a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase fa-accent-{accent_hue_from_hex(col)}">{esc(lbl)}</span>'
+        f'<span class="material-symbols-outlined text-[18px] fa-accent-{accent_hue_from_hex(col)}" aria-hidden="true">arrow_forward</span></a>'
+        for href, lbl, col in companion_links
+    )
+
+    head_html = render_head(
+        lang,
+        title,
+        description,
+        canonical_path,
+        en_path,
+        es_path,
+        asset_prefix,
+        jsonld_obj,
+        og_type="article",
+    )
+    header_html = render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-4">
+            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <a href="{guides_anchor}" class="hover:text-on-background transition-colors">{"Guías" if is_es else "Guides"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">{esc(crumb_label)}</span>
+            </nav>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{esc(subtitle)}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="var-traps-reference-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(table_h2)}</h2>
+                <span class="font-mono text-xs fa-accent-cyan uppercase tracking-wider">{esc(table_pill)}</span>
+            </div>
+{render_scrollable_table_wrapper(summary_table_html, "var-traps-reference-heading")}
+        </section>
+
+        <section class="space-y-6">
+{blocks_html}
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(modes_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+{mode_pills_html}
+            </div>
+        </section>
+
+        <section class="space-y-6">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
+            <div class="space-y-4">
+{faq_html}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(explore_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {companion_html}
+                {entity_links_html}
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
 def _render_structured_guide_page(
     spec, games, lang, date_modified=None, is_alternatives=False, item_list_games=None
 ):
@@ -5232,6 +5814,11 @@ def render_guides_index(games, lang, date_modified=None):
         if is_es
         else GUIDE_ROUTES["two_player_trivia"]["en_path"]
     )
+    var_mistakes_path = (
+        GUIDE_ROUTES["football_trivia_mistakes"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["football_trivia_mistakes"]["en_path"]
+    )
 
     if is_es:
         title = "Guías y Reglas de Trivia de Fútbol | Playmaker"
@@ -5286,6 +5873,19 @@ def render_guides_index(games, lang, date_modified=None):
                 "cta": "Ver Datos",
                 "accent": "#10b981",
                 "icon": "shield",
+            },
+            {
+                "href": var_mistakes_path,
+                "url": f"{SITE_URL}{var_mistakes_path}",
+                "badge": "VAR · 5 TRAMPAS VERIFICADAS",
+                "title": "Errores y Trampas de Trivia de Fútbol",
+                "desc": (
+                    "Guía VAR con los 5 errores que más rachas rompen: cesiones vs. fichajes, "
+                    "euros vs. libras, cantera vs. debut sénior, doble nacionalidad y cortes."
+                ),
+                "cta": "Evitar Trampas",
+                "accent": "#fb7185",
+                "icon": "gavel",
             },
             {
                 "href": more_or_less_path,
@@ -5528,6 +6128,19 @@ def render_guides_index(games, lang, date_modified=None):
                 "cta": "Read Fact-Check",
                 "accent": "#10b981",
                 "icon": "shield",
+            },
+            {
+                "href": var_mistakes_path,
+                "url": f"{SITE_URL}{var_mistakes_path}",
+                "badge": "VAR · 5 VERIFIED TRAPS",
+                "title": "Football Trivia Mistakes & VAR Traps",
+                "desc": (
+                    "Master the 5 biggest VAR near-misses: loan vs. permanent fees, Euro vs. Pound "
+                    "conversions, academy vs. senior caps, dual nationality, and era cutoffs."
+                ),
+                "cta": "Avoid Traps",
+                "accent": "#fb7185",
+                "icon": "gavel",
             },
             {
                 "href": more_or_less_path,
@@ -5777,11 +6390,25 @@ def render_guides_index(games, lang, date_modified=None):
         for g in games
     )
 
+    from scripts import build_entity_hubs
+
     league_links = "".join(
         f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors">'
         f'<span class="font-headline text-lg italic uppercase text-on-background">{esc(c["name_es"] if is_es else c["name_en"])}</span>'
         f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
         for c in LEAGUE_CONFIGS
+    )
+    entity_club_links = "".join(
+        f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase fa-accent-cyan">{esc(c["name_es"] if is_es else c["name_en"])}</span>'
+        f'<span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        for c in build_entity_hubs.CLUB_HUB_CONFIGS
+    )
+    entity_nation_links = "".join(
+        f'<a href="{n["es_path"] if is_es else n["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase fa-accent-amber">{esc(n["name_es"] if is_es else n["name_en"])}</span>'
+        f'<span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        for n in build_entity_hubs.NATION_HUB_CONFIGS
     )
 
     head_html = render_head(
@@ -5835,6 +6462,14 @@ def render_guides_index(games, lang, date_modified=None):
                     <span class="font-headline text-lg italic uppercase fa-accent-emerald">{esc(answers_lbl)}</span>
                     <span class="material-symbols-outlined fa-accent-emerald text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"HUBS DE CLUBES Y SELECCIONES CAMPEONAS" if is_es else "CURATED CLUB & WORLD CUP NATION HUBS"}</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {entity_club_links}
+                {entity_nation_links}
             </div>
         </section>
     </main>
@@ -6061,6 +6696,27 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         for g in games
     )
 
+    from scripts import build_entity_hubs
+
+    entity_clubs_grid = "".join(
+        f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase fa-accent-cyan">{esc(c["name_es"] if is_es else c["name_en"])}</span>'
+        f'<span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        for c in build_entity_hubs.CLUB_HUB_CONFIGS
+    )
+    entity_nations_grid = "".join(
+        f'<a href="{n["es_path"] if is_es else n["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase fa-accent-amber">{esc(n["name_es"] if is_es else n["name_en"])}</span>'
+        f'<span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        for n in build_entity_hubs.NATION_HUB_CONFIGS
+    )
+    var_pillar_href = (
+        GUIDE_ROUTES["football_trivia_mistakes"]["es_path"]
+        if is_es
+        else GUIDE_ROUTES["football_trivia_mistakes"]["en_path"]
+    )
+    var_pillar_lbl = "Errores y Trampas VAR" if is_es else "Trivia Mistakes & VAR Traps"
+
     head_html = render_head(
         lang,
         title,
@@ -6101,6 +6757,20 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         </section>
 
         <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"HUBS DE CLUBES GLOBALES (8)" if is_es else "GLOBAL CLUB TRIVIA HUBS (8)"}</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {entity_clubs_grid}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"SELECCIONES CAMPEONAS DEL MUNDO (8)" if is_es else "WORLD CUP CHAMPION NATION HUBS (8)"}</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {entity_nations_grid}
+            </div>
+        </section>
+
+        <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(modes_heading)}</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
 {mode_pills_html}
@@ -6121,6 +6791,10 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
                 <a href="{answers_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-emerald transition-colors">
                     <span class="font-headline text-lg italic uppercase fa-accent-emerald">{esc(answers_lbl)}</span>
                     <span class="material-symbols-outlined fa-accent-emerald text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{var_pillar_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{esc(var_pillar_lbl)}</span>
+                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
                 </a>
             </div>
         </section>
@@ -6364,8 +7038,34 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
             build_date=date_modified,
         )
     )
+    written.append(
+        write_manifest_page(
+            root_dir,
+            GUIDE_ROUTES["football_trivia_mistakes"]["en_path"],
+            lambda dm: render_var_mistakes_pillar(games, lang="en", date_modified=dm),
+            build_date=date_modified,
+        )
+    )
+    written.append(
+        write_manifest_page(
+            root_dir,
+            GUIDE_ROUTES["football_trivia_mistakes"]["es_path"],
+            lambda dm: render_var_mistakes_pillar(games, lang="es", date_modified=dm),
+            build_date=date_modified,
+        )
+    )
 
     hubs_mod = sys.modules[__name__]
+    from scripts import build_entity_hubs
+
+    written.extend(
+        build_entity_hubs.generate_all_entity_hubs(
+            hubs_mod,
+            root_dir,
+            games,
+            date_modified=date_modified,
+        )
+    )
     written.extend(
         build_trivia_and_answers.generate_trivia_and_answer_hubs(
             hubs_mod,
