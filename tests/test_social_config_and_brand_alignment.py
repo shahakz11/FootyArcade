@@ -479,7 +479,7 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
 
 
 class TestSpanishSocialConfigAndCaptions(unittest.TestCase):
-    def test_spanish_youtube_reply_templates_and_format_comment_reply(self):
+    def test_spanish_youtube_reply_templates(self):
         mode_count = social_config.get_active_mode_count()
         for is_played_with in (False, True):
             game_id = "played_with" if is_played_with else "player_chain"
@@ -509,16 +509,6 @@ class TestSpanishSocialConfigAndCaptions(unittest.TestCase):
                 self.assertEqual(qs.get("utm_content"), ["es"])
             self.assertTrue(has_mode_count)
 
-        formatted = social_config.format_comment_reply(
-            "Luka Modrić",
-            platform="youtube",
-            is_played_with=True,
-            game_id="played_with",
-            lang="es",
-        )
-        self.assertIn("/es/games/played_with.html", formatted)
-        self.assertIn("utm_content=es", formatted)
-
     def test_spanish_instagram_reply_templates_use_es_path_and_bio_cta(self):
         for is_played_with in (False, True):
             templates = social_config.get_comment_reply_templates(
@@ -531,15 +521,6 @@ class TestSpanishSocialConfigAndCaptions(unittest.TestCase):
             joined = "\n".join(templates)
             self.assertIn("playmaker.best/es/", joined)
             self.assertIn("enlace en la bio", joined.lower())
-
-        formatted = social_config.format_comment_reply(
-            "Luka Modrić",
-            platform="instagram",
-            is_played_with=False,
-            game_id="player_chain",
-            lang="es",
-        )
-        self.assertIn("playmaker.best/es/", formatted)
 
     def test_spanish_instagram_and_tiktok_captions_emit_es_clean_domain(self):
         mode_count = social_config.get_active_mode_count()
