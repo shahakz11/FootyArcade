@@ -298,7 +298,13 @@ class TestDetectOutreachChanges(unittest.TestCase):
                 tmpdir
             )
 
-            def run_detect(event_name, before_sha="", current_sha="", dispatch_input=""):
+            def run_detect(
+                event_name,
+                before_sha="",
+                current_sha="",
+                dispatch_input="",
+                auto_detect_input="",
+            ):
                 gh_out = os.path.join(tmpdir, "github_output.txt")
                 if os.path.exists(gh_out):
                     os.remove(gh_out)
@@ -307,6 +313,7 @@ class TestDetectOutreachChanges(unittest.TestCase):
                     "BEFORE_SHA": before_sha,
                     "CURRENT_SHA": current_sha,
                     "DISPATCH_DEPLOY_GAS_OUTREACH": dispatch_input,
+                    "DISPATCH_AUTO_DETECT_GAS": auto_detect_input,
                     "GITHUB_REPOSITORY": "",
                     "GITHUB_TOKEN": "",
                     "GITHUB_REF_NAME": "main",
@@ -341,6 +348,18 @@ class TestDetectOutreachChanges(unittest.TestCase):
                 "deploy_gas_outreach=false",
             )
             self.assertEqual(
+                run_detect("workflow_dispatch", sha_backend_gas, sha_outreach, "false", "true"),
+                "deploy_gas_outreach=true",
+            )
+            self.assertEqual(
+                run_detect("workflow_dispatch", sha_outreach, sha_frontend, "false", "true"),
+                "deploy_gas_outreach=false",
+            )
+            self.assertEqual(
+                run_detect("workflow_dispatch", sha_backend_gas, sha_outreach, "false", "false"),
+                "deploy_gas_outreach=false",
+            )
+            self.assertEqual(
                 run_detect("pull_request", sha_backend_gas, sha_outreach, ""),
                 "deploy_gas_outreach=false",
             )
@@ -364,7 +383,7 @@ class TestDetectOutreachChanges(unittest.TestCase):
             ]
             jobs_by_run = {
                 502: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "cancelled"}],
-                501: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"}],
+                501: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"}],
             }
             with mock.patch(
                 "scripts.deploy_gas_outreach.urllib.request.urlopen",
@@ -400,7 +419,7 @@ class TestDetectOutreachChanges(unittest.TestCase):
                 ],
                 601: [
                     {"name": "Deploy Google Apps Script Backend", "conclusion": "success"},
-                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"},
+                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"},
                 ],
             }
             with mock.patch(
@@ -430,7 +449,7 @@ class TestDetectOutreachChanges(unittest.TestCase):
                 "scripts.deploy_gas_outreach.urllib.request.urlopen",
                 side_effect=_make_actions_api_urlopen(
                     [{"id": 701, "conclusion": "success", "head_sha": sha_backend_gas}],
-                    {701: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"}]},
+                    {701: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"}]},
                 ),
             ):
                 should_deploy, changed, source = deploy_gas_outreach.detect_outreach_changes(
@@ -465,6 +484,147 @@ class TestDetectOutreachChanges(unittest.TestCase):
             self.assertFalse(should_deploy)
             self.assertEqual(changed, [])
             self.assertEqual(source, "last_successful_deploy")
+
+    def test_workflow_dispatch_auto_detect_gas_true_and_false_via_api(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend_gas, sha_outreach, sha_frontend = self._init_repo_with_history(
+                tmpdir
+            )
+
+            # auto_detect_gas="true" with pending outreach change since sha_backend_gas -> True
+            with mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(
+                    [{"id": 711, "conclusion": "success", "head_sha": sha_backend_gas}],
+                    {711: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"}]},
+                ),
+            ):
+                should_deploy, changed, source = deploy_gas_outreach.detect_outreach_changes(
+                    event_name="workflow_dispatch",
+                    current_sha=sha_frontend,
+                    before_sha="",
+                    dispatch_deploy_outreach="false",
+                    auto_detect_gas="true",
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, ["gas_outreach/Code.js"])
+            self.assertEqual(source, "last_successful_deploy")
+
+            # auto_detect_gas="true" with no outreach change since sha_outreach -> False
+            with mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(
+                    [{"id": 712, "conclusion": "success", "head_sha": sha_outreach}],
+                    {712: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"}]},
+                ),
+            ):
+                should_deploy, changed, source = deploy_gas_outreach.detect_outreach_changes(
+                    event_name="workflow_dispatch",
+                    current_sha=sha_frontend,
+                    before_sha="",
+                    dispatch_deploy_outreach="false",
+                    auto_detect_gas="true",
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertFalse(should_deploy)
+            self.assertEqual(changed, [])
+            self.assertEqual(source, "last_successful_deploy")
+
+            # auto_detect_gas="false" keeps manual workflow_dispatch off without querying API
+            with mock.patch("scripts.deploy_gas_outreach.urllib.request.urlopen") as mock_urlopen:
+                should_deploy, changed, source = deploy_gas_outreach.detect_outreach_changes(
+                    event_name="workflow_dispatch",
+                    current_sha=sha_frontend,
+                    before_sha="",
+                    dispatch_deploy_outreach="false",
+                    auto_detect_gas="false",
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertFalse(should_deploy)
+            self.assertEqual(changed, [])
+            self.assertEqual(source, "workflow_dispatch")
+            mock_urlopen.assert_not_called()
+
+    def test_secret_gated_skipped_outreach_run_does_not_advance_watermark(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend_gas, sha_outreach, sha_frontend = self._init_repo_with_history(
+                tmpdir
+            )
+            runs = [
+                {"id": 802, "conclusion": "success", "head_sha": sha_outreach},
+                {"id": 801, "conclusion": "success", "head_sha": sha_backend_gas},
+            ]
+            jobs_by_run = {
+                802: [
+                    {"name": "Deploy Google Apps Script Backend", "conclusion": "skipped"},
+                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"},
+                ],
+                801: [
+                    {"name": "Deploy Google Apps Script Backend", "conclusion": "success"},
+                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"},
+                ],
+            }
+            with mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+            ):
+                watermark = deploy_gas_outreach.fetch_last_successful_deploy_sha(
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                )
+            self.assertEqual(watermark, sha_backend_gas)
+
+            with mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+            ):
+                should_deploy, changed, source = deploy_gas_outreach.detect_outreach_changes(
+                    event_name="push",
+                    current_sha=sha_frontend,
+                    before_sha=sha_outreach,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, ["gas_outreach/Code.js"])
+            self.assertEqual(source, "last_successful_deploy")
+
+            # When only a skipped outreach run exists, watermark lookup returns None
+            with mock.patch(
+                "scripts.deploy_gas_outreach.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(
+                    [{"id": 803, "conclusion": "success", "head_sha": sha_outreach}],
+                    {803: [{"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"}]},
+                ),
+            ):
+                self.assertIsNone(
+                    deploy_gas_outreach.fetch_last_successful_deploy_sha(
+                        repo="shahakz11/FootyArcade",
+                        token="ghs_test",
+                        branch="main",
+                    )
+                )
+
+    def test_run_detect_changes_cli_passes_allow_skipped_false(self):
+        with mock.patch(
+            "scripts.deploy_gas_outreach._run_detect_changes_cli", return_value=0
+        ) as mock_cli:
+            rc = deploy_gas_outreach.run_detect_changes_cli(repo_dir=ROOT_DIR)
+        self.assertEqual(rc, 0)
+        self.assertFalse(mock_cli.call_args.kwargs["allow_skipped"])
 
 
 class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
@@ -533,7 +693,7 @@ class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
         job_end = self.workflow_text.index("\n  compile_and_stage:", job_start)
         job_block = self.workflow_text[job_start:job_end]
         self.assertIn(
-            "(github.event_name == 'workflow_dispatch' || needs.detect_changes.outputs.outreach_secrets_configured == 'true')",
+            "((github.event_name == 'workflow_dispatch' && inputs.deploy_gas_outreach == true) || needs.detect_changes.outputs.outreach_secrets_configured == 'true')",
             job_block,
         )
 
@@ -580,12 +740,27 @@ class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
             self.assertEqual(out_missing, "outreach_secrets_configured=false")
             self.assertIn("::warning::", stdout_missing)
 
-            # Manual workflow_dispatch with missing secrets -> false, no skip warning (fails fast)
+            # Explicit manual workflow_dispatch with deploy_gas_outreach=true -> false, no skip warning (fails fast)
             out_dispatch, stdout_dispatch = run_secret_check(
-                {"EVENT_NAME": "workflow_dispatch", "DEPLOY_GAS_OUTREACH": "true"}
+                {
+                    "EVENT_NAME": "workflow_dispatch",
+                    "DEPLOY_GAS_OUTREACH": "true",
+                    "DISPATCH_DEPLOY_GAS_OUTREACH": "true",
+                }
             )
             self.assertEqual(out_dispatch, "outreach_secrets_configured=false")
             self.assertNotIn("::warning::", stdout_dispatch)
+
+            # Automated workflow_dispatch (auto_detect_gas=true, deploy_gas_outreach=false) -> false + ::warning:: (skips cleanly)
+            out_auto_dispatch, stdout_auto_dispatch = run_secret_check(
+                {
+                    "EVENT_NAME": "workflow_dispatch",
+                    "DEPLOY_GAS_OUTREACH": "true",
+                    "DISPATCH_DEPLOY_GAS_OUTREACH": "false",
+                }
+            )
+            self.assertEqual(out_auto_dispatch, "outreach_secrets_configured=false")
+            self.assertIn("::warning::", stdout_auto_dispatch)
 
             # Configured with token + deployment ID -> true, never leaks secret values
             out_id, stdout_id = run_secret_check(

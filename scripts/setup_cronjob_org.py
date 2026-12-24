@@ -9,7 +9,7 @@ Sets up all Playmaker daily automated cloud cron jobs:
 3. 01:30 PM Local (10:30 UTC): Midday H2H Comparison Carousel
 4. 05:00 PM Local (14:00 UTC): Afternoon Played With Short & Reel
 5. 08:00 PM Local (17:00 UTC): Evening UGC Short / Reel
-6. 01:00 AM Local (23:00 UTC): Night This & That Short & Reel
+6. 03:30 AM Local (00:30 UTC): Night This & That Short & Reel
 7. 03:00 AM Local (00:00 UTC): Daily Firebase Deployment
 8. Hourly at :30: Social Media Auto-Reply Bot
 """
@@ -85,13 +85,13 @@ JOB_SPECS = [
         "description": "Publishes daily This & That 3D stadium lineup short to YouTube Shorts, Instagram Reels & TikTok",
         "workflow": "daily_shorts_reels.yml",
         "body": {"ref": "main", "inputs": {"mode": "this_and_that"}},
-        "cron_display": "Every day at 1:00 AM Local (23:00 UTC)",
-        "utc_hour": 23,
-        "utc_minute": 0,
+        "cron_display": "Every day at 3:30 AM Local (00:30 UTC)",
+        "utc_hour": 0,
+        "utc_minute": 30,
         "schedule": {
             "timezone": "UTC",
-            "hours": [23],
-            "minutes": [0],
+            "hours": [0],
+            "minutes": [30],
             "mdays": [-1],
             "months": [-1],
             "wdays": [-1],
@@ -118,7 +118,7 @@ JOB_SPECS = [
         "title": "⚽ Playmaker 3: Midnight Firebase Deploy",
         "description": "Compiles daily puzzles and deploys Playmaker web app to Firebase Hosting",
         "workflow": "deploy.yml",
-        "body": {"ref": "main"},
+        "body": {"ref": "main", "inputs": {"auto_detect_gas": "true"}},
         "cron_display": "Every day at 3:00 AM Local (00:00 UTC)",
         "utc_hour": 0,
         "utc_minute": 0,

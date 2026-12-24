@@ -338,19 +338,15 @@ def _replace_between_markers(content, start_marker, end_marker, replacement):
 
 
 def _resolve_dated_archive_dates(root_dir=None, build_date=None):
-    """Returns the 7 rolling YYYY-MM-DD dated answer archive dates (newest first)."""
-    if build_date is not None:
-        base_str = resolve_date_modified(build_date)
-        try:
-            base_dt = datetime.strptime(base_str, "%Y-%m-%d").date()
-        except ValueError:
-            base_dt = datetime.now(UTC).date()
-        return [(base_dt - timedelta(days=d)).strftime("%Y-%m-%d") for d in range(1, 8)]
+    """Returns retained rolling YYYY-MM-DD dated answer archive dates within the 90-day window (newest first)."""
+    from scripts.build_trivia_and_answers import DATED_ARCHIVE_RETENTION_DAYS
 
     base_dir = root_dir or _ROOT_DIR
     answers_dir = os.path.join(base_dir, "answers")
     es_answers_dir = os.path.join(base_dir, "es", "respuestas")
-    if os.path.isdir(answers_dir):
+
+    disk_dates = []
+    if os.path.isdir(answers_dir) and os.path.isdir(es_answers_dir):
         disk_dates = sorted(
             (
                 entry
@@ -361,8 +357,27 @@ def _resolve_dated_archive_dates(root_dir=None, build_date=None):
             ),
             reverse=True,
         )
-        if disk_dates:
-            return disk_dates[:7]
+
+    if build_date is not None:
+        base_str = resolve_date_modified(build_date)
+        try:
+            base_dt = datetime.strptime(base_str, "%Y-%m-%d").date()
+        except ValueError:
+            base_dt = datetime.now(UTC).date()
+        cutoff_dt = base_dt - timedelta(days=DATED_ARCHIVE_RETENTION_DAYS)
+        active_window = {(base_dt - timedelta(days=d)).strftime("%Y-%m-%d") for d in range(1, 8)}
+        retained = set(active_window)
+        for entry in disk_dates:
+            try:
+                entry_dt = datetime.strptime(entry, "%Y-%m-%d").date()
+            except ValueError:
+                continue
+            if cutoff_dt <= entry_dt < base_dt:
+                retained.add(entry)
+        return sorted(retained, reverse=True)
+
+    if disk_dates:
+        return disk_dates
 
     today = datetime.now(UTC).date()
     return [(today - timedelta(days=d)).strftime("%Y-%m-%d") for d in range(1, 8)]

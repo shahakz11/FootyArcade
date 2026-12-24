@@ -499,6 +499,186 @@
         "type": 301
       },
       {
+        "source": "/games/top_transfers",
+        "destination": "/games/top_transfers.html",
+        "type": 301
+      },
+      {
+        "source": "/games/transfer_destination",
+        "destination": "/games/transfer_destination.html",
+        "type": 301
+      },
+      {
+        "source": "/games/top_scorers",
+        "destination": "/games/top_scorers.html",
+        "type": 301
+      },
+      {
+        "source": "/games/club_connect",
+        "destination": "/games/club_connect.html",
+        "type": 301
+      },
+      {
+        "source": "/games/player_chain",
+        "destination": "/games/player_chain.html",
+        "type": 301
+      },
+      {
+        "source": "/games/played_with",
+        "destination": "/games/played_with.html",
+        "type": 301
+      },
+      {
+        "source": "/games/passport_fc",
+        "destination": "/games/passport_fc.html",
+        "type": 301
+      },
+      {
+        "source": "/games/this_and_that",
+        "destination": "/games/this_and_that.html",
+        "type": 301
+      },
+      {
+        "source": "/games/anyone_but",
+        "destination": "/games/anyone_but.html",
+        "type": 301
+      },
+      {
+        "source": "/games/linem_up",
+        "destination": "/games/linem_up.html",
+        "type": 301
+      },
+      {
+        "source": "/games/teammates",
+        "destination": "/games/teammates.html",
+        "type": 301
+      },
+      {
+        "source": "/games/more_or_less",
+        "destination": "/games/more_or_less.html",
+        "type": 301
+      },
+      {
+        "source": "/es/games/top_transfers",
+        "destination": "/es/games/top_transfers.html",
+        "type": 301
+      },
+      {
+        "source": "/es/games/transfer_destination",
+        "destination": "/es/games/transfer_destination.html",
+        "type": 301
+      },
+      {
+        "source": "/es/games/top_scorers",
+        "destination": "/es/games/top_scorers.html",
+        "type": 301
+      },
+      {
+        "source": "/es/games/club_connect",
+        "destination": "/es/games/club_connect.html",
+        "type": 301
+      },
+      {
+        "source": "/es/games/player_chain",
+        "destination": "/es/games/player_chain.html",
+        "type": 301
+      },
+      {
+        "source": "/es/games/played_with",
+        "destination": "/es/games/played_with.html",
+        "type": 301
+      },
+      {
+        "source": "/es/games/passport_fc",
+        "destination": "/es/games/passport_fc.html",
+        "type": 301
+      },
+      {
+        "source": "/es/games/this_and_that",
+        "destination": "/es/games/this_and_that.html",
+        "type": 301
+      },
+      {
+        "source": "/es/games/anyone_but",
+        "destination": "/es/games/anyone_but.html",
+        "type": 301
+      },
+      {
+        "source": "/es/games/linem_up",
+        "destination": "/es/games/linem_up.html",
+        "type": 301
+      },
+      {
+        "source": "/es/games/teammates",
+        "destination": "/es/games/teammates.html",
+        "type": 301
+      },
+      {
+        "source": "/es/games/more_or_less",
+        "destination": "/es/games/more_or_less.html",
+        "type": 301
+      },
+      {
+        "source": "/answers/2026-12-14",
+        "destination": "/answers/",
+        "type": 301
+      },
+      {
+        "source": "/answers/2026-12-14/",
+        "destination": "/answers/",
+        "type": 301
+      },
+      {
+        "source": "/es/respuestas/2026-12-14",
+        "destination": "/es/respuestas/",
+        "type": 301
+      },
+      {
+        "source": "/es/respuestas/2026-12-14/",
+        "destination": "/es/respuestas/",
+        "type": 301
+      },
+      {
+        "source": "/answers/2026-12-15",
+        "destination": "/answers/",
+        "type": 301
+      },
+      {
+        "source": "/answers/2026-12-15/",
+        "destination": "/answers/",
+        "type": 301
+      },
+      {
+        "source": "/es/respuestas/2026-12-15",
+        "destination": "/es/respuestas/",
+        "type": 301
+      },
+      {
+        "source": "/es/respuestas/2026-12-15/",
+        "destination": "/es/respuestas/",
+        "type": 301
+      },
+      {
+        "source": "/answers/2026-12-16",
+        "destination": "/answers/",
+        "type": 301
+      },
+      {
+        "source": "/answers/2026-12-16/",
+        "destination": "/answers/",
+        "type": 301
+      },
+      {
+        "source": "/es/respuestas/2026-12-16",
+        "destination": "/es/respuestas/",
+        "type": 301
+      },
+      {
+        "source": "/es/respuestas/2026-12-16/",
+        "destination": "/es/respuestas/",
+        "type": 301
+      },
+      {
         "source": "/templates/top_transfers_template.html",
         "destination": "/games/top_transfers.html",
         "type": 301

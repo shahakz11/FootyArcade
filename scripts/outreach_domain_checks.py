@@ -32,6 +32,7 @@ SUSPECT_MX_PATTERNS = (
     "park-mx.",
     "above.com",
     "hugedomains.com",
+    "hosts.co.uk",
 )
 
 PARKING_HTML_SIGNATURES = (

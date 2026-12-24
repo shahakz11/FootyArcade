@@ -20,6 +20,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_REPO = "shahakz11/FootyArcade"
+DEFAULT_BRANCH = "main"
 DEFAULT_SPEC_PATH = REPO_ROOT / ".github" / "rulesets" / "main-branch-protection.json"
 GITHUB_ACTIONS_INTEGRATION_ID = 15368
 GITHUB_API_VERSION = "2022-11-28"
@@ -355,6 +356,68 @@ def diff_rulesets(desired: dict[str, Any], live: dict[str, Any] | None) -> tuple
     return False, diff_text
 
 
+def fetch_classic_branch_protection(
+    repo: str,
+    branch: str = DEFAULT_BRANCH,
+) -> dict[str, Any] | None:
+    """Inspect classic branch protection on `branch` via `gh api`; return details if enabled."""
+    branch_data = run_gh_api(f"repos/{repo}/branches/{branch}")
+    if not isinstance(branch_data, dict):
+        raise RuntimeError(
+            f"Unexpected response from repos/{repo}/branches/{branch}: {type(branch_data).__name__}"
+        )
+
+    protection = branch_data.get("protection")
+    if not isinstance(protection, dict) or protection.get("enabled") is not True:
+        return None
+
+    rsc = protection.get("required_status_checks")
+    rsc_dict = rsc if isinstance(rsc, dict) else {}
+    enforcement_level = rsc_dict.get("enforcement_level")
+    raw_contexts = rsc_dict.get("contexts")
+    contexts: list[str] = []
+    if isinstance(raw_contexts, list):
+        contexts = [str(ctx) for ctx in raw_contexts if isinstance(ctx, str) and ctx.strip()]
+    if not contexts and isinstance(rsc_dict.get("checks"), list):
+        contexts = [
+            str(item["context"])
+            for item in rsc_dict["checks"]
+            if isinstance(item, dict)
+            and isinstance(item.get("context"), str)
+            and item["context"].strip()
+        ]
+
+    return {
+        "branch": branch,
+        "enabled": True,
+        "enforcement_level": str(enforcement_level) if enforcement_level is not None else "unknown",
+        "contexts": sorted(set(contexts)),
+    }
+
+
+def format_classic_branch_protection_warning(
+    repo: str,
+    classic_protection: dict[str, Any],
+) -> str:
+    """Format an actionable warning when legacy classic branch protection is still enabled."""
+    branch = str(classic_protection.get("branch") or DEFAULT_BRANCH)
+    enforcement_level = str(classic_protection.get("enforcement_level") or "unknown")
+    contexts = list(classic_protection.get("contexts") or [])
+    contexts_text = ", ".join(contexts) if contexts else "(none listed)"
+    lines = [
+        f"⚠️ Legacy classic branch protection is still enabled on '{branch}' for {repo} "
+        f"(enforcement_level={enforcement_level}; contexts: {contexts_text}).",
+        "   After verifying the active 'Main Branch Protection' ruleset is in sync, retire the "
+        "legacy classic rule so only the versioned ruleset governs merges:",
+        f"   1. Verify active ruleset: gh api -H 'Accept: application/vnd.github+json' repos/{repo}/rulesets",
+        f"   2. Remove classic rule in GitHub UI (Settings -> Branches -> Branch protection rules -> {branch} -> Delete) "
+        f"or via CLI: gh api -X DELETE repos/{repo}/branches/{branch}/protection",
+        f"   3. Confirm removal: gh api repos/{repo}/branches/{branch} --jq '.protection' "
+        "(expect enabled: false) and re-run python3 scripts/sync_branch_protection.py --diff",
+    ]
+    return "\n".join(lines)
+
+
 def apply_ruleset(
     repo: str,
     desired: dict[str, Any],
@@ -466,11 +529,25 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     # Default mode: --diff
+    classic_warning: str | None = None
+    try:
+        classic_protection = fetch_classic_branch_protection(args.repo, DEFAULT_BRANCH)
+        if classic_protection is not None:
+            classic_warning = format_classic_branch_protection_warning(
+                args.repo, classic_protection
+            )
+    except RuntimeError as exc:
+        classic_warning = (
+            f"⚠️ Could not inspect legacy classic branch protection on '{DEFAULT_BRANCH}': {exc}"
+        )
+
     if in_sync and live is not None:
         print(
             f"✅ Live ruleset {ruleset_name!r} (id={live.get('id')}) on {args.repo} "
             "matches the versioned specification."
         )
+        if classic_warning:
+            print(classic_warning, file=sys.stderr)
         return 0
 
     print(
@@ -478,6 +555,8 @@ def main(argv: list[str] | None = None) -> int:
         file=sys.stderr,
     )
     print(diff_text, file=sys.stderr, end="")
+    if classic_warning:
+        print(classic_warning, file=sys.stderr)
     return 1
 
 

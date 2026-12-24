@@ -177,11 +177,17 @@ class TestSuspectMxAndParkedHtml(unittest.TestCase):
         self.assertTrue(odc.is_suspect_mx_host("."))
         self.assertTrue(odc.is_suspect_mx_host("EFORWARD1.REGISTRAR-SERVERS.COM."))
         self.assertTrue(odc.is_suspect_mx_host("mail.sedoparking.com"))
+        self.assertTrue(odc.is_suspect_mx_host("fwd0.hosts.co.uk"))
+        self.assertTrue(odc.is_suspect_mx_host("FWD1.HOSTS.CO.UK."))
         self.assertFalse(odc.is_suspect_mx_host("aspmx.l.google.com."))
 
         self.assertEqual(
             odc.has_suspect_mx(["aspmx.l.google.com", "mail.SedoParking.com"]),
             "mail.SedoParking.com",
+        )
+        self.assertEqual(
+            odc.has_suspect_mx(["fwd0.hosts.co.uk", "fwd1.hosts.co.uk"]),
+            "fwd0.hosts.co.uk",
         )
         self.assertIsNone(odc.has_suspect_mx(["aspmx.l.google.com", "alt1.aspmx.l.google.com"]))
 
