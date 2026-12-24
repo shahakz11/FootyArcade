@@ -60,7 +60,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=48"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/serie-a/linem_up",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=48",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=f03def88edfa",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/serie-a/linem_up",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=48",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=ebfe5fb7b547",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 163, 230, 53;
@@ -277,7 +277,7 @@
           "name": "How many Italian classics are included in Serie A Lin'em Up?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Calcio's lineup collection spans 30 verified Serie A matches—featuring Inter Milan vs Associazione Sportiva Roma (5–2, 2026) and Associazione Sportiva Roma vs Juventus FC (3–3)—sourced from Transfermarkt match sheets."
+            "text": "Calcio's lineup collection spans 30 verified Serie A matches—featuring Inter Milan vs Roma (5–2, 2026) and Roma vs Juventus FC (3–3)—sourced from Transfermarkt match sheets."
           }
         },
         {
@@ -556,7 +556,7 @@ ATLÉTICO DE MADRID
                     Serie A Lin&#x27;em Up: Verified Records &amp; Tactics
                 </h2>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    Italian football's <strong>Serie A Lin&#x27;em Up</strong> archive assembles <strong>30 historic match lineups</strong> sourced from Transfermarkt. Capocannoniere record-holder <strong>Ciro Immobile</strong> netted <strong>36 goals</strong> (Lazio, 2019/20), <strong>Cristiano Ronaldo</strong> leads Italian fees at <strong>€117M</strong> (Juventus), alongside <strong>30 Calcio fixtures</strong> such as Inter Milan vs Associazione Sportiva Roma (5–2, 2026).
+                    Italian football's <strong>Serie A Lin&#x27;em Up</strong> archive assembles <strong>30 historic match lineups</strong> sourced from Transfermarkt. Capocannoniere record-holder <strong>Ciro Immobile</strong> netted <strong>36 goals</strong> (Lazio, 2019/20), <strong>Cristiano Ronaldo</strong> leads Italian fees at <strong>€117M</strong> (Juventus), alongside <strong>30 Calcio fixtures</strong> such as Inter Milan vs Roma (5–2, 2026).
                 </p>
                 <div class="space-y-2.5 pt-1">
                     <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">
@@ -575,19 +575,19 @@ ATLÉTICO DE MADRID
                             <tbody class="divide-y divide-white/5">
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2026-04-05</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Inter Milan vs Associazione Sportiva Roma</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inter Milan vs Roma</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">5–2</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3-5-2 flat vs 3-4-2-1</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2026-03-01</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Associazione Sportiva Roma vs Juventus FC</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Roma vs Juventus FC</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3–3</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3-5-2 flat vs 3-4-2-1</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2026-01-25</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Associazione Sportiva Roma vs AC Milan</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Roma vs AC Milan</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">1–1</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3-4-2-1 vs 3-5-2 flat</td>
                             </tr>
@@ -631,8 +631,8 @@ ATLÉTICO DE MADRID
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
                         <li class="leading-relaxed">Highest-scoring Serie A fixture in this pack: Inter Milan vs Juventus FC (4–4, 2024-10-27) produced 8 goals on the official sheet.</li>
-                        <li class="leading-relaxed">Largest winning margin in Serie A: Società Sportiva Lazio S.p.A. vs Inter Milan (0–6, 2024-12-16) finished with a 6-goal differential.</li>
-                        <li class="leading-relaxed">Chronological range in Serie A: 30 verified matches from Juventus FC vs SSC Napoli (4–3, 2019-08-31) through Inter Milan vs Associazione Sportiva Roma (5–2, 2026-04-05).</li>
+                        <li class="leading-relaxed">Largest winning margin in Serie A: Lazio vs Inter Milan (0–6, 2024-12-16) finished with a 6-goal differential.</li>
+                        <li class="leading-relaxed">Chronological range in Serie A: 30 verified matches from Juventus FC vs SSC Napoli (4–3, 2019-08-31) through Inter Milan vs Roma (5–2, 2026-04-05).</li>
                         <li class="leading-relaxed">Most common tactical shapes in Serie A: 3-5-2 flat (29 XIs) and 4-2-3-1 (15) lead the match sheets.</li>
                         <li class="leading-relaxed">Most featured sides in Serie A: Inter Milan (22 appearances) and AC Milan (10) anchor this lineup pack.</li>
                     </ul>
@@ -716,7 +716,7 @@ ATLÉTICO DE MADRID
                             <span>How many Italian classics are included in Serie A Lin&#x27;em Up?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Calcio&#x27;s lineup collection spans 30 verified Serie A matches—featuring Inter Milan vs Associazione Sportiva Roma (5–2, 2026) and Associazione Sportiva Roma vs Juventus FC (3–3)—sourced from Transfermarkt match sheets.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Calcio&#x27;s lineup collection spans 30 verified Serie A matches—featuring Inter Milan vs Roma (5–2, 2026) and Roma vs Juventus FC (3–3)—sourced from Transfermarkt match sheets.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
