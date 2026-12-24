@@ -659,6 +659,83 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             self.assertEqual(m_open.call_count, 1)
             m_sleep.assert_not_called()
 
+    def test_is_football_trivia_directory_excludes_podcast_rows(self):
+        real_en = _make_valid_row("Daily Football Quiz Hub", "hello@footyquizhub.example")
+        real_en["Category"] = "Football Trivia & Daily Football Game Directory"
+        real_es = _make_valid_row(
+            "Juegos de Fútbol Hub", "hola@juegosfutbol.example", is_spanish=True
+        )
+        real_es["Category"] = "Directorio de Juegos de Fútbol y Trivia"
+        pod_en = _make_valid_row("Away Day Football Trivia", "host@awayday.example")
+        pod_en["Category"] = "Football Trivia & Quiz Podcast"
+        pod_es = _make_valid_row("Historias de Fútbol", "host@historias.example", is_spanish=True)
+        pod_es["Category"] = "Podcast de Historia y Trivia de Fútbol (México / LatAm)"
+
+        self.assertTrue(verifier.is_football_trivia_directory(real_en))
+        self.assertTrue(verifier.is_football_trivia_directory(real_es))
+        self.assertFalse(verifier.is_football_trivia_directory(pod_en))
+        self.assertFalse(verifier.is_football_trivia_directory(pod_es))
+
+    def test_live_checks_flag_spotify_creators_soft_404_pages(self):
+        soft_404_html = (
+            "<html><head><title>Spotify for Creators - The easiest way to make a podcast</title>"
+            "</head><body>Start your podcast</body></html>"
+        )
+        live_show_html = "<html><head><title>Active Show | Listen to the Podcast on Spotify</title></head></html>"
+        self.assertTrue(
+            verifier.is_spotify_creators_soft_404(
+                "https://creators.spotify.com/pod/show/dead-show",
+                "https://creators.spotify.com/pod/show/dead-show",
+                soft_404_html,
+            )
+        )
+        self.assertFalse(
+            verifier.is_spotify_creators_soft_404(
+                "https://podcasters.spotify.com/pod/show/live-show",
+                "https://open.spotify.com/show/12345",
+                live_show_html,
+            )
+        )
+
+        en = [
+            _make_valid_row(
+                "Broken Pod Co",
+                "host@brokenpod.example",
+                fallback_url="https://creators.spotify.com/pod/show/dead-show",
+            )
+        ]
+        es = [
+            _make_valid_row(
+                "Live Pod ES",
+                "hola@livepod.example",
+                fallback_url="https://podcasters.spotify.com/pod/show/live-show",
+                is_spanish=True,
+            )
+        ]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertTrue(report.ok)
+
+        def fake_resolve_mx(_domain: str, timeout: int = 8):
+            return "ok", ["aspmx.l.google.com"]
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
+            if url == "https://creators.spotify.com/pod/show/dead-show":
+                return 200, url, soft_404_html, None
+            if url == "https://podcasters.spotify.com/pod/show/live-show":
+                return 200, "https://open.spotify.com/show/12345", live_show_html, None
+            return 200, url, "<html>OK</html>", None
+
+        with (
+            mock.patch.object(verifier, "resolve_mx_records", side_effect=fake_resolve_mx),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks(en, es, report, max_workers=2)
+
+        self.assertFalse(report.ok)
+        joined = "\n".join(report.errors)
+        self.assertIn("Spotify for Creators soft-404 marketing page", joined)
+        self.assertNotIn("live-show", joined)
+
     def test_scheduled_workflow_runs_live_checks_while_pr_ci_stays_offline(self):
         weekly_wf = (
             REPO_ROOT / ".github" / "workflows" / "weekly_outreach_discovery.yml"
