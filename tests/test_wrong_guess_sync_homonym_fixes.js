@@ -917,6 +917,250 @@ async function runTests() {
     );
   }
 
+  // 9. Homonym VAR appeal on player_id 101 (upheld + token refunded) keeps player_id 202 appealable in banner & badge
+  {
+    const { sandbox, doc } = createFootyUISandbox({
+      fetchResponse: {
+        accepted: true,
+        reason: 'Verified Marcelo (101) career stats.',
+      },
+    });
+    const sec = doc.createElement('div');
+    sec.id = 'wrong-guesses-section';
+    const cont = doc.createElement('div');
+    cont.id = 'wrong-guesses-container';
+    sec.appendChild(cont);
+    doc.body.appendChild(sec);
+
+    const wg = new sandbox.FootyUI.FootyWrongGuesses(
+      'wrong-guesses-section',
+      'wrong-guesses-container'
+    );
+    wg.add({ Name: 'Marcelo', player_id: '101' });
+    wg.add({ Name: 'Marcelo', player_id: '202' });
+
+    sandbox.FootyUI.startVarReview({
+      gameId: 'top_scorers',
+      puzzleNum: 1,
+      guess: 'Marcelo',
+      player_id: '101',
+      theme: 'La Liga',
+      context: 'Top Scorers',
+      onVarAccepted: () => true,
+    });
+    await flushMicrotasks();
+
+    const vs = sandbox.FootyUI.getVarState();
+    assert.strictEqual(vs.tokens, 1, 'Upheld appeal must refund VAR token');
+    assert.strictEqual(vs.checkedPlayers.has('id:101'), true, 'checkedPlayers must store id:101');
+    assert.strictEqual(
+      vs.checkedPlayers.has('marcelo'),
+      false,
+      'checkedPlayers must NOT store bare name when player_id is present'
+    );
+
+    // Distinct homonym Marcelo (202) must still get #fa-feedback-var-btn and badge .fa-wrong-var-btn
+    sandbox.FootyUI.showFeedback({
+      isCorrect: false,
+      title: 'INCORRECT',
+      message: 'Not on the list',
+      guess: 'Marcelo',
+      player_id: '202',
+      gameId: 'top_scorers',
+      puzzleNum: 1,
+      theme: 'La Liga',
+      context: 'Top Scorers',
+      canVar: true,
+    });
+    assert.ok(
+      doc.querySelector('#fa-feedback-var-btn'),
+      'Feedback banner must show #fa-feedback-var-btn for distinct homonym (id:202)'
+    );
+    const badges = cont.querySelectorAll('.fa-wrong-badge');
+    const b101 = badges.find((b) => b.dataset.guessKey === 'id:101');
+    const b202 = badges.find((b) => b.dataset.guessKey === 'id:202');
+    assert.strictEqual(
+      b202.querySelectorAll('.fa-wrong-var-btn').length,
+      1,
+      'Distinct homonym badge (id:202) must render .fa-wrong-var-btn'
+    );
+    assert.strictEqual(
+      b101.querySelectorAll('.fa-wrong-var-btn').length,
+      0,
+      'Already-appealed homonym badge (id:101) must NOT render .fa-wrong-var-btn'
+    );
+
+    // Re-checking already appealed id:101 hides #fa-feedback-var-btn
+    sandbox.FootyUI.showFeedback({
+      isCorrect: false,
+      title: 'INCORRECT',
+      message: 'Not on the list',
+      guess: 'Marcelo',
+      player_id: '101',
+      gameId: 'top_scorers',
+      puzzleNum: 1,
+      theme: 'La Liga',
+      context: 'Top Scorers',
+      canVar: true,
+    });
+    assert.strictEqual(
+      doc.querySelector('#fa-feedback-var-btn'),
+      null,
+      'Already-appealed homonym (id:101) must NOT show #fa-feedback-var-btn'
+    );
+    console.log(
+      '  ✓ Homonym VAR appeal scopes checkedPlayers by player_id across showFeedback & badges'
+    );
+  }
+
+  // 10. Multi-step repeated guess (step 1 upheld -> step 2 still appealable in banner & badge)
+  {
+    const { sandbox, doc } = createFootyUISandbox({
+      fetchResponse: {
+        accepted: true,
+        reason: 'Verified Step 1 club.',
+      },
+    });
+    const sec = doc.createElement('div');
+    sec.id = 'wrong-guesses-section';
+    const cont = doc.createElement('div');
+    cont.id = 'wrong-guesses-container';
+    sec.appendChild(cont);
+    doc.body.appendChild(sec);
+
+    const wg = new sandbox.FootyUI.FootyWrongGuesses(
+      'wrong-guesses-section',
+      'wrong-guesses-container'
+    );
+
+    sandbox.FootyUI.startVarReview({
+      gameId: 'transfer_destination',
+      puzzleNum: 1,
+      guess: 'Arsenal',
+      step_number: 1,
+      theme: 'Transfer Destination',
+      context: 'Step 1',
+      onVarAccepted: () => true,
+    });
+    await flushMicrotasks();
+
+    const vs = sandbox.FootyUI.getVarState();
+    assert.strictEqual(vs.tokens, 1);
+    assert.strictEqual(
+      vs.checkedPlayers.has('arsenal|step:1'),
+      true,
+      'checkedPlayers must store arsenal|step:1'
+    );
+
+    // Repeating Arsenal on step 1 is blocked
+    sandbox.FootyUI.showFeedback({
+      isCorrect: false,
+      title: 'INCORRECT',
+      message: 'Wrong club',
+      guess: 'Arsenal',
+      step_number: 1,
+      gameId: 'transfer_destination',
+      puzzleNum: 1,
+      theme: 'Transfer Destination',
+      context: 'Step 1',
+      canVar: true,
+    });
+    assert.strictEqual(
+      doc.querySelector('#fa-feedback-var-btn'),
+      null,
+      'Same guess on same step (step 1) must NOT show #fa-feedback-var-btn'
+    );
+
+    // Repeating Arsenal on step 2 shows both banner button and badge button
+    wg.add('Arsenal');
+    sandbox.FootyUI.showFeedback({
+      isCorrect: false,
+      title: 'INCORRECT',
+      message: 'Wrong club',
+      guess: 'Arsenal',
+      step_number: 2,
+      gameId: 'transfer_destination',
+      puzzleNum: 1,
+      theme: 'Transfer Destination',
+      context: 'Step 2',
+      canVar: true,
+    });
+    assert.ok(
+      doc.querySelector('#fa-feedback-var-btn'),
+      'Same guess on later step (step 2) must show #fa-feedback-var-btn'
+    );
+    assert.strictEqual(
+      cont.querySelectorAll('.fa-wrong-var-btn').length,
+      1,
+      'Badge for repeated guess on step 2 must render .fa-wrong-var-btn'
+    );
+    console.log(
+      '  ✓ Multi-step VAR appeal scopes checkedPlayers by step_number across showFeedback & badges'
+    );
+  }
+
+  // 11. Recoverable technical error rollback deletes exact composite checkKey without disturbing other keys
+  {
+    const { sandbox, doc } = createFootyUISandbox({
+      fetchResponse: {
+        accepted: false,
+        isError: true,
+        reason: 'Temporary upstream timeout',
+      },
+    });
+    const vs = sandbox.FootyUI.getVarState();
+    vs.checkedPlayers.add('id:101|step:1');
+
+    sandbox.FootyUI.startVarReview({
+      gameId: 'passport_fc',
+      puzzleNum: 1,
+      guess: 'Marcelo',
+      player_id: '202',
+      step_number: 2,
+      theme: 'Passport FC',
+      context: 'Step 2',
+    });
+    assert.strictEqual(
+      vs.checkedPlayers.has('id:202|step:2'),
+      true,
+      'In-flight VAR review must record composite checkKey'
+    );
+    await flushMicrotasks();
+
+    assert.strictEqual(vs.tokens, 1, 'Recoverable technical error must restore VAR token');
+    assert.strictEqual(
+      vs.checkedPlayers.has('id:202|step:2'),
+      false,
+      'Recoverable technical error must roll back exact composite checkKey'
+    );
+    assert.strictEqual(
+      vs.checkedPlayers.has('id:101|step:1'),
+      true,
+      'Rollback must preserve unrelated composite keys'
+    );
+
+    sandbox.FootyUI.showFeedback({
+      isCorrect: false,
+      title: 'INCORRECT',
+      message: 'Retry eligible',
+      guess: 'Marcelo',
+      player_id: '202',
+      step_number: 2,
+      gameId: 'passport_fc',
+      puzzleNum: 1,
+      theme: 'Passport FC',
+      context: 'Step 2',
+      canVar: true,
+    });
+    assert.ok(
+      doc.querySelector('#fa-feedback-var-btn'),
+      'After technical-error rollback, entity/step must remain appealable'
+    );
+    console.log(
+      '  ✓ Technical-error rollback deletes exact composite checkKey and preserves other keys'
+    );
+  }
+
   console.log('\n🎉 ALL WRONG-GUESS RESET, SYNC GUARD & HOMONYM FIX TESTS PASSED!');
 }
 

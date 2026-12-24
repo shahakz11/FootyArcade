@@ -1266,9 +1266,156 @@ function testAllEightEnginesStaticAndBehavioralContracts() {
   );
 }
 
+function testScopedVarDeduplicationAndFinalLifeDeferral() {
+  const { FootyUI, timers } = loadFootyUIWithTimers();
+  const varState = FootyUI.getVarState();
+
+  const makeHarness = () => {
+    varState.tokens = 1;
+    varState.successfulUses = 0;
+    varState.checkedPlayers.clear();
+    let gameOver = false;
+    let endCalls = 0;
+    let lives = 1;
+    let varLifecycle;
+    const livesCtrl = {
+      get: () => lives,
+      lose: (n = 1) => {
+        lives = Math.max(0, lives - n);
+        if (lives <= 0 && !varLifecycle.isAutoDeadSuppressed() && !gameOver) {
+          endCalls++;
+          gameOver = true;
+        }
+      },
+      add: (n = 1) => {
+        lives += n;
+      },
+      isDead: () => lives <= 0,
+    };
+    varLifecycle = FootyUI.createVarLifecycleController({
+      isGameOver: () => gameOver,
+      getLivesCtrl: () => livesCtrl,
+      onEndGame: () => {
+        endCalls++;
+        gameOver = true;
+      },
+    });
+    return {
+      varLifecycle,
+      livesCtrl,
+      getEndCalls: () => endCalls,
+      resetLife: () => {
+        gameOver = false;
+        endCalls = 0;
+        lives = 1;
+        timers.flushAll();
+      },
+    };
+  };
+
+  // 1. Homonym scoping by player_id (101 checked, 202 still appealable & defers final life)
+  {
+    const h = makeHarness();
+    varState.checkedPlayers.add('id:101');
+    assert.strictEqual(h.varLifecycle.canOfferVar('Marcelo', { player_id: '101' }), false);
+    assert.strictEqual(h.varLifecycle.canOfferVar('Marcelo', { player_id: '202' }), true);
+    assert.strictEqual(h.varLifecycle.canOfferVar({ guess: 'Marcelo', player_id: '202' }), true);
+    // '0' / empty / null player_id falls back to normalized name
+    assert.strictEqual(h.varLifecycle.canOfferVar('Marcelo', { player_id: '0' }), true);
+    varState.checkedPlayers.add('marcelo');
+    assert.strictEqual(h.varLifecycle.canOfferVar('Marcelo', { player_id: '0' }), false);
+    assert.strictEqual(h.varLifecycle.canOfferVar('Marcelo', { player_id: '' }), false);
+    assert.strictEqual(h.varLifecycle.canOfferVar('Marcelo', { player_id: null }), false);
+    assert.strictEqual(h.varLifecycle.canOfferVar('Marcelo', { player_id: '202' }), true);
+
+    const homonymFinal = h.varLifecycle.handleLifeLoss({
+      livesCtrl: h.livesCtrl,
+      guessName: 'Marcelo',
+      player_id: '202',
+      delayMs: 5800,
+    });
+    assert.strictEqual(homonymFinal.isFinalLife, true);
+    assert.strictEqual(homonymFinal.varAvailable, true);
+    assert.strictEqual(h.getEndCalls(), 0, 'Distinct homonym on final life must defer game over');
+    assert.deepStrictEqual(timers.getPendingDelays(), [5800]);
+    h.varLifecycle.clearPendingLoss();
+
+    // Same already-checked player_id on final life must NOT defer game over
+    h.resetLife();
+    const sameIdFinal = h.varLifecycle.handleLifeLoss({
+      livesCtrl: h.livesCtrl,
+      guessName: 'Marcelo',
+      player_id: '101',
+      delayMs: 5800,
+    });
+    assert.strictEqual(sameIdFinal.varAvailable, false);
+    assert.strictEqual(h.getEndCalls(), 1, 'Already-checked player_id must end game immediately');
+  }
+
+  // 2. Multi-step scoping by step_number (step 1 checked, step 2 still appealable & defers final life)
+  {
+    const h = makeHarness();
+    varState.checkedPlayers.add('arsenal|step:1');
+    assert.strictEqual(h.varLifecycle.canOfferVar('Arsenal', { step_number: 1 }), false);
+    assert.strictEqual(h.varLifecycle.canOfferVar('Arsenal', { step_number: 2 }), true);
+    // Combined player_id + step_number scoping
+    varState.checkedPlayers.add('id:101|step:1');
+    assert.strictEqual(
+      h.varLifecycle.canOfferVar('Marcelo', { player_id: '101', step_number: 1 }),
+      false
+    );
+    assert.strictEqual(
+      h.varLifecycle.canOfferVar('Marcelo', { player_id: '101', step_number: 2 }),
+      true
+    );
+    assert.strictEqual(
+      h.varLifecycle.canOfferVar('Marcelo', { player_id: '202', step_number: 1 }),
+      true
+    );
+
+    const step2Final = h.varLifecycle.handleLifeLoss({
+      livesCtrl: h.livesCtrl,
+      guessName: 'Arsenal',
+      step_number: 2,
+      delayMs: 5800,
+    });
+    assert.strictEqual(step2Final.isFinalLife, true);
+    assert.strictEqual(step2Final.varAvailable, true);
+    assert.strictEqual(h.getEndCalls(), 0, 'Repeated guess on later step must defer game over');
+    assert.deepStrictEqual(timers.getPendingDelays(), [5800]);
+    h.varLifecycle.clearPendingLoss();
+  }
+
+  // 3. Verify all 6 engines pass entity / step metadata into varLifecycle.handleLifeLoss
+  const engineSpecs = [
+    { file: 'games/footy-top10-engine.js', needPid: true, needStep: false },
+    { file: 'src/engines/this_and_that.js', needPid: true, needStep: false },
+    { file: 'src/engines/anyone_but.js', needPid: true, needStep: false },
+    { file: 'src/engines/transfer_destination.js', needPid: false, needStep: true },
+    { file: 'src/engines/passport_fc.js', needPid: true, needStep: true },
+    { file: 'src/engines/player_chain.js', needPid: true, needStep: true },
+  ];
+  for (const { file, needPid, needStep } of engineSpecs) {
+    const src = fs.readFileSync(path.join(REPO_ROOT, file), 'utf8');
+    const m = src.match(/varLifecycle\.handleLifeLoss\(\{[\s\S]*?\}\);/);
+    assert(m, `${file} must call varLifecycle.handleLifeLoss({...})`);
+    if (needPid) {
+      assert(m[0].includes('player_id:'), `${file} handleLifeLoss must pass player_id`);
+    }
+    if (needStep) {
+      assert(m[0].includes('step_number:'), `${file} handleLifeLoss must pass step_number`);
+    }
+  }
+
+  console.log(
+    '  ✓ Scoped VAR deduplication (player_id + step_number) preserves homonym & multi-step final-life deferral'
+  );
+}
+
 (async () => {
   console.log('=== Testing Centralized VAR Lifecycle & Step Guards ===');
   testCreateVarLifecycleController();
+  testScopedVarDeduplicationAndFinalLifeDeferral();
   await testTop10ScoringPersistenceI18nAndOverrides();
   testAllEightEnginesStaticAndBehavioralContracts();
   console.log('\n✅ All VAR lifecycle & step guard tests passed!');
