@@ -365,6 +365,24 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/football-trivia-mistakes/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/clubs/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/nations/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/clubs/real-madrid/</loc>
     <lastmod>2026-12-24</lastmod>
     <changefreq>weekly</changefreq>
@@ -1258,6 +1276,24 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/football-trivia-mistakes/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/errores-trivia-futbol/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/football-trivia-mistakes/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/clubes/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/clubs/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/clubes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/clubs/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/selecciones/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/nations/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/selecciones/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/nations/"/>
   </url>
   <url>
     <loc>https://playmaker.best/es/clubes/real-madrid/</loc>

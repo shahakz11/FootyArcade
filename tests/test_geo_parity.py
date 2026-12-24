@@ -1378,7 +1378,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         ]
-        expected_total_urls = 208 + 2 * len(dated_dirs)
+        expected_total_urls = 212 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_entries),
             expected_total_urls,
@@ -1531,7 +1531,7 @@ class TestGeoParity(unittest.TestCase):
                     f"{rel} footer bar missing link to {expected_fc_href}",
                 )
 
-        expected_collection_pages = 54 + 2 * len(dated_dirs)
+        expected_collection_pages = 58 + 2 * len(dated_dirs)
         self.assertEqual(
             collection_page_count,
             expected_collection_pages,
@@ -1813,7 +1813,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(sitemap_urls), 208 + 2 * len(dated_dirs_now))
+        self.assertEqual(len(sitemap_urls), 212 + 2 * len(dated_dirs_now))
 
         with open(os.path.join(ROOT_DIR, "llms.txt"), encoding="utf-8") as f:
             llms_txt = f.read()
@@ -1853,7 +1853,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         )
         expected_dated_urls = len(dated_dirs) * 2
-        expected_core_urls = 208
+        expected_core_urls = 212
         expected_total_urls = expected_core_urls + expected_dated_urls
         total_urls, core_urls, dated_urls = build_geo_surfaces.compute_canonical_sitemap_counts(
             self.games, root_dir=ROOT_DIR
@@ -1885,7 +1885,7 @@ class TestGeoParity(unittest.TestCase):
             tot_tmp, core_tmp, dated_tmp = build_geo_surfaces.compute_canonical_sitemap_counts(
                 self.games, root_dir=tmpdir
             )
-            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (208 + 24, 208, 24))
+            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (212 + 24, 212, 24))
 
         # Confirm multiplayer, Open Challenge, calendar reminders, PNG scorecards, and 2-player guide are surfaced
         for surface_name, surface_txt in (("llms.txt", llms_txt), ("llms-full.txt", llms_full_txt)):
@@ -2483,7 +2483,7 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
 
         urls = build_geo_surfaces.read_sitemap_urls(ROOT_DIR)
         self.assertGreaterEqual(
-            len(urls), 222, "Expected at least 222 canonical URLs across sitemap index"
+            len(urls), 226, "Expected at least 226 canonical URLs across sitemap index"
         )
 
         sep_re = re.compile(r"\b(?:sep\.?\s*2025|september\s+2025|septiembre\s+de\s+2025)\b", re.I)

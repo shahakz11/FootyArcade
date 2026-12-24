@@ -674,7 +674,7 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 )
 
     def test_discovery_surfaces_sitemap_llms_robots_and_homepages(self):
-        # sitemap.xml is a <sitemapindex> pointing to sitemap-core.xml (208 core pages) +
+        # sitemap.xml is a <sitemapindex> pointing to sitemap-core.xml (212 core pages) +
         # sitemap-archive.xml (2 * retained dated answer archives in rolling 90-day window)
         tree = ET.parse(REPO_ROOT / "sitemap.xml")
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
@@ -702,9 +702,9 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS)
-        self.assertEqual(len(core_locs), 208)
+        self.assertEqual(len(core_locs), 212)
         self.assertEqual(len(archive_locs), 2 * len(dated_dirs))
-        self.assertEqual(len(locs), 208 + 2 * len(dated_dirs))
+        self.assertEqual(len(locs), 212 + 2 * len(dated_dirs))
         for loc in locs:
             self.assertNotRegex(loc, r"_d[1-7]\.html$")
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
