@@ -374,6 +374,101 @@ class TestAnyoneButVerifier(unittest.TestCase):
         self.assertEqual(json.loads(rows[0]["answers"]), ["Martin Ødegaard", "Bukayo Saka"])
         self.assertEqual(rows[0]["answer_count"], "2")
 
+    @patch("scripts.verify_anyone_but_llm.call_gemini")
+    def test_verify_puzzle_table_enforces_career_goals_cutoff_and_routes_missing_stats(
+        self, mock_gemini
+    ):
+        mock_catalog = {
+            "low scorer": {
+                "Name": "Low Scorer",
+                "player_id": 1001,
+                "MarketValue": 50_000_000,
+            },
+            "top scorer": {
+                "Name": "Top Scorer",
+                "player_id": 1002,
+                "MarketValue": 50_000_000,
+            },
+            "untracked legend": {
+                "Name": "Untracked Legend",
+                "player_id": 1003,
+                "MarketValue": 50_000_000,
+            },
+        }
+        mock_career_stats = {
+            "by_id": {
+                "1001": {"player_id": 1001, "name": "Low Scorer", "overall": {"total_goals": 95}},
+                "1002": {"player_id": 1002, "name": "Top Scorer", "overall": {"total_goals": 180}},
+            },
+            "by_name": {
+                "low scorer": {
+                    "player_id": 1001,
+                    "name": "Low Scorer",
+                    "overall": {"total_goals": 95},
+                },
+                "top scorer": {
+                    "player_id": 1002,
+                    "name": "Top Scorer",
+                    "overall": {"total_goals": 180},
+                },
+            },
+        }
+        mock_gemini.return_value = {
+            "qualifying_players": ["Low Scorer", "Top Scorer", "Untracked Legend"],
+            "model_used": "gemini-2.5-flash",
+        }
+        status, missing, _ = verify_puzzle_table(
+            "Lionel Messi",
+            "Argentinian with 150+ career goals",
+            [],
+            catalog=mock_catalog,
+            career_stats_lookup=mock_career_stats,
+        )
+        self.assertEqual(status, "ok")
+        self.assertEqual(missing, ["Top Scorer"])
+
+    def test_shared_numeric_cutoff_helper_direct(self):
+        from scripts.llm_verify_utils import (
+            evaluate_anyone_but_numeric_cutoffs,
+            parse_anyone_but_numeric_cutoffs,
+        )
+
+        self.assertEqual(
+            parse_anyone_but_numeric_cutoffs("Played for Benfica (peak market value ≥ €80M)"),
+            {"min_market_value": 80_000_000, "min_career_goals": 0},
+        )
+        self.assertEqual(
+            parse_anyone_but_numeric_cutoffs("Brazilian with 200+ career goals"),
+            {"min_market_value": 0, "min_career_goals": 200},
+        )
+
+        dec_mv, _ = evaluate_anyone_but_numeric_cutoffs(
+            "Played for Benfica (peak market value ≥ €80M)",
+            {"Name": "Low MV", "MarketValue": 975_000},
+        )
+        self.assertEqual(dec_mv, "reject")
+
+        stats_lookup = {
+            "by_id": {
+                "42": {"player_id": 42, "name": "Goal Machine", "overall": {"total_goals": 210}}
+            },
+            "by_name": {},
+        }
+        dec_ok, _ = evaluate_anyone_but_numeric_cutoffs(
+            "Brazilian with 200+ career goals",
+            {"Name": "Goal Machine", "player_id": 42},
+            career_stats_lookup=stats_lookup,
+        )
+        self.assertEqual(dec_ok, "pass")
+
+        dec_review, reason_review = evaluate_anyone_but_numeric_cutoffs(
+            "Brazilian with 200+ career goals",
+            {"Name": "Missing Stats Player", "player_id": 999999},
+            career_stats_lookup=stats_lookup,
+        )
+        self.assertEqual(dec_review, "review")
+        self.assertIn("player_career_stats_summary.json", reason_review)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,21 +1,14 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import {
+  DEFAULT_MUSIC_TRACK,
   LineUpVideoPayload,
   Round,
   formatOutroCtaLabel,
-  getAwayClub,
   getDecisionCriterion,
   getDecisionMargin,
-  getDecisionSide,
-  getHomeClub,
-  getMusicTrack,
   getOutroCta,
-  getPlayerLeft,
-  getPlayerRight,
-  getRoundIndex,
   getRoundLabel,
-  getRoundTimings,
   normalizeLang,
 } from './types';
 import { BackgroundLayer } from './components/BackgroundLayer';
@@ -32,17 +25,20 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
 
   const lang = normalizeLang(props.lang);
   const isEs = lang === 'es';
-  const homeClub = getHomeClub(props);
-  const awayClub = getAwayClub(props);
+  const homeClub = props.home_club || {
+    name: 'Home Club',
+    crest_path: 'assets/badges/real_madrid.png',
+  };
+  const awayClub = props.away_club || {
+    name: 'Away Club',
+    crest_path: 'assets/badges/real_madrid.png',
+  };
   const outroCta = getOutroCta(props);
-  const musicTrack = getMusicTrack(props);
+  const musicTrack = (props.music_track || '').trim().replace(/^\/+/, '') || DEFAULT_MUSIC_TRACK;
   const rounds = props.rounds || [];
-  const firstRoundStartSec = rounds.length > 0 ? getRoundTimings(rounds[0], 2.0).startSec : 2.0;
-  const lastRoundEndSec =
-    rounds.length > 0
-      ? getRoundTimings(rounds[rounds.length - 1], firstRoundStartSec).endSec
-      : 30.8;
-  const outroStartSec = outroCta.startSec ?? outroCta.start_sec ?? lastRoundEndSec;
+  const firstRoundStartSec = rounds.length > 0 ? rounds[0].start_sec : 2.0;
+  const lastRoundEndSec = rounds.length > 0 ? rounds[rounds.length - 1].end_sec : 30.8;
+  const outroStartSec = outroCta.start_sec ?? lastRoundEndSec;
 
   // Find active round without falling back to rounds[0] during timing gaps
   let currentRound: Round | undefined;
@@ -58,44 +54,31 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   } else {
     for (let i = 0; i < rounds.length; i++) {
       const r = rounds[i];
-      const { startSec, endSec } = getRoundTimings(r);
-      if (currentTimeSec >= startSec && currentTimeSec < endSec) {
+      if (currentTimeSec >= r.start_sec && currentTimeSec < r.end_sec) {
         currentRound = r;
-        currentRoundIndex = getRoundIndex(r);
+        currentRoundIndex = r.round_index;
         break;
       }
-      if (currentTimeSec >= endSec) {
-        currentRoundIndex = getRoundIndex(r);
+      if (currentTimeSec >= r.end_sec) {
+        currentRoundIndex = r.round_index;
       }
     }
   }
 
   // Active round timings and decision state
-  const roundTimings = currentRound
-    ? getRoundTimings(currentRound)
-    : {
-        startSec: firstRoundStartSec,
-        decisionSec: firstRoundStartSec + 1.2,
-        endSec: firstRoundStartSec + 3.6,
-        durationSec: 3.6,
-      };
-  const roundLocalFrame = Math.max(0, frame - Math.round(roundTimings.startSec * fps));
-  const decisionOffsetFrames = Math.max(
-    0,
-    Math.round((roundTimings.decisionSec - roundTimings.startSec) * fps)
-  );
-  const isDecided = Boolean(currentRound) && currentTimeSec >= roundTimings.decisionSec;
+  const roundStartSec = currentRound ? currentRound.start_sec : firstRoundStartSec;
+  const roundDecisionSec = currentRound ? currentRound.decision_sec : firstRoundStartSec + 1.2;
+  const roundLocalFrame = Math.max(0, frame - Math.round(roundStartSec * fps));
+  const decisionOffsetFrames = Math.max(0, Math.round((roundDecisionSec - roundStartSec) * fps));
+  const isDecided = Boolean(currentRound) && currentTimeSec >= roundDecisionSec;
 
-  const winningSide = currentRound ? getDecisionSide(currentRound.decision) : 'left';
+  const winningSide = currentRound ? currentRound.decision.selected_side : 'left';
   const statMargin = currentRound ? getDecisionMargin(currentRound.decision, lang) : '';
   const criterion = currentRound
     ? getDecisionCriterion(currentRound.decision, lang)
     : isEs
       ? 'Valor Máximo de Carrera'
       : 'Career Peak Value';
-
-  const playerLeft = currentRound ? getPlayerLeft(currentRound) : {};
-  const playerRight = currentRound ? getPlayerRight(currentRound) : {};
 
   // Intro animation
   const introSpring = spring({
@@ -230,7 +213,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
           >
             {/* Left Card */}
             <ComparisonCard
-              player={playerLeft}
+              player={currentRound.player_left}
               side="left"
               isDecided={isDecided}
               isWinner={winningSide === 'left'}
@@ -270,7 +253,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
 
             {/* Right Card */}
             <ComparisonCard
-              player={playerRight}
+              player={currentRound.player_right}
               side="right"
               isDecided={isDecided}
               isWinner={winningSide === 'right'}
@@ -319,10 +302,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
                 marginBottom: 20,
               }}
             >
-              {(outroCta.badgeLabel || outroCta.badge_label || 'PLAYMAKER').replace(
-                /PLAYMAKER\s+ARCADE/gi,
-                'PLAYMAKER'
-              )}
+              {(outroCta.badge_label || 'PLAYMAKER').replace(/PLAYMAKER\s+ARCADE/gi, 'PLAYMAKER')}
             </div>
 
             <div

@@ -44,7 +44,12 @@ if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
 from fetch_daily import ASSET_VERSION, render_inline_consent_init_tag
-from scripts.i18n_es import MATCH_ROUNDS_ES, translate_match_round  # noqa: F401
+from scripts.i18n_es import (
+    MATCH_ROUNDS_ES,  # noqa: F401
+    translate_match_round,
+    translate_nationality_es,
+    translate_passport_tier_es,
+)
 from scripts.build_geo_surfaces import (
     accent_hue_from_hex,
     format_lives_label,
@@ -1588,24 +1593,6 @@ LEAGUE_CONFIGS = [
     },
 ]
 
-NATION_NAMES_ES = {
-    "Brazil": "Brasil",
-    "France": "Francia",
-    "England": "Inglaterra",
-    "Germany": "Alemania",
-    "Argentina": "Argentina",
-    "Uruguay": "Uruguay",
-    "Spain": "España",
-    "Italy": "Italia",
-}
-
-PASSPORT_DIFFICULTY_ES = {
-    "Easy": "Fácil",
-    "Medium": "Medio",
-    "Hard": "Difícil",
-    "The Unicorn": "El Unicornio",
-}
-
 GUIDE_ROUTES = {
     "guides_index": {
         "en_path": "/guides/",
@@ -1929,7 +1916,7 @@ def compute_league_records(
                 if info["difficulties"].get(d, 0) > 0
             )
             tiers_es = ", ".join(
-                f"{PASSPORT_DIFFICULTY_ES.get(d, d)} ({info['difficulties'][d]})"
+                f"{translate_passport_tier_es(d)} ({info['difficulties'][d]})"
                 for d in diff_order
                 if info["difficulties"].get(d, 0) > 0
             )
@@ -2563,7 +2550,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         "top_transfer_club": records["top_transfer"]["to_club"],
         "top_transfer_year": records["top_transfer"]["year"],
         "top_transfer_nation": top_transfer_nation,
-        "top_transfer_nation_es": NATION_NAMES_ES.get(top_transfer_nation, top_transfer_nation),
+        "top_transfer_nation_es": translate_nationality_es(top_transfer_nation),
         "linem_count": records["linem_count"],
         "sample_match": records["sample_match"],
         "nationality_transfer_rows_count": f"{records.get('nationality_transfer_rows_count', 0):,}",
@@ -2651,7 +2638,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     if is_intl:
         champ_rows_html = []
         for tr in records["champion_transfer_rows"]:
-            nation_lbl = NATION_NAMES_ES.get(tr["nation"], tr["nation"]) if is_es else tr["nation"]
+            nation_lbl = translate_nationality_es(tr["nation"]) if is_es else tr["nation"]
             champ_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-medium text-on-background">{esc(nation_lbl)}</td>
                             <td class="py-3 px-4 text-on-background">{esc(tr["player_name"])}</td>
@@ -2662,7 +2649,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
 
         passport_rows_html = []
         for pr in records["passport_nation_rows"]:
-            nation_lbl = NATION_NAMES_ES.get(pr["nation"], pr["nation"]) if is_es else pr["nation"]
+            nation_lbl = translate_nationality_es(pr["nation"]) if is_es else pr["nation"]
             tiers_str = pr["tiers_es"] if is_es else pr["tiers_en"]
             passport_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-medium text-on-background">{esc(nation_lbl)}</td>
@@ -5152,6 +5139,7 @@ def render_guides_index(games, lang, date_modified=None):
     resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
     mode_count = len(games)
+    pnp_count = sum(1 for g in games if g.get("supportsPassAndPlay"))
     asset_prefix = "../../" if is_es else "../"
     en_path = GUIDE_ROUTES["guides_index"]["en_path"]
     es_path = GUIDE_ROUTES["guides_index"]["es_path"]
@@ -5471,11 +5459,12 @@ def render_guides_index(games, lang, date_modified=None):
             {
                 "href": two_player_path,
                 "url": f"{SITE_URL}{two_player_path}",
-                "badge": "MULTIJUGADOR · 6 MODOS 2P",
+                "badge": f"MULTIJUGADOR · {pnp_count} MODOS 2P",
                 "title": "Trivia de Fútbol para 2 Jugadores",
                 "desc": (
-                    "Reglas y estrategia para Pasar y Jugar en un mismo dispositivo (6 modos), "
-                    "Desafío Abierto en vivo (hasta 200 entradas), recordatorios .ics y tarjetas PNG."
+                    f"Reglas y estrategia para Pasar y Jugar en un mismo dispositivo ({pnp_count} modos), "
+                    "reloj de turno opcional, serie acumulada, Desafío Abierto en vivo (hasta 200 entradas), "
+                    "recordatorios .ics y tarjetas PNG."
                 ),
                 "cta": "Leer Guía 2P",
                 "accent": "#b76dff",
@@ -5712,11 +5701,12 @@ def render_guides_index(games, lang, date_modified=None):
             {
                 "href": two_player_path,
                 "url": f"{SITE_URL}{two_player_path}",
-                "badge": "MULTIPLAYER · 6 2P MODES",
+                "badge": f"MULTIPLAYER · {pnp_count} 2P MODES",
                 "title": "2-Player Football Trivia Guide",
                 "desc": (
-                    "Rules and strategy for local 2-Player Pass & Play on one device (6 modes), "
-                    "Open Challenge live leaderboards (up to 200 entries), .ics reminders, and PNG scorecards."
+                    f"Rules and strategy for local 2-Player Pass & Play on one device ({pnp_count} modes), "
+                    "optional shot clock, series counter, Open Challenge live leaderboards (up to 200 entries), "
+                    ".ics reminders, and PNG scorecards."
                 ),
                 "cta": "Read 2P Guide",
                 "accent": "#b76dff",
