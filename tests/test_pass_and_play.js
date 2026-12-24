@@ -115,6 +115,9 @@ function createTestEnv(opts = {}) {
   if (opts.assetPrefix) {
     body.setAttribute('data-asset-prefix', opts.assetPrefix);
   }
+  if (opts.leagueSlug) {
+    body.setAttribute('data-league-slug', opts.leagueSlug);
+  }
   const main = createFakeElement('main');
   const guessPanel = createFakeElement('section');
   guessPanel.id = 'fa-guess-panel';
@@ -255,9 +258,10 @@ function createTestEnv(opts = {}) {
   const windowObj = {
     document,
     location: {
+      hostname: opts.hostname || 'playmaker.best',
       pathname: opts.pathname || '/games/this_and_that.html',
-      search: '',
-      href: `https://playmaker.best${opts.pathname || '/games/this_and_that.html'}`,
+      search: opts.search || '',
+      href: `https://playmaker.best${opts.pathname || '/games/this_and_that.html'}${opts.search || ''}`,
       assignedUrl: '',
       assign(u) {
         this.assignedUrl = String(u);
@@ -297,6 +301,8 @@ function createTestEnv(opts = {}) {
     FootyUI: windowObj.FootyUI,
     FootyI18n: windowObj.FootyI18n,
     FootyLeagueMode: windowObj.FootyLeagueMode,
+    URL,
+    URLSearchParams,
     console,
     setTimeout,
     clearTimeout,
@@ -2857,6 +2863,668 @@ async function runTests() {
       'renderResultModal must forward triggerEl to FootyDialog.open()'
     );
     pnp.exitToSolo();
+  }
+
+  // 16. Player Chain _pools hydration, payload cloning, cache eviction, Step 1 validation & promoted share URLs
+  {
+    const toPlain = (v) => JSON.parse(JSON.stringify(v));
+
+    function attachSetupFormElements(doc, packSlugValue) {
+      const modalEls = Object.create(null);
+      const origGetById = doc.getElementById;
+      doc.getElementById = (id) => {
+        const existing = origGetById(id);
+        if (existing) return existing;
+        if (
+          [
+            'fa-pnp-p1-input',
+            'fa-pnp-p2-input',
+            'fa-pnp-pack-select',
+            'fa-pnp-start-btn',
+            'fa-pnp-cancel-btn',
+            'fa-pnp-lives-group',
+            'fa-pnp-timer-group',
+            'fa-pnp-setup-form',
+          ].includes(id)
+        ) {
+          if (!modalEls[id]) {
+            const el = createFakeElement(
+              id.includes('input') ? 'input' : id.includes('select') ? 'select' : 'button'
+            );
+            el.id = id;
+            if (id === 'fa-pnp-p1-input') el.value = 'Alex';
+            if (id === 'fa-pnp-p2-input') el.value = 'Sam';
+            if (id === 'fa-pnp-pack-select') el.value = packSlugValue;
+            modalEls[id] = el;
+          }
+          return modalEls[id];
+        }
+        return null;
+      };
+      return {
+        modalEls,
+        restore() {
+          doc.getElementById = origGetById;
+        },
+      };
+    }
+
+    async function submitSetupForm(doc, pnp, adapter, packSlugValue) {
+      const { modalEls, restore } = attachSetupFormElements(doc, packSlugValue);
+      try {
+        pnp.openSetup(adapter);
+        const form = modalEls['fa-pnp-setup-form'];
+        assert.ok(form && form.listeners.submit && form.listeners.submit.length > 0);
+        await Promise.all(form.listeners.submit.map((fn) => fn({ preventDefault() {} })));
+      } finally {
+        restore();
+      }
+    }
+
+    // 16a. Compact _pools parallel prefetch, full compact field hydration, valid_players_pool deletion, poolCache reuse & immutability
+    {
+      let releaseChunk;
+      const chunkGate = new Promise((resolve) => {
+        releaseChunk = resolve;
+      });
+      let poolStartedBeforeChunkResolved = false;
+      let chunkResolved = false;
+      let poolFetchCount = 0;
+
+      const compactPool = {
+        valid_id_deltas: [3140, 100],
+        valid_custom_ids: ['custom:player:fernando-hierro-spain-defender'],
+        valid_names_no_id: ['Legacy Star'],
+        valid_players_count: 4,
+        valid_names_pool: { id: 'pc_names_shared', v: 'names_v1' },
+        rarity_weights: 'AAAA',
+        rarity_benchmarks: { legend: 5, rare: 20 },
+      };
+
+      const rawChunkPayload = {
+        puzzles: [
+          {
+            id: 'pc-cl-1',
+            puzzle_num: 1,
+            data: {
+              target_player: 'Ronaldo',
+              total_steps: 2,
+              steps: [
+                {
+                  step_number: 1,
+                  club: 'Real Madrid',
+                  valid_players_pool: { id: 'pc_shared', v: 'h_shared' },
+                },
+                {
+                  step_number: 2,
+                  club: 'Inter',
+                  valid_players: ['Ronaldo'],
+                  valid_player_ids: [3140],
+                },
+              ],
+            },
+          },
+          {
+            id: 'pc-cl-2',
+            puzzle_num: 2,
+            data: {
+              target_player: 'Xabi Alonso',
+              total_steps: 2,
+              steps: [
+                {
+                  step_number: 1,
+                  club: 'Real Madrid',
+                  valid_players_pool: { id: 'pc_shared', v: 'h_shared' },
+                },
+                {
+                  step_number: 2,
+                  club: 'Liverpool',
+                  valid_players: ['Xabi Alonso'],
+                  valid_player_ids: [7476],
+                },
+              ],
+            },
+          },
+        ],
+      };
+
+      const env = createTestEnv({
+        pathname: '/games/player_chain.html',
+        fetch: async (url) => {
+          if (url === '../games/league-packs/champions-league/player_chain/index.json') {
+            return {
+              ok: true,
+              json: async () => ({
+                count: 2,
+                chunk_size: 10,
+                chunks: ['ch0'],
+                pools: { pc_shared: 'h_shared' },
+                puzzle_pools: ['pc_shared', 'pc_shared'],
+              }),
+            };
+          }
+          if (url === '../games/league-packs/champions-league/player_chain/c0.json?v=ch0') {
+            await chunkGate;
+            chunkResolved = true;
+            return { ok: true, json: async () => rawChunkPayload };
+          }
+          if (url === '../games/league-packs/_pools/pc_shared.json?v=h_shared') {
+            poolFetchCount++;
+            if (!chunkResolved) poolStartedBeforeChunkResolved = true;
+            releaseChunk();
+            return { ok: true, json: async () => compactPool };
+          }
+          return { ok: false, status: 404 };
+        },
+      });
+
+      let lastData = null;
+      const adapter = {
+        gameId: 'player_chain',
+        initialLives: 5,
+        getPuzzleNum: () => 1,
+        resetBoardForMatch(newData) {
+          lastData = newData;
+        },
+        exitToSolo() {},
+      };
+
+      await submitSetupForm(env.document, env.pnp, adapter, 'champions-league');
+
+      assert.strictEqual(
+        poolStartedBeforeChunkResolved,
+        true,
+        '_pools file must be prefetched in parallel with c0.json when manifest.puzzle_pools/pools are present'
+      );
+      assert.strictEqual(poolFetchCount, 1, '_pools file should be fetched once for puzzle 1');
+      assert.ok(lastData && Array.isArray(lastData.steps), 'Hydrated puzzle data must be passed');
+      const s0 = lastData.steps[0];
+      assert.strictEqual(
+        s0.valid_players_pool,
+        undefined,
+        'steps[0].valid_players_pool must be deleted after compact hydration'
+      );
+      assert.deepStrictEqual(toPlain(s0.valid_id_deltas), [3140, 100]);
+      assert.deepStrictEqual(toPlain(s0.valid_custom_ids), [
+        'custom:player:fernando-hierro-spain-defender',
+      ]);
+      assert.deepStrictEqual(toPlain(s0.valid_names_no_id), ['Legacy Star']);
+      assert.strictEqual(s0.valid_players_count, 4);
+      assert.deepStrictEqual(toPlain(s0.valid_names_pool), {
+        id: 'pc_names_shared',
+        v: 'names_v1',
+      });
+      assert.strictEqual(s0.rarity_weights, 'AAAA');
+      assert.deepStrictEqual(toPlain(s0.rarity_benchmarks), { legend: 5, rare: 20 });
+
+      // Simulate in-place VAR override mutation on returned puzzleData.steps[0]
+      s0.club = 'MUTATED_CLUB';
+      s0.valid_custom_ids.push('custom:var-override');
+      s0.valid_id_deltas.push(999999);
+      s0.valid_names_no_id.push('VAR Override Name');
+
+      // Raw cached chunk in packCache must remain unmutated
+      assert.strictEqual(rawChunkPayload.puzzles[0].data.steps[0].club, 'Real Madrid');
+      assert.ok(
+        rawChunkPayload.puzzles[0].data.steps[0].valid_players_pool,
+        'Cached chunk entry must retain its original valid_players_pool reference'
+      );
+
+      // Rematch to puzzle #2 sharing the same pool ID -> must reuse poolCache (no second pool fetch)
+      await env.pnp.rematch();
+      assert.strictEqual(
+        poolFetchCount,
+        1,
+        'Shared pool ID across puzzles must be served from poolCache without re-fetching'
+      );
+      assert.strictEqual(lastData.target_player, 'Xabi Alonso');
+      assert.strictEqual(lastData.steps[0].valid_players_pool, undefined);
+      assert.deepStrictEqual(
+        toPlain(lastData.steps[0].valid_custom_ids),
+        ['custom:player:fernando-hierro-spain-defender'],
+        'Mutating puzzle 1 step0 must not leak into poolCache for puzzle 2'
+      );
+
+      // Wrap-around rematch back to puzzle #1 -> served from packCache + poolCache as clean clone
+      await env.pnp.rematch();
+      assert.strictEqual(poolFetchCount, 1);
+      assert.strictEqual(lastData.target_player, 'Ronaldo');
+      assert.strictEqual(
+        lastData.steps[0].club,
+        'Real Madrid',
+        'Replayed cached puzzle must not reflect prior mutations'
+      );
+      assert.deepStrictEqual(toPlain(lastData.steps[0].valid_custom_ids), [
+        'custom:player:fernando-hierro-spain-defender',
+      ]);
+      assert.deepStrictEqual(toPlain(lastData.steps[0].valid_id_deltas), [3140, 100]);
+      assert.deepStrictEqual(toPlain(lastData.steps[0].valid_names_no_id), ['Legacy Star']);
+      env.pnp.exitToSolo();
+    }
+
+    // 16b. Legacy _pools schema hydration (object with valid_players/valid_player_ids and bare array) via fallback
+    {
+      const env = createTestEnv({
+        pathname: '/games/player_chain.html',
+        fetch: async (url) => {
+          if (url === '../games/league-packs/premier-league/player_chain/index.json') {
+            return {
+              ok: true,
+              json: async () => ({ count: 2, chunk_size: 10, version: 'v1' }),
+            };
+          }
+          if (url === '../games/league-packs/premier-league/player_chain/c0.json?v=v1') {
+            return {
+              ok: true,
+              json: async () => ({
+                puzzles: [
+                  {
+                    id: 'pl-legacy-1',
+                    puzzle_num: 1,
+                    data: {
+                      target_player: 'Thierry Henry',
+                      steps: [
+                        {
+                          step_number: 1,
+                          valid_players_pool: { id: 'pc_leg_obj', hash: 'lh1' },
+                        },
+                      ],
+                    },
+                  },
+                  {
+                    id: 'pl-legacy-2',
+                    puzzle_num: 2,
+                    data: {
+                      target_player: 'Alan Shearer',
+                      steps: [
+                        {
+                          step_number: 1,
+                          valid_players_pool: 'pc_leg_arr',
+                        },
+                      ],
+                    },
+                  },
+                ],
+              }),
+            };
+          }
+          if (url === '../games/league-packs/_pools/pc_leg_obj.json?v=lh1') {
+            return {
+              ok: true,
+              json: async () => ({
+                valid_players: ['Thierry Henry', 'Dennis Bergkamp'],
+                valid_player_ids: [3171, 3172],
+              }),
+            };
+          }
+          if (url === '../games/league-packs/_pools/pc_leg_arr.json') {
+            return {
+              ok: true,
+              json: async () => ['Alan Shearer', 'Les Ferdinand'],
+            };
+          }
+          return { ok: false, status: 404 };
+        },
+      });
+
+      let lastData = null;
+      const adapter = {
+        gameId: 'player_chain',
+        initialLives: 5,
+        getPuzzleNum: () => 1,
+        resetBoardForMatch(newData) {
+          lastData = newData;
+        },
+        exitToSolo() {},
+      };
+
+      await submitSetupForm(env.document, env.pnp, adapter, 'premier-league');
+      assert.strictEqual(lastData.steps[0].valid_players_pool, undefined);
+      assert.deepStrictEqual(toPlain(lastData.steps[0].valid_players), [
+        'Thierry Henry',
+        'Dennis Bergkamp',
+      ]);
+      assert.deepStrictEqual(toPlain(lastData.steps[0].valid_player_ids), [3171, 3172]);
+
+      await env.pnp.rematch();
+      assert.strictEqual(lastData.steps[0].valid_players_pool, undefined);
+      assert.deepStrictEqual(toPlain(lastData.steps[0].valid_players), [
+        'Alan Shearer',
+        'Les Ferdinand',
+      ]);
+      env.pnp.exitToSolo();
+    }
+
+    // 16c. Real Player Chain Step 1 validation in League Pack setup and Daily -> Champions League rematch
+    {
+      const uiCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+      const pcCode = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'player_chain.js'), 'utf8');
+      const uiSb = {
+        window: {},
+        document: {
+          readyState: 'loading',
+          addEventListener() {},
+          documentElement: { lang: 'en', style: { setProperty() {} } },
+          head: { appendChild() {} },
+          body: {},
+          scripts: [],
+          getElementById: () => null,
+          querySelector: () => null,
+          querySelectorAll: () => [],
+        },
+        location: {
+          hostname: 'playmaker.best',
+          pathname: '/games/player_chain.html',
+          search: '',
+          href: 'https://playmaker.best/games/player_chain.html',
+        },
+        localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+        sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+        navigator: { userAgent: 'node' },
+        URLSearchParams,
+        console,
+        setTimeout,
+        clearTimeout,
+      };
+      uiSb.window = uiSb;
+      vm.runInNewContext(uiCode, uiSb);
+
+      const startIdx = pcCode.indexOf('const stepValidIndexCache = new WeakMap();');
+      const endIdx = pcCode.indexOf('const puzzleId =', startIdx);
+      assert.ok(startIdx !== -1 && endIdx > startIdx, 'Could not locate Player Chain step helpers');
+      const { isPlayerInStep } = vm.runInNewContext(
+        `${pcCode.slice(startIdx, endIdx)}\n({ isPlayerInStep });`,
+        {
+          FootyUI: uiSb.FootyUI,
+          WeakMap,
+          Map,
+          Set,
+          Array,
+          String,
+          Number,
+        }
+      );
+
+      const realManifest = JSON.parse(
+        fs.readFileSync(
+          path.join(
+            ROOT,
+            'games',
+            'league-packs',
+            'champions-league',
+            'player_chain',
+            'index.json'
+          ),
+          'utf8'
+        )
+      );
+      const realChunk0 = JSON.parse(
+        fs.readFileSync(
+          path.join(ROOT, 'games', 'league-packs', 'champions-league', 'player_chain', 'c0.json'),
+          'utf8'
+        )
+      );
+      const firstPoolId = realManifest.puzzle_pools[0];
+      const realPool0 = JSON.parse(
+        fs.readFileSync(
+          path.join(ROOT, 'games', 'league-packs', '_pools', `${firstPoolId}.json`),
+          'utf8'
+        )
+      );
+
+      const makeRealFetch = () => async (url) => {
+        if (url.includes('league-packs/champions-league/player_chain/index.json')) {
+          return { ok: true, json: async () => realManifest };
+        }
+        if (url.includes('league-packs/champions-league/player_chain/c0.json')) {
+          return { ok: true, json: async () => realChunk0 };
+        }
+        if (url.includes(`league-packs/_pools/${firstPoolId}.json`)) {
+          return { ok: true, json: async () => realPool0 };
+        }
+        return { ok: false, status: 404 };
+      };
+
+      // Flow 1: League Pack setup
+      {
+        const env = createTestEnv({
+          pathname: '/games/player_chain.html',
+          fetch: makeRealFetch(),
+        });
+        let setupData = null;
+        const adapter = {
+          gameId: 'player_chain',
+          initialLives: 5,
+          getPuzzleNum: () => 1,
+          resetBoardForMatch(newData) {
+            setupData = newData;
+          },
+          exitToSolo() {},
+        };
+
+        await submitSetupForm(env.document, env.pnp, adapter, 'champions-league');
+        assert.ok(setupData && setupData.steps && setupData.steps[0]);
+        assert.strictEqual(setupData.steps[0].valid_players_pool, undefined);
+        assert.strictEqual(
+          isPlayerInStep({ Name: 'Ronaldo', player_id: 3140 }, setupData.steps[0]),
+          true,
+          'Hydrated Step 1 must accept valid numeric-ID footballer in League Pack setup'
+        );
+        assert.strictEqual(
+          isPlayerInStep(
+            {
+              Name: 'Fernando Hierro',
+              player_id: 'custom:player:fernando-hierro-spain-defender',
+            },
+            setupData.steps[0]
+          ),
+          true,
+          'Hydrated Step 1 must accept valid custom-ID footballer in League Pack setup'
+        );
+        assert.strictEqual(
+          isPlayerInStep(
+            { Name: 'Not A Real Madrid Player', player_id: 999999999 },
+            setupData.steps[0]
+          ),
+          false,
+          'Hydrated Step 1 must reject invalid footballer in League Pack setup'
+        );
+        env.pnp.exitToSolo();
+      }
+
+      // Flow 2: Daily -> Champions League rematch
+      {
+        const env = createTestEnv({
+          pathname: '/games/player_chain.html',
+          fetch: makeRealFetch(),
+        });
+        let rematchData = null;
+        const adapter = {
+          gameId: 'player_chain',
+          initialLives: 5,
+          getPuzzleNum: () => 50,
+          resetBoardForMatch(newData) {
+            rematchData = newData;
+          },
+          exitToSolo() {},
+        };
+
+        env.pnp.startMatch(adapter, { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 });
+        await env.pnp.rematch();
+        assert.ok(rematchData && rematchData.steps && rematchData.steps[0]);
+        assert.strictEqual(rematchData.steps[0].valid_players_pool, undefined);
+        assert.strictEqual(
+          isPlayerInStep({ Name: 'Ronaldo', player_id: 3140 }, rematchData.steps[0]),
+          true,
+          'Hydrated Step 1 must accept valid footballer after Daily -> Champions League rematch'
+        );
+        assert.strictEqual(
+          isPlayerInStep(
+            { Name: 'Not A Real Madrid Player', player_id: 999999999 },
+            rematchData.steps[0]
+          ),
+          false,
+          'Hydrated Step 1 must reject invalid footballer after Daily -> Champions League rematch'
+        );
+        env.pnp.exitToSolo();
+      }
+    }
+
+    // 16d. Failed _pools fetch (HTTP error & invalid payload) rejects cleanly, evicts from poolCache, and succeeds on retry
+    {
+      for (const failMode of ['http_500', 'invalid_payload']) {
+        let poolAttempt = 0;
+        const env = createTestEnv({
+          pathname: '/games/player_chain.html',
+          fetch: async (url) => {
+            if (url === '../games/league-packs/champions-league/player_chain/index.json') {
+              return {
+                ok: true,
+                json: async () => ({
+                  count: 1,
+                  chunk_size: 10,
+                  chunks: ['c0h'],
+                  pools: { pc_retry: 'r1' },
+                  puzzle_pools: ['pc_retry'],
+                }),
+              };
+            }
+            if (url === '../games/league-packs/champions-league/player_chain/c0.json?v=c0h') {
+              return {
+                ok: true,
+                json: async () => ({
+                  puzzles: [
+                    {
+                      id: 'pc-retry-1',
+                      puzzle_num: 1,
+                      data: {
+                        target_player: 'Ronaldo',
+                        steps: [
+                          { step_number: 1, valid_players_pool: { id: 'pc_retry', v: 'r1' } },
+                        ],
+                      },
+                    },
+                  ],
+                }),
+              };
+            }
+            if (url === '../games/league-packs/_pools/pc_retry.json?v=r1') {
+              poolAttempt++;
+              if (poolAttempt === 1) {
+                if (failMode === 'http_500') return { ok: false, status: 500 };
+                return { ok: true, json: async () => ({ unexpected: true }) };
+              }
+              return {
+                ok: true,
+                json: async () => ({ valid_id_deltas: [3140], valid_players_count: 1 }),
+              };
+            }
+            return { ok: false, status: 404 };
+          },
+        });
+
+        let lastData = null;
+        const adapter = {
+          gameId: 'player_chain',
+          initialLives: 5,
+          getPuzzleNum: () => 1,
+          resetBoardForMatch(newData) {
+            lastData = newData;
+          },
+          exitToSolo() {},
+        };
+
+        // First attempt fails -> shows packLoadErr toast and falls back cleanly to current puzzle (null)
+        await submitSetupForm(env.document, env.pnp, adapter, 'champions-league');
+        assert.strictEqual(poolAttempt, 1);
+        assert.strictEqual(lastData, null, `Failed pool (${failMode}) must fall back cleanly`);
+        assert.ok(
+          env.toasts.some((item) => item.msg.includes('Could not load League Pack')),
+          `Failed pool (${failMode}) must surface packLoadErr toast`
+        );
+        env.pnp.exitToSolo();
+
+        // Second attempt retries _pools fetch (failed promise was evicted from poolCache) and succeeds
+        env.toasts.length = 0;
+        await submitSetupForm(env.document, env.pnp, adapter, 'champions-league');
+        assert.strictEqual(
+          poolAttempt,
+          2,
+          `Failed pool (${failMode}) must be evicted from poolCache so retry re-fetches`
+        );
+        assert.ok(lastData && lastData.steps && lastData.steps[0]);
+        assert.deepStrictEqual(toPlain(lastData.steps[0].valid_id_deltas), [3140]);
+        assert.strictEqual(lastData.steps[0].valid_players_pool, undefined);
+        env.pnp.exitToSolo();
+      }
+    }
+
+    // 16e. buildShareOptions omits redundant league=<slug> on promoted league pages matching data-league-slug
+    {
+      const promotedEnv = createTestEnv({
+        pathname: '/leagues/champions-league/player-chain/',
+        search: '?mode=pass-and-play&league=champions-league',
+        leagueSlug: 'champions-league',
+        leagueModeActive: {
+          slug: 'champions-league',
+          gameId: 'player_chain',
+          leagueName: 'Champions League',
+          index: 0,
+          total: 45,
+          puzzleNum: 1,
+          puzzleId: 'ronaldo-1',
+        },
+      });
+      const adapter = {
+        gameId: 'player_chain',
+        initialLives: 5,
+        getPuzzleNum: () => 1,
+        resetBoardForMatch() {},
+        exitToSolo() {},
+      };
+
+      promotedEnv.pnp.startMatch(adapter, { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 });
+      const samePackShare = promotedEnv.pnp.buildShareOptions();
+      assert.strictEqual(
+        samePackShare.url,
+        'https://playmaker.best/leagues/champions-league/player-chain/?mode=pass-and-play',
+        'Promoted league page must omit redundant league query param matching data-league-slug'
+      );
+      promotedEnv.pnp.exitToSolo();
+
+      // Switching to a different pack on the promoted league page MUST still include league=<other>
+      promotedEnv.pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        livesPerPlayer: 5,
+        packSlug: 'premier-league',
+      });
+      const differentPackShare = promotedEnv.pnp.buildShareOptions();
+      assert.strictEqual(
+        differentPackShare.url,
+        'https://playmaker.best/leagues/champions-league/player-chain/?mode=pass-and-play&league=premier-league',
+        'Promoted league page must keep league query param when playing a different pack'
+      );
+      promotedEnv.pnp.exitToSolo();
+
+      // Generic game page (no data-league-slug) MUST include league=<slug>
+      const genericEnv = createTestEnv({
+        pathname: '/games/player_chain.html',
+      });
+      genericEnv.pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        livesPerPlayer: 5,
+        packSlug: 'champions-league',
+      });
+      const genericShare = genericEnv.pnp.buildShareOptions();
+      assert.strictEqual(
+        genericShare.url,
+        'https://playmaker.best/games/player_chain.html?mode=pass-and-play&league=champions-league',
+        'Generic game page must keep league query param in shared URL'
+      );
+      genericEnv.pnp.exitToSolo();
+    }
   }
 
   console.log('test_pass_and_play.js: all checks passed');

@@ -1486,6 +1486,7 @@
   let activeAdapter = null;
   let matchState = null;
   let packCache = Object.create(null); // slug:gameId -> { manifest, chunks: {} }
+  let poolCache = Object.create(null); // poolUrl -> Promise<poolData>
   let originalPromptText = null;
   let hiddenSoloNodes = [];
   let shotClockInterval = null;
@@ -2018,6 +2019,117 @@
     return res.json();
   }
 
+  function clonePuzzlePayload(payload) {
+    if (typeof structuredClone === 'function') {
+      return structuredClone(payload);
+    }
+    return JSON.parse(JSON.stringify(payload));
+  }
+
+  function resolveLeaguePoolUrl(poolId, poolHash) {
+    const q = poolHash ? `?v=${encodeURIComponent(poolHash)}` : '';
+    return `${resolveGamesBase()}league-packs/_pools/${encodeURIComponent(poolId)}.json${q}`;
+  }
+
+  function isCompactPoolPayload(poolData) {
+    return Boolean(
+      poolData &&
+      typeof poolData === 'object' &&
+      !Array.isArray(poolData) &&
+      (Array.isArray(poolData.valid_id_deltas) ||
+        Array.isArray(poolData.valid_custom_ids) ||
+        Array.isArray(poolData.valid_names_no_id))
+    );
+  }
+
+  function isValidPoolPayload(poolData) {
+    if (isCompactPoolPayload(poolData)) return true;
+    return Boolean(
+      Array.isArray(poolData) ||
+      (poolData && typeof poolData === 'object' && Array.isArray(poolData.valid_players))
+    );
+  }
+
+  function fetchLeaguePool(poolId, poolHash) {
+    const url = resolveLeaguePoolUrl(poolId, poolHash);
+    if (!poolCache[url]) {
+      poolCache[url] = fetchJson(url)
+        .then((poolData) => {
+          if (!isValidPoolPayload(poolData)) {
+            throw new Error('Invalid player_chain pool payload');
+          }
+          return poolData;
+        })
+        .catch((err) => {
+          delete poolCache[url];
+          throw err;
+        });
+    }
+    return poolCache[url];
+  }
+
+  async function hydratePuzzlePool(puzzleData, prefetchedPoolId, prefetchedPool) {
+    const step0 = puzzleData && Array.isArray(puzzleData.steps) ? puzzleData.steps[0] : null;
+    const poolRef = step0 && step0.valid_players_pool ? step0.valid_players_pool : null;
+    if (!poolRef) return puzzleData;
+
+    const poolId = typeof poolRef === 'string' ? poolRef : poolRef.id;
+    const poolHash = typeof poolRef === 'object' && poolRef ? poolRef.v || poolRef.hash || '' : '';
+    if (!poolId) {
+      throw new Error('Invalid valid_players_pool reference');
+    }
+
+    const rawPoolData =
+      prefetchedPool !== null && prefetchedPoolId === String(poolId)
+        ? prefetchedPool
+        : await fetchLeaguePool(poolId, poolHash);
+    if (!isValidPoolPayload(rawPoolData)) {
+      throw new Error('Invalid player_chain pool payload');
+    }
+    const poolData = clonePuzzlePayload(rawPoolData);
+
+    if (isCompactPoolPayload(poolData)) {
+      if (Array.isArray(poolData.valid_id_deltas)) {
+        step0.valid_id_deltas = poolData.valid_id_deltas;
+      }
+      if (Array.isArray(poolData.valid_custom_ids)) {
+        step0.valid_custom_ids = poolData.valid_custom_ids;
+      }
+      if (Array.isArray(poolData.valid_names_no_id)) {
+        step0.valid_names_no_id = poolData.valid_names_no_id;
+      }
+      if (typeof poolData.valid_players_count === 'number') {
+        step0.valid_players_count = poolData.valid_players_count;
+      }
+      if (poolData.valid_names_pool) {
+        step0.valid_names_pool = poolData.valid_names_pool;
+      }
+      if (typeof poolData.rarity_weights === 'string') {
+        step0.rarity_weights = poolData.rarity_weights;
+      }
+      if (poolData.rarity_benchmarks && typeof poolData.rarity_benchmarks === 'object') {
+        step0.rarity_benchmarks = poolData.rarity_benchmarks;
+      }
+      delete step0.valid_players_pool;
+      return puzzleData;
+    }
+
+    const validPlayers = Array.isArray(poolData)
+      ? poolData
+      : poolData && Array.isArray(poolData.valid_players)
+        ? poolData.valid_players
+        : null;
+    if (!Array.isArray(validPlayers)) {
+      throw new Error('Invalid player_chain pool payload');
+    }
+    step0.valid_players = validPlayers;
+    if (!Array.isArray(poolData) && Array.isArray(poolData.valid_player_ids)) {
+      step0.valid_player_ids = poolData.valid_player_ids;
+    }
+    delete step0.valid_players_pool;
+    return puzzleData;
+  }
+
   async function loadLeaguePackPuzzle(slug, gameId, puzzleIndex) {
     const cacheKey = `${slug}:${gameId}`;
     const base = `${resolveGamesBase()}league-packs/${encodeURIComponent(slug)}/${encodeURIComponent(gameId)}`;
@@ -2033,22 +2145,44 @@
     const chunkSize =
       Number(entry.manifest?.chunk_size) > 0 ? Number(entry.manifest.chunk_size) : 10;
     const chunkIdx = Math.floor(idx / chunkSize);
-    if (!entry.chunks[chunkIdx]) {
-      const ver = entry.manifest?.chunks?.[chunkIdx] || entry.manifest?.version || '';
-      const q = ver ? `?v=${encodeURIComponent(ver)}` : '';
-      entry.chunks[chunkIdx] = await fetchJson(`${base}/c${chunkIdx}.json${q}`);
-    }
-    const chunk = entry.chunks[chunkIdx];
+
+    const prefetchedPoolId =
+      Array.isArray(entry.manifest?.puzzle_pools) && entry.manifest.puzzle_pools[idx]
+        ? String(entry.manifest.puzzle_pools[idx])
+        : '';
+    const prefetchedPoolHash =
+      prefetchedPoolId && entry.manifest?.pools && entry.manifest.pools[prefetchedPoolId]
+        ? String(entry.manifest.pools[prefetchedPoolId])
+        : '';
+
+    const chunkPromise = entry.chunks[chunkIdx]
+      ? Promise.resolve(entry.chunks[chunkIdx])
+      : (() => {
+          const ver = entry.manifest?.chunks?.[chunkIdx] || entry.manifest?.version || '';
+          const q = ver ? `?v=${encodeURIComponent(ver)}` : '';
+          return fetchJson(`${base}/c${chunkIdx}.json${q}`).then((loadedChunk) => {
+            entry.chunks[chunkIdx] = loadedChunk;
+            return loadedChunk;
+          });
+        })();
+    const poolPromise =
+      prefetchedPoolId && prefetchedPoolHash
+        ? fetchLeaguePool(prefetchedPoolId, prefetchedPoolHash)
+        : Promise.resolve(null);
+
+    const [chunk, prefetchedPool] = await Promise.all([chunkPromise, poolPromise]);
     const items = Array.isArray(chunk) ? chunk : Array.isArray(chunk?.puzzles) ? chunk.puzzles : [];
     const puzzle = items[idx % chunkSize];
     if (!puzzle) throw new Error('Puzzle missing in chunk');
     const unwrapped = unwrapPuzzlePayload(puzzle);
     if (!unwrapped || typeof unwrapped !== 'object') throw new Error('Invalid puzzle payload');
+    const cloned = clonePuzzlePayload(unwrapped);
+    await hydratePuzzlePool(cloned, prefetchedPoolId, prefetchedPool);
     const packName = formatPackName(slug, slug);
     const pNum = Number(puzzle.puzzle_num ?? puzzle.puzzleNum) || idx + 1;
     const pId = resolvePuzzleId(puzzle, pNum);
     return {
-      puzzleData: unwrapped,
+      puzzleData: cloned,
       meta: {
         puzzleNum: pNum,
         puzzleId: pId,
@@ -2595,6 +2729,19 @@
     return winnerInfo;
   }
 
+  function getPageLeagueSlug() {
+    if (typeof document === 'undefined') return '';
+    try {
+      const raw =
+        document.body && typeof document.body.getAttribute === 'function'
+          ? document.body.getAttribute('data-league-slug') || ''
+          : '';
+      return String(raw).trim().toLowerCase();
+    } catch (_) {
+      return '';
+    }
+  }
+
   function buildShareOptions(winnerInfo) {
     if (!matchState) return null;
     const resolvedWinner = winnerInfo || getWinnerInfo();
@@ -2615,7 +2762,15 @@
       try {
         const parsed = new URL(base, 'https://playmaker.best');
         parsed.searchParams.set('mode', 'pass-and-play');
-        if (matchState.packSlug) parsed.searchParams.set('league', matchState.packSlug);
+        const pageLeagueSlug = getPageLeagueSlug();
+        const activePackSlug = String(matchState.packSlug || '')
+          .trim()
+          .toLowerCase();
+        if (activePackSlug && activePackSlug !== pageLeagueSlug) {
+          parsed.searchParams.set('league', matchState.packSlug);
+        } else if (pageLeagueSlug && activePackSlug === pageLeagueSlug) {
+          parsed.searchParams.delete('league');
+        }
         rawUrl = parsed.toString();
       } catch (_) {
         rawUrl = base.includes('mode=pass-and-play')
