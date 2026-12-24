@@ -3144,219 +3144,588 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
         es_steps_by_mode = {
             "top_transfers": {
                 "premier-league": [
-                    ("Identifica el club inglés del tablero", f"Consulta cuál de los {pack_total} clubes de la Premier League lidera hoy la lista de sus 10 compras récord en euros."),
-                    ("Nombra fichajes récord de Inglaterra", f"Elige jugadores verificados del mercado inglés en el desplegable para destapar cada puesto antes de agotar tus {lives_label}."),
-                    ("Aprovecha pistas de coste y año", "Si dudas entre incorporaciones recientes o clásicas de la Premier, revela el importe o el año y supera el paquete sin alterar tu racha diaria."),
+                    (
+                        "Identifica el club inglés del tablero",
+                        f"Consulta cuál de los {pack_total} clubes de la Premier League lidera hoy la lista de sus 10 compras récord en euros.",
+                    ),
+                    (
+                        "Nombra fichajes récord de Inglaterra",
+                        f"Elige jugadores verificados del mercado inglés en el desplegable para destapar cada puesto antes de agotar tus {lives_label}.",
+                    ),
+                    (
+                        "Aprovecha pistas de coste y año",
+                        "Si dudas entre incorporaciones recientes o clásicas de la Premier, revela el importe o el año y supera el paquete sin alterar tu racha diaria.",
+                    ),
                 ],
                 "la-liga": [
-                    ("Revisa el equipo español destacado", f"Observa qué institución de LaLiga abre el tablero entre los {pack_total} {unit} compilados con registros oficiales."),
-                    ("Completa el top 10 de traspasos ibéricos", f"Escribe apellidos de fichajes permanentes en España y bloquea cada casilla del ranking disponiendo de {lives_label}."),
-                    ("Apóyate en pistas del mercado español", "Destapa la temporada o cifra en euros cuando queden huecos difíciles y avanza por los tableros de LaLiga a tu ritmo."),
+                    (
+                        "Revisa el equipo español destacado",
+                        f"Observa qué institución de LaLiga abre el tablero entre los {pack_total} {unit} compilados con registros oficiales.",
+                    ),
+                    (
+                        "Completa el top 10 de traspasos ibéricos",
+                        f"Escribe apellidos de fichajes permanentes en España y bloquea cada casilla del ranking disponiendo de {lives_label}.",
+                    ),
+                    (
+                        "Apóyate en pistas del mercado español",
+                        "Destapa la temporada o cifra en euros cuando queden huecos difíciles y avanza por los tableros de LaLiga a tu ritmo.",
+                    ),
                 ],
                 "champions-league": [
-                    ("Reconoce al gigante europeo en pantalla", f"Comprueba qué club habitual de la Champions League encabeza este reto dentro de los {pack_total} {unit} continentales."),
-                    ("Acierta estrellas del escaparate UEFA", f"Selecciona contrataciones récord de clubes europeos en el buscador para cubrir los diez escalones con {lives_label} de margen."),
-                    ("Desbloquea pistas europeas clave", "Consulta el año de llegada o el desembolso en euros para cerrar los puestos bajos y enlazar más tableros continentales."),
+                    (
+                        "Reconoce al gigante europeo en pantalla",
+                        f"Comprueba qué club habitual de la Champions League encabeza este reto dentro de los {pack_total} {unit} continentales.",
+                    ),
+                    (
+                        "Acierta estrellas del escaparate UEFA",
+                        f"Selecciona contrataciones récord de clubes europeos en el buscador para cubrir los diez escalones con {lives_label} de margen.",
+                    ),
+                    (
+                        "Desbloquea pistas europeas clave",
+                        "Consulta el año de llegada o el desembolso en euros para cerrar los puestos bajos y enlazar más tableros continentales.",
+                    ),
                 ],
                 "world-cup": [
-                    ("Detecta la selección mundialista activa", f"Fíjate en la bandera y el país asignado entre los {pack_total} {unit} de futbolistas nacidos en selecciones de Copa del Mundo."),
-                    ("Enumera los diez traspasos récord del país", f"Introduce internacionales del país elegido en el autocompletado y rellena los diez peldaños con {lives_label}."),
-                    ("Usa pistas de año e importe en euros", "Revela la campaña o el valor de Transfermarkt en puestos complicados para completar la gira mundialista sin tocar la racha global."),
+                    (
+                        "Detecta la selección mundialista activa",
+                        f"Fíjate en la bandera y el país asignado entre los {pack_total} {unit} de futbolistas nacidos en selecciones de Copa del Mundo.",
+                    ),
+                    (
+                        "Enumera los diez traspasos récord del país",
+                        f"Introduce internacionales del país elegido en el autocompletado y rellena los diez peldaños con {lives_label}.",
+                    ),
+                    (
+                        "Usa pistas de año e importe en euros",
+                        "Revela la campaña o el valor de Transfermarkt en puestos complicados para completar la gira mundialista sin tocar la racha global.",
+                    ),
                 ],
                 "serie-a": [
-                    ("Ubica el histórico club del Calcio", f"Verifica qué escuadra italiana protagoniza el ranking entre los {pack_total} {unit} documentados de la Serie A."),
-                    ("Destapa compras emblemáticas italianas", f"Ingresa nombres de fichajes permanentes del Calcio y ocupa cada plaza del top 10 cuidando tus {lives_label}."),
-                    ("Recurre a pistas de época y tarifa", "Abre el dato de año o precio en euros para resolver compras de los 2000 o actuales y sumar tableros de Serie A."),
+                    (
+                        "Ubica el histórico club del Calcio",
+                        f"Verifica qué escuadra italiana protagoniza el ranking entre los {pack_total} {unit} documentados de la Serie A.",
+                    ),
+                    (
+                        "Destapa compras emblemáticas italianas",
+                        f"Ingresa nombres de fichajes permanentes del Calcio y ocupa cada plaza del top 10 cuidando tus {lives_label}.",
+                    ),
+                    (
+                        "Recurre a pistas de época y tarifa",
+                        "Abre el dato de año o precio en euros para resolver compras de los 2000 o actuales y sumar tableros de Serie A.",
+                    ),
                 ],
                 "bundesliga": [
-                    ("Comprueba el club alemán del desafío", f"Mira qué entidad de la Bundesliga aparece arriba dentro de los {pack_total} {unit} germanos del archivo."),
-                    ("Anota los diez fichajes más caros", f"Busca futbolistas contratados de forma permanente en Alemania y completa la tabla de diez puestos con {lives_label}."),
-                    ("Activa pistas de precio o temporada", "Desvela el importe exacto en euros o el curso del fichaje cuando se resista un hueco y continúa por la colección alemana."),
+                    (
+                        "Comprueba el club alemán del desafío",
+                        f"Mira qué entidad de la Bundesliga aparece arriba dentro de los {pack_total} {unit} germanos del archivo.",
+                    ),
+                    (
+                        "Anota los diez fichajes más caros",
+                        f"Busca futbolistas contratados de forma permanente en Alemania y completa la tabla de diez puestos con {lives_label}.",
+                    ),
+                    (
+                        "Activa pistas de precio o temporada",
+                        "Desvela el importe exacto en euros o el curso del fichaje cuando se resista un hueco y continúa por la colección alemana.",
+                    ),
                 ],
                 "ligue-1": [
-                    ("Lee el club francés asignado", f"Identifica qué equipo galo preside la clasificación entre los {pack_total} {unit} verificados de la Ligue 1."),
-                    ("Rellena el podio de compras francesas", f"Teclea fichajes definitivos del campeonato francés en la lista interactiva hasta cerrar diez casillas con {lives_label}."),
-                    ("Consulta pistas del mercado galo", "Pide el año del traspaso o la suma en euros en los últimos espacios y recorre los tableros de Ligue 1 sin presión diaria."),
+                    (
+                        "Lee el club francés asignado",
+                        f"Identifica qué equipo galo preside la clasificación entre los {pack_total} {unit} verificados de la Ligue 1.",
+                    ),
+                    (
+                        "Rellena el podio de compras francesas",
+                        f"Teclea fichajes definitivos del campeonato francés en la lista interactiva hasta cerrar diez casillas con {lives_label}.",
+                    ),
+                    (
+                        "Consulta pistas del mercado galo",
+                        "Pide el año del traspaso o la suma en euros en los últimos espacios y recorre los tableros de Ligue 1 sin presión diaria.",
+                    ),
                 ],
             },
             "top_scorers": {
                 "premier-league": [
-                    ("Sitúa la campaña inglesa en juego", f"Comprueba qué curso de la Premier League ({era}) se disputa entre las {pack_total} {unit} del archivo británico."),
-                    ("Acierta los diez artilleros del curso", f"Selecciona delanteros y mediapuntas de esa campaña en el desplegable para cubrir cada registro goleador con {lives_label}."),
-                    ("Pide pistas de bandera o partidos", f"Cuando falte un goleador secundario de {award}, destapa su nacionalidad o sus encuentros disputados para sellar el tablero."),
+                    (
+                        "Sitúa la campaña inglesa en juego",
+                        f"Comprueba qué curso de la Premier League ({era}) se disputa entre las {pack_total} {unit} del archivo británico.",
+                    ),
+                    (
+                        "Acierta los diez artilleros del curso",
+                        f"Selecciona delanteros y mediapuntas de esa campaña en el desplegable para cubrir cada registro goleador con {lives_label}.",
+                    ),
+                    (
+                        "Pide pistas de bandera o partidos",
+                        f"Cuando falte un goleador secundario de {award}, destapa su nacionalidad o sus encuentros disputados para sellar el tablero.",
+                    ),
                 ],
                 "la-liga": [
-                    ("Localiza la temporada española del reto", f"Observa el curso de LaLiga ({era}) que encabeza la tabla dentro de las {pack_total} {unit} del paquete."),
-                    ("Nombra a los diez máximos realizadores", f"Introduce atacantes destacados de esa campaña española y desbloquea los diez puestos del {award} con {lives_label}."),
-                    ("Usa pistas de país o apariciones", "Revela la selección o el número de partidos jugados en las plazas más bajas para resolver cada temporada de LaLiga."),
+                    (
+                        "Localiza la temporada española del reto",
+                        f"Observa el curso de LaLiga ({era}) que encabeza la tabla dentro de las {pack_total} {unit} del paquete.",
+                    ),
+                    (
+                        "Nombra a los diez máximos realizadores",
+                        f"Introduce atacantes destacados de esa campaña española y desbloquea los diez puestos del {award} con {lives_label}.",
+                    ),
+                    (
+                        "Usa pistas de país o apariciones",
+                        "Revela la selección o el número de partidos jugados en las plazas más bajas para resolver cada temporada de LaLiga.",
+                    ),
                 ],
                 "champions-league": [
-                    ("Identifica la edición europea activa", f"Revisa qué campaña de la Champions League ({era}) aparece arriba entre las {pack_total} {unit} continentales."),
-                    ("Destapa los diez cañoneros de Europa", f"Elige goleadores de fase de grupos y eliminatorias UEFA en el buscador antes de perder tus {lives_label}."),
-                    ("Abre pistas de nacionalidad y duelos", "Aprovecha la pista de país o partidos jugados en los empates del tramo bajo y recorre las ediciones europeas."),
+                    (
+                        "Identifica la edición europea activa",
+                        f"Revisa qué campaña de la Champions League ({era}) aparece arriba entre las {pack_total} {unit} continentales.",
+                    ),
+                    (
+                        "Destapa los diez cañoneros de Europa",
+                        f"Elige goleadores de fase de grupos y eliminatorias UEFA en el buscador antes de perder tus {lives_label}.",
+                    ),
+                    (
+                        "Abre pistas de nacionalidad y duelos",
+                        "Aprovecha la pista de país o partidos jugados en los empates del tramo bajo y recorre las ediciones europeas.",
+                    ),
                 ],
                 "world-cup": [
-                    ("Verifica el Mundial en pantalla", f"Comprueba qué torneo de la Copa del Mundo ({era}) encabeza el desafío entre las {pack_total} {unit} disponibles."),
-                    ("Enumera los artilleros del campeonato", f"Escribe futbolistas que brillaron en ese Mundial y asegura los diez renglones de la {award} con {lives_label}."),
-                    ("Desbloquea pistas de selección o partidos", "Consulta el país o los encuentros disputados si se atasca un goleador de fase de grupos y completa la serie mundialista."),
+                    (
+                        "Verifica el Mundial en pantalla",
+                        f"Comprueba qué torneo de la Copa del Mundo ({era}) encabeza el desafío entre las {pack_total} {unit} disponibles.",
+                    ),
+                    (
+                        "Enumera los artilleros del campeonato",
+                        f"Escribe futbolistas que brillaron en ese Mundial y asegura los diez renglones de la {award} con {lives_label}.",
+                    ),
+                    (
+                        "Desbloquea pistas de selección o partidos",
+                        "Consulta el país o los encuentros disputados si se atasca un goleador de fase de grupos y completa la serie mundialista.",
+                    ),
                 ],
                 "serie-a": [
-                    ("Reconoce el curso italiano asignado", f"Fíjate en la campaña de la Serie A ({era}) correspondiente a estas {pack_total} {unit} del Calcio."),
-                    ("Completa la tabla del Capocannoniere", f"Teclea arietes y extremos del fútbol italiano en el autocompletado para llenar las diez marcas con {lives_label}."),
-                    ("Consulta pistas de origen o presencias", "Activa la pista de nacionalidad o partidos jugados en las posiciones finales y suma temporadas resueltas del Calcio."),
+                    (
+                        "Reconoce el curso italiano asignado",
+                        f"Fíjate en la campaña de la Serie A ({era}) correspondiente a estas {pack_total} {unit} del Calcio.",
+                    ),
+                    (
+                        "Completa la tabla del Capocannoniere",
+                        f"Teclea arietes y extremos del fútbol italiano en el autocompletado para llenar las diez marcas con {lives_label}.",
+                    ),
+                    (
+                        "Consulta pistas de origen o presencias",
+                        "Activa la pista de nacionalidad o partidos jugados en las posiciones finales y suma temporadas resueltas del Calcio.",
+                    ),
                 ],
                 "bundesliga": [
-                    ("Revisa la temporada alemana del tablero", f"Observa qué curso de la Bundesliga ({era}) figura en el encabezado de las {pack_total} {unit} germanas."),
-                    ("Acierta el top 10 de artilleros germanos", f"Busca goleadores de esa campaña alemana y bloquea cada casilla del {award} administrando tus {lives_label}."),
-                    ("Pide pistas de país o encuentros", "Destapa la bandera o el total de partidos cuando queden goleadores sorpresa y recorre la historia goleadora alemana."),
+                    (
+                        "Revisa la temporada alemana del tablero",
+                        f"Observa qué curso de la Bundesliga ({era}) figura en el encabezado de las {pack_total} {unit} germanas.",
+                    ),
+                    (
+                        "Acierta el top 10 de artilleros germanos",
+                        f"Busca goleadores de esa campaña alemana y bloquea cada casilla del {award} administrando tus {lives_label}.",
+                    ),
+                    (
+                        "Pide pistas de país o encuentros",
+                        "Destapa la bandera o el total de partidos cuando queden goleadores sorpresa y recorre la historia goleadora alemana.",
+                    ),
                 ],
                 "ligue-1": [
-                    ("Ubica la campaña francesa en curso", f"Comprueba qué año de la Ligue 1 ({era}) se juega dentro de las {pack_total} {unit} del archivo galo."),
-                    ("Rellena los diez goleadores de Francia", f"Selecciona atacantes del campeonato francés en la lista interactiva hasta completar los diez registros con {lives_label}."),
-                    ("Usa pistas de nacionalidad o minutos", "Revela el país o los partidos disputados en los huecos exigentes para dominar el paquete completo de Ligue 1."),
+                    (
+                        "Ubica la campaña francesa en curso",
+                        f"Comprueba qué año de la Ligue 1 ({era}) se juega dentro de las {pack_total} {unit} del archivo galo.",
+                    ),
+                    (
+                        "Rellena los diez goleadores de Francia",
+                        f"Selecciona atacantes del campeonato francés en la lista interactiva hasta completar los diez registros con {lives_label}.",
+                    ),
+                    (
+                        "Usa pistas de nacionalidad o minutos",
+                        "Revela el país o los partidos disputados en los huecos exigentes para dominar el paquete completo de Ligue 1.",
+                    ),
                 ],
             },
             "club_connect": {
                 "premier-league": [
-                    ("Analiza el primer fichaje en Inglaterra", f"Observa la pista inicial del club de Premier League ({pack_total} {unit}) con importe en euros y ventana de traspaso."),
-                    ("Conecta las compras con un club inglés", f"Deduce qué entidad británica firmó al jugador mostrado y acierta antes de consumir tus {lives_label}."),
-                    ("Escala hasta la quinta pista récord", "Cada fallo añade un fichaje más caro del mismo club; aprovecha el salto de precio para cerrar todos los retos ingleses."),
+                    (
+                        "Analiza el primer fichaje en Inglaterra",
+                        f"Observa la pista inicial del club de Premier League ({pack_total} {unit}) con importe en euros y ventana de traspaso.",
+                    ),
+                    (
+                        "Conecta las compras con un club inglés",
+                        f"Deduce qué entidad británica firmó al jugador mostrado y acierta antes de consumir tus {lives_label}.",
+                    ),
+                    (
+                        "Escala hasta la quinta pista récord",
+                        "Cada fallo añade un fichaje más caro del mismo club; aprovecha el salto de precio para cerrar todos los retos ingleses.",
+                    ),
                 ],
                 "la-liga": [
-                    ("Examina el fichaje de apertura español", f"Revisa el club de origen, año y coste del primer jugador entre los {pack_total} {unit} verificados de LaLiga."),
-                    ("Identifica al comprador de LaLiga", f"Selecciona el equipo español que completó esa operación permanente cuidando tus {lives_label} disponibles."),
-                    ("Interpreta la curva de gasto en España", "Las pistas sucesivas suben hasta el fichaje estrella del club; enlaza esa progresión para superar el archivo español."),
+                    (
+                        "Examina el fichaje de apertura español",
+                        f"Revisa el club de origen, año y coste del primer jugador entre los {pack_total} {unit} verificados de LaLiga.",
+                    ),
+                    (
+                        "Identifica al comprador de LaLiga",
+                        f"Selecciona el equipo español que completó esa operación permanente cuidando tus {lives_label} disponibles.",
+                    ),
+                    (
+                        "Interpreta la curva de gasto en España",
+                        "Las pistas sucesivas suben hasta el fichaje estrella del club; enlaza esa progresión para superar el archivo español.",
+                    ),
                 ],
                 "champions-league": [
-                    ("Lee la primera pista de traspaso europeo", f"Estudia el coste y la fecha del jugador inicial dentro de los {pack_total} {unit} de clubes de Champions League."),
-                    ("Adivina el club comprador de Europa", f"Elige la escuadra continental que fichó a esa cadena de futbolistas manteniendo a salvo tus {lives_label}."),
-                    ("Cruza las cinco compras progresivas", "Cada nueva pista desvela un traspaso de mayor calibre UEFA hasta llegar al récord del club comprador."),
+                    (
+                        "Lee la primera pista de traspaso europeo",
+                        f"Estudia el coste y la fecha del jugador inicial dentro de los {pack_total} {unit} de clubes de Champions League.",
+                    ),
+                    (
+                        "Adivina el club comprador de Europa",
+                        f"Elige la escuadra continental que fichó a esa cadena de futbolistas manteniendo a salvo tus {lives_label}.",
+                    ),
+                    (
+                        "Cruza las cinco compras progresivas",
+                        "Cada nueva pista desvela un traspaso de mayor calibre UEFA hasta llegar al récord del club comprador.",
+                    ),
                 ],
                 "serie-a": [
-                    ("Inspecciona la primera pista del Calcio", f"Comprueba el precio en euros y el año del fichaje inicial entre los {pack_total} {unit} de la Serie A."),
-                    ("Nombra el club italiano comprador", f"Introduce el equipo del Calcio que reunió a los jugadores mostrados disponiendo de {lives_label}."),
-                    ("Sigue la escalera de costes italianos", "Si fallas un intento aparece un fichaje más costoso del mismo club para guiarte hasta la respuesta exacta."),
+                    (
+                        "Inspecciona la primera pista del Calcio",
+                        f"Comprueba el precio en euros y el año del fichaje inicial entre los {pack_total} {unit} de la Serie A.",
+                    ),
+                    (
+                        "Nombra el club italiano comprador",
+                        f"Introduce el equipo del Calcio que reunió a los jugadores mostrados disponiendo de {lives_label}.",
+                    ),
+                    (
+                        "Sigue la escalera de costes italianos",
+                        "Si fallas un intento aparece un fichaje más costoso del mismo club para guiarte hasta la respuesta exacta.",
+                    ),
                 ],
                 "bundesliga": [
-                    ("Revisa el traspaso inicial en Alemania", f"Observa la primera ficha de mercado entre los {pack_total} {unit} de clubes de la Bundesliga."),
-                    ("Descubre el destino alemán correcto", f"Selecciona el club germano que firmó al futbolista listado antes de agotar tus {lives_label}."),
-                    ("Aprovecha las pistas crecientes en euros", "Las cinco pistas avanzan de fichajes modestos al récord del club; úsalas para completar los tableros alemanes."),
+                    (
+                        "Revisa el traspaso inicial en Alemania",
+                        f"Observa la primera ficha de mercado entre los {pack_total} {unit} de clubes de la Bundesliga.",
+                    ),
+                    (
+                        "Descubre el destino alemán correcto",
+                        f"Selecciona el club germano que firmó al futbolista listado antes de agotar tus {lives_label}.",
+                    ),
+                    (
+                        "Aprovecha las pistas crecientes en euros",
+                        "Las cinco pistas avanzan de fichajes modestos al récord del club; úsalas para completar los tableros alemanes.",
+                    ),
                 ],
                 "ligue-1": [
-                    ("Observa la pista de salida en Francia", f"Mira el año, club vendedor y tarifa del primer jugador en los {pack_total} {unit} de la Ligue 1."),
-                    ("Acierta el club francés comprador", f"Elige la entidad gala que ejecutó esas contrataciones permanentes sin exceder tus {lives_label}."),
-                    ("Conecta hasta el fichaje cumbre galo", "Cada pista adicional revela una operación mayor del mismo club para ayudarte a resolver el paquete francés."),
+                    (
+                        "Observa la pista de salida en Francia",
+                        f"Mira el año, club vendedor y tarifa del primer jugador en los {pack_total} {unit} de la Ligue 1.",
+                    ),
+                    (
+                        "Acierta el club francés comprador",
+                        f"Elige la entidad gala que ejecutó esas contrataciones permanentes sin exceder tus {lives_label}.",
+                    ),
+                    (
+                        "Conecta hasta el fichaje cumbre galo",
+                        "Cada pista adicional revela una operación mayor del mismo club para ayudarte a resolver el paquete francés.",
+                    ),
                 ],
             },
             "linem_up": {
                 "premier-league": [
-                    ("Estudia el clásico inglés sobre el césped", f"Examina la fecha, el dibujo táctico y los dorsales visibles en uno de los {pack_total} {unit} de Premier League."),
-                    ("Completa los once titulares británicos", f"Toca las posiciones vacías del campo y elige cada titular real del partido gestionando tus {lives_label}."),
-                    ("Combina dorsales, banderas e iniciales", "Usa las pistas de posición y nacionalidad en defensas o mediocentros para despejar el archivo inglés al completo."),
+                    (
+                        "Estudia el clásico inglés sobre el césped",
+                        f"Examina la fecha, el dibujo táctico y los dorsales visibles en uno de los {pack_total} {unit} de Premier League.",
+                    ),
+                    (
+                        "Completa los once titulares británicos",
+                        f"Toca las posiciones vacías del campo y elige cada titular real del partido gestionando tus {lives_label}.",
+                    ),
+                    (
+                        "Combina dorsales, banderas e iniciales",
+                        "Usa las pistas de posición y nacionalidad en defensas o mediocentros para despejar el archivo inglés al completo.",
+                    ),
                 ],
                 "la-liga": [
-                    ("Analiza el choque español en la pizarra", f"Revisa el esquema, los números de camiseta y los titulares revelados entre los {pack_total} {unit} de LaLiga."),
-                    ("Rellena la alineación oficial de LaLiga", f"Pulsa sobre cada demarcación pendiente e introduce al futbolista que salió de inicio con {lives_label}."),
-                    ("Apóyate en banderas y pistas tácticas", "Las nacionalidades y el dorsal del lateral o pivote te permiten descifrar partidos clásicos españoles sin fallar."),
+                    (
+                        "Analiza el choque español en la pizarra",
+                        f"Revisa el esquema, los números de camiseta y los titulares revelados entre los {pack_total} {unit} de LaLiga.",
+                    ),
+                    (
+                        "Rellena la alineación oficial de LaLiga",
+                        f"Pulsa sobre cada demarcación pendiente e introduce al futbolista que salió de inicio con {lives_label}.",
+                    ),
+                    (
+                        "Apóyate en banderas y pistas tácticas",
+                        "Las nacionalidades y el dorsal del lateral o pivote te permiten descifrar partidos clásicos españoles sin fallar.",
+                    ),
                 ],
                 "champions-league": [
-                    ("Observa la noche europea y su esquema", f"Identifica el rival, la formación y los dorsales mostrados en estos {pack_total} {unit} de Champions League."),
-                    ("Reconstruye el once titular continental", f"Selecciona cada puesto vacío del terreno de juego y nombra al jugador del acta UEFA con {lives_label}."),
-                    ("Resuelve el bloque medio con pistas", "Cruza el año de la eliminatoria con la bandera del futbolista para completar los partidos europeos pendientes."),
+                    (
+                        "Observa la noche europea y su esquema",
+                        f"Identifica el rival, la formación y los dorsales mostrados en estos {pack_total} {unit} de Champions League.",
+                    ),
+                    (
+                        "Reconstruye el once titular continental",
+                        f"Selecciona cada puesto vacío del terreno de juego y nombra al jugador del acta UEFA con {lives_label}.",
+                    ),
+                    (
+                        "Resuelve el bloque medio con pistas",
+                        "Cruza el año de la eliminatoria con la bandera del futbolista para completar los partidos europeos pendientes.",
+                    ),
                 ],
                 "world-cup": [
-                    ("Revisa la cita mundialista en el campo", f"Mira el año del torneo, la formación y los dorsales visibles en los {pack_total} {unit} de Copa del Mundo."),
-                    ("Nombra a los once internacionales", f"Haz clic en cada posición vacía del esquema y selecciona al titular oficial del partido FIFA con {lives_label}."),
-                    ("Usa el dorsal y el torneo como brújula", "Recuerda la numeración fija del 1 al 23 en Mundiales y utiliza las pistas de iniciales en los puestos más reñidos."),
+                    (
+                        "Revisa la cita mundialista en el campo",
+                        f"Mira el año del torneo, la formación y los dorsales visibles en los {pack_total} {unit} de Copa del Mundo.",
+                    ),
+                    (
+                        "Nombra a los once internacionales",
+                        f"Haz clic en cada posición vacía del esquema y selecciona al titular oficial del partido FIFA con {lives_label}.",
+                    ),
+                    (
+                        "Usa el dorsal y el torneo como brújula",
+                        "Recuerda la numeración fija del 1 al 23 en Mundiales y utiliza las pistas de iniciales en los puestos más reñidos.",
+                    ),
                 ],
                 "serie-a": [
-                    ("Inspecciona el dibujo táctico italiano", f"Comprueba si el partido del Calcio usa línea de tres o cuatro y revisa los dorsales entre los {pack_total} {unit}."),
-                    ("Coloca cada titular de la Serie A", f"Toca las fichas vacías del once y escoge al futbolista correcto del encuentro italiano con {lives_label}."),
-                    ("Aprovecha pistas de dorsal y bandera", "En duelos italianos, cruzar el dorsal alto con la nacionalidad desbloquea al instante carrileros y centrales."),
+                    (
+                        "Inspecciona el dibujo táctico italiano",
+                        f"Comprueba si el partido del Calcio usa línea de tres o cuatro y revisa los dorsales entre los {pack_total} {unit}.",
+                    ),
+                    (
+                        "Coloca cada titular de la Serie A",
+                        f"Toca las fichas vacías del once y escoge al futbolista correcto del encuentro italiano con {lives_label}.",
+                    ),
+                    (
+                        "Aprovecha pistas de dorsal y bandera",
+                        "En duelos italianos, cruzar el dorsal alto con la nacionalidad desbloquea al instante carrileros y centrales.",
+                    ),
                 ],
                 "bundesliga": [
-                    ("Evalúa el esquema alemán del encuentro", f"Observa el marcador, la fecha y los dorsales visibles dentro de los {pack_total} {unit} de la Bundesliga."),
-                    ("Completa el once inicial germano", f"Selecciona cada posición libre en la cancha y escribe al titular verificado manteniendo tus {lives_label}."),
-                    ("Descifra mediocampistas con pistas", "Combina la era del derbi alemán con la bandera del jugador para cerrar todo el paquete de alineaciones germanas."),
+                    (
+                        "Evalúa el esquema alemán del encuentro",
+                        f"Observa el marcador, la fecha y los dorsales visibles dentro de los {pack_total} {unit} de la Bundesliga.",
+                    ),
+                    (
+                        "Completa el once inicial germano",
+                        f"Selecciona cada posición libre en la cancha y escribe al titular verificado manteniendo tus {lives_label}.",
+                    ),
+                    (
+                        "Descifra mediocampistas con pistas",
+                        "Combina la era del derbi alemán con la bandera del jugador para cerrar todo el paquete de alineaciones germanas.",
+                    ),
                 ],
                 "ligue-1": [
-                    ("Examina el duelo francés sobre el tablero", f"Fíjate en la formación, la temporada y los dorsales juveniles entre los {pack_total} {unit} de la Ligue 1."),
-                    ("Rellena los once titulares galos", f"Pulsa cada demarcación vacía y busca al jugador del acta oficial francesa con {lives_label} disponibles."),
-                    ("Usa pistas de nacionalidad francófona", "Identifica dorsales de cantera superiores al 30 y banderas africanas o sudamericanas para completar cada clásico francés."),
+                    (
+                        "Examina el duelo francés sobre el tablero",
+                        f"Fíjate en la formación, la temporada y los dorsales juveniles entre los {pack_total} {unit} de la Ligue 1.",
+                    ),
+                    (
+                        "Rellena los once titulares galos",
+                        f"Pulsa cada demarcación vacía y busca al jugador del acta oficial francesa con {lives_label} disponibles.",
+                    ),
+                    (
+                        "Usa pistas de nacionalidad francófona",
+                        "Identifica dorsales de cantera superiores al 30 y banderas africanas o sudamericanas para completar cada clásico francés.",
+                    ),
                 ],
             },
             "this_and_that": {
                 "premier-league": [
-                    ("Lee los dos criterios ingleses", f"Revisa las dos condiciones activas del tablero entre los {pack_total} {unit} verificados de la Premier League."),
-                    ("Busca un jugador que cumpla ambos", f"Introduce futbolistas que encajen en las dos pistas inglesas usando el autocompletado con {lives_label}."),
-                    ("Usa pistas de posición o Revisar VAR", "Activa pistas de demarcación o consulta Revisar VAR en cruces cerrados para despejar el paquete inglés."),
+                    (
+                        "Lee los dos criterios ingleses",
+                        f"Revisa las dos condiciones activas del tablero entre los {pack_total} {unit} verificados de la Premier League.",
+                    ),
+                    (
+                        "Busca un jugador que cumpla ambos",
+                        f"Introduce futbolistas que encajen en las dos pistas inglesas usando el autocompletado con {lives_label}.",
+                    ),
+                    (
+                        "Usa pistas de posición o Revisar VAR",
+                        "Activa pistas de demarcación o consulta Revisar VAR en cruces cerrados para despejar el paquete inglés.",
+                    ),
                 ],
                 "la-liga": [
-                    ("Comprueba el doble filtro español", f"Observa los dos requisitos simultáneos que plantea el reto dentro de los {pack_total} {unit} de LaLiga."),
-                    ("Acierta el cruce en el mercado ibérico", f"Selecciona un futbolista con historial validado en ambos criterios españoles cuidando tus {lives_label}."),
-                    ("Apóyate en posición y verificación VAR", "Cuando un cruce de LaLiga admita pocos nombres, pide la pista de posición o abre Revisar VAR sin perder el ritmo."),
+                    (
+                        "Comprueba el doble filtro español",
+                        f"Observa los dos requisitos simultáneos que plantea el reto dentro de los {pack_total} {unit} de LaLiga.",
+                    ),
+                    (
+                        "Acierta el cruce en el mercado ibérico",
+                        f"Selecciona un futbolista con historial validado en ambos criterios españoles cuidando tus {lives_label}.",
+                    ),
+                    (
+                        "Apóyate en posición y verificación VAR",
+                        "Cuando un cruce de LaLiga admita pocos nombres, pide la pista de posición o abre Revisar VAR sin perder el ritmo.",
+                    ),
                 ],
                 "champions-league": [
-                    ("Examina la doble pista continental", f"Identifica los dos clubes o banderas exigidos en esta cuadrícula entre los {pack_total} {unit} de Champions League."),
-                    ("Conecta trayectorias europeas", f"Elige en el buscador un jugador que haya cumplido ambos hitos UEFA dentro del margen de {lives_label}."),
-                    ("Desbloquea pistas y auditoría VAR", "Recurrir a la demarcación o a Revisar VAR resuelve cruces exigentes a lo largo del archivo continental."),
+                    (
+                        "Examina la doble pista continental",
+                        f"Identifica los dos clubes o banderas exigidos en esta cuadrícula entre los {pack_total} {unit} de Champions League.",
+                    ),
+                    (
+                        "Conecta trayectorias europeas",
+                        f"Elige en el buscador un jugador que haya cumplido ambos hitos UEFA dentro del margen de {lives_label}.",
+                    ),
+                    (
+                        "Desbloquea pistas y auditoría VAR",
+                        "Recurrir a la demarcación o a Revisar VAR resuelve cruces exigentes a lo largo del archivo continental.",
+                    ),
                 ],
                 "world-cup": [
-                    ("Detecta las dos condiciones mundialistas", f"Lee el par de criterios internacionales asignados entre los {pack_total} {unit} de la Copa del Mundo."),
-                    ("Nombra un internacional válido", f"Escribe un mundialista que reúna ambos requisitos históricos usando el selector rápido con {lives_label}."),
-                    ("Consulta demarcación o Revisar VAR", "En combinaciones con pocos candidatos mundialistas, la pista de posición y Revisar VAR mantienen vivo el recorrido."),
+                    (
+                        "Detecta las dos condiciones mundialistas",
+                        f"Lee el par de criterios internacionales asignados entre los {pack_total} {unit} de la Copa del Mundo.",
+                    ),
+                    (
+                        "Nombra un internacional válido",
+                        f"Escribe un mundialista que reúna ambos requisitos históricos usando el selector rápido con {lives_label}.",
+                    ),
+                    (
+                        "Consulta demarcación o Revisar VAR",
+                        "En combinaciones con pocos candidatos mundialistas, la pista de posición y Revisar VAR mantienen vivo el recorrido.",
+                    ),
                 ],
                 "serie-a": [
-                    ("Analiza el cruce táctico del Calcio", f"Revisa las dos etiquetas activas en pantalla dentro de los {pack_total} {unit} documentados de la Serie A."),
-                    ("Encuentra la coincidencia italiana", f"Teclea un futbolista verificado que haya cumplido ambas condiciones en Italia administrando tus {lives_label}."),
-                    ("Pide posición o revisa en VAR", "Usa la ayuda de demarcación o Revisar VAR en casos limítrofes para completar toda la colección del Calcio."),
+                    (
+                        "Analiza el cruce táctico del Calcio",
+                        f"Revisa las dos etiquetas activas en pantalla dentro de los {pack_total} {unit} documentados de la Serie A.",
+                    ),
+                    (
+                        "Encuentra la coincidencia italiana",
+                        f"Teclea un futbolista verificado que haya cumplido ambas condiciones en Italia administrando tus {lives_label}.",
+                    ),
+                    (
+                        "Pide posición o revisa en VAR",
+                        "Usa la ayuda de demarcación o Revisar VAR en casos limítrofes para completar toda la colección del Calcio.",
+                    ),
                 ],
                 "bundesliga": [
-                    ("Observa el par de filtros germanos", f"Comprueba qué dos criterios de la Bundesliga se cruzan en este tablero de los {pack_total} {unit} alemanes."),
-                    ("Selecciona el enlace de Bundesliga", f"Busca un futbolista con ambos registros confirmados en Alemania antes de agotar tus {lives_label}."),
-                    ("Combina pista posicional y VAR", "Desvela la posición o verifica una respuesta disputada con Revisar VAR mientras avanzas por el archivo germano."),
+                    (
+                        "Observa el par de filtros germanos",
+                        f"Comprueba qué dos criterios de la Bundesliga se cruzan en este tablero de los {pack_total} {unit} alemanes.",
+                    ),
+                    (
+                        "Selecciona el enlace de Bundesliga",
+                        f"Busca un futbolista con ambos registros confirmados en Alemania antes de agotar tus {lives_label}.",
+                    ),
+                    (
+                        "Combina pista posicional y VAR",
+                        "Desvela la posición o verifica una respuesta disputada con Revisar VAR mientras avanzas por el archivo germano.",
+                    ),
                 ],
                 "ligue-1": [
-                    ("Revisa los dos requisitos franceses", f"Fíjate en la pareja de criterios que define el desafío entre los {pack_total} {unit} verificados de la Ligue 1."),
-                    ("Confirma un jugador del cruce galo", f"Elige en el desplegable un futbolista que cumpla ambas condiciones en Francia con {lives_label} disponibles."),
-                    ("Usa ayudas de puesto y Revisar VAR", "Activa pistas de demarcación o Revisar VAR en cruces estrechos para completar todos los retos de Ligue 1."),
+                    (
+                        "Revisa los dos requisitos franceses",
+                        f"Fíjate en la pareja de criterios que define el desafío entre los {pack_total} {unit} verificados de la Ligue 1.",
+                    ),
+                    (
+                        "Confirma un jugador del cruce galo",
+                        f"Elige en el desplegable un futbolista que cumpla ambas condiciones en Francia con {lives_label} disponibles.",
+                    ),
+                    (
+                        "Usa ayudas de puesto y Revisar VAR",
+                        "Activa pistas de demarcación o Revisar VAR en cruces estrechos para completar todos los retos de Ligue 1.",
+                    ),
                 ],
             },
             "player_chain": {
                 "premier-league": [
-                    ("Inspecciona los clubes ingleses revelados", f"Observa las camisetas activas de esta trayectoria entre las {pack_total} {unit} verificadas de la Premier League."),
-                    ("Nombra jugadores puente en Inglaterra", f"Elige futbolistas que compartan todos los clubes mostrados para revelar país y posición con {lives_label}."),
-                    ("Dispara al Jugador Misterioso", "En cuanto encaje la cadena inglesa, introduce al protagonista oculto y encadena las trayectorias de Premier League."),
+                    (
+                        "Inspecciona los clubes ingleses revelados",
+                        f"Observa las camisetas activas de esta trayectoria entre las {pack_total} {unit} verificadas de la Premier League.",
+                    ),
+                    (
+                        "Nombra jugadores puente en Inglaterra",
+                        f"Elige futbolistas que compartan todos los clubes mostrados para revelar país y posición con {lives_label}.",
+                    ),
+                    (
+                        "Dispara al Jugador Misterioso",
+                        "En cuanto encaje la cadena inglesa, introduce al protagonista oculto y encadena las trayectorias de Premier League.",
+                    ),
                 ],
                 "la-liga": [
-                    ("Revisa el recorrido de clubes en España", f"Comprueba los escudos revelados en la secuencia actual dentro de las {pack_total} {unit} de LaLiga."),
-                    ("Conecta camisetas con puentes válidos", f"Introduce futbolistas que hayan defendido todos los clubes activos en España cuidando tus {lives_label}."),
-                    ("Resuelve al futbolista oculto", "Acierta al Jugador Misterioso apenas deduzcas su carrera y supera todo el archivo español de cadenas."),
+                    (
+                        "Revisa el recorrido de clubes en España",
+                        f"Comprueba los escudos revelados en la secuencia actual dentro de las {pack_total} {unit} de LaLiga.",
+                    ),
+                    (
+                        "Conecta camisetas con puentes válidos",
+                        f"Introduce futbolistas que hayan defendido todos los clubes activos en España cuidando tus {lives_label}.",
+                    ),
+                    (
+                        "Resuelve al futbolista oculto",
+                        "Acierta al Jugador Misterioso apenas deduzcas su carrera y supera todo el archivo español de cadenas.",
+                    ),
                 ],
                 "champions-league": [
-                    ("Estudia la ruta continental abierta", f"Mira qué clubes de la Champions League figuran en el paso inicial de estas {pack_total} {unit} europeas."),
-                    ("Desbloquea pistas con jugadores puente", f"Nombra futbolistas que hayan pasado por todas las camisetas europeas mostradas disponiendo de {lives_label}."),
-                    ("Cierra la cadena europea al instante", "Lanza tu apuesta por el Jugador Misterioso cuando el perfil UEFA quede claro para avanzar por el paquete."),
+                    (
+                        "Estudia la ruta continental abierta",
+                        f"Mira qué clubes de la Champions League figuran en el paso inicial de estas {pack_total} {unit} europeas.",
+                    ),
+                    (
+                        "Desbloquea pistas con jugadores puente",
+                        f"Nombra futbolistas que hayan pasado por todas las camisetas europeas mostradas disponiendo de {lives_label}.",
+                    ),
+                    (
+                        "Cierra la cadena europea al instante",
+                        "Lanza tu apuesta por el Jugador Misterioso cuando el perfil UEFA quede claro para avanzar por el paquete.",
+                    ),
                 ],
                 "world-cup": [
-                    ("Examina la cadena internacional activa", f"Revisa los clubes revelados en esta trayectoria mundialista entre las {pack_total} {unit} del archivo."),
-                    ("Enlaza clubes con mundialistas puente", f"Busca futbolistas que compartan los destinos mostrados para destapar nacionalidad y puesto con {lives_label}."),
-                    ("Acierta al internacional misterioso", "Resuelve el Jugador Misterioso en cuanto conectes su ruta y recorre la colección completa del Mundial."),
+                    (
+                        "Examina la cadena internacional activa",
+                        f"Revisa los clubes revelados en esta trayectoria mundialista entre las {pack_total} {unit} del archivo.",
+                    ),
+                    (
+                        "Enlaza clubes con mundialistas puente",
+                        f"Busca futbolistas que compartan los destinos mostrados para destapar nacionalidad y puesto con {lives_label}.",
+                    ),
+                    (
+                        "Acierta al internacional misterioso",
+                        "Resuelve el Jugador Misterioso en cuanto conectes su ruta y recorre la colección completa del Mundial.",
+                    ),
                 ],
                 "serie-a": [
-                    ("Analiza las camisetas del Calcio", f"Verifica los equipos italianos descubiertos en el turno actual dentro de las {pack_total} {unit} de la Serie A."),
-                    ("Suma puentes con pasado en Italia", f"Selecciona jugadores que hayan vestido todos esos escudos para abrir pistas de origen y rol con {lives_label}."),
-                    ("Identifica al protagonista del Calcio", "Remata con el Jugador Misterioso en cuanto reconozcas la trayectoria italiana y sigue por el paquete."),
+                    (
+                        "Analiza las camisetas del Calcio",
+                        f"Verifica los equipos italianos descubiertos en el turno actual dentro de las {pack_total} {unit} de la Serie A.",
+                    ),
+                    (
+                        "Suma puentes con pasado en Italia",
+                        f"Selecciona jugadores que hayan vestido todos esos escudos para abrir pistas de origen y rol con {lives_label}.",
+                    ),
+                    (
+                        "Identifica al protagonista del Calcio",
+                        "Remata con el Jugador Misterioso en cuanto reconozcas la trayectoria italiana y sigue por el paquete.",
+                    ),
                 ],
                 "bundesliga": [
-                    ("Comprueba los destinos germanos visibles", f"Observa los clubes revelados en la carrera activa entre las {pack_total} {unit} verificadas de la Bundesliga."),
-                    ("Usa puentes del fútbol alemán", f"Introduce futbolistas que hayan jugado en todos los equipos activos para revelar pistas clave con {lives_label}."),
-                    ("Descubre al Jugador Misterioso germano", "Envía tu respuesta directa por el objetivo oculto apenas cierre la secuencia y completa el bloque alemán."),
+                    (
+                        "Comprueba los destinos germanos visibles",
+                        f"Observa los clubes revelados en la carrera activa entre las {pack_total} {unit} verificadas de la Bundesliga.",
+                    ),
+                    (
+                        "Usa puentes del fútbol alemán",
+                        f"Introduce futbolistas que hayan jugado en todos los equipos activos para revelar pistas clave con {lives_label}.",
+                    ),
+                    (
+                        "Descubre al Jugador Misterioso germano",
+                        "Envía tu respuesta directa por el objetivo oculto apenas cierre la secuencia y completa el bloque alemán.",
+                    ),
                 ],
                 "ligue-1": [
-                    ("Observa la secuencia francesa abierta", f"Revisa qué clubes de la Ligue 1 aparecen ya desbloqueados en estas {pack_total} {unit} del archivo galo."),
-                    ("Conecta puentes del campeonato galo", f"Nombra futbolistas que hayan militado en todos los clubes visibles para obtener país y posición con {lives_label}."),
-                    ("Acierta la identidad misteriosa", "Adivina al Jugador Misterioso en cuanto la trayectoria francesa encaje para superar todo el paquete."),
+                    (
+                        "Observa la secuencia francesa abierta",
+                        f"Revisa qué clubes de la Ligue 1 aparecen ya desbloqueados en estas {pack_total} {unit} del archivo galo.",
+                    ),
+                    (
+                        "Conecta puentes del campeonato galo",
+                        f"Nombra futbolistas que hayan militado en todos los clubes visibles para obtener país y posición con {lives_label}.",
+                    ),
+                    (
+                        "Acierta la identidad misteriosa",
+                        "Adivina al Jugador Misterioso en cuanto la trayectoria francesa encaje para superar todo el paquete.",
+                    ),
                 ],
             },
         }
@@ -3370,219 +3739,588 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
         en_steps_by_mode = {
             "top_transfers": {
                 "premier-league": [
-                    ("Spot the Featured English Club", f"Check which Premier League side headlines today's 10-slot record signings board across {pack_total} {unit}."),
-                    ("Lock In English Transfer Records", f"Search verified permanent signings in Euros (€) and place them on the board while protecting your {lives_label}."),
-                    ("Leverage Fee & Year Clues", "Reveal the transfer fee or signing year on tricky slots and sweep the Premier League pack without risking your daily streak."),
+                    (
+                        "Spot the Featured English Club",
+                        f"Check which Premier League side headlines today's 10-slot record signings board across {pack_total} {unit}.",
+                    ),
+                    (
+                        "Lock In English Transfer Records",
+                        f"Search verified permanent signings in Euros (€) and place them on the board while protecting your {lives_label}.",
+                    ),
+                    (
+                        "Leverage Fee & Year Clues",
+                        "Reveal the transfer fee or signing year on tricky slots and sweep the Premier League pack without risking your daily streak.",
+                    ),
                 ],
                 "la-liga": [
-                    ("Check the Spanish Club Prompt", f"Inspect which La Liga team opens the leaderboard out of {pack_total} {unit} built from verified records."),
-                    ("Fill the Top 10 Spanish Arrivals", f"Type marquee permanent signings from Spanish football into the autocomplete before exhausting your {lives_label}."),
-                    ("Use Era & Euro Fee Hints", "Unlock signing-year or fee clues on deep-cut slots to clear La Liga boards at your own pace."),
+                    (
+                        "Check the Spanish Club Prompt",
+                        f"Inspect which La Liga team opens the leaderboard out of {pack_total} {unit} built from verified records.",
+                    ),
+                    (
+                        "Fill the Top 10 Spanish Arrivals",
+                        f"Type marquee permanent signings from Spanish football into the autocomplete before exhausting your {lives_label}.",
+                    ),
+                    (
+                        "Use Era & Euro Fee Hints",
+                        "Unlock signing-year or fee clues on deep-cut slots to clear La Liga boards at your own pace.",
+                    ),
                 ],
                 "champions-league": [
-                    ("Identify the European Giant", f"See which Champions League heavyweight anchors this 10-man transfer chart within {pack_total} {unit}."),
-                    ("Name Continental Record Signings", f"Select high-profile European club purchases from the dropdown and secure all ten ranks with {lives_label}."),
-                    ("Unlock Continental Transfer Clues", "Reveal the arrival year or exact Euro fee when stuck on lower ranks and move smoothly across Europe's elite boards."),
+                    (
+                        "Identify the European Giant",
+                        f"See which Champions League heavyweight anchors this 10-man transfer chart within {pack_total} {unit}.",
+                    ),
+                    (
+                        "Name Continental Record Signings",
+                        f"Select high-profile European club purchases from the dropdown and secure all ten ranks with {lives_label}.",
+                    ),
+                    (
+                        "Unlock Continental Transfer Clues",
+                        "Reveal the arrival year or exact Euro fee when stuck on lower ranks and move smoothly across Europe's elite boards.",
+                    ),
                 ],
                 "world-cup": [
-                    ("Check the Featured World Cup Nation", f"Look at the national flag and country prompt across {pack_total} {unit} tracking record transfers by nationality."),
-                    ("Name the Nation's Ten Priciest Moves", f"Pick internationals from that country in the search box to fill all ten Euro-ranked slots with {lives_label}."),
-                    ("Reveal Transfer Year or Fee Hints", "Use year and Euro-value hints on lower slots to finish the World Cup tour without touching your global streak."),
+                    (
+                        "Check the Featured World Cup Nation",
+                        f"Look at the national flag and country prompt across {pack_total} {unit} tracking record transfers by nationality.",
+                    ),
+                    (
+                        "Name the Nation's Ten Priciest Moves",
+                        f"Pick internationals from that country in the search box to fill all ten Euro-ranked slots with {lives_label}.",
+                    ),
+                    (
+                        "Reveal Transfer Year or Fee Hints",
+                        "Use year and Euro-value hints on lower slots to finish the World Cup tour without touching your global streak.",
+                    ),
                 ],
                 "serie-a": [
-                    ("Read the Featured Calcio Club", f"Note which Italian side leads the top-10 signings table inside this {pack_total}-board Serie A archive."),
-                    ("Enter Verified Italian Record Buys", f"Match permanent Serie A acquisitions from the dropdown to each slot while guarding your {lives_label}."),
-                    ("Tap Into Calcio Fee & Year Hints", "Open fee or season hints to bridge classic 2000s splurges and modern arrivals across the Serie A pack."),
+                    (
+                        "Read the Featured Calcio Club",
+                        f"Note which Italian side leads the top-10 signings table inside this {pack_total}-board Serie A archive.",
+                    ),
+                    (
+                        "Enter Verified Italian Record Buys",
+                        f"Match permanent Serie A acquisitions from the dropdown to each slot while guarding your {lives_label}.",
+                    ),
+                    (
+                        "Tap Into Calcio Fee & Year Hints",
+                        "Open fee or season hints to bridge classic 2000s splurges and modern arrivals across the Serie A pack.",
+                    ),
                 ],
                 "bundesliga": [
-                    ("Note the German Club on Deck", f"Identify which Bundesliga club heads this transfer ranking from the {pack_total} {unit} in the German pack."),
-                    ("Place Ten Permanent German Signings", f"Select verified Bundesliga arrivals from the picker and complete every tier with {lives_label}."),
-                    ("Check Fee & Season Clues", "Reveal exact Euro fees or transfer seasons on tough lower slots to work cleanly through all Bundesliga boards."),
+                    (
+                        "Note the German Club on Deck",
+                        f"Identify which Bundesliga club heads this transfer ranking from the {pack_total} {unit} in the German pack.",
+                    ),
+                    (
+                        "Place Ten Permanent German Signings",
+                        f"Select verified Bundesliga arrivals from the picker and complete every tier with {lives_label}.",
+                    ),
+                    (
+                        "Check Fee & Season Clues",
+                        "Reveal exact Euro fees or transfer seasons on tough lower slots to work cleanly through all Bundesliga boards.",
+                    ),
                 ],
                 "ligue-1": [
-                    ("Spot the French Club Headline", f"Check which Ligue 1 club tops this 10-player signings list across {pack_total} {unit} from France."),
-                    ("Complete the French Transfer List", f"Pick permanent Ligue 1 signings from the dropdown to fill all ten slots inside your {lives_label}."),
-                    ("Use Ligue 1 Fee & Year Clues", "Unmask the transfer year or Euro fee on tight lower ranks to clear the French archive independently of daily mode."),
+                    (
+                        "Spot the French Club Headline",
+                        f"Check which Ligue 1 club tops this 10-player signings list across {pack_total} {unit} from France.",
+                    ),
+                    (
+                        "Complete the French Transfer List",
+                        f"Pick permanent Ligue 1 signings from the dropdown to fill all ten slots inside your {lives_label}.",
+                    ),
+                    (
+                        "Use Ligue 1 Fee & Year Clues",
+                        "Unmask the transfer year or Euro fee on tight lower ranks to clear the French archive independently of daily mode.",
+                    ),
                 ],
             },
             "top_scorers": {
                 "premier-league": [
-                    ("Check the English Scoring Season", f"See which Premier League campaign ({era}) is featured across {pack_total} {unit} in the English pack."),
-                    ("Name All Ten English Goalscorers", f"Pick strikers and wingers from that campaign via autocomplete to fill the {award} table within {lives_label}."),
-                    ("Unlock Flag or Appearance Clues", "Reveal a player's nationality or appearance count on lower slots to finish every Premier League season board."),
+                    (
+                        "Check the English Scoring Season",
+                        f"See which Premier League campaign ({era}) is featured across {pack_total} {unit} in the English pack.",
+                    ),
+                    (
+                        "Name All Ten English Goalscorers",
+                        f"Pick strikers and wingers from that campaign via autocomplete to fill the {award} table within {lives_label}.",
+                    ),
+                    (
+                        "Unlock Flag or Appearance Clues",
+                        "Reveal a player's nationality or appearance count on lower slots to finish every Premier League season board.",
+                    ),
                 ],
                 "la-liga": [
-                    ("Review the La Liga Campaign Year", f"Look at the Spanish season header ({era}) inside this collection of {pack_total} {unit}."),
-                    ("Fill the Ten-Man Pichichi Chart", f"Enter prolific La Liga attackers from that season and lock each goal tally before spending your {lives_label}."),
-                    ("Use Country & Match Count Hints", "Open nationality or games-played clues on mid-table sharpshooters to complete the full La Liga pack."),
+                    (
+                        "Review the La Liga Campaign Year",
+                        f"Look at the Spanish season header ({era}) inside this collection of {pack_total} {unit}.",
+                    ),
+                    (
+                        "Fill the Ten-Man Pichichi Chart",
+                        f"Enter prolific La Liga attackers from that season and lock each goal tally before spending your {lives_label}.",
+                    ),
+                    (
+                        "Use Country & Match Count Hints",
+                        "Open nationality or games-played clues on mid-table sharpshooters to complete the full La Liga pack.",
+                    ),
                 ],
                 "champions-league": [
-                    ("Identify the European Campaign", f"Check which Champions League edition ({era}) leads the board across {pack_total} {unit}."),
-                    ("Name Ten Continental Marksmen", f"Select UEFA group-stage and knockout scorers from the search box while keeping your {lives_label} intact."),
-                    ("Reveal Nation or Appearance Hints", "Use nationality and match-count clues to separate tied European scorers and sweep the continental archive."),
+                    (
+                        "Identify the European Campaign",
+                        f"Check which Champions League edition ({era}) leads the board across {pack_total} {unit}.",
+                    ),
+                    (
+                        "Name Ten Continental Marksmen",
+                        f"Select UEFA group-stage and knockout scorers from the search box while keeping your {lives_label} intact.",
+                    ),
+                    (
+                        "Reveal Nation or Appearance Hints",
+                        "Use nationality and match-count clues to separate tied European scorers and sweep the continental archive.",
+                    ),
                 ],
                 "world-cup": [
-                    ("Check the World Cup Edition", f"Note which FIFA World Cup tournament ({era}) opens the chart across all {pack_total} {unit}."),
-                    ("List the Tournament's Top Ten Scorers", f"Type standout international finishers from that finals tournament and fill all ten {award} slots with {lives_label}."),
-                    ("Use Nation & Games-Played Clues", "Reveal the scorer's country or appearances to crack group-stage ties and clear every World Cup edition."),
+                    (
+                        "Check the World Cup Edition",
+                        f"Note which FIFA World Cup tournament ({era}) opens the chart across all {pack_total} {unit}.",
+                    ),
+                    (
+                        "List the Tournament's Top Ten Scorers",
+                        f"Type standout international finishers from that finals tournament and fill all ten {award} slots with {lives_label}.",
+                    ),
+                    (
+                        "Use Nation & Games-Played Clues",
+                        "Reveal the scorer's country or appearances to crack group-stage ties and clear every World Cup edition.",
+                    ),
                 ],
                 "serie-a": [
-                    ("Spot the Featured Serie A Season", f"Inspect the Calcio season year ({era}) drawn from {pack_total} {unit} of Italian scoring data."),
-                    ("Complete the Capocannoniere Top 10", f"Choose verified Italian-league forwards from the dropdown to unlock every scoring rank using {lives_label}."),
-                    ("Tap Nationality & Appearance Clues", "Unlock country or appearance hints on lower slots to finish every Serie A scoring table."),
+                    (
+                        "Spot the Featured Serie A Season",
+                        f"Inspect the Calcio season year ({era}) drawn from {pack_total} {unit} of Italian scoring data.",
+                    ),
+                    (
+                        "Complete the Capocannoniere Top 10",
+                        f"Choose verified Italian-league forwards from the dropdown to unlock every scoring rank using {lives_label}.",
+                    ),
+                    (
+                        "Tap Nationality & Appearance Clues",
+                        "Unlock country or appearance hints on lower slots to finish every Serie A scoring table.",
+                    ),
                 ],
                 "bundesliga": [
-                    ("Read the Bundesliga Season Header", f"Check which German campaign ({era}) is active among the {pack_total} {unit} in this pack."),
-                    ("Name Ten Bundesliga Goalscorers", f"Select clinical German-league finishers in the picker to lock all ten {award} spots with {lives_label}."),
-                    ("Reveal Flag or Games Hints", "Use nationality or appearance clues when a surprise breakout forward holds slots #7–#10."),
+                    (
+                        "Read the Bundesliga Season Header",
+                        f"Check which German campaign ({era}) is active among the {pack_total} {unit} in this pack.",
+                    ),
+                    (
+                        "Name Ten Bundesliga Goalscorers",
+                        f"Select clinical German-league finishers in the picker to lock all ten {award} spots with {lives_label}.",
+                    ),
+                    (
+                        "Reveal Flag or Games Hints",
+                        "Use nationality or appearance clues when a surprise breakout forward holds slots #7–#10.",
+                    ),
                 ],
                 "ligue-1": [
-                    ("Note the Ligue 1 Season Prompt", f"See which French campaign ({era}) headlines the scoring list across {pack_total} {unit}."),
-                    ("Fill the French Top-10 Scorers", f"Enter verified Ligue 1 attackers from the search bar to complete the chart before losing your {lives_label}."),
-                    ("Unlock Nation & Match Clues", "Reveal country or appearance hints on stubborn lower slots to conquer the full French scoring pack."),
+                    (
+                        "Note the Ligue 1 Season Prompt",
+                        f"See which French campaign ({era}) headlines the scoring list across {pack_total} {unit}.",
+                    ),
+                    (
+                        "Fill the French Top-10 Scorers",
+                        f"Enter verified Ligue 1 attackers from the search bar to complete the chart before losing your {lives_label}.",
+                    ),
+                    (
+                        "Unlock Nation & Match Clues",
+                        "Reveal country or appearance hints on stubborn lower slots to conquer the full French scoring pack.",
+                    ),
                 ],
             },
             "club_connect": {
                 "premier-league": [
-                    ("Inspect the Opening English Signing", f"Review Clue #1's transfer fee, year, and selling club from {pack_total} {unit} across Premier League teams."),
-                    ("Guess the Buying English Club", f"Identify which Premier League side signed the player shown and submit your pick within {lives_label}."),
-                    ("Climb the Five-Clue Fee Ladder", "Each miss unveils a pricier permanent signing by the same club—use the fee ramp to solve every English board."),
+                    (
+                        "Inspect the Opening English Signing",
+                        f"Review Clue #1's transfer fee, year, and selling club from {pack_total} {unit} across Premier League teams.",
+                    ),
+                    (
+                        "Guess the Buying English Club",
+                        f"Identify which Premier League side signed the player shown and submit your pick within {lives_label}.",
+                    ),
+                    (
+                        "Climb the Five-Clue Fee Ladder",
+                        "Each miss unveils a pricier permanent signing by the same club—use the fee ramp to solve every English board.",
+                    ),
                 ],
                 "la-liga": [
-                    ("Read Clue #1 From Spanish Transfers", f"Check the lowest-fee opening player, transfer year, and origin club across {pack_total} {unit} in La Liga."),
-                    ("Name the Spanish Buying Club", f"Select the La Liga club behind that transfer record while protecting your {lives_label}."),
-                    ("Connect Escalating Euro Signings", "Additional clues step up toward the club's marquee signing, narrowing down the exact Spanish destination."),
+                    (
+                        "Read Clue #1 From Spanish Transfers",
+                        f"Check the lowest-fee opening player, transfer year, and origin club across {pack_total} {unit} in La Liga.",
+                    ),
+                    (
+                        "Name the Spanish Buying Club",
+                        f"Select the La Liga club behind that transfer record while protecting your {lives_label}.",
+                    ),
+                    (
+                        "Connect Escalating Euro Signings",
+                        "Additional clues step up toward the club's marquee signing, narrowing down the exact Spanish destination.",
+                    ),
                 ],
                 "champions-league": [
-                    ("Examine the First European Clue", f"Study the opening player's fee and transfer window across {pack_total} {unit} of Champions League regulars."),
-                    ("Pick the Continental Buying Club", f"Match the shared buyer among Europe's top clubs before running out of your {lives_label}."),
-                    ("Trace the Five-Signing Escalation", "Each extra clue jumps to a bigger UEFA-era purchase by the same club until the club identity clicks."),
+                    (
+                        "Examine the First European Clue",
+                        f"Study the opening player's fee and transfer window across {pack_total} {unit} of Champions League regulars.",
+                    ),
+                    (
+                        "Pick the Continental Buying Club",
+                        f"Match the shared buyer among Europe's top clubs before running out of your {lives_label}.",
+                    ),
+                    (
+                        "Trace the Five-Signing Escalation",
+                        "Each extra clue jumps to a bigger UEFA-era purchase by the same club until the club identity clicks.",
+                    ),
                 ],
                 "serie-a": [
-                    ("Check the Opening Calcio Transfer", f"Look at the starter clue's selling club, fee, and year within {pack_total} {unit} of Serie A clubs."),
-                    ("Identify the Italian Buyer", f"Enter the Serie A club that completed these permanent acquisitions inside your {lives_label}."),
-                    ("Use Rising Calcio Fee Clues", "Subsequent clues reveal costlier signings from the same Italian side to lock in the right answer."),
+                    (
+                        "Check the Opening Calcio Transfer",
+                        f"Look at the starter clue's selling club, fee, and year within {pack_total} {unit} of Serie A clubs.",
+                    ),
+                    (
+                        "Identify the Italian Buyer",
+                        f"Enter the Serie A club that completed these permanent acquisitions inside your {lives_label}.",
+                    ),
+                    (
+                        "Use Rising Calcio Fee Clues",
+                        "Subsequent clues reveal costlier signings from the same Italian side to lock in the right answer.",
+                    ),
                 ],
                 "bundesliga": [
-                    ("Study Clue #1 From German Deals", f"Inspect the opening signing's fee, season, and former club inside {pack_total} {unit} of Bundesliga clubs."),
-                    ("Select the German Buying Side", f"Choose the Bundesliga team that signed every player in the chain while preserving your {lives_label}."),
-                    ("Follow the Five-Tier Fee Ramp", "Missed guesses unlock progressively higher-fee German signings from that club to guide your final call."),
+                    (
+                        "Study Clue #1 From German Deals",
+                        f"Inspect the opening signing's fee, season, and former club inside {pack_total} {unit} of Bundesliga clubs.",
+                    ),
+                    (
+                        "Select the German Buying Side",
+                        f"Choose the Bundesliga team that signed every player in the chain while preserving your {lives_label}.",
+                    ),
+                    (
+                        "Follow the Five-Tier Fee Ramp",
+                        "Missed guesses unlock progressively higher-fee German signings from that club to guide your final call.",
+                    ),
                 ],
                 "ligue-1": [
-                    ("Review the First French Transfer Clue", f"Check the opening signing's cost, year, and prior club across {pack_total} {unit} in Ligue 1."),
-                    ("Guess the Buying French Club", f"Pick the Ligue 1 club linking all five transfers before exhausting your {lives_label}."),
-                    ("Link Five Rising French Signings", "Each clue climbs toward the club's headline fee so you can clear the full Ligue 1 club archive."),
+                    (
+                        "Review the First French Transfer Clue",
+                        f"Check the opening signing's cost, year, and prior club across {pack_total} {unit} in Ligue 1.",
+                    ),
+                    (
+                        "Guess the Buying French Club",
+                        f"Pick the Ligue 1 club linking all five transfers before exhausting your {lives_label}.",
+                    ),
+                    (
+                        "Link Five Rising French Signings",
+                        "Each clue climbs toward the club's headline fee so you can clear the full Ligue 1 club archive.",
+                    ),
                 ],
             },
             "linem_up": {
                 "premier-league": [
-                    ("Survey the English Classic Pitch", f"Study the tactical shape, shirt numbers, and visible starters in one of {pack_total} {unit} from England."),
-                    ("Fill Every Missing English Starter", f"Tap an empty pitch slot and choose the verified Premier League starter from the list within {lives_label}."),
-                    ("Cross-Check Numbers & Flags", "Pair shirt numbers with nationality hints on full-backs and holding midfielders to clear the English archive."),
+                    (
+                        "Survey the English Classic Pitch",
+                        f"Study the tactical shape, shirt numbers, and visible starters in one of {pack_total} {unit} from England.",
+                    ),
+                    (
+                        "Fill Every Missing English Starter",
+                        f"Tap an empty pitch slot and choose the verified Premier League starter from the list within {lives_label}.",
+                    ),
+                    (
+                        "Cross-Check Numbers & Flags",
+                        "Pair shirt numbers with nationality hints on full-backs and holding midfielders to clear the English archive.",
+                    ),
                 ],
                 "la-liga": [
-                    ("Read the Spanish Match Formation", f"Inspect the fixture year, tactical layout, and visible squad numbers across {pack_total} {unit} in La Liga."),
-                    ("Complete the Official Spanish XI", f"Click open positions on the pitch and select each real starter from the match sheet with {lives_label}."),
-                    ("Use Squad Numbers & Flag Clues", "Combine Spanish-club shirt numbers with nationality hints to nail tricky wingers and center-backs."),
+                    (
+                        "Read the Spanish Match Formation",
+                        f"Inspect the fixture year, tactical layout, and visible squad numbers across {pack_total} {unit} in La Liga.",
+                    ),
+                    (
+                        "Complete the Official Spanish XI",
+                        f"Click open positions on the pitch and select each real starter from the match sheet with {lives_label}.",
+                    ),
+                    (
+                        "Use Squad Numbers & Flag Clues",
+                        "Combine Spanish-club shirt numbers with nationality hints to nail tricky wingers and center-backs.",
+                    ),
                 ],
                 "champions-league": [
-                    ("Study the European Knockout Shape", f"Examine the opponent, formation, and displayed shirt numbers inside {pack_total} {unit} of Champions League classics."),
-                    ("Rebuild the UEFA Starting Eleven", f"Select empty pitch positions and lock in each verified starter before spending your {lives_label}."),
-                    ("Crack Midfield Slots With Clues", "Match the tournament year against player nationalities and initials to finish Europe's greatest nights."),
+                    (
+                        "Study the European Knockout Shape",
+                        f"Examine the opponent, formation, and displayed shirt numbers inside {pack_total} {unit} of Champions League classics.",
+                    ),
+                    (
+                        "Rebuild the UEFA Starting Eleven",
+                        f"Select empty pitch positions and lock in each verified starter before spending your {lives_label}.",
+                    ),
+                    (
+                        "Crack Midfield Slots With Clues",
+                        "Match the tournament year against player nationalities and initials to finish Europe's greatest nights.",
+                    ),
                 ],
                 "world-cup": [
-                    ("Inspect the World Cup Match Sheet", f"Check the tournament year, formation, and 1–23 shirt numbers across {pack_total} {unit} of World Cup epics."),
-                    ("Name All Eleven Internationals", f"Tap each vacant spot on the pitch and pick the official FIFA starter using your {lives_label}."),
-                    ("Use Tournament Numbers & Initials", "Classic 1–11 tournament numbering plus initial hints make tough knockout-round defenders solvable."),
+                    (
+                        "Inspect the World Cup Match Sheet",
+                        f"Check the tournament year, formation, and 1–23 shirt numbers across {pack_total} {unit} of World Cup epics.",
+                    ),
+                    (
+                        "Name All Eleven Internationals",
+                        f"Tap each vacant spot on the pitch and pick the official FIFA starter using your {lives_label}.",
+                    ),
+                    (
+                        "Use Tournament Numbers & Initials",
+                        "Classic 1–11 tournament numbering plus initial hints make tough knockout-round defenders solvable.",
+                    ),
                 ],
                 "serie-a": [
-                    ("Analyze the Italian Tactical Setup", f"Spot whether the Calcio clash features a back three or back four across {pack_total} {unit} of Serie A matches."),
-                    ("Fill the Serie A Starting Lineup", f"Click vacant pitch markers and enter every verified starter while safeguarding your {lives_label}."),
-                    ("Pair Calcio Numbers & Nationalities", "High Italian shirt numbers paired with nationality clues quickly reveal wing-backs and playmakers."),
+                    (
+                        "Analyze the Italian Tactical Setup",
+                        f"Spot whether the Calcio clash features a back three or back four across {pack_total} {unit} of Serie A matches.",
+                    ),
+                    (
+                        "Fill the Serie A Starting Lineup",
+                        f"Click vacant pitch markers and enter every verified starter while safeguarding your {lives_label}.",
+                    ),
+                    (
+                        "Pair Calcio Numbers & Nationalities",
+                        "High Italian shirt numbers paired with nationality clues quickly reveal wing-backs and playmakers.",
+                    ),
                 ],
                 "bundesliga": [
-                    ("Check the German Derby Formation", f"Review the match scoreline, shape, and visible shirt numbers across {pack_total} {unit} in Germany."),
-                    ("Complete the Bundesliga Starting XI", f"Select open pitch slots and name each official starter from the match record with {lives_label}."),
-                    ("Solve Deep Slots With Flag Hints", "Combine the fixture season with nationality hints to fill midfield pivots and sweep the German pack."),
+                    (
+                        "Check the German Derby Formation",
+                        f"Review the match scoreline, shape, and visible shirt numbers across {pack_total} {unit} in Germany.",
+                    ),
+                    (
+                        "Complete the Bundesliga Starting XI",
+                        f"Select open pitch slots and name each official starter from the match record with {lives_label}.",
+                    ),
+                    (
+                        "Solve Deep Slots With Flag Hints",
+                        "Combine the fixture season with nationality hints to fill midfield pivots and sweep the German pack.",
+                    ),
                 ],
                 "ligue-1": [
-                    ("Inspect the French Classic Setup", f"Look at the formation, season, and academy shirt numbers in this pack of {pack_total} {unit} from France."),
-                    ("Place All Eleven Ligue 1 Starters", f"Tap empty positions on the pitch and pick each verified starter inside your {lives_label}."),
-                    ("Use Francophone Flag & Number Clues", "Squad numbers above #30 and African or South American flags quickly unlock breakout Ligue 1 starters."),
+                    (
+                        "Inspect the French Classic Setup",
+                        f"Look at the formation, season, and academy shirt numbers in this pack of {pack_total} {unit} from France.",
+                    ),
+                    (
+                        "Place All Eleven Ligue 1 Starters",
+                        f"Tap empty positions on the pitch and pick each verified starter inside your {lives_label}.",
+                    ),
+                    (
+                        "Use Francophone Flag & Number Clues",
+                        "Squad numbers above #30 and African or South American flags quickly unlock breakout Ligue 1 starters.",
+                    ),
                 ],
             },
             "this_and_that": {
                 "premier-league": [
-                    ("Read Both English Grid Criteria", f"Check the two active Premier League conditions across this verified {pack_total}-puzzle grid pack."),
-                    ("Name a Qualifying English Overlap", f"Pick a footballer who satisfies both Premier League prompts via autocomplete while protecting your {lives_label}."),
-                    ("Use Position Clues or Check VAR", "Tap position hints or open Check VAR on tight English intersections to clear the full pack."),
+                    (
+                        "Read Both English Grid Criteria",
+                        f"Check the two active Premier League conditions across this verified {pack_total}-puzzle grid pack.",
+                    ),
+                    (
+                        "Name a Qualifying English Overlap",
+                        f"Pick a footballer who satisfies both Premier League prompts via autocomplete while protecting your {lives_label}.",
+                    ),
+                    (
+                        "Use Position Clues or Check VAR",
+                        "Tap position hints or open Check VAR on tight English intersections to clear the full pack.",
+                    ),
                 ],
                 "la-liga": [
-                    ("Check Both Spanish Grid Prompts", f"Inspect the paired La Liga criteria displayed on the board across {pack_total} verified {unit}."),
-                    ("Match a Valid Spanish Career", f"Submit a player who meets both La Liga requirements in the search bar within {lives_label}."),
-                    ("Lean on Position Hints & VAR", "Reveal a valid player's position or trigger Check VAR on edge cases as you sweep La Liga."),
+                    (
+                        "Check Both Spanish Grid Prompts",
+                        f"Inspect the paired La Liga criteria displayed on the board across {pack_total} verified {unit}.",
+                    ),
+                    (
+                        "Match a Valid Spanish Career",
+                        f"Submit a player who meets both La Liga requirements in the search bar within {lives_label}.",
+                    ),
+                    (
+                        "Lean on Position Hints & VAR",
+                        "Reveal a valid player's position or trigger Check VAR on edge cases as you sweep La Liga.",
+                    ),
                 ],
                 "champions-league": [
-                    ("Study the Continental Pair", f"Examine both active Champions League criteria drawn from {pack_total} verified European {unit}."),
-                    ("Pick a Dual-Criteria European Star", f"Enter a player whose career ticks both UEFA boxes using autocomplete with {lives_label}."),
-                    ("Unlock Clues or Verify via VAR", "Use position hints or Check VAR on rare continental overlaps to conquer the Champions League grid."),
+                    (
+                        "Study the Continental Pair",
+                        f"Examine both active Champions League criteria drawn from {pack_total} verified European {unit}.",
+                    ),
+                    (
+                        "Pick a Dual-Criteria European Star",
+                        f"Enter a player whose career ticks both UEFA boxes using autocomplete with {lives_label}.",
+                    ),
+                    (
+                        "Unlock Clues or Verify via VAR",
+                        "Use position hints or Check VAR on rare continental overlaps to conquer the Champions League grid.",
+                    ),
                 ],
                 "world-cup": [
-                    ("Review Both World Cup Conditions", f"Read the two international grid criteria active inside this {pack_total}-puzzle World Cup archive."),
-                    ("Submit a Qualifying International", f"Type a World Cup footballer matching both prompts in the dropdown while guarding your {lives_label}."),
-                    ("Tap Position Hints & Check VAR", "Unlock positional clues or consult Check VAR on narrow tournament overlaps to clear every board."),
+                    (
+                        "Review Both World Cup Conditions",
+                        f"Read the two international grid criteria active inside this {pack_total}-puzzle World Cup archive.",
+                    ),
+                    (
+                        "Submit a Qualifying International",
+                        f"Type a World Cup footballer matching both prompts in the dropdown while guarding your {lives_label}.",
+                    ),
+                    (
+                        "Tap Position Hints & Check VAR",
+                        "Unlock positional clues or consult Check VAR on narrow tournament overlaps to clear every board.",
+                    ),
                 ],
                 "serie-a": [
-                    ("Inspect the Calcio Grid Pair", f"Check the two Serie A criteria linked on this board across {pack_total} verified Italian {unit}."),
-                    ("Name a Matching Calcio Player", f"Choose a footballer who fulfilled both Italian conditions from the picker inside {lives_label}."),
-                    ("Use Position Clues & VAR Review", "Open position hints or Check VAR on tricky Serie A intersections to finish the full Calcio pack."),
+                    (
+                        "Inspect the Calcio Grid Pair",
+                        f"Check the two Serie A criteria linked on this board across {pack_total} verified Italian {unit}.",
+                    ),
+                    (
+                        "Name a Matching Calcio Player",
+                        f"Choose a footballer who fulfilled both Italian conditions from the picker inside {lives_label}.",
+                    ),
+                    (
+                        "Use Position Clues & VAR Review",
+                        "Open position hints or Check VAR on tricky Serie A intersections to finish the full Calcio pack.",
+                    ),
                 ],
                 "bundesliga": [
-                    ("Read the German Grid Conditions", f"Look at the two Bundesliga prompts paired on screen across {pack_total} verified {unit}."),
-                    ("Select a Valid Bundesliga Link", f"Search for a player who checks both German boxes before spending your {lives_label}."),
-                    ("Apply Position Clues or Check VAR", "Reveal position hints or verify disputed German career records with Check VAR as you progress."),
+                    (
+                        "Read the German Grid Conditions",
+                        f"Look at the two Bundesliga prompts paired on screen across {pack_total} verified {unit}.",
+                    ),
+                    (
+                        "Select a Valid Bundesliga Link",
+                        f"Search for a player who checks both German boxes before spending your {lives_label}.",
+                    ),
+                    (
+                        "Apply Position Clues or Check VAR",
+                        "Reveal position hints or verify disputed German career records with Check VAR as you progress.",
+                    ),
                 ],
                 "ligue-1": [
-                    ("Check Both French Grid Prompts", f"Spot the two Ligue 1 criteria active in this challenge out of {pack_total} verified {unit}."),
-                    ("Enter a Valid French Overlap", f"Pick a footballer satisfying both Ligue 1 prompts via autocomplete while managing {lives_label}."),
-                    ("Use Position Hints & Check VAR", "Lean on positional clues or Check VAR on tight French intersections to clear the full pack."),
+                    (
+                        "Check Both French Grid Prompts",
+                        f"Spot the two Ligue 1 criteria active in this challenge out of {pack_total} verified {unit}.",
+                    ),
+                    (
+                        "Enter a Valid French Overlap",
+                        f"Pick a footballer satisfying both Ligue 1 prompts via autocomplete while managing {lives_label}.",
+                    ),
+                    (
+                        "Use Position Hints & Check VAR",
+                        "Lean on positional clues or Check VAR on tight French intersections to clear the full pack.",
+                    ),
                 ],
             },
             "player_chain": {
                 "premier-league": [
-                    ("Inspect the Revealed English Clubs", f"Review the active club badges in this Premier League career path across {pack_total} {unit}."),
-                    ("Name English Bridge Players", f"Submit players who represented every revealed club to unlock nationality and position clues within {lives_label}."),
-                    ("Solve the Premier League Target", "Fire an instant-win guess for the Mystery Player as soon as the English club chain clicks."),
+                    (
+                        "Inspect the Revealed English Clubs",
+                        f"Review the active club badges in this Premier League career path across {pack_total} {unit}.",
+                    ),
+                    (
+                        "Name English Bridge Players",
+                        f"Submit players who represented every revealed club to unlock nationality and position clues within {lives_label}.",
+                    ),
+                    (
+                        "Solve the Premier League Target",
+                        "Fire an instant-win guess for the Mystery Player as soon as the English club chain clicks.",
+                    ),
                 ],
                 "la-liga": [
-                    ("Study the Spanish Club Sequence", f"Examine the revealed clubs in this La Liga career chain drawn from {pack_total} verified {unit}."),
-                    ("Link Clubs With Bridge Players", f"Name footballers who played for every active Spanish-era club to reveal extra clues with {lives_label}."),
-                    ("Lock In the Mystery La Liga Star", "Guess the Mystery Player immediately once the career path points to a single Spanish-league name."),
+                    (
+                        "Study the Spanish Club Sequence",
+                        f"Examine the revealed clubs in this La Liga career chain drawn from {pack_total} verified {unit}.",
+                    ),
+                    (
+                        "Link Clubs With Bridge Players",
+                        f"Name footballers who played for every active Spanish-era club to reveal extra clues with {lives_label}.",
+                    ),
+                    (
+                        "Lock In the Mystery La Liga Star",
+                        "Guess the Mystery Player immediately once the career path points to a single Spanish-league name.",
+                    ),
                 ],
                 "champions-league": [
-                    ("Check the European Club Trail", f"Look at the revealed Champions League clubs in this chain across {pack_total} continental {unit}."),
-                    ("Unlock Clues via Bridge Picks", f"Enter players who wore every active jersey to uncover nationality and role hints inside {lives_label}."),
-                    ("Crack the Continental Mystery Player", "Submit the Mystery Player as soon as the UEFA club sequence narrows down to one career."),
+                    (
+                        "Check the European Club Trail",
+                        f"Look at the revealed Champions League clubs in this chain across {pack_total} continental {unit}.",
+                    ),
+                    (
+                        "Unlock Clues via Bridge Picks",
+                        f"Enter players who wore every active jersey to uncover nationality and role hints inside {lives_label}.",
+                    ),
+                    (
+                        "Crack the Continental Mystery Player",
+                        "Submit the Mystery Player as soon as the UEFA club sequence narrows down to one career.",
+                    ),
                 ],
                 "world-cup": [
-                    ("Inspect the International Club Path", f"Review the clubs revealed so far in this World Cup star's career across {pack_total} {unit}."),
-                    ("Connect Stops With Bridge Players", f"Name footballers who shared every active club to unlock country and position hints with {lives_label}."),
-                    ("Name the World Cup Mystery Player", "Take your instant-win shot at the Mystery Player once the tournament star's journey clicks."),
+                    (
+                        "Inspect the International Club Path",
+                        f"Review the clubs revealed so far in this World Cup star's career across {pack_total} {unit}.",
+                    ),
+                    (
+                        "Connect Stops With Bridge Players",
+                        f"Name footballers who shared every active club to unlock country and position hints with {lives_label}.",
+                    ),
+                    (
+                        "Name the World Cup Mystery Player",
+                        "Take your instant-win shot at the Mystery Player once the tournament star's journey clicks.",
+                    ),
                 ],
                 "serie-a": [
-                    ("Read the Calcio Club Chain", f"Check the revealed Italian-era clubs opening this puzzle inside {pack_total} Serie A {unit}."),
-                    ("Bridge Every Active Calcio Club", f"Pick players who featured for all listed teams to unlock nationality and position clues within {lives_label}."),
-                    ("Identify the Mystery Calcio Player", "Fire your guess for the Mystery Player as soon as the Serie A career trail becomes unmistakable."),
+                    (
+                        "Read the Calcio Club Chain",
+                        f"Check the revealed Italian-era clubs opening this puzzle inside {pack_total} Serie A {unit}.",
+                    ),
+                    (
+                        "Bridge Every Active Calcio Club",
+                        f"Pick players who featured for all listed teams to unlock nationality and position clues within {lives_label}.",
+                    ),
+                    (
+                        "Identify the Mystery Calcio Player",
+                        "Fire your guess for the Mystery Player as soon as the Serie A career trail becomes unmistakable.",
+                    ),
                 ],
                 "bundesliga": [
-                    ("Review the German Club Sequence", f"Inspect the revealed clubs in this Bundesliga career chain across {pack_total} verified {unit}."),
-                    ("Use Bundesliga Bridge Players", f"Name players who represented every active club to expose nationality and role clues with {lives_label}."),
-                    ("Solve the Bundesliga Mystery Target", "Submit an instant-win guess for the Mystery Player once the German club ladder locks in."),
+                    (
+                        "Review the German Club Sequence",
+                        f"Inspect the revealed clubs in this Bundesliga career chain across {pack_total} verified {unit}.",
+                    ),
+                    (
+                        "Use Bundesliga Bridge Players",
+                        f"Name players who represented every active club to expose nationality and role clues with {lives_label}.",
+                    ),
+                    (
+                        "Solve the Bundesliga Mystery Target",
+                        "Submit an instant-win guess for the Mystery Player once the German club ladder locks in.",
+                    ),
                 ],
                 "ligue-1": [
-                    ("Check the French Career Trail", f"Look at the revealed clubs in this Ligue 1 chain out of {pack_total} verified {unit}."),
-                    ("Link Stops With French Bridges", f"Enter footballers who played for every active club to unlock nationality and position hints inside {lives_label}."),
-                    ("Guess the Ligue 1 Mystery Player", "Call the Mystery Player as soon as the French club sequence narrows to one unmistakable career."),
+                    (
+                        "Check the French Career Trail",
+                        f"Look at the revealed clubs in this Ligue 1 chain out of {pack_total} verified {unit}.",
+                    ),
+                    (
+                        "Link Stops With French Bridges",
+                        f"Enter footballers who played for every active club to unlock nationality and position hints inside {lives_label}.",
+                    ),
+                    (
+                        "Guess the Ligue 1 Mystery Player",
+                        "Call the Mystery Player as soon as the French club sequence narrows to one unmistakable career.",
+                    ),
                 ],
             },
         }
@@ -3729,12 +4467,24 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 continue
             t0 = transfers[0]
             board_tops.append(
-                (float(t0.get("transfer_fee") or 0), board_name, t0["player_name"], t0.get("from_club_name", ""), t0.get("to_club_name", ""), str(t0.get("transfer_date", ""))[:4])
+                (
+                    float(t0.get("transfer_fee") or 0),
+                    board_name,
+                    t0["player_name"],
+                    t0.get("from_club_name", ""),
+                    t0.get("to_club_name", ""),
+                    str(t0.get("transfer_date", ""))[:4],
+                )
             )
             if len(transfers) >= 10:
                 t9 = transfers[9]
                 board_tenths.append(
-                    (float(t9.get("transfer_fee") or 0), board_name, t9["player_name"], str(t9.get("transfer_date", ""))[:4])
+                    (
+                        float(t9.get("transfer_fee") or 0),
+                        board_name,
+                        t9["player_name"],
+                        str(t9.get("transfer_date", ""))[:4],
+                    )
                 )
             for t in transfers:
                 fee = float(t.get("transfer_fee") or 0)
@@ -3744,7 +4494,9 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 frm = t.get("from_club_name", "")
                 if frm:
                     sellers[frm] = sellers.get(frm, 0) + 1
-                all_deals.append((fee, board_name, t["player_name"], frm, t.get("to_club_name", ""), yr))
+                all_deals.append(
+                    (fee, board_name, t["player_name"], frm, t.get("to_club_name", ""), yr)
+                )
         board_tops.sort(key=lambda x: (-x[0], x[1]))
         board_tenths.sort(key=lambda x: (-x[0], x[1]))
         top_seller = max(sellers.items(), key=lambda kv: (kv[1], kv[0])) if sellers else None
@@ -3909,7 +4661,12 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 if cn:
                     club_appearances[cn] = club_appearances.get(cn, 0) + 1
             if len(sc) >= 10:
-                cand = (int(sc[9].get("goals") or 0), lbl, sc[9]["player_name"], sc[9].get("club_name") or sc[9].get("nationality", ""))
+                cand = (
+                    int(sc[9].get("goals") or 0),
+                    lbl,
+                    sc[9]["player_name"],
+                    sc[9].get("club_name") or sc[9].get("nationality", ""),
+                )
                 if highest_tenth is None or cand[0] > highest_tenth[0]:
                     highest_tenth = cand
         repeat_winners = sorted(
@@ -3942,9 +4699,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 )
             if repeat_winners:
                 top_rep = ", ".join(f"{nm} ({cnt}×)" for cnt, nm in repeat_winners[:4])
-                factoids.append(
-                    f"Reincidentes del {award} en {lname}: {top_rep}."
-                )
+                factoids.append(f"Reincidentes del {award} en {lname}: {top_rep}.")
             if oldest_sc and len(oldest_sc) >= 2:
                 o1, o2 = oldest_sc[0], oldest_sc[1]
                 factoids.append(
@@ -3981,9 +4736,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 )
             if repeat_winners:
                 top_rep = ", ".join(f"{nm} ({cnt}×)" for cnt, nm in repeat_winners[:4])
-                factoids.append(
-                    f"Multi-time {lname} {award} leaders: {top_rep}."
-                )
+                factoids.append(f"Multi-time {lname} {award} leaders: {top_rep}.")
             elif oldest_sc:
                 o1 = oldest_sc[0]
                 factoids.append(
@@ -4027,8 +4780,18 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
             if lowest_open is None or lo_f < lowest_open[0]:
                 lowest_open = (lo_f, club, lo["player_name"], str(lo.get("transfer_date", ""))[:4])
             if highest_anchor is None or hi_f > highest_anchor[0]:
-                highest_anchor = (hi_f, club, hi["player_name"], hi.get("from_club_name", ""), str(hi.get("transfer_date", ""))[:4])
-            yrs = [int(str(pl.get("transfer_date", ""))[:4]) for pl in sp if str(pl.get("transfer_date", ""))[:4].isdigit()]
+                highest_anchor = (
+                    hi_f,
+                    club,
+                    hi["player_name"],
+                    hi.get("from_club_name", ""),
+                    str(hi.get("transfer_date", ""))[:4],
+                )
+            yrs = [
+                int(str(pl.get("transfer_date", ""))[:4])
+                for pl in sp
+                if str(pl.get("transfer_date", ""))[:4].isdigit()
+            ]
             if yrs:
                 span = max(yrs) - min(yrs)
                 if max_span is None or span > max_span[0]:
@@ -4070,7 +4833,11 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                     f"Pista inicial más contenida del paquete: {lon} ({_format_fee_eur(lof)}, {yr}) abre el reto de {cl}."
                 )
             if top_feeder:
-                second_f = f" y {sorted_feeders[1][0]} ({sorted_feeders[1][1]})" if len(sorted_feeders) >= 2 else ""
+                second_f = (
+                    f" y {sorted_feeders[1][0]} ({sorted_feeders[1][1]})"
+                    if len(sorted_feeders) >= 2
+                    else ""
+                )
                 factoids.append(
                     f"Clubes proveedores clave en {lname}: {top_feeder[0]} ({top_feeder[1]}){second_f} alimentan las {total_clues} pistas repartidas en {len(club_names)} equipos."
                 )
@@ -4104,7 +4871,11 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                     f"Sharpest opening clue in {lname}: {lon} ({_format_fee_eur(lof)}, {yr}) kicks off {cl}'s five-player chain."
                 )
             if top_feeder:
-                second_f = f" and {sorted_feeders[1][0]} ({sorted_feeders[1][1]})" if len(sorted_feeders) >= 2 else ""
+                second_f = (
+                    f" and {sorted_feeders[1][0]} ({sorted_feeders[1][1]})"
+                    if len(sorted_feeders) >= 2
+                    else ""
+                )
                 factoids.append(
                     f"Recurring selling clubs in {lname}: {top_feeder[0]} ({top_feeder[1]}){second_f} appear most across {total_clues} verified clues covering {len(club_names)} clubs."
                 )
@@ -4119,8 +4890,12 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
         unique_answers = set()
         for p in puzzles:
             pdata = p.get("data", {})
-            sa = pdata.get("statement_a_es" if is_es else "statement_a") or pdata.get("statement_a", "")
-            sb = pdata.get("statement_b_es" if is_es else "statement_b") or pdata.get("statement_b", "")
+            sa = pdata.get("statement_a_es" if is_es else "statement_a") or pdata.get(
+                "statement_a", ""
+            )
+            sb = pdata.get("statement_b_es" if is_es else "statement_b") or pdata.get(
+                "statement_b", ""
+            )
             ans = pdata.get("answer_names") or []
             tot = int(pdata.get("total_answers") or len(ans))
             cat = pdata.get("category") or "other"
@@ -4160,7 +4935,11 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                     f"Intersección más exigente en {lname}: «{sa}» + «{sb}» admite {tot} respuestas verificadas{sample_str}."
                 )
             if sorted_crit:
-                second = f" y «{sorted_crit[1][0]}» ({sorted_crit[1][1]})" if len(sorted_crit) >= 2 else ""
+                second = (
+                    f" y «{sorted_crit[1][0]}» ({sorted_crit[1][1]})"
+                    if len(sorted_crit) >= 2
+                    else ""
+                )
                 factoids.append(
                     f"Criterios más repetidos en {lname}: «{sorted_crit[0][0]}» ({sorted_crit[0][1]} tableros){second}."
                 )
@@ -4190,7 +4969,11 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                     f"Tightest {lname} intersection: '{sa}' + '{sb}' yields {tot} valid answers{sample_str}."
                 )
             if sorted_crit:
-                second = f" and '{sorted_crit[1][0]}' ({sorted_crit[1][1]})" if len(sorted_crit) >= 2 else ""
+                second = (
+                    f" and '{sorted_crit[1][0]}' ({sorted_crit[1][1]})"
+                    if len(sorted_crit) >= 2
+                    else ""
+                )
                 factoids.append(
                     f"Most recurring {lname} criteria: '{sorted_crit[0][0]}' ({sorted_crit[0][1]} grids){second}."
                 )
@@ -4275,9 +5058,7 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 )
             if sorted_nats:
                 top_nt = ", ".join(f"{nt} ({n})" for nt, n in sorted_nats[:3])
-                factoids.append(
-                    f"Top target nationalities in {lname}: {top_nt}."
-                )
+                factoids.append(f"Top target nationalities in {lname}: {top_nt}.")
             factoids.append(
                 f"{lname} chain depth: {len(puzzles)} verified mystery players with official Transfermarkt club paths."
             )
@@ -4287,7 +5068,9 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
     if league_slug == "world-cup":
         raw_matches = records.get("wc_linem") or []
     else:
-        raw_matches = [p.get("data", {}) for p in _load_pack_puzzles(root_dir, league_slug, "linem_up")]
+        raw_matches = [
+            p.get("data", {}) for p in _load_pack_puzzles(root_dir, league_slug, "linem_up")
+        ]
 
     highest_goal_match = None
     dated_matches = []
@@ -4339,7 +5122,9 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
             factoids.append(
                 f"Partido con más goles en {lname}: {cl} ({sc}, {dt}) sumó {tot_g} tantos en el acta oficial."
             )
-        if widest_margin and widest_margin[1] != (highest_goal_match[1] if highest_goal_match else ""):
+        if widest_margin and widest_margin[1] != (
+            highest_goal_match[1] if highest_goal_match else ""
+        ):
             mg, cl, sc, dt = widest_margin
             factoids.append(
                 f"Diferencia más amplia registrada: {cl} ({sc}, {dt}) marcó una brecha de {mg} goles en el marcador."
@@ -4351,12 +5136,16 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 f"Recorrido temporal en {lname}: desde {c0} ({s0}, {d0}) hasta {c1} ({s1}, {d1}) dentro de {len(raw_matches)} choques."
             )
         if top_form:
-            second_fm = f" y {sorted_forms[1][0]} ({sorted_forms[1][1]})" if len(sorted_forms) >= 2 else ""
+            second_fm = (
+                f" y {sorted_forms[1][0]} ({sorted_forms[1][1]})" if len(sorted_forms) >= 2 else ""
+            )
             factoids.append(
                 f"Esquemas dominantes en {lname}: {top_form[0]} ({top_form[1]} onces){second_fm} marcan la pizarra táctica."
             )
         if top_club:
-            second_cl = f" y {sorted_clubs[1][0]} ({sorted_clubs[1][1]})" if len(sorted_clubs) >= 2 else ""
+            second_cl = (
+                f" y {sorted_clubs[1][0]} ({sorted_clubs[1][1]})" if len(sorted_clubs) >= 2 else ""
+            )
             factoids.append(
                 f"Equipos más frecuentes en {lname}: {top_club[0]} ({top_club[1]} partidos){second_cl} encabezan el archivo."
             )
@@ -4375,7 +5164,9 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
             factoids.append(
                 f"Highest-scoring {lname} fixture in this pack: {cl} ({sc}, {dt}) produced {tot_g} goals on the official sheet."
             )
-        if widest_margin and widest_margin[1] != (highest_goal_match[1] if highest_goal_match else ""):
+        if widest_margin and widest_margin[1] != (
+            highest_goal_match[1] if highest_goal_match else ""
+        ):
             mg, cl, sc, dt = widest_margin
             factoids.append(
                 f"Largest winning margin in {lname}: {cl} ({sc}, {dt}) finished with a {mg}-goal differential."
@@ -4387,12 +5178,20 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 f"Chronological range in {lname}: {len(raw_matches)} verified matches from {c0} ({s0}, {d0}) through {c1} ({s1}, {d1})."
             )
         if top_form:
-            second_fm = f" and {sorted_forms[1][0]} ({sorted_forms[1][1]})" if len(sorted_forms) >= 2 else ""
+            second_fm = (
+                f" and {sorted_forms[1][0]} ({sorted_forms[1][1]})"
+                if len(sorted_forms) >= 2
+                else ""
+            )
             factoids.append(
                 f"Most common tactical shapes in {lname}: {top_form[0]} ({top_form[1]} XIs){second_fm} lead the match sheets."
             )
         if top_club:
-            second_cl = f" and {sorted_clubs[1][0]} ({sorted_clubs[1][1]})" if len(sorted_clubs) >= 2 else ""
+            second_cl = (
+                f" and {sorted_clubs[1][0]} ({sorted_clubs[1][1]})"
+                if len(sorted_clubs) >= 2
+                else ""
+            )
             factoids.append(
                 f"Most featured sides in {lname}: {top_club[0]} ({top_club[1]} appearances){second_cl} anchor this lineup pack."
             )
@@ -5012,9 +5811,7 @@ def _strip_self_league_suggestion_link(html_text, current_path):
     def _clean_strip(match):
         open_tag, inner, close_tag = match.group(1), match.group(2), match.group(3)
         # Remove the self-link anchor and one adjacent middot separator
-        anchor_pat = (
-            rf'<a\b[^>]*\bhref="{re.escape(current_path)}"[^>]*>.*?</a>'
-        )
+        anchor_pat = rf'<a\b[^>]*\bhref="{re.escape(current_path)}"[^>]*>.*?</a>'
         sep_pat = r'<span\s+aria-hidden="true">\s*·\s*</span>'
         # Try removing anchor followed by separator first, else separator followed by anchor, else anchor alone
         cleaned, n = re.subn(

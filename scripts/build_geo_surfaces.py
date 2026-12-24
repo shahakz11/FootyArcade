@@ -1745,15 +1745,11 @@ def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metada
         mode_name = game_cfg.get("name_es") if is_es else game_cfg.get("name")
         if is_es:
             le_heading = f"Ediciones por Liga · {mode_name}"
-            le_summary = (
-                f"Juega paquetes dedicados de {mode_name} por competición sin afectar tu racha diaria."
-            )
+            le_summary = f"Juega paquetes dedicados de {mode_name} por competición sin afectar tu racha diaria."
             all_leagues_href, all_leagues_label = "/es/ligas/", "Todas las Ligas"
         else:
             le_heading = f"{mode_name} League Editions"
-            le_summary = (
-                f"Play dedicated {mode_name} competition packs without affecting your global daily streak."
-            )
+            le_summary = f"Play dedicated {mode_name} competition packs without affecting your global daily streak."
             all_leagues_href, all_leagues_label = "/leagues/", "All Leagues"
         pill_lines = []
         for l_href, l_label in league_editions:

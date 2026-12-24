@@ -2445,7 +2445,9 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
                 )
                 main_m = re.search(r"<main\b[^>]*>(.*?)</main>", raw, flags=re.S | re.I)
                 self.assertIsNotNone(main_m)
-                body = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", main_m.group(1), flags=re.S | re.I)
+                body = re.sub(
+                    r"<(script|style)\b[^>]*>.*?</\1>", " ", main_m.group(1), flags=re.S | re.I
+                )
                 words = re.findall(
                     r"[a-z0-9áéíóúüñ]+", html_lib.unescape(re.sub(r"<[^>]+>", " ", body)).lower()
                 )
