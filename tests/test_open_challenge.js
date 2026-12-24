@@ -609,6 +609,7 @@ function createClientEnv({
   sessionStore = {},
   fetchImpl = null,
   lobbyAnchorId = 'pnp-trigger-btn',
+  onLocalStorageSet = null,
 } = {}) {
   const parsedUrl = new URL(url);
   const clipboardWrites = [];
@@ -718,7 +719,7 @@ function createClientEnv({
     execCommand: () => true,
   };
 
-  const makeStorage = (backing) => ({
+  const makeStorage = (backing, onSet = null) => ({
     get length() {
       return Object.keys(backing).length;
     },
@@ -726,6 +727,7 @@ function createClientEnv({
     getItem: (k) => (Object.prototype.hasOwnProperty.call(backing, k) ? backing[k] : null),
     setItem: (k, v) => {
       backing[k] = String(v);
+      if (onSet) onSet(k, backing[k]);
     },
     removeItem: (k) => {
       delete backing[k];
@@ -759,7 +761,7 @@ function createClientEnv({
     setInterval: () => 0,
     clearInterval: () => {},
     document: mockDoc,
-    localStorage: makeStorage(localStorageStore),
+    localStorage: makeStorage(localStorageStore, onLocalStorageSet),
     sessionStorage: makeStorage(sessionStorageStore),
     navigator: {
       clipboard: {
@@ -4168,6 +4170,418 @@ function createClientEnv({
       });
       assert.strictEqual(webhookEvents.length, 0, 'Denied consent must block all webhook events');
       assert.strictEqual(gtagEvents.length, 0, 'Denied consent must block all gtag events');
+    }
+  });
+
+  await test('Client: initOpenChallenge (?oc=) runs pending_sync POST first with GET fallback only when needed', async () => {
+    const ocId = 'oc_post1st';
+    const baseChallenge = {
+      id: ocId,
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      leagueSlug: '',
+      creatorParticipantId: 'p_host',
+      creatorName: 'Host',
+      entries: [
+        {
+          participantId: 'p_host',
+          playerName: 'Host',
+          score: 8,
+          maxScore: 10,
+          lives: 3,
+          outcome: 'partial',
+        },
+      ],
+    };
+    const syncedChallenge = {
+      ...baseChallenge,
+      entries: [
+        ...baseChallenge.entries,
+        {
+          participantId: 'p_ret_user',
+          playerName: 'Returning',
+          score: 10,
+          maxScore: 10,
+          lives: 4,
+          outcome: 'win',
+        },
+      ],
+    };
+    const makePendingStore = (extra = {}) => ({
+      playmaker_cookie_consent: 'granted',
+      fa_oc_participant_id: 'p_ret_user',
+      [`fa_oc_joined_${ocId}`]: JSON.stringify({
+        participantId: 'p_ret_user',
+        playerName: 'Returning',
+        isCreator: false,
+        submitted: false,
+        syncStatus: 'pending_sync',
+        pendingEntry: {
+          participantId: 'p_ret_user',
+          playerName: 'Returning',
+          score: 10,
+          maxScore: 10,
+          lives: 4,
+          outcome: 'win',
+          solveTimeSec: 42,
+        },
+        joinedAt: '2026-12-23T10:00:00Z',
+      }),
+      ...extra,
+    });
+    const collectEvent = (body, events) => {
+      if (body.type === 'analytics_batch' && Array.isArray(body.events)) {
+        events.push(...body.events);
+      } else if (body.eventName) {
+        events.push(body);
+      }
+    };
+
+    // 1. Happy path: POST succeeds -> 1 POST, 0 GET, 1 cache write, synced dashboard rendered
+    {
+      let getCalls = 0;
+      let postCalls = 0;
+      let cacheWrites = 0;
+      const events = [];
+      const env = createClientEnv({
+        url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+        localStore: makePendingStore(),
+        onLocalStorageSet: (k) => {
+          if (k === 'fa_open_challenges_v1') cacheWrites += 1;
+        },
+        fetchImpl: (url, opts) => {
+          if (opts && opts.method === 'POST') {
+            const body = JSON.parse(opts.body);
+            if (body.type === 'submit_open_challenge_entry') {
+              postCalls += 1;
+              return Promise.resolve({
+                ok: true,
+                json: () => Promise.resolve({ status: 'success', challenge: syncedChallenge }),
+              });
+            }
+            collectEvent(body, events);
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve({ status: 'success' }),
+            });
+          }
+          if (String(url).includes('action=get_open_challenge')) {
+            getCalls += 1;
+          }
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ status: 'success', challenge: baseChallenge }),
+          });
+        },
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(postCalls, 1, 'Pending-sync reload success must issue exactly 1 POST');
+      assert.strictEqual(getCalls, 0, 'Pending-sync reload success must issue 0 GET requests');
+      assert.strictEqual(cacheWrites, 1, 'Pending-sync reload success must write cache once');
+      assert.strictEqual(env.FootyUI.hasSubmittedOpenChallenge(ocId), true);
+      assert.ok(
+        env.document.getElementById('fa-challenge-banner'),
+        'Banner must render after POST sync'
+      );
+      const ocModal = env.document.getElementById('fa-open-challenge-modal');
+      assert.ok(ocModal && !ocModal.classList.contains('hidden'), 'Dashboard modal must open');
+      assert.ok(
+        events.some((e) => e.eventName === 'open_challenge_opened'),
+        'open_challenge_opened must still be tracked'
+      );
+      assert.ok(
+        events.some((e) => e.eventName === 'open_challenge_completed'),
+        'open_challenge_completed must be tracked on non-duplicate sync'
+      );
+    }
+
+    // 2. Idempotent duplicate POST response -> 1 POST, 0 GET, 1 cache write, no duplicate completed event
+    {
+      let getCalls = 0;
+      let postCalls = 0;
+      let cacheWrites = 0;
+      const events = [];
+      const env = createClientEnv({
+        url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+        localStore: makePendingStore(),
+        onLocalStorageSet: (k) => {
+          if (k === 'fa_open_challenges_v1') cacheWrites += 1;
+        },
+        fetchImpl: (url, opts) => {
+          if (opts && opts.method === 'POST') {
+            const body = JSON.parse(opts.body);
+            if (body.type === 'submit_open_challenge_entry') {
+              postCalls += 1;
+              return Promise.resolve({
+                ok: true,
+                json: () =>
+                  Promise.resolve({
+                    status: 'success',
+                    duplicate: true,
+                    challenge: syncedChallenge,
+                  }),
+              });
+            }
+            collectEvent(body, events);
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve({ status: 'success' }),
+            });
+          }
+          if (String(url).includes('action=get_open_challenge')) getCalls += 1;
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ status: 'success', challenge: baseChallenge }),
+          });
+        },
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(postCalls, 1);
+      assert.strictEqual(getCalls, 0);
+      assert.strictEqual(cacheWrites, 1);
+      assert.strictEqual(env.FootyUI.hasSubmittedOpenChallenge(ocId), true);
+      assert.strictEqual(
+        events.some((e) => e.eventName === 'open_challenge_completed'),
+        false,
+        'Duplicate POST response must not emit duplicate open_challenge_completed event'
+      );
+    }
+
+    // 3. Expired challenge (not_found) -> 1 POST, 0 GET, challenge_link_invalid (not_found) + oc_not_found banner
+    {
+      let getCalls = 0;
+      let postCalls = 0;
+      const events = [];
+      const env = createClientEnv({
+        url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+        localStore: makePendingStore(),
+        fetchImpl: (url, opts) => {
+          if (opts && opts.method === 'POST') {
+            const body = JSON.parse(opts.body);
+            if (body.type === 'submit_open_challenge_entry') {
+              postCalls += 1;
+              return Promise.resolve({
+                ok: true,
+                json: () =>
+                  Promise.resolve({ status: 'not_found', message: 'Challenge not found' }),
+              });
+            }
+            collectEvent(body, events);
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve({ status: 'success' }),
+            });
+          }
+          if (String(url).includes('action=get_open_challenge')) getCalls += 1;
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ status: 'not_found' }),
+          });
+        },
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(postCalls, 1, 'Expired pending-sync must issue 1 POST');
+      assert.strictEqual(getCalls, 0, 'Expired pending-sync must skip fallback GET');
+      const invalidEv = events.find((e) => e.eventName === 'challenge_link_invalid');
+      assert.ok(invalidEv, 'challenge_link_invalid must be tracked for expired challenge');
+      assert.ok(
+        String(invalidEv.extraDetails || '').includes('reason: not_found'),
+        `Expected reason: not_found in extraDetails, got: ${invalidEv.extraDetails}`
+      );
+      const invalidBanner = env.document.getElementById('fa-challenge-banner');
+      assert.ok(invalidBanner, 'Invalid challenge banner must render on not_found');
+      const bannerText =
+        invalidBanner.querySelector('.fa-challenge-banner-text')?.textContent || '';
+      assert.ok(
+        bannerText.includes('not found or has expired'),
+        `Expected oc_not_found copy, got: ${bannerText}`
+      );
+    }
+
+    // 4. Terminal participant_limit -> 1 POST + 1 GET fallback, renders leaderboard + localized terminal error copy
+    {
+      let getCalls = 0;
+      let postCalls = 0;
+      const env = createClientEnv({
+        url: `https://playmaker.best/es/games/top_transfers_p97.html?oc=${ocId}`,
+        lang: 'es',
+        localStore: makePendingStore(),
+        fetchImpl: (url, opts) => {
+          if (opts && opts.method === 'POST') {
+            const body = JSON.parse(opts.body);
+            if (body.type === 'submit_open_challenge_entry') {
+              postCalls += 1;
+              return Promise.resolve({
+                ok: true,
+                json: () =>
+                  Promise.resolve({
+                    status: 'error',
+                    message: 'Challenge participant limit reached',
+                  }),
+              });
+            }
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve({ status: 'success' }),
+            });
+          }
+          if (String(url).includes('action=get_open_challenge')) {
+            getCalls += 1;
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve({ status: 'success', challenge: baseChallenge }),
+            });
+          }
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        },
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(postCalls, 1, 'participant_limit must attempt 1 POST');
+      assert.strictEqual(
+        getCalls,
+        1,
+        'participant_limit must fall back to 1 GET for live standings'
+      );
+      assert.strictEqual(env.FootyUI.hasSubmittedOpenChallenge(ocId), false);
+      const card = env.document.getElementById('fa-oc-card');
+      assert.ok(card && card.innerHTML.includes('Host'), 'Leaderboard must render live standings');
+      assert.ok(
+        card.innerHTML.includes('completo'),
+        `Expected localized Spanish participant_limit notice in dashboard, got: ${card.innerHTML}`
+      );
+    }
+
+    // 5a. Offline transient failure WITH local cache -> 1 POST, 0 GET, renders cached dashboard + Retry CTA
+    {
+      let getCalls = 0;
+      let postCalls = 0;
+      const env = createClientEnv({
+        url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+        localStore: makePendingStore({
+          fa_open_challenges_v1: JSON.stringify({ [ocId]: baseChallenge }),
+        }),
+        fetchImpl: (url, opts) => {
+          if (opts && opts.method === 'POST') {
+            const body = JSON.parse(opts.body);
+            if (body.type === 'submit_open_challenge_entry') {
+              postCalls += 1;
+              return Promise.reject(new Error('offline'));
+            }
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve({ status: 'success' }),
+            });
+          }
+          if (String(url).includes('action=get_open_challenge')) getCalls += 1;
+          return Promise.reject(new Error('offline'));
+        },
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(postCalls, 1, 'Cached offline pending-sync must issue 1 POST');
+      assert.strictEqual(
+        getCalls,
+        0,
+        'Cached offline pending-sync must skip redundant failing GET'
+      );
+      assert.ok(
+        env.document.getElementById('fa-challenge-banner'),
+        'Cached banner must render offline'
+      );
+      assert.ok(
+        env.document.getElementById('fa-oc-retry-sync-btn'),
+        'Cached offline dashboard must show Retry Sync CTA'
+      );
+    }
+
+    // 5b. Offline transient failure WITHOUT local cache -> 1 POST + 1 GET fallback -> oc_load_error_banner
+    {
+      let getCalls = 0;
+      let postCalls = 0;
+      const events = [];
+      const env = createClientEnv({
+        url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+        localStore: makePendingStore(),
+        fetchImpl: (url, opts) => {
+          if (opts && opts.method === 'POST') {
+            const body = JSON.parse(opts.body);
+            if (body.type === 'submit_open_challenge_entry') {
+              postCalls += 1;
+              return Promise.reject(new Error('offline'));
+            }
+            collectEvent(body, events);
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve({ status: 'success' }),
+            });
+          }
+          if (String(url).includes('action=get_open_challenge')) {
+            getCalls += 1;
+            return Promise.reject(new Error('offline'));
+          }
+          return Promise.reject(new Error('offline'));
+        },
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(postCalls, 1, 'Uncached offline pending-sync must issue 1 POST');
+      assert.strictEqual(getCalls, 1, 'Uncached offline pending-sync must fall back to 1 GET');
+      const invalidBanner = env.document.getElementById('fa-challenge-banner');
+      assert.ok(invalidBanner, 'Uncached offline fallback must render invalid/load error banner');
+      const bannerText =
+        invalidBanner.querySelector('.fa-challenge-banner-text')?.textContent || '';
+      assert.ok(
+        bannerText.includes('check your connection'),
+        `Expected oc_load_error_banner copy, got: ${bannerText}`
+      );
+      assert.ok(
+        events.some(
+          (e) =>
+            e.eventName === 'challenge_link_invalid' &&
+            String(e.extraDetails || '').includes('reason: network_error')
+        ),
+        'Uncached offline fallback must track challenge_link_invalid with reason: network_error'
+      );
+    }
+
+    // 6. No pending_sync entry -> unchanged behavior (1 GET, 0 POST)
+    {
+      let getCalls = 0;
+      let postCalls = 0;
+      const env = createClientEnv({
+        url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+        localStore: { fa_oc_participant_id: 'p_fresh_user' },
+        fetchImpl: (url, opts) => {
+          if (opts && opts.method === 'POST') {
+            const body = JSON.parse(opts.body);
+            if (body.type === 'submit_open_challenge_entry') postCalls += 1;
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve({ status: 'success' }),
+            });
+          }
+          if (String(url).includes('action=get_open_challenge')) {
+            getCalls += 1;
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve({ status: 'success', challenge: baseChallenge }),
+            });
+          }
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        },
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(getCalls, 1, 'Normal ?oc= load without pending_sync must issue 1 GET');
+      assert.strictEqual(postCalls, 0, 'Normal ?oc= load without pending_sync must issue 0 POSTs');
+      assert.ok(
+        env.document.getElementById('fa-challenge-banner'),
+        'Banner must render on normal load'
+      );
     }
   });
 
