@@ -19,37 +19,27 @@
   const SESSION_STORAGE_KEY = 'fa_pnp_session_prefs_v1';
   const HINTS_PER_PLAYER_PER_ROUND = 1;
   const SUPPORTED_GAMES = [
-    { id: 'this_and_that', file: 'this_and_that.html', en: 'This & That', es: 'Esto y Aquello' },
-    { id: 'anyone_but', file: 'anyone_but.html', en: 'Anyone But', es: 'Cualquiera Menos' },
-    { id: 'passport_fc', file: 'passport_fc.html', en: 'Passport FC', es: 'Pasaporte FC' },
-    { id: 'top_transfers', file: 'top_transfers.html', en: 'Top Transfers', es: 'Top Fichajes' },
-    { id: 'top_scorers', file: 'top_scorers.html', en: 'Top Scorers', es: 'Máximos Goleadores' },
-    { id: 'more_or_less', file: 'more_or_less.html', en: 'More or Less', es: 'Más o Menos' },
-    { id: 'linem_up', file: 'linem_up.html', en: "Lin'em Up", es: 'Once Inicial' },
-    { id: 'teammates', file: 'teammates.html', en: 'Teammates', es: 'Compañeros' },
-    {
-      id: 'player_chain',
-      file: 'player_chain.html',
-      en: 'Player Chain',
-      es: 'Cadena de Jugadores',
-    },
-    {
-      id: 'transfer_destination',
-      file: 'transfer_destination.html',
-      en: 'Transfer Destination',
-      es: 'Destino de Fichaje',
-    },
+    { id: 'this_and_that', en: 'This & That', es: 'Esto y Aquello' },
+    { id: 'anyone_but', en: 'Anyone But', es: 'Cualquiera Menos' },
+    { id: 'passport_fc', en: 'Passport FC', es: 'Pasaporte FC' },
+    { id: 'top_transfers', en: 'Top Transfers', es: 'Top Fichajes' },
+    { id: 'top_scorers', en: 'Top Scorers', es: 'Máximos Goleadores' },
+    { id: 'more_or_less', en: 'More or Less', es: 'Más o Menos' },
+    { id: 'linem_up', en: "Lin'em Up", es: 'Once Inicial' },
+    { id: 'teammates', en: 'Teammates', es: 'Compañeros' },
+    { id: 'player_chain', en: 'Player Chain', es: 'Cadena de Jugadores' },
+    { id: 'transfer_destination', en: 'Transfer Destination', es: 'Destino de Fichaje' },
   ];
   const LEAGUE_PACKS = [
-    { slug: '', en: 'Current Puzzle', es: 'Reto Actual' },
-    { slug: 'champions-league', en: 'Champions League Pack', es: 'Pack Champions League' },
-    { slug: 'premier-league', en: 'Premier League Pack', es: 'Pack Premier League' },
-    { slug: 'la-liga', en: 'La Liga Pack', es: 'Pack La Liga' },
-    { slug: 'serie-a', en: 'Serie A Pack', es: 'Pack Serie A' },
-    { slug: 'bundesliga', en: 'Bundesliga Pack', es: 'Pack Bundesliga' },
-    { slug: 'ligue-1', en: 'Ligue 1 Pack', es: 'Pack Ligue 1' },
-    { slug: 'world-cup', en: 'World Cup Pack', es: 'Pack Mundial' },
-  ];
+    ['', 'Current Puzzle', 'Reto Actual'],
+    ['champions-league', 'Champions League'],
+    ['premier-league', 'Premier League'],
+    ['la-liga', 'La Liga'],
+    ['serie-a', 'Serie A'],
+    ['bundesliga', 'Bundesliga'],
+    ['ligue-1', 'Ligue 1'],
+    ['world-cup', 'World Cup Pack', 'Pack Mundial'],
+  ].map(([slug, en, es]) => ({ slug, en: es ? en : `${en} Pack`, es: es || `Pack ${en}` }));
 
   const PLAYER_STYLES = [
     {
@@ -104,7 +94,6 @@
       winsTitle: '{name} WINS!',
       drawTitle: "IT'S A DRAW!",
       matchOverSub: 'Pass & Play Match Complete',
-      scoreLabel: 'Score',
       livesLeftLabel: 'Lives Left',
       tiebreakerLives: 'Tie-Breaker: More Lives Left',
       tiebreakerHints: 'Tie-Breaker: Fewer Hints Used',
@@ -145,7 +134,6 @@
       livesLabel: 'Vidas por Jugador',
       shotClockLabel: 'Reloj de Turno (Opcional)',
       shotClockOff: 'Sin reloj',
-      shotClockSec: '{n}s',
       timerAria: '{n} segundos restantes',
       timeoutToast: '¡Se acabó el tiempo para {name}! -1 vida.',
       packLabel: 'Fuente de Retos (Pack de Liga Opcional)',
@@ -164,7 +152,6 @@
       winsTitle: '¡GANA {name}!',
       drawTitle: '¡EMPATE!',
       matchOverSub: 'Duelo Pasar y Jugar Finalizado',
-      scoreLabel: 'Puntos',
       livesLeftLabel: 'Vidas',
       tiebreakerLives: 'Desempate: Más Vidas Restantes',
       tiebreakerHints: 'Desempate: Menos Pistas Usadas',
@@ -179,14 +166,12 @@
       rematchBtn: 'Revancha (Siguiente Reto)',
       backToSoloBtn: 'Volver a Solo',
       shareResultBtn: 'Compartir Resultado',
-      whatsappBtn: 'WhatsApp',
       saveImageBtn: 'Guardar Imagen',
       savingImageBtn: 'Generando...',
       loadingNext: 'Cargando siguiente reto...',
       packLoadErr: 'No se pudo cargar el Pack de Liga. Usando el reto actual.',
       noMorePuzzles: '¡No quedan retos sin jugar en este pack — empezando de nuevo!',
       heartsAria: '{n} vidas restantes',
-      hintBadge: '💡 {rem}/{max}',
       hintAriaAvail: '{n} pista restante esta ronda',
       hintAriaUsed: 'Pista usada esta ronda',
       hintLimitReached: '{name} ya usó su pista en esta ronda.',
@@ -245,6 +230,10 @@
     );
   }
 
+  function te(key, vars) {
+    return escapeHtml(t(key, vars));
+  }
+
   function resolveGamesBase() {
     try {
       const assetPrefix =
@@ -269,7 +258,8 @@
     if (!game) return '';
     const gamesBase = resolveGamesBase();
     const rootBase = gamesBase.replace(/games\/$/, '');
-    const pageBase = isEs() ? `${rootBase}es/games/${game.file}` : `${gamesBase}${game.file}`;
+    const file = `${game.id}.html`;
+    const pageBase = isEs() ? `${rootBase}es/games/${file}` : `${gamesBase}${file}`;
     const params = ['mode=pass-and-play'];
     if (packSlug) params.push(`league=${encodeURIComponent(packSlug)}`);
     return `${pageBase}?${params.join('&')}`;
@@ -1499,38 +1489,31 @@
     };
   }
 
-  function resetVarStateForMatch() {
+  function applyVarState(snap) {
     if (typeof global.FootyUI?.resetVarState === 'function') {
-      global.FootyUI.resetVarState();
-    } else {
-      const vs = global.FootyUI?.getVarState?.();
-      if (vs) {
-        vs.checkedPlayers?.clear?.();
-        vs.tokens = 1;
-        vs.successfulUses = 0;
-        vs.maxSuccess = 3;
-      }
+      global.FootyUI.resetVarState(snap);
+      return;
     }
+    const vs = global.FootyUI?.getVarState?.();
+    if (!vs) return;
+    if (vs.checkedPlayers && typeof vs.checkedPlayers.clear === 'function') {
+      vs.checkedPlayers.clear();
+      snap?.checkedPlayers?.forEach((p) => vs.checkedPlayers.add(p));
+    }
+    vs.tokens = snap ? snap.tokens : 1;
+    vs.successfulUses = snap ? snap.successfulUses : 0;
+    vs.maxSuccess = snap ? snap.maxSuccess : 3;
+  }
+
+  function resetVarStateForMatch() {
+    applyVarState();
   }
 
   function restoreSoloVarState() {
     if (!soloVarSnapshot) return;
     const snap = soloVarSnapshot;
     soloVarSnapshot = null;
-    if (typeof global.FootyUI?.resetVarState === 'function') {
-      global.FootyUI.resetVarState(snap);
-    } else {
-      const vs = global.FootyUI?.getVarState?.();
-      if (vs) {
-        if (vs.checkedPlayers && typeof vs.checkedPlayers.clear === 'function') {
-          vs.checkedPlayers.clear();
-          snap.checkedPlayers.forEach((p) => vs.checkedPlayers.add(p));
-        }
-        vs.tokens = snap.tokens;
-        vs.successfulUses = snap.successfulUses;
-        vs.maxSuccess = snap.maxSuccess;
-      }
-    }
+    applyVarState(snap);
   }
   let packCache = Object.create(null); // slug:gameId -> { manifest, chunks: {} }
   let poolCache = Object.create(null); // poolUrl -> Promise<poolData>
@@ -1601,9 +1584,7 @@
     if (!activePlayer) return;
     activePlayer.lives = Math.max(0, activePlayer.lives - 1);
     global.FootyUI?.playSfx?.('wrong');
-    if (global.FootyUI?.toast) {
-      global.FootyUI.toast(t('timeoutToast', { name: activePlayer.name }), 'info');
-    }
+    toastInfo(t('timeoutToast', { name: activePlayer.name }));
     const bothOut = matchState.players.every((p) => p.lives <= 0);
     if (bothOut) {
       onMatchEnd({ reason: 'timeout' });
@@ -1678,34 +1659,39 @@
     return `<span class="fa-pnp-owner-badge ${st.cls}" data-pnp-owner="${owner.index}">${escapeHtml(owner.name)}</span>`;
   }
 
-  function hideSoloControls() {
+  function resetHiddenSoloNodes() {
     hiddenSoloNodes.forEach(({ el, prevDisplay }) => {
       if (el) el.style.display = prevDisplay || '';
     });
     hiddenSoloNodes = [];
+  }
+
+  function setTriggerActive(active) {
+    const triggerBtn = document.getElementById('pnp-trigger-btn');
+    if (!triggerBtn) return;
+    triggerBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    triggerBtn.classList.toggle('fa-pnp-trigger-active', active);
+  }
+
+  function hideSoloControls() {
+    resetHiddenSoloNodes();
     if (typeof document === 'undefined') return;
     const hideEl = (el) => {
       if (!el) return;
       hiddenSoloNodes.push({ el, prevDisplay: el.style.display });
       el.style.display = 'none';
     };
-    const livesBar = document.getElementById('fa-lives-bar');
-    if (livesBar) hideEl(livesBar);
-    else hideEl(document.getElementById('status-hud')?.querySelector?.('[data-fa-heart]'));
+    hideEl(
+      document.getElementById('fa-lives-bar') ||
+        document.getElementById('status-hud')?.querySelector?.('[data-fa-heart]')
+    );
     hideEl(document.getElementById('fa-league-mode-bar'));
     hideEl(document.getElementById('fa-oc-lobby-btn'));
-    const triggerBtn = document.getElementById('pnp-trigger-btn');
-    if (triggerBtn) {
-      triggerBtn.setAttribute('aria-pressed', 'true');
-      triggerBtn.classList.add('fa-pnp-trigger-active');
-    }
+    setTriggerActive(true);
   }
 
   function restoreSoloControls() {
-    hiddenSoloNodes.forEach(({ el, prevDisplay }) => {
-      if (el) el.style.display = prevDisplay || '';
-    });
-    hiddenSoloNodes = [];
+    resetHiddenSoloNodes();
     if (typeof document === 'undefined') return;
     const promptEl =
       document.getElementById('active-step-label') ||
@@ -1715,11 +1701,7 @@
       promptEl.textContent = originalPromptText;
       originalPromptText = null;
     }
-    const triggerBtn = document.getElementById('pnp-trigger-btn');
-    if (triggerBtn) {
-      triggerBtn.setAttribute('aria-pressed', 'false');
-      triggerBtn.classList.remove('fa-pnp-trigger-active');
-    }
+    setTriggerActive(false);
   }
 
   function updatePromptLabel() {
@@ -1782,26 +1764,18 @@
       ? activePlayer.maxHints
       : HINTS_PER_PLAYER_PER_ROUND;
     const used = Number.isFinite(activePlayer.hintsUsed) ? activePlayer.hintsUsed : 0;
-    if (used >= max) {
-      if (!opts?.silent && global.FootyUI?.toast) {
-        global.FootyUI.toast(t('hintLimitReached', { name: activePlayer.name }), 'info');
-      }
-      return {
-        allowed: false,
-        remaining: 0,
-        used,
-        max,
-        playerIndex: activePlayer.index,
-        pnp: true,
-      };
+    const allowed = used < max;
+    if (!allowed) {
+      if (!opts?.silent) toastInfo(t('hintLimitReached', { name: activePlayer.name }));
+    } else {
+      activePlayer.hintsUsed = used + 1;
+      renderHud();
     }
-    activePlayer.hintsUsed = used + 1;
-    const remaining = Math.max(0, max - activePlayer.hintsUsed);
-    renderHud();
+    const nextUsed = allowed ? activePlayer.hintsUsed : used;
     return {
-      allowed: true,
-      remaining,
-      used: activePlayer.hintsUsed,
+      allowed,
+      remaining: allowed ? Math.max(0, max - nextUsed) : 0,
+      used: nextUsed,
       max,
       playerIndex: activePlayer.index,
       pnp: true,
@@ -1855,10 +1829,11 @@
     const { p1Wins, p2Wins, draws } = matchState.series;
     const total = p1Wins + p2Wins + draws;
     if (total === 0 && matchState.roundNumber <= 1) return '';
-    const label =
-      draws > 0
-        ? t('seriesBadgeDraws', { p1: p1Wins, p2: p2Wins, d: draws })
-        : t('seriesBadge', { p1: p1Wins, p2: p2Wins });
+    const label = t(draws > 0 ? 'seriesBadgeDraws' : 'seriesBadge', {
+      p1: p1Wins,
+      p2: p2Wins,
+      d: draws,
+    });
     return `<span class="fa-pnp-series-pill" id="fa-pnp-series-badge">${escapeHtml(label)}</span>`;
   }
 
@@ -1888,10 +1863,11 @@
     }
 
     const packLabel = matchState.puzzleLabel || `${t('dailyPuzzle')} #${matchState.puzzleNum || 1}`;
-    const p1 = matchState.players[0];
-    const p2 = matchState.players[1];
-    const p1Active = !matchState.ended && matchState.activeIndex === 0;
-    const p2Active = !matchState.ended && matchState.activeIndex === 1;
+    const players = matchState.players.map((player, idx) => ({
+      idx,
+      player,
+      active: !matchState.ended && matchState.activeIndex === idx,
+    }));
 
     const tileClass = (idx, active, player) => {
       const parts = ['fa-pnp-tile'];
@@ -1900,6 +1876,24 @@
       else parts.push('is-waiting');
       return parts.join(' ');
     };
+
+    const buildTileHtml = ({ idx, player, active }) => `
+        <div class="${tileClass(idx, active, player)}" id="fa-pnp-tile-${idx}" data-pnp-active="${active ? 'true' : 'false'}">
+          <div class="fa-pnp-tile-top">
+            <span class="fa-pnp-turn-pill" id="fa-pnp-turn-${idx}">${escapeHtml(getTurnPillText(player, active))}</span>
+            <div class="fa-pnp-tile-stats">
+              <span class="fa-pnp-slot" id="fa-pnp-timer-slot-${idx}">${buildTimerBadgeHtml(active)}</span>
+              <span class="fa-pnp-score" id="fa-pnp-score-${idx}">${player.score}</span>
+            </div>
+          </div>
+          <div class="fa-pnp-tile-bottom">
+            <span class="fa-pnp-name" id="fa-pnp-name-${idx}">${escapeHtml(player.name)}</span>
+            <div class="fa-pnp-tile-stats">
+              <span class="fa-pnp-slot" id="fa-pnp-hint-slot-${idx}">${buildHintPillHtml(player, idx)}</span>
+              <span class="fa-pnp-slot" id="fa-pnp-hearts-slot-${idx}">${buildHeartsHtml(player.lives, player.maxLives)}</span>
+            </div>
+          </div>
+        </div>`;
 
     const buildHudHtml = () => `
       <div class="fa-pnp-meta-bar">
@@ -1911,83 +1905,45 @@
           <span class="fa-pnp-slot" id="fa-pnp-series-slot">${buildSeriesBadgeHtml()}</span>
         </div>
         <div class="fa-pnp-meta-actions">
-          <button type="button" id="fa-pnp-end-btn" class="fa-pnp-link-btn">${escapeHtml(t('endMatch'))}</button>
-          <button type="button" id="fa-pnp-exit-btn" class="fa-pnp-link-btn">${escapeHtml(t('soloExit'))}</button>
+          <button type="button" id="fa-pnp-end-btn" class="fa-pnp-link-btn">${te('endMatch')}</button>
+          <button type="button" id="fa-pnp-exit-btn" class="fa-pnp-link-btn">${te('soloExit')}</button>
         </div>
       </div>
       <span id="fa-pnp-timer-sr" class="fa-pnp-sr-only" aria-live="polite" aria-atomic="true"></span>
-      <div class="fa-pnp-board">
-        <div class="${tileClass(0, p1Active, p1)}" id="fa-pnp-tile-0" data-pnp-active="${p1Active ? 'true' : 'false'}">
-          <div class="fa-pnp-tile-top">
-            <span class="fa-pnp-turn-pill" id="fa-pnp-turn-0">${escapeHtml(getTurnPillText(p1, p1Active))}</span>
-            <div class="fa-pnp-tile-stats">
-              <span class="fa-pnp-slot" id="fa-pnp-timer-slot-0">${buildTimerBadgeHtml(p1Active)}</span>
-              <span class="fa-pnp-score" id="fa-pnp-score-0">${p1.score}</span>
-            </div>
-          </div>
-          <div class="fa-pnp-tile-bottom">
-            <span class="fa-pnp-name" id="fa-pnp-name-0">${escapeHtml(p1.name)}</span>
-            <div class="fa-pnp-tile-stats">
-              <span class="fa-pnp-slot" id="fa-pnp-hint-slot-0">${buildHintPillHtml(p1, 0)}</span>
-              <span class="fa-pnp-slot" id="fa-pnp-hearts-slot-0">${buildHeartsHtml(p1.lives, p1.maxLives)}</span>
-            </div>
-          </div>
-        </div>
-        <div class="${tileClass(1, p2Active, p2)}" id="fa-pnp-tile-1" data-pnp-active="${p2Active ? 'true' : 'false'}">
-          <div class="fa-pnp-tile-top">
-            <span class="fa-pnp-turn-pill" id="fa-pnp-turn-1">${escapeHtml(getTurnPillText(p2, p2Active))}</span>
-            <div class="fa-pnp-tile-stats">
-              <span class="fa-pnp-slot" id="fa-pnp-timer-slot-1">${buildTimerBadgeHtml(p2Active)}</span>
-              <span class="fa-pnp-score" id="fa-pnp-score-1">${p2.score}</span>
-            </div>
-          </div>
-          <div class="fa-pnp-tile-bottom">
-            <span class="fa-pnp-name" id="fa-pnp-name-1">${escapeHtml(p2.name)}</span>
-            <div class="fa-pnp-tile-stats">
-              <span class="fa-pnp-slot" id="fa-pnp-hint-slot-1">${buildHintPillHtml(p2, 1)}</span>
-              <span class="fa-pnp-slot" id="fa-pnp-hearts-slot-1">${buildHeartsHtml(p2.lives, p2.maxLives)}</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div class="fa-pnp-board">${players.map(buildTileHtml).join('')}</div>
     `;
 
-    const existingPackLabel = hud._faMounted ? hud.querySelector?.('#fa-pnp-pack-label') : null;
+    const q = (sel) => hud.querySelector?.(sel);
+    const existingPackLabel = hud._faMounted ? q('#fa-pnp-pack-label') : null;
     if (existingPackLabel) {
       existingPackLabel.textContent = packLabel;
-      const seriesSlot = hud.querySelector?.('#fa-pnp-series-slot');
+      const seriesSlot = q('#fa-pnp-series-slot');
       if (seriesSlot) seriesSlot.innerHTML = buildSeriesBadgeHtml();
 
-      const players = [
-        { idx: 0, player: p1, active: p1Active },
-        { idx: 1, player: p2, active: p2Active },
-      ];
       players.forEach(({ idx, player, active }) => {
-        const tile = hud.querySelector?.(`#fa-pnp-tile-${idx}`);
+        const tile = q(`#fa-pnp-tile-${idx}`);
         if (tile) {
           tile.className = tileClass(idx, active, player);
           tile.setAttribute('data-pnp-active', active ? 'true' : 'false');
         }
-        const turnEl = hud.querySelector?.(`#fa-pnp-turn-${idx}`);
+        const turnEl = q(`#fa-pnp-turn-${idx}`);
         if (turnEl) turnEl.textContent = getTurnPillText(player, active);
-        const timerSlot = hud.querySelector?.(`#fa-pnp-timer-slot-${idx}`);
+        const timerSlot = q(`#fa-pnp-timer-slot-${idx}`);
         if (timerSlot) timerSlot.innerHTML = buildTimerBadgeHtml(active);
-        const scoreEl = hud.querySelector?.(`#fa-pnp-score-${idx}`);
+        const scoreEl = q(`#fa-pnp-score-${idx}`);
         if (scoreEl) scoreEl.textContent = String(player.score);
-        const nameEl = hud.querySelector?.(`#fa-pnp-name-${idx}`);
+        const nameEl = q(`#fa-pnp-name-${idx}`);
         if (nameEl) nameEl.textContent = player.name;
-        const hintSlot = hud.querySelector?.(`#fa-pnp-hint-slot-${idx}`);
+        const hintSlot = q(`#fa-pnp-hint-slot-${idx}`);
         if (hintSlot) hintSlot.innerHTML = buildHintPillHtml(player, idx);
-        const heartsSlot = hud.querySelector?.(`#fa-pnp-hearts-slot-${idx}`);
+        const heartsSlot = q(`#fa-pnp-hearts-slot-${idx}`);
         if (heartsSlot) heartsSlot.innerHTML = buildHeartsHtml(player.lives, player.maxLives);
       });
     } else {
       hud.innerHTML = buildHudHtml();
-      hud._faMounted = Boolean(hud.querySelector?.('#fa-pnp-pack-label'));
-      const exitBtn =
-        hud.querySelector?.('#fa-pnp-exit-btn') || document.getElementById('fa-pnp-exit-btn');
-      const endBtn =
-        hud.querySelector?.('#fa-pnp-end-btn') || document.getElementById('fa-pnp-end-btn');
+      hud._faMounted = Boolean(q('#fa-pnp-pack-label'));
+      const exitBtn = q('#fa-pnp-exit-btn') || document.getElementById('fa-pnp-exit-btn');
+      const endBtn = q('#fa-pnp-end-btn') || document.getElementById('fa-pnp-end-btn');
       exitBtn?.addEventListener('click', () => exitToSolo());
       endBtn?.addEventListener('click', () => {
         if (matchState && !matchState.ended) onMatchEnd({ reason: 'manual_end' });
@@ -2016,51 +1972,49 @@
     }
   }
 
-  let setupFallbackKeyHandler = null;
-  let resultFallbackKeyHandler = null;
+  const toastInfo = (msg) => global.FootyUI?.toast?.(msg, 'info');
+  const fallbackKeyHandlers = Object.create(null);
 
   function getFootyDialog() {
     const dlg = global.FootyUI?.FootyDialog;
     return dlg && typeof dlg.open === 'function' && typeof dlg.close === 'function' ? dlg : null;
   }
 
-  function clearFallbackKeyHandler(which) {
-    if (which === 'setup' && setupFallbackKeyHandler) {
+  function closeModal(which) {
+    if (fallbackKeyHandlers[which]) {
       if (typeof document !== 'undefined') {
-        document.removeEventListener?.('keydown', setupFallbackKeyHandler);
+        document.removeEventListener?.('keydown', fallbackKeyHandlers[which]);
       }
-      setupFallbackKeyHandler = null;
-    } else if (which === 'result' && resultFallbackKeyHandler) {
-      if (typeof document !== 'undefined') {
-        document.removeEventListener?.('keydown', resultFallbackKeyHandler);
-      }
-      resultFallbackKeyHandler = null;
+      fallbackKeyHandlers[which] = null;
     }
-  }
-
-  function closeSetupModal() {
-    clearFallbackKeyHandler('setup');
     if (typeof document === 'undefined') return;
-    const el = document.getElementById('fa-pnp-setup-modal');
+    const el = document.getElementById(`fa-pnp-${which}-modal`);
     if (el) {
       getFootyDialog()?.close(el);
       if (el.parentNode) el.parentNode.removeChild(el);
     }
   }
 
-  function closeResultModal() {
-    clearFallbackKeyHandler('result');
-    if (typeof document === 'undefined') return;
-    const el = document.getElementById('fa-pnp-result-modal');
-    if (el) {
-      getFootyDialog()?.close(el);
-      if (el.parentNode) el.parentNode.removeChild(el);
+  function openModalDialog(which, backdrop, initialFocus, triggerEl) {
+    const onClose = () => closeModal(which);
+    const dialog = getFootyDialog();
+    if (dialog) {
+      dialog.open(backdrop, { initialFocus, triggerEl, onRequestClose: onClose });
+    } else {
+      fallbackKeyHandlers[which] = (e) => {
+        if (e.key === 'Escape') onClose();
+      };
+      document.addEventListener?.('keydown', fallbackKeyHandlers[which]);
+      initialFocus?.focus?.();
     }
   }
+
+  const closeSetupModal = () => closeModal('setup');
+  const closeResultModal = () => closeModal('result');
 
   // ── League Pack & Archive Puzzle Loader (In-Memory) ───────
   async function fetchJson(url) {
-    if (typeof fetch !== 'function') throw new Error('fetch unavailable');
+    if (typeof fetch !== 'function') throw new Error('no fetch');
     const res = await fetch(url);
     if (!res || !res.ok) throw new Error(`HTTP ${res?.status || 0}`);
     return res.json();
@@ -2078,22 +2032,22 @@
     return `${resolveGamesBase()}league-packs/_pools/${encodeURIComponent(poolId)}.json${q}`;
   }
 
+  const COMPACT_POOL_KEYS = ['valid_id_deltas', 'valid_custom_ids', 'valid_names_no_id'];
+
   function isCompactPoolPayload(poolData) {
     return Boolean(
       poolData &&
       typeof poolData === 'object' &&
       !Array.isArray(poolData) &&
-      (Array.isArray(poolData.valid_id_deltas) ||
-        Array.isArray(poolData.valid_custom_ids) ||
-        Array.isArray(poolData.valid_names_no_id))
+      COMPACT_POOL_KEYS.some((k) => Array.isArray(poolData[k]))
     );
   }
 
   function isValidPoolPayload(poolData) {
-    if (isCompactPoolPayload(poolData)) return true;
-    return Boolean(
+    return (
+      isCompactPoolPayload(poolData) ||
       Array.isArray(poolData) ||
-      (poolData && typeof poolData === 'object' && Array.isArray(poolData.valid_players))
+      Array.isArray(poolData?.valid_players)
     );
   }
 
@@ -2103,7 +2057,7 @@
       poolCache[url] = fetchJson(url)
         .then((poolData) => {
           if (!isValidPoolPayload(poolData)) {
-            throw new Error('Invalid player_chain pool payload');
+            throw new Error('Invalid pool');
           }
           return poolData;
         })
@@ -2115,66 +2069,104 @@
     return poolCache[url];
   }
 
-  async function hydratePuzzlePool(puzzleData, prefetchedPoolId, prefetchedPool) {
-    const step0 = puzzleData && Array.isArray(puzzleData.steps) ? puzzleData.steps[0] : null;
-    const poolRef = step0 && step0.valid_players_pool ? step0.valid_players_pool : null;
+  async function hydratePuzzlePool(puzzleData, prefetchedPoolId, prefetchedPool, cacheOnly) {
+    const step0 = puzzleData?.steps?.[0];
+    const poolRef = step0?.valid_players_pool;
     if (!poolRef) return puzzleData;
 
     const poolId = typeof poolRef === 'string' ? poolRef : poolRef.id;
-    const poolHash = typeof poolRef === 'object' && poolRef ? poolRef.v || poolRef.hash || '' : '';
+    const poolHash = (typeof poolRef === 'object' && (poolRef.v || poolRef.hash)) || '';
     if (!poolId) {
-      throw new Error('Invalid valid_players_pool reference');
+      if (cacheOnly) return null;
+      throw new Error('Invalid pool');
     }
 
-    const rawPoolData =
-      prefetchedPool !== null && prefetchedPoolId === String(poolId)
-        ? prefetchedPool
-        : await fetchLeaguePool(poolId, poolHash);
+    let rawPoolData;
+    if (cacheOnly) {
+      const url = resolveLeaguePoolUrl(poolId, poolHash);
+      if (!poolCache[url]) return null;
+      try {
+        rawPoolData = await poolCache[url];
+      } catch (_) {
+        return null;
+      }
+    } else {
+      rawPoolData =
+        prefetchedPool !== null && prefetchedPoolId === String(poolId)
+          ? prefetchedPool
+          : await fetchLeaguePool(poolId, poolHash);
+    }
     if (!isValidPoolPayload(rawPoolData)) {
-      throw new Error('Invalid player_chain pool payload');
+      if (cacheOnly) return null;
+      throw new Error('Invalid pool');
     }
     const poolData = clonePuzzlePayload(rawPoolData);
 
     if (isCompactPoolPayload(poolData)) {
-      if (Array.isArray(poolData.valid_id_deltas)) {
-        step0.valid_id_deltas = poolData.valid_id_deltas;
-      }
-      if (Array.isArray(poolData.valid_custom_ids)) {
-        step0.valid_custom_ids = poolData.valid_custom_ids;
-      }
-      if (Array.isArray(poolData.valid_names_no_id)) {
-        step0.valid_names_no_id = poolData.valid_names_no_id;
+      for (const k of COMPACT_POOL_KEYS) {
+        if (Array.isArray(poolData[k])) step0[k] = poolData[k];
       }
       if (typeof poolData.valid_players_count === 'number') {
         step0.valid_players_count = poolData.valid_players_count;
       }
-      if (poolData.valid_names_pool) {
-        step0.valid_names_pool = poolData.valid_names_pool;
-      }
+      if (poolData.valid_names_pool) step0.valid_names_pool = poolData.valid_names_pool;
       if (typeof poolData.rarity_weights === 'string') {
         step0.rarity_weights = poolData.rarity_weights;
       }
       if (poolData.rarity_benchmarks && typeof poolData.rarity_benchmarks === 'object') {
         step0.rarity_benchmarks = poolData.rarity_benchmarks;
       }
-      delete step0.valid_players_pool;
-      return puzzleData;
-    }
-
-    const validPlayers = Array.isArray(poolData)
-      ? poolData
-      : poolData && Array.isArray(poolData.valid_players)
-        ? poolData.valid_players
-        : null;
-    if (!Array.isArray(validPlayers)) {
-      throw new Error('Invalid player_chain pool payload');
-    }
-    step0.valid_players = validPlayers;
-    if (!Array.isArray(poolData) && Array.isArray(poolData.valid_player_ids)) {
-      step0.valid_player_ids = poolData.valid_player_ids;
+    } else {
+      step0.valid_players = Array.isArray(poolData) ? poolData : poolData.valid_players;
+      if (!Array.isArray(poolData) && Array.isArray(poolData.valid_player_ids)) {
+        step0.valid_player_ids = poolData.valid_player_ids;
+      }
     }
     delete step0.valid_players_pool;
     return puzzleData;
+  }
+
+  function buildLeaguePackPuzzleResult(slug, entry, idx) {
+    const count = Math.max(0, Number(entry?.manifest?.count) || 0);
+    if (count <= 0) return null;
+    const chunkSize =
+      Number(entry.manifest?.chunk_size) > 0 ? Number(entry.manifest.chunk_size) : 10;
+    const chunk = entry.chunks?.[Math.floor(idx / chunkSize)];
+    const items = Array.isArray(chunk) ? chunk : Array.isArray(chunk?.puzzles) ? chunk.puzzles : [];
+    const puzzle = items[idx % chunkSize];
+    const unwrapped = puzzle && unwrapPuzzlePayload(puzzle);
+    if (!unwrapped || typeof unwrapped !== 'object') return null;
+    const pNum = Number(puzzle.puzzle_num ?? puzzle.puzzleNum) || idx + 1;
+    return {
+      puzzleData: clonePuzzlePayload(unwrapped),
+      meta: {
+        puzzleNum: pNum,
+        puzzleId: resolvePuzzleId(puzzle, pNum),
+        packSlug: slug,
+        packIndex: idx,
+        packCount: count,
+        label: `${formatPackName(slug, slug)} · ${t('puzzleHash')}${idx + 1}`,
+      },
+    };
+  }
+
+  async function findCachedLeaguePackPuzzle(slug, gameId, startIdx, currentIdx, played) {
+    const entry = packCache[`${slug}:${gameId}`];
+    const count = entry?.chunks ? Math.max(0, Number(entry.manifest?.count) || 0) : 0;
+    for (let pass = 0; pass < 2 && count > 0; pass++) {
+      for (let offset = 0; offset < count; offset++) {
+        const idx = (startIdx + offset) % count;
+        const key = `league:${slug}:${idx}`;
+        if (idx === currentIdx || (!pass && played.has(key))) continue;
+        const built = buildLeaguePackPuzzleResult(slug, entry, idx);
+        const hydrated = built && (await hydratePuzzlePool(built.puzzleData, '', null, true));
+        if (!hydrated) continue;
+        built.puzzleData = hydrated;
+        if (!pass) played.add(key);
+        return built;
+      }
+    }
+    return null;
   }
 
   async function loadLeaguePackPuzzle(slug, gameId, puzzleIndex) {
@@ -2186,26 +2178,21 @@
       entry = { manifest, chunks: Object.create(null) };
       packCache[cacheKey] = entry;
     }
-    const count = Math.max(0, Number(entry.manifest?.count) || 0);
-    if (count <= 0) throw new Error('Empty league pack');
+    const m = entry.manifest;
+    const count = Math.max(0, Number(m?.count) || 0);
+    if (count <= 0) throw new Error('Empty pack');
     const idx = ((puzzleIndex % count) + count) % count;
-    const chunkSize =
-      Number(entry.manifest?.chunk_size) > 0 ? Number(entry.manifest.chunk_size) : 10;
+    const chunkSize = Number(m?.chunk_size) > 0 ? Number(m.chunk_size) : 10;
     const chunkIdx = Math.floor(idx / chunkSize);
 
-    const prefetchedPoolId =
-      Array.isArray(entry.manifest?.puzzle_pools) && entry.manifest.puzzle_pools[idx]
-        ? String(entry.manifest.puzzle_pools[idx])
-        : '';
+    const prefetchedPoolId = m?.puzzle_pools?.[idx] ? String(m.puzzle_pools[idx]) : '';
     const prefetchedPoolHash =
-      prefetchedPoolId && entry.manifest?.pools && entry.manifest.pools[prefetchedPoolId]
-        ? String(entry.manifest.pools[prefetchedPoolId])
-        : '';
+      prefetchedPoolId && m?.pools?.[prefetchedPoolId] ? String(m.pools[prefetchedPoolId]) : '';
 
     const chunkPromise = entry.chunks[chunkIdx]
       ? Promise.resolve(entry.chunks[chunkIdx])
       : (() => {
-          const ver = entry.manifest?.chunks?.[chunkIdx] || entry.manifest?.version || '';
+          const ver = m?.chunks?.[chunkIdx] || m?.version || '';
           const q = ver ? `?v=${encodeURIComponent(ver)}` : '';
           return fetchJson(`${base}/c${chunkIdx}.json${q}`).then((loadedChunk) => {
             entry.chunks[chunkIdx] = loadedChunk;
@@ -2217,31 +2204,14 @@
         ? fetchLeaguePool(prefetchedPoolId, prefetchedPoolHash)
         : Promise.resolve(null);
 
-    const [chunk, prefetchedPool] = await Promise.all([chunkPromise, poolPromise]);
-    const items = Array.isArray(chunk) ? chunk : Array.isArray(chunk?.puzzles) ? chunk.puzzles : [];
-    const puzzle = items[idx % chunkSize];
-    if (!puzzle) throw new Error('Puzzle missing in chunk');
-    const unwrapped = unwrapPuzzlePayload(puzzle);
-    if (!unwrapped || typeof unwrapped !== 'object') throw new Error('Invalid puzzle payload');
-    const cloned = clonePuzzlePayload(unwrapped);
-    await hydratePuzzlePool(cloned, prefetchedPoolId, prefetchedPool);
-    const packName = formatPackName(slug, slug);
-    const pNum = Number(puzzle.puzzle_num ?? puzzle.puzzleNum) || idx + 1;
-    const pId = resolvePuzzleId(puzzle, pNum);
-    return {
-      puzzleData: cloned,
-      meta: {
-        puzzleNum: pNum,
-        puzzleId: pId,
-        packSlug: slug,
-        packIndex: idx,
-        packCount: count,
-        label: `${packName} · ${t('puzzleHash')}${idx + 1}`,
-      },
-    };
+    const [, prefetchedPool] = await Promise.all([chunkPromise, poolPromise]);
+    const built = buildLeaguePackPuzzleResult(slug, entry, idx);
+    if (!built) throw new Error('Invalid puzzle');
+    await hydratePuzzlePool(built.puzzleData, prefetchedPoolId, prefetchedPool);
+    return built;
   }
 
-  async function loadNextRematchPuzzle() {
+  async function loadNextRematchPuzzle(opts) {
     if (!matchState || !activeAdapter) return null;
     const gameId = activeAdapter.gameId;
     const played = matchState.playedKeys;
@@ -2261,23 +2231,34 @@
 
     // 1. If a league pack was chosen or inherited from FootyLeagueMode, advance within that pack
     if (matchState.packSlug) {
-      const startIdx = (matchState.packIndex || 0) + 1;
+      const slug = matchState.packSlug;
+      const currentIdx = Number.isFinite(+matchState.packIndex) ? +matchState.packIndex : 0;
+      const startIdx = currentIdx + 1;
       const total = matchState.packCount > 0 ? matchState.packCount : 10;
+      let candidateIdx = null;
       for (let offset = 0; offset < total; offset++) {
-        const candidateIdx = (startIdx + offset) % total;
-        const key = `league:${matchState.packSlug}:${candidateIdx}`;
-        if (!played.has(key)) {
-          played.add(key);
-          return loadLeaguePackPuzzle(matchState.packSlug, gameId, candidateIdx);
+        const idx = (startIdx + offset) % total;
+        if (!played.has(`league:${slug}:${idx}`)) {
+          candidateIdx = idx;
+          break;
         }
       }
-      played.clear();
-      if (global.FootyUI?.toast) {
-        global.FootyUI.toast(t('noMorePuzzles'), 'info');
+      const isWrapAround = candidateIdx === null;
+      if (isWrapAround) candidateIdx = startIdx % total;
+
+      try {
+        const loaded = await loadLeaguePackPuzzle(slug, gameId, candidateIdx);
+        if (isWrapAround) {
+          played.clear();
+          toastInfo(t('noMorePuzzles'));
+        }
+        played.add(`league:${slug}:${loaded.meta.packIndex}`);
+        return loaded;
+      } catch (_) {
+        if (typeof opts?.onError === 'function') opts.onError();
+        else toastInfo(t('packLoadErr'));
+        return findCachedLeaguePackPuzzle(slug, gameId, startIdx, currentIdx, played);
       }
-      const wrapKey = `league:${matchState.packSlug}:${startIdx % total}`;
-      played.add(wrapKey);
-      return loadLeaguePackPuzzle(matchState.packSlug, gameId, startIdx % total);
     }
 
     // 2. Transition directly from default Current Puzzle to Champions League pack in memory
@@ -2290,12 +2271,7 @@
       matchState.packIndex = loaded.meta.packIndex;
       matchState.packCount = loaded.meta.packCount;
       played.add(`league:${fallbackSlug}:${loaded.meta.packIndex}`);
-      if (global.FootyUI?.toast) {
-        global.FootyUI.toast(
-          t('dailyToPackToast', { pack: formatPackName(fallbackSlug, fallbackSlug) }),
-          'info'
-        );
-      }
+      toastInfo(t('dailyToPackToast', { pack: formatPackName(fallbackSlug, fallbackSlug) }));
       return loaded;
     } catch (_) {
       return null;
@@ -2303,6 +2279,33 @@
   }
 
   // ── Setup Sheet ───────────────────────────────────────────
+  function createModalBackdrop(id, labelledBy) {
+    const backdrop = document.createElement('div');
+    backdrop.id = id;
+    backdrop.className = 'fa-pnp-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-labelledby', labelledBy);
+    return backdrop;
+  }
+
+  function buildPackOptionsHtml(selectedSlug) {
+    return LEAGUE_PACKS.map(
+      (p) =>
+        `<option value="${p.slug}"${p.slug === selectedSlug ? ' selected' : ''}>${escapeHtml(isEs() ? p.es : p.en)}</option>`
+    ).join('');
+  }
+
+  function saveCurrentSessionPrefs(packSlug) {
+    saveSessionPrefs({
+      p1Name: matchState.players[0].name,
+      p2Name: matchState.players[1].name,
+      livesPerPlayer: matchState.livesPerPlayer,
+      shotClockSeconds: matchState.shotClockSeconds || 0,
+      packSlug,
+    });
+  }
+
   function openSetup(adapter) {
     if (adapter) activeAdapter = adapter;
     if (!activeAdapter || typeof document === 'undefined') return;
@@ -2331,12 +2334,7 @@
     const defaultP1Name = sanitizePlayerName(savedPrefs?.p1Name, t('p1Default'));
     const defaultP2Name = sanitizePlayerName(savedPrefs?.p2Name, t('p2Default'));
 
-    const backdrop = document.createElement('div');
-    backdrop.id = 'fa-pnp-setup-modal';
-    backdrop.className = 'fa-pnp-backdrop';
-    backdrop.setAttribute('role', 'dialog');
-    backdrop.setAttribute('aria-modal', 'true');
-    backdrop.setAttribute('aria-labelledby', 'fa-pnp-setup-title');
+    const backdrop = createModalBackdrop('fa-pnp-setup-modal', 'fa-pnp-setup-title');
 
     const activeLeague = getActiveLeagueSession(activeAdapter.gameId);
     const defaultPackSlug =
@@ -2346,10 +2344,7 @@
           ? savedPrefs.packSlug
           : '';
 
-    const packOptionsHtml = LEAGUE_PACKS.map(
-      (p) =>
-        `<option value="${p.slug}"${p.slug === defaultPackSlug ? ' selected' : ''}>${escapeHtml(isEs() ? p.es : p.en)}</option>`
-    ).join('');
+    const packOptionsHtml = buildPackOptionsHtml(defaultPackSlug);
 
     const lifeButtonsHtml = DEFAULT_LIVES_OPTIONS.map(
       (n) =>
@@ -2364,34 +2359,34 @@
     backdrop.innerHTML = `
       <div class="fa-pnp-dialog">
         <div class="fa-pnp-dialog-header">
-          <h2 id="fa-pnp-setup-title" class="fa-pnp-dialog-title">${escapeHtml(t('setupTitle'))}</h2>
-          <p class="fa-pnp-dialog-subtitle">${escapeHtml(t('setupSubtitle'))}</p>
-          <p class="fa-pnp-dialog-note">${escapeHtml(t('setupNote'))}</p>
+          <h2 id="fa-pnp-setup-title" class="fa-pnp-dialog-title">${te('setupTitle')}</h2>
+          <p class="fa-pnp-dialog-subtitle">${te('setupSubtitle')}</p>
+          <p class="fa-pnp-dialog-note">${te('setupNote')}</p>
         </div>
         <form id="fa-pnp-setup-form" class="fa-pnp-setup-form">
           <div class="fa-pnp-field">
-            <label class="fa-pnp-label" for="fa-pnp-p1-input">${escapeHtml(t('p1Label'))}</label>
+            <label class="fa-pnp-label" for="fa-pnp-p1-input">${te('p1Label')}</label>
             <input id="fa-pnp-p1-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(defaultP1Name)}" autocomplete="off" />
           </div>
           <div class="fa-pnp-field">
-            <label class="fa-pnp-label" for="fa-pnp-p2-input">${escapeHtml(t('p2Label'))}</label>
+            <label class="fa-pnp-label" for="fa-pnp-p2-input">${te('p2Label')}</label>
             <input id="fa-pnp-p2-input" class="fa-pnp-input" type="text" maxlength="${MAX_NAME_LEN}" value="${escapeHtml(defaultP2Name)}" autocomplete="off" />
           </div>
           <div class="fa-pnp-field">
-            <span id="fa-pnp-lives-label" class="fa-pnp-label">${escapeHtml(t('livesLabel'))}</span>
+            <span id="fa-pnp-lives-label" class="fa-pnp-label">${te('livesLabel')}</span>
             <div class="fa-pnp-lives-group" id="fa-pnp-lives-group" role="group" aria-labelledby="fa-pnp-lives-label">${lifeButtonsHtml}</div>
           </div>
           <div class="fa-pnp-field">
-            <span id="fa-pnp-timer-label" class="fa-pnp-label">${escapeHtml(t('shotClockLabel'))}</span>
+            <span id="fa-pnp-timer-label" class="fa-pnp-label">${te('shotClockLabel')}</span>
             <div class="fa-pnp-timer-group" id="fa-pnp-timer-group" role="group" aria-labelledby="fa-pnp-timer-label">${shotClockButtonsHtml}</div>
           </div>
           <div class="fa-pnp-field">
-            <label class="fa-pnp-label" for="fa-pnp-pack-select">${escapeHtml(t('packLabel'))}</label>
+            <label class="fa-pnp-label" for="fa-pnp-pack-select">${te('packLabel')}</label>
             <select id="fa-pnp-pack-select" class="fa-pnp-select">${packOptionsHtml}</select>
           </div>
           <div class="fa-pnp-dialog-actions">
-            <button type="submit" id="fa-pnp-start-btn" class="fa-pnp-btn-primary">${escapeHtml(t('startBtn'))}</button>
-            <button type="button" id="fa-pnp-cancel-btn" class="fa-pnp-btn-secondary">${escapeHtml(t('cancelBtn'))}</button>
+            <button type="submit" id="fa-pnp-start-btn" class="fa-pnp-btn-primary">${te('startBtn')}</button>
+            <button type="button" id="fa-pnp-cancel-btn" class="fa-pnp-btn-secondary">${te('cancelBtn')}</button>
           </div>
         </form>
       </div>
@@ -2409,34 +2404,33 @@
     const packSelect = document.getElementById('fa-pnp-pack-select');
     if (packSelect && defaultPackSlug) packSelect.value = defaultPackSlug;
     const startBtn = document.getElementById('fa-pnp-start-btn');
-    const livesGroup = document.getElementById('fa-pnp-lives-group');
-    const timerGroup = document.getElementById('fa-pnp-timer-group');
 
-    livesGroup?.addEventListener('click', (e) => {
-      const btn = e.target?.closest?.('[data-lives]');
-      if (!btn) return;
-      const val = parseInt(btn.getAttribute('data-lives'), 10);
-      if (!Number.isFinite(val)) return;
-      selectedLives = val;
-      livesGroup.querySelectorAll('[data-lives]').forEach((el) => {
-        const isSel = el === btn;
-        el.classList.toggle('is-selected', isSel);
-        el.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+    const bindOptionGroup = (groupId, attr, isValid, onSelect) => {
+      const group = document.getElementById(groupId);
+      group?.addEventListener('click', (e) => {
+        const btn = e.target?.closest?.(`[${attr}]`);
+        if (!btn) return;
+        const val = parseInt(btn.getAttribute(attr), 10);
+        if (!isValid(val)) return;
+        onSelect(val);
+        group.querySelectorAll(`[${attr}]`).forEach((el) => {
+          const isSel = el === btn;
+          el.classList.toggle('is-selected', isSel);
+          el.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+        });
       });
+    };
+    bindOptionGroup('fa-pnp-lives-group', 'data-lives', Number.isFinite, (v) => {
+      selectedLives = v;
     });
-
-    timerGroup?.addEventListener('click', (e) => {
-      const btn = e.target?.closest?.('[data-shot-clock]');
-      if (!btn) return;
-      const val = parseInt(btn.getAttribute('data-shot-clock'), 10);
-      if (!SHOT_CLOCK_OPTIONS.includes(val)) return;
-      selectedShotClock = val;
-      timerGroup.querySelectorAll('[data-shot-clock]').forEach((el) => {
-        const isSel = el === btn;
-        el.classList.toggle('is-selected', isSel);
-        el.setAttribute('aria-pressed', isSel ? 'true' : 'false');
-      });
-    });
+    bindOptionGroup(
+      'fa-pnp-timer-group',
+      'data-shot-clock',
+      (v) => SHOT_CLOCK_OPTIONS.includes(v),
+      (v) => {
+        selectedShotClock = v;
+      }
+    );
 
     document.getElementById('fa-pnp-cancel-btn')?.addEventListener('click', closeSetupModal);
     backdrop.addEventListener('click', (e) => {
@@ -2469,7 +2463,7 @@
         try {
           loaded = await loadLeaguePackPuzzle(packSlug, activeAdapter.gameId, startIdx);
         } catch (_) {
-          if (global.FootyUI?.toast) global.FootyUI.toast(t('packLoadErr'), 'info');
+          toastInfo(t('packLoadErr'));
         }
       }
 
@@ -2484,20 +2478,7 @@
       });
     });
 
-    const dialog = getFootyDialog();
-    if (dialog) {
-      dialog.open(backdrop, {
-        initialFocus: p1Input,
-        triggerEl,
-        onRequestClose: closeSetupModal,
-      });
-    } else {
-      setupFallbackKeyHandler = (e) => {
-        if (e.key === 'Escape') closeSetupModal();
-      };
-      document.addEventListener?.('keydown', setupFallbackKeyHandler);
-      p1Input?.focus?.();
-    }
+    openModalDialog('setup', backdrop, p1Input, triggerEl);
   }
 
   // ── Match Lifecycle ───────────────────────────────────────
@@ -2580,26 +2561,15 @@
       puzzleLabel,
       playedKeys,
       slotOwners: Object.create(null),
-      players: [
-        {
-          index: 0,
-          name: p1Name,
-          score: 0,
-          lives: livesPerPlayer,
-          maxLives: livesPerPlayer,
-          hintsUsed: 0,
-          maxHints: HINTS_PER_PLAYER_PER_ROUND,
-        },
-        {
-          index: 1,
-          name: p2Name,
-          score: 0,
-          lives: livesPerPlayer,
-          maxLives: livesPerPlayer,
-          hintsUsed: 0,
-          maxHints: HINTS_PER_PLAYER_PER_ROUND,
-        },
-      ],
+      players: [p1Name, p2Name].map((name, index) => ({
+        index,
+        name,
+        score: 0,
+        lives: livesPerPlayer,
+        maxLives: livesPerPlayer,
+        hintsUsed: 0,
+        maxHints: HINTS_PER_PLAYER_PER_ROUND,
+      })),
     };
 
     hideSoloControls();
@@ -2624,6 +2594,20 @@
     return matchState;
   }
 
+  function getPlayerOwner(p) {
+    return { index: p.index, name: p.name, accent: PLAYER_STYLES[p.index].accent };
+  }
+
+  function finishTurn(boardExhausted, owner) {
+    const bothOut = matchState.players.every((p) => p.lives <= 0);
+    if (boardExhausted || bothOut) {
+      onMatchEnd({ reason: bothOut ? 'out_of_lives' : 'board_complete' });
+      return { ended: true, owner, activePlayer: getActivePlayer() };
+    }
+    onTurnAdvance();
+    return { ended: false, owner, activePlayer: getActivePlayer() };
+  }
+
   function onGuessResult(payload) {
     if (!isActive() || matchState.ended) return null;
     const info = payload || {};
@@ -2631,11 +2615,7 @@
       global.FootyUI?.playSfx?.(info.isCorrect ? 'correct' : 'wrong');
     }
     const activePlayer = matchState.players[matchState.activeIndex];
-    const owner = {
-      index: activePlayer.index,
-      name: activePlayer.name,
-      accent: PLAYER_STYLES[activePlayer.index].accent,
-    };
+    const owner = getPlayerOwner(activePlayer);
 
     if (info.isCorrect) {
       const pts = Number.isFinite(info.points) ? info.points : 1;
@@ -2647,50 +2627,26 @@
           : [];
       slotIds.forEach((sid) => {
         matchState.slotOwners[String(sid)] = owner;
-        if (typeof activeAdapter?.tagSlot === 'function') {
-          activeAdapter.tagSlot(sid, owner);
-        }
+        activeAdapter?.tagSlot?.(sid, owner);
       });
     } else {
       activePlayer.lives = Math.max(0, activePlayer.lives - 1);
     }
 
-    const bothOut = matchState.players.every((p) => p.lives <= 0);
-    const ended = Boolean(info.boardExhausted) || bothOut;
-
-    if (ended) {
-      onMatchEnd({ reason: bothOut ? 'out_of_lives' : 'board_complete' });
-      return { ended: true, owner, activePlayer: getActivePlayer() };
-    }
-
-    onTurnAdvance();
-    return { ended: false, owner, activePlayer: getActivePlayer() };
+    return finishTurn(info.boardExhausted, owner);
   }
 
   function onReveal(payload) {
     if (!isActive() || matchState.ended) return null;
     const info = payload || {};
     const activePlayer = matchState.players[matchState.activeIndex];
-    const owner = {
-      index: activePlayer.index,
-      name: activePlayer.name,
-      accent: PLAYER_STYLES[activePlayer.index].accent,
-    };
+    const owner = getPlayerOwner(activePlayer);
 
     if (info.deductLife) {
       activePlayer.lives = Math.max(0, activePlayer.lives - 1);
     }
 
-    const bothOut = matchState.players.every((p) => p.lives <= 0);
-    const ended = Boolean(info.boardExhausted) || bothOut;
-
-    if (ended) {
-      onMatchEnd({ reason: bothOut ? 'out_of_lives' : 'board_complete' });
-      return { ended: true, owner, activePlayer: getActivePlayer() };
-    }
-
-    onTurnAdvance();
-    return { ended: false, owner, activePlayer: getActivePlayer() };
+    return finishTurn(info.boardExhausted, owner);
   }
 
   function onTurnAdvance() {
@@ -2714,29 +2670,20 @@
   }
 
   function getWinnerInfo() {
-    const p1 = matchState.players[0];
-    const p2 = matchState.players[1];
-    if (p1.score > p2.score) {
-      return { winnerIndex: 0, winner: p1, isDraw: false, tiebreaker: 'none' };
-    }
-    if (p2.score > p1.score) {
-      return { winnerIndex: 1, winner: p2, isDraw: false, tiebreaker: 'none' };
-    }
-    if (p1.lives > p2.lives) {
-      return { winnerIndex: 0, winner: p1, isDraw: false, tiebreaker: 'lives' };
-    }
-    if (p2.lives > p1.lives) {
-      return { winnerIndex: 1, winner: p2, isDraw: false, tiebreaker: 'lives' };
-    }
-    const p1Hints = Number.isFinite(p1.hintsUsed) ? p1.hintsUsed : 0;
-    const p2Hints = Number.isFinite(p2.hintsUsed) ? p2.hintsUsed : 0;
-    if (p1Hints < p2Hints) {
-      return { winnerIndex: 0, winner: p1, isDraw: false, tiebreaker: 'hints' };
-    }
-    if (p2Hints < p1Hints) {
-      return { winnerIndex: 1, winner: p2, isDraw: false, tiebreaker: 'hints' };
-    }
-    return { winnerIndex: -1, winner: null, isDraw: true, tiebreaker: 'none' };
+    const [p1, p2] = matchState.players;
+    const cmp = (a, b, tiebreaker) =>
+      a === b
+        ? null
+        : { winnerIndex: a > b ? 0 : 1, winner: a > b ? p1 : p2, isDraw: false, tiebreaker };
+    return (
+      cmp(p1.score, p2.score, 'none') ||
+      cmp(p1.lives, p2.lives, 'lives') ||
+      cmp(
+        -(Number.isFinite(p1.hintsUsed) ? p1.hintsUsed : 0),
+        -(Number.isFinite(p2.hintsUsed) ? p2.hintsUsed : 0),
+        'hints'
+      ) || { winnerIndex: -1, winner: null, isDraw: true, tiebreaker: 'none' }
+    );
   }
 
   function onMatchEnd(info) {
@@ -2828,6 +2775,14 @@
       }
     }
 
+    const toSharePlayer = (p, defKey) => ({
+      name: sanitizePlayerName(p.name, t(defKey)),
+      score: p.score,
+      lives: p.lives,
+      maxLives: p.maxLives,
+      hintsUsed: Number.isFinite(p.hintsUsed) ? p.hintsUsed : 0,
+    });
+
     return {
       gameId: matchState.gameId,
       puzzleNum: matchState.puzzleNum,
@@ -2841,20 +2796,8 @@
       lives: Math.max(p1.lives, p2.lives),
       leagueName,
       passAndPlay: {
-        p1: {
-          name: sanitizePlayerName(p1.name, t('p1Default')),
-          score: p1.score,
-          lives: p1.lives,
-          maxLives: p1.maxLives,
-          hintsUsed: Number.isFinite(p1.hintsUsed) ? p1.hintsUsed : 0,
-        },
-        p2: {
-          name: sanitizePlayerName(p2.name, t('p2Default')),
-          score: p2.score,
-          lives: p2.lives,
-          maxLives: p2.maxLives,
-          hintsUsed: Number.isFinite(p2.hintsUsed) ? p2.hintsUsed : 0,
-        },
+        p1: toSharePlayer(p1, 'p1Default'),
+        p2: toSharePlayer(p2, 'p2Default'),
         winnerIndex: resolvedWinner.winnerIndex,
         isDraw: resolvedWinner.isDraw,
         tiebreaker: resolvedWinner.tiebreaker || 'none',
@@ -2879,90 +2822,73 @@
       null;
     closeResultModal();
 
-    const backdrop = document.createElement('div');
-    backdrop.id = 'fa-pnp-result-modal';
-    backdrop.className = 'fa-pnp-backdrop';
-    backdrop.setAttribute('role', 'dialog');
-    backdrop.setAttribute('aria-modal', 'true');
-    backdrop.setAttribute('aria-labelledby', 'fa-pnp-result-title');
+    const backdrop = createModalBackdrop('fa-pnp-result-modal', 'fa-pnp-result-title');
 
     const titleText = isDraw ? t('drawTitle') : t('winsTitle', { name: winner.name.toUpperCase() });
     const titleVariant = isDraw ? 'is-draw' : winnerIndex === 0 ? 'is-p1' : 'is-p2';
     const tiebreakerText = formatTiebreakerLabel(tiebreaker);
     const series = matchState.series || { p1Wins: 0, p2Wins: 0, draws: 0 };
-    const seriesText =
-      series.draws > 0
-        ? t('seriesModalDraws', {
-            r: matchState.roundNumber || 1,
-            p1Name: p1.name,
-            p1: series.p1Wins,
-            p2: series.p2Wins,
-            p2Name: p2.name,
-            d: series.draws,
-          })
-        : t('seriesModal', {
-            r: matchState.roundNumber || 1,
-            p1Name: p1.name,
-            p1: series.p1Wins,
-            p2: series.p2Wins,
-            p2Name: p2.name,
-          });
+    const seriesVars = {
+      r: matchState.roundNumber || 1,
+      p1Name: p1.name,
+      p1: series.p1Wins,
+      p2: series.p2Wins,
+      p2Name: p2.name,
+      d: series.draws,
+    };
+    const seriesText = t(series.draws > 0 ? 'seriesModalDraws' : 'seriesModal', seriesVars);
 
     const currentPackSlug = matchState.packSlug || '';
-    const resultPackOptionsHtml = LEAGUE_PACKS.map(
-      (p) =>
-        `<option value="${p.slug}"${p.slug === currentPackSlug ? ' selected' : ''}>${escapeHtml(isEs() ? p.es : p.en)}</option>`
-    ).join('');
+    const resultPackOptionsHtml = buildPackOptionsHtml(currentPackSlug);
 
     const otherGames = SUPPORTED_GAMES.filter((g) => g.id !== matchState.gameId);
     const gameOptionsHtml = (otherGames.length ? otherGames : SUPPORTED_GAMES)
       .map((g) => `<option value="${g.id}">${escapeHtml(isEs() ? g.es : g.en)}</option>`)
       .join('');
 
+    const resCardsHtml = [p1, p2]
+      .map(
+        (p, i) => `
+          <div class="fa-pnp-res-card${winnerIndex === i ? ` is-winner-p${i + 1}` : ''}">
+            <span class="fa-pnp-res-tag">${escapeHtml(winnerIndex === i ? t('winnerTag') : isDraw ? t('drawTag') : `P${i + 1}`)}</span>
+            <strong class="fa-pnp-res-name">${escapeHtml(p.name)}</strong>
+            <span class="fa-pnp-res-score">${p.score}</span>
+            <span class="fa-pnp-res-lives">${te('livesLeftLabel')}: ${p.lives}/${p.maxLives}</span>
+          </div>`
+      )
+      .join('');
+
     backdrop.innerHTML = `
       <div class="fa-pnp-dialog">
         <div class="fa-pnp-dialog-header">
-          <span class="fa-pnp-result-kicker">${escapeHtml(t('matchOverSub'))}</span>
+          <span class="fa-pnp-result-kicker">${te('matchOverSub')}</span>
           <h2 id="fa-pnp-result-title" class="fa-pnp-result-title ${titleVariant}">${escapeHtml(titleText)}</h2>
           ${tiebreakerText ? `<span id="fa-pnp-tiebreaker-badge" class="fa-pnp-tiebreaker-pill">${escapeHtml(tiebreakerText)}</span>` : ''}
           <span class="fa-pnp-result-sub">${escapeHtml(matchState.puzzleLabel)}</span>
         </div>
         <div class="fa-pnp-series-bar" id="fa-pnp-result-series">${escapeHtml(seriesText)}</div>
-        <div class="fa-pnp-res-grid">
-          <div class="fa-pnp-res-card${winnerIndex === 0 ? ' is-winner-p1' : ''}">
-            <span class="fa-pnp-res-tag">${escapeHtml(winnerIndex === 0 ? t('winnerTag') : isDraw ? t('drawTag') : 'P1')}</span>
-            <strong class="fa-pnp-res-name">${escapeHtml(p1.name)}</strong>
-            <span class="fa-pnp-res-score">${p1.score}</span>
-            <span class="fa-pnp-res-lives">${escapeHtml(t('livesLeftLabel'))}: ${p1.lives}/${p1.maxLives}</span>
-          </div>
-          <div class="fa-pnp-res-card${winnerIndex === 1 ? ' is-winner-p2' : ''}">
-            <span class="fa-pnp-res-tag">${escapeHtml(winnerIndex === 1 ? t('winnerTag') : isDraw ? t('drawTag') : 'P2')}</span>
-            <strong class="fa-pnp-res-name">${escapeHtml(p2.name)}</strong>
-            <span class="fa-pnp-res-score">${p2.score}</span>
-            <span class="fa-pnp-res-lives">${escapeHtml(t('livesLeftLabel'))}: ${p2.lives}/${p2.maxLives}</span>
-          </div>
-        </div>
+        <div class="fa-pnp-res-grid">${resCardsHtml}</div>
         <div class="fa-pnp-share-grid">
-          <button type="button" id="fa-pnp-share-btn" class="fa-pnp-btn-share">${escapeHtml(t('shareResultBtn'))}</button>
-          <button type="button" id="fa-pnp-whatsapp-btn" class="fa-pnp-btn-wa">${escapeHtml(t('whatsappBtn'))}</button>
-          <button type="button" id="fa-pnp-save-image-btn" class="fa-pnp-btn-img">${escapeHtml(t('saveImageBtn'))}</button>
+          <button type="button" id="fa-pnp-share-btn" class="fa-pnp-btn-share">${te('shareResultBtn')}</button>
+          <button type="button" id="fa-pnp-whatsapp-btn" class="fa-pnp-btn-wa">${te('whatsappBtn')}</button>
+          <button type="button" id="fa-pnp-save-image-btn" class="fa-pnp-btn-img">${te('saveImageBtn')}</button>
         </div>
         <div class="fa-pnp-switcher-box">
           <div class="fa-pnp-field">
-            <label class="fa-pnp-label" for="fa-pnp-result-pack-select">${escapeHtml(t('switchPackLabel'))}</label>
+            <label class="fa-pnp-label" for="fa-pnp-result-pack-select">${te('switchPackLabel')}</label>
             <select id="fa-pnp-result-pack-select" class="fa-pnp-select">${resultPackOptionsHtml}</select>
           </div>
           <div class="fa-pnp-field">
-            <label class="fa-pnp-label" for="fa-pnp-game-select">${escapeHtml(t('switchGameLabel'))}</label>
+            <label class="fa-pnp-label" for="fa-pnp-game-select">${te('switchGameLabel')}</label>
             <div class="fa-pnp-switcher-row">
               <select id="fa-pnp-game-select" class="fa-pnp-select">${gameOptionsHtml}</select>
-              <button type="button" id="fa-pnp-switch-game-btn" class="fa-pnp-btn-go">${escapeHtml(t('switchGameBtn'))}</button>
+              <button type="button" id="fa-pnp-switch-game-btn" class="fa-pnp-btn-go">${te('switchGameBtn')}</button>
             </div>
           </div>
         </div>
         <div class="fa-pnp-dialog-actions">
-          <button type="button" id="fa-pnp-rematch-btn" class="fa-pnp-btn-primary">${escapeHtml(t('rematchBtn'))}</button>
-          <button type="button" id="fa-pnp-back-solo-btn" class="fa-pnp-btn-secondary">${escapeHtml(t('backToSoloBtn'))}</button>
+          <button type="button" id="fa-pnp-rematch-btn" class="fa-pnp-btn-primary">${te('rematchBtn')}</button>
+          <button type="button" id="fa-pnp-back-solo-btn" class="fa-pnp-btn-secondary">${te('backToSoloBtn')}</button>
         </div>
       </div>
     `;
@@ -3006,13 +2932,7 @@
       const targetGameId = gameSelect?.value || otherGames[0]?.id;
       const chosenPack = (resultPackSelect?.value || '').trim();
       if (!targetGameId) return;
-      saveSessionPrefs({
-        p1Name: p1.name,
-        p2Name: p2.name,
-        livesPerPlayer: matchState.livesPerPlayer,
-        shotClockSeconds: matchState.shotClockSeconds || 0,
-        packSlug: chosenPack,
-      });
+      saveCurrentSessionPrefs(chosenPack);
       clearTurnTimer(true);
       const targetUrl = resolveGamePageUrl(targetGameId, chosenPack);
       if (targetUrl && global.location) {
@@ -3035,97 +2955,93 @@
       if (e.target === backdrop) closeResultModal();
     });
 
-    const dialog = getFootyDialog();
-    if (dialog) {
-      dialog.open(backdrop, {
-        initialFocus: rematchBtn,
-        triggerEl,
-        onRequestClose: closeResultModal,
-      });
-    } else {
-      resultFallbackKeyHandler = (e) => {
-        if (e.key === 'Escape') closeResultModal();
-      };
-      document.addEventListener?.('keydown', resultFallbackKeyHandler);
-      rematchBtn?.focus?.();
-    }
+    openModalDialog('result', backdrop, rematchBtn, triggerEl);
   }
 
   async function rematch(btnEl, opts) {
     if (!matchState || !activeAdapter) return;
     clearTurnTimer(false);
+    const savedBtnLabel = btnEl?.textContent || '';
     if (btnEl) {
       btnEl.disabled = true;
       btnEl.textContent = t('loadingNext');
     }
 
-    const requestedPack =
-      opts && typeof opts.packSlug === 'string' ? opts.packSlug.trim() : undefined;
-    let next;
-    if (requestedPack && requestedPack !== matchState.packSlug) {
-      try {
-        next = await loadLeaguePackPuzzle(requestedPack, activeAdapter.gameId, 0);
-        matchState.packSlug = requestedPack;
-        matchState.packIndex = next.meta.packIndex;
-        matchState.packCount = next.meta.packCount;
-        matchState.playedKeys.clear();
-        matchState.playedKeys.add(`league:${requestedPack}:${next.meta.packIndex}`);
-        saveSessionPrefs({
-          p1Name: matchState.players[0].name,
-          p2Name: matchState.players[1].name,
-          livesPerPlayer: matchState.livesPerPlayer,
-          shotClockSeconds: matchState.shotClockSeconds || 0,
-          packSlug: requestedPack,
-        });
-      } catch (_) {
-        if (global.FootyUI?.toast) global.FootyUI.toast(t('packLoadErr'), 'info');
-        next = await loadNextRematchPuzzle();
+    let errorToastShown = false;
+    const notifyPackLoadError = () => {
+      if (!errorToastShown) {
+        errorToastShown = true;
+        toastInfo(t('packLoadErr'));
       }
-    } else {
-      next = await loadNextRematchPuzzle();
-    }
+    };
 
-    matchState.roundNumber += 1;
-    matchState.startingIndex = matchState.startingIndex === 0 ? 1 : 0;
-    matchState.activeIndex = matchState.startingIndex;
-    matchState.ended = false;
-    matchState.turnTimeRemaining = matchState.shotClockSeconds || 0;
-    matchState.slotOwners = Object.create(null);
-    matchState.players.forEach((p) => {
-      p.score = 0;
-      p.lives = matchState.livesPerPlayer;
-      p.hintsUsed = 0;
-      p.maxHints = HINTS_PER_PLAYER_PER_ROUND;
-    });
+    try {
+      const requestedPack = typeof opts?.packSlug === 'string' ? opts.packSlug.trim() : '';
+      let next;
+      if (requestedPack && requestedPack !== matchState.packSlug) {
+        try {
+          next = await loadLeaguePackPuzzle(requestedPack, activeAdapter.gameId, 0);
+          matchState.packSlug = requestedPack;
+          matchState.packIndex = next.meta.packIndex;
+          matchState.packCount = next.meta.packCount;
+          matchState.playedKeys.clear();
+          matchState.playedKeys.add(`league:${requestedPack}:${next.meta.packIndex}`);
+          saveCurrentSessionPrefs(requestedPack);
+        } catch (_) {
+          notifyPackLoadError();
+          next = await loadNextRematchPuzzle({ onError: notifyPackLoadError });
+        }
+      } else {
+        next = await loadNextRematchPuzzle({ onError: notifyPackLoadError });
+      }
 
-    if (next) {
-      matchState.puzzleNum = next.meta.puzzleNum;
-      matchState.puzzleLabel = next.meta.label;
-      if (next.meta.packIndex !== undefined) matchState.packIndex = next.meta.packIndex;
-      if (next.meta.packCount !== undefined) matchState.packCount = next.meta.packCount;
-    }
+      matchState.roundNumber += 1;
+      matchState.startingIndex ^= 1;
+      matchState.activeIndex = matchState.startingIndex;
+      matchState.ended = false;
+      matchState.turnTimeRemaining = matchState.shotClockSeconds || 0;
+      matchState.slotOwners = Object.create(null);
+      matchState.players.forEach((p) => {
+        p.score = 0;
+        p.lives = matchState.livesPerPlayer;
+        p.hintsUsed = 0;
+        p.maxHints = HINTS_PER_PLAYER_PER_ROUND;
+      });
 
-    closeResultModal();
-    resetVarStateForMatch();
+      if (next) {
+        matchState.puzzleNum = next.meta.puzzleNum;
+        matchState.puzzleLabel = next.meta.label;
+        if (next.meta.packIndex !== undefined) matchState.packIndex = next.meta.packIndex;
+        if (next.meta.packCount !== undefined) matchState.packCount = next.meta.packCount;
+      }
 
-    if (typeof activeAdapter.resetBoardForMatch === 'function') {
-      activeAdapter.resetBoardForMatch(next ? next.puzzleData : null, {
+      closeResultModal();
+      resetVarStateForMatch();
+
+      activeAdapter.resetBoardForMatch?.(next ? next.puzzleData : null, {
         puzzleNum: matchState.puzzleNum,
         puzzleId: next?.meta?.puzzleId || matchState.puzzleNum,
         livesPerPlayer: matchState.livesPerPlayer,
         isRematch: true,
       });
+
+      renderHud();
+      startTurnTimer();
+
+      track('pass_and_play_rematch', {
+        game_id: matchState.gameId,
+        league_pack: matchState.packSlug || 'current',
+        round_number: matchState.roundNumber,
+        puzzle_num: matchState.puzzleNum,
+      });
+    } catch (_) {
+      notifyPackLoadError();
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = savedBtnLabel || t('rematchBtn');
+      }
     }
-
-    renderHud();
-    startTurnTimer();
-
-    track('pass_and_play_rematch', {
-      game_id: matchState.gameId,
-      league_pack: matchState.packSlug || 'current',
-      round_number: matchState.roundNumber,
-      puzzle_num: matchState.puzzleNum,
-    });
   }
 
   function exitToSolo() {
