@@ -2994,6 +2994,156 @@ class TestSpanishLocalization(unittest.TestCase):
             self.assertEqual(spy.call_args.kwargs.get("puzzle_num"), 49)
             self.assertTrue(spy.call_args.kwargs.get("is_back_in_time"))
 
+    def test_additional_nationalities_translate_via_shared_glossary(self):
+        """Verify Zimbabwe, Togo, and Bosnia & Herzegovina resolve through scripts/i18n_es.py."""
+        from scripts.i18n_es import translate_nationality_es
+        from scripts.video_copy_i18n import normalize_lang
+
+        self.assertEqual(translate_nationality_es("Zimbabwe"), "Zimbabue")
+        self.assertEqual(translate_nationality_es("Togo"), "Togo")
+        self.assertEqual(translate_nationality_es("Bosnia & Herzegovina"), "Bosnia y Herzegovina")
+        self.assertEqual(normalize_lang(), "en")
+        self.assertEqual(normalize_lang("es"), "es")
+
+    @staticmethod
+    def _find_inline_es_glossary_dict_violations(
+        source: str,
+        rel_path: str,
+        nationalities_es: dict[str, str],
+        passport_tiers_es: dict[str, str],
+    ) -> list[str]:
+        """Return violations for ast.Dict literals duplicating EN->ES nationality or passport-tier maps."""
+        import ast
+
+        tree = ast.parse(source, filename=rel_path)
+        violations: list[str] = []
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Dict):
+                continue
+            nat_matches = 0
+            passport_matches = 0
+            for key_node, val_node in zip(node.keys, node.values):
+                if (
+                    isinstance(key_node, ast.Constant)
+                    and isinstance(key_node.value, str)
+                    and isinstance(val_node, ast.Constant)
+                    and isinstance(val_node.value, str)
+                ):
+                    key = key_node.value
+                    val = val_node.value
+                    if key == val:
+                        continue
+                    if nationalities_es.get(key) == val:
+                        nat_matches += 1
+                    if passport_tiers_es.get(key) == val:
+                        passport_matches += 1
+            if nat_matches >= 2:
+                violations.append(
+                    f"{rel_path}:{node.lineno} defines an inline EN->ES nationality dictionary "
+                    f"({nat_matches} glossary matches); use translate_nationality_es from scripts/i18n_es.py"
+                )
+            if passport_matches >= 2:
+                violations.append(
+                    f"{rel_path}:{node.lineno} defines an inline EN->ES passport-tier dictionary "
+                    f"({passport_matches} glossary matches); use translate_passport_tier_es from scripts/i18n_es.py"
+                )
+        return violations
+
+    def test_no_inline_spanish_glossary_dicts_in_production_python(self):
+        """Static AST guard: ban hardcoded EN->ES nationality or passport-tier dicts outside scripts/i18n_es.py."""
+        glossary_path = os.path.join(self.root_dir, "data", "i18n_es_glossary.json")
+        with open(glossary_path, encoding="utf-8") as fh:
+            glossary = json.load(fh)
+        nationalities_es = {
+            **glossary["nationalities"],
+            **glossary.get("additional_nationalities", {}),
+        }
+        passport_tiers_es = dict(glossary["passport_tiers"])
+
+        skip_dirs = {
+            ".git",
+            ".venv",
+            "venv",
+            "__pycache__",
+            "node_modules",
+            "dist",
+            "video_engine",
+            "tests",
+        }
+        canonical_module = os.path.normpath(os.path.join("scripts", "i18n_es.py"))
+        violations: list[str] = []
+        scanned_files = 0
+
+        for dirpath, dirnames, filenames in os.walk(self.root_dir):
+            dirnames[:] = sorted(d for d in dirnames if d not in skip_dirs)
+            for fname in sorted(filenames):
+                if not fname.endswith(".py"):
+                    continue
+                abs_path = os.path.join(dirpath, fname)
+                rel_path = os.path.normpath(os.path.relpath(abs_path, self.root_dir))
+                if rel_path == canonical_module:
+                    continue
+                scanned_files += 1
+                with open(abs_path, encoding="utf-8") as fh:
+                    source = fh.read()
+                violations.extend(
+                    self._find_inline_es_glossary_dict_violations(
+                        source, rel_path, nationalities_es, passport_tiers_es
+                    )
+                )
+
+        self.assertGreater(scanned_files, 10, "Expected to scan production Python scripts")
+        self.assertEqual(
+            violations,
+            [],
+            "Found inline Spanish glossary dictionaries in production Python files:\n"
+            + "\n".join(violations),
+        )
+
+    def test_inline_spanish_glossary_dict_guard_rejects_duplicates_and_allows_reverse_maps(self):
+        """Verify the AST guard rejects synthetic EN->ES dicts and ignores ES->EN reverse lookups."""
+        glossary_path = os.path.join(self.root_dir, "data", "i18n_es_glossary.json")
+        with open(glossary_path, encoding="utf-8") as fh:
+            glossary = json.load(fh)
+        nationalities_es = {
+            **glossary["nationalities"],
+            **glossary.get("additional_nationalities", {}),
+        }
+        passport_tiers_es = dict(glossary["passport_tiers"])
+
+        synthetic_nat = (
+            "INLINE_NATIONS = {\n"
+            '    "Brazil": "Brasil",\n'
+            '    "Germany": "Alemania",\n'
+            '    "Spain": "España",\n'
+            "}\n"
+        )
+        nat_violations = self._find_inline_es_glossary_dict_violations(
+            synthetic_nat, "synthetic_nat.py", nationalities_es, passport_tiers_es
+        )
+        self.assertEqual(len(nat_violations), 1)
+        self.assertIn("scripts/i18n_es.py", nat_violations[0])
+
+        synthetic_passport = 'INLINE_TIERS = {\n    "Easy": "Fácil",\n    "Hard": "Difícil",\n}\n'
+        passport_violations = self._find_inline_es_glossary_dict_violations(
+            synthetic_passport, "synthetic_passport.py", nationalities_es, passport_tiers_es
+        )
+        self.assertEqual(len(passport_violations), 1)
+        self.assertIn("scripts/i18n_es.py", passport_violations[0])
+
+        reverse_map = (
+            "SPANISH_NATION_TO_EN = {\n"
+            '    "Inglaterra": "England",\n'
+            '    "Brasil": "Brazil",\n'
+            '    "Argentina": "Argentina",\n'
+            '    "Portugal": "Portugal",\n'
+            "}\n"
+        )
+        reverse_violations = self._find_inline_es_glossary_dict_violations(
+            reverse_map, "reverse_map.py", nationalities_es, passport_tiers_es
+        )
+        self.assertEqual(reverse_violations, [])
+
 
 if __name__ == "__main__":
     unittest.main()

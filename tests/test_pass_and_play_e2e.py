@@ -702,6 +702,28 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             page.keyboard.press("Escape")
             expect(result_modal).to_be_hidden(timeout=5000)
 
+            # Focus returns to #fa-pnp-end-btn, which now displays "View Results"
+            end_btn = page.locator("#fa-pnp-end-btn")
+            expect(end_btn).to_have_text("View Results", timeout=5000)
+            expect(end_btn).to_have_attribute("data-pnp-action", "view-results", timeout=5000)
+            expect(end_btn).to_be_focused(timeout=5000)
+            expect(page.locator("#fa-pnp-series-badge")).to_have_text(
+                "Series 0-0 (1D)", timeout=5000
+            )
+
+            # Activating #fa-pnp-end-btn via Enter reopens result modal with unchanged series
+            page.keyboard.press("Enter")
+            expect(result_modal).to_be_visible(timeout=5000)
+            expect(page.locator("#fa-pnp-result-series")).to_have_text(
+                "Series (Round 1): Alex 0 – 0 Sam · 1D", timeout=5000
+            )
+
+            # Starting a rematch reverts #fa-pnp-end-btn back to "End Match"
+            page.locator("#fa-pnp-rematch-btn").click()
+            expect(result_modal).to_be_hidden(timeout=10000)
+            expect(end_btn).to_have_text("End Match", timeout=5000)
+            expect(end_btn).to_have_attribute("data-pnp-action", "end-match", timeout=5000)
+
             guard.assert_no_errors(context="pass_and_play dialog aria-modal & Escape dismissal")
         finally:
             context.close()
