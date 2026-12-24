@@ -74,10 +74,8 @@ import {
   bindGameStartListeners,
 } from './analytics.js';
 import { initGameSuggestions, autoInitSuggestions } from './daily-progress.js';
-import { ensurePwaPromptBuffer, initPwaBoot } from './pwa-prompt-buffer.js';
+import { initPwaBoot } from './pwa-prompt-buffer.js';
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
-
-ensurePwaPromptBuffer();
 
 if (import.meta.url) {
   runtimeState.entryScriptUrl = import.meta.url;
@@ -119,30 +117,33 @@ function FootyModal(cfg) {
   this.resetTracking = () => impl?.resetTracking();
 
   const hideEl = () => {
-    const modalEl = $id(safeCfg.modalId || 'result-modal');
-    modalEl?.classList?.add('hidden');
-    if (modalEl) FootyDialog.close(modalEl);
+    const el = $id(safeCfg.modalId || 'result-modal');
+    if (el) {
+      el.classList?.add('hidden');
+      FootyDialog.close(el);
+    }
   };
 
   this.hide = () => {
     seq += 1;
-    if (impl) return impl.hide();
-    hideEl();
+    return impl ? impl.hide() : hideEl();
   };
 
   this.show = (opts) => {
     const reqSeq = ++seq;
-    if (impl) return impl.show(opts);
-    return loadModal()
-      .then((mod) => {
-        if (reqSeq !== seq) return;
-        impl ??= new mod.FootyModal(safeCfg, facade);
-        return impl.show(opts);
-      })
-      .catch((err) => {
-        console?.error?.('[FootyModal]', err);
-        hideEl();
-      });
+    return impl
+      ? impl.show(opts)
+      : loadModal()
+          .then((mod) => {
+            if (reqSeq === seq) {
+              impl ??= new mod.FootyModal(safeCfg, facade);
+              return impl.show(opts);
+            }
+          })
+          .catch((err) => {
+            console?.error?.('[FootyModal]', err);
+            hideEl();
+          });
   };
 }
 
@@ -155,10 +156,9 @@ function scheduleModalPrefetch() {
     playSfx();
     const run = () => {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-      loadModal().catch(_noop);
+      _runLazy(loadModal, _noop);
     };
-    const ric = window.requestIdleCallback;
-    ric ? ric(run, { timeout: 4000 }) : setTimeout(run, 1500);
+    window.requestIdleCallback?.(run, { timeout: 4000 }) ?? setTimeout(run, 1500);
   };
   evs.forEach((ev) =>
     document.addEventListener(ev, onFirstInteract, { capture: true, passive: true })
@@ -174,16 +174,16 @@ function resolveGameIdLight() {
 
 function shouldAutoOpenHowToPlayLight(id) {
   try {
-    if (!id || !GAME_ID_SET.has(id) || localStorage.getItem(`footy_v2_${id}_htp_seen`)) {
-      return false;
-    }
-    const rec = (o) => o?.played > 0 || Object.keys(o?.history || {}).length > 0;
-    const getJ = (k) => JSON.parse(localStorage.getItem(k) || 'null');
+    const ls = localStorage;
+    if (!GAME_ID_SET.has(id) || ls.getItem(`footy_v2_${id}_htp_seen`)) return false;
+    const keys = (o) => Object.keys(o || {}).length;
+    const rec = (o) => o?.played > 0 || keys(o?.history);
+    const getJ = (k) => JSON.parse(ls.getItem(k) || 'null');
     const st = new FootyStorage(id);
     return !(
       rec(st.getStats()) ||
       st.hasInProgressToday?.() ||
-      Object.keys(getJ(`footy_v2_${id}_inprogress_bit`) || {}).length ||
+      keys(getJ(`footy_v2_${id}_inprogress_bit`)) ||
       (id === 'teammates' && rec(getJ(id)))
     );
   } catch (_) {
@@ -196,23 +196,46 @@ function hasSignal(searchRe, hashRe, prefixRe) {
     const { hash = '', search = '' } = window.location || {};
     if (searchRe.test(search) || hashRe.test(hash)) return true;
     for (let i = 0; i < sessionStorage.length; i++) {
-      if (prefixRe.test(sessionStorage.key(i) || '')) return true;
+      if (prefixRe.test(sessionStorage.key(i))) return true;
     }
   } catch (_) {}
   return false;
+}
+
+function autoInitHowToPlay() {
+  const m = $id('how-to-play-modal');
+  if (
+    m &&
+    !hasSignal(
+      /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
+      /[#&]oc=/,
+      /^fa_oc_scope_/
+    ) &&
+    shouldAutoOpenHowToPlayLight(resolveGameIdLight())
+  ) {
+    if (m.dataset?.htp) m._faScheduleAutoOpen?.();
+    else _runLazy(loadOnboarding, (o) => o.initHowToPlay());
+  }
+}
+
+function autoInitChallenge() {
+  if (
+    hasSignal(/[?&](?:oc=|c=|mode=open-challenge)/, /[#&](?:oc|c)=/, /^fa_(?:oc_scope|challenge)_/)
+  ) {
+    _runLazy(loadChallenge, (m) => {
+      m.initChallenge();
+      m.initOpenChallenge();
+    });
+  }
 }
 
 function mountOpenChallengeTrigger(showLobbyBtn, gameId) {
   if (!gameId) return;
   const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
   const onClick = (b) => {
-    const src = b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn';
+    const s = b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn';
     return _openLazy(loadChallenge, (m) =>
-      m.openOpenChallengeModal({
-        triggerEl: b,
-        shareSurface: src,
-        entrySource: src,
-      })
+      m.openOpenChallengeModal({ triggerEl: b, shareSurface: s, entrySource: s })
     );
   };
   for (const [anchor, id, cls, aria] of [
@@ -296,6 +319,8 @@ bootstrapFootyRuntime(
     ONBOARDING_REGISTRY,
     resolveOnboardingGameId: resolveGameIdLight,
     shouldAutoOpenHowToPlay: shouldAutoOpenHowToPlayLight,
+    autoInitHowToPlay,
+    autoInitChallenge,
     initDisplaySettings: mountSettingsTrigger,
     CHALLENGE_SCHEMA_VERSION: 2,
     CHALLENGE_NAME_STORAGE_KEY: 'fa_challenge_name',
@@ -341,16 +366,14 @@ bootstrapFootyRuntime(
         );
         if (!el) return;
         const id = el.id;
-        if (id === 'how-to-play-btn') {
-          _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
-        } else {
-          if (id !== 'fa-feedback-btn') e.preventDefault?.();
-          if (id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats') {
-            _openLazy(loadStats, (m) => m.openStatsModal('lobby', el));
-          } else {
-            _openLazy(loadFeedback, (m) => m.openFeedback(el));
-          }
-        }
+        if (id === 'how-to-play-btn') return _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
+        if (id !== 'fa-feedback-btn') e.preventDefault?.();
+        _openLazy(
+          id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats'
+            ? loadStats
+            : loadFeedback,
+          (m) => (m.openStatsModal ? m.openStatsModal('lobby', el) : m.openFeedback(el))
+        );
       });
     }
   },
@@ -369,19 +392,7 @@ bootstrapFootyRuntime(
   () => initPwaBoot(loadPwa),
   (daily) => {
     const gameId = resolveGameIdLight();
-    const htpModal = $id('how-to-play-modal');
-    if (
-      htpModal &&
-      !htpModal.dataset?.htp &&
-      !hasSignal(
-        /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
-        /[#&]oc=/,
-        /^fa_oc_scope_/
-      ) &&
-      shouldAutoOpenHowToPlayLight(gameId)
-    ) {
-      _runLazy(loadOnboarding, (m) => m.initHowToPlay());
-    }
+    autoInitHowToPlay();
     const statsGameId = getActiveGameMetadata()?.gameId === 'lobby' ? 'lobby' : gameId;
     if (statsGameId) {
       _mountStatsTrigger(statsGameId, (b) =>
@@ -392,18 +403,7 @@ bootstrapFootyRuntime(
     mountSettingsTrigger();
     scheduleModalPrefetch();
     if (daily) {
-      if (
-        hasSignal(
-          /[?&](?:oc=|c=|mode=open-challenge)/,
-          /[#&](?:oc|c)=/,
-          /^fa_(?:oc_scope|challenge)_/
-        )
-      ) {
-        _runLazy(loadChallenge, (m) => {
-          m.initOpenChallenge();
-          m.initChallenge();
-        });
-      }
+      autoInitChallenge();
       autoInitSuggestions();
     }
   },

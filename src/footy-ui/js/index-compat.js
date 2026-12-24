@@ -139,6 +139,53 @@ import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 
 function initFootyUIRuntime(global) {
   const _te = (name) => (params) => trackEvent(name, params);
+  function hasSignal(searchRe, hashRe, prefixRe) {
+    try {
+      const { hash = '', search = '' } = global.location || {};
+      if (searchRe.test(search) || hashRe.test(hash)) return true;
+      const ss = global.sessionStorage;
+      if (ss) {
+        if (typeof ss.length === 'number' && typeof ss.key === 'function') {
+          for (let i = 0; i < ss.length; i++) {
+            if (prefixRe.test(ss.key(i) || '')) return true;
+          }
+        } else if (
+          (prefixRe.test('fa_challenge_') && getActiveChallenge()) ||
+          (prefixRe.test('fa_oc_scope_') && getActiveOpenChallenge())
+        ) {
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+  function autoInitHowToPlay() {
+    const gameId = resolveOnboardingGameId();
+    const htpModal = $id('how-to-play-modal');
+    if (
+      htpModal &&
+      !hasSignal(
+        /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
+        /[#&]oc=/,
+        /^fa_oc_scope_/
+      ) &&
+      shouldAutoOpenHowToPlay(gameId)
+    ) {
+      global.FootyUI?.initHowToPlay?.();
+    }
+  }
+  function autoInitChallenge() {
+    if (
+      hasSignal(
+        /[?&](?:oc=|c=|mode=open-challenge)/,
+        /[#&](?:oc|c)=/,
+        /^fa_(?:oc_scope|challenge)_/
+      )
+    ) {
+      global.FootyUI?.initChallenge?.();
+      global.FootyUI?.initOpenChallenge?.();
+    }
+  }
   const _challengeApi = {
     getChallengeModeMeta,
     formatChallengeStats,
@@ -241,6 +288,8 @@ function initFootyUIRuntime(global) {
       ONBOARDING_REGISTRY,
       resolveOnboardingGameId,
       shouldAutoOpenHowToPlay,
+      autoInitHowToPlay,
+      autoInitChallenge,
       initStatsModal,
       openStatsModal,
       closeStatsModal,
