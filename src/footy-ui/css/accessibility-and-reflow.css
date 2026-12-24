@@ -59,22 +59,6 @@ footer {
   user-select: none;
 }
 
-@media (max-width: 640px), (pointer: coarse) {
-  .fa-footer-links {
-    gap: 4px 16px;
-  }
-
-  .fa-footer-links a,
-  .fa-footer-links button {
-    min-height: 44px;
-    padding: 0 8px;
-  }
-
-  .fa-footer-links > span {
-    display: none;
-  }
-}
-
 /* ── Shared Social Icon Link Touch Targets (WCAG 2.2 SC 2.5.8) ── */
 .fa-social-link {
   display: inline-flex;
@@ -91,14 +75,6 @@ footer {
 .fa-social-link:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
   outline-offset: 2px;
-}
-
-@media (max-width: 640px), (pointer: coarse) {
-  .fa-social-link {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 10px;
-  }
 }
 
 /* ── Mobile Header Touch Targets & Redundant Social Hiding (< 640px) ── */
@@ -139,12 +115,6 @@ footer {
     flex-shrink: 0;
   }
 
-  header.fa-game-header #nav-back-btn,
-  header.fa-game-header #nav-front-btn {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
   header #lang-switcher {
     margin-right: 0;
     flex-shrink: 0;
@@ -180,6 +150,39 @@ footer {
   header.fa-game-header img[src*='playmaker_header_logo'] {
     max-height: 16px;
     width: auto;
+  }
+
+  /* ── Shared Game Header Mobile Reflow (WCAG 2.2 SC 1.4.10 / C31) ── */
+  header.fa-game-header {
+    position: fixed;
+    top: 0;
+    height: 4rem;
+    min-height: 4rem;
+    flex-wrap: nowrap;
+    column-gap: 4px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
+  header.fa-game-header > .fa-game-header-brand {
+    order: 1;
+    flex-shrink: 0;
+  }
+
+  header.fa-game-header > #lang-switcher {
+    order: 2;
+    flex-shrink: 0;
+  }
+
+  header.fa-game-header > .fa-game-header-controls {
+    order: 3;
+    flex-shrink: 0;
+  }
+
+  .fa-game-header-title {
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
   }
 }
 
@@ -221,15 +224,34 @@ footer {
   outline-offset: 2px;
 }
 
+/* ── Shared Mobile Gameplay Control Touch Targets (WCAG 2.2 SC 2.5.8) ── */
 @media (max-width: 640px), (pointer: coarse) {
+  .fa-footer-links {
+    gap: 4px 16px;
+  }
+
+  .fa-footer-links a,
+  .fa-footer-links button {
+    min-height: 44px;
+    padding: 0 8px;
+  }
+
+  .fa-footer-links > span {
+    display: none;
+  }
+
+  .fa-social-link {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 10px;
+  }
+
   .slot-hint-btn {
     min-height: 44px;
     padding: 8px 6px;
   }
-}
 
-/* ── Shared Mobile Gameplay Control Touch Targets (WCAG 2.2 SC 2.5.8) ── */
-@media (max-width: 640px), (pointer: coarse) {
+  #pnp-trigger-btn,
   #give-up-btn,
   #add-life-btn,
   #hint-btn,
@@ -470,64 +492,8 @@ footer {
     min-width: 40px;
     min-height: 40px;
   }
-}
 
-/* ── Shared Game Header Mobile Reflow (WCAG 2.2 SC 1.4.10 / C31) ── */
-@media (max-width: 639px) {
-  header.fa-game-header {
-    position: fixed;
-    top: 0;
-    height: 4rem;
-    min-height: 4rem;
-    flex-wrap: nowrap;
-    column-gap: 4px;
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-
-  header.fa-game-header > .fa-game-header-brand {
-    order: 1;
-    flex-shrink: 0;
-  }
-
-  header.fa-game-header > #lang-switcher {
-    order: 2;
-    flex-shrink: 0;
-  }
-
-  header.fa-game-header > .fa-game-header-controls {
-    order: 3;
-    flex-shrink: 0;
-  }
-
-  .fa-game-header-title {
-    width: 100%;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-}
-
-@media (max-width: 420px) {
-  header.fa-game-header {
-    height: auto;
-    flex-wrap: wrap;
-    row-gap: 2px;
-    padding-top: 4px;
-    padding-bottom: 4px;
-  }
-
-  header.fa-game-header > .fa-game-header-controls {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  header.fa-game-header ~ main {
-    padding-top: 7rem;
-  }
-}
-
-/* ── Shared Lobby Standings Fluid Grid (WCAG 2.2 SC 1.4.10 / C32) ── */
-@media (max-width: 400px) {
+  /* ── Shared Lobby Standings Fluid Grid (WCAG 2.2 SC 1.4.10 / C32) ── */
   div.fa-standings-stats {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -550,6 +516,25 @@ footer {
     font-size: 9px;
     letter-spacing: 0.03em;
     overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 420px) {
+  header.fa-game-header {
+    height: auto;
+    flex-wrap: wrap;
+    row-gap: 2px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  header.fa-game-header > .fa-game-header-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  header.fa-game-header ~ main {
+    padding-top: 7rem;
   }
 }
 

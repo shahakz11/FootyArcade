@@ -259,6 +259,174 @@ class TestResponsiveReflow(unittest.TestCase):
             html = read_file(rel)
             self.assertIn("fa-standings-stats", html, f"{rel} missing .fa-standings-stats")
 
+    def test_shared_action_bar_and_intro_header_reflow_wiring(self):
+        css = read_file("games/footy-ui.css")
+        self.assertIn(
+            ":is(#fa-lives-bar, #status-hud) div:has(> #fa-oc-lobby-btn)",
+            css,
+            "games/footy-ui.css missing broadened #fa-lives-bar / #status-hud wrapping rule",
+        )
+        self.assertNotIn(
+            "#fa-lives-bar > div:first-child:has(#fa-oc-lobby-btn)",
+            css,
+            "games/footy-ui.css should not restrict action-bar wrapping to :first-child",
+        )
+        self.assertIn(
+            "#pnp-trigger-btn",
+            css,
+            "games/footy-ui.css missing #pnp-trigger-btn mobile 44px touch target rule",
+        )
+
+        for rel in (
+            "templates/linem_up_template.html",
+            "games/linem_up.html",
+            "es/games/linem_up.html",
+        ):
+            html = read_file(rel)
+            self.assertIn(
+                'class="flex flex-wrap items-center gap-2 sm:gap-3"',
+                html,
+                f"{rel} missing flex-wrap on #fa-lives-bar action group",
+            )
+
+        for rel in (
+            "templates/more_or_less_template.html",
+            "games/more_or_less.html",
+            "es/games/more_or_less.html",
+        ):
+            html = read_file(rel)
+            self.assertIn(
+                '<div class="flex flex-wrap items-center gap-2">',
+                html,
+                f"{rel} missing flex-wrap on #status-hud action group",
+            )
+
+        for rel in (
+            "templates/player_chain_template.html",
+            "games/player_chain.html",
+            "es/games/player_chain.html",
+        ):
+            html = read_file(rel)
+            self.assertIn(
+                'class="fa-game-header-title flex flex-wrap sm:flex-nowrap items-center justify-between gap-2"',
+                html,
+                f"{rel} missing responsive .fa-game-header-title wrapper on intro header",
+            )
+            self.assertIn(
+                'class="flex flex-wrap items-center gap-2.5"',
+                html,
+                f"{rel} missing flex-wrap on #fa-lives-bar action group",
+            )
+
+    @unittest.skipUnless(HAS_PLAYWRIGHT, "playwright is not installed")
+    def test_320px_reflow_and_touch_targets_on_affected_games(self):
+        server = _ThreadedHTTPServer(("127.0.0.1", 0), _QuietHandler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-gpu"])
+                try:
+                    routes = [
+                        "/games/linem_up.html",
+                        "/es/games/linem_up.html",
+                        "/games/more_or_less.html",
+                        "/es/games/more_or_less.html",
+                        "/games/player_chain.html",
+                        "/es/games/player_chain.html",
+                    ]
+                    from tests._playwright_e2e_helpers import (
+                        install_external_route_blocker,
+                        open_guarded_page,
+                    )
+
+                    control_ids = (
+                        "fa-oc-lobby-btn",
+                        "pnp-trigger-btn",
+                        "give-up-btn",
+                        "nav-back-btn",
+                        "puzzle-badge",
+                        "nav-front-btn",
+                    )
+
+                    for route in routes:
+                        ctx = browser.new_context(
+                            viewport={"width": 320, "height": 640},
+                            service_workers="block",
+                        )
+                        try:
+                            install_external_route_blocker(ctx)
+                            ctx.add_init_script(
+                                "localStorage.setItem('playmaker_cookie_consent', 'accepted');"
+                            )
+                            page, guard = open_guarded_page(ctx)
+                            page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                            page.wait_for_selector("#fa-oc-lobby-btn")
+
+                            metrics = page.evaluate(
+                                """(ids) => {
+                                    const controls = {};
+                                    for (const id of ids) {
+                                        const el = document.getElementById(id);
+                                        if (!el || el.classList.contains('hidden')) continue;
+                                        const r = el.getBoundingClientRect();
+                                        controls[id] = {
+                                            left: r.left,
+                                            right: r.right,
+                                            width: r.width,
+                                            height: r.height,
+                                        };
+                                    }
+                                    return {
+                                        scrollWidth: document.documentElement.scrollWidth,
+                                        controls,
+                                    };
+                                }""",
+                                list(control_ids),
+                            )
+                            guard.assert_no_errors(route)
+                        finally:
+                            ctx.close()
+
+                        self.assertLessEqual(
+                            metrics["scrollWidth"],
+                            320,
+                            f"{route} overflows 320px viewport (scrollWidth={metrics['scrollWidth']})",
+                        )
+                        for cid in control_ids:
+                            self.assertIn(
+                                cid,
+                                metrics["controls"],
+                                f"{route} missing visible #{cid} at 320x640",
+                            )
+                            box = metrics["controls"][cid]
+                            self.assertGreaterEqual(
+                                box["left"],
+                                0.0,
+                                f"{route} #{cid} clips left edge (left={box['left']})",
+                            )
+                            self.assertLessEqual(
+                                box["right"],
+                                320.0,
+                                f"{route} #{cid} overflows 320px right edge (right={box['right']})",
+                            )
+                            self.assertGreaterEqual(
+                                box["height"],
+                                44.0,
+                                f"{route} #{cid} height below 44px touch target ({box['height']}px)",
+                            )
+                            self.assertGreaterEqual(
+                                box["width"],
+                                44.0,
+                                f"{route} #{cid} width below 44px touch target ({box['width']}px)",
+                            )
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
