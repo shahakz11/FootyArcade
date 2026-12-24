@@ -114,15 +114,15 @@ content="Juega gratis al quiz diario de 10 rondas de retratos. Identifica a 10 c
 </div>
 </header>
 
-<main class="pt-24 px-4 max-w-2xl mx-auto space-y-5">
+<main class="pt-24 px-4 max-w-2xl mx-auto space-y-2.5 sm:space-y-5">
 
-<section class="text-center space-y-2.5">
-<div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
+<section class="text-center space-y-1 sm:space-y-2.5">
+<div class="fa-title-stepper-row flex flex-row items-center justify-between sm:justify-center gap-2 sm:gap-4">
 <h1
-class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow">
+class="font-headline text-xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow">
 <span id="game-title-heading">COMPAÑEROS</span> <span class="fa-h1-mod">· Quiz Diario de Retratos de Compañeros</span>
 </h1>
-<div class="flex items-center gap-1.5 sm:gap-2">
+<div class="flex items-center gap-1 sm:gap-2 shrink-0">
 <a id="nav-back-btn" href="teammates_d2.html"
 class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10"
 title="Jugar puzzle anterior (modo retro)">
@@ -141,7 +141,7 @@ title="Jugar puzzle más reciente / de hoy">
 </div>
 </div>
 <h2 id="game-subtitle-heading"
-class="font-title text-sm sm:text-base font-bold uppercase tracking-widest text-on-surface-variant">
+class="sr-only sm:not-sr-only font-title text-sm sm:text-base font-bold uppercase tracking-widest text-on-surface-variant">
 Nombra 10 Compañeros de la Estrella de Hoy
 </h2>
 </section>
@@ -155,38 +155,38 @@ class="flex items-center gap-2 px-4 py-2.5 bg-white/[0.03] border border-white/1
 </div>
 
 <section id="main-player-header"
-class="bg-surface/80 border border-accent/25 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
-<div class="flex items-center gap-4">
-<div class="relative shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-accent/40 bg-background flex items-center justify-center">
+class="bg-surface/80 border border-accent/25 rounded-2xl p-2.5 sm:p-5 shadow-2xl space-y-2 sm:space-y-4">
+<div class="flex items-center gap-3 sm:gap-4">
+<div class="relative shrink-0 w-11 h-11 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl overflow-hidden border border-accent/40 bg-background flex items-center justify-center">
 <img loading="eager" id="main-player-img" src="" alt="Retrato del jugador destacado" width="80" height="80"
 class="w-full h-full object-cover object-top" />
 <div id="main-player-img-fallback"
 class="hidden w-full h-full flex items-center justify-center bg-surface-container-high text-accent">
-<span class="material-symbols-outlined text-3xl" aria-hidden="true">person</span>
+<span class="material-symbols-outlined text-2xl sm:text-3xl" aria-hidden="true">person</span>
 </div>
 </div>
 <div class="flex-1 min-w-0">
 <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">LA ESTRELLA DE HOY</div>
 <h3 id="main-player-name"
-class="font-headline text-2xl sm:text-3xl text-white uppercase italic tracking-wide truncate">
+class="font-headline text-xl sm:text-3xl text-white uppercase italic tracking-wide truncate">
 ...
 </h3>
-<div class="flex flex-wrap items-center gap-2 mt-1">
-<span id="main-player-meta" class="text-xs font-mono text-on-surface-variant"></span>
+<div class="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-0.5 sm:mt-1">
+<span id="main-player-meta" class="text-[11px] sm:text-xs font-mono text-on-surface-variant"></span>
 <span id="main-player-peak-badge"
-class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-accent/15 border border-accent/30 text-accent font-mono text-[11px] font-bold">
+class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-lg bg-accent/15 border border-accent/30 text-accent font-mono text-[10px] sm:text-[11px] font-bold">
 Pico: €0M
 </span>
 </div>
 </div>
 </div>
 
-<div class="space-y-2 pt-1 border-t border-white/5">
+<div class="space-y-1.5 sm:space-y-2 pt-1 border-t border-white/5">
 <div class="flex items-center justify-between text-xs font-mono">
 <span id="round-counter-label" class="text-accent font-bold uppercase tracking-wider">
 Ronda <span id="current-round-num">1</span>/10
 </span>
-<span id="difficulty-label" class="text-on-surface-variant text-[11px]">
+<span id="difficulty-label" class="hidden sm:inline text-on-surface-variant text-[11px]">
 Dificultad: Más fácil → Más difícil
 </span>
 <span id="score-counter-label" class="text-white font-bold uppercase tracking-wider">
@@ -200,54 +200,54 @@ aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" aria-label="Progreso de 1
 </section>
 
 <section id="active-round-card"
-class="bg-surface-container border border-white/10 rounded-2xl p-4 sm:p-6 shadow-2xl space-y-5 relative z-30">
+class="bg-surface-container border border-white/10 rounded-2xl p-3 sm:p-6 shadow-2xl space-y-2.5 sm:space-y-5 relative z-30">
 <div class="flex items-center justify-between gap-2">
 <span id="round-tier-badge"
-class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/10 border border-accent/30 text-accent font-mono text-xs uppercase font-bold tracking-wider">Ronda 1/10</span>
+class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-accent/10 border border-accent/30 text-accent font-mono text-[11px] sm:text-xs uppercase font-bold tracking-wider">Ronda 1/10</span>
 <span id="teammate-peak-badge"
-class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-on-surface-variant font-mono text-xs font-bold">
+class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white/5 border border-white/10 text-on-surface-variant font-mono text-[11px] sm:text-xs font-bold">
 Pico: €0M
 </span>
 </div>
 
-<div class="flex flex-col items-center text-center space-y-3">
+<div class="flex flex-col items-center text-center space-y-1.5 sm:space-y-3">
 <div
-class="portrait-frame w-36 h-44 sm:w-44 sm:h-52 rounded-2xl overflow-hidden border-2 border-accent/30 shadow-2xl flex items-center justify-center relative">
+class="portrait-frame w-24 h-28 sm:w-44 sm:h-52 rounded-2xl overflow-hidden border-2 border-accent/30 shadow-2xl flex items-center justify-center relative">
 <img loading="eager" id="teammate-img" src="" alt="Retrato del compañero misterioso" width="176" height="208"
 class="w-full h-full object-cover object-top" />
 <div id="teammate-img-fallback"
-class="hidden w-full h-full flex flex-col items-center justify-center gap-2 text-on-surface-variant p-4">
-<span class="material-symbols-outlined text-5xl text-accent/70" aria-hidden="true">person_search</span>
-<span class="text-[11px] font-mono uppercase tracking-wider">Retrato No Disponible</span>
+class="hidden w-full h-full flex flex-col items-center justify-center gap-1 sm:gap-2 text-on-surface-variant p-2 sm:p-4">
+<span class="material-symbols-outlined text-3xl sm:text-5xl text-accent/70" aria-hidden="true">person_search</span>
+<span class="text-[10px] sm:text-[11px] font-mono uppercase tracking-wider">Retrato No Disponible</span>
 </div>
 </div>
-<p id="who-is-prompt" class="font-title text-lg sm:text-xl font-bold text-white tracking-wide">¿Quién es este compañero?</p>
+<p id="who-is-prompt" class="font-title text-sm sm:text-xl font-bold text-white tracking-wide">¿Quién es este compañero?</p>
 </div>
 
-<div class="flex flex-col items-center space-y-3">
-<div class="flex flex-wrap items-center justify-center gap-2">
+<div class="flex flex-col items-center space-y-2 sm:space-y-3">
+<div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
 <button id="hint-btn" type="button"
-class="px-4 py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-accent/15 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer active:scale-95">
+class="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-accent/15 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95">
 <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">lightbulb</span>
 <span id="hint-btn-label">Pista: Clubes en Común</span>
 </button>
 <button id="hint-nat-btn" type="button"
-class="px-4 py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-accent/15 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer active:scale-95">
+class="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-accent/15 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95">
 <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">public</span>
 <span id="hint-nat-btn-label">Pista: Nacionalidad</span>
 </button>
 <span id="teammate-nat-badge" tabindex="-1"
-class="hidden px-3.5 py-2 rounded-xl bg-accent/15 border border-accent/35 text-accent font-mono text-xs font-bold flex items-center gap-1.5 animate-fadeIn">
+class="hidden px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-accent/15 border border-accent/35 text-accent font-mono text-[11px] sm:text-xs font-bold flex items-center gap-1.5 animate-fadeIn">
 <span id="teammate-nat-flag" aria-hidden="true"></span>
 <span id="teammate-nat-text"></span>
 </span>
 <button id="give-up-btn" type="button"
-class="px-3.5 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-on-surface-variant hover:text-white font-mono text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer active:scale-95">
+class="px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-on-surface-variant hover:text-white font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer active:scale-95">
 <span class="material-symbols-outlined text-sm" aria-hidden="true">flag</span>
 <span id="give-up-btn-label">Rendirse</span>
 </button>
 <button id="pnp-trigger-btn" type="button"
-class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-accent/15 border border-accent/35 text-accent hover:bg-accent/25 hover:border-accent/50 font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer active:scale-95"
+class="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-accent/15 border border-accent/35 text-accent hover:bg-accent/25 hover:border-accent/50 font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer active:scale-95"
 title="2 Jugadores Locales (Pasar y Jugar)">
 <span class="material-symbols-outlined text-sm" aria-hidden="true">group</span> Pasar y Jugar
 </button>

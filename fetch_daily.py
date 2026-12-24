@@ -1072,6 +1072,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         # Placeholders & Labels
         (">Guess player</label>", ">Adivinar jugador</label>"),
         (">Guess club</label>", ">Adivinar club</label>"),
+        ('placeholder="Search player..."', 'placeholder="Buscar jugador..."'),
         (
             'placeholder="Type and select player name..."',
             'placeholder="Escribe y selecciona el nombre del jugador..."',

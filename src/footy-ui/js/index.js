@@ -107,6 +107,7 @@ const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _once(() => import('./modal.js'));
 const loadLeaderboard = _once(() => import('./leaderboard.js'));
+const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
 
 function FootyModal(cfg) {
   const safeCfg = cfg && typeof cfg === 'object' ? cfg : {};
@@ -400,6 +401,9 @@ bootstrapFootyRuntime(
     }
     mountOpenChallengeTrigger(daily, gameId);
     mountSettingsTrigger();
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      _runLazy(loadHeaderOverflow, (m) => m.mountHeaderOverflowMenu());
+    }
     scheduleModalPrefetch();
     if (daily) {
       autoInitChallenge();

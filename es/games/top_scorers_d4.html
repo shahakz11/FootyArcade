@@ -96,12 +96,12 @@
 </div>
 </header>
 
-<main class="pt-24 px-4 max-w-4xl mx-auto space-y-6">
+<main class="pt-24 px-4 max-w-4xl mx-auto space-y-3 sm:space-y-6">
 
-<section class="text-center space-y-3">
-<div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
-<h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>MÁXIMOS GOLEADORES</span> <span class="fa-h1-mod">· Quiz de Goleadores de Fútbol</span></h1>
-<div class="flex items-center gap-1.5 sm:gap-2">
+<section class="text-center space-y-1.5 sm:space-y-3">
+<div class="fa-title-stepper-row flex flex-row items-center justify-between sm:justify-center gap-2 sm:gap-4">
+<h1 class="font-headline text-xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>MÁXIMOS GOLEADORES</span> <span class="fa-h1-mod">· Quiz de Goleadores de Fútbol</span></h1>
+<div class="flex items-center gap-1 sm:gap-2 shrink-0">
 <a id="nav-back-btn" href="top_scorers_d5.html" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle anterior (modo retro)">
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Ant.</span>
@@ -113,9 +113,9 @@
 </a>
 </div>
 </div>
-<p class="text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">Quiz Diario de Máximos Goleadores de Fútbol</p>
-<h2 id="game-title" class="font-title text-base sm:text-lg font-bold uppercase tracking-widest text-on-surface-variant">Máximos Goleadores por Liga y Temporada</h2>
-<p class="text-on-surface-variant text-sm max-w-xl mx-auto">
+<p class="hidden sm:block text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">Quiz Diario de Máximos Goleadores de Fútbol</p>
+<h2 id="game-title" class="sr-only sm:not-sr-only font-title text-base sm:text-lg font-bold uppercase tracking-widest text-on-surface-variant">Máximos Goleadores por Liga y Temporada</h2>
+<p class="hidden sm:block text-on-surface-variant text-sm max-w-xl mx-auto">
 Completa la tabla de goleadores para la liga o competición indicada. Usa el buscador para adivinar los jugadores. Solo los jugadores de la lista desplegable son válidos. ¡Usa las pistas (<span class="material-symbols-outlined text-xs inline-block align-middle text-accent" aria-hidden="true">lightbulb</span>) o revela jugadores si te quedas atascado!
 </p>
 </section>
@@ -128,13 +128,13 @@ Completa la tabla de goleadores para la liga o competición indicada. Usa el bus
 </div>
 
 <div class="text-center">
-<div class="space-y-1">
-<span id="target-label" class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">TOP 10 GOLEADORES DE</span>
-<h3 id="target-name" class="font-headline text-4xl text-correct uppercase italic tracking-wide neon-text-glow">...</h3>
+<div class="space-y-0.5 sm:space-y-1">
+<span id="target-label" class="text-[11px] sm:text-xs uppercase font-mono tracking-widest text-on-surface-variant">TOP 10 GOLEADORES DE</span>
+<h3 id="target-name" class="font-headline text-2xl sm:text-4xl text-correct uppercase italic tracking-wide neon-text-glow leading-tight">...</h3>
 </div>
 </div>
 
-<section class="max-w-md mx-auto space-y-4 relative z-20">
+<section class="max-w-md mx-auto space-y-2.5 sm:space-y-4 relative z-20">
 <div id="fa-lives-bar">
 <div class="flex items-center gap-2">
 <div class="flex items-center gap-1.5 text-error" data-fa-heart>
@@ -162,8 +162,8 @@ Adivinados: <span id="score-counter">0</span>/<span id="total-rows-counter">10</
 <div class="flex-grow relative">
 <input
 id="guess-input"
-class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all"
-placeholder="Escribe y selecciona el nombre del jugador..."
+class="w-full bg-surface-container-low border border-white/10 rounded-xl h-11 sm:h-12 px-3.5 sm:px-4 text-base font-bold text-on-background focus:border-accent transition-all"
+placeholder="Buscar jugador..."
 type="text"
 autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
 />
@@ -327,6 +327,26 @@ Guía de Estrategia de Máximos Goleadores
 <span>Leer Guía Completa de Máximos Goleadores</span>
 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
 </a>
+</section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="league-editions-heading">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+<div class="space-y-1">
+<h2 id="league-editions-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+Ediciones por Liga · Máximos Goleadores
+</h2>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">Juega paquetes dedicados de Máximos Goleadores por competición sin afectar tu racha diaria.</p>
+</div>
+<a href="/es/ligas/" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">Todas las Ligas →</a>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+<a href="/es/ligas/premier-league/maximos-goleadores/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Premier League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/la-liga/maximos-goleadores/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>La Liga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/champions-league/maximos-goleadores/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Champions League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/world-cup/maximos-goleadores/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Mundial</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/serie-a/maximos-goleadores/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/bundesliga/maximos-goleadores/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/ligue-1/maximos-goleadores/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+</div>
 </section>
 <!-- GEO:HOWTO_FAQ_END -->
 
