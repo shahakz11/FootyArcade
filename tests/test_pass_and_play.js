@@ -1284,7 +1284,7 @@ async function runTests() {
           'tagSlot',
           'revealAllRemaining',
           'applySlotOwnerClass',
-          'mode=pass-and-play',
+          'bindPassAndPlay',
         ],
       },
       {
@@ -1301,7 +1301,7 @@ async function runTests() {
           'revealAllRemaining',
           'onReveal',
           'applySlotOwnerClass',
-          'mode=pass-and-play',
+          'bindPassAndPlay',
         ],
       },
       {
@@ -1318,7 +1318,7 @@ async function runTests() {
           'onReveal',
           'remainingBonus',
           'applySlotOwnerClass',
-          'mode=pass-and-play',
+          'bindPassAndPlay',
         ],
       },
       {
@@ -1334,7 +1334,7 @@ async function runTests() {
           'syncPromptLabel',
           'onReveal',
           'applySlotOwnerClass',
-          'mode=pass-and-play',
+          'bindPassAndPlay',
         ],
       },
     ];
