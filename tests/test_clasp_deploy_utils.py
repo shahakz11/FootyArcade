@@ -692,6 +692,118 @@ class TestClaspDeployUtils(unittest.TestCase):
                 mock_detect.call_args.kwargs["job_name"],
                 "Deploy Google Apps Script Backend",
             )
+            self.assertTrue(mock_detect.call_args.kwargs["allow_skipped"])
+
+    def test_fetch_last_successful_deploy_sha_allow_skipped_false_ignores_skipped_jobs(self):
+        runs = [
+            {"id": 711, "conclusion": "success", "head_sha": "sha_skipped_green"},
+            {"id": 710, "conclusion": "success", "head_sha": "sha_real_success"},
+        ]
+        jobs_by_run = {
+            711: [{"name": "Deploy Google Apps Script Outreach", "conclusion": "skipped"}],
+            710: [{"name": "Deploy Google Apps Script Outreach", "conclusion": "success"}],
+        }
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+        ):
+            default_sha = clasp_deploy_utils.fetch_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_token",
+                job_name="Deploy Google Apps Script Outreach",
+            )
+        self.assertEqual(default_sha, "sha_skipped_green")
+
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+        ):
+            strict_sha = clasp_deploy_utils.fetch_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_token",
+                job_name="Deploy Google Apps Script Outreach",
+                allow_skipped=False,
+            )
+        self.assertEqual(strict_sha, "sha_real_success")
+
+        only_skipped_runs = [{"id": 712, "conclusion": "success", "head_sha": "sha_only_skipped"}]
+        only_skipped_jobs = {
+            712: [{"name": "Deploy Google Apps Script Outreach", "conclusion": "skipped"}]
+        }
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(only_skipped_runs, only_skipped_jobs),
+        ):
+            none_sha = clasp_deploy_utils.fetch_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_token",
+                job_name="Deploy Google Apps Script Outreach",
+                allow_skipped=False,
+            )
+        self.assertIsNone(none_sha)
+
+    def test_detect_target_changes_and_cli_forward_allow_skipped_false(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend, sha_outreach, sha_frontend = _init_combined_repo(tmpdir)
+            runs = [
+                {"id": 721, "conclusion": "success", "head_sha": sha_outreach},
+                {"id": 720, "conclusion": "success", "head_sha": sha_backend},
+            ]
+            jobs_by_run = {
+                721: [{"name": "Deploy Google Apps Script Outreach", "conclusion": "skipped"}],
+                720: [{"name": "Deploy Google Apps Script Outreach", "conclusion": "success"}],
+            }
+            with mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+            ):
+                should_deploy, changed, source = clasp_deploy_utils.detect_target_changes(
+                    event_name="push",
+                    watched_paths=deploy_gas_outreach.OUTREACH_WATCHED_PATHS,
+                    current_sha=sha_frontend,
+                    before_sha=sha_outreach,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    repo_dir=tmpdir,
+                    job_name="Deploy Google Apps Script Outreach",
+                    allow_skipped=False,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, ["gas_outreach/Code.js"])
+            self.assertEqual(source, "last_successful_deploy")
+
+            gh_out = os.path.join(tmpdir, "gh_output.txt")
+            env = {
+                "EVENT_NAME": "push",
+                "BEFORE_SHA": sha_outreach,
+                "CURRENT_SHA": sha_frontend,
+                "DISPATCH_CUSTOM": "",
+                "GITHUB_REPOSITORY": "shahakz11/FootyArcade",
+                "GITHUB_TOKEN": "ghs_test",
+                "GITHUB_REF_NAME": "main",
+                "GITHUB_RUN_ID": "722",
+                "GITHUB_OUTPUT": gh_out,
+            }
+            buf = io.StringIO()
+            with (
+                mock.patch.dict(os.environ, env, clear=False),
+                mock.patch(
+                    "scripts.clasp_deploy_utils.detect_target_changes",
+                    return_value=(True, ["gas_outreach/Code.js"], "last_successful_deploy"),
+                ) as mock_detect,
+                redirect_stdout(buf),
+            ):
+                rc = clasp_deploy_utils.run_detect_changes_cli(
+                    watched_paths=deploy_gas_outreach.OUTREACH_WATCHED_PATHS,
+                    dispatch_env_var="DISPATCH_CUSTOM",
+                    output_key="deploy_custom",
+                    target_label="Custom Target",
+                    job_name="Deploy Google Apps Script Outreach",
+                    allow_skipped=False,
+                    repo_dir=tmpdir,
+                )
+            self.assertEqual(rc, 0)
+            self.assertFalse(mock_detect.call_args.kwargs["allow_skipped"])
 
 
 if __name__ == "__main__":

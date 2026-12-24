@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Lint local GitHub Actions composite actions (.github/actions/*/action.y{ml,aml}).
+"""Lint local GitHub Actions composite actions (.github/actions/**/action.y{ml,aml}).
 
-Validates composite action structure, rejects raw `${{ ... }}` expression
-interpolation inside `run:` blocks, and runs `bash -n` and `shellcheck -s bash`
-on every `shell: bash` `run:` block using only the Python standard library.
+Validates composite action structure, step `uses:` commit-SHA pinning and
+`uses:`/`run:` exclusivity, rejects raw `${{ ... }}` expression interpolation
+inside `run:` blocks, and runs `<shell> -n` and `shellcheck -s <dialect>` on
+every `bash`, `sh`, and `dash` `run:` block using only the Python standard
+library.
 """
 
 from __future__ import annotations
@@ -24,8 +26,12 @@ DEFAULT_ACTIONS_DIR = REPO_ROOT / ".github" / "actions"
 BLOCK_SCALAR_RE = re.compile(r"^([|>])([+-])?([1-9])?(?:\s+#.*)?$")
 KEY_VALUE_RE = re.compile(r"^([A-Za-z0-9_-]+)\s*:(.*)$")
 EXPRESSION_RE = re.compile(r"\$\{\{.*?\}\}|\$\{\{")
-BASH_LINE_ERR_RE = re.compile(r"^.*?: line (\d+): (.*)$")
+SHELL_LINE_ERR_RE = re.compile(r"^.*?: (?:line )?(\d+): (.*)$")
 SHELLCHECK_GCC_RE = re.compile(r"^.*?:(\d+):(\d+):\s*(.*)$")
+SUPPORTED_POSIX_SHELLS = frozenset({"bash", "sh", "dash"})
+REMOTE_USES_PINNED_RE = re.compile(
+    r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*@[0-9a-f]{40}$"
+)
 
 
 @dataclass
@@ -35,6 +41,7 @@ class CompositeStep:
     name: str | None = None
     step_id: str | None = None
     uses: str | None = None
+    uses_line: int | None = None
     shell: str | None = None
     shell_line: int | None = None
     run: str | None = None
@@ -242,6 +249,7 @@ def parse_composite_action(text: str, path: Path) -> ParsedCompositeAction:
             return line_idx + 1
         if key == "uses":
             step.uses = _unquote_scalar(raw_val)
+            step.uses_line = line_no
             return line_idx + 1
         if key == "shell":
             step.shell = _unquote_scalar(raw_val)
@@ -343,38 +351,53 @@ def parse_composite_action(text: str, path: Path) -> ParsedCompositeAction:
     return parsed
 
 
-def is_bash_shell(shell: str | None) -> bool:
-    """Return True if a step `shell:` value invokes bash."""
+def resolve_posix_shell(shell: str | None) -> str | None:
+    """Return the supported POSIX shell dialect ('bash', 'sh', or 'dash'), or None."""
     if not shell:
-        return False
+        return None
     parts = shell.strip().split()
     if not parts:
-        return False
+        return None
     executable = Path(parts[0]).name
-    return executable == "bash"
+    if executable == "env":
+        for token in parts[1:]:
+            if token.startswith("-") or "=" in token:
+                continue
+            executable = Path(token).name
+            break
+    if executable in SUPPORTED_POSIX_SHELLS:
+        return executable
+    return None
 
 
 def discover_action_files(repo_root: Path = REPO_ROOT) -> list[Path]:
-    """Discover all `.github/actions/*/action.yml` and `.github/actions/*/action.yaml` files."""
+    """Discover nested `.github/actions/**/action.yml` and `action.yaml` files recursively."""
     actions_dir = repo_root / ".github" / "actions"
     if not actions_dir.is_dir():
         return []
+    resolved_actions_dir = actions_dir.resolve()
     found: set[Path] = set()
-    for pattern in ("*/action.yml", "*/action.yaml"):
-        for candidate in actions_dir.glob(pattern):
-            if candidate.is_file():
-                found.add(candidate.resolve())
+    for filename in ("action.yml", "action.yaml"):
+        for candidate in actions_dir.rglob(filename):
+            if not candidate.is_file():
+                continue
+            resolved = candidate.resolve()
+            if resolved.parent == resolved_actions_dir:
+                continue
+            found.add(resolved)
     return sorted(found)
 
 
-def _run_bash_syntax_check(
+def _run_shell_syntax_check(
     script: str,
     *,
     action_path: Path,
     step: CompositeStep,
-    bash_bin: str,
+    shell_dialect: str,
+    shell_bin: str,
 ) -> list[LintIssue]:
     start_line = step.run_start_line or step.run_line or step.line
+    tool_name = f"{shell_dialect} -n"
     issues: list[LintIssue] = []
     tmp_path: str | None = None
     try:
@@ -385,7 +408,7 @@ def _run_bash_syntax_check(
             tmp_path = handle.name
 
         proc = subprocess.run(
-            [bash_bin, "-n", tmp_path],
+            [shell_bin, "-n", tmp_path],
             capture_output=True,
             text=True,
             check=False,
@@ -396,7 +419,7 @@ def _run_bash_syntax_check(
             for raw_line in raw_output:
                 if not raw_line.strip():
                     continue
-                match = BASH_LINE_ERR_RE.match(raw_line)
+                match = SHELL_LINE_ERR_RE.match(raw_line)
                 if match:
                     matched_any = True
                     script_line = int(match.group(1))
@@ -405,7 +428,7 @@ def _run_bash_syntax_check(
                         LintIssue(
                             path=action_path,
                             line=start_line + max(script_line - 1, 0),
-                            tool="bash -n",
+                            tool=tool_name,
                             step_label=step.label,
                             message=message,
                         )
@@ -416,7 +439,7 @@ def _run_bash_syntax_check(
                         LintIssue(
                             path=action_path,
                             line=start_line,
-                            tool="bash -n",
+                            tool=tool_name,
                             step_label=step.label,
                             message=raw_line.strip(),
                         )
@@ -426,9 +449,9 @@ def _run_bash_syntax_check(
                     LintIssue(
                         path=action_path,
                         line=start_line,
-                        tool="bash -n",
+                        tool=tool_name,
                         step_label=step.label,
-                        message=f"bash -n failed with exit code {proc.returncode}",
+                        message=f"{tool_name} failed with exit code {proc.returncode}",
                     )
                 )
     finally:
@@ -443,6 +466,7 @@ def _run_shellcheck(
     action_path: Path,
     step: CompositeStep,
     shellcheck_bin: str,
+    shell_dialect: str = "bash",
 ) -> list[LintIssue]:
     start_line = step.run_start_line or step.run_line or step.line
     issues: list[LintIssue] = []
@@ -454,12 +478,24 @@ def _run_shellcheck(
             handle.write(script if script.endswith("\n") else f"{script}\n")
             tmp_path = handle.name
 
-        proc = subprocess.run(
-            [shellcheck_bin, "-s", "bash", "-f", "gcc", tmp_path],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            proc = subprocess.run(
+                [shellcheck_bin, "-s", shell_dialect, "-f", "gcc", tmp_path],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except FileNotFoundError:
+            issues.append(
+                LintIssue(
+                    path=action_path,
+                    line=start_line,
+                    tool="shellcheck",
+                    step_label=step.label,
+                    message=f"shellcheck binary not found: {shellcheck_bin!r}",
+                )
+            )
+            return issues
         if proc.returncode != 0:
             combined = [
                 line for line in (proc.stdout + "\n" + proc.stderr).splitlines() if line.strip()
@@ -506,13 +542,57 @@ def _run_shellcheck(
     return issues
 
 
+def _validate_step_uses(step: CompositeStep, *, action_path: Path) -> list[LintIssue]:
+    """Validate a step's `uses:` reference (allow local `./` paths or 40-hex SHA pins)."""
+    assert step.uses is not None
+    uses_val = step.uses.strip()
+    line = step.uses_line or step.line
+    if not uses_val:
+        return [
+            LintIssue(
+                path=action_path,
+                line=line,
+                tool="uses",
+                step_label=step.label,
+                message="Step 'uses:' reference must not be empty.",
+            )
+        ]
+    if uses_val.startswith("./"):
+        if len(uses_val) <= 2:
+            return [
+                LintIssue(
+                    path=action_path,
+                    line=line,
+                    tool="uses",
+                    step_label=step.label,
+                    message=f"Local 'uses:' path {uses_val!r} must reference a directory or file under './'.",
+                )
+            ]
+        return []
+    if not REMOTE_USES_PINNED_RE.match(uses_val):
+        return [
+            LintIssue(
+                path=action_path,
+                line=line,
+                tool="uses",
+                step_label=step.label,
+                message=(
+                    f"Remote 'uses:' reference {uses_val!r} must pin a full 40-character "
+                    "lowercase hex commit SHA (owner/repo@<40-hex-sha>)."
+                ),
+            )
+        ]
+    return []
+
+
 def lint_action_file(
     action_path: Path,
     *,
     bash_bin: str,
     shellcheck_bin: str,
+    shell_bins: dict[str, str | None] | None = None,
 ) -> tuple[list[LintIssue], int]:
-    """Lint a single composite action file. Returns (issues, bash_block_count)."""
+    """Lint a single composite action file. Returns (issues, shell_block_count)."""
     issues: list[LintIssue] = []
     if not action_path.is_file():
         issues.append(
@@ -564,11 +644,40 @@ def lint_action_file(
         )
         return issues, 0
 
-    bash_blocks = 0
+    shell_blocks = 0
     for step in parsed.steps:
-        if step.run is None:
+        has_uses = step.uses is not None
+        has_run = step.run is not None
+
+        if has_uses and has_run:
+            issues.append(
+                LintIssue(
+                    path=action_path,
+                    line=step.run_line or step.uses_line or step.line,
+                    tool="structure",
+                    step_label=step.label,
+                    message="Step cannot define both 'uses:' and 'run:'.",
+                )
+            )
+        elif not has_uses and not has_run:
+            issues.append(
+                LintIssue(
+                    path=action_path,
+                    line=step.line,
+                    tool="structure",
+                    step_label=step.label,
+                    message="Step must define either 'uses:' or 'run:'.",
+                )
+            )
             continue
 
+        if has_uses:
+            issues.extend(_validate_step_uses(step, action_path=action_path))
+
+        if not has_run:
+            continue
+
+        assert step.run is not None
         if not step.shell:
             issues.append(
                 LintIssue(
@@ -598,13 +707,34 @@ def lint_action_file(
                     )
                 )
 
-        if is_bash_shell(step.shell):
-            bash_blocks += 1
-            syntax_issues = _run_bash_syntax_check(
+        shell_dialect = resolve_posix_shell(step.shell)
+        if shell_dialect is not None:
+            shell_blocks += 1
+            if shell_bins is not None and shell_dialect in shell_bins:
+                resolved_shell_bin = shell_bins[shell_dialect]
+            elif shell_dialect == "bash":
+                resolved_shell_bin = bash_bin
+            else:
+                resolved_shell_bin = shutil.which(shell_dialect)
+
+            if not resolved_shell_bin:
+                issues.append(
+                    LintIssue(
+                        path=action_path,
+                        line=step.shell_line or step.line,
+                        tool=f"{shell_dialect} -n",
+                        step_label=step.label,
+                        message=f"Required shell binary '{shell_dialect}' not found on PATH.",
+                    )
+                )
+                continue
+
+            syntax_issues = _run_shell_syntax_check(
                 step.run,
                 action_path=action_path,
                 step=step,
-                bash_bin=bash_bin,
+                shell_dialect=shell_dialect,
+                shell_bin=resolved_shell_bin,
             )
             issues.extend(syntax_issues)
             if not syntax_issues:
@@ -614,20 +744,24 @@ def lint_action_file(
                         action_path=action_path,
                         step=step,
                         shellcheck_bin=shellcheck_bin,
+                        shell_dialect=shell_dialect,
                     )
                 )
 
-    return issues, bash_blocks
+    return issues, shell_blocks
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Lint local GitHub Actions composite actions (structure, bash -n, shellcheck)."
+        description=(
+            "Lint local GitHub Actions composite actions "
+            "(structure, uses SHA pinning, sh/bash/dash -n, shellcheck)."
+        )
     )
     parser.add_argument(
         "files",
         nargs="*",
-        help="Optional composite action YAML files to lint (defaults to .github/actions/*/action.y{ml,aml}).",
+        help="Optional composite action YAML files to lint (defaults to .github/actions/**/action.y{ml,aml}).",
     )
     parser.add_argument(
         "--repo-root",
@@ -635,10 +769,17 @@ def main(argv: list[str] | None = None) -> int:
         default=REPO_ROOT,
         help="Repository root used for default discovery and relative path display.",
     )
+    parser.add_argument(
+        "--shellcheck-bin",
+        default=None,
+        help="Optional path to the shellcheck executable (defaults to searching PATH).",
+    )
     args = parser.parse_args(argv)
 
     bash_bin = shutil.which("bash")
-    shellcheck_bin = shutil.which("shellcheck")
+    shellcheck_bin = (
+        args.shellcheck_bin if args.shellcheck_bin is not None else shutil.which("shellcheck")
+    )
     missing_tools: list[str] = []
     if not bash_bin:
         missing_tools.append("bash")
@@ -653,6 +794,11 @@ def main(argv: list[str] | None = None) -> int:
 
     assert bash_bin is not None
     assert shellcheck_bin is not None
+    shell_bins: dict[str, str | None] = {
+        "bash": bash_bin,
+        "sh": shutil.which("sh"),
+        "dash": shutil.which("dash"),
+    }
 
     if args.files:
         targets = [Path(raw) for raw in args.files]
@@ -666,15 +812,16 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     all_issues: list[LintIssue] = []
-    total_bash_blocks = 0
+    total_shell_blocks = 0
     for target in targets:
-        file_issues, bash_blocks = lint_action_file(
+        file_issues, shell_blocks = lint_action_file(
             target,
             bash_bin=bash_bin,
             shellcheck_bin=shellcheck_bin,
+            shell_bins=shell_bins,
         )
         all_issues.extend(file_issues)
-        total_bash_blocks += bash_blocks
+        total_shell_blocks += shell_blocks
 
     if all_issues:
         for issue in all_issues:
@@ -687,7 +834,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"✅ Linted {len(targets)} composite action file(s) "
-        f"({total_bash_blocks} bash run block(s)) with zero errors."
+        f"({total_shell_blocks} shell run block(s)) with zero errors."
     )
     return 0
 

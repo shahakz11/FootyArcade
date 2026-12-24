@@ -21,6 +21,20 @@ from tests._playwright_e2e_helpers import create_isolated_page
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIREBASE_JSON_PATH = REPO_ROOT / "firebase.json"
 PUZZLE_JSON_RE = re.compile(r"^/games/puzzles/([a-z0-9_]+)/p(\d+)\.json$")
+ALL_DAILY_GAME_IDS = (
+    "top_transfers",
+    "top_scorers",
+    "anyone_but",
+    "club_connect",
+    "linem_up",
+    "more_or_less",
+    "passport_fc",
+    "played_with",
+    "player_chain",
+    "teammates",
+    "this_and_that",
+    "transfer_destination",
+)
 
 
 def _load_permalink_rewrites() -> list[tuple[str, str]]:
@@ -92,6 +106,12 @@ def _make_rewrite_handler(rewrites: list[tuple[str, str]], missing_paths: set[st
         def log_message(self, format, *args):
             pass
 
+        def handle_one_request(self):
+            try:
+                super().handle_one_request()
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
     return _PermalinkRewriteHandler
 
 
@@ -101,6 +121,18 @@ def _get_embedded_puzzle_num(game_rel_path: str) -> int:
     if not m:
         raise AssertionError(f"Could not find PUZZLE_NUMBER in {game_rel_path}")
     return int(m.group(1))
+
+
+def _find_oldest_archive_day_offset(prefix_dir: str, game_id: str) -> int:
+    pattern = re.compile(rf"^{re.escape(game_id)}_d(\d+)\.html$")
+    offsets: list[int] = []
+    for path in (REPO_ROOT / prefix_dir).glob(f"{game_id}_d*.html"):
+        m = pattern.match(path.name)
+        if m:
+            offsets.append(int(m.group(1)))
+    if not offsets:
+        raise AssertionError(f"No compiled archive pages found for {prefix_dir}/{game_id}")
+    return max(offsets)
 
 
 class TestPermalinksE2E(unittest.TestCase):
@@ -135,6 +167,7 @@ class TestPermalinksE2E(unittest.TestCase):
         allowed_http_errors=None,
         allowed_console_errors=None,
         allowed_page_errors=None,
+        **context_kwargs,
     ):
         ctx, page, guard = create_isolated_page(
             self.browser,
@@ -142,17 +175,19 @@ class TestPermalinksE2E(unittest.TestCase):
             allowed_http_errors=allowed_http_errors,
             allowed_console_errors=allowed_console_errors,
             allowed_page_errors=allowed_page_errors,
+            **context_kwargs,
         )
-        ctx.add_init_script(
-            """
-            localStorage.setItem('playmaker_cookie_consent', 'granted');
-            localStorage.setItem(
-              'fa_cookie_consent_v1',
-              JSON.stringify({ analytics: true, ads: true, ts: Date.now() })
-            );
-            localStorage.setItem('footy_v2_played_with_htp_seen', '1');
-            """
-        )
+        if context_kwargs.get("java_script_enabled", True):
+            ctx.add_init_script(
+                """
+                localStorage.setItem('playmaker_cookie_consent', 'granted');
+                localStorage.setItem(
+                  'fa_cookie_consent_v1',
+                  JSON.stringify({ analytics: true, ads: true, ts: Date.now() })
+                );
+                localStorage.setItem('footy_v2_played_with_htp_seen', '1');
+                """
+            )
         self.addCleanup(ctx.close)
         return page, guard
 
@@ -403,6 +438,145 @@ class TestPermalinksE2E(unittest.TestCase):
         ):
             degraded_page.locator("#nav-back-btn").click()
         degraded_guard.assert_no_errors("top_transfers degraded JS")
+
+    def test_all_daily_pages_degraded_js_previous_day_navigation(self):
+        """All 24 EN and ES daily pages must navigate to _d1.html via static #nav-back-btn href with JS disabled."""
+        page, guard = self._new_page(java_script_enabled=False)
+        for prefix in ("games", "es/games"):
+            for game_id in ALL_DAILY_GAME_IDS:
+                route = f"/{prefix}/{game_id}.html"
+                expected_d1 = f"{game_id}_d1.html"
+                with self.subTest(route=route):
+                    page.goto(
+                        f"http://127.0.0.1:{self.port}{route}",
+                        wait_until="domcontentloaded",
+                    )
+                    back_btn = page.locator("#nav-back-btn")
+                    front_btn = page.locator("#nav-front-btn")
+                    self.assertEqual(
+                        back_btn.get_attribute("href"),
+                        expected_d1,
+                        f"{route} must emit static href={expected_d1} on #nav-back-btn",
+                    )
+                    self.assertIsNone(
+                        front_btn.get_attribute("href"),
+                        f"{route} #nav-front-btn must omit href on today's puzzle",
+                    )
+                    self.assertEqual(front_btn.get_attribute("aria-disabled"), "true")
+                    self.assertEqual(front_btn.get_attribute("tabindex"), "-1")
+
+                    with page.expect_navigation(
+                        url=re.compile(rf"/{re.escape(prefix)}/{re.escape(expected_d1)}$"),
+                        timeout=10000,
+                    ):
+                        back_btn.click()
+                    guard.assert_no_errors(f"degraded-JS nav {route}")
+
+    def test_day_navigation_round_trip_en_and_es(self):
+        """Hydrated today <-> d1 round-trips on EN and ES top_transfers and this_and_that must succeed cleanly."""
+        matrix = (
+            ("games", "top_transfers"),
+            ("es/games", "top_transfers"),
+            ("games", "this_and_that"),
+            ("es/games", "this_and_that"),
+        )
+        for prefix, game_id in matrix:
+            route = f"/{prefix}/{game_id}.html"
+            today_num = _get_embedded_puzzle_num(f"{prefix}/{game_id}.html")
+            with self.subTest(route=route):
+                page, guard = self._new_page()
+                page.add_init_script(
+                    f"""
+                    localStorage.setItem('footy_v2_{game_id}_htp_seen', '1');
+                    localStorage.setItem('footy_rules_seen_{game_id}', '1');
+                    """
+                )
+                page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="networkidle")
+                page.wait_for_function(
+                    f"() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#{today_num}')",
+                    timeout=5000,
+                )
+                self.assertEqual(
+                    page.locator("#nav-back-btn").get_attribute("href"), f"{game_id}_d1.html"
+                )
+                self.assertIsNone(page.locator("#nav-front-btn").get_attribute("href"))
+                self.assertEqual(
+                    page.locator("#nav-front-btn").get_attribute("aria-disabled"), "true"
+                )
+
+                with page.expect_navigation(
+                    url=re.compile(rf"/{re.escape(prefix)}/{re.escape(game_id)}_d1\.html$"),
+                    timeout=10000,
+                ):
+                    page.locator("#nav-back-btn").click()
+                page.wait_for_function(
+                    f"() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#{today_num - 1}')",
+                    timeout=5000,
+                )
+                self.assertEqual(
+                    page.locator("#nav-back-btn").get_attribute("href"), f"{game_id}_d2.html"
+                )
+                self.assertEqual(
+                    page.locator("#nav-front-btn").get_attribute("href"), f"{game_id}.html"
+                )
+
+                with page.expect_navigation(
+                    url=re.compile(rf"/{re.escape(prefix)}/{re.escape(game_id)}\.html$"),
+                    timeout=10000,
+                ):
+                    page.locator("#nav-front-btn").click()
+                page.wait_for_function(
+                    f"() => (document.getElementById('puzzle-badge')?.textContent || '').includes('#{today_num}')",
+                    timeout=5000,
+                )
+                guard.assert_no_errors(f"round-trip nav {route}")
+
+    def test_oldest_day_boundary_disabling_en_and_es(self):
+        """Oldest available archive pages (_d7.html on 7-day modes, oldest offset on more_or_less) disable #nav-back-btn."""
+        matrix = (
+            ("games", "top_transfers"),
+            ("es/games", "top_transfers"),
+            ("games", "this_and_that"),
+            ("es/games", "this_and_that"),
+            ("games", "more_or_less"),
+            ("es/games", "more_or_less"),
+        )
+        for prefix, game_id in matrix:
+            oldest_offset = _find_oldest_archive_day_offset(prefix, game_id)
+            route = f"/{prefix}/{game_id}_d{oldest_offset}.html"
+            expected_front = (
+                f"{game_id}_d{oldest_offset - 1}.html" if oldest_offset > 1 else f"{game_id}.html"
+            )
+            with self.subTest(route=route):
+                page, guard = self._new_page()
+                page.add_init_script(
+                    f"""
+                    localStorage.setItem('footy_v2_{game_id}_htp_seen', '1');
+                    localStorage.setItem('footy_rules_seen_{game_id}', '1');
+                    """
+                )
+                page.goto(f"http://127.0.0.1:{self.port}{route}", wait_until="networkidle")
+                page.wait_for_function(
+                    "() => document.getElementById('nav-back-btn')?.getAttribute('aria-disabled') === 'true'",
+                    timeout=5000,
+                )
+                back_btn = page.locator("#nav-back-btn")
+                front_btn = page.locator("#nav-front-btn")
+                self.assertIsNone(
+                    back_btn.get_attribute("href"),
+                    f"Oldest archive {route} must omit href on #nav-back-btn",
+                )
+                self.assertEqual(back_btn.get_attribute("aria-disabled"), "true")
+                self.assertEqual(back_btn.get_attribute("tabindex"), "-1")
+                back_classes = (back_btn.get_attribute("class") or "").split()
+                self.assertIn("opacity-30", back_classes)
+                self.assertIn("pointer-events-none", back_classes)
+                self.assertEqual(
+                    front_btn.get_attribute("href"),
+                    expected_front,
+                    f"Oldest archive {route} #nav-front-btn must point to {expected_front}",
+                )
+                guard.assert_no_errors(f"oldest-day boundary {route}")
 
 
 if __name__ == "__main__":

@@ -60,13 +60,15 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: '.python-version'
+          cache: 'pip'
+          cache-dependency-path: 'requirements.txt'
 
       - name: Install Python dependencies and yt-dlp
         run: |
           PIPELINE_REQS="${RUNNER_TEMP}/requirements-broll.txt"
           grep -ivE '^(playwright|greenlet)==' requirements.txt > "$PIPELINE_REQS"
           pip install --disable-pip-version-check -r "$PIPELINE_REQS"
-          pip install --disable-pip-version-check yt-dlp
+          pip install --disable-pip-version-check yt-dlp==2026.12.12
 
       - name: Run footballer b-roll unit tests
         run: |
@@ -225,48 +227,11 @@ jobs:
             echo "No new b-roll clips were added."
           fi
 
-      - name: Commit and open pull request for newly fetched b-roll clips
+      - name: Prepare footballer b-roll PR body
         if: steps.changes.outputs.has_changes == 'true' && github.event.inputs.dry_run != 'true'
-        env:
-          PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
-          DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -n "$PR_AUTO_UPDATE_TOKEN" ]; then
-            export GH_TOKEN="$PR_AUTO_UPDATE_TOKEN"
-          else
-            export GH_TOKEN="$DEFAULT_GITHUB_TOKEN"
-            echo "::warning::PR_AUTO_UPDATE_TOKEN is not configured; falling back to GITHUB_TOKEN. Pull request CI checks will not trigger until PR_AUTO_UPDATE_TOKEN is configured."
-          fi
-
-          BRANCH="chore/footballer-broll-sync"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git checkout -B "$BRANCH"
-          git add assets/broll/
-          git commit -m "chore(broll): add watermark-free 9:16 footballer b-roll clips"
-
-          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
-          REMOTE_SHA="$(
-            GIT_CONFIG_COUNT=1 \
-            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
-            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
-              git ls-remote --heads origin "refs/heads/$BRANCH" | awk '{print $1}'
-          )"
-          if [ -n "$REMOTE_SHA" ]; then
-            GIT_CONFIG_COUNT=1 \
-            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
-            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
-              git fetch --no-tags --depth=1 origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
-          fi
-          GIT_CONFIG_COUNT=1 \
-          GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
-          GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
-            git push --force-with-lease="refs/heads/$BRANCH:$REMOTE_SHA" origin "$BRANCH"
-
-          PR_BODY_FILE="$(mktemp)"
-          trap 'rm -f "$PR_BODY_FILE"' EXIT
-          python3 - <<'PY' > "$PR_BODY_FILE"
+          set -euo pipefail
+          python3 - <<'PY' > /tmp/footballer_broll_pr_body.md
           import json
           import pathlib
 
@@ -297,14 +262,14 @@ jobs:
           print("\n".join(lines))
           PY
 
-          EXISTING_PR="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
-          if [ -n "$EXISTING_PR" ]; then
-            gh pr edit "$EXISTING_PR" --body-file "$PR_BODY_FILE"
-            echo "Updated existing pull request #${EXISTING_PR} on branch ${BRANCH}."
-          else
-            gh pr create \
-              --base main \
-              --head "$BRANCH" \
-              --title "chore(broll): add watermark-free 9:16 footballer b-roll clips" \
-              --body-file "$PR_BODY_FILE"
-          fi
+      - name: Commit and open pull request for newly fetched b-roll clips
+        if: steps.changes.outputs.has_changes == 'true' && github.event.inputs.dry_run != 'true'
+        uses: ./.github/actions/sync-automation-pr
+        with:
+          branch: chore/footballer-broll-sync
+          add-paths: 'assets/broll/'
+          commit-message: 'chore(broll): add watermark-free 9:16 footballer b-roll clips'
+          pr-title: 'chore(broll): add watermark-free 9:16 footballer b-roll clips'
+          pr-body-file: /tmp/footballer_broll_pr_body.md
+          pr-auto-update-token: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
+          default-github-token: ${{ secrets.GITHUB_TOKEN }}
