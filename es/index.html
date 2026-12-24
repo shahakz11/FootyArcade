@@ -52,13 +52,13 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=58"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=58"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=59"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=59"/>
     <link rel="modulepreload" href="../games/chunks/chunk-CQ4OVYU3.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-TPQIXWXQ.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=58" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=59" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=58"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=59"/>
     </noscript>
     <style>
         :root { --fa-accent-rgb: 57,255,20; --fa-text-glow-color: rgba(57,255,20,0.4); }
@@ -73,7 +73,7 @@
           "@id": "https://playmaker.best/#organization",
           "name": "Playmaker",
           "url": "https://playmaker.best/",
-          "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés; nuevos retos diarios a las 00:00 UTC, basado en registros verificados de Transfermarkt hasta junio de 2026 (junio de 2026 para Más o Menos).",
+          "description": "Arcade diario gratuito e independiente de trivia de fútbol con 12 modos de juego en navegador en español e inglés; nuevos retos diarios a las 00:00 UTC, basado en registros verificados de Transfermarkt hasta junio de 2026.",
           "logo": {
             "@type": "ImageObject",
             "url": "https://playmaker.best/assets/logo.png",
@@ -83,7 +83,7 @@
           "contactPoint": {
             "@type": "ContactPoint",
             "contactType": "customer support",
-            "url": "https://playmaker.best/contact.html",
+            "url": "https://playmaker.best/es/contact.html",
             "availableLanguage": [
               "English",
               "Spanish"
@@ -263,7 +263,7 @@
               "name": "¿De dónde provienen los datos de Playmaker?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Playmaker utiliza datos verificados de fichajes, apariciones y goles de Transfermarkt (además de registros oficiales de la UEFA, la FIFA y ligas domésticas para Once Inicial), con corte de datos de junio de 2026 (junio de 2026 para Más o Menos)."
+                "text": "Playmaker utiliza datos verificados de fichajes, apariciones y goles de Transfermarkt (además de registros oficiales de la UEFA, la FIFA y ligas domésticas para Once Inicial), con corte de datos de junio de 2026 en los 12 modos."
               }
             },
             {
@@ -280,6 +280,14 @@
               "acceptedAnswer": {
                 "@type": "Answer",
                 "text": "Sí. Playmaker incluye Pasar y Jugar local para 2 jugadores en un mismo dispositivo sin registro en 10 modos (Top Fichajes, Destino de Fichaje, Máximos Goleadores, Cadena de Jugadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos, Once Inicial, Compañeros y Más o Menos) con reloj de turno opcional, desempates deterministas y contador de serie, además de Desafío Abierto con clasificaciones en vivo de hasta 200 participantes mediante enlace compartido."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Cómo funcionan la Clasificación Global y las Referencias Diarias de la Comunidad?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "La Clasificación Global Diaria y Semanal combina tus puntuaciones normalizadas en los 12 juegos diarios hasta un máximo de 1.200 puntos diarios sin crear cuenta. Además, al terminar cada reto, las Referencias Diarias de la Comunidad muestran el porcentaje de victoria global, la puntuación media y tu percentil Top X% del día."
               }
             }
           ]
@@ -453,6 +461,9 @@
             </div>
             <div id="fa-lb-preview-table-wrap" class="fa-lb-table-wrap hidden"></div>
             <div id="fa-lb-personal-bar" class="fa-lb-personal-bar"></div>
+            <p class="mt-3 text-xs text-on-surface-variant leading-relaxed">
+                Compite sin registro en la <strong>Clasificación Global Diaria y Semanal</strong> con puntuación normalizada en los 12 modos diarios (hasta 1.200 puntos al día), y compara cada partida terminada con las <strong>Referencias Diarias de la Comunidad</strong>: porcentaje de victoria global, puntuación media y tu percentil <strong>Top X%</strong>.
+            </p>
         </section>
 
         <!-- Below-the-fold Discovery Strip: Explora por Liga y Guías -->
@@ -472,42 +483,42 @@
                 <a href="/es/ligas/premier-league/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 hover:border-accent/40 transition-colors group">
                     <div>
                         <span class="block font-headline text-lg uppercase italic text-on-background group-hover:text-accent transition-colors">Premier League</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">13 temporadas de goleadores · 9 partidos históricos</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">14 temporadas de goleadores · 9 partidos históricos</span>
                     </div>
                     <span class="material-symbols-outlined text-accent text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/es/ligas/la-liga/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 hover:border-accent/40 transition-colors group">
                     <div>
                         <span class="block font-headline text-lg uppercase italic text-on-background group-hover:text-accent transition-colors">LaLiga · La Liga</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">13 temporadas Pichichi · 5 partidos históricos</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">14 temporadas Pichichi · 5 partidos históricos</span>
                     </div>
                     <span class="material-symbols-outlined text-accent text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/es/ligas/champions-league/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 hover:border-accent/40 transition-colors group">
                     <div>
                         <span class="block font-headline text-lg uppercase italic text-on-background group-hover:text-accent transition-colors">Champions League</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">13 temporadas UCL · 28 partidos legendarios</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">14 temporadas UCL · 28 partidos legendarios</span>
                     </div>
                     <span class="material-symbols-outlined text-accent text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/es/ligas/serie-a/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 hover:border-accent/40 transition-colors group">
                     <div>
                         <span class="block font-headline text-lg uppercase italic text-on-background group-hover:text-accent transition-colors">Serie A</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">13 temporadas Capocannoniere · Fichajes récord</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">14 temporadas Capocannoniere · Fichajes récord</span>
                     </div>
                     <span class="material-symbols-outlined text-accent text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/es/ligas/bundesliga/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 hover:border-accent/40 transition-colors group">
                     <div>
                         <span class="block font-headline text-lg uppercase italic text-on-background group-hover:text-accent transition-colors">Bundesliga</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">13 temporadas Torjägerkanone · Der Klassiker XI</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">14 temporadas Torjägerkanone · Der Klassiker XI</span>
                     </div>
                     <span class="material-symbols-outlined text-accent text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/es/ligas/ligue-1/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 hover:border-accent/40 transition-colors group">
                     <div>
                         <span class="block font-headline text-lg uppercase italic text-on-background group-hover:text-accent transition-colors">Ligue 1</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">13 temporadas de goleadores · Récords de Francia</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">14 temporadas de goleadores · Récords de Francia</span>
                     </div>
                     <span class="material-symbols-outlined text-accent text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
@@ -680,7 +691,7 @@
                 <details class="glass-card rounded-xl p-4 group">
                     <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿De dónde provienen los datos de Playmaker?</summary>
                     <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
-                        <p>Playmaker utiliza datos verificados de fichajes, apariciones y goles de Transfermarkt (además de registros oficiales de la UEFA, la FIFA y ligas domésticas para Once Inicial), con corte de datos de junio de 2026 (junio de 2026 para Más o Menos).</p>
+                        <p>Playmaker utiliza datos verificados de fichajes, apariciones y goles de Transfermarkt (además de registros oficiales de la UEFA, la FIFA y ligas domésticas para Once Inicial), con corte de datos de junio de 2026 en los 12 modos.</p>
                     </div>
                 </details>
                 <details class="glass-card rounded-xl p-4 group">
@@ -693,6 +704,12 @@
                     <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Se puede jugar en modo multijugador o para 2 jugadores?</summary>
                     <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
                         <p>Sí. Playmaker incluye Pasar y Jugar local para 2 jugadores en un mismo dispositivo sin registro en 10 modos (Top Fichajes, Destino de Fichaje, Máximos Goleadores, Cadena de Jugadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos, Once Inicial, Compañeros y Más o Menos) con reloj de turno opcional, desempates deterministas y contador de serie, además de Desafío Abierto con clasificaciones en vivo de hasta 200 participantes mediante enlace compartido.</p>
+                    </div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cómo funcionan la Clasificación Global y las Referencias Diarias de la Comunidad?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                        <p>La Clasificación Global Diaria y Semanal combina tus puntuaciones normalizadas en los 12 juegos diarios hasta un máximo de 1.200 puntos diarios sin crear cuenta. Además, al terminar cada reto, las Referencias Diarias de la Comunidad muestran el porcentaje de victoria global, la puntuación media y tu percentil Top X% del día.</p>
                     </div>
                 </details>
             </div>
@@ -848,9 +865,9 @@
 <!-- GEO:HOME_FOOTER_LINKS_END -->
     </footer>
 
-    <script src="../games/footy-i18n.es.min.js?v=58"></script>
-    <script type="module" src="../games/footy-shell.min.js?v=58"></script>
-    <script src="../games/footy-lobby.min.js?v=58"></script>
+    <script src="../games/footy-i18n.es.min.js?v=59"></script>
+    <script type="module" src="../games/footy-shell.min.js?v=59"></script>
+    <script src="../games/footy-lobby.min.js?v=59"></script>
     <script>
         if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.init === 'function') {
             FootyLobby.init({
