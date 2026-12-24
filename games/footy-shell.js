@@ -3148,6 +3148,10 @@
   const ARCHIVE_HREF_RE = /(?:^|\/)(?:es\/)?games\/([\w-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i;
   const LOBBY_HREF_RE = /^\/(?:es\/?)?(?:[?#].*)?$/i;
   const CONTENT_CTA_ROUTES = new Set('guides,trivia,marketing,answers,leagues'.split(','));
+  const ES_GUIDE_SLUGS = {
+    'juegos-wordle-futbol': 'football-wordle-games',
+    'como-jugar': 'how-to-play',
+  };
   const tagOf = (el) => String(el?.tagName || '').toUpperCase();
   const getAnswersSurface = () =>
     `answers_${resolveArchiveDateSlug(getPathname()) ? 'archive' : 'hub'}`;
@@ -3155,6 +3159,25 @@
     const m = h.match(GAME_HREF_RE);
     return m && !/_(?:d|p)\d+$/i.test(m[1]) ? m[1] : '';
   };
+
+  function resolveLobbyExploreTarget(href) {
+    let pathname;
+    try {
+      pathname = new URL(href, 'https://playmaker.best').pathname;
+    } catch (_) {
+      pathname = String(href || '').split(/[?#]/)[0];
+    }
+    const leagueMatch = pathname.match(LEAGUE_PATH_RE);
+    const leagueId = normalizeLeagueId(leagueMatch?.[1]);
+    if (leagueId) return { target: leagueId, leagueId };
+    const guideSlug = resolveGuideSlug(pathname);
+    if (guideSlug) return { target: ES_GUIDE_SLUGS[guideSlug] || guideSlug, leagueId: '' };
+    const route = classifyNonGameRoute(pathname);
+    if (route === 'leagues' || route === 'trivia' || route === 'answers') {
+      return { target: route, leagueId: '' };
+    }
+    return { target: '', leagueId: '' };
+  }
 
   function findAncestor(el, pred) {
     for (let n = el, g = 0; n && g < 16; n = n.parentElement || n.parentNode, g++) {
@@ -3214,6 +3237,21 @@
               `surface: ${gId} | platform: ${social}`,
               { method: 'outbound_social' }
             );
+          }
+
+          if (
+            gId === 'lobby' &&
+            (anchor.closest?.('#explore-leagues, #explora-ligas') ||
+              findAncestor(anchor, (n) => n.id === 'explore-leagues' || n.id === 'explora-ligas'))
+          ) {
+            const { target: exploreTarget, leagueId } = resolveLobbyExploreTarget(href);
+            if (exploreTarget) {
+              return trackFrom('content_cta_click', exploreTarget, 'surface: lobby_explore', {
+                method: 'lobby_explore_grid',
+                useBeacon: true,
+                ...(leagueId ? { league_id: leagueId } : {}),
+              });
+            }
           }
 
           if (gId === 'answers') {
