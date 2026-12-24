@@ -9,11 +9,10 @@ with the live Playmaker catalog and emit standardized UTM query parameters.
 from __future__ import annotations
 
 import json
-import random
 import re
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import urlencode, urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_GAMES_JSON_PATH = REPO_ROOT / "games.json"
@@ -214,41 +213,6 @@ def strip_playmaker_urls_to_display_domain(text: str, lang: str | None = None) -
     return _PLAYMAKER_URL_RE.sub(_replace, text)
 
 
-def rewrite_utm_params(
-    text: str,
-    source: str,
-    medium: str,
-    campaign: str | None = None,
-) -> str:
-    """Rewrite UTM parameters on any ``https://playmaker.best`` URLs inside ``text``."""
-    if not text:
-        return text
-
-    utm_source = str(source).strip().lower()
-    utm_medium = str(medium).strip().lower()
-
-    def _replace(match: re.Match[str]) -> str:
-        raw_url = match.group(0)
-        trailing = ""
-        while raw_url and raw_url[-1] in ".,!?;:":
-            trailing = raw_url[-1] + trailing
-            raw_url = raw_url[:-1]
-        parts = urlsplit(raw_url)
-        query_items = dict(parse_qsl(parts.query, keep_blank_values=False))
-        query_items["utm_source"] = utm_source
-        query_items["utm_medium"] = utm_medium
-        if campaign:
-            query_items["utm_campaign"] = str(campaign).strip().lower()
-        elif "utm_campaign" not in query_items:
-            query_items["utm_campaign"] = "daily_trivia"
-        new_url = urlunsplit(
-            (parts.scheme, parts.netloc, parts.path or "/", urlencode(query_items), parts.fragment)
-        )
-        return new_url + trailing
-
-    return _PLAYMAKER_URL_RE.sub(_replace, text)
-
-
 def get_comment_reply_templates(
     platform: str = "instagram",
     is_played_with: bool = False,
@@ -354,27 +318,3 @@ def get_comment_reply_templates(
         f"👏 Quality shout with {{player}}! Spot on. Test your knowledge with {mode_count} free daily games on {play_url} (link in bio) 🎮",
         f"🎯 Verified! {{player}} is in the official answer pool ⚽ Beat today's puzzle at {play_url} (link in bio)!",
     ]
-
-
-def format_comment_reply(
-    player: str,
-    platform: str = "instagram",
-    is_played_with: bool = False,
-    game_id: str | None = None,
-    lang: str = "en",
-    template_index: int | None = None,
-    games_json_path: str | Path | None = None,
-) -> str:
-    """Format a platform-specific comment reply for a matched player."""
-    templates = get_comment_reply_templates(
-        platform=platform,
-        is_played_with=is_played_with,
-        game_id=game_id,
-        lang=lang,
-        games_json_path=games_json_path,
-    )
-    if template_index is not None:
-        template = templates[template_index % len(templates)]
-    else:
-        template = random.choice(templates)
-    return template.format(player=player)
