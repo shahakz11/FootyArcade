@@ -128,7 +128,6 @@ EXPECTED_LEAGUE_PACK_COUNT: int = 83
 MAX_LEAGUE_PACKS_BYTES: int = 17_500_000
 MAX_LEAGUE_PACKS_FILES: int = 1000
 DEFAULT_LAUNCH_DATE: str = "2026-07-27"
-DEFAULT_CYCLE_DAYS: int = 180
 
 # Extensions that must never appear in the staged hosting bundle.
 FORBIDDEN_EXTENSIONS: frozenset[str] = frozenset(
