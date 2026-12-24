@@ -94,7 +94,7 @@ _COMPETITION_CODE_TO_SLUG: dict[str, str] = {
 }
 
 
-def normalize_lang(lang: str | None) -> str:
+def normalize_lang(lang: str | None = "en") -> str:
     """Normalizes a language tag to 'es' or 'en'."""
     return "es" if str(lang or "en").strip().lower() == "es" else "en"
 
