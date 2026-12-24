@@ -344,7 +344,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             self._register_and_activate_sw(page)
 
             context.set_offline(True)
-            page.goto(f"{self.base_url}/games/club_connect.html", wait_until="domcontentloaded")
+            page.goto(f"{self.base_url}/games/club_connect_d1.html", wait_until="domcontentloaded")
 
             def read_en_fallback() -> dict:
                 return page.evaluate(
@@ -395,7 +395,9 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             self._register_and_activate_sw(page)
 
             context.set_offline(True)
-            page.goto(f"{self.base_url}/es/games/club_connect.html", wait_until="domcontentloaded")
+            page.goto(
+                f"{self.base_url}/es/games/club_connect_d1.html", wait_until="domcontentloaded"
+            )
 
             es_fallback = page.evaluate(
                 """() => {
@@ -579,8 +581,8 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
     def test_online_event_auto_reloads_to_live_game(self) -> None:
         """Re-enabling network and firing window 'online' reloads offline.html into the live game page."""
         for route, expected_lang, expected_offline_heading, expected_live_h1 in (
-            ("/games/club_connect.html", "en", "You're Offline", "CLUB CONNECT"),
-            ("/es/games/club_connect.html", "es", "Estás Sin Conexión", "CONEXIÓN DE CLUBES"),
+            ("/games/club_connect_d1.html", "en", "You're Offline", "CLUB CONNECT"),
+            ("/es/games/club_connect_d1.html", "es", "Estás Sin Conexión", "CONEXIÓN DE CLUBES"),
         ):
             with self.subTest(route=route):
                 context = self._new_context()
@@ -666,30 +668,34 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             self.assertFalse(shortcut_state["hasOfflineHeading"])
             self.assertIn("utm_source=pwa", shortcut_state["search"])
 
-            # Navigating to an uncached game offline shows offline.html, appends recovery UTM, and queues offline_fallback_shown
-            page.goto(f"{self.base_url}/games/club_connect.html", wait_until="domcontentloaded")
+            # Navigating to an uncached archive game offline shows offline.html, appends recovery UTM, and queues offline_fallback_shown
+            page.goto(f"{self.base_url}/games/club_connect_d1.html", wait_until="domcontentloaded")
             page.wait_for_function(
                 "() => document.querySelectorAll('#cached-list a.cached-link').length > 0",
                 timeout=10000,
             )
             offline_telemetry = page.evaluate(
                 """() => {
-                    const link = document.querySelector('#cached-list a.cached-link');
+                    const links = Array.from(document.querySelectorAll('#cached-list a.cached-link')).map(
+                        (a) => a.getAttribute('href')
+                    );
                     const queue = JSON.parse(localStorage.getItem('playmaker_offline_telemetry_queue') || '[]');
                     return {
-                        cachedHref: link ? link.getAttribute('href') : null,
+                        cachedHrefs: links,
                         queue,
                     };
                 }"""
             )
-            self.assertEqual(
-                offline_telemetry["cachedHref"],
+            self.assertIn(
                 "/games/played_with.html?utm_source=offline_fallback&utm_medium=cached_game",
+                offline_telemetry["cachedHrefs"],
             )
             self.assertGreaterEqual(len(offline_telemetry["queue"]), 1)
             self.assertEqual(offline_telemetry["queue"][-1]["eventName"], "offline_fallback_shown")
             self.assertEqual(offline_telemetry["queue"][-1]["locale"], "en")
-            self.assertEqual(offline_telemetry["queue"][-1]["params"]["cached_game_count"], 1)
+            self.assertGreaterEqual(
+                offline_telemetry["queue"][-1]["params"]["cached_game_count"], 1
+            )
             guard.assert_no_errors("offline telemetry queue and manifest UTM")
         finally:
             context.close()
@@ -840,6 +846,16 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         """Offline fallback discovers cached EN/ES League Mode routes and groups _d1-_d7 archives under localized titles."""
         context = self._new_context()
         try:
+            # Opt out of lobby idle daily prefetch so only the explicitly visited
+            # routes below (and _d1/_d2 archive grouping) populate the EN cache.
+            context.add_init_script(
+                """
+                Object.defineProperty(navigator, 'connection', {
+                    configurable: true,
+                    get: () => ({ saveData: true, effectiveType: '4g' }),
+                });
+                """
+            )
             page, guard = self._open_page(context)
             self._register_and_activate_sw(page)
 
