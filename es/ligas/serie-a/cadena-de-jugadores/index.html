@@ -60,7 +60,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=62"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/serie-a/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=62",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=dbaace414465",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/serie-a/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=62",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=974badd8d263",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -528,6 +528,12 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Juventus → Bologna → Fiorentina → Crotone</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Alessandro Matri</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italia · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Juventus → AC Milan → Brescia → Lazio</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Amauri</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Italia · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
@@ -538,6 +544,12 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Suecia · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Juventus → Parma → Atalanta → Tottenham Hotspur</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Roberto Baggio</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italia · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Juventus → Vicenza → Brescia → Inter</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Andrea Pirlo</td>
@@ -558,10 +570,22 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Juventus → Atalanta → Genoa → Argentina</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Gianluca Scamacca</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italia · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Sassuolo → Cremonese → Italy → Genoa</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Edin Dzeko</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Bosnia y Herzegovina · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Inter → Roma → Fiorentina → Bosnia and Herzegovina</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mattia Caldara</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italia · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Juventus → Spezia Calcio → Italy → AC Milan</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Nicolò Barella</td>
@@ -594,12 +618,6 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Juventus → Palermo → Roma → Argentina</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Alessandro Matri</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Italia · Delantero</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Juventus → AC Milan → Brescia → Lazio</td>
-                            </tr>
-                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Massimo Donati</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Italia · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
@@ -629,24 +647,6 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Real Madrid → Inter → Barcelona → AC Milan</td>
                             </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Bremer</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brasil · Defensa</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Juventus → Atlético-MG → Torino</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Patrik Schick</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">República Checa · Delantero</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Bayer Leverkusen → Roma → Sampdoria</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Clarence Seedorf</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Países Bajos · Centrocampista</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">AC Milan → Ajax → Netherlands → Sampdoria</td>
-                            </tr>
                             </tbody>
                         </table>
                     </div>
@@ -657,8 +657,8 @@ Roberto Baggio
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
                         <li class="leading-relaxed">Ruta destacada de la Serie A: Leonardo Bonucci encadena 4 etapas (Juventus → AC Milan → Genoa → Inter).</li>
-                        <li class="leading-relaxed">Clubes nodo más frecuentes en Serie A: Juventus (23), Inter (15), AC Milan (13) conectan la mayor parte de los puentes.</li>
-                        <li class="leading-relaxed">Nacionalidades líderes entre objetivos de la Serie A: Italy (21), Argentina (5), Bosnia and Herzegovina (2).</li>
+                        <li class="leading-relaxed">Clubes nodo más frecuentes en Serie A: Juventus (23), AC Milan (14), Inter (14) conectan la mayor parte de los puentes.</li>
+                        <li class="leading-relaxed">Nacionalidades líderes entre objetivos de la Serie A: Italy (22), Argentina (5), Bosnia and Herzegovina (2).</li>
                         <li class="leading-relaxed">Profundidad de la Serie A: 45 futbolistas misteriosos verificados con rutas de clubes oficiales.</li>
                     </ul>
                 </div>
