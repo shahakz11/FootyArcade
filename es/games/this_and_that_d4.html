@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=61"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=61"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=62"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=62"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-CQ4OVYU3.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=61" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=62" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=61"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=62"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -402,7 +402,7 @@ Ediciones por Liga · Esto y Aquello
 <a href="/es/ligas/premier-league/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Premier League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
 <a href="/es/ligas/la-liga/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>LaLiga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
 <a href="/es/ligas/champions-league/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Champions League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-<a href="/es/ligas/world-cup/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Mundial</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/mundial/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Mundial</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
 <a href="/es/ligas/serie-a/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
 <a href="/es/ligas/bundesliga/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
 <a href="/es/ligas/ligue-1/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
@@ -548,7 +548,7 @@ Ediciones por Liga · Esto y Aquello
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/champions-league/esto-y-aquello/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Champions League</a>
 <span aria-hidden="true">·</span>
-<a href="/es/ligas/world-cup/esto-y-aquello/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Mundial</a>
+<a href="/es/ligas/mundial/esto-y-aquello/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Mundial</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/serie-a/esto-y-aquello/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Serie A</a>
 <span aria-hidden="true">·</span>
@@ -626,6 +626,16 @@ Ediciones por Liga · Esto y Aquello
 <div class="fa-footer-links mt-2">
 <a href="/es/ligas/" class="hover:underline hover:text-accent transition-colors">Todas las Ligas</a>
 <span aria-hidden="true">·</span>
+<a href="/es/clubes/" class="hover:underline hover:text-accent transition-colors">Los 16 Clubes</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/" class="hover:underline hover:text-accent transition-colors">Las 16 Selecciones</a>
+<span aria-hidden="true">·</span>
+<a href="/es/jugar/pasa-y-juega/" class="hover:underline hover:text-accent transition-colors">Pasa y Juega (2P)</a>
+<span aria-hidden="true">·</span>
+<a href="/es/jugar/reto-online/" class="hover:underline hover:text-accent transition-colors">Reto Online</a>
+<span aria-hidden="true">·</span>
+<a href="/es/jugar/practica/" class="hover:underline hover:text-accent transition-colors">Práctica (83 Packs)</a>
+<span aria-hidden="true">·</span>
 <a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a>
@@ -639,6 +649,8 @@ Ediciones por Liga · Esto y Aquello
 <a href="/es/ligas/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/" class="hover:underline hover:text-accent transition-colors">Todos los Clubes</a>
 <span aria-hidden="true">·</span>
 <a href="/es/clubes/real-madrid/" class="hover:underline hover:text-accent transition-colors">Real Madrid</a>
 <span aria-hidden="true">·</span>
@@ -656,6 +668,24 @@ Ediciones por Liga · Esto y Aquello
 <span aria-hidden="true">·</span>
 <a href="/es/clubes/juventus/" class="hover:underline hover:text-accent transition-colors">Juventus</a>
 <span aria-hidden="true">·</span>
+<a href="/es/clubes/chelsea/" class="hover:underline hover:text-accent transition-colors">Chelsea</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/manchester-city/" class="hover:underline hover:text-accent transition-colors">Man City</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/paris-saint-germain/" class="hover:underline hover:text-accent transition-colors">PSG</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/inter-milan/" class="hover:underline hover:text-accent transition-colors">Inter de Milán</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/atletico-madrid/" class="hover:underline hover:text-accent transition-colors">Atlético de Madrid</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/borussia-dortmund/" class="hover:underline hover:text-accent transition-colors">Dortmund</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/tottenham-hotspur/" class="hover:underline hover:text-accent transition-colors">Tottenham</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/ajax/" class="hover:underline hover:text-accent transition-colors">Ajax</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/" class="hover:underline hover:text-accent transition-colors">Todas las Selecciones</a>
+<span aria-hidden="true">·</span>
 <a href="/es/selecciones/brasil/" class="hover:underline hover:text-accent transition-colors">Brasil</a>
 <span aria-hidden="true">·</span>
 <a href="/es/selecciones/francia/" class="hover:underline hover:text-accent transition-colors">Francia</a>
@@ -671,6 +701,22 @@ Ediciones por Liga · Esto y Aquello
 <a href="/es/selecciones/espana/" class="hover:underline hover:text-accent transition-colors">España</a>
 <span aria-hidden="true">·</span>
 <a href="/es/selecciones/italia/" class="hover:underline hover:text-accent transition-colors">Italia</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/mexico/" class="hover:underline hover:text-accent transition-colors">México</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/colombia/" class="hover:underline hover:text-accent transition-colors">Colombia</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/estados-unidos/" class="hover:underline hover:text-accent transition-colors">Estados Unidos</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/portugal/" class="hover:underline hover:text-accent transition-colors">Portugal</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/paises-bajos/" class="hover:underline hover:text-accent transition-colors">Países Bajos</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/croacia/" class="hover:underline hover:text-accent transition-colors">Croacia</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/belgica/" class="hover:underline hover:text-accent transition-colors">Bélgica</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/marruecos/" class="hover:underline hover:text-accent transition-colors">Marruecos</a>
 <span aria-hidden="true">·</span>
 <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a>
 <span aria-hidden="true">·</span>
@@ -795,9 +841,9 @@ Ediciones por Liga · Esto y Aquello
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=61"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=61"></script>
-<script defer src="../../games/footy-permalink.min.js?v=61"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=62"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=62"></script>
+<script defer src="../../games/footy-permalink.min.js?v=62"></script>
 
 <script id="daily-game-data">
         const DAILY_THISANDTHAT_GAME = {"category": "club_club", "statement_a": "Played for Borussia Dortmund", "statement_b": "Played for Paris Saint-Germain", "statement_a_es": "Jugó en el Borussia Dortmund", "statement_b_es": "Jugó en el Paris Saint-Germain", "total_answers": 4, "answer_names": ["Ousmane Dembélé", "Achraf Hakimi", "Thomas Meunier", "Abdou Diallo"], "answer_details": [{"name": "Ousmane Dembélé", "nationality": "France", "position": "Attack", "market_value": 120000000, "detail_a": "Played for Borussia Dortmund", "detail_b": "Played for Paris Saint-Germain", "detail_a_es": "Jugó en el Borussia Dortmund", "detail_b_es": "Jugó en el Paris Saint-Germain", "player_id": 288230}, {"name": "Achraf Hakimi", "nationality": "Morocco", "position": "Defender", "market_value": 80000000, "detail_a": "Played for Borussia Dortmund", "detail_b": "Played for Paris Saint-Germain", "detail_a_es": "Jugó en el Borussia Dortmund", "detail_b_es": "Jugó en el Paris Saint-Germain", "player_id": 398073}, {"name": "Thomas Meunier", "nationality": "Belgium", "position": "Defender", "market_value": 35000000, "detail_a": "Played for Borussia Dortmund", "detail_b": "Played for Paris Saint-Germain", "detail_a_es": "Jugó en el Borussia Dortmund", "detail_b_es": "Jugó en el Paris Saint-Germain", "player_id": 100986}, {"name": "Abdou Diallo", "nationality": "Senegal", "position": "Defender", "market_value": 35000000, "detail_a": "Played for Borussia Dortmund", "detail_b": "Played for Paris Saint-Germain", "detail_a_es": "Jugó en el Borussia Dortmund", "detail_b_es": "Jugó en el Paris Saint-Germain", "player_id": 229005}], "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "rarity_weights": "9888", "valid_player_ids": [288230, 398073, 100986, 229005]};
@@ -810,7 +856,7 @@ Ediciones por Liga · Esto y Aquello
         const DAY_OFFSET       = 4;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/footy-engine-kit.min.js?v=61"></script>
-<script defer src="../../games/engines/this_and_that.min.js?v=61"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=62"></script>
+<script defer src="../../games/engines/this_and_that.min.js?v=62"></script>
 </body>
 </html>

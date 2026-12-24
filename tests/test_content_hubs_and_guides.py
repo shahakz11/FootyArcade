@@ -164,8 +164,10 @@ def extract_json_ld_blocks(html: str):
 
 def extract_visible_faq_questions(html: str):
     questions = []
-    for match in re.finditer(r"<details[^>]*>.*?<summary[^>]*>(.*?)</summary>", html, flags=re.S):
-        q = re.sub(r"<span[^>]*material-symbols[^>]*>.*?</span>", "", match.group(1), flags=re.S)
+    for match in re.finditer(r"<details([^>]*)>.*?<summary[^>]*>(.*?)</summary>", html, flags=re.S):
+        if "data-quiz-crawlable" in match.group(1):
+            continue
+        q = re.sub(r"<span[^>]*material-symbols[^>]*>.*?</span>", "", match.group(2), flags=re.S)
         q = re.sub(r"<[^>]+>", "", q)
         q = re.sub(r"\s+", " ", q).strip()
         if q:
@@ -306,19 +308,18 @@ class TestContentHubsAndGuides(unittest.TestCase):
                             html,
                             f"{rel_path} missing verified World Cup dataset marker {marker}",
                         )
-                    game_prefix = "/es/games/" if lang == "es" else "/games/"
                     wc_top_transfers_href = (
-                        "/es/ligas/world-cup/top-fichajes/"
+                        "/es/ligas/mundial/top-fichajes/"
                         if lang == "es"
                         else "/leagues/world-cup/top-transfers/"
                     )
                     wc_this_and_that_href = (
-                        "/es/ligas/world-cup/esto-y-aquello/"
+                        "/es/ligas/mundial/esto-y-aquello/"
                         if lang == "es"
                         else "/leagues/world-cup/this-and-that/"
                     )
                     wc_player_chain_href = (
-                        "/es/ligas/world-cup/cadena-de-jugadores/"
+                        "/es/ligas/mundial/cadena-de-jugadores/"
                         if lang == "es"
                         else "/leagues/world-cup/player-chain/"
                     )
@@ -332,15 +333,21 @@ class TestContentHubsAndGuides(unittest.TestCase):
                             html,
                             f"{rel_path} missing promoted canonical link to {promoted_href}",
                         )
-                    for mode in (
-                        "passport_fc.html",
-                        "transfer_destination.html",
-                        "teammates.html",
+                    for promoted_mode_href in (
+                        "/es/ligas/mundial/pasaporte-fc/"
+                        if lang == "es"
+                        else "/leagues/world-cup/passport-fc/",
+                        "/es/ligas/mundial/destino-de-fichaje/"
+                        if lang == "es"
+                        else "/leagues/world-cup/transfer-destination/",
+                        "/es/ligas/mundial/companeros/"
+                        if lang == "es"
+                        else "/leagues/world-cup/teammates/",
                     ):
                         self.assertIn(
-                            f"{game_prefix}{mode}",
+                            f'href="{promoted_mode_href}"',
                             html,
-                            f"{rel_path} missing link to {game_prefix}{mode}",
+                            f"{rel_path} missing promoted link to {promoted_mode_href}",
                         )
                     self.assertNotIn("PARTIDOS HISTÓRICOS EN ONCE INICIAL", html)
                     self.assertNotIn("MATCHES IN LIN'EM UP", html)
@@ -370,9 +377,14 @@ class TestContentHubsAndGuides(unittest.TestCase):
                         )
 
                 # Teammates / Compañeros card, diversity_3 Material Symbol, and Spanish entity purity
-                game_prefix = "/es/games/" if lang == "es" else "/games/"
+                league_slug = en_path.strip("/").split("/")[-1]
+                expected_teammates_href = (
+                    f"/es/ligas/{'mundial' if league_slug == 'world-cup' else league_slug}/companeros/"
+                    if lang == "es"
+                    else f"/leagues/{league_slug}/teammates/"
+                )
                 self.assertIn(
-                    f"{game_prefix}teammates.html",
+                    expected_teammates_href,
                     html,
                     f"{rel_path} missing Teammates/Compañeros card link",
                 )
@@ -392,14 +404,14 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     f"{rel_path} missing required schema types; found {types}",
                 )
 
-                # ItemList includes teammates.html?league={slug} and matches the instant-play mode pill count
+                # ItemList includes the promoted Teammates/Compañeros league URL and matches mode pill count
                 league_slug = en_path.strip("/").split("/")[-1]
                 item_list = next(b for b in blocks if b.get("@type") == "ItemList")
                 item_urls = [el.get("url", "") for el in item_list.get("itemListElement", [])]
                 self.assertIn(
-                    f"{SITE_ORIGIN}{game_prefix}teammates.html?league={league_slug}",
+                    f"{SITE_ORIGIN}{expected_teammates_href}",
                     item_urls,
-                    f"{rel_path} ItemList JSON-LD missing teammates.html?league={league_slug}",
+                    f"{rel_path} ItemList JSON-LD missing {expected_teammates_href}",
                 )
                 expected_pill = (
                     f"{len(item_urls)} MODOS INSTANTÁNEOS"
@@ -590,7 +602,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         }
         for (const [mEn, mEs] of modePairs) {
           if (mEn === 'club-connect') continue;
-          pairs.push([`/leagues/world-cup/${mEn}/`, `/es/ligas/world-cup/${mEs}/`]);
+          pairs.push([`/leagues/world-cup/${mEn}/`, `/es/ligas/mundial/${mEs}/`]);
           leagueModeCount += 2;
         }
         if (leagueModeCount !== 82) {
@@ -710,7 +722,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), 90)
-        expected_total = 212 + 2 * len(dated_dirs)
+        expected_total = 334 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_total,
@@ -1393,10 +1405,16 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     footer_m.group(1),
                     f"{rel_path} footer missing link to {expected_href}",
                 )
+                is_es_hub = rel_path.startswith("es/")
+                expected_card_href = (
+                    f"/es/ligas/{'mundial' if league_slug == 'world-cup' else league_slug}/mas-o-menos/"
+                    if is_es_hub
+                    else f"/leagues/{league_slug}/more-or-less/"
+                )
                 self.assertIn(
-                    f'href="{expected_href}?league={league_slug}"',
+                    f'href="{expected_card_href}"',
                     html,
-                    f"{rel_path} missing league-scoped challenge card link to {expected_href}?league={league_slug}",
+                    f"{rel_path} missing league-scoped challenge card link to {expected_card_href}",
                 )
 
         en_guide = (REPO_ROOT / "guides/football-wordle-games/index.html").read_text(
@@ -1770,7 +1788,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         """All 54 promoted League x Mode pages must have <40% pairwise 5-gram Jaccard overlap within each mode/lang."""
         from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES
 
-        self.assertEqual(len(CURATED_LEAGUE_MODE_ROUTES), 41)
+        self.assertEqual(len(CURATED_LEAGUE_MODE_ROUTES), 83)
         by_lang_mode: dict[tuple[str, str], list[tuple[str, set[tuple[str, ...]]]]] = {}
 
         def _extract_main_5grams(rel_path: str) -> set[tuple[str, ...]]:
@@ -2129,7 +2147,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
             r"<td\b[^>]*>\s*(?:Croatia|Spain|England|Germany|France|Italy|Brazil|Netherlands|Sweden|Belgium|Switzerland|Norway|Denmark|Poland|Scotland|Wales|Greece|Turkey|Japan|Morocco|Ivory Coast|United States|Mexico)\s*</td>"
         )
 
-        self.assertEqual(len(build_entity_hubs.ENTITY_HUB_ROUTES), 16)
+        self.assertEqual(len(build_entity_hubs.ENTITY_HUB_ROUTES), 32)
         for en_path, es_path in build_entity_hubs.ENTITY_HUB_ROUTES:
             for lang, p in (("en", en_path), ("es", es_path)):
                 rel = p.strip("/") + "/index.html"
@@ -2176,7 +2194,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
             "premier-league",
             "la-liga",
             "champions-league",
-            "world-cup",
+            "mundial",
             "serie-a",
             "bundesliga",
             "ligue-1",
@@ -2191,7 +2209,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 f"{rel} contains untranslated English nationality/position cell: {match.group(0) if match else ''}",
             )
 
-        wc_rel = "es/ligas/world-cup/once-inicial/index.html"
+        wc_rel = "es/ligas/mundial/once-inicial/index.html"
         wc_html = (REPO_ROOT / wc_rel).read_text(encoding="utf-8")
         for forbidden in (
             ">Quarter-Finals<",
@@ -2391,7 +2409,7 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
         import html as html_lib
         from scripts import build_league_mode_pages
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 41)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 83)
         self.assertNotIn(("world-cup", "club_connect"), build_league_mode_pages.PROMOTED_ROUTE_MAP)
         for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
             league_slug = entry["league_slug"]
@@ -2644,10 +2662,10 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
         )
 
     def test_static_league_pages_head_prefetch_and_stripped_daily_data(self):
-        """All 82 static league pages emit a <900 B head prefetcher with c0.json hash and strip daily puzzle payloads."""
+        """All 166 static league pages emit a <900 B head prefetcher with c0.json hash and strip daily puzzle payloads."""
         from scripts import build_league_mode_pages
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 41)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 83)
         for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
             league_slug = entry["league_slug"]
             game_id = entry["game_id"]

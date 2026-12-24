@@ -1008,8 +1008,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         )
         self.assertEqual(
             len(non_game_pages),
-            287,
-            f"Expected 287 non-game HTML pages, found {len(non_game_pages)}",
+            319,
+            f"Expected 319 non-game HTML pages, found {len(non_game_pages)}",
         )
         for path in non_game_pages:
             with open(path, encoding="utf-8") as f:
@@ -1030,8 +1030,8 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         ) + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "*", "*", "index.html")))
         self.assertEqual(
             len(league_mode_pages),
-            82,
-            f"Expected 82 curated playable League x Mode pages, found {len(league_mode_pages)}",
+            166,
+            f"Expected 166 curated playable League x Mode pages, found {len(league_mode_pages)}",
         )
         deployed_pages = (
             non_game_pages
@@ -1140,13 +1140,14 @@ async function loadFootyUiEsm(scriptSrc, caseTag, runDependents = false, i18nBun
         # Cap raised from 15.5 KB to 15.65 KB (+0.15 KB) for the compact synchronous <head>
         # PWA event buffer shim inlined via games/footy-consent-init.min.js, to 15.75 KB
         # (+0.10 KB) after PR #592 added 4 strategy guide links to GEO:GAME_FOOTER_LINKS,
-        # and to 16.0 KB (+0.25 KB) for PR #593 Pass & Play VideoGame playMode/numberOfPlayers
-        # JSON-LD, 4th FAQ, 2-player guide footer link, and PR #595 54-route promoted league links.
+        # to 16.0 KB (+0.25 KB) for PR #593 Pass & Play VideoGame playMode/numberOfPlayers
+        # JSON-LD, 4th FAQ, 2-player guide footer link, and PR #595 54-route promoted league links,
+        # and to 17.0 KB for PR #777 83-route promoted league links across all 12 modes and 32 entity hubs.
         avg_gz_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_gz_kb,
-            16.0,
-            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 16.0 KB budget",
+            17.0,
+            f"Average compiled game HTML gz6 size {avg_gz_kb:.2f} KB exceeds 17.0 KB budget",
         )
 
     def test_embedded_players_manifest_parity(self):
@@ -1583,8 +1584,8 @@ vm.createContext(sandbox);
         )
         self.assertEqual(
             len(non_game_pages),
-            289,
-            f"Expected 289 non-game HTML pages, found {len(non_game_pages)}",
+            321,
+            f"Expected 321 non-game HTML pages, found {len(non_game_pages)}",
         )
         shell_mod_re = re.compile(
             r'<script\s+type="module"\s+src="[^"]*games/footy-shell\.min\.js\?v='

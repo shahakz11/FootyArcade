@@ -218,7 +218,7 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   }
   for (const [mEn, mEs] of modePairs) {
     if (mEn === 'club-connect') continue;
-    leagueModePairs.push([`/leagues/world-cup/${mEn}/`, `/es/ligas/world-cup/${mEs}/`]);
+    leagueModePairs.push([`/leagues/world-cup/${mEn}/`, `/es/ligas/mundial/${mEs}/`]);
   }
   assert.strictEqual(
     leagueModePairs.length,

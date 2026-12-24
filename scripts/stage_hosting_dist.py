@@ -62,6 +62,7 @@ ALLOWED_PUBLIC_DIRS: tuple[str, ...] = (
     "answers",
     "clubs",
     "nations",
+    "play",
 )
 
 # Explicit allowlist of public subdirectories inside assets/ served from Firebase Hosting.
@@ -89,9 +90,9 @@ ALLOWED_ASSET_ROOT_EXTENSIONS: frozenset[str] = frozenset(
     }
 )
 
-# Default byte-size ceiling for the staged dist/ directory (80 MiB, accounting for
-# rolling _d1..d7.html pages and compact games/puzzles/{gameId}/p{N}.json archives).
-MAX_DIST_BYTES: int = 80 * 1024 * 1024
+# Default byte-size ceiling for the staged dist/ directory (90 MiB, accounting for
+# rolling _d1..d7.html pages, 90-day answer archives, 83 bilingual league-mode packs, 32 entity hubs, and OG cards).
+MAX_DIST_BYTES: int = 90 * 1024 * 1024
 
 # Explicit allowlist of runtime keys preserved when staging dist/games.json.
 # Strips build-only SEO, FAQ, how-to, and compiler metadata from the public payload.

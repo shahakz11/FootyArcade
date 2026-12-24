@@ -306,8 +306,8 @@
           }
         ]
       },
-      {
-        "source": "/nations/**",
+        {
+          "source": "/nations/**",
         "headers": [
           {
             "key": "Cache-Control",
@@ -326,6 +326,24 @@
       },
       {
         "source": "/es/selecciones/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/play/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/es/jugar/**",
         "headers": [
           {
             "key": "Cache-Control",
@@ -722,6 +740,56 @@
       {
         "source": "/templates/more_or_less_template.html",
         "destination": "/games/more_or_less.html",
+        "type": 301
+      },
+      {
+        "source": "/es/ligas/world-cup/top-fichajes",
+        "destination": "/es/ligas/mundial/top-fichajes/",
+        "type": 301
+      },
+      {
+        "source": "/es/ligas/world-cup/top-fichajes/",
+        "destination": "/es/ligas/mundial/top-fichajes/",
+        "type": 301
+      },
+      {
+        "source": "/es/ligas/world-cup/maximos-goleadores",
+        "destination": "/es/ligas/mundial/maximos-goleadores/",
+        "type": 301
+      },
+      {
+        "source": "/es/ligas/world-cup/maximos-goleadores/",
+        "destination": "/es/ligas/mundial/maximos-goleadores/",
+        "type": 301
+      },
+      {
+        "source": "/es/ligas/world-cup/once-inicial",
+        "destination": "/es/ligas/mundial/once-inicial/",
+        "type": 301
+      },
+      {
+        "source": "/es/ligas/world-cup/once-inicial/",
+        "destination": "/es/ligas/mundial/once-inicial/",
+        "type": 301
+      },
+      {
+        "source": "/es/ligas/world-cup/esto-y-aquello",
+        "destination": "/es/ligas/mundial/esto-y-aquello/",
+        "type": 301
+      },
+      {
+        "source": "/es/ligas/world-cup/esto-y-aquello/",
+        "destination": "/es/ligas/mundial/esto-y-aquello/",
+        "type": 301
+      },
+      {
+        "source": "/es/ligas/world-cup/cadena-de-jugadores",
+        "destination": "/es/ligas/mundial/cadena-de-jugadores/",
+        "type": 301
+      },
+      {
+        "source": "/es/ligas/world-cup/cadena-de-jugadores/",
+        "destination": "/es/ligas/mundial/cadena-de-jugadores/",
         "type": 301
       },
       {

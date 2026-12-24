@@ -49,6 +49,7 @@ jobs:
             tests.test_csv_prefix_utils.TestReadExistingCsvPrefix \
             tests.test_csv_prefix_utils.TestReadExistingCsvPrefixDfStub \
             tests.test_csv_prefix_utils.TestBuilderCallbackWrappers \
+            tests/test_expansion_rollout.py \
             tests/test_fetch_daily_csv_cache.py \
             tests/test_fetch_footballer_broll.py \
             tests/test_firebase_security_headers.py \

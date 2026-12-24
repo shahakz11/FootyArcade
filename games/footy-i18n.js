@@ -1345,16 +1345,14 @@
       'played-with;jugo-con\n' +
       'passport-fc;pasaporte-fc\n' +
       'anyone-but;cualquiera-menos',
-    (e, s, i) => {
+    (e, s) => {
       addRoute(`/guides/${e}-strategy/`, `/es/guias/estrategia-${s}/`);
-      if (i < 6) {
-        'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup'
-          .split(',')
-          .forEach((l, j) => {
-            if (j < 6 || e !== 'club-connect')
-              addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${l}/${s}/`);
-          });
-      }
+      'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup'
+        .split(',')
+        .forEach((l, j) => {
+          if (j < 6 || e !== 'club-connect')
+            addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${j > 5 ? 'mundial' : l}/${s}/`);
+        });
     }
   );
 

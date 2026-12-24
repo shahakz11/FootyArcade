@@ -430,13 +430,13 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
         (
             "clubs",
             "#f59e0b",
-            "Club Football Trivia Hubs",
-            "Real Madrid, Barcelona, Arsenal, Man United, Liverpool, Bayern Munich, AC Milan & Juventus hubs.",
+            "16 Club Football Trivia Hubs",
+            "16 verified club hubs with Transfermarkt record transfers, Passport FC stamps & classic lineups.",
             "CLUB DIRECTORY · EN",
             "BROWSE CLUBS →",
             "playmaker.best/clubs/",
-            "Hubs de Clubes de Fútbol",
-            "Real Madrid, Barcelona, Arsenal, Man United, Liverpool, Bayern Munich, AC Milan y Juventus.",
+            "16 Hubs de Clubes de Fútbol",
+            "16 hubs de clubes con fichajes récord de Transfermarkt, Pasaporte FC y onces históricos.",
             "DIRECTORIO CLUBES · ES",
             "VER CLUBES →",
             "playmaker.best/es/clubes/",
@@ -444,13 +444,13 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
         (
             "nations",
             "#39ff14",
-            "World Cup Nation Hubs",
-            "All 8 FIFA World Cup champions: Brazil, France, England, Germany, Argentina, Uruguay, Spain & Italy.",
+            "16 World Cup Nation Hubs",
+            "All 8 FIFA World Cup champions plus 8 World Cup 2026 contenders backed by Transfermarkt.",
             "NATION DIRECTORY · EN",
             "BROWSE NATIONS →",
             "playmaker.best/nations/",
-            "Hubs de Selecciones Campeonas",
-            "Las 8 selecciones campeonas del Mundial: Brasil, Francia, Inglaterra, Alemania, Argentina, Uruguay, España e Italia.",
+            "16 Selecciones del Mundial",
+            "Las 8 campeonas del Mundial más 8 potencias rumbo al Mundial 2026 con datos Transfermarkt.",
             "SELECCIONES · ES",
             "VER SELECCIONES →",
             "playmaker.best/es/selecciones/",
@@ -539,12 +539,16 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
         slug = nation["slug"]
         accent = nation["accent"]
         titles = nation["titles_count"]
+        en_badge = f"WORLD CUP CHAMPION · {titles}★" if titles > 0 else "WORLD CUP 2026 CONTENDER"
+        en_chip0 = f"{titles} World Cups" if titles > 0 else "World Cup 2026"
+        es_badge = f"CAMPEONA MUNDIAL · {titles}★" if titles > 0 else "SELECCIÓN MUNDIALISTA · 2026"
+        es_chip0 = f"{titles} Mundiales" if titles > 0 else "Mundial 2026"
         written.append(
             render_og_card(
                 title=f"{nation['name_en']} World Cup Hub",
                 subtitle=_clean_tagline(nation["blurb_en"]),
-                badge=f"WORLD CUP CHAMPION · {titles}★",
-                chips=[f"{titles} World Cups", "Transfermarkt EUR", "Verified Legends"],
+                badge=en_badge,
+                chips=[en_chip0, "Transfermarkt EUR", "Verified Legends"],
                 cta="EXPLORE NATION →",
                 accent_hex=accent,
                 domain_label=f"playmaker.best{nation['en_path']}",
@@ -556,8 +560,8 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
             render_og_card(
                 title=f"Selección de {nation['name_es']}",
                 subtitle=_clean_tagline(nation["blurb_es"]),
-                badge=f"CAMPEONA MUNDIAL · {titles}★",
-                chips=[f"{titles} Mundiales", "Transfermarkt EUR", "Leyendas"],
+                badge=es_badge,
+                chips=[es_chip0, "Transfermarkt EUR", "Leyendas"],
                 cta="VER SELECCIÓN →",
                 accent_hex=accent,
                 domain_label=f"playmaker.best{nation['es_path']}",
