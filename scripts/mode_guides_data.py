@@ -1939,7 +1939,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
             "icon": "military_tech",
             "title": "Top Scorers Strategy Guide: Golden Boot Tactics | Playmaker",
             "description": (
-                "Crack Playmaker's daily Top Scorers quiz across 2012/13–2024/25 UEFA leagues: "
+                "Crack Playmaker's daily Top Scorers quiz across 2012/13–2025/26 UEFA leagues: "
                 "sweep Golden Boot winners, penalty-takers, and 6-life hints."
             ),
             "h1_prefix": "TOP SCORERS",
@@ -1954,7 +1954,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
             "summary_body": (
                 "Top Scorers is Playmaker's daily single-season leaderboard challenge. Every day "
                 "at 00:00 UTC, you are assigned one verified competition and season from "
-                "Transfermarkt's 2012/13 through 2024/25 archive (updated to June 2026)—spanning "
+                "Transfermarkt's 2012/13 through 2025/26 archive (updated to June 2026)—spanning "
                 "the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, and UEFA Champions "
                 "League. Your mission is to name all 10 leading goalscorers from that single "
                 "campaign before losing your 6 lives. Sweeping ranks #1–#4 is only half the "
@@ -1962,7 +1962,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 "club penalty-takers sitting in ranks #6–#10."
             ),
             "table_id": "top-scorers-benchmarks-table-heading",
-            "table_h2": "VERIFIED TRANSFERMARKT SINGLE-SEASON SCORING BENCHMARKS (2012/13–2024/25)",
+            "table_h2": "VERIFIED TRANSFERMARKT SINGLE-SEASON SCORING BENCHMARKS (2012/13–2025/26)",
             "table_pill": "TOP 10 BOARD · 6 LIVES · 6 UEFA COMPETITIONS",
             "table_headers": [
                 "Competition",
@@ -2036,7 +2036,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                     "badge": "LEAGUE PACKS & VAR VERIFICATION",
                     "title": "Drill Single-Competition Seasons and Use Check VAR for Tie-Break Edge Cases",
                     "paragraphs": [
-                        "Playmaker offers dedicated playable Top Scorers League Mode pages for the Premier League (14 puzzles), La Liga (14 puzzles), and UEFA Champions League (14 puzzles). Playing one competition back-to-back lets you track how attacking cores evolved season by season from 2012/13 through 2024/25.",
+                        "Playmaker offers dedicated playable Top Scorers League Mode pages for the Premier League (14 puzzles), La Liga (14 puzzles), and UEFA Champions League (14 puzzles). Playing one competition back-to-back lets you track how attacking cores evolved season by season from 2012/13 through 2025/26.",
                         "Watch out for goal ties at the #10 cutoff: Transfermarkt ranks tied goalscorers using appearances and minutes, which means two players on 14 goals can sit right on the #10/#11 boundary. If you submit a player who tied the #10 goal total in that exact season, Check VAR is built to audit that record.",
                         "Top Scorers supports Playmaker's live Check VAR appeal button so you can verify tied goal totals or accented spellings directly on the board without losing your daily streak.",
                     ],
@@ -2046,7 +2046,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
             "faqs": [
                 (
                     "Which seasons and competitions are covered in Top Scorers?",
-                    "Top Scorers covers verified single-season leaderboards from 2012/13 through 2024/25 across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, and UEFA Champions League (updated to June 2026).",
+                    "Top Scorers covers verified single-season leaderboards from 2012/13 through 2025/26 across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, and UEFA Champions League (updated to June 2026).",
                 ),
                 (
                     "How many lives do you get in Top Scorers?",
@@ -2077,7 +2077,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
             "icon": "military_tech",
             "title": "Guía de Estrategia de Máximos Goleadores | Playmaker",
             "description": (
-                "Completa Máximos Goleadores en Playmaker (2012/13–2024/25): domina Botas de "
+                "Completa Máximos Goleadores en Playmaker (2012/13–2025/26): domina Botas de "
                 "Oro, lanzadores de penales, pistas de nacionalidad y tus 6 vidas."
             ),
             "h1_prefix": "ESTRATEGIA DE",
@@ -2092,7 +2092,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
             "summary_body": (
                 "Máximos Goleadores es el reto diario de clasificación por temporada de Playmaker. "
                 "Cada día a las 00:00 UTC recibes una competición y temporada verificada del "
-                "archivo de Transfermarkt (2012/13 a 2024/25, actualizado a junio de 2026) entre "
+                "archivo de Transfermarkt (2012/13 a 2025/26, actualizado a junio de 2026) entre "
                 "Premier League, La Liga, Serie A, Bundesliga, Ligue 1 y UEFA Champions League. "
                 "Tu objetivo es acertar a los 10 máximos artilleros de esa campaña antes de "
                 "agotar tus 6 vidas. Resolver del #1 al #4 es solo el comienzo: el tablero se "
@@ -2100,7 +2100,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                 "puestos #6 al #10."
             ),
             "table_id": "top-scorers-benchmarks-table-heading",
-            "table_h2": "RÉCORDS VERIFICADOS POR TEMPORADA EN TRANSFERMARKT (2012/13–2024/25)",
+            "table_h2": "RÉCORDS VERIFICADOS POR TEMPORADA EN TRANSFERMARKT (2012/13–2025/26)",
             "table_pill": "TOP 10 POR TEMPORADA · 6 VIDAS · 6 COMPETICIONES",
             "table_headers": [
                 "Competición",
@@ -2174,7 +2174,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
                     "badge": "PACKS DE LIGA Y VERIFICACIÓN VAR",
                     "title": "Entrena Temporadas por Competición y Usa Revisar VAR en Empates de Goles",
                     "paragraphs": [
-                        "Playmaker ofrece páginas jugables dedicadas de Máximos Goleadores en Modo Liga para Premier League (14 retos), La Liga (14 retos) y Champions League (14 retos). Recorrer una misma competición temporada tras temporada te ayuda a fijar la evolución de los planteles desde 2012/13 hasta 2024/25.",
+                        "Playmaker ofrece páginas jugables dedicadas de Máximos Goleadores en Modo Liga para Premier League (14 retos), La Liga (14 retos) y Champions League (14 retos). Recorrer una misma competición temporada tras temporada te ayuda a fijar la evolución de los planteles desde 2012/13 hasta 2025/26.",
                         "Presta atención a los empates en el corte del puesto #10: Transfermarkt desempata por partidos disputados y minutos, por lo que dos atacantes con los mismos goles pueden quedar en la frontera entre #10 y #11. Si envías a un futbolista empatado en goles con el décimo puesto, el motor de Revisar VAR está preparado para auditarlo.",
                         "Máximos Goleadores integra el botón Revisar VAR para comprobar empates de goles y tildes en vivo sin afectar tu racha diaria.",
                     ],
@@ -2184,7 +2184,7 @@ MODE_STRATEGY_SPECS: dict[str, dict[str, dict]] = {
             "faqs": [
                 (
                     "¿Qué temporadas y ligas cubre Máximos Goleadores?",
-                    "Cubre tablas verificadas por temporada de 2012/13 a 2024/25 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1 y UEFA Champions League (actualizadas a junio de 2026).",
+                    "Cubre tablas verificadas por temporada de 2012/13 a 2025/26 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1 y UEFA Champions League (actualizadas a junio de 2026).",
                 ),
                 (
                     "¿Cuántas vidas tienes en Máximos Goleadores?",
@@ -3315,7 +3315,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
                     "Playmaker (playmaker.best)",
                     "12 daily modes + 2-Player Pass & Play (10 modes), Open Challenge live leaderboards (up to 200 entries), 7-day archive, .ics reminders & PNG scorecards",
                     "Full native EN & ES parity · 100% free, zero sign-up",
-                    "Transfermarkt (through June 2026; Sep 2025 More or Less), UEFA/FIFA match sheets, Wikidata honours, live Check VAR on 8 open modes",
+                    "Transfermarkt (through June 2026), UEFA/FIFA match sheets, Wikidata honours, live Check VAR on 8 open modes",
                 ),
                 (
                     "playfootball.games",
@@ -3506,7 +3506,7 @@ ALTERNATIVES_GUIDE_SPEC: dict[str, dict] = {
                     "Playmaker (playmaker.best)",
                     "12 modos diarios + Pasar y Jugar 2 jugadores (10 modos), Desafío Abierto en vivo (hasta 200 entradas), archivo 7 días, recordatorios .ics y tarjetas PNG",
                     "Paridad nativa ES y EN · 100% gratis, sin registro",
-                    "Transfermarkt (hasta junio de 2026; sep. 2025 Más o Menos), actas UEFA/FIFA, Wikidata y Revisar VAR en vivo en 8 modos abiertos",
+                    "Transfermarkt (hasta junio de 2026), actas UEFA/FIFA, Wikidata y Revisar VAR en vivo en 8 modos abiertos",
                 ),
                 (
                     "playfootball.games",
@@ -3929,7 +3929,7 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
             (
                 "More or Less (/games/more_or_less.html)",
                 "Alternate higher-or-lower calls across a 10-round sliding chain of 8 verified Transfermarkt stats.",
-                "5 solo lives (3/5/7 in P&P) · Sep 2025",
+                "5 solo lives (3/5/7 in P&P) · June 2026",
                 "Compare stat ceilings carefully—career appearances and minutes scale differently from goals or trophies.",
             ),
         ],
@@ -4097,7 +4097,7 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
             (
                 "Más o Menos (/es/games/more_or_less.html)",
                 "Alterna predicciones de mayor o menor en una cadena de 10 rondas con 8 métricas de Transfermarkt.",
-                "5 vidas solo (3/5/7 en P&P) · Sep. 2025",
+                "5 vidas solo (3/5/7 en P&P) · Junio 2026",
                 "Compara el techo de cada métrica: partidos y minutos crecen de forma muy distinta a goles o títulos.",
             ),
         ],
