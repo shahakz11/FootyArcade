@@ -1,5 +1,5 @@
-import unittest
 import os
+import unittest
 
 
 class TestHintAndLifeToasts(unittest.TestCase):
@@ -45,7 +45,10 @@ class TestHintAndLifeToasts(unittest.TestCase):
 
         self.assertIn("this.add = (n = 1, reason = 'bonus', opts = {}) =>", js)
         self.assertIn("toast_life_added", js)
-        self.assertIn("toast(toastMsg, 'success')", js)
+        self.assertRegex(
+            js,
+            r"toast\(\s*(?:toastMsg|_tKey\(\s*'toast_life_added'[^;]*?\))\s*,\s*'success'\s*\)",
+        )
 
     def _assert_top10_engine_hint_toast(self):
         engine_path = os.path.join(self.base_dir, "games", "footy-top10-engine.js")
