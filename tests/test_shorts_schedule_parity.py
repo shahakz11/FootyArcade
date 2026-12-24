@@ -45,16 +45,24 @@ def _load_games_by_id() -> dict[str, dict]:
     return {g["id"]: g for g in games if isinstance(g, dict) and g.get("id")}
 
 
-def _expected_from_fetch_daily(game_id: str, target_date: datetime.date, games_by_id: dict) -> int:
+def _expected_pair_from_fetch_daily(
+    game_id: str, target_date: datetime.date, games_by_id: dict
+) -> tuple[int, int]:
     game = games_by_id[game_id]
-    _, content_id = fetch_daily.puzzle_for_offset(
+    chrono_pnum, content_id = fetch_daily.puzzle_for_offset(
         0,
         launch_date_str=game["launchDate"],
         game_id=game_id,
         cycle_days=game.get("cycleDays"),
         base_date=target_date,
     )
-    return content_id if content_id is not None else 1
+    if content_id is None:
+        return (1, 1)
+    return (chrono_pnum if chrono_pnum is not None else content_id, content_id)
+
+
+def _expected_from_fetch_daily(game_id: str, target_date: datetime.date, games_by_id: dict) -> int:
+    return _expected_pair_from_fetch_daily(game_id, target_date, games_by_id)[1]
 
 
 class TestShortsScheduleParity(unittest.TestCase):
@@ -96,11 +104,11 @@ class TestShortsScheduleParity(unittest.TestCase):
         )
         self.assertEqual(
             uds._resolve_short_game_day("this_and_that", date_override="2026-12-20"),
-            expected["this_and_that"],
+            _expected_pair_from_fetch_daily("this_and_that", target, self.games_by_id),
         )
         self.assertEqual(
             uds._resolve_short_game_day("linem_up", date_override="2026-12-20"),
-            expected["linem_up"],
+            _expected_pair_from_fetch_daily("linem_up", target, self.games_by_id),
         )
 
     def test_post_cutover_multi_day_parity_with_fetch_daily(self):
@@ -131,12 +139,12 @@ class TestShortsScheduleParity(unittest.TestCase):
             )
             self.assertEqual(
                 uds._resolve_short_game_day("this_and_that", date_override=d_str),
-                _expected_from_fetch_daily("this_and_that", d, self.games_by_id),
+                _expected_pair_from_fetch_daily("this_and_that", d, self.games_by_id),
                 f"this_and_that mismatch on {d_str}",
             )
             self.assertEqual(
                 uds._resolve_short_game_day("linem_up", date_override=d_str),
-                _expected_from_fetch_daily("linem_up", d, self.games_by_id),
+                _expected_pair_from_fetch_daily("linem_up", d, self.games_by_id),
                 f"linem_up mismatch on {d_str}",
             )
 
@@ -171,14 +179,18 @@ class TestShortsScheduleParity(unittest.TestCase):
                 "this_and_that",
                 datetime.date(2026, 11, 1),
                 lambda d: uds._resolve_short_game_day("this_and_that", date_override=d),
+                (1, 1),
             ),
             (
                 "linem_up",
                 datetime.date(2026, 11, 22),
                 lambda d: uds._resolve_short_game_day("linem_up", date_override=d),
+                (1, 1),
             ),
         ]
-        for game_id, d, resolver_fn in pre_launch_cases:
+        for case in pre_launch_cases:
+            game_id, d, resolver_fn = case[0], case[1], case[2]
+            expected_fallback = case[3] if len(case) > 3 else 1
             self.assertEqual(
                 sr.resolve_game_puzzle_ids(game_id, target_date=d),
                 (None, None),
@@ -186,8 +198,8 @@ class TestShortsScheduleParity(unittest.TestCase):
             )
             self.assertEqual(
                 resolver_fn(d),
-                1,
-                f"Expected pre-launch fallback 1 for {game_id} on {d}",
+                expected_fallback,
+                f"Expected pre-launch fallback {expected_fallback} for {game_id} on {d}",
             )
 
     def test_non_ledger_fallback_dates_match_fetch_daily(self):
@@ -211,11 +223,11 @@ class TestShortsScheduleParity(unittest.TestCase):
         )
         self.assertEqual(
             uds._resolve_short_game_day("this_and_that", date_override=future_date),
-            _expected_from_fetch_daily("this_and_that", future_date, self.games_by_id),
+            _expected_pair_from_fetch_daily("this_and_that", future_date, self.games_by_id),
         )
         self.assertEqual(
             uds._resolve_short_game_day("linem_up", date_override=future_date),
-            _expected_from_fetch_daily("linem_up", future_date, self.games_by_id),
+            _expected_pair_from_fetch_daily("linem_up", future_date, self.games_by_id),
         )
 
         # Missing ledger path falls back cleanly to linear modulo from games.json
@@ -227,8 +239,8 @@ class TestShortsScheduleParity(unittest.TestCase):
         self.assertEqual((chrono, content), (5, 5))
 
     def test_ugc_short_uses_operational_date_across_timezone_boundary(self):
-        """render_ugc_short.get_today_puzzle_day uses PLAYMAKER_TZ (Asia/Jerusalem) during the 21:00-23:59 UTC window."""
-        # 2026-12-19 23:30 UTC is 2026-12-20 01:30 in Asia/Jerusalem (UTC+2)
+        """render_ugc_short.get_today_puzzle_day stays on UTC date during the 21:00-23:59 UTC window."""
+        # 2026-12-19 23:30 UTC stays on 2026-12-19 (aligned with 00:02 UTC deploy rollover)
         utc_2330 = datetime.datetime(2026, 12, 19, 23, 30, 0, tzinfo=datetime.UTC)
 
         class _FakeDateTime(datetime.datetime):
@@ -239,17 +251,17 @@ class TestShortsScheduleParity(unittest.TestCase):
                 return utc_2330.replace(tzinfo=None)
 
         with patch.object(suu.datetime, "datetime", _FakeDateTime):
-            self.assertEqual(suu.get_operational_date(), datetime.date(2026, 12, 20))
+            self.assertEqual(suu.get_operational_date(), datetime.date(2026, 12, 19))
             self.assertEqual(
                 rugc.get_today_puzzle_day("passport_fc"),
                 _expected_from_fetch_daily(
-                    "passport_fc", datetime.date(2026, 12, 20), self.games_by_id
+                    "passport_fc", datetime.date(2026, 12, 19), self.games_by_id
                 ),
             )
             self.assertEqual(
                 rugc.get_today_puzzle_day("player_chain"),
                 _expected_from_fetch_daily(
-                    "player_chain", datetime.date(2026, 12, 20), self.games_by_id
+                    "player_chain", datetime.date(2026, 12, 19), self.games_by_id
                 ),
             )
 
@@ -271,7 +283,7 @@ class TestShortsScheduleParity(unittest.TestCase):
         )
 
     def test_h2h_matchup_default_uses_operational_date_in_utc_boundary_window(self):
-        """get_daily_h2h_matchup() defaults to PLAYMAKER_TZ operational date during 21:00-23:59 UTC."""
+        """get_daily_h2h_matchup() stays on UTC operational date during 21:00-23:59 UTC."""
 
         class _FakeDateTime(datetime.datetime):
             @classmethod
@@ -284,15 +296,15 @@ class TestShortsScheduleParity(unittest.TestCase):
         with patch.object(suu.datetime, "datetime", _FakeDateTime):
             self.assertEqual(
                 h2h.get_daily_h2h_matchup(),
-                h2h.get_daily_h2h_matchup("2026-12-20"),
+                h2h.get_daily_h2h_matchup("2026-12-19"),
             )
             self.assertNotEqual(
                 h2h.get_daily_h2h_matchup(),
-                h2h.get_daily_h2h_matchup("2026-12-19"),
+                h2h.get_daily_h2h_matchup("2026-12-20"),
             )
 
     def test_tiktok_uploader_cli_marks_posted_using_operational_date(self):
-        """tiktok_uploader.main() records ledger date using get_operational_date() in 21:00-23:59 UTC."""
+        """tiktok_uploader.main() records UTC ledger date via get_operational_date() in 21:00-23:59 UTC."""
         import tempfile
 
         class _FakeDateTime(datetime.datetime):
@@ -330,7 +342,7 @@ class TestShortsScheduleParity(unittest.TestCase):
 
         mock_mark.assert_called_once_with(
             "player_chain",
-            "2026-12-20",
+            "2026-12-19",
             "pub_123",
             target_name="Arsenal & Chelsea",
             post_data={"status": "PUBLISH_COMPLETE"},
@@ -361,10 +373,12 @@ class TestShortsScheduleParity(unittest.TestCase):
         """Explicit day / puzzle_num arguments bypass date resolution directly."""
         self.assertEqual(rps.load_played_with_puzzle(day=7)["game_day"], 7)
         self.assertEqual(
-            uds._resolve_short_game_day("this_and_that", day=12, date_override="2026-12-20"), 12
+            uds._resolve_short_game_day("this_and_that", day=12, date_override="2026-12-20"),
+            (12, 12),
         )
         self.assertEqual(
-            uds._resolve_short_game_day("linem_up", day=19, date_override="2026-12-20"), 19
+            uds._resolve_short_game_day("linem_up", day=19, date_override="2026-12-20"),
+            (19, 19),
         )
 
         tat_df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
@@ -654,9 +668,183 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
 
             self.assertEqual(len(slides), 6)
             self.assertTrue(
-                all("h2h_eden_hazard_vs_neymar_2026-12-20" in s for s in slides),
-                f"Expected operational date 2026-12-20 in slide paths, got {slides}",
+                all("h2h_eden_hazard_vs_neymar_2026-12-19" in s for s in slides),
+                f"Expected UTC operational date 2026-12-19 in slide paths, got {slides}",
             )
+
+    def test_night_this_and_that_cron_runs_after_utc_deploy(self):
+        """Playmaker 6 (Night This & That) is scheduled at 00:30 UTC, after the 00:02 UTC deploy."""
+        from scripts.setup_cronjob_org import JOB_SPECS
+
+        tat_en_jobs = [
+            spec
+            for spec in JOB_SPECS
+            if spec["workflow"] == "daily_shorts_reels.yml"
+            and spec["body"].get("inputs", {}).get("mode") == "this_and_that"
+            and spec["body"].get("inputs", {}).get("lang", "en") == "en"
+        ]
+        self.assertEqual(len(tat_en_jobs), 1)
+        job = tat_en_jobs[0]
+        self.assertEqual(job["utc_hour"], 0)
+        self.assertEqual(job["utc_minute"], 30)
+        self.assertEqual(job["schedule"]["hours"], [0])
+        self.assertEqual(job["schedule"]["minutes"], [30])
+        self.assertIn("00:30 UTC", job["cron_display"])
+
+    async def test_this_and_that_captions_use_chrono_pnum_while_loader_and_renderer_use_content_id(
+        self,
+    ):
+        """On 2026-12-25 (chrono=54, content_id=61), EN/ES captions show #54 while renderer/CSV use 61."""
+        self.assertEqual(
+            uds._resolve_short_game_day("this_and_that", date_override="2026-12-25"),
+            (54, 61),
+        )
+        tat_df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
+        row_61 = tat_df[tat_df["game_day"] == 61].iloc[0]
+
+        for lang, expected_prefix in (
+            ("en", "⚡ THIS & THAT #54:"),
+            ("es", "⚡ ESTO Y AQUELLO #54:"),
+        ):
+            with self.subTest(lang=lang):
+                captured = {}
+
+                async def _fake_render_video(game_day, output_mp4, lang="en"):
+                    captured["game_day"] = game_day
+                    captured["output_mp4"] = output_mp4
+                    with open(output_mp4, "wb") as f:
+                        f.write(b"mock")
+                    return output_mp4
+
+                with (
+                    patch(
+                        "render_this_and_that_final_video.render_video",
+                        new=AsyncMock(side_effect=_fake_render_video),
+                    ),
+                    patch.object(uds, "ensure_server_running", return_value=None),
+                    patch.object(uds, "get_channel_info", return_value=("Playmaker", "UC_TEST")),
+                    patch.object(uds, "is_youtube_already_uploaded", return_value=(False, "")),
+                    patch.object(uds, "load_matchday_context_for_date", return_value=None),
+                    patch.object(uds, "is_ig_already_posted", return_value=(False, "")),
+                    patch.object(uds, "check_ig_connection", return_value=("playmaker", "IG_TEST")),
+                    patch.object(uds, "mark_ig_as_posted", return_value=None),
+                    patch.object(
+                        uds,
+                        "upload_short",
+                        return_value=("tat54", "https://youtube.com/shorts/tat54"),
+                    ) as mock_yt,
+                    patch.object(
+                        uds,
+                        "upload_reel_now",
+                        return_value=("ig_tat54", "https://instagram.com/reel/ig_tat54/"),
+                    ) as mock_ig,
+                ):
+                    await uds.process_all_games(
+                        mode="this_and_that",
+                        selected_game="this_and_that",
+                        date="2026-12-25",
+                        dry_run=False,
+                        no_youtube=False,
+                        no_instagram=False,
+                        no_tiktok=True,
+                        lang=lang,
+                    )
+
+                try:
+                    self.assertEqual(captured.get("game_day"), 61)
+                    self.assertIn("this_and_that_day_61_2026-12-25", captured.get("output_mp4", ""))
+                    yt_desc = (
+                        mock_yt.call_args.kwargs.get("description") or mock_yt.call_args.args[2]
+                    )
+                    ig_caption = (
+                        mock_ig.call_args.kwargs.get("caption") or mock_ig.call_args.args[1]
+                    )
+                    self.assertIn(expected_prefix, yt_desc)
+                    self.assertIn(expected_prefix, ig_caption)
+                    self.assertNotIn("#61:", yt_desc)
+                    self.assertNotIn("#61:", ig_caption)
+                    if lang == "en":
+                        self.assertIn(str(row_61["statement_a"]), yt_desc)
+                        self.assertIn(str(row_61["statement_b"]), ig_caption)
+                finally:
+                    if captured.get("output_mp4") and os.path.exists(captured["output_mp4"]):
+                        os.remove(captured["output_mp4"])
+
+    async def test_linem_up_captions_use_chrono_pnum_while_loader_and_renderer_use_content_id(self):
+        """On 2026-12-20 (chrono=28, content_id=219), EN/ES captions show #28 while renderer/JSON use 219."""
+        self.assertEqual(
+            uds._resolve_short_game_day("linem_up", date_override="2026-12-20"),
+            (28, 219),
+        )
+        with open(
+            os.path.join(BASE_DIR, "data", "daily_linem_up_games.json"), encoding="utf-8"
+        ) as f:
+            games_list = json.load(f)
+        row_219 = next(g for g in games_list if g.get("game_day") == 219)
+
+        for lang in ("en", "es"):
+            with self.subTest(lang=lang):
+                captured = {}
+
+                def _fake_render_linemup(day, output, **kwargs):
+                    captured["day"] = day
+                    captured["output"] = output
+                    with open(output, "wb") as f:
+                        f.write(b"mock")
+                    return 0
+
+                with (
+                    patch(
+                        "scripts.render_linemup_short.render_linemup_short",
+                        side_effect=_fake_render_linemup,
+                    ),
+                    patch.object(uds, "ensure_server_running", return_value=None),
+                    patch.object(uds, "get_channel_info", return_value=("Playmaker", "UC_TEST")),
+                    patch.object(uds, "is_youtube_already_uploaded", return_value=(False, "")),
+                    patch.object(uds, "load_matchday_context_for_date", return_value=None),
+                    patch.object(uds, "is_ig_already_posted", return_value=(False, "")),
+                    patch.object(uds, "check_ig_connection", return_value=("playmaker", "IG_TEST")),
+                    patch.object(uds, "mark_ig_as_posted", return_value=None),
+                    patch.object(
+                        uds,
+                        "upload_short",
+                        return_value=("lu28", "https://youtube.com/shorts/lu28"),
+                    ) as mock_yt,
+                    patch.object(
+                        uds,
+                        "upload_reel_now",
+                        return_value=("ig_lu28", "https://instagram.com/reel/ig_lu28/"),
+                    ) as mock_ig,
+                ):
+                    await uds.process_all_games(
+                        mode="linem_up",
+                        selected_game="linem_up",
+                        date="2026-12-20",
+                        dry_run=False,
+                        no_youtube=False,
+                        no_instagram=False,
+                        no_tiktok=True,
+                        lang=lang,
+                    )
+
+                try:
+                    self.assertEqual(captured.get("day"), 219)
+                    self.assertIn("linemup_day_219_2026-12-20", captured.get("output", ""))
+                    yt_desc = (
+                        mock_yt.call_args.kwargs.get("description") or mock_yt.call_args.args[2]
+                    )
+                    ig_caption = (
+                        mock_ig.call_args.kwargs.get("caption") or mock_ig.call_args.args[1]
+                    )
+                    self.assertIn("⚔️ LINE'M UP #28:", yt_desc)
+                    self.assertIn("⚔️ LINE'M UP #28:", ig_caption)
+                    self.assertNotIn("#219:", yt_desc)
+                    self.assertNotIn("#219:", ig_caption)
+                    self.assertIn(row_219["clash_name"], yt_desc)
+                    self.assertIn(row_219["clash_name"], ig_caption)
+                finally:
+                    if captured.get("output") and os.path.exists(captured["output"]):
+                        os.remove(captured["output"])
 
 
 if __name__ == "__main__":
