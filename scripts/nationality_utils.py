@@ -97,7 +97,7 @@ def get_taxonomy_path(root_dir=None):
 
 def _build_index(root_dir=None):
     global _DEFAULT_INDEX
-    if root_dir is None:
+    if root_dir is None or root_dir == _DEFAULT_ROOT_DIR:
         if _DEFAULT_INDEX is not None:
             return _DEFAULT_INDEX
         path = _DEFAULT_TAXONOMY_PATH
