@@ -18,9 +18,20 @@ if str(SCRIPTS_DIR) not in sys.path:
 from fetch_analytics import fetch_outreach_attribution  # noqa: E402
 
 
+def _ensure_large_csv_field_limit() -> None:
+    limit = sys.maxsize
+    while limit > 131072:
+        try:
+            csv.field_size_limit(limit)
+            return
+        except OverflowError:
+            limit //= 10
+
+
 def count_csv_rows(path: Path) -> int:
     if not path.exists():
         return 0
+    _ensure_large_csv_field_limit()
     with path.open("r", encoding="utf-8", errors="ignore") as f:
         return max(0, sum(1 for _ in csv.reader(f)) - 1)
 
