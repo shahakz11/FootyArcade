@@ -278,6 +278,12 @@ def load_data():
     major_club_names = {c["name"] for c in MAJOR_CLUBS}
     target_cids = set(club_id_to_name.keys())
 
+    # Load offline career club index to cross-check appearances.csv club assignments
+    entity_to_clubs, club_alias_norm = load_offline_career_club_index()
+    club_id_to_key = {
+        c["club_id"]: normalize_passport_club_key(c["name"], club_alias_norm) for c in MAJOR_CLUBS
+    }
+
     # Appearances (vectorized filter)
     df_app = pd.read_csv(
         os.path.join(dc_path, "appearances.csv"),
@@ -289,6 +295,10 @@ def load_data():
         cname = club_id_to_name.get(r.player_club_id)
         meta = pid_meta.get(int(r.player_id)) if pd.notna(r.player_id) else None
         if cname and meta and meta["nationality"] and meta["name"]:
+            club_key = club_id_to_key.get(r.player_club_id, "")
+            pid_key = str(meta["entity_key"])
+            if club_key and pid_key in entity_to_clubs and club_key not in entity_to_clubs[pid_key]:
+                continue
             club_nat_entities[cname][meta["nationality"]][meta["entity_key"]] = meta["name"]
 
     # Transfers (vectorized filter, senior relevance)
@@ -548,6 +558,7 @@ PASSPORT_CLUB_ALIAS_OVERRIDES = {
     "losc lille": "lille",
     "afc ajax": "ajax",
     "vfl wolfsburg": "wolfsburg",
+    "acf fiorentina": "fiorentina",
 }
 
 
@@ -1180,6 +1191,7 @@ def backfill_valid_player_ids(out_csv=None, base_dir=None):
     unique_fallback_count = 0
     multi_same_club_count = 0
     dropped_unverified_homonyms = 0
+    dropped_unverified_indexed = 0
 
     for row in rows:
         club = (row.get("club") or "").strip()
@@ -1207,6 +1219,9 @@ def backfill_valid_player_ids(out_csv=None, base_dir=None):
                     multi_same_club_count += 1
                 chosen = club_matched
             elif len(cands) == 1:
+                if club_key and str(cands[0][0]) in entity_to_clubs:
+                    dropped_unverified_indexed += 1
+                    continue
                 unique_fallback_count += 1
                 chosen = cands
             else:
@@ -1248,7 +1263,9 @@ def backfill_valid_player_ids(out_csv=None, base_dir=None):
     print(
         f"Backfilled valid_player_ids for {len(rows)} rows in {out_csv} "
         f"(club_verified={club_verified_count}, unique_catalog={unique_fallback_count}, "
-        f"same_club_homonyms={multi_same_club_count}, dropped_unverified_homonyms={dropped_unverified_homonyms})"
+        f"same_club_homonyms={multi_same_club_count}, "
+        f"dropped_unverified_homonyms={dropped_unverified_homonyms}, "
+        f"dropped_unverified_indexed={dropped_unverified_indexed})"
     )
     return rows
 
@@ -1293,13 +1310,25 @@ def canonicalize_existing_puzzles(out_csv=None, base_dir=None):
                 seen_cand_keys.add(dedupe_key)
                 candidates_by_norm_nat[nk].append(rec)
 
+    def _is_club_allowed(pid, club_key):
+        if not club_key:
+            return True
+        pid_key = str(pid)
+        if pid_key in entity_to_clubs:
+            return club_key in entity_to_clubs[pid_key]
+        return True
+
     def _resolve_for_nationality_and_club(name, nat, club_key, existing_pid=None):
         if not name or not nat:
             return []
         norm_existing_pid = normalize_entity_id(existing_pid)
         if norm_existing_pid is not None:
             rec = resolver.get_record_by_id(norm_existing_pid)
-            if rec and clean_nation_name(rec.get("Nationality", "")) == nat:
+            if (
+                rec
+                and clean_nation_name(rec.get("Nationality", "")) == nat
+                and _is_club_allowed(norm_existing_pid, club_key)
+            ):
                 canon = resolver.canonical_name_for_id(norm_existing_pid) or rec.get("Name") or name
                 return [(norm_existing_pid, canon)]
 
@@ -1313,7 +1342,7 @@ def canonicalize_existing_puzzles(out_csv=None, base_dir=None):
                 ]
                 if club_matched:
                     return club_matched
-                if len(cands) == 1:
+                if len(cands) == 1 and str(cands[0][0]) not in entity_to_clubs:
                     return [(cands[0][0], cands[0][1])]
                 return []
             return [(cands[0][0], cands[0][1])]
@@ -1321,18 +1350,28 @@ def canonicalize_existing_puzzles(out_csv=None, base_dir=None):
         pid = resolver.resolve_player_id(name=name, nationality=nat)
         if pid is not None:
             rec = resolver.get_record_by_id(pid)
-            if rec and clean_nation_name(rec.get("Nationality", "")) == nat:
-                return [(normalize_entity_id(pid), resolver.canonical_name_for_id(pid) or name)]
+            norm_pid = normalize_entity_id(pid)
+            if (
+                rec
+                and norm_pid is not None
+                and clean_nation_name(rec.get("Nationality", "")) == nat
+                and _is_club_allowed(norm_pid, club_key)
+            ):
+                return [(norm_pid, resolver.canonical_name_for_id(pid) or name)]
         if name in exact_name_nats and nat in exact_name_nats[name]:
             nk = (normalize_name(name).lower(), nat)
             rec = by_norm_nat.get(nk)
             if rec and rec.get("player_id") is not None:
-                return [(normalize_entity_id(rec["player_id"]), name)]
+                norm_pid = normalize_entity_id(rec["player_id"])
+                if norm_pid is not None and _is_club_allowed(norm_pid, club_key):
+                    return [(norm_pid, name)]
         nk = (normalize_name(name).lower(), nat)
         if nk in by_norm_nat:
             rec = by_norm_nat[nk]
             if rec.get("player_id") is not None:
-                return [(normalize_entity_id(rec["player_id"]), rec["name"])]
+                norm_pid = normalize_entity_id(rec["player_id"])
+                if norm_pid is not None and _is_club_allowed(norm_pid, club_key):
+                    return [(norm_pid, rec["name"])]
         return []
 
     with open(out_csv, encoding="utf-8", newline="") as f:
