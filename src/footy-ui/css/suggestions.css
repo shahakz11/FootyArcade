@@ -229,6 +229,16 @@
   margin-top: 1rem;
 }
 
+.fa-suggestions-leagues a,
+.fa-suggestions-back a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 28px;
+  padding: 4px 6px;
+}
+
 .fa-suggestions-back a {
   font-family: monospace;
   font-size: 0.75rem;
@@ -241,4 +251,12 @@
 
 .fa-suggestions-back a:hover {
   color: var(--fa-correct-hex);
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .fa-suggestions-leagues a,
+  .fa-suggestions-back a {
+    min-height: 44px;
+    padding: 4px 8px;
+  }
 }
