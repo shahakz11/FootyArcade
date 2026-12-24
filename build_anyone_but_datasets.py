@@ -93,6 +93,7 @@ HISTORICAL_LEGEND_GOALS = {
     "Gary Lineker": {"goals": 330, "nationality": "England"},
     "Henrik Larsson": {"goals": 471, "nationality": "Sweden"},
     "Michel Platini": {"goals": 353, "nationality": "France"},
+    "Pelé": {"goals": 757, "nationality": "Brazil"},
     "Sergej Barbarez": {"goals": 148, "nationality": "Bosnia and Herzegovina"},
 }
 
@@ -487,16 +488,30 @@ def load_career_goals(whitelist, by_id=None, by_norm_name_nat=None):
     return id_goals
 
 
-def get_player_goals_by_identity(name, nationality, player_goals, by_norm_name_nat=None):
-    """Look up verified career goals for a specific (name, nationality) identity without homonym leakage."""
-    if not name or not player_goals:
+def get_player_goals_by_identity(
+    name, nationality, player_goals, by_norm_name_nat=None, player_id=None
+):
+    """Look up verified career goals for a specific player_id or (name, nationality) without homonym leakage."""
+    if not player_goals:
         return 0
     # Backward compatibility if a raw {name: int} dict is passed
     sample_val = next(iter(player_goals.values()), None)
     if isinstance(sample_val, (int, float)):
-        return int(player_goals.get(name, 0) or 0)
+        return int(player_goals.get(name, 0) or 0) if name else 0
 
     canon_nat = normalize_nationality(nationality) if nationality else ""
+    if player_id is not None:
+        norm_pid = normalize_entity_id(player_id)
+        if norm_pid is not None:
+            grec = player_goals.get(str(norm_pid))
+            if grec is None:
+                return 0
+            if canon_nat and grec.get("nationality") and grec.get("nationality") != canon_nat:
+                return 0
+            return int(grec.get("goals", 0) or 0)
+
+    if not name:
+        return 0
     norm_name = normalize_search_text(name)
 
     if by_norm_name_nat and norm_name and canon_nat:
@@ -685,12 +700,23 @@ class PlayerIndex:
     def get_entity_clubs(self, name, existing_pid=None):
         """Return the club set for a SINGLE canonical entity_id (never a homonym union)."""
         eid = self.resolve_canonical_entity_id(name, existing_pid=existing_pid)
+        raw = None
         if eid is not None:
             if eid in self.entity_clubs:
-                return self.entity_clubs[eid]
-            if str(eid) in self.entity_clubs:
-                return self.entity_clubs[str(eid)]
-        return self.p_clubs.get(name, set())
+                raw = self.entity_clubs[eid]
+            elif str(eid) in self.entity_clubs:
+                raw = self.entity_clubs[str(eid)]
+        if raw is None:
+            raw = self.p_clubs.get(name, set())
+        out = set()
+        for c in raw:
+            if not c:
+                continue
+            out.add(c)
+            cleaned = clean_club_name(c)
+            if cleaned:
+                out.add(cleaned)
+        return out
 
     def canonicalize_and_filter_answers(
         self, raw_answers, excluded_name, excluded_pid=None, nationality=None
@@ -812,31 +838,63 @@ class PlayerIndex:
 # ── Puzzle generation ────────────────────────────────────────────────────
 
 
-def _all_criteria(pname, players, pc, pg, index, excluded_pid=None):
+def _load_catalog_club_names():
+    """Return canonical club names from all_clubs.json for non-major fallback criteria."""
+    clubs_path = os.path.join(ROOT_DIR, "all_clubs.json")
+    if not os.path.exists(clubs_path):
+        return set()
+    try:
+        data = load_json_cached(clubs_path)
+        return {
+            c["name"].strip()
+            for c in data
+            if isinstance(c, dict) and isinstance(c.get("name"), str) and c["name"].strip()
+        }
+    except Exception:
+        return set()
+
+
+def _all_criteria(pname, players, pc, pg, index, excluded_pid=None, allow_non_major_fallback=False):
     """Generate every valid criterion (MIN_ANSWERS–MAX_ANSWERS) for an excluded player."""
-    m = players[pname]
     excl_pid = index.resolve_canonical_entity_id(pname, existing_pid=excluded_pid)
+    m = (
+        index.by_id.get(str(excl_pid))
+        if excl_pid is not None and str(excl_pid) in index.by_id
+        else players.get(pname)
+    )
+    if m is None:
+        return []
     clubs = index.get_entity_clubs(pname, existing_pid=excl_pid)
     nat = m.get("nationality", "")
     majors = sorted(clubs & MAJOR_CLUBS)
+    if allow_non_major_fallback:
+        catalog_clubs = _load_catalog_club_names()
+        extra = sorted(
+            c
+            for c in clubs
+            if c not in MAJOR_CLUBS and c in catalog_clubs and c != nat and clean_club_name(c) == c
+        )
+        candidate_clubs = majors + extra
+    else:
+        candidate_clubs = majors
     out = []
 
     # 1. nat_club
     if nat:
-        for club in majors:
+        for club in candidate_clubs:
             lbl, ans, pids = index.crit_nat_club(nat, club, pname, excluded_pid=excl_pid)
             if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS:
                 out.append(("nat_club", lbl, ans, pids))
 
     # 2. club_club
-    for i, ca in enumerate(majors):
-        for cb in majors[i + 1 :]:
+    for i, ca in enumerate(candidate_clubs):
+        for cb in candidate_clubs[i + 1 :]:
             lbl, ans, pids = index.crit_club_club(ca, cb, pname, excluded_pid=excl_pid)
             if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS:
                 out.append(("club_club", lbl, ans, pids))
 
     # 3. club_value
-    for club in majors:
+    for club in candidate_clubs:
         for t in VALUE_THRESHOLDS:
             if index.get_player_peak_value(pname, player_id=excl_pid) >= t:
                 lbl, ans, pids = index.crit_club_value(club, t, pname, excluded_pid=excl_pid)
@@ -845,7 +903,9 @@ def _all_criteria(pname, players, pc, pg, index, excluded_pid=None):
 
     # 4. nat_goals
     if nat:
-        excl_goals = get_player_goals_by_identity(pname, nat, pg, index.by_norm_name_nat)
+        excl_goals = get_player_goals_by_identity(
+            pname, nat, pg, index.by_norm_name_nat, player_id=excl_pid
+        )
         for t in GOAL_THRESHOLDS:
             if excl_goals >= t:
                 lbl, ans, pids = index.crit_nat_goals(nat, t, pname, excluded_pid=excl_pid)
@@ -884,24 +944,35 @@ def _score_combo(c1, c2, c3):
     return score
 
 
-def best_puzzle_for(pname, players, pc, pg, index):
+def best_puzzle_for(pname, players, pc, pg, index, excluded_pid=None):
     """Return the best (c1, c2, c3) tuple or None."""
-    crits = _all_criteria(pname, players, pc, pg, index)
-    if len(crits) < 3:
-        return None
+    for allow_fallback in (False, True):
+        crits = _all_criteria(
+            pname,
+            players,
+            pc,
+            pg,
+            index,
+            excluded_pid=excluded_pid,
+            allow_non_major_fallback=allow_fallback,
+        )
+        if len(crits) < 3:
+            continue
 
-    combos = list(itertools.combinations(range(len(crits)), 3))
-    if len(combos) > 400:
-        random.Random(pname).shuffle(combos)
-        combos = combos[:400]
+        combos = list(itertools.combinations(range(len(crits)), 3))
+        if len(combos) > 400:
+            random.Random(pname).shuffle(combos)
+            combos = combos[:400]
 
-    best, best_s = None, -999
-    for i, j, k in combos:
-        s = _score_combo(crits[i], crits[j], crits[k])
-        if s > best_s:
-            best_s, best = s, (crits[i], crits[j], crits[k])
+        best, best_s = None, -999
+        for i, j, k in combos:
+            s = _score_combo(crits[i], crits[j], crits[k])
+            if s > best_s:
+                best_s, best = s, (crits[i], crits[j], crits[k])
 
-    return best if best_s > -999 else None
+        if best_s > -999:
+            return best
+    return None
 
 
 # ── Tiered scheduling ────────────────────────────────────────────────────
@@ -1040,7 +1111,7 @@ def _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index, e
 
     if nat:
         excl_goals = get_player_goals_by_identity(
-            excluded, nat, index.player_goals, index.by_norm_name_nat
+            excluded, nat, index.player_goals, index.by_norm_name_nat, player_id=excl_pid
         )
         for t in GOAL_THRESHOLDS:
             if excl_goals >= t:
@@ -1049,7 +1120,10 @@ def _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index, e
                     candidates.append(("nat_goals", lbl, ans, pids))
 
     has_unbounded_sibling = any(
-        len(t["answers"]) < MIN_ANSWERS or len(t["answers"]) > MAX_ANSWERS for t in other_tables
+        (not t.get("valid_for_excluded", True))
+        or len(t["answers"]) < MIN_ANSWERS
+        or len(t["answers"]) > MAX_ANSWERS
+        for t in other_tables
     )
     best = None
     best_score = (-10_000, "")
@@ -1080,6 +1154,52 @@ def _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index, e
             best = (lbl, ans, pids)
 
     return best
+
+
+def _excluded_satisfies_label(lbl, excluded, excl_pid, index):
+    """Return True iff excluded_player_id genuinely satisfies the parsed table rule."""
+    if excl_pid is None:
+        return True
+    pid_key = str(excl_pid)
+    rec = index.by_id.get(pid_key)
+    excl_nat = normalize_nationality(rec.get("nationality", "")) if rec else ""
+    excl_clubs = index.get_entity_clubs(excluded, existing_pid=excl_pid)
+
+    m_cc = re.match(r"^Played for BOTH (.+?) & (.+)$", lbl)
+    m_nc = re.match(r"^(.+?)\s+(?:players\s+)?who played for\s+(.+)$", lbl)
+    m_ng = re.match(r"^(.+?)\s+(?:players\s+)?with\s+(\d+)\+\s*career goals$", lbl)
+    m_cv = re.match(r"^Played for (.+?)\s*\(peak market value\s*[≥>=]+\s*€(\d+)M\)$", lbl)
+
+    if m_ng:
+        nat = get_nation_from_demonym(m_ng.group(1).strip())
+        n = int(m_ng.group(2))
+        if nat and excl_nat != nat:
+            return False
+        excl_goals = get_player_goals_by_identity(
+            excluded,
+            nat or excl_nat,
+            index.player_goals,
+            index.by_norm_name_nat,
+            player_id=excl_pid,
+        )
+        return excl_goals >= n
+    if m_nc:
+        nat = get_nation_from_demonym(m_nc.group(1).strip())
+        club = clean_club_name(m_nc.group(2).strip()) or m_nc.group(2).strip()
+        if nat and excl_nat != nat:
+            return False
+        return club in excl_clubs
+    if m_cc:
+        ca = clean_club_name(m_cc.group(1).strip()) or m_cc.group(1).strip()
+        cb = clean_club_name(m_cc.group(2).strip()) or m_cc.group(2).strip()
+        return ca in excl_clubs and cb in excl_clubs
+    if m_cv:
+        club = clean_club_name(m_cv.group(1).strip()) or m_cv.group(1).strip()
+        thresh = int(m_cv.group(2)) * 1_000_000
+        if club not in excl_clubs:
+            return False
+        return index.get_player_peak_value(excluded, player_id=excl_pid) >= thresh
+    return True
 
 
 def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
@@ -1198,6 +1318,7 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                     raw_pairs, excluded, excluded_pid=excl_pid
                 )
 
+            valid_for_excluded = _excluded_satisfies_label(lbl, excluded, excl_pid, index)
             processed.append(
                 {
                     "row": r,
@@ -1206,17 +1327,19 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                     "answers": deduped,
                     "answer_player_ids": deduped_pids,
                     "excl_pid": excl_pid,
+                    "valid_for_excluded": valid_for_excluded,
                 }
             )
 
-        # Natural bounding pass: keep every table within [MIN_ANSWERS, MAX_ANSWERS]
+        # Natural bounding & excluded-player criteria repair pass
         for idx, item in enumerate(processed):
             lbl = item["label"]
             answers = item["answers"]
             excluded = item["row"]["excluded_player"]
             excl_pid = item["excl_pid"]
+            valid_for_excluded = item.get("valid_for_excluded", True)
 
-            if MIN_ANSWERS <= len(answers) <= MAX_ANSWERS:
+            if valid_for_excluded and MIN_ANSWERS <= len(answers) <= MAX_ANSWERS:
                 continue
 
             other_tables = [p for j, p in enumerate(processed) if j != idx]
@@ -1224,13 +1347,13 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
             replaced = False
 
             m_ng = re.match(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$", lbl)
-            if m_ng and len(answers) > MAX_ANSWERS:
+            if valid_for_excluded and m_ng and len(answers) > MAX_ANSWERS:
                 adj = m_ng.group(1).strip()
                 cur_n = int(m_ng.group(2))
                 nat = get_nation_from_demonym(adj)
                 if nat:
                     excl_goals = get_player_goals_by_identity(
-                        excluded, nat, player_goals, by_norm_name_nat
+                        excluded, nat, player_goals, by_norm_name_nat, player_id=excl_pid
                     )
                     for next_t in GOAL_THRESHOLDS:
                         if next_t <= cur_n:
@@ -1250,6 +1373,7 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                             item["label"] = new_lbl
                             item["answers"] = new_ans
                             item["answer_player_ids"] = new_pids
+                            item["valid_for_excluded"] = True
                             replaced = True
                             rebound_count += 1
                             break
@@ -1260,17 +1384,42 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                 )
                 if sub is not None:
                     new_lbl, new_ans, new_pids = sub
+                    reason_tag = "repaired invalid" if not valid_for_excluded else "substituted"
                     print(
-                        f"  Day {gday} T{item['row']['table_number']} ({excluded}): substituted '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)})"
+                        f"  Day {gday} T{item['row']['table_number']} ({excluded}): {reason_tag} '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)})"
                     )
                     item["label"] = new_lbl
                     item["answers"] = new_ans
                     item["answer_player_ids"] = new_pids
+                    item["valid_for_excluded"] = True
                     rebound_count += 1
                 else:
                     print(
-                        f"  WARNING: Day {gday} T{item['row']['table_number']} ({excluded}) '{lbl}' has {len(answers)} answers and no bounded replacement found"
+                        f"  WARNING: Day {gday} T{item['row']['table_number']} ({excluded}) '{lbl}' (valid_for_excluded={valid_for_excluded}, count={len(answers)}) needs full 3-table regeneration"
                     )
+
+        # Fallback: if any table remains invalid for excluded_player or out of bounds, regenerate the 3-table combo
+        needs_full_regen = any(
+            (not item.get("valid_for_excluded", True))
+            or not (MIN_ANSWERS <= len(item["answers"]) <= MAX_ANSWERS)
+            for item in processed
+        )
+        if needs_full_regen and processed:
+            excluded = processed[0]["row"]["excluded_player"]
+            excl_pid = processed[0]["excl_pid"]
+            combo = best_puzzle_for(
+                excluded, players, p_clubs, player_goals, index, excluded_pid=excl_pid
+            )
+            if combo is not None and len(combo) == len(processed):
+                print(
+                    f"  Day {gday} ({excluded}): regenerated 3-table combo -> {[c[1] for c in combo]}"
+                )
+                for item, (_, new_lbl, new_ans, new_pids) in zip(processed, combo):
+                    item["label"] = new_lbl
+                    item["answers"] = new_ans
+                    item["answer_player_ids"] = new_pids
+                    item["valid_for_excluded"] = True
+                rebound_count += len(processed)
 
         # Puzzle-level bounding pass: keep total unique answers across the 3 tables in [MIN_TOTAL_UNIQUE, MAX_TOTAL_UNIQUE]
         for _ in range(len(processed)):
@@ -1299,7 +1448,7 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                     nat = get_nation_from_demonym(adj)
                     if nat:
                         excl_goals = get_player_goals_by_identity(
-                            excluded, nat, player_goals, by_norm_name_nat
+                            excluded, nat, player_goals, by_norm_name_nat, player_id=excl_pid
                         )
                         for next_t in GOAL_THRESHOLDS:
                             if next_t <= cur_n:
@@ -1391,7 +1540,7 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
             updated_rows.append(r)
 
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
+        w = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore", lineterminator="\n")
         w.writeheader()
         w.writerows(updated_rows)
 
