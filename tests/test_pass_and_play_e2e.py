@@ -3,11 +3,14 @@
 Covers all 10 Pass & Play adapters in ``window.FootyPassAndPlay.SUPPORTED_GAMES``
 across English (``/games/<mode>.html``) and Spanish (``/es/games/<mode>.html``)
 routes, runtime adapter parity, first-visit solo onboarding suppression,
-shot clock countdown/expiry via Playwright virtual clock, deterministic lives
-and hints tie-breakers, multi-round series tracking, cross-game switching with
-player name preservation, share flows, solo storage isolation, and dialog
-accessibility (``role="dialog"``, ``aria-modal="true"``, and ``Escape``
-dismissal).
+shot clock countdown/dialog-pause/expiry via Playwright virtual clock,
+match-start focus placement, offline rematch recovery with cached fallback,
+shared league-pack cache deduplication, solo VAR state isolation/restoration,
+narrow-viewport (<=430px) tile wrapping & Spanish ``Ver Resultados`` label,
+deterministic lives and hints tie-breakers, multi-round series tracking,
+cross-game switching with player name preservation, real ``1080x1080`` PNG
+scorecard export validation, solo storage isolation, and dialog accessibility
+(``role="dialog"``, ``aria-modal="true"``, and ``Escape`` dismissal).
 """
 
 from __future__ import annotations
@@ -15,11 +18,12 @@ from __future__ import annotations
 import re
 import unittest
 
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 from tests._playwright_e2e_helpers import (
     PlaywrightE2ETestCase,
     create_isolated_page,
+    trigger_and_verify_scorecard_png_download,
 )
 
 COOKIE_CONSENT_INIT_SCRIPT = """(() => {
@@ -341,7 +345,6 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                         + """
                         window.__faOpenedUrls = [];
                         window.__faCopiedTexts = [];
-                        window.__faDownloadedFiles = [];
                         window.open = (url) => {
                             window.__faOpenedUrls.push(String(url || ''));
                             return null;
@@ -356,14 +359,6 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                                 },
                             });
                         } catch (_) {}
-                        const _origClick = HTMLAnchorElement.prototype.click;
-                        HTMLAnchorElement.prototype.click = function (...args) {
-                            if (this.download) {
-                                window.__faDownloadedFiles.push(this.download);
-                                return;
-                            }
-                            return _origClick.apply(this, args);
-                        };
                         """
                     )
 
@@ -412,9 +407,10 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                     self.assertIn("mode%3Dpass-and-play", wa_url)
                     self.assertIn("league%3Dchampions-league", wa_url)
 
-                    save_img_btn.click()
-                    page.wait_for_function(
-                        "() => window.__faDownloadedFiles.length > 0", timeout=10000
+                    trigger_and_verify_scorecard_png_download(
+                        page,
+                        "#fa-pnp-save-image-btn",
+                        context=f"pass_and_play scorecard PNG [{locale}/{mode}]",
                     )
                     expect(save_img_btn).to_be_enabled(timeout=5000)
 
@@ -477,11 +473,38 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             timer_badge = page.locator("#fa-pnp-timer-badge")
             expect(timer_badge).to_be_visible(timeout=5000)
             expect(timer_badge).to_have_attribute("data-seconds", "15", timeout=5000)
+            expect(timer_badge).to_have_attribute("data-paused", "false", timeout=5000)
             expect(timer_badge).not_to_have_class(re.compile(r"\bis-urgent\b"), timeout=5000)
+            expect(timer_badge).not_to_have_class(re.compile(r"\bis-paused\b"), timeout=5000)
             expect(page.locator("#fa-pnp-turn-0")).to_have_text("ALEX'S TURN", timeout=5000)
 
-            # Advance 10 virtual seconds -> 5s left, urgent class active
-            _advance_virtual_clock_seconds(page, 10)
+            # Advance 3 virtual seconds -> 12s left
+            _advance_virtual_clock_seconds(page, 3)
+            expect(timer_badge).to_have_attribute("data-seconds", "12", timeout=5000)
+
+            # Open a modal dialog during the active turn -> footy:dialog-change pauses shot clock
+            page.locator("#how-to-play-btn").click()
+            how_to_play_modal = page.locator("#how-to-play-modal")
+            expect(how_to_play_modal).to_be_visible(timeout=5000)
+            expect(timer_badge).to_have_attribute("data-paused", "true", timeout=5000)
+            expect(timer_badge).to_have_class(re.compile(r"\bis-paused\b"), timeout=5000)
+            expect(timer_badge).to_have_attribute("data-seconds", "12", timeout=5000)
+
+            # Advance 5 virtual seconds while modal is open -> countdown must stay frozen at 12s
+            _advance_virtual_clock_seconds(page, 5)
+            expect(timer_badge).to_have_attribute("data-paused", "true", timeout=5000)
+            expect(timer_badge).to_have_class(re.compile(r"\bis-paused\b"), timeout=5000)
+            expect(timer_badge).to_have_attribute("data-seconds", "12", timeout=5000)
+
+            # Close modal -> footy:dialog-change unpauses timer and countdown resumes from 12s
+            page.locator("#close-how-to-play-btn").click()
+            expect(how_to_play_modal).to_be_hidden(timeout=5000)
+            expect(timer_badge).to_have_attribute("data-paused", "false", timeout=5000)
+            expect(timer_badge).not_to_have_class(re.compile(r"\bis-paused\b"), timeout=5000)
+            expect(timer_badge).to_have_attribute("data-seconds", "12", timeout=5000)
+
+            # Advance 7 virtual seconds -> 5s left, urgent class active
+            _advance_virtual_clock_seconds(page, 7)
             expect(timer_badge).to_have_attribute("data-seconds", "5", timeout=5000)
             expect(timer_badge).to_have_class(re.compile(r"\bis-urgent\b"), timeout=5000)
 
@@ -725,6 +748,489 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             expect(end_btn).to_have_attribute("data-pnp-action", "end-match", timeout=5000)
 
             guard.assert_no_errors(context="pass_and_play dialog aria-modal & Escape dismissal")
+        finally:
+            context.close()
+
+    def test_pass_and_play_start_focus_placement(self) -> None:
+        """Clicking #fa-pnp-start-btn focuses #guess-input or the primary game control, never document.body."""
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 1280, "height": 800},
+        )
+        try:
+            context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+
+            # 1. Text-input mode (top_transfers) -> focus moves directly to #guess-input
+            page.goto(
+                self.url_for("games/top_transfers.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+            page.locator("#fa-pnp-p1-input").fill("Alex")
+            page.locator("#fa-pnp-p2-input").fill("Sam")
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+
+            expect(page.locator("#guess-input")).to_be_focused(timeout=5000)
+            active_info = page.evaluate(
+                """() => ({
+                    isBody: document.activeElement === document.body,
+                    id: document.activeElement ? document.activeElement.id : '',
+                    tag: document.activeElement ? document.activeElement.tagName : '',
+                })"""
+            )
+            self.assertFalse(active_info["isBody"], "Focus must not fall back to document.body")
+            self.assertEqual(active_info["id"], "guess-input")
+
+            # 2. Button-driven mode without #guess-input (more_or_less) -> focus moves to primary game control
+            page.goto(
+                self.url_for("games/more_or_less.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+            page.locator("#fa-pnp-p1-input").fill("Alex")
+            page.locator("#fa-pnp-p2-input").fill("Sam")
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+
+            page.wait_for_function(
+                "() => document.activeElement && document.activeElement !== document.body",
+                timeout=5000,
+            )
+            control_info = page.evaluate(
+                """() => {
+                    const el = document.activeElement;
+                    const hud = document.getElementById('fa-pnp-hud');
+                    const arena = document.getElementById('arena-section');
+                    const main = document.querySelector('main');
+                    return {
+                        isBody: !el || el === document.body,
+                        tag: el ? el.tagName : '',
+                        disabled: Boolean(el && el.disabled),
+                        insideHud: Boolean(hud && el && hud.contains(el)),
+                        insideGameArea: Boolean(
+                            el && ((arena && arena.contains(el)) || (main && main.contains(el)))
+                        ),
+                    };
+                }"""
+            )
+            self.assertFalse(
+                control_info["isBody"], "Focus must not fall back to document.body in more_or_less"
+            )
+            self.assertFalse(
+                control_info["insideHud"], "Focus should land on the active game control, not HUD"
+            )
+            self.assertTrue(
+                control_info["insideGameArea"],
+                f"Expected focus inside #arena-section or <main>, got {control_info}",
+            )
+            self.assertIn(control_info["tag"], ("BUTTON", "INPUT"))
+            self.assertFalse(control_info["disabled"])
+
+            guard.assert_no_errors(context="pass_and_play start focus placement")
+        finally:
+            context.close()
+
+    def test_pass_and_play_offline_rematch_recovery(self) -> None:
+        """Intercepting rematch chunk fetch with HTTP 500 shows error toast, falls back to cache, and re-enables rematch button."""
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 1280, "height": 800},
+        )
+        try:
+            context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+            page.goto(
+                self.url_for("games/top_transfers.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+
+            page.locator("#fa-pnp-p1-input").fill("Alex")
+            page.locator("#fa-pnp-p2-input").fill("Sam")
+            page.locator("#fa-pnp-pack-select").select_option("champions-league")
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+            expect(page.locator("#fa-pnp-hud")).to_contain_text("Champions League", timeout=5000)
+
+            # Advance through cached chunk 0 (indices 0..9) so the next rematch requests uncached c1.json
+            for expected_round in range(2, 11):
+                page.locator("#fa-pnp-end-btn").click()
+                expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+                page.locator("#fa-pnp-rematch-btn").click()
+                expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
+                self.assertEqual(
+                    page.evaluate("() => window.FootyPassAndPlay.getState().roundNumber"),
+                    expected_round,
+                )
+
+            self.assertEqual(
+                page.evaluate("() => window.FootyPassAndPlay.getState().packIndex"),
+                9,
+            )
+
+            # Intercept c1.json with HTTP 500 and explicitly allow only this expected error on PageErrorGuard
+            c1_pattern = "/games/league-packs/champions-league/top_transfers/c1.json"
+            guard.allow_http_error(500, c1_pattern)
+            guard.allow_console_error("status of 500")
+            intercepted_c1_urls: list[str] = []
+
+            def _fail_c1(route: Route) -> None:
+                intercepted_c1_urls.append(route.request.url)
+                route.fulfill(
+                    status=500,
+                    content_type="application/json",
+                    body='{"error":"simulated offline chunk failure"}',
+                )
+
+            page.route(f"**{c1_pattern}*", _fail_c1)
+
+            # End round 10 -> capture rematch button reference & original label -> click rematch
+            page.locator("#fa-pnp-end-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+
+            orig_label = page.evaluate(
+                """() => {
+                    const btn = document.getElementById('fa-pnp-rematch-btn');
+                    window.__faTrackedRematchBtn = btn;
+                    return btn ? btn.textContent : '';
+                }"""
+            )
+            self.assertTrue(orig_label)
+
+            c1_hits_before_click = len(intercepted_c1_urls)
+            page.locator("#fa-pnp-rematch-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
+
+            # Verify c1.json HTTP 500 interception occurred on rematch
+            self.assertGreater(
+                len(intercepted_c1_urls),
+                c1_hits_before_click,
+                "Expected rematch to attempt fetching uncached c1.json",
+            )
+
+            # Verify error toast was shown
+            expect(page.locator("#fa-toast-container")).to_contain_text(
+                "Could not load League Pack. Using current puzzle.", timeout=5000
+            )
+
+            # Verify cached fallback loaded a puzzle from chunk 0 (index 0..8) for round 11
+            state_after = page.evaluate("() => window.FootyPassAndPlay.getState()")
+            self.assertEqual(state_after["roundNumber"], 11)
+            self.assertEqual(state_after["packSlug"], "champions-league")
+            self.assertIn(state_after["packIndex"], range(0, 9))
+            expect(page.locator("#fa-pnp-hud")).to_contain_text("Champions League", timeout=5000)
+
+            # Verify finally block re-enabled #fa-pnp-rematch-btn and restored its original label
+            btn_state = page.evaluate(
+                """() => ({
+                    disabled: Boolean(window.__faTrackedRematchBtn?.disabled),
+                    text: window.__faTrackedRematchBtn?.textContent || '',
+                })"""
+            )
+            self.assertFalse(btn_state["disabled"], "Rematch button must be re-enabled in finally")
+            self.assertEqual(btn_state["text"], orig_label)
+
+            guard.assert_no_errors(context="pass_and_play offline rematch recovery")
+        finally:
+            context.close()
+
+    def test_pass_and_play_shared_league_pack_cache_deduplication(self) -> None:
+        """window.__faLeaguePackCache deduplicates manifest and chunk fetches across League Mode and Pass & Play."""
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 1280, "height": 800},
+        )
+        try:
+            context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+            manifest_requests: list[str] = []
+            chunk0_requests: list[str] = []
+
+            def _record_request(req) -> None:
+                url = req.url
+                if "/games/league-packs/champions-league/top_transfers/index.json" in url:
+                    manifest_requests.append(url)
+                elif "/games/league-packs/champions-league/top_transfers/c0.json" in url:
+                    chunk0_requests.append(url)
+
+            page.on("request", _record_request)
+
+            # 1. Load League Mode first -> populates window.__faLeaguePackCache
+            page.goto(
+                self.url_for("games/top_transfers.html?league=champions-league"),
+                wait_until="networkidle",
+            )
+            page.wait_for_function(
+                """() => {
+                    const entry = window.__faLeaguePackCache?.['champions-league:top_transfers'];
+                    return Boolean(entry && entry.manifest && entry.chunks && entry.chunks[0]);
+                }""",
+                timeout=10000,
+            )
+            self.assertEqual(
+                len(manifest_requests),
+                1,
+                f"Expected 1 manifest fetch from League Mode, saw {manifest_requests}",
+            )
+            self.assertEqual(
+                len(chunk0_requests),
+                1,
+                f"Expected 1 c0.json fetch from League Mode, saw {chunk0_requests}",
+            )
+
+            # Dismiss first-visit solo onboarding modal if open so header controls are active
+            how_to_play = page.locator("#how-to-play-modal")
+            expect(how_to_play).to_be_visible(timeout=5000)
+            page.locator("#close-how-to-play-btn").click()
+            expect(how_to_play).to_be_hidden(timeout=5000)
+
+            # 2. Launch Pass & Play on the same page with champions-league and run a rematch
+            page.locator("#pnp-trigger-btn").click()
+            expect(page.locator("#fa-pnp-setup-modal")).to_be_visible(timeout=5000)
+            page.locator("#fa-pnp-p1-input").fill("Alex")
+            page.locator("#fa-pnp-p2-input").fill("Sam")
+            if page.locator("#fa-pnp-pack-select").input_value() != "champions-league":
+                page.locator("#fa-pnp-pack-select").select_option("champions-league")
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+            expect(page.locator("#fa-pnp-hud")).to_contain_text("Champions League", timeout=5000)
+
+            page.locator("#fa-pnp-end-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+            page.locator("#fa-pnp-rematch-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
+            expect(page.locator("#fa-pnp-hud")).to_contain_text("Champions League", timeout=5000)
+
+            # 3. Direct Pass & Play loader call for another puzzle in chunk 0 also reuses cache
+            loaded_idx = page.evaluate(
+                """async () => {
+                    const res = await window.FootyPassAndPlay.loadLeaguePackPuzzle(
+                        'champions-league',
+                        'top_transfers',
+                        3
+                    );
+                    return res?.meta?.packIndex;
+                }"""
+            )
+            self.assertEqual(loaded_idx, 3)
+
+            # Zero duplicate network fetches for index.json or c0.json
+            self.assertEqual(
+                len(manifest_requests),
+                1,
+                f"Manifest should not be re-fetched after cache warm: {manifest_requests}",
+            )
+            self.assertEqual(
+                len(chunk0_requests),
+                1,
+                f"c0.json should not be re-fetched after cache warm: {chunk0_requests}",
+            )
+
+            guard.assert_no_errors(context="pass_and_play shared league pack cache deduplication")
+        finally:
+            context.close()
+
+    def test_pass_and_play_var_state_isolation_and_restore(self) -> None:
+        """Solo VAR state is reset during Pass & Play matches/rematches and restored on exit."""
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 1280, "height": 800},
+        )
+        try:
+            context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+            page.goto(
+                self.url_for("games/top_transfers.html"),
+                wait_until="domcontentloaded",
+            )
+            page.wait_for_function(
+                "() => Boolean(window.FootyUI && typeof window.FootyUI.getVarState === 'function')",
+                timeout=10000,
+            )
+
+            # Seed solo VAR state before entering Pass & Play
+            page.evaluate(
+                """() => {
+                    const vs = window.FootyUI.getVarState();
+                    vs.checkedPlayers.clear();
+                    vs.checkedPlayers.add('lionel messi');
+                    vs.checkedPlayers.add('cristiano ronaldo');
+                    vs.tokens = 0;
+                    vs.successfulUses = 2;
+                    vs.maxSuccess = 3;
+                }"""
+            )
+
+            def _read_var_state() -> dict:
+                return page.evaluate(
+                    """() => {
+                        const vs = window.FootyUI.getVarState();
+                        return {
+                            checkedPlayers: Array.from(vs.checkedPlayers || []),
+                            tokens: vs.tokens,
+                            successfulUses: vs.successfulUses,
+                            maxSuccess: vs.maxSuccess,
+                        };
+                    }"""
+                )
+
+            # Dismiss first-visit solo onboarding modal so header controls are active
+            how_to_play = page.locator("#how-to-play-modal")
+            expect(how_to_play).to_be_visible(timeout=5000)
+            page.locator("#close-how-to-play-btn").click()
+            expect(how_to_play).to_be_hidden(timeout=5000)
+
+            # Start Pass & Play -> solo VAR state is captured and reset for the match
+            page.locator("#pnp-trigger-btn").click()
+            expect(page.locator("#fa-pnp-setup-modal")).to_be_visible(timeout=5000)
+            page.locator("#fa-pnp-p1-input").fill("Alex")
+            page.locator("#fa-pnp-p2-input").fill("Sam")
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+
+            self.assertEqual(
+                _read_var_state(),
+                {"checkedPlayers": [], "tokens": 1, "successfulUses": 0, "maxSuccess": 3},
+            )
+
+            # Mutate VAR state mid-match and rematch -> resetVarStateForMatch clears it again
+            page.evaluate(
+                """() => {
+                    const vs = window.FootyUI.getVarState();
+                    vs.checkedPlayers.add('neymar');
+                    vs.tokens = 0;
+                    vs.successfulUses = 1;
+                }"""
+            )
+            page.locator("#fa-pnp-end-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+            page.locator("#fa-pnp-rematch-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
+
+            self.assertEqual(
+                _read_var_state(),
+                {"checkedPlayers": [], "tokens": 1, "successfulUses": 0, "maxSuccess": 3},
+            )
+
+            # Exit to solo -> restoreSoloVarState restores the exact pre-match solo snapshot
+            page.locator("#fa-pnp-exit-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
+
+            self.assertEqual(
+                _read_var_state(),
+                {
+                    "checkedPlayers": ["lionel messi", "cristiano ronaldo"],
+                    "tokens": 0,
+                    "successfulUses": 2,
+                    "maxSuccess": 3,
+                },
+            )
+
+            guard.assert_no_errors(context="pass_and_play VAR state isolation and restore")
+        finally:
+            context.close()
+
+    def test_pass_and_play_narrow_viewport_tile_wrap_and_es_view_results(self) -> None:
+        """At <=430px viewport, .fa-pnp-tile-top wraps .fa-pnp-turn-pill full-width without overflow and ES dismissal shows 'Ver Resultados'."""
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 390, "height": 844},
+        )
+        try:
+            context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+            page.goto(
+                self.url_for("es/games/top_transfers.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+
+            page.locator("#fa-pnp-p1-input").fill("Alex")
+            page.locator("#fa-pnp-p2-input").fill("Sam")
+            page.locator('#fa-pnp-timer-group [data-shot-clock="15"]').click()
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+            expect(page.locator("#fa-pnp-turn-0")).to_have_text("TURNO DE ALEX", timeout=5000)
+
+            layout = page.evaluate(
+                """() => {
+                    const tiles = [0, 1].map((idx) => {
+                        const tile = document.getElementById(`fa-pnp-tile-${idx}`);
+                        const top = tile?.querySelector('.fa-pnp-tile-top');
+                        const pill = document.getElementById(`fa-pnp-turn-${idx}`);
+                        const stats = top?.querySelector('.fa-pnp-tile-stats');
+                        const tileRect = tile?.getBoundingClientRect();
+                        const topRect = top?.getBoundingClientRect();
+                        const pillRect = pill?.getBoundingClientRect();
+                        const statsRect = stats?.getBoundingClientRect();
+                        return {
+                            flexWrap: top ? getComputedStyle(top).flexWrap : '',
+                            tileRight: tileRect ? tileRect.right : 0,
+                            topWidth: topRect ? topRect.width : 0,
+                            pillWidth: pillRect ? pillRect.width : 0,
+                            pillBottom: pillRect ? pillRect.bottom : 0,
+                            pillRight: pillRect ? pillRect.right : 0,
+                            statsTop: statsRect ? statsRect.top : 0,
+                            statsRight: statsRect ? statsRect.right : 0,
+                        };
+                    });
+                    return {
+                        scrollWidth: document.documentElement.scrollWidth,
+                        viewportWidth: window.innerWidth,
+                        tiles,
+                    };
+                }"""
+            )
+
+            self.assertLessEqual(
+                layout["scrollWidth"],
+                layout["viewportWidth"],
+                f"Narrow viewport horizontal overflow detected: {layout}",
+            )
+            for idx, tile_metrics in enumerate(layout["tiles"]):
+                self.assertEqual(
+                    tile_metrics["flexWrap"],
+                    "wrap",
+                    f"Tile {idx} .fa-pnp-tile-top must wrap at 390px: {tile_metrics}",
+                )
+                self.assertGreaterEqual(
+                    tile_metrics["pillWidth"],
+                    tile_metrics["topWidth"] - 2,
+                    f"Tile {idx} .fa-pnp-turn-pill must span full row width: {tile_metrics}",
+                )
+                self.assertGreaterEqual(
+                    tile_metrics["statsTop"],
+                    tile_metrics["pillBottom"] - 1,
+                    f"Tile {idx} .fa-pnp-tile-stats must wrap below turn pill without overlap: {tile_metrics}",
+                )
+                self.assertLessEqual(
+                    tile_metrics["pillRight"],
+                    tile_metrics["tileRight"] + 1,
+                    f"Tile {idx} turn pill overflows tile bounds: {tile_metrics}",
+                )
+                self.assertLessEqual(
+                    tile_metrics["statsRight"],
+                    tile_metrics["tileRight"] + 1,
+                    f"Tile {idx} stats overflow tile bounds: {tile_metrics}",
+                )
+
+            # Spanish result-modal dismissal updates #fa-pnp-end-btn from "Terminar" to "Ver Resultados"
+            end_btn = page.locator("#fa-pnp-end-btn")
+            expect(end_btn).to_have_text("Terminar", timeout=5000)
+            expect(end_btn).to_have_attribute("data-pnp-action", "end-match", timeout=5000)
+
+            end_btn.click()
+            result_modal = page.locator("#fa-pnp-result-modal")
+            expect(result_modal).to_be_visible(timeout=5000)
+
+            page.keyboard.press("Escape")
+            expect(result_modal).to_be_hidden(timeout=5000)
+
+            expect(end_btn).to_have_text("Ver Resultados", timeout=5000)
+            expect(end_btn).to_have_attribute("data-pnp-action", "view-results", timeout=5000)
+            expect(end_btn).to_have_class(re.compile(r"\bis-view-results\b"), timeout=5000)
+            expect(end_btn).to_be_focused(timeout=5000)
+
+            guard.assert_no_errors(
+                context="pass_and_play narrow viewport tile wrap & ES Ver Resultados"
+            )
         finally:
             context.close()
 
