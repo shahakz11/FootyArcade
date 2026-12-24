@@ -14051,6 +14051,17 @@
     return `${out}…`;
   }
 
+  function drawBox(ctx, x, y, w, h, r, fill, stroke, lineWidth = 2) {
+    drawRoundedRect(ctx, x, y, w, h, r);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.lineWidth = lineWidth;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    }
+  }
+
   function drawPitchBackground(ctx, palette) {
     const grad = ctx.createLinearGradient(0, 0, 0, CARD_SIZE);
     grad.addColorStop(0, palette.bgTop);
@@ -14087,12 +14098,17 @@
 
     // Outer card surface
     ctx.save();
-    drawRoundedRect(ctx, 56, 56, CARD_SIZE - 112, CARD_SIZE - 112, 36);
-    ctx.fillStyle = palette.cardBg;
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = palette.cardBorder;
-    ctx.stroke();
+    drawBox(
+      ctx,
+      56,
+      56,
+      CARD_SIZE - 112,
+      CARD_SIZE - 112,
+      36,
+      palette.cardBg,
+      palette.cardBorder,
+      3
+    );
     ctx.restore();
   }
 
@@ -14120,22 +14136,19 @@
 
     // Right tag pill (e.g. #142 or YYYY-MM-DD)
     if (rightTag) {
-      ctx.font = `700 22px ${FONT_MONO}`;
-      const tagW =
-        typeof ctx.measureText === 'function'
-          ? Math.max(120, Math.ceil(ctx.measureText(rightTag).width) + 40)
-          : 180;
-      const tagX = CARD_SIZE - 96 - tagW;
-      drawRoundedRect(ctx, tagX, 102, tagW, 48, 24);
-      ctx.fillStyle = palette.panelBg;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = palette.panelBorder;
-      ctx.stroke();
-
-      ctx.fillStyle = palette.textSecondary;
-      ctx.textAlign = 'center';
-      ctx.fillText(rightTag, tagX + tagW / 2, 127);
+      drawPill(ctx, {
+        text: rightTag,
+        font: `700 22px ${FONT_MONO}`,
+        minW: 120,
+        padX: 40,
+        fallbackW: 180,
+        rightX: CARD_SIZE - 96,
+        y: 102,
+        h: 48,
+        fill: palette.panelBg,
+        stroke: palette.panelBorder,
+        color: palette.textSecondary,
+      });
     }
     ctx.restore();
   }
@@ -14179,18 +14192,29 @@
     ctx.save();
     const radius =
       size >= 30 ? Math.max(10, Math.round(size * 0.2)) : Math.max(3, Math.round(size * 0.22));
-    drawRoundedRect(ctx, x, y, size, size, radius);
-    ctx.fillStyle = fillMap[kind] || palette.tileEmpty;
-    ctx.fill();
-    ctx.lineWidth = size < 24 ? 1.5 : 3;
-    ctx.strokeStyle = borderMap[kind] || palette.tileEmptyBorder;
-    ctx.stroke();
+    drawBox(
+      ctx,
+      x,
+      y,
+      size,
+      size,
+      radius,
+      fillMap[kind] || palette.tileEmpty,
+      borderMap[kind] || palette.tileEmptyBorder,
+      size < 24 ? 1.5 : 3
+    );
 
     // Subtle top bevel highlight
     if (size >= 20) {
-      drawRoundedRect(ctx, x + 5, y + 5, size - 10, Math.max(6, Math.round(size * 0.16)), 6);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-      ctx.fill();
+      drawBox(
+        ctx,
+        x + 5,
+        y + 5,
+        size - 10,
+        Math.max(6, Math.round(size * 0.16)),
+        6,
+        'rgba(255, 255, 255, 0.22)'
+      );
     }
     ctx.restore();
   }
@@ -14210,7 +14234,7 @@
     return canvas;
   }
 
-  function renderGameScorecardCanvas(data, canvasFactory) {
+  function initScorecardCanvas(data, canvasFactory) {
     const opts = data || {};
     const isEs = opts.lang === 'es';
     const palette = getScorecardPalette(opts.displayPrefs);
@@ -14219,6 +14243,171 @@
     if (!ctx) {
       throw new Error('Could not initialize Canvas 2D context');
     }
+    return { opts, isEs, palette, canvas, ctx };
+  }
+
+  function drawPill(ctx, cfg) {
+    ctx.save();
+    ctx.font = cfg.font;
+    const label = cfg.maxTextW ? fitText(ctx, cfg.text, cfg.maxTextW) : String(cfg.text);
+    let pillW = cfg.w;
+    if (pillW == null) {
+      if (typeof ctx.measureText === 'function') {
+        pillW = Math.ceil(ctx.measureText(label).width) + (cfg.padX ?? 44);
+        if (cfg.minW != null) pillW = Math.max(cfg.minW, pillW);
+        if (cfg.maxW != null) pillW = Math.min(cfg.maxW, pillW);
+      } else {
+        pillW = cfg.fallbackW;
+      }
+    }
+    const pillX =
+      cfg.x != null
+        ? cfg.x
+        : cfg.rightX != null
+          ? cfg.rightX - pillW
+          : (cfg.centerX ?? CARD_SIZE / 2) - pillW / 2;
+    drawBox(ctx, pillX, cfg.y, pillW, cfg.h, cfg.r ?? cfg.h / 2, cfg.fill, cfg.stroke, cfg.lw ?? 2);
+    ctx.fillStyle = cfg.color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, pillX + pillW / 2, cfg.y + (cfg.textOffsetY ?? Math.floor(cfg.h / 2) + 1));
+    ctx.restore();
+  }
+
+  function drawLeaguePill(ctx, palette, leagueName, cursorY, opts) {
+    const height = opts?.height ?? 38;
+    const textOffsetY = opts?.textOffsetY ?? 20;
+    const advanceY = opts?.advanceY ?? 52;
+    drawPill(ctx, {
+      text: String(leagueName).toUpperCase(),
+      maxTextW: 620,
+      font: `700 20px ${FONT_MONO}`,
+      maxW: 720,
+      fallbackW: 280,
+      y: cursorY,
+      h: height,
+      fill: palette.accentBg,
+      stroke: palette.accent,
+      color: palette.accent,
+      textOffsetY,
+    });
+    return cursorY + advanceY;
+  }
+
+  function formatPuzzleLabel(opts, isEs) {
+    return resolveScorecardPuzzleLabel({
+      puzzleLabel: opts.puzzleLabel,
+      puzzleNum: opts.puzzleNum,
+      leagueName: opts.leagueName,
+      isEs,
+    });
+  }
+
+  function drawScorecardHeader(ctx, palette, cfg) {
+    let y = cfg.y;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${cfg.size}px ${FONT_DISPLAY}`;
+    ctx.fillStyle = palette.textPrimary;
+    const gameTitle = fitText(
+      ctx,
+      String(cfg.gameName || (cfg.isEs ? 'TRIVIA DE FÚTBOL' : 'PLAYMAKER')).toUpperCase(),
+      860
+    );
+    ctx.fillText(gameTitle, CARD_SIZE / 2, y + cfg.size / 2 + 1);
+    y += cfg.step;
+
+    if (cfg.sub) {
+      ctx.font = cfg.subFont;
+      ctx.fillStyle = palette.textSecondary;
+      ctx.fillText(fitText(ctx, String(cfg.sub), cfg.subMaxW ?? 820), CARD_SIZE / 2, y + cfg.subY);
+      y += cfg.subStep;
+    }
+    ctx.restore();
+    return y;
+  }
+
+  function drawVsMedallion(ctx, palette, centerX, centerY) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, 34, 0, Math.PI * 2);
+    ctx.fillStyle = palette.cardBg;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = palette.cardBorder;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 24px ${FONT_MONO}`;
+    ctx.fillStyle = palette.textPrimary;
+    ctx.fillText('VS', centerX, centerY + 1);
+    ctx.restore();
+  }
+
+  function drawComparisonCards(ctx, palette, cfg) {
+    const cardGap = 36;
+    const cardW = 426;
+    const { y, h, cards, pill } = cfg;
+    const startX = (CARD_SIZE - (cardW * 2 + cardGap)) / 2;
+
+    cards.forEach((card, i) => {
+      const x = startX + i * (cardW + cardGap);
+      const cx = x + cardW / 2;
+
+      ctx.save();
+      drawBox(
+        ctx,
+        x,
+        y,
+        cardW,
+        h,
+        28,
+        card.win ? card.fill : palette.panelBg,
+        card.win ? card.border : palette.panelBorder,
+        card.win ? 4 : 2
+      );
+
+      drawPill(ctx, {
+        ...pill,
+        text: card.tag,
+        centerX: cx,
+        y: y + pill.y,
+        fill: card.win ? card.fill : palette.cardBg,
+        stroke: card.win ? card.border : palette.panelBorder,
+        color: card.win ? card.color : palette.textMuted,
+      });
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      ctx.font = `800 ${cfg.nameSize}px ${FONT_DISPLAY}`;
+      ctx.fillStyle = palette.textPrimary;
+      ctx.fillText(fitText(ctx, card.name.toUpperCase(), cardW - 44), cx, y + cfg.nameY);
+
+      ctx.font = `800 ${card.scoreSize}px ${FONT_MONO}`;
+      ctx.fillStyle = card.win ? card.color : palette.textPrimary;
+      ctx.fillText(fitText(ctx, card.score, cardW - 40), cx, y + cfg.scoreY);
+
+      const lines = card.lines || [];
+      if (lines.length > 0) {
+        const statsTop = y + cfg.statsY;
+        const lineStep = Math.min(36, Math.max(28, Math.floor((h - 256) / lines.length)));
+        ctx.font = cfg.statsFont;
+        lines.forEach((line, idx) => {
+          ctx.fillStyle = idx === 0 ? palette.textSecondary : palette.textMuted;
+          ctx.fillText(fitText(ctx, line, cardW - 44), cx, statsTop + idx * lineStep);
+        });
+      }
+      ctx.restore();
+    });
+
+    drawVsMedallion(ctx, palette, CARD_SIZE / 2, y + h / 2);
+  }
+
+  function renderGameScorecardCanvas(data, canvasFactory) {
+    const { opts, isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
 
     drawPitchBackground(ctx, palette);
 
@@ -14233,50 +14422,26 @@
 
     // Optional League Pack badge
     if (opts.leagueName) {
-      ctx.save();
-      ctx.font = `700 20px ${FONT_MONO}`;
-      const leagueLabel = fitText(ctx, String(opts.leagueName).toUpperCase(), 620);
-      const pillW =
-        typeof ctx.measureText === 'function'
-          ? Math.min(720, Math.ceil(ctx.measureText(leagueLabel).width) + 44)
-          : 280;
-      const pillX = (CARD_SIZE - pillW) / 2;
-      drawRoundedRect(ctx, pillX, cursorY, pillW, 40, 20);
-      ctx.fillStyle = palette.accentBg;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = palette.accent;
-      ctx.stroke();
-
-      ctx.fillStyle = palette.accent;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(leagueLabel, CARD_SIZE / 2, cursorY + 21);
-      ctx.restore();
-      cursorY += 56;
+      cursorY = drawLeaguePill(ctx, palette, opts.leagueName, cursorY, {
+        height: 40,
+        textOffsetY: 21,
+        advanceY: 56,
+      });
     }
 
-    // Game Title
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `800 66px ${FONT_DISPLAY}`;
-    ctx.fillStyle = palette.textPrimary;
-    const gameTitle = fitText(
-      ctx,
-      String(opts.gameName || (isEs ? 'TRIVIA DE FÚTBOL' : 'PLAYMAKER')).toUpperCase(),
-      860
-    );
-    ctx.fillText(gameTitle, CARD_SIZE / 2, cursorY + 34);
-    cursorY += 76;
-
-    // Optional Subtitle / Target Name
-    if (opts.subtitle) {
-      ctx.font = `600 28px ${FONT_BODY}`;
-      ctx.fillStyle = palette.textSecondary;
-      ctx.fillText(fitText(ctx, String(opts.subtitle), 840), CARD_SIZE / 2, cursorY + 14);
-      cursorY += 46;
-    }
+    // Game Title + Optional Subtitle
+    cursorY = drawScorecardHeader(ctx, palette, {
+      gameName: opts.gameName,
+      isEs,
+      y: cursorY,
+      size: 66,
+      step: 76,
+      sub: opts.subtitle,
+      subFont: `600 28px ${FONT_BODY}`,
+      subMaxW: 840,
+      subY: 14,
+      subStep: 46,
+    });
 
     // Outcome Pill
     const outcome = opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss');
@@ -14299,17 +14464,17 @@
           ? palette.tilePartial
           : palette.tileLoss;
 
-    ctx.font = `800 24px ${FONT_MONO}`;
-    const badgeW =
-      typeof ctx.measureText === 'function'
-        ? Math.max(220, Math.ceil(ctx.measureText(outcomeLabel).width) + 56)
-        : 260;
-    drawRoundedRect(ctx, (CARD_SIZE - badgeW) / 2, cursorY + 6, badgeW, 46, 23);
-    ctx.fillStyle = outcomeColor;
-    ctx.fill();
-    ctx.fillStyle = palette.theme === 'dark' && outcome !== 'loss' ? '#06120c' : '#ffffff';
-    ctx.fillText(outcomeLabel, CARD_SIZE / 2, cursorY + 30);
-    ctx.restore();
+    drawPill(ctx, {
+      text: outcomeLabel,
+      font: `800 24px ${FONT_MONO}`,
+      padX: 56,
+      minW: 220,
+      fallbackW: 260,
+      y: cursorY + 6,
+      h: 46,
+      fill: outcomeColor,
+      color: palette.theme === 'dark' && outcome !== 'loss' ? '#06120c' : '#ffffff',
+    });
     cursorY += 78;
 
     // Central Emoji Tile Grid Panel
@@ -14319,12 +14484,16 @@
     const gridPanelY = cursorY;
 
     ctx.save();
-    drawRoundedRect(ctx, 96, gridPanelY, CARD_SIZE - 192, gridPanelHeight, 26);
-    ctx.fillStyle = palette.panelBg;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = palette.panelBorder;
-    ctx.stroke();
+    drawBox(
+      ctx,
+      96,
+      gridPanelY,
+      CARD_SIZE - 192,
+      gridPanelHeight,
+      26,
+      palette.panelBg,
+      palette.panelBorder
+    );
     ctx.restore();
 
     if (rows.length > 0) {
@@ -14358,20 +14527,19 @@
       const tierSuffix = opts.rarityTier ? ` · ${String(opts.rarityTier).toUpperCase()}` : '';
       const rarityText = `${rarityLabel}: ${roundedRarity}${tierSuffix}`;
 
-      ctx.save();
-      drawRoundedRect(ctx, 96, cursorY, CARD_SIZE - 192, 60, 18);
-      ctx.fillStyle = palette.rarityBg;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = palette.rarityBorder;
-      ctx.stroke();
-
-      ctx.font = `700 24px ${FONT_MONO}`;
-      ctx.fillStyle = palette.rarityText;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(fitText(ctx, rarityText, CARD_SIZE - 230), CARD_SIZE / 2, cursorY + 31);
-      ctx.restore();
+      drawPill(ctx, {
+        text: rarityText,
+        maxTextW: CARD_SIZE - 230,
+        font: `700 24px ${FONT_MONO}`,
+        x: 96,
+        y: cursorY,
+        w: CARD_SIZE - 192,
+        h: 60,
+        r: 18,
+        fill: palette.rarityBg,
+        stroke: palette.rarityBorder,
+        color: palette.rarityText,
+      });
       cursorY += 80;
     }
 
@@ -14403,12 +14571,7 @@
     const statsY = Math.min(cursorY, CARD_SIZE - 266);
     const statsH = 104;
     ctx.save();
-    drawRoundedRect(ctx, 96, statsY, CARD_SIZE - 192, statsH, 22);
-    ctx.fillStyle = palette.panelBg;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = palette.panelBorder;
-    ctx.stroke();
+    drawBox(ctx, 96, statsY, CARD_SIZE - 192, statsH, 22, palette.panelBg, palette.panelBorder);
 
     const colW = (CARD_SIZE - 192) / stats.length;
     stats.forEach((stat, idx) => {
@@ -14440,14 +14603,7 @@
   }
 
   function renderDailyScorecardCanvas(data, canvasFactory) {
-    const opts = data || {};
-    const isEs = opts.lang === 'es';
-    const palette = getScorecardPalette(opts.displayPrefs);
-    const canvas = createCanvasElement(canvasFactory);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Could not initialize Canvas 2D context');
-    }
+    const { opts, isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
 
     drawPitchBackground(ctx, palette);
     drawBrandHeader(ctx, palette, opts.dateStr || new Date().toISOString().slice(0, 10));
@@ -14495,25 +14651,31 @@
     const rowW = compW + streakW + gapPill;
     const startPillX = (CARD_SIZE - rowW) / 2;
 
-    drawRoundedRect(ctx, startPillX, 256, compW, 48, 24);
-    ctx.fillStyle = palette.accentBg;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = palette.accent;
-    ctx.stroke();
-    ctx.fillStyle = palette.accent;
-    ctx.fillText(compText, startPillX + compW / 2, 281);
+    drawPill(ctx, {
+      text: compText,
+      font: `700 22px ${FONT_MONO}`,
+      x: startPillX,
+      y: 256,
+      w: compW,
+      h: 48,
+      fill: palette.accentBg,
+      stroke: palette.accent,
+      color: palette.accent,
+    });
 
     if (streakText) {
       const sx = startPillX + compW + gapPill;
-      drawRoundedRect(ctx, sx, 256, streakW, 48, 24);
-      ctx.fillStyle = palette.streakBg;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = palette.streakText;
-      ctx.stroke();
-      ctx.fillStyle = palette.streakText;
-      ctx.fillText(streakText, sx + streakW / 2, 281);
+      drawPill(ctx, {
+        text: streakText,
+        font: `700 22px ${FONT_MONO}`,
+        x: sx,
+        y: 256,
+        w: streakW,
+        h: 48,
+        fill: palette.streakBg,
+        stroke: palette.streakText,
+        color: palette.streakText,
+      });
     }
     ctx.restore();
 
@@ -14563,17 +14725,20 @@
       const meta = statusMeta[status];
 
       ctx.save();
-      drawRoundedRect(ctx, x, y, tileW, tileH, 20);
-      ctx.fillStyle = palette.panelBg;
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = status === 'unplayed' ? palette.panelBorder : meta.border;
-      ctx.stroke();
+      drawBox(
+        ctx,
+        x,
+        y,
+        tileW,
+        tileH,
+        20,
+        palette.panelBg,
+        status === 'unplayed' ? palette.panelBorder : meta.border,
+        2.5
+      );
 
       // Left colored status bar
-      drawRoundedRect(ctx, x + 14, y + 18, 12, tileH - 36, 6);
-      ctx.fillStyle = meta.color;
-      ctx.fill();
+      drawBox(ctx, x + 14, y + 18, 12, tileH - 36, 6, meta.color);
 
       // Status badge circle
       ctx.beginPath();
@@ -14758,40 +14923,8 @@
     }
     return isEs ? 'Reto Diario' : 'Daily Puzzle';
   }
-
-  function drawLeaguePill(ctx, palette, leagueName, cursorY) {
-    ctx.save();
-    ctx.font = `700 20px ${FONT_MONO}`;
-    const leagueLabel = fitText(ctx, String(leagueName).toUpperCase(), 620);
-    const pillW =
-      typeof ctx.measureText === 'function'
-        ? Math.min(720, Math.ceil(ctx.measureText(leagueLabel).width) + 44)
-        : 280;
-    const pillX = (CARD_SIZE - pillW) / 2;
-    drawRoundedRect(ctx, pillX, cursorY, pillW, 38, 19);
-    ctx.fillStyle = palette.accentBg;
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = palette.accent;
-    ctx.stroke();
-
-    ctx.fillStyle = palette.accent;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(leagueLabel, CARD_SIZE / 2, cursorY + 20);
-    ctx.restore();
-    return cursorY + 52;
-  }
-
   function renderPassAndPlayScorecardCanvas(data, canvasFactory) {
-    const opts = data || {};
-    const isEs = opts.lang === 'es';
-    const palette = getScorecardPalette(opts.displayPrefs);
-    const canvas = createCanvasElement(canvasFactory);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Could not initialize Canvas 2D context');
-    }
+    const { opts, isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
 
     const p1Raw = opts.p1 || {};
     const p2Raw = opts.p2 || {};
@@ -14833,55 +14966,25 @@
     let cursorY = 188;
 
     if (String(opts.leagueName || '').trim()) {
-      ctx.save();
-      ctx.font = `700 20px ${FONT_MONO}`;
-      const leagueLabel = fitText(ctx, String(opts.leagueName).toUpperCase(), 620);
-      const pillW =
-        typeof ctx.measureText === 'function'
-          ? Math.min(720, Math.ceil(ctx.measureText(leagueLabel).width) + 44)
-          : 280;
-      const pillX = (CARD_SIZE - pillW) / 2;
-      drawRoundedRect(ctx, pillX, cursorY, pillW, 40, 20);
-      ctx.fillStyle = palette.accentBg;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = palette.accent;
-      ctx.stroke();
-
-      ctx.fillStyle = palette.accent;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(leagueLabel, CARD_SIZE / 2, cursorY + 21);
-      ctx.restore();
-      cursorY += 54;
+      cursorY = drawLeaguePill(ctx, palette, opts.leagueName, cursorY, {
+        height: 40,
+        textOffsetY: 21,
+        advanceY: 54,
+      });
     }
 
-    // Game Title
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `800 62px ${FONT_DISPLAY}`;
-    ctx.fillStyle = palette.textPrimary;
-    const gameTitle = fitText(
-      ctx,
-      String(opts.gameName || (isEs ? 'TRIVIA DE FÚTBOL' : 'PLAYMAKER')).toUpperCase(),
-      860
-    );
-    ctx.fillText(gameTitle, CARD_SIZE / 2, cursorY + 32);
-    cursorY += 72;
-
-    // Puzzle Label
-    const puzzleLabel = resolveScorecardPuzzleLabel({
-      puzzleLabel: opts.puzzleLabel,
-      puzzleNum: opts.puzzleNum,
-      leagueName: opts.leagueName,
+    // Game Title + Puzzle Label
+    cursorY = drawScorecardHeader(ctx, palette, {
+      gameName: opts.gameName,
       isEs,
+      y: cursorY,
+      size: 62,
+      step: 72,
+      sub: formatPuzzleLabel(opts, isEs),
+      subFont: `700 24px ${FONT_MONO}`,
+      subY: 14,
+      subStep: 52,
     });
-    ctx.font = `700 24px ${FONT_MONO}`;
-    ctx.fillStyle = palette.textSecondary;
-    ctx.fillText(fitText(ctx, puzzleLabel, 820), CARD_SIZE / 2, cursorY + 14);
-    cursorY += 52;
-    ctx.restore();
 
     // Winner / Draw Banner
     const winnerName = winnerIndex === 0 ? p1.name : winnerIndex === 1 ? p2.name : '';
@@ -14895,26 +14998,21 @@
     const bannerAccent = isDraw ? drawAccent : winnerIndex === 0 ? p1Accent : p2Accent;
     const bannerFill = isDraw ? drawFill : winnerIndex === 0 ? p1Fill : p2Fill;
 
-    ctx.save();
-    ctx.font = `800 32px ${FONT_DISPLAY}`;
-    const fittedBanner = fitText(ctx, bannerText, 760);
-    const bannerW =
-      typeof ctx.measureText === 'function'
-        ? Math.min(820, Math.max(360, Math.ceil(ctx.measureText(fittedBanner).width) + 72))
-        : 480;
-    const bannerX = (CARD_SIZE - bannerW) / 2;
-    drawRoundedRect(ctx, bannerX, cursorY, bannerW, 64, 32);
-    ctx.fillStyle = bannerFill;
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = bannerAccent;
-    ctx.stroke();
-
-    ctx.fillStyle = isDraw ? drawAccent : winnerIndex === 0 ? p1Text : p2Text;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(fittedBanner, CARD_SIZE / 2, cursorY + 33);
-    ctx.restore();
+    drawPill(ctx, {
+      text: bannerText,
+      maxTextW: 760,
+      font: `800 32px ${FONT_DISPLAY}`,
+      padX: 72,
+      minW: 360,
+      maxW: 820,
+      fallbackW: 480,
+      y: cursorY,
+      h: 64,
+      fill: bannerFill,
+      stroke: bannerAccent,
+      lw: 3,
+      color: isDraw ? drawAccent : winnerIndex === 0 ? p1Text : p2Text,
+    });
     cursorY += 76;
 
     const tiebreaker = !isDraw ? String(opts.tiebreaker || 'none') : 'none';
@@ -14942,111 +15040,55 @@
     }
 
     // Head-to-Head Player Cards
-    const cardGap = 36;
-    const cardW = 426;
     const cardH = 310;
-    const startX = (CARD_SIZE - (cardW * 2 + cardGap)) / 2;
-    const players = [
-      {
-        data: p1,
-        idx: 0,
-        accent: p1Accent,
-        text: p1Text,
-        fill: p1Fill,
-        fallbackTag: 'P1',
-      },
-      {
-        data: p2,
-        idx: 1,
-        accent: p2Accent,
-        text: p2Text,
-        fill: p2Fill,
-        fallbackTag: 'P2',
-      },
-    ];
-
-    players.forEach((entry, i) => {
-      const x = startX + i * (cardW + cardGap);
-      const isWinner = !isDraw && winnerIndex === entry.idx;
-      const tagText = isWinner
-        ? isEs
-          ? 'GANADOR'
-          : 'WINNER'
-        : isDraw
+    const pnpCards = [
+      { data: p1, idx: 0, border: p1Accent, color: p1Text, fill: p1Fill, fallbackTag: 'P1' },
+      { data: p2, idx: 1, border: p2Accent, color: p2Text, fill: p2Fill, fallbackTag: 'P2' },
+    ].map((entry) => {
+      const win = !isDraw && winnerIndex === entry.idx;
+      return {
+        win,
+        tag: win
           ? isEs
-            ? 'EMPATE'
-            : 'DRAW'
-          : entry.fallbackTag;
-
-      ctx.save();
-      drawRoundedRect(ctx, x, cursorY, cardW, cardH, 28);
-      ctx.fillStyle = isWinner ? entry.fill : palette.panelBg;
-      ctx.fill();
-      ctx.lineWidth = isWinner ? 4 : 2;
-      ctx.strokeStyle = isWinner ? entry.accent : palette.panelBorder;
-      ctx.stroke();
-
-      // Top tag pill
-      ctx.font = `700 20px ${FONT_MONO}`;
-      const tagW =
-        typeof ctx.measureText === 'function'
-          ? Math.max(116, Math.ceil(ctx.measureText(tagText).width) + 38)
-          : 150;
-      const tagX = x + (cardW - tagW) / 2;
-      drawRoundedRect(ctx, tagX, cursorY + 26, tagW, 38, 19);
-      ctx.fillStyle = isWinner ? entry.fill : palette.cardBg;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = isWinner ? entry.accent : palette.panelBorder;
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = isWinner ? entry.text : palette.textMuted;
-      ctx.fillText(tagText, x + cardW / 2, cursorY + 46);
-
-      // Player Name
-      ctx.font = `800 34px ${FONT_DISPLAY}`;
-      ctx.fillStyle = palette.textPrimary;
-      ctx.fillText(
-        fitText(ctx, entry.data.name.toUpperCase(), cardW - 44),
-        x + cardW / 2,
-        cursorY + 112
-      );
-
-      // Score
-      ctx.font = `800 92px ${FONT_MONO}`;
-      ctx.fillStyle = isWinner ? entry.text : palette.textPrimary;
-      ctx.fillText(String(entry.data.score), x + cardW / 2, cursorY + 196);
-
-      // Remaining Lives
-      const livesLabel = isEs
-        ? `Vidas: ${entry.data.lives}/${entry.data.maxLives}`
-        : `Lives: ${entry.data.lives}/${entry.data.maxLives}`;
-      ctx.font = `700 22px ${FONT_MONO}`;
-      ctx.fillStyle = palette.textSecondary;
-      ctx.fillText(livesLabel, x + cardW / 2, cursorY + 270);
-      ctx.restore();
+            ? 'GANADOR'
+            : 'WINNER'
+          : isDraw
+            ? isEs
+              ? 'EMPATE'
+              : 'DRAW'
+            : entry.fallbackTag,
+        name: entry.data.name,
+        score: String(entry.data.score),
+        scoreSize: 92,
+        lines: [
+          isEs
+            ? `Vidas: ${entry.data.lives}/${entry.data.maxLives}`
+            : `Lives: ${entry.data.lives}/${entry.data.maxLives}`,
+        ],
+        fill: entry.fill,
+        border: entry.border,
+        color: entry.color,
+      };
     });
 
-    // Center VS Medallion
-    ctx.save();
-    const vsX = CARD_SIZE / 2;
-    const vsY = cursorY + cardH / 2;
-    ctx.beginPath();
-    ctx.arc(vsX, vsY, 34, 0, Math.PI * 2);
-    ctx.fillStyle = palette.cardBg;
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = palette.cardBorder;
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `800 24px ${FONT_MONO}`;
-    ctx.fillStyle = palette.textPrimary;
-    ctx.fillText('VS', vsX, vsY + 1);
-    ctx.restore();
+    drawComparisonCards(ctx, palette, {
+      y: cursorY,
+      h: cardH,
+      cards: pnpCards,
+      pill: {
+        font: `700 20px ${FONT_MONO}`,
+        minW: 116,
+        padX: 38,
+        fallbackW: 150,
+        y: 26,
+        h: 38,
+      },
+      nameSize: 34,
+      nameY: 112,
+      scoreY: 196,
+      statsY: 270,
+      statsFont: `700 22px ${FONT_MONO}`,
+    });
 
     // Cumulative Series Tally Pill
     const series = opts.series && typeof opts.series === 'object' ? opts.series : null;
@@ -15058,26 +15100,20 @@
       const seriesLabel = isEs
         ? `SERIE: ${p1.name.toUpperCase()} ${sP1} – ${sP2} ${p2.name.toUpperCase()}${sDraws > 0 ? ` · ${sDraws}E` : ''}`
         : `SERIES: ${p1.name.toUpperCase()} ${sP1} – ${sP2} ${p2.name.toUpperCase()}${sDraws > 0 ? ` · ${sDraws}D` : ''}`;
-      ctx.save();
-      ctx.font = `700 22px ${FONT_MONO}`;
-      const fittedSeries = fitText(ctx, seriesLabel, 780);
-      const pillW =
-        typeof ctx.measureText === 'function'
-          ? Math.min(860, Math.max(320, Math.ceil(ctx.measureText(fittedSeries).width) + 56))
-          : 520;
-      const pillX = (CARD_SIZE - pillW) / 2;
-      drawRoundedRect(ctx, pillX, seriesY, pillW, 48, 24);
-      ctx.fillStyle = palette.panelBg;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = palette.panelBorder;
-      ctx.stroke();
-
-      ctx.fillStyle = palette.textPrimary;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(fittedSeries, CARD_SIZE / 2, seriesY + 25);
-      ctx.restore();
+      drawPill(ctx, {
+        text: seriesLabel,
+        maxTextW: 780,
+        font: `700 22px ${FONT_MONO}`,
+        padX: 56,
+        minW: 320,
+        maxW: 860,
+        fallbackW: 520,
+        y: seriesY,
+        h: 48,
+        fill: palette.panelBg,
+        stroke: palette.panelBorder,
+        color: palette.textPrimary,
+      });
     }
 
     drawFooter(
@@ -15090,14 +15126,7 @@
   }
 
   function renderH2HScorecardCanvas(data, canvasFactory) {
-    const opts = data || {};
-    const isEs = opts.lang === 'es';
-    const palette = getScorecardPalette(opts.displayPrefs);
-    const canvas = createCanvasElement(canvasFactory);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Could not initialize Canvas 2D context');
-    }
+    const { opts, isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
 
     const verdict = opts.verdict === 'win' || opts.verdict === 'loss' ? opts.verdict : 'tie';
     const tieBreaker =
@@ -15147,23 +15176,17 @@
     const verdictStyle =
       verdict === 'win'
         ? {
-            accent: palette.tileWin,
             border: palette.tileWinBorder,
             fill: palette.highContrast ? hcWinFill : winFill,
-            text: isLight ? palette.tileWinBorder : palette.tileWinBorder,
           }
         : verdict === 'tie'
           ? {
-              accent: palette.tilePartial,
               border: palette.tilePartialBorder,
               fill: palette.highContrast ? hcTieFill : tieFill,
-              text: isLight ? palette.tilePartialBorder : palette.tilePartialBorder,
             }
           : {
-              accent: palette.tileLoss,
               border: palette.tileLossBorder,
               fill: lossFill,
-              text: isLight ? palette.tileLossBorder : palette.tileLossBorder,
             };
 
     drawPitchBackground(ctx, palette);
@@ -15175,32 +15198,18 @@
       cursorY = drawLeaguePill(ctx, palette, opts.leagueName, cursorY);
     }
 
-    // Game Title
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `800 58px ${FONT_DISPLAY}`;
-    ctx.fillStyle = palette.textPrimary;
-    const gameTitle = fitText(
-      ctx,
-      String(opts.gameName || (isEs ? 'TRIVIA DE FÚTBOL' : 'PLAYMAKER')).toUpperCase(),
-      860
-    );
-    ctx.fillText(gameTitle, CARD_SIZE / 2, cursorY + 30);
-    cursorY += 66;
-
-    // Puzzle Label
-    const puzzleLabel = resolveScorecardPuzzleLabel({
-      puzzleLabel: opts.puzzleLabel,
-      puzzleNum: opts.puzzleNum,
-      leagueName: opts.leagueName,
+    // Game Title + Puzzle Label
+    cursorY = drawScorecardHeader(ctx, palette, {
+      gameName: opts.gameName,
       isEs,
+      y: cursorY,
+      size: 58,
+      step: 66,
+      sub: formatPuzzleLabel(opts, isEs),
+      subFont: `700 22px ${FONT_MONO}`,
+      subY: 12,
+      subStep: 42,
     });
-    ctx.font = `700 22px ${FONT_MONO}`;
-    ctx.fillStyle = palette.textSecondary;
-    ctx.fillText(fitText(ctx, puzzleLabel, 820), CARD_SIZE / 2, cursorY + 12);
-    cursorY += 42;
-    ctx.restore();
 
     // Verdict Banner
     const chUpper = challenger.name.toUpperCase();
@@ -15225,26 +15234,21 @@
               ? '¡TE SUPERARON!'
               : 'CHALLENGER WINS!';
 
-    ctx.save();
-    ctx.font = `800 32px ${FONT_DISPLAY}`;
-    const fittedBanner = fitText(ctx, bannerText, 780);
-    const bannerW =
-      typeof ctx.measureText === 'function'
-        ? Math.min(840, Math.max(380, Math.ceil(ctx.measureText(fittedBanner).width) + 72))
-        : 520;
-    const bannerX = (CARD_SIZE - bannerW) / 2;
-    drawRoundedRect(ctx, bannerX, cursorY, bannerW, 60, 30);
-    ctx.fillStyle = verdictStyle.fill;
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = verdictStyle.border;
-    ctx.stroke();
-
-    ctx.fillStyle = verdictStyle.text;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(fittedBanner, CARD_SIZE / 2, cursorY + 31);
-    ctx.restore();
+    drawPill(ctx, {
+      text: bannerText,
+      maxTextW: 780,
+      font: `800 32px ${FONT_DISPLAY}`,
+      padX: 72,
+      minW: 380,
+      maxW: 840,
+      fallbackW: 520,
+      y: cursorY,
+      h: 60,
+      fill: verdictStyle.fill,
+      stroke: verdictStyle.border,
+      lw: 3,
+      color: verdictStyle.border,
+    });
     cursorY += 76;
 
     // Optional Tie-Breaker Pill
@@ -15266,159 +15270,97 @@
               ? 'PERDIDO POR TIEMPO'
               : 'LOST ON TIME';
 
-      ctx.save();
-      ctx.font = `700 19px ${FONT_MONO}`;
-      const tbText = fitText(ctx, tbLabel, 560);
-      const tbW =
-        typeof ctx.measureText === 'function'
-          ? Math.min(620, Math.max(240, Math.ceil(ctx.measureText(tbText).width) + 44))
-          : 320;
-      const tbX = (CARD_SIZE - tbW) / 2;
-      drawRoundedRect(ctx, tbX, cursorY, tbW, 36, 18);
-      ctx.fillStyle = tieBreaker === 'rarity' ? palette.rarityBg : palette.panelBg;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = tieBreaker === 'rarity' ? palette.rarityBorder : palette.panelBorder;
-      ctx.stroke();
-
-      ctx.fillStyle = tieBreaker === 'rarity' ? palette.rarityText : palette.textSecondary;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(tbText, CARD_SIZE / 2, cursorY + 19);
-      ctx.restore();
+      drawPill(ctx, {
+        text: tbLabel,
+        maxTextW: 560,
+        font: `700 19px ${FONT_MONO}`,
+        minW: 240,
+        maxW: 620,
+        fallbackW: 320,
+        y: cursorY,
+        h: 36,
+        fill: tieBreaker === 'rarity' ? palette.rarityBg : palette.panelBg,
+        stroke: tieBreaker === 'rarity' ? palette.rarityBorder : palette.panelBorder,
+        color: tieBreaker === 'rarity' ? palette.rarityText : palette.textSecondary,
+      });
       cursorY += 52;
     } else {
       cursorY += 12;
     }
 
     // Side-by-side Player Stat Cards
-    const cardGap = 36;
-    const cardW = 426;
     const maxCardBottom = CARD_SIZE - 172;
     const cardH = Math.min(392, Math.max(330, maxCardBottom - cursorY));
-    const startX = (CARD_SIZE - (cardW * 2 + cardGap)) / 2;
-
-    const sides = [
+    const h2hCards = [
       {
         side: you,
-        isWinner: verdict === 'win',
+        win: verdict === 'win',
         fallbackTag: isEs ? 'TÚ' : 'YOU',
-        accent: palette.tileWin,
         border: palette.tileWinBorder,
         fill: palette.highContrast ? hcWinFill : winFill,
       },
       {
         side: challenger,
-        isWinner: verdict === 'loss',
+        win: verdict === 'loss',
         fallbackTag: isEs ? 'RIVAL' : 'CHALLENGER',
-        accent: palette.tileLoss,
         border: palette.tileLossBorder,
         fill: lossFill,
       },
-    ];
-
-    sides.forEach((entry, i) => {
-      const x = startX + i * (cardW + cardGap);
-      const tagText = entry.isWinner
-        ? isEs
-          ? 'GANADOR'
-          : 'WINNER'
-        : verdict === 'tie'
-          ? isEs
-            ? 'EMPATE'
-            : 'TIE'
-          : entry.fallbackTag;
-
-      ctx.save();
-      drawRoundedRect(ctx, x, cursorY, cardW, cardH, 28);
-      ctx.fillStyle = entry.isWinner ? entry.fill : palette.panelBg;
-      ctx.fill();
-      ctx.lineWidth = entry.isWinner ? 4 : 2;
-      ctx.strokeStyle = entry.isWinner ? entry.border : palette.panelBorder;
-      ctx.stroke();
-
-      // Top role/status pill
-      ctx.font = `700 19px ${FONT_MONO}`;
-      const tagW =
-        typeof ctx.measureText === 'function'
-          ? Math.max(120, Math.ceil(ctx.measureText(tagText).width) + 36)
-          : 160;
-      const tagX = x + (cardW - tagW) / 2;
-      drawRoundedRect(ctx, tagX, cursorY + 24, tagW, 36, 18);
-      ctx.fillStyle = entry.isWinner ? entry.fill : palette.cardBg;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = entry.isWinner ? entry.border : palette.panelBorder;
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = entry.isWinner ? entry.border : palette.textMuted;
-      ctx.fillText(tagText, x + cardW / 2, cursorY + 43);
-
-      // Player Name
-      ctx.font = `800 32px ${FONT_DISPLAY}`;
-      ctx.fillStyle = palette.textPrimary;
-      ctx.fillText(
-        fitText(ctx, entry.side.name.toUpperCase(), cardW - 44),
-        x + cardW / 2,
-        cursorY + 100
-      );
-
-      // Formatted Score
-      const scoreFontSize = entry.side.scoreText.length > 6 ? 46 : 68;
-      ctx.font = `800 ${scoreFontSize}px ${FONT_MONO}`;
-      ctx.fillStyle = entry.isWinner ? entry.border : palette.textPrimary;
-      ctx.fillText(fitText(ctx, entry.side.scoreText, cardW - 40), x + cardW / 2, cursorY + 174);
-
-      // Secondary stats lines (Lives, Rarity, Solve Time)
-      const statLines = [];
+    ].map((entry) => {
+      const lines = [];
       if (entry.side.showLives) {
-        statLines.push(isEs ? `Vidas: ${entry.side.lives}` : `Lives: ${entry.side.lives}`);
+        lines.push(isEs ? `Vidas: ${entry.side.lives}` : `Lives: ${entry.side.lives}`);
       }
       if (entry.side.rarityScore !== null) {
-        statLines.push(
+        lines.push(
           isEs ? `Rareza: ${entry.side.rarityScore}` : `Rarity: ${entry.side.rarityScore}`
         );
       }
       if (entry.side.solveTimeSec !== null) {
         const formattedTime = formatTimeSec(entry.side.solveTimeSec);
         if (formattedTime) {
-          statLines.push(isEs ? `Tiempo: ${formattedTime}` : `Time: ${formattedTime}`);
+          lines.push(isEs ? `Tiempo: ${formattedTime}` : `Time: ${formattedTime}`);
         }
       }
-
-      if (statLines.length > 0) {
-        const statsTop = cursorY + 236;
-        const availableH = cardH - 256;
-        const lineStep = Math.min(36, Math.max(28, Math.floor(availableH / statLines.length)));
-        ctx.font = `700 21px ${FONT_MONO}`;
-        statLines.forEach((line, idx) => {
-          ctx.fillStyle = idx === 0 ? palette.textSecondary : palette.textMuted;
-          ctx.fillText(fitText(ctx, line, cardW - 44), x + cardW / 2, statsTop + idx * lineStep);
-        });
-      }
-      ctx.restore();
+      return {
+        win: entry.win,
+        tag: entry.win
+          ? isEs
+            ? 'GANADOR'
+            : 'WINNER'
+          : verdict === 'tie'
+            ? isEs
+              ? 'EMPATE'
+              : 'TIE'
+            : entry.fallbackTag,
+        name: entry.side.name,
+        score: entry.side.scoreText,
+        scoreSize: entry.side.scoreText.length > 6 ? 46 : 68,
+        lines,
+        fill: entry.fill,
+        border: entry.border,
+        color: entry.border,
+      };
     });
 
-    // Center VS Medallion
-    ctx.save();
-    const vsX = CARD_SIZE / 2;
-    const vsY = cursorY + cardH / 2;
-    ctx.beginPath();
-    ctx.arc(vsX, vsY, 34, 0, Math.PI * 2);
-    ctx.fillStyle = palette.cardBg;
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = palette.cardBorder;
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `800 24px ${FONT_MONO}`;
-    ctx.fillStyle = palette.textPrimary;
-    ctx.fillText('VS', vsX, vsY + 1);
-    ctx.restore();
+    drawComparisonCards(ctx, palette, {
+      y: cursorY,
+      h: cardH,
+      cards: h2hCards,
+      pill: {
+        font: `700 19px ${FONT_MONO}`,
+        minW: 120,
+        padX: 36,
+        fallbackW: 160,
+        y: 24,
+        h: 36,
+      },
+      nameSize: 32,
+      nameY: 100,
+      scoreY: 174,
+      statsY: 236,
+      statsFont: `700 21px ${FONT_MONO}`,
+    });
 
     drawFooter(
       ctx,
@@ -15430,14 +15372,7 @@
   }
 
   function renderOpenChallengeScorecardCanvas(data, canvasFactory) {
-    const opts = data || {};
-    const isEs = opts.lang === 'es';
-    const palette = getScorecardPalette(opts.displayPrefs);
-    const canvas = createCanvasElement(canvasFactory);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Could not initialize Canvas 2D context');
-    }
+    const { opts, isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
 
     const isLight = palette.theme === 'light';
     const rawEntries = Array.isArray(opts.entries) ? opts.entries : [];
@@ -15511,36 +15446,24 @@
       cursorY = drawLeaguePill(ctx, palette, opts.leagueName, cursorY);
     }
 
-    // Game Title
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `800 54px ${FONT_DISPLAY}`;
-    ctx.fillStyle = palette.textPrimary;
-    const gameTitle = fitText(
-      ctx,
-      String(opts.gameName || (isEs ? 'TRIVIA DE FÚTBOL' : 'PLAYMAKER')).toUpperCase(),
-      860
-    );
-    ctx.fillText(gameTitle, CARD_SIZE / 2, cursorY + 28);
-    cursorY += 60;
-
-    // Puzzle Label + Creator Subtitle
-    const puzzleLabel = resolveScorecardPuzzleLabel({
-      puzzleLabel: opts.puzzleLabel,
-      puzzleNum: opts.puzzleNum,
-      leagueName: opts.leagueName,
-      isEs,
-    });
+    // Game Title + Puzzle Label + Creator Subtitle
+    const puzzleLabel = formatPuzzleLabel(opts, isEs);
     const creatorClean = cleanName(opts.creatorName, '');
     const subtitle = creatorClean
       ? `${puzzleLabel} · ${isEs ? `Creado por ${creatorClean}` : `Created by ${creatorClean}`}`
       : puzzleLabel;
-    ctx.font = `700 21px ${FONT_MONO}`;
-    ctx.fillStyle = palette.textSecondary;
-    ctx.fillText(fitText(ctx, subtitle, 860), CARD_SIZE / 2, cursorY + 12);
-    cursorY += 40;
-    ctx.restore();
+    cursorY = drawScorecardHeader(ctx, palette, {
+      gameName: opts.gameName,
+      isEs,
+      y: cursorY,
+      size: 54,
+      step: 60,
+      sub: subtitle,
+      subFont: `700 21px ${FONT_MONO}`,
+      subMaxW: 860,
+      subY: 12,
+      subStep: 40,
+    });
 
     // Summary Metrics Strip (Players, Solved %, Best Time)
     const stripX = 96;
@@ -15557,12 +15480,7 @@
     metrics.forEach((m, i) => {
       const mx = stripX + i * (metricW + metricGap);
       ctx.save();
-      drawRoundedRect(ctx, mx, cursorY, metricW, metricH, 18);
-      ctx.fillStyle = palette.panelBg;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = palette.panelBorder;
-      ctx.stroke();
+      drawBox(ctx, mx, cursorY, metricW, metricH, 18, palette.panelBg, palette.panelBorder);
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -15583,12 +15501,7 @@
     if (topRows.length === 0) {
       const emptyH = 330;
       ctx.save();
-      drawRoundedRect(ctx, stripX, cursorY, stripW, emptyH, 28);
-      ctx.fillStyle = palette.panelBg;
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = palette.panelBorder;
-      ctx.stroke();
+      drawBox(ctx, stripX, cursorY, stripW, emptyH, 28, palette.panelBg, palette.panelBorder);
 
       // Accent Emblem
       ctx.beginPath();
@@ -15632,21 +15545,18 @@
       );
 
       if (challengeCode) {
-        const codeText = isEs ? `CÓDIGO: ${challengeCode}` : `CODE: ${challengeCode}`;
-        ctx.font = `700 22px ${FONT_MONO}`;
-        const codeW =
-          typeof ctx.measureText === 'function'
-            ? Math.max(220, Math.ceil(ctx.measureText(codeText).width) + 48)
-            : 280;
-        const codeX = (CARD_SIZE - codeW) / 2;
-        drawRoundedRect(ctx, codeX, cursorY + 256, codeW, 44, 22);
-        ctx.fillStyle = palette.accentBg;
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = palette.accent;
-        ctx.stroke();
-        ctx.fillStyle = palette.accent;
-        ctx.fillText(codeText, CARD_SIZE / 2, cursorY + 279);
+        drawPill(ctx, {
+          text: isEs ? `CÓDIGO: ${challengeCode}` : `CODE: ${challengeCode}`,
+          font: `700 22px ${FONT_MONO}`,
+          padX: 48,
+          minW: 220,
+          fallbackW: 280,
+          y: cursorY + 256,
+          h: 44,
+          fill: palette.accentBg,
+          stroke: palette.accent,
+          color: palette.accent,
+        });
       }
       ctx.restore();
     } else {
@@ -15672,12 +15582,17 @@
         const rowH = 64;
         const isMe = row.isCurrentPlayer;
         ctx.save();
-        drawRoundedRect(ctx, stripX, y, stripW, rowH, 18);
-        ctx.fillStyle = isMe ? palette.accentBg : palette.panelBg;
-        ctx.fill();
-        ctx.lineWidth = isMe ? 3 : 2;
-        ctx.strokeStyle = isMe ? palette.accent : palette.panelBorder;
-        ctx.stroke();
+        drawBox(
+          ctx,
+          stripX,
+          y,
+          stripW,
+          rowH,
+          18,
+          isMe ? palette.accentBg : palette.panelBg,
+          isMe ? palette.accent : palette.panelBorder,
+          isMe ? 3 : 2
+        );
 
         // Rank Medal Pill (#1-#5 or #N)
         const rankStr = `#${row.rank}`;
@@ -15687,22 +15602,23 @@
           text: palette.textSecondary,
         };
         const rankPillW = rankStr.length > 2 ? 78 : 66;
-        drawRoundedRect(ctx, stripX + 14, y + 12, rankPillW, 40, 12);
-        ctx.fillStyle = medal.bg;
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = medal.border;
-        ctx.stroke();
-
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = `800 22px ${FONT_MONO}`;
-        ctx.fillStyle = medal.text;
-        ctx.fillText(rankStr, stripX + 14 + rankPillW / 2, y + 33);
+        drawPill(ctx, {
+          text: rankStr,
+          font: `800 22px ${FONT_MONO}`,
+          x: stripX + 14,
+          y: y + 12,
+          w: rankPillW,
+          h: 40,
+          r: 12,
+          fill: medal.bg,
+          stroke: medal.border,
+          color: medal.text,
+        });
 
         // Right Side: Time + Score Badge
         const timeX = stripX + stripW - 22;
         ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
         ctx.font = `700 21px ${FONT_MONO}`;
         ctx.fillStyle = palette.textSecondary;
         ctx.fillText(row.timeStr, timeX, y + 33);
@@ -15714,34 +15630,29 @@
             ? {
                 bg: isLight ? 'rgba(21, 128, 61, 0.14)' : 'rgba(34, 197, 94, 0.18)',
                 border: palette.tileWinBorder,
-                text: palette.tileWinBorder,
               }
             : row.outcome === 'partial'
               ? {
                   bg: isLight ? 'rgba(202, 138, 4, 0.14)' : 'rgba(250, 204, 21, 0.16)',
                   border: palette.tilePartialBorder,
-                  text: palette.tilePartialBorder,
                 }
               : {
                   bg: isLight ? 'rgba(185, 28, 28, 0.12)' : 'rgba(239, 68, 68, 0.16)',
                   border: palette.tileLossBorder,
-                  text: palette.tileLossBorder,
                 };
-        drawRoundedRect(ctx, scoreBadgeX, y + 12, scoreBadgeW, 40, 12);
-        ctx.fillStyle = outcomeStyle.bg;
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = outcomeStyle.border;
-        ctx.stroke();
-
-        ctx.textAlign = 'center';
-        ctx.font = `800 21px ${FONT_MONO}`;
-        ctx.fillStyle = outcomeStyle.text;
-        ctx.fillText(
-          fitText(ctx, row.scoreText, scoreBadgeW - 18),
-          scoreBadgeX + scoreBadgeW / 2,
-          y + 33
-        );
+        drawPill(ctx, {
+          text: row.scoreText,
+          maxTextW: scoreBadgeW - 18,
+          font: `800 21px ${FONT_MONO}`,
+          x: scoreBadgeX,
+          y: y + 12,
+          w: scoreBadgeW,
+          h: 40,
+          r: 12,
+          fill: outcomeStyle.bg,
+          stroke: outcomeStyle.border,
+          color: outcomeStyle.border,
+        });
 
         // Player Name + Optional YOU / HOST Pill
         const nameX = stripX + 26 + rankPillW;
@@ -15768,23 +15679,20 @@
             typeof ctx.measureText === 'function'
               ? Math.min(maxNameW, Math.ceil(ctx.measureText(fittedName).width))
               : Math.min(maxNameW, fittedName.length * 14);
-          ctx.font = `800 15px ${FONT_MONO}`;
-          const pillW =
-            typeof ctx.measureText === 'function'
-              ? Math.max(54, Math.ceil(ctx.measureText(badgeLabel).width) + 22)
-              : 68;
-          const pillX = nameX + measuredNameW + 12;
-          drawRoundedRect(ctx, pillX, y + 18, pillW, 28, 14);
-          ctx.fillStyle = isMe ? palette.accent : palette.cardBg;
-          ctx.fill();
-          if (!isMe) {
-            ctx.lineWidth = 1.5;
-            ctx.strokeStyle = palette.panelBorder;
-            ctx.stroke();
-          }
-          ctx.textAlign = 'center';
-          ctx.fillStyle = isMe ? palette.accentText : palette.textSecondary;
-          ctx.fillText(badgeLabel, pillX + pillW / 2, y + 33);
+          drawPill(ctx, {
+            text: badgeLabel,
+            font: `800 15px ${FONT_MONO}`,
+            minW: 54,
+            padX: 22,
+            fallbackW: 68,
+            x: nameX + measuredNameW + 12,
+            y: y + 18,
+            h: 28,
+            fill: isMe ? palette.accent : palette.cardBg,
+            stroke: isMe ? '' : palette.panelBorder,
+            lw: 1.5,
+            color: isMe ? palette.accentText : palette.textSecondary,
+          });
         }
 
         ctx.restore();
@@ -16177,34 +16085,30 @@
     };
   }
 
-  async function renderAndShareGameScorecard(data, opts) {
-    const canvas = renderGameScorecardCanvas(data, opts?.canvasFactory);
+  async function renderAndShareScorecard(renderFn, data, opts) {
+    const canvas = renderFn(data, opts?.canvasFactory);
     const blob = await canvasToPngBlob(canvas);
     return exportScorecardBlob(blob, opts);
   }
 
-  async function renderAndShareDailyScorecard(data, opts) {
-    const canvas = renderDailyScorecardCanvas(data, opts?.canvasFactory);
-    const blob = await canvasToPngBlob(canvas);
-    return exportScorecardBlob(blob, opts);
+  function renderAndShareGameScorecard(data, opts) {
+    return renderAndShareScorecard(renderGameScorecardCanvas, data, opts);
   }
 
-  async function renderAndSharePassAndPlayScorecard(data, opts) {
-    const canvas = renderPassAndPlayScorecardCanvas(data, opts?.canvasFactory);
-    const blob = await canvasToPngBlob(canvas);
-    return exportScorecardBlob(blob, opts);
+  function renderAndShareDailyScorecard(data, opts) {
+    return renderAndShareScorecard(renderDailyScorecardCanvas, data, opts);
   }
 
-  async function renderAndShareH2HScorecard(data, opts) {
-    const canvas = renderH2HScorecardCanvas(data, opts?.canvasFactory);
-    const blob = await canvasToPngBlob(canvas);
-    return exportScorecardBlob(blob, opts);
+  function renderAndSharePassAndPlayScorecard(data, opts) {
+    return renderAndShareScorecard(renderPassAndPlayScorecardCanvas, data, opts);
   }
 
-  async function renderAndShareOpenChallengeScorecard(data, opts) {
-    const canvas = renderOpenChallengeScorecardCanvas(data, opts?.canvasFactory);
-    const blob = await canvasToPngBlob(canvas);
-    return exportScorecardBlob(blob, opts);
+  function renderAndShareH2HScorecard(data, opts) {
+    return renderAndShareScorecard(renderH2HScorecardCanvas, data, opts);
+  }
+
+  function renderAndShareOpenChallengeScorecard(data, opts) {
+    return renderAndShareScorecard(renderOpenChallengeScorecardCanvas, data, opts);
   }
 
   if (typeof globalThis !== 'undefined') {
