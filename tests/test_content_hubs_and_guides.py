@@ -2168,7 +2168,7 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
         import html as html_lib
         from scripts import build_league_mode_pages
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 27)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 41)
         self.assertNotIn(("world-cup", "club_connect"), build_league_mode_pages.PROMOTED_ROUTE_MAP)
         for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
             league_slug = entry["league_slug"]
@@ -2422,10 +2422,10 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
         )
 
     def test_static_league_pages_head_prefetch_and_stripped_daily_data(self):
-        """All 54 static league pages emit a <900 B head prefetcher with c0.json hash and strip daily puzzle payloads."""
+        """All 82 static league pages emit a <900 B head prefetcher with c0.json hash and strip daily puzzle payloads."""
         from scripts import build_league_mode_pages
 
-        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 27)
+        self.assertEqual(len(build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS), 41)
         for entry in build_league_mode_pages.PROMOTED_LEAGUE_MODE_PAIRS:
             league_slug = entry["league_slug"]
             game_id = entry["game_id"]
