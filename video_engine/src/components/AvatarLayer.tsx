@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Loop, OffthreadVideo, Sequence, staticFile, useVideoConfig } from 'remotion';
-import { Round, getAvatarClip, getRoundTimings } from '../types';
+import { Round } from '../types';
 
 interface AvatarLayerProps {
   rounds?: Round[];
@@ -36,7 +36,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStar
 
     let cursorFrame = 0;
     const firstRound = rounds[0];
-    const firstStartSec = firstRound.startSec ?? firstRound.start_sec ?? 1.5;
+    const firstStartSec = firstRound.start_sec ?? 1.5;
     const introEndFrame = Math.round(firstStartSec * fps);
 
     // 1. Intro sequence (pointing up idle)
@@ -54,7 +54,8 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStar
     // (starts in neutral rest, raises hand, points to winner, lowers hand to neutral)
     for (let i = 0; i < rounds.length; i++) {
       const r = rounds[i];
-      const { startSec, endSec } = getRoundTimings(r, cursorFrame / fps);
+      const startSec = r.start_sec ?? cursorFrame / fps;
+      const endSec = r.end_sec ?? startSec + 2.5;
       const startFrame = Math.round(startSec * fps);
       const endFrame = Math.round(endSec * fps);
 
@@ -70,7 +71,11 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStar
 
       const roundDuration = endFrame - startFrame;
       if (roundDuration > 0) {
-        const chosenClipName = getAvatarClip(r);
+        const chosenClipName =
+          r.avatar_clip ||
+          (r.decision.selected_side === 'left'
+            ? 'avatar_walk_off_left.mp4'
+            : 'avatar_walk_off_right.mp4');
         list.push({
           id: `round-${i + 1}-pointing`,
           from: startFrame,

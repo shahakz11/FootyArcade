@@ -628,9 +628,8 @@ class LineUpVideoExtractor:
         formatted_mv = format_currency_eur(market_value_eur)
         formatted_peak_mv = format_currency_eur(peak_market_value)
 
-        # Build dual-keyed PlayerCard dictionary supporting both snake_case and camelCase
+        # Build canonical snake_case PlayerCard dictionary
         card = {
-            # snake_case
             "player_id": pid,
             "name": player_name,
             "autocomplete_name": autocomplete_name,
@@ -654,24 +653,6 @@ class LineUpVideoExtractor:
             "career_goals": int(career_goals),
             "career_apps": int(career_apps),
             "career_assists": int(career_assists),
-            # camelCase aliases
-            "playerId": pid,
-            "playerName": player_name,
-            "autocompleteName": autocomplete_name,
-            "clubName": club_name,
-            "clubCrest": club_crest,
-            "crestPath": club_crest,
-            "shirtNumber": starter.get("number"),
-            "ageAtMatch": starter.get("age_at_match"),
-            "marketValueEur": market_value_eur,
-            "formattedMarketValue": formatted_mv,
-            "peakMarketValue": float(peak_market_value),
-            "formattedPeakMarketValue": formatted_peak_mv,
-            "imageUrl": image_url,
-            "isHiddenStarter": is_hidden_starter,
-            "careerGoals": int(career_goals),
-            "careerApps": int(career_apps),
-            "careerAssists": int(career_assists),
         }
         return card
 
@@ -903,14 +884,10 @@ class LineUpVideoExtractor:
 
         return {
             "selected_side": selected_side,
-            "selectedSide": selected_side,
             "winning_player_name": winner["name"],
-            "winningPlayerName": winner["name"],
             "winning_player_id": winner["player_id"],
-            "winningPlayerId": winner["player_id"],
             "criterion": criterion,
             "stat_margin": margin_str,
-            "statMargin": margin_str,
         }
 
     def extract_payload(self, game_day: int = 1, lang: str = "en") -> dict[str, Any]:
@@ -981,7 +958,7 @@ class LineUpVideoExtractor:
             )
             decision = self._calculate_decision(p_left, p_right, lang=norm_lang)
 
-            # Assign avatarClip matching winning side
+            # Assign avatar_clip matching winning side
             # Left wins -> avatar_point_left.mp4, Right wins -> avatar_point_right.mp4
             if decision["selected_side"] == "left":
                 avatar_clip = "avatar_point_left.mp4"
@@ -989,7 +966,6 @@ class LineUpVideoExtractor:
                 avatar_clip = "avatar_point_right.mp4"
 
             round_obj = {
-                # snake_case
                 "round_index": idx,
                 "round_label": round_label,
                 "position_zone": position_zone,
@@ -1000,16 +976,6 @@ class LineUpVideoExtractor:
                 "player_right": p_right,
                 "decision": decision,
                 "avatar_clip": avatar_clip,
-                # camelCase aliases
-                "roundIndex": idx,
-                "roundLabel": round_label,
-                "positionZone": position_zone,
-                "startSec": start_sec,
-                "decisionSec": decision_sec,
-                "endSec": end_sec,
-                "playerLeft": p_left,
-                "playerRight": p_right,
-                "avatarClip": avatar_clip,
             }
             rounds_list.append(round_obj)
 
@@ -1022,7 +988,6 @@ class LineUpVideoExtractor:
             "id": game.get("home_club_id"),
             "name": home_club_name,
             "crest_path": home_crest,
-            "crestPath": home_crest,
             "score": game.get("home_club_score", 0),
             "formation": game.get("home_club_formation", "4-3-3"),
         }
@@ -1030,7 +995,6 @@ class LineUpVideoExtractor:
             "id": game.get("away_club_id"),
             "name": away_club_name,
             "crest_path": away_crest,
-            "crestPath": away_crest,
             "score": game.get("away_club_score", 0),
             "formation": game.get("away_club_formation", "4-4-2"),
         }
@@ -1039,26 +1003,20 @@ class LineUpVideoExtractor:
         if is_es:
             outro_cta_obj = {
                 "start_sec": outro_start,
-                "startSec": outro_start,
                 "duration_sec": outro_duration,
-                "durationSec": outro_duration,
                 "headline": "¿ADIVINAS LOS 6 TITULARES OCULTOS?",
                 "subheadline": "Juega el duelo histórico de hoy en Playmaker",
                 "url": "https://playmaker.best/es/games/linem_up.html",
                 "badge_label": "PLAYMAKER",
-                "badgeLabel": "PLAYMAKER",
             }
         else:
             outro_cta_obj = {
                 "start_sec": outro_start,
-                "startSec": outro_start,
                 "duration_sec": outro_duration,
-                "durationSec": outro_duration,
                 "headline": "CAN YOU GUESS ALL 6 MISSING STARTERS?",
                 "subheadline": "Play Today's Historic Clash on Playmaker",
                 "url": "https://playmaker.best/games/linem_up.html",
                 "badge_label": "PLAYMAKER",
-                "badgeLabel": "PLAYMAKER",
             }
 
         video_id = f"linemup_day_{game_day}_{game.get('game_id', 0)}"
@@ -1071,7 +1029,6 @@ class LineUpVideoExtractor:
         )
 
         payload = {
-            # snake_case
             "video_id": video_id,
             "game_day": game_day,
             "game_id": game.get("game_id"),
@@ -1089,16 +1046,6 @@ class LineUpVideoExtractor:
             "away_club": away_club_obj,
             "rounds": rounds_list,
             "outro_cta": outro_cta_obj,
-            # camelCase aliases
-            "videoId": video_id,
-            "gameDay": game_day,
-            "gameId": game.get("game_id"),
-            "competitionName": game.get("competition_name", ""),
-            "matchDate": game.get("date", ""),
-            "durationSec": total_duration,
-            "homeClub": home_club_obj,
-            "awayClub": away_club_obj,
-            "outroCta": outro_cta_obj,
         }
         return payload
 
@@ -1127,7 +1074,7 @@ def extract_lineup_video_payload(
 
     os.makedirs(os.path.dirname(os.path.abspath(target_path)), exist_ok=True)
     with open(target_path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2, ensure_ascii=False)
+        json.dump(payload, f, indent=2, ensure_ascii=False, separators=(",", ":"))
 
     if print_stdout:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
