@@ -6,6 +6,7 @@
 
   // ── Module: src/footy-ui/js/state.js ──
   // Shared mutable runtime state across FootyUI modules
+
   const runtimeState = {
     lastEndGameOpts: null,
     activeLivesController: null,
@@ -28,12 +29,23 @@
 
   const activeWrongGuessesInstances = new Set();
 
-  function canAppealGuessWithVar(normGuess) {
-    if (!normGuess) return false;
+  function buildVarCheckKey(input) {
+    if (!input) return '';
+    if (typeof input === 'string') return normalizeStr(input);
+    const pid = `${input.player_id ?? ''}`.trim();
+    const base =
+      pid && pid !== '0' ? `id:${pid}` : normalizeStr(input.guess ?? input.guessName ?? '');
+    const step = parseInt(input.step_number, 10);
+    return base ? (step > 0 ? `${base}|step:${step}` : base) : '';
+  }
+
+  function canAppealGuessWithVar(input) {
+    const checkKey = buildVarCheckKey(input);
     return (
+      !!checkKey &&
       varState.tokens > 0 &&
       varState.successfulUses < varState.maxSuccess &&
-      !varState.checkedPlayers.has(normGuess)
+      !varState.checkedPlayers.has(checkKey)
     );
   }
 
@@ -4508,7 +4520,7 @@
     };
     const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
     const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
-    const canOfferVar = (g) => !!g && canAppealGuessWithVar(normalizeStr(g));
+    const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
     const clearTimer = () => {
       if (timer) {
         clearTimeout(timer);
@@ -4544,19 +4556,14 @@
         toMs(ms, defMs)
       );
     };
-    const handleLifeLoss = ({
-      livesCtrl,
-      guessName,
-      onEndGame,
-      delayMs = defMs,
-      amount = 1,
-    } = {}) => {
+    const handleLifeLoss = (opts = {}) => {
+      const { livesCtrl, guessName, onEndGame, delayMs = defMs, amount = 1 } = opts;
       const lc = getLc(livesCtrl);
       if (lc) lastLc = lc;
       if (isFn(onEndGame)) lastEnd = onEndGame;
       if (!lc?.lose) return { isFinalLife: false, varAvailable: false, isDead: false };
       const isFinalLife = lc.get ? lc.get() <= amount : false;
-      const varAvailable = isFinalLife && canOfferVar(guessName);
+      const varAvailable = isFinalLife && canOfferVar(guessName, opts);
       suppress = varAvailable;
       try {
         lc.lose(amount, { deferDead: varAvailable });
@@ -4649,8 +4656,13 @@
       const existingBtn = badge.querySelector?.('.fa-wrong-var-btn') || null;
       const appealOpts = varAppeals.get(entryKey);
       const entry = entries.get(entryKey);
-      const varNorm = (entry && entry.norm) || entryKey;
-      const eligible = Boolean(appealOpts) && canAppealGuessWithVar(varNorm);
+      const eligible =
+        !!appealOpts &&
+        canAppealGuessWithVar({
+          ...appealOpts,
+          guess: appealOpts.guess || entry?.norm || entryKey,
+          player_id: normOverridePid(appealOpts.player_id) ?? entry?.id,
+        });
 
       if (!eligible) {
         existingBtn?.remove?.();
@@ -17422,8 +17434,8 @@
 
     const meta = getActiveGameMetadata();
     const gameId = opts.gameId || meta.gameId;
-    const normGuess = opts.guess ? normalizeStr(opts.guess) : '';
-    const alreadyChecked = normGuess && varState.checkedPlayers.has(normGuess);
+    const checkKey = buildVarCheckKey(opts);
+    const alreadyChecked = Boolean(checkKey && varState.checkedPlayers.has(checkKey));
     const hasToken = varState.tokens > 0 && varState.successfulUses < varState.maxSuccess;
     const isVarEligibleGuess =
       !isPassAndPlayActive() &&
@@ -17612,16 +17624,16 @@
     const gameId = opts.gameId || meta.gameId;
     const puzzleNum = opts.puzzleNum ?? meta.puzzleNum;
     const puzzleId = opts.puzzleId ?? opts.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
-    const normGuess = normalizeStr(opts.guess || '');
+    const checkKey = buildVarCheckKey(opts);
 
     const lc = resolveLivesCtrl(opts);
 
-    if (!opts.guess) {
+    if (!opts.guess || !checkKey) {
       resolvePendingDeadIfIdle(lc);
       return;
     }
 
-    if (varState.checkedPlayers.has(normGuess)) {
+    if (varState.checkedPlayers.has(checkKey)) {
       toast(
         _tKey('var_already_reviewed', `"${opts.guess}" was already reviewed by VAR!`, {
           guess: opts.guess,
@@ -17640,8 +17652,8 @@
 
     // Consume token while review is in flight
     varState.tokens = 0;
-    // Mark this player as reviewed for this match (strictly 1 time per player per game)
-    varState.checkedPlayers.add(normGuess);
+    // Mark this entity/step as reviewed for this match
+    varState.checkedPlayers.add(checkKey);
     refreshAllWrongGuessVarButtons();
 
     // Build Loading Modal DOM
@@ -17959,7 +17971,7 @@
         modalCard.classList.add('var-error');
         varState.tokens = isDailyLimit ? 0 : 1;
         if (!isDailyLimit) {
-          varState.checkedPlayers.delete(normGuess);
+          varState.checkedPlayers.delete(checkKey);
         }
         if (badgeEl) {
           badgeEl.textContent = varT(
