@@ -52,15 +52,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=60"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=60"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=61"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=61"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-CQ4OVYU3.js"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=60" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=61" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=60"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=61"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/world-cup/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=60",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=b01710f6e5ea",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/world-cup/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=b01710f6e5ea",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 192, 132, 252;
@@ -256,7 +256,7 @@
           "name": "Can I use Check VAR if a World Cup squad member is flagged as invalid?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes—live Check VAR evaluates disputed international caps and club spells immediately, complementing the 4 verified solutions already indexed for Played for Leicester City and Represented Argentina internationally."
+            "text": "Yes—live Check VAR evaluates disputed international caps and club spells immediately, complementing the 4 verified solutions already indexed for Played for Benfica and Represented Uruguay internationally."
           }
         }
       ]
@@ -638,6 +638,12 @@ Review all matching players and their verified career credentials above.
                                 <td class="py-2 pr-3 text-on-surface-variant">Edinson Cavani, Mathías Olivera, Walter Gargano, Miguel Britos, Mariano Bogliacino, Nicolás Amodio, Marcelo Zalayeta</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Eintracht Frankfurt</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Represented France internationally</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">7</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Hugo Ekitiké, Randal Kolo Muani, Arnaud Kalimuendo, Jean-Mattéo Bahoya, Niels Nkounkou, Smail Morabit, David Ulm</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Bayer Leverkusen</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Represented Spain internationally</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">7</td>
@@ -757,12 +763,6 @@ Review all matching players and their verified career credentials above.
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Cristian Rodríguez, Darwin Núñez, Jonathan Rodríguez, Jonathan Urretaviscaya</td>
                             </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Played for Leicester City</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Represented Argentina internationally</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Esteban Cambiasso, Facundo Buonanotte, Leonardo Ulloa, Julián Carranza</td>
-                            </tr>
                             </tbody>
                         </table>
                     </div>
@@ -775,7 +775,7 @@ Review all matching players and their verified career credentials above.
                         <li class="leading-relaxed">Broadest World Cup overlap: &#x27;Played for Chelsea&#x27; + &#x27;Represented Argentina internationally&#x27; unlocks 9 verified players (e.g., Enzo Fernández, Gonzalo Higuaín).</li>
                         <li class="leading-relaxed">Tightest World Cup intersection: &#x27;Played for Bayern Munich&#x27; + &#x27;Represented England internationally&#x27; yields 4 valid answers (Harry Kane, Eric Dier).</li>
                         <li class="leading-relaxed">Most recurring World Cup criteria: &#x27;Represented Germany internationally&#x27; (10 grids) and &#x27;Represented Brazil internationally&#x27; (7).</li>
-                        <li class="leading-relaxed">World Cup grid depth: 70 verified prompts spanning 461 distinct players.</li>
+                        <li class="leading-relaxed">World Cup grid depth: 70 verified prompts spanning 463 distinct players.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -878,7 +878,7 @@ Review all matching players and their verified career credentials above.
                             <span>Can I use Check VAR if a World Cup squad member is flagged as invalid?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Yes—live Check VAR evaluates disputed international caps and club spells immediately, complementing the 4 verified solutions already indexed for Played for Leicester City and Represented Argentina internationally.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Yes—live Check VAR evaluates disputed international caps and club spells immediately, complementing the 4 verified solutions already indexed for Played for Benfica and Represented Uruguay internationally.</p>
                     </details>
                 </div>
             </section>
@@ -1272,10 +1272,10 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=60"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=60"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=60"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=60"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=61"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=61"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=61"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=61"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Data updated to June 2026.";
@@ -1285,7 +1285,7 @@ CLOSE
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../games/footy-engine-kit.min.js?v=60"></script>
-<script defer src="../../../games/engines/this_and_that.min.js?v=60"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=61"></script>
+<script defer src="../../../games/engines/this_and_that.min.js?v=61"></script>
 </body>
 </html>

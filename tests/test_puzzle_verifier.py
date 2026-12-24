@@ -7716,6 +7716,124 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         self.assertEqual(len(franken_bad), 1)
         self.assertIn("Franken Target", franken_bad[0]["message"])
 
+    def test_audit_supporting_datasets_catches_reserve_duplicates_count_and_shared_clubs(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            data_dir = os.path.join(tmpdir, "data")
+            os.makedirs(data_dir, exist_ok=True)
+            shutil.copy2(
+                os.path.join(PROJECT_ROOT, "data", "nationality_taxonomy.json"),
+                os.path.join(data_dir, "nationality_taxonomy.json"),
+            )
+            bad_pcs = {
+                "version": 1,
+                "as_of_date": "2026-06-30",
+                "count": 1,
+                "profiles": {
+                    "74229": {
+                        "player_id": 74229,
+                        "name": "Koke",
+                        "nationality": "Spain",
+                        "position": "Midfield",
+                        "peak_market_value": 70000000.0,
+                        "club": {
+                            "appearances": 700,
+                            "goals": 50,
+                            "assists": 100,
+                            "minutes_played": 55000.0,
+                            "distinct_clubs_count": 99,
+                            "primary_club": "Atletico Madrid",
+                            "clubs": [
+                                "Atlético de Madrid",
+                                "Atletico Madrid",
+                                "Atlético Madrileño",
+                            ],
+                        },
+                        "international": {"caps": 70, "goals": 0},
+                        "overall": {
+                            "total_appearances": 770,
+                            "total_goals": 50,
+                            "total_assists": 100,
+                            "total_ga": 150,
+                        },
+                    }
+                },
+            }
+            with open(
+                os.path.join(data_dir, "player_career_stats_summary.json"),
+                "w",
+                encoding="utf-8",
+            ) as f:
+                json.dump(bad_pcs, f)
+
+            with open(
+                os.path.join(tmpdir, "daily_teammates_games.csv"),
+                "w",
+                encoding="utf-8",
+                newline="",
+            ) as f:
+                writer = csv.DictWriter(f, fieldnames=["game_day", "name", "teammates"])
+                writer.writeheader()
+                writer.writerow(
+                    {
+                        "game_day": 1,
+                        "name": "Test Main",
+                        "teammates": json.dumps(
+                            [
+                                {
+                                    "name": "Test Mate",
+                                    "shared_clubs": ["Associazione Sportiva Roma", "Brugge KV"],
+                                }
+                            ]
+                        ),
+                    }
+                )
+
+            with open(
+                os.path.join(tmpdir, "daily_played_with_games.csv"),
+                "w",
+                encoding="utf-8",
+                newline="",
+            ) as f:
+                writer = csv.DictWriter(
+                    f, fieldnames=["game_day", "mystery_player", "teammate_name", "shared_clubs"]
+                )
+                writer.writeheader()
+                writer.writerow(
+                    {
+                        "game_day": 1,
+                        "mystery_player": "Test Mystery",
+                        "teammate_name": "Test Mate",
+                        "shared_clubs": json.dumps(["Società Sportiva Lazio S.p.A."]),
+                    }
+                )
+
+            verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier.audit_supporting_datasets(root_dir=tmpdir)
+            err_msgs = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any("Atlético Madrileño" in m and "youth/reserve" in m for m in err_msgs),
+                err_msgs,
+            )
+            self.assertTrue(
+                any("duplicate canonical club" in m for m in err_msgs),
+                err_msgs,
+            )
+            self.assertTrue(
+                any("distinct_clubs_count=99" in m for m in err_msgs),
+                err_msgs,
+            )
+            self.assertTrue(
+                any("daily_teammates_games.csv" in m and "Brugge KV" in m for m in err_msgs),
+                err_msgs,
+            )
+            self.assertTrue(
+                any(
+                    "daily_played_with_games.csv" in m and "Società Sportiva Lazio S.p.A." in m
+                    for m in err_msgs
+                ),
+                err_msgs,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
