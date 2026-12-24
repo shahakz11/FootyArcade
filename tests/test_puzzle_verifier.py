@@ -5889,14 +5889,14 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             ("Erling Haaland", "418560") if 418560 not in step1_ids else ("Harry Kane", "132098")
         )
 
-        def _load_pc_tmp(puzzle_num):
+        def _load_pc_tmp(puzzle_num, **kwargs):
             with patch(
                 "fetch_daily._get_csv_row_index",
                 side_effect=lambda _p: {
                     "rows_by_day": {1: list(csv.DictReader(open(pc_csv, encoding="utf-8")))}
                 },
             ):
-                return load_player_chain(puzzle_num)
+                return load_player_chain(puzzle_num, **kwargs)
 
         with (
             patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
@@ -5954,7 +5954,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         patched_schemas = dict(GAME_CSV_SCHEMAS)
         patched_schemas["top_transfers"] = {"csv_resolver": lambda _p: tt_csv}
 
-        def _load_tt_tmp(puzzle_num):
+        def _load_tt_tmp(puzzle_num, **kwargs):
             from fetch_daily import load_top_transfers
 
             with patch(
@@ -5963,7 +5963,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                     "rows_by_day": {1: list(csv.DictReader(open(tt_csv, encoding="utf-8")))}
                 },
             ):
-                return load_top_transfers(puzzle_num)
+                return load_top_transfers(puzzle_num, **kwargs)
 
         with (
             patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),

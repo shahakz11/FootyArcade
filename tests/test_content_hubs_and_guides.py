@@ -1714,6 +1714,25 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     listed_urls,
                     f"{rel_path} ItemList missing {expected_game_url}",
                 )
+                self.assertIn(
+                    f"{prefix}{slug}.html",
+                    html,
+                    f"{rel_path} comparison table missing {prefix}{slug}.html",
+                )
+
+            lower_html = html.lower()
+            if lang == "es":
+                self.assertIn("reloj de turno", lower_html)
+                self.assertIn("desempates deterministas", lower_html)
+                self.assertIn("serie acumulada", lower_html)
+                self.assertIn("otro modo 2j", lower_html)
+                self.assertIn("conexión de clubes y jugó con", lower_html)
+            else:
+                self.assertIn("shot clock", lower_html)
+                self.assertIn("deterministic tie-breakers", lower_html)
+                self.assertIn("series counter", lower_html)
+                self.assertIn("cross-game switcher", lower_html)
+                self.assertIn("club connect and played with", lower_html)
 
     def test_no_verified_verified_duplicates_and_dynamic_td_csv_row_count(self):
         """Verify zero 'verified verified' copy duplicates and Transfer Destination guides match daily_destination_games.csv."""

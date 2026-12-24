@@ -2,7 +2,7 @@
   "version": 1,
   "routes": {
     "about.html": {
-      "sha256": "e508f27300740631dad72c17cb718c82d85cb56d6bc1b67bc89f12070ee5c632",
+      "sha256": "860ba017aa8c50fcf772523c09bbedd5a18998641680f063b219da82d1e16bbf",
       "lastmod": "2026-12-24"
     },
     "contact.html": {
@@ -10,7 +10,7 @@
       "lastmod": "2026-12-24"
     },
     "es/about.html": {
-      "sha256": "ac1e310206adcdaa3ca1a946de3dbdf5506de1eed17e4b9a39ff19e3b22086a3",
+      "sha256": "c53dea5b0bc3519872e33f0e06f37b6135d056915405b73b8a41c774f084b6a3",
       "lastmod": "2026-12-24"
     },
     "es/contact.html": {
@@ -18,7 +18,7 @@
       "lastmod": "2026-12-24"
     },
     "es/guias/alternativas-trivia-futbol-diaria/index.html": {
-      "sha256": "5a98f0fa90c4ead897fcb8e572c516b04c03496eee08645497af215d0e2bf3a1",
+      "sha256": "fd66cef4c2f23b69efa6c29ae1ec641a8a3996cabe71b62dfbaed75a002a7c66",
       "lastmod": "2026-12-24"
     },
     "es/guias/como-jugar/index.html": {
@@ -74,7 +74,7 @@
       "lastmod": "2026-12-24"
     },
     "es/guias/index.html": {
-      "sha256": "88a0a8a86ca5efede2600b20fc202dda80dccb17cc66b2975da853a04e801a89",
+      "sha256": "abe2c5d46fb86f45c984ecc48870d408ca5b1887d30ae67aded5d3cb1b2ff5e8",
       "lastmod": "2026-12-24"
     },
     "es/guias/juegos-wordle-futbol/index.html": {
@@ -82,7 +82,7 @@
       "lastmod": "2026-12-24"
     },
     "es/guias/trivia-futbol-2-jugadores/index.html": {
-      "sha256": "572d3c2aed178d5aa9e4aa74a2139eebab4bc6b55f0218b086a1ce706767dc0b",
+      "sha256": "3a8f5747da26ea7d8e9b7522e6783a910219a18d38af96e8633a087403d22720",
       "lastmod": "2026-12-24"
     },
     "es/guias/verificacion-datos-fichajes/index.html": {
@@ -246,7 +246,7 @@
       "lastmod": "2026-12-24"
     },
     "guides/2-player-football-trivia/index.html": {
-      "sha256": "905097912ae1bb4a65f99e476ee39dee0d461c90a74e31c1ec85f14a64ece5f3",
+      "sha256": "3525ec7259a9107d0578756455037f5348ec7dbf97e2957ce71d7e4bdbee4bb2",
       "lastmod": "2026-12-24"
     },
     "guides/anyone-but-strategy/index.html": {
@@ -258,7 +258,7 @@
       "lastmod": "2026-12-24"
     },
     "guides/daily-football-trivia-alternatives/index.html": {
-      "sha256": "1bf8d74345744677a1434b684aac20088892f578cd4e096c84b961691847662a",
+      "sha256": "91b7bce81307864ed2e90d688f0fa5295a265e8657afcc3940d886508015cfdd",
       "lastmod": "2026-12-24"
     },
     "guides/football-wordle-games/index.html": {
@@ -270,7 +270,7 @@
       "lastmod": "2026-12-24"
     },
     "guides/index.html": {
-      "sha256": "1bf87e339364977c1c71d2f69aee3b13ad0f9486d7eabcedb573da940a0740b6",
+      "sha256": "232324269a81080d4f16e86254da014c82a16bac0596610b3f01c968cb1cbf7a",
       "lastmod": "2026-12-24"
     },
     "guides/linem-up-strategy/index.html": {

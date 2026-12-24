@@ -151,7 +151,10 @@ function scheduleModalPrefetch() {
   const onFirstInteract = () => {
     evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
     playSfx();
-    const run = () => loadModal().catch(_noop);
+    const run = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      loadModal().catch(_noop);
+    };
     const ric = window.requestIdleCallback;
     ric ? ric(run, { timeout: 4000 }) : setTimeout(run, 1500);
   };

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Audio, Sequence, interpolate, staticFile, useVideoConfig } from 'remotion';
-import { DEFAULT_MUSIC_TRACK, Round, getRoundTimings } from '../types';
+import { DEFAULT_MUSIC_TRACK, Round } from '../types';
 
 interface AudioMixerProps {
   rounds: Round[];
@@ -47,9 +47,8 @@ export const AudioMixer: React.FC<AudioMixerProps> = ({
 
       {/* Synchronized Procedural SFX per Round */}
       {rounds.map((round, idx) => {
-        const { startSec, decisionSec } = getRoundTimings(round);
-        const cardEntryFrame = Math.round(startSec * fps);
-        const decisionFrame = Math.round(decisionSec * fps);
+        const cardEntryFrame = Math.round(round.start_sec * fps);
+        const decisionFrame = Math.round(round.decision_sec * fps);
 
         return (
           <React.Fragment key={idx}>

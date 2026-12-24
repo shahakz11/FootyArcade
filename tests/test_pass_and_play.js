@@ -4173,6 +4173,179 @@ async function runTests() {
     }
   }
 
+  // 19. Post-match HUD #fa-pnp-end-btn morphs to View Results / Ver Resultados, reopens modal without double-counting, and resets on rematch
+  for (const { lang, endLabel, viewLabel } of [
+    { lang: 'en', endLabel: 'End Match', viewLabel: 'View Results' },
+    { lang: 'es', endLabel: 'Terminar', viewLabel: 'Ver Resultados' },
+  ]) {
+    const env = createTestEnv({ lang });
+    const { pnp, kit, document, trackedEvents, getLsWrites } = env;
+
+    // Pre-mount #fa-pnp-hud with child nodes (with _faMounted unset so initial mount wires click handlers)
+    const hud = createFakeElement('section');
+    hud.id = 'fa-pnp-hud';
+    const mountChildren = {};
+    [
+      'fa-pnp-pack-label',
+      'fa-pnp-series-slot',
+      'fa-pnp-end-btn',
+      'fa-pnp-exit-btn',
+      'fa-pnp-tile-0',
+      'fa-pnp-tile-1',
+      'fa-pnp-turn-0',
+      'fa-pnp-turn-1',
+      'fa-pnp-timer-slot-0',
+      'fa-pnp-timer-slot-1',
+      'fa-pnp-score-0',
+      'fa-pnp-score-1',
+      'fa-pnp-name-0',
+      'fa-pnp-name-1',
+      'fa-pnp-hint-slot-0',
+      'fa-pnp-hint-slot-1',
+      'fa-pnp-hearts-slot-0',
+      'fa-pnp-hearts-slot-1',
+    ].forEach((id) => {
+      const node = createFakeElement(id.includes('btn') ? 'button' : 'span');
+      node.id = id;
+      mountChildren[id] = node;
+      hud.appendChild(node);
+    });
+    document.body.appendChild(hud);
+
+    // Inactive guard: reopenResultModal() must be a no-op before a match starts
+    assert.strictEqual(
+      pnp.reopenResultModal(),
+      null,
+      `[${lang}] reopenResultModal() must return null when no match is active`
+    );
+
+    const adapter = {
+      gameId: 'this_and_that',
+      initialLives: 2,
+      getPuzzleNum: () => 10,
+      resetBoardForMatch() {},
+      exitToSolo() {},
+    };
+
+    pnp.startMatch(adapter, { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 2 });
+
+    // Initial mount template must render active-match End Match / Terminar state
+    assert.ok(
+      hud.innerHTML.includes(`data-pnp-action="end-match">${endLabel}</button>`),
+      `[${lang}] initial HUD template must render ${endLabel} with data-pnp-action="end-match"`
+    );
+    assert.ok(
+      !hud.innerHTML.includes('is-view-results'),
+      `[${lang}] active match HUD must not apply is-view-results class`
+    );
+    assert.strictEqual(
+      pnp.reopenResultModal(),
+      null,
+      `[${lang}] reopenResultModal() must return null while match is still active`
+    );
+
+    // Score 1 point for Alex so winner is deterministic (Alex 1 - 0 Sam)
+    kit.onGuessResult({ isCorrect: true, points: 1, slotIds: [0], guess: 'Ronaldo' });
+
+    const endBtn = mountChildren['fa-pnp-end-btn'];
+    assert.strictEqual(
+      endBtn.textContent,
+      endLabel,
+      `[${lang}] incremental update during active match must keep ${endLabel}`
+    );
+    assert.strictEqual(endBtn.getAttribute('data-pnp-action'), 'end-match');
+    assert.strictEqual(endBtn.classList.contains('is-view-results'), false);
+
+    // Clicking #fa-pnp-end-btn during active match triggers manual match end
+    endBtn.click();
+    assert.strictEqual(pnp.getState().ended, true);
+    assert.strictEqual(
+      endBtn.textContent,
+      viewLabel,
+      `[${lang}] #fa-pnp-end-btn must switch to ${viewLabel} immediately on match end`
+    );
+    assert.strictEqual(endBtn.getAttribute('data-pnp-action'), 'view-results');
+    assert.strictEqual(endBtn.classList.contains('is-view-results'), true);
+    assert.ok(
+      endBtn.className.includes('is-view-results'),
+      `[${lang}] #fa-pnp-end-btn className must include is-view-results`
+    );
+
+    const firstModal = document.getElementById('fa-pnp-result-modal');
+    assert.ok(firstModal, `[${lang}] match end must open #fa-pnp-result-modal`);
+    const firstModalHtml = firstModal.innerHTML;
+    const seriesAfterEnd = JSON.parse(JSON.stringify(pnp.getState().series));
+    assert.deepStrictEqual(seriesAfterEnd, { p1Wins: 1, p2Wins: 0, draws: 0 });
+    assert.strictEqual(
+      trackedEvents.filter((e) => e.name === 'pass_and_play_complete').length,
+      1,
+      `[${lang}] match end must emit pass_and_play_complete once`
+    );
+
+    // Dismiss #fa-pnp-result-modal via backdrop click
+    (firstModal.listeners.click || []).forEach((fn) => fn({ target: firstModal }));
+    assert.strictEqual(
+      document.getElementById('fa-pnp-result-modal'),
+      null,
+      `[${lang}] backdrop click must dismiss #fa-pnp-result-modal`
+    );
+
+    // Clicking #fa-pnp-end-btn after match end reopens modal without double-counting series or analytics
+    endBtn.click();
+    const reopenedModal = document.getElementById('fa-pnp-result-modal');
+    assert.ok(reopenedModal, `[${lang}] clicking ${viewLabel} must reopen #fa-pnp-result-modal`);
+    assert.strictEqual(
+      reopenedModal.innerHTML,
+      firstModalHtml,
+      `[${lang}] reopened result modal must preserve identical scores and series markup`
+    );
+    assert.deepStrictEqual(
+      JSON.parse(JSON.stringify(pnp.getState().series)),
+      seriesAfterEnd,
+      `[${lang}] reopening result modal must not mutate matchState.series`
+    );
+    assert.strictEqual(
+      trackedEvents.filter((e) => e.name === 'pass_and_play_complete').length,
+      1,
+      `[${lang}] reopening result modal must not emit a duplicate pass_and_play_complete event`
+    );
+
+    // Starting a rematch resets #fa-pnp-end-btn back to End Match / Terminar and restores manual end behavior
+    await pnp.rematch();
+    assert.strictEqual(pnp.getState().ended, false);
+    assert.strictEqual(
+      endBtn.textContent,
+      endLabel,
+      `[${lang}] rematch must revert #fa-pnp-end-btn label to ${endLabel}`
+    );
+    assert.strictEqual(endBtn.getAttribute('data-pnp-action'), 'end-match');
+    assert.strictEqual(endBtn.classList.contains('is-view-results'), false);
+    assert.strictEqual(
+      pnp.reopenResultModal(),
+      null,
+      `[${lang}] reopenResultModal() must return null after rematch resets matchState.ended`
+    );
+
+    // Clicking #fa-pnp-end-btn in round 2 ends round 2 manually (draw -> 1-0 with 1D)
+    endBtn.click();
+    assert.strictEqual(pnp.getState().ended, true);
+    assert.strictEqual(endBtn.textContent, viewLabel);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(pnp.getState().series)), {
+      p1Wins: 1,
+      p2Wins: 0,
+      draws: 1,
+    });
+    assert.strictEqual(
+      trackedEvents.filter((e) => e.name === 'pass_and_play_complete').length,
+      2,
+      `[${lang}] manual end in round 2 must emit a second pass_and_play_complete event`
+    );
+
+    pnp.exitToSolo();
+    assert.strictEqual(pnp.reopenResultModal(), null);
+    assert.strictEqual(getLsWrites(), 0, `[${lang}] must never write to localStorage`);
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 
