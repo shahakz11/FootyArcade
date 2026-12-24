@@ -276,6 +276,18 @@ _ES_OTHER_LATAM_RE = re.compile(
 _ES_SPAIN_RE = re.compile(r"(\bespana\b|\bespanol[a]?\b)")
 
 
+SPOTIFY_CREATORS_HOSTS = frozenset(
+    {
+        "creators.spotify.com",
+        "podcasters.spotify.com",
+    }
+)
+SPOTIFY_CREATORS_SOFT_404_SIGNATURES = (
+    "spotify for creators - the easiest way to make a podcast",
+    "<title>spotify for creators</title>",
+)
+
+
 def is_football_trivia_directory(row: dict[str, str]) -> bool:
     """Returns True if row represents a dedicated football trivia or daily football game directory/hub."""
     company_and_cat = _ascii_lower(f"{row.get('Target Company', '')} {row.get('Category', '')}")
@@ -651,6 +663,20 @@ def is_contact_redirect_to_homepage(original_url: str, final_url: str) -> bool:
     return orig_path in CONTACT_PATH_SEGMENTS and final_path == ""
 
 
+def is_spotify_creators_soft_404(original_url: str, final_url: str, body: str) -> bool:
+    """Detects broken Spotify for Creators podcast URLs that return HTTP 200 marketing pages."""
+    orig_host = _normalize_host(urllib.parse.urlparse(original_url or "").hostname or "")
+    final_host = _normalize_host(urllib.parse.urlparse(final_url or "").hostname or "")
+    if orig_host not in SPOTIFY_CREATORS_HOSTS and final_host not in SPOTIFY_CREATORS_HOSTS:
+        return False
+    # Working podcasters/creators URLs redirect to open.spotify.com/show/...;
+    # broken ones remain on creators/podcasters.spotify.com and render the generic marketing page.
+    if final_host not in SPOTIFY_CREATORS_HOSTS:
+        return False
+    lower_body = (body or "").lower()
+    return any(sig in lower_body for sig in SPOTIFY_CREATORS_SOFT_404_SIGNATURES)
+
+
 def is_bare_homepage_url(url: str) -> bool:
     """Returns True when a URL has an empty or root ('/') path."""
     parsed = urllib.parse.urlparse(str(url or "").strip())
@@ -887,6 +913,10 @@ def run_live_checks(
             errs.append(f"Fallback URL returned HTTP {status}: {url}")
         elif is_contact_redirect_to_homepage(url, final_url):
             errs.append(f"Fallback /contact URL redirects to bare homepage: {url} -> {final_url}")
+        elif is_spotify_creators_soft_404(url, final_url, body):
+            errs.append(
+                f"Fallback URL is a broken Spotify for Creators soft-404 marketing page: {url} -> {final_url}"
+            )
         else:
             soft_404_marker = (
                 detect_soft_404(url, body, final_url=final_url) if status == 200 else None
