@@ -1696,7 +1696,7 @@
         ) {
           const nextCat = filterState.category === 'open_challenge' ? 'all' : 'open_challenge';
           filterState.category = nextCat;
-          applyFilterChange('category', nextCat);
+          applyFilterChange('oc_callout', nextCat);
           return;
         }
         if (
