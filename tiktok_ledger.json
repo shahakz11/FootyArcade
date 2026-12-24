@@ -229,5 +229,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-24_career_flight": {
+    "game_id": "career_flight",
+    "date": "2026-12-24",
+    "lang": "en",
+    "publish_id": "v_inbox_file~v2.7722762729450227732",
+    "target_name": "Jo\u00e3o Palhinha",
+    "posted_at": "2026-12-24T07:04:46.664227+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
