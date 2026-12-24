@@ -5779,8 +5779,9 @@ const VAR_CLUB_ALIASES_ = (() => {
   const spec =
     '1 fc koln|cologne|fc koln|koln;1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;' +
     'ac milan|milan;acf fiorentina|fiorentina;aek athens|pae aek;' +
-    'afc ajax|ajax|ajax amsterdam;akhmat grozny|rfk akhmat grozny;al hilal|al hilal saudi;' +
-    'apol limassol|apollon limassol;' +
+    'afc ajax|ajax|ajax amsterdam;akhmat grozny|rfk akhmat grozny;' +
+    'al ahli doha|al ahli sc doha;al ahli saudi|al ahli saudi fc;al hilal|al hilal saudi;' +
+    'al ittihad|al ittihad jeddah;apol limassol|apollon limassol;' +
     'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
     'arsenal|arsenal fc;as monaco|association sportive de monaco|monaco;' +
     'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
