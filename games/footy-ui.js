@@ -4567,8 +4567,7 @@
       FootyAnnouncer.announce(msg, 'polite');
     }
 
-    function update(prevLives, updateOpts) {
-      const deferDead = Boolean(updateOpts?.deferDead);
+    function update(prevLives, announce, deferDead) {
       if (lives > 0) pendingDead = false;
 
       if (counterEl) counterEl.textContent = lives;
@@ -4582,16 +4581,12 @@
         target.classList.add('fa-heart-pulse');
       }
 
-      if (updateOpts?.announce && lives !== prevLives) announceLivesCount(lives);
+      if (announce && lives !== prevLives) announceLivesCount(lives);
 
       options.onChange?.(lives);
       if (lives <= 0) {
-        if (deferDead) {
-          pendingDead = true;
-        } else {
-          pendingDead = false;
-          options.onDead?.();
-        }
+        pendingDead = Boolean(deferDead);
+        if (!pendingDead) options.onDead?.();
       }
       syncAddBtn();
     }
@@ -4600,31 +4595,30 @@
     this.set = (n, opts) => {
       const prev = lives;
       lives = n;
-      update(prev, { announce: !opts?.silent, deferDead: Boolean(opts?.deferDead) });
+      update(prev, !opts?.silent, opts?.deferDead);
     };
     this.add = (n = 1, reason = 'bonus', opts = {}) => {
       const before = lives;
       lives += n;
       // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
-      update(before, { announce: false });
+      update(before, false);
       if (!opts?.silent && n > 0) playSfx('bonus');
       trackEvent('extra_life', {
         lives,
         extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
       });
       if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-        const toastMsg = _tKey(
-          'toast_life_added',
-          isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
+        toast(
+          _tKey('toast_life_added', isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'),
+          'success'
         );
-        toast(toastMsg, 'success');
       }
     };
     this.lose = (n = 1, opts) => {
       const prev = lives;
       lives = Math.max(0, lives - n);
       if (lives < prev) playSfx('wrong');
-      update(prev, { announce: true, deferDead: Boolean(opts?.deferDead) });
+      update(prev, true, opts?.deferDead);
     };
     this.loseLife = this.lose;
     this.isDead = () => lives <= 0;
@@ -4654,18 +4648,16 @@
     syncAddBtn();
   }
 
+  const isFn = (v) => typeof v === 'function';
+
   function createVarLifecycleController(cfg = {}) {
-    const isFn = (v) => typeof v === 'function';
     const toMs = (v, fb) => (typeof v === 'number' && v >= 0 ? v : fb);
     const defMs = toMs(cfg.defaultDelayMs, 5800);
     let timer = null;
     let suppress = false;
     let lastLc = null;
     let lastEnd = null;
-    const isOver = (o) => {
-      const f = o !== undefined ? o : cfg.isGameOver;
-      return !!(isFn(f) ? f() : f);
-    };
+    const isOver = (o = cfg.isGameOver) => !!(isFn(o) ? o() : o);
     const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
     const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
     const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
@@ -4687,18 +4679,13 @@
           if (isOver(ov.isGameOver)) return;
           const lc = getLc(ov.livesCtrl);
           if (lc?.isDead?.() === false) return;
+          const doc = globalThis.document;
           if (
-            typeof document !== 'undefined' &&
-            (document.querySelector?.('.fa-var-modal-backdrop') ||
-              document.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'))
-          ) {
-            schedulePendingLoss(1000, ov);
-            return;
-          }
-          if (typeof lc?.confirmDead === 'function' && lc.hasPendingDead?.()) {
-            lc.confirmDead();
-            return;
-          }
+            doc?.querySelector?.('.fa-var-modal-backdrop') ||
+            doc?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]')
+          )
+            return schedulePendingLoss(1000, ov);
+          if (isFn(lc?.confirmDead) && lc.hasPendingDead?.()) return lc.confirmDead();
           getEnd(ov.onEndGame)?.();
         },
         toMs(ms, defMs)
@@ -4769,18 +4756,13 @@
 
     function parseEntry(item) {
       if (!item) return null;
-      if (typeof item === 'object') {
-        const label = String(item.Name || item.name || item.player_name || '').trim();
-        const rawId = item.player_id ?? item.id;
-        const id = (rawId != null && String(rawId).trim()) || null;
-        const norm = label ? normalizeStr(label) : '';
-        if (!norm && !id) return null;
-        return { id, label: label || id, norm, key: id ? `id:${id}` : norm };
-      }
-      const label = String(item).trim();
-      const norm = normalizeStr(label);
-      if (!norm) return null;
-      return { id: null, label, norm, key: norm };
+      const isObj = typeof item === 'object';
+      const label = String(isObj ? item.Name || item.name || item.player_name || '' : item).trim();
+      const rawId = isObj ? (item.player_id ?? item.id) : null;
+      const id = (rawId != null && String(rawId).trim()) || null;
+      const norm = label ? normalizeStr(label) : '';
+      if (!norm && !id) return null;
+      return { id, label: label || id, norm, key: id ? `id:${id}` : norm };
     }
 
     function findMatchKey(parsed) {
@@ -4883,8 +4865,9 @@
       const badge = $el('span');
       badge.className = 'fa-wrong-badge';
       const metaTarget = badge.dataset || badge;
-      metaTarget[badge.dataset ? 'guessNorm' : '_guessNorm'] = parsed.norm;
-      metaTarget[badge.dataset ? 'guessKey' : '_guessKey'] = parsed.key;
+      const pfx = badge.dataset ? '' : '_';
+      metaTarget[`${pfx}guessNorm`] = parsed.norm;
+      metaTarget[`${pfx}guessKey`] = parsed.key;
 
       if (typeof badge.appendChild === 'function') {
         const nameSpan = $el('span');
@@ -4956,7 +4939,7 @@
       }
       return id;
     };
-    const cat = opts?.catalog || (typeof window !== 'undefined' && window.FootyUI?.FootyCatalog);
+    const cat = opts?.catalog || globalThis.window?.FootyUI?.FootyCatalog;
     return (
       scan(list) ??
       (nat ? scan(cat?.getLoadedItems?.('players')) : null) ??
@@ -4994,10 +4977,7 @@
       .replace(/[\u0000-\u001F\u007F]/g, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
-    if (maxLen > 0 && str.length > maxLen) {
-      str = str.slice(0, maxLen).trim();
-    }
-    return str;
+    return maxLen > 0 && str.length > maxLen ? str.slice(0, maxLen).trim() : str;
   }
 
   function sanitizeOverrideRecord(ov) {
@@ -5101,19 +5081,19 @@
       typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
         ? currentPuzzleNum
         : getActiveGameMetadata().puzzleNum;
+    const isDay = !(resolvedPuzzleNum > 0);
     const links = [];
     for (let d = 1; d <= maxDays; d++) {
-      const isDay = !(resolvedPuzzleNum > 0);
       const targetPuzzleNum = resolvedPuzzleNum - d;
       if (!isDay && targetPuzzleNum < 1) break;
       links.push({
         label: isDay
-          ? d === 1
-            ? isEs
+          ? isEs
+            ? d === 1
               ? 'Ayer'
-              : 'Yesterday'
-            : isEs
-              ? `Hace ${d} días`
+              : `Hace ${d} días`
+            : d === 1
+              ? 'Yesterday'
               : `${d} days ago`
           : _tKey(
               'puzzle_pill',
@@ -5133,6 +5113,7 @@
     const es = isSpanishLocale();
     const fee = parseFloat(val);
     const t = trimLowOverride(transferType);
+    const loan = es ? 'Cesión' : 'Loan';
     if (fee > 0) {
       const f =
         fee >= 1e6
@@ -5140,9 +5121,9 @@
           : fee >= 1e3
             ? `€${(fee / 1e3).toFixed(0)}K`
             : `€${fee}`;
-      return t === 'loan' ? `${f} (${es ? 'Cesión' : 'Loan'})` : f;
+      return t === 'loan' ? `${f} (${loan})` : f;
     }
-    if (t === 'loan') return es ? 'Cesión' : 'Loan';
+    if (t === 'loan') return loan;
     if (t === 'return from loan' || t === 'loan return')
       return es ? 'Fin de Cesión' : 'Loan Return';
     if (t === 'transfer' || t === 'free' || t === 'free transfer')
@@ -5151,7 +5132,7 @@
   }
 
   function renderOutcomeBadge(status, opts) {
-    const key = typeof status === 'string' ? status.trim().toLowerCase() : '';
+    const key = trimLowOverride(status);
     const cfg = {
       solved: ['check_circle', 'Solved', 'Resuelto'],
       missed: ['cancel', 'Missed', 'Fallado'],
@@ -5181,16 +5162,17 @@
   const ES_SHORT_MONTHS = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 
   function formatCompetition(slug) {
-    const raw = String(slug ?? '').trim();
+    const raw = trimLowOverride(slug);
     if (!raw) return '';
-    const hit = COMPETITION_LABELS[raw.toLowerCase()];
-    if (typeof hit === 'string') return hit;
-    return raw
-      .replace(/[-_]+/g, ' ')
-      .trim()
-      .split(/\s+/)
-      .map((w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''))
-      .join(' ');
+    return (
+      COMPETITION_LABELS[raw] ||
+      raw
+        .replace(/[-_]+/g, ' ')
+        .trim()
+        .split(/\s+/)
+        .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
+        .join(' ')
+    );
   }
 
   function formatMatchDate(isoDate, lang) {
@@ -5200,10 +5182,8 @@
     const [y, mo, d] = [+m[1], +m[2], +m[3]];
     const u = new Date(Date.UTC(y, mo - 1, d));
     if (u.getUTCFullYear() !== y || u.getUTCMonth() !== mo - 1 || u.getUTCDate() !== d) return raw;
-    const isEs =
-      typeof lang === 'string' && lang.trim()
-        ? lang.trim().toLowerCase().startsWith('es')
-        : isSpanishLocale();
+    const l = trimLowOverride(lang);
+    const isEs = l ? l.startsWith('es') : isSpanishLocale();
     return isEs ? `${d} ${ES_SHORT_MONTHS[mo - 1]} ${y}` : `${EN_SHORT_MONTHS[mo - 1]} ${d}, ${y}`;
   }
 
@@ -5228,16 +5208,14 @@
   const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback|open-challenge)|stats)-modal$/;
 
   function createSolveTimer(opts = {}) {
-    const asFn = (v) => (typeof v === 'function' ? v : null);
+    const asFn = (v) => (isFn(v) ? v : null);
     const maxSec = opts.maxSec > 0 && Number.isFinite(opts.maxSec) ? Math.round(opts.maxSec) : 3600;
     const maxMs = maxSec * 1000;
     const now = asFn(opts.now) || Date.now;
-    const doc = typeof document !== 'undefined' ? document : null;
-    const win = typeof window !== 'undefined' ? window : null;
+    const doc = globalThis.document;
+    const win = globalThis.window;
     const isPaused = () =>
-      Boolean(
-        doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || ''))
-      );
+      doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || ''));
     const listen = (el, on, name, fn, cap) =>
       el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
     let onPauseSave = asFn(opts.onPauseSave);
@@ -11821,6 +11799,9 @@
   const _CH_ICON_CHAT = 'M21 12a8.5 8.5 0 0 1-12 7.5L3 21l1.5-6A8.5 8.5 0 1 1 21 12';
   const _CH_ICON_LINK =
     'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2';
+  const _CH_ICON_SHARE =
+    'M18 5a3 3 0 1 0 0 .01M6 12a3 3 0 1 0 0 .01M18 19a3 3 0 1 0 0 .01M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98';
+  const _CH_ICON_CHEVRON_DOWN = 'm6 9 6 6 6-6';
 
   const CHALLENGE_SESSION_PREFIX = 'fa_challenge_';
 
@@ -13232,11 +13213,14 @@
     FootyDialog.close(modal);
   }
 
-  function _ocSetCardBody(card, title, subtitle, bodyHtml) {
+  function _ocSetCardBody(card, title, subtitle, bodyHtml, opts = {}) {
     const closeAria = _ocT('oc_close_aria', 'Close Open Challenge', 'Cerrar Reto Abierto');
+    const headerActionsHtml = opts.headerActionsHtml || '';
+    const footerHtml = opts.footerHtml ? `<div class="fa-oc-footer">${opts.footerHtml}</div>` : '';
     card.innerHTML =
-      `<div class="fa-oc-header"><div class="fa-oc-header-copy"><h2 id="fa-oc-modal-title" class="fa-oc-title">${escapeStatsHtml(title)}</h2><p class="fa-oc-subtitle">${escapeStatsHtml(subtitle)}</p></div><button id="fa-oc-close-btn" type="button" class="fa-oc-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${faIconSvg(ICON_CLOSE, 20)}</button></div>` +
-      `<div class="fa-oc-body">${bodyHtml}</div>`;
+      `<div class="fa-oc-header"><div class="fa-oc-header-copy"><h2 id="fa-oc-modal-title" class="fa-oc-title">${escapeStatsHtml(title)}</h2><p class="fa-oc-subtitle">${escapeStatsHtml(subtitle)}</p></div><div class="fa-oc-header-actions">${headerActionsHtml}<button id="fa-oc-close-btn" type="button" class="fa-oc-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${faIconSvg(ICON_CLOSE, 20)}</button></div></div>` +
+      `<div class="fa-oc-body">${bodyHtml}</div>` +
+      footerHtml;
     const closeBtn = _ocQ(card, 'fa-oc-close-btn');
     if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
   }
@@ -13441,7 +13425,9 @@
     if (peekBtn) {
       peekBtn.onclick = () => {
         _renderDashboardView(card, challenge, { shareSurface: 'oc_join_peek' });
-        _focusOpenChallengeView('#fa-oc-copy-btn');
+        _focusOpenChallengeView(
+          _ocQ(card, 'fa-oc-play-now-btn') ? '#fa-oc-play-now-btn' : '#fa-oc-copy-btn'
+        );
       };
     }
 
@@ -13551,6 +13537,8 @@
     );
     const imageLabel = _ocT('oc_share_image', 'Share Image', 'Compartir Imagen');
     const refreshLabel = _ocT('oc_refresh', 'Refresh', 'Actualizar');
+    const refreshAria = _ocT('oc_refresh_aria', 'Refresh leaderboard', 'Actualizar clasificación');
+    const shareToggleLabel = _ocT('oc_share_challenge', 'Share Challenge', 'Compartir Reto');
     const playLabel = _ocT('oc_play_now', 'Play Puzzle', 'Jugar Reto');
     const youBadge = _ocT('oc_you_badge', 'YOU', 'TÚ');
     const hostBadge = _ocT('oc_host_badge', 'HOST', 'ANFITRIÓN');
@@ -13692,6 +13680,27 @@
     const playCtaHtml = needsPlayCta
       ? `<button id="fa-oc-play-now-btn" type="button" class="fa-oc-primary-btn fa-oc-play-cta">${escapeStatsHtml(joined?.playerName ? playLabel : _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar'))}</button>`
       : '';
+    const shareExpanded =
+      typeof opts.shareExpanded === 'boolean'
+        ? opts.shareExpanded
+        : Boolean(opts.justCreated || myEntry || !needsPlayCta);
+    const refreshHeaderBtnHtml = `<button id="fa-oc-refresh-btn" type="button" class="fa-oc-icon-btn" aria-label="${escapeStatsHtml(refreshAria)}" title="${escapeStatsHtml(refreshLabel)}">${faIconSvg(ICON_ROTATE_RIGHT, 20)}</button>`;
+    const shareDrawerHtml =
+      `<button id="fa-oc-share-toggle-btn" type="button" class="fa-oc-secondary-btn fa-oc-share-toggle" aria-expanded="${shareExpanded ? 'true' : 'false'}" aria-controls="fa-oc-share-drawer">` +
+      `${faIconSvg(_CH_ICON_SHARE, 16, 'fa-oc-share-toggle-icon')}` +
+      `<span>${escapeStatsHtml(shareToggleLabel)}</span>` +
+      `${faIconSvg(_CH_ICON_CHEVRON_DOWN, 16, 'fa-oc-share-toggle-chevron')}` +
+      `</button>` +
+      `<div id="fa-oc-share-drawer" class="fa-oc-share-drawer${shareExpanded ? '' : ' hidden'}"${shareExpanded ? '' : ' hidden'}>` +
+      `<div class="fa-oc-share-bar">` +
+      `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(shareUrlAria)}" />` +
+      `<div class="fa-oc-share-actions">` +
+      `<button id="fa-oc-copy-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--accent">${faIconSvg(_CH_ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
+      `<button id="fa-oc-image-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(imageLabel)}</span></button>` +
+      `<button id="fa-oc-wa-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--wa">${faIconSvg(_CH_ICON_CHAT, 15)}<span>WhatsApp</span></button>` +
+      `</div>` +
+      `</div>` +
+      `</div>`;
 
     _ocSetCardBody(
       card,
@@ -13699,23 +13708,33 @@
       sub,
       syncNoticeHtml +
         returningBanner +
-        `<div class="fa-oc-share-bar">` +
-        `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(shareUrlAria)}" />` +
-        `<div class="fa-oc-share-actions">` +
-        `<button id="fa-oc-copy-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--accent">${faIconSvg(_CH_ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
-        `<button id="fa-oc-image-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(imageLabel)}</span></button>` +
-        `<button id="fa-oc-wa-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--wa">${faIconSvg(_CH_ICON_CHAT, 15)}<span>WhatsApp</span></button>` +
-        `<button id="fa-oc-refresh-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(refreshLabel)}</span></button>` +
-        `</div>` +
-        `</div>` +
         `<div class="fa-oc-summary-strip">` +
         `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${totalPlayers}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_players', 'Players', 'Jugadores'))}</span></div>` +
         `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${solvedPct}%</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_solved', 'Solved', 'Resueltos'))}</span></div>` +
         `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${escapeStatsHtml(bestTimeStr)}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_best_time', 'Best Time', 'Mejor Tiempo'))}</span></div>` +
         `</div>` +
-        boardHtml +
-        playCtaHtml
+        boardHtml,
+      {
+        headerActionsHtml: refreshHeaderBtnHtml,
+        footerHtml: playCtaHtml + shareDrawerHtml,
+      }
     );
+
+    const shareToggleBtn = _ocQ(card, 'fa-oc-share-toggle-btn');
+    const shareDrawer = _ocQ(card, 'fa-oc-share-drawer');
+    if (shareToggleBtn && shareDrawer) {
+      shareToggleBtn.onclick = () => {
+        const nextExpanded = shareToggleBtn.getAttribute?.('aria-expanded') !== 'true';
+        shareToggleBtn.setAttribute?.('aria-expanded', nextExpanded ? 'true' : 'false');
+        if (nextExpanded) {
+          shareDrawer.classList?.remove?.('hidden');
+          shareDrawer.removeAttribute?.('hidden');
+        } else {
+          shareDrawer.classList?.add?.('hidden');
+          shareDrawer.setAttribute?.('hidden', '');
+        }
+      };
+    }
 
     const copyBtn = _ocQ(card, 'fa-oc-copy-btn');
     if (copyBtn) {
@@ -13787,8 +13806,12 @@
     const refreshBtn = _ocQ(card, 'fa-oc-refresh-btn');
     if (refreshBtn) {
       refreshBtn.onclick = async () => {
+        const wasShareExpanded = shareToggleBtn?.getAttribute?.('aria-expanded') === 'true';
         refreshBtn.disabled = true;
-        refreshBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(_ocT('oc_refreshing', 'Refreshing...', 'Actualizando...'))}</span>`;
+        refreshBtn.setAttribute?.(
+          'aria-label',
+          _ocT('oc_refreshing', 'Refreshing...', 'Actualizando...')
+        );
         const res = await fetchOpenChallenge(challenge.id);
         if (res?.status === 'success' && res.challenge && !res.fromCache) {
           runtimeState.activeOpenChallenge = res.challenge;
@@ -13796,12 +13819,13 @@
           _renderDashboardView(card, res.challenge, {
             shareSurface: 'oc_dashboard_refresh',
             isRefresh: true,
+            shareExpanded: wasShareExpanded,
           });
           _focusOpenChallengeView('#fa-oc-refresh-btn');
           toast(_ocT('oc_updated_now', 'Updated just now', 'Actualizado ahora'));
         } else {
           refreshBtn.disabled = false;
-          refreshBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(refreshLabel)}</span>`;
+          refreshBtn.setAttribute?.('aria-label', refreshAria);
           toast(
             res?.fromCache
               ? _ocT(
