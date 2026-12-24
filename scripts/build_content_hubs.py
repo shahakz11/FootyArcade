@@ -44,7 +44,12 @@ if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
 from fetch_daily import ASSET_VERSION, render_inline_consent_init_tag
-from scripts.i18n_es import MATCH_ROUNDS_ES, translate_match_round  # noqa: F401
+from scripts.i18n_es import (
+    MATCH_ROUNDS_ES,  # noqa: F401
+    translate_match_round,
+    translate_nationality_es,
+    translate_passport_tier_es,
+)
 from scripts.build_geo_surfaces import (
     accent_hue_from_hex,
     format_lives_label,
@@ -1588,24 +1593,6 @@ LEAGUE_CONFIGS = [
     },
 ]
 
-NATION_NAMES_ES = {
-    "Brazil": "Brasil",
-    "France": "Francia",
-    "England": "Inglaterra",
-    "Germany": "Alemania",
-    "Argentina": "Argentina",
-    "Uruguay": "Uruguay",
-    "Spain": "España",
-    "Italy": "Italia",
-}
-
-PASSPORT_DIFFICULTY_ES = {
-    "Easy": "Fácil",
-    "Medium": "Medio",
-    "Hard": "Difícil",
-    "The Unicorn": "El Unicornio",
-}
-
 GUIDE_ROUTES = {
     "guides_index": {
         "en_path": "/guides/",
@@ -1929,7 +1916,7 @@ def compute_league_records(
                 if info["difficulties"].get(d, 0) > 0
             )
             tiers_es = ", ".join(
-                f"{PASSPORT_DIFFICULTY_ES.get(d, d)} ({info['difficulties'][d]})"
+                f"{translate_passport_tier_es(d)} ({info['difficulties'][d]})"
                 for d in diff_order
                 if info["difficulties"].get(d, 0) > 0
             )
@@ -2563,7 +2550,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         "top_transfer_club": records["top_transfer"]["to_club"],
         "top_transfer_year": records["top_transfer"]["year"],
         "top_transfer_nation": top_transfer_nation,
-        "top_transfer_nation_es": NATION_NAMES_ES.get(top_transfer_nation, top_transfer_nation),
+        "top_transfer_nation_es": translate_nationality_es(top_transfer_nation),
         "linem_count": records["linem_count"],
         "sample_match": records["sample_match"],
         "nationality_transfer_rows_count": f"{records.get('nationality_transfer_rows_count', 0):,}",
@@ -2651,7 +2638,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     if is_intl:
         champ_rows_html = []
         for tr in records["champion_transfer_rows"]:
-            nation_lbl = NATION_NAMES_ES.get(tr["nation"], tr["nation"]) if is_es else tr["nation"]
+            nation_lbl = translate_nationality_es(tr["nation"]) if is_es else tr["nation"]
             champ_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-medium text-on-background">{esc(nation_lbl)}</td>
                             <td class="py-3 px-4 text-on-background">{esc(tr["player_name"])}</td>
@@ -2662,7 +2649,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
 
         passport_rows_html = []
         for pr in records["passport_nation_rows"]:
-            nation_lbl = NATION_NAMES_ES.get(pr["nation"], pr["nation"]) if is_es else pr["nation"]
+            nation_lbl = translate_nationality_es(pr["nation"]) if is_es else pr["nation"]
             tiers_str = pr["tiers_es"] if is_es else pr["tiers_en"]
             passport_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-medium text-on-background">{esc(nation_lbl)}</td>

@@ -38,6 +38,7 @@ from scripts.alias_utils import (
     normalize_search_text,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix
+from scripts.i18n_es import translate_nationality_es
 from scripts.kaggle_cache import resolve_kaggle_dataset_dir
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_catalog_cache import (
@@ -129,70 +130,6 @@ ELITE_CLUBS = [
     "Zenit St. Petersburg",
     "CSKA Moscow",
 ]
-
-# Nationality display-name overrides for Spanish
-NAT_ES = {
-    "Argentina": "Argentina",
-    "Brazil": "Brasil",
-    "France": "Francia",
-    "Germany": "Alemania",
-    "Spain": "España",
-    "Italy": "Italia",
-    "England": "Inglaterra",
-    "Netherlands": "Países Bajos",
-    "Portugal": "Portugal",
-    "Uruguay": "Uruguay",
-    "Belgium": "Bélgica",
-    "Croatia": "Croacia",
-    "Colombia": "Colombia",
-    "Chile": "Chile",
-    "Mexico": "México",
-    "United States": "Estados Unidos",
-    "Denmark": "Dinamarca",
-    "Sweden": "Suecia",
-    "Norway": "Noruega",
-    "Senegal": "Senegal",
-    "Ghana": "Ghana",
-    "Ivory Coast": "Costa de Marfil",
-    "Morocco": "Marruecos",
-    "Nigeria": "Nigeria",
-    "Cameroon": "Camerún",
-    "Japan": "Japón",
-    "South Korea": "Corea del Sur",
-    "Switzerland": "Suiza",
-    "Greece": "Grecia",
-    "Czech Republic": "República Checa",
-    "Serbia": "Serbia",
-    "Poland": "Polonia",
-    "Romania": "Rumanía",
-    "Turkey": "Turquía",
-    "Russia": "Rusia",
-    "Ukraine": "Ucrania",
-    "Austria": "Austria",
-    "Slovakia": "Eslovaquia",
-    "Hungary": "Hungría",
-    "Paraguay": "Paraguay",
-    "Ecuador": "Ecuador",
-    "Bolivia": "Bolivia",
-    "Venezuela": "Venezuela",
-    "Peru": "Perú",
-    "Costa Rica": "Costa Rica",
-    "Honduras": "Honduras",
-    "Jamaica": "Jamaica",
-    "Scotland": "Escocia",
-    "Wales": "Gales",
-    "Ireland": "Irlanda",
-    "Republic of Ireland": "Irlanda",
-    "Finland": "Finlandia",
-    "Iceland": "Islandia",
-    "Algeria": "Argelia",
-    "Tunisia": "Túnez",
-    "Egypt": "Egipto",
-    "Zimbabwe": "Zimbabue",
-    "Togo": "Togo",
-    "Bosnia and Herzegovina": "Bosnia y Herzegovina",
-    "Bosnia & Herzegovina": "Bosnia y Herzegovina",
-}
 
 # League archetypes: comp_id -> display name + canonical club names in that league
 LEAGUES = {
@@ -865,7 +802,7 @@ class ThisAndThatEngine:
                 pool = self.get_nation_members(club, nation)
                 valid, sorted_names = self._validate_pool(pool)
                 if valid:
-                    nat_es = NAT_ES.get(nation, nation)
+                    nat_es = translate_nationality_es(nation)
                     candidates.append(
                         {
                             "category": "club_nation",
@@ -1193,7 +1130,7 @@ def _canonicalize_nation_statement(stmt, stmt_es=None):
         canon_nat = normalize_nationality(raw_nat)
         if canon_nat and canon_nat != raw_nat:
             new_en = f"{prefix}{canon_nat}{suffix}"
-            nat_es = NAT_ES.get(canon_nat, canon_nat)
+            nat_es = translate_nationality_es(canon_nat)
             new_es = f"Representó a {nat_es} a nivel internacional"
             return new_en, new_es
     return stmt, stmt_es
