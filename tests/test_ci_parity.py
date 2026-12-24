@@ -2296,7 +2296,7 @@ jobs:
             "contrast-a11y-1": "true",
             "contrast-a11y-2": "true",
             "gameplay-e2e": "false",
-            "focus-layout-e2e": "false",
+            "focus-layout-e2e": "true",
         }
         seen_names: list[str] = []
         seen_targets: dict[tuple[Path, str | None], str] = {}

@@ -38,10 +38,7 @@ TEXT_CRISP_RGB: tuple[int, int, int] = (229, 226, 225)
 MUTED_SLATE_RGB: tuple[int, int, int] = (163, 163, 163)
 
 PITCH_NEON_RGBA: tuple[int, int, int, int] = (57, 255, 20, 255)
-PITCH_BLACK_RGBA: tuple[int, int, int, int] = (14, 14, 14, 255)
-DEEP_CHARCOAL_RGBA: tuple[int, int, int, int] = (19, 19, 19, 255)
 TEXT_CRISP_RGBA: tuple[int, int, int, int] = (229, 226, 225, 255)
-MUTED_SLATE_RGBA: tuple[int, int, int, int] = (163, 163, 163, 255)
 
 
 def rgba(rgb: tuple[int, int, int], alpha: int = 255) -> tuple[int, int, int, int]:

@@ -21,7 +21,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_ACTIONS_DIR = REPO_ROOT / ".github" / "actions"
 
 BLOCK_SCALAR_RE = re.compile(r"^([|>])([+-])?([1-9])?(?:\s+#.*)?$")
 KEY_VALUE_RE = re.compile(r"^([A-Za-z0-9_-]+)\s*:(.*)$")
