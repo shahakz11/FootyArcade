@@ -1294,13 +1294,13 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
     # ── Pattern 2: Passport FC / Pasaporte FC: Country + Club ──
     # ("Name ONE France player to play for Chelsea" / "Nombra UN jugador de France que jugó en Chelsea")
     m_country = re.search(
-        r"name one ([\w'-]+(?:\s+[\w'-]+)*?) player (?:to play for|for) (.+?)(?: that|\r?\n|\.|\(|$)",
+        r"name one ([\w'-]+(?:\s+[\w'-]+)*?) player (?:to play for|for) (.+?)(?: that|\r?\n|\.(?=\s*$)|(?<!\b\w)(?<!\b\w\w)\.(?!\S)|\(|$)",
         caption_or_title,
         re.IGNORECASE,
     )
     if not m_country:
         m_country = re.search(
-            r"nombra (?:a )?un jugador de ([\w'-]+(?:\s+[\w'-]+)*?) (?:que jug[oó] en|que jug[oó] para|en|para) (.+?)(?: que|\r?\n|\.|\(|$)",
+            r"nombra (?:a )?un jugador de ([\w'-]+(?:\s+[\w'-]+)*?) (?:que jug[oó] en|que jug[oó] para|en|para) (.+?)(?: que|\r?\n|\.(?=\s*$)|(?<!\b\w)(?<!\b\w\w)\.(?!\S)|\(|$)",
             caption_or_title,
             re.IGNORECASE,
         )
