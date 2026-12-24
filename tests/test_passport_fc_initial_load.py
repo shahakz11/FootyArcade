@@ -240,107 +240,112 @@ class TestPassportFcInitialLoad(unittest.TestCase):
                         with self.subTest(route=route):
                             from tests._playwright_e2e_helpers import (
                                 install_external_route_blocker,
+                                open_guarded_page,
                             )
 
                             context = browser.new_context(viewport={"width": 390, "height": 844})
-                            install_external_route_blocker(context)
-                            context.add_init_script("""() => {
-                                localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
-                                    essential: true, analytics: false, timestamp: Date.now()
-                                }));
-                            }""")
-                            page = context.new_page()
+                            try:
+                                install_external_route_blocker(context)
+                                context.add_init_script("""() => {
+                                    localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
+                                        essential: true, analytics: false, timestamp: Date.now()
+                                    }));
+                                }""")
+                                page, guard = open_guarded_page(context)
 
-                            # 1. Fresh initial load
-                            page.goto(f"{base_url}{route}", wait_until="networkidle")
-                            page.wait_for_timeout(200)
-                            fresh = page.evaluate("""() => {
-                                const h1 = document.querySelector('h1');
-                                const input = document.getElementById('guess-input');
-                                return {
-                                    scrollY: window.scrollY,
-                                    isInputFocused: document.activeElement === input,
-                                    h1Top: h1 ? h1.getBoundingClientRect().top : -1,
-                                    h1Bottom: h1 ? h1.getBoundingClientRect().bottom : -1,
-                                    viewportHeight: window.innerHeight,
-                                    puzzleNum: typeof puzzleNum !== 'undefined' ? puzzleNum : null,
-                                };
-                            }""")
-                            self.assertEqual(
-                                fresh["scrollY"],
-                                0,
-                                f"{route} fresh load scrolled to {fresh['scrollY']}",
-                            )
-                            self.assertFalse(
-                                fresh["isInputFocused"],
-                                f"{route} fresh load should not focus #guess-input",
-                            )
-                            self.assertGreaterEqual(
-                                fresh["h1Top"],
-                                0,
-                                f"{route} h1 top clipped above viewport: {fresh['h1Top']}",
-                            )
-                            self.assertLess(
-                                fresh["h1Bottom"],
-                                fresh["viewportHeight"],
-                                f"{route} h1 not visible in viewport",
-                            )
+                                # 1. Fresh initial load
+                                page.goto(f"{base_url}{route}", wait_until="networkidle")
+                                page.wait_for_timeout(200)
+                                fresh = page.evaluate("""() => {
+                                    const h1 = document.querySelector('h1');
+                                    const input = document.getElementById('guess-input');
+                                    return {
+                                        scrollY: window.scrollY,
+                                        isInputFocused: document.activeElement === input,
+                                        h1Top: h1 ? h1.getBoundingClientRect().top : -1,
+                                        h1Bottom: h1 ? h1.getBoundingClientRect().bottom : -1,
+                                        viewportHeight: window.innerHeight,
+                                        puzzleNum: typeof puzzleNum !== 'undefined' ? puzzleNum : null,
+                                    };
+                                }""")
+                                self.assertEqual(
+                                    fresh["scrollY"],
+                                    0,
+                                    f"{route} fresh load scrolled to {fresh['scrollY']}",
+                                )
+                                self.assertFalse(
+                                    fresh["isInputFocused"],
+                                    f"{route} fresh load should not focus #guess-input",
+                                )
+                                self.assertGreaterEqual(
+                                    fresh["h1Top"],
+                                    0,
+                                    f"{route} h1 top clipped above viewport: {fresh['h1Top']}",
+                                )
+                                self.assertLess(
+                                    fresh["h1Bottom"],
+                                    fresh["viewportHeight"],
+                                    f"{route} h1 not visible in viewport",
+                                )
+                                guard.assert_no_errors(f"{route} fresh load")
+                                guard.clear()
 
-                            # 2. Reload with saved in-progress state in localStorage
-                            page.evaluate("""() => {
-                                const st = new FootyUI.FootyStorage('passport_fc');
-                                const activePuzzleNum =
-                                    typeof puzzleNum !== 'undefined' ? puzzleNum : PUZZLE_NUMBER;
-                                st.saveInProgress(activePuzzleNum, {
-                                    activeStepIndex: 1,
-                                    lives: 4,
-                                    guessedPlayers: ['Saved Test Player'],
-                                    stepRecords: [{ step: 0, won: true, guessed: 'Saved Test Player', skipped: false }],
-                                    revealedHints: [],
-                                    wrongGuesses: []
-                                }, false);
-                            }""")
-                            page.reload(wait_until="networkidle")
-                            page.wait_for_timeout(200)
-                            restored = page.evaluate("""() => {
-                                const h1 = document.querySelector('h1');
-                                const input = document.getElementById('guess-input');
-                                const progressStep = document.getElementById('progress-step');
-                                return {
-                                    scrollY: window.scrollY,
-                                    isInputFocused: document.activeElement === input,
-                                    h1Top: h1 ? h1.getBoundingClientRect().top : -1,
-                                    h1Bottom: h1 ? h1.getBoundingClientRect().bottom : -1,
-                                    viewportHeight: window.innerHeight,
-                                    progressStep: progressStep ? progressStep.textContent.trim() : null,
-                                };
-                            }""")
-                            self.assertEqual(
-                                restored["progressStep"],
-                                "2",
-                                f"{route} did not restore saved in-progress step",
-                            )
-                            self.assertEqual(
-                                restored["scrollY"],
-                                0,
-                                f"{route} saved-state restore scrolled to {restored['scrollY']}",
-                            )
-                            self.assertFalse(
-                                restored["isInputFocused"],
-                                f"{route} saved-state restore should not focus #guess-input",
-                            )
-                            self.assertGreaterEqual(
-                                restored["h1Top"],
-                                0,
-                                f"{route} h1 top clipped on restore: {restored['h1Top']}",
-                            )
-                            self.assertLess(
-                                restored["h1Bottom"],
-                                restored["viewportHeight"],
-                                f"{route} h1 not visible on restore",
-                            )
-
-                            context.close()
+                                # 2. Reload with saved in-progress state in localStorage
+                                page.evaluate("""() => {
+                                    const st = new FootyUI.FootyStorage('passport_fc');
+                                    const activePuzzleNum =
+                                        typeof puzzleNum !== 'undefined' ? puzzleNum : PUZZLE_NUMBER;
+                                    st.saveInProgress(activePuzzleNum, {
+                                        activeStepIndex: 1,
+                                        lives: 4,
+                                        guessedPlayers: ['Saved Test Player'],
+                                        stepRecords: [{ step: 0, won: true, guessed: 'Saved Test Player', skipped: false }],
+                                        revealedHints: [],
+                                        wrongGuesses: []
+                                    }, false);
+                                }""")
+                                page.reload(wait_until="networkidle")
+                                page.wait_for_timeout(200)
+                                restored = page.evaluate("""() => {
+                                    const h1 = document.querySelector('h1');
+                                    const input = document.getElementById('guess-input');
+                                    const progressStep = document.getElementById('progress-step');
+                                    return {
+                                        scrollY: window.scrollY,
+                                        isInputFocused: document.activeElement === input,
+                                        h1Top: h1 ? h1.getBoundingClientRect().top : -1,
+                                        h1Bottom: h1 ? h1.getBoundingClientRect().bottom : -1,
+                                        viewportHeight: window.innerHeight,
+                                        progressStep: progressStep ? progressStep.textContent.trim() : null,
+                                    };
+                                }""")
+                                self.assertEqual(
+                                    restored["progressStep"],
+                                    "2",
+                                    f"{route} did not restore saved in-progress step",
+                                )
+                                self.assertEqual(
+                                    restored["scrollY"],
+                                    0,
+                                    f"{route} saved-state restore scrolled to {restored['scrollY']}",
+                                )
+                                self.assertFalse(
+                                    restored["isInputFocused"],
+                                    f"{route} saved-state restore should not focus #guess-input",
+                                )
+                                self.assertGreaterEqual(
+                                    restored["h1Top"],
+                                    0,
+                                    f"{route} h1 top clipped on restore: {restored['h1Top']}",
+                                )
+                                self.assertLess(
+                                    restored["h1Bottom"],
+                                    restored["viewportHeight"],
+                                    f"{route} h1 not visible on restore",
+                                )
+                                guard.assert_no_errors(f"{route} saved-state restore")
+                            finally:
+                                context.close()
                 finally:
                     browser.close()
         finally:

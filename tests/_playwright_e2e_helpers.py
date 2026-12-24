@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import functools
 import re
+import struct
+import tempfile
 import threading
 import unittest
 from collections.abc import Sequence
@@ -32,6 +34,9 @@ from playwright.sync_api import Browser, BrowserContext, Page, Route, sync_playw
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_SCORECARD_CHUNK_FRAGMENT = "/games/chunks/scorecard-image-"
 
 # Minimal valid 1x1 transparent GIF so blocked external <img> requests load
 # cleanly without triggering broken-image or net::ERR_FAILED console noise.
@@ -440,3 +445,80 @@ class PlaywrightE2ETestCase(unittest.TestCase):
         for idx, (_ctx, session_guard) in enumerate(self._tracked_sessions):
             label = context or f"session #{idx + 1}"
             session_guard.assert_no_errors(context=label)
+
+
+def assert_valid_png_bytes(
+    data: bytes,
+    *,
+    expected_width: int = 1080,
+    expected_height: int = 1080,
+    context: str = "",
+) -> tuple[int, int]:
+    """Verify the 8-byte PNG signature and unpack IHDR width/height dimensions."""
+    prefix = f"[{context}] " if context else ""
+    if len(data) < 24:
+        raise AssertionError(
+            f"{prefix}PNG payload too short ({len(data)} bytes); expected >= 24 bytes"
+        )
+    if data[:8] != PNG_SIGNATURE:
+        raise AssertionError(
+            f"{prefix}Downloaded file does not start with 8-byte PNG signature: {data[:8]!r}"
+        )
+    if data[12:16] != b"IHDR":
+        raise AssertionError(f"{prefix}PNG missing IHDR chunk at offset 12: {data[12:16]!r}")
+    width, height = struct.unpack(">II", data[16:24])
+    if width != expected_width or height != expected_height:
+        raise AssertionError(
+            f"{prefix}Unexpected PNG dimensions: got {width}x{height}, "
+            f"expected {expected_width}x{expected_height}"
+        )
+    return width, height
+
+
+def trigger_and_verify_scorecard_png_download(
+    page: Page,
+    trigger_selector: str,
+    *,
+    expected_width: int = 1080,
+    expected_height: int = 1080,
+    expect_chunk_load: bool = True,
+    chunk_timeout_ms: int = 10000,
+    download_timeout_ms: int = 15000,
+    context: str = "",
+) -> bytes:
+    """Click a scorecard export button, verify lazy chunk HTTP 200, and validate the 1080x1080 PNG."""
+    prefix = f"[{context}] " if context else ""
+    trigger = page.locator(trigger_selector)
+    trigger.wait_for(state="visible", timeout=5000)
+
+    if expect_chunk_load:
+        with (
+            page.expect_response(
+                lambda resp: _SCORECARD_CHUNK_FRAGMENT in resp.url and resp.url.endswith(".js"),
+                timeout=chunk_timeout_ms,
+            ) as resp_info,
+            page.expect_download(timeout=download_timeout_ms) as download_info,
+        ):
+            trigger.click()
+        if resp_info.value.status != 200:
+            raise AssertionError(
+                f"{prefix}Lazy scorecard-image chunk returned HTTP {resp_info.value.status}, "
+                f"expected 200 ({resp_info.value.url})"
+            )
+    else:
+        with page.expect_download(timeout=download_timeout_ms) as download_info:
+            trigger.click()
+
+    download = download_info.value
+    with tempfile.TemporaryDirectory() as tmpdir:
+        target = Path(tmpdir) / (download.suggested_filename or "scorecard.png")
+        download.save_as(str(target))
+        data = target.read_bytes()
+
+    assert_valid_png_bytes(
+        data,
+        expected_width=expected_width,
+        expected_height=expected_height,
+        context=context or trigger_selector,
+    )
+    return data

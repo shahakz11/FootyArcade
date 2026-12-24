@@ -190,7 +190,10 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
 
         try:
             with sync_playwright() as p:
-                from tests._playwright_e2e_helpers import install_external_route_blocker
+                from tests._playwright_e2e_helpers import (
+                    install_external_route_blocker,
+                    open_guarded_page,
+                )
 
                 browser = p.chromium.launch(headless=True)
                 context = browser.new_context(viewport={"width": 1280, "height": 800})
@@ -207,7 +210,7 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
                     }
                     """
                 )
-                page = context.new_page()
+                page, guard = open_guarded_page(context)
 
                 for route in AUDITED_ROUTES:
                     page.goto(f"http://127.0.0.1:{port}{route}", wait_until="domcontentloaded")
@@ -350,6 +353,9 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
                             f"games/teammates.html #guess-input outline {tm_outline_rgb} contrast < 3:1",
                         )
 
+                    guard.assert_no_errors(route)
+                    guard.clear()
+
                 # 4. Verify forced-colors: active preserves a visible 2px solid focus outline
                 page.emulate_media(forced_colors="active")
                 page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="domcontentloaded")
@@ -373,6 +379,7 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
                 self.assertEqual(fc_info["outlineWidth"], "2px")
                 self.assertEqual(fc_info["outlineStyle"], "solid")
 
+                guard.assert_no_errors("/index.html forced-colors")
                 context.close()
                 browser.close()
         finally:
@@ -462,7 +469,10 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
 
         try:
             with sync_playwright() as p:
-                from tests._playwright_e2e_helpers import install_external_route_blocker
+                from tests._playwright_e2e_helpers import (
+                    install_external_route_blocker,
+                    open_guarded_page,
+                )
 
                 browser = p.chromium.launch(headless=True)
                 for theme, contrast, canvas_rgb, expected_primary_focus in modes:
@@ -476,7 +486,7 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
                         f"localStorage.setItem('footy_v2_display_prefs', {json.dumps(prefs_json)});"
                     )
                     try:
-                        page = context.new_page()
+                        page, guard = open_guarded_page(context)
                         for _rel_path, route in offline_files:
                             page.goto(f"http://127.0.0.1:{port}{route}", wait_until="load")
                             page.keyboard.press("Tab")
@@ -562,6 +572,8 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
                                         ctrl["textDecorationLine"],
                                         f"{label}: footer a:focus-visible must be underlined",
                                     )
+                            guard.assert_no_errors(f"{route} ({theme}/{contrast})")
+                            guard.clear()
                     finally:
                         context.close()
                 browser.close()

@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "38"
+ASSET_VERSION = "39"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 2000
 
@@ -605,6 +605,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         seo_metadata=seo_metadata,
         title_override=title_override,
         puzzle_num=puzzle_num,
+        day_offset=day_offset,
         is_back_in_time=is_back_in_time,
     )
     if game_id == "linem_up":
@@ -1555,12 +1556,8 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         # More or Less specific static template strings
         ('alt="Anchor player portrait"', 'alt="Retrato del jugador base"'),
         ('alt="Challenger player portrait"', 'alt="Retrato del jugador retador"'),
-        (">ANCHOR<", ">BASE<"),
-        (">CHALLENGER<", ">RETADOR<"),
         (">MORE<", ">MÁS<"),
         (">LESS<", ">MENOS<"),
-        (">Club Goals<", ">Goles en Clubes<"),
-        (">International Caps<", ">Partidos Internacionales<"),
         (
             "Does the challenger have MORE or LESS?",
             "¿Tiene el retador MÁS o MENOS?",
@@ -1718,6 +1715,18 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         (
             r">\s*Found\s*</span>",
             ">Encontrados</span>",
+        ),
+        (r">\s*ANCHOR\s*<", ">BASE<"),
+        (r">\s*CHALLENGER\s*<", ">RETADOR<"),
+        (r">\s*Club Goals\s*<", ">Goles en Clubes<"),
+        (r">\s*International Caps\s*<", ">Partidos Internacionales<"),
+        (
+            r'(<strong\b[^>]*\bid="revealed-target-nat"[^>]*>)\s*Italy\s*(</strong>)',
+            r"\1Italia\2",
+        ),
+        (
+            r'(<strong\b[^>]*\bid="revealed-target-pos"[^>]*>)\s*Attack - Second Striker\s*(</strong>)',
+            r"\1Delantero - Segundo Delantero\2",
         ),
     ]
 

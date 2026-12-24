@@ -51,6 +51,7 @@ const DAILY_OUTREACH_TRIGGER_HANDLERS = [DAILY_MONITOR_HANDLER, DAILY_PIPELINE_H
 const AUTO_SEND_ENABLED_PROPERTY = 'OUTREACH_AUTO_SEND_ENABLED';
 const FOLLOWUP_ENABLED_PROPERTY = 'OUTREACH_FOLLOWUP_ENABLED';
 const FOLLOWUP_DELAY_DAYS = 7;
+const FOLLOWUP_ERROR_BACKOFF_DAYS = 3;
 const MAX_FOLLOWUP_STAGE = 2;
 const FOLLOWUP_BLOCKED_STATUSES = ['REPLIED', 'BOUNCED', 'UNSUBSCRIBED', 'FALLBACK_SENT', 'SKIP'];
 const WEEKLY_FALLBACK_DIGEST_HANDLER = 'sendWeeklyFallbackDigest';
@@ -1463,7 +1464,7 @@ const SPANISH_LEADS = [
     fallbackUrl: 'https://x.com/PlayFutbolSER',
     subject:
       'Idea de sección de 2 minutos para Play Fútbol (Cadena SER): reto diario de fútbol en directo',
-    body: 'Hola equipo de Play Fútbol,\n\nPlay Fútbol es una referencia imprescindible para quienes disfrutan del fútbol internacional, sus historias y sus datos. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Jugó Con:\nhttps://playmaker.best/es/games/played_with.html?utm_source=play_futbol_cadena_ser&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_played_with\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=play_futbol_cadena_ser&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección breve de reto diario en un próximo episodio o directo?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    body: 'Hola equipo de Play Fútbol,\n\nPlay Fútbol es una referencia imprescindible para quienes disfrutan del fútbol internacional, sus historias y sus datos. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Compañeros:\nhttps://playmaker.best/es/games/teammates.html?utm_source=play_futbol_cadena_ser&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_teammates\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=play_futbol_cadena_ser&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección breve de reto diario en un próximo episodio o directo?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'El Partidazo de COPE',
@@ -1473,7 +1474,7 @@ const SPANISH_LEADS = [
     fallbackUrl: 'https://x.com/partidazocope',
     subject:
       'Idea de sección de 2 minutos para El Partidazo de COPE: reto diario de fútbol en directo',
-    body: 'Hola equipo de El Partidazo de COPE,\n\nEl Partidazo de COPE reúne cada noche a una de las audiencias futboleras más fieles y participativas en español. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Jugó Con:\nhttps://playmaker.best/es/games/played_with.html?utm_source=el_partidazo_de_cope&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_played_with\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=el_partidazo_de_cope&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección breve de reto diario en un próximo episodio o directo?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    body: 'Hola equipo de El Partidazo de COPE,\n\nEl Partidazo de COPE reúne cada noche a una de las audiencias futboleras más fieles y participativas en español. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Compañeros:\nhttps://playmaker.best/es/games/teammates.html?utm_source=el_partidazo_de_cope&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_teammates\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=el_partidazo_de_cope&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección breve de reto diario en un próximo episodio o directo?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'Radioestadio (Onda Cero)',
@@ -1483,7 +1484,7 @@ const SPANISH_LEADS = [
     fallbackUrl: 'https://x.com/Radioestadio',
     subject:
       'Idea de sección de 2 minutos para Radioestadio (Onda Cero): reto diario de fútbol en directo',
-    body: 'Hola equipo de Radioestadio,\n\nRadioestadio conecta a diario con miles de oyentes apasionados por los datos, las alineaciones y el debate futbolero. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Jugó Con:\nhttps://playmaker.best/es/games/played_with.html?utm_source=radioestadio_onda_cero&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_played_with\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=radioestadio_onda_cero&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección breve de reto diario en un próximo episodio o directo?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    body: 'Hola equipo de Radioestadio,\n\nRadioestadio conecta a diario con miles de oyentes apasionados por los datos, las alineaciones y el debate futbolero. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Compañeros:\nhttps://playmaker.best/es/games/teammates.html?utm_source=radioestadio_onda_cero&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_teammates\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=radioestadio_onda_cero&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección breve de reto diario en un próximo episodio o directo?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'La Pizarra de Quintana (Radio MARCA)',
@@ -1493,7 +1494,7 @@ const SPANISH_LEADS = [
     fallbackUrl: 'https://x.com/LaPizarraQM',
     subject:
       'Idea de sección de 2 minutos para La Pizarra de Quintana (Radio MARCA): reto diario de fútbol en directo',
-    body: 'Hola equipo de La Pizarra de Quintana,\n\nLa Pizarra de Quintana destaca por su enfoque táctico y por una comunidad muy futbolera que disfruta poniendo a prueba su memoria. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Jugó Con:\nhttps://playmaker.best/es/games/played_with.html?utm_source=la_pizarra_de_quintana_radio_marca&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_played_with\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=la_pizarra_de_quintana_radio_marca&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección breve de reto diario en un próximo episodio o directo?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    body: 'Hola equipo de La Pizarra de Quintana,\n\nLa Pizarra de Quintana destaca por su enfoque táctico y por una comunidad muy futbolera que disfruta poniendo a prueba su memoria. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Compañeros:\nhttps://playmaker.best/es/games/teammates.html?utm_source=la_pizarra_de_quintana_radio_marca&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_teammates\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=la_pizarra_de_quintana_radio_marca&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección breve de reto diario en un próximo episodio o directo?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'Olé Podcast (Argentina)',
@@ -1503,7 +1504,7 @@ const SPANISH_LEADS = [
     fallbackUrl: 'https://x.com/DiarioOle',
     subject:
       'Idea de sección de 2 minutos para Olé Podcast (Argentina): reto diario de fútbol en directo',
-    body: 'Hola equipo de Olé,\n\nOlé acompaña a los fanáticos del fútbol argentino y sudamericano con el mejor ritmo informativo y debate diario. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Jugó Con:\nhttps://playmaker.best/es/games/played_with.html?utm_source=ole_podcast_argentina&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_played_with\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=ole_podcast_argentina&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección breve de reto diario en un próximo episodio o directo?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    body: 'Hola equipo de Olé,\n\nOlé acompaña a los fanáticos del fútbol argentino y sudamericano con el mejor ritmo informativo y debate diario. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Compañeros:\nhttps://playmaker.best/es/games/teammates.html?utm_source=ole_podcast_argentina&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_teammates\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=ole_podcast_argentina&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección breve de reto diario en un próximo episodio o directo?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'Apuntes de Rabona',
@@ -1670,7 +1671,7 @@ const SPANISH_LEADS = [
     fallbackChannel: 'Web Contacto',
     fallbackUrl: 'https://balondividido.com/contacto/',
     subject: 'Reto diario "Supera mi puntuación" para vídeos cortos y comunidad de Balón Dividido',
-    body: 'Hola equipo de Balón Dividido,\n\nSeguimos su cobertura futbolera y el formato ágil con el que activan debates diarios entre aficionados. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Jugó Con:\nhttps://playmaker.best/es/games/played_with.html?utm_source=balon_dividido&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_played_with\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=balon_dividido&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les encajaría probar un reto diario rápido en un próximo vídeo corto o publicación?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    body: 'Hola equipo de Balón Dividido,\n\nSeguimos su cobertura futbolera y el formato ágil con el que activan debates diarios entre aficionados. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Compañeros:\nhttps://playmaker.best/es/games/teammates.html?utm_source=balon_dividido&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_teammates\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=balon_dividido&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les encajaría probar un reto diario rápido en un próximo vídeo corto o publicación?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'La Pelotona',
@@ -1697,7 +1698,7 @@ const SPANISH_LEADS = [
     fallbackChannel: 'Web / Newsletter',
     fallbackUrl: 'https://sonrianqueesfutbol.substack.com/about',
     subject: 'Idea de sección de 2 minutos para Sonrían, que es Fútbol: reto diario de fútbol',
-    body: 'Hola equipo de Sonrían, que es Fútbol,\n\nSonrían, que es Fútbol combina entrevistas, historias y actualidad futbolera en podcast y newsletter para una comunidad muy fiel. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Jugó Con:\nhttps://playmaker.best/es/games/played_with.html?utm_source=sonrian_que_es_futbol&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_played_with\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=sonrian_que_es_futbol&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección breve de reto diario en un próximo episodio o entrega de la newsletter?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    body: 'Hola equipo de Sonrían, que es Fútbol,\n\nSonrían, que es Fútbol combina entrevistas, historias y actualidad futbolera en podcast y newsletter para una comunidad muy fiel. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Compañeros:\nhttps://playmaker.best/es/games/teammates.html?utm_source=sonrian_que_es_futbol&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_teammates\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=sonrian_que_es_futbol&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección breve de reto diario en un próximo episodio o entrega de la newsletter?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'Podimo España',
@@ -1788,7 +1789,7 @@ const SPANISH_LEADS = [
     fallbackChannel: 'Web Contacto',
     fallbackUrl: 'https://deportetotalusa.com/contacto/',
     subject: 'Sección diaria de trivia futbolera para la audiencia de Deporte Total USA',
-    body: 'Hola equipo de Deporte Total USA,\n\nDeporte Total USA cubre con gran cercanía la MLS, la Liga MX y el fútbol internacional para la audiencia hispana en EE. UU. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Jugó Con:\nhttps://playmaker.best/es/games/played_with.html?utm_source=deporte_total_usa&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_played_with\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=deporte_total_usa&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección breve de reto diario en un próximo episodio o entrega?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    body: 'Hola equipo de Deporte Total USA,\n\nDeporte Total USA cubre con gran cercanía la MLS, la Liga MX y el fútbol internacional para la audiencia hispana en EE. UU. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación" rumbo al Mundial 2026, pueden compartir nuestro Hub del Mundial — con retos diarios como Compañeros, enlaces de Open Challenge y el modo 2 Jugadores Pass & Play:\nhttps://playmaker.best/es/ligas/mundial/?utm_source=deporte_total_usa&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=world_cup_hub\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=deporte_total_usa&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección breve de reto diario en un próximo episodio o entrega?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'Futbolete (Colombia)',
@@ -1824,7 +1825,7 @@ const SPANISH_LEADS = [
     fallbackChannel: 'Spotify Podcast',
     fallbackUrl: 'https://open.spotify.com/show/1JqJwcJ6Utf1iceX9VLcvz',
     subject: 'Idea de reto diario de fútbol para la comunidad de Fan Fútbol Podcast',
-    body: 'Hola equipo de Fan Fútbol Podcast,\n\nFan Fútbol Podcast reúne a aficionados en México y Latinoamérica que disfrutan debatiendo cada jornada de Liga MX, Europa y selecciones. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Jugó Con:\nhttps://playmaker.best/es/games/played_with.html?utm_source=fan_futbol_podcast&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_played_with\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=fan_futbol_podcast&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Se animarían a probar un tablero diario en vivo en un próximo episodio?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    body: 'Hola equipo de Fan Fútbol Podcast,\n\nFan Fútbol Podcast reúne a aficionados en México y Latinoamérica que disfrutan debatiendo cada jornada de Liga MX, Europa y selecciones. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Compañeros:\nhttps://playmaker.best/es/games/teammates.html?utm_source=fan_futbol_podcast&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_teammates\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=fan_futbol_podcast&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Se animarían a probar un tablero diario en vivo en un próximo episodio?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'Expedientes X de la Liga MX',
@@ -1878,7 +1879,7 @@ const SPANISH_LEADS = [
     fallbackChannel: 'X DM',
     fallbackUrl: 'https://x.com/reVolverPod',
     subject: 'Sección interactiva diaria de fútbol para los podcasts deportivos de ReVolver',
-    body: 'Hola equipo de ReVolver Podcasts,\n\nReVolver Podcasts impulsa programas deportivos como Fútbol Hoy con gran alcance en Colombia, Latinoamérica y audiencia hispana. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Jugó Con:\nhttps://playmaker.best/es/games/played_with.html?utm_source=revolver_podcasts_futbol_hoy&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_played_with\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=revolver_podcasts_futbol_hoy&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una dinámica breve de reto diario en un próximo episodio deportivo?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    body: 'Hola equipo de ReVolver Podcasts,\n\nReVolver Podcasts impulsa programas deportivos como Fútbol Hoy con gran alcance en Colombia, Latinoamérica y audiencia hispana. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Open Challenge con su audiencia o competir en directo con el modo 2 Jugadores Pass & Play en Compañeros:\nhttps://playmaker.best/es/games/teammates.html?utm_source=revolver_podcasts_futbol_hoy&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_teammates\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=revolver_podcasts_futbol_hoy&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una dinámica breve de reto diario en un próximo episodio deportivo?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'Diario Depor (Perú)',
@@ -1999,7 +2000,7 @@ const ENGLISH_LEADS = [
     fallbackChannel: 'Twitter DM',
     fallbackUrl: 'https://x.com/FootballRamble',
     subject: '2-Minute Listener Quiz Segment Idea for Football Ramble ("Beat the Hosts")',
-    body: 'Hi Football Ramble Team,\n\nFootball Ramble\'s blend of sharp humour and deep football nostalgia makes every episode a highlight of the week. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=football_ramble&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_played_with\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=football_ramble&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to testing a quick daily puzzle segment on an upcoming episode?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
+    body: 'Hi Football Ramble Team,\n\nFootball Ramble\'s blend of sharp humour and deep football nostalgia makes every episode a highlight of the week. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Teammates:\nhttps://playmaker.best/games/teammates.html?utm_source=football_ramble&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_teammates\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=football_ramble&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to testing a quick daily puzzle segment on an upcoming episode?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
     company: 'Arseblog (Arsecast)',
@@ -2008,7 +2009,7 @@ const ENGLISH_LEADS = [
     fallbackChannel: 'Twitter DM',
     fallbackUrl: 'https://x.com/arseblog',
     subject: '2-Minute Listener Quiz Segment Idea for Arseblog (Arsecast) ("Beat the Hosts")',
-    body: 'Hi Arseblog Team,\n\nArseblog and the Arsecast have set the gold standard for independent club journalism and supporter podcasts. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=arseblog_arsecast&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_played_with\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=arseblog_arsecast&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to testing a quick daily puzzle segment on an upcoming episode?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
+    body: 'Hi Arseblog Team,\n\nArseblog and the Arsecast have set the gold standard for independent club journalism and supporter podcasts. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Teammates:\nhttps://playmaker.best/games/teammates.html?utm_source=arseblog_arsecast&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_teammates\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=arseblog_arsecast&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to testing a quick daily puzzle segment on an upcoming episode?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
     company: 'The Anfield Wrap',
@@ -2017,7 +2018,7 @@ const ENGLISH_LEADS = [
     fallbackChannel: 'Web Form',
     fallbackUrl: 'https://www.theanfieldwrap.com/contact/',
     subject: '2-Minute Listener Quiz Segment Idea for The Anfield Wrap ("Beat the Hosts")',
-    body: 'Hi Anfield Wrap Team,\n\nThe Anfield Wrap brings unmatched passion and daily football conversation to Liverpool supporters around the world. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=the_anfield_wrap&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_played_with\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=the_anfield_wrap&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to testing a quick daily puzzle segment on an upcoming episode?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
+    body: 'Hi Anfield Wrap Team,\n\nThe Anfield Wrap brings unmatched passion and daily football conversation to Liverpool supporters around the world. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Teammates:\nhttps://playmaker.best/games/teammates.html?utm_source=the_anfield_wrap&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_teammates\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=the_anfield_wrap&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to testing a quick daily puzzle segment on an upcoming episode?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
     company: 'The Rest Is Football',
@@ -2026,7 +2027,7 @@ const ENGLISH_LEADS = [
     fallbackChannel: 'Twitter DM',
     fallbackUrl: 'https://x.com/RestIsFootball',
     subject: '2-Minute Listener Quiz Segment Idea for The Rest Is Football ("Beat the Hosts")',
-    body: 'Hi Rest Is Football Production Team,\n\nThe Rest Is Football has quickly become essential listening for fans who love stories from inside the game. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=the_rest_is_football&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_played_with\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=the_rest_is_football&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to testing a quick daily puzzle segment on an upcoming episode?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
+    body: 'Hi Rest Is Football Production Team,\n\nThe Rest Is Football has quickly become essential listening for fans who love stories from inside the game. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Teammates:\nhttps://playmaker.best/games/teammates.html?utm_source=the_rest_is_football&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_teammates\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=the_rest_is_football&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to testing a quick daily puzzle segment on an upcoming episode?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
     company: 'Guardian Football Weekly',
@@ -2035,7 +2036,7 @@ const ENGLISH_LEADS = [
     fallbackChannel: 'Twitter DM',
     fallbackUrl: 'https://x.com/guardian_sport',
     subject: '2-Minute Listener Quiz Segment Idea for Guardian Football Weekly ("Beat the Hosts")',
-    body: 'Hi Football Weekly Team,\n\nGuardian Football Weekly is a staple for listeners who enjoy smart analysis mixed with quick-fire football trivia. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=guardian_football_weekly&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_played_with\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=guardian_football_weekly&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to testing a quick daily puzzle segment on an upcoming episode?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
+    body: 'Hi Football Weekly Team,\n\nGuardian Football Weekly is a staple for listeners who enjoy smart analysis mixed with quick-fire football trivia. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Teammates:\nhttps://playmaker.best/games/teammates.html?utm_source=guardian_football_weekly&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_teammates\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=guardian_football_weekly&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to testing a quick daily puzzle segment on an upcoming episode?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
     company: 'Men in Blazers',
@@ -2044,7 +2045,7 @@ const ENGLISH_LEADS = [
     fallbackChannel: 'Twitter DM',
     fallbackUrl: 'https://x.com/MenInBlazers',
     subject: '2-Minute Listener Quiz Segment Idea for Men in Blazers ("Beat the Hosts")',
-    body: 'Hi Men in Blazers Team,\n\nMen in Blazers has built one of the most loyal and playful football communities in North America and beyond. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=men_in_blazers&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_played_with\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=men_in_blazers&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to testing a quick daily puzzle segment on an upcoming episode?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
+    body: 'Hi Men in Blazers Team,\n\nMen in Blazers has built one of the most loyal and playful football communities in North America and beyond. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment ahead of World Cup 2026, share our World Cup hub — featuring daily challenges like Teammates with Open Challenge links and 2-Player Pass & Play:\nhttps://playmaker.best/leagues/world-cup/?utm_source=men_in_blazers&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=world_cup_hub\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=men_in_blazers&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to testing a quick daily puzzle segment on an upcoming episode?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
     company: 'Tifo Football',
@@ -2261,7 +2262,7 @@ const ENGLISH_LEADS = [
     fallbackChannel: 'Web Contact',
     fallbackUrl: 'https://www.joe.co.uk/contact',
     subject: '2-Minute Daily Football Quiz Segment for FootballJOE Shorts & TikTok',
-    body: 'Hi FootballJOE Partnerships Team,\n\nFootballJOE\'s quizzes and short-form video debates are some of the most shareable football content in the UK. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=joe_co_uk_footballjoe&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_played_with\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=joe_co_uk_footballjoe&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you like to test a quick daily challenge clip or pinned link with your audience?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
+    body: 'Hi FootballJOE Partnerships Team,\n\nFootballJOE\'s quizzes and short-form video debates are some of the most shareable football content in the UK. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Teammates:\nhttps://playmaker.best/games/teammates.html?utm_source=joe_co_uk_footballjoe&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_teammates\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=joe_co_uk_footballjoe&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you like to test a quick daily challenge clip or pinned link with your audience?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
     company: 'Sidemen',
@@ -2432,7 +2433,7 @@ const ENGLISH_LEADS = [
     fallbackChannel: 'Spotify Podcast',
     fallbackUrl: 'https://open.spotify.com/show/2lHqwh8wiogErC4wVunvK0',
     subject: '2-Minute Daily Quiz Segment Idea for Away Day Football Trivia',
-    body: 'Hi Away Day Football Trivia Team,\n\nAway Day Football Trivia nails the exact pub-quiz football energy that hardcore trivia fans love on matchdays and commutes. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=away_day_football_trivia&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_played_with\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=away_day_football_trivia&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you like to test a quick daily Playmaker board on an upcoming episode?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
+    body: 'Hi Away Day Football Trivia Team,\n\nAway Day Football Trivia nails the exact pub-quiz football energy that hardcore trivia fans love on matchdays and commutes. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Teammates:\nhttps://playmaker.best/games/teammates.html?utm_source=away_day_football_trivia&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_teammates\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=away_day_football_trivia&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you like to test a quick daily Playmaker board on an upcoming episode?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
     company: 'Armchair Football Quiz',
@@ -2495,7 +2496,7 @@ const ENGLISH_LEADS = [
     fallbackChannel: 'Web Contact',
     fallbackUrl: 'https://www.totalsoccershow.com/contact',
     subject: '2-Minute Daily Trivia Segment Idea for Total Soccer Show',
-    body: 'Hi Total Soccer Show Team,\n\nTotal Soccer Show is one of the most trusted voices in US soccer, USMNT, MLS, and World Cup 2026 podcasting. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=total_soccer_show&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_played_with\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=total_soccer_show&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be up for testing a quick daily Playmaker challenge in an upcoming episode or bonus segment?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
+    body: 'Hi Total Soccer Show Team,\n\nTotal Soccer Show is one of the most trusted voices in US soccer, USMNT, MLS, and World Cup 2026 podcasting. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment ahead of World Cup 2026, share our World Cup hub — featuring daily challenges like Teammates with Open Challenge links and 2-Player Pass & Play:\nhttps://playmaker.best/leagues/world-cup/?utm_source=total_soccer_show&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=world_cup_hub\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=total_soccer_show&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be up for testing a quick daily Playmaker challenge in an upcoming episode or bonus segment?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
     company: 'OneSoccer',
@@ -2923,19 +2924,9 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
   const ss = getTargetSpreadsheet();
   const tabName = isSpanish ? OUTREACH_TAB_ES : OUTREACH_TAB_EN;
 
-  // Prevent duplicates across both Spanish and English tabs before any sheet mutation or HTTP call
+  // Prevent duplicates across both Spanish and English tabs before any HTTP call
   if (isDomainDuplicateAcrossTabs(ss, domain)) {
     return { success: false, duplicate: true, domain: domain };
-  }
-
-  let sheet = ss.getSheetByName(tabName);
-  if (!sheet) {
-    if (isSpanish) setupSpanishOutreachTab();
-    else setupEnglishOutreachTab();
-    sheet = ss.getSheetByName(tabName);
-    if (isDomainDuplicateAcrossTabs(ss, domain)) {
-      return { success: false, duplicate: true, domain: domain };
-    }
   }
 
   // 1. Fetch Homepage (following bounded same-site redirects with followRedirects: false)
@@ -3070,32 +3061,50 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
       domain +
       ' — Sin email público detectado. Requiere contacto manual (Fallback Channel)';
 
-  sheet.appendRow(
-    sanitizeRow([
-      initialStatus,
-      company,
-      detectedCategory.label,
-      primaryEmail,
-      fallbackChannel,
-      fallbackUrl,
-      subject,
-      body,
-      '',
-      notesLog,
-      '',
-      '',
-      '',
-    ])
-  );
+  return withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'prospect domain write', () => {
+    // Re-check duplicates inside the lock to prevent concurrent duplicate appends
+    if (isDomainDuplicateAcrossTabs(ss, domain)) {
+      return { success: false, duplicate: true, domain: domain };
+    }
 
-  // Apply status dropdown validation to newly appended row
-  const lastRow = sheet.getLastRow();
-  const statusRule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(STATUS_OPTIONS, true)
-    .build();
-  sheet.getRange(lastRow, 1).setDataValidation(statusRule);
+    let sheet = ss.getSheetByName(tabName);
+    if (!sheet) {
+      if (isSpanish) setupSpanishOutreachTab();
+      else setupEnglishOutreachTab();
+      sheet = ss.getSheetByName(tabName);
+      if (isDomainDuplicateAcrossTabs(ss, domain)) {
+        return { success: false, duplicate: true, domain: domain };
+      }
+    }
 
-  return { success: true, company: company, email: primaryEmail, domain: domain };
+    sheet.appendRow(
+      sanitizeRow([
+        initialStatus,
+        company,
+        detectedCategory.label,
+        primaryEmail,
+        fallbackChannel,
+        fallbackUrl,
+        subject,
+        body,
+        '',
+        notesLog,
+        '',
+        '',
+        '',
+      ])
+    );
+
+    // Apply status dropdown validation to newly appended row
+    const lastRow = sheet.getLastRow();
+    const statusRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(STATUS_OPTIONS, true)
+      .build();
+    sheet.getRange(lastRow, 1).setDataValidation(statusRule);
+    safeSpreadsheetFlush();
+
+    return { success: true, company: company, email: primaryEmail, domain: domain };
+  });
 }
 
 /**
@@ -3427,6 +3436,41 @@ function withOutreachSendLock_(options, callback) {
       showUiAlertIfAvailable(opts.lockedAlertTitle, opts.lockedAlertBody);
     }
     return opts.lockedResult;
+  }
+
+  try {
+    return callback();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Acquires ScriptLock for sheet-mutating outreach actions (webhook syncs, reply/bounce
+ * suppression, domain prospecting). Throws a retryable error with code === 'locked' on
+ * contention so doPost returns { status: 'error', code: 'locked', retryable: true }.
+ */
+function withOutreachWriteLock_(waitMs, contextLabel, callback) {
+  const effectiveWaitMs =
+    typeof waitMs === 'number' && Number.isFinite(waitMs) && waitMs >= 0
+      ? waitMs
+      : INGEST_LOCK_WAIT_MS;
+  const lock =
+    typeof LockService !== 'undefined' &&
+    LockService &&
+    typeof LockService.getScriptLock === 'function'
+      ? LockService.getScriptLock()
+      : null;
+  if (!lock || !lock.tryLock(effectiveWaitMs)) {
+    const lockErr = new Error(
+      'Could not acquire script lock for ' +
+        (contextLabel || 'outreach sheet write') +
+        ' after waiting ' +
+        effectiveWaitMs +
+        'ms; retry shortly'
+    );
+    lockErr.code = 'locked';
+    throw lockErr;
   }
 
   try {
@@ -4310,53 +4354,64 @@ function scanRepliesAndOptOuts(startTimeMs) {
   let totalUnsubscribed = 0;
   let totalReplied = 0;
 
-  tabs.forEach((tabName) => {
-    const sheet = ss.getSheetByName(tabName);
-    if (!sheet) return;
+  if (Object.keys(senderOutcomes).length === 0) {
+    if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+      safeSpreadsheetFlush();
+    }
+    Logger.log('Reply & opt-out scan complete. Unsubscribed: 0, Replied: 0');
+    return { unsubscribed: 0, replied: 0 };
+  }
 
-    const data = sheet.getDataRange().getValues();
-    if (data.length <= 1) return;
+  withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'reply and opt-out scan', () => {
+    tabs.forEach((tabName) => {
+      const sheet = ss.getSheetByName(tabName);
+      if (!sheet) return;
 
-    for (let r = 1; r < data.length; r++) {
-      const email = String(data[r][3] || '')
-        .trim()
-        .toLowerCase();
-      if (!email || !senderOutcomes[email]) continue;
+      const data = sheet.getDataRange().getValues();
+      if (data.length <= 1) return;
 
-      const outcome = senderOutcomes[email];
-      const rowIndex = r + 1;
-      const currentStatus = String(data[r][0] || '')
-        .trim()
-        .toUpperCase();
+      for (let r = 1; r < data.length; r++) {
+        const email = String(data[r][3] || '')
+          .trim()
+          .toLowerCase();
+        if (!email || !senderOutcomes[email]) continue;
 
-      if (outcome.classification === 'UNSUBSCRIBED') {
-        const canUnsubscribe =
-          currentStatus !== 'UNSUBSCRIBED' &&
-          (OUTREACH_UNSUBSCRIBABLE_STATUSES.indexOf(currentStatus) !== -1 ||
-            outcome.fromOutreachThread);
-        if (canUnsubscribe) {
-          sheet.getRange(rowIndex, 1).setValue('UNSUBSCRIBED');
-          data[r][0] = 'UNSUBSCRIBED';
-          sheet
-            .getRange(rowIndex, 10)
-            .setValue(sanitizeCellValue('UNSUBSCRIBED: ' + outcome.snippet));
-          totalUnsubscribed++;
-          Logger.log('Marked UNSUBSCRIBED in ' + tabName + ' for: ' + email);
-        }
-      } else if (outcome.classification === 'REPLIED') {
-        // Restrict REPLIED transitions strictly to SENT or FALLBACK_SENT rows
-        if (REPLY_ELIGIBLE_STATUSES.indexOf(currentStatus) !== -1) {
-          sheet.getRange(rowIndex, 1).setValue('REPLIED');
-          data[r][0] = 'REPLIED';
-          sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue('REPLIED: ' + outcome.snippet));
-          totalReplied++;
-          Logger.log('Marked REPLIED in ' + tabName + ' for: ' + email);
+        const outcome = senderOutcomes[email];
+        const rowIndex = r + 1;
+        const currentStatus = String(data[r][0] || '')
+          .trim()
+          .toUpperCase();
+
+        if (outcome.classification === 'UNSUBSCRIBED') {
+          const canUnsubscribe =
+            currentStatus !== 'UNSUBSCRIBED' &&
+            (OUTREACH_UNSUBSCRIBABLE_STATUSES.indexOf(currentStatus) !== -1 ||
+              outcome.fromOutreachThread);
+          if (canUnsubscribe) {
+            sheet.getRange(rowIndex, 1).setValue('UNSUBSCRIBED');
+            data[r][0] = 'UNSUBSCRIBED';
+            sheet
+              .getRange(rowIndex, 10)
+              .setValue(sanitizeCellValue('UNSUBSCRIBED: ' + outcome.snippet));
+            totalUnsubscribed++;
+            Logger.log('Marked UNSUBSCRIBED in ' + tabName + ' for: ' + email);
+          }
+        } else if (outcome.classification === 'REPLIED') {
+          // Restrict REPLIED transitions strictly to SENT or FALLBACK_SENT rows
+          if (REPLY_ELIGIBLE_STATUSES.indexOf(currentStatus) !== -1) {
+            sheet.getRange(rowIndex, 1).setValue('REPLIED');
+            data[r][0] = 'REPLIED';
+            sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue('REPLIED: ' + outcome.snippet));
+            totalReplied++;
+            Logger.log('Marked REPLIED in ' + tabName + ' for: ' + email);
+          }
         }
       }
-    }
+    });
+
+    safeSpreadsheetFlush();
   });
 
-  safeSpreadsheetFlush();
   Logger.log(
     'Reply & opt-out scan complete. Unsubscribed: ' +
       totalUnsubscribed +
@@ -4415,70 +4470,81 @@ function detectAndMarkBounces(startTimeMs) {
     }
   }
 
-  tabs.forEach((tabName) => {
-    const sheet = ss.getSheetByName(tabName);
-    if (!sheet) return;
-
-    const data = sheet.getDataRange().getValues();
-    if (data.length <= 1) return;
-
-    // Map email -> list of 1-based row indices so duplicate rows are all updated
-    const emailToRows = Object.create(null);
-    for (let r = 1; r < data.length; r++) {
-      const email = String(data[r][3] || '')
-        .trim()
-        .toLowerCase();
-      if (!email) continue;
-      if (!emailToRows[email]) emailToRows[email] = [];
-      emailToRows[email].push(r + 1);
+  if (parsedMessages.length === 0) {
+    if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+      safeSpreadsheetFlush();
     }
+    Logger.log('Bounce detection complete. Hard bounces marked: 0, Soft bounces logged: 0');
+    return { bounced: 0, softBounced: 0 };
+  }
 
-    parsedMessages.forEach(({ bouncedEmails, severity, failureReason }) => {
-      for (const targetEmail in emailToRows) {
-        if (!bouncedEmails.has(targetEmail)) continue;
+  withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'bounce detection', () => {
+    tabs.forEach((tabName) => {
+      const sheet = ss.getSheetByName(tabName);
+      if (!sheet) return;
 
-        const rowIndices = emailToRows[targetEmail];
-        for (let i = 0; i < rowIndices.length; i++) {
-          const rowIndex = rowIndices[i];
-          const currentStatus = String(data[rowIndex - 1][0] || '')
-            .trim()
-            .toUpperCase();
+      const data = sheet.getDataRange().getValues();
+      if (data.length <= 1) return;
 
-          // Protect terminal statuses from status or note overwrites
-          if (BOUNCE_PROTECTED_STATUSES.indexOf(currentStatus) !== -1) {
-            continue;
-          }
-
-          if (severity === 'soft') {
-            const existingNote = String(data[rowIndex - 1][9] || '').trim();
-            const softNote = 'SOFT_BOUNCE (4xx): ' + failureReason;
-            if (!existingNote.includes(softNote)) {
-              const updatedNote = sanitizeCellValue(
-                existingNote ? existingNote + ' | ' + softNote : softNote
-              );
-              sheet.getRange(rowIndex, 10).setValue(updatedNote);
-              data[rowIndex - 1][9] = updatedNote;
-              totalSoftBounces++;
-              Logger.log('Logged 4xx soft bounce in ' + tabName + ' for: ' + targetEmail);
-            }
-            continue;
-          }
-
-          sheet.getRange(rowIndex, 1).setValue('BOUNCED');
-          data[rowIndex - 1][0] = 'BOUNCED';
-          const hardNote = sanitizeCellValue(
-            'BOUNCED: ' + failureReason + ' (Use Fallback Channel)'
-          );
-          sheet.getRange(rowIndex, 10).setValue(hardNote);
-          data[rowIndex - 1][9] = hardNote;
-          totalBouncedFound++;
-          Logger.log('Marked BOUNCED in ' + tabName + ' for: ' + targetEmail);
-        }
+      // Map email -> list of 1-based row indices so duplicate rows are all updated
+      const emailToRows = Object.create(null);
+      for (let r = 1; r < data.length; r++) {
+        const email = String(data[r][3] || '')
+          .trim()
+          .toLowerCase();
+        if (!email) continue;
+        if (!emailToRows[email]) emailToRows[email] = [];
+        emailToRows[email].push(r + 1);
       }
+
+      parsedMessages.forEach(({ bouncedEmails, severity, failureReason }) => {
+        for (const targetEmail in emailToRows) {
+          if (!bouncedEmails.has(targetEmail)) continue;
+
+          const rowIndices = emailToRows[targetEmail];
+          for (let i = 0; i < rowIndices.length; i++) {
+            const rowIndex = rowIndices[i];
+            const currentStatus = String(data[rowIndex - 1][0] || '')
+              .trim()
+              .toUpperCase();
+
+            // Protect terminal statuses from status or note overwrites
+            if (BOUNCE_PROTECTED_STATUSES.indexOf(currentStatus) !== -1) {
+              continue;
+            }
+
+            if (severity === 'soft') {
+              const existingNote = String(data[rowIndex - 1][9] || '').trim();
+              const softNote = 'SOFT_BOUNCE (4xx): ' + failureReason;
+              if (!existingNote.includes(softNote)) {
+                const updatedNote = sanitizeCellValue(
+                  existingNote ? existingNote + ' | ' + softNote : softNote
+                );
+                sheet.getRange(rowIndex, 10).setValue(updatedNote);
+                data[rowIndex - 1][9] = updatedNote;
+                totalSoftBounces++;
+                Logger.log('Logged 4xx soft bounce in ' + tabName + ' for: ' + targetEmail);
+              }
+              continue;
+            }
+
+            sheet.getRange(rowIndex, 1).setValue('BOUNCED');
+            data[rowIndex - 1][0] = 'BOUNCED';
+            const hardNote = sanitizeCellValue(
+              'BOUNCED: ' + failureReason + ' (Use Fallback Channel)'
+            );
+            sheet.getRange(rowIndex, 10).setValue(hardNote);
+            data[rowIndex - 1][9] = hardNote;
+            totalBouncedFound++;
+            Logger.log('Marked BOUNCED in ' + tabName + ' for: ' + targetEmail);
+          }
+        }
+      });
     });
+
+    safeSpreadsheetFlush();
   });
 
-  safeSpreadsheetFlush();
   Logger.log(
     'Bounce detection complete. Hard bounces marked: ' +
       totalBouncedFound +
@@ -4950,21 +5016,22 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces) {
     }
   }
 
+  const recentTimestampedRows = timestampedRows.filter((row) => row.sentTsMs >= cutoffMs);
+
   let bouncedCount = 0;
   let totalDispatched = 0;
   let windowMode = 'rolling_days';
 
-  if (timestampedRows.length > 0) {
-    for (let i = 0; i < timestampedRows.length; i++) {
-      if (timestampedRows[i].sentTsMs < cutoffMs) continue;
+  if (recentTimestampedRows.length > 0) {
+    for (let i = 0; i < recentTimestampedRows.length; i++) {
       totalDispatched++;
-      if (timestampedRows[i].status === 'BOUNCED') {
+      if (recentTimestampedRows[i].status === 'BOUNCED') {
         bouncedCount++;
       }
     }
-  } else {
+  } else if (untimestampedByTab.length > 0 || timestampedRows.length === 0) {
     windowMode = 'latest_rows';
-    // Fallback when Sent Timestamp is absent: select up to windowMaxRows latest rows fairly from tab tails
+    // Fallback when no recent Sent Timestamp rows exist: select up to windowMaxRows latest rows fairly from tab tails
     const cursors = untimestampedByTab.map((rows) => rows.length - 1);
     while (totalDispatched < windowMaxRows) {
       let advanced = false;
@@ -5633,6 +5700,7 @@ function sendDueFollowUps(options) {
 
           const rowIndex = r + 1;
           const company = String(row[1] || '').trim();
+          let emailSent = false;
           try {
             const replySubject = buildFollowUpReplySubject(row[6], thread, isSpanish);
             const replyBody = buildFollowUpReplyBody(
@@ -5645,6 +5713,7 @@ function sendDueFollowUps(options) {
               name: complianceConfig.senderName,
               replyTo: complianceConfig.replyTo,
             });
+            emailSent = true;
 
             const sentAtMs = Date.now();
             const existingNotes = String(row[9] || '').trim();
@@ -5652,8 +5721,18 @@ function sendDueFollowUps(options) {
               '[' + new Date(sentAtMs).toISOString() + '] Sent 7-day in-thread follow-up (stage 2)';
             const mergedNotes = existingNotes ? existingNotes + ' | ' + followupNote : followupNote;
 
-            sheet.getRange(rowIndex, followUpCols.followupStageCol).setValue(MAX_FOLLOWUP_STAGE);
-            sheet.getRange(rowIndex, followUpCols.nextActionDateCol).setValue('');
+            if (followUpCols.nextActionDateCol === followUpCols.followupStageCol + 1) {
+              sheet
+                .getRange(rowIndex, followUpCols.followupStageCol, 1, 2)
+                .setValues([[MAX_FOLLOWUP_STAGE, '']]);
+            } else if (followUpCols.followupStageCol === followUpCols.nextActionDateCol + 1) {
+              sheet
+                .getRange(rowIndex, followUpCols.nextActionDateCol, 1, 2)
+                .setValues([['', MAX_FOLLOWUP_STAGE]]);
+            } else {
+              sheet.getRange(rowIndex, followUpCols.followupStageCol).setValue(MAX_FOLLOWUP_STAGE);
+              sheet.getRange(rowIndex, followUpCols.nextActionDateCol).setValue('');
+            }
             sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue(mergedNotes));
             safeSpreadsheetFlush();
 
@@ -5682,6 +5761,30 @@ function sendDueFollowUps(options) {
           } catch (sendErr) {
             errorCount++;
             Logger.log('Error sending follow-up to ' + recipient + ': ' + sendErr);
+            if (!emailSent) {
+              try {
+                const errAtMs = Date.now();
+                const backoffDate = computeNextActionDateIso(errAtMs, FOLLOWUP_ERROR_BACKOFF_DAYS);
+                const existingNotes = String(row[9] || '').trim();
+                const errMessage =
+                  sendErr && sendErr.message ? String(sendErr.message) : String(sendErr);
+                const errNote =
+                  '[' +
+                  new Date(errAtMs).toISOString() +
+                  '] Follow-up send error (backoff until ' +
+                  backoffDate +
+                  '): ' +
+                  errMessage;
+                const mergedErrNotes = existingNotes ? existingNotes + ' | ' + errNote : errNote;
+                sheet.getRange(rowIndex, followUpCols.nextActionDateCol).setValue(backoffDate);
+                sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue(mergedErrNotes));
+                safeSpreadsheetFlush();
+              } catch (backoffErr) {
+                Logger.log(
+                  'Failed to record follow-up error backoff for ' + recipient + ': ' + backoffErr
+                );
+              }
+            }
           }
         }
       }
@@ -6551,76 +6654,131 @@ function normalizeAttributionPartnerMap_(partnersInput) {
  */
 function syncOutreachAttribution(partnersInput) {
   const partnerMap = normalizeAttributionPartnerMap_(partnersInput);
-  const ss = getTargetSpreadsheet();
-  const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
-  const tabSummary = {};
-  let totalUpdatedRows = 0;
-  const matchedSlugs = {};
 
-  for (let t = 0; t < tabs.length; t++) {
-    const tabName = tabs[t];
-    const sheet = ss.getSheetByName(tabName);
-    if (!sheet) {
-      tabSummary[tabName] = { exists: false, updatedRows: 0 };
-      continue;
-    }
+  return withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'outreach attribution sync', () => {
+    const ss = getTargetSpreadsheet();
+    const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
+    const tabSummary = {};
+    let totalUpdatedRows = 0;
+    const matchedSlugs = {};
 
-    const headerToCol = ensureOutreachAttributionHeaders_(sheet);
-    const colLandings = headerToCol['cookieless landings'];
-    const colVisits = headerToCol['consented visits'];
-    const colStarts = headerToCol['game starts'];
-    const colDownloads = headerToCol['press kit downloads'];
-    const colLastReferral = headerToCol['last referral at'];
-
-    const lastRow = sheet.getLastRow();
-    let tabUpdated = 0;
-    if (lastRow > 1) {
-      const data = sheet.getDataRange().getValues();
-      for (let r = 1; r < data.length; r++) {
-        const row = data[r];
-        const company = row[1];
-        const email = row[3];
-        const fallbackUrl = row[5];
-        const fallbackDomain = extractDomainForAttributionSlug_(email, fallbackUrl);
-        const primarySlug = normalizeProspectSlug(company, fallbackDomain);
-        const domainSlug = fallbackDomain ? normalizeProspectSlug(fallbackDomain, '') : '';
-
-        let matchedSlug = '';
-        let metrics = null;
-        if (primarySlug && partnerMap[primarySlug]) {
-          matchedSlug = primarySlug;
-          metrics = partnerMap[primarySlug];
-        } else if (domainSlug && partnerMap[domainSlug]) {
-          matchedSlug = domainSlug;
-          metrics = partnerMap[domainSlug];
-        }
-
-        if (!metrics) continue;
-
-        const rowIndex = r + 1;
-        sheet.getRange(rowIndex, colLandings).setValue(metrics.cookieless_landings);
-        sheet.getRange(rowIndex, colVisits).setValue(metrics.consented_visits);
-        sheet.getRange(rowIndex, colStarts).setValue(metrics.game_starts);
-        sheet.getRange(rowIndex, colDownloads).setValue(metrics.press_kit_downloads);
-        sheet
-          .getRange(rowIndex, colLastReferral)
-          .setValue(sanitizeCellValue(metrics.last_referral_at));
-
-        matchedSlugs[matchedSlug] = true;
-        tabUpdated += 1;
-        totalUpdatedRows += 1;
+    for (let t = 0; t < tabs.length; t++) {
+      const tabName = tabs[t];
+      const sheet = ss.getSheetByName(tabName);
+      if (!sheet) {
+        tabSummary[tabName] = { exists: false, updatedRows: 0 };
+        continue;
       }
+
+      const headerToCol = ensureOutreachAttributionHeaders_(sheet);
+      const colLandings = headerToCol['cookieless landings'];
+      const colVisits = headerToCol['consented visits'];
+      const colStarts = headerToCol['game starts'];
+      const colDownloads = headerToCol['press kit downloads'];
+      const colLastReferral = headerToCol['last referral at'];
+
+      const lastRow = sheet.getLastRow();
+      let tabUpdated = 0;
+      if (lastRow > 1) {
+        const data = sheet.getDataRange().getValues();
+        const dataRowCount = data.length - 1;
+        if (dataRowCount > 0) {
+          const updatedLandings = new Array(dataRowCount);
+          const updatedVisits = new Array(dataRowCount);
+          const updatedStarts = new Array(dataRowCount);
+          const updatedDownloads = new Array(dataRowCount);
+          const updatedLastReferral = new Array(dataRowCount);
+
+          for (let r = 1; r < data.length; r++) {
+            const row = data[r];
+            const idx = r - 1;
+            const company = row[1];
+            const email = row[3];
+            const fallbackUrl = row[5];
+            const fallbackDomain = extractDomainForAttributionSlug_(email, fallbackUrl);
+            const primarySlug = normalizeProspectSlug(company, fallbackDomain);
+            const domainSlug = fallbackDomain ? normalizeProspectSlug(fallbackDomain, '') : '';
+
+            let matchedSlug = '';
+            let metrics = null;
+            if (primarySlug && partnerMap[primarySlug]) {
+              matchedSlug = primarySlug;
+              metrics = partnerMap[primarySlug];
+            } else if (domainSlug && partnerMap[domainSlug]) {
+              matchedSlug = domainSlug;
+              metrics = partnerMap[domainSlug];
+            }
+
+            if (metrics) {
+              updatedLandings[idx] = metrics.cookieless_landings;
+              updatedVisits[idx] = metrics.consented_visits;
+              updatedStarts[idx] = metrics.game_starts;
+              updatedDownloads[idx] = metrics.press_kit_downloads;
+              updatedLastReferral[idx] = sanitizeCellValue(metrics.last_referral_at);
+
+              matchedSlugs[matchedSlug] = true;
+              tabUpdated += 1;
+              totalUpdatedRows += 1;
+            } else {
+              updatedLandings[idx] = row[colLandings - 1] !== undefined ? row[colLandings - 1] : '';
+              updatedVisits[idx] = row[colVisits - 1] !== undefined ? row[colVisits - 1] : '';
+              updatedStarts[idx] = row[colStarts - 1] !== undefined ? row[colStarts - 1] : '';
+              updatedDownloads[idx] =
+                row[colDownloads - 1] !== undefined ? row[colDownloads - 1] : '';
+              updatedLastReferral[idx] =
+                row[colLastReferral - 1] !== undefined ? row[colLastReferral - 1] : '';
+            }
+          }
+
+          if (tabUpdated > 0) {
+            const isContiguous =
+              colVisits === colLandings + 1 &&
+              colStarts === colLandings + 2 &&
+              colDownloads === colLandings + 3 &&
+              colLastReferral === colLandings + 4;
+            if (isContiguous) {
+              const block = new Array(dataRowCount);
+              for (let i = 0; i < dataRowCount; i++) {
+                block[i] = [
+                  updatedLandings[i],
+                  updatedVisits[i],
+                  updatedStarts[i],
+                  updatedDownloads[i],
+                  updatedLastReferral[i],
+                ];
+              }
+              sheet.getRange(2, colLandings, dataRowCount, 5).setValues(block);
+            } else {
+              sheet
+                .getRange(2, colLandings, dataRowCount, 1)
+                .setValues(updatedLandings.map((v) => [v]));
+              sheet
+                .getRange(2, colVisits, dataRowCount, 1)
+                .setValues(updatedVisits.map((v) => [v]));
+              sheet
+                .getRange(2, colStarts, dataRowCount, 1)
+                .setValues(updatedStarts.map((v) => [v]));
+              sheet
+                .getRange(2, colDownloads, dataRowCount, 1)
+                .setValues(updatedDownloads.map((v) => [v]));
+              sheet
+                .getRange(2, colLastReferral, dataRowCount, 1)
+                .setValues(updatedLastReferral.map((v) => [v]));
+            }
+          }
+        }
+      }
+
+      tabSummary[tabName] = { exists: true, updatedRows: tabUpdated };
     }
 
-    tabSummary[tabName] = { exists: true, updatedRows: tabUpdated };
-  }
+    safeSpreadsheetFlush();
 
-  safeSpreadsheetFlush();
-
-  return {
-    updatedRows: totalUpdatedRows,
-    matchedPartners: Object.keys(matchedSlugs).length,
-    receivedPartners: Object.keys(partnerMap).length,
-    tabs: tabSummary,
-  };
+    return {
+      updatedRows: totalUpdatedRows,
+      matchedPartners: Object.keys(matchedSlugs).length,
+      receivedPartners: Object.keys(partnerMap).length,
+      tabs: tabSummary,
+    };
+  });
 }

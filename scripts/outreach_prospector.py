@@ -31,10 +31,10 @@ if _SCRIPTS_DIR not in sys.path:
 from outreach_discovery import (  # noqa: E402
     discover_candidate_domains,
     is_blocked_email_prefix,
+    is_excluded_discovery_domain,
     is_parked_html,
     score_football_relevance,
     select_primary_email,
-    select_rotated_seeds,
 )
 from outreach_domain_checks import (  # noqa: E402
     USER_AGENT,
@@ -1083,6 +1083,7 @@ def run_discovery_pipeline(
     push_verified: bool = False,
     csv_out: str | None = None,
     json_out: str | None = None,
+    rotation_week: int | None = None,
 ) -> dict[str, any]:
     """Runs free-source discovery, hygiene/MX filtering, CSV+Sheet dedup, and optional batch push."""
     csv_paths: list[str] = list(dedupe_csv_paths or [])
@@ -1177,11 +1178,8 @@ def run_discovery_pipeline(
         for lang in languages:
             lang_key = "es" if lang == "es" else "en"
             lang_seed_pool = seeds_by_lang.get(lang_key) or dedupe_domains
-            verified_seed_list = select_rotated_seeds(
-                sorted(lang_seed_pool),
-                validate_and_normalize_domain,
-                max_seeds=8,
-                step=4,
+            verified_seed_list = sorted(
+                dom for dom in lang_seed_pool if not is_excluded_discovery_domain(dom)
             )
             lang_quota_summary: dict[str, any] = {}
             candidates = discover_candidate_domains(
@@ -1192,6 +1190,7 @@ def run_discovery_pipeline(
                 verified_seed_domains=verified_seed_list,
                 dedupe_domains=dedupe_domains | seen_run_domains,
                 quota_summary_out=lang_quota_summary,
+                rotation_week=rotation_week,
             )
             discovered_by_region: dict[str, int] = dict(lang_quota_summary.get("by_region") or {})
             discovered_by_bucket: dict[str, int] = dict(
