@@ -200,13 +200,16 @@ function hasSignal(searchRe, hashRe, prefixRe) {
 function mountOpenChallengeTrigger(showLobbyBtn, gameId) {
   if (!gameId) return;
   const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
-  const onClick = (b) =>
-    _openLazy(loadChallenge, (m) =>
+  const onClick = (b) => {
+    const src = b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn';
+    return _openLazy(loadChallenge, (m) =>
       m.openOpenChallengeModal({
         triggerEl: b,
-        shareSurface: b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn',
+        shareSurface: src,
+        entrySource: src,
       })
     );
+  };
   for (const [anchor, id, cls, aria] of [
     [
       document.querySelector?.('header') && $id('how-to-play-btn'),
