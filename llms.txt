@@ -1,5 +1,5 @@
 # Playmaker — Daily Football & Soccer Trivia Arcade
-> Playmaker (https://playmaker.best/) is a free web-based daily football and soccer trivia arcade and football Wordle platform featuring 12 daily browser puzzles in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/). Daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt dataset records through June 2026 (June 2026 for More or Less).
+> Playmaker (https://playmaker.best/) is a free web-based daily football and soccer trivia arcade and football Wordle platform featuring 12 daily browser puzzles in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/). Daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt dataset records through June 2026.
 
 ## Hubs & Editorial Guides
 - **English Hub:** https://playmaker.best/
@@ -82,9 +82,10 @@
 
 ## Key Facts & Database Verification
 - **Data Scope:** Official senior club appearances, transfers, and goalscoring records since 1990 alongside verified historic legends across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA competitions, and international tournaments.
-- **Data Freshness & Sources:** Verified Transfermarkt dataset snapshot through June 2026 (junio de 2026) for 11 modes and June 2026 (junio de 2026) for More or Less / Más o Menos (plus official UEFA, FIFA, and domestic league records for Lin'em Up). Editorial methodology reviewed December 2026 (diciembre de 2026).
+- **Data Freshness & Sources:** Verified Transfermarkt dataset snapshot through June 2026 (junio de 2026) across all 12 modes (plus official UEFA, FIFA, and domestic league records for Lin'em Up). Editorial methodology reviewed December 2026 (diciembre de 2026).
 - **VAR Appeal Mechanism:** Built-in Video Assistant Referee (VAR) validation system allows players to submit real-time appeals for disputed football transfers and appearances.
 - **Access & Privacy:** 100% free with no sign-up, download, or payments. All stats, streaks, and daily progress are stored locally in the browser (localStorage).
+- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** Zero-sign-up Global Daily and Weekly Leaderboard combines normalized scores across all 12 daily modes (up to 1,200 points per day). Daily Community Benchmarks compare each finished daily run against today's community win rate, average score, and Top X% percentile.
 - **2-Player Pass & Play & Open Challenge:** Zero-sign-up local 2-Player Pass & Play (Pasar y Jugar) is built into 10 modes (Top Transfers, Transfer Destination, Top Scorers, Player Chain, Passport FC, This & That, Anyone But, Lin'em Up, Teammates, and More or Less) with configurable lives (3, 5, or 7), an optional turn shot clock (Off, 15s, 30s, 45s), deterministic tie-breakers (more lives left, then fewer hints used), cumulative session series counter, result-modal cross-game switcher, and optional league packs. Open Challenge links let groups compete on live leaderboards with up to 200 entries.
 - **Daily Reminders & PNG Scorecards:** Players can export recurring RFC 5545 .ics calendar reminders or Google Calendar links for daily 00:00 UTC resets, and share Canvas 2D PNG scorecards alongside emoji grids.
 - **Reset Time & Archive:** All daily puzzles reset simultaneously at 00:00 UTC every day with a playable 7-day back-in-time archive.

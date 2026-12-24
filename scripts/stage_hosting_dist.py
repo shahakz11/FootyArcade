@@ -951,15 +951,27 @@ def _verify_curated_league_mode_pages(dist_dir: Path) -> list[str]:
     return errors
 
 
-def _verify_entity_hubs(dist_dir: Path) -> list[str]:
-    """Verify all 36 entity hub & directory index pages exist with canonical, hreflang, sitemap, llms.txt, and OG image parity."""
-    if not (dist_dir / "clubs" / "real-madrid").is_dir():
-        return []
+_RAW_COMPETITION_SLUG_TD_RE = re.compile(
+    r"<td\b[^>]*>\s*(?:bundesliga|laliga|premier-league|serie-a|ligue-1|fa-cup|uefa-champions-league|uefa-europa-league|copa-del-rey)\s*</td>"
+)
+_UNTRANSLATED_ES_POSITION_TD_RE = re.compile(
+    r"<td\b[^>]*>\s*(?:Attack|Midfield|Defender|Goalkeeper)\s*</td>"
+)
 
+
+def _verify_entity_hubs(dist_dir: Path) -> list[str]:
+    """Verify all 36 entity hub & directory index pages exist with canonical, hreflang, sitemap, llms.txt, OG image parity, and clean copy."""
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
-    from scripts.build_entity_hubs import ALL_ENTITY_ROUTES
+    from scripts.build_entity_hubs import ALL_ENTITY_ROUTES, ENTITY_HUB_ROUTES
     from scripts.jsonld_graph import SITE_URL
+
+    if not any(
+        (dist_dir / rel.lstrip("/")).is_dir()
+        for en_path, es_path in ENTITY_HUB_ROUTES
+        for rel in (en_path, es_path)
+    ):
+        return []
 
     errors: list[str] = []
     sitemap_path = dist_dir / "sitemap.xml"
@@ -1025,6 +1037,21 @@ def _verify_entity_hubs(dist_dir: Path) -> list[str]:
                         errors.append(
                             f"Entity hub og:image exceeds 150 KB budget ({og_file.stat().st_size} bytes): {og_rel}"
                         )
+            if "[&quot;" in html_text:
+                errors.append(
+                    f"Entity hub page contains raw JSON array artifact '[&quot;': {rel_path}"
+                )
+            slug_match = _RAW_COMPETITION_SLUG_TD_RE.search(html_text)
+            if slug_match:
+                errors.append(
+                    f"Entity hub page contains raw competition slug in <td> cell ({slug_match.group(0)}): {rel_path}"
+                )
+            if rel_path.startswith("/es/selecciones/"):
+                pos_match = _UNTRANSLATED_ES_POSITION_TD_RE.search(html_text)
+                if pos_match:
+                    errors.append(
+                        f"Spanish nation hub contains untranslated English position ({pos_match.group(0)}): {rel_path}"
+                    )
 
     return errors
 
@@ -1276,7 +1303,7 @@ def verify_staged_dist(
     # 13. Verify all curated League x Mode canonical pages exist with canonical + hreflang parity.
     errors.extend(_verify_curated_league_mode_pages(dist_dir))
 
-    # 14. Verify all 36 entity hub & parent directory pages exist with canonical, hreflang, sitemap, llms.txt, and OG parity.
+    # 14. Verify all 36 entity hub & parent directory pages exist with canonical, hreflang, sitemap, llms.txt, OG parity, and clean copy.
     errors.extend(_verify_entity_hubs(dist_dir))
 
     return errors, {

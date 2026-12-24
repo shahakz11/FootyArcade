@@ -1108,8 +1108,9 @@
   const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
     '1 fc koln|cologne|fc koln|koln;1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;' +
       'ac milan|milan;acf fiorentina|fiorentina;aek athens|pae aek;' +
-      'afc ajax|ajax|ajax amsterdam;akhmat grozny|rfk akhmat grozny;al hilal|al hilal saudi;' +
-      'apol limassol|apollon limassol;' +
+      'afc ajax|ajax|ajax amsterdam;akhmat grozny|rfk akhmat grozny;' +
+      'al ahli doha|al ahli sc doha;al ahli saudi|al ahli saudi fc;al hilal|al hilal saudi;' +
+      'al ittihad|al ittihad jeddah;apol limassol|apollon limassol;' +
       'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
       'arsenal|arsenal fc;as monaco|association sportive de monaco|monaco;' +
       'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
@@ -1216,14 +1217,13 @@
   }
 
   function evidenceMentionsClub(evidenceText, requiredClub) {
-    const e = normalizeStr(evidenceText)
-      .replace(/[^a-z0-9\s]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    const c = normalizeStr(requiredClub)
-      .replace(/[^a-z0-9\s]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const clean = (s) =>
+      normalizeStr(s)
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const e = clean(evidenceText);
+    const c = clean(requiredClub);
     if (!e || !c) return false;
     const target = canonicalClub(requiredClub);
     let pad = ` ${e} `;
@@ -1304,46 +1304,19 @@
     );
   }
 
-  const NATIONALITY_GROUPS = [
-    ['england', 'english'],
-    ['spain', 'spanish'],
-    ['france', 'french'],
-    ['netherlands', 'dutch', 'holland'],
-    ['germany', 'german'],
-    ['italy', 'italian'],
-    ['portugal', 'portuguese'],
-    ['argentina', 'argentine', 'argentinian'],
-    ['brazil', 'brazilian'],
-    ['belgium', 'belgian'],
-    ['scotland', 'scottish'],
-    ['wales', 'welsh'],
-    ['ireland', 'irish'],
-    ['sweden', 'swedish'],
-    ['denmark', 'danish'],
-    ['norway', 'norwegian'],
-    ['poland', 'polish'],
-    ['turkey', 'turkish', 'turkiye'],
-    ['greece', 'greek'],
-    ['croatia', 'croatian'],
-    ['serbia', 'serbian'],
-    ['switzerland', 'swiss'],
-    ['austria', 'austrian'],
-    ['czech republic', 'czechia', 'czech'],
-    ['ivory coast', 'cote d ivoire', 'ivorian'],
-    ['south korea', 'korea republic', 'korean'],
-    ['united states', 'usa', 'american'],
-    ['japan', 'japanese'],
-    ['senegal', 'senegalese'],
-    ['nigeria', 'nigerian'],
-    ['morocco', 'moroccan'],
-    ['egypt', 'egyptian'],
-    ['colombia', 'colombian'],
-    ['uruguay', 'uruguayan'],
-    ['chile', 'chilean'],
-    ['mexico', 'mexican'],
-    ['canada', 'canadian'],
-    ['australia', 'australian'],
-  ];
+  const NATIONALITY_GROUPS = (
+    'england|english;spain|spanish;france|french;netherlands|dutch|holland;germany|german;' +
+    'italy|italian;portugal|portuguese;argentina|argentine|argentinian;brazil|brazilian;' +
+    'belgium|belgian;scotland|scottish;wales|welsh;ireland|irish;sweden|swedish;denmark|danish;' +
+    'norway|norwegian;poland|polish;turkey|turkish|turkiye;greece|greek;croatia|croatian;' +
+    'serbia|serbian;switzerland|swiss;austria|austrian;czech republic|czechia|czech;' +
+    'ivory coast|cote d ivoire|ivorian;south korea|korea republic|korean;' +
+    'united states|usa|american;japan|japanese;senegal|senegalese;nigeria|nigerian;' +
+    'morocco|moroccan;egypt|egyptian;colombia|colombian;uruguay|uruguayan;chile|chilean;' +
+    'mexico|mexican;canada|canadian;australia|australian'
+  )
+    .split(';')
+    .map((g) => g.split('|'));
 
   function isNationalityMatch(returnedNat, requiredNat) {
     const normRetNat = normalizeStr(returnedNat || '');
@@ -4537,9 +4510,7 @@
     const msg = isFetchErr
       ? _tKey(
           isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players',
-          isSpanishLocale()
-            ? `No se pudo verificar el ${isClub ? 'club' : 'jugador'} — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.`
-            : `Could not verify ${isClub ? 'club' : 'player'} — connection issue. Check your connection and try again.`
+          `Could not verify ${isClub ? 'club' : 'player'} — connection issue. Check your connection and try again.`
         )
       : opts.fallbackMsg || errEl?.dataset?.defaultMsg || '';
     showGuessError(msg, errEl);
@@ -11062,7 +11033,10 @@
     trackEvent('stats_modal_open', { game_id: gameId });
 
     const benchReqSeq = ++statsBenchmarkSeq;
-    if (!activeLeague) {
+    const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
+      (typeof window !== 'undefined' && window.location?.pathname) || ''
+    );
+    if (!activeLeague && !isArchivePath) {
       const todayPuzzleNum =
         (data.hasPlayedToday && Number(data.lastPuzzleNum) > 0 ? Number(data.lastPuzzleNum) : 0) ||
         Number(getActiveGameMetadata()?.puzzleNum) ||

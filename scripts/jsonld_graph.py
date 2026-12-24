@@ -447,12 +447,19 @@ SOCIAL_SAME_AS = [
     "https://github.com/shahakz11/FootyArcade",
 ]
 
-ORG_CONTACT_POINT = {
-    "@type": "ContactPoint",
-    "contactType": "customer support",
-    "url": f"{SITE_URL}/contact.html",
-    "availableLanguage": ["English", "Spanish"],
-}
+
+def build_contact_point(lang="en"):
+    """Returns a localized schema.org/ContactPoint pointing to /es/contact.html for Spanish pages."""
+    url = f"{SITE_URL}/es/contact.html" if lang == "es" else f"{SITE_URL}/contact.html"
+    return {
+        "@type": "ContactPoint",
+        "contactType": "customer support",
+        "url": url,
+        "availableLanguage": ["English", "Spanish"],
+    }
+
+
+ORG_CONTACT_POINT = build_contact_point("en")
 
 _CACHED_GAMES = None
 _CACHED_FRESHNESS_CONFIG = None
@@ -729,16 +736,19 @@ def build_org_description(games=None, lang="en", root_dir=None):
     cadence = get_daily_cadence_time(root_dir=root_dir)
     cutoff = get_dataset_cutoff(lang=lang, root_dir=root_dir)
     mol_cutoff = get_dataset_cutoff(lang=lang, game_id="more_or_less", root_dir=root_dir)
+    has_mol_override = mol_cutoff != cutoff
     if lang == "es":
+        mol_clause = f" ({mol_cutoff} para Más o Menos)" if has_mol_override else ""
         return (
             f"Arcade diario gratuito e independiente de trivia de fútbol con {mode_count} modos de juego "
             f"en navegador en español e inglés; nuevos retos diarios a las {cadence}, basado en registros "
-            f"verificados de Transfermarkt hasta {cutoff} ({mol_cutoff} para Más o Menos)."
+            f"verificados de Transfermarkt hasta {cutoff}{mol_clause}."
         )
+    mol_clause = f" ({mol_cutoff} for More or Less)" if has_mol_override else ""
     return (
         f"Independent free daily football trivia arcade with {mode_count} browser game modes "
         f"in English and Spanish; fresh daily puzzles reset at {cadence}, grounded in verified "
-        f"Transfermarkt records through {cutoff} ({mol_cutoff} for More or Less)."
+        f"Transfermarkt records through {cutoff}{mol_clause}."
     )
 
 
@@ -756,7 +766,7 @@ def build_organization_node(games=None, lang="en"):
             "width": 512,
             "height": 512,
         },
-        "contactPoint": ORG_CONTACT_POINT,
+        "contactPoint": build_contact_point(lang=lang),
         "sameAs": SOCIAL_SAME_AS,
     }
 
@@ -818,15 +828,21 @@ def build_dataset_node(
     mol_cfg = cutoff_cfg.get("mode_overrides", {}).get("more_or_less", {})
 
     default_iso = default_cfg.get("iso_date", "2026-06")
-    mol_iso = mol_cfg.get("iso_date", "2026-06")
+    mol_iso = mol_cfg.get("iso_date", default_iso)
     default_label = get_dataset_cutoff(lang=lang, root_dir=root_dir)
     mol_label = get_dataset_cutoff(lang=lang, game_id="more_or_less", root_dir=root_dir)
+    has_mol_override = (mol_iso != default_iso) or (mol_label != default_label)
 
     if is_es:
         name = "Conjunto de Datos de Fútbol de Playmaker"
+        coverage_clause = (
+            f"(cobertura 1990/{mol_iso}, {mol_label}, para Más o Menos)"
+            if has_mol_override
+            else f"(cobertura 1990/{default_iso})"
+        )
         description = (
             f"Registros verificados de Transfermarkt hasta {default_label} "
-            f"(cobertura 1990/{mol_iso}, {mol_label}, para Más o Menos) y actas oficiales UEFA/FIFA para Once Inicial."
+            f"{coverage_clause} y actas oficiales UEFA/FIFA para Once Inicial."
         )
         temporal_coverage = f"1990/{default_iso}"
         license_url = f"{SITE_URL}/es/terms.html"
@@ -846,9 +862,14 @@ def build_dataset_node(
         default_url = f"{SITE_URL}/es/about.html"
     else:
         name = "Playmaker Football Trivia Dataset"
+        coverage_clause = (
+            f"(1990/{mol_iso}, {mol_label}, for More or Less)"
+            if has_mol_override
+            else f"(1990/{default_iso})"
+        )
         description = (
             f"Verified Transfermarkt football records through {default_label} "
-            f"(1990/{mol_iso}, {mol_label}, for More or Less) plus official UEFA/FIFA match sheets for Lin'em Up."
+            f"{coverage_clause} plus official UEFA/FIFA match sheets for Lin'em Up."
         )
         temporal_coverage = f"1990/{default_iso}"
         license_url = f"{SITE_URL}/terms.html"

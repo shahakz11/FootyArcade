@@ -34,6 +34,7 @@ from scripts.jsonld_graph import (
     WEBSITE_ID,
     _load_default_games,
     build_breadcrumb_node,
+    build_contact_point,
     build_dataset_node,
     build_faq_node,
     build_item_list_node,
@@ -68,16 +69,16 @@ ES_REPORT_ISSUE_TEXT = (
 )
 
 
-def build_homepage_faqs(games, lang="en"):
+def build_homepage_faqs(games, lang="en", root_dir=None):
     live_games = get_live_games(games)
     mode_count = len(live_games)
     by_id = {g["id"]: g for g in live_games}
     linem_en = by_id.get("linem_up", {}).get("name", "Lin'em Up")
     linem_es = by_id.get("linem_up", {}).get("name_es", "Once Inicial")
-    freshness_en = get_dataset_cutoff(lang="en")
-    freshness_es = get_dataset_cutoff(lang="es")
-    mol_freshness_en = get_dataset_cutoff(lang="en", game_id="more_or_less")
-    mol_freshness_es = get_dataset_cutoff(lang="es", game_id="more_or_less")
+    freshness_en = get_dataset_cutoff(lang="en", root_dir=root_dir)
+    freshness_es = get_dataset_cutoff(lang="es", root_dir=root_dir)
+    mol_freshness_en = get_dataset_cutoff(lang="en", game_id="more_or_less", root_dir=root_dir)
+    mol_freshness_es = get_dataset_cutoff(lang="es", game_id="more_or_less", root_dir=root_dir)
     pnp_en, _ = get_pass_and_play_mode_lists(live_games, lang="en")
     pnp_es, _ = get_pass_and_play_mode_lists(live_games, lang="es")
     pnp_count = len(pnp_en)
@@ -129,8 +130,12 @@ def build_homepage_faqs(games, lang="en"):
                 "answer": (
                     "Playmaker utiliza datos verificados de fichajes, apariciones y goles de "
                     "Transfermarkt (además de registros oficiales de la UEFA, la FIFA y ligas "
-                    f"domésticas para {linem_es}), con corte de datos de {freshness_es} "
-                    f"({mol_freshness_es} para Más o Menos)."
+                    f"domésticas para {linem_es}), con corte de datos de {freshness_es}"
+                    + (
+                        f" ({mol_freshness_es} para Más o Menos)."
+                        if mol_freshness_es != freshness_es
+                        else f" en los {mode_count} modos."
+                    )
                 ),
             },
             {
@@ -147,6 +152,15 @@ def build_homepage_faqs(games, lang="en"):
                     f"sin registro en {pnp_count} modos ({pnp_es_str}) con reloj de turno opcional, "
                     "desempates deterministas y contador de serie, además de Desafío Abierto con "
                     "clasificaciones en vivo de hasta 200 participantes mediante enlace compartido."
+                ),
+            },
+            {
+                "question": "¿Cómo funcionan la Clasificación Global y las Referencias Diarias de la Comunidad?",
+                "answer": (
+                    f"La Clasificación Global Diaria y Semanal combina tus puntuaciones normalizadas en los {mode_count} "
+                    "juegos diarios hasta un máximo de 1.200 puntos diarios sin crear cuenta. Además, al terminar cada "
+                    "reto, las Referencias Diarias de la Comunidad muestran el porcentaje de victoria global, la "
+                    "puntuación media y tu percentil Top X% del día."
                 ),
             },
         ]
@@ -195,8 +209,12 @@ def build_homepage_faqs(games, lang="en"):
             "answer": (
                 "Playmaker uses verified senior transfer, appearance, and goalscoring data "
                 "sourced from Transfermarkt (plus official UEFA, FIFA, and domestic league "
-                f"records for {linem_en}), with a dataset cutoff of {freshness_en} "
-                f"({mol_freshness_en} for More or Less)."
+                f"records for {linem_en}), with a dataset cutoff of {freshness_en}"
+                + (
+                    f" ({mol_freshness_en} for More or Less)."
+                    if mol_freshness_en != freshness_en
+                    else f" across all {mode_count} modes."
+                )
             ),
         },
         {
@@ -214,6 +232,14 @@ def build_homepage_faqs(games, lang="en"):
                 f"{pnp_count} modes ({pnp_en_str}) with an optional turn shot clock, deterministic "
                 "tie-breakers, and session series counter, plus shareable Open Challenge live "
                 "leaderboards supporting up to 200 entries per challenge."
+            ),
+        },
+        {
+            "question": "How do the Global Leaderboard and Daily Community Benchmarks work?",
+            "answer": (
+                f"Playmaker's zero-sign-up Global Daily and Weekly Leaderboard combines normalized scores across all {mode_count} "
+                "daily modes (up to 1,200 points per day). After finishing any daily puzzle, Daily Community Benchmarks "
+                "display today's community win rate, average score, and your Top X% percentile rank."
             ),
         },
     ]
@@ -436,13 +462,15 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         for path in (f"/answers/{d_str}/", f"/es/respuestas/{d_str}/")
     )
 
+    has_mol_override_en = mol_freshness_en != freshness_en
+    mol_summary_clause = f" ({mol_freshness_en} for More or Less)" if has_mol_override_en else ""
     lines = [
         "# Playmaker — Daily Football & Soccer Trivia Arcade",
         (
             f"> Playmaker ({SITE_URL}/) is a free web-based daily football and soccer trivia arcade "
             f"and football Wordle platform featuring {len(live_games)} daily browser puzzles in English ({SITE_URL}/) and "
             f"Spanish ({SITE_URL}/es/). Daily puzzles reset at {cadence}, grounded in verified Transfermarkt "
-            f"dataset records through {freshness_en} ({mol_freshness_en} for More or Less)."
+            f"dataset records through {freshness_en}{mol_summary_clause}."
         ),
         "",
         "## Hubs & Editorial Guides",
@@ -532,9 +560,14 @@ def render_llms_txt(games, root_dir=None, build_date=None):
                 "La Liga, Serie A, Bundesliga, Ligue 1, UEFA competitions, and international tournaments."
             ),
             (
-                f"- **Data Freshness & Sources:** Verified Transfermarkt dataset snapshot through "
-                f"{freshness_en} ({freshness_es}) for 11 modes and {mol_freshness_en} ({mol_freshness_es}) "
-                f"for More or Less / Más o Menos (plus official UEFA, FIFA, and domestic league records for Lin'em Up). "
+                "- **Data Freshness & Sources:** Verified Transfermarkt dataset snapshot through "
+                + (
+                    f"{freshness_en} ({freshness_es}) for {len(live_games) - 1} modes and {mol_freshness_en} ({mol_freshness_es}) "
+                    f"for More or Less / Más o Menos "
+                    if (mol_freshness_en != freshness_en or mol_freshness_es != freshness_es)
+                    else f"{freshness_en} ({freshness_es}) across all {len(live_games)} modes "
+                )
+                + "(plus official UEFA, FIFA, and domestic league records for Lin'em Up). "
                 f"Editorial methodology reviewed {review_en} ({review_es})."
             ),
             (
@@ -544,6 +577,12 @@ def render_llms_txt(games, root_dir=None, build_date=None):
             (
                 "- **Access & Privacy:** 100% free with no sign-up, download, or payments. "
                 "All stats, streaks, and daily progress are stored locally in the browser (localStorage)."
+            ),
+            (
+                "- **Global Daily & Weekly Leaderboard & Daily Community Benchmarks:** Zero-sign-up Global Daily "
+                f"and Weekly Leaderboard combines normalized scores across all {len(live_games)} daily modes "
+                "(up to 1,200 points per day). Daily Community Benchmarks compare each finished daily run against "
+                "today's community win rate, average score, and Top X% percentile."
             ),
             (
                 "- **2-Player Pass & Play & Open Challenge:** Zero-sign-up local 2-Player Pass & Play "
@@ -836,7 +875,7 @@ LLMS_FULL_LEAGUE_HUBS = [
         "Premier League",
         "/leagues/premier-league/",
         "/es/ligas/premier-league/",
-        "Verified 2012/13–2024/25 Golden Boot tables, record English club signings in Euros, and Premier League historic starting XIs.",
+        "Verified 2012/13–2025/26 Golden Boot tables, record English club signings in Euros, and Premier League historic starting XIs.",
     ),
     (
         "La Liga / LaLiga",
@@ -948,7 +987,7 @@ LLMS_FULL_GUIDES = [
         "Top Scorers Strategy Guide / Estrategia de Máximos Goleadores",
         "/guides/top-scorers-strategy/",
         "/es/guias/estrategia-maximos-goleadores/",
-        "6-life single-season scoring leaderboard guide covering Golden Boot, Pichichi, and UCL campaigns from 2012/13 through 2024/25 with nationality hints and VAR tie checks.",
+        "6-life single-season scoring leaderboard guide covering Golden Boot, Pichichi, and UCL campaigns from 2012/13 through 2025/26 with nationality hints and VAR tie checks.",
     ),
     (
         "This & That Strategy Guide (Football Grid) / Estrategia de Esto y Aquello (Cuadrícula de Fútbol)",
@@ -1145,14 +1184,20 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
     pnp_modes_bilingual_str = format_localized_list(
         [f"{g['name']} ({g.get('name_es', g['name'])})" for g in pnp_games], lang="en"
     )
+    has_mol_override = (mol_freshness_en != freshness_en) or (mol_freshness_es != freshness_es)
+    cutoff_summary_phrase = (
+        f"{freshness_en} ({freshness_es}) for {mode_count - 1} modes and {mol_freshness_en} ({mol_freshness_es}) "
+        f"for More or Less / Más o Menos"
+        if has_mol_override
+        else f"{freshness_en} ({freshness_es}) across all {mode_count} modes"
+    )
     lines = [
         "# Playmaker — Full Machine-Readable Knowledge Base (llms-full.txt)",
         (
             f"> Playmaker ({SITE_URL}/) is an independent, 100% free, zero-sign-up daily football and soccer "
             f"trivia arcade featuring {mode_count} browser game modes in English ({SITE_URL}/) and Spanish "
             f"({SITE_URL}/es/). Daily puzzles reset at {cadence}, grounded in verified Transfermarkt dataset "
-            f"records through {freshness_en} ({freshness_es}) for 11 modes and {mol_freshness_en} ({mol_freshness_es}) "
-            f"for More or Less / Más o Menos (plus official UEFA, FIFA, and domestic league match sheets for Lin'em Up / Once Inicial)."
+            f"records through {cutoff_summary_phrase} (plus official UEFA, FIFA, and domestic league match sheets for Lin'em Up / Once Inicial)."
         ),
         "",
         "## Platform Architecture & Verification Rules",
@@ -1161,14 +1206,15 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
         f"- **Full Knowledge Base:** {SITE_URL}/llms-full.txt",
         f"- **Sitemap:** {SITE_URL}/sitemap.xml ({total_urls} canonical EN/ES URLs: {core_urls} core pages + {dated_archive_urls} rolling dated answer archives; zero playable archive URL leaks)",
         "- **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).",
+        f"- **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 12-mode normalized scoring (up to 1,200 points per day across all {mode_count} daily games) with Daily and Weekly standings views.",
+        "- **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.",
         f"- **2-Player Pass & Play ({pnp_count} Modes):** Local same-device 2-Player Pass & Play (Pasar y Jugar) is supported on {pnp_modes_bilingual_str} with in-memory turn state, configurable lives (3, 5, or 7), 1 hint per player per round, optional turn shot clock (Off, 15s, 30s, or 45s), deterministic tie-breakers (more lives left, then fewer hints used), cumulative session series counter, result-modal cross-game switcher, and optional league packs.",
         "- **Open Challenge Live Leaderboards:** Players can generate shareable Open Challenge links for any daily board with live group leaderboards supporting up to 200 entries per challenge without requiring accounts.",
         "- **Daily Calendar Reminders & PNG Scorecards:** Built-in recurring RFC 5545 `.ics` file download and Google Calendar deep links remind players of daily resets, while Canvas 2D PNG scorecards and emoji grids support instant social sharing.",
         f"- **Daily Schedule & Archive:** All {mode_count} daily puzzles reset simultaneously at {cadence} every day, with a playable 7-day back-in-time archive.",
         (
             f"- **Data Freshness vs. Daily Cadence:** Daily puzzles rotate every day at {cadence}; "
-            f"underlying Transfermarkt dataset snapshot covers records through {freshness_en} ({freshness_es}) "
-            f"for 11 modes and {mol_freshness_en} ({mol_freshness_es}) for More or Less / Más o Menos "
+            f"underlying Transfermarkt dataset snapshot covers records through {cutoff_summary_phrase} "
             f"(editorial review: {review_en} / {review_es})."
         ),
         "- **Transfer Fee Accounting:** Standardized in Euros (€) using Transfermarkt historical records. Top Transfers and Club Connect rank permanent non-loan transfers only (initial loan spells are excluded; permanent buyouts count in the permanent transfer year). Transfer Destination traces careers strictly in reverse chronological order.",
@@ -2799,6 +2845,7 @@ def _sync_org_description_in_jsonld(
 ):
     """Updates Organization.description, canonical #website node, optional Dataset node, and page dates inside JSON-LD script blocks."""
     target_desc = build_org_description(games, lang=lang)
+    target_contact_point = build_contact_point(lang=lang)
     website_node = build_website_node(lang=lang)
     dataset_node = (
         build_dataset_node(
@@ -2834,6 +2881,9 @@ def _sync_org_description_in_jsonld(
                 org_idx = idx
                 if node.get("description") != target_desc:
                     node["description"] = target_desc
+                    changed = True
+                if node.get("contactPoint") != target_contact_point:
+                    node["contactPoint"] = target_contact_point
                     changed = True
             elif ntype == "WebSite":
                 has_top_website = True
