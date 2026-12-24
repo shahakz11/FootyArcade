@@ -236,7 +236,6 @@
       typeof ui.shouldAutoOpenHowToPlay === 'function' ? ui.shouldAutoOpenHowToPlay(gameId) : false;
     if (
       htpModal &&
-      !htpModal.dataset?.htp &&
       !hasLeagueBootSignal(
         /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
         /[#&]oc=/,
@@ -250,7 +249,11 @@
       ) &&
       shouldAutoOpenHtp
     ) {
-      ui.initHowToPlay?.();
+      if (htpModal.dataset?.htp) {
+        htpModal._faScheduleAutoOpen?.();
+      } else {
+        ui.initHowToPlay?.();
+      }
     }
   }
 
