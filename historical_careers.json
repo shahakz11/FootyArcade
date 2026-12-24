@@ -666,7 +666,7 @@
       "LA Galaxy",
       "Galatasaray",
       "Mainz 05",
-      "Al-Ahli",
+      "Al-Ahli Doha",
       "Al-Shahaniya"
     ],
     "player_id": 4672,
@@ -992,7 +992,7 @@
     "clubs": [
       "Lyon",
       "Real Madrid",
-      "Al-Ittihad"
+      "Al-Ittihad Jeddah"
     ],
     "player_id": 18922,
     "wikidata_qid": "Q1912"
@@ -1349,7 +1349,7 @@
       "Inter",
       "Juventus",
       "Real Madrid",
-      "Al-Ahli"
+      "Al-Ahli (UAE)"
     ],
     "player_id": 5775,
     "wikidata_qid": "Q102027"
@@ -1961,7 +1961,7 @@
       "Barcelona",
       "Brescia",
       "Roma",
-      "Al-Ahli",
+      "Al-Ahli Doha",
       "Dorados de Sinaloa"
     ],
     "player_id": "custom:player:pep-guardiola-spain-midfield",
@@ -4459,7 +4459,7 @@
       "Le Havre",
       "Leicester City",
       "Manchester City",
-      "Al-Ahli"
+      "Al-Ahli Saudi"
     ],
     "player_id": 171424,
     "wikidata_qid": "Q8338725"
@@ -4472,7 +4472,7 @@
       "Caen",
       "Leicester City",
       "Chelsea",
-      "Al-Ittihad"
+      "Al-Ittihad Jeddah"
     ],
     "player_id": 225083,
     "wikidata_qid": "Q16665941"
@@ -5804,7 +5804,7 @@
       "Real Madrid",
       "Monaco",
       "Liverpool",
-      "Al-Ittihad"
+      "Al-Ittihad Jeddah"
     ],
     "player_id": 225693,
     "wikidata_qid": "Q641425"
@@ -6056,7 +6056,7 @@
       "Inter",
       "Chelsea",
       "Besiktas",
-      "Al-Ahli",
+      "Al-Ahli (UAE)",
       "Kasimpasa",
       "Vitória de Guimarães"
     ],
@@ -6673,7 +6673,7 @@
       "Ajax",
       "Gençlerbirliği",
       "Vitesse",
-      "Al-Ittihad",
+      "Al-Ittihad Jeddah",
       "Changchun Yatai"
     ],
     "player_id": 4831,
@@ -6753,7 +6753,7 @@
       "Inter",
       "Sunderland",
       "AC Milan",
-      "Al-Ittihad",
+      "Al-Ittihad Jeddah",
       "Pescara",
       "Deportivo La Coruña",
       "Hearts of Oak"

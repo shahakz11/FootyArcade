@@ -1526,9 +1526,7 @@ export function reportCatalogError(dropdown, opts = {}) {
   const msg = isFetchErr
     ? _tKey(
         isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players',
-        isSpanishLocale()
-          ? `No se pudo verificar el ${isClub ? 'club' : 'jugador'} — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.`
-          : `Could not verify ${isClub ? 'club' : 'player'} — connection issue. Check your connection and try again.`
+        `Could not verify ${isClub ? 'club' : 'player'} — connection issue. Check your connection and try again.`
       )
     : opts.fallbackMsg || errEl?.dataset?.defaultMsg || '';
   showGuessError(msg, errEl);

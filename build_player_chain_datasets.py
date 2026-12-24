@@ -146,6 +146,34 @@ DISAMBIGUATED_CLUBS = {
     "Internacional de Porto Alegre": "Internacional",
     "Inter Miami": "Inter Miami",
     "Inter Miami CF": "Inter Miami",
+    "Club Internacional de Fútbol Miami": "Inter Miami",
+    "Miami FC": "Miami FC",
+    "Miami Fusion": "Miami Fusion",
+    # Al-Ahli homonyms (Saudi vs UAE vs Qatar vs Egypt vs Libya vs Jordan)
+    "Al-Ahli Saudi": "Al-Ahli Saudi",
+    "Al-Ahli Saudi FC": "Al-Ahli Saudi",
+    "Al-Ahli Saudi Football Club": "Al-Ahli Saudi",
+    "Al-Ahli (UAE)": "Al-Ahli (UAE)",
+    "Al-Ahli Dubai": "Al-Ahli (UAE)",
+    "Al-Ahli Doha": "Al-Ahli Doha",
+    "Al-Ahli SC (Doha)": "Al-Ahli Doha",
+    "Al-Ahli Cairo": "Al-Ahli Cairo",
+    "Al-Ahly Cairo": "Al-Ahli Cairo",
+    "Al Ahly Cairo": "Al-Ahli Cairo",
+    "Al-Ahli Tripoli": "Al-Ahli Tripoli",
+    "Al-Ahli Benghazi": "Al-Ahli Benghazi",
+    "Al-Ahli Amman": "Al-Ahli Amman",
+    "Al-Ahli Manama": "Al-Ahli Manama",
+    "Al-Ahli Khartoum": "Al-Ahli Khartoum",
+    # Al-Ittihad homonyms (Saudi vs Egypt vs Libya vs Qatar)
+    "Al-Ittihad Jeddah": "Al-Ittihad Jeddah",
+    "Al-Ittihad Club (Jeddah)": "Al-Ittihad Jeddah",
+    "Al-Ittihad Football Club": "Al-Ittihad Jeddah",
+    "Al-Ittihad Alexandria": "Al-Ittihad Alexandria",
+    "Ittihad Alex": "Al-Ittihad Alexandria",
+    "Al-Ittihad Tripoli": "Al-Ittihad Tripoli",
+    "Al-Gharafa": "Al-Gharafa",
+    "Al-Gharafa SC": "Al-Gharafa",
     # Nacional homonyms
     "Atlético Nacional": "Atlético Nacional",
     "Nacional da Madeira": "CD Nacional",
@@ -481,7 +509,7 @@ MANUAL_LEGENDS = {
     "Karim Benzema": {
         "nationality": "France",
         "position": "Attack",
-        "clubs": {"Lyon", "Real Madrid", "Al-Ittihad"},
+        "clubs": {"Lyon", "Real Madrid", "Al-Ittihad Jeddah"},
     },
     "Robert Lewandowski": {
         "nationality": "Poland",
@@ -880,7 +908,11 @@ def build_player_career_database(cache_path=None):
     all_players = filter_and_canonicalize_players(raw_players, load_aliases_config())
 
     player_metadata = {}
+    catalog_id_to_name = {}
     for p in all_players:
+        pid_val = p.get("player_id")
+        if isinstance(pid_val, int) and not isinstance(pid_val, bool):
+            catalog_id_to_name[pid_val] = p["Name"]
         if p["Name"] not in player_metadata:
             player_metadata[p["Name"]] = {
                 "name": p["Name"],
@@ -930,7 +962,37 @@ def build_player_career_database(cache_path=None):
                     else r.position
                 ).strip()
 
-        dc_club_map = {}
+        # Deterministic Transfermarkt club_id overrides for homonym clubs across
+        # transfers.csv (many homonyms are absent from top-flight clubs.csv).
+        TRANSFERMARKT_HOMONYM_CLUB_OVERRIDES = {
+            # Al-Ahli homonyms
+            18487: "Al-Ahli Saudi",
+            15541: "Al-Ahli (UAE)",
+            3612: "Al-Ahli Doha",
+            7: "Al-Ahli Cairo",
+            13504: "Al-Ahli Tripoli",
+            13503: "Al-Ahli Benghazi",
+            22722: "Al-Ahli Amman",
+            15933: "Al-Ahli Manama",
+            13678: "Al-Ahli Khartoum",
+            # Al-Ittihad homonyms
+            8023: "Al-Ittihad Jeddah",
+            3963: "Al-Ittihad Alexandria",
+            13505: "Al-Ittihad Tripoli",
+            6297: "Al-Gharafa",
+            86721: "Al-Ittihad Club",
+            # Miami homonyms
+            69261: "Inter Miami",
+            42814: "Miami FC",
+            9713: "Miami FC",
+            1145: "Miami Fusion",
+            50175: "Miami Fusion NPSL",
+            # Al-Faisaly (Saudi vs Jordan) & Al-Taawon (UAE) homonyms
+            28848: "Al-Faisaly",
+            13592: "Al-Faisaly Amman",
+            5381: "Al-Taawon (UAE)",
+        }
+        dc_club_map = dict(TRANSFERMARKT_HOMONYM_CLUB_OVERRIDES)
         clubs_csv = os.path.join(dc_path, "clubs.csv")
         if os.path.exists(clubs_csv):
             df_dc_clubs = pd.read_csv(clubs_csv, low_memory=False)
@@ -1020,7 +1082,10 @@ def build_player_career_database(cache_path=None):
         for row in df_dc_t.itertuples(index=False):
             pid = int(row.player_id) if pd.notna(row.player_id) else None
             name = (
-                KNOWN_HOMONYM_ENTITIES.get(pid) or dc_id_map.get(pid) or str(row.player_name)
+                KNOWN_HOMONYM_ENTITIES.get(pid)
+                or catalog_id_to_name.get(pid)
+                or dc_id_map.get(pid)
+                or str(row.player_name)
             ).strip()
             if pid is not None and name and name != "nan" and name in player_metadata:
                 entity_name[pid] = name
@@ -1094,11 +1159,41 @@ def build_player_career_database(cache_path=None):
             34546: "Inter Playa del Carmen",
             30923: "Juventus Almería",
             67760: "AC Milan Neresheim",
+            # Al-Ahli homonyms
+            18487: "Al-Ahli Saudi",
+            15541: "Al-Ahli (UAE)",
+            3612: "Al-Ahli Doha",
+            7: "Al-Ahli Cairo",
+            13504: "Al-Ahli Tripoli",
+            13503: "Al-Ahli Benghazi",
+            22722: "Al-Ahli Amman",
+            15933: "Al-Ahli Manama",
+            13678: "Al-Ahli Khartoum",
+            # Al-Ittihad homonyms
+            8023: "Al-Ittihad Jeddah",
+            3963: "Al-Ittihad Alexandria",
+            13505: "Al-Ittihad Tripoli",
+            6297: "Al-Gharafa",
+            86721: "Al-Ittihad Club",
+            # Miami homonyms
+            69261: "Inter Miami",
+            42814: "Miami FC",
+            9713: "Miami FC",
+            1145: "Miami Fusion",
+            50175: "Miami Fusion NPSL",
+            # Al-Faisaly (Saudi vs Jordan) & Al-Taawon (UAE) homonyms
+            28848: "Al-Faisaly",
+            13592: "Al-Faisaly Amman",
+            5381: "Al-Taawon (UAE)",
         }
 
         for row in salimt_tr.itertuples(index=False):
             pid = int(row.player_id) if pd.notna(row.player_id) else None
-            name = (KNOWN_HOMONYM_ENTITIES.get(pid) or unified_id_map.get(pid, "")).strip()
+            name = (
+                KNOWN_HOMONYM_ENTITIES.get(pid)
+                or catalog_id_to_name.get(pid)
+                or unified_id_map.get(pid, "")
+            ).strip()
             if pid is not None and name and name != "nan" and name in player_metadata:
                 entity_name[pid] = name
                 fid = (
