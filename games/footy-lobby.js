@@ -445,6 +445,7 @@
       add(`/games/engines/${g.id}.min.js${q}`);
     });
     [
+      'footy-ui-deferred.min.css',
       'footy-engine-kit.min.js',
       'footy-top10-engine.min.js',
       'footy-permalink.min.js',

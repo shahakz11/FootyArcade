@@ -721,7 +721,10 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 try:
                     page, guard = self._open_page(
                         context,
-                        allowed_http_errors=[(503, "/games/chunks/challenge-")],
+                        allowed_http_errors=[
+                            (503, "/games/chunks/challenge-"),
+                            (503, "/games/chunks/modal-"),
+                        ],
                         allowed_console_errors=[
                             re.compile(
                                 r"status of 503\b|Failed to fetch dynamically imported module|MIME type"

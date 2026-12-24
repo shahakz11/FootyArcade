@@ -477,13 +477,22 @@ def build_verifier_player_indexes(all_players):
     player_nationalities_by_norm = {}
     player_exact_names = set()
     player_exact_nationalities = {}
+    player_set = set()
+    pid_to_nationality = {}
+    homonyms_by_norm_nat = {}
+    raw_nationalities = set()
     nat_norm_cache = {}
     canon_nat_cache = {}
 
     for p in all_players:
+        if isinstance(p, str):
+            player_set.add(normalize_verifier_text(p))
+            continue
         if not isinstance(p, dict):
             continue
         raw_pid = p.get("player_id")
+        pid_stripped = ""
+        norm_pid = None
         if raw_pid is not None:
             pid_str = str(raw_pid)
             player_ids_in_all.add(pid_str)
@@ -491,32 +500,56 @@ def build_verifier_player_indexes(all_players):
             if pid_stripped:
                 player_ids.add(pid_stripped)
                 players_by_id[pid_stripped] = p
+            if isinstance(raw_pid, int) and not isinstance(raw_pid, bool) and raw_pid > 0:
+                norm_pid = raw_pid
+            else:
+                norm_pid = normalize_entity_id(raw_pid)
         raw_name = p.get("Name") or ""
         pname = raw_name.strip()
         if pname:
             player_exact_names.add(pname)
+        p_name_norm = normalize_verifier_text(raw_name) if raw_name else ""
+        if raw_name:
+            player_set.add(p_name_norm)
         raw_nat = p.get("Nationality")
         if raw_nat:
+            raw_nationalities.add(raw_nat)
             norm_nat = nat_norm_cache.get(raw_nat)
             if norm_nat is None:
                 norm_nat = normalize_verifier_text(raw_nat)
                 nat_norm_cache[raw_nat] = norm_nat
             nationality_set.add(norm_nat)
         p_nat = (raw_nat or "").strip()
+        canon_nat = ""
         if p_nat:
             canon_nat = canon_nat_cache.get(p_nat)
             if canon_nat is None:
                 canon_nat = normalize_nationality(p_nat)
                 canon_nat_cache[p_nat] = canon_nat
-            p_name_norm = normalize_verifier_text(raw_name)
             if p_name_norm:
                 player_nationalities_by_norm.setdefault(p_name_norm, set()).add(canon_nat)
-            for alias in p.get("Aliases") or p.get("aliases") or []:
-                alias_norm = normalize_verifier_text(alias)
-                if alias_norm:
-                    player_nationalities_by_norm.setdefault(alias_norm, set()).add(canon_nat)
             if pname and canon_nat:
                 player_exact_nationalities.setdefault(pname, set()).add(canon_nat)
+            if raw_pid is not None and canon_nat:
+                pid_to_nationality[pid_stripped] = canon_nat
+                if norm_pid is not None:
+                    norm_pid_key = str(norm_pid)
+                    if norm_pid_key != pid_stripped:
+                        pid_to_nationality[norm_pid_key] = canon_nat
+                    if pname:
+                        homonyms_by_norm_nat.setdefault(
+                            (normalize_search_text(pname), canon_nat), set()
+                        ).add(norm_pid_key)
+        aliases = p.get("Aliases") or p.get("aliases")
+        if aliases:
+            for alias in aliases:
+                if not alias:
+                    continue
+                alias_norm = normalize_verifier_text(alias)
+                if raw_name:
+                    player_set.add(alias_norm)
+                if p_nat and alias_norm:
+                    player_nationalities_by_norm.setdefault(alias_norm, set()).add(canon_nat)
 
     return MappingProxyType(
         {
@@ -531,6 +564,12 @@ def build_verifier_player_indexes(all_players):
             "player_exact_nationalities": MappingProxyType(
                 {k: frozenset(v) for k, v in player_exact_nationalities.items()}
             ),
+            "player_set": frozenset(player_set),
+            "pid_to_nationality": MappingProxyType(pid_to_nationality),
+            "homonyms_by_norm_nat": MappingProxyType(
+                {k: frozenset(v) for k, v in homonyms_by_norm_nat.items()}
+            ),
+            "raw_nationalities": frozenset(raw_nationalities),
         }
     )
 

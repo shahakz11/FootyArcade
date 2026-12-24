@@ -79,9 +79,10 @@ repos:
         language: system
         files: \.(sh|command)$
       - id: lint-composite-actions
-        name: lint composite actions (structure, bash -n, shellcheck)
-        entry: python3 scripts/lint_composite_actions.py
-        language: system
+        name: lint composite actions (structure, sh/bash/dash -n, shellcheck)
+        entry: python scripts/lint_composite_actions.py
+        language: python
+        additional_dependencies: [shellcheck-py==0.10.0.1]
         files: ^\.github/actions/.+/action\.ya?ml$
       - id: video-engine-typecheck
         name: video_engine typecheck (tsc --noEmit)

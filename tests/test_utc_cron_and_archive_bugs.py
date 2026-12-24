@@ -40,30 +40,63 @@ def _active_games() -> list[dict]:
 
 
 class TestDeployWorkflowSchedule(unittest.TestCase):
-    def test_deploy_workflow_has_utc_cron_concurrency_and_stateful_deploy_gas(self):
+    def test_deploy_workflow_consolidates_midnight_cronjob_dispatch_and_stateful_auto_detect_gas(
+        self,
+    ):
+        from scripts import setup_cronjob_org
+
         workflow_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
 
-        # 1. Midnight UTC schedule trigger (00:02 UTC daily)
+        # 1. No duplicate GitHub Actions schedule trigger (consolidated onto cron-job.org at 00:00 UTC)
+        self.assertNotRegex(
+            workflow_text,
+            r"(?m)^  schedule:\s*$",
+            "deploy.yml must not declare a duplicate schedule trigger",
+        )
+        self.assertNotIn("cron: '2 0 * * *'", workflow_text)
+
+        # 2. workflow_dispatch defines optional boolean auto_detect_gas defaulting to false
         self.assertRegex(
             workflow_text,
-            r"(?m)^  schedule:\s*\n    -\s*cron:\s*'2 0 \* \* \*'\s*$",
-            "deploy.yml must define a schedule trigger with cron: '2 0 * * *'",
+            r"workflow_dispatch:\n    inputs:\n(?:      .*\n)*?      auto_detect_gas:\n(?:        .*\n)*?        type: boolean\n        required: false\n        default: false",
+            "deploy.yml must define optional boolean workflow_dispatch input auto_detect_gas defaulting to false",
         )
 
-        # 2. Concurrency cancel-in-progress remains restricted to pull_request events
+        # 3. scripts/setup_cronjob_org.py dispatches deploy.yml at 00:00 UTC with auto_detect_gas="true"
+        deploy_specs = [
+            spec for spec in setup_cronjob_org.JOB_SPECS if spec.get("workflow") == "deploy.yml"
+        ]
+        self.assertEqual(len(deploy_specs), 1)
+        midnight_spec = deploy_specs[0]
+        self.assertEqual(midnight_spec["title"], "⚽ Playmaker 3: Midnight Firebase Deploy")
+        self.assertEqual(midnight_spec["schedule"]["timezone"], "UTC")
+        self.assertEqual(midnight_spec["schedule"]["hours"], [0])
+        self.assertEqual(midnight_spec["schedule"]["minutes"], [0])
+        self.assertEqual(
+            midnight_spec["body"],
+            {"ref": "main", "inputs": {"auto_detect_gas": "true"}},
+        )
+
+        # 4. Concurrency cancel-in-progress remains restricted to pull_request events
         self.assertIn(
             "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
             workflow_text,
         )
 
-        # 3. detect_changes delegates to scripts/deploy_gas.py --detect-changes for stateful schedule detection
+        # 5. detect_changes passes DISPATCH_AUTO_DETECT_GAS and delegates to --detect-changes
         detect_start = workflow_text.index("\n  detect_changes:")
         detect_end = workflow_text.index("\n  deploy_gas:", detect_start)
         detect_block = workflow_text[detect_start:detect_end]
         self.assertIn("python3 scripts/deploy_gas.py --detect-changes", detect_block)
+        self.assertIn("python3 scripts/deploy_gas_outreach.py --detect-changes", detect_block)
+        self.assertEqual(
+            detect_block.count("DISPATCH_AUTO_DETECT_GAS: ${{ inputs.auto_detect_gas }}"),
+            2,
+            "detect_changes must pass DISPATCH_AUTO_DETECT_GAS to both GAS and outreach detect steps",
+        )
         self.assertNotIn('"$EVENT_NAME" = "schedule"', detect_block)
 
-        # Unchanged Apps Script files on schedule -> should_deploy is False
+        # Unchanged Apps Script files on workflow_dispatch with auto_detect_gas="true" -> False
         with (
             mock.patch(
                 "scripts.clasp_deploy_utils.resolve_push_base_sha",
@@ -75,9 +108,10 @@ class TestDeployWorkflowSchedule(unittest.TestCase):
             ) as mock_list_changed,
         ):
             should_deploy, changed_files, source = deploy_gas.detect_gas_changes(
-                event_name="schedule",
+                event_name="workflow_dispatch",
                 current_sha="HEAD",
                 before_sha="",
+                auto_detect_gas="true",
             )
         self.assertFalse(should_deploy)
         self.assertEqual(changed_files, [])
@@ -86,7 +120,7 @@ class TestDeployWorkflowSchedule(unittest.TestCase):
         mock_list_changed.assert_called_once()
         self.assertEqual(mock_list_changed.call_args.kwargs["base_sha"], "abc1234")
 
-        # Changed Apps Script files on schedule -> should_deploy is True
+        # Changed Apps Script files on workflow_dispatch with auto_detect_gas="true" -> True
         with (
             mock.patch(
                 "scripts.clasp_deploy_utils.resolve_push_base_sha",
@@ -98,9 +132,10 @@ class TestDeployWorkflowSchedule(unittest.TestCase):
             ) as mock_list_changed,
         ):
             should_deploy, changed_files, source = deploy_gas.detect_gas_changes(
-                event_name="schedule",
+                event_name="workflow_dispatch",
                 current_sha="HEAD",
                 before_sha="",
+                auto_detect_gas="true",
             )
         self.assertTrue(should_deploy)
         self.assertEqual(changed_files, ["google-apps-script.js"])
@@ -109,7 +144,20 @@ class TestDeployWorkflowSchedule(unittest.TestCase):
         mock_list_changed.assert_called_once()
         self.assertEqual(mock_list_changed.call_args.kwargs["base_sha"], "abc1234")
 
-        # 4. deploy_gas job only runs when detect_changes outputs deploy_gas == 'true'
+        # Manual workflow_dispatch with default auto_detect_gas="false" skips stateful detection
+        with mock.patch("scripts.clasp_deploy_utils.resolve_push_base_sha") as mock_resolve_base:
+            should_deploy, changed_files, source = deploy_gas.detect_gas_changes(
+                event_name="workflow_dispatch",
+                current_sha="HEAD",
+                before_sha="",
+                auto_detect_gas="false",
+            )
+        self.assertFalse(should_deploy)
+        self.assertEqual(changed_files, [])
+        self.assertEqual(source, "workflow_dispatch")
+        mock_resolve_base.assert_not_called()
+
+        # 6. deploy_gas job only runs when detect_changes outputs deploy_gas == 'true'
         deploy_gas_start = detect_end
         deploy_gas_end = workflow_text.index("\n  compile_and_stage:", deploy_gas_start)
         deploy_gas_block = workflow_text[deploy_gas_start:deploy_gas_end]
@@ -118,7 +166,7 @@ class TestDeployWorkflowSchedule(unittest.TestCase):
             deploy_gas_block,
         )
 
-        # 5. deploy job runs on schedule (event != pull_request) and allows skipped deploy_gas
+        # 7. deploy job runs on non-PR events and allows skipped deploy_gas
         deploy_start = workflow_text.index("\n  deploy:")
         deploy_end = workflow_text.index("\n  proactive_ai_fact_check:", deploy_start)
         deploy_block = workflow_text[deploy_start:deploy_end]

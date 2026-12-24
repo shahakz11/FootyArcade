@@ -333,7 +333,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
             context.close()
 
     def test_offline_result_modal_and_local_menus_render_without_503(self) -> None:
-        """Offline game completion displays styled #result-modal and local menus open cleanly with zero HTTP 503 responses."""
+        """Lazy menus, Pass & Play, and result/share chunks cache on demand online and replay offline with zero HTTP 503 responses."""
         context = self._new_context()
         try:
             page, guard = self._open_page(context)
@@ -349,6 +349,86 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
             game_url = f"{self.base_url}/games/top_transfers.html"
             page.goto(game_url, wait_until="load")
             self._wait_for_cached_url(page, game_url)
+            page.wait_for_function(
+                "() => Boolean(window.__footyTop10Instance && window.FootyUI)",
+                timeout=10000,
+            )
+
+            # Warm optional lazy UI modules and Pass & Play online so sw.js caches them on demand
+            page.locator("#how-to-play-btn").click()
+            page.wait_for_function(
+                "() => { const m = document.getElementById('how-to-play-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
+                timeout=5000,
+            )
+            page.locator("#close-how-to-play-btn").click()
+
+            page.locator("#fa-settings-btn").click()
+            page.wait_for_function(
+                "() => { const m = document.getElementById('fa-settings-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
+                timeout=5000,
+            )
+            page.locator("#fa-settings-close-btn").click()
+
+            page.locator("#stats-btn").click()
+            page.wait_for_function(
+                "() => { const m = document.getElementById('stats-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
+                timeout=5000,
+            )
+            page.keyboard.press("Escape")
+
+            page.locator("#pnp-trigger-btn").click()
+            page.wait_for_function(
+                "() => Boolean(document.getElementById('fa-pnp-setup-modal'))",
+                timeout=5000,
+            )
+            page.keyboard.press("Escape")
+
+            page.evaluate(
+                """async () => {
+                    if (typeof window.FootyUI?.buildShareText === 'function') {
+                        await window.FootyUI.buildShareText({
+                            gameId: 'top_transfers',
+                            score: 0,
+                            maxScore: 10,
+                            puzzleNum: 1,
+                        });
+                    }
+                    window.__footyTop10Instance.endGame(false);
+                }"""
+            )
+            page.wait_for_function(
+                "() => { const m = document.getElementById('result-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
+                timeout=5000,
+            )
+
+            # Wait until deferred CSS, Pass & Play, and lazy chunks are stored in CACHE_NAME
+            page.wait_for_function(
+                """async (cacheName) => {
+                    const cache = await caches.open(cacheName);
+                    const urls = (await cache.keys()).map((req) => req.url);
+                    return (
+                        urls.some((u) => u.includes('footy-ui-deferred.min.css')) &&
+                        urls.some((u) => u.includes('footy-pass-and-play.min.js')) &&
+                        urls.some((u) => u.includes('/games/chunks/modal-')) &&
+                        urls.some((u) => u.includes('/games/chunks/onboarding-')) &&
+                        urls.some((u) => u.includes('/games/chunks/settings-')) &&
+                        urls.some((u) => u.includes('/games/chunks/share-')) &&
+                        urls.some((u) => u.includes('/games/chunks/stats-'))
+                    );
+                }""",
+                arg=self.cache_name,
+                timeout=10000,
+            )
+
+            # Reset saved game progress from the online warmup so the offline reload starts fresh
+            page.evaluate(
+                """() => {
+                    localStorage.clear();
+                    localStorage.setItem('playmaker_cookie_consent', 'denied');
+                    localStorage.setItem('footy_consent', 'declined');
+                    localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                }"""
+            )
 
             status_503_urls: list[str] = []
             page.on(
@@ -514,6 +594,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
             self.assertTrue(cache_check["hasClubSeed"], "Expected clubs _seed.json to be cached")
 
             # Go offline and navigate to unvisited /games/club_connect.html -> loads the real game, not offline.html
+            page.evaluate("() => localStorage.setItem('footy_v2_club_connect_htp_seen', '1')")
             context.set_offline(True)
             page.wait_for_function("() => navigator.onLine === false", timeout=5000)
             page.goto(f"{self.base_url}/games/club_connect.html", wait_until="domcontentloaded")
