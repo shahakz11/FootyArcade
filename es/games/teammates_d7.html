@@ -56,14 +56,14 @@ content="Juega gratis al quiz diario de 10 rondas de retratos. Identifica a 10 c
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=43" />
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=43" />
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=44" />
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=44" />
 <link rel="modulepreload" href="../../games/chunks/chunk-5ZVRWNTL.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-CVRGMAXH.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=43"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=43" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=44"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=44" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=43"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=44"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -792,9 +792,9 @@ Guía de Estrategia de Compañeros
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=43"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=43"></script>
-<script defer src="../../games/footy-permalink.min.js?v=43"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=44"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=44"></script>
+<script defer src="../../games/footy-permalink.min.js?v=44"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 2, "main_player": {"player_id": 326330, "name": "Frenkie de Jong", "nationality": "Netherlands", "position": "Midfield", "peak_value_eur": 90000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/326330-1746041680.jpg?lm=1"}, "teammates": [{"player_id": 937958, "name": "Lamine Yamal", "nationality": "Spain", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/937958-1773173768.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 99, "flag": "🇪🇸"}, {"player_id": 646740, "name": "Gavi", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 90000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/646740-1682685701.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 132, "flag": "🇪🇸"}, {"player_id": 69751, "name": "Jordi Alba", "nationality": "Spain", "position": "Defender", "peak_value_eur": 70000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/69751-1740774854.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 90, "flag": "🇪🇸"}, {"player_id": 341429, "name": "Davinson Sánchez", "nationality": "Colombia", "position": "Defender", "peak_value_eur": 60000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/341429-1779992459.png?lm=1", "shared_clubs": ["Ajax Amsterdam"], "matches_together": 8, "flag": "🇨🇴"}, {"player_id": 37666, "name": "Arturo Vidal", "nationality": "Chile", "position": "Midfield", "peak_value_eur": 45000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/37666-1686843752.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 34, "flag": "🇨🇱"}, {"player_id": 724520, "name": "Abde Ezzalzouli", "nationality": "Morocco", "position": "Attack", "peak_value_eur": 40000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/724520-1758782814.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 12, "flag": "🇲🇦"}, {"player_id": 636695, "name": "Marc Casadó", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 30000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/636695-1729771427.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 44, "flag": "🇪🇸"}, {"player_id": 418543, "name": "Perr Schuurs", "nationality": "Netherlands", "position": "Defender", "peak_value_eur": 25000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/418543-1694614988.jpg?lm=1", "shared_clubs": ["Ajax Amsterdam"], "matches_together": 1, "flag": "🇳🇱"}, {"player_id": 206746, "name": "Kenny Tete", "nationality": "Netherlands", "position": "Defender", "peak_value_eur": 15000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/206746-1746645948.jpg?lm=1", "shared_clubs": ["Ajax Amsterdam"], "matches_together": 6, "flag": "🇳🇱"}, {"player_id": 362667, "name": "Mateo Cassierra", "nationality": "Colombia", "position": "Attack", "peak_value_eur": 11000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/362667-1756747129.png?lm=1", "shared_clubs": ["Ajax Amsterdam"], "matches_together": 7, "flag": "🇨🇴"}]};
@@ -816,7 +816,7 @@ Guía de Estrategia de Compañeros
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=43"></script>
-<script defer src="../../games/engines/teammates.min.js?v=43"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=44"></script>
+<script defer src="../../games/engines/teammates.min.js?v=44"></script>
 </body>
 </html>
