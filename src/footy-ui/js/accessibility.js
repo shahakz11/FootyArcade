@@ -461,12 +461,11 @@ export const FootyDialog = (() => {
     syncBackgroundInert();
     notifyDialogChange();
 
-    const shouldRestoreFocus = opts?.restoreFocus !== false;
     const trigger = entry.triggerEl;
     if (
-      shouldRestoreFocus &&
+      opts?.restoreFocus !== false &&
       trigger &&
-      trigger !== (typeof document !== 'undefined' ? document.body : null) &&
+      trigger !== (typeof document !== 'undefined' && document.body) &&
       trigger.isConnected !== false &&
       !trigger.disabled &&
       trigger.focus
