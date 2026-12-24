@@ -930,12 +930,15 @@
   const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
     '1 fc koln|cologne|fc koln|koln;1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;' +
       'ac milan|milan;acf fiorentina|fiorentina;aek athens|pae aek;' +
-      'afc ajax|ajax|ajax amsterdam;al hilal|al hilal saudi;apol limassol|apollon limassol;' +
+      'afc ajax|ajax|ajax amsterdam;akhmat grozny|rfk akhmat grozny;al hilal|al hilal saudi;' +
+      'apol limassol|apollon limassol;' +
       'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
-      'arsenal|arsenal fc;as monaco|association sportive de monaco|monaco;as roma|roma;' +
+      'arsenal|arsenal fc;as monaco|association sportive de monaco|monaco;' +
+      'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
       'aston villa;atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
       'atl nacional|atletico nacional;' +
       'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
+      'atromitos|aps atromitos athinon;' +
       'barcelona sc|barcelona guayaquil|barcelona sporting club;' +
       'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
       'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
@@ -948,7 +951,7 @@
       'c rizespor|caykur rizespor|caykur rizespor kulubu|rizespor;cardiff city|cardiff;' +
       'celta vigo|celta|celta de vigo|real celta de vigo s a d;cercle brugge;' +
       'chelsea|chelsea fc|in chelsea;club brugge|bruges|brugge|club brugge kv;' +
-      'coventry|coventry city;' +
+      'coventry|coventry city;cska moscow|pfk cska moskva;' +
       'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
       'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
       'dundee united|dundee utd;eintracht frankfurt|e frankfurt|frankfurt;' +
@@ -971,7 +974,8 @@
       'marseille|olympique de marseille|olympique marseille|om;minnesota|minnesota united;' +
       'molde|molde fk;new york city;new york red bulls;newcastle united|newcastle;' +
       'norwich city|norwich;nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
-      'orlando|orlando city;paris saint germain|paris sg|psg;peterborough|peterborough united;' +
+      'olympiacos|olympiakos|olympiakos syndesmos filathlon peiraios;orlando|orlando city;' +
+      'paris saint germain|paris sg|psg;peterborough|peterborough united;' +
       'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
       'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg;' +
       'racing club;racing santander|real racing club de santander;' +
@@ -993,7 +997,8 @@
       'villarreal|villarreal cf;' +
       'vit guimaraes|vitoria de guimaraes|vitoria guimaraes|vitoria sc;' +
       'west brom|west bromwich albion;west ham united|west ham;willem ii|willem;' +
-      'wolverhampton wanderers|wolverhampton|wolves',
+      'wolverhampton wanderers|wolverhampton|wolves;' +
+      'zenit s pb|ao fk zenit sankt peterburg|ao zenit sankt peterburg|zenit saint petersburg',
     true
   );
   // END GENERATED: CLUB_ALIASES
