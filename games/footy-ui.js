@@ -11033,7 +11033,10 @@
     trackEvent('stats_modal_open', { game_id: gameId });
 
     const benchReqSeq = ++statsBenchmarkSeq;
-    if (!activeLeague) {
+    const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
+      (typeof window !== 'undefined' && window.location?.pathname) || ''
+    );
+    if (!activeLeague && !isArchivePath) {
       const todayPuzzleNum =
         (data.hasPlayedToday && Number(data.lastPuzzleNum) > 0 ? Number(data.lastPuzzleNum) : 0) ||
         Number(getActiveGameMetadata()?.puzzleNum) ||
