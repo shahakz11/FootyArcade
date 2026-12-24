@@ -9,7 +9,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v44';
+const CACHE_NAME = 'playmaker-v46';
 const PRECACHE_ASSETS = [
   './games.json',
   './offline.html',
@@ -18,15 +18,15 @@ const PRECACHE_ASSETS = [
   './es/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=44',
-  './games/footy-ui.min.css?v=44',
-  './games/fonts/material-symbols-outlined.woff2?v=44',
-  './games/footy-shell.min.js?v=44',
-  './games/footy-ui.min.js?v=44',
-  './games/chunks/chunk-CVRGMAXH.js',
-  './games/chunks/chunk-SJVFFMLK.js',
-  './games/footy-lobby.min.js?v=44',
-  './games/footy-sfx.min.js?v=44',
+  './games/tailwind.min.css?v=46',
+  './games/footy-ui.min.css?v=46',
+  './games/fonts/material-symbols-outlined.woff2?v=46',
+  './games/footy-shell.min.js?v=46',
+  './games/footy-ui.min.js?v=46',
+  './games/chunks/chunk-A6YEDQUA.js',
+  './games/chunks/chunk-NAOIGUIC.js',
+  './games/footy-lobby.min.js?v=46',
+  './games/footy-sfx.min.js?v=46',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set(['./games.json', './offline.html', './es/offline.html']);
 
@@ -90,6 +90,91 @@ self.addEventListener('activate', (event) => {
       })
       .then(() => self.clients.claim())
   );
+});
+
+const DAILY_PACK_BATCH_SIZE = 4;
+
+async function handleCacheDailyPack(data, event) {
+  const rawUrls = Array.isArray(data.urls) ? data.urls : [];
+  const dateKey = typeof data.dateKey === 'string' ? data.dateKey : '';
+  const seen = new Set();
+  const normalized = [];
+
+  for (const raw of rawUrls) {
+    if (typeof raw !== 'string' || !raw.trim()) continue;
+    let parsed;
+    try {
+      parsed = new URL(raw, self.location.origin);
+    } catch {
+      continue;
+    }
+    if (
+      (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+      parsed.origin !== self.location.origin
+    ) {
+      continue;
+    }
+    if (seen.has(parsed.href)) continue;
+    seen.add(parsed.href);
+    normalized.push(parsed);
+  }
+
+  let cachedCount = 0;
+  if (normalized.length > 0) {
+    const cache = await caches.open(CACHE_NAME);
+    for (let i = 0; i < normalized.length; i += DAILY_PACK_BATCH_SIZE) {
+      const batch = normalized.slice(i, i + DAILY_PACK_BATCH_SIZE);
+      const results = await Promise.allSettled(
+        batch.map(async (urlObj) => {
+          const isHtml = urlObj.pathname.endsWith('.html');
+          const cacheKey = isHtml
+            ? urlObj.origin + getCanonicalHtmlPathname(urlObj.pathname)
+            : urlObj.href;
+          if (!isHtml && urlObj.searchParams.has('v')) {
+            const existing = await cache.match(cacheKey);
+            if (existing && existing.status === 200) {
+              return true;
+            }
+          }
+          const response = await fetch(urlObj.href);
+          if (!response || response.status !== 200) {
+            return false;
+          }
+          await cache.put(cacheKey, response);
+          return true;
+        })
+      );
+      for (const result of results) {
+        if (result.status === 'fulfilled' && result.value === true) {
+          cachedCount += 1;
+        }
+      }
+    }
+  }
+
+  const payload = {
+    type: 'DAILY_PACK_STATUS',
+    cachedCount,
+    totalCount: normalized.length,
+    ready: normalized.length > 0 && cachedCount === normalized.length,
+    dateKey,
+  };
+  if (event.ports && event.ports[0] && typeof event.ports[0].postMessage === 'function') {
+    event.ports[0].postMessage(payload);
+  } else if (event.source && typeof event.source.postMessage === 'function') {
+    event.source.postMessage(payload);
+  }
+}
+
+self.addEventListener('message', (event) => {
+  const data = event && event.data;
+  if (!data || data.type !== 'CACHE_DAILY_PACK') {
+    return;
+  }
+  const work = handleCacheDailyPack(data, event);
+  if (typeof event.waitUntil === 'function') {
+    event.waitUntil(work.catch(() => {}));
+  }
 });
 
 self.addEventListener('fetch', (event) => {

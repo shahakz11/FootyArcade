@@ -19,7 +19,7 @@ const _CH_ICON_LINK =
   'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, getGameDisplayName } from './registry.js';
-import { FootyDialog, preserveFocusOnRemoval } from './accessibility.js';
+import { FootyDialog, preserveFocusOnRemoval, setFieldInvalid } from './accessibility.js';
 import { toast } from './notifications.js';
 import {
   getActiveGameMetadata,
@@ -1476,11 +1476,28 @@ function _readValidatedOcName(input, errEl) {
       );
       errEl.classList?.remove('hidden');
     }
+    setFieldInvalid(input, 'fa-oc-form-error', true);
     input?.focus?.();
     return '';
   }
-  errEl?.classList?.add('hidden');
+  setFieldInvalid(input, 'fa-oc-form-error', false);
+  if (errEl) {
+    errEl.textContent = '';
+    errEl.classList?.add('hidden');
+  }
   return cleaned;
+}
+
+function _bindOcNameInputValidation(input, errEl) {
+  input?.addEventListener?.('input', () => {
+    if (sanitizeChallengeName(input.value || '')) {
+      setFieldInvalid(input, 'fa-oc-form-error', false);
+      if (errEl) {
+        errEl.textContent = '';
+        errEl.classList?.add('hidden');
+      }
+    }
+  });
 }
 
 function _renderOcNameFields(inputId) {
@@ -1530,6 +1547,8 @@ function _renderCreateView(card, { gameId, puzzleNum, leagueSlug, initialEntry, 
   const input = _ocQ(card, 'fa-oc-name-input');
   const errEl = _ocQ(card, 'fa-oc-form-error');
   const submitBtn = _ocQ(card, 'fa-oc-submit-create-btn');
+
+  _bindOcNameInputValidation(input, errEl);
 
   if (form) {
     form.onsubmit = async (e) => {
@@ -1629,6 +1648,8 @@ function _renderJoinView(card, challenge) {
   const input = _ocQ(card, 'fa-oc-join-name-input');
   const errEl = _ocQ(card, 'fa-oc-form-error');
   const peekBtn = _ocQ(card, 'fa-oc-peek-board-btn');
+
+  _bindOcNameInputValidation(input, errEl);
 
   if (peekBtn) {
     peekBtn.onclick = () => {
@@ -1819,8 +1840,14 @@ function _renderDashboardView(card, challenge, opts = {}) {
         ? `<div class="fa-oc-waiting-note">${escapeStatsHtml(_ocT('oc_waiting_friends', 'You’re on the board! Share the link to invite friends and refresh for live rankings.', '¡Ya estás en la tabla! Comparte el enlace para invitar amigos y actualiza para ver los resultados en vivo.'))}</div>`
         : '';
 
+    const boardRegionAria = _ocT(
+      'oc_leaderboard_region_aria',
+      'Open Challenge leaderboard',
+      'Clasificación del Reto Abierto'
+    );
+
     boardHtml =
-      `<div class="fa-oc-table-wrap">` +
+      `<div class="fa-oc-table-wrap fa-scroll-region" tabindex="0" role="region" aria-label="${escapeStatsHtml(boardRegionAria)}">` +
       `<table class="fa-oc-table" aria-label="${escapeStatsHtml(title)}">` +
       `<thead><tr>` +
       `<th scope="col">${escapeStatsHtml(_ocT('oc_col_rank', '#', '#'))}</th>` +
