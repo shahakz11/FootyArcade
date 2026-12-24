@@ -1382,6 +1382,122 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 self.assertEqual(submit_posts[0]["payload"]["score"], 5)
                 self.assert_no_page_errors(guard, context=f"pending_sync_recovery_{lang}")
 
+    def test_form_validation_aria_and_keyboard_focusable_leaderboard_en_and_es(self) -> None:
+        """Verify WCAG 2.2 form validation attributes/cleanup and focusable scroll region at 320x640."""
+        cases = [
+            ("en", "/games/played_with.html", "Open Challenge leaderboard"),
+            ("es", "/es/games/played_with.html", "Clasificación del Reto Abierto"),
+        ]
+        for lang, route_path, expected_region_label in cases:
+            with self.subTest(lang=lang):
+                backend = _MockOpenChallengeBackend()
+                challenge_id = f"oc_a11y{lang}"
+                backend.seed_room(
+                    {
+                        "id": challenge_id,
+                        "createdAt": "2026-12-23T10:00:00Z",
+                        "gameId": "played_with",
+                        "puzzleNum": 100,
+                        "leagueSlug": "",
+                        "creatorName": "AlexHost",
+                        "creatorParticipantId": "p_host_1",
+                        "puzzleUrl": "",
+                        "lang": lang,
+                        "entries": [
+                            {
+                                "participantId": "p_host_1",
+                                "playerName": "AlexHost",
+                                "score": 10,
+                                "maxScore": 10,
+                                "lives": 5,
+                                "outcome": "win",
+                                "solveTimeSec": 42,
+                                "rarityScore": 18,
+                            },
+                            {
+                                "participantId": "p_guest_2",
+                                "playerName": "ValentinaRM",
+                                "score": 9,
+                                "maxScore": 10,
+                                "lives": 3,
+                                "outcome": "partial",
+                                "solveTimeSec": 67,
+                                "rarityScore": 25,
+                            },
+                        ],
+                    }
+                )
+                page, guard = self._open_oc_page(backend=backend)
+                page.set_viewport_size({"width": 320, "height": 640})
+
+                # 1. Create form: invalid submit sets aria-invalid/aria-describedby, typing clears them
+                page.goto(self.url_for(route_path), wait_until="domcontentloaded")
+                page.locator("#fa-open-challenge-btn").click()
+                page.locator("#fa-oc-create-form").wait_for(state="visible", timeout=5000)
+                create_input = page.locator("#fa-oc-name-input")
+                create_input.fill("   ")
+                page.locator("#fa-oc-submit-create-btn").click()
+                page.locator("#fa-oc-form-error").wait_for(state="visible", timeout=5000)
+                self.assertEqual(create_input.get_attribute("aria-invalid"), "true")
+                self.assertEqual(create_input.get_attribute("aria-describedby"), "fa-oc-form-error")
+                self.assertTrue(
+                    page.evaluate("() => document.activeElement?.id === 'fa-oc-name-input'")
+                )
+                create_input.fill("Alex")
+                self.assertIsNone(create_input.get_attribute("aria-invalid"))
+                self.assertIsNone(create_input.get_attribute("aria-describedby"))
+                self.assertTrue(page.locator("#fa-oc-form-error").is_hidden())
+
+                # 2. Join form: invalid submit sets aria-invalid/aria-describedby, typing clears them
+                page.goto(
+                    f"{self.url_for(route_path)}?oc={challenge_id}",
+                    wait_until="domcontentloaded",
+                )
+                page.locator("#fa-oc-join-form").wait_for(state="visible", timeout=5000)
+                join_input = page.locator("#fa-oc-join-name-input")
+                join_input.fill("")
+                page.locator("#fa-oc-join-submit-btn").click()
+                page.locator("#fa-oc-form-error").wait_for(state="visible", timeout=5000)
+                self.assertEqual(join_input.get_attribute("aria-invalid"), "true")
+                self.assertEqual(join_input.get_attribute("aria-describedby"), "fa-oc-form-error")
+                self.assertTrue(
+                    page.evaluate("() => document.activeElement?.id === 'fa-oc-join-name-input'")
+                )
+                join_input.fill("Diego")
+                self.assertIsNone(join_input.get_attribute("aria-invalid"))
+                self.assertIsNone(join_input.get_attribute("aria-describedby"))
+                self.assertTrue(page.locator("#fa-oc-form-error").is_hidden())
+
+                # 3. Dashboard leaderboard scroll region: focusable via Tab, localized role=region, scrolls via ArrowRight
+                page.locator("#fa-oc-peek-board-btn").click()
+                wrap = page.locator(".fa-oc-table-wrap")
+                wrap.wait_for(state="visible", timeout=5000)
+                self.assertEqual(wrap.get_attribute("tabindex"), "0")
+                self.assertEqual(wrap.get_attribute("role"), "region")
+                self.assertEqual(wrap.get_attribute("aria-label"), expected_region_label)
+                self.assertIn("fa-scroll-region", wrap.get_attribute("class") or "")
+
+                focused_wrap = False
+                for _ in range(15):
+                    page.keyboard.press("Tab")
+                    if page.evaluate(
+                        "() => document.activeElement?.classList?.contains('fa-oc-table-wrap')"
+                    ):
+                        focused_wrap = True
+                        break
+                self.assertTrue(focused_wrap, f"{lang}: Tab must reach .fa-oc-table-wrap")
+
+                outline_style = page.evaluate(
+                    "() => getComputedStyle(document.querySelector('.fa-oc-table-wrap')).outlineStyle"
+                )
+                self.assertEqual(outline_style, "solid")
+                page.keyboard.press("ArrowRight")
+                page.wait_for_function(
+                    "() => document.querySelector('.fa-oc-table-wrap').scrollLeft > 0",
+                    timeout=2000,
+                )
+                self.assert_no_page_errors(guard, context=f"oc_a11y_{lang}")
+
 
 if __name__ == "__main__":
     unittest.main()

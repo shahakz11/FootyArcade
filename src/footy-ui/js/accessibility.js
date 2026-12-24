@@ -11,14 +11,13 @@ export const FootyAnnouncer = (function () {
   const pendingTimers = { polite: null, assertive: null };
   const pendingQueue = { polite: [], assertive: [] };
 
-  function canAccessDom() {
-    return Boolean(
+  const canAccessDom = () =>
+    Boolean(
       typeof document !== 'undefined' &&
-      document?.getElementById &&
+      document.getElementById &&
       document.createElement &&
       document.body?.appendChild
     );
-  }
 
   function ensureRegion(id, role, politeness) {
     if (!canAccessDom()) return null;
@@ -172,16 +171,8 @@ export const FootyAnnouncer = (function () {
 })();
 
 export const FootyDialog = (() => {
-  const FOCUSABLE_SELECTOR = [
-    'a[href]',
-    'area[href]',
-    'button:not([disabled])',
-    'input:not([disabled]):not([type="hidden"])',
-    'select:not([disabled])',
-    'textarea:not([disabled])',
-    '[tabindex]:not([tabindex="-1"])',
-    'details > summary:first-of-type',
-  ].join(', ');
+  const FOCUSABLE_SELECTOR =
+    'a[href],area[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"]),details>summary:first-of-type';
 
   const SKIP_INERT_TAGS = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'TEMPLATE', 'NOSCRIPT']);
   const stack = [];
@@ -529,36 +520,30 @@ function isElementFocusableTarget(el) {
 }
 
 function resolveFocusElement(candidate) {
-  if (!candidate) return null;
-  if (typeof candidate === 'string') {
-    if (typeof document === 'undefined' || typeof document.querySelector !== 'function')
-      return null;
-    try {
-      return document.querySelector(candidate);
-    } catch (_) {
-      return null;
-    }
+  if (!candidate || typeof candidate !== 'string') return candidate || null;
+  try {
+    return typeof document !== 'undefined' ? document.querySelector?.(candidate) || null : null;
+  } catch (_) {
+    return null;
   }
-  return candidate;
 }
 
 function queryContainerFocusables(container, itemSelector) {
   if (!container) return [];
-  if (itemSelector && typeof container.querySelectorAll === 'function') {
-    let matches;
-    try {
-      matches = Array.from(container.querySelectorAll(itemSelector));
-    } catch (_) {
-      matches = [];
-    }
-    return matches.filter((el) => {
-      if (!el || el.disabled || el.isConnected === false) return false;
-      if (typeof el.getAttribute === 'function' && el.getAttribute('tabindex') === '-1')
-        return false;
-      return FootyDialog.isElementVisible(el, container);
-    });
+  if (!itemSelector || !container.querySelectorAll)
+    return FootyDialog.getFocusableElements(container);
+  try {
+    return Array.from(container.querySelectorAll(itemSelector)).filter(
+      (el) =>
+        el &&
+        !el.disabled &&
+        el.isConnected !== false &&
+        el.getAttribute?.('tabindex') !== '-1' &&
+        FootyDialog.isElementVisible(el, container)
+    );
+  } catch (_) {
+    return [];
   }
-  return FootyDialog.getFocusableElements(container);
 }
 
 /**
@@ -697,6 +682,13 @@ export function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
   return result;
 }
 
+export function setFieldInvalid(field, errorId, isInvalid) {
+  if (!field) return;
+  const fn = isInvalid ? 'setAttribute' : 'removeAttribute';
+  field[fn]?.('aria-invalid', 'true');
+  if (!isInvalid || errorId) field[fn]?.('aria-describedby', errorId);
+}
+
 export function showGuessError(msg, elOrId = 'error-message') {
   const el = typeof elOrId === 'string' ? $id(elOrId) : elOrId;
   if (el) {
@@ -721,10 +713,8 @@ export function initBypassAndLandmarks() {
   );
   const navLabel = uiT('nav_primary_aria', isEs ? 'Navegación principal' : 'Primary navigation');
   const ensureTab = (el) => {
-    const has = el.hasAttribute
-      ? el.hasAttribute('tabindex')
-      : el.getAttribute?.('tabindex') != null;
-    if (!has) el.setAttribute?.('tabindex', '-1');
+    if (!el.hasAttribute?.('tabindex') && el.getAttribute?.('tabindex') == null)
+      el.setAttribute?.('tabindex', '-1');
   };
 
   // 1. Ensure <main> has an id and tabindex="-1" so keyboard focus can land on it
