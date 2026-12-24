@@ -367,6 +367,7 @@ class TestDailyCsvEntityAudit(unittest.TestCase):
         self.assertEqual(data["club"], "Galatasaray")
         step1 = data["steps"][0]
         self.assertEqual(step1["nationality"], "Turkey")
+        # Unverified Galatasaray appearance Berat Luş (1076981) was pruned in #670.
         self.assertEqual(step1["pool_size"], 163)
         self.assertEqual(len(step1["valid_players"]), 163)
         self.assertIn("Hamit Altintop", step1["valid_players"])

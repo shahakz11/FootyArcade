@@ -517,6 +517,7 @@ async function verifyFootyUiApiParity() {
   // 6. Verify static & offline-essential ESM chunk extraction and HTML/sw.js sync helpers when build deps are installed
   if (hasRuntimeBuildDeps()) {
     const {
+      RUNTIME_CACHE_TRACKED_BUNDLES,
       extractStaticEntryChunks,
       extractStaticFootyUiChunks,
       extractStaticFootyShellChunks,
@@ -525,6 +526,15 @@ async function verifyFootyUiApiParity() {
       syncStaticChunksInSwSource,
       collectRuntimeHtmlFiles,
     } = require('../scripts/build_runtime.js');
+
+    assert.ok(
+      RUNTIME_CACHE_TRACKED_BUNDLES.includes('games/footy-sfx.min.js'),
+      'RUNTIME_CACHE_TRACKED_BUNDLES must include games/footy-sfx.min.js'
+    );
+    assert.ok(
+      RUNTIME_CACHE_TRACKED_BUNDLES.includes('games/footy-pass-and-play.min.js'),
+      'RUNTIME_CACHE_TRACKED_BUNDLES must include games/footy-pass-and-play.min.js'
+    );
 
     const mockBuildOutputs = [
       {
@@ -1025,6 +1035,80 @@ async function verifyFootyUiApiParity() {
       !hasPageViewEvent(activeLeagueBoot.fetchCalls),
       `${bundle}: active league boot must suppress daily page_view`
     );
+  }
+
+  // 8. Verify playSfx propagates entryScriptUrl query string (without hash) and falls back cleanly,
+  //    and runtime_cache_manifest.json tracks both footy-sfx.min.js and footy-pass-and-play.min.js
+  const runtimeCacheManifest = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'data', 'runtime_cache_manifest.json'), 'utf8')
+  );
+  assert.ok(
+    typeof runtimeCacheManifest.bundles?.['games/footy-sfx.min.js'] === 'string',
+    'data/runtime_cache_manifest.json must track games/footy-sfx.min.js'
+  );
+  assert.ok(
+    typeof runtimeCacheManifest.bundles?.['games/footy-pass-and-play.min.js'] === 'string',
+    'data/runtime_cache_manifest.json must track games/footy-pass-and-play.min.js'
+  );
+
+  const appendedScripts = [];
+  const sfxDoc = {
+    documentElement: { lang: 'en', style: { setProperty() {} } },
+    head: {
+      appendChild(el) {
+        appendedScripts.push(el);
+      },
+    },
+    createElement() {
+      return { src: '', onerror: null, addEventListener() {} };
+    },
+  };
+  const sfxWin = { document: sfxDoc, localStorage: storage };
+  globalThis.window = sfxWin;
+  globalThis.document = sfxDoc;
+  globalThis.localStorage = storage;
+
+  const { playSfx } = await import(
+    pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'core.js')).href
+  );
+  const { runtimeState } = await import(
+    pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'state.js')).href
+  );
+
+  for (const [entryScriptUrl, expectedSrc] of [
+    [
+      'https://playmaker.best/games/footy-ui.min.js?v=38',
+      'https://playmaker.best/games/footy-sfx.min.js?v=38',
+    ],
+    [
+      'https://playmaker.best/games/footy-ui.min.js?v=38#section',
+      'https://playmaker.best/games/footy-sfx.min.js?v=38',
+    ],
+    [
+      'https://playmaker.best/games/footy-ui.min.js#section',
+      'https://playmaker.best/games/footy-sfx.min.js',
+    ],
+    [
+      'https://playmaker.best/games/footy-ui.min.js?',
+      'https://playmaker.best/games/footy-sfx.min.js',
+    ],
+    ['', '/games/footy-sfx.min.js'],
+  ]) {
+    appendedScripts.length = 0;
+    runtimeState.entryScriptUrl = entryScriptUrl;
+    playSfx('correct');
+    assert.strictEqual(
+      appendedScripts.length,
+      1,
+      `playSfx must inject one script tag for entryScriptUrl=${JSON.stringify(entryScriptUrl)}`
+    );
+    assert.strictEqual(
+      appendedScripts[0].src,
+      expectedSrc,
+      `playSfx script src mismatch for entryScriptUrl=${JSON.stringify(entryScriptUrl)}`
+    );
+    // Reset cached _sfxS handle via onerror for next test case
+    appendedScripts[0].onerror();
   }
 
   console.log(

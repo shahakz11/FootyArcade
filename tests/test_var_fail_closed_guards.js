@@ -2584,6 +2584,299 @@ function testHardenedFeeParsersGoalIsolationCriteriaAndAliases() {
   );
 }
 
+function testTopScorersModeAwareCriteriaAndClubGuard() {
+  const { sandbox } = loadGasSandbox({});
+
+  // 1. parseTopScorersTheme_ handles ASCII hyphen, en-dash, em-dash, domestic leagues, and UEFA cups
+  const enDashParsed = sandbox.parseTopScorersTheme_('West Ham United (2012–2026)');
+  assert.strictEqual(enDashParsed.mode, 'club_span');
+  assert.strictEqual(enDashParsed.club, 'West Ham United');
+  assert.strictEqual(enDashParsed.startYear, '2012');
+  assert.strictEqual(enDashParsed.endYear, '2026');
+
+  const asciiHyphenParsed = sandbox.parseTopScorersTheme_('Saint-Étienne (2012-2026)');
+  assert.strictEqual(asciiHyphenParsed.mode, 'club_span');
+  assert.strictEqual(asciiHyphenParsed.club, 'Saint-Étienne');
+  assert.strictEqual(asciiHyphenParsed.startYear, '2012');
+  assert.strictEqual(asciiHyphenParsed.endYear, '2026');
+
+  const emDashParsed = sandbox.parseTopScorersTheme_('Real Madrid (2012—2026)');
+  assert.strictEqual(emDashParsed.mode, 'club_span');
+  assert.strictEqual(emDashParsed.club, 'Real Madrid');
+
+  assert.strictEqual(
+    sandbox.parseTopScorersTheme_('Premier League 2023/24').mode,
+    'domestic_league'
+  );
+  assert.strictEqual(sandbox.parseTopScorersTheme_('La Liga 2022/23').mode, 'domestic_league');
+  assert.strictEqual(
+    sandbox.parseTopScorersTheme_('UEFA Champions League 2020/21').mode,
+    'european_competition'
+  );
+  assert.strictEqual(
+    sandbox.parseTopScorersTheme_('UEFA Europa League 2022/23').mode,
+    'european_competition'
+  );
+
+  // 2. getVarGameCriteria_('top_scorers', ...) emits mode-specific criteria
+  const clubCriteria = sandbox.getVarGameCriteria_(
+    'top_scorers',
+    'West Ham United (2012–2026)',
+    'Jarrod Bowen'
+  );
+  assert(
+    clubCriteria.includes('Club Multi-Season Mode') &&
+      clubCriteria.includes("exact target club 'West Ham United'") &&
+      clubCriteria.includes('2012–2026') &&
+      clubCriteria.includes("return 'club' matching 'West Ham United'"),
+    'club multi-season criteria must scope goals to target club & year span and require matching club'
+  );
+  assert(
+    !/NEVER domestic league or all-competition totals/i.test(clubCriteria),
+    'club multi-season criteria must not forbid domestic league or all-competition totals'
+  );
+
+  const leagueCriteria = sandbox.getVarGameCriteria_(
+    'top_scorers',
+    'Premier League 2023/24',
+    'Cole Palmer'
+  );
+  assert(
+    leagueCriteria.includes('Domestic League Single-Season Mode') &&
+      leagueCriteria.includes('EXACT domestic league and season') &&
+      leagueCriteria.includes(
+        'NEVER domestic cup, European competition, or all-competition totals'
+      ),
+    'domestic league criteria must count only domestic league goals and exclude cup/European/all-comp totals'
+  );
+  assert(
+    !/NEVER domestic league or all-competition totals/i.test(leagueCriteria),
+    'domestic league criteria must not forbid domestic league totals'
+  );
+
+  const uclCriteria = sandbox.getVarGameCriteria_(
+    'top_scorers',
+    'UEFA Champions League 2020/21',
+    'Erling Haaland'
+  );
+  assert(
+    uclCriteria.includes('EXACT competition and season') &&
+      uclCriteria.includes('NEVER domestic league or all-competition totals'),
+    'European competition criteria must continue forbidding domestic league and all-competition totals'
+  );
+
+  // 3. buildVarPrompt shared top_scorers threshold rule references active club span or competition season
+  const clubPrompt = sandbox.buildVarPrompt(
+    'top_scorers',
+    'West Ham United (2012–2026)',
+    'Jarrod Bowen',
+    'Top goalscorers for West Ham United (2012–2026). 10th-place cutoff is 35 goals.'
+  );
+  assert(
+    clubPrompt.includes('active club span or competition season'),
+    'buildVarPrompt top_scorers threshold rule must reference active club span or competition season'
+  );
+
+  // 4. handleVarCheck fail-closed club guard for club multi-season puzzles
+  assertRejectedCleanly(
+    'top_scorers club mode missing varResult.club',
+    invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 201,
+        theme: 'West Ham United (2012–2026)',
+        guess: 'Jarrod Bowen',
+        context: 'Top goalscorers for West Ham United (2012–2026). 10th-place cutoff is 35 goals.',
+      },
+      {
+        accepted: true,
+        reason: 'Scored 60 goals from 2020 to 2025.',
+        stat: '60 Goals',
+        goals: 60,
+        club: '',
+      }
+    )
+  );
+
+  assertRejectedCleanly(
+    'top_scorers club mode mismatched varResult.club',
+    invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 202,
+        theme: 'West Ham United (2012–2026)',
+        guess: 'Bukayo Saka',
+        context: 'Top goalscorers for West Ham United (2012–2026). 10th-place cutoff is 35 goals.',
+      },
+      {
+        accepted: true,
+        reason: 'Scored 55 goals for Arsenal.',
+        stat: '55 Goals',
+        goals: 55,
+        club: 'Arsenal',
+      }
+    )
+  );
+
+  assertRejectedCleanly(
+    'top_scorers club mode below cutoff even with matching club',
+    invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 203,
+        theme: 'West Ham United (2012–2026)',
+        guess: 'Low Tally Hammer',
+        context: 'Top goalscorers for West Ham United (2012–2026). 10th-place cutoff is 35 goals.',
+      },
+      {
+        accepted: true,
+        reason: 'Scored 20 goals for West Ham United.',
+        stat: '20 Goals',
+        goals: 20,
+        club: 'West Ham United',
+      }
+    )
+  );
+
+  // Canonical alias match (West Ham -> West Ham United) accepted
+  const aliasAccepted = invokeVarCheck(
+    {
+      gameId: 'top_scorers',
+      puzzleNum: 204,
+      theme: 'West Ham United (2012–2026)',
+      guess: 'Jarrod Bowen',
+      context: 'Top goalscorers for West Ham United (2012–2026). 10th-place cutoff is 35 goals.',
+    },
+    {
+      accepted: true,
+      reason: 'Scored 60 senior goals for West Ham between 2020 and 2026.',
+      stat: '60 Goals',
+      goals: 60,
+      club: 'West Ham',
+    }
+  );
+  assert.strictEqual(
+    aliasAccepted.response.accepted,
+    true,
+    'club-mode top_scorers must accept canonical club alias West Ham for West Ham United'
+  );
+
+  // Accented club name + ASCII hyphen separator + AS prefix accepted
+  const accentedAccepted = invokeVarCheck(
+    {
+      gameId: 'top_scorers',
+      puzzleNum: 205,
+      theme: 'Saint-Étienne (2012-2026)',
+      guess: 'Romain Hamouma',
+      context: 'Top goalscorers for Saint-Étienne (2012–2026). 10th-place cutoff is 25 goals.',
+    },
+    {
+      accepted: true,
+      reason: 'Scored 62 senior goals for AS Saint-Etienne between 2012 and 2022.',
+      stat: '62 Goals',
+      goals: 62,
+      club: 'AS Saint-Etienne',
+    }
+  );
+  assert.strictEqual(
+    accentedAccepted.response.accepted,
+    true,
+    'club-mode top_scorers must normalize accented club names and prefixes via clubMatchesTheme_'
+  );
+
+  // Domestic league single-season puzzle still accepts valid player without requiring club === league
+  const leagueAccepted = invokeVarCheck(
+    {
+      gameId: 'top_scorers',
+      puzzleNum: 206,
+      theme: 'Premier League 2023/24',
+      guess: 'Cole Palmer',
+      context: 'Top goalscorers for Premier League 2023/24. 10th-place cutoff is 15 goals.',
+    },
+    {
+      accepted: true,
+      reason: 'Scored 22 Premier League goals for Chelsea in 2023/24.',
+      stat: '22 Goals',
+      goals: 22,
+      club: 'Chelsea',
+    }
+  );
+  assert.strictEqual(
+    leagueAccepted.response.accepted,
+    true,
+    'domestic league single-season top_scorers must remain accepted with player club'
+  );
+
+  // Existing Champions League > 17 cap remains intact
+  assertRejectedCleanly(
+    'top_scorers UCL > 17 cap remains intact',
+    invokeVarCheck(
+      {
+        gameId: 'top_scorers',
+        puzzleNum: 207,
+        theme: 'UEFA Champions League 2023/24',
+        guess: 'Over Cap Player',
+        context: 'Top goalscorers for UEFA Champions League 2023/24. 10th-place cutoff is 5 goals.',
+      },
+      {
+        accepted: true,
+        reason: 'Scored 24 goals.',
+        stat: '24 Goals',
+        goals: 24,
+        club: 'Bayern Munich',
+      }
+    )
+  );
+
+  // 5. Client buildVarContext in src/engines/top_scorers.js aligns with mode
+  const tsConfig = extractTop10Config('src/engines/top_scorers.js');
+  const clubCtx = tsConfig.buildVarContext('Jarrod Bowen', {
+    name: 'West Ham United (2012–2026)',
+    scorers: [{ player_name: 'Cut', goals: 35 }],
+  });
+  assert(
+    clubCtx.includes('10th-place cutoff is 35 goals') &&
+      clubCtx.includes('specifically for West Ham United during 2012–2026') &&
+      clubCtx.includes('club MUST match West Ham United') &&
+      !/never domestic league or all-competition totals/i.test(clubCtx),
+    'client buildVarContext must emit club multi-season wording for en-dash club themes'
+  );
+
+  const asciiClubCtx = tsConfig.buildVarContext('Romain Hamouma', {
+    name: 'Saint-Étienne (2012-2026)',
+    scorers: [{ player_name: 'Cut', goals: 25 }],
+  });
+  assert(
+    asciiClubCtx.includes('specifically for Saint-Étienne during 2012–2026') &&
+      asciiClubCtx.includes('club MUST match Saint-Étienne'),
+    'client buildVarContext must also detect ASCII hyphen club multi-season themes'
+  );
+
+  const leagueCtx = tsConfig.buildVarContext('Cole Palmer', {
+    name: 'Premier League 2023/24',
+    scorers: [{ player_name: 'Cut', goals: 15 }],
+  });
+  assert(
+    leagueCtx.includes('10th-place cutoff is 15 goals') &&
+      leagueCtx.includes('never domestic cup, European competition, or all-competition totals') &&
+      leagueCtx.includes('this exact league and season'),
+    'client buildVarContext must emit domestic-league wording for league single-season themes'
+  );
+
+  const uclCtx = tsConfig.buildVarContext('Erling Haaland', {
+    name: 'UEFA Champions League 2020/21',
+    scorers: [{ player_name: 'Cut', goals: 5 }],
+  });
+  assert(
+    uclCtx.includes('10th-place cutoff is 5 goals') &&
+      uclCtx.includes('never domestic league or all-competition totals') &&
+      uclCtx.includes('this exact competition and season'),
+    'client buildVarContext must keep European competition wording for Champions League themes'
+  );
+
+  console.log('  ✓ Mode-aware Top Scorers VAR prompt, club guard, and client buildVarContext pass');
+}
+
 function runAll() {
   console.log('=== Testing Fail-Closed Server VAR Guards & Strict Client VAR Parsers ===');
   testFeeParsers();
@@ -2605,6 +2898,7 @@ function runAll() {
   testCommaFeeParsingReasonIsolationAndFailClosedMode();
   testTransferDestinationDottedClubNames();
   testHardenedFeeParsersGoalIsolationCriteriaAndAliases();
+  testTopScorersModeAwareCriteriaAndClubGuard();
   console.log('\n✅ All VAR fail-closed guard & parser regression tests passed!');
 }
 

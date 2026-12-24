@@ -138,9 +138,24 @@ FootyUI.bootGamePermalink(
       },
 
       buildVarContext(playerName, activeGameData) {
-        const compName = activeGameData.name || '';
+        const compName = (activeGameData && activeGameData.name) || '';
         const lastScorer = activeGameData.scorers[activeGameData.scorers.length - 1];
         const lowestGoals = parseInt(lastScorer?.goals || 5, 10);
+        const clubSpanMatch = compName
+          .trim()
+          .match(/^(.+?)\s*\(\s*(\d{4})\s*[-–—]\s*(\d{4})\s*\)$/);
+        if (clubSpanMatch) {
+          const targetClub = clubSpanMatch[1].trim();
+          const yearRange = `${clubSpanMatch[2]}–${clubSpanMatch[3]}`;
+          return `Top goalscorers for ${targetClub} (${yearRange}). 10th-place cutoff is ${lowestGoals} goals. The goals field MUST be senior goals scored specifically for ${targetClub} during ${yearRange} (do not include goals for other clubs or outside this year range), and club MUST match ${targetClub}. Verify if ${playerName} scored at least ${lowestGoals} goals for ${targetClub} in ${yearRange}.`;
+        }
+        const isDomesticLeague =
+          /\b(?:premier\s*league|la\s*liga|serie\s*a|bundesliga|ligue\s*1|eredivisie|primeira\s*liga|liga\s*portugal|scottish\s*premiership|super\s*lig|süper\s*lig|mls|major\s*league\s*soccer|brasileirão|brasileirao|championship|pro\s*league)\b/i.test(
+            compName
+          );
+        if (isDomesticLeague) {
+          return `Top goalscorers for ${compName}. 10th-place cutoff is ${lowestGoals} goals. The goals field MUST be strictly the goals scored in ${compName} ONLY (never domestic cup, European competition, or all-competition totals). Verify if ${playerName} scored at least ${lowestGoals} goals in this exact league and season.`;
+        }
         return `Top goalscorers for ${compName}. 10th-place cutoff is ${lowestGoals} goals. The goals field MUST be strictly the goals scored in ${compName} ONLY (never domestic league or all-competition totals). Verify if ${playerName} scored at least ${lowestGoals} goals in this exact competition and season.`;
       },
 

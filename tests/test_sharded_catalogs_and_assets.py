@@ -287,7 +287,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             *[f"./games/chunks/{chunk}" for chunk in precache_ui_chunks],
             f"./games/footy-lobby.min.js?v={expected_v}",
             f"./games/footy-pass-and-play.min.js?v={expected_v}",
-            "./games/footy-sfx.min.js",
+            f"./games/footy-sfx.min.js?v={expected_v}",
         ]
         self.assertEqual(
             precache_entries,
@@ -1859,6 +1859,7 @@ vm.createContext(sandbox);
                     "  './games/chunks/chunk-OLD00000.js',\n"
                     "  './games/footy-lobby.min.js?v=20',\n"
                     "  './games/footy-pass-and-play.min.js?v=20',\n"
+                    "  './games/footy-sfx.min.js',\n"
                     "];\n"
                 )
             fetch_daily.sync_service_worker_and_homepages(root_dir=tmpdir, version="21")
@@ -1866,6 +1867,7 @@ vm.createContext(sandbox);
                 updated_sw = f.read()
             self.assertIn("'./games/footy-ui-deferred.min.css?v=21'", updated_sw)
             self.assertIn("'./games/footy-pass-and-play.min.js?v=21'", updated_sw)
+            self.assertIn("'./games/footy-sfx.min.js?v=21'", updated_sw)
             self.assertIn("'./games/chunks/chunk-NEW11111.js'", updated_sw)
             self.assertIn("'./games/chunks/chunk-SHARED99.js'", updated_sw)
             self.assertIn("'./games/chunks/modal-AAA11111.js'", updated_sw)
@@ -2071,6 +2073,8 @@ vm.createContext(sandbox);
         self.assertIn("games/footy-ui.min.js", tracked_bundles)
         self.assertIn("games/footy-i18n.en.min.js", tracked_bundles)
         self.assertIn("games/footy-top10-engine.min.js", tracked_bundles)
+        self.assertIn("games/footy-pass-and-play.min.js", tracked_bundles)
+        self.assertIn("games/footy-sfx.min.js", tracked_bundles)
 
         computed_bundles = {}
         for rel_path in tracked_bundles:

@@ -1599,9 +1599,7 @@
     if (!activePlayer) return;
     activePlayer.lives = Math.max(0, activePlayer.lives - 1);
     global.FootyUI?.playSfx?.('wrong');
-    if (global.FootyUI?.toast) {
-      global.FootyUI.toast(t('timeoutToast', { name: activePlayer.name }), 'info');
-    }
+    toastInfo(t('timeoutToast', { name: activePlayer.name }));
     const bothOut = matchState.players.every((p) => p.lives <= 0);
     if (bothOut) {
       onMatchEnd({ reason: 'timeout' });
@@ -1781,9 +1779,7 @@
       : HINTS_PER_PLAYER_PER_ROUND;
     const used = Number.isFinite(activePlayer.hintsUsed) ? activePlayer.hintsUsed : 0;
     if (used >= max) {
-      if (!opts?.silent && global.FootyUI?.toast) {
-        global.FootyUI.toast(t('hintLimitReached', { name: activePlayer.name }), 'info');
-      }
+      if (!opts?.silent) toastInfo(t('hintLimitReached', { name: activePlayer.name }));
       return {
         allowed: false,
         remaining: 0,
@@ -2014,47 +2010,45 @@
     }
   }
 
-  let setupFallbackKeyHandler = null;
-  let resultFallbackKeyHandler = null;
+  const toastInfo = (msg) => global.FootyUI?.toast?.(msg, 'info');
+  const fallbackKeyHandlers = Object.create(null);
 
   function getFootyDialog() {
     const dlg = global.FootyUI?.FootyDialog;
     return dlg && typeof dlg.open === 'function' && typeof dlg.close === 'function' ? dlg : null;
   }
 
-  function clearFallbackKeyHandler(which) {
-    if (which === 'setup' && setupFallbackKeyHandler) {
+  function closeModal(which) {
+    if (fallbackKeyHandlers[which]) {
       if (typeof document !== 'undefined') {
-        document.removeEventListener?.('keydown', setupFallbackKeyHandler);
+        document.removeEventListener?.('keydown', fallbackKeyHandlers[which]);
       }
-      setupFallbackKeyHandler = null;
-    } else if (which === 'result' && resultFallbackKeyHandler) {
-      if (typeof document !== 'undefined') {
-        document.removeEventListener?.('keydown', resultFallbackKeyHandler);
-      }
-      resultFallbackKeyHandler = null;
+      fallbackKeyHandlers[which] = null;
     }
-  }
-
-  function closeSetupModal() {
-    clearFallbackKeyHandler('setup');
     if (typeof document === 'undefined') return;
-    const el = document.getElementById('fa-pnp-setup-modal');
+    const el = document.getElementById(`fa-pnp-${which}-modal`);
     if (el) {
       getFootyDialog()?.close(el);
       if (el.parentNode) el.parentNode.removeChild(el);
     }
   }
 
-  function closeResultModal() {
-    clearFallbackKeyHandler('result');
-    if (typeof document === 'undefined') return;
-    const el = document.getElementById('fa-pnp-result-modal');
-    if (el) {
-      getFootyDialog()?.close(el);
-      if (el.parentNode) el.parentNode.removeChild(el);
+  function openModalDialog(which, backdrop, initialFocus, triggerEl) {
+    const onClose = () => closeModal(which);
+    const dialog = getFootyDialog();
+    if (dialog) {
+      dialog.open(backdrop, { initialFocus, triggerEl, onRequestClose: onClose });
+    } else {
+      fallbackKeyHandlers[which] = (e) => {
+        if (e.key === 'Escape') onClose();
+      };
+      document.addEventListener?.('keydown', fallbackKeyHandlers[which]);
+      initialFocus?.focus?.();
     }
   }
+
+  const closeSetupModal = () => closeModal('setup');
+  const closeResultModal = () => closeModal('result');
 
   // ── League Pack & Archive Puzzle Loader (In-Memory) ───────
   async function fetchJson(url) {
@@ -2294,13 +2288,13 @@
         const loaded = await loadLeaguePackPuzzle(slug, gameId, candidateIdx);
         if (isWrapAround) {
           played.clear();
-          global.FootyUI?.toast?.(t('noMorePuzzles'), 'info');
+          toastInfo(t('noMorePuzzles'));
         }
         played.add(`league:${slug}:${loaded.meta.packIndex}`);
         return loaded;
       } catch (_) {
         if (typeof opts?.onError === 'function') opts.onError();
-        else global.FootyUI?.toast?.(t('packLoadErr'), 'info');
+        else toastInfo(t('packLoadErr'));
         return findCachedLeaguePackPuzzle(slug, gameId, startIdx, currentIdx, played);
       }
     }
@@ -2315,12 +2309,7 @@
       matchState.packIndex = loaded.meta.packIndex;
       matchState.packCount = loaded.meta.packCount;
       played.add(`league:${fallbackSlug}:${loaded.meta.packIndex}`);
-      if (global.FootyUI?.toast) {
-        global.FootyUI.toast(
-          t('dailyToPackToast', { pack: formatPackName(fallbackSlug, fallbackSlug) }),
-          'info'
-        );
-      }
+      toastInfo(t('dailyToPackToast', { pack: formatPackName(fallbackSlug, fallbackSlug) }));
       return loaded;
     } catch (_) {
       return null;
@@ -2494,7 +2483,7 @@
         try {
           loaded = await loadLeaguePackPuzzle(packSlug, activeAdapter.gameId, startIdx);
         } catch (_) {
-          if (global.FootyUI?.toast) global.FootyUI.toast(t('packLoadErr'), 'info');
+          toastInfo(t('packLoadErr'));
         }
       }
 
@@ -2509,20 +2498,7 @@
       });
     });
 
-    const dialog = getFootyDialog();
-    if (dialog) {
-      dialog.open(backdrop, {
-        initialFocus: p1Input,
-        triggerEl,
-        onRequestClose: closeSetupModal,
-      });
-    } else {
-      setupFallbackKeyHandler = (e) => {
-        if (e.key === 'Escape') closeSetupModal();
-      };
-      document.addEventListener?.('keydown', setupFallbackKeyHandler);
-      p1Input?.focus?.();
-    }
+    openModalDialog('setup', backdrop, p1Input, triggerEl);
   }
 
   // ── Match Lifecycle ───────────────────────────────────────
@@ -3060,20 +3036,7 @@
       if (e.target === backdrop) closeResultModal();
     });
 
-    const dialog = getFootyDialog();
-    if (dialog) {
-      dialog.open(backdrop, {
-        initialFocus: rematchBtn,
-        triggerEl,
-        onRequestClose: closeResultModal,
-      });
-    } else {
-      resultFallbackKeyHandler = (e) => {
-        if (e.key === 'Escape') closeResultModal();
-      };
-      document.addEventListener?.('keydown', resultFallbackKeyHandler);
-      rematchBtn?.focus?.();
-    }
+    openModalDialog('result', backdrop, rematchBtn, triggerEl);
   }
 
   async function rematch(btnEl, opts) {
@@ -3089,7 +3052,7 @@
     const notifyPackLoadError = () => {
       if (!errorToastShown) {
         errorToastShown = true;
-        global.FootyUI?.toast?.(t('packLoadErr'), 'info');
+        toastInfo(t('packLoadErr'));
       }
     };
 
