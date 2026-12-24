@@ -53,6 +53,7 @@ jobs:
         run: |
           python3 scripts/run_unittest.py --fail-on-skip \
             tests/test_outreach_discovery.py \
+            tests/test_outreach_domain_checks.py \
             tests/test_outreach_prospector.py \
             tests/test_verify_outreach_leads.py
 
@@ -85,6 +86,7 @@ jobs:
             --lang "$LANG_VAL"
             --max-prospects "$MAX_VAL"
             --delay 0.5
+            --time-budget-seconds 660
             --json-out /tmp/outreach_discovery_summary.json
           )
 
@@ -123,47 +125,68 @@ jobs:
           if not summary_path.is_file():
               lines.append("_No summary JSON was generated at `/tmp/outreach_discovery_summary.json`._")
           else:
-              data = json.loads(summary_path.read_text(encoding="utf-8"))
-              langs = ", ".join(str(x).upper() for x in (data.get("languages") or [])) or "none"
-              lines.extend(
-                  [
-                      "| Metric | Value |",
-                      "| --- | --- |",
-                      f"| Status | {'OK' if data.get('ok', True) else 'FAILED'} |",
-                      f"| Languages | {langs} |",
-                      f"| Dry run | {bool(data.get('dry_run', False))} |",
-                      f"| Scanned | {int(data.get('scanned', 0))} |",
-                      f"| Accepted | {int(data.get('accepted', 0))} |",
-                      f"| Skipped duplicates | {int(data.get('skipped_duplicates', 0))} |",
-                      f"| Rejected unreachable | {int(data.get('rejected_unreachable', 0))} |",
-                      f"| Rejected parked | {int(data.get('rejected_parked', 0))} |",
-                      f"| Rejected low relevance | {int(data.get('rejected_low_relevance', 0))} |",
-                  ]
-              )
-              push_resp = data.get("push_response")
-              if isinstance(push_resp, dict) and isinstance(push_resp.get("result"), dict):
-                  res = push_resp["result"]
+              raw_text = summary_path.read_text(encoding="utf-8").strip()
+              data = None
+              if not raw_text:
+                  lines.append(
+                      "_Summary JSON at `/tmp/outreach_discovery_summary.json` is empty._"
+                  )
+              else:
+                  try:
+                      parsed = json.loads(raw_text)
+                  except json.JSONDecodeError as exc:
+                      lines.append(
+                          f"_Summary JSON at `/tmp/outreach_discovery_summary.json` is invalid JSON: {exc}._"
+                      )
+                  else:
+                      if isinstance(parsed, dict):
+                          data = parsed
+                      else:
+                          lines.append(
+                              "_Summary JSON at `/tmp/outreach_discovery_summary.json` is not a JSON object._"
+                          )
+
+              if data is not None:
+                  langs = ", ".join(str(x).upper() for x in (data.get("languages") or [])) or "none"
                   lines.extend(
                       [
-                          "",
-                          "### Sheet Ingestion Counts",
-                          "",
                           "| Metric | Value |",
                           "| --- | --- |",
-                          f"| Inserted READY | {int(res.get('insertedReady', 0))} |",
-                          f"| Inserted PENDING_REVIEW | {int(res.get('insertedPendingReview', 0))} |",
-                          f"| Inserted NEEDS_FALLBACK | {int(res.get('insertedNeedsFallback', 0))} |",
-                          f"| Skipped duplicate (sheet) | {int(res.get('skippedDuplicate', 0))} |",
-                          f"| Skipped suppressed | {int(res.get('skippedSuppressed', 0))} |",
-                          f"| Rejected invalid | {int(res.get('rejectedInvalid', 0))} |",
-                          f"| Truncated | {int(res.get('truncatedCount', 0))} |",
+                          f"| Status | {'OK' if data.get('ok', True) else 'FAILED'} |",
+                          f"| Languages | {langs} |",
+                          f"| Dry run | {bool(data.get('dry_run', False))} |",
+                          f"| Scanned | {int(data.get('scanned', 0))} |",
+                          f"| Accepted | {int(data.get('accepted', 0))} |",
+                          f"| Skipped duplicates | {int(data.get('skipped_duplicates', 0))} |",
+                          f"| Rejected unreachable | {int(data.get('rejected_unreachable', 0))} |",
+                          f"| Rejected parked | {int(data.get('rejected_parked', 0))} |",
+                          f"| Rejected low relevance | {int(data.get('rejected_low_relevance', 0))} |",
                       ]
                   )
-              errors = data.get("errors") or []
-              if errors:
-                  lines.extend(["", "### Errors", ""])
-                  for err in errors:
-                      lines.append(f"- {err}")
+                  push_resp = data.get("push_response")
+                  if isinstance(push_resp, dict) and isinstance(push_resp.get("result"), dict):
+                      res = push_resp["result"]
+                      lines.extend(
+                          [
+                              "",
+                              "### Sheet Ingestion Counts",
+                              "",
+                              "| Metric | Value |",
+                              "| --- | --- |",
+                              f"| Inserted READY | {int(res.get('insertedReady', 0))} |",
+                              f"| Inserted PENDING_REVIEW | {int(res.get('insertedPendingReview', 0))} |",
+                              f"| Inserted NEEDS_FALLBACK | {int(res.get('insertedNeedsFallback', 0))} |",
+                              f"| Skipped duplicate (sheet) | {int(res.get('skippedDuplicate', 0))} |",
+                              f"| Skipped suppressed | {int(res.get('skippedSuppressed', 0))} |",
+                              f"| Rejected invalid | {int(res.get('rejectedInvalid', 0))} |",
+                              f"| Truncated | {int(res.get('truncatedCount', 0))} |",
+                          ]
+                      )
+                  errors = data.get("errors") or []
+                  if errors:
+                      lines.extend(["", "### Errors", ""])
+                      for err in errors:
+                          lines.append(f"- {err}")
 
           with open(step_summary_path, "a", encoding="utf-8") as fh:
               fh.write("\n".join(lines) + "\n")
@@ -216,33 +239,54 @@ jobs:
                   "_No live verification JSON report was generated at `/tmp/outreach_leads_live_report.json`._"
               )
           else:
-              data = json.loads(report_path.read_text(encoding="utf-8"))
-              errors = data.get("errors") or []
-              warnings = data.get("warnings") or []
-              lines.extend(
-                  [
-                      "| Metric | Value |",
-                      "| --- | --- |",
-                      f"| Status | {'OK' if data.get('ok', False) else 'FAILED'} |",
-                      f"| English READY leads | {int(data.get('en_count', 0))} |",
-                      f"| Spanish READY leads | {int(data.get('es_count', 0))} |",
-                      f"| Domains MX/HTTP checked | {int(data.get('mx_checked', 0))} |",
-                      f"| Fallback URLs checked | {int(data.get('fallback_urls_checked', 0))} |",
-                      f"| playmaker.best URLs checked | {int(data.get('playmaker_urls_checked', 0))} |",
-                      f"| Errors | {len(errors)} |",
-                      f"| Warnings | {len(warnings)} |",
-                  ]
-              )
-              if errors:
-                  lines.extend(["", "### Errors", ""])
-                  for err in errors:
-                      lines.append(f"- {err}")
-              if warnings:
-                  lines.extend(["", "### Warnings (first 50)", ""])
-                  for warn in warnings[:50]:
-                      lines.append(f"- {warn}")
-                  if len(warnings) > 50:
-                      lines.append(f"- _...and {len(warnings) - 50} more warnings (see JSON artifact)._")
+              raw_text = report_path.read_text(encoding="utf-8").strip()
+              data = None
+              if not raw_text:
+                  lines.append(
+                      "_Live verification JSON report at `/tmp/outreach_leads_live_report.json` is empty._"
+                  )
+              else:
+                  try:
+                      parsed = json.loads(raw_text)
+                  except json.JSONDecodeError as exc:
+                      lines.append(
+                          f"_Live verification JSON report at `/tmp/outreach_leads_live_report.json` is invalid JSON: {exc}._"
+                      )
+                  else:
+                      if isinstance(parsed, dict):
+                          data = parsed
+                      else:
+                          lines.append(
+                              "_Live verification JSON report at `/tmp/outreach_leads_live_report.json` is not a JSON object._"
+                          )
+
+              if data is not None:
+                  errors = data.get("errors") or []
+                  warnings = data.get("warnings") or []
+                  lines.extend(
+                      [
+                          "| Metric | Value |",
+                          "| --- | --- |",
+                          f"| Status | {'OK' if data.get('ok', False) else 'FAILED'} |",
+                          f"| English READY leads | {int(data.get('en_count', 0))} |",
+                          f"| Spanish READY leads | {int(data.get('es_count', 0))} |",
+                          f"| Domains MX/HTTP checked | {int(data.get('mx_checked', 0))} |",
+                          f"| Fallback URLs checked | {int(data.get('fallback_urls_checked', 0))} |",
+                          f"| playmaker.best URLs checked | {int(data.get('playmaker_urls_checked', 0))} |",
+                          f"| Errors | {len(errors)} |",
+                          f"| Warnings | {len(warnings)} |",
+                      ]
+                  )
+                  if errors:
+                      lines.extend(["", "### Errors", ""])
+                      for err in errors:
+                          lines.append(f"- {err}")
+                  if warnings:
+                      lines.extend(["", "### Warnings (first 50)", ""])
+                      for warn in warnings[:50]:
+                          lines.append(f"- {warn}")
+                      if len(warnings) > 50:
+                          lines.append(f"- _...and {len(warnings) - 50} more warnings (see JSON artifact)._")
 
           with open(step_summary_path, "a", encoding="utf-8") as fh:
               fh.write("\n".join(lines) + "\n")

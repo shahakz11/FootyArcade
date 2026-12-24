@@ -425,6 +425,90 @@ def _is_blocked_email_domain(domain: str) -> bool:
     )
 
 
+PRIMARY_CONTACT_PATH_TOKENS = frozenset({"contact", "contacto", "advertise", "publicidad"})
+SUPPORT_CONTACT_PATH_TOKENS = frozenset({"support", "help", "soporte"})
+ALL_CONTACT_PATH_TOKENS = PRIMARY_CONTACT_PATH_TOKENS | SUPPORT_CONTACT_PATH_TOKENS
+_DATED_PATH_SEGMENT_RE = re.compile(r"^(?:19|20)\d{2}(?:[-_](?:0[1-9]|1[0-2])(?:[-_]\d{2})?)?$")
+_PATH_TOKEN_RE = re.compile(r"[a-z0-9]+")
+
+
+def _is_viable_email_candidate(email: str) -> bool:
+    """Returns True if email is not blocked by prefix or known parked/mismatched domain."""
+    clean = str(email or "").strip().lower()
+    if "@" not in clean or is_blocked_email_prefix(clean):
+        return False
+    em_domain = clean.rsplit("@", 1)[1].strip().lower()
+    return em_domain not in KNOWN_PARKED_OR_MISMATCHED_DOMAINS
+
+
+def _contact_form_rank_key(url: str) -> tuple[int, int, int, str] | None:
+    """Scores a contact/advertise/support URL by path segments; returns None if not a contact path."""
+    path = urllib.parse.urlsplit(url).path.lower()
+    segments = [seg for seg in path.split("/") if seg]
+    if not segments:
+        return None
+
+    is_dated = any(_DATED_PATH_SEGMENT_RE.match(seg) for seg in segments)
+    best_match: tuple[int, int] | None = None  # (is_support_only, extra_tokens)
+
+    for seg in segments:
+        tokens = _PATH_TOKEN_RE.findall(seg)
+        if not tokens:
+            continue
+        token_set = set(tokens)
+        if not (token_set & ALL_CONTACT_PATH_TOKENS):
+            continue
+        is_support_only = 0 if (token_set & PRIMARY_CONTACT_PATH_TOKENS) else 1
+        extra_tokens = max(0, len(tokens) - 2)
+        candidate = (is_support_only, extra_tokens)
+        if best_match is None or candidate < best_match:
+            best_match = candidate
+
+    if best_match is None:
+        return None
+
+    is_support_only, extra_tokens = best_match
+    depth = len(segments)
+    if is_dated:
+        tier = 5 if is_support_only == 0 else 6
+    elif is_support_only == 0:
+        if depth == 1 and extra_tokens == 0:
+            tier = 0
+        elif depth <= 2 and extra_tokens <= 1:
+            tier = 1
+        else:
+            tier = 3
+    else:
+        if depth <= 2 and extra_tokens <= 1:
+            tier = 2
+        else:
+            tier = 4
+
+    return (tier, depth, extra_tokens, url)
+
+
+def _rank_contact_form_urls(urls: set[str] | list[str]) -> list[str]:
+    """Ranks same-site contact URLs so direct contact/advertise pages outrank support and blog slugs."""
+    scored: list[tuple[tuple[int, int, int, str], str]] = []
+    for url in set(urls):
+        key = _contact_form_rank_key(url)
+        if key is not None:
+            scored.append((key, url))
+        else:
+            scored.append(((7, 99, 99, url), url))
+    scored.sort(key=lambda item: item[0])
+    ranked: list[str] = []
+    seen_paths: set[tuple[str, str]] = set()
+    for _, url in scored:
+        parsed = urllib.parse.urlsplit(url)
+        dedupe_key = (parsed.path.rstrip("/").lower() or "/", parsed.query)
+        if dedupe_key in seen_paths:
+            continue
+        seen_paths.add(dedupe_key)
+        ranked.append(url)
+    return ranked
+
+
 def _is_accepted_email(raw_email: str) -> str | None:
     clean = raw_email.strip().lower()
     if "@" not in clean:
@@ -484,24 +568,10 @@ def extract_contacts_from_html(html: str, base_url: str) -> dict[str, any]:
         if parsed_link.scheme.lower() not in ("http", "https"):
             continue
 
-        lower_link = full_url.lower()
-
-        if any(
-            kw in lower_link
-            for kw in [
-                "contact",
-                "contacto",
-                "support",
-                "help",
-                "soporte",
-                "advertise",
-                "publicidad",
-            ]
-        ):
-            if expected_apex_domain is not None:
-                parsed_form = _parse_same_site_http_url(full_url, expected_apex_domain)
-                if parsed_form is not None:
-                    contacts["contact_forms"].add(parsed_form[0])
+        if expected_apex_domain is not None:
+            parsed_form = _parse_same_site_http_url(full_url, expected_apex_domain)
+            if parsed_form is not None and _contact_form_rank_key(parsed_form[0]) is not None:
+                contacts["contact_forms"].add(parsed_form[0])
 
         for platform, pattern in SOCIAL_PATTERNS.items():
             if platform in contacts["socials"]:
@@ -515,7 +585,7 @@ def extract_contacts_from_html(html: str, base_url: str) -> dict[str, any]:
             contacts["socials"][platform] = full_url
 
     contacts["emails"] = sorted(contacts["emails"])
-    contacts["contact_forms"] = sorted(contacts["contact_forms"])[:3]
+    contacts["contact_forms"] = _rank_contact_form_urls(contacts["contact_forms"])[:3]
     return contacts
 
 
@@ -551,8 +621,8 @@ def scan_prospect_domain(
         all_forms.update(extracted["contact_forms"])
         all_socials.update(extracted["socials"])
 
-    # Try discovered same-site form links first, then common contact subpaths if no emails found
-    if reachable and not all_emails and not parked:
+    # Try discovered same-site form links first, then common contact subpaths if no viable emails found
+    if reachable and not any(_is_viable_email_candidate(em) for em in all_emails) and not parked:
         candidate_urls: list[str] = []
         seen_urls: set[str] = set()
 
@@ -568,7 +638,7 @@ def scan_prospect_domain(
                 seen_urls.add(norm_url)
                 candidate_urls.append(norm_url)
 
-        for form_url in sorted(all_forms):
+        for form_url in _rank_contact_form_urls(all_forms):
             _add_candidate(form_url)
 
         for sub in [
@@ -594,7 +664,7 @@ def scan_prospect_domain(
                 for k, v in sub_extracted["socials"].items():
                     if k not in all_socials:
                         all_socials[k] = v
-                if all_emails:
+                if any(_is_viable_email_candidate(em) for em in all_emails):
                     break
 
     # Validate emails via DNS MX and apply hygiene rules (blocked prefixes, parked domains)
@@ -625,7 +695,7 @@ def scan_prospect_domain(
         clean_domain, title or clean_domain, root_html or "", language
     )
 
-    same_site_forms = sorted(
+    same_site_forms = _rank_contact_form_urls(
         {
             parsed_form[0]
             for form_url in all_forms
@@ -1070,6 +1140,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--json-out",
         help="Optional path to write structured discovery/scan summary JSON.",
     )
+    parser.add_argument(
+        "--time-budget-seconds",
+        type=float,
+        default=None,
+        help="Optional maximum wall-clock seconds for --discover mode before flushing verified leads and exiting cleanly.",
+    )
     return parser
 
 
@@ -1084,6 +1160,7 @@ def run_discovery_pipeline(
     csv_out: str | None = None,
     json_out: str | None = None,
     rotation_week: int | None = None,
+    time_budget_seconds: float | None = None,
 ) -> dict[str, any]:
     """Runs free-source discovery, hygiene/MX filtering, CSV+Sheet dedup, and optional batch push."""
     csv_paths: list[str] = list(dedupe_csv_paths or [])
@@ -1119,6 +1196,7 @@ def run_discovery_pipeline(
 
     all_results: list[dict[str, any]] = []
     accepted_payloads: list[dict[str, any]] = []
+    pending_push_payloads: list[dict[str, any]] = []
     seen_run_domains: set[str] = set()
     quota_allocations: dict[str, dict[str, any]] = {}
     skipped_duplicates = 0
@@ -1127,6 +1205,68 @@ def run_discovery_pipeline(
     rejected_low_relevance = 0
     scanned_count = 0
     push_response = None
+    budget_exceeded = False
+    deadline = (
+        time.monotonic() + max(0.0, float(time_budget_seconds))
+        if time_budget_seconds is not None
+        else None
+    )
+
+    def _is_budget_exceeded() -> bool:
+        return deadline is not None and time.monotonic() >= deadline
+
+    def _flush_pending_prospects(label: str) -> None:
+        nonlocal push_response, push_ok
+        if not (push_verified and not dry_run and pending_push_payloads):
+            return
+        batch = list(pending_push_payloads)
+        pending_push_payloads.clear()
+        print(f"📤 Pushing {len(batch)} verified prospects ({label}) to Google Sheet...")
+        resp = push_verified_prospects_batch(batch)
+        print(f"-> Batch push result ({label}): {'SUCCESS' if resp else 'FAILED'}")
+        if resp is None:
+            push_ok = False
+            errors.append(f"push_verified_prospects_batch failed ({label})")
+            return
+        if push_response is None:
+            push_response = {
+                "status": resp.get("status", "ok"),
+                "action": resp.get("action", "ingest_verified_prospects"),
+                "chunks": int(resp.get("chunks", 1) or 0),
+                "result": {
+                    "insertedReady": 0,
+                    "insertedPendingReview": 0,
+                    "insertedNeedsFallback": 0,
+                    "skippedDuplicate": 0,
+                    "skippedSuppressed": 0,
+                    "rejectedInvalid": 0,
+                    "truncatedCount": 0,
+                    "truncated": False,
+                    "details": [],
+                },
+            }
+        else:
+            push_response["chunks"] = int(push_response.get("chunks", 0) or 0) + int(
+                resp.get("chunks", 1) or 0
+            )
+        chunk_result = resp.get("result")
+        if isinstance(chunk_result, dict):
+            agg_result = push_response["result"]
+            for key in (
+                "insertedReady",
+                "insertedPendingReview",
+                "insertedNeedsFallback",
+                "skippedDuplicate",
+                "skippedSuppressed",
+                "rejectedInvalid",
+                "truncatedCount",
+            ):
+                agg_result[key] += int(chunk_result.get(key, 0) or 0)
+            if chunk_result.get("truncated"):
+                agg_result["truncated"] = True
+            chunk_details = chunk_result.get("details")
+            if isinstance(chunk_details, list):
+                agg_result["details"].extend(chunk_details)
 
     def _build_summary() -> dict[str, any]:
         return {
@@ -1142,6 +1282,7 @@ def run_discovery_pipeline(
             "rejected_unreachable": rejected_unreachable,
             "rejected_parked": rejected_parked,
             "rejected_low_relevance": rejected_low_relevance,
+            "time_budget_exceeded": budget_exceeded,
             "quota_allocations": quota_allocations,
             "prospects": accepted_payloads,
             "push_response": push_response,
@@ -1176,6 +1317,13 @@ def run_discovery_pipeline(
                 return _build_summary()
 
         for lang in languages:
+            if _is_budget_exceeded():
+                budget_exceeded = True
+                print(
+                    f"⏱️ Time budget ({time_budget_seconds}s) reached before {lang.upper()} discovery; "
+                    "stopping cleanly."
+                )
+                break
             lang_key = "es" if lang == "es" else "en"
             lang_seed_pool = seeds_by_lang.get(lang_key) or dedupe_domains
             verified_seed_list = sorted(
@@ -1214,6 +1362,13 @@ def run_discovery_pipeline(
 
             for cand in candidates:
                 if lang_accepted >= max_prospects:
+                    break
+                if _is_budget_exceeded():
+                    budget_exceeded = True
+                    print(
+                        f"⏱️ Time budget ({time_budget_seconds}s) reached during {lang.upper()} scan; "
+                        "flushing accepted prospects..."
+                    )
                     break
                 domain = cand["domain"]
                 cand_region = str(cand.get("region") or "GLOBAL")
@@ -1260,6 +1415,7 @@ def run_discovery_pipeline(
 
                 payload_item = build_verified_prospect_payload(result)
                 accepted_payloads.append(payload_item)
+                pending_push_payloads.append(payload_item)
                 lang_accepted += 1
                 accepted_by_region[cand_region] = accepted_by_region.get(cand_region, 0) + 1
                 accepted_by_bucket[cand_bucket] = accepted_by_bucket.get(cand_bucket, 0) + 1
@@ -1278,13 +1434,11 @@ def run_discovery_pipeline(
                 "accepted_by_category_bucket": dict(sorted(accepted_by_bucket.items())),
             }
 
-        if push_verified and not dry_run and accepted_payloads:
-            print(f"📤 Pushing {len(accepted_payloads)} verified prospects to Google Sheet...")
-            push_response = push_verified_prospects_batch(accepted_payloads)
-            print(f"-> Batch push result: {'SUCCESS' if push_response else 'FAILED'}")
-            if push_response is None:
-                push_ok = False
-                errors.append("push_verified_prospects_batch failed")
+            _flush_pending_prospects(lang.upper())
+            if budget_exceeded:
+                break
+
+        _flush_pending_prospects("final")
 
         if csv_out:
             _write_results_csv(csv_out, all_results)
@@ -1331,6 +1485,7 @@ def main(argv: list[str] | None = None) -> int:
             push_verified=push_verified_active,
             csv_out=parsed.csv_out,
             json_out=parsed.json_out,
+            time_budget_seconds=parsed.time_budget_seconds,
         )
         print(
             f"\n✅ Discovery complete: scanned={summary['scanned']}, "
