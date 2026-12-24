@@ -251,6 +251,41 @@ console.log('▶ Running Cookieless Outreach Referral & Rollup Tests...');
   console.log('  ✓ Non-production host, template routes, and non-outreach traffic send zero pings');
 }
 
+// Test 4b: Channel-specific fallback utm_mediums (outreach_social_dm & outreach_web_form) send exact utm_medium
+{
+  const channelCases = [
+    {
+      medium: 'outreach_social_dm',
+      bundle: 'games/footy-shell.js',
+      url: 'https://playmaker.best/es/?utm_source=futbol_latam&utm_medium=outreach_social_dm&utm_campaign=partner_outreach_es&utm_content=fallback',
+      expectedLocale: 'es',
+    },
+    {
+      medium: 'outreach_web_form',
+      bundle: 'games/footy-ui.js',
+      url: 'https://playmaker.best/games/top_transfers.html?utm_source=matchday_blog&utm_medium=outreach_web_form&utm_campaign=partner_outreach_en&utm_content=fallback',
+      expectedLocale: 'en',
+    },
+  ];
+  for (const tc of channelCases) {
+    const { fetchCalls } = createMockBrowser(tc.url, { consent: null, bundle: tc.bundle });
+    const outreachCalls = fetchCalls.filter((c) => {
+      try {
+        return JSON.parse(c.opts.body).type === 'outreach_referral';
+      } catch (_) {
+        return false;
+      }
+    });
+    assert.strictEqual(outreachCalls.length, 1, `Expected 1 ping for ${tc.medium}`);
+    const payload = JSON.parse(outreachCalls[0].opts.body);
+    assert.strictEqual(payload.utm_medium, tc.medium);
+    assert.strictEqual(payload.locale, tc.expectedLocale);
+  }
+  console.log(
+    '  ✓ Client runtime accepts and records outreach_social_dm and outreach_web_form mediums'
+  );
+}
+
 // ── 2. Analytics GAS Backend Tests (google-apps-script.js) ─────────────────
 
 function createMockSheet(name, initialRows = []) {
@@ -527,6 +562,39 @@ function loadAnalyticsGas(
   assert.ok(refSheet, 'Outreach_Referrals sheet must be created');
   assert.strictEqual(refSheet._rows.length, 2, 'Header + 1 aggregated row');
   assert.strictEqual(refSheet._rows[1][7], 2, 'Landings count must be incremented to 2');
+
+  // Channel-specific fallback mediums are accepted and tracked as distinct rows
+  const dmRes = makePost({
+    type: 'outreach_referral',
+    date: '2026-12-22',
+    utm_source: 'the_athletic',
+    utm_medium: 'outreach_social_dm',
+    utm_campaign: 'partner_outreach_en',
+    utm_content: 'fallback',
+    locale: 'en',
+    path: '/',
+    host: 'playmaker.best',
+  });
+  assert.strictEqual(dmRes.status, 'success');
+  assert.strictEqual(dmRes.landings, 1);
+
+  const webRes = makePost({
+    type: 'outreach_referral',
+    date: '2026-12-22',
+    utm_source: 'the_athletic',
+    utm_medium: 'outreach_web_form',
+    utm_campaign: 'partner_outreach_en',
+    utm_content: 'fallback',
+    locale: 'en',
+    path: '/',
+    host: 'playmaker.best',
+  });
+  assert.strictEqual(webRes.status, 'success');
+  assert.strictEqual(webRes.landings, 1);
+  assert.strictEqual(refSheet._rows.length, 4, 'Header + 3 distinct medium rows');
+  assert.strictEqual(refSheet._rows[2][2], 'outreach_social_dm');
+  assert.strictEqual(refSheet._rows[3][2], 'outreach_web_form');
+
   const serializedSheet = JSON.stringify(refSheet._rows);
   assert.strictEqual(serializedSheet.includes('should-never-be-stored'), false);
   console.log(

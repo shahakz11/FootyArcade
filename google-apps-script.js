@@ -48,6 +48,18 @@ const OVERRIDE_KEYS_CACHE_TTL_SECONDS = 300; // 5 minutes (short TTL to prevent 
 const OUTREACH_REFERRALS_SHEET_NAME = 'Outreach_Referrals';
 const OUTREACH_ROLLUP_SHEET_NAME = 'Outreach_Attribution_Rollup';
 const OUTREACH_UTM_MEDIUM = 'outreach_email';
+const OUTREACH_UTM_MEDIUMS = {
+  outreach_email: true,
+  outreach_social_dm: true,
+  outreach_web_form: true,
+};
+
+function isSupportedOutreachMedium_(medium) {
+  const normalized = String(medium || '')
+    .trim()
+    .toLowerCase();
+  return Object.prototype.hasOwnProperty.call(OUTREACH_UTM_MEDIUMS, normalized);
+}
 const OPEN_CHALLENGES_SHEET_NAME = 'Open_Challenges';
 const OPEN_CHALLENGE_ENTRIES_SHEET_NAME = 'Open_Challenge_Entries';
 const OPEN_CHALLENGE_CACHE_PREFIX = 'open_challenge_v1_';
@@ -65,7 +77,25 @@ const OPEN_CHALLENGE_RATE_LIMITS = {
   create_open_challenge: { participantMaxPerMin: 10, globalMaxPerMin: 120 },
   submit_open_challenge_entry: { participantMaxPerMin: 15, globalMaxPerMin: 240 },
   get_open_challenge: { participantMaxPerMin: 60, globalMaxPerMin: 600 },
+  submit_daily_leaderboard_score: { participantMaxPerMin: 30, globalMaxPerMin: 400 },
+  get_daily_leaderboard: { participantMaxPerMin: 60, globalMaxPerMin: 600 },
 };
+const DAILY_LEADERBOARD_SHEET_NAME = 'Daily_Leaderboard_Entries';
+const DAILY_LEADERBOARD_CACHE_PREFIX = 'daily_lb_v1_';
+const DAILY_LEADERBOARD_CACHE_TTL_SECONDS = 60;
+const DAILY_LEADERBOARD_TTL_DAYS = 14;
+const DAILY_LEADERBOARD_MAX_RANKED = 50;
+const DAILY_LEADERBOARD_WEEKLY_DAYS = 7;
+const DAILY_LEADERBOARD_HEADERS = [
+  'UTC Date',
+  'Participant ID',
+  'Player Name',
+  'Game ID',
+  'Raw Score',
+  'Max Score',
+  'Normalized Points',
+  'Updated At',
+];
 // Keep in sync with GAMES_REGISTRY in src/footy-ui/js/registry.js
 const OPEN_CHALLENGE_GAME_RULES = {
   top_transfers: { maxScore: 10, maxLives: 5 },
@@ -2250,6 +2280,17 @@ function doPost(e) {
       });
     }
 
+    // ── 1h3. Prune Expired Daily Leaderboard Entries (Admin Auth Required) ──
+    if (type === 'prune_daily_leaderboard') {
+      if (!isValidAdminToken(payload.adminToken)) {
+        return buildUnauthorizedResponse();
+      }
+      return jsonResponse_({
+        status: 'success',
+        prune: pruneExpiredDailyLeaderboardEntries(),
+      });
+    }
+
     // ── 1i. Batched Analytics Events ─────────────────────────────
     if (type === 'analytics_batch' || payload.action === 'analytics_batch') {
       return handleAnalyticsBatch_(payload);
@@ -2271,6 +2312,11 @@ function doPost(e) {
     }
     if (type === 'submit_open_challenge_entry') {
       return handleSubmitOpenChallengeEntry_(payload);
+    }
+
+    // ── 2a2. Global Daily & Weekly Leaderboard Score Submission ─
+    if (type === 'submit_daily_leaderboard_score') {
+      return handleSubmitDailyLeaderboardScore_(payload);
     }
 
     // ── 2b. Cookieless Outreach Referral Aggregate Counter ───────
@@ -5010,7 +5056,12 @@ function doGet(e) {
       return handleGetOpenChallenge_(params);
     }
 
-    // ── 0c. Daily Community Benchmarks Fetch ────────────────────────
+    // ── 0c. Global Daily & Weekly Leaderboard Fetch ─────────────────
+    if (params && params.action === 'get_daily_leaderboard') {
+      return handleGetDailyLeaderboard_(params);
+    }
+
+    // ── 0d. Daily Community Benchmarks Fetch ────────────────────────
     if (params && params.action === 'get_daily_benchmarks') {
       return handleGetDailyBenchmarks_(params);
     }
@@ -6236,7 +6287,7 @@ function handleOutreachReferral(payload) {
   const utmMedium = String(payload.utm_medium || payload.utmMedium || '')
     .trim()
     .toLowerCase();
-  if (utmMedium !== OUTREACH_UTM_MEDIUM) {
+  if (!isSupportedOutreachMedium_(utmMedium)) {
     return jsonResponse_({ status: 'ignored', reason: 'Unsupported utm_medium' });
   }
 
@@ -6260,7 +6311,7 @@ function handleOutreachReferral(payload) {
   const newRow = sanitizeRow([
     utcDate,
     utmSource,
-    OUTREACH_UTM_MEDIUM,
+    utmMedium,
     utmCampaign,
     utmContent,
     locale,
@@ -6291,7 +6342,7 @@ function handleOutreachReferral(payload) {
           normalizeOutreachSlug_(row[1]) === utmSource &&
           String(row[2] || '')
             .trim()
-            .toLowerCase() === OUTREACH_UTM_MEDIUM &&
+            .toLowerCase() === utmMedium &&
           normalizeOutreachSlug_(row[3]) === utmCampaign &&
           normalizeOutreachSlug_(row[4]) === utmContent &&
           String(row[5] || '')
@@ -6388,7 +6439,7 @@ function computeOutreachAttributionRollup(doc) {
       const medium = String(row[mediumIdx] || '')
         .trim()
         .toLowerCase();
-      if (medium && medium !== OUTREACH_UTM_MEDIUM) continue;
+      if (medium && !isSupportedOutreachMedium_(medium)) continue;
 
       const source = normalizeOutreachSlug_(row[sourceIdx]);
       if (!source) continue;
@@ -6457,7 +6508,7 @@ function computeOutreachAttributionRollup(doc) {
         const medium = String(row[mediumIdx] || '')
           .trim()
           .toLowerCase();
-        if (medium !== OUTREACH_UTM_MEDIUM) continue;
+        if (!isSupportedOutreachMedium_(medium)) continue;
 
         const eventName = String(row[eventNameIdx] || '')
           .trim()
@@ -6705,6 +6756,24 @@ function installOpenChallengePruneTrigger() {
     }
   }
   ScriptApp.newTrigger('pruneExpiredOpenChallenges').timeBased().everyDays(1).atHour(4).create();
+  return { installed: true };
+}
+
+/**
+ * Installs a daily time-based trigger for pruneExpiredDailyLeaderboardEntries() if not already present.
+ */
+function installDailyLeaderboardPruneTrigger() {
+  const existing = ScriptApp.getProjectTriggers();
+  for (let i = 0; i < existing.length; i++) {
+    if (existing[i].getHandlerFunction() === 'pruneExpiredDailyLeaderboardEntries') {
+      return { installed: false, reason: 'already_exists' };
+    }
+  }
+  ScriptApp.newTrigger('pruneExpiredDailyLeaderboardEntries')
+    .timeBased()
+    .everyDays(1)
+    .atHour(4)
+    .create();
   return { installed: true };
 }
 
@@ -7168,6 +7237,11 @@ function onOpen() {
       .addItem(
         'Install Daily Open Challenge Prune Trigger (04:00)',
         'installOpenChallengePruneTrigger'
+      )
+      .addItem('Prune Expired Daily Leaderboard Now', 'pruneExpiredDailyLeaderboardEntries')
+      .addItem(
+        'Install Daily Leaderboard Prune Trigger (04:00)',
+        'installDailyLeaderboardPruneTrigger'
       )
       .addToUi();
   } catch (err) {
@@ -8295,5 +8369,518 @@ function pruneExpiredOpenChallenges(nowMsOverride) {
     };
   } finally {
     releaseOpenChallengeLock_(lockHandle);
+  }
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Global Daily & Weekly Arcade Leaderboard (Google Sheets + CacheService)
+// ──────────────────────────────────────────────────────────────────────────
+
+function formatDailyLeaderboardUtcDate_(dateInput) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput || Date.now());
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+
+function getDailyLeaderboardWindowDates_(todayUtc, days) {
+  const parts = String(todayUtc || '')
+    .split('-')
+    .map(Number);
+  const baseMs =
+    parts.length === 3 && parts.every(Number.isFinite)
+      ? Date.UTC(parts[0], parts[1] - 1, parts[2])
+      : Date.now();
+  const set = new Set();
+  for (let i = 0; i < days; i++) {
+    set.add(formatDailyLeaderboardUtcDate_(new Date(baseMs - i * 86400 * 1000)));
+  }
+  return set;
+}
+
+function isValidDailyLeaderboardParticipantId_(raw) {
+  if (raw === undefined || raw === null) return false;
+  const trimmed = String(raw).trim();
+  return /^[a-zA-Z0-9_-]{6,64}$/.test(trimmed);
+}
+
+function normalizeDailyLeaderboardPoints_(gameId, rawScore) {
+  const rules = getOpenChallengeGameRules_(gameId);
+  if (!rules || !rules.maxScore || rules.maxScore <= 0) {
+    return { valid: false, reason: 'Invalid gameId' };
+  }
+  const numScore = Number(rawScore);
+  if (!Number.isFinite(numScore) || numScore < 0 || numScore > rules.maxScore) {
+    return { valid: false, reason: 'Score out of bounds for ' + gameId };
+  }
+  const normalized = Math.max(0, Math.min(100, Math.round((numScore / rules.maxScore) * 100)));
+  return {
+    valid: true,
+    rawScore: numScore,
+    maxScore: rules.maxScore,
+    normalizedPoints: normalized,
+  };
+}
+
+function getDailyLeaderboardCacheKey_(period, utcDate) {
+  return DAILY_LEADERBOARD_CACHE_PREFIX + period + '_' + utcDate;
+}
+
+function ensureDailyLeaderboardSheet_(doc) {
+  let sheet = doc.getSheetByName(DAILY_LEADERBOARD_SHEET_NAME);
+  if (!sheet) {
+    sheet = doc.insertSheet(DAILY_LEADERBOARD_SHEET_NAME);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet
+      .getRange(1, 1, 1, DAILY_LEADERBOARD_HEADERS.length)
+      .setValues([DAILY_LEADERBOARD_HEADERS]);
+    styleHeaderRange_(sheet.getRange(1, 1, 1, DAILY_LEADERBOARD_HEADERS.length), '#39ff14');
+  }
+  return sheet;
+}
+
+function handleSubmitDailyLeaderboardScore_(payload) {
+  const rawParticipantId = payload.participantId;
+  if (!isValidDailyLeaderboardParticipantId_(rawParticipantId)) {
+    return jsonResponse_({ status: 'error', message: 'Invalid participant ID' });
+  }
+  const participantId = String(rawParticipantId).trim();
+
+  const nickname = sanitizeOpenChallengeName_(
+    payload.nickname !== undefined
+      ? payload.nickname
+      : payload.playerName !== undefined
+        ? payload.playerName
+        : payload.name
+  );
+  if (!nickname || nickname.length < 2) {
+    return jsonResponse_({
+      status: 'error',
+      message: 'Nickname must be 2 to 16 characters',
+    });
+  }
+
+  const now = new Date();
+  const todayUtc = formatDailyLeaderboardUtcDate_(now);
+  const suppliedDate =
+    payload.utcDate !== undefined && payload.utcDate !== null && String(payload.utcDate).trim()
+      ? String(payload.utcDate).trim()
+      : payload.date !== undefined && payload.date !== null && String(payload.date).trim()
+        ? String(payload.date).trim()
+        : '';
+  if (suppliedDate && suppliedDate !== todayUtc) {
+    return jsonResponse_({
+      status: 'error',
+      message: 'Backfilling past or future dates is not allowed',
+    });
+  }
+
+  const rl = checkOpenChallengeRateLimit_('submit_daily_leaderboard_score', participantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
+  const updateNicknameOnly = Boolean(payload.updateNicknameOnly);
+  const normalizedEntries = [];
+
+  if (Array.isArray(payload.entries)) {
+    if (payload.entries.length > 12) {
+      return jsonResponse_({ status: 'error', message: 'Too many entries in batch' });
+    }
+    const seenGames = new Set();
+    for (let i = 0; i < payload.entries.length; i++) {
+      const item = payload.entries[i] || {};
+      const gameId = String(item.gameId || '')
+        .trim()
+        .toLowerCase();
+      if (seenGames.has(gameId)) continue;
+      const check = normalizeDailyLeaderboardPoints_(gameId, item.score);
+      if (!check.valid) {
+        return jsonResponse_({ status: 'error', message: check.reason });
+      }
+      seenGames.add(gameId);
+      normalizedEntries.push({
+        gameId: gameId,
+        rawScore: check.rawScore,
+        maxScore: check.maxScore,
+        normalizedPoints: check.normalizedPoints,
+      });
+    }
+  } else if (!updateNicknameOnly) {
+    const gameId = String(payload.gameId || '')
+      .trim()
+      .toLowerCase();
+    const check = normalizeDailyLeaderboardPoints_(gameId, payload.score);
+    if (!check.valid) {
+      return jsonResponse_({ status: 'error', message: check.reason });
+    }
+    normalizedEntries.push({
+      gameId: gameId,
+      rawScore: check.rawScore,
+      maxScore: check.maxScore,
+      normalizedPoints: check.normalizedPoints,
+    });
+  }
+
+  if (!updateNicknameOnly && normalizedEntries.length === 0) {
+    return jsonResponse_({ status: 'error', message: 'At least one game entry is required' });
+  }
+
+  const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
+  if (!lockHandle.acquired) {
+    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+  }
+
+  const updatedAt = now.toISOString();
+  let upsertedCount = 0;
+  try {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const sheet = ensureDailyLeaderboardSheet_(doc);
+    const lastRow = sheet.getLastRow();
+    const existingRows =
+      lastRow >= 2
+        ? sheet.getRange(2, 1, lastRow - 1, DAILY_LEADERBOARD_HEADERS.length).getValues()
+        : [];
+
+    const existingIndexByKey = new Map();
+    const nicknameRowsToUpdate = [];
+    for (let i = 0; i < existingRows.length; i++) {
+      const row = existingRows[i];
+      const rowDate = normalizeSheetDateString_(unquoteSheetCell_(row[0]));
+      const rowPid = String(unquoteSheetCell_(row[1]) || '').trim();
+      const rowGame = String(unquoteSheetCell_(row[3]) || '')
+        .trim()
+        .toLowerCase();
+      if (rowPid === participantId) {
+        if (rowDate === todayUtc && rowGame) {
+          existingIndexByKey.set(rowDate + '|' + rowPid + '|' + rowGame, i);
+        }
+        if (String(unquoteSheetCell_(row[2]) || '').trim() !== nickname) {
+          nicknameRowsToUpdate.push(i);
+        }
+      }
+    }
+
+    const updatedIndices = new Set();
+    const rowsToAppend = [];
+
+    for (let j = 0; j < normalizedEntries.length; j++) {
+      const entry = normalizedEntries[j];
+      const key = todayUtc + '|' + participantId + '|' + entry.gameId;
+      const newRow = sanitizeRow([
+        todayUtc,
+        participantId,
+        nickname,
+        entry.gameId,
+        entry.rawScore,
+        entry.maxScore,
+        entry.normalizedPoints,
+        updatedAt,
+      ]);
+      if (existingIndexByKey.has(key)) {
+        const idx = existingIndexByKey.get(key);
+        const prevPts = Number(existingRows[idx][6]) || 0;
+        if (entry.normalizedPoints >= prevPts) {
+          existingRows[idx] = newRow;
+        } else {
+          existingRows[idx] = sanitizeRow([
+            todayUtc,
+            participantId,
+            nickname,
+            entry.gameId,
+            Number(existingRows[idx][4]) || 0,
+            entry.maxScore,
+            prevPts,
+            updatedAt,
+          ]);
+        }
+        updatedIndices.add(idx);
+      } else {
+        rowsToAppend.push(newRow);
+      }
+      upsertedCount += 1;
+    }
+
+    for (let k = 0; k < nicknameRowsToUpdate.length; k++) {
+      const idx = nicknameRowsToUpdate[k];
+      if (!updatedIndices.has(idx)) {
+        existingRows[idx][2] = sanitizeRow([nickname])[0];
+        updatedIndices.add(idx);
+      }
+    }
+
+    updatedIndices.forEach((idx) => {
+      sheet
+        .getRange(idx + 2, 1, 1, DAILY_LEADERBOARD_HEADERS.length)
+        .setValues([existingRows[idx]]);
+    });
+
+    if (rowsToAppend.length > 0) {
+      const appendStart = Math.max(2, sheet.getLastRow() + 1);
+      sheet
+        .getRange(appendStart, 1, rowsToAppend.length, DAILY_LEADERBOARD_HEADERS.length)
+        .setValues(rowsToAppend);
+    }
+  } finally {
+    releaseSheetWriteLock_(lockHandle, 'Daily Leaderboard');
+  }
+
+  safeCacheRemoveKeys_([
+    getDailyLeaderboardCacheKey_('daily', todayUtc),
+    getDailyLeaderboardCacheKey_('weekly', todayUtc),
+  ]);
+
+  return jsonResponse_({
+    status: 'success',
+    utcDate: todayUtc,
+    nickname: nickname,
+    upserted: upsertedCount,
+    entries: normalizedEntries,
+  });
+}
+
+function normalizeSheetDateString_(raw) {
+  if (raw instanceof Date && !isNaN(raw.getTime())) {
+    return formatDailyLeaderboardUtcDate_(raw);
+  }
+  const s = String(raw || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const parsed = Date.parse(s);
+  if (Number.isFinite(parsed)) {
+    return formatDailyLeaderboardUtcDate_(new Date(parsed));
+  }
+  return '';
+}
+
+function buildDailyLeaderboardSnapshot_(period, todayUtc) {
+  const doc = getActiveSpreadsheetAndPersistId_();
+  const sheet = doc.getSheetByName(DAILY_LEADERBOARD_SHEET_NAME);
+  const windowDates =
+    period === 'weekly'
+      ? getDailyLeaderboardWindowDates_(todayUtc, DAILY_LEADERBOARD_WEEKLY_DAYS)
+      : new Set([todayUtc]);
+
+  const byParticipant = new Map();
+  if (sheet && sheet.getLastRow() >= 2) {
+    const data = sheet.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) {
+      const row = data[i];
+      const rowDate = normalizeSheetDateString_(unquoteSheetCell_(row[0]));
+      if (!rowDate || !windowDates.has(rowDate)) continue;
+      const pid = String(unquoteSheetCell_(row[1]) || '').trim();
+      if (!pid) continue;
+      const gameId = String(unquoteSheetCell_(row[3]) || '')
+        .trim()
+        .toLowerCase();
+      if (!getOpenChallengeGameRules_(gameId)) continue;
+      const nickname = sanitizeOpenChallengeName_(unquoteSheetCell_(row[2])) || 'Player';
+      const pts = Math.max(0, Math.min(100, Math.round(Number(row[6]) || 0)));
+      const tsMs = parseSheetTimestampMs_(row[7]);
+      const safeTs = Number.isFinite(tsMs) ? tsMs : 0;
+
+      let rec = byParticipant.get(pid);
+      if (!rec) {
+        rec = {
+          participantId: pid,
+          nickname: nickname,
+          latestTs: safeTs,
+          games: new Map(),
+        };
+        byParticipant.set(pid, rec);
+      }
+      if (safeTs >= rec.latestTs) {
+        rec.latestTs = safeTs;
+        rec.nickname = nickname;
+      }
+      const dedupKey = rowDate + '|' + gameId;
+      const prev = rec.games.get(dedupKey);
+      if (!prev || pts > prev.pts || (pts === prev.pts && safeTs >= prev.ts)) {
+        rec.games.set(dedupKey, { pts: pts, ts: safeTs });
+      }
+    }
+  }
+
+  const aggregated = [];
+  byParticipant.forEach((rec) => {
+    let totalPoints = 0;
+    let lastUpdatedMs = 0;
+    rec.games.forEach((g) => {
+      totalPoints += g.pts;
+      if (g.ts > lastUpdatedMs) lastUpdatedMs = g.ts;
+    });
+    aggregated.push({
+      participantId: rec.participantId,
+      nickname: rec.nickname,
+      totalPoints: totalPoints,
+      gamesCompleted: rec.games.size,
+      lastUpdatedMs: lastUpdatedMs,
+    });
+  });
+
+  aggregated.sort((a, b) => {
+    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+    if (b.gamesCompleted !== a.gamesCompleted) return b.gamesCompleted - a.gamesCompleted;
+    if (a.lastUpdatedMs !== b.lastUpdatedMs) return a.lastUpdatedMs - b.lastUpdatedMs;
+    return a.nickname.localeCompare(b.nickname);
+  });
+
+  const ranked = [];
+  for (let i = 0; i < aggregated.length; i++) {
+    const item = aggregated[i];
+    const prev = i > 0 ? ranked[i - 1] : null;
+    const rank =
+      prev && prev.totalPoints === item.totalPoints && prev.gamesCompleted === item.gamesCompleted
+        ? prev.rank
+        : i + 1;
+    ranked.push({
+      rank: rank,
+      participantId: item.participantId,
+      nickname: item.nickname,
+      totalPoints: item.totalPoints,
+      gamesCompleted: item.gamesCompleted,
+    });
+  }
+
+  return {
+    period: period,
+    utcDate: todayUtc,
+    maxPoints: period === 'weekly' ? 1200 * DAILY_LEADERBOARD_WEEKLY_DAYS : 1200,
+    maxGames: period === 'weekly' ? 12 * DAILY_LEADERBOARD_WEEKLY_DAYS : 12,
+    totalPlayers: ranked.length,
+    updatedAt: new Date().toISOString(),
+    ranked: ranked,
+  };
+}
+
+function handleGetDailyLeaderboard_(params) {
+  const rawPeriod =
+    params && params.period !== undefined && params.period !== null
+      ? String(params.period).trim().toLowerCase()
+      : 'daily';
+  const period = rawPeriod || 'daily';
+  if (period !== 'daily' && period !== 'weekly') {
+    return jsonResponse_({ status: 'error', message: 'Invalid period (use daily or weekly)' });
+  }
+
+  const participantId =
+    params && params.participantId ? sanitizeOpenChallengeParticipantId_(params.participantId) : '';
+
+  const rl = checkOpenChallengeRateLimit_('get_daily_leaderboard', participantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
+  const todayUtc = formatDailyLeaderboardUtcDate_(new Date());
+  const cacheKey = getDailyLeaderboardCacheKey_(period, todayUtc);
+  let snapshot = safeCacheGetJson_(cacheKey);
+  let fromCache = true;
+  if (!snapshot || !Array.isArray(snapshot.ranked)) {
+    fromCache = false;
+    snapshot = buildDailyLeaderboardSnapshot_(period, todayUtc);
+    safeCachePutJson_(cacheKey, snapshot, DAILY_LEADERBOARD_CACHE_TTL_SECONDS);
+  }
+
+  const topEntries = [];
+  let me = null;
+  for (let i = 0; i < snapshot.ranked.length; i++) {
+    const row = snapshot.ranked[i];
+    const isMe = Boolean(participantId && row.participantId === participantId);
+    if (isMe) {
+      me = {
+        rank: row.rank,
+        nickname: row.nickname,
+        totalPoints: row.totalPoints,
+        gamesCompleted: row.gamesCompleted,
+      };
+    }
+    if (i < DAILY_LEADERBOARD_MAX_RANKED) {
+      topEntries.push({
+        rank: row.rank,
+        nickname: row.nickname,
+        totalPoints: row.totalPoints,
+        gamesCompleted: row.gamesCompleted,
+        isMe: isMe,
+      });
+    }
+  }
+
+  return jsonResponse_({
+    status: 'success',
+    period: snapshot.period,
+    utcDate: snapshot.utcDate,
+    maxPoints: snapshot.maxPoints,
+    maxGames: snapshot.maxGames,
+    totalPlayers: snapshot.totalPlayers,
+    updatedAt: snapshot.updatedAt,
+    cached: fromCache,
+    entries: topEntries,
+    me: me,
+  });
+}
+
+/**
+ * Removes Daily_Leaderboard_Entries rows older than DAILY_LEADERBOARD_TTL_DAYS (14 days).
+ * Uses DocumentLock and batched setValues + deleteRows compaction to keep the sheet fast.
+ */
+function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
+  const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
+  if (!lockHandle.acquired) {
+    return {
+      prunedEntries: 0,
+      remainingEntries: 0,
+      skipped: true,
+      reason: 'lock_timeout',
+    };
+  }
+  try {
+    const nowMs =
+      typeof nowMsOverride === 'number' && Number.isFinite(nowMsOverride)
+        ? nowMsOverride
+        : Date.now();
+    const todayUtc = formatDailyLeaderboardUtcDate_(new Date(nowMs));
+    const cutoffDate = formatDailyLeaderboardUtcDate_(
+      new Date(nowMs - DAILY_LEADERBOARD_TTL_DAYS * 86400 * 1000)
+    );
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const sheet = doc.getSheetByName(DAILY_LEADERBOARD_SHEET_NAME);
+
+    let prunedEntries = 0;
+    let remainingEntries = 0;
+    if (sheet && sheet.getLastRow() >= 2) {
+      const data = sheet.getDataRange().getValues();
+      const numCols = data[0].length || DAILY_LEADERBOARD_HEADERS.length;
+      const keptRows = [];
+      for (let i = 1; i < data.length; i++) {
+        const row = data[i];
+        const rowDate = normalizeSheetDateString_(unquoteSheetCell_(row[0]));
+        if (rowDate && rowDate < cutoffDate) {
+          prunedEntries += 1;
+        } else {
+          keptRows.push(row);
+        }
+      }
+      remainingEntries = keptRows.length;
+      if (prunedEntries > 0) {
+        if (keptRows.length > 0) {
+          sheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows);
+        }
+        sheet.deleteRows(2 + keptRows.length, prunedEntries);
+      }
+    }
+
+    safeCacheRemoveKeys_([
+      getDailyLeaderboardCacheKey_('daily', todayUtc),
+      getDailyLeaderboardCacheKey_('weekly', todayUtc),
+    ]);
+
+    return {
+      prunedEntries: prunedEntries,
+      remainingEntries: remainingEntries,
+      cutoffDate: cutoffDate,
+    };
+  } finally {
+    releaseSheetWriteLock_(lockHandle, 'Daily Leaderboard prune');
   }
 }

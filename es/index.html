@@ -52,13 +52,13 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=48"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=48"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=49"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=49"/>
     <link rel="modulepreload" href="../games/chunks/chunk-IQ3ABVWS.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-OWDCNA2E.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=48" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=49" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=48"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=49"/>
     </noscript>
     <style>
         :root { --fa-accent-rgb: 57,255,20; --fa-text-glow-color: rgba(57,255,20,0.4); }
@@ -422,6 +422,25 @@
                     <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Mejor Racha</span>
                 </div>
             </div>
+        </section>
+
+        <!-- Clasificación Diaria y Semanal Global -->
+        <section id="fa-daily-leaderboard-section" class="glass-card fa-lb-card rounded-2xl p-6 md:p-8 border-primary-container/10" aria-labelledby="fa-lb-title">
+            <div class="fa-lb-header">
+                <div class="fa-lb-title-group">
+                    <h2 id="fa-lb-title" class="fa-lb-title">CLASIFICACIÓN DIARIA</h2>
+                    <p id="fa-lb-subtitle" class="fa-lb-subtitle">Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)</p>
+                </div>
+                <div class="fa-lb-tabs" role="tablist" aria-label="Periodo de clasificación">
+                    <button id="fa-lb-tab-daily" type="button" class="fa-lb-tab is-active" role="tab" aria-selected="true" data-lb-period="daily">Diaria</button>
+                    <button id="fa-lb-tab-weekly" type="button" class="fa-lb-tab" role="tab" aria-selected="false" data-lb-period="weekly">Semanal</button>
+                </div>
+            </div>
+            <div id="fa-lb-preview-status" class="fa-lb-status">
+                <p class="fa-lb-status-text">Cargando clasificación...</p>
+            </div>
+            <div id="fa-lb-preview-table-wrap" class="fa-lb-table-wrap hidden"></div>
+            <div id="fa-lb-personal-bar" class="fa-lb-personal-bar"></div>
         </section>
 
         <!-- Below-the-fold Discovery Strip: Explora por Liga y Guías -->
@@ -817,9 +836,9 @@
 <!-- GEO:HOME_FOOTER_LINKS_END -->
     </footer>
 
-    <script src="../games/footy-i18n.es.min.js?v=48"></script>
-    <script type="module" src="../games/footy-shell.min.js?v=48"></script>
-    <script src="../games/footy-lobby.min.js?v=48"></script>
+    <script src="../games/footy-i18n.es.min.js?v=49"></script>
+    <script type="module" src="../games/footy-shell.min.js?v=49"></script>
+    <script src="../games/footy-lobby.min.js?v=49"></script>
     <script>
         if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.init === 'function') {
             FootyLobby.init({

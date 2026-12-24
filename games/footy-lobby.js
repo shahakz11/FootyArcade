@@ -2007,6 +2007,7 @@
     const startApp = () => {
       if (!accentApplied) accentApplied = applyAccent();
       calculateGlobalStats(loadGames({ lang, gamesJsonUrl })?.statsByGameId);
+      ui()?.initLobbyLeaderboard?.({ lang });
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp);
     else startApp();

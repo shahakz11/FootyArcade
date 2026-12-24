@@ -119,7 +119,9 @@ export function bootstrapFootyRuntime(
     initAnalyticsAndConsent();
     if (
       !FootyConsent.getConsent() &&
-      /utm_medium=outreach_email/i.test(global.location?.search || '')
+      /utm_medium=(?:outreach_email|outreach_social_dm|outreach_web_form)(?:&|$)/i.test(
+        global.location?.search || ''
+      )
     ) {
       onOutreach?.();
     }
