@@ -516,7 +516,7 @@ for (var j = 0; j < reqs.length; j++) {
 var p = new URL(reqs[j].url, location.origin).pathname;
 if ({{LOBBY_PATH_CHECK_EXPR}}) hasLobby = true;
 var m = p.match({{GAME_PATH_REGEX}});
-if (m && !games[m[1]]) games[m[1]] = '{{GAME_PATH_PREFIX}}' + m[1] + '.html';
+if (m && !/_d\d+$/.test(m[1]) && !games[m[1]]) games[m[1]] = '{{GAME_PATH_PREFIX}}' + m[1] + '.html';
 }
 if (lobbyBtn && !hasLobby) lobbyBtn.hidden = true;
 var ids = Object.keys(games), wrap = document.getElementById('cached-games'), list = document.getElementById('cached-list');

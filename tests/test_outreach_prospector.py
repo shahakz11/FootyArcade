@@ -1405,6 +1405,66 @@ class TestOutreachProspector(unittest.TestCase):
                 )
                 self.assertTrue(any("terminated early" in err for err in summary["errors"]))
 
+    def test_run_discovery_pipeline_rotates_all_24_seeds_over_6_weeks_without_repeats(self):
+        import outreach_discovery
+
+        synthetic_seeds = [f"seed-{i:02d}.example" for i in range(24)]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            en_csv = pathlib.Path(tmpdir) / "outreach_english_leads.csv"
+            es_csv = pathlib.Path(tmpdir) / "outreach_spanish_leads.csv"
+            with en_csv.open("w", encoding="utf-8", newline="") as fh:
+                writer = csv.writer(fh)
+                writer.writerow(["Target Company", "Email", "Website"])
+                for idx, dom in enumerate(synthetic_seeds):
+                    writer.writerow([f"Club {idx}", f"info@{dom}", f"https://{dom}"])
+                # Webmail rows must never enter outbound seed pools
+                writer.writerow(["Gmail Creator", "creator@gmail.com", ""])
+                writer.writerow(["Outlook Creator", "creator@outlook.com", ""])
+            with es_csv.open("w", encoding="utf-8", newline="") as fh:
+                writer = csv.writer(fh)
+                writer.writerow(["Target Company", "Email", "Website"])
+
+            crawled_per_week: list[list[str]] = []
+
+            for week in range(6):
+                week_crawled: list[str] = []
+
+                def fake_fetch(url, _bucket=week_crawled, **_kwargs):
+                    host = urllib.parse.urlsplit(url).netloc
+                    _bucket.append(host)
+                    return "", url
+
+                with (
+                    mock.patch.object(outreach_prospector, "DEFAULT_EN_CSV", en_csv),
+                    mock.patch.object(outreach_prospector, "DEFAULT_ES_CSV", es_csv),
+                    mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch),
+                    mock.patch.object(
+                        outreach_discovery, "discover_itunes_podcast_domains", return_value=[]
+                    ),
+                    mock.patch.object(
+                        outreach_discovery, "discover_wikidata_football_domains", return_value=[]
+                    ),
+                    mock.patch.object(
+                        outreach_discovery, "get_curated_directory_seeds", return_value=[]
+                    ),
+                ):
+                    outreach_prospector.run_discovery_pipeline(
+                        languages=("en",),
+                        max_prospects=5,
+                        dry_run=True,
+                        rotation_week=week,
+                    )
+
+                self.assertEqual(len(week_crawled), 4)
+                crawled_per_week.append(week_crawled)
+
+        all_visited = {dom for week_list in crawled_per_week for dom in week_list}
+        self.assertEqual(all_visited, set(synthetic_seeds))
+        self.assertNotIn("gmail.com", all_visited)
+        self.assertNotIn("outlook.com", all_visited)
+        for idx in range(len(crawled_per_week) - 1):
+            self.assertEqual(set(crawled_per_week[idx]) & set(crawled_per_week[idx + 1]), set())
+
 
 PLAYMAKER_URL_RE = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)
 OUTREACH_OPTOUT_EN = (

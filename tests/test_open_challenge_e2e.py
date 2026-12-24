@@ -23,7 +23,11 @@ from urllib.parse import parse_qs, urlparse
 
 from playwright.sync_api import Page, Route
 
-from tests._playwright_e2e_helpers import PageErrorGuard, PlaywrightE2ETestCase
+from tests._playwright_e2e_helpers import (
+    PageErrorGuard,
+    PlaywrightE2ETestCase,
+    trigger_and_verify_scorecard_png_download,
+)
 
 MOCK_GAS_API_URL = "https://mock-gas.playmaker.test/exec"
 MOCK_GAS_ROUTE_PATTERN = "https://mock-gas.playmaker.test/**"
@@ -47,6 +51,9 @@ class _MockOpenChallengeBackend:
         self.rooms: dict[str, dict[str, Any]] = {}
         self.requests: list[dict[str, Any]] = []
         self._counter = 0
+        self.fail_submit: bool = False
+        self.submit_failures_remaining: int = 0
+        self.fail_submit_message: str = "Server busy, please retry"
 
     def seed_room(self, room: dict[str, Any]) -> dict[str, Any]:
         self.rooms[room["id"]] = room
@@ -102,6 +109,13 @@ class _MockOpenChallengeBackend:
                 return
 
             if req_type == "submit_open_challenge_entry":
+                if self.fail_submit or self.submit_failures_remaining > 0:
+                    if self.submit_failures_remaining > 0:
+                        self.submit_failures_remaining -= 1
+                    self._fulfill_json(
+                        route, {"status": "error", "message": self.fail_submit_message}
+                    )
+                    return
                 challenge_id = str(payload.get("challengeId") or "").strip().lower()
                 room = self.rooms.get(challenge_id)
                 if not room:
@@ -152,8 +166,12 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
         *,
         backend: _MockOpenChallengeBackend | None = None,
         extra_init_script: str = "",
+        accept_downloads: bool = False,
     ) -> tuple[Page, PageErrorGuard]:
-        page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
+        page, guard = self.open_isolated_page(
+            viewport={"width": 1280, "height": 800},
+            accept_downloads=accept_downloads,
+        )
         init_parts = [_SUPPRESS_MODALS_INIT_SCRIPT]
         if backend is not None:
             init_parts.append(
@@ -936,6 +954,281 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 self.assertLessEqual(overflow["bannerOverflow"], 1)
                 self.assertLessEqual(overflow["docOverflow"], 1)
                 self.assert_no_page_errors(guard, context=f"mobile_banner_refresh_{lang}")
+
+    def test_pending_sync_retry_and_reload_auto_flush_en_and_es(self) -> None:
+        """Verify transient submit failure queues pending_sync, supports modal/dashboard retry, and auto-flushes on reload."""
+        cases = [
+            (
+                "en",
+                "/games/played_with.html",
+                "HostAlex",
+                "Jamie",
+                "Pending sync",
+                "Rank #1 of 2",
+            ),
+            (
+                "es",
+                "/es/games/played_with.html",
+                "HostCarlos",
+                "Lucía",
+                "Sincronización pendiente",
+                "Puesto #1 de 2",
+            ),
+        ]
+
+        def _seed_host_room(
+            backend: _MockOpenChallengeBackend, challenge_id: str, host_name: str, lang: str
+        ) -> None:
+            backend.seed_room(
+                {
+                    "id": challenge_id,
+                    "createdAt": "2026-12-23T09:00:00Z",
+                    "gameId": "played_with",
+                    "puzzleNum": 0,
+                    "leagueSlug": "",
+                    "creatorName": host_name,
+                    "creatorParticipantId": "p_host_1",
+                    "lang": lang,
+                    "entries": [
+                        {
+                            "participantId": "p_host_1",
+                            "playerName": host_name,
+                            "score": 4,
+                            "maxScore": 5,
+                            "lives": 3,
+                            "outcome": "win",
+                            "solveTimeSec": 65,
+                            "submittedAt": "2026-12-23T09:05:00Z",
+                        }
+                    ],
+                }
+            )
+
+        def _join_and_trigger_pending_sync(
+            page: Page, route_path: str, challenge_id: str, player_name: str
+        ) -> dict[str, Any]:
+            page.goto(
+                f"{self.url_for(route_path)}?oc={challenge_id}",
+                wait_until="domcontentloaded",
+            )
+            page.locator("#fa-oc-join-form").wait_for(state="visible", timeout=5000)
+            page.locator("#fa-oc-join-name-input").fill(player_name)
+            page.locator("#fa-oc-join-submit-btn").click()
+            page.locator("#fa-open-challenge-modal").wait_for(state="hidden", timeout=5000)
+
+            self._show_endgame_modal(
+                page,
+                score=5,
+                max_score=5,
+                lives=4,
+                won=True,
+                outcome="win",
+                solve_time_sec=36,
+            )
+            page.locator("#fa-open-challenge-retry-btn").wait_for(state="visible", timeout=5000)
+            return page.evaluate(
+                "(cid) => JSON.parse(localStorage.getItem(`fa_oc_joined_${cid}`) || 'null')",
+                challenge_id,
+            )
+
+        for lang, route_path, host_name, player_name, expected_pending, expected_rank in cases:
+            # Path A: Manual retry from endgame modal (#fa-open-challenge-retry-btn)
+            with self.subTest(path="endgame_retry", lang=lang):
+                challenge_id = f"oc_pend1{lang}"
+                backend = _MockOpenChallengeBackend()
+                backend.fail_submit = True
+                _seed_host_room(backend, challenge_id, host_name, lang)
+
+                page, guard = self._open_oc_page(backend=backend)
+                joined_before = _join_and_trigger_pending_sync(
+                    page, route_path, challenge_id, player_name
+                )
+                self.assertIsNotNone(joined_before)
+                self.assertEqual(joined_before["syncStatus"], "pending_sync")
+                self.assertFalse(joined_before["submitted"])
+                self.assertEqual(joined_before["pendingEntry"]["score"], 5)
+                self.assertIn(
+                    expected_pending.lower(),
+                    page.locator("#fa-modal-open-challenge.is-pending-sync").inner_text().lower(),
+                )
+
+                backend.fail_submit = False
+                page.locator("#fa-open-challenge-retry-btn").click()
+                page.wait_for_function(
+                    """
+                    (expectedText) => {
+                      const el = document.getElementById('fa-modal-open-challenge');
+                      return Boolean(
+                        el &&
+                        !el.classList.contains('is-pending-sync') &&
+                        el.textContent &&
+                        el.textContent.includes(expectedText)
+                      );
+                    }
+                    """,
+                    arg=expected_rank,
+                    timeout=5000,
+                )
+                self.assertEqual(page.locator("#fa-open-challenge-retry-btn").count(), 0)
+                joined_after = page.evaluate(
+                    "(cid) => JSON.parse(localStorage.getItem(`fa_oc_joined_${cid}`) || 'null')",
+                    challenge_id,
+                )
+                self.assertEqual(joined_after["syncStatus"], "synced")
+                self.assertTrue(joined_after["submitted"])
+                self.assertIsNone(joined_after["pendingEntry"])
+                self.assert_no_page_errors(guard, context=f"pending_endgame_retry_{lang}")
+
+            # Path B: Manual retry from Open Challenge dashboard (#fa-oc-retry-sync-btn)
+            with self.subTest(path="dashboard_retry", lang=lang):
+                challenge_id = f"oc_pend2{lang}"
+                backend = _MockOpenChallengeBackend()
+                backend.fail_submit = True
+                _seed_host_room(backend, challenge_id, host_name, lang)
+
+                page, guard = self._open_oc_page(backend=backend)
+                joined_before = _join_and_trigger_pending_sync(
+                    page, route_path, challenge_id, player_name
+                )
+                self.assertEqual(joined_before["syncStatus"], "pending_sync")
+
+                # Keep backend failing while opening dashboard so #fa-oc-retry-sync-btn renders
+                page.locator("#fa-open-challenge-view-board-btn").click()
+                dash_retry_btn = page.locator("#fa-oc-retry-sync-btn")
+                dash_retry_btn.wait_for(state="visible", timeout=5000)
+                self.assertEqual(page.locator(".fa-oc-table tbody tr").count(), 1)
+
+                backend.fail_submit = False
+                dash_retry_btn.click()
+                page.wait_for_function(
+                    """
+                    () => (
+                      document.querySelectorAll('.fa-oc-table tbody tr').length === 2 &&
+                      !document.getElementById('fa-oc-retry-sync-btn')
+                    )
+                    """,
+                    timeout=5000,
+                )
+                self.assertIn(
+                    player_name, page.locator(".fa-oc-table tbody tr").nth(0).inner_text()
+                )
+                joined_after = page.evaluate(
+                    "(cid) => JSON.parse(localStorage.getItem(`fa_oc_joined_${cid}`) || 'null')",
+                    challenge_id,
+                )
+                self.assertEqual(joined_after["syncStatus"], "synced")
+                self.assertTrue(joined_after["submitted"])
+                self.assert_no_page_errors(guard, context=f"pending_dashboard_retry_{lang}")
+
+            # Path C: Reload ?oc= auto-flushes queued pending_sync entry
+            with self.subTest(path="reload_auto_flush", lang=lang):
+                challenge_id = f"oc_pend3{lang}"
+                backend = _MockOpenChallengeBackend()
+                backend.fail_submit = True
+                _seed_host_room(backend, challenge_id, host_name, lang)
+
+                page, guard = self._open_oc_page(backend=backend)
+                joined_before = _join_and_trigger_pending_sync(
+                    page, route_path, challenge_id, player_name
+                )
+                self.assertEqual(joined_before["syncStatus"], "pending_sync")
+
+                backend.fail_submit = False
+                page.reload(wait_until="domcontentloaded")
+                page.locator(".fa-oc-table").wait_for(state="visible", timeout=5000)
+                page.wait_for_function(
+                    """
+                    () => (
+                      document.querySelectorAll('.fa-oc-table tbody tr').length === 2 &&
+                      !document.getElementById('fa-oc-retry-sync-btn')
+                    )
+                    """,
+                    timeout=5000,
+                )
+                self.assertIn(
+                    player_name, page.locator(".fa-oc-table tbody tr").nth(0).inner_text()
+                )
+                joined_after = page.evaluate(
+                    "(cid) => JSON.parse(localStorage.getItem(`fa_oc_joined_${cid}`) || 'null')",
+                    challenge_id,
+                )
+                self.assertEqual(joined_after["syncStatus"], "synced")
+                self.assertTrue(joined_after["submitted"])
+                self.assert_no_page_errors(guard, context=f"pending_reload_flush_{lang}")
+
+    def test_dashboard_scorecard_png_export_en_and_es(self) -> None:
+        """Clicking #fa-oc-image-btn in the dashboard downloads a 1080x1080 PNG in EN and ES."""
+        cases = [
+            ("en", "/games/played_with.html", "oc_imgen01"),
+            ("es", "/es/games/played_with.html", "oc_imges01"),
+        ]
+        for lang, route_path, challenge_id in cases:
+            with self.subTest(lang=lang, route=route_path):
+                backend = _MockOpenChallengeBackend()
+                backend.seed_room(
+                    {
+                        "id": challenge_id,
+                        "createdAt": "2026-12-23T09:00:00Z",
+                        "gameId": "played_with",
+                        "puzzleNum": 0,
+                        "leagueSlug": "",
+                        "creatorName": "HostPro",
+                        "creatorParticipantId": "p_host_1",
+                        "lang": lang,
+                        "entries": [
+                            {
+                                "participantId": "p_host_1",
+                                "playerName": "HostPro",
+                                "score": 5,
+                                "maxScore": 5,
+                                "lives": 4,
+                                "outcome": "win",
+                                "solveTimeSec": 55,
+                                "submittedAt": "2026-12-23T09:05:00Z",
+                            },
+                            {
+                                "participantId": "p_me_1",
+                                "playerName": "PlayerMe",
+                                "score": 4,
+                                "maxScore": 5,
+                                "lives": 3,
+                                "outcome": "win",
+                                "solveTimeSec": 70,
+                                "submittedAt": "2026-12-23T09:10:00Z",
+                            },
+                        ],
+                    }
+                )
+                init_script = f"""
+                localStorage.setItem('fa_oc_participant_id', 'p_me_1');
+                localStorage.setItem(
+                  'fa_oc_joined_{challenge_id}',
+                  JSON.stringify({{
+                    participantId: 'p_me_1',
+                    playerName: 'PlayerMe',
+                    isCreator: false,
+                    submitted: true,
+                    joinedAt: '2026-12-23T09:08:00Z'
+                  }})
+                );
+                """
+                page, guard = self._open_oc_page(
+                    backend=backend,
+                    extra_init_script=init_script,
+                    accept_downloads=True,
+                )
+                page.goto(
+                    f"{self.url_for(route_path)}?oc={challenge_id}",
+                    wait_until="domcontentloaded",
+                )
+                page.locator(".fa-oc-table").wait_for(state="visible", timeout=5000)
+
+                trigger_and_verify_scorecard_png_download(
+                    page,
+                    "#fa-oc-image-btn",
+                    context=f"oc_dashboard_png_{lang}",
+                )
+                self.assert_no_page_errors(guard, context=f"oc_dashboard_png_{lang}")
 
     def test_endgame_pending_sync_queue_and_automatic_recovery_en_and_es(self) -> None:
         """Verify end-game transient failure queues pending_sync + unsynced toast and auto-retries on recovery."""

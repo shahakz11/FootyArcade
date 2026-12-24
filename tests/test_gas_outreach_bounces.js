@@ -47,6 +47,9 @@ function createMockSheet(name, initialRows = []) {
         rows[startRow - 1][startCol - 1] = val;
         return this;
       },
+      setDataValidation() {
+        return this;
+      },
     };
   }
 
@@ -58,6 +61,9 @@ function createMockSheet(name, initialRows = []) {
       getValues: () => rows.map((r) => [...r]),
     }),
     getRange: (r, c, nr = 1, nc = 1) => makeRange(r, c, nr, nc),
+    appendRow: (row) => {
+      rows.push([...row]);
+    },
   };
 }
 
@@ -78,6 +84,8 @@ function loadOutreachSandbox({
   uiAlertResponse = 'YES',
   dateNow = null,
   initialTriggers = [],
+  lockAvailable = true,
+  urlFetchHandler = null,
 } = {}) {
   const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
   const gmailSearchCalls = [];
@@ -85,6 +93,9 @@ function loadOutreachSandbox({
   const uiAlerts = [];
   const menuItems = [];
   const logMessages = [];
+  const lockEvents = [];
+  const urlFetchCalls = [];
+  let lockHeld = false;
   const triggers = initialTriggers.map((t) => ({ ...t }));
   let quotaCounter = remainingQuota;
 
@@ -145,9 +156,30 @@ function loadOutreachSandbox({
     },
     LockService: {
       getScriptLock: () => ({
-        tryLock: () => true,
-        releaseLock: () => {},
+        tryLock: (waitMs) => {
+          lockEvents.push({ action: 'tryLock', waitMs, acquired: lockAvailable });
+          if (lockAvailable) lockHeld = true;
+          return lockAvailable;
+        },
+        releaseLock: () => {
+          lockHeld = false;
+          lockEvents.push({ action: 'releaseLock' });
+        },
       }),
+    },
+    UrlFetchApp: {
+      fetch: (url, opts) => {
+        urlFetchCalls.push({ url, opts, lockHeldDuringFetch: lockHeld });
+        if (typeof urlFetchHandler === 'function') {
+          return urlFetchHandler(url, opts);
+        }
+        return {
+          getResponseCode: () => 200,
+          getHeaders: () => ({}),
+          getContentText: () =>
+            '<html><head><title>New Partner</title></head><body>Contact: hello@newpartner.example</body></html>',
+        };
+      },
     },
     MailApp: {
       getRemainingDailyQuota: () => quotaCounter,
@@ -161,6 +193,15 @@ function loadOutreachSandbox({
     SpreadsheetApp: {
       getActiveSpreadsheet: () => mockSpreadsheet,
       openById: () => mockSpreadsheet,
+      flush: () => {},
+      newDataValidation: () => ({
+        requireValueInList() {
+          return this;
+        },
+        build() {
+          return {};
+        },
+      }),
       getUi: () => {
         if (!uiAvailable) {
           throw new Error('Cannot call SpreadsheetApp.getUi() from this context.');
@@ -170,7 +211,7 @@ function loadOutreachSandbox({
     },
     GmailApp: {
       search: (query, start, max) => {
-        gmailSearchCalls.push({ query, start, max });
+        gmailSearchCalls.push({ query, start, max, lockHeldDuringSearch: lockHeld });
         if (gmailSearchHandler) {
           return gmailSearchHandler(query, start, max);
         }
@@ -257,6 +298,8 @@ function loadOutreachSandbox({
     menuItems,
     logMessages,
     triggers,
+    lockEvents,
+    urlFetchCalls,
   };
 }
 
@@ -1781,6 +1824,268 @@ function runTests() {
     );
     console.log(
       '  ✓ Both GmailApp.sendEmail() paths require sender name + replyTo, treat postal address as optional, and include/omit compliance footers cleanly'
+    );
+  }
+
+  // 18. ScriptLock guards on scanRepliesAndOptOuts, detectAndMarkBounces, and prospectAndAddDomain (network I/O outside lock, retryable: true on contention, duplicate re-check inside lock)
+  {
+    const replyThread = {
+      getMessages: () => [
+        {
+          isDraft: () => false,
+          getFrom: () => 'partner@lockedsite.example',
+          getTo: () => 'playmaker.team@gmail.com',
+          getPlainBody: () => 'Please unsubscribe me from future emails.',
+          getHeader: () => '',
+        },
+      ],
+    };
+    const bounceThread = {
+      getMessages: () => [
+        {
+          getHeader: (name) =>
+            name === 'Final-Recipient' ? 'rfc822; bounce@lockedsite.example' : '',
+          getPlainBody: () => '550 5.1.1 User unknown',
+        },
+      ],
+    };
+
+    // 18a: scanRepliesAndOptOuts lock contention returns retryable: true via doPost with zero sheet writes
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        HEADERS,
+        makeLeadRow('SENT', 'LockedSite', 'partner@lockedsite.example'),
+      ]);
+      const { sandbox, gmailSearchCalls } = loadOutreachSandbox({
+        apiToken: 'sec-token',
+        sheets: { 'Outreach - English': enSheet },
+        gmailThreads: [replyThread],
+        lockAvailable: false,
+      });
+      const resp = JSON.parse(
+        sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({ action: 'scan_replies', token: 'sec-token' }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(resp.status, 'error');
+      assert.strictEqual(resp.code, 'locked');
+      assert.strictEqual(resp.retryable, true);
+      assert.strictEqual(
+        enSheet._rows[1][0],
+        'SENT',
+        'Sheet must not mutate when lock unavailable'
+      );
+      assert.strictEqual(gmailSearchCalls[0].lockHeldDuringSearch, false);
+    }
+
+    // 18b: scanRepliesAndOptOuts acquires and releases lock AFTER Gmail search
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        HEADERS,
+        makeLeadRow('SENT', 'LockedSite', 'partner@lockedsite.example'),
+      ]);
+      const { sandbox, gmailSearchCalls, lockEvents } = loadOutreachSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        gmailThreads: [replyThread],
+        lockAvailable: true,
+      });
+      const res = sandbox.scanRepliesAndOptOuts();
+      assert.strictEqual(res.unsubscribed, 1);
+      assert.strictEqual(enSheet._rows[1][0], 'UNSUBSCRIBED');
+      assert.strictEqual(gmailSearchCalls[0].lockHeldDuringSearch, false);
+      assert.strictEqual(lockEvents.filter((e) => e.action === 'tryLock').length, 1);
+      assert.strictEqual(lockEvents.filter((e) => e.action === 'releaseLock').length, 1);
+    }
+
+    // 18c: detectAndMarkBounces lock contention returns retryable: true via doPost with zero sheet writes
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        HEADERS,
+        makeLeadRow('SENT', 'BounceSite', 'bounce@lockedsite.example'),
+      ]);
+      const { sandbox, gmailSearchCalls } = loadOutreachSandbox({
+        apiToken: 'sec-token',
+        sheets: { 'Outreach - English': enSheet },
+        gmailThreads: [bounceThread],
+        lockAvailable: false,
+      });
+      const resp = JSON.parse(
+        sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({ action: 'bounces', token: 'sec-token' }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(resp.status, 'error');
+      assert.strictEqual(resp.code, 'locked');
+      assert.strictEqual(resp.retryable, true);
+      assert.strictEqual(
+        enSheet._rows[1][0],
+        'SENT',
+        'Sheet must not mutate when lock unavailable'
+      );
+      assert.strictEqual(gmailSearchCalls[0].lockHeldDuringSearch, false);
+    }
+
+    // 18d: detectAndMarkBounces acquires and releases lock AFTER Gmail search
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        HEADERS,
+        makeLeadRow('SENT', 'BounceSite', 'bounce@lockedsite.example'),
+      ]);
+      const { sandbox, gmailSearchCalls, lockEvents } = loadOutreachSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        gmailThreads: [bounceThread],
+        lockAvailable: true,
+      });
+      const res = sandbox.detectAndMarkBounces();
+      assert.strictEqual(res.bounced, 1);
+      assert.strictEqual(enSheet._rows[1][0], 'BOUNCED');
+      assert.strictEqual(gmailSearchCalls[0].lockHeldDuringSearch, false);
+      assert.strictEqual(lockEvents.filter((e) => e.action === 'tryLock').length, 1);
+      assert.strictEqual(lockEvents.filter((e) => e.action === 'releaseLock').length, 1);
+    }
+
+    // 18e: prospectAndAddDomain runs HTTP fetch outside lock, returns retryable: true on lock contention, and re-checks duplicates inside lock
+    {
+      const enSheet = createMockSheet('Outreach - English', [HEADERS]);
+      const { sandbox, urlFetchCalls } = loadOutreachSandbox({
+        apiToken: 'sec-token',
+        sheets: { 'Outreach - English': enSheet },
+        lockAvailable: false,
+      });
+      const resp = JSON.parse(
+        sandbox
+          .doPost({
+            postData: {
+              contents: JSON.stringify({
+                action: 'prospect_domain',
+                token: 'sec-token',
+                domain: 'newpartner.example',
+                isSpanish: false,
+              }),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(resp.status, 'error');
+      assert.strictEqual(resp.code, 'locked');
+      assert.strictEqual(resp.retryable, true);
+      assert.strictEqual(enSheet._rows.length, 1, 'Must not append row when lock unavailable');
+      assert.ok(urlFetchCalls.length >= 1);
+      assert.strictEqual(urlFetchCalls[0].lockHeldDuringFetch, false);
+    }
+
+    {
+      // Simulate a concurrent writer inserting the same domain while HTTP fetch is in flight
+      const enSheet = createMockSheet('Outreach - English', [HEADERS]);
+      const { sandbox, urlFetchCalls, lockEvents } = loadOutreachSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        lockAvailable: true,
+        urlFetchHandler: () => {
+          enSheet.appendRow(makeLeadRow('PENDING_REVIEW', 'RaceFC', 'hi@racepartner.example'));
+          return {
+            getResponseCode: () => 200,
+            getHeaders: () => ({}),
+            getContentText: () =>
+              '<html><head><title>RaceFC</title></head><body>hi@racepartner.example</body></html>',
+          };
+        },
+      });
+      const res = sandbox.prospectAndAddDomain('racepartner.example', false);
+      assert.strictEqual(res.success, false);
+      assert.strictEqual(
+        res.duplicate,
+        true,
+        'Duplicate re-check inside ScriptLock must detect concurrent insertion'
+      );
+      assert.strictEqual(enSheet._rows.length, 2, 'Must not append duplicate row');
+      assert.strictEqual(urlFetchCalls[0].lockHeldDuringFetch, false);
+      assert.strictEqual(lockEvents.filter((e) => e.action === 'tryLock').length, 1);
+      assert.strictEqual(lockEvents.filter((e) => e.action === 'releaseLock').length, 1);
+    }
+
+    console.log(
+      '  ✓ scanRepliesAndOptOuts, detectAndMarkBounces, and prospectAndAddDomain enforce ScriptLock with network I/O outside lock and duplicate re-check'
+    );
+  }
+
+  // 19. evaluateBounceCircuitBreaker filters timestampedRows by cutoffMs before untimestamped fallback
+  {
+    const nowMs = Date.parse('2026-12-22T12:00:00.000Z');
+    const staleTs = new Date(nowMs - 30 * 24 * 60 * 60 * 1000).toISOString(); // 30 days ago (< 14d cutoff)
+    const recentTs = new Date(nowMs - 2 * 24 * 60 * 60 * 1000).toISOString(); // 2 days ago (>= 14d cutoff)
+
+    // 19a: Stale timestamped rows + recent untimestamped high-bounce rows must fall back to untimestampedByTab and trip
+    {
+      const enRows = [HEADERS];
+      enRows.push(['SENT', 'OldCo', 'Media', 'old@x.example', '', '', 'S', 'B', staleTs, '']);
+      for (let i = 1; i <= 4; i++) {
+        enRows.push(['BOUNCED', `B${i}`, 'Media', `b${i}@x.example`, '', '', 'S', 'B', '', '']);
+      }
+      for (let i = 1; i <= 6; i++) {
+        enRows.push(['SENT', `S${i}`, 'Media', `s${i}@x.example`, '', '', 'S', 'B', '', '']);
+      }
+      const { sandbox } = loadOutreachSandbox({
+        sheets: { 'Outreach - English': createMockSheet('Outreach - English', enRows) },
+        dateNow: () => nowMs,
+      });
+      const cb = sandbox.evaluateBounceCircuitBreaker(null, 0);
+      assert.strictEqual(
+        cb.windowMode,
+        'latest_rows',
+        'Must fall back to latest_rows when all timestamped rows are older than cutoffMs'
+      );
+      assert.strictEqual(cb.totalDispatched, 10);
+      assert.strictEqual(cb.bouncedCount, 4);
+      assert.strictEqual(cb.bounceRatePct, 40);
+      assert.strictEqual(
+        cb.tripped,
+        true,
+        'Circuit breaker must trip on untimestamped bounce spike when timestamped rows are stale'
+      );
+    }
+
+    // 19b: When recent in-window timestamped rows exist, stay in rolling_days mode and ignore stale/untimestamped rows
+    {
+      const enRows = [HEADERS];
+      enRows.push(['BOUNCED', 'OldB', 'Media', 'oldb@x.example', '', '', 'S', 'B', staleTs, '']);
+      for (let i = 1; i <= 5; i++) {
+        enRows.push(['BOUNCED', `UntB${i}`, 'Media', `ub${i}@x.example`, '', '', 'S', 'B', '', '']);
+      }
+      for (let i = 1; i <= 10; i++) {
+        enRows.push([
+          'SENT',
+          `RecS${i}`,
+          'Media',
+          `rs${i}@x.example`,
+          '',
+          '',
+          'S',
+          'B',
+          recentTs,
+          '',
+        ]);
+      }
+      const { sandbox } = loadOutreachSandbox({
+        sheets: { 'Outreach - English': createMockSheet('Outreach - English', enRows) },
+        dateNow: () => nowMs,
+      });
+      const cb = sandbox.evaluateBounceCircuitBreaker(null, 0);
+      assert.strictEqual(cb.windowMode, 'rolling_days');
+      assert.strictEqual(cb.totalDispatched, 10);
+      assert.strictEqual(cb.bouncedCount, 0);
+      assert.strictEqual(cb.tripped, false);
+    }
+
+    console.log(
+      '  ✓ evaluateBounceCircuitBreaker falls back to untimestamped rows when all timestamped rows are older than cutoffMs'
     );
   }
 

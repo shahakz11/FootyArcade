@@ -150,7 +150,7 @@ export function openSettingsModal(triggerEl) {
       );
       if (nextTime !== lastCommittedTime) {
         lastCommittedTime = nextTime;
-        trackEvent('daily_reminder_time_change', { value: nextTime });
+        trackEvent('daily_reminder_time_change', { value: nextTime, entry_source });
       }
     }
     return nextTime;
@@ -161,12 +161,12 @@ export function openSettingsModal(triggerEl) {
 
   icsBtn?.addEventListener('click', () => {
     const selectedTime = syncReminderTime(false);
-    downloadDailyReminderIcs({ time: selectedTime, isEs });
+    downloadDailyReminderIcs({ time: selectedTime, isEs, entry_source });
   });
 
   gcalBtn?.addEventListener('click', () => {
     const selectedTime = syncReminderTime(false);
-    openGoogleCalendarReminder({ time: selectedTime, isEs, skipOpen: true });
+    openGoogleCalendarReminder({ time: selectedTime, isEs, skipOpen: true, entry_source });
   });
 
   const bindToggle = (id, key, onVal, offVal, onMsg, offMsg) => {
