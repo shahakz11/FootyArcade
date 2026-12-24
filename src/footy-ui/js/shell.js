@@ -36,6 +36,7 @@ const loadFeedback = _once(() => import('./feedback.js'));
 const loadStats = _once(() => import('./stats.js'));
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
+const loadLeaderboard = _once(() => import('./leaderboard.js'));
 
 const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => _open(loadSettings, (m) => m.openSettingsModal(b)));
@@ -57,6 +58,10 @@ bootstrapFootyRuntime(
     [loadStats, 'openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData'],
     [loadSettings, 'openSettingsModal,closeSettingsModal'],
     [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
+    [
+      loadLeaderboard,
+      'getLeaderboardApiUrl,sanitizeLeaderboardNickname,getLeaderboardParticipantId,getDailyLeaderboardNickname,setDailyLeaderboardNickname,normalizeDailyGameScore,collectTodayDailyLeaderboardEntries,fetchDailyLeaderboard,submitDailyLeaderboardScores,syncOptedInDailyScores,openDailyLeaderboardModal,closeDailyLeaderboardModal,initLobbyLeaderboard,renderPostGameLeaderboardCard,_resetDailyLeaderboardStateForTest',
+    ],
   ],
   () => {
     if (!runtimeState.delegatedTriggers && typeof document !== 'undefined') {
