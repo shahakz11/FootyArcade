@@ -19,7 +19,7 @@
     "var-EJWOC4OM.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "30e2a22c7cb9bf23",
+    "games/footy-ui.min.js": "2e5db2c4594f5771",
     "games/footy-shell.min.js": "f0159c1c44d637f4",
     "games/footy-ui.min.css": "ffa497d1858a3e43",
     "games/footy-ui-deferred.min.css": "473eae2eebbb1a2b",
@@ -34,5 +34,5 @@
     "games/footy-pass-and-play.min.js": "322c4a7fe069b0d5",
     "games/footy-sfx.min.js": "fb3dd28a8c2116b4"
   },
-  "runtimeFingerprint": "a6b955f84fa7a77f"
+  "runtimeFingerprint": "230c0d73f04e8a53"
 }
