@@ -762,9 +762,11 @@
   const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
     '1 fc koln|cologne|fc koln|koln;1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;' +
       'ac milan|milan;acf fiorentina|fiorentina;aek athens|pae aek;' +
-      'afc ajax|ajax|ajax amsterdam;al hilal|al hilal saudi;arsenal|arsenal fc;' +
-      'as monaco|association sportive de monaco|monaco;as roma|roma;aston villa;' +
-      'atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
+      'afc ajax|ajax|ajax amsterdam;al hilal|al hilal saudi;apol limassol|apollon limassol;' +
+      'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
+      'arsenal|arsenal fc;as monaco|association sportive de monaco|monaco;as roma|roma;' +
+      'aston villa;atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
+      'atl nacional|atletico nacional;' +
       'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
       'barcelona sc|barcelona guayaquil|barcelona sporting club;' +
       'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
@@ -773,7 +775,8 @@
       'beerschot|beerschot v a|beerschot va|g beerschot|germ beerschot|kfco beerschot|vac beerschot;' +
       'bologna|bologna fc 1909;borussia dortmund|b dortmund|bor dortmund|dortmund;' +
       'borussia monchengladbach|borussia m gladbach|m gladbach;' +
-      'brighton and hove albion|brighton|brighton hove albion;cardiff city|cardiff;' +
+      'brighton and hove albion|brighton|brighton hove albion;' +
+      'c rizespor|caykur rizespor|caykur rizespor kulubu|rizespor;cardiff city|cardiff;' +
       'celta vigo|celta|celta de vigo|real celta de vigo s a d;cercle brugge;' +
       'chelsea|chelsea fc|in chelsea;club brugge|bruges|brugge|club brugge kv;' +
       'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
@@ -783,7 +786,8 @@
       'everton|everton fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
       'feyenoord rotterdam|feyenoord;fulham|fulham fc;' +
       'g bordeaux|fc girondins de bordeaux|girondins bordeaux|girondins de bordeaux;' +
-      'galatasaray|galatasaray sk;hacken|bk hacken;hull city|hull;inter miami|inter miami cf;' +
+      'galatasaray|galatasaray sk;hacken|bk hacken;hull city|hull;' +
+      'indep santa fe|independiente santa fe;inter miami|inter miami cf;' +
       'inter milan|fc internazionale|fc internazionale milano|inter|internazionale;' +
       'ipswich town|ipswich;juventus|juve|juve e|juventus fc;lask|lask linz;leeds united|leeds;' +
       'leicester city|leicester|leicester sa;lens|racing club de lens;' +
@@ -802,6 +806,7 @@
       'rb leipzig|leipzig|rasenballsport leipzig;' +
       'real betis|betis|real betis balompie|real betis balompie s a d;' +
       'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
+      'recr huelva|recreativo de huelva|recreativo huelva;' +
       'red bull salzburg|fc red bull salzburg|fussballclub red bull salzburg|rb salzburg|salzburg;' +
       'sabah|sabah fk;san martin san juan|san martin de san juan;' +
       'schalke 04|fc schalke 04|schalke;sevilla|sevilla fc|sevilla s a d;' +
@@ -18293,6 +18298,7 @@
         resolveOverridePlayerId,
         upsertOverridePlayer,
         normalizeStr,
+        canonicalizeCountry,
         CLUB_ALIASES,
         canonicalClub,
         stripClubAffixes,
