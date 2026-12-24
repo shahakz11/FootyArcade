@@ -1580,6 +1580,7 @@ class PuzzleVerifier:
         self._played_with_pair_clubs = None
         self._played_with_pair_counts = None
         self.canonical_nationalities = get_canonical_nationalities()
+        self._init_instance_caches()
         self.issues = []
         self.fixes = []
         self.ai_checks = []
@@ -1804,6 +1805,67 @@ class PuzzleVerifier:
         self._legend_crosswalk_cache = data
         return data
 
+    def _init_instance_caches(self):
+        """Initialize instance-scoped memoization and lazy index containers."""
+        self._verified_player_id_cache = set()
+        self._verified_player_id_base_state = None
+        self._verified_player_id_legend_state = None
+        self._accepted_norms_by_pid_cache = {}
+        self._normalized_player_name_cache = {}
+        self._verified_player_exists_cache = set()
+        self._verified_player_exists_state = None
+        self._legend_crosswalk_pids = None
+        self._legend_by_norm_name = None
+        self._legend_crosswalk_index_state = None
+        self._normalized_canonical_nationalities = None
+        self._normalized_canonical_nationalities_state = None
+        self._career_db_norm_name_to_eids = None
+        self._career_db_norm_name_to_eids_state = None
+        self._pid_clubs_cache = {}
+
+    def _get_legend_crosswalk_indexes(self):
+        """Lazily build and cache crosswalk PID set and normalized legend name map on this instance."""
+        if "_legend_crosswalk_pids" not in self.__dict__:
+            self._init_instance_caches()
+        hc = self._get_legend_crosswalk()
+        hc_state = (id(hc), len(hc))
+        if (
+            self._legend_crosswalk_pids is not None
+            and self._legend_by_norm_name is not None
+            and self._legend_crosswalk_index_state == hc_state
+        ):
+            return hc, self._legend_crosswalk_pids, self._legend_by_norm_name
+        crosswalk_pids = frozenset(
+            str(normalize_entity_id(v.get("player_id")))
+            for v in hc.values()
+            if isinstance(v, dict) and v.get("player_id") is not None
+        )
+        legend_by_norm_name = {}
+        for hname, hdata in hc.items():
+            norm_hname = normalize_search_text(hname)
+            if norm_hname not in legend_by_norm_name:
+                legend_by_norm_name[norm_hname] = hdata
+        self._legend_crosswalk_pids = crosswalk_pids
+        self._legend_by_norm_name = legend_by_norm_name
+        self._legend_crosswalk_index_state = hc_state
+        return hc, crosswalk_pids, legend_by_norm_name
+
+    def _get_normalized_canonical_nationalities(self):
+        """Lazily build and cache normalized canonical nationality tokens on this instance."""
+        if "_normalized_canonical_nationalities" not in self.__dict__:
+            self._init_instance_caches()
+        cn = self.canonical_nationalities
+        cn_state = (id(cn), len(cn))
+        if (
+            self._normalized_canonical_nationalities is not None
+            and self._normalized_canonical_nationalities_state == cn_state
+        ):
+            return self._normalized_canonical_nationalities
+        norm_cn = frozenset(normalize_search_text(n) for n in cn)
+        self._normalized_canonical_nationalities = norm_cn
+        self._normalized_canonical_nationalities_state = cn_state
+        return norm_cn
+
     def _get_career_db_entities(self):
         """Lazily load (club_to_entities, entity_name, entity_clubs) from .player_career_db.pkl."""
         if hasattr(self, "_career_db_entities_cache"):
@@ -1819,6 +1881,74 @@ class PuzzleVerifier:
         self._career_db_entities_cache = result
         return result
 
+    def _get_career_db_norm_name_to_eids(self):
+        """Lazily build and cache norm_name -> frozenset[eid] from career DB entity names."""
+        if "_career_db_norm_name_to_eids" not in self.__dict__:
+            self._init_instance_caches()
+        _c2e, ename, _eclubs = self._get_career_db_entities()
+        ename_state = (id(ename), len(ename))
+        if (
+            self._career_db_norm_name_to_eids is not None
+            and self._career_db_norm_name_to_eids_state == ename_state
+        ):
+            return self._career_db_norm_name_to_eids
+        by_norm = {}
+        for eid, raw_name in ename.items():
+            norm_name = normalize_search_text(raw_name or "")
+            by_norm.setdefault(norm_name, []).append(eid)
+        norm_name_to_eids = {k: frozenset(v) for k, v in by_norm.items()}
+        self._career_db_norm_name_to_eids = norm_name_to_eids
+        self._career_db_norm_name_to_eids_state = ename_state
+        return norm_name_to_eids
+
+    def _get_catalog_accepted_norms(self, pid_key, catalog_rec):
+        """Lazily build and cache accepted normalized names/aliases for a catalog record."""
+        if "_accepted_norms_by_pid_cache" not in self.__dict__:
+            self._init_instance_caches()
+        use_cache = not getattr(self, "fix_mode", False)
+        if use_cache:
+            cached = self._accepted_norms_by_pid_cache.get(pid_key)
+            if cached is not None and cached[0] is catalog_rec:
+                return cached[1]
+        catalog_name = catalog_rec.get("Name") or ""
+        catalog_aliases = catalog_rec.get("Aliases") or catalog_rec.get("aliases") or []
+        accepted = {normalize_search_text(catalog_name)}
+        for alias in catalog_aliases:
+            norm_alias = normalize_search_text(alias)
+            if norm_alias:
+                accepted.add(norm_alias)
+        accepted_frozen = frozenset(accepted)
+        if use_cache:
+            self._accepted_norms_by_pid_cache[pid_key] = (catalog_rec, accepted_frozen)
+        return accepted_frozen
+
+    def _normalize_player_name_cached(self, player_name):
+        """Normalize a player name with instance-scoped memoization."""
+        cache = self.__dict__.get("_normalized_player_name_cache")
+        if cache is None:
+            self._init_instance_caches()
+            cache = self._normalized_player_name_cache
+        norm = cache.get(player_name)
+        if norm is None:
+            norm = normalize_str(player_name)
+            cache[player_name] = norm
+        return norm
+
+    def _get_pid_clubs_cached(self, pid_key, ref_data):
+        """Instance-scoped memoization for _get_anyone_but_pid_clubs."""
+        if getattr(self, "fix_mode", False):
+            return _get_anyone_but_pid_clubs(pid_key, ref_data)
+        cache = self.__dict__.get("_pid_clubs_cache")
+        if cache is None:
+            self._init_instance_caches()
+            cache = self._pid_clubs_cache
+        cache_key = (id(ref_data), pid_key)
+        clubs = cache.get(cache_key)
+        if clubs is None:
+            clubs = _get_anyone_but_pid_clubs(pid_key, ref_data)
+            cache[cache_key] = clubs
+        return clubs
+
     def verify_player_id_in_catalog(
         self, player_id, player_name, game_id, puzzle_num, check_legend_hijack=None
     ):
@@ -1827,8 +1957,6 @@ class PuzzleVerifier:
         exists in both all_players.json and exported games/catalog/players/*.json shards,
         and does not bind a verified retired legend to a hijacked/zero-overlap numeric ID.
         """
-        from scripts.alias_utils import is_numeric_entity_id, normalize_entity_id
-
         norm_pid = normalize_entity_id(player_id)
         if norm_pid is None or (isinstance(norm_pid, int) and norm_pid <= 0):
             self.log_issue(
@@ -1842,6 +1970,46 @@ class PuzzleVerifier:
             return False
 
         pid_key = str(norm_pid)
+        if check_legend_hijack is None:
+            check_legend_hijack = game_id == "anyone_but"
+        check_legend_hijack_bool = bool(check_legend_hijack)
+
+        if "_verified_player_id_cache" not in self.__dict__:
+            self._init_instance_caches()
+        use_cache = not getattr(self, "fix_mode", False)
+        cache_key = (check_legend_hijack_bool, pid_key, player_name)
+        if use_cache:
+            shard_ref = self._shard_player_ids
+            base_state = (
+                id(self.player_ids_in_all),
+                len(self.player_ids_in_all),
+                id(self.players_by_id),
+                len(self.players_by_id),
+                id(shard_ref),
+                len(shard_ref) if shard_ref is not None else -1,
+            )
+            if self._verified_player_id_base_state != base_state:
+                self._verified_player_id_cache.clear()
+                self._accepted_norms_by_pid_cache.clear()
+                self._verified_player_id_base_state = base_state
+            if check_legend_hijack_bool:
+                hc_ref = getattr(self, "_legend_crosswalk_cache", None)
+                cn_ref = self.canonical_nationalities
+                legend_state = (
+                    id(hc_ref),
+                    len(hc_ref) if hc_ref is not None else -1,
+                    id(cn_ref),
+                    len(cn_ref) if cn_ref is not None else -1,
+                )
+                if self._verified_player_id_legend_state != legend_state:
+                    if self._verified_player_id_cache:
+                        self._verified_player_id_cache = {
+                            k for k in self._verified_player_id_cache if not k[0]
+                        }
+                    self._verified_player_id_legend_state = legend_state
+            if cache_key in self._verified_player_id_cache:
+                return True
+
         ok = True
         if pid_key not in self.player_ids_in_all:
             self.log_issue(
@@ -1871,24 +2039,13 @@ class PuzzleVerifier:
         # top_scorers, played_with, and teammates use raw Transfermarkt match/transfer
         # player_ids where same-name modern players like Luis Suárez 424784, Aílton
         # 32860, or Ronaldo 866670 are legitimate distinct entities).
-        if check_legend_hijack is None:
-            check_legend_hijack = game_id == "anyone_but"
-        if check_legend_hijack and player_name and is_numeric_entity_id(norm_pid):
-            hc = self._get_legend_crosswalk()
-            norm_pname = normalize_search_text(player_name)
-            # Collect all verified crosswalk IDs so another legend (e.g. Rafael Alcântara 129473) is never flagged
-            all_crosswalk_pids = {
-                str(normalize_entity_id(v.get("player_id")))
-                for v in hc.values()
-                if v.get("player_id") is not None
-            }
+        if check_legend_hijack_bool and player_name and is_numeric_entity_id(norm_pid):
+            hc, all_crosswalk_pids, legend_by_norm_name = self._get_legend_crosswalk_indexes()
             if pid_key not in all_crosswalk_pids:
                 legend_entry = hc.get(player_name)
                 if legend_entry is None:
-                    for hname, hdata in hc.items():
-                        if normalize_search_text(hname) == norm_pname:
-                            legend_entry = hdata
-                            break
+                    norm_pname = normalize_search_text(player_name)
+                    legend_entry = legend_by_norm_name.get(norm_pname)
                 if legend_entry:
                     expected_pid = normalize_entity_id(legend_entry.get("player_id"))
                     legend_clubs = {
@@ -1904,9 +2061,7 @@ class PuzzleVerifier:
                             if normalize_search_text(c)
                         }
                         # Exclude country tokens when checking senior club overlap
-                        ent_senior = ent_clubs - {
-                            normalize_search_text(n) for n in self.canonical_nationalities
-                        }
+                        ent_senior = ent_clubs - self._get_normalized_canonical_nationalities()
                         overlap = len(legend_clubs & ent_senior)
                         if legend_clubs and (not ent_senior or overlap == 0):
                             self.log_issue(
@@ -1923,14 +2078,10 @@ class PuzzleVerifier:
         catalog_rec = self.players_by_id.get(pid_key)
         norm_csv_name = normalize_search_text(player_name) if player_name else ""
         if catalog_rec and norm_csv_name:
-            catalog_name = catalog_rec.get("Name") or ""
-            catalog_aliases = catalog_rec.get("Aliases") or catalog_rec.get("aliases") or []
-            accepted_norms = {normalize_search_text(catalog_name)}
-            for alias in catalog_aliases:
-                norm_alias = normalize_search_text(alias)
-                if norm_alias:
-                    accepted_norms.add(norm_alias)
+            accepted_norms = self._get_catalog_accepted_norms(pid_key, catalog_rec)
             if norm_csv_name not in accepted_norms:
+                catalog_name = catalog_rec.get("Name") or ""
+                catalog_aliases = catalog_rec.get("Aliases") or catalog_rec.get("aliases") or []
                 self.log_issue(
                     game_id,
                     puzzle_num,
@@ -1940,6 +2091,27 @@ class PuzzleVerifier:
                     player_name,
                 )
                 ok = False
+
+        if ok and use_cache:
+            shard_ref = self._shard_player_ids
+            self._verified_player_id_base_state = (
+                id(self.player_ids_in_all),
+                len(self.player_ids_in_all),
+                id(self.players_by_id),
+                len(self.players_by_id),
+                id(shard_ref),
+                len(shard_ref) if shard_ref is not None else -1,
+            )
+            if check_legend_hijack_bool:
+                hc_ref = getattr(self, "_legend_crosswalk_cache", None)
+                cn_ref = self.canonical_nationalities
+                self._verified_player_id_legend_state = (
+                    id(hc_ref),
+                    len(hc_ref) if hc_ref is not None else -1,
+                    id(cn_ref),
+                    len(cn_ref) if cn_ref is not None else -1,
+                )
+            self._verified_player_id_cache.add(cache_key)
         return ok
 
     def ensure_player_exists(
@@ -1953,7 +2125,17 @@ class PuzzleVerifier:
     ):
         if not player_name:
             return
-        norm = normalize_str(player_name)
+        if "_verified_player_exists_cache" not in self.__dict__:
+            self._init_instance_caches()
+        use_cache = not getattr(self, "fix_mode", False)
+        if use_cache:
+            ps_state = (id(self.player_set), len(self.player_set))
+            if self._verified_player_exists_state != ps_state:
+                self._verified_player_exists_cache.clear()
+                self._verified_player_exists_state = ps_state
+            elif player_name in self._verified_player_exists_cache:
+                return
+        norm = self._normalize_player_name_cached(player_name)
         if norm not in self.player_set:
             self.log_issue(
                 game_id,
@@ -1963,6 +2145,8 @@ class PuzzleVerifier:
                 "player",
                 player_name,
             )
+        elif use_cache:
+            self._verified_player_exists_cache.add(player_name)
 
     def audit_master_entities(self):
         """
@@ -3954,9 +4138,15 @@ class PuzzleVerifier:
         if not steps:
             self.log_issue("player_chain", puzzle_num, "ERROR", "Player Chain has 0 steps")
 
+        from build_player_chain_datasets import clean_club_name
+
+        if "_normalized_player_name_cache" not in self.__dict__:
+            self._init_instance_caches()
         summary_lines = []
         step_combos = []
-        target_norm = normalize_str(target) if target else ""
+        target_norm = self._normalize_player_name_cached(target) if target else ""
+        canonical_countries = self.canonical_nationalities
+        norm_name_cache = self._normalized_player_name_cache
         prev_valid_len = None
         prev_valid_set = None
         prev_valid_id_keys = None
@@ -3984,7 +4174,10 @@ class PuzzleVerifier:
                 valid_norms = set()
                 for vp in valid:
                     self.ensure_player_exists(vp, "player_chain", puzzle_num)
-                    valid_norms.add(normalize_str(vp))
+                    vp_norm = norm_name_cache.get(vp)
+                    if vp_norm is None:
+                        vp_norm = self._normalize_player_name_cached(vp)
+                    valid_norms.add(vp_norm)
                 valid_ids = st.get("valid_player_ids")
                 if not isinstance(valid_ids, list) or len(valid_ids) != len(valid):
                     self.log_issue(
@@ -3996,11 +4189,8 @@ class PuzzleVerifier:
                     )
                     prev_valid_id_keys = None
                 else:
-                    from build_player_chain_datasets import clean_club_name
-
                     valid_id_keys = set()
                     step_id_to_names = {}
-                    canonical_countries = get_canonical_nationalities(root_dir=PROJECT_ROOT)
                     country_constraints = [
                         c for c in active_clubs if c in canonical_countries and c != "Monaco"
                     ]
@@ -4055,7 +4245,7 @@ class PuzzleVerifier:
                                 norm_vpid_key = (
                                     str(norm_vpid) if norm_vpid is not None else vpid_key
                                 )
-                                v_clubs = _get_anyone_but_pid_clubs(norm_vpid_key, ab_ref_data)
+                                v_clubs = self._get_pid_clubs_cached(norm_vpid_key, ab_ref_data)
                                 missing_clubs = [c for c in club_constraints if c not in v_clubs]
                                 if missing_clubs:
                                     self.log_issue(
@@ -4140,9 +4330,6 @@ class PuzzleVerifier:
 
             # Tier-1 entity-ID single-entity Frankencareer check on Player Chain target_player
             if target and active_clubs:
-                from build_player_chain_datasets import clean_club_name
-
-                canonical_countries = get_canonical_nationalities(root_dir=PROJECT_ROOT)
                 step_club_constraints = [
                     clean_club_name(c) or c
                     for c in active_clubs
@@ -4151,7 +4338,7 @@ class PuzzleVerifier:
                 norm_target_pid = normalize_entity_id(target_player_id)
                 if step_club_constraints and norm_target_pid is not None:
                     ab_ref_data = _get_anyone_but_ref_data()
-                    t_clubs = _get_anyone_but_pid_clubs(str(norm_target_pid), ab_ref_data)
+                    t_clubs = self._get_pid_clubs_cached(str(norm_target_pid), ab_ref_data)
                     missing_t_clubs = [c for c in step_club_constraints if c not in t_clubs]
                     if missing_t_clubs:
                         self.log_issue(
@@ -4164,17 +4351,13 @@ class PuzzleVerifier:
                             target,
                         )
                 elif active_clubs:
-                    c2e, ename, _eclubs = self._get_career_db_entities()
+                    c2e, _ename, _eclubs = self._get_career_db_entities()
                     if c2e and all(c in c2e for c in active_clubs):
-                        inter_eids = c2e[active_clubs[0]].copy()
-                        for c in active_clubs[1:]:
-                            inter_eids &= c2e[c]
-                            if not inter_eids:
-                                break
                         t_norm = normalize_search_text(target)
+                        norm_name_to_eids = self._get_career_db_norm_name_to_eids()
                         has_single_entity = any(
-                            normalize_search_text(ename.get(eid, "")) == t_norm
-                            for eid in inter_eids
+                            all(eid in c2e[c] for c in active_clubs)
+                            for eid in norm_name_to_eids.get(t_norm, ())
                         )
                         if not has_single_entity:
                             self.log_issue(
