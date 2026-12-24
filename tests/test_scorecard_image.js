@@ -1284,7 +1284,8 @@ async function runTests() {
     assert.ok(h2hWinEn._texts.includes('FRIEND H2H'));
     assert.ok(h2hWinEn._texts.includes('PREMIER LEAGUE'));
     assert.ok(h2hWinEn._texts.includes('PASSPORT FC'));
-    assert.ok(h2hWinEn._texts.includes('Daily Puzzle #142'));
+    assert.ok(h2hWinEn._texts.includes('Puzzle #142'));
+    assert.ok(!h2hWinEn._texts.some((t) => t.includes('Daily Puzzle')));
     assert.ok(h2hWinEn._texts.includes('WON ON RARITY'));
     assert.ok(h2hWinEn._texts.includes('WINNER'));
     assert.ok(h2hWinEn._texts.includes('VS'));
@@ -1803,7 +1804,7 @@ async function runTests() {
       },
       pass_and_play_full__en_dark: {
         count: 49,
-        hash: '798cf86abba39a4755af15536706686bdaf39086311082259303208029563214',
+        hash: 'c7565fa77bba620d7ca15b16220eead3c566851835461cf8d52e7949d4d2537a',
       },
       pass_and_play_draw__en_dark: {
         count: 42,
@@ -1811,7 +1812,7 @@ async function runTests() {
       },
       h2h_win_rarity__en_dark: {
         count: 52,
-        hash: 'b05c84958e46d5c64d5ef9953676c5d6e5d90f42f9d44942d7244d9d7ec5d0a3',
+        hash: '3c31dcf58072c4f51e6ba719865d3a598040366cd9ff1879b0f7c6fe9b167eea',
       },
       h2h_loss_time__en_dark: {
         count: 47,
@@ -1819,7 +1820,7 @@ async function runTests() {
       },
       open_challenge_top5_pinned__en_dark: {
         count: 101,
-        hash: '167fd7dbe17b867bdce651eef0bddda0c9f507cbaa557f688117c27a0cb38dc8',
+        hash: '63bc2fa498e2c132e0a477e5eadb42906dc0c03d32b0030578697d6839d32b0f',
       },
       open_challenge_empty__en_dark: {
         count: 42,
@@ -1839,7 +1840,7 @@ async function runTests() {
       },
       pass_and_play_full__es_light: {
         count: 49,
-        hash: 'fe1b9a825eaeb6886b6fb95812827d2065a0227329ac429a93e62ba1755afedf',
+        hash: '998ebc8caeceda1c4d6c45e0fa79e3d3a8d5a794dc1178e41b55ec7aab6111f5',
       },
       pass_and_play_draw__es_light: {
         count: 42,
@@ -1847,7 +1848,7 @@ async function runTests() {
       },
       h2h_win_rarity__es_light: {
         count: 52,
-        hash: 'e494b693bbf34d0fe2c4c4e9079b509225a62af1460c3be1603b3e97a2ffdf71',
+        hash: '049ce4bcebc0088ed507d01a90ed3e609a837eed4eeac4d27d943bfb69cbc2ad',
       },
       h2h_loss_time__es_light: {
         count: 47,
@@ -1855,7 +1856,7 @@ async function runTests() {
       },
       open_challenge_top5_pinned__es_light: {
         count: 101,
-        hash: '103bfce299194266976edcdc69883144f37af58faade889863908c0e292ad843',
+        hash: 'ca2e072587e5377dc0755939f8aa244f937830c084ddb421f3464724f116b652',
       },
       open_challenge_empty__es_light: {
         count: 42,
@@ -1875,7 +1876,7 @@ async function runTests() {
       },
       pass_and_play_full__en_hc_dark: {
         count: 49,
-        hash: '1a323be86e06f4f1e7a74373ac72bc6bca1f2dfd17f50874a958b81576c8e853',
+        hash: 'ad70207e3a1dbc5305f2774e55fd94f8b1dea0461c2e4d2dbd1c802d5c382f1f',
       },
       pass_and_play_draw__en_hc_dark: {
         count: 42,
@@ -1883,7 +1884,7 @@ async function runTests() {
       },
       h2h_win_rarity__en_hc_dark: {
         count: 52,
-        hash: '36eeaadfa248f229485eac6a65d9b4ace9a65bef387808fad5d769ae450bcc1a',
+        hash: '62e2d9734018caa85568772548d3ef5421d221da71386adaa467c5c83591d89f',
       },
       h2h_loss_time__en_hc_dark: {
         count: 47,
@@ -1891,7 +1892,7 @@ async function runTests() {
       },
       open_challenge_top5_pinned__en_hc_dark: {
         count: 101,
-        hash: '983be04eedb3652e7451d95e5085855803447380a4a96f70a1efc87c224ba6a7',
+        hash: '0dc8fbdefa177fba9a83bc742cc8605c6a2c95dc3bd1b1cf45a4c8f35eca0c77',
       },
       open_challenge_empty__en_hc_dark: {
         count: 42,
@@ -1911,7 +1912,7 @@ async function runTests() {
       },
       pass_and_play_full__es_hc_light: {
         count: 49,
-        hash: 'fedd604b4da5ce66ea7761ffa2a77b808b81dfbe9949d3039897a7a0d6f2b46e',
+        hash: '5488dada72436824cb6f40663c7d51d1041df7fc25edd40dab87ea1247c8e15c',
       },
       pass_and_play_draw__es_hc_light: {
         count: 42,
@@ -1919,7 +1920,7 @@ async function runTests() {
       },
       h2h_win_rarity__es_hc_light: {
         count: 52,
-        hash: '31793a2542f8429bb2148b6319cb98e958c66ba09c579a92214954984ac30111',
+        hash: '122195f22d5ed57ec4a42dcb26e43a3664a142836987cb243d8abe7afb36d60b',
       },
       h2h_loss_time__es_hc_light: {
         count: 47,
@@ -1927,7 +1928,7 @@ async function runTests() {
       },
       open_challenge_top5_pinned__es_hc_light: {
         count: 101,
-        hash: 'c72385c2883fd44d20f53c6a34d7268d1e29a883e84f42365cac5abd8fc960a5',
+        hash: '9aca2e723c39c0ded5f5705e3aecf54ae7d03759a39cab941e02c515fc8aaec9',
       },
       open_challenge_empty__es_hc_light: {
         count: 42,
@@ -2226,6 +2227,432 @@ async function runTests() {
         `${fn.name} must throw exact Canvas 2D context initialization error`
       );
     }
+  }
+
+  // 19. League-aware puzzleLabel fallback across helper, renderers, and payload builders (EN/ES)
+  {
+    // Direct helper coverage & edge cases
+    assert.strictEqual(
+      scorecardMod.resolveScorecardPuzzleLabel({
+        puzzleLabel: '  Custom Event #7  ',
+        puzzleNum: 99,
+        leagueName: 'Premier League Pack',
+        isEs: false,
+      }),
+      'Custom Event #7',
+      'Explicit non-empty puzzleLabel must win and be trimmed'
+    );
+    assert.strictEqual(
+      scorecardMod.resolveScorecardPuzzleLabel({
+        puzzleLabel: '   ',
+        puzzleNum: 99,
+        leagueName: 'Premier League Pack',
+        isEs: false,
+      }),
+      'Puzzle #99'
+    );
+    assert.strictEqual(
+      scorecardMod.resolveScorecardPuzzleLabel({
+        puzzleLabel: '',
+        puzzleNum: 42,
+        leagueName: 'Pack Champions League',
+        isEs: true,
+      }),
+      'Reto #42'
+    );
+    for (const badNum of [undefined, null, 0, -5, 1.5, 'abc']) {
+      assert.strictEqual(
+        scorecardMod.resolveScorecardPuzzleLabel({
+          puzzleNum: badNum,
+          leagueName: 'La Liga Pack',
+          isEs: false,
+        }),
+        'Pack Puzzle'
+      );
+      assert.strictEqual(
+        scorecardMod.resolveScorecardPuzzleLabel({
+          puzzleNum: badNum,
+          leagueName: 'Pack La Liga',
+          isEs: true,
+        }),
+        'Reto del Pack'
+      );
+      assert.strictEqual(
+        scorecardMod.resolveScorecardPuzzleLabel({
+          puzzleNum: badNum,
+          leagueName: '   ',
+          isEs: false,
+        }),
+        'Daily Puzzle'
+      );
+      assert.strictEqual(
+        scorecardMod.resolveScorecardPuzzleLabel({
+          puzzleNum: badNum,
+          leagueName: '',
+          isEs: true,
+        }),
+        'Reto Diario'
+      );
+    }
+    assert.strictEqual(
+      scorecardMod.resolveScorecardPuzzleLabel({
+        puzzleLabel: '   ',
+        puzzleNum: 142,
+        leagueName: '   ',
+        isEs: false,
+      }),
+      'Daily Puzzle #142',
+      'Whitespace-only leagueName must fall back to Daily Puzzle'
+    );
+    assert.strictEqual(
+      scorecardMod.resolveScorecardPuzzleLabel({
+        puzzleNum: 142,
+        leagueName: '  ',
+        isEs: true,
+      }),
+      'Reto Diario #142'
+    );
+
+    const { factory } = createMockCanvasFactory();
+
+    // Friend H2H: League Pack EN & ES + Daily EN & ES
+    const h2hLeagueEn = scorecardMod.renderH2HScorecardCanvas(
+      {
+        gameId: 'passport_fc',
+        gameName: 'Passport FC',
+        puzzleNum: 42,
+        leagueName: 'La Liga Pack',
+        verdict: 'win',
+        you: { name: 'Alex', score: 10, maxScore: 10 },
+        challenger: { name: 'Carlos', score: 8, maxScore: 10 },
+        lang: 'en',
+      },
+      factory
+    );
+    assert.ok(h2hLeagueEn._texts.includes('LA LIGA PACK'));
+    assert.ok(h2hLeagueEn._texts.includes('Puzzle #42'));
+    assert.ok(!h2hLeagueEn._texts.some((t) => t.includes('Daily Puzzle')));
+
+    const h2hLeagueEs = scorecardMod.renderH2HScorecardCanvas(
+      {
+        gameId: 'passport_fc',
+        gameName: 'Pasaporte FC',
+        puzzleNum: 42,
+        leagueName: 'Pack Premier League',
+        verdict: 'win',
+        you: { name: 'Lucía', score: 10, maxScore: 10 },
+        challenger: { name: 'Mateo', score: 8, maxScore: 10 },
+        lang: 'es',
+      },
+      factory
+    );
+    assert.ok(h2hLeagueEs._texts.includes('PACK PREMIER LEAGUE'));
+    assert.ok(h2hLeagueEs._texts.includes('Reto #42'));
+    assert.ok(!h2hLeagueEs._texts.some((t) => t.includes('Reto Diario')));
+
+    const h2hDailyEn = scorecardMod.renderH2HScorecardCanvas(
+      {
+        gameId: 'passport_fc',
+        gameName: 'Passport FC',
+        puzzleNum: 42,
+        verdict: 'tie',
+        you: { name: 'Alex', score: 9, maxScore: 10 },
+        challenger: { name: 'Carlos', score: 9, maxScore: 10 },
+        lang: 'en',
+      },
+      factory
+    );
+    assert.ok(h2hDailyEn._texts.includes('Daily Puzzle #42'));
+
+    const h2hDailyEs = scorecardMod.renderH2HScorecardCanvas(
+      {
+        gameId: 'passport_fc',
+        gameName: 'Pasaporte FC',
+        puzzleNum: 42,
+        leagueName: '   ',
+        verdict: 'tie',
+        you: { name: 'Lucía', score: 9, maxScore: 10 },
+        challenger: { name: 'Mateo', score: 9, maxScore: 10 },
+        lang: 'es',
+      },
+      factory
+    );
+    assert.ok(h2hDailyEs._texts.includes('Reto Diario #42'));
+
+    // Open Challenge: League Pack & Daily (with and without creatorName, EN & ES)
+    const ocLeagueCreatorEn = scorecardMod.renderOpenChallengeScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Transfers',
+        puzzleNum: 99,
+        leagueName: 'Premier League Pack',
+        creatorName: 'Marcus',
+        challengeId: 'oc9x2k',
+        entries: [],
+        lang: 'en',
+      },
+      factory
+    );
+    assert.ok(ocLeagueCreatorEn._texts.includes('PREMIER LEAGUE PACK'));
+    assert.ok(ocLeagueCreatorEn._texts.includes('Puzzle #99 · Created by Marcus'));
+    assert.ok(!ocLeagueCreatorEn._texts.some((t) => t.includes('Daily Puzzle')));
+
+    const ocLeagueNoCreatorEn = scorecardMod.renderOpenChallengeScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Transfers',
+        puzzleNum: 0,
+        leagueName: 'Premier League Pack',
+        creatorName: '',
+        challengeId: 'oc9x2k',
+        entries: [],
+        lang: 'en',
+      },
+      factory
+    );
+    assert.ok(ocLeagueNoCreatorEn._texts.includes('Pack Puzzle'));
+    assert.ok(!ocLeagueNoCreatorEn._texts.some((t) => t.includes('Daily Puzzle')));
+
+    const ocLeagueCreatorEs = scorecardMod.renderOpenChallengeScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Fichajes',
+        puzzleNum: 42,
+        leagueName: 'Pack Champions League',
+        creatorName: 'Alejandro',
+        challengeId: 'oc4m7p',
+        entries: [],
+        lang: 'es',
+      },
+      factory
+    );
+    assert.ok(ocLeagueCreatorEs._texts.includes('PACK CHAMPIONS LEAGUE'));
+    assert.ok(ocLeagueCreatorEs._texts.includes('Reto #42 · Creado por Alejandro'));
+    assert.ok(!ocLeagueCreatorEs._texts.some((t) => t.includes('Reto Diario')));
+
+    const ocLeagueNoCreatorEs = scorecardMod.renderOpenChallengeScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Fichajes',
+        puzzleNum: 0,
+        leagueName: 'Pack Champions League',
+        creatorName: '',
+        challengeId: 'oc4m7p',
+        entries: [],
+        lang: 'es',
+      },
+      factory
+    );
+    assert.ok(ocLeagueNoCreatorEs._texts.includes('Reto del Pack'));
+    assert.ok(!ocLeagueNoCreatorEs._texts.some((t) => t.includes('Reto Diario')));
+
+    const ocDailyEn = scorecardMod.renderOpenChallengeScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Transfers',
+        puzzleNum: 99,
+        creatorName: 'Marcus',
+        challengeId: 'oc9x2k',
+        entries: [],
+        lang: 'en',
+      },
+      factory
+    );
+    assert.ok(ocDailyEn._texts.includes('Daily Puzzle #99 · Created by Marcus'));
+
+    const ocDailyNoCreatorEs = scorecardMod.renderOpenChallengeScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Fichajes',
+        puzzleNum: 42,
+        creatorName: '',
+        challengeId: 'oc4m7p',
+        entries: [],
+        lang: 'es',
+      },
+      factory
+    );
+    assert.ok(ocDailyNoCreatorEs._texts.includes('Reto Diario #42'));
+
+    // Pass & Play: League Pack & Daily with omitted puzzleLabel (EN & ES)
+    const pnpLeagueEn = scorecardMod.renderPassAndPlayScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Transfers',
+        puzzleNum: 17,
+        leagueName: 'Serie A Pack',
+        p1: { name: 'Alex', score: 9, maxScore: 10 },
+        p2: { name: 'Sam', score: 7, maxScore: 10 },
+        winnerIndex: 0,
+        lang: 'en',
+      },
+      factory
+    );
+    assert.ok(pnpLeagueEn._texts.includes('SERIE A PACK'));
+    assert.ok(pnpLeagueEn._texts.includes('Puzzle #17'));
+    assert.ok(!pnpLeagueEn._texts.some((t) => t.includes('Daily Puzzle')));
+
+    const pnpLeagueEs = scorecardMod.renderPassAndPlayScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Fichajes',
+        puzzleNum: 0,
+        leagueName: 'Pack Serie A',
+        p1: { name: 'Lucía', score: 9, maxScore: 10 },
+        p2: { name: 'Mateo', score: 7, maxScore: 10 },
+        winnerIndex: 0,
+        lang: 'es',
+      },
+      factory
+    );
+    assert.ok(pnpLeagueEs._texts.includes('PACK SERIE A'));
+    assert.ok(pnpLeagueEs._texts.includes('Reto del Pack'));
+    assert.ok(!pnpLeagueEs._texts.some((t) => t.includes('Reto Diario')));
+
+    const pnpDailyEn = scorecardMod.renderPassAndPlayScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Transfers',
+        puzzleNum: 17,
+        p1: { name: 'Alex', score: 9, maxScore: 10 },
+        p2: { name: 'Sam', score: 7, maxScore: 10 },
+        winnerIndex: 0,
+        lang: 'en',
+      },
+      factory
+    );
+    assert.ok(pnpDailyEn._texts.includes('Daily Puzzle #17'));
+
+    const pnpDailyEs = scorecardMod.renderPassAndPlayScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Fichajes',
+        puzzleNum: 17,
+        p1: { name: 'Lucía', score: 9, maxScore: 10 },
+        p2: { name: 'Mateo', score: 7, maxScore: 10 },
+        winnerIndex: 0,
+        lang: 'es',
+      },
+      factory
+    );
+    assert.ok(pnpDailyEs._texts.includes('Reto Diario #17'));
+
+    // Payload builders: buildH2HScorecardPayload (explicit + comparison) & buildOpenChallengeScorecardPayload
+    const h2hExplicitLeagueEn = scorecardMod.buildH2HScorecardPayload({
+      opts: {
+        h2h: {
+          verdict: 'win',
+          you: { name: 'Alex', score: 10, maxScore: 10 },
+          challenger: { name: 'Sam', score: 8, maxScore: 10 },
+        },
+      },
+      resolvedGameId: 'passport_fc',
+      resolvedPuzzleNum: 42,
+      lang: 'en',
+      gameName: 'Passport FC',
+      leagueName: 'La Liga Pack',
+    });
+    assert.strictEqual(h2hExplicitLeagueEn.puzzleLabel, 'Puzzle #42');
+
+    const h2hExplicitDailyEs = scorecardMod.buildH2HScorecardPayload({
+      opts: {
+        h2h: {
+          verdict: 'tie',
+          you: { name: 'Lucía', score: 8, maxScore: 10 },
+          challenger: { name: 'Mateo', score: 8, maxScore: 10 },
+        },
+      },
+      resolvedGameId: 'passport_fc',
+      resolvedPuzzleNum: 42,
+      lang: 'es',
+      gameName: 'Pasaporte FC',
+      leagueName: '',
+    });
+    assert.strictEqual(h2hExplicitDailyEs.puzzleLabel, 'Reto Diario #42');
+
+    const h2hComparisonLeagueEs = scorecardMod.buildH2HScorecardPayload({
+      opts: {
+        h2h: {
+          comparison: {
+            verdict: 'win',
+            playerScore: 10,
+            challengerScore: 8,
+            maxScore: 10,
+            challengerName: 'Mateo',
+          },
+        },
+      },
+      resolvedGameId: 'passport_fc',
+      resolvedPuzzleNum: 42,
+      lang: 'es',
+      gameName: 'Pasaporte FC',
+      leagueName: 'Pack Champions League',
+    });
+    assert.strictEqual(h2hComparisonLeagueEs.puzzleLabel, 'Reto #42');
+
+    const h2hComparisonDailyEn = scorecardMod.buildH2HScorecardPayload({
+      opts: {
+        h2h: {
+          comparison: {
+            verdict: 'loss',
+            playerScore: 7,
+            challengerScore: 9,
+            maxScore: 10,
+            challengerName: 'Sam',
+          },
+        },
+      },
+      resolvedGameId: 'passport_fc',
+      resolvedPuzzleNum: 42,
+      lang: 'en',
+      gameName: 'Passport FC',
+      leagueName: '',
+    });
+    assert.strictEqual(h2hComparisonDailyEn.puzzleLabel, 'Daily Puzzle #42');
+
+    const ocPayloadLeagueEn = scorecardMod.buildOpenChallengeScorecardPayload({
+      opts: {},
+      challenge: { id: 'oc9x2k', creatorName: 'Marcus', entries: [] },
+      resolvedGameId: 'top_transfers',
+      resolvedPuzzleNum: 99,
+      lang: 'en',
+      gameName: 'Top Transfers',
+      leagueName: 'Premier League Pack',
+    });
+    assert.strictEqual(ocPayloadLeagueEn.payload.puzzleLabel, 'Puzzle #99');
+
+    const ocPayloadLeagueEs = scorecardMod.buildOpenChallengeScorecardPayload({
+      opts: {},
+      challenge: { id: 'oc4m7p', creatorName: 'Alejandro', entries: [] },
+      resolvedGameId: 'top_transfers',
+      resolvedPuzzleNum: 42,
+      lang: 'es',
+      gameName: 'Top Fichajes',
+      leagueName: 'Pack Champions League',
+    });
+    assert.strictEqual(ocPayloadLeagueEs.payload.puzzleLabel, 'Reto #42');
+
+    const ocPayloadDailyEn = scorecardMod.buildOpenChallengeScorecardPayload({
+      opts: {},
+      challenge: { id: 'oc9x2k', creatorName: 'Marcus', entries: [] },
+      resolvedGameId: 'top_transfers',
+      resolvedPuzzleNum: 99,
+      lang: 'en',
+      gameName: 'Top Transfers',
+      leagueName: '',
+    });
+    assert.strictEqual(ocPayloadDailyEn.payload.puzzleLabel, 'Daily Puzzle #99');
+
+    const ocPayloadCustomEs = scorecardMod.buildOpenChallengeScorecardPayload({
+      opts: { puzzleLabel: '  Especial Final  ' },
+      challenge: { id: 'oc4m7p', creatorName: 'Alejandro', entries: [] },
+      resolvedGameId: 'top_transfers',
+      resolvedPuzzleNum: 42,
+      lang: 'es',
+      gameName: 'Top Fichajes',
+      leagueName: 'Pack Champions League',
+    });
+    assert.strictEqual(ocPayloadCustomEs.payload.puzzleLabel, 'Especial Final');
   }
 
   console.log('✓ All scorecard image generator tests passed!');

@@ -365,17 +365,12 @@ function drawLeaguePill(ctx, palette, leagueName, cursorY, opts) {
 }
 
 function formatPuzzleLabel(opts, isEs) {
-  const puzzleNum = Number(opts.puzzleNum);
-  return (
-    String(opts.puzzleLabel || '').trim() ||
-    (Number.isInteger(puzzleNum) && puzzleNum > 0
-      ? isEs
-        ? `Reto Diario #${puzzleNum}`
-        : `Daily Puzzle #${puzzleNum}`
-      : isEs
-        ? 'Reto Diario'
-        : 'Daily Puzzle')
-  );
+  return resolveScorecardPuzzleLabel({
+    puzzleLabel: opts.puzzleLabel,
+    puzzleNum: opts.puzzleNum,
+    leagueName: opts.leagueName,
+    isEs,
+  });
 }
 
 function drawScorecardHeader(ctx, palette, cfg) {
@@ -969,6 +964,31 @@ function cleanChallengeCode(raw) {
     .toUpperCase();
 }
 
+export function resolveScorecardPuzzleLabel({
+  puzzleLabel = '',
+  puzzleNum,
+  leagueName = '',
+  isEs = false,
+} = {}) {
+  const customLabel = String(puzzleLabel || '').trim();
+  if (customLabel) return customLabel;
+
+  const num = Number(puzzleNum);
+  const hasValidNum = Number.isInteger(num) && num > 0;
+  const hasLeague = Boolean(String(leagueName || '').trim());
+
+  if (hasLeague) {
+    if (hasValidNum) {
+      return isEs ? `Reto #${num}` : `Puzzle #${num}`;
+    }
+    return isEs ? 'Reto del Pack' : 'Pack Puzzle';
+  }
+
+  if (hasValidNum) {
+    return isEs ? `Reto Diario #${num}` : `Daily Puzzle #${num}`;
+  }
+  return isEs ? 'Reto Diario' : 'Daily Puzzle';
+}
 export function renderPassAndPlayScorecardCanvas(data, canvasFactory) {
   const { opts, isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
 
@@ -1011,7 +1031,7 @@ export function renderPassAndPlayScorecardCanvas(data, canvasFactory) {
 
   let cursorY = 188;
 
-  if (opts.leagueName) {
+  if (String(opts.leagueName || '').trim()) {
     cursorY = drawLeaguePill(ctx, palette, opts.leagueName, cursorY, {
       height: 40,
       textOffsetY: 21,
@@ -1239,7 +1259,7 @@ export function renderH2HScorecardCanvas(data, canvasFactory) {
 
   let cursorY = 180;
 
-  if (opts.leagueName) {
+  if (String(opts.leagueName || '').trim()) {
     cursorY = drawLeaguePill(ctx, palette, opts.leagueName, cursorY);
   }
 
@@ -1481,7 +1501,7 @@ export function renderOpenChallengeScorecardCanvas(data, canvasFactory) {
 
   let cursorY = 176;
 
-  if (opts.leagueName) {
+  if (String(opts.leagueName || '').trim()) {
     cursorY = drawLeaguePill(ctx, palette, opts.leagueName, cursorY);
   }
 
@@ -1838,7 +1858,12 @@ export function buildH2HScorecardPayload({
       gameId: resolvedGameId,
       gameName,
       puzzleNum: resolvedPuzzleNum,
-      puzzleLabel: explicit.puzzleLabel || '',
+      puzzleLabel: resolveScorecardPuzzleLabel({
+        puzzleLabel: explicit.puzzleLabel,
+        puzzleNum: resolvedPuzzleNum,
+        leagueName,
+        isEs,
+      }),
       leagueName,
       verdict: explicit.verdict || 'tie',
       tieBreaker: explicit.tieBreaker || '',
@@ -1869,7 +1894,12 @@ export function buildH2HScorecardPayload({
     gameId: resolvedGameId,
     gameName,
     puzzleNum: resolvedPuzzleNum,
-    puzzleLabel: explicit?.puzzleLabel || '',
+    puzzleLabel: resolveScorecardPuzzleLabel({
+      puzzleLabel: explicit?.puzzleLabel,
+      puzzleNum: resolvedPuzzleNum,
+      leagueName,
+      isEs,
+    }),
     leagueName,
     verdict: comparison.verdict || 'tie',
     tieBreaker: comparison.tieBreaker || '',
@@ -2007,7 +2037,12 @@ export function buildOpenChallengeScorecardPayload({
       gameId: resolvedGameId,
       gameName,
       puzzleNum: resolvedPuzzleNum,
-      puzzleLabel: opts.puzzleLabel || '',
+      puzzleLabel: resolveScorecardPuzzleLabel({
+        puzzleLabel: opts.puzzleLabel,
+        puzzleNum: resolvedPuzzleNum,
+        leagueName,
+        isEs,
+      }),
       leagueName,
       creatorName: challenge.creatorName || '',
       challengeId: challenge.id || '',
@@ -2134,6 +2169,7 @@ if (typeof globalThis !== 'undefined') {
   globalThis.FootyScorecardImage = {
     getScorecardPalette,
     parseEmojiGridRows,
+    resolveScorecardPuzzleLabel,
     renderGameScorecardCanvas,
     renderDailyScorecardCanvas,
     renderPassAndPlayScorecardCanvas,
