@@ -73,7 +73,7 @@
           "@id": "https://playmaker.best/#organization",
           "name": "Playmaker",
           "url": "https://playmaker.best/",
-          "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026 (June 2026 for More or Less).",
+          "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026.",
           "logo": {
             "@type": "ImageObject",
             "url": "https://playmaker.best/assets/logo.png",
@@ -263,7 +263,7 @@
               "name": "What data does Playmaker use?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Playmaker uses verified senior transfer, appearance, and goalscoring data sourced from Transfermarkt (plus official UEFA, FIFA, and domestic league records for Lin'em Up), with a dataset cutoff of June 2026 (June 2026 for More or Less)."
+                "text": "Playmaker uses verified senior transfer, appearance, and goalscoring data sourced from Transfermarkt (plus official UEFA, FIFA, and domestic league records for Lin'em Up), with a dataset cutoff of June 2026 across all 12 modes."
               }
             },
             {
@@ -280,6 +280,14 @@
               "acceptedAnswer": {
                 "@type": "Answer",
                 "text": "Yes. Playmaker includes zero-sign-up 2-Player Pass & Play on one device across 10 modes (Top Transfers, Transfer Destination, Top Scorers, Player Chain, Passport FC, This & That, Anyone But, Lin'em Up, Teammates, and More or Less) with an optional turn shot clock, deterministic tie-breakers, and session series counter, plus shareable Open Challenge live leaderboards supporting up to 200 entries per challenge."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How do the Global Leaderboard and Daily Community Benchmarks work?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Playmaker's zero-sign-up Global Daily and Weekly Leaderboard combines normalized scores across all 12 daily modes (up to 1,200 points per day). After finishing any daily puzzle, Daily Community Benchmarks display today's community win rate, average score, and your Top X% percentile rank."
               }
             }
           ]
@@ -453,6 +461,9 @@
             </div>
             <div id="fa-lb-preview-table-wrap" class="fa-lb-table-wrap hidden"></div>
             <div id="fa-lb-personal-bar" class="fa-lb-personal-bar"></div>
+            <p class="mt-3 text-xs text-on-surface-variant leading-relaxed">
+                Compete on Playmaker's zero-sign-up <strong>Global Daily &amp; Weekly Leaderboard</strong> with 12-mode normalized scoring up to 1,200 points per day, and compare every completed puzzle against <strong>Daily Community Benchmarks</strong>—including community win rate, average score, and your <strong>Top X%</strong> percentile rank.
+            </p>
         </section>
 
         <!-- Below-the-fold Discovery Strip: Explore by League & Guides -->
@@ -472,42 +483,42 @@
                 <a href="/leagues/premier-league/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 hover:border-accent/40 transition-colors group">
                     <div>
                         <span class="block font-headline text-lg uppercase italic text-on-background group-hover:text-accent transition-colors">Premier League</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">13 Golden Boot seasons · 9 historic matches</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">14 Golden Boot seasons · 9 historic matches</span>
                     </div>
                     <span class="material-symbols-outlined text-accent text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/leagues/la-liga/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 hover:border-accent/40 transition-colors group">
                     <div>
                         <span class="block font-headline text-lg uppercase italic text-on-background group-hover:text-accent transition-colors">La Liga</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">13 Pichichi seasons · 5 El Clásico &amp; derby XI</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">14 Pichichi seasons · 5 El Clásico &amp; derby XI</span>
                     </div>
                     <span class="material-symbols-outlined text-accent text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/leagues/champions-league/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 hover:border-accent/40 transition-colors group">
                     <div>
                         <span class="block font-headline text-lg uppercase italic text-on-background group-hover:text-accent transition-colors">Champions League</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">13 UCL seasons · 28 historic knockout matches</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">14 UCL seasons · 28 historic knockout matches</span>
                     </div>
                     <span class="material-symbols-outlined text-accent text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/leagues/serie-a/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 hover:border-accent/40 transition-colors group">
                     <div>
                         <span class="block font-headline text-lg uppercase italic text-on-background group-hover:text-accent transition-colors">Serie A</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">13 Capocannoniere seasons · Club records</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">14 Capocannoniere seasons · Club records</span>
                     </div>
                     <span class="material-symbols-outlined text-accent text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/leagues/bundesliga/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 hover:border-accent/40 transition-colors group">
                     <div>
                         <span class="block font-headline text-lg uppercase italic text-on-background group-hover:text-accent transition-colors">Bundesliga</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">13 Torjägerkanone seasons · Der Klassiker XI</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">14 Torjägerkanone seasons · Der Klassiker XI</span>
                     </div>
                     <span class="material-symbols-outlined text-accent text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
                 <a href="/leagues/ligue-1/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 hover:border-accent/40 transition-colors group">
                     <div>
                         <span class="block font-headline text-lg uppercase italic text-on-background group-hover:text-accent transition-colors">Ligue 1</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">13 scoring seasons · French club records</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">14 scoring seasons · French club records</span>
                     </div>
                     <span class="material-symbols-outlined text-accent text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </a>
@@ -680,7 +691,7 @@
                 <details class="glass-card rounded-xl p-4 group">
                     <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">What data does Playmaker use?</summary>
                     <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
-                        <p>Playmaker uses verified senior transfer, appearance, and goalscoring data sourced from Transfermarkt (plus official UEFA, FIFA, and domestic league records for Lin'em Up), with a dataset cutoff of June 2026 (June 2026 for More or Less).</p>
+                        <p>Playmaker uses verified senior transfer, appearance, and goalscoring data sourced from Transfermarkt (plus official UEFA, FIFA, and domestic league records for Lin'em Up), with a dataset cutoff of June 2026 across all 12 modes.</p>
                     </div>
                 </details>
                 <details class="glass-card rounded-xl p-4 group">
@@ -693,6 +704,12 @@
                     <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Can I play Playmaker with 2 players or challenge friends?</summary>
                     <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
                         <p>Yes. Playmaker includes zero-sign-up 2-Player Pass &amp; Play on one device across 10 modes (Top Transfers, Transfer Destination, Top Scorers, Player Chain, Passport FC, This &amp; That, Anyone But, Lin'em Up, Teammates, and More or Less) with an optional turn shot clock, deterministic tie-breakers, and session series counter, plus shareable Open Challenge live leaderboards supporting up to 200 entries per challenge.</p>
+                    </div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">How do the Global Leaderboard and Daily Community Benchmarks work?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                        <p>Playmaker's zero-sign-up Global Daily and Weekly Leaderboard combines normalized scores across all 12 daily modes (up to 1,200 points per day). After finishing any daily puzzle, Daily Community Benchmarks display today's community win rate, average score, and your Top X% percentile rank.</p>
                     </div>
                 </details>
             </div>
