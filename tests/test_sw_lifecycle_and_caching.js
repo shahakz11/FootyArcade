@@ -167,10 +167,33 @@ function createSwHarness(fetchImpl, options = {}) {
     return { intercepted, response, waitUntilCount: waitUntilPromises.length };
   }
 
+  async function dispatchMessage(data) {
+    const replies = [];
+    const waitUntilPromises = [];
+    if (typeof listeners.message === 'function') {
+      listeners.message({
+        data,
+        source: {
+          postMessage(msg) {
+            replies.push(msg);
+          },
+        },
+        waitUntil(p) {
+          waitUntilPromises.push(p);
+        },
+      });
+    }
+    if (waitUntilPromises.length > 0) {
+      await Promise.all(waitUntilPromises);
+    }
+    return { replies, waitUntilCount: waitUntilPromises.length };
+  }
+
   return {
     dispatchInstall,
     dispatchActivate,
     dispatchFetch,
+    dispatchMessage,
     cachesByName,
     deletedCaches,
     getSkipWaitingCalls: () => skipWaitingCalls,
@@ -693,6 +716,88 @@ async function runTests() {
     const extRes = await harness.dispatchFetch('chrome-extension://abcdef/script.js');
     assert.strictEqual(extRes.intercepted, false, 'chrome-extension:// requests must be ignored');
     console.log('✓ 6. sw.js ignores non-GET and non-HTTP requests');
+  }
+
+  // 7. CACHE_DAILY_PACK message handler caches same-origin HTML under canonical keys, versioned JS/JSON under exact query keys, ignores cross-origin/failures, and replies with DAILY_PACK_STATUS
+  {
+    let inFlight = 0;
+    let maxConcurrent = 0;
+    const fetchedUrls = [];
+    const harness = createSwHarness(async (url) => {
+      fetchedUrls.push(url);
+      inFlight += 1;
+      maxConcurrent = Math.max(maxConcurrent, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      inFlight -= 1;
+      if (url.includes('fail_game')) {
+        return createMockResponse('Error', { status: 500 });
+      }
+      return createMockResponse(`body:${url}`, { status: 200 });
+    });
+
+    const urls = [
+      '/games/top_transfers.html?utm_source=test',
+      '/games/club_connect.html',
+      '/games/engines/top_transfers.min.js?v=41',
+      '/games/engines/club_connect.min.js?v=41',
+      '/games/footy-engine-kit.min.js?v=41',
+      '/games/catalog/players/_seed.json?v=41',
+      'https://evil.example/steal.js',
+    ];
+    const res = await harness.dispatchMessage({
+      type: 'CACHE_DAILY_PACK',
+      urls,
+      dateKey: '2026-12-24',
+    });
+
+    assert.strictEqual(res.replies.length, 1, 'CACHE_DAILY_PACK must reply with DAILY_PACK_STATUS');
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(res.replies[0])), {
+      type: 'DAILY_PACK_STATUS',
+      cachedCount: 6,
+      totalCount: 6,
+      ready: true,
+      dateKey: '2026-12-24',
+    });
+    assert.ok(maxConcurrent <= 4, `Batch concurrency must be <= 4, got ${maxConcurrent}`);
+    assert.ok(
+      !fetchedUrls.some((u) => u.includes('evil.example')),
+      'Cross-origin URLs must be rejected by CACHE_DAILY_PACK'
+    );
+
+    const cacheMap = harness.cachesByName.get(activeCacheName);
+    assert.ok(
+      cacheMap.has('https://playmaker.best/games/top_transfers.html'),
+      'HTML page must be stored under canonicalHtmlKey (stripping query string)'
+    );
+    assert.ok(
+      cacheMap.has('https://playmaker.best/games/engines/top_transfers.min.js?v=41'),
+      'Versioned engine JS must be stored under exact query key'
+    );
+    assert.ok(
+      cacheMap.has('https://playmaker.best/games/catalog/players/_seed.json?v=41'),
+      'Versioned catalog seed JSON must be stored under exact query key'
+    );
+
+    // Partial failure must not block caching remaining assets and reports ready: false
+    const partialRes = await harness.dispatchMessage({
+      type: 'CACHE_DAILY_PACK',
+      urls: ['/games/fail_game.html', '/games/played_with.html'],
+      dateKey: '2026-12-24',
+    });
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(partialRes.replies[0])), {
+      type: 'DAILY_PACK_STATUS',
+      cachedCount: 1,
+      totalCount: 2,
+      ready: false,
+      dateKey: '2026-12-24',
+    });
+    assert.ok(
+      cacheMap.has('https://playmaker.best/games/played_with.html'),
+      'Partial failure must not prevent other games from being cached'
+    );
+    console.log(
+      '✓ 7. sw.js CACHE_DAILY_PACK batches <=4, uses canonical HTML & exact query keys, filters cross-origin, and tolerates partial failures'
+    );
   }
 
   console.log('\nAll Service Worker lifecycle and caching tests passed.');
