@@ -1737,7 +1737,31 @@ class PuzzleVerifier:
             return engine.get_trophy_club_members(by_kind["trophy"], by_kind["club"])
         if "club" in by_kind and "league" in by_kind:
             league_id = by_kind["league"]
-            if not LEAGUES.get(league_id, {}).get("roster_complete") and not engine.pid_leagues:
+            league_cfg = LEAGUES.get(league_id, {})
+            bad_homonym_keys = sorted(
+                set(league_cfg.get("clubs", [])) & {"Al-Ahli", "Al-Ittihad", "Miami"}
+            )
+            if bad_homonym_keys:
+                self.log_issue(
+                    "this_and_that",
+                    puzzle_num if puzzle_num is not None else 0,
+                    "ERROR",
+                    f"Ambiguous bare homonym club key(s) {bad_homonym_keys} configured in "
+                    f"LEAGUES['{league_id}']['clubs']; use Transfermarkt-disambiguated club names",
+                    "league",
+                    league_id,
+                )
+                return None
+            comp_ids = league_cfg.get("comp_ids", [])
+            league_index_pids = getattr(engine, "league_index_pids", None)
+            has_index_pids = isinstance(league_index_pids, dict) and any(
+                bool(league_index_pids.get(cid)) for cid in comp_ids
+            )
+            if (
+                not league_cfg.get("roster_complete")
+                and not engine.pid_leagues
+                and not has_index_pids
+            ):
                 severity = "ERROR" if self.strict_league_data else "WARNING"
                 self.skipped_league_checks.append((puzzle_num, league_id, st_a, st_b))
                 self.log_issue(
@@ -1745,7 +1769,7 @@ class PuzzleVerifier:
                     puzzle_num if puzzle_num is not None else 0,
                     severity,
                     f"Skipped league pool-parity check for '{st_a}' AND '{st_b}' (league='{league_id}'): "
-                    f"appearances.csv missing or engine.pid_leagues is empty",
+                    f"appearances.csv missing and league_membership_index.json has no data",
                 )
                 return None
             return engine.get_league_members(by_kind["club"], league_id)
@@ -5756,8 +5780,45 @@ class PuzzleVerifier:
                                         ans,
                                     )
 
+            # Tier 1 ID-keyed league membership index verification for club_league puzzles
+            if st_a and st_b and isinstance(valid_ids, list) and len(valid_ids) == len(answers):
+                from build_this_and_that_datasets import LEAGUES as _TAT_LEAGUES
+
+                matched_league_id = None
+                for _lid, _linfo in _TAT_LEAGUES.items():
+                    if st_a == _linfo.get("en") or st_b == _linfo.get("en"):
+                        matched_league_id = _lid
+                        break
+                if matched_league_id is not None:
+                    engine = self._get_tat_engine()
+                    if engine is not None:
+                        _comp_ids = _TAT_LEAGUES[matched_league_id].get("comp_ids", [])
+                        _league_index_pids = getattr(engine, "league_index_pids", None)
+                        _indexed_pids = set()
+                        if isinstance(_league_index_pids, dict):
+                            for _cid in _comp_ids:
+                                _indexed_pids.update(_league_index_pids.get(_cid, set()))
+                        if _indexed_pids:
+                            for ans, vpid in zip(answers, valid_ids):
+                                norm_vpid = _norm_ent_id(vpid)
+                                if isinstance(norm_vpid, int) and norm_vpid not in _indexed_pids:
+                                    if self._is_approved_override(
+                                        "this_and_that", puzzle_num, "answer_names", ans
+                                    ):
+                                        continue
+                                    self.log_issue(
+                                        "this_and_that",
+                                        puzzle_num,
+                                        "ERROR",
+                                        f"Unverified league answer '{ans}' (player_id={norm_vpid}): "
+                                        f"not present in data/league_membership_index.json for "
+                                        f"league '{matched_league_id}' ({_comp_ids})",
+                                        "player",
+                                        ans,
+                                    )
+
             # Tier 1 deterministic pool-parity audit against .player_career_db.pkl,
-            # all_players.json, and data/honours_registry.json
+            # all_players.json, data/league_membership_index.json, and data/honours_registry.json
             if self.check_pool_parity and st_a and st_b:
                 expected_pool = self._compute_expected_this_and_that_pool(
                     st_a, st_b, puzzle_num=puzzle_num

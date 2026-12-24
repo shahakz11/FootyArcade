@@ -30,7 +30,7 @@ export function FootyLives(cfg, onDeadCb) {
   const addBtn = options.addBtnId ? $id(options.addBtnId) : null;
   const maxForAdd = options.maxLivesForAdd ?? initialLives;
 
-  const isOver = () => Boolean(options.isGameOver?.());
+  const isOver = () => !!options.isGameOver?.();
 
   function syncAddBtn() {
     if (!addBtn?.classList) return;
@@ -53,7 +53,7 @@ export function FootyLives(cfg, onDeadCb) {
   }
 
   function update(prevLives, updateOpts) {
-    const deferDead = Boolean(updateOpts?.deferDead);
+    const deferDead = !!updateOpts?.deferDead;
     if (lives > 0) pendingDead = false;
 
     if (counterEl) counterEl.textContent = lives;
@@ -71,12 +71,8 @@ export function FootyLives(cfg, onDeadCb) {
 
     options.onChange?.(lives);
     if (lives <= 0) {
-      if (deferDead) {
-        pendingDead = true;
-      } else {
-        pendingDead = false;
-        options.onDead?.();
-      }
+      pendingDead = deferDead;
+      if (!deferDead) options.onDead?.();
     }
     syncAddBtn();
   }
@@ -85,7 +81,7 @@ export function FootyLives(cfg, onDeadCb) {
   this.set = (n, opts) => {
     const prev = lives;
     lives = n;
-    update(prev, { announce: !opts?.silent, deferDead: Boolean(opts?.deferDead) });
+    update(prev, { announce: !opts?.silent, deferDead: !!opts?.deferDead });
   };
   this.add = (n = 1, reason = 'bonus', opts = {}) => {
     const before = lives;
@@ -98,18 +94,17 @@ export function FootyLives(cfg, onDeadCb) {
       extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
     });
     if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-      const toastMsg = _tKey(
-        'toast_life_added',
-        isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
+      toast(
+        _tKey('toast_life_added', isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'),
+        'success'
       );
-      toast(toastMsg, 'success');
     }
   };
   this.lose = (n = 1, opts) => {
     const prev = lives;
     lives = Math.max(0, lives - n);
     if (lives < prev) playSfx('wrong');
-    update(prev, { announce: true, deferDead: Boolean(opts?.deferDead) });
+    update(prev, { announce: true, deferDead: !!opts?.deferDead });
   };
   this.loseLife = this.lose;
   this.isDead = () => lives <= 0;
@@ -173,14 +168,13 @@ export function createVarLifecycleController(cfg = {}) {
         const lc = getLc(ov.livesCtrl);
         if (lc?.isDead?.() === false) return;
         if (
-          typeof document !== 'undefined' &&
-          (document.querySelector?.('.fa-var-modal-backdrop') ||
-            document.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'))
+          globalThis.document?.querySelector?.('.fa-var-modal-backdrop') ||
+          globalThis.document?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]')
         ) {
           schedulePendingLoss(1000, ov);
           return;
         }
-        if (typeof lc?.confirmDead === 'function' && lc.hasPendingDead?.()) {
+        if (isFn(lc?.confirmDead) && lc.hasPendingDead?.()) {
           lc.confirmDead();
           return;
         }
@@ -643,7 +637,7 @@ export function renderOutcomeBadge(status, opts) {
     revealed: ['visibility', 'Revealed', 'Revelado'],
   }[key];
   if (!cfg) return '';
-  const o = opts && typeof opts === 'object' ? opts : {};
+  const o = opts || {};
   const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
   const cls = [
     'fa-outcome-badge',
@@ -683,10 +677,8 @@ export function formatMatchDate(isoDate, lang) {
   const [y, mo, d] = [+m[1], +m[2], +m[3]];
   const u = new Date(Date.UTC(y, mo - 1, d));
   if (u.getUTCFullYear() !== y || u.getUTCMonth() !== mo - 1 || u.getUTCDate() !== d) return raw;
-  const isEs =
-    typeof lang === 'string' && lang.trim()
-      ? lang.trim().toLowerCase().startsWith('es')
-      : isSpanishLocale();
+  const l = trimLowOverride(lang);
+  const isEs = l ? l.startsWith('es') : isSpanishLocale();
   return isEs ? `${d} ${ES_SHORT_MONTHS[mo - 1]} ${y}` : `${EN_SHORT_MONTHS[mo - 1]} ${d}, ${y}`;
 }
 
@@ -715,10 +707,10 @@ export function createSolveTimer(opts = {}) {
   const maxSec = opts.maxSec > 0 && Number.isFinite(opts.maxSec) ? Math.round(opts.maxSec) : 3600;
   const maxMs = maxSec * 1000;
   const now = asFn(opts.now) || Date.now;
-  const doc = typeof document !== 'undefined' ? document : null;
-  const win = typeof window !== 'undefined' ? window : null;
+  const doc = globalThis.document;
+  const win = globalThis.window;
   const isPaused = () =>
-    Boolean(doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || '')));
+    !!(doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || '')));
   const listen = (el, on, name, fn, cap) =>
     el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
   let onPauseSave = asFn(opts.onPauseSave);
