@@ -4607,6 +4607,131 @@ BASE_CAREERS = {
         "position": "Attack",
         "clubs": ["Santos", "New York Cosmos"],
     },
+    "Alfredo Di Stéfano": {
+        "nationality": "Argentina",
+        "position": "Attack",
+        "clubs": ["River Plate", "Huracán", "Millonarios", "Real Madrid", "Espanyol"],
+    },
+    "Bobby Charlton": {
+        "nationality": "England",
+        "position": "Midfield",
+        "clubs": ["Manchester United", "Preston", "Waterford"],
+    },
+    "Daniel Van Buyten": {
+        "nationality": "Belgium",
+        "position": "Defender",
+        "clubs": [
+            "R Charleroi SC",
+            "Standard Liège",
+            "Marseille",
+            "Manchester City",
+            "Hamburger SV",
+            "Bayern Munich",
+        ],
+    },
+    "Felix": {
+        "nationality": "Brazil",
+        "position": "Goalkeeper",
+        "clubs": ["Portuguesa", "Fluminense"],
+    },
+    "Ferenc Puskás": {
+        "nationality": "Hungary",
+        "position": "Attack",
+        "clubs": ["Honvéd", "Real Madrid"],
+    },
+    "Florent Malouda": {
+        "nationality": "France",
+        "position": "Attack",
+        "clubs": [
+            "Châteauroux",
+            "Guingamp",
+            "Lyon",
+            "Chelsea",
+            "Trabzonspor",
+            "FC Metz",
+            "Delhi Dynamos",
+            "Wadi Degla",
+            "Differdange 03",
+        ],
+    },
+    "Garrincha": {
+        "nationality": "Brazil",
+        "position": "Attack",
+        "clubs": ["Botafogo", "Corinthians", "Junior FC", "Flamengo", "Olaria"],
+    },
+    "George Best": {
+        "nationality": "Northern Ireland",
+        "position": "Attack",
+        "clubs": [
+            "Manchester United",
+            "Stockport",
+            "Los Angeles Aztecs",
+            "Fulham",
+            "Fort Lauderdale Strikers",
+            "Hibernian",
+            "AFC Bournemouth",
+        ],
+    },
+    "Joan Capdevila": {
+        "nationality": "Spain",
+        "position": "Defender",
+        "clubs": [
+            "Espanyol",
+            "Atletico Madrid",
+            "Dep. La Coruña",
+            "Villarreal",
+            "Benfica",
+            "NorthEast Utd",
+            "Lierse",
+            "Santa Coloma",
+        ],
+    },
+    "John O'Shea": {
+        "nationality": "Ireland",
+        "position": "Defender",
+        "clubs": [
+            "Manchester United",
+            "AFC Bournemouth",
+            "Royal Antwerp",
+            "Sunderland",
+            "Reading",
+        ],
+    },
+    "John Robertson": {
+        "nationality": "Scotland",
+        "position": "Attack",
+        "clubs": ["Nottingham Forest", "Derby"],
+    },
+    "Lev Yashin": {
+        "nationality": "Russia",
+        "position": "Goalkeeper",
+        "clubs": ["Dynamo Moscow"],
+    },
+    "McDonald Mariga": {
+        "nationality": "Kenya",
+        "position": "Defender",
+        "clubs": [
+            "Enköpings SK",
+            "Helsingborgs IF",
+            "Parma",
+            "Inter",
+            "Real Sociedad",
+            "Latina",
+            "Real Oviedo",
+        ],
+    },
+    "Tom Starke": {
+        "nationality": "Germany",
+        "position": "Goalkeeper",
+        "clubs": [
+            "Bayer Leverkusen",
+            "Hamburger SV",
+            "SC Paderborn",
+            "MSV Duisburg",
+            "TSG Hoffenheim",
+            "Bayern Munich",
+        ],
+    },
 }
 
 
@@ -5479,6 +5604,62 @@ LEGEND_CROSSWALK = {
     "Óscar Cardozo": {"player_id": 45865, "wikidata_qid": "Q213437"},
     "İlkay Gündoğan": {"player_id": 53622, "wikidata_qid": "Q161089"},
     "Łukasz Piszczek": {"player_id": 25727, "wikidata_qid": "Q153266"},
+    "Alfredo Di Stéfano": {
+        "player_id": "custom:player:alfredo-di-stefano-argentina-attack",
+        "wikidata_qid": "Q164546",
+    },
+    "Bobby Charlton": {
+        "player_id": "custom:player:bobby-charlton-england-midfield",
+        "wikidata_qid": "Q171583",
+    },
+    "Daniel Van Buyten": {
+        "player_id": "custom:player:daniel-van-buyten-belgium-defender",
+        "wikidata_qid": "Q44309",
+    },
+    "Felix": {
+        "player_id": "custom:player:felix-brazil-defender",
+        "wikidata_qid": "Q372058",
+    },
+    "Ferenc Puskás": {
+        "player_id": "custom:player:ferenc-puskas-hungary-attack",
+        "wikidata_qid": "Q482931",
+    },
+    "Florent Malouda": {
+        "player_id": "custom:player:florent-malouda-france-attack",
+        "wikidata_qid": "Q1913",
+    },
+    "Garrincha": {
+        "player_id": "custom:player:garrincha-brazil-attack",
+        "wikidata_qid": "Q180642",
+    },
+    "George Best": {
+        "player_id": "custom:player:george-best-northern-ireland-attack",
+        "wikidata_qid": "Q164521",
+    },
+    "Joan Capdevila": {
+        "player_id": "custom:player:joan-capdevila-spain-defender",
+        "wikidata_qid": "Q188793",
+    },
+    "John O'Shea": {
+        "player_id": "custom:player:john-o-shea-ireland-defender",
+        "wikidata_qid": "Q306351",
+    },
+    "John Robertson": {
+        "player_id": "custom:player:john-robertson-scotland-attack",
+        "wikidata_qid": "Q579743",
+    },
+    "Lev Yashin": {
+        "player_id": "custom:player:lev-yashin-russia-goalkeeper",
+        "wikidata_qid": "Q167828",
+    },
+    "McDonald Mariga": {
+        "player_id": "custom:player:mcdonald-mariga-kenya-defender",
+        "wikidata_qid": "Q313893",
+    },
+    "Tom Starke": {
+        "player_id": "custom:player:tom-starke-germany-goalkeeper",
+        "wikidata_qid": "Q312115",
+    },
 }
 
 

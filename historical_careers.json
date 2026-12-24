@@ -7075,5 +7075,185 @@
     ],
     "player_id": "custom:player:pele-brazil-attack",
     "wikidata_qid": "Q12897"
+  },
+  "Alfredo Di Stéfano": {
+    "nationality": "Argentina",
+    "position": "Attack",
+    "clubs": [
+      "River Plate",
+      "Huracán",
+      "Millonarios",
+      "Real Madrid",
+      "Espanyol"
+    ],
+    "player_id": "custom:player:alfredo-di-stefano-argentina-attack",
+    "wikidata_qid": "Q164546"
+  },
+  "Bobby Charlton": {
+    "nationality": "England",
+    "position": "Midfield",
+    "clubs": [
+      "Manchester United",
+      "Preston",
+      "Waterford"
+    ],
+    "player_id": "custom:player:bobby-charlton-england-midfield",
+    "wikidata_qid": "Q171583"
+  },
+  "Daniel Van Buyten": {
+    "nationality": "Belgium",
+    "position": "Defender",
+    "clubs": [
+      "R Charleroi SC",
+      "Standard Liège",
+      "Marseille",
+      "Manchester City",
+      "Hamburger SV",
+      "Bayern Munich"
+    ],
+    "player_id": "custom:player:daniel-van-buyten-belgium-defender",
+    "wikidata_qid": "Q44309"
+  },
+  "Felix": {
+    "nationality": "Brazil",
+    "position": "Goalkeeper",
+    "clubs": [
+      "Portuguesa",
+      "Fluminense"
+    ],
+    "player_id": "custom:player:felix-brazil-defender",
+    "wikidata_qid": "Q372058"
+  },
+  "Ferenc Puskás": {
+    "nationality": "Hungary",
+    "position": "Attack",
+    "clubs": [
+      "Honvéd",
+      "Real Madrid"
+    ],
+    "player_id": "custom:player:ferenc-puskas-hungary-attack",
+    "wikidata_qid": "Q482931"
+  },
+  "Florent Malouda": {
+    "nationality": "France",
+    "position": "Attack",
+    "clubs": [
+      "Châteauroux",
+      "Guingamp",
+      "Lyon",
+      "Chelsea",
+      "Trabzonspor",
+      "FC Metz",
+      "Delhi Dynamos",
+      "Wadi Degla",
+      "Differdange 03"
+    ],
+    "player_id": "custom:player:florent-malouda-france-attack",
+    "wikidata_qid": "Q1913"
+  },
+  "Garrincha": {
+    "nationality": "Brazil",
+    "position": "Attack",
+    "clubs": [
+      "Botafogo",
+      "Corinthians",
+      "Junior FC",
+      "Flamengo",
+      "Olaria"
+    ],
+    "player_id": "custom:player:garrincha-brazil-attack",
+    "wikidata_qid": "Q180642"
+  },
+  "George Best": {
+    "nationality": "Northern Ireland",
+    "position": "Attack",
+    "clubs": [
+      "Manchester United",
+      "Stockport",
+      "Los Angeles Aztecs",
+      "Fulham",
+      "Fort Lauderdale Strikers",
+      "Hibernian",
+      "AFC Bournemouth"
+    ],
+    "player_id": "custom:player:george-best-northern-ireland-attack",
+    "wikidata_qid": "Q164521"
+  },
+  "Joan Capdevila": {
+    "nationality": "Spain",
+    "position": "Defender",
+    "clubs": [
+      "Espanyol",
+      "Atletico Madrid",
+      "Dep. La Coruña",
+      "Villarreal",
+      "Benfica",
+      "NorthEast Utd",
+      "Lierse",
+      "Santa Coloma"
+    ],
+    "player_id": "custom:player:joan-capdevila-spain-defender",
+    "wikidata_qid": "Q188793"
+  },
+  "John O'Shea": {
+    "nationality": "Ireland",
+    "position": "Defender",
+    "clubs": [
+      "Manchester United",
+      "AFC Bournemouth",
+      "Royal Antwerp",
+      "Sunderland",
+      "Reading"
+    ],
+    "player_id": "custom:player:john-o-shea-ireland-defender",
+    "wikidata_qid": "Q306351"
+  },
+  "John Robertson": {
+    "nationality": "Scotland",
+    "position": "Attack",
+    "clubs": [
+      "Nottingham Forest",
+      "Derby"
+    ],
+    "player_id": "custom:player:john-robertson-scotland-attack",
+    "wikidata_qid": "Q579743"
+  },
+  "Lev Yashin": {
+    "nationality": "Russia",
+    "position": "Goalkeeper",
+    "clubs": [
+      "Dynamo Moscow"
+    ],
+    "player_id": "custom:player:lev-yashin-russia-goalkeeper",
+    "wikidata_qid": "Q167828"
+  },
+  "McDonald Mariga": {
+    "nationality": "Kenya",
+    "position": "Defender",
+    "clubs": [
+      "Enköpings SK",
+      "Helsingborgs IF",
+      "Parma",
+      "Inter",
+      "Real Sociedad",
+      "Latina",
+      "Real Oviedo"
+    ],
+    "player_id": "custom:player:mcdonald-mariga-kenya-defender",
+    "wikidata_qid": "Q313893"
+  },
+  "Tom Starke": {
+    "nationality": "Germany",
+    "position": "Goalkeeper",
+    "clubs": [
+      "Bayer Leverkusen",
+      "Hamburger SV",
+      "SC Paderborn",
+      "MSV Duisburg",
+      "TSG Hoffenheim",
+      "Bayern Munich"
+    ],
+    "player_id": "custom:player:tom-starke-germany-goalkeeper",
+    "wikidata_qid": "Q312115"
   }
 }
