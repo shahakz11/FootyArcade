@@ -840,8 +840,11 @@ def synthesize_career_audio(
     music_bed_path=None,
     music_bed_gain=0.32,
     fade_out_sec: float = 1.5,
+    rng: np.random.Generator | None = None,
 ):
     """Builds energetic sports audio track with jet whooshes, engine zooms, arrival chimes, and curated or procedural bed."""
+    if rng is None:
+        rng = np.random.default_rng()
     total_samples = int(SAMPLE_RATE * timeline["total_duration"])
     audio = np.zeros(total_samples, dtype=np.float32)
 
@@ -850,7 +853,7 @@ def synthesize_career_audio(
     if curated_bed is not None:
         audio[: len(curated_bed)] += curated_bed * float(music_bed_gain)
     else:
-        bed = generate_background_rhythm_bed(timeline["total_duration"], bpm=128)
+        bed = generate_background_rhythm_bed(timeline["total_duration"], bpm=128, rng=rng)
         audio[: len(bed)] += bed * 0.45
 
     def add_sfx(sound_arr, start_sec, gain=1.0):
@@ -860,8 +863,8 @@ def synthesize_career_audio(
         if valid > 0:
             audio[start_s:end_s] += sound_arr[:valid] * gain
 
-    whoosh = generate_whoosh_sound()
-    car_sound = generate_car_drive_sound()
+    whoosh = generate_whoosh_sound(rng=rng)
+    car_sound = generate_car_drive_sound(rng=rng)
     chime = generate_correct_sound()
     sub_drop = generate_sub_drop_sound()
 

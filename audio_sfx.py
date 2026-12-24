@@ -11,8 +11,10 @@ from scripts.render_helpers import build_audio_filter_chain
 SAMPLE_RATE = 44100
 
 
-def generate_tick_sound(is_tok=False):
+def generate_tick_sound(is_tok=False, rng: np.random.Generator | None = None):
     """Generates a crisp 40ms clock tick ('tik' or 'tok') impulse sound."""
+    if rng is None:
+        rng = np.random.default_rng()
     duration = 0.045
     num_samples = int(SAMPLE_RATE * duration)
     t = np.linspace(0, duration, num_samples, endpoint=False)
@@ -27,7 +29,7 @@ def generate_tick_sound(is_tok=False):
     wave = np.sin(phase) * envelope * 0.7
 
     # Add a touch of noise for mechanical wood-block feel
-    noise = (np.random.rand(num_samples) * 2 - 1) * np.exp(-t * 200) * 0.25
+    noise = (rng.random(num_samples) * 2 - 1) * np.exp(-t * 200) * 0.25
     audio = wave + noise
     return audio
 
@@ -73,13 +75,15 @@ def generate_wrong_sound():
     return audio
 
 
-def generate_whoosh_sound():
+def generate_whoosh_sound(rng: np.random.Generator | None = None):
     """Generates a dynamic 220ms whoosh card slide SFX."""
+    if rng is None:
+        rng = np.random.default_rng()
     dur = 0.22
     num_s = int(SAMPLE_RATE * dur)
     t = np.linspace(0, dur, num_s, endpoint=False)
     # Bandpassed swept noise
-    noise = np.random.randn(num_s)
+    noise = rng.standard_normal(num_s)
     env = np.sin(np.pi * (t / dur)) ** 2
     f_center = 400 + 1800 * np.sin(np.pi * (t / dur))
     mod = np.sin(2 * np.pi * f_center * t)
@@ -87,8 +91,10 @@ def generate_whoosh_sound():
     return audio
 
 
-def generate_car_drive_sound():
+def generate_car_drive_sound(rng: np.random.Generator | None = None):
     """Generates a dynamic 220ms car acceleration / drive-by engine sound."""
+    if rng is None:
+        rng = np.random.default_rng()
     dur = 0.22
     num_s = int(SAMPLE_RATE * dur)
     t = np.linspace(0, dur, num_s, endpoint=False)
@@ -97,7 +103,7 @@ def generate_car_drive_sound():
     phase = 2 * np.pi * np.cumsum(f_rev) / SAMPLE_RATE
     # Engine harmonics + exhaust rumble
     harmonics = np.sin(phase) * 0.4 + np.sin(2 * phase) * 0.3 + np.sin(3 * phase) * 0.15
-    exhaust_noise = (np.random.rand(num_s) * 2 - 1) * 0.15
+    exhaust_noise = (rng.random(num_s) * 2 - 1) * 0.15
     env = np.sin(np.pi * (t / dur)) ** 1.8
     audio = (harmonics + exhaust_noise) * env * 0.8
     return audio
@@ -118,8 +124,10 @@ def generate_sub_drop_sound():
     return sub
 
 
-def generate_background_rhythm_bed(total_duration, bpm=128):
+def generate_background_rhythm_bed(total_duration, bpm=128, rng: np.random.Generator | None = None):
     """Generates a driving, subtle sports drum pulse bed at 128 BPM."""
+    if rng is None:
+        rng = np.random.default_rng()
     total_samples = int(SAMPLE_RATE * total_duration)
     bed = np.zeros(total_samples, dtype=np.float32)
     beat_interval = 60.0 / bpm
@@ -136,7 +144,7 @@ def generate_background_rhythm_bed(total_duration, bpm=128):
     hat_dur = 0.03
     hat_n = int(SAMPLE_RATE * hat_dur)
     t_h = np.linspace(0, hat_dur, hat_n, endpoint=False)
-    hat_sig = np.random.randn(hat_n) * np.exp(-t_h * 150) * 0.06
+    hat_sig = rng.standard_normal(hat_n) * np.exp(-t_h * 150) * 0.06
 
     pos = 0
     beat_count = 0
@@ -250,6 +258,7 @@ def build_audio_track(
     music_bed_path=None,
     music_bed_gain=0.25,
     fade_out_sec: float = 1.5,
+    rng: np.random.Generator | None = None,
 ):
     """
     Builds a composite audio track from timeline SFX events and an optional curated WAV music bed:
@@ -265,14 +274,16 @@ def build_audio_track(
     fade_out_sec: Duration in seconds for the linear end fade-out ending at `total_duration`
         (clamped to `total_duration`, skipped when <= 0). Trailing buffer samples are zeroed.
     """
+    if rng is None:
+        rng = np.random.default_rng()
     total_samples = int(SAMPLE_RATE * (total_duration + 0.5))
     sfx_track = np.zeros(total_samples, dtype=np.float32)
 
-    tick_sound = generate_tick_sound(is_tok=False)
-    tok_sound = generate_tick_sound(is_tok=True)
+    tick_sound = generate_tick_sound(is_tok=False, rng=rng)
+    tok_sound = generate_tick_sound(is_tok=True, rng=rng)
     correct_sound = generate_correct_sound()
     wrong_sound = generate_wrong_sound()
-    whoosh_sound = generate_whoosh_sound()
+    whoosh_sound = generate_whoosh_sound(rng=rng)
     sub_drop_sound = generate_sub_drop_sound()
 
     # Layer in curated WAV music bed (or fall back to procedural rhythm bed)
@@ -280,7 +291,7 @@ def build_audio_track(
     if curated_bed is not None:
         sfx_track += curated_bed * float(music_bed_gain)
     else:
-        sfx_track += generate_background_rhythm_bed(total_duration + 0.5) * 0.35
+        sfx_track += generate_background_rhythm_bed(total_duration + 0.5, rng=rng) * 0.35
 
     for ev_type, time_sec in events:
         start_idx = int(time_sec * SAMPLE_RATE)

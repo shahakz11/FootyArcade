@@ -29,14 +29,18 @@ const GAS_CODE = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 
 
 function createMockSheet(
   initialRows = [],
-  { onAppendRow = null, onSetValue = null, onSetValues = null } = {}
+  { onAppendRow = null, onSetValue = null, onSetValues = null, onGetValues = null } = {}
 ) {
   const rows = initialRows.map((r) => [...r]);
   const writeStats = { setValueCalls: 0, setValuesCalls: 0, appendRowCalls: 0 };
+  const readStats = { getValuesCalls: 0, getValuesRanges: [] };
 
   function makeRange(startRow, startCol, numRows, numCols) {
     return {
       getValues() {
+        readStats.getValuesCalls++;
+        readStats.getValuesRanges.push({ startRow, startCol, numRows, numCols });
+        if (onGetValues) onGetValues({ startRow, startCol, numRows, numCols });
         const out = [];
         for (let r = 0; r < numRows; r++) {
           const row = rows[startRow - 1 + r] || [];
@@ -91,6 +95,7 @@ function createMockSheet(
   return {
     _rows: rows,
     _writeStats: writeStats,
+    _readStats: readStats,
     getLastRow: () => rows.length,
     getLastColumn: () => rows.reduce((m, r) => Math.max(m, r.length), 0),
     appendRow: (row) => {
@@ -840,14 +845,14 @@ function runTests() {
     );
   }
 
-  // 6. handleOutreachReferral isolates onto DocumentLock, hoists workbook open before tryLock,
-  //    batches columns 8-9 into a single setValues() RPC, and never blocks VAR or Giphy rate limiters.
+  // 6. handleOutreachReferral uses lock-free Sheets v4 append on the warm path (0 DocumentLock,
+  //    0 SpreadsheetApp opens, 0 getValues scans), and on SpreadsheetApp fallback isolates onto
+  //    DocumentLock, hoists workbook open before tryLock, caches headers, appends directly with
+  //    0 historical row scans, and never blocks VAR or Giphy rate limiters.
   {
     let docLockHeldDuringAppend = false;
-    let docLockHeldDuringUpdate = false;
     let concurrentVarDuringOutreach = null;
     let concurrentGiphyDuringOutreach = null;
-    let updateRangeInfo = null;
 
     const outreachSheet = createMockSheet(
       [
@@ -878,13 +883,11 @@ function runTests() {
           );
           concurrentGiphyDuringOutreach = env.sandbox.consumeGiphyFetchBudget_();
         },
-        onSetValues: (info) => {
-          docLockHeldDuringUpdate = env.isDocLockHeld();
-          updateRangeInfo = info;
+        onGetValues: ({ startRow }) => {
           assert.strictEqual(
-            env.isScriptLockHeld(),
-            false,
-            'ScriptLock must NOT be held during handleOutreachReferral setValues'
+            startRow,
+            1,
+            'handleOutreachReferral must NEVER call getRange(2, ...).getValues() to scan historical rows'
           );
         },
       }
@@ -906,7 +909,7 @@ function runTests() {
       host: 'playmaker.best',
     };
 
-    // First ping: appends row under DocumentLock with zero ScriptLock acquisitions by the handler
+    // First ping (fallback without Sheets v4): appends row under DocumentLock with zero ScriptLock acquisitions by the handler
     const res1 = JSON.parse(
       env.sandbox.doPost({ postData: { contents: JSON.stringify(outreachPayload) } }).getContent()
     );
@@ -927,6 +930,11 @@ function runTests() {
     assert.strictEqual(env.lockStats.docLockReleases, 1);
     // Only the 2 concurrent rate-limiter calls (VAR + Giphy) acquired ScriptLock
     assert.strictEqual(env.lockStats.getScriptLockCalls, 2);
+    assert.strictEqual(
+      outreachSheet._readStats.getValuesCalls,
+      1,
+      'First fallback call reads row 1 headers once to populate ScriptCache'
+    );
 
     // Workbook open must occur strictly BEFORE docLock.tryLock
     const openIdx = env.events.findIndex((e) => e.type === 'spreadsheet.open');
@@ -937,18 +945,19 @@ function runTests() {
       `handleOutreachReferral must open workbook (${openIdx}) before docLock.tryLock (${docTryIdx})`
     );
 
-    // Second ping: updates columns 8 and 9 in ONE setValues() call and ZERO setValue() calls
-    const scriptLocksBeforeUpdate = env.lockStats.getScriptLockCalls;
+    // Second ping (fallback): appends a new row directly using cached headers (0 getValues, 0 setValues, 0 setValue)
+    docLockHeldDuringAppend = false;
+    const scriptLocksBeforeSecond = env.lockStats.getScriptLockCalls;
     const res2 = JSON.parse(
       env.sandbox.doPost({ postData: { contents: JSON.stringify(outreachPayload) } }).getContent()
     );
     assert.strictEqual(res2.status, 'success');
-    assert.strictEqual(res2.landings, 2);
-    assert.strictEqual(docLockHeldDuringUpdate, true);
+    assert.strictEqual(res2.landings, 1);
+    assert.strictEqual(docLockHeldDuringAppend, true);
     assert.strictEqual(
       env.lockStats.getScriptLockCalls,
-      scriptLocksBeforeUpdate,
-      'handleOutreachReferral update must record zero getScriptLock() calls'
+      scriptLocksBeforeSecond + 2,
+      'Only the 2 concurrent VAR/Giphy callbacks inside onAppendRow should touch ScriptLock'
     );
     assert.strictEqual(
       outreachSheet._writeStats.setValueCalls,
@@ -957,15 +966,117 @@ function runTests() {
     );
     assert.strictEqual(
       outreachSheet._writeStats.setValuesCalls,
-      1,
-      'handleOutreachReferral must batch columns 8-9 into exactly 1 setValues() call'
+      0,
+      'handleOutreachReferral must use zero setValues() calls (append-only)'
     );
-    assert.strictEqual(updateRangeInfo.startCol, 8);
-    assert.strictEqual(updateRangeInfo.numRows, 1);
-    assert.strictEqual(updateRangeInfo.numCols, 2);
-    assert.strictEqual(updateRangeInfo.vals[0][0], 2);
-    assert.strictEqual(outreachSheet._rows[1][7], 2);
-    assert.match(String(outreachSheet._rows[1][8]), /^\d{4}-\d{2}-\d{2}T/);
+    assert.strictEqual(
+      outreachSheet._writeStats.appendRowCalls,
+      2,
+      'handleOutreachReferral fallback must append 1 row per ping'
+    );
+    assert.strictEqual(
+      outreachSheet._readStats.getValuesCalls,
+      1,
+      'Second fallback call must use cached row 1 headers with 0 additional getValues() calls'
+    );
+    assert.strictEqual(outreachSheet._rows.length, 3);
+    assert.strictEqual(outreachSheet._rows[1][7], 1);
+    assert.strictEqual(outreachSheet._rows[2][7], 1);
+    assert.match(String(outreachSheet._rows[2][8]), /^\d{4}-\d{2}-\d{2}T/);
+
+    // Warm Sheets v4 fast-path regression guard: 0 DocumentLock, 0 workbook opens, 0 getValues(), 1 Values.append
+    const v4Headers = [
+      'UTC Date',
+      'UTM Source',
+      'UTM Medium',
+      'UTM Campaign',
+      'UTM Content',
+      'Locale',
+      'Path',
+      'Landings',
+      'Last Updated',
+    ];
+    let v4GetCount = 0;
+    let v4AppendCount = 0;
+    const v4SeededRows = [v4Headers];
+    for (let i = 0; i < 50; i++) {
+      v4SeededRows.push([
+        '2026-12-20',
+        'seeded_' + i,
+        'outreach_email',
+        'camp',
+        'cta',
+        'en',
+        '/',
+        1,
+        '2026-12-20T00:00:00.000Z',
+      ]);
+    }
+    const v4Sheet = createMockSheet(v4SeededRows, {
+      onGetValues: (info) => {
+        throw new Error(
+          `Regression: handleOutreachReferral called sheet.getRange(${info.startRow}, ...).getValues() on Sheets v4 path`
+        );
+      },
+    });
+    const envV4 = createInstrumentedEnv({
+      sheets: { Outreach_Referrals: v4Sheet },
+      extraProps: { SHEET_SPREADSHEET_ID: 'sheet-id-123' },
+      sheetsApi: {
+        Spreadsheets: {
+          Values: {
+            get: () => {
+              v4GetCount++;
+              return { values: [v4Headers] };
+            },
+            append: (body) => {
+              v4AppendCount++;
+              for (const row of body.values) v4Sheet._rows.push([...row]);
+              return { updates: { updatedRows: body.values.length } };
+            },
+          },
+        },
+      },
+    });
+    // First call warms header cache via Sheets v4
+    const v4Cold = JSON.parse(
+      envV4.sandbox.doPost({ postData: { contents: JSON.stringify(outreachPayload) } }).getContent()
+    );
+    assert.strictEqual(v4Cold.status, 'success');
+    assert.strictEqual(v4Cold.landings, 1);
+    assert.strictEqual(v4GetCount, 1);
+    assert.strictEqual(v4AppendCount, 1);
+    assert.strictEqual(envV4.lockStats.docLockAcquires, 0);
+    assert.strictEqual(
+      envV4.events.filter((e) => e.type === 'spreadsheet.open').length,
+      0,
+      'Sheets v4 path must never call SpreadsheetApp.getActiveSpreadsheet()'
+    );
+
+    // Second (warm) call: 0 Values.get, 0 DocumentLock, 0 SpreadsheetApp opens, 0 getValues(), 1 Values.append
+    const v4Warm = JSON.parse(
+      envV4.sandbox.doPost({ postData: { contents: JSON.stringify(outreachPayload) } }).getContent()
+    );
+    assert.strictEqual(v4Warm.status, 'success');
+    assert.strictEqual(v4Warm.landings, 1);
+    assert.strictEqual(v4GetCount, 1, 'Warm Sheets v4 path must execute 0 Values.get calls');
+    assert.strictEqual(v4AppendCount, 2, 'Warm Sheets v4 path must execute 1 Values.append call');
+    assert.strictEqual(
+      envV4.lockStats.docLockAcquires,
+      0,
+      'Regression: handleOutreachReferral acquired DocumentLock on warm Sheets v4 path'
+    );
+    assert.strictEqual(
+      envV4.lockStats.getDocumentLockCalls,
+      0,
+      'Regression: handleOutreachReferral called getDocumentLock() on warm Sheets v4 path'
+    );
+    assert.strictEqual(
+      envV4.events.filter((e) => e.type === 'spreadsheet.open').length,
+      0,
+      'Regression: handleOutreachReferral opened SpreadsheetApp on warm Sheets v4 path'
+    );
+    assert.strictEqual(v4Sheet._readStats.getValuesCalls, 0);
 
     // Fallback when getDocumentLock is missing or returns null
     const envMissing = createInstrumentedEnv({ includeGetDocumentLock: false });
@@ -995,7 +1106,7 @@ function runTests() {
     assert.strictEqual(envNull.lockStats.scriptLockReleases, 1);
 
     console.log(
-      '  ✓ handleOutreachReferral isolates onto DocumentLock, hoists workbook open, batches cols 8-9 in 1 setValues(), and falls back cleanly'
+      '  ✓ handleOutreachReferral appends lock-free via Sheets v4 on warm path, caches headers, performs 0 historical scans, and falls back cleanly'
     );
   }
 
