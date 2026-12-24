@@ -47,7 +47,7 @@ class TestHintAndLifeToasts(unittest.TestCase):
         self.assertIn("toast_life_added", js)
         self.assertRegex(
             js,
-            r"toast\(\s*(?:toastMsg|_tKey\(\s*'toast_life_added',[^\n]+\))\s*,\s*'success'\s*\)",
+            r"toast\(\s*(?:toastMsg|_tKey\(\s*'toast_life_added'[^;]*?\))\s*,\s*'success'\s*\)",
         )
 
     def _assert_top10_engine_hint_toast(self):

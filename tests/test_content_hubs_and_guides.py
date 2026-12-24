@@ -478,15 +478,15 @@ class TestContentHubsAndGuides(unittest.TestCase):
         const vm = require('vm');
         const code = fs.readFileSync('games/footy-i18n.js', 'utf8');
 
-        function runCase(pathname, targetLang, hreflangMap = null) {
+        function runCase(pathname, targetLang, hreflangMap = null, origin = 'https://playmaker.best', search = '', hash = '') {
           const sandbox = {
             URL,
             window: {
               location: {
                 pathname,
-                search: '',
-                hash: '',
-                origin: 'https://playmaker.best',
+                search,
+                hash,
+                origin,
               },
               addEventListener: () => {},
             },
@@ -536,18 +536,42 @@ class TestContentHubsAndGuides(unittest.TestCase):
           ['/guides/daily-football-trivia-alternatives/', '/es/guias/alternativas-trivia-futbol-diaria/'],
           ['/guides/2-player-football-trivia/', '/es/guias/trivia-futbol-2-jugadores/'],
           ['/guides/2-player-football-trivia/index.html', '/es/guias/trivia-futbol-2-jugadores/'],
+          ['/guides/football-trivia-mistakes/', '/es/guias/errores-trivia-futbol/'],
+          ['/guides/football-trivia-mistakes/index.html', '/es/guias/errores-trivia-futbol/'],
+          ['/clubs/', '/es/clubes/'],
+          ['/clubs/index.html', '/es/clubes/'],
+          ['/clubs/ac-milan/', '/es/clubes/ac-milan/'],
+          ['/clubs/arsenal/', '/es/clubes/arsenal/'],
+          ['/clubs/barcelona/', '/es/clubes/barcelona/'],
+          ['/clubs/bayern-munich/', '/es/clubes/bayern-munich/'],
+          ['/clubs/juventus/', '/es/clubes/juventus/'],
+          ['/clubs/liverpool/', '/es/clubes/liverpool/'],
+          ['/clubs/manchester-united/', '/es/clubes/manchester-united/'],
+          ['/clubs/real-madrid/', '/es/clubes/real-madrid/'],
+          ['/nations/', '/es/selecciones/'],
+          ['/nations/index.html', '/es/selecciones/'],
+          ['/nations/argentina/', '/es/selecciones/argentina/'],
+          ['/nations/brazil/', '/es/selecciones/brasil/'],
+          ['/nations/england/', '/es/selecciones/inglaterra/'],
+          ['/nations/france/', '/es/selecciones/francia/'],
+          ['/nations/germany/', '/es/selecciones/alemania/'],
+          ['/nations/italy/', '/es/selecciones/italia/'],
+          ['/nations/spain/', '/es/selecciones/espana/'],
+          ['/nations/uruguay/', '/es/selecciones/uruguay/'],
           ['/trivia/', '/es/trivia/'],
           ['/trivia/index.html', '/es/trivia/'],
           ['/answers/', '/es/respuestas/'],
           ['/answers/index.html', '/es/respuestas/'],
         ];
 
-        // All 54 promoted League x Mode routes (6 leagues x 4 modes + world-cup x 3 modes = 27 pairs)
+        // All 82 promoted League x Mode routes (6 leagues x 6 modes + world-cup x 5 modes = 41 pairs)
         const modePairs = [
           ['club-connect', 'conexion-de-clubes'],
           ['top-transfers', 'top-fichajes'],
           ['top-scorers', 'maximos-goleadores'],
           ['linem-up', 'once-inicial'],
+          ['player-chain', 'cadena-de-jugadores'],
+          ['this-and-that', 'esto-y-aquello'],
         ];
         const fullLeagues = [
           'premier-league',
@@ -569,8 +593,8 @@ class TestContentHubsAndGuides(unittest.TestCase):
           pairs.push([`/leagues/world-cup/${mEn}/`, `/es/ligas/world-cup/${mEs}/`]);
           leagueModeCount += 2;
         }
-        if (leagueModeCount !== 54) {
-          throw new Error(`Expected 54 League x Mode routes, got ${leagueModeCount}`);
+        if (leagueModeCount !== 82) {
+          throw new Error(`Expected 82 League x Mode routes, got ${leagueModeCount}`);
         }
 
         for (const [enPath, esPath] of pairs) {
@@ -602,6 +626,50 @@ class TestContentHubsAndGuides(unittest.TestCase):
         });
         if (hreflangEn !== '/leagues/mls/linem-up/') {
           throw new Error(`Expected hreflang EN pathname, got ${hreflangEn}`);
+        }
+
+        // Verify localhost & preview hosts accept canonical https://playmaker.best hreflang and preserve search/hash
+        const localhostHreflang = runCase(
+          '/leagues/mls/linem-up/',
+          'es',
+          { es: 'https://playmaker.best/es/ligas/mls/once-inicial/' },
+          'http://127.0.0.1:8000',
+          '?ref=preview',
+          '#top'
+        );
+        if (localhostHreflang !== '/es/ligas/mls/once-inicial/?ref=preview#top') {
+          throw new Error(`Expected localhost hreflang pathname with suffix, got ${localhostHreflang}`);
+        }
+        const previewHreflang = runCase(
+          '/es/ligas/mls/once-inicial/',
+          'en',
+          { en: 'https://playmaker.best/leagues/mls/linem-up/' },
+          'https://playmaker-preview--pr123.web.app',
+          '?utm=1',
+          '#sec'
+        );
+        if (previewHreflang !== '/leagues/mls/linem-up/?utm=1#sec') {
+          throw new Error(`Expected preview hreflang pathname with suffix, got ${previewHreflang}`);
+        }
+
+        // Verify untrusted external origins in hreflang are rejected
+        const untrustedEs = runCase(
+          '/unregistered-page/',
+          'es',
+          { es: 'https://evil.example/es/phish/' },
+          'http://127.0.0.1:8000'
+        );
+        if (untrustedEs !== '/es/') {
+          throw new Error(`Expected untrusted hreflang origin to be rejected, got ${untrustedEs}`);
+        }
+        const untrustedLookalike = runCase(
+          '/unregistered-page/',
+          'es',
+          { es: 'https://playmaker.best.evil.example/es/phish/' },
+          'https://playmaker.best'
+        );
+        if (untrustedLookalike !== '/es/') {
+          throw new Error(`Expected lookalike hreflang origin to be rejected, got ${untrustedLookalike}`);
         }
         console.log('OK');
         """
