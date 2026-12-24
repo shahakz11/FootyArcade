@@ -177,6 +177,70 @@
     } catch (_) {}
   }
 
+  function hasBootSignal(searchRe, hashRe, prefixRe) {
+    try {
+      const { hash = '', search = '' } = (typeof window !== 'undefined' && window.location) || {};
+      if (searchRe.test(search) || hashRe.test(hash)) return true;
+      const ss = typeof window !== 'undefined' ? window.sessionStorage : null;
+      if (ss) {
+        if (typeof ss.length === 'number' && typeof ss.key === 'function') {
+          for (let i = 0; i < ss.length; i++) {
+            if (prefixRe.test(ss.key(i) || '')) return true;
+          }
+        } else if (typeof ss.getItem === 'function' && activeState) {
+          const suffix = `${activeState.storageGameId}_${activeState.puzzleNum}`;
+          if (
+            (prefixRe.test('fa_challenge_') && ss.getItem(`fa_challenge_${suffix}`)) ||
+            (prefixRe.test('fa_oc_scope_') && ss.getItem(`fa_oc_scope_${suffix}`))
+          ) {
+            return true;
+          }
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function autoInitLeagueUi() {
+    if (typeof window === 'undefined') return;
+    const ui = window.FootyUI;
+    if (!ui) return;
+
+    if (
+      hasBootSignal(
+        /[?&](?:oc=|c=|mode=open-challenge)/,
+        /[#&](?:oc|c)=/,
+        /^fa_(?:oc_scope|challenge)_/
+      )
+    ) {
+      if (typeof ui.autoInitChallenge === 'function') {
+        ui.autoInitChallenge();
+      } else {
+        ui.initChallenge?.();
+        ui.initOpenChallenge?.();
+      }
+    }
+
+    if (typeof ui.autoInitHowToPlay === 'function') {
+      ui.autoInitHowToPlay();
+    } else if (typeof document !== 'undefined') {
+      const htpModal = document.getElementById?.('how-to-play-modal');
+      const gameId = ui.resolveOnboardingGameId?.() || '';
+      if (
+        htpModal &&
+        !htpModal.dataset?.htp &&
+        !hasBootSignal(
+          /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
+          /[#&]oc=/,
+          /^fa_oc_scope_/
+        ) &&
+        ui.shouldAutoOpenHowToPlay?.(gameId)
+      ) {
+        ui.initHowToPlay?.();
+      }
+    }
+  }
+
   function fallbackToDaily(opts, startFn, origBoot) {
     activeState = null;
     pendingLoad = false;
@@ -187,9 +251,7 @@
     const res = typeof origBoot === 'function' ? origBoot(opts, startFn) : undefined;
     if (typeof window !== 'undefined') {
       window.FootyUI?.trackEvent?.('page_view', { league_id: '' });
-      window.FootyUI?.initChallenge?.();
-      window.FootyUI?.initOpenChallenge?.();
-      window.FootyUI?.initHowToPlay?.();
+      autoInitLeagueUi();
       window.FootyUI?.initGameSuggestions?.();
     }
     return res;
@@ -1654,15 +1716,7 @@
                   ...(activeState.isReplay ? { is_replay: true } : {}),
                 });
               }
-              if (typeof window.FootyUI?.initChallenge === 'function') {
-                window.FootyUI.initChallenge();
-              }
-              if (typeof window.FootyUI?.initOpenChallenge === 'function') {
-                window.FootyUI.initOpenChallenge();
-              }
-              if (typeof window.FootyUI?.initHowToPlay === 'function') {
-                window.FootyUI.initHowToPlay();
-              }
+              autoInitLeagueUi();
             } else {
               pendingLoad = false;
             }

@@ -197,6 +197,37 @@ function hasSignal(searchRe, hashRe, prefixRe) {
   return false;
 }
 
+function autoInitHowToPlay() {
+  const gameId = resolveGameIdLight();
+  const htpModal = $id('how-to-play-modal');
+  if (
+    htpModal &&
+    !hasSignal(
+      /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
+      /[#&]oc=/,
+      /^fa_oc_scope_/
+    ) &&
+    shouldAutoOpenHowToPlayLight(gameId)
+  ) {
+    if (htpModal.dataset?.htp) {
+      htpModal._faScheduleAutoOpen?.();
+    } else {
+      _runLazy(loadOnboarding, (m) => m.initHowToPlay());
+    }
+  }
+}
+
+function autoInitChallenge() {
+  if (
+    hasSignal(/[?&](?:oc=|c=|mode=open-challenge)/, /[#&](?:oc|c)=/, /^fa_(?:oc_scope|challenge)_/)
+  ) {
+    _runLazy(loadChallenge, (m) => {
+      m.initChallenge();
+      m.initOpenChallenge();
+    });
+  }
+}
+
 function mountOpenChallengeTrigger(showLobbyBtn, gameId) {
   if (!gameId) return;
   const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
@@ -287,6 +318,8 @@ bootstrapFootyRuntime(
     ONBOARDING_REGISTRY,
     resolveOnboardingGameId: resolveGameIdLight,
     shouldAutoOpenHowToPlay: shouldAutoOpenHowToPlayLight,
+    autoInitHowToPlay,
+    autoInitChallenge,
     initDisplaySettings: mountSettingsTrigger,
     CHALLENGE_SCHEMA_VERSION: 2,
     CHALLENGE_NAME_STORAGE_KEY: 'fa_challenge_name',
@@ -356,19 +389,7 @@ bootstrapFootyRuntime(
   () => initPwaBoot(loadPwa),
   (daily) => {
     const gameId = resolveGameIdLight();
-    const htpModal = $id('how-to-play-modal');
-    if (
-      htpModal &&
-      !htpModal.dataset?.htp &&
-      !hasSignal(
-        /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
-        /[#&]oc=/,
-        /^fa_oc_scope_/
-      ) &&
-      shouldAutoOpenHowToPlayLight(gameId)
-    ) {
-      _runLazy(loadOnboarding, (m) => m.initHowToPlay());
-    }
+    autoInitHowToPlay();
     const statsGameId = getActiveGameMetadata()?.gameId === 'lobby' ? 'lobby' : gameId;
     if (statsGameId) {
       _mountStatsTrigger(statsGameId, (b) =>
@@ -379,18 +400,7 @@ bootstrapFootyRuntime(
     mountSettingsTrigger();
     scheduleModalPrefetch();
     if (daily) {
-      if (
-        hasSignal(
-          /[?&](?:oc=|c=|mode=open-challenge)/,
-          /[#&](?:oc|c)=/,
-          /^fa_(?:oc_scope|challenge)_/
-        )
-      ) {
-        _runLazy(loadChallenge, (m) => {
-          m.initOpenChallenge();
-          m.initChallenge();
-        });
-      }
+      autoInitChallenge();
       autoInitSuggestions();
     }
   },
