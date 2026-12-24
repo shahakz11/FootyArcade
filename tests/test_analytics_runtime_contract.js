@@ -8100,16 +8100,20 @@ async function runSupportFormTests() {
     assert.strictEqual(deniedOcEnv.sessionStorageStore.fa_url_source, undefined);
     assert.strictEqual(deniedOcEnv.sessionStorageStore.fa_utm_medium, undefined);
 
-    // 29d. Pre-consent queue (>20 events) never evicts any of the 7 Open Challenge events
+    // 29d. Pre-consent queue (>20 events) never evicts any of the 11 Open Challenge events
     const preEnv = createRuntimeEnv({
       url: 'https://playmaker.best/games/linem_up.html?oc=oc_ab12cd34',
       consent: null,
     });
     const protectedOcEvents = [
       'open_challenge_created',
+      'open_challenge_create_opened',
+      'open_challenge_create_failed',
       'open_challenge_opened',
       'open_challenge_joined',
       'open_challenge_completed',
+      'open_challenge_sync_failed',
+      'open_challenge_sync_retry',
       'open_challenge_leaderboard_viewed',
       'open_challenge_shared',
       'challenge_link_invalid',
@@ -8119,6 +8123,11 @@ async function runSupportFormTests() {
         challenge_id: 'oc_ab12cd34',
         solve_time_sec: 42,
         rarity_score: 77,
+        reason: 'transient',
+        outcome_reason: 'pending_sync',
+        entry_source: 'header_btn',
+        share_surface: 'oc_dashboard',
+        method: 'manual_retry',
       });
     }
     // Flood with 25 non-protected guess events (>20 total)
@@ -8136,7 +8145,7 @@ async function runSupportFormTests() {
       );
     }
 
-    // 29e. GA4 gtag receives challenge_id and solve_time_sec directly
+    // 29e. GA4 gtag receives challenge_id, solve_time_sec, reason, outcome_reason, entry_source, share_surface, and method directly
     const gtagCompleted = preEnv.gtagCalls.find(
       (args) => args[0] === 'event' && args[1] === 'open_challenge_completed'
     );
@@ -8145,8 +8154,24 @@ async function runSupportFormTests() {
     assert.strictEqual(gtagCompleted[2].solve_time_sec, 42);
     assert.strictEqual(gtagCompleted[2].rarity_score, 77);
 
+    const gtagSyncRetry = preEnv.gtagCalls.find(
+      (args) => args[0] === 'event' && args[1] === 'open_challenge_sync_retry'
+    );
+    assert.ok(gtagSyncRetry, 'gtag must receive open_challenge_sync_retry');
+    assert.strictEqual(gtagSyncRetry[2].challenge_id, 'oc_ab12cd34');
+    assert.strictEqual(gtagSyncRetry[2].reason, 'transient');
+    assert.strictEqual(gtagSyncRetry[2].outcome_reason, 'pending_sync');
+    assert.strictEqual(gtagSyncRetry[2].share_surface, 'oc_dashboard');
+    assert.strictEqual(gtagSyncRetry[2].method, 'manual_retry');
+
+    const gtagCreateOpened = preEnv.gtagCalls.find(
+      (args) => args[0] === 'event' && args[1] === 'open_challenge_create_opened'
+    );
+    assert.ok(gtagCreateOpened, 'gtag must receive open_challenge_create_opened');
+    assert.strictEqual(gtagCreateOpened[2].entry_source, 'header_btn');
+
     console.log(
-      '  ✓ Test 29 Passed: ?oc= dark-social attribution, pre-consent protection for all 7 Open Challenge events, and challenge_id/solve_time_sec GA4 forwarding'
+      '  ✓ Test 29 Passed: ?oc= dark-social attribution, pre-consent protection for all 11 Open Challenge events, and Open Challenge GA4 forwarding'
     );
   }
 
