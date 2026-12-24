@@ -5097,8 +5097,7 @@
       })
       .join('');
 
-    const existingLeaguesEl = container.querySelector?.('.fa-suggestions-leagues');
-    const leaguesStripHtml = existingLeaguesEl ? existingLeaguesEl.outerHTML : '';
+    const leaguesStripHtml = container.querySelector?.('.fa-suggestions-leagues')?.outerHTML || '';
 
     container.innerHTML =
       `<section class="fa-suggestions-wrapper"><div class="fa-suggestions-header"><span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span><h3>${sectionTitle}</h3></div>` +
@@ -5117,12 +5116,7 @@
     });
   }
 
-  function autoInitSuggestions() {
-    const el = $id('fa-game-suggestions');
-    if (el) {
-      initGameSuggestions({ containerId: 'fa-game-suggestions' });
-    }
-  }
+  const autoInitSuggestions = () => initGameSuggestions();
 
   // ── Module: src/footy-ui/js/leaderboard.js ──
   // Global Daily & Weekly Arcade Leaderboard (zero sign-up via fa_oc_participant_id)
