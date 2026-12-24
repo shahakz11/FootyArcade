@@ -154,7 +154,10 @@ function scheduleModalPrefetch() {
   const onFirstInteract = () => {
     evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
     playSfx();
-    const run = () => _runLazy(loadModal, _noop);
+    const run = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      _runLazy(loadModal, _noop);
+    };
     window.requestIdleCallback?.(run, { timeout: 4000 }) ?? setTimeout(run, 1500);
   };
   evs.forEach((ev) =>

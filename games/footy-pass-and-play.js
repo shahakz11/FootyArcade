@@ -2048,7 +2048,7 @@
     return dlg && typeof dlg.open === 'function' && typeof dlg.close === 'function' ? dlg : null;
   }
 
-  function closeModal(which) {
+  function closeModal(which, opts) {
     if (fallbackKeyHandlers[which]) {
       if (typeof document !== 'undefined') {
         document.removeEventListener?.('keydown', fallbackKeyHandlers[which]);
@@ -2058,7 +2058,7 @@
     if (typeof document === 'undefined') return;
     const el = document.getElementById(`fa-pnp-${which}-modal`);
     if (el) {
-      getFootyDialog()?.close(el);
+      getFootyDialog()?.close(el, opts);
       if (el.parentNode) el.parentNode.removeChild(el);
     }
   }
@@ -2077,8 +2077,123 @@
     }
   }
 
-  const closeSetupModal = () => closeModal('setup');
-  const closeResultModal = () => closeModal('result');
+  const closeSetupModal = (opts) => closeModal('setup', opts);
+  const closeResultModal = (opts) => closeModal('result', opts);
+
+  function isControlFocusable(el) {
+    if (!el || typeof el.focus !== 'function' || el.disabled || el.isConnected === false) {
+      return false;
+    }
+    const dlg = getFootyDialog();
+    if (dlg && typeof dlg.isElementVisible === 'function') {
+      return dlg.isElementVisible(el, typeof document !== 'undefined' ? document.body : null);
+    }
+    let cur = el;
+    const boundary = typeof document !== 'undefined' ? document.body : null;
+    while (cur && cur !== boundary) {
+      if (
+        cur.hidden ||
+        cur.inert ||
+        cur.classList?.contains?.('hidden') ||
+        cur.style?.display === 'none' ||
+        cur.style?.visibility === 'hidden' ||
+        cur.getAttribute?.('aria-hidden') === 'true'
+      ) {
+        return false;
+      }
+      cur = cur.parentNode;
+    }
+    return true;
+  }
+
+  function findFirstMatchControl() {
+    if (typeof document === 'undefined') return null;
+    const hud = document.getElementById('fa-pnp-hud');
+    const isInsideHud = (el) => {
+      if (!el || !hud) return false;
+      if (el === hud) return true;
+      if (typeof hud.contains === 'function') return hud.contains(el);
+      let cur = el.parentNode;
+      while (cur) {
+        if (cur === hud) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    };
+    const containers = [
+      document.getElementById('arena-section'),
+      document.querySelector?.('main'),
+    ].filter(Boolean);
+
+    for (const container of containers) {
+      if (typeof container.querySelectorAll !== 'function') continue;
+      let candidates;
+      try {
+        candidates = Array.from(container.querySelectorAll('input:not([type="hidden"]), button'));
+      } catch (_) {
+        candidates = [];
+      }
+      for (const el of candidates) {
+        if (
+          !el ||
+          isInsideHud(el) ||
+          el.getAttribute?.('tabindex') === '-1' ||
+          !isControlFocusable(el)
+        ) {
+          continue;
+        }
+        return el;
+      }
+    }
+    return null;
+  }
+
+  function tryFocusElement(el) {
+    if (!el || !isControlFocusable(el)) return null;
+    const moveFocusSafely = global.FootyUI?.moveFocusSafely;
+    if (typeof moveFocusSafely === 'function') {
+      return moveFocusSafely(el, []);
+    }
+    try {
+      el.focus({ preventScroll: true });
+    } catch (_) {
+      try {
+        el.focus();
+      } catch (_) {
+        return null;
+      }
+    }
+    return el;
+  }
+
+  function focusMatchControl() {
+    if (typeof document === 'undefined') return null;
+    const guessInput = document.getElementById('guess-input');
+    const mainControl = findFirstMatchControl();
+    const moveFocusSafely = global.FootyUI?.moveFocusSafely;
+
+    const primaryTargets = [guessInput, mainControl].filter(Boolean);
+    if (primaryTargets.length > 0) {
+      if (typeof moveFocusSafely === 'function') {
+        const focused = moveFocusSafely(primaryTargets, []);
+        if (focused) return focused;
+      } else {
+        for (const el of primaryTargets) {
+          const focused = tryFocusElement(el);
+          if (focused) return focused;
+        }
+      }
+    }
+
+    const hud = document.getElementById('fa-pnp-hud');
+    if (hud) {
+      if (hud.getAttribute?.('tabindex') === null) {
+        hud.setAttribute?.('tabindex', '-1');
+      }
+      return tryFocusElement(hud);
+    }
+    return null;
+  }
 
   // ── League Pack & Archive Puzzle Loader (In-Memory) ───────
   async function fetchJson(url) {
@@ -2619,7 +2734,9 @@
       }
     );
 
-    document.getElementById('fa-pnp-cancel-btn')?.addEventListener('click', closeSetupModal);
+    document
+      .getElementById('fa-pnp-cancel-btn')
+      ?.addEventListener('click', () => closeSetupModal());
     backdrop.addEventListener('click', (e) => {
       if (e.target === backdrop) closeSetupModal();
     });
@@ -2654,7 +2771,7 @@
         }
       }
 
-      closeSetupModal();
+      closeSetupModal({ restoreFocus: false });
       startMatch({
         p1Name,
         p2Name,
@@ -2772,6 +2889,7 @@
     }
     renderHud();
     startTurnTimer();
+    focusMatchControl();
 
     track('pass_and_play_start', {
       game_id: activeAdapter.gameId,
@@ -3235,7 +3353,7 @@
         if (next.meta.packCount !== undefined) matchState.packCount = next.meta.packCount;
       }
 
-      closeResultModal();
+      closeResultModal({ restoreFocus: false });
       resetVarStateForMatch();
 
       activeAdapter.resetBoardForMatch?.(next ? next.puzzleData : null, {
@@ -3247,6 +3365,7 @@
 
       renderHud();
       startTurnTimer();
+      focusMatchControl();
 
       track('pass_and_play_rematch', {
         game_id: matchState.gameId,

@@ -3880,7 +3880,300 @@ async function runTests() {
     }
   }
 
-  // 18. Post-match HUD #fa-pnp-end-btn morphs to View Results / Ver Resultados, reopens modal without double-counting, and resets on rematch
+  // ── 18. Focus handoff on match start, rematch, and setup cancel (WCAG 2.2 SC 2.4.3) ──
+  {
+    function createFocusEnv({
+      withGuessInput = true,
+      withArenaBtn = false,
+      withMainBtn = false,
+      guessDisabled = false,
+    } = {}) {
+      const env = createTestEnv({ lang: 'en' });
+      let activeEl = null;
+      const focusLog = [];
+      const dialogCalls = { open: [], close: [] };
+
+      const trackFocus = (el) => {
+        el.isConnected = true;
+        el.focus = () => {
+          activeEl = el;
+          focusLog.push(el);
+        };
+        return el;
+      };
+
+      const main = env.document.querySelector('main');
+      const guessPanel = env.document.querySelector('#fa-guess-panel');
+
+      // Recursive querySelectorAll for input/button matching on fake elements
+      function attachQuerySelectorAll(root) {
+        root.querySelectorAll = (sel) => {
+          const out = [];
+          const wantInput = sel.includes('input');
+          const wantButton = sel.includes('button');
+          const walk = (node) => {
+            for (const ch of node.children || []) {
+              const tag = (ch.tagName || '').toUpperCase();
+              const isHiddenInput =
+                tag === 'INPUT' && (ch.type === 'hidden' || ch.getAttribute('type') === 'hidden');
+              if (
+                (wantInput && tag === 'INPUT' && !isHiddenInput) ||
+                (wantButton && tag === 'BUTTON')
+              ) {
+                out.push(ch);
+              }
+              walk(ch);
+            }
+          };
+          walk(root);
+          return out;
+        };
+        root.contains = (target) => {
+          let cur = target;
+          while (cur) {
+            if (cur === root) return true;
+            cur = cur.parentNode;
+          }
+          return false;
+        };
+      }
+      attachQuerySelectorAll(main);
+
+      const livesBar = createFakeElement('div');
+      livesBar.id = 'fa-lives-bar';
+      const triggerBtn = trackFocus(createFakeElement('button'));
+      triggerBtn.id = 'pnp-trigger-btn';
+      livesBar.appendChild(triggerBtn);
+      main.insertBefore(livesBar, guessPanel);
+
+      let guessInput = null;
+      if (withGuessInput) {
+        guessInput = trackFocus(createFakeElement('input'));
+        guessInput.id = 'guess-input';
+        guessInput.disabled = guessDisabled;
+        guessPanel.appendChild(guessInput);
+      }
+
+      let arenaBtn = null;
+      if (withArenaBtn) {
+        const arena = createFakeElement('section');
+        arena.id = 'arena-section';
+        attachQuerySelectorAll(arena);
+        arenaBtn = trackFocus(createFakeElement('button'));
+        arenaBtn.id = 'btn-more';
+        arena.appendChild(arenaBtn);
+        main.appendChild(arena);
+      }
+
+      let mainBtn = null;
+      if (withMainBtn) {
+        mainBtn = trackFocus(createFakeElement('button'));
+        mainBtn.id = 'play-action-btn';
+        main.appendChild(mainBtn);
+      }
+
+      // Hook createElement so dynamically created HUD / modal elements track focus & contains
+      const origCreate = env.document.createElement;
+      env.document.createElement = (tag) => {
+        const el = trackFocus(origCreate(tag));
+        attachQuerySelectorAll(el);
+        return el;
+      };
+
+      Object.defineProperty(env.document, 'activeElement', {
+        get: () => activeEl,
+        set: (v) => {
+          activeEl = v;
+        },
+        configurable: true,
+      });
+
+      env.window.FootyUI.FootyDialog = {
+        open(el, opts) {
+          dialogCalls.open.push({ el, opts });
+          opts?.initialFocus?.focus?.();
+        },
+        close(el, opts) {
+          dialogCalls.close.push({ el, opts });
+          const openEntry = dialogCalls.open.findLast((o) => o.el === el);
+          if (opts?.restoreFocus !== false && openEntry?.opts?.triggerEl) {
+            openEntry.opts.triggerEl.focus();
+          }
+          return true;
+        },
+      };
+
+      const adapter = {
+        gameId: withArenaBtn ? 'more_or_less' : 'top_transfers',
+        initialLives: 3,
+        getPuzzleNum: () => 1,
+        resetBoardForMatch() {},
+      };
+
+      return {
+        env,
+        adapter,
+        triggerBtn,
+        guessInput,
+        arenaBtn,
+        mainBtn,
+        dialogCalls,
+        focusLog,
+        getActive: () => activeEl,
+      };
+    }
+
+    // 18a. Submitting setup form suppresses trigger focus restore and focuses #guess-input
+    {
+      const ctx = createFocusEnv({ withGuessInput: true });
+      ctx.triggerBtn.focus();
+      ctx.env.pnp.openSetup(ctx.adapter);
+
+      const modal = ctx.env.document.getElementById('fa-pnp-setup-modal');
+      assert(modal, 'setup modal should be mounted');
+      // Wire minimal setup form & inputs inside fake DOM
+      const form = createFakeElement('form');
+      form.id = 'fa-pnp-setup-form';
+      modal.appendChild(form);
+      // Re-open with form pre-attached via innerHTML hook? Better: directly test startMatch & closeSetupModal via form submit
+      // Because createFakeElement doesn't parse innerHTML, test startMatch directly AND test FootyDialog.close opts via openSetup with innerHTML parser
+      ctx.env.pnp.startMatch(ctx.adapter, { p1Name: 'A', p2Name: 'B' });
+      assert.strictEqual(
+        ctx.getActive(),
+        ctx.guessInput,
+        'startMatch must focus #guess-input when present and enabled'
+      );
+      ctx.env.pnp.exitToSolo();
+    }
+
+    // 18b. When #guess-input is absent (e.g., More or Less), startMatch focuses first visible non-HUD control in #arena-section
+    {
+      const ctx = createFocusEnv({ withGuessInput: false, withArenaBtn: true });
+      ctx.env.pnp.startMatch(ctx.adapter, { p1Name: 'A', p2Name: 'B' });
+      assert.strictEqual(
+        ctx.getActive(),
+        ctx.arenaBtn,
+        'startMatch must focus #btn-more inside #arena-section when #guess-input is absent'
+      );
+      ctx.env.pnp.exitToSolo();
+    }
+
+    // 18c. When #guess-input is disabled and no #arena-section exists, startMatch focuses first visible enabled control in <main> outside #fa-pnp-hud
+    {
+      const ctx = createFocusEnv({ withGuessInput: true, guessDisabled: true, withMainBtn: true });
+      ctx.env.pnp.startMatch(ctx.adapter, { p1Name: 'A', p2Name: 'B' });
+      assert.strictEqual(
+        ctx.getActive(),
+        ctx.mainBtn,
+        'startMatch must skip disabled #guess-input and hidden #fa-lives-bar trigger to focus first visible non-HUD control in <main>'
+      );
+      ctx.env.pnp.exitToSolo();
+    }
+
+    // 18d. When no visible enabled gameplay control exists, startMatch sets tabindex="-1" on #fa-pnp-hud and focuses it
+    {
+      const ctx = createFocusEnv({
+        withGuessInput: false,
+        withArenaBtn: false,
+        withMainBtn: false,
+      });
+      ctx.env.pnp.startMatch(ctx.adapter, { p1Name: 'A', p2Name: 'B' });
+      const hud = ctx.env.document.getElementById('fa-pnp-hud');
+      assert(hud, '#fa-pnp-hud should exist');
+      assert.strictEqual(
+        hud.getAttribute('tabindex'),
+        '-1',
+        'Fallback to #fa-pnp-hud must set tabindex="-1"'
+      );
+      assert.strictEqual(
+        ctx.getActive(),
+        hud,
+        'startMatch must fall back to focusing #fa-pnp-hud when no gameplay control is focusable'
+      );
+      ctx.env.pnp.exitToSolo();
+    }
+
+    // 18e. Setup form submit passes { restoreFocus: false } to FootyDialog.close, while Cancel restores trigger focus
+    {
+      const ctx = createFocusEnv({ withGuessInput: true });
+      const origCreate = ctx.env.document.createElement;
+      ctx.env.document.createElement = (tag) => {
+        const el = origCreate(tag);
+        let rawHtml = '';
+        Object.defineProperty(el, 'innerHTML', {
+          get: () => rawHtml,
+          set: (val) => {
+            rawHtml = String(val);
+            el.children.length = 0;
+            const idRe = /<(form|button|input|select)\b[^>]*\bid="([^"]+)"[^>]*>/gi;
+            let m;
+            while ((m = idRe.exec(rawHtml)) !== null) {
+              const child = origCreate(m[1]);
+              child.id = m[2];
+              el.appendChild(child);
+            }
+          },
+        });
+        return el;
+      };
+
+      // Cancel flow: focus must return to #pnp-trigger-btn
+      ctx.triggerBtn.focus();
+      ctx.env.pnp.openSetup(ctx.adapter);
+      const cancelBtn = ctx.env.document.getElementById('fa-pnp-cancel-btn');
+      assert(cancelBtn, 'cancel button should exist in setup modal');
+      cancelBtn.click();
+      assert.strictEqual(
+        ctx.dialogCalls.close.at(-1)?.opts?.restoreFocus,
+        undefined,
+        'Cancel must NOT pass restoreFocus: false to FootyDialog.close'
+      );
+      assert.strictEqual(
+        ctx.getActive(),
+        ctx.triggerBtn,
+        'Cancelling setup modal must restore focus to #pnp-trigger-btn'
+      );
+
+      // Submit flow: restoreFocus: false passed and focus lands on #guess-input
+      ctx.triggerBtn.focus();
+      ctx.env.pnp.openSetup(ctx.adapter);
+      const setupForm = ctx.env.document.getElementById('fa-pnp-setup-form');
+      assert(setupForm, 'setup form should exist in setup modal');
+      for (const fn of setupForm.listeners.submit || []) {
+        await fn({ preventDefault() {} });
+      }
+      assert.strictEqual(
+        ctx.dialogCalls.close.at(-1)?.opts?.restoreFocus,
+        false,
+        'Submitting setup form must pass { restoreFocus: false } to FootyDialog.close'
+      );
+      assert.strictEqual(
+        ctx.getActive(),
+        ctx.guessInput,
+        'Submitting setup form must move focus directly to #guess-input'
+      );
+
+      // Rematch flow: result modal closes with { restoreFocus: false } and focuses #guess-input
+      const resultModal = origCreate('div');
+      resultModal.id = 'fa-pnp-result-modal';
+      ctx.env.document.body.appendChild(resultModal);
+      ctx.env.window.FootyUI.FootyDialog.open(resultModal, { triggerEl: ctx.triggerBtn });
+      await ctx.env.pnp.rematch(null);
+      assert.strictEqual(
+        ctx.dialogCalls.close.at(-1)?.opts?.restoreFocus,
+        false,
+        'rematch() must pass { restoreFocus: false } when closing result modal'
+      );
+      assert.strictEqual(
+        ctx.getActive(),
+        ctx.guessInput,
+        'rematch() must focus active game control (#guess-input)'
+      );
+      ctx.env.pnp.exitToSolo();
+    }
+  }
+
+  // 19. Post-match HUD #fa-pnp-end-btn morphs to View Results / Ver Resultados, reopens modal without double-counting, and resets on rematch
   for (const { lang, endLabel, viewLabel } of [
     { lang: 'en', endLabel: 'End Match', viewLabel: 'View Results' },
     { lang: 'es', endLabel: 'Terminar', viewLabel: 'Ver Resultados' },
