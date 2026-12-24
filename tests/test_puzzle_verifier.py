@@ -7399,6 +7399,78 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         self.assertIn("career goal", combined)
         self.assertIn("trophy or award", combined)
 
+    def test_find_unnormalized_club_label_issue_blocks_all_nine_legal_patterns(self):
+        from scripts.verify_daily_puzzles import _find_unnormalized_club_label_issue
+
+        flagged_samples = [
+            ("Società Sportiva Lazio S.p.A.", "Società Sportiva"),
+            ("Lazio S.p.A.", "S.p.A."),
+            ("Associazione Sportiva Roma", "Associazione Sportiva"),
+            ("Olympiakos Syndesmos Filathlon Peiraios", "Syndesmos Filathlon"),
+            ("AO Zenit Sankt-Peterburg", "AO"),
+            ("A.G.S Asteras Tripolis", "A.G.S"),
+            ("APS Atromitos Athinon", "APS"),
+            ("PFK CSKA Moskva", "PFK"),
+            ("RFK Akhmat Grozny", "RFK"),
+        ]
+        for label, expected_token in flagged_samples:
+            issue = _find_unnormalized_club_label_issue(label)
+            self.assertIsNotNone(issue, f"Expected legal club label to be flagged: {label!r}")
+            self.assertIn(
+                expected_token,
+                issue,
+                f"Expected diagnostic for {label!r} to mention {expected_token!r}, got {issue!r}",
+            )
+
+        # Clean names and lowercase/mid-string substrings must not trigger false positives
+        clean_samples = [
+            "Lazio",
+            "Roma",
+            "Olympiacos",
+            "Zenit Saint Petersburg",
+            "Asteras Tripolis",
+            "Atromitos",
+            "CSKA Moscow",
+            "Akhmat Grozny",
+            "Sao Paulo",
+            "Cagliari AO",
+            "FC Kaps",
+            "ao something",
+            "pfk lowercase",
+        ]
+        for label in clean_samples:
+            self.assertIsNone(
+                _find_unnormalized_club_label_issue(label),
+                f"Clean club label should not be flagged: {label!r}",
+            )
+
+    def test_audit_played_with_rejects_unnormalized_legal_club_in_shared_clubs(self):
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        fake_pw = {
+            "mystery_player": "Paulo Dybala",
+            "mystery_id": 206050,
+            "mystery_nationality": "Argentina",
+            "mystery_position": "Attack",
+            "mystery_peak_value": 110_000_000,
+            "steps": [
+                {
+                    "step_number": i,
+                    "teammate_name": f"Teammate {i}",
+                    "teammate_nationality": "Italy",
+                    "shared_clubs": (["Associazione Sportiva Roma"] if i == 1 else ["Juventus"]),
+                    "appearances_together": 10 * i,
+                }
+                for i in range(1, 6)
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_played_with", return_value=(fake_pw, {})):
+            verifier.audit_played_with(1)
+        pw_errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("Associazione Sportiva" in msg for msg in pw_errors),
+            f"Expected Associazione Sportiva error in audit_played_with, got: {pw_errors}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

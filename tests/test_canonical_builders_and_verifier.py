@@ -610,7 +610,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             with patch("builtins.__import__", side_effect=_guarded_import):
                 reloaded = importlib.import_module("scripts.player_scores_utils")
             self.assertEqual(reloaded.PINNED_PLAYER_SCORES_VERSION, "679")
-            self.assertEqual(len(reloaded.CLUB_ALIASES), 47)
+            self.assertEqual(len(reloaded.CLUB_ALIASES), 58)
             self.assertIsInstance(reloaded.YOUTH_CLUB_NAME_RE, re.Pattern)
             self.assertTrue(reloaded.YOUTH_CLUB_NAME_RE.search("Real Madrid Castilla"))
             self.assertTrue(reloaded.YOUTH_CLUB_NAME_RE.search("Ajax U21"))
@@ -679,6 +679,16 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         self.assertEqual(psu.clean_club_name("FC Internazionale Milano"), "Inter Milan")
         self.assertEqual(psu.clean_club_name("FC Porto"), "Porto")
         self.assertEqual(psu.clean_club_name("Valencia CF"), "Valencia")
+        self.assertEqual(psu.clean_club_name("Società Sportiva Lazio S.p.A."), "Lazio")
+        self.assertEqual(psu.clean_club_name("Associazione Sportiva Roma"), "Roma")
+        self.assertEqual(
+            psu.clean_club_name("Olympiakos Syndesmos Filathlon Peiraios"), "Olympiacos"
+        )
+        self.assertEqual(psu.clean_club_name("AO Zenit Sankt-Peterburg"), "Zenit Saint Petersburg")
+        self.assertEqual(psu.clean_club_name("A.G.S Asteras Tripolis"), "Asteras Tripolis")
+        self.assertEqual(psu.clean_club_name("APS Atromitos Athinon"), "Atromitos")
+        self.assertEqual(psu.clean_club_name("PFK CSKA Moskva"), "CSKA Moscow")
+        self.assertEqual(psu.clean_club_name("RFK Akhmat Grozny"), "Akhmat Grozny")
         self.assertEqual(psu.clean_club_name("FC AB"), "FC AB")
         self.assertEqual(psu.clean_club_name(""), "")
         self.assertEqual(psu.clean_club_name(None), "")
@@ -724,11 +734,11 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         try:
             with patch("builtins.__import__", side_effect=_guarded_import):
                 reloaded = importlib.import_module("scripts.transfermarkt_club_aliases")
-            self.assertEqual(len(reloaded.TRANSFERMARKT_COMMON_CLUB_ALIASES), 204)
+            self.assertEqual(len(reloaded.TRANSFERMARKT_COMMON_CLUB_ALIASES), 221)
             self.assertEqual(len(reloaded.PLAYER_CHAIN_EXTRA_CLUB_ALIASES), 37)
-            self.assertEqual(len(reloaded.TRANSFER_DATASET_EXTRA_CLUB_ALIASES), 44)
-            self.assertEqual(len(reloaded.PLAYER_CHAIN_CLUB_ALIASES), 241)
-            self.assertEqual(len(reloaded.TRANSFER_DATASET_DEFAULT_ALIASES), 248)
+            self.assertEqual(len(reloaded.TRANSFER_DATASET_EXTRA_CLUB_ALIASES), 41)
+            self.assertEqual(len(reloaded.PLAYER_CHAIN_CLUB_ALIASES), 258)
+            self.assertEqual(len(reloaded.TRANSFER_DATASET_DEFAULT_ALIASES), 262)
             self.assertTrue(callable(reloaded.strip_club_affixes))
             self.assertTrue(callable(reloaded.normalize_al_prefix))
         finally:
@@ -740,9 +750,9 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         pc_extra_keys = set(tca.PLAYER_CHAIN_EXTRA_CLUB_ALIASES)
         td_extra_keys = set(tca.TRANSFER_DATASET_EXTRA_CLUB_ALIASES)
 
-        self.assertEqual(len(common_keys), 204)
+        self.assertEqual(len(common_keys), 221)
         self.assertEqual(len(pc_extra_keys), 37)
-        self.assertEqual(len(td_extra_keys), 44)
+        self.assertEqual(len(td_extra_keys), 41)
         self.assertEqual(common_keys & pc_extra_keys, set())
         self.assertEqual(common_keys & td_extra_keys, set())
         self.assertEqual(pc_extra_keys & td_extra_keys, set())
@@ -766,7 +776,11 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         self.assertEqual(tca.PLAYER_CHAIN_CLUB_ALIASES["Shakhtar D."], "Shakhtar Donetsk")
         self.assertNotIn("Shakhtar D.", tca.TRANSFER_DATASET_DEFAULT_ALIASES)
         self.assertEqual(tca.TRANSFER_DATASET_DEFAULT_ALIASES["Associazione Sportiva Roma"], "Roma")
-        self.assertNotIn("Associazione Sportiva Roma", tca.PLAYER_CHAIN_CLUB_ALIASES)
+        self.assertEqual(tca.PLAYER_CHAIN_CLUB_ALIASES["Associazione Sportiva Roma"], "Roma")
+        self.assertEqual(
+            tca.TRANSFER_DATASET_DEFAULT_ALIASES["Bologna Football Club 1909"], "Bologna"
+        )
+        self.assertNotIn("Bologna Football Club 1909", tca.PLAYER_CHAIN_CLUB_ALIASES)
 
     def test_transfermarkt_club_aliases_helpers_and_builder_cleaners(self):
         # Shared helper behavior
