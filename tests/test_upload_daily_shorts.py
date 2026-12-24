@@ -1254,13 +1254,13 @@ class TestSpanishEndToEndLocalization(unittest.IsolatedAsyncioTestCase):
             out_en = os.path.join(tmpdir, "linemup_day_1.json")
             payload_es = extract_lineup_video_payload(game_day=1, out_path=out_es, lang="es")
             self.assertEqual(payload_es["lang"], "es")
-            self.assertIn("¿ADIVINAS", payload_es["outroCta"]["headline"])
-            self.assertIn("/es/games/linem_up.html", payload_es["outroCta"]["url"])
+            self.assertIn("¿ADIVINAS", payload_es["outro_cta"]["headline"])
+            self.assertIn("/es/games/linem_up.html", payload_es["outro_cta"]["url"])
 
             payload_en = extract_lineup_video_payload(game_day=1, out_path=out_en, lang="en")
             self.assertEqual(payload_en["lang"], "en")
-            self.assertIn("CAN YOU GUESS", payload_en["outroCta"]["headline"])
-            self.assertNotIn("/es/", payload_en["outroCta"]["url"])
+            self.assertIn("CAN YOU GUESS", payload_en["outro_cta"]["headline"])
+            self.assertNotIn("/es/", payload_en["outro_cta"]["url"])
 
     async def test_process_all_games_forwards_lang_es_to_all_six_renderers(self):
         from unittest.mock import AsyncMock
