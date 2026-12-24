@@ -28,6 +28,10 @@ Allow: /answers/$
 Allow: /answers/*/$
 Allow: /es/respuestas/$
 Allow: /es/respuestas/*/$
+Allow: /clubs/*/$
+Allow: /nations/*/$
+Allow: /es/clubes/*/$
+Allow: /es/selecciones/*/$
 
 # Block parameterized challenge, league, day, share, and UTM URL variants to preserve crawl budget
 Disallow: /*?c=
@@ -83,6 +87,10 @@ Allow: /answers/$
 Allow: /answers/*/$
 Allow: /es/respuestas/$
 Allow: /es/respuestas/*/$
+Allow: /clubs/*/$
+Allow: /nations/*/$
+Allow: /es/clubes/*/$
+Allow: /es/selecciones/*/$
 Disallow: /*?c=
 Disallow: /*&c=
 Disallow: /*?challenge=

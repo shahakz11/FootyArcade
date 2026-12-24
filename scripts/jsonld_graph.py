@@ -135,7 +135,7 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
 
 NON_DAILY_MANIFEST_ROUTE_SET: frozenset[str] = frozenset(NON_DAILY_MANIFEST_ROUTES)
 
-# Shared registry of all 27 curated playable League x Mode EN/ES pairs (54 canonical URLs)
+# Shared registry of all 41 curated playable League x Mode EN/ES pairs (82 canonical URLs)
 CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = (
     (
         "Premier League Club Connect / Conexión de Clubes",
@@ -158,6 +158,16 @@ CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = (
         "/es/ligas/premier-league/once-inicial/",
     ),
     (
+        "Premier League This & That / Esto y Aquello",
+        "/leagues/premier-league/this-and-that/",
+        "/es/ligas/premier-league/esto-y-aquello/",
+    ),
+    (
+        "Premier League Player Chain / Cadena de Jugadores",
+        "/leagues/premier-league/player-chain/",
+        "/es/ligas/premier-league/cadena-de-jugadores/",
+    ),
+    (
         "La Liga Club Connect / Conexión de Clubes",
         "/leagues/la-liga/club-connect/",
         "/es/ligas/la-liga/conexion-de-clubes/",
@@ -176,6 +186,16 @@ CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = (
         "La Liga Lin'em Up / Once Inicial",
         "/leagues/la-liga/linem-up/",
         "/es/ligas/la-liga/once-inicial/",
+    ),
+    (
+        "La Liga This & That / Esto y Aquello",
+        "/leagues/la-liga/this-and-that/",
+        "/es/ligas/la-liga/esto-y-aquello/",
+    ),
+    (
+        "La Liga Player Chain / Cadena de Jugadores",
+        "/leagues/la-liga/player-chain/",
+        "/es/ligas/la-liga/cadena-de-jugadores/",
     ),
     (
         "Champions League Club Connect / Conexión de Clubes",
@@ -198,6 +218,16 @@ CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = (
         "/es/ligas/champions-league/once-inicial/",
     ),
     (
+        "Champions League This & That / Esto y Aquello",
+        "/leagues/champions-league/this-and-that/",
+        "/es/ligas/champions-league/esto-y-aquello/",
+    ),
+    (
+        "Champions League Player Chain / Cadena de Jugadores",
+        "/leagues/champions-league/player-chain/",
+        "/es/ligas/champions-league/cadena-de-jugadores/",
+    ),
+    (
         "World Cup Top Transfers / Top Fichajes del Mundial",
         "/leagues/world-cup/top-transfers/",
         "/es/ligas/world-cup/top-fichajes/",
@@ -211,6 +241,16 @@ CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = (
         "World Cup Lin'em Up / Once Inicial del Mundial",
         "/leagues/world-cup/linem-up/",
         "/es/ligas/world-cup/once-inicial/",
+    ),
+    (
+        "World Cup This & That / Esto y Aquello del Mundial",
+        "/leagues/world-cup/this-and-that/",
+        "/es/ligas/world-cup/esto-y-aquello/",
+    ),
+    (
+        "World Cup Player Chain / Cadena de Jugadores del Mundial",
+        "/leagues/world-cup/player-chain/",
+        "/es/ligas/world-cup/cadena-de-jugadores/",
     ),
     (
         "Serie A Club Connect / Conexión de Clubes",
@@ -233,6 +273,16 @@ CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = (
         "/es/ligas/serie-a/once-inicial/",
     ),
     (
+        "Serie A This & That / Esto y Aquello",
+        "/leagues/serie-a/this-and-that/",
+        "/es/ligas/serie-a/esto-y-aquello/",
+    ),
+    (
+        "Serie A Player Chain / Cadena de Jugadores",
+        "/leagues/serie-a/player-chain/",
+        "/es/ligas/serie-a/cadena-de-jugadores/",
+    ),
+    (
         "Bundesliga Club Connect / Conexión de Clubes",
         "/leagues/bundesliga/club-connect/",
         "/es/ligas/bundesliga/conexion-de-clubes/",
@@ -253,6 +303,16 @@ CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = (
         "/es/ligas/bundesliga/once-inicial/",
     ),
     (
+        "Bundesliga This & That / Esto y Aquello",
+        "/leagues/bundesliga/this-and-that/",
+        "/es/ligas/bundesliga/esto-y-aquello/",
+    ),
+    (
+        "Bundesliga Player Chain / Cadena de Jugadores",
+        "/leagues/bundesliga/player-chain/",
+        "/es/ligas/bundesliga/cadena-de-jugadores/",
+    ),
+    (
         "Ligue 1 Club Connect / Conexión de Clubes",
         "/leagues/ligue-1/club-connect/",
         "/es/ligas/ligue-1/conexion-de-clubes/",
@@ -271,6 +331,16 @@ CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = (
         "Ligue 1 Lin'em Up / Once Inicial",
         "/leagues/ligue-1/linem-up/",
         "/es/ligas/ligue-1/once-inicial/",
+    ),
+    (
+        "Ligue 1 This & That / Esto y Aquello",
+        "/leagues/ligue-1/this-and-that/",
+        "/es/ligas/ligue-1/esto-y-aquello/",
+    ),
+    (
+        "Ligue 1 Player Chain / Cadena de Jugadores",
+        "/leagues/ligue-1/player-chain/",
+        "/es/ligas/ligue-1/cadena-de-jugadores/",
     ),
 )
 
