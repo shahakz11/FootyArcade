@@ -3442,7 +3442,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       '_bootFootyUI must skip initChallenge while league load is pending'
     );
 
-    // Fallback to daily when fetch is unavailable -> must invoke initChallenge and initGameSuggestions
+    // Fallback to daily when fetch is unavailable and no challenge signal is present -> must NOT invoke initChallenge, must invoke initGameSuggestions
     let dailyStarted = false;
     sb.FootyUI.bootGamePermalink(
       { gameId: 'player_chain', embeddedData: { target_player: 'Daily' }, embeddedPuzzleNum: 1 },
@@ -3453,8 +3453,8 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     assert.strictEqual(dailyStarted, true);
     assert.strictEqual(
       challengeCalls,
-      1,
-      'fallbackToDaily must invoke FootyUI.initChallenge when league pack falls back to daily'
+      0,
+      'fallbackToDaily must not invoke FootyUI.initChallenge when no challenge signal is present'
     );
     assert.strictEqual(
       suggestionsCalls,
@@ -4130,6 +4130,185 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       false,
       'Daily mode must not hide #nav-back-btn via League Mode wrapper'
     );
+  }
+
+  // 43. Signal-gated silent challenge & How to Play boot in League Mode and fallbackToDaily
+  {
+    const makePack = () => ({
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'top_transfers',
+      puzzles: [{ id: 'pl_tt_1', data: { club: 'Liverpool', transfers: [] } }],
+    });
+
+    const attachSessionKeys = (sb, keys) => {
+      const map = new Map(keys.map((k) => [k, '1']));
+      sb.sessionStorage = {
+        get length() {
+          return map.size;
+        },
+        key: (i) => Array.from(map.keys())[i] ?? null,
+        getItem: (k) => (map.has(k) ? map.get(k) : null),
+        setItem: (k, v) => map.set(k, String(v)),
+        removeItem: (k) => map.delete(k),
+      };
+    };
+
+    // 43a. Normal League Mode boot without challenge signal skips challenge init and skips seen HTP
+    {
+      const calls = [];
+      const { sandbox } = createSandbox({
+        pathname: '/games/top_transfers.html',
+        search: '?league=premier-league&p=1',
+        fetchImpl: makeChunkedPackResponder(makePack()),
+      });
+      sandbox.localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+      sandbox.FootyUI.autoInitChallenge = () => calls.push('autoInitChallenge');
+      sandbox.FootyUI.initChallenge = () => calls.push('initChallenge');
+      sandbox.FootyUI.initOpenChallenge = () => calls.push('initOpenChallenge');
+      sandbox.FootyUI.initHowToPlay = () => calls.push('initHowToPlay');
+      await sandbox.FootyUI.bootGamePermalink(
+        { gameId: 'top_transfers', embeddedData: { daily: true }, embeddedPuzzleNum: 10 },
+        () => {}
+      );
+      assert.deepStrictEqual(
+        calls,
+        [],
+        'Normal League Mode boot without challenge signal or unseen HTP must not invoke challenge or HTP init'
+      );
+    }
+
+    // 43b. fallbackToDaily without challenge signal skips challenge init
+    {
+      const calls = [];
+      const { sandbox } = createSandbox({
+        pathname: '/games/top_transfers.html',
+        search: '?league=premier-league&p=1',
+      });
+      sandbox.fetch = undefined;
+      sandbox.FootyUI.autoInitChallenge = () => calls.push('autoInitChallenge');
+      sandbox.FootyUI.initChallenge = () => calls.push('initChallenge');
+      sandbox.FootyUI.initOpenChallenge = () => calls.push('initOpenChallenge');
+      sandbox.FootyUI.bootGamePermalink(
+        { gameId: 'top_transfers', embeddedData: { daily: true }, embeddedPuzzleNum: 10 },
+        () => {}
+      );
+      assert.deepStrictEqual(
+        calls,
+        [],
+        'fallbackToDaily without challenge signal must not invoke challenge init'
+      );
+    }
+
+    // 43c. Active challenge signals (?c=, ?oc=, #c=, #oc=, ?mode=open-challenge, sessionStorage) invoke silent autoInitChallenge
+    const signalCases = [
+      { label: '?c= query', search: '?league=premier-league&p=1&c=abc123', hash: '', ssKeys: [] },
+      {
+        label: '?oc= query',
+        search: '?league=premier-league&p=1&oc=oc_1234',
+        hash: '',
+        ssKeys: [],
+      },
+      { label: '#c= hash', search: '?league=premier-league&p=1', hash: '#c=abc123', ssKeys: [] },
+      { label: '#oc= hash', search: '?league=premier-league&p=1', hash: '#oc=oc_1234', ssKeys: [] },
+      {
+        label: '?mode=open-challenge',
+        search: '?league=premier-league&p=1&mode=open-challenge',
+        hash: '',
+        ssKeys: [],
+      },
+      {
+        label: 'sessionStorage fa_challenge_*',
+        search: '?league=premier-league&p=1',
+        hash: '',
+        ssKeys: ['fa_challenge_top_transfers_1'],
+      },
+      {
+        label: 'sessionStorage fa_oc_scope_*',
+        search: '?league=premier-league&p=1',
+        hash: '',
+        ssKeys: ['fa_oc_scope_top_transfers'],
+      },
+    ];
+
+    for (const tc of signalCases) {
+      // League boot path
+      const leagueCalls = [];
+      const lm = createSandbox({
+        pathname: '/games/top_transfers.html',
+        search: tc.search,
+        hash: tc.hash,
+        fetchImpl: makeChunkedPackResponder(makePack()),
+      });
+      attachSessionKeys(lm.sandbox, tc.ssKeys);
+      lm.sandbox.FootyUI.autoInitChallenge = () => leagueCalls.push('autoInitChallenge');
+      lm.sandbox.FootyUI.initChallenge = () => leagueCalls.push('initChallenge');
+      lm.sandbox.FootyUI.initOpenChallenge = () => leagueCalls.push('initOpenChallenge');
+      await lm.sandbox.FootyUI.bootGamePermalink(
+        { gameId: 'top_transfers', embeddedData: { daily: true }, embeddedPuzzleNum: 10 },
+        () => {}
+      );
+      assert.deepStrictEqual(
+        leagueCalls,
+        ['autoInitChallenge'],
+        `League boot (${tc.label}) must delegate to silent FootyUI.autoInitChallenge()`
+      );
+
+      // fallbackToDaily path
+      const fbCalls = [];
+      const fb = createSandbox({
+        pathname: '/games/top_transfers.html',
+        search: tc.search,
+        hash: tc.hash,
+      });
+      attachSessionKeys(fb.sandbox, tc.ssKeys);
+      fb.sandbox.fetch = undefined;
+      fb.sandbox.FootyUI.autoInitChallenge = () => fbCalls.push('autoInitChallenge');
+      fb.sandbox.FootyUI.initChallenge = () => fbCalls.push('initChallenge');
+      fb.sandbox.FootyUI.initOpenChallenge = () => fbCalls.push('initOpenChallenge');
+      fb.sandbox.FootyUI.bootGamePermalink(
+        { gameId: 'top_transfers', embeddedData: { daily: true }, embeddedPuzzleNum: 10 },
+        () => {}
+      );
+      assert.deepStrictEqual(
+        fbCalls,
+        ['autoInitChallenge'],
+        `fallbackToDaily (${tc.label}) must delegate to silent FootyUI.autoInitChallenge()`
+      );
+    }
+
+    // 43d. Unseen HTP with #how-to-play-modal invokes initHowToPlay, but ?oc= suppresses it
+    for (const tc of [
+      { label: 'unseen HTP without challenge', search: '?league=premier-league&p=1', expectHtp: 1 },
+      {
+        label: 'unseen HTP suppressed by ?oc=',
+        search: '?league=premier-league&p=1&oc=oc_1234',
+        expectHtp: 0,
+      },
+    ]) {
+      let htpCalls = 0;
+      const { sandbox } = createSandbox({
+        pathname: '/games/top_transfers.html',
+        search: tc.search,
+        fetchImpl: makeChunkedPackResponder(makePack()),
+      });
+      const htpModal = makeElement('div');
+      htpModal.id = 'how-to-play-modal';
+      htpModal.dataset = {};
+      sandbox.document.body.appendChild(htpModal);
+      sandbox.FootyUI.autoInitChallenge = () => {};
+      sandbox.FootyUI.initHowToPlay = () => {
+        htpCalls++;
+      };
+      await sandbox.FootyUI.bootGamePermalink(
+        { gameId: 'top_transfers', embeddedData: { daily: true }, embeddedPuzzleNum: 10 },
+        () => {}
+      );
+      assert.strictEqual(htpCalls, tc.expectHtp, tc.label);
+    }
   }
 
   console.log('✓ All league mode runtime tests passed');

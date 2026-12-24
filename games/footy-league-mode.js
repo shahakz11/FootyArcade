@@ -177,6 +177,83 @@
     } catch (_) {}
   }
 
+  function hasLeagueBootSignal(searchRe, hashRe, prefixRe, fallbackKeys) {
+    try {
+      const loc = typeof window !== 'undefined' ? window.location : null;
+      const search = loc?.search || '';
+      const hash = loc?.hash || '';
+      if (searchRe.test(search) || hashRe.test(hash)) return true;
+      const ss = typeof window !== 'undefined' ? window.sessionStorage : null;
+      if (ss && typeof ss.length === 'number' && typeof ss.key === 'function') {
+        for (let i = 0; i < ss.length; i++) {
+          if (prefixRe.test(ss.key(i) || '')) return true;
+        }
+      } else if (ss && typeof ss.getItem === 'function' && Array.isArray(fallbackKeys)) {
+        for (const k of fallbackKeys) {
+          if (k && ss.getItem(k) != null) return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function runDeferredLeagueBootUi(opts) {
+    if (typeof window === 'undefined' || !window.FootyUI) return;
+    const ui = window.FootyUI;
+    const scopeGameId = activeState?.storageGameId || opts?.gameId || '';
+    const scopePuzzleNum =
+      activeState?.puzzleNum ?? window.PUZZLE_NUMBER ?? opts?.embeddedPuzzleNum;
+    const challengeFallbackKeys = scopeGameId
+      ? [
+          scopePuzzleNum != null ? `fa_challenge_${scopeGameId}_${scopePuzzleNum}` : '',
+          scopePuzzleNum != null ? `fa_oc_scope_${scopeGameId}_${scopePuzzleNum}` : '',
+          `fa_oc_scope_${scopeGameId}`,
+        ]
+      : [];
+    if (
+      hasLeagueBootSignal(
+        /[?&](?:oc=|c=|mode=open-challenge)/,
+        /[#&](?:oc|c)=/,
+        /^fa_(?:oc_scope|challenge)_/,
+        challengeFallbackKeys
+      )
+    ) {
+      if (typeof ui.autoInitChallenge === 'function') {
+        ui.autoInitChallenge();
+      } else {
+        ui.initChallenge?.();
+        ui.initOpenChallenge?.();
+      }
+    }
+
+    const htpModal =
+      typeof document !== 'undefined' && typeof document.getElementById === 'function'
+        ? document.getElementById('how-to-play-modal')
+        : null;
+    const gameId =
+      typeof ui.resolveOnboardingGameId === 'function' ? ui.resolveOnboardingGameId() : '';
+    const shouldAutoOpenHtp =
+      typeof ui.shouldAutoOpenHowToPlay === 'function' ? ui.shouldAutoOpenHowToPlay(gameId) : false;
+    if (
+      htpModal &&
+      !htpModal.dataset?.htp &&
+      !hasLeagueBootSignal(
+        /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
+        /[#&]oc=/,
+        /^fa_oc_scope_/,
+        scopeGameId
+          ? [
+              scopePuzzleNum != null ? `fa_oc_scope_${scopeGameId}_${scopePuzzleNum}` : '',
+              `fa_oc_scope_${scopeGameId}`,
+            ]
+          : []
+      ) &&
+      shouldAutoOpenHtp
+    ) {
+      ui.initHowToPlay?.();
+    }
+  }
+
   function fallbackToDaily(opts, startFn, origBoot) {
     activeState = null;
     pendingLoad = false;
@@ -187,9 +264,7 @@
     const res = typeof origBoot === 'function' ? origBoot(opts, startFn) : undefined;
     if (typeof window !== 'undefined') {
       window.FootyUI?.trackEvent?.('page_view', { league_id: '' });
-      window.FootyUI?.initChallenge?.();
-      window.FootyUI?.initOpenChallenge?.();
-      window.FootyUI?.initHowToPlay?.();
+      runDeferredLeagueBootUi(opts);
       window.FootyUI?.initGameSuggestions?.();
     }
     return res;
@@ -1516,15 +1591,7 @@
                   ...(activeState.isReplay ? { is_replay: true } : {}),
                 });
               }
-              if (typeof window.FootyUI?.initChallenge === 'function') {
-                window.FootyUI.initChallenge();
-              }
-              if (typeof window.FootyUI?.initOpenChallenge === 'function') {
-                window.FootyUI.initOpenChallenge();
-              }
-              if (typeof window.FootyUI?.initHowToPlay === 'function') {
-                window.FootyUI.initHowToPlay();
-              }
+              runDeferredLeagueBootUi();
             } else {
               pendingLoad = false;
             }

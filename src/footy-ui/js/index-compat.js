@@ -132,6 +132,44 @@ import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 
 function initFootyUIRuntime(global) {
   const _te = (name) => (params) => trackEvent(name, params);
+  const hasSignal = (searchRe, hashRe, prefixRe) => {
+    try {
+      const { hash = '', search = '' } = global.location || {};
+      if (searchRe.test(search) || hashRe.test(hash)) return true;
+      const ss = global.sessionStorage;
+      if (ss && typeof ss.length === 'number' && typeof ss.key === 'function') {
+        for (let i = 0; i < ss.length; i++) {
+          if (prefixRe.test(ss.key(i) || '')) return true;
+        }
+      } else if (ss && typeof ss.getItem === 'function') {
+        const activeLm = global.FootyLeagueMode?.active;
+        const scopeId = activeLm?.storageGameId || getActiveGameMetadata().gameId || '';
+        const pNum = activeLm?.puzzleNum ?? global.PUZZLE_NUMBER;
+        if (scopeId) {
+          for (const k of [
+            pNum != null ? `fa_challenge_${scopeId}_${pNum}` : '',
+            pNum != null ? `fa_oc_scope_${scopeId}_${pNum}` : '',
+            `fa_oc_scope_${scopeId}`,
+          ]) {
+            if (k && prefixRe.test(k) && ss.getItem(k) != null) return true;
+          }
+        }
+      }
+    } catch (_) {}
+    return false;
+  };
+  const autoInitChallenge = () => {
+    if (
+      hasSignal(
+        /[?&](?:oc=|c=|mode=open-challenge)/,
+        /[#&](?:oc|c)=/,
+        /^fa_(?:oc_scope|challenge)_/
+      )
+    ) {
+      global.FootyUI?.initChallenge?.();
+      global.FootyUI?.initOpenChallenge?.();
+    }
+  };
   const _challengeApi = {
     getChallengeModeMeta,
     formatChallengeStats,
@@ -275,6 +313,7 @@ function initFootyUIRuntime(global) {
       initOpenChallenge,
       _challengeApi,
       _loadChallenge: () => Promise.resolve(_challengeApi),
+      autoInitChallenge,
       initGameSuggestions,
       renderOutcomeBadge,
       playSfx,

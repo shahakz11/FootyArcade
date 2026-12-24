@@ -464,6 +464,89 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
         finally:
             context.close()
 
+    def test_cached_league_mode_replays_offline_without_challenge_fetch_or_toasts(self) -> None:
+        """Cached canonical League Mode page skips challenge chunk online and replays offline with zero error toasts."""
+        context = self._new_context()
+        try:
+            page, guard = self._open_page(context)
+            self._wait_for_sw_controller(page)
+
+            online_challenge_requests: list[str] = []
+            page.on(
+                "request",
+                lambda req: (
+                    online_challenge_requests.append(req.url)
+                    if "/games/chunks/challenge-" in req.url
+                    else None
+                ),
+            )
+
+            league_url = f"{self.base_url}/leagues/premier-league/top-transfers/"
+            page.goto(league_url, wait_until="load")
+            page.wait_for_function(
+                "() => Boolean(window.FootyLeagueMode && window.FootyLeagueMode.active && window.__footyTop10Instance)",
+                timeout=15000,
+            )
+            self._wait_for_cached_url(page, league_url)
+
+            self.assertEqual(
+                online_challenge_requests,
+                [],
+                f"Normal online League Mode visit must not fetch challenge chunk, got: {online_challenge_requests}",
+            )
+
+            offline_503_urls: list[str] = []
+            page.on(
+                "response",
+                lambda res: offline_503_urls.append(res.url) if res.status == 503 else None,
+            )
+
+            context.set_offline(True)
+            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+            page.reload(wait_until="load")
+            page.wait_for_function(
+                "() => Boolean(window.FootyLeagueMode && window.FootyLeagueMode.active && window.__footyTop10Instance)",
+                timeout=15000,
+            )
+            page.wait_for_timeout(400)
+
+            state = page.evaluate(
+                """() => ({
+                    pathname: window.location.pathname,
+                    leagueSlug: window.FootyLeagueMode?.active?.slug || '',
+                    errorToasts: Array.from(document.querySelectorAll('.fa-toast-error')).map(
+                        (el) => (el.textContent || '').trim()
+                    ),
+                    hasOpenChallengeBtn: Boolean(document.getElementById('fa-open-challenge-btn')),
+                })"""
+            )
+            self.assertEqual(state["pathname"], "/leagues/premier-league/top-transfers/")
+            self.assertEqual(state["leagueSlug"], "premier-league")
+            self.assertEqual(
+                state["errorToasts"],
+                [],
+                f"Cached League Mode page must show zero .fa-toast-error notifications offline, got: {state['errorToasts']}",
+            )
+            self.assertEqual(
+                offline_503_urls,
+                [],
+                f"Expected zero HTTP 503 responses during offline League Mode reload, got: {offline_503_urls}",
+            )
+            self.assertTrue(
+                state["hasOpenChallengeBtn"],
+                "Open Challenge header trigger must remain mounted in League Mode",
+            )
+            guard.assert_no_errors("cached league mode replays offline without toasts")
+
+            # Explicit click on uncached Open Challenge button offline must still show a single error toast via _openLazy
+            page.locator("#fa-open-challenge-btn").click()
+            page.wait_for_function(
+                "() => document.querySelectorAll('.fa-toast-error').length === 1",
+                timeout=5000,
+            )
+        finally:
+            context.close()
+
 
 if __name__ == "__main__":
     unittest.main()

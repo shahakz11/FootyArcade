@@ -197,6 +197,17 @@ function hasSignal(searchRe, hashRe, prefixRe) {
   return false;
 }
 
+function autoInitChallenge() {
+  if (
+    hasSignal(/[?&](?:oc=|c=|mode=open-challenge)/, /[#&](?:oc|c)=/, /^fa_(?:oc_scope|challenge)_/)
+  ) {
+    _runLazy(loadChallenge, (m) => {
+      m.initChallenge();
+      m.initOpenChallenge();
+    });
+  }
+}
+
 function mountOpenChallengeTrigger(showLobbyBtn, gameId) {
   if (!gameId) return;
   const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
@@ -291,6 +302,7 @@ bootstrapFootyRuntime(
     CHALLENGE_SCHEMA_VERSION: 2,
     CHALLENGE_NAME_STORAGE_KEY: 'fa_challenge_name',
     _loadChallenge: loadChallenge,
+    autoInitChallenge,
     initGameSuggestions,
     renderOutcomeBadge,
     playSfx,
@@ -379,18 +391,7 @@ bootstrapFootyRuntime(
     mountSettingsTrigger();
     scheduleModalPrefetch();
     if (daily) {
-      if (
-        hasSignal(
-          /[?&](?:oc=|c=|mode=open-challenge)/,
-          /[#&](?:oc|c)=/,
-          /^fa_(?:oc_scope|challenge)_/
-        )
-      ) {
-        _runLazy(loadChallenge, (m) => {
-          m.initOpenChallenge();
-          m.initChallenge();
-        });
-      }
+      autoInitChallenge();
       autoInitSuggestions();
     }
   },
