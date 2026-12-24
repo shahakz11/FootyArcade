@@ -915,6 +915,115 @@ async function run() {
     assert.ok(elMap['fa-lb-preview-status'].innerHTML.includes('Reintentar'));
   });
 
+  await test('Client: HTTP 500 submit rejection leaves fa_daily_lb_nickname unset on API and post-game card', async () => {
+    const { ctx, localStorage } = createMiniDom('en');
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+
+    const failFetch = async () => ({
+      ok: false,
+      status: 500,
+      json: async () => ({ status: 'error', message: 'Internal Server Error' }),
+    });
+
+    // Direct API helper check
+    const apiRes = await ui.submitDailyLeaderboardScores({
+      nickname: 'TestStriker',
+      entries: [{ gameId: 'top_transfers', score: 8 }],
+      fetchImpl: failFetch,
+    });
+    assert.strictEqual(apiRes.status, 'error');
+    assert.strictEqual(localStorage.getItem('fa_daily_lb_nickname'), null);
+
+    // Post-game card form submission check
+    const form = ctx.document.createElement('form');
+    const input = ctx.document.createElement('input');
+    const btn = ctx.document.createElement('button');
+    const fb = ctx.document.createElement('p');
+    fb.classList.add('hidden');
+    btn.textContent = 'Save & Sync';
+    const container = ctx.document.createElement('div');
+    container.querySelector = (sel) => {
+      if (sel === '.fa-modal-lb-form') return form;
+      if (sel === '.fa-lb-nick-input') return input;
+      if (sel === 'button[type="submit"]') return btn;
+      if (sel === '.fa-lb-nick-feedback') return fb;
+      return null;
+    };
+
+    ui.renderPostGameLeaderboardCard(container, {
+      lang: 'en',
+      gameId: 'top_transfers',
+      score: 8,
+      fetchImpl: failFetch,
+    });
+    input.value = 'TestStriker';
+    const handlers = form.listeners.get('submit') || [];
+    assert.strictEqual(handlers.length, 1);
+    await handlers[0]({ preventDefault() {} });
+
+    assert.strictEqual(localStorage.getItem('fa_daily_lb_nickname'), null);
+    assert.strictEqual(btn.disabled, false);
+    assert.ok(fb.classList.contains('is-error'));
+    assert.ok(!fb.classList.contains('hidden'));
+    assert.ok(fb.textContent.includes('Could not load global standings right now.'));
+  });
+
+  await test('Client: successful post-game opt-in persists nickname, marks .is-synced, and fires daily_leaderboard_sync', async () => {
+    const { ctx, localStorage } = createMiniDom('en');
+    ctx.location.hostname = 'playmaker.best';
+    localStorage.setItem('playmaker_cookie_consent', 'granted');
+    localStorage.setItem(
+      'fa_cookie_consent_v1',
+      JSON.stringify({ essential: true, analytics: true, timestamp: Date.now() })
+    );
+    const gtagEvents = [];
+    ctx.gtag = (cmd, eventName, params) => {
+      gtagEvents.push({ cmd, eventName, params });
+    };
+
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+
+    const form = ctx.document.createElement('form');
+    const input = ctx.document.createElement('input');
+    const btn = ctx.document.createElement('button');
+    const fb = ctx.document.createElement('p');
+    fb.classList.add('hidden');
+    btn.textContent = 'Save & Sync';
+    const container = ctx.document.createElement('div');
+    container.querySelector = (sel) => {
+      if (sel === '.fa-modal-lb-form') return form;
+      if (sel === '.fa-lb-nick-input') return input;
+      if (sel === 'button[type="submit"]') return btn;
+      if (sel === '.fa-lb-nick-feedback') return fb;
+      return null;
+    };
+
+    const okFetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ status: 'success', nickname: 'Striker9' }),
+    });
+
+    ui.renderPostGameLeaderboardCard(container, {
+      lang: 'en',
+      gameId: 'top_transfers',
+      score: 9,
+      fetchImpl: okFetch,
+    });
+    input.value = 'Striker9';
+    const handlers = form.listeners.get('submit') || [];
+    await handlers[0]({ preventDefault() {} });
+
+    assert.strictEqual(localStorage.getItem('fa_daily_lb_nickname'), 'Striker9');
+    assert.ok(container.classList.contains('is-synced'));
+    const syncEvent = gtagEvents.find((e) => e.eventName === 'daily_leaderboard_sync');
+    assert.ok(syncEvent, 'Expected daily_leaderboard_sync analytics event');
+    assert.strictEqual(syncEvent.params.daily_completed, 1);
+    assert.strictEqual(syncEvent.params.locale, 'en');
+  });
+
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);
 }
 

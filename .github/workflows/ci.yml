@@ -308,6 +308,7 @@ jobs:
               tests/test_passport_fc_initial_load.py
               tests/test_permalinks_e2e.py
               tests/test_league_mode_e2e.py
+              tests/test_daily_leaderboard_e2e.py
               tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
           - shard: 4
             name: focus-layout-e2e
