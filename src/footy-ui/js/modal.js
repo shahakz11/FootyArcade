@@ -15,6 +15,8 @@ import {
 } from './core.js';
 import {
   fetchGiphyGif,
+  fetchDailyBenchmark,
+  renderCommunityBenchmarkHtml,
   ICON_DOWNLOAD,
   ICON_LEADERBOARD,
   ICON_ROTATE_RIGHT,
@@ -73,6 +75,7 @@ export function FootyModal(cfg, facade) {
   let hasTrackedGameEnd = false;
   let hasTrackedChallengeEnd = false;
   let stopDailyCountdown = null;
+  let benchmarkSeq = 0;
 
   function clearDailyCountdown() {
     try {
@@ -182,6 +185,7 @@ export function FootyModal(cfg, facade) {
   };
 
   this.hide = () => {
+    benchmarkSeq += 1;
     clearDailyCountdown();
     modal?.classList.add('hidden');
     if (modal) {
@@ -512,6 +516,50 @@ export function FootyModal(cfg, facade) {
         rarityRow.textContent = `${_tKey('rarity_score', 'Rarity Score')}: ${Math.round(opts.rarityScore)}`;
       }
     } else rarityRow?.classList?.add('hidden');
+
+    // Today's Community Benchmark Card (non-blocking async fetch after personal metrics render)
+    const benchReqSeq = ++benchmarkSeq;
+    let benchBox = $id('modal-community-benchmark');
+    if (modalCard) {
+      if (!benchBox && typeof document.createElement === 'function') {
+        benchBox = $el('section');
+        benchBox.id = 'modal-community-benchmark';
+        benchBox.className = 'fa-community-bench fa-community-bench--modal hidden';
+        const anchor =
+          rarityRow && inCard(rarityRow) && !rarityRow.classList?.contains('hidden')
+            ? rarityRow
+            : statsBox && inCard(statsBox)
+              ? statsBox
+              : null;
+        if (modalCard.insertBefore && anchor) {
+          modalCard.insertBefore(benchBox, anchor.nextSibling || null);
+        } else {
+          modalCard.appendChild?.(benchBox);
+        }
+      }
+      if (benchBox) {
+        benchBox.setAttribute?.(
+          'aria-label',
+          uiT('b_t', isEs ? 'Comunidad de Hoy' : "Today's Community")
+        );
+        benchBox.classList?.add('hidden');
+        benchBox.innerHTML = '';
+        if (!activeLeague && !isArchivePath && activeGameId && resolvedPuzzleNum > 0) {
+          fetchDailyBenchmark(activeGameId, resolvedPuzzleNum).then((bench) => {
+            if (benchReqSeq !== benchmarkSeq || !bench) return;
+            const html = renderCommunityBenchmarkHtml(bench, {
+              gameId: activeGameId,
+              puzzleNum: resolvedPuzzleNum,
+              score: opts.score,
+              maxScore: opts.maxScore,
+            });
+            if (!html) return;
+            benchBox.innerHTML = html;
+            benchBox.classList?.remove('hidden');
+          });
+        }
+      }
+    }
 
     // Giphy GIF integration
     let gifContainer = $id(cfg.gifContainerId || 'modal-gif-container');
