@@ -20,6 +20,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+from scripts.broll_ffmpeg import trim_and_encode_atomic  # noqa: E402
 from scripts.broll_manager import (  # noqa: E402
     ASPECT_RATIO_TOLERANCE,
     MAX_ASPECT_RATIO,
@@ -28,7 +29,6 @@ from scripts.broll_manager import (  # noqa: E402
     PREFERRED_BROLL_WIDTH,
     _get_video_dimensions,
     _is_preferred_hd_clip,
-    _iter_iso_bmff_boxes,
     is_off_brand_broll_clip,
     is_off_brand_broll_text,
     validate_broll_dimensions,
@@ -71,100 +71,6 @@ def _cleanup_temp_file(temp_path):
         pass
 
 
-def _is_h264_mp4(path):
-    """
-    Returns True if path is an MP4 container whose primary video stream is H.264 (AVC).
-    Uses ffprobe when available, falling back to pure-Python ISO BMFF moov atom inspection.
-    """
-    if not path or not path.lower().endswith(".mp4") or not os.path.exists(path):
-        return False
-
-    ffprobe_exe = shutil.which("ffprobe")
-    if ffprobe_exe:
-        try:
-            res = subprocess.run(
-                [
-                    ffprobe_exe,
-                    "-v",
-                    "error",
-                    "-select_streams",
-                    "v:0",
-                    "-show_entries",
-                    "stream=codec_name",
-                    "-of",
-                    "default=nw=1:nk=1",
-                    path,
-                ],
-                capture_output=True,
-                text=True,
-                timeout=5,
-                check=False,
-            )
-            if res.returncode == 0 and res.stdout.strip():
-                return res.stdout.strip().splitlines()[0].strip().lower() == "h264"
-        except (OSError, subprocess.SubprocessError):
-            pass
-
-    try:
-        file_size = os.path.getsize(path)
-        if file_size < 16:
-            return False
-        with open(path, "rb") as f:
-            for box_type, moov_start, moov_end in _iter_iso_bmff_boxes(f, 0, file_size):
-                if box_type != b"moov":
-                    continue
-                moov_len = moov_end - moov_start
-                # Cap read to 8 MiB to guard against malformed huge atoms
-                if moov_len <= 0 or moov_len > 8 * 1024 * 1024:
-                    continue
-                f.seek(moov_start)
-                moov_bytes = f.read(moov_len)
-                return (b"avc1" in moov_bytes) or (b"avc3" in moov_bytes)
-    except OSError:
-        return False
-    return False
-
-
-def _build_ffmpeg_stream_copy_cmd(ffmpeg_exe, input_path, output_path, max_duration_sec):
-    """Builds an FFmpeg stream-copy trim command for H.264 MP4 inputs."""
-    return [
-        ffmpeg_exe,
-        "-y",
-        "-i",
-        input_path,
-        "-t",
-        str(max_duration_sec),
-        "-c:v",
-        "copy",
-        "-an",
-        "-movflags",
-        "+faststart",
-        output_path,
-    ]
-
-
-def _build_ffmpeg_h264_reencode_cmd(ffmpeg_exe, input_path, output_path, max_duration_sec):
-    """Builds an FFmpeg H.264 (libx264, yuv420p) trim command when re-encoding is required."""
-    return [
-        ffmpeg_exe,
-        "-y",
-        "-i",
-        input_path,
-        "-t",
-        str(max_duration_sec),
-        "-c:v",
-        "libx264",
-        "-pix_fmt",
-        "yuv420p",
-        "-crf",
-        "20",
-        "-an",
-        "-movflags",
-        "+faststart",
-        output_path,
-    ]
-
-
 def _validate_trimmed_output(
     path,
     *,
@@ -198,8 +104,8 @@ def trim_video_ffmpeg(
 ):
     """
     Validates 9:16 portrait HD (>=720x1280) dimensions and trims the first max_duration_sec from
-    input_path to output_path using FFmpeg. Prefers lossless stream copy (-c:v copy) for H.264
-    MP4 inputs and falls back cleanly to libx264 (yuv420p, crf 20, +faststart) when needed.
+    input_path to output_path using FFmpeg. Prefers lossless stream copy for H.264 MP4 inputs
+    and falls back cleanly to H.264 re-encoding when needed.
     Never writes output_path if input or output validation fails.
     """
     if not os.path.exists(input_path):
@@ -224,61 +130,24 @@ def trim_video_ffmpeg(
         return False
 
     ffmpeg_exe = get_ffmpeg_exe()
-    out_dir = os.path.dirname(os.path.abspath(output_path)) or "."
-    os.makedirs(out_dir, exist_ok=True)
-    tmp_output = f"{output_path}.tmp.mp4"
-    _cleanup_temp_file(tmp_output)
-
-    try:
-        copied_ok = False
-        if _is_h264_mp4(input_path):
-            copy_cmd = _build_ffmpeg_stream_copy_cmd(
-                ffmpeg_exe, input_path, tmp_output, max_duration_sec
-            )
-            res = subprocess.run(copy_cmd, capture_output=True, text=True, check=False)
-            if res.returncode == 0:
-                out_ok, _ = _validate_trimmed_output(
-                    tmp_output,
-                    min_width=min_width,
-                    min_height=min_height,
-                    aspect_tolerance=aspect_tolerance,
-                )
-                if out_ok:
-                    copied_ok = True
-                else:
-                    _cleanup_temp_file(tmp_output)
-            else:
-                _cleanup_temp_file(tmp_output)
-
-        if not copied_ok:
-            reencode_cmd = _build_ffmpeg_h264_reencode_cmd(
-                ffmpeg_exe, input_path, tmp_output, max_duration_sec
-            )
-            res = subprocess.run(reencode_cmd, capture_output=True, text=True, check=False)
-            if res.returncode != 0:
-                print(
-                    f"❌ FFmpeg failed to trim '{os.path.basename(input_path)}' "
-                    f"(exit code {res.returncode})"
-                )
-                return False
-
-            out_ok, out_reason = _validate_trimmed_output(
-                tmp_output,
-                min_width=min_width,
-                min_height=min_height,
-                aspect_tolerance=aspect_tolerance,
-            )
-            if not out_ok:
-                print(f"❌ Rejected trimmed B-roll '{os.path.basename(input_path)}': {out_reason}")
-                return False
-
-        os.replace(tmp_output, output_path)
-        return True
-    except (OSError, subprocess.SubprocessError) as e:
-        print(f"❌ FFmpeg execution error for '{os.path.basename(input_path)}': {e}")
+    ok, _codec_mode, trim_reason = trim_and_encode_atomic(
+        input_path,
+        output_path,
+        max_duration_sec=max_duration_sec,
+        codec_name=None,
+        ffmpeg_exe=ffmpeg_exe,
+        preset=None,
+        output_validator=lambda path: _validate_trimmed_output(
+            path,
+            min_width=min_width,
+            min_height=min_height,
+            aspect_tolerance=aspect_tolerance,
+        ),
+    )
+    if not ok:
+        print(f"❌ FFmpeg failed to trim '{os.path.basename(input_path)}': {trim_reason}")
         return False
-    finally:
-        _cleanup_temp_file(tmp_output)
+    return True
 
 
 def select_pexels_video_file(
