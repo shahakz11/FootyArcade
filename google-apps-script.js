@@ -127,6 +127,24 @@ const OUTREACH_ROLLUP_HEADERS = [
   'Last Referral At',
   'Rollup Updated At',
 ];
+const DAILY_BENCHMARKS_SHEET_NAME = 'Daily_Puzzle_Benchmarks';
+const DAILY_BENCHMARKS_CACHE_PREFIX = 'daily_benchmark_v1_';
+const DAILY_BENCHMARKS_CACHE_TTL_SECONDS = 300; // 5 minutes
+const DAILY_BENCHMARKS_MIN_SAMPLE = 20;
+const DAILY_BENCHMARKS_HEADERS = [
+  'Game ID',
+  'Puzzle Number',
+  'Sample Count',
+  'Win Count',
+  'Partial Count',
+  'Loss Count',
+  'Score Sum',
+  'Max Score',
+  'Solve Time Sum',
+  'Solve Time Count',
+  'Score Histogram JSON',
+  'Updated At',
+];
 const PUZZLE_OVERRIDES_HEADERS = [
   'Timestamp',
   'Game ID',
@@ -4992,6 +5010,11 @@ function doGet(e) {
       return handleGetOpenChallenge_(params);
     }
 
+    // ── 0c. Daily Community Benchmarks Fetch ────────────────────────
+    if (params && params.action === 'get_daily_benchmarks') {
+      return handleGetDailyBenchmarks_(params);
+    }
+
     // ── 1. Get Global Overrides for Runtime App (Human-Approved ONLY) ──
     if (params && params.action === 'get_overrides') {
       const targetGameId = String(params.gameId || '').trim();
@@ -6680,9 +6703,452 @@ function installOpenChallengePruneTrigger() {
 }
 
 /**
+ * Validates that gameId is one of the 12 registered daily modes.
+ */
+function isValidBenchmarkGameId_(gameId) {
+  return Boolean(
+    gameId &&
+    typeof gameId === 'string' &&
+    Object.prototype.hasOwnProperty.call(OPEN_CHALLENGE_GAME_RULES, gameId)
+  );
+}
+
+/**
+ * Parses a truthy boolean flag from a Sheets cell (boolean, string, or numeric).
+ */
+function parseBenchmarkBool_(val) {
+  if (val === true || val === 1) return true;
+  if (typeof val === 'string') {
+    const s = val.trim().toLowerCase();
+    return s === 'true' || s === '1' || s === 'yes';
+  }
+  return false;
+}
+
+/**
+ * Normalizes a score histogram object or JSON string into { "<intScore>": positiveIntCount }.
+ */
+function normalizeBenchmarkHistogram_(raw) {
+  let obj = raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return {};
+    try {
+      obj = JSON.parse(trimmed);
+    } catch (_) {
+      return {};
+    }
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+  const clean = {};
+  const keys = Object.keys(obj);
+  for (let i = 0; i < keys.length; i++) {
+    const scoreNum = Number(keys[i]);
+    const countNum = Number(obj[keys[i]]);
+    if (Number.isFinite(scoreNum) && scoreNum >= 0 && Number.isFinite(countNum) && countNum > 0) {
+      const k = String(Math.round(scoreNum));
+      clean[k] = (clean[k] || 0) + Math.round(countNum);
+    }
+  }
+  return clean;
+}
+
+/**
+ * Builds the CacheService key for a single daily puzzle benchmark.
+ */
+function getDailyBenchmarkCacheKey_(gameId, puzzleNum) {
+  return DAILY_BENCHMARKS_CACHE_PREFIX + gameId + '_' + puzzleNum;
+}
+
+/**
+ * Formats a pre-aggregated benchmark record into the public API response (zero PII).
+ */
+function buildDailyBenchmarkResponse_(gameId, puzzleNum, record) {
+  const sampleCount =
+    record && Number.isFinite(Number(record.sampleCount))
+      ? Math.max(0, Math.round(Number(record.sampleCount)))
+      : 0;
+  if (!record || sampleCount < DAILY_BENCHMARKS_MIN_SAMPLE) {
+    return {
+      status: 'success',
+      ready: false,
+      gameId: gameId,
+      puzzleNum: puzzleNum,
+      sampleCount: sampleCount,
+      minSample: DAILY_BENCHMARKS_MIN_SAMPLE,
+    };
+  }
+  const winCount = Math.max(0, Math.round(Number(record.winCount) || 0));
+  const partialCount = Math.max(0, Math.round(Number(record.partialCount) || 0));
+  const lossCount = Math.max(0, Math.round(Number(record.lossCount) || 0));
+  const scoreSum = Number(record.scoreSum) || 0;
+  const rule = OPEN_CHALLENGE_GAME_RULES[gameId] || {};
+  const maxScore =
+    Number.isFinite(Number(record.maxScore)) && Number(record.maxScore) > 0
+      ? Math.round(Number(record.maxScore))
+      : rule.maxScore || 0;
+  const solveTimeSum = Number(record.solveTimeSum) || 0;
+  const solveTimeCount = Math.max(0, Math.round(Number(record.solveTimeCount) || 0));
+  const winRate = Math.max(0, Math.min(100, Math.round((winCount / sampleCount) * 100)));
+  const avgScore = Math.round((scoreSum / sampleCount) * 10) / 10;
+  const avgSolveTimeSec = solveTimeCount > 0 ? Math.round(solveTimeSum / solveTimeCount) : null;
+
+  return {
+    status: 'success',
+    ready: true,
+    gameId: gameId,
+    puzzleNum: puzzleNum,
+    sampleCount: sampleCount,
+    winCount: winCount,
+    partialCount: partialCount,
+    lossCount: lossCount,
+    winRate: winRate,
+    avgScore: avgScore,
+    maxScore: maxScore,
+    avgSolveTimeSec: avgSolveTimeSec,
+    scoreHistogram: normalizeBenchmarkHistogram_(record.scoreHistogram),
+    updatedAt: record.updatedAt ? String(record.updatedAt) : '',
+  };
+}
+
+/**
+ * Aggregates game_end rows from the Events sheet into per-(gameId, puzzleNum)
+ * community benchmark records. Excludes archive (isBackInTime), replay (is_replay),
+ * league-mode runs, and malformed rows.
+ */
+function computeDailyBenchmarkRollup_(doc) {
+  const generatedAt = new Date().toISOString();
+  const buckets = Object.create(null);
+  let skippedRows = 0;
+
+  if (!doc || typeof doc.getSheetByName !== 'function') {
+    return { generatedAt: generatedAt, records: [], skippedRows: 0 };
+  }
+
+  const eventsSheet = doc.getSheetByName('Events');
+  if (!eventsSheet || typeof eventsSheet.getDataRange !== 'function') {
+    return { generatedAt: generatedAt, records: [], skippedRows: 0 };
+  }
+
+  const data = eventsSheet.getDataRange().getValues();
+  if (!Array.isArray(data) || data.length < 2) {
+    return { generatedAt: generatedAt, records: [], skippedRows: 0 };
+  }
+
+  const headerMap = buildHeaderIndexMap_(data[0]);
+  const findCol = (names) => {
+    for (let i = 0; i < names.length; i++) {
+      const idx = headerMap[names[i]];
+      if (idx !== undefined) return idx;
+    }
+    return -1;
+  };
+
+  const eventCol = findCol(['event', 'event name', 'event_name', 'eventname']);
+  const gameCol = findCol(['game', 'game id', 'game_id', 'gameid']);
+  const puzzleNumCol = findCol(['puzzle #', 'puzzle number', 'puzzle num', 'puzzle_num', 'puzzle']);
+  const scoreCol = findCol(['score']);
+  const maxScoreCol = findCol(['max score', 'max_score', 'maxscore']);
+  const wonCol = findCol(['won']);
+  const outcomeCol = findCol(['outcome']);
+  const solveTimeCol = findCol(['solve time sec', 'solve_time_sec']);
+  const backInTimeCol = findCol([
+    'back in time',
+    'is back in time',
+    'is_back_in_time',
+    'isbackintime',
+  ]);
+  const replayCol = findCol(['is replay', 'is_replay', 'isreplay']);
+  const leagueCol = findCol(['league id', 'league_id', 'leagueid']);
+
+  if (eventCol < 0 || gameCol < 0 || puzzleNumCol < 0 || scoreCol < 0) {
+    return { generatedAt: generatedAt, records: [], skippedRows: 0 };
+  }
+
+  for (let i = 1; i < data.length; i++) {
+    try {
+      const row = data[i];
+      if (!Array.isArray(row)) {
+        skippedRows++;
+        continue;
+      }
+      const eventName = String(row[eventCol] || '')
+        .trim()
+        .toLowerCase();
+      if (eventName !== 'game_end') continue;
+
+      if (backInTimeCol >= 0 && parseBenchmarkBool_(row[backInTimeCol])) continue;
+      if (replayCol >= 0 && parseBenchmarkBool_(row[replayCol])) continue;
+      if (leagueCol >= 0 && String(row[leagueCol] || '').trim() !== '') continue;
+
+      const gameId = String(row[gameCol] || '')
+        .trim()
+        .toLowerCase();
+      if (!isValidBenchmarkGameId_(gameId)) {
+        skippedRows++;
+        continue;
+      }
+
+      const rawPuzzle = row[puzzleNumCol];
+      const puzzleNum = parseInt(String(rawPuzzle == null ? '' : rawPuzzle).trim(), 10);
+      if (!Number.isFinite(puzzleNum) || puzzleNum <= 0) {
+        skippedRows++;
+        continue;
+      }
+
+      const rawScore = row[scoreCol];
+      if (rawScore === '' || rawScore === null || rawScore === undefined) {
+        skippedRows++;
+        continue;
+      }
+      const score = Number(rawScore);
+      const rule = OPEN_CHALLENGE_GAME_RULES[gameId];
+      const rawMax = maxScoreCol >= 0 ? Number(row[maxScoreCol]) : NaN;
+      const maxScore = Number.isFinite(rawMax) && rawMax > 0 ? Math.round(rawMax) : rule.maxScore;
+
+      if (!Number.isFinite(score) || score < 0 || (maxScore > 0 && score > maxScore)) {
+        skippedRows++;
+        continue;
+      }
+
+      const roundedScore = Math.round(score);
+      const rawOutcome =
+        outcomeCol >= 0
+          ? String(row[outcomeCol] || '')
+              .trim()
+              .toLowerCase()
+          : '';
+      let outcome = '';
+      if (rawOutcome === 'win' || rawOutcome === 'partial' || rawOutcome === 'loss') {
+        outcome = rawOutcome;
+      } else if (wonCol >= 0) {
+        outcome = parseBenchmarkBool_(row[wonCol]) ? 'win' : 'loss';
+      } else {
+        outcome = roundedScore > 0 ? 'win' : 'loss';
+      }
+
+      const key = gameId + '|' + puzzleNum;
+      let agg = buckets[key];
+      if (!agg) {
+        agg = {
+          gameId: gameId,
+          puzzleNum: puzzleNum,
+          sampleCount: 0,
+          winCount: 0,
+          partialCount: 0,
+          lossCount: 0,
+          scoreSum: 0,
+          maxScore: maxScore,
+          solveTimeSum: 0,
+          solveTimeCount: 0,
+          scoreHistogram: Object.create(null),
+          updatedAt: generatedAt,
+        };
+        buckets[key] = agg;
+      }
+
+      agg.sampleCount += 1;
+      if (outcome === 'win') agg.winCount += 1;
+      else if (outcome === 'partial') agg.partialCount += 1;
+      else agg.lossCount += 1;
+
+      agg.scoreSum += roundedScore;
+      if (maxScore > agg.maxScore) agg.maxScore = maxScore;
+
+      const scoreKey = String(roundedScore);
+      agg.scoreHistogram[scoreKey] = (agg.scoreHistogram[scoreKey] || 0) + 1;
+
+      if (solveTimeCol >= 0) {
+        const solveSec = Number(row[solveTimeCol]);
+        if (Number.isFinite(solveSec) && solveSec > 0 && solveSec <= 86400) {
+          agg.solveTimeSum += Math.round(solveSec);
+          agg.solveTimeCount += 1;
+        }
+      }
+    } catch (_) {
+      skippedRows++;
+    }
+  }
+
+  const records = Object.keys(buckets)
+    .map((k) => buckets[k])
+    .sort((a, b) => {
+      if (a.gameId !== b.gameId) return a.gameId < b.gameId ? -1 : 1;
+      return a.puzzleNum - b.puzzleNum;
+    });
+
+  return { generatedAt: generatedAt, records: records, skippedRows: skippedRows };
+}
+
+/**
+ * Scheduled 15-minute rollup job: aggregates game_end events into
+ * Daily_Puzzle_Benchmarks and refreshes ScriptCache entries.
+ */
+function runDailyBenchmarkRollup() {
+  const doc = getActiveSpreadsheetAndPersistId_();
+  const rollup = computeDailyBenchmarkRollup_(doc);
+
+  const lockHandle = acquireSheetWriteLock_(10000);
+  if (!lockHandle.acquired) {
+    return {
+      generatedAt: rollup.generatedAt,
+      puzzleCount: rollup.records.length,
+      skippedRows: rollup.skippedRows,
+      skipped: true,
+      reason: 'lock_timeout',
+    };
+  }
+  try {
+    let summarySheet = doc.getSheetByName(DAILY_BENCHMARKS_SHEET_NAME);
+    if (!summarySheet) {
+      summarySheet = doc.insertSheet(DAILY_BENCHMARKS_SHEET_NAME);
+    }
+    if (typeof summarySheet.clearContents === 'function') {
+      summarySheet.clearContents();
+    }
+    summarySheet
+      .getRange(1, 1, 1, DAILY_BENCHMARKS_HEADERS.length)
+      .setValues([DAILY_BENCHMARKS_HEADERS]);
+    styleHeaderRange_(summarySheet.getRange(1, 1, 1, DAILY_BENCHMARKS_HEADERS.length), '#00f0ff');
+
+    if (rollup.records.length > 0) {
+      const rows = rollup.records.map((rec) =>
+        sanitizeRow([
+          rec.gameId,
+          rec.puzzleNum,
+          rec.sampleCount,
+          rec.winCount,
+          rec.partialCount,
+          rec.lossCount,
+          rec.scoreSum,
+          rec.maxScore,
+          rec.solveTimeSum,
+          rec.solveTimeCount,
+          JSON.stringify(rec.scoreHistogram),
+          rec.updatedAt,
+        ])
+      );
+      summarySheet.getRange(2, 1, rows.length, DAILY_BENCHMARKS_HEADERS.length).setValues(rows);
+    }
+  } finally {
+    releaseSheetWriteLock_(lockHandle, 'Daily benchmark rollup');
+  }
+
+  // Warm CacheService with the latest pre-aggregated benchmark per puzzle (bounded by CACHE_MAX_BYTES)
+  for (let i = 0; i < rollup.records.length; i++) {
+    const rec = rollup.records[i];
+    const cacheKey = getDailyBenchmarkCacheKey_(rec.gameId, rec.puzzleNum);
+    const payload = buildDailyBenchmarkResponse_(rec.gameId, rec.puzzleNum, rec);
+    safeCachePutJson_(cacheKey, payload, DAILY_BENCHMARKS_CACHE_TTL_SECONDS);
+  }
+
+  return {
+    generatedAt: rollup.generatedAt,
+    puzzleCount: rollup.records.length,
+    skippedRows: rollup.skippedRows,
+  };
+}
+
+/**
+ * Installs a 15-minute time-based trigger for runDailyBenchmarkRollup() if not already present.
+ */
+function installDailyBenchmarkRollupTrigger() {
+  const existing = ScriptApp.getProjectTriggers();
+  for (let i = 0; i < existing.length; i++) {
+    if (existing[i].getHandlerFunction() === 'runDailyBenchmarkRollup') {
+      return { installed: false, reason: 'already_exists' };
+    }
+  }
+  ScriptApp.newTrigger('runDailyBenchmarkRollup').timeBased().everyMinutes(15).create();
+  return { installed: true };
+}
+
+/**
+ * Handles doGet?action=get_daily_benchmarks&gameId=...&puzzleNum=...
+ * Reads from ScriptCache (5-min TTL), falls back to Daily_Puzzle_Benchmarks sheet,
+ * and returns ready: false when sampleCount < 20.
+ */
+function handleGetDailyBenchmarks_(params) {
+  const gameId = String((params && params.gameId) || '')
+    .trim()
+    .toLowerCase();
+  const puzzleNum = parseInt(String((params && params.puzzleNum) || '').trim(), 10);
+
+  if (!isValidBenchmarkGameId_(gameId)) {
+    return jsonResponse_({
+      status: 'error',
+      message: 'Invalid gameId',
+    });
+  }
+  if (!Number.isFinite(puzzleNum) || puzzleNum <= 0) {
+    return jsonResponse_({
+      status: 'error',
+      message: 'Invalid puzzleNum',
+    });
+  }
+
+  const cacheKey = getDailyBenchmarkCacheKey_(gameId, puzzleNum);
+  const cached = safeCacheGetJson_(cacheKey);
+  if (cached && typeof cached === 'object' && cached.status === 'success') {
+    return jsonResponse_(cached);
+  }
+
+  let matchedRecord = null;
+  const doc = getActiveSpreadsheetAndPersistId_();
+  const sheet = doc ? doc.getSheetByName(DAILY_BENCHMARKS_SHEET_NAME) : null;
+  if (sheet && typeof sheet.getDataRange === 'function') {
+    const data = sheet.getDataRange().getValues();
+    if (Array.isArray(data) && data.length >= 2) {
+      const headerMap = buildHeaderIndexMap_(data[0]);
+      const gCol = headerMap['game id'] !== undefined ? headerMap['game id'] : 0;
+      const pCol = headerMap['puzzle number'] !== undefined ? headerMap['puzzle number'] : 1;
+      const scCol = headerMap['sample count'] !== undefined ? headerMap['sample count'] : 2;
+      const wCol = headerMap['win count'] !== undefined ? headerMap['win count'] : 3;
+      const ptCol = headerMap['partial count'] !== undefined ? headerMap['partial count'] : 4;
+      const lCol = headerMap['loss count'] !== undefined ? headerMap['loss count'] : 5;
+      const ssCol = headerMap['score sum'] !== undefined ? headerMap['score sum'] : 6;
+      const msCol = headerMap['max score'] !== undefined ? headerMap['max score'] : 7;
+      const stCol = headerMap['solve time sum'] !== undefined ? headerMap['solve time sum'] : 8;
+      const stcCol =
+        headerMap['solve time count'] !== undefined ? headerMap['solve time count'] : 9;
+      const histCol =
+        headerMap['score histogram json'] !== undefined ? headerMap['score histogram json'] : 10;
+      const updCol = headerMap['updated at'] !== undefined ? headerMap['updated at'] : 11;
+
+      for (let i = 1; i < data.length; i++) {
+        const row = data[i];
+        const rowGame = String(row[gCol] || '')
+          .trim()
+          .toLowerCase();
+        const rowPuzzle = parseInt(String(row[pCol] || '').trim(), 10);
+        if (rowGame === gameId && rowPuzzle === puzzleNum) {
+          matchedRecord = {
+            sampleCount: Number(row[scCol]) || 0,
+            winCount: Number(row[wCol]) || 0,
+            partialCount: Number(row[ptCol]) || 0,
+            lossCount: Number(row[lCol]) || 0,
+            scoreSum: Number(row[ssCol]) || 0,
+            maxScore: Number(row[msCol]) || 0,
+            solveTimeSum: Number(row[stCol]) || 0,
+            solveTimeCount: Number(row[stcCol]) || 0,
+            scoreHistogram: row[histCol],
+            updatedAt: row[updCol],
+          };
+          break;
+        }
+      }
+    }
+  }
+
+  const responsePayload = buildDailyBenchmarkResponse_(gameId, puzzleNum, matchedRecord);
+  safeCachePutJson_(cacheKey, responsePayload, DAILY_BENCHMARKS_CACHE_TTL_SECONDS);
+  return jsonResponse_(responsePayload);
+}
+
+/**
  * Adds a custom Playmaker Analytics menu to the spreadsheet UI so operators can
- * run or schedule the daily outreach attribution rollup and Open Challenge pruning
- * without opening the script editor.
+ * run or schedule the daily outreach attribution rollup, daily community benchmark rollup,
+ * and Open Challenge pruning without opening the script editor.
  */
 function onOpen() {
   try {
@@ -6690,6 +7156,8 @@ function onOpen() {
     ui.createMenu('Playmaker Analytics')
       .addItem('Run Outreach Attribution Rollup Now', 'runOutreachAttributionRollup')
       .addItem('Install Daily Outreach Rollup Trigger (03:00)', 'installOutreachRollupTrigger')
+      .addItem('Run Daily Benchmark Rollup Now', 'runDailyBenchmarkRollup')
+      .addItem('Install 15-Min Daily Benchmark Trigger', 'installDailyBenchmarkRollupTrigger')
       .addItem('Prune Expired Open Challenges Now', 'pruneExpiredOpenChallenges')
       .addItem(
         'Install Daily Open Challenge Prune Trigger (04:00)',
