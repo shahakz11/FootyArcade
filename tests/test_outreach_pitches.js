@@ -115,6 +115,8 @@ const PLACEHOLDER_PATTERNS = [
   /https:\/\/playmaker\.best[^\s)]*\?[^\s)]*\?/,
 ];
 
+const PASS_AND_PLAY_PATTERN = /\b(?:pass\s*&\s*play|pasar\s+y\s+jugar)\b/i;
+
 function extractPlaymakerUrls(text) {
   const matches = String(text || '').match(/https?:\/\/playmaker\.best[^\s)"'<>]*/gi) || [];
   return matches.map((u) => u.replace(/[.,;:!?]+$/, ''));
@@ -156,6 +158,7 @@ function auditPitch(label, subject, body, isSpanish, games) {
   );
 
   const gameById = new Map(games.map((g) => [g.id, g]));
+  const mentionsPassAndPlay = PASS_AND_PLAY_PATTERN.test(combined);
   const seenPaths = new Set();
   const seenUtmContents = new Set();
 
@@ -226,6 +229,13 @@ function auditPitch(label, subject, body, isSpanish, games) {
         body.includes(expectedName),
         `${label}: linked game ${parsed.pathname} must reference exact mode name "${expectedName}" from games.json`
       );
+      if (mentionsPassAndPlay) {
+        assert.strictEqual(
+          mode.supportsPassAndPlay,
+          true,
+          `${label}: pitch mentions Pass & Play but linked game ${parsed.pathname} does not set supportsPassAndPlay: true in games.json`
+        );
+      }
     }
   }
 
@@ -509,6 +519,54 @@ function run() {
     "CSP must keep frame-ancestors 'none'"
   );
   console.log("  ✓ Verified firebase.json keeps X-Frame-Options: DENY and frame-ancestors 'none'");
+
+  // 6. Verify Pass & Play capability check rejects unsupported modes (played_with, club_connect)
+  assert.throws(
+    () =>
+      auditPitch(
+        'SYNTHETIC:EN:played_with_pass_and_play',
+        'Test Pass & Play Pitch',
+        'Go head-to-head with 2-Player Pass & Play on Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=test_pod&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_played_with',
+        false,
+        games
+      ),
+    /supportsPassAndPlay/,
+    'Expected auditPitch to reject EN Pass & Play pitch linking to played_with.html'
+  );
+  assert.throws(
+    () =>
+      auditPitch(
+        'SYNTHETIC:ES:played_with_pasar_y_jugar',
+        'Prueba Pasar y Jugar',
+        'Compite en directo con Pasar y Jugar en Jugó Con:\nhttps://playmaker.best/es/games/played_with.html?utm_source=test_pod&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_played_with',
+        true,
+        games
+      ),
+    /supportsPassAndPlay/,
+    'Expected auditPitch to reject ES Pasar y Jugar pitch linking to played_with.html'
+  );
+  assert.throws(
+    () =>
+      auditPitch(
+        'SYNTHETIC:EN:club_connect_pass_and_play',
+        'Test Club Connect Pass & Play',
+        'Try Pass & Play on Club Connect:\nhttps://playmaker.best/games/club_connect.html?utm_source=test_pod&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_club_connect',
+        false,
+        games
+      ),
+    /supportsPassAndPlay/,
+    'Expected auditPitch to reject Pass & Play pitch linking to club_connect.html'
+  );
+  auditPitch(
+    'SYNTHETIC:EN:played_with_no_pass_and_play',
+    'Daily Trivia Link',
+    'Share a direct daily link to Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=test_site&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_played_with',
+    false,
+    games
+  );
+  console.log(
+    '  ✓ Verified auditPitch enforces supportsPassAndPlay === true when Pass & Play / Pasar y Jugar is mentioned'
+  );
 
   console.log('\n🎉 ALL OUTREACH PITCHES AUDIT & SYNC TESTS PASSED!');
 }

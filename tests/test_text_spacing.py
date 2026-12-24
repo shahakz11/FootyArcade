@@ -262,138 +262,159 @@ class TestTextSpacing(unittest.TestCase):
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=True)
                 try:
-                    from tests._playwright_e2e_helpers import install_external_route_blocker
+                    from tests._playwright_e2e_helpers import (
+                        install_external_route_blocker,
+                        open_guarded_page,
+                    )
 
                     # 1. All 12 core pages at 390x844 and 1280x800
                     for width, height in ((390, 844), (1280, 800)):
                         ctx = browser.new_context(viewport={"width": width, "height": height})
+                        try:
+                            install_external_route_blocker(ctx)
+                            ctx.add_init_script(
+                                "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                            )
+                            page, guard = open_guarded_page(ctx)
+                            for route in CORE_PAGES:
+                                page.goto(
+                                    f"http://127.0.0.1:{port}{route}", wait_until="networkidle"
+                                )
+                                page.add_style_tag(content=SC_1_4_12_CSS)
+                                page.wait_for_timeout(100)
+                                clipped = page.evaluate(CHECK_CLIPPING_JS)
+                                self.assertEqual(
+                                    clipped,
+                                    [],
+                                    f"Clipped text on {route} at {width}x{height}: {json.dumps(clipped, indent=2)}",
+                                )
+                                guard.assert_no_errors(f"{route} at {width}x{height}")
+                                guard.clear()
+                        finally:
+                            ctx.close()
+
+                    # 2. Archive spot-checks & revealed states at 390x844
+                    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+                    try:
                         install_external_route_blocker(ctx)
                         ctx.add_init_script(
                             "localStorage.setItem('playmaker_cookie_consent', 'granted');"
                         )
-                        page = ctx.new_page()
-                        for route in CORE_PAGES:
-                            page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                        page, guard = open_guarded_page(ctx)
+
+                        for archive_route in ("/games/linem_up_d1.html", "/games/linem_up_d3.html"):
+                            page.goto(
+                                f"http://127.0.0.1:{port}{archive_route}", wait_until="networkidle"
+                            )
+                            page.wait_for_selector("[data-player-id]")
                             page.add_style_tag(content=SC_1_4_12_CSS)
                             page.wait_for_timeout(100)
                             clipped = page.evaluate(CHECK_CLIPPING_JS)
                             self.assertEqual(
                                 clipped,
                                 [],
-                                f"Clipped text on {route} at {width}x{height}: {json.dumps(clipped, indent=2)}",
+                                f"Clipped text on {archive_route} at 390x844: {json.dumps(clipped, indent=2)}",
                             )
-                        ctx.close()
+                            guard.assert_no_errors(f"{archive_route} at 390x844")
+                            guard.clear()
 
-                    # 2. Archive spot-checks & revealed states at 390x844
-                    ctx = browser.new_context(viewport={"width": 390, "height": 844})
-                    install_external_route_blocker(ctx)
-                    ctx.add_init_script(
-                        "localStorage.setItem('playmaker_cookie_consent', 'granted');"
-                    )
-                    page = ctx.new_page()
-
-                    for archive_route in ("/games/linem_up_d1.html", "/games/linem_up_d3.html"):
+                        # Line 'Em Up revealed state (hints + give up)
                         page.goto(
-                            f"http://127.0.0.1:{port}{archive_route}", wait_until="networkidle"
+                            f"http://127.0.0.1:{port}/games/linem_up.html", wait_until="networkidle"
                         )
                         page.wait_for_selector("[data-player-id]")
                         page.add_style_tag(content=SC_1_4_12_CSS)
-                        page.wait_for_timeout(100)
-                        clipped = page.evaluate(CHECK_CLIPPING_JS)
-                        self.assertEqual(
-                            clipped,
-                            [],
-                            f"Clipped text on {archive_route} at 390x844: {json.dumps(clipped, indent=2)}",
+                        page.evaluate(
+                            "() => document.querySelectorAll('.slot-hint-btn').forEach(b => b.click())"
                         )
+                        page.wait_for_timeout(100)
+                        clipped_hints = page.evaluate(CHECK_CLIPPING_JS)
+                        self.assertEqual(
+                            clipped_hints,
+                            [],
+                            f"Clipped text in linem_up hints state: {json.dumps(clipped_hints, indent=2)}",
+                        )
+                        page.evaluate(
+                            "() => { const b = document.getElementById('give-up-btn'); if (b) b.click(); }"
+                        )
+                        page.wait_for_timeout(150)
+                        clipped_giveup = page.evaluate(CHECK_CLIPPING_JS)
+                        self.assertEqual(
+                            clipped_giveup,
+                            [],
+                            f"Clipped text in linem_up revealed state: {json.dumps(clipped_giveup, indent=2)}",
+                        )
+                        guard.assert_no_errors("/games/linem_up.html revealed state")
+                        guard.clear()
 
-                    # Line 'Em Up revealed state (hints + give up)
-                    page.goto(
-                        f"http://127.0.0.1:{port}/games/linem_up.html", wait_until="networkidle"
-                    )
-                    page.wait_for_selector("[data-player-id]")
-                    page.add_style_tag(content=SC_1_4_12_CSS)
-                    page.evaluate(
-                        "() => document.querySelectorAll('.slot-hint-btn').forEach(b => b.click())"
-                    )
-                    page.wait_for_timeout(100)
-                    clipped_hints = page.evaluate(CHECK_CLIPPING_JS)
-                    self.assertEqual(
-                        clipped_hints,
-                        [],
-                        f"Clipped text in linem_up hints state: {json.dumps(clipped_hints, indent=2)}",
-                    )
-                    page.evaluate(
-                        "() => { const b = document.getElementById('give-up-btn'); if (b) b.click(); }"
-                    )
-                    page.wait_for_timeout(150)
-                    clipped_giveup = page.evaluate(CHECK_CLIPPING_JS)
-                    self.assertEqual(
-                        clipped_giveup,
-                        [],
-                        f"Clipped text in linem_up revealed state: {json.dumps(clipped_giveup, indent=2)}",
-                    )
+                        # Transfer Destination revealed state
+                        page.goto(
+                            f"http://127.0.0.1:{port}/games/transfer_destination.html",
+                            wait_until="networkidle",
+                        )
+                        page.add_style_tag(content=SC_1_4_12_CSS)
+                        page.evaluate("""() => {
+                            document.querySelectorAll('[id^="revealed-from-"], [id^="revealed-dest-"]').forEach(el => el.classList.remove('hidden'));
+                            document.querySelectorAll('[id^="redacted-from-"], [id^="redacted-dest-"]').forEach(el => el.classList.add('hidden'));
+                        }""")
+                        page.wait_for_timeout(100)
+                        clipped_td = page.evaluate(CHECK_CLIPPING_JS)
+                        self.assertEqual(
+                            clipped_td,
+                            [],
+                            f"Clipped text in transfer_destination revealed state: {json.dumps(clipped_td, indent=2)}",
+                        )
+                        guard.assert_no_errors("/games/transfer_destination.html revealed state")
+                        guard.clear()
 
-                    # Transfer Destination revealed state
-                    page.goto(
-                        f"http://127.0.0.1:{port}/games/transfer_destination.html",
-                        wait_until="networkidle",
-                    )
-                    page.add_style_tag(content=SC_1_4_12_CSS)
-                    page.evaluate("""() => {
-                        document.querySelectorAll('[id^="revealed-from-"], [id^="revealed-dest-"]').forEach(el => el.classList.remove('hidden'));
-                        document.querySelectorAll('[id^="redacted-from-"], [id^="redacted-dest-"]').forEach(el => el.classList.add('hidden'));
-                    }""")
-                    page.wait_for_timeout(100)
-                    clipped_td = page.evaluate(CHECK_CLIPPING_JS)
-                    self.assertEqual(
-                        clipped_td,
-                        [],
-                        f"Clipped text in transfer_destination revealed state: {json.dumps(clipped_td, indent=2)}",
-                    )
+                        # Club Connect revealed state
+                        page.goto(
+                            f"http://127.0.0.1:{port}/games/club_connect.html",
+                            wait_until="networkidle",
+                        )
+                        page.add_style_tag(content=SC_1_4_12_CSS)
+                        page.evaluate("""() => {
+                            if (typeof revealCard === 'function') {
+                                for (let i = 0; i < 5; i++) revealCard(i);
+                            }
+                            if (typeof revealCardHint === 'function') {
+                                for (let i = 0; i < 5; i++) revealCardHint(i, true);
+                            }
+                        }""")
+                        page.wait_for_timeout(250)
+                        clipped_cc = page.evaluate(CHECK_CLIPPING_JS)
+                        self.assertEqual(
+                            clipped_cc,
+                            [],
+                            f"Clipped text in club_connect revealed state: {json.dumps(clipped_cc, indent=2)}",
+                        )
+                        guard.assert_no_errors("/games/club_connect.html revealed state")
+                        guard.clear()
 
-                    # Club Connect revealed state
-                    page.goto(
-                        f"http://127.0.0.1:{port}/games/club_connect.html", wait_until="networkidle"
-                    )
-                    page.add_style_tag(content=SC_1_4_12_CSS)
-                    page.evaluate("""() => {
-                        if (typeof revealCard === 'function') {
-                            for (let i = 0; i < 5; i++) revealCard(i);
-                        }
-                        if (typeof revealCardHint === 'function') {
-                            for (let i = 0; i < 5; i++) revealCardHint(i, true);
-                        }
-                    }""")
-                    page.wait_for_timeout(250)
-                    clipped_cc = page.evaluate(CHECK_CLIPPING_JS)
-                    self.assertEqual(
-                        clipped_cc,
-                        [],
-                        f"Clipped text in club_connect revealed state: {json.dumps(clipped_cc, indent=2)}",
-                    )
-
-                    # Player Chain revealed state
-                    page.goto(
-                        f"http://127.0.0.1:{port}/games/player_chain.html", wait_until="networkidle"
-                    )
-                    page.add_style_tag(content=SC_1_4_12_CSS)
-                    page.evaluate("""() => {
-                        const el = document.getElementById('revealed-target-name');
-                        if (el) {
-                            const sec = el.closest('section');
-                            if (sec) sec.classList.remove('hidden');
-                            el.textContent = 'Pierre-Emerick Aubameyang';
-                        }
-                    }""")
-                    page.wait_for_timeout(100)
-                    clipped_pc = page.evaluate(CHECK_CLIPPING_JS)
-                    self.assertEqual(
-                        clipped_pc,
-                        [],
-                        f"Clipped text in player_chain revealed state: {json.dumps(clipped_pc, indent=2)}",
-                    )
-
-                    ctx.close()
+                        # Player Chain revealed state
+                        page.goto(
+                            f"http://127.0.0.1:{port}/games/player_chain.html",
+                            wait_until="networkidle",
+                        )
+                        page.add_style_tag(content=SC_1_4_12_CSS)
+                        page.evaluate("""() => {
+                            const el = document.getElementById('revealed-target-name');
+                            if (el) {
+                                const sec = el.closest('section');
+                                if (sec) sec.classList.remove('hidden');
+                                el.textContent = 'Pierre-Emerick Aubameyang';
+                            }
+                        }""")
+                        page.wait_for_timeout(100)
+                        clipped_pc = page.evaluate(CHECK_CLIPPING_JS)
+                        self.assertEqual(
+                            clipped_pc,
+                            [],
+                            f"Clipped text in player_chain revealed state: {json.dumps(clipped_pc, indent=2)}",
+                        )
+                        guard.assert_no_errors("/games/player_chain.html revealed state")
+                    finally:
+                        ctx.close()
                 finally:
                     browser.close()
         finally:

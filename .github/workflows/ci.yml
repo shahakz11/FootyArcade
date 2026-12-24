@@ -318,6 +318,7 @@ jobs:
               tests/test_lobby_and_i18n_e2e.py
               tests/test_pwa_offline_and_installability_e2e.py
               tests/test_this_and_that_fonts_e2e.py
+              tests/test_pass_and_play_e2e.py
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

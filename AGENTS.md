@@ -233,7 +233,8 @@ Notes:
      tests/test_offline_recovery_e2e.py \
      tests/test_lobby_and_i18n_e2e.py \
      tests/test_pwa_offline_and_installability_e2e.py \
-     tests/test_this_and_that_fonts_e2e.py
+     tests/test_this_and_that_fonts_e2e.py \
+     tests/test_pass_and_play_e2e.py
    ```
 
 #### Zero-Skip CI Guardrail & Dependency Parity

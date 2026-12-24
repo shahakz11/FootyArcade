@@ -443,7 +443,7 @@ def _node_checks_local_host(node: ast.AST) -> bool:
 
 
 def _find_e2e_runtime_guard_violations(test_files: list[Path]) -> list[str]:
-    """Scan Playwright `tests/test_*e2e*.py` modules for missing PageErrorGuard or external route.abort()."""
+    """Scan Playwright `tests/test_*.py` modules for missing PageErrorGuard or external route.abort()."""
     violations: list[str] = []
     for test_file in sorted(test_files):
         source = test_file.read_text(encoding="utf-8")
@@ -3814,13 +3814,13 @@ updates:
         )
 
     def test_all_playwright_e2e_suites_use_page_error_guard_and_no_external_route_abort(self):
-        e2e_files = sorted((REPO_ROOT / "tests").glob("test_*e2e*.py"))
+        test_files = sorted((REPO_ROOT / "tests").glob("test_*.py"))
         self.assertGreaterEqual(
-            len(e2e_files),
+            len(test_files),
             10,
-            f"Expected at least 10 tests/test_*e2e*.py suites, found {len(e2e_files)}",
+            f"Expected at least 10 tests/test_*.py suites, found {len(test_files)}",
         )
-        violations = _find_e2e_runtime_guard_violations(e2e_files)
+        violations = _find_e2e_runtime_guard_violations(test_files)
         self.assertEqual(
             violations,
             [],
@@ -3844,6 +3844,19 @@ updates:
             unguarded_violations = _find_e2e_runtime_guard_violations([unguarded])
             self.assertEqual(len(unguarded_violations), 1)
             self.assertIn("without PageErrorGuard", unguarded_violations[0])
+
+            non_e2e_unguarded = tmp_path / "test_accessibility_without_e2e_name.py"
+            non_e2e_unguarded.write_text(
+                "from tests._playwright_e2e_helpers import install_external_route_blocker\n"
+                "def run(context):\n"
+                "    install_external_route_blocker(context)\n"
+                "    page = context.new_page()\n"
+                "    page.goto('http://127.0.0.1:8000')\n",
+                encoding="utf-8",
+            )
+            non_e2e_violations = _find_e2e_runtime_guard_violations([non_e2e_unguarded])
+            self.assertEqual(len(non_e2e_violations), 1)
+            self.assertIn("without PageErrorGuard", non_e2e_violations[0])
 
             aborting = tmp_path / "test_external_abort_e2e.py"
             aborting.write_text(

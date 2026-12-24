@@ -2215,9 +2215,17 @@ function doPost(e) {
       if (!isValidAdminToken(payload.adminToken)) {
         return buildUnauthorizedResponse();
       }
+      const rollupResult = runOutreachAttributionRollup();
+      if (rollupResult && rollupResult.skipped && rollupResult.reason === 'lock_timeout') {
+        return jsonResponse_({
+          status: 'error',
+          message: 'Server busy, please retry',
+          rollup: rollupResult,
+        });
+      }
       return jsonResponse_({
         status: 'success',
-        rollup: runOutreachAttributionRollup(),
+        rollup: rollupResult,
       });
     }
 
@@ -5992,6 +6000,9 @@ function handleOutreachReferral(payload) {
   const doc = getActiveSpreadsheetAndPersistId_();
 
   const lockHandle = acquireSheetWriteLock_(5000);
+  if (!lockHandle.acquired) {
+    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+  }
   try {
     let sheet = doc.getSheetByName(OUTREACH_REFERRALS_SHEET_NAME);
     if (!sheet) {
@@ -6278,33 +6289,49 @@ function runOutreachAttributionRollup() {
   const doc = SpreadsheetApp.getActiveSpreadsheet();
   const rollup = computeOutreachAttributionRollup(doc);
 
-  let summarySheet = doc.getSheetByName(OUTREACH_ROLLUP_SHEET_NAME);
-  if (!summarySheet) {
-    summarySheet = doc.insertSheet(OUTREACH_ROLLUP_SHEET_NAME);
+  const lockHandle = acquireSheetWriteLock_(10000);
+  if (!lockHandle.acquired) {
+    return {
+      generatedAt: rollup.generatedAt,
+      totals: rollup.totals,
+      segmentCount: rollup.bySegment.length,
+      partnerCount: rollup.partners.length,
+      skipped: true,
+      reason: 'lock_timeout',
+      sync: { synced: false, reason: 'lock_timeout' },
+    };
   }
-  if (typeof summarySheet.clearContents === 'function') {
-    summarySheet.clearContents();
-  }
-  summarySheet
-    .getRange(1, 1, 1, OUTREACH_ROLLUP_HEADERS.length)
-    .setValues([OUTREACH_ROLLUP_HEADERS]);
-  styleHeaderRange_(summarySheet.getRange(1, 1, 1, OUTREACH_ROLLUP_HEADERS.length), '#39ff14');
+  try {
+    let summarySheet = doc.getSheetByName(OUTREACH_ROLLUP_SHEET_NAME);
+    if (!summarySheet) {
+      summarySheet = doc.insertSheet(OUTREACH_ROLLUP_SHEET_NAME);
+    }
+    if (typeof summarySheet.clearContents === 'function') {
+      summarySheet.clearContents();
+    }
+    summarySheet
+      .getRange(1, 1, 1, OUTREACH_ROLLUP_HEADERS.length)
+      .setValues([OUTREACH_ROLLUP_HEADERS]);
+    styleHeaderRange_(summarySheet.getRange(1, 1, 1, OUTREACH_ROLLUP_HEADERS.length), '#39ff14');
 
-  if (rollup.bySegment.length > 0) {
-    const rows = rollup.bySegment.map((seg) =>
-      sanitizeRow([
-        seg.utm_source,
-        seg.utm_campaign,
-        seg.utm_content,
-        seg.cookieless_landings,
-        seg.consented_visits,
-        seg.game_starts,
-        seg.press_kit_downloads,
-        seg.last_referral_at,
-        rollup.generatedAt,
-      ])
-    );
-    summarySheet.getRange(2, 1, rows.length, OUTREACH_ROLLUP_HEADERS.length).setValues(rows);
+    if (rollup.bySegment.length > 0) {
+      const rows = rollup.bySegment.map((seg) =>
+        sanitizeRow([
+          seg.utm_source,
+          seg.utm_campaign,
+          seg.utm_content,
+          seg.cookieless_landings,
+          seg.consented_visits,
+          seg.game_starts,
+          seg.press_kit_downloads,
+          seg.last_referral_at,
+          rollup.generatedAt,
+        ])
+      );
+      summarySheet.getRange(2, 1, rows.length, OUTREACH_ROLLUP_HEADERS.length).setValues(rows);
+    }
+  } finally {
+    releaseSheetWriteLock_(lockHandle, 'Outreach attribution rollup');
   }
 
   let syncResult = { synced: false, reason: 'not_configured' };
