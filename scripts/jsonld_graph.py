@@ -641,7 +641,9 @@ def build_breadcrumb_node(items, node_id=None):
     return node
 
 
-def build_dataset_node(lang="en", date_modified=None, root_dir=None, node_id=None):
+def build_dataset_node(
+    lang="en", date_modified=None, root_dir=None, node_id=None, canonical_url=None
+):
     """Returns a localized schema.org/Dataset JSON-LD node grounded in data/freshness_config.json."""
     is_es = lang == "es"
     cfg = load_freshness_config(root_dir=root_dir)
@@ -668,7 +670,14 @@ def build_dataset_node(lang="en", date_modified=None, root_dir=None, node_id=Non
             "Registros de goles",
             "Alineaciones históricas de partidos",
         ]
-        url = f"{SITE_URL}/es/about.html"
+        keywords = [
+            "trivia de fútbol",
+            "datos de Transfermarkt",
+            "fichajes históricos en euros",
+            "máximos goleadores por temporada",
+            "alineaciones históricas UEFA y FIFA",
+        ]
+        default_url = f"{SITE_URL}/es/about.html"
     else:
         name = "Playmaker Football Trivia Dataset"
         description = (
@@ -683,14 +692,35 @@ def build_dataset_node(lang="en", date_modified=None, root_dir=None, node_id=Non
             "Goalscoring tallies",
             "Historic match lineups",
         ]
-        url = f"{SITE_URL}/about.html"
+        keywords = [
+            "football trivia dataset",
+            "Transfermarkt football records",
+            "historic transfer fees in EUR",
+            "single-season top scorers",
+            "historic UEFA and FIFA match lineups",
+        ]
+        default_url = f"{SITE_URL}/about.html"
+
+    resolved_url = canonical_url or default_url
+    distribution = [
+        {
+            "@type": "DataDownload",
+            "encodingFormat": "application/json",
+            "contentUrl": f"{SITE_URL}/games.json",
+        },
+        {
+            "@type": "DataDownload",
+            "encodingFormat": "text/plain",
+            "contentUrl": f"{SITE_URL}/llms-full.txt",
+        },
+    ]
 
     return {
         "@type": "Dataset",
         "@id": node_id or DATASET_ID,
         "name": name,
         "description": description,
-        "url": url,
+        "url": resolved_url,
         "license": license_url,
         "inLanguage": "es" if is_es else "en",
         "isAccessibleForFree": True,
@@ -703,7 +733,9 @@ def build_dataset_node(lang="en", date_modified=None, root_dir=None, node_id=Non
         },
         "temporalCoverage": temporal_coverage,
         "dateModified": resolve_date_modified(date_modified),
+        "keywords": keywords,
         "variableMeasured": variables,
+        "distribution": distribution,
     }
 
 

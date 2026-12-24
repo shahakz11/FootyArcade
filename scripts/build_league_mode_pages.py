@@ -2216,7 +2216,8 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
 
 
 def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
-    """Build league-adapted HowTo name, description, and 3 HowToSteps from data/seo_metadata.json."""
+    """Build league-specific HowTo name, description, and 3 distinct HowToSteps per league/mode."""
+    del seo_metadata  # Avoid reusing shared global step boilerplate across same-mode leagues
     is_es = lang == "es"
     league_slug = entry["league_slug"]
     lmeta = LEAGUE_META[league_slug]
@@ -2226,12 +2227,7 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
     prep_es = lmeta["prep_es"]
     unit = _mode_unit(league_slug, mode, is_es=is_es)
     era = lmeta["era_es"] if is_es else lmeta["era_en"]
-
-    base_steps = (
-        seo_metadata.get(gid, {}).get(lang, {}).get("jsonld", {}).get("howto_steps", [])
-        if seo_metadata
-        else []
-    )
+    award = lmeta["award_es"] if is_es else lmeta["award_en"]
 
     if is_es:
         howto_name = f"Cómo jugar a {mname} {prep_es} {lname}"
@@ -2239,106 +2235,306 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
             f"Instrucciones paso a paso para jugar a {mname} {prep_es} {lname} "
             f"({pack_total} {unit}) en Playmaker."
         )
+        es_steps_by_mode = {
+            "top_transfers": {
+                "premier-league": [
+                    ("Identifica el club inglés del tablero", f"Consulta cuál de los {pack_total} clubes de la Premier League lidera hoy la lista de sus 10 compras récord en euros."),
+                    ("Nombra fichajes récord de Inglaterra", f"Elige jugadores verificados del mercado inglés en el desplegable para destapar cada puesto antes de agotar tus {lives_label}."),
+                    ("Aprovecha pistas de coste y año", "Si dudas entre incorporaciones recientes o clásicas de la Premier, revela el importe o el año y supera el paquete sin alterar tu racha diaria."),
+                ],
+                "la-liga": [
+                    ("Revisa el equipo español destacado", f"Observa qué institución de LaLiga abre el tablero entre los {pack_total} {unit} compilados con registros oficiales."),
+                    ("Completa el top 10 de traspasos ibéricos", f"Escribe apellidos de fichajes permanentes en España y bloquea cada casilla del ranking disponiendo de {lives_label}."),
+                    ("Apóyate en pistas del mercado español", "Destapa la temporada o cifra en euros cuando queden huecos difíciles y avanza por los tableros de LaLiga a tu ritmo."),
+                ],
+                "champions-league": [
+                    ("Reconoce al gigante europeo en pantalla", f"Comprueba qué club habitual de la Champions League encabeza este reto dentro de los {pack_total} {unit} continentales."),
+                    ("Acierta estrellas del escaparate UEFA", f"Selecciona contrataciones récord de clubes europeos en el buscador para cubrir los diez escalones con {lives_label} de margen."),
+                    ("Desbloquea pistas europeas clave", "Consulta el año de llegada o el desembolso en euros para cerrar los puestos bajos y enlazar más tableros continentales."),
+                ],
+                "world-cup": [
+                    ("Detecta la selección mundialista activa", f"Fíjate en la bandera y el país asignado entre los {pack_total} {unit} de futbolistas nacidos en selecciones de Copa del Mundo."),
+                    ("Enumera los diez traspasos récord del país", f"Introduce internacionales del país elegido en el autocompletado y rellena los diez peldaños con {lives_label}."),
+                    ("Usa pistas de año e importe en euros", "Revela la campaña o el valor de Transfermarkt en puestos complicados para completar la gira mundialista sin tocar la racha global."),
+                ],
+                "serie-a": [
+                    ("Ubica el histórico club del Calcio", f"Verifica qué escuadra italiana protagoniza el ranking entre los {pack_total} {unit} documentados de la Serie A."),
+                    ("Destapa compras emblemáticas italianas", f"Ingresa nombres de fichajes permanentes del Calcio y ocupa cada plaza del top 10 cuidando tus {lives_label}."),
+                    ("Recurre a pistas de época y tarifa", "Abre el dato de año o precio en euros para resolver compras de los 2000 o actuales y sumar tableros de Serie A."),
+                ],
+                "bundesliga": [
+                    ("Comprueba el club alemán del desafío", f"Mira qué entidad de la Bundesliga aparece arriba dentro de los {pack_total} {unit} germanos del archivo."),
+                    ("Anota los diez fichajes más caros", f"Busca futbolistas contratados de forma permanente en Alemania y completa la tabla de diez puestos con {lives_label}."),
+                    ("Activa pistas de precio o temporada", "Desvela el importe exacto en euros o el curso del fichaje cuando se resista un hueco y continúa por la colección alemana."),
+                ],
+                "ligue-1": [
+                    ("Lee el club francés asignado", f"Identifica qué equipo galo preside la clasificación entre los {pack_total} {unit} verificados de la Ligue 1."),
+                    ("Rellena el podio de compras francesas", f"Teclea fichajes definitivos del campeonato francés en la lista interactiva hasta cerrar diez casillas con {lives_label}."),
+                    ("Consulta pistas del mercado galo", "Pide el año del traspaso o la suma en euros en los últimos espacios y recorre los tableros de Ligue 1 sin presión diaria."),
+                ],
+            },
+            "top_scorers": {
+                "premier-league": [
+                    ("Sitúa la campaña inglesa en juego", f"Comprueba qué curso de la Premier League ({era}) se disputa entre las {pack_total} {unit} del archivo británico."),
+                    ("Acierta los diez artilleros del curso", f"Selecciona delanteros y mediapuntas de esa campaña en el desplegable para cubrir cada registro goleador con {lives_label}."),
+                    ("Pide pistas de bandera o partidos", f"Cuando falte un goleador secundario de {award}, destapa su nacionalidad o sus encuentros disputados para sellar el tablero."),
+                ],
+                "la-liga": [
+                    ("Localiza la temporada española del reto", f"Observa el curso de LaLiga ({era}) que encabeza la tabla dentro de las {pack_total} {unit} del paquete."),
+                    ("Nombra a los diez máximos realizadores", f"Introduce atacantes destacados de esa campaña española y desbloquea los diez puestos del {award} con {lives_label}."),
+                    ("Usa pistas de país o apariciones", "Revela la selección o el número de partidos jugados en las plazas más bajas para resolver cada temporada de LaLiga."),
+                ],
+                "champions-league": [
+                    ("Identifica la edición europea activa", f"Revisa qué campaña de la Champions League ({era}) aparece arriba entre las {pack_total} {unit} continentales."),
+                    ("Destapa los diez cañoneros de Europa", f"Elige goleadores de fase de grupos y eliminatorias UEFA en el buscador antes de perder tus {lives_label}."),
+                    ("Abre pistas de nacionalidad y duelos", "Aprovecha la pista de país o partidos jugados en los empates del tramo bajo y recorre las ediciones europeas."),
+                ],
+                "world-cup": [
+                    ("Verifica el Mundial en pantalla", f"Comprueba qué torneo de la Copa del Mundo ({era}) encabeza el desafío entre las {pack_total} {unit} disponibles."),
+                    ("Enumera los artilleros del campeonato", f"Escribe futbolistas que brillaron en ese Mundial y asegura los diez renglones de la {award} con {lives_label}."),
+                    ("Desbloquea pistas de selección o partidos", "Consulta el país o los encuentros disputados si se atasca un goleador de fase de grupos y completa la serie mundialista."),
+                ],
+                "serie-a": [
+                    ("Reconoce el curso italiano asignado", f"Fíjate en la campaña de la Serie A ({era}) correspondiente a estas {pack_total} {unit} del Calcio."),
+                    ("Completa la tabla del Capocannoniere", f"Teclea arietes y extremos del fútbol italiano en el autocompletado para llenar las diez marcas con {lives_label}."),
+                    ("Consulta pistas de origen o presencias", "Activa la pista de nacionalidad o partidos jugados en las posiciones finales y suma temporadas resueltas del Calcio."),
+                ],
+                "bundesliga": [
+                    ("Revisa la temporada alemana del tablero", f"Observa qué curso de la Bundesliga ({era}) figura en el encabezado de las {pack_total} {unit} germanas."),
+                    ("Acierta el top 10 de artilleros germanos", f"Busca goleadores de esa campaña alemana y bloquea cada casilla del {award} administrando tus {lives_label}."),
+                    ("Pide pistas de país o encuentros", "Destapa la bandera o el total de partidos cuando queden goleadores sorpresa y recorre la historia goleadora alemana."),
+                ],
+                "ligue-1": [
+                    ("Ubica la campaña francesa en curso", f"Comprueba qué año de la Ligue 1 ({era}) se juega dentro de las {pack_total} {unit} del archivo galo."),
+                    ("Rellena los diez goleadores de Francia", f"Selecciona atacantes del campeonato francés en la lista interactiva hasta completar los diez registros con {lives_label}."),
+                    ("Usa pistas de nacionalidad o minutos", "Revela el país o los partidos disputados en los huecos exigentes para dominar el paquete completo de Ligue 1."),
+                ],
+            },
+            "club_connect": {
+                "premier-league": [
+                    ("Analiza el primer fichaje en Inglaterra", f"Observa la pista inicial del club de Premier League ({pack_total} {unit}) con importe en euros y ventana de traspaso."),
+                    ("Conecta las compras con un club inglés", f"Deduce qué entidad británica firmó al jugador mostrado y acierta antes de consumir tus {lives_label}."),
+                    ("Escala hasta la quinta pista récord", "Cada fallo añade un fichaje más caro del mismo club; aprovecha el salto de precio para cerrar todos los retos ingleses."),
+                ],
+                "la-liga": [
+                    ("Examina el fichaje de apertura español", f"Revisa el club de origen, año y coste del primer jugador entre los {pack_total} {unit} verificados de LaLiga."),
+                    ("Identifica al comprador de LaLiga", f"Selecciona el equipo español que completó esa operación permanente cuidando tus {lives_label} disponibles."),
+                    ("Interpreta la curva de gasto en España", "Las pistas sucesivas suben hasta el fichaje estrella del club; enlaza esa progresión para superar el archivo español."),
+                ],
+                "champions-league": [
+                    ("Lee la primera pista de traspaso europeo", f"Estudia el coste y la fecha del jugador inicial dentro de los {pack_total} {unit} de clubes de Champions League."),
+                    ("Adivina el club comprador de Europa", f"Elige la escuadra continental que fichó a esa cadena de futbolistas manteniendo a salvo tus {lives_label}."),
+                    ("Cruza las cinco compras progresivas", "Cada nueva pista desvela un traspaso de mayor calibre UEFA hasta llegar al récord del club comprador."),
+                ],
+                "serie-a": [
+                    ("Inspecciona la primera pista del Calcio", f"Comprueba el precio en euros y el año del fichaje inicial entre los {pack_total} {unit} de la Serie A."),
+                    ("Nombra el club italiano comprador", f"Introduce el equipo del Calcio que reunió a los jugadores mostrados disponiendo de {lives_label}."),
+                    ("Sigue la escalera de costes italianos", "Si fallas un intento aparece un fichaje más costoso del mismo club para guiarte hasta la respuesta exacta."),
+                ],
+                "bundesliga": [
+                    ("Revisa el traspaso inicial en Alemania", f"Observa la primera ficha de mercado entre los {pack_total} {unit} de clubes de la Bundesliga."),
+                    ("Descubre el destino alemán correcto", f"Selecciona el club germano que firmó al futbolista listado antes de agotar tus {lives_label}."),
+                    ("Aprovecha las pistas crecientes en euros", "Las cinco pistas avanzan de fichajes modestos al récord del club; úsalas para completar los tableros alemanes."),
+                ],
+                "ligue-1": [
+                    ("Observa la pista de salida en Francia", f"Mira el año, club vendedor y tarifa del primer jugador en los {pack_total} {unit} de la Ligue 1."),
+                    ("Acierta el club francés comprador", f"Elige la entidad gala que ejecutó esas contrataciones permanentes sin exceder tus {lives_label}."),
+                    ("Conecta hasta el fichaje cumbre galo", "Cada pista adicional revela una operación mayor del mismo club para ayudarte a resolver el paquete francés."),
+                ],
+            },
+            "linem_up": {
+                "premier-league": [
+                    ("Estudia el clásico inglés sobre el césped", f"Examina la fecha, el dibujo táctico y los dorsales visibles en uno de los {pack_total} {unit} de Premier League."),
+                    ("Completa los once titulares británicos", f"Toca las posiciones vacías del campo y elige cada titular real del partido gestionando tus {lives_label}."),
+                    ("Combina dorsales, banderas e iniciales", "Usa las pistas de posición y nacionalidad en defensas o mediocentros para despejar el archivo inglés al completo."),
+                ],
+                "la-liga": [
+                    ("Analiza el choque español en la pizarra", f"Revisa el esquema, los números de camiseta y los titulares revelados entre los {pack_total} {unit} de LaLiga."),
+                    ("Rellena la alineación oficial de LaLiga", f"Pulsa sobre cada demarcación pendiente e introduce al futbolista que salió de inicio con {lives_label}."),
+                    ("Apóyate en banderas y pistas tácticas", "Las nacionalidades y el dorsal del lateral o pivote te permiten descifrar partidos clásicos españoles sin fallar."),
+                ],
+                "champions-league": [
+                    ("Observa la noche europea y su esquema", f"Identifica el rival, la formación y los dorsales mostrados en estos {pack_total} {unit} de Champions League."),
+                    ("Reconstruye el once titular continental", f"Selecciona cada puesto vacío del terreno de juego y nombra al jugador del acta UEFA con {lives_label}."),
+                    ("Resuelve el bloque medio con pistas", "Cruza el año de la eliminatoria con la bandera del futbolista para completar los partidos europeos pendientes."),
+                ],
+                "world-cup": [
+                    ("Revisa la cita mundialista en el campo", f"Mira el año del torneo, la formación y los dorsales visibles en los {pack_total} {unit} de Copa del Mundo."),
+                    ("Nombra a los once internacionales", f"Haz clic en cada posición vacía del esquema y selecciona al titular oficial del partido FIFA con {lives_label}."),
+                    ("Usa el dorsal y el torneo como brújula", "Recuerda la numeración fija del 1 al 23 en Mundiales y utiliza las pistas de iniciales en los puestos más reñidos."),
+                ],
+                "serie-a": [
+                    ("Inspecciona el dibujo táctico italiano", f"Comprueba si el partido del Calcio usa línea de tres o cuatro y revisa los dorsales entre los {pack_total} {unit}."),
+                    ("Coloca cada titular de la Serie A", f"Toca las fichas vacías del once y escoge al futbolista correcto del encuentro italiano con {lives_label}."),
+                    ("Aprovecha pistas de dorsal y bandera", "En duelos italianos, cruzar el dorsal alto con la nacionalidad desbloquea al instante carrileros y centrales."),
+                ],
+                "bundesliga": [
+                    ("Evalúa el esquema alemán del encuentro", f"Observa el marcador, la fecha y los dorsales visibles dentro de los {pack_total} {unit} de la Bundesliga."),
+                    ("Completa el once inicial germano", f"Selecciona cada posición libre en la cancha y escribe al titular verificado manteniendo tus {lives_label}."),
+                    ("Descifra mediocampistas con pistas", "Combina la era del derbi alemán con la bandera del jugador para cerrar todo el paquete de alineaciones germanas."),
+                ],
+                "ligue-1": [
+                    ("Examina el duelo francés sobre el tablero", f"Fíjate en la formación, la temporada y los dorsales juveniles entre los {pack_total} {unit} de la Ligue 1."),
+                    ("Rellena los once titulares galos", f"Pulsa cada demarcación vacía y busca al jugador del acta oficial francesa con {lives_label} disponibles."),
+                    ("Usa pistas de nacionalidad francófona", "Identifica dorsales de cantera superiores al 30 y banderas africanas o sudamericanas para completar cada clásico francés."),
+                ],
+            },
+        }
+        raw_steps = es_steps_by_mode[gid][league_slug]
     else:
         howto_name = f"How to Play {lname} {mname}"
         howto_desc = (
             f"Step-by-step instructions for playing {lname} {mname} "
             f"({pack_total} {unit}) on Playmaker."
         )
+        en_steps_by_mode = {
+            "top_transfers": {
+                "premier-league": [
+                    ("Spot the Featured English Club", f"Check which Premier League side headlines today's 10-slot record signings board across {pack_total} {unit}."),
+                    ("Lock In English Transfer Records", f"Search verified permanent signings in Euros (€) and place them on the board while protecting your {lives_label}."),
+                    ("Leverage Fee & Year Clues", "Reveal the transfer fee or signing year on tricky slots and sweep the Premier League pack without risking your daily streak."),
+                ],
+                "la-liga": [
+                    ("Check the Spanish Club Prompt", f"Inspect which La Liga team opens the leaderboard out of {pack_total} {unit} built from verified records."),
+                    ("Fill the Top 10 Spanish Arrivals", f"Type marquee permanent signings from Spanish football into the autocomplete before exhausting your {lives_label}."),
+                    ("Use Era & Euro Fee Hints", "Unlock signing-year or fee clues on deep-cut slots to clear La Liga boards at your own pace."),
+                ],
+                "champions-league": [
+                    ("Identify the European Giant", f"See which Champions League heavyweight anchors this 10-man transfer chart within {pack_total} {unit}."),
+                    ("Name Continental Record Signings", f"Select high-profile European club purchases from the dropdown and secure all ten ranks with {lives_label}."),
+                    ("Unlock Continental Transfer Clues", "Reveal the arrival year or exact Euro fee when stuck on lower ranks and move smoothly across Europe's elite boards."),
+                ],
+                "world-cup": [
+                    ("Check the Featured World Cup Nation", f"Look at the national flag and country prompt across {pack_total} {unit} tracking record transfers by nationality."),
+                    ("Name the Nation's Ten Priciest Moves", f"Pick internationals from that country in the search box to fill all ten Euro-ranked slots with {lives_label}."),
+                    ("Reveal Transfer Year or Fee Hints", "Use year and Euro-value hints on lower slots to finish the World Cup tour without touching your global streak."),
+                ],
+                "serie-a": [
+                    ("Read the Featured Calcio Club", f"Note which Italian side leads the top-10 signings table inside this {pack_total}-board Serie A archive."),
+                    ("Enter Verified Italian Record Buys", f"Match permanent Serie A acquisitions from the dropdown to each slot while guarding your {lives_label}."),
+                    ("Tap Into Calcio Fee & Year Hints", "Open fee or season hints to bridge classic 2000s splurges and modern arrivals across the Serie A pack."),
+                ],
+                "bundesliga": [
+                    ("Note the German Club on Deck", f"Identify which Bundesliga club heads this transfer ranking from the {pack_total} {unit} in the German pack."),
+                    ("Place Ten Permanent German Signings", f"Select verified Bundesliga arrivals from the picker and complete every tier with {lives_label}."),
+                    ("Check Fee & Season Clues", "Reveal exact Euro fees or transfer seasons on tough lower slots to work cleanly through all Bundesliga boards."),
+                ],
+                "ligue-1": [
+                    ("Spot the French Club Headline", f"Check which Ligue 1 club tops this 10-player signings list across {pack_total} {unit} from France."),
+                    ("Complete the French Transfer List", f"Pick permanent Ligue 1 signings from the dropdown to fill all ten slots inside your {lives_label}."),
+                    ("Use Ligue 1 Fee & Year Clues", "Unmask the transfer year or Euro fee on tight lower ranks to clear the French archive independently of daily mode."),
+                ],
+            },
+            "top_scorers": {
+                "premier-league": [
+                    ("Check the English Scoring Season", f"See which Premier League campaign ({era}) is featured across {pack_total} {unit} in the English pack."),
+                    ("Name All Ten English Goalscorers", f"Pick strikers and wingers from that campaign via autocomplete to fill the {award} table within {lives_label}."),
+                    ("Unlock Flag or Appearance Clues", "Reveal a player's nationality or appearance count on lower slots to finish every Premier League season board."),
+                ],
+                "la-liga": [
+                    ("Review the La Liga Campaign Year", f"Look at the Spanish season header ({era}) inside this collection of {pack_total} {unit}."),
+                    ("Fill the Ten-Man Pichichi Chart", f"Enter prolific La Liga attackers from that season and lock each goal tally before spending your {lives_label}."),
+                    ("Use Country & Match Count Hints", "Open nationality or games-played clues on mid-table sharpshooters to complete the full La Liga pack."),
+                ],
+                "champions-league": [
+                    ("Identify the European Campaign", f"Check which Champions League edition ({era}) leads the board across {pack_total} {unit}."),
+                    ("Name Ten Continental Marksmen", f"Select UEFA group-stage and knockout scorers from the search box while keeping your {lives_label} intact."),
+                    ("Reveal Nation or Appearance Hints", "Use nationality and match-count clues to separate tied European scorers and sweep the continental archive."),
+                ],
+                "world-cup": [
+                    ("Check the World Cup Edition", f"Note which FIFA World Cup tournament ({era}) opens the chart across all {pack_total} {unit}."),
+                    ("List the Tournament's Top Ten Scorers", f"Type standout international finishers from that finals tournament and fill all ten {award} slots with {lives_label}."),
+                    ("Use Nation & Games-Played Clues", "Reveal the scorer's country or appearances to crack group-stage ties and clear every World Cup edition."),
+                ],
+                "serie-a": [
+                    ("Spot the Featured Serie A Season", f"Inspect the Calcio season year ({era}) drawn from {pack_total} {unit} of Italian scoring data."),
+                    ("Complete the Capocannoniere Top 10", f"Choose verified Italian-league forwards from the dropdown to unlock every scoring rank using {lives_label}."),
+                    ("Tap Nationality & Appearance Clues", "Unlock country or appearance hints on lower slots to finish every Serie A scoring table."),
+                ],
+                "bundesliga": [
+                    ("Read the Bundesliga Season Header", f"Check which German campaign ({era}) is active among the {pack_total} {unit} in this pack."),
+                    ("Name Ten Bundesliga Goalscorers", f"Select clinical German-league finishers in the picker to lock all ten {award} spots with {lives_label}."),
+                    ("Reveal Flag or Games Hints", "Use nationality or appearance clues when a surprise breakout forward holds slots #7–#10."),
+                ],
+                "ligue-1": [
+                    ("Note the Ligue 1 Season Prompt", f"See which French campaign ({era}) headlines the scoring list across {pack_total} {unit}."),
+                    ("Fill the French Top-10 Scorers", f"Enter verified Ligue 1 attackers from the search bar to complete the chart before losing your {lives_label}."),
+                    ("Unlock Nation & Match Clues", "Reveal country or appearance hints on stubborn lower slots to conquer the full French scoring pack."),
+                ],
+            },
+            "club_connect": {
+                "premier-league": [
+                    ("Inspect the Opening English Signing", f"Review Clue #1's transfer fee, year, and selling club from {pack_total} {unit} across Premier League teams."),
+                    ("Guess the Buying English Club", f"Identify which Premier League side signed the player shown and submit your pick within {lives_label}."),
+                    ("Climb the Five-Clue Fee Ladder", "Each miss unveils a pricier permanent signing by the same club—use the fee ramp to solve every English board."),
+                ],
+                "la-liga": [
+                    ("Read Clue #1 From Spanish Transfers", f"Check the lowest-fee opening player, transfer year, and origin club across {pack_total} {unit} in La Liga."),
+                    ("Name the Spanish Buying Club", f"Select the La Liga club behind that transfer record while protecting your {lives_label}."),
+                    ("Connect Escalating Euro Signings", "Additional clues step up toward the club's marquee signing, narrowing down the exact Spanish destination."),
+                ],
+                "champions-league": [
+                    ("Examine the First European Clue", f"Study the opening player's fee and transfer window across {pack_total} {unit} of Champions League regulars."),
+                    ("Pick the Continental Buying Club", f"Match the shared buyer among Europe's top clubs before running out of your {lives_label}."),
+                    ("Trace the Five-Signing Escalation", "Each extra clue jumps to a bigger UEFA-era purchase by the same club until the club identity clicks."),
+                ],
+                "serie-a": [
+                    ("Check the Opening Calcio Transfer", f"Look at the starter clue's selling club, fee, and year within {pack_total} {unit} of Serie A clubs."),
+                    ("Identify the Italian Buyer", f"Enter the Serie A club that completed these permanent acquisitions inside your {lives_label}."),
+                    ("Use Rising Calcio Fee Clues", "Subsequent clues reveal costlier signings from the same Italian side to lock in the right answer."),
+                ],
+                "bundesliga": [
+                    ("Study Clue #1 From German Deals", f"Inspect the opening signing's fee, season, and former club inside {pack_total} {unit} of Bundesliga clubs."),
+                    ("Select the German Buying Side", f"Choose the Bundesliga team that signed every player in the chain while preserving your {lives_label}."),
+                    ("Follow the Five-Tier Fee Ramp", "Missed guesses unlock progressively higher-fee German signings from that club to guide your final call."),
+                ],
+                "ligue-1": [
+                    ("Review the First French Transfer Clue", f"Check the opening signing's cost, year, and prior club across {pack_total} {unit} in Ligue 1."),
+                    ("Guess the Buying French Club", f"Pick the Ligue 1 club linking all five transfers before exhausting your {lives_label}."),
+                    ("Link Five Rising French Signings", "Each clue climbs toward the club's headline fee so you can clear the full Ligue 1 club archive."),
+                ],
+            },
+            "linem_up": {
+                "premier-league": [
+                    ("Survey the English Classic Pitch", f"Study the tactical shape, shirt numbers, and visible starters in one of {pack_total} {unit} from England."),
+                    ("Fill Every Missing English Starter", f"Tap an empty pitch slot and choose the verified Premier League starter from the list within {lives_label}."),
+                    ("Cross-Check Numbers & Flags", "Pair shirt numbers with nationality hints on full-backs and holding midfielders to clear the English archive."),
+                ],
+                "la-liga": [
+                    ("Read the Spanish Match Formation", f"Inspect the fixture year, tactical layout, and visible squad numbers across {pack_total} {unit} in La Liga."),
+                    ("Complete the Official Spanish XI", f"Click open positions on the pitch and select each real starter from the match sheet with {lives_label}."),
+                    ("Use Squad Numbers & Flag Clues", "Combine Spanish-club shirt numbers with nationality hints to nail tricky wingers and center-backs."),
+                ],
+                "champions-league": [
+                    ("Study the European Knockout Shape", f"Examine the opponent, formation, and displayed shirt numbers inside {pack_total} {unit} of Champions League classics."),
+                    ("Rebuild the UEFA Starting Eleven", f"Select empty pitch positions and lock in each verified starter before spending your {lives_label}."),
+                    ("Crack Midfield Slots With Clues", "Match the tournament year against player nationalities and initials to finish Europe's greatest nights."),
+                ],
+                "world-cup": [
+                    ("Inspect the World Cup Match Sheet", f"Check the tournament year, formation, and 1–23 shirt numbers across {pack_total} {unit} of World Cup epics."),
+                    ("Name All Eleven Internationals", f"Tap each vacant spot on the pitch and pick the official FIFA starter using your {lives_label}."),
+                    ("Use Tournament Numbers & Initials", "Classic 1–11 tournament numbering plus initial hints make tough knockout-round defenders solvable."),
+                ],
+                "serie-a": [
+                    ("Analyze the Italian Tactical Setup", f"Spot whether the Calcio clash features a back three or back four across {pack_total} {unit} of Serie A matches."),
+                    ("Fill the Serie A Starting Lineup", f"Click vacant pitch markers and enter every verified starter while safeguarding your {lives_label}."),
+                    ("Pair Calcio Numbers & Nationalities", "High Italian shirt numbers paired with nationality clues quickly reveal wing-backs and playmakers."),
+                ],
+                "bundesliga": [
+                    ("Check the German Derby Formation", f"Review the match scoreline, shape, and visible shirt numbers across {pack_total} {unit} in Germany."),
+                    ("Complete the Bundesliga Starting XI", f"Select open pitch slots and name each official starter from the match record with {lives_label}."),
+                    ("Solve Deep Slots With Flag Hints", "Combine the fixture season with nationality hints to fill midfield pivots and sweep the German pack."),
+                ],
+                "ligue-1": [
+                    ("Inspect the French Classic Setup", f"Look at the formation, season, and academy shirt numbers in this pack of {pack_total} {unit} from France."),
+                    ("Place All Eleven Ligue 1 Starters", f"Tap empty positions on the pitch and pick each verified starter inside your {lives_label}."),
+                    ("Use Francophone Flag & Number Clues", "Squad numbers above #30 and African or South American flags quickly unlock breakout Ligue 1 starters."),
+                ],
+            },
+        }
+        raw_steps = en_steps_by_mode[gid][league_slug]
 
-    adapted_steps = []
-    for idx, step in enumerate(base_steps):
-        step_name = step["name"]
-        step_text = step["text"]
-        if is_es:
-            if gid == "club_connect" and idx == 2:
-                step_text = step_text.replace(
-                    "mantener tu racha diaria",
-                    f"completar los {pack_total} {unit} {prep_es} {lname}",
-                )
-            elif gid == "top_transfers" and idx == 0:
-                subject = (
-                    "selección destacada"
-                    if league_slug == "world-cup"
-                    else f"club destacado {prep_es} {lname}"
-                )
-                step_text = (
-                    f"Revisa la {subject} en este ranking de los "
-                    f"10 fichajes récord ({pack_total} {unit} disponibles)."
-                    if league_slug == "world-cup"
-                    else f"Revisa el {subject} en este ranking de los "
-                    f"10 fichajes récord ({pack_total} {unit} disponibles)."
-                )
-            elif gid == "top_transfers" and idx == 2:
-                step_text = step_text.replace(
-                    "mantener tu racha diaria",
-                    f"avanzar por el paquete {prep_es} {lname} sin tocar tu racha diaria",
-                )
-            elif gid == "top_scorers" and idx == 0:
-                period_word = (
-                    "edición mundialista"
-                    if league_slug == "world-cup"
-                    else f"temporada destacada {prep_es} {lname}"
-                )
-                step_text = f"Consulta la {period_word} ({pack_total} {unit} de {era})."
-            elif gid == "top_scorers" and idx == 2:
-                step_text = (
-                    f"Desbloquea pistas de nacionalidad o partidos en casillas difíciles "
-                    f"y recorre los {pack_total} {unit} {prep_es} {lname}."
-                )
-            elif gid == "linem_up" and idx == 0:
-                step_text = (
-                    f"Observa la formación, los dorsales y los titulares visibles en este clásico "
-                    f"{prep_es} {lname} ({pack_total} {unit})."
-                )
-            elif idx == 1:
-                step_text = f"{step_text} ({lname}: {lives_label})."
-        else:
-            if gid == "club_connect" and idx == 2:
-                step_text = step_text.replace(
-                    "daily streak",
-                    f"{lname} pack score across all {pack_total} {unit}",
-                )
-            elif gid == "top_transfers" and idx == 0:
-                if league_slug == "world-cup":
-                    step_text = (
-                        f"Check the featured World Cup nation for this top 10 record transfer "
-                        f"leaderboard ({pack_total} {unit} in this pack)."
-                    )
-                else:
-                    step_text = (
-                        f"Check the featured {lname} club for this top 10 record transfer "
-                        f"leaderboard ({pack_total} {unit} in this pack)."
-                    )
-            elif gid == "top_transfers" and idx == 2:
-                step_text = step_text.replace(
-                    "protect your daily streak",
-                    f"sweep the {lname} pack without affecting your global daily streak",
-                )
-            elif gid == "top_scorers" and idx == 0:
-                step_name = (
-                    "Check the World Cup Tournament"
-                    if league_slug == "world-cup"
-                    else f"Check the {lname} Scoring Season"
-                )
-                step_text = (
-                    f"Review the featured {lname} top-10 scoring leaderboard "
-                    f"({pack_total} {unit} from {era})."
-                )
-            elif gid == "top_scorers" and idx == 2:
-                step_text = (
-                    f"Unlock nationality or appearance hints on tough slots to complete "
-                    f"all {pack_total} {lname} {unit}."
-                )
-            elif gid == "linem_up" and idx == 0:
-                step_text = (
-                    f"Study the tactical formation, shirt numbers, and visible starters in this "
-                    f"{lname} classic ({pack_total} {unit})."
-                )
-            elif idx == 1:
-                step_text = f"{step_text} ({lname}: {lives_label})."
-        adapted_steps.append({"name": step_name, "text": step_text})
-
+    adapted_steps = [{"name": s_name, "text": s_text} for s_name, s_text in raw_steps]
     return {
         "name": howto_name,
         "description": howto_desc,
@@ -2456,6 +2652,526 @@ def _render_jsonld(
     )
 
 
+def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
+    """Build 4 league-and-mode-specific verified Transfermarkt historical factoids strictly from pack JSONs and records."""
+    lmeta = LEAGUE_META[league_slug]
+    lname = lmeta["name_es"] if is_es else lmeta["name_en"]
+    award = lmeta["award_es"] if is_es else lmeta["award_en"]
+    prep_es = lmeta["prep_es"]
+    factoids = []
+
+    if game_id == "top_transfers":
+        puzzles = _load_pack_puzzles(root_dir, league_slug, "top_transfers")
+        all_deals = []
+        board_tops = []
+        board_tenths = []
+        sellers = {}
+        years = []
+        for p in puzzles:
+            pdata = p.get("data", {})
+            board_name = pdata.get("name", "")
+            transfers = pdata.get("transfers") or []
+            if not board_name or not transfers:
+                continue
+            t0 = transfers[0]
+            board_tops.append(
+                (float(t0.get("transfer_fee") or 0), board_name, t0["player_name"], t0.get("from_club_name", ""), t0.get("to_club_name", ""), str(t0.get("transfer_date", ""))[:4])
+            )
+            if len(transfers) >= 10:
+                t9 = transfers[9]
+                board_tenths.append(
+                    (float(t9.get("transfer_fee") or 0), board_name, t9["player_name"], str(t9.get("transfer_date", ""))[:4])
+                )
+            for t in transfers:
+                fee = float(t.get("transfer_fee") or 0)
+                yr = str(t.get("transfer_date", ""))[:4]
+                if yr.isdigit():
+                    years.append(int(yr))
+                frm = t.get("from_club_name", "")
+                if frm:
+                    sellers[frm] = sellers.get(frm, 0) + 1
+                all_deals.append((fee, board_name, t["player_name"], frm, t.get("to_club_name", ""), yr))
+        board_tops.sort(key=lambda x: (-x[0], x[1]))
+        board_tenths.sort(key=lambda x: (-x[0], x[1]))
+        top_seller = max(sellers.items(), key=lambda kv: (kv[1], kv[0])) if sellers else None
+        yr_span = f"{min(years)}–{max(years)}" if years else ""
+        # Distinct league-specific runner-up seller and earliest/latest record deals
+        sorted_sellers = sorted(sellers.items(), key=lambda kv: (-kv[1], kv[0]))
+        earliest_deal = min(
+            (d for d in all_deals if d[5].isdigit()),
+            key=lambda d: (int(d[5]), -d[0]),
+            default=None,
+        )
+        latest_deal = max(
+            (d for d in all_deals if d[5].isdigit()),
+            key=lambda d: (int(d[5]), d[0]),
+            default=None,
+        )
+
+        if is_es:
+            heading_map = {
+                "premier-league": "Datos Históricos del Mercado Inglés",
+                "la-liga": "Hitos Verificados de Traspasos en LaLiga",
+                "champions-league": "Cifras Clave del Mercado de Champions",
+                "world-cup": "Récords Verificados por Selección Mundialista",
+                "serie-a": "Referencias Históricas del Mercado del Calcio",
+                "bundesliga": "Marcas Verificadas de Fichajes en Alemania",
+                "ligue-1": "Registros Destacados del Mercado Francés",
+            }
+            es_top_labels = {
+                "premier-league": "Cima financiera en Inglaterra",
+                "la-liga": "Techo histórico en España",
+                "champions-league": "Operaciones cumbre en Europa",
+                "world-cup": "Picos mundialistas por país",
+                "serie-a": "Máximas inversiones del Calcio",
+                "bundesliga": "Fichajes cumbre en Alemania",
+                "ligue-1": "Récords del mercado galo",
+            }
+            es_tenth_labels = {
+                "premier-league": "Barrera #10 inglesa",
+                "la-liga": "Corte #10 ibérico",
+                "champions-league": "Umbral #10 europeo",
+                "world-cup": "Listón #10 internacional",
+                "serie-a": "Filtro #10 italiano",
+                "bundesliga": "Exigencia #10 germana",
+                "ligue-1": "Límite #10 francés",
+            }
+            if len(board_tops) >= 2:
+                f1, b1, p1, fr1, to1, y1 = board_tops[0]
+                f2, b2, p2, fr2, to2, y2 = board_tops[1]
+                factoids.append(
+                    f"{es_top_labels[league_slug]}: {p1} ({_format_fee_eur(f1)}, {b1}, {y1}) y {p2} ({_format_fee_eur(f2)}, {b2}, {y2}) lideran los techos de inversión."
+                )
+            if len(board_tops) >= 4:
+                f3, b3, p3, _, _, y3 = board_tops[2]
+                f4, b4, p4, _, _, y4 = board_tops[3]
+                factoids.append(
+                    f"Referencias adicionales {prep_es} {lname}: {p3} ({_format_fee_eur(f3)}, {b3}, {y3}) y {p4} ({_format_fee_eur(f4)}, {b4}, {y4}) completan el grupo líder."
+                )
+            if board_tenths:
+                f10, b10, p10, y10 = board_tenths[0]
+                factoids.append(
+                    f"{es_tenth_labels[league_slug]}: en {b10}, la décima plaza ({p10}, {y10}) exige {_format_fee_eur(f10)}."
+                )
+            if top_seller:
+                second_seller_note = (
+                    f" junto a {sorted_sellers[1][0]} ({sorted_sellers[1][1]})"
+                    if len(sorted_sellers) >= 2
+                    else ""
+                )
+                factoids.append(
+                    f"Clubes de origen más repetidos en {lname}: {top_seller[0]} aporta {top_seller[1]} fichajes{second_seller_note}."
+                )
+            if earliest_deal and latest_deal:
+                factoids.append(
+                    f"Rango cronológico {prep_es} {lname} ({yr_span}): desde {earliest_deal[2]} ({_format_fee_eur(earliest_deal[0])}, {earliest_deal[1]}, {earliest_deal[5]}) hasta {latest_deal[2]} ({_format_fee_eur(latest_deal[0])}, {latest_deal[1]}, {latest_deal[5]})."
+                )
+            if len(board_tops) >= 6:
+                f5, b5, p5, _, _, y5 = board_tops[4]
+                f6, b6, p6, _, _, y6 = board_tops[5]
+                factoids.append(
+                    f"Profundidad en {lname} ({len(all_deals)} fichajes en {len(puzzles)} tableros): destacan también {p5} ({_format_fee_eur(f5)}, {b5}, {y5}) y {p6} ({_format_fee_eur(f6)}, {b6}, {y6})."
+                )
+        else:
+            heading_map = {
+                "premier-league": "Verified Premier League Transfer Milestones",
+                "la-liga": "La Liga Transfer Archive Highlights",
+                "champions-league": "Champions League Market Benchmarks",
+                "world-cup": "World Cup Nation Transfer Landmarks",
+                "serie-a": "Serie A Historic Transfer Benchmarks",
+                "bundesliga": "Bundesliga Verified Signing Milestones",
+                "ligue-1": "Ligue 1 Transfer Record Highlights",
+            }
+            if len(board_tops) >= 2:
+                f1, b1, p1, fr1, to1, y1 = board_tops[0]
+                f2, b2, p2, fr2, to2, y2 = board_tops[1]
+                factoids.append(
+                    f"{lname} ceiling deals: {p1} ({_format_fee_eur(f1)}, {b1}, {y1}) and {p2} ({_format_fee_eur(f2)}, {b2}, {y2}) set the two highest board peaks."
+                )
+            if len(board_tops) >= 4:
+                f3, b3, p3, _, _, y3 = board_tops[2]
+                f4, b4, p4, _, _, y4 = board_tops[3]
+                factoids.append(
+                    f"Next-tier {lname} benchmarks: {p3} ({_format_fee_eur(f3)}, {b3}, {y3}) and {p4} ({_format_fee_eur(f4)}, {b4}, {y4}) anchor additional club records."
+                )
+            if board_tenths:
+                f10, b10, p10, y10 = board_tenths[0]
+                factoids.append(
+                    f"Steepest #10 cutoff in {lname}: {b10}'s tenth-ranked arrival ({p10}, {y10}) still required {_format_fee_eur(f10)}."
+                )
+            if top_seller:
+                second_seller_note = (
+                    f", ahead of {sorted_sellers[1][0]} ({sorted_sellers[1][1]})"
+                    if len(sorted_sellers) >= 2
+                    else ""
+                )
+                factoids.append(
+                    f"Top selling clubs in {lname}: {top_seller[0]} supplies {top_seller[1]} tracked signings{second_seller_note}."
+                )
+            if earliest_deal and latest_deal:
+                factoids.append(
+                    f"Timeline bookends ({yr_span}): {earliest_deal[2]} ({_format_fee_eur(earliest_deal[0])}, {earliest_deal[1]}, {earliest_deal[5]}) through {latest_deal[2]} ({_format_fee_eur(latest_deal[0])}, {latest_deal[1]}, {latest_deal[5]})."
+                )
+            if years:
+                factoids.append(
+                    f"{lname} depth: {len(all_deals)} verified permanent deals mapped across {len(puzzles)} playable boards."
+                )
+        return heading_map[league_slug], factoids
+
+    if game_id == "top_scorers":
+        if league_slug == "world-cup":
+            entries = [
+                (e["selected_target"].replace("FIFA World Cup ", ""), e.get("scorers") or [])
+                for e in (records.get("wc_scorers") or [])
+            ]
+        else:
+            puzzles = _load_pack_puzzles(root_dir, league_slug, "top_scorers")
+            entries = [
+                (
+                    str(p.get("data", {}).get("name", ""))
+                    .replace(f"{lmeta['name_en']} ", "")
+                    .replace("UEFA Champions League ", "")
+                    .replace("LaLiga ", "")
+                    .replace("La Liga ", ""),
+                    p.get("data", {}).get("scorers") or [],
+                )
+                for p in puzzles
+            ]
+        entries = [(lbl, sc) for lbl, sc in entries if sc]
+        winner_counts = {}
+        highest_tenth = None
+        peak_entry = None
+        total_rows = 0
+        club_appearances = {}
+        for lbl, sc in entries:
+            total_rows += len(sc)
+            wname = sc[0]["player_name"]
+            winner_counts[wname] = winner_counts.get(wname, 0) + 1
+            top_g = int(sc[0].get("goals") or 0)
+            if peak_entry is None or top_g > peak_entry[0]:
+                peak_entry = (top_g, lbl, sc[:3])
+            for s in sc:
+                cn = s.get("club_name") or s.get("nationality") or ""
+                if cn:
+                    club_appearances[cn] = club_appearances.get(cn, 0) + 1
+            if len(sc) >= 10:
+                cand = (int(sc[9].get("goals") or 0), lbl, sc[9]["player_name"], sc[9].get("club_name") or sc[9].get("nationality", ""))
+                if highest_tenth is None or cand[0] > highest_tenth[0]:
+                    highest_tenth = cand
+        repeat_winners = sorted(
+            [(cnt, name) for name, cnt in winner_counts.items() if cnt >= 2],
+            key=lambda x: (-x[0], x[1]),
+        )
+        top_clubs_sc = sorted(club_appearances.items(), key=lambda kv: (-kv[1], kv[0]))
+        latest_lbl, latest_sc = entries[0] if entries else ("", [])
+        oldest_lbl, oldest_sc = entries[-1] if entries else ("", [])
+
+        if is_es:
+            heading_map = {
+                "premier-league": "Datos Verificados del Archivo Goleador Inglés",
+                "la-liga": "Hitos Goleadores Verificados de LaLiga",
+                "champions-league": "Cifras Goleadoras de la Champions League",
+                "world-cup": "Claves Históricas de la Bota de Oro Mundialista",
+                "serie-a": "Referencias del Capocannoniere en la Serie A",
+                "bundesliga": "Registros de la Torjägerkanone Alemana",
+                "ligue-1": "Marcas Goleadoras Verificadas de la Ligue 1",
+            }
+            if latest_sc and len(latest_sc) >= 3:
+                s1, s2, s3 = latest_sc[0], latest_sc[1], latest_sc[2]
+                factoids.append(
+                    f"Podio reciente {prep_es} {lname} ({latest_lbl}): {s1['player_name']} ({s1['goals']}), {s2['player_name']} ({s2['goals']}) y {s3['player_name']} ({s3['goals']}) encabezaron la tabla."
+                )
+            if peak_entry and len(peak_entry[2]) >= 3:
+                _, plbl, ptop = peak_entry
+                factoids.append(
+                    f"Cima goleadora {prep_es} {lname} ({plbl}): {ptop[0]['player_name']} ({ptop[0]['goals']}) superó a {ptop[1]['player_name']} ({ptop[1]['goals']}) y {ptop[2]['player_name']} ({ptop[2]['goals']})."
+                )
+            if repeat_winners:
+                top_rep = ", ".join(f"{nm} ({cnt}×)" for cnt, nm in repeat_winners[:4])
+                factoids.append(
+                    f"Reincidentes del {award} en {lname}: {top_rep}."
+                )
+            if oldest_sc and len(oldest_sc) >= 2:
+                o1, o2 = oldest_sc[0], oldest_sc[1]
+                factoids.append(
+                    f"Apertura del archivo {prep_es} {lname} ({oldest_lbl}): {o1['player_name']} ({o1['goals']} goles) y {o2['player_name']} ({o2['goals']}) marcaron el pulso inicial."
+                )
+            if highest_tenth:
+                g10, lbl10, p10, c10 = highest_tenth
+                factoids.append(
+                    f"Umbral #10 más alto {prep_es} {lname}: en {lbl10} hicieron falta {g10} goles para figurar décimo ({p10}, {c10})."
+                )
+            if len(top_clubs_sc) >= 2:
+                factoids.append(
+                    f"Clubes protagonistas en {lname}: {top_clubs_sc[0][0]} ({top_clubs_sc[0][1]} entradas) y {top_clubs_sc[1][0]} ({top_clubs_sc[1][1]}) lideran las {len(entries)} temporadas ({total_rows} registros)."
+                )
+        else:
+            heading_map = {
+                "premier-league": "Verified Premier League Golden Boot Benchmarks",
+                "la-liga": "La Liga Pichichi Archive Highlights",
+                "champions-league": "Champions League Scoring Milestones",
+                "world-cup": "World Cup Golden Boot Archive Notes",
+                "serie-a": "Serie A Capocannoniere Benchmarks",
+                "bundesliga": "Bundesliga Torjägerkanone Highlights",
+                "ligue-1": "Ligue 1 Scoring Record Notes",
+            }
+            if latest_sc and len(latest_sc) >= 3:
+                s1, s2, s3 = latest_sc[0], latest_sc[1], latest_sc[2]
+                factoids.append(
+                    f"Latest {lname} podium ({latest_lbl}): {s1['player_name']} ({s1['goals']}), {s2['player_name']} ({s2['goals']}), and {s3['player_name']} ({s3['goals']}) led the scoring race."
+                )
+            if peak_entry and len(peak_entry[2]) >= 2:
+                _, plbl, ptop = peak_entry
+                factoids.append(
+                    f"Peak {lname} campaign ({plbl}): {ptop[0]['player_name']} ({ptop[0]['goals']} goals) outpaced runner-up {ptop[1]['player_name']} ({ptop[1]['goals']} goals)."
+                )
+            if repeat_winners:
+                top_rep = ", ".join(f"{nm} ({cnt}×)" for cnt, nm in repeat_winners[:4])
+                factoids.append(
+                    f"Multi-time {lname} {award} leaders: {top_rep}."
+                )
+            elif oldest_sc:
+                o1 = oldest_sc[0]
+                factoids.append(
+                    f"Archive opener ({oldest_lbl}): {o1['player_name']} topped the standings with {o1['goals']} goals ({o1.get('nationality') or o1.get('club_name', '')})."
+                )
+            if highest_tenth:
+                g10, lbl10, p10, c10 = highest_tenth
+                factoids.append(
+                    f"Highest #10 threshold in {lname}: {lbl10} demanded {g10} goals just to place tenth ({p10}, {c10})."
+                )
+            if len(top_clubs_sc) >= 2:
+                factoids.append(
+                    f"Most represented sides in {lname} top-10 charts: {top_clubs_sc[0][0]} ({top_clubs_sc[0][1]} entries) and {top_clubs_sc[1][0]} ({top_clubs_sc[1][1]}) across {len(entries)} tables ({total_rows} scorers)."
+                )
+        return heading_map[league_slug], factoids
+
+    if game_id == "club_connect":
+        puzzles = _load_pack_puzzles(root_dir, league_slug, "club_connect")
+        max_gap = None
+        max_span = None
+        lowest_open = None
+        highest_anchor = None
+        feeders = {}
+        total_clues = 0
+        club_names = []
+        for p in puzzles:
+            pdata = p.get("data", {})
+            club = pdata.get("club", "")
+            players = pdata.get("players") or []
+            if not club or len(players) < 2:
+                continue
+            club_names.append(club)
+            total_clues += len(players)
+            sp = sorted(players, key=lambda x: float(x.get("transfer_fee") or 0))
+            lo, hi = sp[0], sp[-1]
+            lo_f = float(lo.get("transfer_fee") or 0)
+            hi_f = float(hi.get("transfer_fee") or 0)
+            gap = hi_f - lo_f
+            if max_gap is None or gap > max_gap[0]:
+                max_gap = (gap, club, lo["player_name"], lo_f, hi["player_name"], hi_f)
+            if lowest_open is None or lo_f < lowest_open[0]:
+                lowest_open = (lo_f, club, lo["player_name"], str(lo.get("transfer_date", ""))[:4])
+            if highest_anchor is None or hi_f > highest_anchor[0]:
+                highest_anchor = (hi_f, club, hi["player_name"], hi.get("from_club_name", ""), str(hi.get("transfer_date", ""))[:4])
+            yrs = [int(str(pl.get("transfer_date", ""))[:4]) for pl in sp if str(pl.get("transfer_date", ""))[:4].isdigit()]
+            if yrs:
+                span = max(yrs) - min(yrs)
+                if max_span is None or span > max_span[0]:
+                    max_span = (span, club, min(yrs), max(yrs))
+            for pl in sp:
+                frm = pl.get("from_club_name", "")
+                if frm:
+                    feeders[frm] = feeders.get(frm, 0) + 1
+        sorted_feeders = sorted(feeders.items(), key=lambda kv: (-kv[1], kv[0]))
+        top_feeder = sorted_feeders[0] if sorted_feeders else None
+
+        if is_es:
+            heading_map = {
+                "premier-league": "Claves Verificadas de Clubes de Premier League",
+                "la-liga": "Patrones de Mercado en Conexión de LaLiga",
+                "champions-league": "Radiografía de Clubes de Champions League",
+                "serie-a": "Referencias de Fichajes en Conexión del Calcio",
+                "bundesliga": "Datos de Traspasos en Clubes de Bundesliga",
+                "ligue-1": "Tendencias de Fichajes en Clubes de Ligue 1",
+            }
+            if max_gap:
+                _, cl, lon, lof, hin, hif = max_gap
+                factoids.append(
+                    f"Mayor salto entre pista #1 y #5 en {lname}: {cl} escala desde {lon} ({_format_fee_eur(lof)}) hasta {hin} ({_format_fee_eur(hif)})."
+                )
+            if highest_anchor:
+                hif, cl, hin, hfrm, hyr = highest_anchor
+                factoids.append(
+                    f"Pista #5 más alta de {lname}: {hin} llegó a {cl} desde {hfrm} en {hyr} por {_format_fee_eur(hif)}."
+                )
+            if max_span:
+                sp_y, cl, y0, y1 = max_span
+                factoids.append(
+                    f"Amplitud histórica más larga: el tablero de {cl} enlaza fichajes repartidos en {sp_y} años ({y0}–{y1})."
+                )
+            if lowest_open:
+                lof, cl, lon, yr = lowest_open
+                factoids.append(
+                    f"Pista inicial más contenida del paquete: {lon} ({_format_fee_eur(lof)}, {yr}) abre el reto de {cl}."
+                )
+            if top_feeder:
+                second_f = f" y {sorted_feeders[1][0]} ({sorted_feeders[1][1]})" if len(sorted_feeders) >= 2 else ""
+                factoids.append(
+                    f"Clubes proveedores clave en {lname}: {top_feeder[0]} ({top_feeder[1]}){second_f} alimentan las {total_clues} pistas repartidas en {len(club_names)} equipos."
+                )
+        else:
+            heading_map = {
+                "premier-league": "Premier League Club Connect Benchmarks",
+                "la-liga": "La Liga Club Connect Market Notes",
+                "champions-league": "Champions League Club Connect Highlights",
+                "serie-a": "Serie A Club Connect Transfer Notes",
+                "bundesliga": "Bundesliga Club Connect Benchmarks",
+                "ligue-1": "Ligue 1 Club Connect Archive Notes",
+            }
+            if max_gap:
+                _, cl, lon, lof, hin, hif = max_gap
+                factoids.append(
+                    f"Widest Clue #1-to-#5 jump in {lname}: {cl} climbs from {lon} ({_format_fee_eur(lof)}) to {hin} ({_format_fee_eur(hif)})."
+                )
+            if highest_anchor:
+                hif, cl, hin, hfrm, hyr = highest_anchor
+                factoids.append(
+                    f"Priciest Clue #5 anchor in {lname}: {hin} moved from {hfrm} to {cl} in {hyr} for {_format_fee_eur(hif)}."
+                )
+            if max_span:
+                sp_y, cl, y0, y1 = max_span
+                factoids.append(
+                    f"Longest calendar spread on one {lname} board: {cl} connects signings across {sp_y} years ({y0}–{y1})."
+                )
+            if lowest_open:
+                lof, cl, lon, yr = lowest_open
+                factoids.append(
+                    f"Sharpest opening clue in {lname}: {lon} ({_format_fee_eur(lof)}, {yr}) kicks off {cl}'s five-player chain."
+                )
+            if top_feeder:
+                second_f = f" and {sorted_feeders[1][0]} ({sorted_feeders[1][1]})" if len(sorted_feeders) >= 2 else ""
+                factoids.append(
+                    f"Recurring selling clubs in {lname}: {top_feeder[0]} ({top_feeder[1]}){second_f} appear most across {total_clues} verified clues covering {len(club_names)} clubs."
+                )
+        return heading_map.get(league_slug, f"{lname} Club Connect Facts"), factoids
+
+    # linem_up
+    if league_slug == "world-cup":
+        raw_matches = records.get("wc_linem") or []
+    else:
+        raw_matches = [p.get("data", {}) for p in _load_pack_puzzles(root_dir, league_slug, "linem_up")]
+
+    highest_goal_match = None
+    dated_matches = []
+    formations = {}
+    club_counts = {}
+    widest_margin = None
+    for m in raw_matches:
+        hc = m.get("home_club_name", "")
+        ac = m.get("away_club_name", "")
+        if not hc or not ac:
+            continue
+        hs = int(m.get("home_club_score") or 0)
+        as_ = int(m.get("away_club_score") or 0)
+        d_str = str(m.get("date") or m.get("season") or "")
+        clash = m.get("clash_name") or f"{hc} vs {ac}"
+        cand = (hs + as_, clash, f"{hs}–{as_}", d_str)
+        if highest_goal_match is None or cand[0] > highest_goal_match[0]:
+            highest_goal_match = cand
+        margin_cand = (abs(hs - as_), clash, f"{hs}–{as_}", d_str)
+        if widest_margin is None or margin_cand[0] > widest_margin[0]:
+            widest_margin = margin_cand
+        if d_str:
+            dated_matches.append((d_str, clash, f"{hs}–{as_}"))
+        for fm_key in ("home_club_formation", "away_club_formation"):
+            fm = (m.get(fm_key) or "").strip()
+            if fm and fm != "–":
+                formations[fm] = formations.get(fm, 0) + 1
+        club_counts[hc] = club_counts.get(hc, 0) + 1
+        club_counts[ac] = club_counts.get(ac, 0) + 1
+
+    dated_matches.sort(key=lambda x: x[0])
+    sorted_forms = sorted(formations.items(), key=lambda kv: (-kv[1], kv[0]))
+    sorted_clubs = sorted(club_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    top_form = sorted_forms[0] if sorted_forms else None
+    top_club = sorted_clubs[0] if sorted_clubs else None
+
+    if is_es:
+        heading_map = {
+            "premier-league": "Claves Verificadas de Clásicos Ingleses",
+            "la-liga": "Datos de Alineaciones Clásicas de LaLiga",
+            "champions-league": "Noches Europeas Verificadas en Once Inicial",
+            "world-cup": "Actas Históricas de Once Inicial del Mundial",
+            "serie-a": "Clásicos Tácticos Verificados de la Serie A",
+            "bundesliga": "Partidos Históricos Verificados de Bundesliga",
+            "ligue-1": "Alineaciones Destacadas del Fútbol Francés",
+        }
+        if highest_goal_match:
+            tot_g, cl, sc, dt = highest_goal_match
+            factoids.append(
+                f"Partido con más goles en {lname}: {cl} ({sc}, {dt}) sumó {tot_g} tantos en el acta oficial."
+            )
+        if widest_margin and widest_margin[1] != (highest_goal_match[1] if highest_goal_match else ""):
+            mg, cl, sc, dt = widest_margin
+            factoids.append(
+                f"Diferencia más amplia registrada: {cl} ({sc}, {dt}) marcó una brecha de {mg} goles en el marcador."
+            )
+        if len(dated_matches) >= 2:
+            d0, c0, s0 = dated_matches[0]
+            d1, c1, s1 = dated_matches[-1]
+            factoids.append(
+                f"Recorrido temporal en {lname}: desde {c0} ({s0}, {d0}) hasta {c1} ({s1}, {d1}) dentro de {len(raw_matches)} choques."
+            )
+        if top_form:
+            second_fm = f" y {sorted_forms[1][0]} ({sorted_forms[1][1]})" if len(sorted_forms) >= 2 else ""
+            factoids.append(
+                f"Esquemas dominantes en {lname}: {top_form[0]} ({top_form[1]} onces){second_fm} marcan la pizarra táctica."
+            )
+        if top_club:
+            second_cl = f" y {sorted_clubs[1][0]} ({sorted_clubs[1][1]})" if len(sorted_clubs) >= 2 else ""
+            factoids.append(
+                f"Equipos más frecuentes en {lname}: {top_club[0]} ({top_club[1]} partidos){second_cl} encabezan el archivo."
+            )
+    else:
+        heading_map = {
+            "premier-league": "Premier League Classic Lineup Highlights",
+            "la-liga": "La Liga Historic XI Archive Notes",
+            "champions-league": "Champions League Classic Lineup Benchmarks",
+            "world-cup": "World Cup Historic Match Sheet Notes",
+            "serie-a": "Serie A Tactical Lineup Highlights",
+            "bundesliga": "Bundesliga Classic Lineup Notes",
+            "ligue-1": "Ligue 1 Historic XI Benchmarks",
+        }
+        if highest_goal_match:
+            tot_g, cl, sc, dt = highest_goal_match
+            factoids.append(
+                f"Highest-scoring {lname} fixture in this pack: {cl} ({sc}, {dt}) produced {tot_g} goals on the official sheet."
+            )
+        if widest_margin and widest_margin[1] != (highest_goal_match[1] if highest_goal_match else ""):
+            mg, cl, sc, dt = widest_margin
+            factoids.append(
+                f"Largest winning margin in {lname}: {cl} ({sc}, {dt}) finished with a {mg}-goal differential."
+            )
+        if len(dated_matches) >= 2:
+            d0, c0, s0 = dated_matches[0]
+            d1, c1, s1 = dated_matches[-1]
+            factoids.append(
+                f"Chronological range in {lname}: {len(raw_matches)} verified matches from {c0} ({s0}, {d0}) through {c1} ({s1}, {d1})."
+            )
+        if top_form:
+            second_fm = f" and {sorted_forms[1][0]} ({sorted_forms[1][1]})" if len(sorted_forms) >= 2 else ""
+            factoids.append(
+                f"Most common tactical shapes in {lname}: {top_form[0]} ({top_form[1]} XIs){second_fm} lead the match sheets."
+            )
+        if top_club:
+            second_cl = f" and {sorted_clubs[1][0]} ({sorted_clubs[1][1]})" if len(sorted_clubs) >= 2 else ""
+            factoids.append(
+                f"Most featured sides in {lname}: {top_club[0]} ({top_club[1]} appearances){second_cl} anchor this lineup pack."
+            )
+    return heading_map[league_slug], factoids
+
+
 def _render_editorial_article(
     entry,
     mode,
@@ -2466,6 +3182,8 @@ def _render_editorial_article(
     pack_total,
     lives_label,
     is_es,
+    factoids_heading="",
+    factoids=None,
 ):
     league_slug = entry["league_slug"]
     lmeta = LEAGUE_META[league_slug]
@@ -2727,6 +3445,23 @@ def _render_editorial_article(
         "            </nav>\n"
     )
 
+    factoids_html = ""
+    if factoids:
+        factoid_items = "\n".join(
+            f'                        <li class="leading-relaxed">{html_lib.escape(item)}</li>'
+            for item in factoids
+        )
+        factoids_html = (
+            '                <div class="space-y-2 pt-1">\n'
+            '                    <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide">\n'
+            f"                        {html_lib.escape(factoids_heading)}\n"
+            "                    </h3>\n"
+            '                    <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">\n'
+            f"{factoid_items}\n"
+            "                    </ul>\n"
+            "                </div>\n"
+        )
+
     return (
         "<!-- GEO:ARTICLE_START -->\n"
         f"{breadcrumb_nav_html}"
@@ -2738,6 +3473,7 @@ def _render_editorial_article(
         f"                    {stats_p}\n"
         "                </p>\n"
         f"{record_table_html}"
+        f"{factoids_html}"
         '                <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">\n'
         f"                    {html_lib.escape(tactics_heading)}\n"
         "                </h3>\n"
@@ -3043,6 +3779,45 @@ def _strip_daily_game_data(html_text):
     )
 
 
+def _strip_self_league_suggestion_link(html_text, current_path):
+    """Remove self-link matching current_path inside inherited .fa-suggestions-leagues strip."""
+
+    def _clean_strip(match):
+        open_tag, inner, close_tag = match.group(1), match.group(2), match.group(3)
+        # Remove the self-link anchor and one adjacent middot separator
+        anchor_pat = (
+            rf'<a\b[^>]*\bhref="{re.escape(current_path)}"[^>]*>.*?</a>'
+        )
+        sep_pat = r'<span\s+aria-hidden="true">\s*·\s*</span>'
+        # Try removing anchor followed by separator first, else separator followed by anchor, else anchor alone
+        cleaned, n = re.subn(
+            rf"\s*{anchor_pat}\s*{sep_pat}",
+            "",
+            inner,
+            count=1,
+            flags=re.DOTALL,
+        )
+        if n == 0:
+            cleaned, n = re.subn(
+                rf"\s*{sep_pat}\s*{anchor_pat}",
+                "",
+                inner,
+                count=1,
+                flags=re.DOTALL,
+            )
+        if n == 0:
+            cleaned = re.sub(rf"\s*{anchor_pat}", "", inner, count=1, flags=re.DOTALL)
+        return f"{open_tag}{cleaned}{close_tag}"
+
+    return re.sub(
+        r'(<div\b[^>]*class="[^"]*\bfa-suggestions-leagues\b[^"]*"[^>]*>)(.*?)(</div>)',
+        _clean_strip,
+        html_text,
+        count=1,
+        flags=re.DOTALL,
+    )
+
+
 def render_league_mode_page(
     root_dir,
     entry,
@@ -3098,8 +3873,11 @@ def render_league_mode_page(
     seo_metadata = load_seo_metadata(root_dir=root_dir)
     howto = _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata)
 
-    # 1. Rewrite relative asset & sibling links, replace route prefetcher, strip daily data and day-nav anchors
+    # 1. Rewrite relative asset & sibling links, strip self-link in .fa-suggestions-leagues, replace route prefetcher, strip daily data and day-nav anchors
     html_text = _rewrite_relative_paths(html_text, is_es=is_es)
+    html_text = _strip_self_league_suggestion_link(
+        html_text, current_path=es_path if is_es else en_path
+    )
     html_text = _replace_route_prefetch_script(
         html_text,
         league_slug=league_slug,
@@ -3258,6 +4036,13 @@ def render_league_mode_page(
         flags=re.DOTALL,
     )
 
+    factoids_heading, factoids = _build_verified_factoids(
+        root_dir=root_dir,
+        league_slug=league_slug,
+        game_id=game_id,
+        records=records,
+        is_es=is_es,
+    )
     article_block = _render_editorial_article(
         entry=entry,
         mode=mode,
@@ -3268,6 +4053,8 @@ def render_league_mode_page(
         pack_total=pack_total,
         lives_label=lives_label,
         is_es=is_es,
+        factoids_heading=factoids_heading,
+        factoids=factoids,
     )
     html_text = re.sub(
         r"<!-- GEO:ARTICLE_START -->.*?<!-- GEO:ARTICLE_END -->",

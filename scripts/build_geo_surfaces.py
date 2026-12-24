@@ -1618,6 +1618,47 @@ def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metada
                 "</section>",
             ]
         )
+    league_editions = PROMOTED_MODE_LEAGUE_LINKS.get(gid, {}).get("es" if is_es else "en")
+    if league_editions:
+        mode_name = game_cfg.get("name_es") if is_es else game_cfg.get("name")
+        if is_es:
+            le_heading = f"Ediciones por Liga · {mode_name}"
+            le_summary = (
+                f"Juega paquetes dedicados de {mode_name} por competición sin afectar tu racha diaria."
+            )
+            all_leagues_href, all_leagues_label = "/es/ligas/", "Todas las Ligas"
+        else:
+            le_heading = f"{mode_name} League Editions"
+            le_summary = (
+                f"Play dedicated {mode_name} competition packs without affecting your global daily streak."
+            )
+            all_leagues_href, all_leagues_label = "/leagues/", "All Leagues"
+        pill_lines = []
+        for l_href, l_label in league_editions:
+            pill_lines.append(
+                f'        <a href="{_escape_attr(l_href)}" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors">'
+                f"<span>{_escape_text(l_label)}</span>"
+                f'<span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span>'
+                f"</a>"
+            )
+        sections.extend(
+            [
+                '<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="league-editions-heading">',
+                '    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">',
+                '        <div class="space-y-1">',
+                '            <h2 id="league-editions-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">',
+                f"                {_escape_text(le_heading)}",
+                "            </h2>",
+                f'            <p class="font-body text-sm text-on-surface-variant leading-relaxed">{_escape_text(le_summary)}</p>',
+                "        </div>",
+                f'        <a href="{all_leagues_href}" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">{_escape_text(all_leagues_label)} →</a>',
+                "    </div>",
+                '    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">',
+                *pill_lines,
+                "    </div>",
+                "</section>",
+            ]
+        )
     raw = "\n".join(sections)
     return _indent_block(raw, indent)
 
@@ -1680,6 +1721,34 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
 
     faqs_src = build_homepage_faqs(games, lang="es" if is_es else "en")
 
+    mode_count = len(live_games)
+    if is_es:
+        feature_list = [
+            f"{mode_count} modos diarios gratuitos de trivia de fútbol",
+            "Reinicio diario sincronizado a las 00:00 UTC",
+            "Archivo jugable de los últimos 7 días",
+            "Modo Pasar y Jugar para 2 jugadores en un mismo dispositivo",
+            "Reto Abierto con tabla compartible en directo",
+            "Revisar VAR instantáneo contra registros verificados de Transfermarkt",
+        ]
+        screenshots = [
+            f"{SITE_URL}/assets/social_share.png",
+            f"{SITE_URL}/assets/og/default-es.png",
+        ]
+    else:
+        feature_list = [
+            f"{mode_count} free daily football trivia game modes",
+            "Synchronized 00:00 UTC daily puzzle reset",
+            "7-day playable back-in-time archive",
+            "2-Player Pass & Play local duel mode",
+            "Open Challenge shareable live leaderboards",
+            "Check VAR instant fact-check appeals backed by Transfermarkt records",
+        ]
+        screenshots = [
+            f"{SITE_URL}/assets/social_share.png",
+            f"{SITE_URL}/assets/og/default-en.png",
+        ]
+
     return {
         "@context": "https://schema.org",
         "@graph": [
@@ -1701,6 +1770,8 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
                 "operatingSystem": "Web",
                 "inLanguage": "es" if is_es else "en",
                 "image": LOGO_URL,
+                "screenshot": screenshots,
+                "featureList": feature_list,
                 "offers": {
                     "@type": "Offer",
                     "price": "0",
@@ -2507,13 +2578,17 @@ def inject_game_static_links(html_content, games, current_game_id, lang="en"):
 
 
 def _sync_org_description_in_jsonld(
-    content, games, lang="en", date_modified=None, include_dataset=False
+    content, games, lang="en", date_modified=None, include_dataset=False, canonical_url=None
 ):
     """Updates Organization.description, canonical #website node, optional Dataset node, and page dates inside JSON-LD script blocks."""
     target_desc = build_org_description(games, lang=lang)
     website_node = build_website_node(lang=lang)
     dataset_node = (
-        build_dataset_node(lang=lang, date_modified=date_modified or DATE_PUBLISHED)
+        build_dataset_node(
+            lang=lang,
+            date_modified=date_modified or DATE_PUBLISHED,
+            canonical_url=canonical_url,
+        )
         if include_dataset
         else None
     )
@@ -2627,8 +2702,14 @@ def sync_legal_footer(games, file_path, lang="en", root_dir=None, build_date=Non
     # First sync Organization/WebSite/Dataset nodes without changing dateModified, then compute
     # the normalized content hash (which strips dateModified) to resolve stable lastmod.
     is_about_page = os.path.basename(file_path) == "about.html"
+    page_canonical_url = f"{SITE_URL}/{rel_path}"
     content = _sync_org_description_in_jsonld(
-        content, games, lang=lang, date_modified=None, include_dataset=is_about_page
+        content,
+        games,
+        lang=lang,
+        date_modified=None,
+        include_dataset=is_about_page,
+        canonical_url=page_canonical_url,
     )
     resolved_lastmod = resolve_manifest_lastmod(
         rel_path,
@@ -2642,6 +2723,7 @@ def sync_legal_footer(games, file_path, lang="en", root_dir=None, build_date=Non
         lang=lang,
         date_modified=resolved_lastmod,
         include_dataset=is_about_page,
+        canonical_url=page_canonical_url,
     )
 
     with open(file_path, "w", encoding="utf-8") as f:

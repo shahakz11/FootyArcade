@@ -51,6 +51,7 @@ from scripts.i18n_es import (
     translate_passport_tier_es,
 )
 from scripts.build_geo_surfaces import (
+    PROMOTED_MODE_LEAGUE_LINKS,
     accent_hue_from_hex,
     format_lives_label,
     format_localized_list,
@@ -4529,7 +4530,11 @@ def render_transfer_fact_check_guide(games, lang, date_modified=None):
         "@graph": [
             build_organization_node(games=games, lang=lang),
             build_website_node(lang=lang),
-            build_dataset_node(lang=lang, date_modified=resolved_date_modified),
+            build_dataset_node(
+                lang=lang,
+                date_modified=resolved_date_modified,
+                canonical_url=canonical_url,
+            ),
             build_article_node(
                 canonical_url=canonical_url,
                 headline=title.replace(" | Playmaker", ""),
@@ -4957,6 +4962,58 @@ def _render_structured_guide_page(
         )
     sections_html = "\n".join(section_cards)
 
+    league_editions_section_html = ""
+    guide_game_id = spec.get("game_id")
+    promoted_leagues = (
+        PROMOTED_MODE_LEAGUE_LINKS.get(guide_game_id, {}).get("es" if is_es else "en")
+        if guide_game_id
+        else None
+    )
+    if promoted_leagues:
+        mode_obj = next((g for g in games if g.get("id") == guide_game_id), None)
+        mode_display = (
+            (mode_obj["name_es"] if is_es else mode_obj["name"])
+            if mode_obj
+            else spec.get("crumb_label", "")
+        )
+        if is_es:
+            le_h2 = f"EDICIONES POR LIGA DE {mode_display.upper()}"
+            le_sub = (
+                f"Practica estas tácticas en paquetes dedicados de {mode_display} por competición "
+                f"sin afectar tu racha diaria global."
+            )
+            all_lg_href, all_lg_lbl = "/es/ligas/", "Todas las Ligas"
+        else:
+            le_h2 = f"PLAY {mode_display.upper()} BY LEAGUE"
+            le_sub = (
+                f"Practice these tactics in dedicated {mode_display} competition packs "
+                f"without affecting your global daily streak."
+            )
+            all_lg_href, all_lg_lbl = "/leagues/", "All Leagues"
+        le_cards = "\n".join(
+            f"""                <a href="{l_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate fa-accent-{accent_hue}">{esc(l_label)}</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">{esc(mode_display)}</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0 fa-accent-{accent_hue}" aria-hidden="true">arrow_forward</span>
+                </a>"""
+            for l_href, l_label in promoted_leagues
+        )
+        league_editions_section_html = f"""
+        <section class="space-y-4" aria-labelledby="league-editions-heading">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-2">
+                <div>
+                    <h2 id="league-editions-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">{esc(le_h2)}</h2>
+                    <p class="font-body text-sm text-on-surface-variant mt-1">{esc(le_sub)}</p>
+                </div>
+                <a href="{all_lg_href}" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">{esc(all_lg_lbl)} →</a>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+{le_cards}
+            </div>
+        </section>"""
+
     display_modes = item_list_games if item_list_games else games
     mode_pills_html = "\n".join(
         f"""                <a href="{game_prefix}{g["id"]}.html{"?mode=pass-and-play" if item_list_games else ""}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
@@ -5075,7 +5132,7 @@ def _render_structured_guide_page(
 
         <section class="space-y-6">
 {sections_html}
-        </section>
+        </section>{league_editions_section_html}
 
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(modes_h2)}</h2>

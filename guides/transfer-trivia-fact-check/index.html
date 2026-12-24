@@ -117,7 +117,7 @@
           "@id": "https://playmaker.best/#dataset",
           "name": "Playmaker Football Trivia Dataset",
           "description": "Verified Transfermarkt football records through June 2026 (1990/2026-06, June 2026, for More or Less) plus official UEFA/FIFA match sheets for Lin'em Up.",
-          "url": "https://playmaker.best/about.html",
+          "url": "https://playmaker.best/guides/transfer-trivia-fact-check/",
           "license": "https://playmaker.best/terms.html",
           "inLanguage": "en",
           "isAccessibleForFree": true,
@@ -134,11 +134,30 @@
           },
           "temporalCoverage": "1990/2026-06",
           "dateModified": "2026-12-24",
+          "keywords": [
+            "football trivia dataset",
+            "Transfermarkt football records",
+            "historic transfer fees in EUR",
+            "single-season top scorers",
+            "historic UEFA and FIFA match lineups"
+          ],
           "variableMeasured": [
             "Transfer fees in Euros (EUR)",
             "Senior club appearances",
             "Goalscoring tallies",
             "Historic match lineups"
+          ],
+          "distribution": [
+            {
+              "@type": "DataDownload",
+              "encodingFormat": "application/json",
+              "contentUrl": "https://playmaker.best/games.json"
+            },
+            {
+              "@type": "DataDownload",
+              "encodingFormat": "text/plain",
+              "contentUrl": "https://playmaker.best/llms-full.txt"
+            }
           ]
         },
         {
