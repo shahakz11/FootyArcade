@@ -255,6 +255,53 @@ class TestGameSuggestions(unittest.TestCase):
         self.assertNotRegex(card_block, r"(?<![a-z-])height\s*:")
         self.assertNotRegex(card_block, r"overflow\s*:\s*hidden")
 
+        # WCAG 2.2 SC 2.5.8 (Technique C42): suggestions footer links enforce >= 24x28px
+        # desktop targets and >= 44px mobile/coarse targets in deferred CSS.
+        c42_match = re.search(
+            r"\.fa-suggestions-leagues\s+a\s*,\s*\.fa-suggestions-back\s+a\s*\{([^}]*)\}",
+            css_content,
+        )
+        self.assertIsNotNone(
+            c42_match, "C42 rule for .fa-suggestions-leagues a / .fa-suggestions-back a not found"
+        )
+        c42_block = c42_match.group(1)
+        self.assertRegex(c42_block, r"display\s*:\s*inline-flex")
+        self.assertRegex(c42_block, r"min-width\s*:\s*24px")
+        self.assertRegex(c42_block, r"min-height\s*:\s*28px")
+        self.assertRegex(
+            css_content,
+            r"@media\s*\(max-width:\s*640px\)\s*,\s*\(pointer:\s*coarse\)\s*\{[\s\S]*?\.fa-suggestions-leagues\s+a\s*,\s*\.fa-suggestions-back\s+a\s*\{[^}]*min-height\s*:\s*44px",
+        )
+
+    def test_suggestions_target_size_sync_classes(self):
+        """Verify JS renderer and compiled EN/ES game HTML include synchronous 28px target-size Tailwind classes."""
+        ui_path = os.path.join(self.root_dir, "games", "footy-ui.js")
+        with open(ui_path, encoding="utf-8") as f:
+            ui_content = f.read()
+        self.assertIn('class="fa-suggestions-back mt-4 text-center"', ui_content)
+        self.assertIn(
+            'class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5"',
+            ui_content,
+        )
+
+        for game_id in self.all_game_ids:
+            for rel_path in (f"games/{game_id}.html", f"es/games/{game_id}.html"):
+                full_path = os.path.join(self.root_dir, rel_path)
+                if not os.path.exists(full_path):
+                    continue
+                with open(full_path, encoding="utf-8") as f:
+                    html = f.read()
+                self.assertIn(
+                    'class="fa-suggestions-back mt-4 text-center"',
+                    html,
+                    f"Missing synchronous margin/alignment classes on .fa-suggestions-back in {rel_path}",
+                )
+                self.assertIn(
+                    "min-w-[24px] min-h-[28px]",
+                    html,
+                    f"Missing synchronous min-w/min-h target-size classes in {rel_path}",
+                )
+
     def test_filtering_logic_simulation(self):
         """Test that filtering for any current game yields exactly (total_live - 1) cards and excludes current game."""
         expected_cards = len(self.all_game_ids) - 1
