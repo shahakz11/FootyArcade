@@ -3516,13 +3516,13 @@ updates:
             "detect_changes must emit a ::warning:: annotation when outreach secrets are unconfigured",
         )
 
-        # deploy_gas_outreach gates automated runs on outreach_secrets_configured while preserving
-        # fail-fast behavior on manual workflow_dispatch runs
+        # deploy_gas_outreach gates automated runs (push and auto_detect_gas dispatches) on
+        # outreach_secrets_configured while preserving fail-fast on explicit deploy_gas_outreach: true
         outreach_block = deploy_blocks["deploy_gas_outreach"]
         self.assertIn(
-            "(github.event_name == 'workflow_dispatch' || needs.detect_changes.outputs.outreach_secrets_configured == 'true')",
+            "((github.event_name == 'workflow_dispatch' && inputs.deploy_gas_outreach == true) || needs.detect_changes.outputs.outreach_secrets_configured == 'true')",
             outreach_block,
-            "deploy_gas_outreach must gate automated runs on outreach_secrets_configured and preserve workflow_dispatch fail-fast",
+            "deploy_gas_outreach must gate automated runs on outreach_secrets_configured and preserve explicit deploy_gas_outreach fail-fast",
         )
 
         # Firebase Hosting deploy must remain independent of deploy_gas_outreach

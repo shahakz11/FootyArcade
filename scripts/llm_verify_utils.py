@@ -903,3 +903,187 @@ def update_this_and_that_csv_pools(
         dry_run=dry_run,
         write_fn=write_fn,
     )
+
+
+_ANYONE_BUT_PEAK_VALUE_RE = re.compile(
+    r"peak(?:\s+market\s+value)?\s*(?:≥|>=|>)\s*€?\s*(\d+(?:\.\d+)?)\s*M\b",
+    re.IGNORECASE,
+)
+_ANYONE_BUT_CAREER_GOALS_RE = re.compile(
+    r"(?:(?:≥|>=)\s*(\d+)\s*career\s+goals|\b(\d+)\+\s*career\s+goals|career\s+goals\s*(?:≥|>=)\s*(\d+))",
+    re.IGNORECASE,
+)
+
+
+def parse_anyone_but_numeric_cutoffs(criteria_text):
+    """
+    Extracts numeric cutoffs from an Anyone But table label or criteria description.
+    Returns {'min_market_value': int, 'min_career_goals': int}.
+    """
+    text = str(criteria_text or "")
+    min_val = 0
+    val_m = _ANYONE_BUT_PEAK_VALUE_RE.search(text)
+    if val_m:
+        try:
+            min_val = int(round(float(val_m.group(1)) * 1_000_000))
+        except (TypeError, ValueError):
+            min_val = 0
+
+    min_goals = 0
+    goals_m = _ANYONE_BUT_CAREER_GOALS_RE.search(text)
+    if goals_m:
+        raw_g = next((g for g in goals_m.groups() if g is not None), None)
+        if raw_g is not None:
+            try:
+                min_goals = int(raw_g)
+            except (TypeError, ValueError):
+                min_goals = 0
+
+    return {"min_market_value": min_val, "min_career_goals": min_goals}
+
+
+def load_career_stats_profiles_lookup(stats_path=None):
+    """
+    Loads data/player_career_stats_summary.json into {'by_id': {...}, 'by_name': {...}}
+    for fast Anyone But career-goal cutoff enforcement.
+    """
+    path = stats_path or os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
+    if not os.path.exists(path):
+        return {"by_id": {}, "by_name": {}}
+    try:
+        try:
+            from scripts.player_catalog_cache import load_json_cached
+
+            payload = load_json_cached(path)
+        except ImportError:
+            with open(path, encoding="utf-8") as f:
+                payload = json.load(f)
+    except Exception:
+        return {"by_id": {}, "by_name": {}}
+
+    profiles = payload.get("profiles") if isinstance(payload, dict) else None
+    if not isinstance(profiles, dict):
+        return {"by_id": {}, "by_name": {}}
+
+    by_id = {}
+    by_name = {}
+    for pid_key, prof in profiles.items():
+        if not isinstance(prof, dict):
+            continue
+        pid_str = str(prof.get("player_id", pid_key)).strip()
+        if pid_str:
+            by_id[pid_str] = prof
+        norm_name = _normalize_pool_key(prof.get("name", ""))
+        if norm_name:
+            prev = by_name.get(norm_name)
+            if prev is None:
+                by_name[norm_name] = prof
+            else:
+                prev_goals = int((prev.get("overall") or {}).get("total_goals") or 0)
+                curr_goals = int((prof.get("overall") or {}).get("total_goals") or 0)
+                if curr_goals > prev_goals:
+                    by_name[norm_name] = prof
+
+    return {"by_id": by_id, "by_name": by_name}
+
+
+def evaluate_anyone_but_numeric_cutoffs(
+    criteria_text,
+    catalog_entry,
+    canonical_name="",
+    career_stats_lookup=None,
+):
+    """
+    Shared numeric cutoff filter for Anyone But tables.
+    Enforces:
+      - MarketValue >= min_market_value (from all_players.json catalog_entry)
+      - overall.total_goals >= min_career_goals (from data/player_career_stats_summary.json)
+
+    Returns (decision, reason) where decision is:
+      - 'pass': candidate satisfies all detected numeric cutoffs
+      - 'reject': candidate violates a numeric cutoff (must NOT be appended or routed)
+      - 'review': career-goal candidate is absent from data/player_career_stats_summary.json
+                  and must be routed to human review instead of auto-appended
+    """
+    cutoffs = parse_anyone_but_numeric_cutoffs(criteria_text)
+    min_val = cutoffs["min_market_value"]
+    min_goals = cutoffs["min_career_goals"]
+
+    if min_val > 0 and isinstance(catalog_entry, dict):
+        raw_mv = catalog_entry.get("MarketValue", 0)
+        try:
+            mv = float(raw_mv or 0)
+        except (TypeError, ValueError):
+            mv = 0.0
+        if mv < min_val:
+            return (
+                "reject",
+                f"Peak market value €{mv / 1_000_000:.2f}M is below required "
+                f"€{min_val / 1_000_000:g}M cutoff",
+            )
+
+    if min_goals > 0:
+        lookup = (
+            career_stats_lookup
+            if isinstance(career_stats_lookup, dict)
+            else load_career_stats_profiles_lookup()
+        )
+        by_id = lookup.get("by_id") if isinstance(lookup.get("by_id"), dict) else {}
+        by_name = lookup.get("by_name") if isinstance(lookup.get("by_name"), dict) else {}
+
+        prof = None
+        cand_pid_str = ""
+        if isinstance(catalog_entry, dict):
+            raw_pid = catalog_entry.get("player_id")
+            if raw_pid is None:
+                raw_pid = catalog_entry.get("id")
+            if raw_pid is not None and str(raw_pid).strip():
+                cand_pid_str = str(raw_pid).strip()
+                prof = by_id.get(cand_pid_str)
+
+        if prof is None:
+            lookup_name = canonical_name or (
+                catalog_entry.get("Name", "") if isinstance(catalog_entry, dict) else ""
+            )
+            norm_name = _normalize_pool_key(lookup_name)
+            if norm_name:
+                name_prof = by_name.get(norm_name)
+                if isinstance(name_prof, dict):
+                    prof_pid = name_prof.get("player_id")
+                    if (
+                        not cand_pid_str
+                        or prof_pid is None
+                        or str(prof_pid).strip() == cand_pid_str
+                    ):
+                        prof = name_prof
+
+        if not isinstance(prof, dict):
+            return (
+                "review",
+                f"Candidate absent from data/player_career_stats_summary.json — cannot verify "
+                f"{min_goals}+ career goals cutoff automatically; requires human review.",
+            )
+
+        overall = prof.get("overall") if isinstance(prof.get("overall"), dict) else {}
+        raw_goals = overall.get("total_goals")
+        if raw_goals is None:
+            return (
+                "review",
+                f"Candidate lacks overall.total_goals in data/player_career_stats_summary.json — "
+                f"cannot verify {min_goals}+ career goals cutoff automatically; requires human review.",
+            )
+        try:
+            total_goals = int(raw_goals)
+        except (TypeError, ValueError):
+            return (
+                "review",
+                f"Candidate has non-numeric overall.total_goals ({raw_goals!r}) in "
+                f"data/player_career_stats_summary.json; requires human review.",
+            )
+        if total_goals < min_goals:
+            return (
+                "reject",
+                f"Career goals ({total_goals}) is below required {min_goals}+ career goals cutoff",
+            )
+
+    return "pass", ""

@@ -32,6 +32,7 @@ from scripts.llm_verify_utils import (
     _resolve_catalog_entry,
     build_player_catalog_lookup,
     call_gemini as _call_gemini,
+    evaluate_anyone_but_numeric_cutoffs,
     expand_player_aliases,
     get_gemini_api_key,
     load_all_players_catalog as _load_all_players_catalog,
@@ -92,7 +93,14 @@ def _expand_player_norms(name, catalog_lookup):
     return expand_player_aliases([name], catalog_lookup)
 
 
-def verify_puzzle_table(excluded_star, table_label, existing_answers, api_key=None, catalog=None):
+def verify_puzzle_table(
+    excluded_star,
+    table_label,
+    existing_answers,
+    api_key=None,
+    catalog=None,
+    career_stats_lookup=None,
+):
     """
     Asks Gemini to identify all senior professional footballers (1990–June 2026)
     who satisfy table_label, strictly excluding excluded_star.
@@ -137,10 +145,6 @@ def verify_puzzle_table(excluded_star, table_label, existing_answers, api_key=No
     existing_norm = expand_player_aliases(existing_answers, catalog_lookup)
     excluded_norms = _expand_player_norms(excluded_star, catalog_lookup)
 
-    # Programmatic cutoff check for peak market value
-    val_m = re.search(r"peak(?:\s+market\s+value)?\s*[≥>=]+\s*€?(\d+)M", table_label, re.IGNORECASE)
-    min_val = int(val_m.group(1)) * 1_000_000 if val_m else 0
-
     missing = []
     seen_missing_norm = set()
     for cand in qualifying:
@@ -173,9 +177,24 @@ def verify_puzzle_table(excluded_star, table_label, existing_answers, api_key=No
         ):
             continue
 
-        # Check programmatic peak value cutoff
-        if min_val > 0 and isinstance(cp, dict) and cp.get("MarketValue", 0) < min_val:
-            continue  # Did not reach peak market value threshold
+        # Shared programmatic numeric cutoff check (peak market value & career goals)
+        cutoff_decision, cutoff_reason = evaluate_anyone_but_numeric_cutoffs(
+            table_label,
+            cp,
+            canonical_name=canonical_name,
+            career_stats_lookup=career_stats_lookup,
+        )
+        if cutoff_decision == "reject":
+            print(
+                f"  ⚠️  Rejected candidate failing numeric cutoff ({canonical_name}): {cutoff_reason}"
+            )
+            continue
+        if cutoff_decision == "review":
+            print(
+                f"  ⚠️  Routed candidate to human review instead of auto-appending "
+                f"({canonical_name}): {cutoff_reason}"
+            )
+            continue
 
         seen_missing_norm.add(norm_canonical)
         missing.append(canonical_name)

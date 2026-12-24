@@ -234,8 +234,10 @@ from scripts.llm_verify_utils import (
     atomic_write_csv as _atomic_write_csv,
     build_player_catalog_lookup,
     call_gemini as _shared_call_gemini,
+    evaluate_anyone_but_numeric_cutoffs,
     expand_player_aliases,
     get_gemini_api_key,
+    load_career_stats_profiles_lookup,
     update_anyone_but_csv_pools,
     update_pool_csv_rows,
     update_this_and_that_csv_pools,
@@ -1176,7 +1178,9 @@ def cross_examine_pool_with_ai(
 
     verify_sys = (
         "You are a strict football historian referee. "
-        "Verify official senior first-team appearances. "
+        "Verify EVERY stated constraint in the criteria — including official competitive senior "
+        "first-team club appearances, nationality, peak market value cutoffs, career goal thresholds, "
+        "trophy or award criteria, and any excluded-player rule. "
         "Answer ONLY in valid JSON matching this format:\n"
         '{"verified": true/false, "reason": "1-sentence explanation"}'
     )
@@ -1185,8 +1189,14 @@ def cross_examine_pool_with_ai(
         verify_prompt = (
             f"Player: {candidate}\n"
             f"Criteria: {criteria_desc}\n\n"
-            f"Did {candidate} factually make official competitive senior first-team appearances for ALL required clubs / meet the nationality criteria? "
-            f"If they never played a senior match for any of the clubs, answer false."
+            f"Verify EVERY stated constraint in the criteria above for {candidate}: "
+            f"official competitive senior first-team club appearances, nationality, "
+            f"peak market value cutoff, career goal threshold, trophy or award criteria, "
+            f"and any excluded-player rule.\n"
+            f"Answer true ONLY if {candidate} factually satisfies ALL stated constraints in the criteria. "
+            f"If they fail ANY constraint (never played a senior match for a required club, wrong nationality, "
+            f"below peak market value or career goal threshold, did not win a required trophy or award, "
+            f"or is the excluded player), answer false."
         )
         return call_ai_api(
             distinct_consensus_models,
@@ -6622,7 +6632,15 @@ class PuzzleVerifier:
             is_valid_portrait_url,
         )
 
-        stats_path = os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
+        mol_resolver = (GAME_CSV_SCHEMAS.get("more_or_less") or {}).get("csv_resolver")
+        resolved_stats = mol_resolver(puzzle_num) if callable(mol_resolver) else None
+        if resolved_stats and os.path.isabs(resolved_stats):
+            stats_path = resolved_stats
+        else:
+            stats_path = os.path.join(
+                PROJECT_ROOT,
+                resolved_stats or os.path.join("data", "player_career_stats_summary.json"),
+            )
         if not os.path.exists(stats_path):
             self.log_issue(
                 "more_or_less",
@@ -6994,6 +7012,12 @@ def build_tier2_tasks(game_meta, include_step1=False):
                 st_a = (meta.get("statement_a") or "").strip()
                 st_b = (meta.get("statement_b") or "").strip()
                 answers = list(meta.get("answers") or [])
+                if len(answers) >= 9:
+                    print(
+                        f"  ℹ️  Skipping [{gid} #{p_num}] This & That pool "
+                        f"(already at maximum size {len(answers)} >= 9)"
+                    )
+                    continue
                 c_desc = f"Satisfies BOTH: {st_a} AND {st_b}"
                 tasks.append(
                     {
@@ -7124,15 +7148,31 @@ def execute_tier2_tasks(
     pending_anyone_but_updates = []
     pending_this_and_that_updates = []
     announced_games = set()
+    career_stats_lookup = (
+        load_career_stats_profiles_lookup()
+        if any(t.get("kind") == "anyone_but_table" for t in tasks)
+        else None
+    )
 
     def _filter_pool_additions(
-        gid, p_num, sub_num, task, res, max_pool_size=None, excluded_star=""
+        gid,
+        p_num,
+        sub_num,
+        task,
+        res,
+        max_pool_size=None,
+        excluded_star="",
+        criteria_desc="",
+        stats_lookup=None,
     ):
         """
         Enforces all_players.json catalog whitelisting, alias-aware deduplication,
-        optional excluded_star filtering (Anyone But), and optional pool cap (This & That).
-        Routes non-catalog candidates to Puzzle Review via res['suggested_corrections']
-        and res['confirmed_discrepancy'] instead of appending ID-less players.
+        optional excluded_star filtering (Anyone But), shared numeric cutoffs (Anyone But
+        peak market value and career goals), and optional pool cap (This & That).
+        Routes non-catalog candidates and career-goal candidates absent from
+        data/player_career_stats_summary.json to Puzzle Review via
+        res['suggested_corrections'] and res['confirmed_discrepancy'] instead of
+        auto-appending unverified or ID-less players.
         """
         raw_additions = res.get("missing_added") or []
         if not raw_additions:
@@ -7154,7 +7194,10 @@ def execute_tier2_tasks(
 
         approved = []
         non_catalog = []
+        career_goals_review = []
         excluded_hits = set()
+        pruned_over_cap = set()
+        cutoff_rejected_hits = set()
         for add_p in raw_additions:
             if not add_p or not isinstance(add_p, str):
                 continue
@@ -7168,6 +7211,10 @@ def execute_tier2_tasks(
                 )
                 continue
             if norm_p in existing_norms:
+                continue
+
+            if slots is not None and slots <= 0:
+                pruned_over_cap.add(norm_p)
                 continue
 
             rec = player_catalog_lookup.get(norm_p)
@@ -7192,7 +7239,33 @@ def execute_tier2_tasks(
             if norm_canonical in existing_norms:
                 continue
 
+            if gid == "anyone_but" and criteria_desc:
+                cutoff_decision, cutoff_reason = evaluate_anyone_but_numeric_cutoffs(
+                    criteria_desc,
+                    rec,
+                    canonical_name=canonical_name,
+                    career_stats_lookup=stats_lookup,
+                )
+                if cutoff_decision == "reject":
+                    cutoff_rejected_hits.add(norm_p)
+                    cutoff_rejected_hits.add(norm_canonical)
+                    print(
+                        f"    ⚠️  Rejected {gid} candidate failing numeric cutoff for [{gid} #{p_num}] "
+                        f"{scope_label}: {canonical_name} ({cutoff_reason})"
+                    )
+                    continue
+                if cutoff_decision == "review":
+                    career_goals_review.append((canonical_name, add_p, cutoff_reason))
+                    print(
+                        f"    ⚠️  Routed {gid} career-goal candidate absent from "
+                        f"data/player_career_stats_summary.json to Puzzle Review for "
+                        f"[{gid} #{p_num}] {scope_label}: {canonical_name}"
+                    )
+                    continue
+
             if slots is not None and slots <= 0:
+                pruned_over_cap.add(norm_p)
+                pruned_over_cap.add(norm_canonical)
                 continue
 
             existing_norms.add(norm_p)
@@ -7202,13 +7275,14 @@ def execute_tier2_tasks(
             if slots is not None:
                 slots -= 1
 
-        # Remove any excluded_star entries from suggested_corrections so Puzzle Review never suggests them
+        # Remove excluded_star, over-cap, and numeric-cutoff-rejected entries from suggested_corrections
+        pruned_norms = excluded_hits | pruned_over_cap | cutoff_rejected_hits
         existing_corrections = list(res.get("suggested_corrections") or [])
-        if excluded_hits and existing_corrections:
+        if pruned_norms and existing_corrections:
             existing_corrections = [
                 c
                 for c in existing_corrections
-                if normalize_str(str(c.get("correct", ""))) not in excluded_hits
+                if normalize_str(str(c.get("correct", ""))) not in pruned_norms
             ]
 
         # Ensure non-catalog candidates are routed to Puzzle Review with explicit catalog guidance
@@ -7241,14 +7315,48 @@ def execute_tier2_tasks(
                                     f"[Not in all_players.json — add canonical player_id before updating pool.]"
                                 ).strip()
 
+        # Route career-goal candidates absent from player_career_stats_summary.json to human review
+        if career_goals_review:
+            existing_corr_norms = {
+                normalize_str(str(c.get("correct", ""))) for c in existing_corrections
+            }
+            for canon_name, raw_name, review_reason in career_goals_review:
+                canon_norm = normalize_str(canon_name)
+                raw_norm = normalize_str(raw_name)
+                matched = False
+                for c in existing_corrections:
+                    c_norm = normalize_str(str(c.get("correct", "")))
+                    if c_norm in (canon_norm, raw_norm):
+                        c["correct"] = canon_name
+                        c["current"] = (
+                            f"Missing from {scope_label} (absent from player_career_stats_summary.json)"
+                        )
+                        if "player_career_stats_summary.json" not in str(c.get("reason", "")):
+                            c["reason"] = (f"{c.get('reason', '')} [{review_reason}]").strip()
+                        matched = True
+                if not matched and canon_norm not in existing_corr_norms:
+                    existing_corrections.append(
+                        {
+                            "field": field_label,
+                            "current": (
+                                f"Missing from {scope_label} (absent from player_career_stats_summary.json)"
+                            ),
+                            "correct": canon_name,
+                            "reason": (
+                                f"Candidate '{canon_name}' for {scope_label}: {review_reason}"
+                            ),
+                        }
+                    )
+                    existing_corr_norms.add(canon_norm)
+
         if existing_corrections:
             res["suggested_corrections"] = existing_corrections
-        elif excluded_hits:
+        elif pruned_norms:
             res["suggested_corrections"] = []
 
-        if non_catalog or approved:
+        if non_catalog or approved or career_goals_review:
             res["confirmed_discrepancy"] = True
-        elif excluded_hits and not approved and not non_catalog:
+        elif pruned_norms and not approved and not non_catalog and not career_goals_review:
             res["confirmed_discrepancy"] = False
 
         return approved
@@ -7373,7 +7481,14 @@ def execute_tier2_tasks(
             if _log_ai_error_or_skipped_warning(gid, p_num, f"Table {t_num}", res):
                 continue
             approved_additions = _filter_pool_additions(
-                gid, p_num, t_num, task, res, excluded_star=task.get("excluded_star", "")
+                gid,
+                p_num,
+                t_num,
+                task,
+                res,
+                excluded_star=task.get("excluded_star", ""),
+                criteria_desc=task.get("criteria_desc", ""),
+                stats_lookup=career_stats_lookup,
             )
             _log_overflow_warning(gid, p_num, f"Table {t_num}", res)
             _log_single_model_warning(gid, p_num, f"Table {t_num}", res)
@@ -7573,6 +7688,8 @@ GAME_CSV_SCHEMAS = {
             "away_club_name",
             "home_hidden_players",
             "away_hidden_players",
+            "home_lineup",
+            "away_lineup",
         },
         "pool_fields": {"home_hidden_players": None, "away_hidden_players": None},
     },
@@ -8125,25 +8242,437 @@ def _parse_scoped_review_field(raw_field):
     return base_field, None, scope_num
 
 
+def _get_dot_path_value(obj, dot_path):
+    """Reads a dot-separated path from a nested dict. Returns (found: bool, value)."""
+    cur = obj
+    for part in str(dot_path).split("."):
+        if not isinstance(cur, dict) or part not in cur:
+            return False, None
+        cur = cur[part]
+    return True, cur
+
+
+def _set_dot_path_value(obj, dot_path, value):
+    """Sets a dot-separated path in a nested dict, creating intermediate dicts if needed."""
+    parts = str(dot_path).split(".")
+    cur = obj
+    for part in parts[:-1]:
+        if part not in cur or not isinstance(cur[part], dict):
+            cur[part] = {}
+        cur = cur[part]
+    cur[parts[-1]] = value
+
+
+def _coerce_more_or_less_value(field, existing_val, raw_corr):
+    """Coerces a replacement string to match the JSON type of a more_or_less dot-path field."""
+    corr_str = str(raw_corr).strip()
+    numeric_float_fields = {
+        "peak_market_value",
+        "overall.goals_per_game",
+        "overall.mins_per_ga",
+    }
+    numeric_int_fields = {
+        "club.appearances",
+        "club.goals",
+        "club.assists",
+        "club.distinct_clubs_count",
+        "international.caps",
+        "international.goals",
+        "international.world_cup_goals",
+        "international.euro_goals",
+        "international.copa_america_goals",
+        "overall.total_appearances",
+        "overall.total_goals",
+        "overall.total_assists",
+        "overall.total_ga",
+    }
+    cleaned_num = corr_str.replace(",", "").replace("€", "").strip()
+    if isinstance(existing_val, bool):
+        return True, corr_str
+    if isinstance(existing_val, int) or field in numeric_int_fields:
+        try:
+            fval = float(cleaned_num)
+            if not fval.is_integer():
+                return False, f"Expected integer value for '{field}', got '{corr_str}'"
+            return True, int(fval)
+        except (TypeError, ValueError):
+            return False, f"Invalid integer value '{corr_str}' for '{field}'"
+    if isinstance(existing_val, float) or field in numeric_float_fields:
+        try:
+            return True, float(cleaned_num)
+        except (TypeError, ValueError):
+            return False, f"Invalid numeric value '{corr_str}' for '{field}'"
+    return True, corr_str
+
+
+def _more_or_less_values_equal(existing_val, raw_str):
+    """Compares a JSON stat/string value with a review string representation."""
+    if raw_str is None:
+        return False
+    s = str(raw_str).strip()
+    if isinstance(existing_val, (int, float)) and not isinstance(existing_val, bool):
+        cleaned = s.replace(",", "").replace("€", "").strip()
+        try:
+            return float(existing_val) == float(cleaned)
+        except (TypeError, ValueError):
+            return False
+    return str(existing_val).strip().lower() == s.lower() or normalize_str(
+        str(existing_val)
+    ) == normalize_str(s)
+
+
+def _apply_more_or_less_review_to_json(item, schema, games_by_id=None, recompile=True):
+    """
+    Applies an approved 'more_or_less' review item atomically to
+    data/player_career_stats_summary.json, validates with audit_more_or_less,
+    and rolls back atomically on any ERROR severity issue.
+    """
+    raw_pnum = item.get("puzzleNum")
+    try:
+        pnum = int(raw_pnum)
+        if pnum <= 0:
+            return False, f"Invalid puzzleNum '{raw_pnum}'"
+    except (TypeError, ValueError):
+        return False, f"Invalid puzzleNum '{raw_pnum}'"
+
+    raw_field = (item.get("field") or "").strip()
+    field, parsed_step, parsed_table = _parse_scoped_review_field(raw_field)
+    if (parsed_step is not None and parsed_step <= 0) or (
+        parsed_table is not None and parsed_table <= 0
+    ):
+        return False, f"Invalid scope number in field '{raw_field}' for game 'more_or_less'"
+    if field not in schema["fields"]:
+        return False, f"Unknown field '{raw_field}' for game 'more_or_less'"
+
+    curr = "" if item.get("current") is None else str(item.get("current")).strip()
+    corr = "" if item.get("correct") is None else str(item.get("correct")).strip()
+    if not corr:
+        return False, f"Empty replacement value for [more_or_less #{pnum}] {field}"
+
+    json_path = schema["csv_resolver"](pnum)
+    if not os.path.exists(json_path):
+        return False, f"Backing JSON '{json_path}' does not exist"
+
+    with open(json_path, "rb") as orig_f:
+        original_bytes = orig_f.read()
+
+    try:
+        payload = json.loads(original_bytes.decode("utf-8"))
+    except Exception as exc:
+        return False, f"Malformed JSON in '{json_path}': {exc}"
+
+    profiles = payload.get("profiles") if isinstance(payload, dict) else None
+    if not isinstance(profiles, dict):
+        return False, f"Missing 'profiles' object in '{json_path}'"
+
+    import more_or_less_generator as mol_gen
+
+    target_pid_key = None
+    explicit_pid = item.get("playerId")
+    if explicit_pid is None:
+        explicit_pid = item.get("player_id")
+    if explicit_pid is not None and str(explicit_pid).strip():
+        pid_str = str(explicit_pid).strip()
+        if pid_str not in profiles:
+            return False, f"player_id '{pid_str}' not found in '{json_path}'"
+        target_pid_key = pid_str
+    else:
+        try:
+            puzzle = mol_gen.generate_more_or_less_puzzle(pnum, stats_path=json_path)
+            chain = puzzle.get("chain") or []
+        except Exception as exc:
+            return False, f"Failed to generate more_or_less puzzle #{pnum}: {exc}"
+
+        explicit_name = str(item.get("playerName") or item.get("player_name") or "").strip()
+        curr_val_str = curr
+        curr_name_hint = ""
+        if ":" in curr:
+            prefix, suffix = curr.split(":", 1)
+            if prefix.strip() and suffix.strip():
+                curr_name_hint = prefix.strip()
+                curr_val_str = suffix.strip()
+        elif "=" in curr and "[" in curr and "]" in curr:
+            # e.g. "Miroslav Klose [overall.total_goals=303]"
+            m_node = re.match(r"^(?:\d+\.\s*)?(.+?)\s*\[[^=\]]+=([^\]]+)\]$", curr)
+            if m_node:
+                curr_name_hint = m_node.group(1).strip()
+                curr_val_str = m_node.group(2).strip()
+
+        reason_norm = normalize_str(str(item.get("reason") or ""))
+        chain_candidates = []
+        seen_pids = set()
+        for node in chain:
+            pid_k = str(node.get("player_id") or "").strip()
+            if not pid_k or pid_k in seen_pids or pid_k not in profiles:
+                continue
+            seen_pids.add(pid_k)
+            prof = profiles[pid_k]
+            node_name = str(node.get("name") or prof.get("name") or "").strip()
+            node_norm = normalize_str(node_name)
+            found, cur_val = _get_dot_path_value(prof, field)
+            chain_candidates.append(
+                {
+                    "pid_key": pid_k,
+                    "name": node_name,
+                    "norm": node_norm,
+                    "stat_key": node.get("stat_key"),
+                    "found": found,
+                    "cur_val": cur_val,
+                }
+            )
+
+        filtered = chain_candidates
+        if explicit_name:
+            exp_norm = normalize_str(explicit_name)
+            filtered = [c for c in filtered if c["norm"] == exp_norm]
+        elif curr_name_hint:
+            hint_norm = normalize_str(curr_name_hint)
+            name_matched = [c for c in filtered if c["norm"] == hint_norm]
+            if name_matched:
+                filtered = name_matched
+
+        if curr_val_str:
+            val_matched = [
+                c
+                for c in filtered
+                if c["found"] and _more_or_less_values_equal(c["cur_val"], curr_val_str)
+            ]
+            if val_matched:
+                filtered = val_matched
+            else:
+                # Also check raw curr in case ':' was part of the value
+                raw_matched = [
+                    c
+                    for c in filtered
+                    if c["found"] and _more_or_less_values_equal(c["cur_val"], curr)
+                ]
+                filtered = raw_matched
+
+        if len(filtered) > 1:
+            # Disambiguate by matching stat_key in chain, then by player name in reason
+            sk_matched = [c for c in filtered if c["stat_key"] == field]
+            if len(sk_matched) == 1:
+                filtered = sk_matched
+            elif reason_norm:
+                r_matched = [c for c in filtered if c["norm"] and c["norm"] in reason_norm]
+                if len(r_matched) == 1:
+                    filtered = r_matched
+
+        if not filtered:
+            return (
+                False,
+                f"No player in more_or_less #{pnum} matched field '{field}' with current='{curr}' "
+                f"in '{json_path}'",
+            )
+        if len(filtered) > 1:
+            names = ", ".join(c["name"] for c in filtered)
+            return (
+                False,
+                f"Ambiguous target player in more_or_less #{pnum} for field '{field}' "
+                f"(candidates: {names}); provide playerId or playerName",
+            )
+        target_pid_key = filtered[0]["pid_key"]
+
+    target_prof = profiles[target_pid_key]
+    found, existing_val = _get_dot_path_value(target_prof, field)
+    ok_coerce, new_val = _coerce_more_or_less_value(field, existing_val if found else None, corr)
+    if not ok_coerce:
+        return False, new_val
+
+    if found and existing_val == new_val:
+        return True, f"Already present in {json_path} [more_or_less #{pnum}] {field}"
+
+    _set_dot_path_value(target_prof, field, new_val)
+
+    new_bytes = (json.dumps(payload, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    _atomic_write_bytes(json_path, new_bytes)
+    evict_json_cache_path(json_path)
+    mol_gen._CACHED_PROFILES.clear()
+
+    check_verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+    check_verifier.run_deterministic_audit("more_or_less", pnum)
+    errors = [i for i in check_verifier.issues if i["severity"] == "ERROR"]
+    if errors:
+        _atomic_write_bytes(json_path, original_bytes)
+        evict_json_cache_path(json_path)
+        mol_gen._CACHED_PROFILES.clear()
+        return (
+            False,
+            f"Deterministic re-validation failed after edit (rolled back): {errors[0]['message']}",
+        )
+
+    if recompile:
+        if games_by_id is None and os.path.exists(GAMES_JSON):
+            with open(GAMES_JSON, encoding="utf-8") as gf:
+                games_by_id = {g["id"]: g for g in json.load(gf)}
+        gcfg = (games_by_id or {}).get("more_or_less")
+        if gcfg:
+            recompile_scheduled_days_for_content_id(gcfg, pnum)
+
+    return True, f"Updated {json_path} [more_or_less #{pnum}] {field} (player_id={target_pid_key})"
+
+
+def _apply_structured_array_review_patch(gid, field, existing_array, curr, corr):
+    """
+    Applies a structured JSON-object array update for:
+      - teammates: 'teammates'
+      - linem_up: 'home_lineup', 'away_lineup'
+    Supports full JSON array replacement ([...]), single JSON object patch ({...}),
+    and scalar player-name replacement (syncing canonical catalog fields when found).
+    Returns (ok: bool, new_array_or_err_msg, changed: bool).
+    """
+    if not isinstance(existing_array, list):
+        return False, f"Malformed JSON array in '{field}' for '{gid}'", False
+
+    if corr.startswith("["):
+        try:
+            parsed = json.loads(corr)
+        except Exception:
+            return False, f"Invalid JSON array in 'correct' for '{field}'", False
+        if not isinstance(parsed, list) or not all(isinstance(el, dict) for el in parsed):
+            return False, f"Expected JSON array of objects for '{field}'", False
+        return True, parsed, parsed != existing_array
+
+    def _entry_name_norms(entry):
+        norms = set()
+        for key in ("name", "player_name", "autocomplete_name"):
+            val = entry.get(key)
+            if val:
+                n = normalize_str(str(val))
+                if n:
+                    norms.add(n)
+        return norms
+
+    def _find_matching_idx(target_curr, corr_obj=None):
+        if target_curr and target_curr.startswith("{"):
+            try:
+                curr_obj = json.loads(target_curr)
+            except Exception:
+                curr_obj = None
+            if isinstance(curr_obj, dict):
+                curr_pid = curr_obj.get("player_id")
+                curr_norms = _entry_name_norms(curr_obj)
+                for idx, entry in enumerate(existing_array):
+                    if not isinstance(entry, dict):
+                        continue
+                    if entry == curr_obj:
+                        return idx
+                    if curr_pid is not None and str(entry.get("player_id")) == str(curr_pid):
+                        return idx
+                    if curr_norms and (_entry_name_norms(entry) & curr_norms):
+                        return idx
+
+        if target_curr:
+            curr_norm = normalize_str(target_curr)
+            for idx, entry in enumerate(existing_array):
+                if not isinstance(entry, dict):
+                    continue
+                if curr_norm in _entry_name_norms(entry):
+                    return idx
+                if str(entry.get("player_id", "")).strip() == target_curr:
+                    return idx
+
+        if isinstance(corr_obj, dict):
+            corr_pid = corr_obj.get("player_id")
+            corr_norms = _entry_name_norms(corr_obj)
+            for idx, entry in enumerate(existing_array):
+                if not isinstance(entry, dict):
+                    continue
+                if corr_pid is not None and str(entry.get("player_id")) == str(corr_pid):
+                    return idx
+                if corr_norms and (_entry_name_norms(entry) & corr_norms):
+                    return idx
+
+        return None
+
+    new_array = [dict(el) if isinstance(el, dict) else el for el in existing_array]
+    catalog_lookup = build_player_catalog_lookup(None)
+
+    if corr.startswith("{"):
+        try:
+            corr_obj = json.loads(corr)
+        except Exception:
+            return False, f"Invalid JSON object in 'correct' for '{field}'", False
+        if not isinstance(corr_obj, dict):
+            return False, f"Expected JSON object in 'correct' for '{field}'", False
+        match_idx = _find_matching_idx(curr, corr_obj=corr_obj)
+        if match_idx is None:
+            return (
+                False,
+                f"No matching object found in '{field}' for current='{curr}'",
+                False,
+            )
+        patched = dict(new_array[match_idx])
+        patched.update(corr_obj)
+        if gid == "linem_up" and "player_name" in corr_obj and "autocomplete_name" not in corr_obj:
+            rec = catalog_lookup.get(normalize_str(str(corr_obj["player_name"])))
+            if isinstance(rec, dict):
+                canon = re.sub(r"\s*\(All\)$", "", rec.get("Name", "")).strip()
+                if canon:
+                    patched["autocomplete_name"] = canon
+                if "player_id" not in corr_obj and rec.get("player_id") is not None:
+                    patched["player_id"] = rec["player_id"]
+        new_array[match_idx] = patched
+        return True, new_array, new_array != existing_array
+
+    # Scalar player-name replacement inside structured JSON-object array
+    match_idx = _find_matching_idx(curr)
+    if match_idx is None:
+        return (
+            False,
+            f"No matching object found in '{field}' for current='{curr}'",
+            False,
+        )
+
+    patched = dict(new_array[match_idx])
+    rec = catalog_lookup.get(normalize_str(corr))
+    canonical_name = (
+        re.sub(r"\s*\(All\)$", "", rec.get("Name", corr)).strip() if isinstance(rec, dict) else corr
+    )
+
+    if gid == "teammates":
+        patched["name"] = canonical_name
+        if isinstance(rec, dict):
+            if rec.get("player_id") is not None:
+                patched["player_id"] = rec["player_id"]
+            if rec.get("Nationality"):
+                patched["nationality"] = rec["Nationality"]
+            if rec.get("Position"):
+                patched["position"] = rec["Position"]
+            if rec.get("MarketValue") is not None:
+                patched["peak_value_eur"] = rec["MarketValue"]
+            if rec.get("ImageURL") or rec.get("image_url"):
+                patched["image_url"] = rec.get("ImageURL") or rec.get("image_url")
+    elif gid == "linem_up":
+        patched["player_name"] = canonical_name
+        patched["autocomplete_name"] = canonical_name
+        if isinstance(rec, dict):
+            if rec.get("player_id") is not None:
+                patched["player_id"] = rec["player_id"]
+            if rec.get("Nationality"):
+                patched["nationality"] = rec["Nationality"]
+
+    new_array[match_idx] = patched
+    return True, new_array, new_array != existing_array
+
+
 def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
     """
     Validates an approved review item against GAME_CSV_SCHEMAS, parses scoped pool field labels
     (e.g. 'answers (Table 2)', 'valid_players (Step 3)'), applies the update atomically to the
-    backing daily_*.csv file, runs deterministic re-validation (rolling back on any ERROR),
-    and recompiles the affected game HTML.
+    backing daily_*.csv (or data/player_career_stats_summary.json for more_or_less), runs
+    deterministic re-validation (rolling back on any ERROR), and recompiles the affected game HTML.
     Returns (success: bool, message: str).
     """
     gid = (item.get("gameId") or "").strip()
-    if gid == "more_or_less":
-        return (
-            False,
-            "Game 'more_or_less' is generated from data/player_career_stats_summary.json "
-            "rather than a daily_*.csv file; apply stat corrections to "
-            "data/player_career_stats_summary.json instead.",
-        )
     schema = GAME_CSV_SCHEMAS.get(gid)
     if not schema:
         return False, f"Unknown gameId '{gid}'"
+
+    if gid == "more_or_less" or schema.get("storage_type") == "json":
+        return _apply_more_or_less_review_to_json(
+            item, schema, games_by_id=games_by_id, recompile=recompile
+        )
 
     raw_pnum = item.get("puzzleNum")
     try:
@@ -8174,11 +8703,19 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
     with open(csv_path, "rb") as orig_f:
         original_bytes = orig_f.read()
 
+    is_optional_accepted_clubs = field == "accepted_clubs" and gid in (
+        "transfer_destination",
+        "club_connect",
+    )
+
     with open(csv_path, encoding="utf-8") as f:
         reader = csv.DictReader(f)
-        fieldnames = reader.fieldnames or []
+        fieldnames = list(reader.fieldnames or [])
         if field not in fieldnames:
-            return False, f"Column '{field}' not present in CSV '{csv_path}'"
+            if is_optional_accepted_clubs:
+                fieldnames.append("accepted_clubs")
+            else:
+                return False, f"Column '{field}' not present in CSV '{csv_path}'"
         rows = list(reader)
 
     step_filter = item.get("stepNumber")
@@ -8223,12 +8760,120 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
         return False, f"No matching rows found in '{csv_path}' for puzzle #{pnum}"
 
     is_pool_field = field in schema["pool_fields"]
+    is_structured_array_field = (gid == "teammates" and field == "teammates") or (
+        gid == "linem_up" and field in ("home_lineup", "away_lineup")
+    )
     count_col = schema["pool_fields"].get(field)
     updated = False
     already_present = False
     already_written_atomically = False
 
-    if gid == "this_and_that" and field == "answer_names" and not corr.startswith("["):
+    if is_optional_accepted_clubs:
+        target_indices = list(matching_indices)
+        if gid == "transfer_destination":
+            if step_filter is not None:
+                step_num = _parse_positive_int(step_filter)
+                if step_num is None or step_num > len(matching_indices):
+                    return (
+                        False,
+                        f"Invalid step_number {step_filter} for [{gid} #{pnum}] "
+                        f"(only {len(matching_indices)} transfer step(s))",
+                    )
+                # load_transfer_destination reverses chronological CSV rows so Step 1 is most recent
+                target_indices = [matching_indices[len(matching_indices) - step_num]]
+            elif curr:
+                curr_norm = normalize_str(curr)
+                narrowed = [
+                    idx
+                    for idx in matching_indices
+                    if normalize_str(str(rows[idx].get("to_club_name", ""))) == curr_norm
+                    or normalize_str(str(rows[idx].get("from_club_name", ""))) == curr_norm
+                ]
+                if narrowed:
+                    target_indices = narrowed
+
+        if corr.startswith("["):
+            try:
+                parsed_clubs = json.loads(corr)
+            except Exception:
+                return False, "Invalid JSON list in 'correct' for 'accepted_clubs'"
+            if not isinstance(parsed_clubs, list) or not parsed_clubs:
+                return False, "Expected non-empty JSON list of club names for 'accepted_clubs'"
+            canonical_clubs = []
+            seen_club_norms = set()
+            for raw_club in parsed_clubs:
+                canon = _resolve_verified_club_name(str(raw_club or "").strip())
+                if not canon:
+                    return (
+                        False,
+                        f"Unknown club '{raw_club}' not found in all_clubs.json for [{gid} #{pnum}]",
+                    )
+                cnorm = normalize_str(canon)
+                if cnorm not in seen_club_norms:
+                    seen_club_norms.add(cnorm)
+                    canonical_clubs.append(canon)
+            for idx in target_indices:
+                r = rows[idx]
+                raw_acc = str(r.get("accepted_clubs") or "").strip()
+                existing_clubs = []
+                if raw_acc:
+                    try:
+                        existing_clubs = json.loads(raw_acc)
+                        if not isinstance(existing_clubs, list):
+                            return False, f"Malformed accepted_clubs list in [{gid} #{pnum}]"
+                    except Exception:
+                        return False, f"Malformed JSON in accepted_clubs for [{gid} #{pnum}]"
+                if existing_clubs == canonical_clubs:
+                    already_present = True
+                else:
+                    r["accepted_clubs"] = json.dumps(canonical_clubs, ensure_ascii=False)
+                    updated = True
+        else:
+            canonical_club = _resolve_verified_club_name(corr)
+            if not canonical_club:
+                return (
+                    False,
+                    f"Unknown club '{corr}' not found in all_clubs.json for [{gid} #{pnum}]",
+                )
+            norm_canon = normalize_str(canonical_club)
+            curr_norm = normalize_str(curr) if curr else ""
+            for idx in target_indices:
+                r = rows[idx]
+                raw_acc = str(r.get("accepted_clubs") or "").strip()
+                if raw_acc:
+                    try:
+                        existing_clubs = json.loads(raw_acc)
+                        if not isinstance(existing_clubs, list):
+                            return False, f"Malformed accepted_clubs list in [{gid} #{pnum}]"
+                    except Exception:
+                        return False, f"Malformed JSON in accepted_clubs for [{gid} #{pnum}]"
+                else:
+                    existing_clubs = []
+                new_clubs = list(existing_clubs)
+                replaced = False
+                if curr_norm:
+                    for c_idx, existing_c in enumerate(new_clubs):
+                        if normalize_str(str(existing_c)) == curr_norm:
+                            new_clubs[c_idx] = canonical_club
+                            replaced = True
+                            break
+                if not replaced and not any(normalize_str(str(c)) == norm_canon for c in new_clubs):
+                    new_clubs.append(canonical_club)
+                # Deduplicate preserving order
+                deduped_clubs = []
+                seen_norms = set()
+                for c in new_clubs:
+                    cn = normalize_str(str(c))
+                    if cn and cn not in seen_norms:
+                        seen_norms.add(cn)
+                        deduped_clubs.append(c)
+                if deduped_clubs == existing_clubs:
+                    already_present = True
+                else:
+                    r["accepted_clubs"] = json.dumps(deduped_clubs, ensure_ascii=False)
+                    updated = True
+
+    elif gid == "this_and_that" and field == "answer_names" and not corr.startswith("["):
         first_row = rows[matching_indices[0]]
         try:
             existing_list = json.loads(first_row.get(field, "[]"))
@@ -8262,10 +8907,25 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
                 return True, f"Already present in {csv_path} [{gid} #{pnum}] {field}"
             already_written_atomically = True
 
-    if not already_written_atomically:
+    if not already_written_atomically and not is_optional_accepted_clubs:
         for idx in matching_indices:
             r = rows[idx]
-            if is_pool_field:
+            if is_structured_array_field:
+                try:
+                    existing_array = json.loads(r.get(field, "[]"))
+                except Exception:
+                    return False, f"Malformed JSON array in '{field}' for [{gid} #{pnum}]"
+                ok_patch, patch_res, patch_changed = _apply_structured_array_review_patch(
+                    gid, field, existing_array, curr, corr
+                )
+                if not ok_patch:
+                    return False, f"{patch_res} for [{gid} #{pnum}]"
+                if not patch_changed:
+                    already_present = True
+                else:
+                    r[field] = json.dumps(patch_res, ensure_ascii=False)
+                    updated = True
+            elif is_pool_field:
                 try:
                     existing_list = json.loads(r.get(field, "[]"))
                     if not isinstance(existing_list, list):
