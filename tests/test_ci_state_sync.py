@@ -779,6 +779,15 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertIn("uses: ./.github/actions/restore-social-credentials", restore_step)
         self.assertIn("enable-tiktok: 'true'", restore_step)
         self.assertIn("secrets-write-token: ${{ secrets.SECRETS_WRITE_TOKEN }}", restore_step)
+        self.assertIn("lang: ${{ steps.resolve-slot.outputs.lang }}", restore_step)
+        self.assertIn("youtube-token-json-es: ${{ secrets.YOUTUBE_TOKEN_JSON_ES }}", restore_step)
+        self.assertIn("instagram-config-es: ${{ secrets.INSTAGRAM_CONFIG_ES }}", restore_step)
+        self.assertIn("tiktok-config-es: ${{ secrets.TIKTOK_CONFIG_ES }}", restore_step)
+        self.assertIn(
+            "TIKTOK_SECRET_NAME: ${{ steps.restore-credentials.outputs.tiktok-secret-name || 'TIKTOK_CONFIG' }}",
+            content,
+        )
+        self.assertIn('--secret-name "$TIKTOK_SECRET_NAME"', content)
 
         action_path = os.path.join(
             BASE_DIR, ".github", "actions", "restore-social-credentials", "action.yml"
@@ -850,6 +859,149 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertEqual(content.count("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}"), 1)
         save_step = content[content.index("- name: Save Automation State") :]
         self.assertIn("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", save_step)
+
+
+class TestRestoreSocialCredentialsRouting(unittest.TestCase):
+    """Executes restore-social-credentials composite action script for EN/ES credential routing."""
+
+    @staticmethod
+    def _extract_action_script() -> str:
+        action_path = os.path.join(
+            BASE_DIR, ".github", "actions", "restore-social-credentials", "action.yml"
+        )
+        with open(action_path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        start_idx = None
+        run_indent = None
+        for idx, line in enumerate(lines):
+            stripped = line.lstrip(" ")
+            if stripped == "run: |":
+                start_idx = idx + 1
+                run_indent = len(line) - len(stripped)
+                break
+        if start_idx is None or run_indent is None:
+            raise AssertionError("Could not locate `run: |` block in restore-social-credentials")
+
+        script_lines: list[str] = []
+        block_indent: int | None = None
+        for line in lines[start_idx:]:
+            if not line.strip():
+                script_lines.append("")
+                continue
+            indent = len(line) - len(line.lstrip(" "))
+            if indent <= run_indent:
+                break
+            if block_indent is None:
+                block_indent = indent
+            script_lines.append(line[block_indent:])
+        return "\n".join(script_lines) + "\n"
+
+    def _run_restore(
+        self, extra_env: dict[str, str]
+    ) -> tuple[subprocess.CompletedProcess[str], dict[str, str], dict[str, str]]:
+        script = self._extract_action_script()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            scripts_link = os.path.join(tmpdir, "scripts")
+            os.symlink(os.path.join(BASE_DIR, "scripts"), scripts_link)
+            gh_out = os.path.join(tmpdir, "github_output.txt")
+            runner_temp = os.path.join(tmpdir, "runner_temp")
+            os.makedirs(runner_temp, exist_ok=True)
+            env = {
+                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                "RUNNER_TEMP": runner_temp,
+                "GITHUB_OUTPUT": gh_out,
+                "INPUT_PLATFORM": "all",
+                "INPUT_LANG": "en",
+                "ALLOW_ES_FALLBACK": "true",
+                "ENABLE_TIKTOK": "true",
+                "YOUTUBE_TOKEN_JSON": '{"account":"en_yt"}',
+                "YOUTUBE_TOKEN_BASE64": "",
+                "YOUTUBE_TOKEN_JSON_ES": "",
+                "YOUTUBE_TOKEN_BASE64_ES": "",
+                "INSTAGRAM_CONFIG": '{"account":"en_ig"}',
+                "INSTAGRAM_CONFIG_ES": "",
+                "TIKTOK_CONFIG": '{"access_token":"en_tt","refresh_token":"en_ref"}',
+                "TIKTOK_CONFIG_ES": "",
+                "TIKTOK_BUSINESS_CONFIG": "",
+                "REQUIRE_TIKTOK_BUSINESS": "false",
+                "SECRETS_WRITE_TOKEN": "ghp_test_write_token",
+                **extra_env,
+            }
+            proc = subprocess.run(
+                ["bash", "-c", script],
+                cwd=tmpdir,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            outputs: dict[str, str] = {}
+            if os.path.isfile(gh_out):
+                with open(gh_out, encoding="utf-8") as f:
+                    for line in f.read().splitlines():
+                        if "=" in line:
+                            k, v = line.split("=", 1)
+                            outputs[k] = v
+            files: dict[str, str] = {}
+            priv_dir = os.path.join(tmpdir, "private")
+            if os.path.isdir(priv_dir):
+                for name in os.listdir(priv_dir):
+                    full = os.path.join(priv_dir, name)
+                    if os.path.isfile(full):
+                        with open(full, encoding="utf-8") as f:
+                            files[name] = f.read()
+            return proc, outputs, files
+
+    def test_en_uses_primary_secrets_and_tiktok_config_secret_name(self):
+        proc, outputs, files = self._run_restore({"INPUT_LANG": "en"})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(files["youtube_token.json"], '{"account":"en_yt"}')
+        self.assertEqual(files["instagram_config.json"], '{"account":"en_ig"}')
+        self.assertEqual(
+            files["tiktok_config.json"], '{"access_token":"en_tt","refresh_token":"en_ref"}'
+        )
+        self.assertEqual(outputs.get("tiktok-secret-name"), "TIKTOK_CONFIG")
+
+    def test_es_uses_es_secrets_when_configured_and_scopes_tiktok_secret_name(self):
+        proc, outputs, files = self._run_restore(
+            {
+                "INPUT_LANG": "es",
+                "YOUTUBE_TOKEN_JSON_ES": '{"account":"es_yt"}',
+                "INSTAGRAM_CONFIG_ES": '{"account":"es_ig"}',
+                "TIKTOK_CONFIG_ES": '{"access_token":"es_tt","refresh_token":"es_ref"}',
+            }
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(files["youtube_token.json"], '{"account":"es_yt"}')
+        self.assertEqual(files["instagram_config.json"], '{"account":"es_ig"}')
+        self.assertEqual(
+            files["tiktok_config.json"], '{"access_token":"es_tt","refresh_token":"es_ref"}'
+        )
+        self.assertEqual(outputs.get("tiktok-secret-name"), "TIKTOK_CONFIG_ES")
+
+    def test_es_falls_back_to_primary_secrets_when_allowed(self):
+        proc, outputs, files = self._run_restore(
+            {
+                "INPUT_LANG": "es",
+                "ALLOW_ES_FALLBACK": "true",
+            }
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(files["youtube_token.json"], '{"account":"en_yt"}')
+        self.assertEqual(files["instagram_config.json"], '{"account":"en_ig"}')
+        self.assertEqual(
+            files["tiktok_config.json"], '{"access_token":"en_tt","refresh_token":"en_ref"}'
+        )
+        self.assertEqual(outputs.get("tiktok-secret-name"), "TIKTOK_CONFIG")
+
+    def test_es_fails_closed_when_fallback_disabled_and_es_secrets_missing(self):
+        proc, _outputs, _files = self._run_restore(
+            {
+                "INPUT_LANG": "es",
+                "ALLOW_ES_FALLBACK": "false",
+            }
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("YOUTUBE_TOKEN_JSON_ES", proc.stderr)
 
 
 if __name__ == "__main__":

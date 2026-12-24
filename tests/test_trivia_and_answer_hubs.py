@@ -443,30 +443,116 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
 
             updated_fb = json.loads((tmp / "firebase.json").read_text(encoding="utf-8"))
             redirects = updated_fb["hosting"]["redirects"]
-            redirect_map = {r["source"]: (r["destination"], r["type"]) for r in redirects}
+            regex_rules = [r for r in redirects if r.get("regex")]
+            self.assertEqual(len(regex_rules), 2)
+            en_rule = next(r for r in regex_rules if r["destination"] == "/answers/")
+            es_rule = next(r for r in regex_rules if r["destination"] == "/es/respuestas/")
+            self.assertEqual(en_rule["type"], 301)
+            self.assertEqual(es_rule["type"], 301)
+            en_rx = re.compile(en_rule["regex"])
+            es_rx = re.compile(es_rule["regex"])
+            # Zero per-date hardcoded source rules
+            for r in redirects:
+                src = r.get("source", "")
+                self.assertNotRegex(src, r"^/(?:answers|es/respuestas)/\d{4}-\d{2}-\d{2}/?$")
             for stale in stale_dates:
-                self.assertEqual(redirect_map.get(f"/answers/{stale}"), ("/answers/", 301))
-                self.assertEqual(redirect_map.get(f"/answers/{stale}/"), ("/answers/", 301))
-                self.assertEqual(
-                    redirect_map.get(f"/es/respuestas/{stale}"), ("/es/respuestas/", 301)
-                )
-                self.assertEqual(
-                    redirect_map.get(f"/es/respuestas/{stale}/"), ("/es/respuestas/", 301)
-                )
+                self.assertTrue(en_rx.match(f"/answers/{stale}"))
+                self.assertTrue(en_rx.match(f"/answers/{stale}/"))
+                self.assertTrue(es_rx.match(f"/es/respuestas/{stale}"))
+                self.assertTrue(es_rx.match(f"/es/respuestas/{stale}/"))
             for kept in valid + retained_within_90:
-                self.assertNotIn(f"/answers/{kept}", redirect_map)
-                self.assertNotIn(f"/answers/{kept}/", redirect_map)
-                self.assertNotIn(f"/es/respuestas/{kept}", redirect_map)
-                self.assertNotIn(f"/es/respuestas/{kept}/", redirect_map)
+                self.assertIsNone(en_rx.match(f"/answers/{kept}"))
+                self.assertIsNone(en_rx.match(f"/answers/{kept}/"))
+                self.assertIsNone(es_rx.match(f"/es/respuestas/{kept}"))
+                self.assertIsNone(es_rx.match(f"/es/respuestas/{kept}/"))
 
-            # Re-registering retired dates must be idempotent (zero duplicate rules)
+            # Re-registering with the same cutoff must be idempotent (zero duplicate rules)
             before_count = len(redirects)
+            cutoff_dt = ref_date - timedelta(
+                days=build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS
+            )
             added_again = build_trivia_and_answers.register_retired_dated_archive_redirects(
-                tmpdir, stale_dates
+                tmpdir, stale_dates, cutoff_date=cutoff_dt
             )
             self.assertEqual(added_again, [])
             after_fb = json.loads((tmp / "firebase.json").read_text(encoding="utf-8"))
             self.assertEqual(len(after_fb["hosting"]["redirects"]), before_count)
+
+    def test_90_day_archives_monthly_directory_neighborhood_strip_and_re2_boundaries(self):
+        """Verify 90-day dated archives, monthly hub directory, 7-day neighborhood strip, and RE2 cutoff boundaries."""
+        dated_dirs = sorted(
+            d.name
+            for d in (REPO_ROOT / "answers").iterdir()
+            if d.is_dir()
+            and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.name)
+            and (d / "index.html").is_file()
+            and (REPO_ROOT / "es" / "respuestas" / d.name / "index.html").is_file()
+        )
+        self.assertEqual(len(dated_dirs), build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS)
+
+        # Hubs preserve 7-day featured cards and render collapsed monthly archive for days 8..90
+        for rel in ("answers/index.html", "es/respuestas/index.html"):
+            html = (REPO_ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn('id="monthly-archive"', html)
+            self.assertNotRegex(html, r"<details\b[^>]*\bopen\b")
+            oldest_date = dated_dirs[0]
+            self.assertIn(f'href="{oldest_date}/"', html)
+
+        # Older dated archive page (d=30 and oldest d=90): no playable _d*.html links, clean unavailable state,
+        # compact <=7 neighborhood strip, and rel=prev / rel=next chaining
+        for sample_idx in (0, 30, len(dated_dirs) - 1):
+            d_str = dated_dirs[sample_idx]
+            for lang_dir in ("answers", "es/respuestas"):
+                html = (REPO_ROOT / lang_dir / d_str / "index.html").read_text(encoding="utf-8")
+                pills = re.findall(r">d\d+\s*·\s*\d{4}-\d{2}-\d{2}</a>", html)
+                self.assertEqual(
+                    len(pills),
+                    7,
+                    f"{lang_dir}/{d_str}/index.html must render compact 7-day neighborhood strip, got {len(pills)}",
+                )
+                if sample_idx < len(dated_dirs) - 7:
+                    self.assertNotRegex(
+                        html,
+                        r'href="/(?:es/)?games/[a-z0-9_]+_d\d+\.html"',
+                        f"Older archive {lang_dir}/{d_str}/ must not emit playable _d*.html links",
+                    )
+                if sample_idx > 0:
+                    self.assertIn('rel="prev"', html)
+                if sample_idx < len(dated_dirs) - 1:
+                    self.assertIn('rel="next"', html)
+
+        # RE2 cutoff boundary verification across tricky calendar boundaries
+        for cutoff_dt in (
+            date(2026, 9, 25),
+            date(2026, 12, 14),
+            date(2027, 1, 1),
+            date(2026, 10, 1),
+            date(2028, 3, 1),
+        ):
+            pat = build_trivia_and_answers.build_before_date_re2_pattern(cutoff_dt)
+            rx = re.compile(f"^/answers/{pat}/?$")
+            prev_day = (cutoff_dt - timedelta(days=1)).isoformat()
+            prev_year = (cutoff_dt - timedelta(days=365)).isoformat()
+            next_day = (cutoff_dt + timedelta(days=1)).isoformat()
+            build_prev = (cutoff_dt + timedelta(days=89)).isoformat()
+            self.assertIsNotNone(
+                rx.match(f"/answers/{prev_day}"), f"{prev_day} must match < {cutoff_dt}"
+            )
+            self.assertIsNotNone(
+                rx.match(f"/answers/{prev_day}/"), f"{prev_day}/ must match < {cutoff_dt}"
+            )
+            self.assertIsNotNone(
+                rx.match(f"/answers/{prev_year}/"), f"{prev_year}/ must match < {cutoff_dt}"
+            )
+            self.assertIsNone(
+                rx.match(f"/answers/{cutoff_dt.isoformat()}"), f"{cutoff_dt} must NOT match"
+            )
+            self.assertIsNone(
+                rx.match(f"/answers/{cutoff_dt.isoformat()}/"), f"{cutoff_dt}/ must NOT match"
+            )
+            self.assertIsNone(rx.match(f"/answers/{next_day}/"), f"{next_day}/ must NOT match")
+            self.assertIsNone(rx.match(f"/answers/{build_prev}/"), f"{build_prev}/ must NOT match")
+            self.assertIsNone(rx.match("/answers/"), "/answers/ hub must NOT match")
 
     def test_zero_overlap_with_today_day_offset_0_targets(self):
         """Automated verification confirming zero overlap between today's day_offset=0 targets and all 4 hubs."""
@@ -588,10 +674,24 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 )
 
     def test_discovery_surfaces_sitemap_llms_robots_and_homepages(self):
-        # sitemap.xml has 208 core canonical pages + 2 * retained dated answer archives (rolling 90-day window)
+        # sitemap.xml is a <sitemapindex> pointing to sitemap-core.xml (212 core pages) +
+        # sitemap-archive.xml (2 * retained dated answer archives in rolling 90-day window)
         tree = ET.parse(REPO_ROOT / "sitemap.xml")
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        locs = [el.text.strip() for el in tree.findall("sm:url/sm:loc", ns)]
+        self.assertTrue(tree.getroot().tag.endswith("sitemapindex"))
+        child_locs = [el.text.strip() for el in tree.findall("sm:sitemap/sm:loc", ns)]
+        self.assertEqual(
+            child_locs,
+            [
+                f"{SITE_ORIGIN}/sitemap-core.xml",
+                f"{SITE_ORIGIN}/sitemap-archive.xml",
+            ],
+        )
+        core_tree = ET.parse(REPO_ROOT / "sitemap-core.xml")
+        archive_tree = ET.parse(REPO_ROOT / "sitemap-archive.xml")
+        core_locs = [el.text.strip() for el in core_tree.findall("sm:url/sm:loc", ns)]
+        archive_locs = [el.text.strip() for el in archive_tree.findall("sm:url/sm:loc", ns)]
+        locs = core_locs + archive_locs
         dated_dirs = sorted(
             d.name
             for d in (REPO_ROOT / "answers").iterdir()
@@ -602,11 +702,13 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS)
+        self.assertEqual(len(core_locs), 212)
+        self.assertEqual(len(archive_locs), 2 * len(dated_dirs))
         self.assertEqual(len(locs), 212 + 2 * len(dated_dirs))
         for loc in locs:
             self.assertNotRegex(loc, r"_d[1-7]\.html$")
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
-            self.assertIn(f"{SITE_ORIGIN}{path}", locs)
+            self.assertIn(f"{SITE_ORIGIN}{path}", core_locs)
 
         # llms.txt lists all 4 new hubs
         llms = (REPO_ROOT / "llms.txt").read_text(encoding="utf-8")
