@@ -496,7 +496,10 @@
   {
     "club_id": 8023,
     "name": "Al-Ittihad",
-    "market_value": 250000000
+    "market_value": 250000000,
+    "aliases": [
+      "Al-Ittihad Jeddah"
+    ]
   },
   {
     "club_id": 114,
@@ -1362,8 +1365,11 @@
   },
   {
     "club_id": 18487,
-    "name": "Al-Ahli",
-    "market_value": 49489600
+    "name": "Al-Ahli Saudi",
+    "market_value": 49489600,
+    "aliases": [
+      "Al-Ahli Saudi FC"
+    ]
   },
   {
     "club_id": "custom:club:columbus-crew",
@@ -16390,11 +16396,6 @@
   {
     "club_id": "custom:club:al-ahed",
     "name": "Al-Ahed",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:al-ahli-saudi",
-    "name": "Al-Ahli Saudi",
     "market_value": 0
   },
   {
@@ -202411,6 +202412,14 @@
   {
     "club_id": "custom:club:onisilos",
     "name": "ΚΝ Onisilos",
+    "market_value": 0
+  },
+  {
+    "club_id": 3612,
+    "name": "Al-Ahli Doha",
+    "aliases": [
+      "Al-Ahli SC (Doha)"
+    ],
     "market_value": 0
   }
 ]

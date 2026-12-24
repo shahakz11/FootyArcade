@@ -166,7 +166,7 @@
       "lastmod": "2026-12-24"
     },
     "es/ligas/bundesliga/esto-y-aquello/index.html": {
-      "sha256": "97057063acff56d846569efb03a5c8e092701a46470b6602f23873762af61626",
+      "sha256": "69978726f7dfd0759dbb06636cbab320bd53e12ec265aaf7b02d569f74f783bc",
       "lastmod": "2026-12-24"
     },
     "es/ligas/bundesliga/index.html": {
@@ -194,7 +194,7 @@
       "lastmod": "2026-12-24"
     },
     "es/ligas/champions-league/esto-y-aquello/index.html": {
-      "sha256": "f6683d61f93c43e162bfe3df245d939f3bd85e13397b5908bed97080efd3e1ea",
+      "sha256": "9b6dae1efed9580e71c66fc4a3aa8405c5da9b42e0102868d1b7d81c2fa6afae",
       "lastmod": "2026-12-24"
     },
     "es/ligas/champions-league/index.html": {
@@ -254,7 +254,7 @@
       "lastmod": "2026-12-24"
     },
     "es/ligas/ligue-1/esto-y-aquello/index.html": {
-      "sha256": "4339f8a98baac1ff256125449ed6f2750449fd6d688c2ae725b20a002427a5e8",
+      "sha256": "6aaa5d89deef5b65a283315f31cb8ac7e5bfab8fe3a1386eba4208c50f4bca5f",
       "lastmod": "2026-12-24"
     },
     "es/ligas/ligue-1/index.html": {
@@ -286,7 +286,7 @@
       "lastmod": "2026-12-24"
     },
     "es/ligas/premier-league/esto-y-aquello/index.html": {
-      "sha256": "c9478ef46cdd39aaa10c7bebdc98e3b60b2f69e63031879e3ad49dd1169838d0",
+      "sha256": "78d32c00401b3dc1304e5ae22cee74490f33bff5fabab5a80f4d8d81a3ee96eb",
       "lastmod": "2026-12-24"
     },
     "es/ligas/premier-league/index.html": {
@@ -314,7 +314,7 @@
       "lastmod": "2026-12-24"
     },
     "es/ligas/serie-a/esto-y-aquello/index.html": {
-      "sha256": "04da925ee661dc55506ab0cb5ce5b1dd57911a7c3affd0d73f8aa57efc33fb40",
+      "sha256": "2784a469c750a2445bb510b22e494f0f8a05da8b3679bce06c1ee61dc049b36d",
       "lastmod": "2026-12-24"
     },
     "es/ligas/serie-a/index.html": {
@@ -378,7 +378,7 @@
       "lastmod": "2026-12-24"
     },
     "es/selecciones/francia/index.html": {
-      "sha256": "cdd8e2c498c61fe34d9237b8224189b3c83c823e2c5e7706fed0d946e2199e47",
+      "sha256": "8ffd43099f756cfdb76a4efba27669b67994df1adf1ad91369d9c59fa1182a65",
       "lastmod": "2026-12-24"
     },
     "es/selecciones/inglaterra/index.html": {
@@ -494,7 +494,7 @@
       "lastmod": "2026-12-24"
     },
     "leagues/bundesliga/this-and-that/index.html": {
-      "sha256": "8e2b8ab0b33eb53774c11d30e746eb5d7fb9d4fa0871a22c76ed06e3ce82a83b",
+      "sha256": "4d298570a6de7b9898c3047443c2a9f8196fb105ae16b905ecb74a967f75592e",
       "lastmod": "2026-12-24"
     },
     "leagues/bundesliga/top-scorers/index.html": {
@@ -522,7 +522,7 @@
       "lastmod": "2026-12-24"
     },
     "leagues/champions-league/this-and-that/index.html": {
-      "sha256": "66ca3238d7c0a9af6eefc4d46df719bb5f241add89fd4ccaf279213ab84c4721",
+      "sha256": "2c8bd867f52dac37c31f57542385702a322059cc74bd850e8c40836885da164c",
       "lastmod": "2026-12-24"
     },
     "leagues/champions-league/top-scorers/index.html": {
@@ -582,7 +582,7 @@
       "lastmod": "2026-12-24"
     },
     "leagues/ligue-1/this-and-that/index.html": {
-      "sha256": "4c5a5d822ecc683cfdfd0124f972eb241f053321d3aab6299a824457fbb5b440",
+      "sha256": "a4d3183e2f2bafbb70947201cd5ba88bf28c89bb874d862599f0b8aa063078b4",
       "lastmod": "2026-12-24"
     },
     "leagues/ligue-1/top-scorers/index.html": {
@@ -610,7 +610,7 @@
       "lastmod": "2026-12-24"
     },
     "leagues/premier-league/this-and-that/index.html": {
-      "sha256": "09fa702247532aedaa78293161c35a89783f53e906f85aa02df940e14ef74c68",
+      "sha256": "e6f79e7ee2867e86848b0059ba836f1a39dcaeea9ae08468066257e34f8ddc32",
       "lastmod": "2026-12-24"
     },
     "leagues/premier-league/top-scorers/index.html": {
@@ -638,7 +638,7 @@
       "lastmod": "2026-12-24"
     },
     "leagues/serie-a/this-and-that/index.html": {
-      "sha256": "8403a60a5cd0989bc2dc069a0a8c456c40b23efe7b7fa0f0c45a1e9ef6f38ed8",
+      "sha256": "616e82a50330cf5ca8cec1187a61233c697a89acfbfaf949e8d5a10813b88b94",
       "lastmod": "2026-12-24"
     },
     "leagues/serie-a/top-scorers/index.html": {
@@ -686,7 +686,7 @@
       "lastmod": "2026-12-24"
     },
     "nations/france/index.html": {
-      "sha256": "21f84d96c32672c6852f160f4b154696a0a5bf7f895ca6ba67d7a339e64bd47a",
+      "sha256": "6f3c1a6acf9077dd752095d1fcbd0e1b8ab677afd2cc877440a5c8d5c978d2ce",
       "lastmod": "2026-12-24"
     },
     "nations/germany/index.html": {
