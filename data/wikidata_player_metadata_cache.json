@@ -20,8 +20,17 @@
   "26199": {
     "Position": "Midfield"
   },
+  "32521": {
+    "Nationality": "DR Congo"
+  },
   "33100": {
     "Position": "Midfield"
+  },
+  "33451": {
+    "Nationality": "Turkey"
+  },
+  "33452": {
+    "Nationality": "Morocco"
   },
   "34060": {
     "Position": "Attack"
@@ -50,8 +59,20 @@
   "53010": {
     "Position": "Defender"
   },
+  "53465": {
+    "Nationality": "Bosnia and Herzegovina"
+  },
   "53475": {
     "Nationality": "Turkey"
+  },
+  "54171": {
+    "Position": "Defender"
+  },
+  "54905": {
+    "Nationality": "Turkey"
+  },
+  "55646": {
+    "Nationality": "Germany"
   },
   "56607": {
     "Position": "Attack"
@@ -62,11 +83,56 @@
   "66112": {
     "Position": "Attack"
   },
+  "68853": {
+    "Nationality": "Cameroon"
+  },
+  "73123": {
+    "Nationality": "Germany"
+  },
   "85670": {
     "Position": "Attack"
   },
   "86759": {
     "Position": "Attack"
+  },
+  "90266": {
+    "Position": "Goalkeeper"
+  },
+  "90587": {
+    "Position": "Defender"
+  },
+  "90591": {
+    "Position": "Defender"
+  },
+  "90593": {
+    "Position": "Defender"
+  },
+  "90596": {
+    "Position": "Midfield"
+  },
+  "90600": {
+    "Position": "Defender"
+  },
+  "90602": {
+    "Position": "Midfield"
+  },
+  "100594": {
+    "Nationality": "Germany"
+  },
+  "113016": {
+    "Nationality": "Germany"
+  },
+  "115425": {
+    "Nationality": "North Macedonia"
+  },
+  "126025": {
+    "Nationality": "Scotland"
+  },
+  "128975": {
+    "Nationality": "England"
+  },
+  "149553": {
+    "Nationality": "France"
   },
   "158704": {
     "Position": "Midfield"
@@ -77,13 +143,49 @@
   "160142": {
     "Position": "Defender"
   },
+  "168374": {
+    "Position": "Midfield"
+  },
+  "168887": {
+    "Position": "Defender"
+  },
+  "175664": {
+    "Position": "Midfield"
+  },
+  "187741": {
+    "Nationality": "Brazil"
+  },
   "189600": {
     "Position": "Defender"
+  },
+  "191981": {
+    "Nationality": "Germany"
   },
   "193078": {
     "Position": "Defender"
   },
+  "193803": {
+    "Position": "Midfield"
+  },
+  "193955": {
+    "Position": "Attack"
+  },
+  "199730": {
+    "Position": "Midfield"
+  },
+  "199731": {
+    "Position": "Midfield"
+  },
   "210202": {
+    "Position": "Midfield"
+  },
+  "213306": {
+    "Position": "Midfield"
+  },
+  "225546": {
+    "Position": "Attack"
+  },
+  "227367": {
     "Position": "Midfield"
   },
   "241163": {
@@ -98,11 +200,23 @@
   "265396": {
     "Position": "Attack"
   },
+  "265842": {
+    "Position": "Attack"
+  },
+  "269674": {
+    "Position": "Midfield"
+  },
+  "270678": {
+    "Position": "Midfield"
+  },
   "271446": {
     "Position": "Attack"
   },
   "273542": {
     "Position": "Midfield"
+  },
+  "273869": {
+    "Position": "Attack"
   },
   "281437": {
     "Nationality": "Brazil"
@@ -113,6 +227,9 @@
   "288005": {
     "Position": "Midfield"
   },
+  "290558": {
+    "Position": "Defender"
+  },
   "294789": {
     "Position": "Attack"
   },
@@ -122,35 +239,353 @@
   "312684": {
     "Position": "Midfield"
   },
+  "319299": {
+    "Position": "Midfield"
+  },
+  "321086": {
+    "Position": "Attack"
+  },
+  "330551": {
+    "Nationality": "Germany"
+  },
   "340063": {
     "Position": "Midfield"
   },
+  "345068": {
+    "Nationality": "Germany"
+  },
+  "380990": {
+    "Position": "Defender"
+  },
+  "412958": {
+    "Nationality": "Netherlands"
+  },
+  "457583": {
+    "Position": "Midfield"
+  },
+  "458565": {
+    "Nationality": "Greece"
+  },
   "459322": {
+    "Position": "Defender"
+  },
+  "462784": {
     "Position": "Defender"
   },
   "464142": {
     "Position": "Attack"
   },
+  "468661": {
+    "Position": "Defender"
+  },
+  "477800": {
+    "Position": "Midfield"
+  },
+  "498892": {
+    "Nationality": "Germany"
+  },
+  "509125": {
+    "Position": "Defender"
+  },
+  "521878": {
+    "Position": "Midfield"
+  },
+  "533734": {
+    "Position": "Midfield"
+  },
+  "534678": {
+    "Position": "Defender"
+  },
+  "538148": {
+    "Nationality": "Italy"
+  },
+  "538149": {
+    "Nationality": "France"
+  },
+  "538153": {
+    "Nationality": "Italy"
+  },
+  "538154": {
+    "Nationality": "Italy"
+  },
+  "541570": {
+    "Nationality": "Portugal"
+  },
+  "571481": {
+    "Nationality": "Italy"
+  },
+  "584067": {
+    "Nationality": "Germany"
+  },
+  "627230": {
+    "Position": "Midfield"
+  },
   "631093": {
     "Nationality": "Spain"
+  },
+  "632134": {
+    "Nationality": "Japan"
+  },
+  "644144": {
+    "Position": "Midfield"
+  },
+  "657797": {
+    "Position": "Midfield"
   },
   "699322": {
     "Nationality": "Russia"
   },
+  "709337": {
+    "Position": "Defender"
+  },
+  "721028": {
+    "Position": "Defender"
+  },
+  "726466": {
+    "Position": "Midfield"
+  },
+  "733434": {
+    "Position": "Midfield"
+  },
   "734370": {
     "Nationality": "Israel"
+  },
+  "778232": {
+    "Nationality": "Poland"
+  },
+  "815113": {
+    "Nationality": "Greece"
+  },
+  "869962": {
+    "Nationality": "Algeria"
+  },
+  "899275": {
+    "Nationality": "Germany"
+  },
+  "899287": {
+    "Nationality": "Germany"
+  },
+  "910854": {
+    "Position": "Defender"
+  },
+  "913972": {
+    "Position": "Attack"
+  },
+  "921776": {
+    "Position": "Attack"
+  },
+  "921787": {
+    "Position": "Defender"
+  },
+  "923788": {
+    "Position": "Attack"
+  },
+  "924718": {
+    "Position": "Midfield"
+  },
+  "937115": {
+    "Position": "Midfield"
+  },
+  "944071": {
+    "Position": "Midfield"
+  },
+  "944202": {
+    "Position": "Attack"
+  },
+  "945318": {
+    "Position": "Midfield"
+  },
+  "965954": {
+    "Position": "Midfield"
+  },
+  "975132": {
+    "Position": "Midfield"
+  },
+  "978970": {
+    "Position": "Attack"
+  },
+  "981189": {
+    "Position": "Midfield"
+  },
+  "997372": {
+    "Position": "Goalkeeper"
   },
   "998609": {
     "Position": "Midfield"
   },
+  "1004322": {
+    "Position": "Attack"
+  },
+  "1006514": {
+    "Position": "Attack"
+  },
+  "1016332": {
+    "Nationality": "Guinea"
+  },
+  "1023724": {
+    "Position": "Defender"
+  },
+  "1026587": {
+    "Nationality": "Italy"
+  },
+  "1029474": {
+    "Position": "Attack"
+  },
+  "1034374": {
+    "Position": "Midfield"
+  },
+  "1044539": {
+    "Position": "Defender"
+  },
+  "1052800": {
+    "Position": "Midfield"
+  },
+  "1063054": {
+    "Nationality": "Spain"
+  },
+  "1063540": {
+    "Position": "Attack"
+  },
+  "1064966": {
+    "Position": "Defender"
+  },
+  "1077154": {
+    "Position": "Attack"
+  },
+  "1077463": {
+    "Position": "Midfield"
+  },
+  "1081154": {
+    "Position": "Attack"
+  },
+  "1085624": {
+    "Position": "Defender"
+  },
+  "1086740": {
+    "Position": "Defender"
+  },
+  "1087215": {
+    "Position": "Attack"
+  },
+  "1087352": {
+    "Position": "Attack"
+  },
+  "1093464": {
+    "Position": "Midfield"
+  },
+  "1099278": {
+    "Position": "Attack"
+  },
+  "1110260": {
+    "Position": "Midfield"
+  },
+  "1123875": {
+    "Position": "Midfield"
+  },
+  "1127979": {
+    "Position": "Defender"
+  },
+  "1147893": {
+    "Position": "Midfield"
+  },
+  "1151658": {
+    "Position": "Midfield"
+  },
+  "1154346": {
+    "Position": "Defender"
+  },
+  "1154529": {
+    "Position": "Midfield"
+  },
+  "1154566": {
+    "Position": "Midfield"
+  },
+  "1154571": {
+    "Position": "Midfield"
+  },
+  "1156246": {
+    "Position": "Midfield"
+  },
+  "1160121": {
+    "Position": "Midfield"
+  },
+  "1174846": {
+    "Position": "Midfield"
+  },
+  "1178306": {
+    "Nationality": "France"
+  },
+  "1178327": {
+    "Nationality": "Italy"
+  },
+  "1185987": {
+    "Position": "Midfield"
+  },
+  "1190921": {
+    "Position": "Attack"
+  },
   "1220226": {
+    "Position": "Midfield"
+  },
+  "1223993": {
+    "Position": "Defender"
+  },
+  "1230229": {
+    "Position": "Midfield"
+  },
+  "1232071": {
+    "Position": "Midfield"
+  },
+  "1236940": {
+    "Position": "Midfield"
+  },
+  "1237702": {
+    "Position": "Attack"
+  },
+  "1238238": {
+    "Position": "Defender"
+  },
+  "1242621": {
+    "Nationality": "Senegal"
+  },
+  "1242715": {
     "Position": "Midfield"
   },
   "1250770": {
     "Position": "Midfield"
   },
+  "1252008": {
+    "Position": "Attack"
+  },
   "1252026": {
     "Position": "Defender"
+  },
+  "1256092": {
+    "Position": "Midfield"
+  },
+  "1258105": {
+    "Position": "Attack"
+  },
+  "1262230": {
+    "Position": "Midfield"
+  },
+  "1264305": {
+    "Position": "Attack"
+  },
+  "1277081": {
+    "Position": "Midfield"
+  },
+  "1277089": {
+    "Position": "Defender"
+  },
+  "1282205": {
+    "Position": "Midfield"
+  },
+  "1285899": {
+    "Position": "Midfield"
+  },
+  "1289853": {
+    "Position": "Midfield"
   },
   "1291169": {
     "Position": "Midfield"
@@ -158,14 +593,38 @@
   "1291255": {
     "Position": "Defender"
   },
+  "1300638": {
+    "Position": "Attack"
+  },
   "1304159": {
     "Position": "Attack"
+  },
+  "1307080": {
+    "Position": "Midfield"
+  },
+  "1307873": {
+    "Position": "Midfield"
   },
   "1308633": {
     "Position": "Attack"
   },
+  "1309326": {
+    "Position": "Attack"
+  },
   "1314154": {
     "Position": "Attack"
+  },
+  "1318315": {
+    "Position": "Defender"
+  },
+  "1340977": {
+    "Position": "Attack"
+  },
+  "1341969": {
+    "Nationality": "Turkey"
+  },
+  "1351047": {
+    "Nationality": "Burkina Faso"
   },
   "1358861": {
     "Position": "Midfield"
@@ -173,10 +632,163 @@
   "1362141": {
     "Position": "Attack"
   },
+  "1365483": {
+    "Position": "Midfield"
+  },
+  "1372720": {
+    "Position": "Attack"
+  },
+  "1374655": {
+    "Position": "Midfield"
+  },
+  "1376274": {
+    "Position": "Midfield"
+  },
+  "1376508": {
+    "Position": "Attack"
+  },
+  "1377296": {
+    "Position": "Midfield"
+  },
+  "1377911": {
+    "Position": "Midfield"
+  },
+  "1381052": {
+    "Position": "Attack"
+  },
+  "1382160": {
+    "Position": "Midfield"
+  },
+  "1384723": {
+    "Position": "Midfield"
+  },
+  "1385069": {
+    "Position": "Attack"
+  },
+  "1387494": {
+    "Position": "Midfield"
+  },
+  "1387495": {
+    "Position": "Midfield"
+  },
+  "1390489": {
+    "Position": "Attack"
+  },
+  "1391073": {
+    "Nationality": "Ukraine"
+  },
+  "1391809": {
+    "Position": "Midfield"
+  },
+  "1394023": {
+    "Position": "Midfield"
+  },
+  "1405465": {
+    "Position": "Attack"
+  },
+  "1405484": {
+    "Position": "Midfield"
+  },
+  "1405485": {
+    "Position": "Midfield"
+  },
+  "1406422": {
+    "Position": "Attack"
+  },
+  "1406857": {
+    "Position": "Midfield"
+  },
+  "1412729": {
+    "Position": "Midfield"
+  },
+  "1415192": {
+    "Position": "Defender"
+  },
+  "1444138": {
+    "Nationality": "Italy"
+  },
+  "1446053": {
+    "Nationality": "Italy"
+  },
+  "1446292": {
+    "Position": "Midfield"
+  },
+  "1446982": {
+    "Position": "Midfield"
+  },
+  "1449278": {
+    "Position": "Attack"
+  },
+  "1464866": {
+    "Position": "Midfield"
+  },
+  "1478422": {
+    "Position": "Midfield"
+  },
+  "1481364": {
+    "Position": "Midfield"
+  },
   "1483626": {
+    "Position": "Midfield"
+  },
+  "1494989": {
+    "Position": "Midfield"
+  },
+  "1495310": {
+    "Position": "Defender"
+  },
+  "1497844": {
+    "Position": "Defender"
+  },
+  "1497845": {
+    "Position": "Midfield"
+  },
+  "1497846": {
     "Position": "Midfield"
   },
   "1498700": {
     "Position": "Attack"
+  },
+  "1500284": {
+    "Position": "Attack"
+  },
+  "1501699": {
+    "Position": "Midfield"
+  },
+  "1501700": {
+    "Position": "Defender"
+  },
+  "1501701": {
+    "Position": "Midfield"
+  },
+  "1501702": {
+    "Position": "Midfield"
+  },
+  "1501705": {
+    "Position": "Midfield"
+  },
+  "1501706": {
+    "Position": "Midfield"
+  },
+  "1503648": {
+    "Position": "Midfield"
+  },
+  "1506952": {
+    "Position": "Attack"
+  },
+  "1517172": {
+    "Position": "Defender"
+  },
+  "1517356": {
+    "Position": "Midfield"
+  },
+  "1519161": {
+    "Position": "Midfield"
+  },
+  "1528266": {
+    "Position": "Midfield"
+  },
+  "1529719": {
+    "Position": "Defender"
   }
 }

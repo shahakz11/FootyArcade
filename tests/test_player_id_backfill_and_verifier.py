@@ -837,5 +837,285 @@ class TestVerifierPlayerIdEnforcement(unittest.TestCase):
         )
 
 
+class TestStrictEntityIntegrityAndMetadataGates(unittest.TestCase):
+    def _write_csv(self, directory, filename, fieldnames, rows):
+        path = os.path.join(directory, filename)
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(rows)
+
+    def test_verify_puzzle_entity_integrity_rejects_missing_and_mismatched_ids_across_hardened_modes(
+        self,
+    ):
+        import tempfile
+
+        fake_by_name = {"lionel messi": [{"player_id": 28003, "Name": "Lionel Messi"}]}
+        fake_by_id = {"28003": {"player_id": 28003, "Name": "Lionel Messi"}}
+
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch.object(
+                fetch_daily,
+                "_get_player_catalog_index",
+                return_value=({}, fake_by_name, fake_by_id),
+            ),
+            patch.object(
+                fetch_daily,
+                "_get_club_catalog_index",
+                return_value=({"fc barcelona"}, {"barcelona"}),
+            ),
+        ):
+            # 1. top_transfers_club: valid name, missing ID -> must fail strict_id
+            self._write_csv(
+                tmpdir,
+                "daily_transfer_games.csv",
+                ["player_name", "player_id", "selected_club"],
+                [{"player_name": "Lionel Messi", "player_id": "", "selected_club": "FC Barcelona"}],
+            )
+            # 2. top_transfers_nationality: valid name, bogus ID -> must fail strict_id
+            self._write_csv(
+                tmpdir,
+                "daily_nationality_transfer_games.csv",
+                ["player_name", "player_id"],
+                [{"player_name": "Lionel Messi", "player_id": "999999999"}],
+            )
+            # 3. player_chain: missing target_player_id + misaligned valid_player_ids
+            self._write_csv(
+                tmpdir,
+                "daily_player_chain_games.csv",
+                [
+                    "game_day",
+                    "target_player",
+                    "target_player_id",
+                    "valid_players",
+                    "valid_player_ids",
+                ],
+                [
+                    {
+                        "game_day": "1",
+                        "target_player": "Lionel Messi",
+                        "target_player_id": "",
+                        "valid_players": json.dumps(["Lionel Messi", "Lionel Messi"]),
+                        "valid_player_ids": json.dumps([28003]),
+                    }
+                ],
+            )
+            # 4. passport_fc: misaligned valid_player_ids must be rejected (no name-only fallback)
+            self._write_csv(
+                tmpdir,
+                "daily_passport_fc_games.csv",
+                ["game_day", "club", "valid_players", "valid_player_ids"],
+                [
+                    {
+                        "game_day": "1",
+                        "club": "FC Barcelona",
+                        "valid_players": json.dumps(["Lionel Messi"]),
+                        "valid_player_ids": json.dumps([]),
+                    }
+                ],
+            )
+            # 5. anyone_but: valid excluded_player_id, but misaligned answer_player_ids
+            self._write_csv(
+                tmpdir,
+                "daily_anyone_but_games.csv",
+                [
+                    "game_day",
+                    "table_number",
+                    "excluded_player",
+                    "excluded_player_id",
+                    "answers",
+                    "answer_player_ids",
+                ],
+                [
+                    {
+                        "game_day": "1",
+                        "table_number": "1",
+                        "excluded_player": "Lionel Messi",
+                        "excluded_player_id": "28003",
+                        "answers": json.dumps(["Lionel Messi"]),
+                        "answer_player_ids": json.dumps([999999999]),
+                    }
+                ],
+            )
+            # 6. this_and_that: valid name, misaligned valid_player_ids
+            self._write_csv(
+                tmpdir,
+                "daily_this_and_that_games.csv",
+                ["game_day", "answer_names", "valid_player_ids"],
+                [
+                    {
+                        "game_day": "1",
+                        "answer_names": json.dumps(["Lionel Messi", "Lionel Messi"]),
+                        "valid_player_ids": json.dumps([28003]),
+                    }
+                ],
+            )
+            # 7. linem_up: hidden player with valid name but missing player_id
+            self._write_csv(
+                tmpdir,
+                "daily_linem_up_games.csv",
+                ["home_lineup", "away_lineup"],
+                [
+                    {
+                        "home_lineup": json.dumps(
+                            [{"is_hidden": True, "player_name": "Lionel Messi", "player_id": None}]
+                        ),
+                        "away_lineup": json.dumps([]),
+                    }
+                ],
+            )
+
+            unresolved = fetch_daily.verify_puzzle_entity_integrity(root_dir=tmpdir)
+
+        for mode in (
+            "top_transfers_club",
+            "top_transfers_nationality",
+            "player_chain",
+            "passport_fc",
+            "anyone_but",
+            "this_and_that",
+            "linem_up",
+        ):
+            self.assertIn(
+                mode, unresolved, f"Expected strict-ID failure for {mode}, got {unresolved}"
+            )
+            self.assertTrue(unresolved[mode], f"Expected non-empty failures for {mode}")
+
+        self.assertTrue(
+            any("misaligned player IDs" in m for m in unresolved["player_chain"]),
+            unresolved["player_chain"],
+        )
+        self.assertTrue(
+            any("misaligned player IDs" in m for m in unresolved["passport_fc"]),
+            unresolved["passport_fc"],
+        )
+        self.assertTrue(
+            any("misaligned player IDs" in m for m in unresolved["this_and_that"]),
+            unresolved["this_and_that"],
+        )
+
+    def test_verify_daily_puzzles_rejects_placeholder_position_and_blank_nationality(self):
+        v = vdp.PuzzleVerifier(dry_run=True, fix_mode=False)
+        v.all_players = [
+            {
+                "player_id": 28003,
+                "Name": "Lionel Messi",
+                "Nationality": "",
+                "Position": "Player",
+                "MarketValue": 50000000,
+            },
+            {
+                "player_id": "custom:player:test-empty-pos",
+                "Name": "Test Empty Pos",
+                "Nationality": "Spain",
+                "Position": "",
+                "MarketValue": 0,
+            },
+        ]
+        v.all_clubs = []
+        v._career_stats_profiles = {
+            "28003": {"nationality": "Argentina", "position": "Attack"},
+        }
+        v.issues.clear()
+
+        with (
+            patch.object(v, "_get_legend_crosswalk", return_value={}),
+            patch.object(v, "_audit_fuzzy_custom_legend_collisions", return_value=None),
+        ):
+            v.audit_master_entities()
+
+        errors = [
+            i["message"]
+            for i in v.issues
+            if i.get("game_id") == "master_entities" and i.get("severity") == "ERROR"
+        ]
+        self.assertTrue(
+            any("placeholder or empty Position 'Player'" in m for m in errors),
+            f"Expected Tier 1 ERROR for Position == 'Player', got: {errors}",
+        )
+        self.assertTrue(
+            any("placeholder or empty Position ''" in m for m in errors),
+            f"Expected Tier 1 ERROR for empty Position, got: {errors}",
+        )
+        self.assertTrue(
+            any("empty Nationality" in m for m in errors),
+            f"Expected Tier 1 ERROR for empty Nationality, got: {errors}",
+        )
+        # Career stats parity must also flag Messi (28003) without exempting 'Player' or blank nat
+        self.assertTrue(
+            any(
+                "Nationality contradiction '' vs data/player_career_stats_summary.json" in m
+                for m in errors
+            ),
+            f"Expected career-stats Nationality contradiction for blank nat, got: {errors}",
+        )
+        self.assertTrue(
+            any(
+                "Position contradiction '' vs data/player_career_stats_summary.json" in m
+                for m in errors
+            ),
+            f"Expected career-stats Position contradiction for 'Player' pos, got: {errors}",
+        )
+
+    def test_to_macro_pos_logs_error_and_never_emits_player_placeholder(self):
+        from scripts import enrich_player_market_values as epmv
+
+        for bad_val in ("", "Player", "player", "missing", None):
+            with self.assertLogs(epmv.logger, level="ERROR") as cm:
+                res = epmv.to_macro_pos(bad_val, context="unit_test")
+            self.assertEqual(res, "", f"to_macro_pos({bad_val!r}) must not emit 'Player'")
+            self.assertTrue(
+                any("Unresolved missing player position" in msg for msg in cm.output),
+                cm.output,
+            )
+
+    def test_catalog_and_shards_have_zero_placeholder_positions_and_zero_blank_nationalities(self):
+        import glob
+
+        with open(os.path.join(PROJECT_ROOT, "all_players.json"), encoding="utf-8") as f:
+            all_players = json.load(f)
+
+        bad_ap_pos = [
+            p["player_id"]
+            for p in all_players
+            if (p.get("Position") or "").strip()
+            not in ("Goalkeeper", "Defender", "Midfield", "Attack")
+        ]
+        bad_ap_nat = [
+            p["player_id"] for p in all_players if not (p.get("Nationality") or "").strip()
+        ]
+        self.assertEqual(
+            bad_ap_pos, [], f"Invalid/placeholder positions in all_players.json: {bad_ap_pos[:10]}"
+        )
+        self.assertEqual(
+            bad_ap_nat, [], f"Blank nationalities in all_players.json: {bad_ap_nat[:10]}"
+        )
+
+        shard_dir = os.path.join(PROJECT_ROOT, "games", "catalog", "players")
+        bad_shard_pos = 0
+        bad_shard_nat = 0
+        for sf in glob.glob(os.path.join(shard_dir, "*.json")):
+            if os.path.basename(sf) == "_manifest.json":
+                continue
+            with open(sf, encoding="utf-8") as f:
+                rows = json.load(f)
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if not isinstance(row, list) or len(row) < 3:
+                    continue
+                if not str(row[1] or "").strip():
+                    bad_shard_nat += 1
+                if str(row[2] or "").strip() in ("", "Player"):
+                    bad_shard_pos += 1
+        self.assertEqual(
+            bad_shard_pos, 0, f"Found {bad_shard_pos} placeholder/empty positions in player shards"
+        )
+        self.assertEqual(
+            bad_shard_nat, 0, f"Found {bad_shard_nat} blank nationalities in player shards"
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,1256 @@
+{
+  "custom:player:aaron-thomson-scotland": {
+    "Position": "Defender"
+  },
+  "custom:player:abdul-aziz-hassan-brunei-darussalam": {
+    "Position": "Midfield"
+  },
+  "custom:player:abdul-basit-ghana": {
+    "Position": "Midfield"
+  },
+  "custom:player:abdullah-al-bishi-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:abdulmajeed-al-khathami-saudi-arabia": {
+    "Position": "Attack"
+  },
+  "custom:player:abdulrahman-sahhari-saudi-arabia": {
+    "Position": "Defender"
+  },
+  "custom:player:adam-konig-czech-republic": {
+    "Position": "Midfield"
+  },
+  "custom:player:adem-candir-turkey": {
+    "Position": "Midfield"
+  },
+  "custom:player:adrian-imeri-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:afonso-silva-portugal": {
+    "Position": "Defender"
+  },
+  "custom:player:ahmed-aiham-moosa-maldives": {
+    "Position": "Midfield"
+  },
+  "custom:player:ahmed-al-daghrir-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:ahmed-namazi-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:ahmet-karademir-attack": {
+    "Nationality": "Turkey"
+  },
+  "custom:player:ahzam-rasheed-maldives": {
+    "Position": "Midfield"
+  },
+  "custom:player:aksel-nordvik-brattoy-norway": {
+    "Position": "Midfield"
+  },
+  "custom:player:alan-sandoval-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:alejandro-chalarca-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:alejandro-juarez-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:alejandro-magallon-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:aleksandr-chibirov-russia": {
+    "Position": "Defender"
+  },
+  "custom:player:alexander-licona-colombia": {
+    "Position": "Attack"
+  },
+  "custom:player:alexandros-grigorakis-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:alexandru-badescu-romania": {
+    "Position": "Midfield"
+  },
+  "custom:player:algot-hjelm-sweden": {
+    "Position": "Defender"
+  },
+  "custom:player:ali-al-sakakir-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:ali-al-youssef-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:ali-munawwar-brunei-darussalam": {
+    "Position": "Attack"
+  },
+  "custom:player:almerito-timor-leste": {
+    "Position": "Midfield"
+  },
+  "custom:player:amady-tidiane-warne-cheick-midfield": {
+    "Nationality": "Senegal"
+  },
+  "custom:player:amine-asbiae-defender": {
+    "Nationality": "Morocco"
+  },
+  "custom:player:amirul-aizad-zaidi-brunei-darussalam": {
+    "Position": "Midfield"
+  },
+  "custom:player:ammar-al-hudaybi-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:anastasios-papadopoulos-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:anastasios-symeonidis-midfield": {
+    "Nationality": "Greece"
+  },
+  "custom:player:anatoliy-ulyanov-ukraine": {
+    "Position": "Defender"
+  },
+  "custom:player:anders-aarseth-norway": {
+    "Position": "Midfield"
+  },
+  "custom:player:andres-dieppa-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:angel-mercado-puerto-rico": {
+    "Position": "Midfield"
+  },
+  "custom:player:antonis-gerekos-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:arath-moreno-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:arez-perez-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:artem-zakharov-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:arvid-sodeliden-sweden": {
+    "Position": "Midfield"
+  },
+  "custom:player:azm-al-sayil-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:azrin-yusra-brunei-darussalam": {
+    "Position": "Defender"
+  },
+  "custom:player:bandar-mofrh-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:bas-breukers-netherlands": {
+    "Position": "Midfield"
+  },
+  "custom:player:bassim-boukteb-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:bdul-razak-ghana": {
+    "Position": "Midfield"
+  },
+  "custom:player:berkay-atesyakan-midfield": {
+    "Nationality": "Turkey"
+  },
+  "custom:player:berke-gurbuz-midfield": {
+    "Nationality": "Turkey"
+  },
+  "custom:player:bogdan-gladun-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:borys-jesionowski-poland": {
+    "Position": "Midfield"
+  },
+  "custom:player:bradley-vanneste-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:branislav-nikic-serbia": {
+    "Position": "Midfield"
+  },
+  "custom:player:brayan-monroy-mexico": {
+    "Position": "Defender"
+  },
+  "custom:player:brendan-mcmullen-fiji": {
+    "Position": "Midfield"
+  },
+  "custom:player:bruno-kouakou-defender": {
+    "Nationality": "Ivory Coast"
+  },
+  "custom:player:burim-hashani-kosovo": {
+    "Position": "Attack"
+  },
+  "custom:player:caiden-mcmillan-scotland": {
+    "Position": "Midfield"
+  },
+  "custom:player:carl-selfven-sweden": {
+    "Position": "Midfield"
+  },
+  "custom:player:carlos-vega-colombia": {
+    "Position": "Attack"
+  },
+  "custom:player:casper-andreas-kleiva-norway": {
+    "Position": "Midfield"
+  },
+  "custom:player:cem-ali-dogan-turkey": {
+    "Position": "Midfield"
+  },
+  "custom:player:charles-rosen-sweden": {
+    "Position": "Midfield"
+  },
+  "custom:player:chris-jansson-sweden": {
+    "Position": "Midfield"
+  },
+  "custom:player:christian-leyva-mexico": {
+    "Position": "Attack"
+  },
+  "custom:player:christopher-mora-mexico": {
+    "Position": "Defender"
+  },
+  "custom:player:christos-karydopoulos-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:christos-tsalpatouros-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:claudio-robles-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:cleverson-murillo-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:corsino-lemos-timor-leste": {
+    "Position": "Midfield"
+  },
+  "custom:player:costi-nae-romania": {
+    "Position": "Midfield"
+  },
+  "custom:player:cristobal-hernandez-mexico": {
+    "Position": "Attack"
+  },
+  "custom:player:cyril-joe-laomadi-sweden": {
+    "Position": "Midfield"
+  },
+  "custom:player:daniel-veiby-held-goalkeeper": {
+    "Nationality": "Norway"
+  },
+  "custom:player:daniel-vinkovic-croatia": {
+    "Position": "Attack"
+  },
+  "custom:player:daniil-morotchenko-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:darlinson-murillo-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:david-aksnes-norway": {
+    "Position": "Midfield"
+  },
+  "custom:player:david-collazo-mexico": {
+    "Position": "Defender"
+  },
+  "custom:player:david-van-zanten-ireland": {
+    "Position": "Defender"
+  },
+  "custom:player:dean-clelland-scotland": {
+    "Position": "Midfield"
+  },
+  "custom:player:deiby-munoz-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:dejaun-naidoo-new-zealand": {
+    "Position": "Midfield"
+  },
+  "custom:player:demba-n-diaye-france": {
+    "Position": "Midfield"
+  },
+  "custom:player:denys-bilous-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:didier-cabrera-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:diego-arriaga-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:diego-valdez-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:diego-villaluz-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:dino-jergovic-croatia": {
+    "Position": "Attack"
+  },
+  "custom:player:dion-gashi-sweden": {
+    "Position": "Midfield"
+  },
+  "custom:player:dmitriy-kratkov-defender": {
+    "Nationality": "Russia"
+  },
+  "custom:player:dmytro-lyakh-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:dominik-nemec-czech-republic": {
+    "Position": "Midfield"
+  },
+  "custom:player:douglas-para-brazil": {
+    "Position": "Midfield"
+  },
+  "custom:player:ebou-sama-the-gambia": {
+    "Position": "Attack"
+  },
+  "custom:player:eddie-williams-belize": {
+    "Position": "Midfield"
+  },
+  "custom:player:edgar-delgado-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:egor-totskiy-attack": {
+    "Nationality": "Russia"
+  },
+  "custom:player:eldon-reneau-belize": {
+    "Position": "Midfield"
+  },
+  "custom:player:elhadji-kone-mali": {
+    "Position": "Attack"
+  },
+  "custom:player:elliot-eld-sweden": {
+    "Position": "Defender"
+  },
+  "custom:player:emad-qaysi-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:emanoel-brazil": {
+    "Position": "Midfield"
+  },
+  "custom:player:emanuel-londono-colombia": {
+    "Position": "Defender"
+  },
+  "custom:player:emerson-laisse-haiti": {
+    "Position": "Midfield"
+  },
+  "custom:player:emidio-martins-timor-leste": {
+    "Position": "Midfield"
+  },
+  "custom:player:emil-fasth-sweden": {
+    "Position": "Defender"
+  },
+  "custom:player:emil-nymann-defender": {
+    "Nationality": "Denmark"
+  },
+  "custom:player:emiliano-villasenor-mexico": {
+    "Position": "Defender"
+  },
+  "custom:player:emilio-kishta-albania": {
+    "Position": "Midfield"
+  },
+  "custom:player:emilio-santillan-mexico": {
+    "Position": "Defender"
+  },
+  "custom:player:enes-can-olcay-turkey": {
+    "Position": "Midfield"
+  },
+  "custom:player:eric-asomani-ghana": {
+    "Position": "Attack"
+  },
+  "custom:player:ethan-wady-goalkeeper": {
+    "Nationality": "United States"
+  },
+  "custom:player:etonia-dogalau-fiji": {
+    "Position": "Midfield"
+  },
+  "custom:player:eudy-perez-colombia": {
+    "Position": "Attack"
+  },
+  "custom:player:facundo-noguera-argentina": {
+    "Position": "Midfield"
+  },
+  "custom:player:fares-al-zahrani-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:faris-fadillah-brunei-darussalam": {
+    "Position": "Midfield"
+  },
+  "custom:player:federico-boni-midfield": {
+    "Nationality": "Italy"
+  },
+  "custom:player:federico-seibal-midfield": {
+    "Nationality": "Argentina"
+  },
+  "custom:player:felipe-desco-brazil": {
+    "Position": "Midfield"
+  },
+  "custom:player:felix-kunst-austria": {
+    "Position": "Midfield"
+  },
+  "custom:player:fergus-dee-scotland": {
+    "Position": "Midfield"
+  },
+  "custom:player:fernando-hernandez-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:feyzi-yildirim-defender": {
+    "Nationality": "Turkey"
+  },
+  "custom:player:filip-werner-sweden": {
+    "Position": "Midfield"
+  },
+  "custom:player:filipe-jose-quissequel-angola": {
+    "Position": "Midfield"
+  },
+  "custom:player:florian-dimmer-goalkeeper": {
+    "Nationality": "Germany"
+  },
+  "custom:player:florimond-smars-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:floris-quaedvlieg-attack": {
+    "Nationality": "Netherlands"
+  },
+  "custom:player:fotis-doumanis-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:francesco-valentin-benedek-midfield": {
+    "Nationality": "Romania"
+  },
+  "custom:player:frane-nekic-croatia": {
+    "Position": "Defender"
+  },
+  "custom:player:frederik-roslyng-defender": {
+    "Nationality": "Denmark"
+  },
+  "custom:player:gabe-dahlin-sweden": {
+    "Position": "Defender"
+  },
+  "custom:player:gabriel-soares-brazil": {
+    "Position": "Defender"
+  },
+  "custom:player:gabriele-angiolini-italy": {
+    "Position": "Midfield"
+  },
+  "custom:player:geoffrey-acheampong-ghana": {
+    "Position": "Midfield"
+  },
+  "custom:player:georgios-christopoulos-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:georgios-litskas-greece": {
+    "Position": "Attack"
+  },
+  "custom:player:georgios-peppas-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:geovanny-balanta-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:gerasimos-panagakis-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:ghjuvan-andria-piereschi-france": {
+    "Position": "Midfield"
+  },
+  "custom:player:giannis-alexandros-stogios-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:giovani-bravo-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:gregoire-guiot-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:grigoris-chandrinos-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:gunes-talas-turkey": {
+    "Position": "Attack"
+  },
+  "custom:player:hani-boukeout-attack": {
+    "Nationality": "Algeria"
+  },
+  "custom:player:hassan-ali-al-ghazal-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:hassan-haisham-hamid-maldives": {
+    "Position": "Defender"
+  },
+  "custom:player:hassan-idris-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:hassan-nazeem-maldives": {
+    "Position": "Attack"
+  },
+  "custom:player:hector-carranza-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:henrik-barstad-skretteberg-norway": {
+    "Position": "Midfield"
+  },
+  "custom:player:hibatur-rahman-brunei-darussalam": {
+    "Position": "Defender"
+  },
+  "custom:player:hugo-ringsten-sweden": {
+    "Position": "Midfield"
+  },
+  "custom:player:hyeon-jong-kang-south-korea": {
+    "Position": "Midfield"
+  },
+  "custom:player:ibrahim-al-hamlan-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:ibrahim-al-hazmi-saudi-arabia": {
+    "Position": "Goalkeeper"
+  },
+  "custom:player:ibrahim-azzam-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:ibrahim-usamaa-maldives": {
+    "Position": "Defender"
+  },
+  "custom:player:igor-gonchar-defender": {
+    "Nationality": "Ukraine"
+  },
+  "custom:player:iker-jimenez-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:ilias-lazaridis-defender": {
+    "Nationality": "Greece"
+  },
+  "custom:player:ilya-bykovskiy-defender": {
+    "Nationality": "Russia"
+  },
+  "custom:player:inigo-cuesta-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:isac-galvan-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:isac-johnsson-sweden": {
+    "Position": "Midfield"
+  },
+  "custom:player:isiah-boston-australia": {
+    "Position": "Defender"
+  },
+  "custom:player:ismail-unal-goalkeeper": {
+    "Nationality": "Turkey"
+  },
+  "custom:player:ivan-silva-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:izzet-bilyalov-ukraine": {
+    "Position": "Attack"
+  },
+  "custom:player:jacky-ullrich-france": {
+    "Position": "Midfield"
+  },
+  "custom:player:jacobo-lopez-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:jacov-zalevschi-moldova": {
+    "Position": "Midfield"
+  },
+  "custom:player:jaime-alvarez-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:jaime-estrada-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:jari-de-roover-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:jaylen-lennan-belize": {
+    "Position": "Midfield"
+  },
+  "custom:player:jeison-osorio-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:jeppe-pedersen-midfield": {
+    "Nationality": "Denmark"
+  },
+  "custom:player:jerge-hoefdraad-netherlands": {
+    "Position": "Attack"
+  },
+  "custom:player:jesus-guillen-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:jesus-inzunza-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:jesus-serrato-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:jetsuen-dorji-bhutan": {
+    "Position": "Midfield"
+  },
+  "custom:player:jeyson-duran-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:jhon-alexander-montoya-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:jigman-seltob-dorji-bhutan": {
+    "Position": "Midfield"
+  },
+  "custom:player:jigme-namgyel-bhutan": {
+    "Position": "Midfield"
+  },
+  "custom:player:joan-hernandez-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:joao-scatolin-brazil": {
+    "Position": "Attack"
+  },
+  "custom:player:joban-gonzalez-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:john-radimisis-australia": {
+    "Position": "Defender"
+  },
+  "custom:player:jon-joe-friel-scotland": {
+    "Position": "Defender"
+  },
+  "custom:player:jonas-skulstad-defender": {
+    "Nationality": "Norway"
+  },
+  "custom:player:jonatan-ramirez-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:jonathan-black-scotland": {
+    "Position": "Midfield"
+  },
+  "custom:player:jonathan-reyes-mexico": {
+    "Position": "Attack"
+  },
+  "custom:player:jordi-makiese-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:jorge-cofrades-spain": {
+    "Position": "Midfield"
+  },
+  "custom:player:jose-arroyo-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:jose-martin-mexico": {
+    "Position": "Attack"
+  },
+  "custom:player:jose-quiroz-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:jose-saldivar-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:jose-sanchez-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:joshua-palacios-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:josko-rendulic-croatia": {
+    "Position": "Attack"
+  },
+  "custom:player:josseph-mosquera-colombia": {
+    "Position": "Defender"
+  },
+  "custom:player:jovaunn-ramos-belize": {
+    "Position": "Midfield"
+  },
+  "custom:player:juan-david-asprilla-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:juan-echilvestre-mexico": {
+    "Position": "Defender"
+  },
+  "custom:player:juan-quinones-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:juan-santamaria-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:juan-sebastian-perez-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:julian-de-blasis-argentina": {
+    "Position": "Midfield"
+  },
+  "custom:player:julian-ortiz-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:julian-quintero-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:julian-roloff-goalkeeper": {
+    "Nationality": "Spain"
+  },
+  "custom:player:julio-romero-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:karim-abdrabou-esmaeil-attack": {
+    "Nationality": "Egypt"
+  },
+  "custom:player:kasper-ortegren-sweden": {
+    "Position": "Midfield"
+  },
+  "custom:player:kelzang-jigme-bhutan": {
+    "Position": "Midfield"
+  },
+  "custom:player:kengo-furuyama-japan": {
+    "Position": "Attack"
+  },
+  "custom:player:kenneth-fournier-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:kenneth-martinez-mexico": {
+    "Position": "Attack"
+  },
+  "custom:player:kenroy-wagner-belize": {
+    "Position": "Midfield"
+  },
+  "custom:player:kevin-borges-mexico": {
+    "Position": "Defender"
+  },
+  "custom:player:kinley-penjor-bhutan": {
+    "Position": "Midfield"
+  },
+  "custom:player:kinzang-tashi-tobden-bhutan": {
+    "Position": "Midfield"
+  },
+  "custom:player:kleber-carranza-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:kleiton-cuellar-colombia": {
+    "Position": "Attack"
+  },
+  "custom:player:klever-castillo-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:kleyman-ochoa-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:kojiro-sugiyama-japan": {
+    "Position": "Midfield"
+  },
+  "custom:player:koki-kumakura-japan": {
+    "Position": "Defender"
+  },
+  "custom:player:kostyantyn-sumelidi-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:lenin-rodriguez-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:leonardo-becerra-mexico": {
+    "Position": "Defender"
+  },
+  "custom:player:leonardo-dido-goalkeeper": {
+    "Nationality": "Italy"
+  },
+  "custom:player:lionel-nshole-makondi-belgium": {
+    "Position": "Attack"
+  },
+  "custom:player:lluc-matas-goalkeeper": {
+    "Nationality": "Spain"
+  },
+  "custom:player:lorenzo-van-kleef-netherlands": {
+    "Position": "Midfield"
+  },
+  "custom:player:lovro-grajfoner-defender": {
+    "Nationality": "Slovenia"
+  },
+  "custom:player:lowe-bengtsson-sweden": {
+    "Position": "Midfield"
+  },
+  "custom:player:lucas-felipe-brazil": {
+    "Position": "Defender"
+  },
+  "custom:player:lucas-geurde-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:luis-blanco-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:luis-camarena-mexico": {
+    "Position": "Defender"
+  },
+  "custom:player:luke-becvinovski-australia": {
+    "Position": "Attack"
+  },
+  "custom:player:lyan-araujo-brazil": {
+    "Position": "Attack"
+  },
+  "custom:player:mabrouk-rouai-defender": {
+    "Nationality": "France"
+  },
+  "custom:player:mahmuthan-polat-turkey": {
+    "Position": "Midfield"
+  },
+  "custom:player:majed-sharrahi-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:maksim-kardavar-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:maksym-dubenkov-ukraine": {
+    "Position": "Defender"
+  },
+  "custom:player:maksym-sorochenko-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:malakai-lavecake-fiji": {
+    "Position": "Midfield"
+  },
+  "custom:player:marin-ljubic-goalkeeper": {
+    "Nationality": "Croatia"
+  },
+  "custom:player:mario-cordero-mexico": {
+    "Position": "Attack"
+  },
+  "custom:player:mario-kvesa-austria": {
+    "Position": "Midfield"
+  },
+  "custom:player:marios-pavlis-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:mark-taylor-scotland": {
+    "Position": "Midfield"
+  },
+  "custom:player:marlon-meza-jr-belize": {
+    "Position": "Midfield"
+  },
+  "custom:player:marlyson-attack": {
+    "Nationality": "Brazil"
+  },
+  "custom:player:mathurin-sakho-france": {
+    "Position": "Defender"
+  },
+  "custom:player:matias-lopez-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:matti-bjornhardt-hansen-denmark": {
+    "Position": "Midfield"
+  },
+  "custom:player:maxim-de-troije-netherlands": {
+    "Position": "Midfield"
+  },
+  "custom:player:maxime-medaglia-france": {
+    "Position": "Midfield"
+  },
+  "custom:player:mehmet-demirci-goalkeeper": {
+    "Nationality": "Turkey"
+  },
+  "custom:player:mert-dinc-defender": {
+    "Nationality": "Turkey"
+  },
+  "custom:player:mervan-mujdeci-turkey": {
+    "Position": "Midfield"
+  },
+  "custom:player:michael-ngadeu-defender": {
+    "Nationality": "Cameroon"
+  },
+  "custom:player:michael-tidser-scotland": {
+    "Position": "Midfield"
+  },
+  "custom:player:michell-diaz-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:mikael-evagorou-alao-australia": {
+    "Position": "Defender"
+  },
+  "custom:player:mikkel-juhl-defender": {
+    "Nationality": "Denmark"
+  },
+  "custom:player:milan-govaers-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:mishaal-al-dawood-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:mohamed-ilan-maldives": {
+    "Position": "Attack"
+  },
+  "custom:player:mohamed-nizam-maldives": {
+    "Position": "Attack"
+  },
+  "custom:player:mohammed-abdullah-al-qahtani-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:mohammed-al-kadi-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:mohammed-al-sufyani-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:mohammed-ayman-fiji": {
+    "Position": "Defender"
+  },
+  "custom:player:mohammed-thilham-sri-lanka": {
+    "Position": "Midfield"
+  },
+  "custom:player:moises-hernandez-belize": {
+    "Position": "Defender"
+  },
+  "custom:player:montadhar-al-shqaq-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:morten-hansen-denmark": {
+    "Position": "Midfield"
+  },
+  "custom:player:mubarak-al-shayie-saudi-arabia": {
+    "Position": "Defender"
+  },
+  "custom:player:mulumba-mukendi-dr-congo": {
+    "Position": "Attack"
+  },
+  "custom:player:musa-koc-goalkeeper": {
+    "Nationality": "Turkey"
+  },
+  "custom:player:muzdhan-hassan-maldives": {
+    "Position": "Midfield"
+  },
+  "custom:player:naysher-cabarcas-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:nicolas-sumsky-czech-republic": {
+    "Position": "Midfield"
+  },
+  "custom:player:nikita-khlusov-attack": {
+    "Nationality": "Russia"
+  },
+  "custom:player:nikola-asceric-serbia": {
+    "Position": "Attack"
+  },
+  "custom:player:nisham-mohamed-maldives": {
+    "Position": "Midfield"
+  },
+  "custom:player:noel-kajana-midfield": {
+    "Nationality": "Albania"
+  },
+  "custom:player:noel-kocijancic-croatia": {
+    "Position": "Midfield"
+  },
+  "custom:player:nugzar-muzashvili-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:oleg-yefimchuk-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:oleksandr-dekhtiarenko-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:oleksandr-lebedenko-midfield": {
+    "Nationality": "Ukraine"
+  },
+  "custom:player:oleksandr-vasylyuk-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:oliver-martins-brazil": {
+    "Position": "Attack"
+  },
+  "custom:player:oliver-roche-attack": {
+    "Nationality": "Denmark"
+  },
+  "custom:player:omar-alfredo-cassiani-valdes-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:onur-bilgin-denmark": {
+    "Position": "Midfield"
+  },
+  "custom:player:onur-cenik-turkey": {
+    "Position": "Defender"
+  },
+  "custom:player:ortwin-helderwert-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:osama-al-turki-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:oscar-morrison-australia": {
+    "Position": "Defender"
+  },
+  "custom:player:oswaldo-gonzalez-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:oumar-balde-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:pablo-montero-spain": {
+    "Position": "Midfield"
+  },
+  "custom:player:pascal-debacker-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:patrik-gradinaru-romania": {
+    "Position": "Midfield"
+  },
+  "custom:player:patrik-myslovic-midfield": {
+    "Nationality": "Slovakia"
+  },
+  "custom:player:penisoni-tirau-fiji": {
+    "Position": "Midfield"
+  },
+  "custom:player:peter-nygard-degnes-norway": {
+    "Position": "Midfield"
+  },
+  "custom:player:phurba-tenzin-bhutan": {
+    "Position": "Midfield"
+  },
+  "custom:player:princewill-achinulo-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:r-s-defender": {
+    "Nationality": "Belgium"
+  },
+  "custom:player:radek-palan-czech-republic": {
+    "Position": "Midfield"
+  },
+  "custom:player:raed-al-shanqiti-saudi-arabia": {
+    "Position": "Defender"
+  },
+  "custom:player:rafail-sgouros-midfield": {
+    "Nationality": "Greece"
+  },
+  "custom:player:rafail-soukias-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:rakan-jamaan-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:rakan-jumah-al-kabi-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:ramiro-morales-colombia": {
+    "Position": "Defender"
+  },
+  "custom:player:raul-patron-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:rayan-edrees-fallatah-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:redha-al-abdullah-saudi-arabia": {
+    "Position": "Attack"
+  },
+  "custom:player:rento-kajiyama-japan": {
+    "Position": "Midfield"
+  },
+  "custom:player:richie-aman-united-states": {
+    "Position": "Midfield"
+  },
+  "custom:player:ridvan-canibek-turkey": {
+    "Position": "Midfield"
+  },
+  "custom:player:rodion-budchenko-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:rogelio-gonzalez-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:roman-babyak-ukraine": {
+    "Position": "Defender"
+  },
+  "custom:player:roman-ilnytskyi-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:roman-shpytsya-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:ronaldo-rubio-mexico": {
+    "Position": "Attack"
+  },
+  "custom:player:rusiate-doidoi-fiji": {
+    "Position": "Midfield"
+  },
+  "custom:player:ruslan-palamar-midfield": {
+    "Nationality": "Ukraine"
+  },
+  "custom:player:rustam-khalnazarov-attack": {
+    "Nationality": "Russia"
+  },
+  "custom:player:saif-balhareth-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:saleh-ali-al-saeed-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:sam-van-den-abeel-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:santiago-alzate-colombia": {
+    "Position": "Defender"
+  },
+  "custom:player:saul-vallejo-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:sebastian-barrera-franco-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:sebastian-borja-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:sebastian-ruiz-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:sebastian-venegas-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:seo-jin-han-south-korea": {
+    "Position": "Midfield"
+  },
+  "custom:player:sergiy-kurta-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:shamarl-flowers-belize": {
+    "Position": "Midfield"
+  },
+  "custom:player:sharod-george-united-states": {
+    "Position": "Midfield"
+  },
+  "custom:player:shawn-young-belize": {
+    "Position": "Attack"
+  },
+  "custom:player:shinobu-ito-japan": {
+    "Position": "Midfield"
+  },
+  "custom:player:shunji-saito-japan": {
+    "Position": "Defender"
+  },
+  "custom:player:smiley-brazil": {
+    "Position": "Midfield"
+  },
+  "custom:player:somwang-choummaly-laos": {
+    "Position": "Midfield"
+  },
+  "custom:player:sonam-tshering-dorji-bhutan": {
+    "Position": "Attack"
+  },
+  "custom:player:souleymane-baba-diomande-ivory-coast": {
+    "Position": "Midfield"
+  },
+  "custom:player:soyu-takenoya-japan": {
+    "Position": "Midfield"
+  },
+  "custom:player:stamatis-togrou-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:stanislav-kotyo-ukraine": {
+    "Position": "Defender"
+  },
+  "custom:player:stanley-garcia-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:stef-vervoort-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:stefanos-stroungis-defender": {
+    "Nationality": "Greece"
+  },
+  "custom:player:stepan-milacek-czech-republic": {
+    "Position": "Midfield"
+  },
+  "custom:player:steven-gentle-belize": {
+    "Position": "Midfield"
+  },
+  "custom:player:steven-ross-scotland": {
+    "Position": "Attack"
+  },
+  "custom:player:stratos-bentas-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:suleyman-dayar-turkey": {
+    "Position": "Midfield"
+  },
+  "custom:player:sylla-defender": {
+    "Nationality": "France"
+  },
+  "custom:player:tamim-al-shuqayran-saudi-arabia": {
+    "Position": "Defender"
+  },
+  "custom:player:theodoros-tsikoudakis-greece": {
+    "Position": "Midfield"
+  },
+  "custom:player:thomas-biancardini-france": {
+    "Position": "Midfield"
+  },
+  "custom:player:thomas-demol-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:thomas-ekroll-norway": {
+    "Position": "Midfield"
+  },
+  "custom:player:thomas-michot-belgium": {
+    "Position": "Midfield"
+  },
+  "custom:player:timothy-summa-attack": {
+    "Nationality": "Italy"
+  },
+  "custom:player:tobias-servin-australia": {
+    "Position": "Attack"
+  },
+  "custom:player:tomas-soto-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:u-jin-yang-south-korea": {
+    "Position": "Midfield"
+  },
+  "custom:player:ugyen-dorji-bhutan": {
+    "Position": "Midfield"
+  },
+  "custom:player:vadis-odjidja-ofoe-midfield": {
+    "Nationality": "Belgium"
+  },
+  "custom:player:valeriy-saramutin-defender": {
+    "Nationality": "United States"
+  },
+  "custom:player:vasyl-grinka-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:viggo-falth-sweden": {
+    "Position": "Midfield"
+  },
+  "custom:player:vincent-alsing-tigerholm-sweden": {
+    "Position": "Midfield"
+  },
+  "custom:player:vladyslav-savchenko-goalkeeper": {
+    "Nationality": "Ukraine"
+  },
+  "custom:player:wafiq-danish-brunei-darussalam": {
+    "Position": "Midfield"
+  },
+  "custom:player:wesley-sonck-belgium": {
+    "Position": "Attack"
+  },
+  "custom:player:william-bergman-sweden": {
+    "Position": "Midfield"
+  },
+  "custom:player:woo-jin-kim-south-korea": {
+    "Position": "Midfield"
+  },
+  "custom:player:xavy-rios-colombia": {
+    "Position": "Midfield"
+  },
+  "custom:player:yagiz-efe-erataman-goalkeeper": {
+    "Nationality": "Turkey"
+  },
+  "custom:player:yahya-mousa-gharawi-saudi-arabia": {
+    "Position": "Midfield"
+  },
+  "custom:player:ye-geon-sung-south-korea": {
+    "Position": "Midfield"
+  },
+  "custom:player:yohei-yasuda-japan": {
+    "Position": "Midfield"
+  },
+  "custom:player:yonathan-del-valle-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:yoshimar-molina-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:youssef-ortiz-mexico": {
+    "Position": "Midfield"
+  },
+  "custom:player:yuriy-berdey-ukraine": {
+    "Position": "Midfield"
+  },
+  "custom:player:zebedee-lawson-england": {
+    "Position": "Attack"
+  }
+}
