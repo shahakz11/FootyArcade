@@ -485,46 +485,20 @@ export function isClubMatch(guess, target) {
   );
 }
 
-export const NATIONALITY_GROUPS = [
-  ['england', 'english'],
-  ['spain', 'spanish'],
-  ['france', 'french'],
-  ['netherlands', 'dutch', 'holland'],
-  ['germany', 'german'],
-  ['italy', 'italian'],
-  ['portugal', 'portuguese'],
-  ['argentina', 'argentine', 'argentinian'],
-  ['brazil', 'brazilian'],
-  ['belgium', 'belgian'],
-  ['scotland', 'scottish'],
-  ['wales', 'welsh'],
-  ['ireland', 'irish'],
-  ['sweden', 'swedish'],
-  ['denmark', 'danish'],
-  ['norway', 'norwegian'],
-  ['poland', 'polish'],
-  ['turkey', 'turkish', 'turkiye'],
-  ['greece', 'greek'],
-  ['croatia', 'croatian'],
-  ['serbia', 'serbian'],
-  ['switzerland', 'swiss'],
-  ['austria', 'austrian'],
-  ['czech republic', 'czechia', 'czech'],
-  ['ivory coast', 'cote d ivoire', 'ivorian'],
-  ['south korea', 'korea republic', 'korean'],
-  ['united states', 'usa', 'american'],
-  ['japan', 'japanese'],
-  ['senegal', 'senegalese'],
-  ['nigeria', 'nigerian'],
-  ['morocco', 'moroccan'],
-  ['egypt', 'egyptian'],
-  ['colombia', 'colombian'],
-  ['uruguay', 'uruguayan'],
-  ['chile', 'chilean'],
-  ['mexico', 'mexican'],
-  ['canada', 'canadian'],
-  ['australia', 'australian'],
-];
+export const NATIONALITY_GROUPS = (
+  'england|english;spain|spanish;france|french;netherlands|dutch|holland;' +
+  'germany|german;italy|italian;portugal|portuguese;argentina|argentine|argentinian;' +
+  'brazil|brazilian;belgium|belgian;scotland|scottish;wales|welsh;ireland|irish;' +
+  'sweden|swedish;denmark|danish;norway|norwegian;poland|polish;' +
+  'turkey|turkish|turkiye;greece|greek;croatia|croatian;serbia|serbian;' +
+  'switzerland|swiss;austria|austrian;czech republic|czechia|czech;' +
+  'ivory coast|cote d ivoire|ivorian;south korea|korea republic|korean;' +
+  'united states|usa|american;japan|japanese;senegal|senegalese;nigeria|nigerian;' +
+  'morocco|moroccan;egypt|egyptian;colombia|colombian;uruguay|uruguayan;' +
+  'chile|chilean;mexico|mexican;canada|canadian;australia|australian'
+)
+  .split(';')
+  .map((g) => g.split('|'));
 
 export function isNationalityMatch(returnedNat, requiredNat) {
   const normRetNat = normalizeStr(returnedNat || '');
