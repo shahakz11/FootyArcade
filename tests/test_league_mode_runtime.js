@@ -4824,5 +4824,375 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     );
   }
 
+  // 51. FootyLeagueMode.isReplayMode(gameId) reflects active replay state and gameId scoping
+  {
+    const mockPack = {
+      league: 'premier-league',
+      name_en: 'Premier League',
+      name_es: 'Premier League',
+      hub_en: '/leagues/premier-league/',
+      hub_es: '/es/ligas/premier-league/',
+      game_id: 'anyone_but',
+      puzzles: [{ puzzle_num: 1, data: { tables: [] } }],
+    };
+
+    // 51a. Daily page (no league mode) -> false
+    const dailyEnv = createSandbox({
+      pathname: '/games/anyone_but.html',
+      search: '',
+    });
+    assert.strictEqual(dailyEnv.sandbox.FootyLeagueMode.isReplayMode('anyone_but'), false);
+    assert.strictEqual(dailyEnv.sandbox.FootyLeagueMode.isReplayMode(), false);
+
+    // 51b. Non-replay league boot -> false
+    const normalEnv = createSandbox({
+      pathname: '/games/anyone_but.html',
+      search: '?league=premier-league&p=1',
+      fetchImpl: makeChunkedPackResponder(mockPack),
+    });
+    await normalEnv.sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'anyone_but', embeddedData: { tables: [] }, embeddedPuzzleNum: 1 },
+      () => {}
+    );
+    assert.strictEqual(normalEnv.sandbox.FootyLeagueMode.isReplayMode('anyone_but'), false);
+    assert.strictEqual(normalEnv.sandbox.FootyLeagueMode.isReplayMode(), false);
+
+    // 51c. Replay league boot -> true for matching or omitted gameId, false for other games
+    const replayEnv = createSandbox({
+      pathname: '/games/anyone_but.html',
+      search: '?league=premier-league&p=1&replay=1',
+      fetchImpl: makeChunkedPackResponder(mockPack),
+    });
+    await replayEnv.sandbox.FootyUI.bootGamePermalink(
+      { gameId: 'anyone_but', embeddedData: { tables: [] }, embeddedPuzzleNum: 1 },
+      () => {}
+    );
+    assert.strictEqual(replayEnv.sandbox.FootyLeagueMode.isReplayMode('anyone_but'), true);
+    assert.strictEqual(replayEnv.sandbox.FootyLeagueMode.isReplayMode(), true);
+    assert.strictEqual(replayEnv.sandbox.FootyLeagueMode.isReplayMode('passport_fc'), false);
+  }
+
+  // 52. Replay sessions in all five engines with supplemental storage writes preserve
+  //     pre-existing localStorage snapshots/progress keys byte-for-byte, while non-replay
+  //     completion still persists (or cleans up) those keys normally.
+  {
+    const ENGINE_KIT_CODE = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-engine-kit.js'),
+      'utf8'
+    );
+    const I18N_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
+
+    const loadEmbeddedFixture = (gameId) => {
+      const html = fs.readFileSync(path.join(ROOT, 'games', `${gameId}.html`), 'utf8');
+      const m = html.match(/const\s+(DAILY_[A-Z_]+|TEAMMATES_DATA)\s*=\s*(\{[\s\S]*?\});/);
+      assert.ok(m, `Expected embedded puzzle JSON in games/${gameId}.html`);
+      return { varName: m[1], data: JSON.parse(m[2]) };
+    };
+
+    const makeLazyEl = (tag, id = '') => {
+      const el = makeElement(tag);
+      el.id = id;
+      el.value = '';
+      el.disabled = false;
+      el.dataset = {};
+      el.style = { setProperty() {}, removeProperty() {} };
+      el.classList.toggle = (c, force) => {
+        if (force === undefined) {
+          if (el.classList.contains(c)) {
+            el.classList.remove(c);
+            return false;
+          }
+          el.classList.add(c);
+          return true;
+        }
+        if (force) el.classList.add(c);
+        else el.classList.remove(c);
+        return Boolean(force);
+      };
+      el.focus = () => {};
+      el.blur = () => {};
+      el.scrollIntoView = () => {};
+      el.closest = () => null;
+      el.contains = (other) => other === el;
+      el.hasAttribute = (k) => el.getAttribute(k) !== null;
+      el.getBoundingClientRect = () => ({
+        top: 0,
+        left: 0,
+        bottom: 0,
+        right: 0,
+        width: 0,
+        height: 0,
+      });
+      el.remove = () => {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      };
+      return el;
+    };
+
+    const fiveEngines = [
+      {
+        gameId: 'anyone_but',
+        search: '?league=premier-league&p=1',
+        seededSupplemental: {
+          'footy_v2_anyone_but_league_premier-league_completed_1': JSON.stringify({
+            puzzleNum: 1,
+            won: true,
+            outcome: 'win',
+            guessedPlayers: ['Original Player'],
+          }),
+        },
+        expectedNonReplayKeys: ['footy_v2_anyone_but_league_premier-league_completed_1'],
+        expectRemovedInNonReplay: [],
+      },
+      {
+        gameId: 'passport_fc',
+        search: '?league=premier-league&p=1',
+        seededSupplemental: {
+          'passport_fc_league_premier-league_steps_1': JSON.stringify([
+            { step: 1, player: 'Original Passport Player', solved: true },
+          ]),
+        },
+        expectedNonReplayKeys: ['passport_fc_league_premier-league_steps_1'],
+        expectRemovedInNonReplay: [],
+      },
+      {
+        gameId: 'player_chain',
+        search: '?league=premier-league&p=1',
+        seededSupplemental: {
+          'player_chain_league_premier-league_steps_1': JSON.stringify([
+            { step: 1, player: 'Original Chain Player', solved: true },
+          ]),
+          'player_chain_league_premier-league_guessed_1': JSON.stringify(['Original Chain Player']),
+        },
+        expectedNonReplayKeys: [
+          'player_chain_league_premier-league_steps_1',
+          'player_chain_league_premier-league_guessed_1',
+        ],
+        expectRemovedInNonReplay: [],
+      },
+      {
+        gameId: 'this_and_that',
+        search: '?league=premier-league&p=1',
+        seededSupplemental: {
+          'footy_v2_this_and_that_league_premier-league_completed_1': JSON.stringify({
+            score: 5,
+            won: true,
+            outcome: 'win',
+            guessed: ['Original Dual Player'],
+          }),
+        },
+        expectedNonReplayKeys: ['footy_v2_this_and_that_league_premier-league_completed_1'],
+        expectRemovedInNonReplay: [],
+      },
+      {
+        gameId: 'linem_up',
+        search: '?league=premier-league&p=1',
+        seededSupplemental: {
+          'footy_v2_linem_up_league_premier-league_progress_1': JSON.stringify({
+            solved: [0, 1],
+            preserved: true,
+          }),
+        },
+        expectedNonReplayKeys: [],
+        expectRemovedInNonReplay: ['footy_v2_linem_up_league_premier-league_progress_1'],
+      },
+    ];
+
+    const runEngineSession = async (spec, { replay }) => {
+      const fixture = loadEmbeddedFixture(spec.gameId);
+      const packEntry =
+        spec.gameId === 'linem_up'
+          ? { puzzle_num: 1, match_id: 'match-1', data: fixture.data }
+          : { puzzle_num: 1, data: fixture.data };
+      const mockPack = {
+        league: 'premier-league',
+        name_en: 'Premier League',
+        name_es: 'Premier League',
+        hub_en: '/leagues/premier-league/',
+        hub_es: '/es/ligas/premier-league/',
+        game_id: spec.gameId,
+        puzzles: [packEntry],
+      };
+
+      const store = {};
+      if (replay) {
+        store[`footy_v2_${spec.gameId}_league_premier-league`] = JSON.stringify({
+          played: 1,
+          won: 1,
+          streak: 1,
+          bestStreak: 1,
+          history: {
+            1: { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-20' },
+          },
+        });
+        Object.assign(store, spec.seededSupplemental);
+      } else if (spec.expectRemovedInNonReplay.length > 0) {
+        Object.assign(store, spec.seededSupplemental);
+      }
+      const beforeSnapshot = JSON.stringify(store);
+
+      const localStorage = {
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+        setItem: (k, v) => {
+          store[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete store[k];
+        },
+      };
+
+      const head = makeLazyEl('head');
+      const main = makeLazyEl('main');
+      const body = makeLazyEl('body');
+      body.appendChild(main);
+      const cache = new Map();
+      const dynamicOnlyIds = new Set([
+        'fa-league-mode-bar',
+        'fa-league-error-banner',
+        'fa-modal-league-replay-link',
+        'how-to-play-modal',
+      ]);
+      const doc = {
+        readyState: 'complete',
+        documentElement: { lang: 'en', style: { setProperty() {} } },
+        head,
+        body,
+        scripts: [],
+        addEventListener() {},
+        querySelector(sel) {
+          if (sel === 'main') return main;
+          return null;
+        },
+        querySelectorAll() {
+          return [];
+        },
+        getElementById(id) {
+          if (dynamicOnlyIds.has(id)) return null;
+          if (!cache.has(id)) {
+            cache.set(id, makeLazyEl(id.includes('input') ? 'input' : 'div', id));
+          }
+          return cache.get(id);
+        },
+        createElement(tag) {
+          return makeLazyEl(tag);
+        },
+        createTextNode(text) {
+          return { nodeType: 3, textContent: String(text || '') };
+        },
+      };
+
+      const search = replay ? `${spec.search}&replay=1` : spec.search;
+      const sandbox = {
+        console: { log() {}, warn() {}, error() {} },
+        setTimeout: () => 0,
+        clearTimeout() {},
+        requestAnimationFrame: (fn) => fn(),
+        URL,
+        URLSearchParams,
+        encodeURIComponent,
+        decodeURIComponent,
+        document: doc,
+        localStorage,
+        sessionStorage: localStorage,
+        navigator: { language: 'en-US', userAgent: 'node-test' },
+        location: {
+          pathname: `/games/${spec.gameId}.html`,
+          search,
+          hash: '',
+          origin: 'https://playmaker.best',
+          href: `https://playmaker.best/games/${spec.gameId}.html${search}`,
+        },
+        history: {
+          replaceState() {},
+        },
+        matchMedia: () => ({ matches: false, addEventListener() {} }),
+        addEventListener() {},
+        fetch: makeChunkedPackResponder(mockPack),
+        [fixture.varName]: fixture.data,
+        ALL_PLAYERS: [],
+        ALL_CLUBS: [],
+        ANSWER_CLUBS: [],
+        PUZZLE_NUMBER: 1,
+        PUZZLE_ID: `${spec.gameId}_1`,
+        PUZZLE_DATE: '2026-12-24',
+        IS_BACK_IN_TIME: false,
+        MAX_BACK_DAYS: 7,
+        DAY_OFFSET: 0,
+      };
+      sandbox.window = sandbox;
+      sandbox.self = sandbox;
+      sandbox.globalThis = sandbox;
+
+      vm.createContext(sandbox);
+      vm.runInContext(I18N_CODE, sandbox);
+      vm.runInContext(STORAGE_CODE, sandbox);
+      vm.runInContext(ENGINE_KIT_CODE, sandbox);
+      vm.runInContext(PERMALINK_CODE, sandbox);
+      vm.runInContext(LEAGUE_MODE_CODE, sandbox);
+
+      // Capture the engine's give-up confirmation callback so we can deterministically complete the game
+      let capturedGiveUpConfirm = null;
+      const origBindGiveUp = sandbox.FootyEngineKit.bindGiveUpButton;
+      sandbox.FootyEngineKit.bindGiveUpButton = (opts) => {
+        if (opts && typeof opts.onConfirm === 'function') {
+          capturedGiveUpConfirm = opts.onConfirm;
+        }
+        return origBindGiveUp(opts);
+      };
+
+      const engineCode = fs.readFileSync(
+        path.join(ROOT, 'src', 'engines', `${spec.gameId}.js`),
+        'utf8'
+      );
+      vm.runInContext(engineCode, sandbox, { filename: `src/engines/${spec.gameId}.js` });
+
+      // Wait for async league pack fetch & engine boot
+      for (let i = 0; i < 15 && !capturedGiveUpConfirm; i++) {
+        await new Promise((r) => setImmediate(r));
+      }
+      assert.strictEqual(
+        typeof capturedGiveUpConfirm,
+        'function',
+        `${spec.gameId} (${replay ? 'replay' : 'normal'}) must register give-up handler on boot`
+      );
+      assert.strictEqual(
+        sandbox.FootyLeagueMode.isReplayMode(spec.gameId),
+        replay,
+        `${spec.gameId} isReplayMode must be ${replay}`
+      );
+
+      // Complete the puzzle via the engine's real give-up -> endGame() path
+      capturedGiveUpConfirm();
+
+      return { store, beforeSnapshot };
+    };
+
+    for (const spec of fiveEngines) {
+      // Replay mode: every pre-existing localStorage key must remain byte-for-byte identical
+      const replayRes = await runEngineSession(spec, { replay: true });
+      assert.strictEqual(
+        JSON.stringify(replayRes.store),
+        replayRes.beforeSnapshot,
+        `${spec.gameId}: completing a ?replay=1 league session must leave all localStorage keys byte-for-byte identical`
+      );
+
+      // Non-replay mode: supplemental keys must still be persisted (or cleaned up for linem_up)
+      const normalRes = await runEngineSession(spec, { replay: false });
+      for (const key of spec.expectedNonReplayKeys) {
+        assert.ok(
+          Object.prototype.hasOwnProperty.call(normalRes.store, key),
+          `${spec.gameId}: non-replay completion must persist ${key}`
+        );
+      }
+      for (const key of spec.expectRemovedInNonReplay) {
+        assert.strictEqual(
+          Object.prototype.hasOwnProperty.call(normalRes.store, key),
+          false,
+          `${spec.gameId}: non-replay completion must remove legacy key ${key}`
+        );
+      }
+    }
+  }
+
   console.log('✓ All league mode runtime tests passed');
 })();
