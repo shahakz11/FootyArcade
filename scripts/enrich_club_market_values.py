@@ -382,12 +382,13 @@ def main():
     used_ids = set()
     for c in enriched_clubs:
         cid = c.get("club_id")
+        expected_custom = make_custom_club_id(c["name"])
         if (
             cid is None
             or str(cid) in used_ids
-            or (isinstance(cid, str) and re.fullmatch(r"custom:club:unknown(?:-\d+)?", cid))
+            or (isinstance(cid, str) and cid.startswith("custom:club:") and cid != expected_custom)
         ):
-            base_cid = make_custom_club_id(c["name"])
+            base_cid = expected_custom
             cid = base_cid
             suffix = 2
             while str(cid) in used_ids:
