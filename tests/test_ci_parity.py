@@ -49,6 +49,7 @@ DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
 AUTO_REPLY_WORKFLOW_PATH = WORKFLOWS_DIR / "auto_reply_comments.yml"
 WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH = WORKFLOWS_DIR / "weekly_fixtures_sync.yml"
 SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH = WORKFLOWS_DIR / "sync_approved_overrides.yml"
+SYNC_BRANCH_PROTECTION_WORKFLOW_PATH = WORKFLOWS_DIR / "sync_branch_protection.yml"
 SYNC_AUTOMATION_PR_ACTION_PATH = ACTIONS_DIR / "sync-automation-pr" / "action.yml"
 PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 PRETTIER_IGNORE_PATH = REPO_ROOT / ".prettierignore"
@@ -4083,6 +4084,69 @@ updates:
                 expected,
                 agents_text,
                 f"AGENTS.md must document {expected!r} for branch protection ruleset parity",
+            )
+
+    def test_sync_branch_protection_workflow_hardens_triggers_tokens_and_docs(self):
+        self.assertTrue(
+            SYNC_BRANCH_PROTECTION_WORKFLOW_PATH.is_file(),
+            ".github/workflows/sync_branch_protection.yml must exist",
+        )
+        workflow_text = SYNC_BRANCH_PROTECTION_WORKFLOW_PATH.read_text(encoding="utf-8")
+
+        # Minimal top-level permissions and non-cancelling concurrency
+        self.assertRegex(
+            workflow_text,
+            r"(?ms)^permissions:\s*\n  contents: read\s*$",
+        )
+        self.assertRegex(
+            workflow_text,
+            r"(?ms)^concurrency:\s*\n  group: sync-branch-protection\s*\n  cancel-in-progress: false\s*$",
+        )
+
+        # Path-filtered push trigger on main covering ruleset, script, workflow, and aggregators
+        for expected_path in (
+            ".github/rulesets/main-branch-protection.json",
+            "scripts/sync_branch_protection.py",
+            ".github/workflows/sync_branch_protection.yml",
+            ".github/workflows/ci.yml",
+            ".github/workflows/lint.yml",
+            ".github/workflows/deploy.yml",
+        ):
+            self.assertIn(
+                f"- '{expected_path}'",
+                workflow_text,
+                f"sync_branch_protection.yml push.paths must include {expected_path!r}",
+            )
+
+        # Daily schedule and manual workflow_dispatch with diff/apply choices defaulting to diff
+        self.assertRegex(workflow_text, r"(?m)^\s*-\s*cron:\s*'[^']+'\s*$")
+        self.assertIn("workflow_dispatch:", workflow_text)
+        self.assertIn("default: 'diff'", workflow_text)
+        self.assertRegex(workflow_text, r"(?m)^\s*- diff\s*$")
+        self.assertRegex(workflow_text, r"(?m)^\s*- apply\s*$")
+
+        # Read-only default for push/schedule and opt-in apply gated on ADMIN_RULESET_TOKEN
+        self.assertIn("ADMIN_RULESET_TOKEN: ${{ secrets.ADMIN_RULESET_TOKEN }}", workflow_text)
+        self.assertIn("DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", workflow_text)
+        self.assertIn("python3 scripts/sync_branch_protection.py --validate", workflow_text)
+        self.assertIn("python3 scripts/sync_branch_protection.py --apply", workflow_text)
+        self.assertIn("python3 scripts/sync_branch_protection.py --diff", workflow_text)
+        self.assertNotIn("pull_request:", workflow_text)
+
+        # AGENTS.md must document ADMIN_RULESET_TOKEN, workflow dispatch, and classic cleanup
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        for expected in (
+            ".github/workflows/sync_branch_protection.yml",
+            "ADMIN_RULESET_TOKEN",
+            "Administration: Read and write",
+            "action: diff",
+            "action: apply",
+            "branches/main/protection",
+        ):
+            self.assertIn(
+                expected,
+                agents_text,
+                f"AGENTS.md must document {expected!r} for automated branch protection sync",
             )
 
     def test_workflow_aggregator_parity_rejects_omitted_new_jobs(self):
