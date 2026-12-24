@@ -464,15 +464,28 @@ class TestContentHubsAndGuides(unittest.TestCase):
         const vm = require('vm');
         const code = fs.readFileSync('games/footy-i18n.js', 'utf8');
 
-        function runCase(pathname, targetLang) {
+        function runCase(pathname, targetLang, hreflangMap = null) {
           const sandbox = {
+            URL,
             window: {
-              location: { pathname, search: '', hash: '' },
+              location: {
+                pathname,
+                search: '',
+                hash: '',
+                origin: 'https://playmaker.best',
+              },
               addEventListener: () => {},
             },
             document: {
               documentElement: { lang: pathname.startsWith('/es/') ? 'es' : 'en' },
-              querySelector: () => null,
+              querySelector: (sel) => {
+                if (!hreflangMap) return null;
+                const m = sel.match(/hreflang="([^"]+)"/);
+                if (m && hreflangMap[m[1]]) {
+                  return { getAttribute: () => hreflangMap[m[1]] };
+                }
+                return null;
+              },
               querySelectorAll: () => [],
               addEventListener: () => {},
               readyState: 'complete',
@@ -515,6 +528,37 @@ class TestContentHubsAndGuides(unittest.TestCase):
           ['/answers/index.html', '/es/respuestas/'],
         ];
 
+        // All 54 promoted League x Mode routes (6 leagues x 4 modes + world-cup x 3 modes = 27 pairs)
+        const modePairs = [
+          ['club-connect', 'conexion-de-clubes'],
+          ['top-transfers', 'top-fichajes'],
+          ['top-scorers', 'maximos-goleadores'],
+          ['linem-up', 'once-inicial'],
+        ];
+        const fullLeagues = [
+          'premier-league',
+          'la-liga',
+          'champions-league',
+          'serie-a',
+          'bundesliga',
+          'ligue-1',
+        ];
+        let leagueModeCount = 0;
+        for (const league of fullLeagues) {
+          for (const [mEn, mEs] of modePairs) {
+            pairs.push([`/leagues/${league}/${mEn}/`, `/es/ligas/${league}/${mEs}/`]);
+            leagueModeCount += 2;
+          }
+        }
+        for (const [mEn, mEs] of modePairs) {
+          if (mEn === 'club-connect') continue;
+          pairs.push([`/leagues/world-cup/${mEn}/`, `/es/ligas/world-cup/${mEs}/`]);
+          leagueModeCount += 2;
+        }
+        if (leagueModeCount !== 54) {
+          throw new Error(`Expected 54 League x Mode routes, got ${leagueModeCount}`);
+        }
+
         for (const [enPath, esPath] of pairs) {
           const gotEs = runCase(enPath, 'es');
           if (gotEs !== esPath) {
@@ -525,6 +569,25 @@ class TestContentHubsAndGuides(unittest.TestCase):
           if (gotEn !== expectedEn) {
             throw new Error(`ES->EN mismatch for ${esPath}: expected ${expectedEn}, got ${gotEn}`);
           }
+        }
+
+        // Verify world-cup/club-connect is NOT registered in R_EN/R_ES
+        if (runCase('/leagues/world-cup/club-connect/', 'es') === '/es/ligas/world-cup/conexion-de-clubes/') {
+          throw new Error('world-cup/club-connect must not be registered');
+        }
+
+        // Verify hreflang-first precedence over naive /leagues/ <-> /es/ligas/ prefix swap
+        const hreflangEs = runCase('/leagues/mls/linem-up/', 'es', {
+          es: 'https://playmaker.best/es/ligas/mls/once-inicial/',
+        });
+        if (hreflangEs !== '/es/ligas/mls/once-inicial/') {
+          throw new Error(`Expected hreflang ES pathname, got ${hreflangEs}`);
+        }
+        const hreflangEn = runCase('/es/ligas/mls/once-inicial/', 'en', {
+          en: 'https://playmaker.best/leagues/mls/linem-up/',
+        });
+        if (hreflangEn !== '/leagues/mls/linem-up/') {
+          throw new Error(`Expected hreflang EN pathname, got ${hreflangEn}`);
         }
         console.log('OK');
         """
