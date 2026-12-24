@@ -44,6 +44,8 @@ ALLOWED_ROOT_FILES: tuple[str, ...] = (
     "favicon.ico",
     "robots.txt",
     "sitemap.xml",
+    "sitemap-core.xml",
+    "sitemap-archive.xml",
     "llms.txt",
     "llms-full.txt",
 )
@@ -299,6 +301,19 @@ def _extract_sitemap_paths(sitemap_path: Path) -> list[str]:
     root = tree.getroot()
     ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     paths: list[str] = []
+    if root.tag.endswith("sitemapindex"):
+        for loc in root.findall("sm:sitemap/sm:loc", ns):
+            if not loc.text:
+                continue
+            parsed = urlparse(loc.text.strip())
+            rel = parsed.path.lstrip("/")
+            if not rel:
+                continue
+            paths.append(rel)
+            child_path = sitemap_path.parent / rel
+            if child_path.is_file():
+                paths.extend(_extract_sitemap_paths(child_path))
+        return paths
     for loc in root.findall(".//sm:loc", ns):
         if not loc.text:
             continue
@@ -902,7 +917,8 @@ def _verify_curated_league_mode_pages(dist_dir: Path) -> list[str]:
     from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES, SITE_URL
 
     errors: list[str] = []
-    sitemap_path = dist_dir / "sitemap.xml"
+    core_sitemap_path = dist_dir / "sitemap-core.xml"
+    sitemap_path = core_sitemap_path if core_sitemap_path.is_file() else (dist_dir / "sitemap.xml")
     sitemap_text = sitemap_path.read_text(encoding="utf-8") if sitemap_path.is_file() else ""
     llms_path = dist_dir / "llms.txt"
     llms_text = llms_path.read_text(encoding="utf-8") if llms_path.is_file() else ""
@@ -974,7 +990,8 @@ def _verify_entity_hubs(dist_dir: Path) -> list[str]:
         return []
 
     errors: list[str] = []
-    sitemap_path = dist_dir / "sitemap.xml"
+    sitemap_core_path = dist_dir / "sitemap-core.xml"
+    sitemap_path = sitemap_core_path if sitemap_core_path.is_file() else (dist_dir / "sitemap.xml")
     sitemap_text = sitemap_path.read_text(encoding="utf-8") if sitemap_path.is_file() else ""
     llms_path = dist_dir / "llms.txt"
     llms_text = llms_path.read_text(encoding="utf-8") if llms_path.is_file() else ""
