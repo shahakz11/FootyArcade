@@ -263,16 +263,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Versioned catalog shards under /games/catalog/, published puzzle JSONs under /games/puzzles/,
+  // Versioned catalog/pool shards under /games/catalog/ and /games/pools/,
   // and content-hashed esbuild ESM chunks under /games/chunks/ are immutable -> Cache-First without
   // background revalidation.
-  // /games/league-packs/ manifests (index.json) use Stale-While-Revalidate, while chunks/pools
-  // skip background revalidation only when versioned (?v=...).
+  // Published puzzle JSONs under /games/puzzles/ and /games/league-packs/ chunks/pools
+  // skip background revalidation only when versioned (?v=...); /games/league-packs/ manifests
+  // (index.json) use Stale-While-Revalidate.
   const isCatalogShard =
-    (url.pathname.includes('/games/catalog/') ||
-      url.pathname.includes('/games/puzzles/') ||
-      url.pathname.includes('/games/pools/')) &&
+    (url.pathname.includes('/games/catalog/') || url.pathname.includes('/games/pools/')) &&
     url.pathname.endsWith('.json');
+  const isPuzzleJson = url.pathname.includes('/games/puzzles/') && url.pathname.endsWith('.json');
   const isImmutableChunk = url.pathname.includes('/games/chunks/') && url.pathname.endsWith('.js');
   const isLeaguePackJson =
     url.pathname.includes('/games/league-packs/') && url.pathname.endsWith('.json');
@@ -375,9 +375,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Network-First for dynamic JSON/CSV data (excluding immutable catalog shards, league-pack assets, and games.json)
+  // 3. Network-First for dynamic JSON/CSV data (excluding immutable catalog shards, puzzle archives, league-pack assets, and games.json)
   const isData =
     !isCatalogShard &&
+    !isPuzzleJson &&
     !isLeaguePackJson &&
     (url.pathname.endsWith('.json') || url.pathname.endsWith('.csv'));
 
@@ -465,7 +466,7 @@ self.addEventListener('fetch', (event) => {
           return networkResponse;
         })
         .catch(() => {
-          if (isCatalogShard || isLeaguePackJson) {
+          if (isCatalogShard || isPuzzleJson || isLeaguePackJson) {
             return new Response(
               JSON.stringify({ error: 'offline', message: 'Catalog shard unavailable offline.' }),
               {

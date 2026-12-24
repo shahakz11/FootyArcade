@@ -77,6 +77,14 @@ def max_answers_for_category(category=""):
     return TROPHY_CLUB_MAX_ANSWERS if category == "trophy_club" else MAX_ANSWERS
 
 
+# Career DB key aliases for canonical all_clubs.json names whose .player_career_db.pkl
+# keys use shortened or split spellings.
+CLUB_CAREER_DB_ALIASES = {
+    "Athletic Club": ("Athletic", "Athletic Bilbao", "Athletic Club"),
+    "Eintracht Frankfurt": ("Frankfurt", "E. Frankfurt", "Eintracht Frankfurt"),
+    "VfB Stuttgart": ("Stuttgart", "VfB Stuttgart"),
+}
+
 # ─────────────────────────────────────────────────────────────
 # Canonical Club Names (must match club_to_entities keys in .player_career_db.pkl)
 # ─────────────────────────────────────────────────────────────
@@ -84,11 +92,13 @@ def max_answers_for_category(category=""):
 ELITE_CLUBS = [
     "Real Madrid",
     "Barcelona",
-    "Atlético Madrid",
+    "Atletico Madrid",
     "Sevilla",
     "Valencia",
     "Villarreal",
-    "Athletic Bilbao",
+    "Athletic Club",
+    "Real Betis",
+    "Real Sociedad",
     "Manchester United",
     "Manchester City",
     "Liverpool",
@@ -113,15 +123,15 @@ ELITE_CLUBS = [
     "Juventus",
     "Inter",
     "AC Milan",
-    "AS Roma",
+    "Roma",
     "Napoli",
-    "SS Lazio",
+    "Lazio",
     "Atalanta",
     "Fiorentina",
     "Sampdoria",
     "Paris Saint-Germain",
-    "Olympique de Marseille",
-    "Olympique Lyonnais",
+    "Marseille",
+    "Lyon",
     "Monaco",
     "Lille",
     "Benfica",
@@ -168,10 +178,12 @@ LEAGUES = {
         "clubs": [
             "Real Madrid",
             "Barcelona",
+            "Atletico Madrid",
             "Atlético Madrid",
             "Sevilla",
             "Valencia",
             "Villarreal",
+            "Athletic Club",
             "Athletic Bilbao",
             "Real Betis",
             "Real Sociedad",
@@ -201,8 +213,10 @@ LEAGUES = {
             "Juventus",
             "Inter",
             "AC Milan",
+            "Roma",
             "AS Roma",
             "Napoli",
+            "Lazio",
             "SS Lazio",
             "Atalanta",
             "Fiorentina",
@@ -215,7 +229,9 @@ LEAGUES = {
         "es": "Jugó en la Ligue 1",
         "clubs": [
             "Paris Saint-Germain",
+            "Marseille",
             "Olympique de Marseille",
+            "Lyon",
             "Olympique Lyonnais",
             "Monaco",
             "Lille",
@@ -555,10 +571,17 @@ class ThisAndThatEngine:
         (
             self.p_clubs,
             self.player_metadata,
-            self.club_to_entities,
+            raw_club_to_entities,
             self.entity_name,
             self.entity_clubs,
         ) = load_career_db()
+        self.club_to_entities = dict(raw_club_to_entities)
+        for canon_club, alias_keys in CLUB_CAREER_DB_ALIASES.items():
+            merged = set()
+            for key in alias_keys:
+                merged.update(raw_club_to_entities.get(key, set()))
+            if merged:
+                self.club_to_entities[canon_club] = merged
         print(f"  ✓ {len(self.club_to_entities)} clubs | {len(self.entity_name)} entities")
 
         print("Loading player whitelist (all_players.json)...")
@@ -1491,6 +1514,236 @@ def refresh_existing_pools(csv_path=OUTPUT_CSV):
         print(f"  Day {day}: {len(old_n)} -> {len(new_n)} | removed={removed} | added={added}")
 
 
+def _build_enriched_row(engine, gday, puzzle, fieldnames):
+    """Build a fully populated CSV row dict for a generated This & That candidate."""
+    st_a = puzzle["statement_a"]
+    st_b = puzzle["statement_b"]
+    st_a_es = puzzle["statement_a_es"]
+    st_b_es = puzzle["statement_b_es"]
+    cat = puzzle["category"]
+
+    # Re-run engine lookup to populate _last_matched_pids for accurate ID-keyed metadata
+    if cat == "club_club":
+        engine.get_club_club_members(
+            st_a[len("Played for ") :].strip(),
+            st_b[len("Played for ") :].strip(),
+        )
+    elif cat == "club_nation":
+        engine.get_nation_members(
+            st_a[len("Played for ") :].strip(),
+            st_b[len("Represented ") : -len(" internationally")].strip(),
+        )
+    elif cat == "trophy_club":
+        trophy_id = next((h["id"] for h in engine.honours if h["en"] == st_a), None)
+        if trophy_id:
+            engine.get_trophy_club_members(trophy_id, st_b[len("Played for ") :].strip())
+    elif cat == "club_league":
+        league_id = next((lid for lid, info in LEAGUES.items() if info["en"] == st_b), None)
+        if league_id:
+            engine.get_league_members(st_a[len("Played for ") :].strip(), league_id)
+
+    matched_pids = dict(getattr(engine, "_last_matched_pids", {}) or {})
+    details = []
+    valid_ids = []
+    for name in puzzle["answer_names"]:
+        pid = matched_pids.get(name)
+        pi = (
+            engine._player_record_for_entity(pid, name)
+            if pid is not None
+            else engine.player_info.get(name, {})
+        )
+        norm_pid = normalize_entity_id(pid if pid is not None else pi.get("player_id"))
+        entry = {
+            "name": name,
+            "nationality": normalize_nationality(pi.get("Nationality", "")),
+            "position": pi.get("Position", ""),
+            "market_value": int(pi.get("MarketValue") or 0),
+            "detail_a": st_a,
+            "detail_b": st_b,
+            "detail_a_es": st_a_es,
+            "detail_b_es": st_b_es,
+        }
+        if norm_pid is not None:
+            entry["player_id"] = norm_pid
+            valid_ids.append(norm_pid)
+        details.append(entry)
+
+    row = {
+        "game_day": gday,
+        "category": cat,
+        "statement_a": st_a,
+        "statement_b": st_b,
+        "statement_a_es": st_a_es,
+        "statement_b_es": st_b_es,
+        "total_answers": len(puzzle["answer_names"]),
+        "answer_names": json.dumps(puzzle["answer_names"], ensure_ascii=False),
+        "answer_details": json.dumps(details, ensure_ascii=False),
+    }
+    if "valid_player_ids" in (fieldnames or []):
+        row["valid_player_ids"] = json.dumps(valid_ids, ensure_ascii=False)
+    return row
+
+
+def backfill_missing_fixture_clubs(
+    csv_path=OUTPUT_CSV,
+    fixtures_path=None,
+    ledger_path=None,
+    preserve_max_day=180,
+    freeze_before="2026-12-24",
+    prompts_per_club=2,
+):
+    """Ensure every non-international club in fixtures_calendar.json has verified
+    'Played for <Club>' prompts in unscheduled future rows of daily_this_and_that_games.csv,
+    preserving rows 1..preserve_max_day via read_existing_csv_prefix and all historically
+    published ledger rows (<= freeze_before) verbatim."""
+    from scripts.sync_fixtures_calendar import INTERNATIONAL_COMPETITIONS, normalize_club_name
+
+    fixtures_file = fixtures_path or os.path.join(ROOT_DIR, "data", "fixtures_calendar.json")
+    ledger_file = ledger_path or os.path.join(ROOT_DIR, "data", "puzzle_schedule_ledger.json")
+
+    with open(fixtures_file, encoding="utf-8") as f:
+        fixtures = json.load(f)
+    fixture_clubs = sorted(
+        {
+            normalize_club_name(fx.get(field, ""))
+            for fx in fixtures
+            if isinstance(fx, dict) and fx.get("competition") not in INTERNATIONAL_COMPETITIONS
+            for field in ("home_club", "away_club")
+            if fx.get(field)
+        }
+    )
+
+    # Identify all puzzle IDs already published on or before freeze_before
+    published_ids = set(range(1, preserve_max_day + 1))
+    if os.path.exists(ledger_file):
+        with open(ledger_file, encoding="utf-8") as f:
+            ledger = json.load(f)
+        for d_str, entry in ledger.items():
+            if d_str <= str(freeze_before):
+                pid = (entry.get("puzzles") or {}).get("this_and_that")
+                if isinstance(pid, int):
+                    published_ids.add(pid)
+
+    raw_prefix, fieldnames, existing_max_day, _ = _read_existing_tat_prefix(
+        csv_path, preserve_max_day=preserve_max_day
+    )
+    with open(csv_path, encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames or fieldnames
+        all_rows = list(reader)
+
+    # Determine which fixture clubs are already covered
+    covered_norm = set()
+    used_scenarios = set()
+    for row in all_rows:
+        st_a = (row.get("statement_a") or "").strip()
+        st_b = (row.get("statement_b") or "").strip()
+        used_scenarios.add(tuple(sorted([st_a, st_b])))
+        for stmt in (st_a, st_b):
+            m = re.match(r"^Played for (.+)$", stmt)
+            if m:
+                covered_norm.add(normalize_search_text(normalize_club_name(m.group(1))))
+
+    missing_clubs = [
+        c
+        for c in fixture_clubs
+        if normalize_search_text(normalize_club_name(c)) not in covered_norm
+    ]
+    if not missing_clubs:
+        print(
+            "✅ All fixture clubs already have 'Played for' prompts in daily_this_and_that_games.csv"
+        )
+        return []
+
+    print(f"🔎 Found {len(missing_clubs)} missing fixture clubs: {missing_clubs}")
+    engine = ThisAndThatEngine()
+    all_candidates = (
+        engine.generate_club_club_candidates() + engine.generate_club_nation_candidates()
+    )
+    all_candidates.sort(key=lambda c: (-c.get("score", 0), c["statement_a"], c["statement_b"]))
+
+    selected_replacements = []
+    club_added = defaultdict(int)
+    for club in missing_clubs:
+        target_stmt = f"Played for {club}"
+        for cand in all_candidates:
+            if club_added[club] >= prompts_per_club:
+                break
+            if cand["statement_a"] != target_stmt and cand["statement_b"] != target_stmt:
+                continue
+            key = tuple(sorted([cand["statement_a"].strip(), cand["statement_b"].strip()]))
+            if key in used_scenarios:
+                continue
+            selected_replacements.append((club, cand))
+            used_scenarios.add(key)
+            for stmt in (cand["statement_a"], cand["statement_b"]):
+                m = re.match(r"^Played for (.+)$", stmt)
+                if m:
+                    c_name = normalize_club_name(m.group(1))
+                    if c_name in missing_clubs:
+                        club_added[c_name] += 1
+
+    still_missing = [c for c in missing_clubs if club_added[c] == 0]
+    if still_missing:
+        raise RuntimeError(
+            f"Could not generate verified candidates for fixture clubs: {still_missing}"
+        )
+
+    # Pick unscheduled future row indices (> preserve_max_day and not in published_ids)
+    # Prefer replacing rows whose clubs already have abundant coverage
+    club_row_counts = defaultdict(int)
+    for row in all_rows:
+        for col in ("statement_a", "statement_b"):
+            m = re.match(r"^Played for (.+)$", (row.get(col) or "").strip())
+            if m:
+                club_row_counts[normalize_search_text(normalize_club_name(m.group(1)))] += 1
+
+    replaceable_indices = []
+    for idx, row in enumerate(all_rows):
+        gday = int(row["game_day"])
+        if gday <= existing_max_day or gday in published_ids:
+            continue
+        # Avoid replacing club_nation rows that carry unique nations
+        if row.get("category") != "club_club":
+            continue
+        clubs_in_row = []
+        for col in ("statement_a", "statement_b"):
+            m = re.match(r"^Played for (.+)$", (row.get(col) or "").strip())
+            if m:
+                clubs_in_row.append(normalize_search_text(normalize_club_name(m.group(1))))
+        min_cov = min((club_row_counts[c] for c in clubs_in_row), default=0)
+        if min_cov >= 4:
+            replaceable_indices.append((-min_cov, gday, idx))
+
+    replaceable_indices.sort()
+    if len(replaceable_indices) < len(selected_replacements):
+        raise RuntimeError(
+            f"Not enough unscheduled replaceable rows ({len(replaceable_indices)}) for "
+            f"{len(selected_replacements)} fixture-club backfill prompts"
+        )
+
+    replaced_summary = []
+    for (club, cand), (_, gday, row_idx) in zip(selected_replacements, replaceable_indices):
+        all_rows[row_idx] = _build_enriched_row(engine, gday, cand, fieldnames)
+        replaced_summary.append((gday, club, cand["statement_a"], cand["statement_b"]))
+
+    tail_rows = [r for r in all_rows if int(r["game_day"]) > existing_max_day]
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
+        f.write(raw_prefix)
+        writer = csv.DictWriter(
+            f, fieldnames=fieldnames, extrasaction="ignore", lineterminator="\n"
+        )
+        writer.writerows(tail_rows)
+
+    from scripts.player_id_backfill import backfill_this_and_that_csv_player_ids
+
+    backfill_this_and_that_csv_player_ids(csv_path)
+    print(f"✅ Backfilled {len(replaced_summary)} fixture-club prompts into {csv_path}:")
+    for gday, club, st_a, st_b in replaced_summary:
+        print(f"  Day {gday} ({club}): {st_a} AND {st_b}")
+    return replaced_summary
+
+
 def main():
     import argparse
 
@@ -1504,6 +1757,17 @@ def main():
         "--refresh-pools",
         action="store_true",
         help="Recompute answer pools for all existing scenarios in daily_this_and_that_games.csv",
+    )
+    parser.add_argument(
+        "--backfill-fixture-clubs",
+        action="store_true",
+        help="Backfill missing fixtures_calendar.json clubs into unscheduled future rows of daily_this_and_that_games.csv",
+    )
+    parser.add_argument(
+        "--freeze-before",
+        type=str,
+        default="2026-12-24",
+        help="Preserve puzzle IDs published on or before YYYY-MM-DD when backfilling (default: 2026-12-24)",
     )
     parser.add_argument(
         "--append-expand",
@@ -1527,6 +1791,14 @@ def main():
 
     if args.refresh_pools:
         refresh_existing_pools(OUTPUT_CSV)
+        return
+
+    if args.backfill_fixture_clubs:
+        backfill_missing_fixture_clubs(
+            csv_path=OUTPUT_CSV,
+            preserve_max_day=args.preserve_days,
+            freeze_before=args.freeze_before,
+        )
         return
 
     print("=" * 65)
