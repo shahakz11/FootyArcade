@@ -48,6 +48,18 @@ const OVERRIDE_KEYS_CACHE_TTL_SECONDS = 300; // 5 minutes (short TTL to prevent 
 const OUTREACH_REFERRALS_SHEET_NAME = 'Outreach_Referrals';
 const OUTREACH_ROLLUP_SHEET_NAME = 'Outreach_Attribution_Rollup';
 const OUTREACH_UTM_MEDIUM = 'outreach_email';
+const OUTREACH_UTM_MEDIUMS = {
+  outreach_email: true,
+  outreach_social_dm: true,
+  outreach_web_form: true,
+};
+
+function isSupportedOutreachMedium_(medium) {
+  const normalized = String(medium || '')
+    .trim()
+    .toLowerCase();
+  return Object.prototype.hasOwnProperty.call(OUTREACH_UTM_MEDIUMS, normalized);
+}
 const OPEN_CHALLENGES_SHEET_NAME = 'Open_Challenges';
 const OPEN_CHALLENGE_ENTRIES_SHEET_NAME = 'Open_Challenge_Entries';
 const OPEN_CHALLENGE_CACHE_PREFIX = 'open_challenge_v1_';
@@ -6280,7 +6292,7 @@ function handleOutreachReferral(payload) {
   const utmMedium = String(payload.utm_medium || payload.utmMedium || '')
     .trim()
     .toLowerCase();
-  if (utmMedium !== OUTREACH_UTM_MEDIUM) {
+  if (!isSupportedOutreachMedium_(utmMedium)) {
     return jsonResponse_({ status: 'ignored', reason: 'Unsupported utm_medium' });
   }
 
@@ -6304,7 +6316,7 @@ function handleOutreachReferral(payload) {
   const newRow = sanitizeRow([
     utcDate,
     utmSource,
-    OUTREACH_UTM_MEDIUM,
+    utmMedium,
     utmCampaign,
     utmContent,
     locale,
@@ -6335,7 +6347,7 @@ function handleOutreachReferral(payload) {
           normalizeOutreachSlug_(row[1]) === utmSource &&
           String(row[2] || '')
             .trim()
-            .toLowerCase() === OUTREACH_UTM_MEDIUM &&
+            .toLowerCase() === utmMedium &&
           normalizeOutreachSlug_(row[3]) === utmCampaign &&
           normalizeOutreachSlug_(row[4]) === utmContent &&
           String(row[5] || '')
@@ -6432,7 +6444,7 @@ function computeOutreachAttributionRollup(doc) {
       const medium = String(row[mediumIdx] || '')
         .trim()
         .toLowerCase();
-      if (medium && medium !== OUTREACH_UTM_MEDIUM) continue;
+      if (medium && !isSupportedOutreachMedium_(medium)) continue;
 
       const source = normalizeOutreachSlug_(row[sourceIdx]);
       if (!source) continue;
@@ -6501,7 +6513,7 @@ function computeOutreachAttributionRollup(doc) {
         const medium = String(row[mediumIdx] || '')
           .trim()
           .toLowerCase();
-        if (medium !== OUTREACH_UTM_MEDIUM) continue;
+        if (!isSupportedOutreachMedium_(medium)) continue;
 
         const eventName = String(row[eventNameIdx] || '')
           .trim()
