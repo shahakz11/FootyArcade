@@ -458,7 +458,7 @@ class TestVarMechanism(unittest.TestCase):
 
                     with open(scorers_csv, encoding="utf-8") as f:
                         ts_rows = list(csv.DictReader(f))
-                    self.assertEqual(ts_rows[0]["player_name"], "Ronaldo Nazário")
+                    self.assertEqual(ts_rows[0]["player_name"], "Ronaldo")
                     self.assertEqual(ts_rows[0]["player_id"], "3140")
 
                     ok_tat, msg_tat = vdp.apply_approved_override_to_csv(
@@ -479,7 +479,7 @@ class TestVarMechanism(unittest.TestCase):
                     details = json.loads(tat_rows[0]["answer_details"])
                     valid_ids = json.loads(tat_rows[0]["valid_player_ids"])
                     self.assertEqual(valid_ids, [3446, 8023, 7601, 7611, 3140])
-                    added_detail = [d for d in details if d.get("name") == "Ronaldo Nazário"][0]
+                    added_detail = [d for d in details if d.get("name") == "Ronaldo"][0]
                     self.assertEqual(added_detail.get("player_id"), 3140)
             finally:
                 vdp.GAME_CSV_SCHEMAS["top_scorers"]["csv_resolver"] = orig_scorers_resolver
@@ -1300,6 +1300,413 @@ class TestVarOverrideCsvApplierSync(unittest.TestCase):
 
             good_push = _git(["push", "--force-with-lease", "origin", branch], shallow_dir)
             self.assertEqual(good_push.returncode, 0, good_push.stderr)
+
+    def test_diacritic_and_aliased_player_overrides_canonicalize_and_pass_audits(self):
+        from scripts.verify_daily_puzzles import (
+            PuzzleVerifier,
+            apply_approved_override_to_csv,
+            load_approved_override_index,
+        )
+
+        # 1. top_transfers: Kylian Mbappe (342229) -> Kylian Mbappé, Edin Džeko (28396) -> Edin Dzeko
+        def _case_top_transfers(csv_path):
+            ledger_path = os.path.join(os.path.dirname(csv_path), "approved_override_ledger.json")
+            ok_km, msg_km = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_transfers",
+                    "puzzleId": "1",
+                    "puzzleNum": 1,
+                    "player_name": "Kylian Mbappe",
+                    "player_id": "342229",
+                    "fee_amount": 250000000,
+                    "from_club": "PSG",
+                    "year": "2026-07-01",
+                    "rowIndex": 101,
+                },
+                recompile=False,
+                ledger_path=ledger_path,
+            )
+            self.assertTrue(ok_km, f"Kylian Mbappe top_transfers override failed: {msg_km}")
+
+            ok_ed, msg_ed = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_transfers",
+                    "puzzleId": "1",
+                    "puzzleNum": 1,
+                    "player_name": "Edin Džeko",
+                    "player_id": "28396",
+                    "fee_amount": 240000000,
+                    "from_club": "Inter",
+                    "year": "2026-07-02",
+                    "rowIndex": 102,
+                },
+                recompile=False,
+                ledger_path=ledger_path,
+            )
+            self.assertTrue(ok_ed, f"Edin Džeko top_transfers override failed: {msg_ed}")
+
+            with open(csv_path, encoding="utf-8") as f:
+                day1_rows = [r for r in csv.DictReader(f) if r.get("game_day") == "1"]
+            names = [r["player_name"] for r in day1_rows]
+            self.assertIn("Kylian Mbappé", names)
+            self.assertIn("Edin Dzeko", names)
+            self.assertNotIn("Kylian Mbappe", names)
+            self.assertNotIn("Edin Džeko", names)
+
+            with open(ledger_path, encoding="utf-8") as lf:
+                ledger = json.load(lf)
+            entries_by_raw = {e["player_name"]: e for e in ledger["entries"]}
+            self.assertEqual(entries_by_raw["Kylian Mbappe"]["canonical_name"], "Kylian Mbappé")
+            self.assertEqual(entries_by_raw["Edin Džeko"]["canonical_name"], "Edin Dzeko")
+
+            verifier = PuzzleVerifier(
+                fix_mode=False,
+                dry_run=True,
+                check_pool_parity=False,
+                override_ledger_path=ledger_path,
+            )
+            verifier.audit_top_transfers(1)
+            errors = [i for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertEqual(errors, [], f"audit_top_transfers must pass: {errors}")
+
+        self._run_in_isolated_csv_workspace("daily_transfer_games.csv", _case_top_transfers)
+
+        # 2. passport_fc: Kylian Mbappe (342229) -> Kylian Mbappé, Edin Džeko (28396) -> Edin Dzeko
+        def _case_passport_fc(csv_path):
+            ledger_path = os.path.join(os.path.dirname(csv_path), "approved_override_ledger.json")
+            for raw_name, pid, row_idx in (
+                ("Kylian Mbappe", "342229", 103),
+                ("Edin Džeko", "28396", 104),
+            ):
+                ok, msg = apply_approved_override_to_csv(
+                    {
+                        "gameId": "passport_fc",
+                        "puzzleId": "1",
+                        "puzzleNum": 1,
+                        "step_number": 1,
+                        "player_name": raw_name,
+                        "player_id": pid,
+                        "rowIndex": row_idx,
+                    },
+                    recompile=False,
+                    ledger_path=ledger_path,
+                )
+                self.assertTrue(ok, f"passport_fc override failed for {raw_name}: {msg}")
+
+            with open(csv_path, encoding="utf-8") as f:
+                step1 = next(
+                    r
+                    for r in csv.DictReader(f)
+                    if r.get("game_day") == "1" and r.get("step_number") == "1"
+                )
+            valid_players = json.loads(step1["valid_players"])
+            self.assertIn("Kylian Mbappé", valid_players)
+            self.assertIn("Edin Dzeko", valid_players)
+            self.assertNotIn("Kylian Mbappe", valid_players)
+            self.assertNotIn("Edin Džeko", valid_players)
+
+            verifier = PuzzleVerifier(
+                fix_mode=False,
+                dry_run=True,
+                check_pool_parity=False,
+                override_ledger_path=ledger_path,
+            )
+            verifier.audit_passport_fc(1)
+            errors = [i for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertEqual(errors, [], f"audit_passport_fc must pass: {errors}")
+
+        self._run_in_isolated_csv_workspace("daily_passport_fc_games.csv", _case_passport_fc)
+
+        # 3. load_approved_override_index indexes both raw and canonical names and supports v1 entries
+        with tempfile.TemporaryDirectory(prefix="test_dual_index_") as tmpdir:
+            ledger_path = os.path.join(tmpdir, "approved_override_ledger.json")
+            with open(ledger_path, "w", encoding="utf-8") as lf:
+                json.dump(
+                    {
+                        "version": 1,
+                        "entries": [
+                            {
+                                "gameId": "top_transfers",
+                                "puzzleNum": 1,
+                                "target_slot": "transfers",
+                                "player_name": "Legacy V1 Player",
+                                "normalized_player_name": "legacy v1 player",
+                            },
+                            {
+                                "gameId": "club_connect",
+                                "puzzleNum": 2,
+                                "target_slot": "accepted_clubs",
+                                "player_name": "FC Bayern Munich",
+                                "normalized_player_name": "fc bayern munich",
+                                "canonical_name": "Bayern Munich",
+                                "normalized_canonical_name": "bayern munich",
+                            },
+                        ],
+                    },
+                    lf,
+                )
+            idx = load_approved_override_index(ledger_path=ledger_path)
+            self.assertIn(("top_transfers", 1, "transfers", "legacy v1 player"), idx)
+            self.assertIn(("club_connect", 2, "accepted_clubs", "fc bayern munich"), idx)
+            self.assertIn(("club_connect", 2, "accepted_clubs", "bayern munich"), idx)
+
+    def test_distinct_id_homonym_overrides_in_top_transfers_and_top_scorers(self):
+        from scripts.verify_daily_puzzles import (
+            PuzzleVerifier,
+            apply_approved_override_to_csv,
+        )
+
+        # 1. top_transfers day 7: João Moutinho (461906) alongside existing João Moutinho (29364)
+        def _case_tt_homonym(csv_path):
+            ledger_path = os.path.join(os.path.dirname(csv_path), "approved_override_ledger.json")
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_transfers",
+                    "puzzleId": "7",
+                    "puzzleNum": 7,
+                    "player_name": "João Moutinho",
+                    "player_id": "461906",
+                    "fee_amount": 35000000,
+                    "from_club": "Sporting CP",
+                    "year": "2020-07-01",
+                    "rowIndex": 201,
+                },
+                recompile=False,
+                ledger_path=ledger_path,
+            )
+            self.assertTrue(ok, f"Expected distinct-ID homonym insert to succeed: {msg}")
+            self.assertNotIn("Already present", msg)
+
+            with open(csv_path, encoding="utf-8") as f:
+                day7_rows = [r for r in csv.DictReader(f) if r.get("game_day") == "7"]
+            moutinho_ids = {
+                str(r.get("player_id")).strip()
+                for r in day7_rows
+                if r.get("player_name") == "João Moutinho"
+            }
+            self.assertEqual(moutinho_ids, {"29364", "461906"})
+
+            # Re-applying the exact same player_id must report Already present
+            ok_dup, msg_dup = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_transfers",
+                    "puzzleId": "7",
+                    "puzzleNum": 7,
+                    "player_name": "João Moutinho",
+                    "player_id": "461906",
+                    "fee_amount": 35000000,
+                    "from_club": "Sporting CP",
+                    "year": "2020-07-01",
+                    "rowIndex": 202,
+                },
+                recompile=False,
+                ledger_path=ledger_path,
+            )
+            self.assertTrue(ok_dup, msg_dup)
+            self.assertIn("Already present", msg_dup)
+
+            verifier = PuzzleVerifier(
+                fix_mode=False,
+                dry_run=True,
+                check_pool_parity=False,
+                override_ledger_path=ledger_path,
+            )
+            verifier.audit_top_transfers(7)
+            errors = [i for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertEqual(errors, [], f"audit_top_transfers day 7 must pass: {errors}")
+
+        self._run_in_isolated_csv_workspace("daily_transfer_games.csv", _case_tt_homonym)
+
+        # 2. top_scorers day 8: Sergio Aguero (custom ID) alongside existing Sergio Agüero (26399)
+        def _case_ts_homonym(csv_path):
+            ledger_path = os.path.join(os.path.dirname(csv_path), "approved_override_ledger.json")
+            custom_pid = "custom:player:sergio-aguero-malaysia-midfield"
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_scorers",
+                    "puzzleId": "8",
+                    "puzzleNum": 8,
+                    "player_name": "Sergio Aguero",
+                    "player_id": custom_pid,
+                    "goals": 20,
+                    "appearances": 30,
+                    "club": "Arsenal",
+                    "nationality": "Malaysia",
+                    "rowIndex": 203,
+                },
+                recompile=False,
+                ledger_path=ledger_path,
+            )
+            self.assertTrue(ok, f"Expected distinct-ID scorer homonym insert to succeed: {msg}")
+            self.assertNotIn("Already present", msg)
+
+            with open(csv_path, encoding="utf-8") as f:
+                day8_rows = [r for r in csv.DictReader(f) if r.get("game_day") == "8"]
+            aguero_ids = {
+                str(r.get("player_id")).strip()
+                for r in day8_rows
+                if "aguero" in r.get("player_name", "").lower()
+                or "agüero" in r.get("player_name", "").lower()
+            }
+            self.assertEqual(aguero_ids, {"26399", custom_pid})
+
+            verifier = PuzzleVerifier(
+                fix_mode=False,
+                dry_run=True,
+                check_pool_parity=False,
+                override_ledger_path=ledger_path,
+            )
+            verifier.audit_top_scorers(8)
+            errors = [i for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertEqual(errors, [], f"audit_top_scorers day 8 must pass: {errors}")
+
+            # Duplicate normalized scorer name with missing player_id must still raise ERROR
+            with open(csv_path, encoding="utf-8") as f:
+                reader = csv.DictReader(f)
+                fields = list(reader.fieldnames or [])
+                all_rows = list(reader)
+            for r in all_rows:
+                if r.get("game_day") == "8" and r.get("player_id") == custom_pid:
+                    r["player_id"] = ""
+            with open(csv_path, "w", encoding="utf-8", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=fields)
+                writer.writeheader()
+                writer.writerows(all_rows)
+
+            verifier_bad = PuzzleVerifier(
+                fix_mode=False,
+                dry_run=True,
+                check_pool_parity=False,
+                override_ledger_path=ledger_path,
+            )
+            verifier_bad.audit_top_scorers(8)
+            dup_name_errors = [
+                i
+                for i in verifier_bad.issues
+                if i["severity"] == "ERROR" and "Duplicate scorer player_name" in i["message"]
+            ]
+            self.assertTrue(
+                len(dup_name_errors) > 0,
+                "Duplicate normalized scorer name without distinct valid player_id must fail audit",
+            )
+
+        self._run_in_isolated_csv_workspace("daily_scorers_games.csv", _case_ts_homonym)
+
+    def test_aliased_club_overrides_dual_name_ledger_and_merge_manifest_dedupe(self):
+        from scripts import verify_daily_puzzles as vdp
+
+        with tempfile.TemporaryDirectory(prefix="test_aliased_clubs_") as tmpdir:
+            cc_csv = os.path.join(tmpdir, "daily_transfer_games.csv")
+            td_csv = os.path.join(tmpdir, "daily_destination_games.csv")
+            ledger_path = os.path.join(tmpdir, "approved_override_ledger.json")
+            shutil.copy2(os.path.join(REPO_ROOT, "daily_transfer_games.csv"), cc_csv)
+            shutil.copy2(os.path.join(REPO_ROOT, "daily_destination_games.csv"), td_csv)
+
+            patched_schemas = dict(vdp.GAME_CSV_SCHEMAS)
+            patched_schemas["club_connect"] = dict(
+                vdp.GAME_CSV_SCHEMAS["club_connect"], csv_resolver=lambda _p: cc_csv
+            )
+            patched_schemas["transfer_destination"] = dict(
+                vdp.GAME_CSV_SCHEMAS["transfer_destination"], csv_resolver=lambda _p: td_csv
+            )
+
+            base_ledger_json = json.dumps({"version": 1, "entries": []})
+
+            from unittest import mock
+
+            with (
+                mock.patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+                mock.patch.object(vdp.PuzzleVerifier, "run_deterministic_audit", return_value=None),
+            ):
+                ok_cc, msg_cc = vdp.apply_approved_override_to_csv(
+                    {
+                        "gameId": "club_connect",
+                        "puzzleId": "1",
+                        "puzzleNum": 1,
+                        "player_name": "FC Bayern Munich",
+                        "rowIndex": 51,
+                    },
+                    recompile=False,
+                    ledger_path=ledger_path,
+                )
+                self.assertTrue(ok_cc, msg_cc)
+
+                ok_td, msg_td = vdp.apply_approved_override_to_csv(
+                    {
+                        "gameId": "transfer_destination",
+                        "puzzleId": "1",
+                        "puzzleNum": 1,
+                        "step_number": 1,
+                        "player_name": "Brighton & Hove Albion",
+                        "rowIndex": 52,
+                    },
+                    recompile=False,
+                    ledger_path=ledger_path,
+                )
+                self.assertTrue(ok_td, msg_td)
+
+            with open(cc_csv, encoding="utf-8") as f:
+                cc_day1 = [r for r in csv.DictReader(f) if r.get("game_day") == "1"]
+            self.assertIn("Bayern Munich", json.loads(cc_day1[0]["accepted_clubs"]))
+
+            with open(td_csv, encoding="utf-8") as f:
+                td_day1 = [r for r in csv.DictReader(f) if r.get("game_day") == "1"]
+            self.assertIn("Brighton", json.loads(td_day1[-1]["accepted_clubs"]))
+
+            with open(ledger_path, encoding="utf-8") as lf:
+                ledger = json.load(lf)
+            by_game = {e["gameId"]: e for e in ledger["entries"]}
+            self.assertEqual(by_game["club_connect"]["player_name"], "FC Bayern Munich")
+            self.assertEqual(by_game["club_connect"]["canonical_name"], "Bayern Munich")
+            self.assertEqual(by_game["club_connect"]["normalized_canonical_name"], "bayern munich")
+            self.assertEqual(
+                by_game["transfer_destination"]["player_name"], "Brighton & Hove Albion"
+            )
+            self.assertEqual(by_game["transfer_destination"]["canonical_name"], "Brighton")
+            self.assertEqual(
+                by_game["transfer_destination"]["normalized_canonical_name"], "brighton"
+            )
+
+            # Both raw sheet names and canonical names must be indexed
+            idx = vdp.load_approved_override_index(ledger_path=ledger_path)
+            self.assertIn(("club_connect", 1, "accepted_clubs", "fc bayern munich"), idx)
+            self.assertIn(("club_connect", 1, "accepted_clubs", "bayern munich"), idx)
+            self.assertIn(("transfer_destination", 1, "step:1", "brighton and hove albion"), idx)
+            self.assertIn(("transfer_destination", 1, "step:1", "brighton"), idx)
+
+            # Merging ledger delta + PR body manifest must emit exactly 2 deduplicated items
+            pr_manifest = [
+                {
+                    "rowIndex": 51,
+                    "gameId": "club_connect",
+                    "puzzleId": "1",
+                    "puzzleNum": 1,
+                    "player_name": "FC Bayern Munich",
+                },
+                {
+                    "rowIndex": 52,
+                    "gameId": "transfer_destination",
+                    "puzzleId": "1",
+                    "puzzleNum": 1,
+                    "player_name": "Brighton & Hove Albion",
+                },
+            ]
+            pr_body = (
+                "<!-- OVERRIDE_SYNC_MANIFEST_START\n"
+                + json.dumps(pr_manifest)
+                + "\nOVERRIDE_SYNC_MANIFEST_END -->"
+            )
+            extracted = vdp.extract_applied_manifest_from_merge(
+                ledger_path=ledger_path,
+                base_ledger_json=base_ledger_json,
+                pr_body=pr_body,
+            )
+            self.assertEqual(len(extracted), 2)
+            by_row = {item["rowIndex"]: item for item in extracted}
+            self.assertEqual(by_row[51]["player_name"], "FC Bayern Munich")
+            self.assertEqual(by_row[51]["gameId"], "club_connect")
+            self.assertEqual(by_row[52]["player_name"], "Brighton & Hove Albion")
+            self.assertEqual(by_row[52]["gameId"], "transfer_destination")
 
 
 if __name__ == "__main__":

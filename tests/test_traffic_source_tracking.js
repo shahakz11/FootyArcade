@@ -964,6 +964,7 @@ async function runShareAttributionTests() {
     'Cached Game Count',
     'Challenge ID',
     'Entry Source',
+    'Shot Clock Seconds',
   ]);
 
   // Verify ?c= query challenge link attributes to challenge_link / social_share

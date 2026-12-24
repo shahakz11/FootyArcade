@@ -1141,16 +1141,17 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Cached Game Count',
     'Challenge ID',
     'Entry Source',
+    'Shot Clock Seconds',
   ];
   const expectedAll68Headers = [...expectedLegacy58Headers, ...expectedNew10TelemetrySyncHeaders];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v11_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v11_events'
+    'sheet_headers_v12_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v12_events'
   );
 
-  // 4a. Empty sheet -> creates all 68 headers in order and caches under sheet_headers_v11_events
+  // 4a. Empty sheet -> creates all headers in order and caches under sheet_headers_v12_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -1180,9 +1181,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'ensureEventsHeaders on empty sheet must create all 68 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v11_events')),
+    JSON.parse(cacheStore.get('sheet_headers_v12_events')),
     expectedAll68Headers,
-    'ensureEventsHeaders must cache all 68 headers under sheet_headers_v11_events'
+    'ensureEventsHeaders must cache all headers under sheet_headers_v12_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1483,9 +1484,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v11_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v12_events')),
       expectedAll68Headers,
-      'Migrated 68 headers must be cached under sheet_headers_v11_events'
+      'Migrated headers must be cached under sheet_headers_v12_events'
     );
   }
 
@@ -1540,9 +1541,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v11_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v12_events')),
       expectedAll68Headers,
-      'Migrated 68 headers from 39-col sheet must be cached under sheet_headers_v11_events'
+      'Migrated headers from 39-col sheet must be cached under sheet_headers_v12_events'
     );
   }
 
@@ -1593,9 +1594,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v11_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v12_events')),
       expectedAll68Headers,
-      'Migrated 68 headers from 47-col sheet must be cached under sheet_headers_v11_events'
+      'Migrated headers from 47-col sheet must be cached under sheet_headers_v12_events'
     );
   }
 
@@ -1641,7 +1642,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     ]);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v11_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v12_events')),
       expectedAll68Headers
     );
 
@@ -1695,7 +1696,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     ]);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v11_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v12_events')),
       expectedAll68Headers
     );
 
@@ -1805,7 +1806,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     assert.deepStrictEqual(addedCols, expectedNew10TelemetrySyncHeaders);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v11_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v12_events')),
       expectedAll68Headers
     );
 
@@ -1993,9 +1994,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v11_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v12_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v11_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v12_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
@@ -6517,7 +6518,7 @@ async function runSupportFormTests() {
       cacheStore.set('sheet_spreadsheet_id_v1', JSON.stringify({ id: persistedSpreadsheetId }));
     }
     if (Array.isArray(warmCachedHeaders)) {
-      cacheStore.set('sheet_headers_v11_events', JSON.stringify(warmCachedHeaders));
+      cacheStore.set('sheet_headers_v12_events', JSON.stringify(warmCachedHeaders));
     }
     if (Array.isArray(warmFeedbackCachedHeaders)) {
       cacheStore.set('sheet_headers_v1_feedback', JSON.stringify(warmFeedbackCachedHeaders));
@@ -7328,7 +7329,7 @@ async function runSupportFormTests() {
       },
     });
     assert.strictEqual(
-      coldGas.cacheStore.has('sheet_headers_v11_events'),
+      coldGas.cacheStore.has('sheet_headers_v12_events'),
       false,
       'Precondition: Events header cache must start cold'
     );
@@ -7391,12 +7392,12 @@ async function runSupportFormTests() {
       'Cold-cache valid-schema analytics_batch must make 0 LockService.getDocumentLock() calls'
     );
     assert.deepStrictEqual(
-      JSON.parse(coldGas.cacheStore.get('sheet_headers_v11_events')),
+      JSON.parse(coldGas.cacheStore.get('sheet_headers_v12_events')),
       Array.from(warmHeaders),
       'Cold-cache warming must repopulate SHEET_HEADERS_CACHE_KEY_EVENTS'
     );
     assert.strictEqual(
-      coldGas.cacheTtls.get('sheet_headers_v11_events'),
+      coldGas.cacheTtls.get('sheet_headers_v12_events'),
       21600,
       'Cold-cache warming must cache Events headers for 21600s'
     );
@@ -8302,7 +8303,257 @@ async function runSupportFormTests() {
     );
   }
 
-  // ── Test 31: Delegated lobby explore grid (#explore-leagues / #explora-ligas) tracking (EN & ES) ──
+  // ── Test 31: Pass & Play v2 telemetry runtime & GAS contract ─────────────────
+  {
+    // 31a. NAVIGATION_EVENTS includes pass_and_play_switch_game -> immediate beacon flush & GA4 transport_type='beacon'
+    const beaconCalls = [];
+    const navEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/this_and_that.html',
+      consent: 'granted',
+      rawBatch: true,
+      sendBeacon: (beaconUrl, bodyStr) => {
+        beaconCalls.push({ url: beaconUrl, body: JSON.parse(bodyStr) });
+        return true;
+      },
+    });
+    // Flush initial page_view batch first so beaconCalls captures only pass_and_play_switch_game
+    navEnv.advanceTimers(5000);
+    beaconCalls.length = 0;
+    navEnv.gtagCalls.length = 0;
+
+    // Emit WITHOUT explicit useBeacon to verify NAVIGATION_EVENTS membership forces beacon + immediate flush
+    navEnv.FootyUI.trackEvent('pass_and_play_switch_game', {
+      from_game: 'this_and_that',
+      to_game: 'linem_up',
+      league_pack: 'premier-league',
+      round_number: 2,
+    });
+
+    assert.strictEqual(
+      beaconCalls.length,
+      1,
+      'pass_and_play_switch_game must immediately flush via navigator.sendBeacon via NAVIGATION_EVENTS'
+    );
+    const beaconPayload =
+      beaconCalls[0].body.type === 'analytics_batch'
+        ? beaconCalls[0].body.events[0]
+        : beaconCalls[0].body;
+    assert.strictEqual(beaconPayload.eventName, 'pass_and_play_switch_game');
+    assert.strictEqual(beaconPayload.from_game, 'this_and_that');
+    assert.strictEqual(beaconPayload.to_game, 'linem_up');
+    assert.strictEqual(beaconPayload.league_pack, 'premier-league');
+    assert.strictEqual(beaconPayload.round_number, 2);
+
+    const gtagSwitch = navEnv.gtagCalls.find(
+      (a) => a[0] === 'event' && a[1] === 'pass_and_play_switch_game'
+    );
+    assert.ok(gtagSwitch, 'GA4 gtag must receive pass_and_play_switch_game');
+    assert.strictEqual(
+      gtagSwitch[2].transport_type,
+      'beacon',
+      'pass_and_play_switch_game must set GA4 transport_type=beacon'
+    );
+    assert.strictEqual(gtagSwitch[2].from_game, 'this_and_that');
+    assert.strictEqual(gtagSwitch[2].to_game, 'linem_up');
+    assert.strictEqual(gtagSwitch[2].league_pack, 'premier-league');
+    assert.strictEqual(gtagSwitch[2].round_number, 2);
+
+    // 31b. EXTRA_EVENT_KEYS forwards shot_clock_seconds (both 0 and 30) to webhook and gtag
+    const scEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/this_and_that.html',
+      consent: 'granted',
+    });
+    scEnv.fetchCalls.length = 0;
+    scEnv.gtagCalls.length = 0;
+
+    scEnv.FootyUI.trackEvent('pass_and_play_start', {
+      game_id: 'this_and_that',
+      league_pack: 'current',
+      lives_per_player: 3,
+      shot_clock_seconds: 0,
+    });
+    scEnv.FootyUI.trackEvent('pass_and_play_turn_timeout', {
+      game_id: 'this_and_that',
+      league_pack: 'champions-league',
+      round_number: 1,
+      shot_clock_seconds: 30,
+      lives: 1,
+    });
+
+    const webhookStart = scEnv.fetchCalls.find((c) => c.body?.eventName === 'pass_and_play_start');
+    const webhookTimeout = scEnv.fetchCalls.find(
+      (c) => c.body?.eventName === 'pass_and_play_turn_timeout'
+    );
+    assert.strictEqual(
+      webhookStart.body.shot_clock_seconds,
+      0,
+      'Webhook payload must preserve shot_clock_seconds=0'
+    );
+    assert.strictEqual(
+      webhookTimeout.body.shot_clock_seconds,
+      30,
+      'Webhook payload must forward shot_clock_seconds=30'
+    );
+    assert.strictEqual(webhookTimeout.body.lives, 1);
+    assert.strictEqual(webhookTimeout.body.round_number, 1);
+
+    const gtagStart = scEnv.gtagCalls.find(
+      (a) => a[0] === 'event' && a[1] === 'pass_and_play_start'
+    );
+    const gtagTimeout = scEnv.gtagCalls.find(
+      (a) => a[0] === 'event' && a[1] === 'pass_and_play_turn_timeout'
+    );
+    assert.strictEqual(gtagStart[2].shot_clock_seconds, 0);
+    assert.strictEqual(gtagTimeout[2].shot_clock_seconds, 30);
+    assert.strictEqual(gtagTimeout[2].lives, 1);
+
+    // 31c. preConsentQueue protects pass_and_play_* events under 20-event queue overflow
+    const overflowEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/this_and_that.html',
+      consent: null,
+    });
+    overflowEnv.FootyUI.trackEvent('pass_and_play_start', {
+      game_id: 'this_and_that',
+      shot_clock_seconds: 15,
+    });
+    overflowEnv.FootyUI.trackEvent('pass_and_play_turn_timeout', {
+      game_id: 'this_and_that',
+      shot_clock_seconds: 15,
+      lives: 1,
+    });
+    overflowEnv.FootyUI.trackEvent('pass_and_play_complete', {
+      game_id: 'this_and_that',
+      tie_breaker: 'lives',
+      round_number: 1,
+    });
+    overflowEnv.FootyUI.trackEvent('pass_and_play_switch_game', {
+      from_game: 'this_and_that',
+      to_game: 'linem_up',
+      round_number: 1,
+    });
+    // Flood the 20-event pre-consent queue with 25 non-protected events
+    for (let i = 0; i < 25; i++) {
+      overflowEnv.FootyUI.trackEvent(`non_protected_noise_${i}`, { value: String(i) });
+    }
+    overflowEnv.FootyConsent.setConsent('granted');
+    const flushedEventNames = overflowEnv.fetchCalls.map((c) => c.body.eventName);
+    for (const protectedName of [
+      'pass_and_play_start',
+      'pass_and_play_turn_timeout',
+      'pass_and_play_complete',
+      'pass_and_play_switch_game',
+    ]) {
+      assert.ok(
+        flushedEventNames.includes(protectedName),
+        `preConsentQueue must never evict ${protectedName} under queue overflow, got: ${JSON.stringify(flushedEventNames)}`
+      );
+    }
+
+    // 31d. google-apps-script.js ensureEventsHeaders_ & buildEventsRow_ map Shot Clock Seconds (including 0)
+    const gasCache = new Map();
+    const gasSandbox = {
+      console,
+      Logger: { log: () => {} },
+      CacheService: {
+        getScriptCache: () => ({
+          get: (k) => (gasCache.has(k) ? gasCache.get(k) : null),
+          put: (k, v) => gasCache.set(k, v),
+        }),
+      },
+    };
+    const gasCtx = vm.createContext(gasSandbox);
+    vm.runInContext(
+      GAS_CODE +
+        '\nthis.ensureEventsHeaders = ensureEventsHeaders; this.buildEventsRow = buildEventsRow; this.SHEET_HEADERS_CACHE_KEY_EVENTS = SHEET_HEADERS_CACHE_KEY_EVENTS;',
+      gasCtx
+    );
+    assert.strictEqual(gasCtx.SHEET_HEADERS_CACHE_KEY_EVENTS, 'sheet_headers_v12_events');
+
+    const emptySheet = {
+      getLastColumn: () => 0,
+      appendRow: () => {},
+      getRange: () => ({
+        setFontWeight() {
+          return this;
+        },
+        setBackground() {
+          return this;
+        },
+        setFontColor() {
+          return this;
+        },
+      }),
+    };
+    const fullHeaders = Array.from(gasCtx.ensureEventsHeaders(emptySheet));
+    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Shot Clock Seconds');
+    gasCache.clear();
+    const legacy68Headers = fullHeaders.slice(0, -1);
+    const appendedCols = [];
+    const mock68Sheet = {
+      getLastColumn: () => legacy68Headers.length + appendedCols.length,
+      getRange: (_r, _c, _nr, nc) => {
+        if (nc) return { getValues: () => [legacy68Headers.slice()] };
+        return {
+          setValue(v) {
+            appendedCols.push(v);
+            return this;
+          },
+          setFontWeight() {
+            return this;
+          },
+          setBackground() {
+            return this;
+          },
+          setFontColor() {
+            return this;
+          },
+        };
+      },
+    };
+    const migrated69 = gasCtx.ensureEventsHeaders(mock68Sheet);
+    assert.deepStrictEqual(
+      appendedCols,
+      ['Shot Clock Seconds'],
+      'ensureEventsHeaders must append only Shot Clock Seconds to a 68-col sheet'
+    );
+    assert.strictEqual(migrated69[migrated69.length - 1], 'Shot Clock Seconds');
+
+    const rowZero = gasCtx.buildEventsRow(
+      migrated69,
+      {
+        eventName: 'pass_and_play_start',
+        gameId: 'this_and_that',
+        shot_clock_seconds: 0,
+      },
+      '2026-12-24T00:00:00.000Z'
+    );
+    assert.strictEqual(
+      rowZero[migrated69.indexOf('Shot Clock Seconds')],
+      0,
+      'buildEventsRow must preserve shot_clock_seconds=0'
+    );
+
+    const row30 = gasCtx.buildEventsRow(
+      migrated69,
+      {
+        eventName: 'pass_and_play_turn_timeout',
+        gameId: 'this_and_that',
+        shot_clock_seconds: 30,
+        tie_breaker: 'lives',
+        round_number: 2,
+      },
+      '2026-12-24T00:00:00.000Z'
+    );
+    assert.strictEqual(row30[migrated69.indexOf('Shot Clock Seconds')], 30);
+    assert.strictEqual(row30[migrated69.indexOf('Tie Breaker')], 'lives');
+    assert.strictEqual(row30[migrated69.indexOf('Round Number')], 2);
+
+    console.log(
+      '  ✓ Test 31 Passed: Pass & Play v2 NAVIGATION_EVENTS beacon, shot_clock_seconds forwarding, preConsentQueue protection, and GAS Shot Clock Seconds mapping'
+    );
+  }
+
+  // ── Test 32: Delegated lobby explore grid (#explore-leagues / #explora-ligas) tracking (EN & ES) ──
   {
     const enExploreCases = [
       ['/leagues/', 'leagues', undefined],
@@ -8472,7 +8723,7 @@ async function runSupportFormTests() {
     );
 
     console.log(
-      '  ✓ Test 31 Passed: All 12 EN (#explore-leagues) and 12 ES (#explora-ligas) lobby explore cards emit beacon-backed content_cta_click without duplicating #games-grid'
+      '  ✓ Test 32 Passed: All 12 EN (#explore-leagues) and 12 ES (#explora-ligas) lobby explore cards emit beacon-backed content_cta_click without duplicating #games-grid'
     );
   }
 
