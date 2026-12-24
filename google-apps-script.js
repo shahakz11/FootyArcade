@@ -43,6 +43,7 @@ const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
 const SHEET_SPREADSHEET_ID_PROP_KEY = 'SHEET_SPREADSHEET_ID';
 const SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v2_puzzle_overrides';
+const SHEET_HEADERS_CACHE_KEY_OUTREACH_REFERRALS = 'sheet_headers_v1_outreach_referrals';
 const OVERRIDE_KEYS_CACHE_KEY = 'override_keys_v1';
 const OVERRIDE_KEYS_CACHE_TTL_SECONDS = 300; // 5 minutes (short TTL to prevent stale dedup keys)
 const OUTREACH_REFERRALS_SHEET_NAME = 'Outreach_Referrals';
@@ -6268,16 +6269,28 @@ function toIsoTimestampCellString_(val) {
   return str;
 }
 
+const OUTREACH_REFERRALS_SHEET_HEADER_CONFIG_ = {
+  cacheKey: SHEET_HEADERS_CACHE_KEY_OUTREACH_REFERRALS,
+  fontColor: '#39ff14',
+  defaultHeaders: OUTREACH_REFERRALS_HEADERS,
+  expectedCols: [
+    { name: 'UTC Date', exact: ['utc date', 'utc_date'] },
+    { name: 'UTM Source', exact: ['utm source', 'utm_source'] },
+    { name: 'UTM Medium', exact: ['utm medium', 'utm_medium'] },
+    { name: 'UTM Campaign', exact: ['utm campaign', 'utm_campaign'] },
+    { name: 'UTM Content', exact: ['utm content', 'utm_content'] },
+    { name: 'Locale', exact: ['locale'] },
+    { name: 'Path', exact: ['path'] },
+    { name: 'Landings', exact: ['landings'] },
+    { name: 'Last Updated', exact: ['last updated', 'last_updated'] },
+  ],
+};
+
 /**
  * Ensures the Outreach_Referrals sheet has the standard aggregate header row.
  */
 function ensureOutreachReferralsHeaders_(sheet) {
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(OUTREACH_REFERRALS_HEADERS.slice());
-    styleHeaderRange_(sheet.getRange(1, 1, 1, OUTREACH_REFERRALS_HEADERS.length), '#39ff14');
-    return OUTREACH_REFERRALS_HEADERS.slice();
-  }
-  return sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0];
+  return ensureSheetHeaders_(sheet, OUTREACH_REFERRALS_SHEET_HEADER_CONFIG_);
 }
 
 /**
@@ -6324,6 +6337,17 @@ function handleOutreachReferral(payload) {
     1,
     nowIso,
   ]);
+
+  const fastResult = tryAppendRowsViaSheetsV4_(
+    OUTREACH_REFERRALS_SHEET_NAME,
+    OUTREACH_REFERRALS_SHEET_HEADER_CONFIG_,
+    () => [newRow],
+    'outreach referral append'
+  );
+  if (fastResult.ok) {
+    return jsonResponse_({ status: 'success', landings: 1 });
+  }
+
   const doc = getActiveSpreadsheetAndPersistId_();
 
   const lockHandle = acquireSheetWriteLock_(5000);
@@ -6336,34 +6360,6 @@ function handleOutreachReferral(payload) {
       sheet = doc.insertSheet(OUTREACH_REFERRALS_SHEET_NAME);
     }
     ensureOutreachReferralsHeaders_(sheet);
-
-    const lastRow = sheet.getLastRow();
-    if (lastRow > 1) {
-      const data = sheet.getRange(2, 1, lastRow - 1, OUTREACH_REFERRALS_HEADERS.length).getValues();
-      for (let i = 0; i < data.length; i++) {
-        const row = data[i];
-        if (
-          toUtcDateCellString_(row[0]) === utcDate &&
-          normalizeOutreachSlug_(row[1]) === utmSource &&
-          String(row[2] || '')
-            .trim()
-            .toLowerCase() === utmMedium &&
-          normalizeOutreachSlug_(row[3]) === utmCampaign &&
-          normalizeOutreachSlug_(row[4]) === utmContent &&
-          String(row[5] || '')
-            .trim()
-            .toLowerCase() === locale &&
-          normalizeOutreachPath_(row[6]) === routePath
-        ) {
-          const currentCount = parseInt(row[7], 10) || 0;
-          const nextCount = currentCount + 1;
-          const rowNumber = i + 2;
-          sheet.getRange(rowNumber, 8, 1, 2).setValues([[nextCount, nowIso]]);
-          return jsonResponse_({ status: 'success', landings: nextCount });
-        }
-      }
-    }
-
     sheet.appendRow(newRow);
 
     return jsonResponse_({ status: 'success', landings: 1 });

@@ -293,6 +293,7 @@ function createMockSheet(name, initialRows = []) {
   const setValueCalls = [];
   const setValuesCalls = [];
   const appendRowCalls = [];
+  const getValuesCalls = [];
   let clearContentsCalls = 0;
 
   function makeRange(startRow, startCol, numRows = 1, numCols = 1) {
@@ -302,6 +303,7 @@ function createMockSheet(name, initialRows = []) {
         return row[startCol - 1] !== undefined ? row[startCol - 1] : '';
       },
       getValues() {
+        getValuesCalls.push({ row: startRow, col: startCol, numRows, numCols });
         const out = [];
         for (let r = 0; r < numRows; r++) {
           const row = rows[startRow - 1 + r] || [];
@@ -380,6 +382,7 @@ function createMockSheet(name, initialRows = []) {
     _setValueCalls: setValueCalls,
     _setValuesCalls: setValuesCalls,
     _appendRowCalls: appendRowCalls,
+    _getValuesCalls: getValuesCalls,
     get _clearContentsCalls() {
       return clearContentsCalls;
     },
@@ -389,7 +392,13 @@ function createMockSheet(name, initialRows = []) {
 function loadAnalyticsGas(
   initialSheets = {},
   scriptProps = {},
-  { fetchResponder = null, uiAvailable = false, lockAvailable = true } = {}
+  {
+    fetchResponder = null,
+    uiAvailable = false,
+    lockAvailable = true,
+    sheetsApi = null,
+    useCacheStore = false,
+  } = {}
 ) {
   const sheets = {};
   for (const [k, v] of Object.entries(initialSheets)) {
@@ -398,6 +407,8 @@ function loadAnalyticsGas(
   const urlFetchCalls = [];
   const menuItems = [];
   const lockEvents = [];
+  const cacheStore = new Map();
+  let spreadsheetOpenCalls = 0;
   let lockHeld = false;
 
   const makeMockLock = (kind) => ({
@@ -413,6 +424,7 @@ function loadAnalyticsGas(
   });
 
   const mockSpreadsheet = {
+    getId: () => scriptProps.SHEET_SPREADSHEET_ID || 'mock-spreadsheet-id',
     getSheetByName: (name) => sheets[name] || null,
     insertSheet: (name) => {
       sheets[name] = createMockSheet(name, []);
@@ -442,7 +454,10 @@ function loadAnalyticsGas(
     Math,
     JSON,
     SpreadsheetApp: {
-      getActiveSpreadsheet: () => mockSpreadsheet,
+      getActiveSpreadsheet: () => {
+        spreadsheetOpenCalls += 1;
+        return mockSpreadsheet;
+      },
       flush: () => {},
       getUi: () => {
         if (!uiAvailable) {
@@ -461,7 +476,12 @@ function loadAnalyticsGas(
       }),
     },
     CacheService: {
-      getScriptCache: () => ({ get: () => null, put: () => {} }),
+      getScriptCache: () => ({
+        get: (k) => (useCacheStore && cacheStore.has(k) ? cacheStore.get(k) : null),
+        put: (k, v) => {
+          if (useCacheStore) cacheStore.set(k, String(v));
+        },
+      }),
     },
     LockService: {
       getDocumentLock: () => makeMockLock('document'),
@@ -490,11 +510,22 @@ function loadAnalyticsGas(
     },
     Logger: { log: () => {} },
   };
+  if (sheetsApi) {
+    sandbox.Sheets = sheetsApi;
+  }
 
   const code = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
   const ctx = vm.createContext(sandbox);
   vm.runInContext(code, ctx);
-  return { ctx, sheets, urlFetchCalls, menuItems, lockEvents };
+  return {
+    ctx,
+    sheets,
+    urlFetchCalls,
+    menuItems,
+    lockEvents,
+    cacheStore,
+    getSpreadsheetOpenCalls: () => spreadsheetOpenCalls,
+  };
 }
 
 // Test 5: google-apps-script.js increments Outreach_Referrals counter without raw visitor IDs
@@ -543,7 +574,7 @@ function loadAnalyticsGas(
   assert.strictEqual(res1.status, 'success');
   assert.strictEqual(res1.landings, 1);
 
-  // Second identical ping increments same row to landings=2
+  // Second identical ping appends a new row with landings=1 (rollup sums both to 2)
   const res2 = makePost({
     type: 'outreach_referral',
     date: '2026-12-22',
@@ -556,12 +587,30 @@ function loadAnalyticsGas(
     host: 'playmaker.best',
   });
   assert.strictEqual(res2.status, 'success');
-  assert.strictEqual(res2.landings, 2);
+  assert.strictEqual(res2.landings, 1);
 
   const refSheet = sheets.Outreach_Referrals;
   assert.ok(refSheet, 'Outreach_Referrals sheet must be created');
-  assert.strictEqual(refSheet._rows.length, 2, 'Header + 1 aggregated row');
-  assert.strictEqual(refSheet._rows[1][7], 2, 'Landings count must be incremented to 2');
+  assert.strictEqual(refSheet._rows.length, 3, 'Header + 2 append-only rows');
+  assert.strictEqual(refSheet._rows[1][7], 1, 'First appended row must record landings=1');
+  assert.strictEqual(refSheet._rows[2][7], 1, 'Second appended row must record landings=1');
+  assert.strictEqual(
+    refSheet._getValuesCalls.filter((c) => c.row >= 2).length,
+    0,
+    'handleOutreachReferral must perform zero historical row scans'
+  );
+
+  // Rollup sums both identical pings to cookieless_landings === 2 for partner & segment
+  const rollupAfterTwo = ctx.computeOutreachAttributionRollup();
+  assert.strictEqual(rollupAfterTwo.byPartner.the_athletic.cookieless_landings, 2);
+  const segAfterTwo = rollupAfterTwo.bySegment.find(
+    (s) =>
+      s.utm_source === 'the_athletic' &&
+      s.utm_campaign === 'partner_outreach_en' &&
+      s.utm_content === 'hero_cta'
+  );
+  assert.ok(segAfterTwo, 'Segment rollup entry must exist for the_athletic');
+  assert.strictEqual(segAfterTwo.cookieless_landings, 2);
 
   // Channel-specific fallback mediums are accepted and tracked as distinct rows
   const dmRes = makePost({
@@ -591,14 +640,14 @@ function loadAnalyticsGas(
   });
   assert.strictEqual(webRes.status, 'success');
   assert.strictEqual(webRes.landings, 1);
-  assert.strictEqual(refSheet._rows.length, 4, 'Header + 3 distinct medium rows');
-  assert.strictEqual(refSheet._rows[2][2], 'outreach_social_dm');
-  assert.strictEqual(refSheet._rows[3][2], 'outreach_web_form');
+  assert.strictEqual(refSheet._rows.length, 5, 'Header + 4 append-only rows across 3 mediums');
+  assert.strictEqual(refSheet._rows[3][2], 'outreach_social_dm');
+  assert.strictEqual(refSheet._rows[4][2], 'outreach_web_form');
 
   const serializedSheet = JSON.stringify(refSheet._rows);
   assert.strictEqual(serializedSheet.includes('should-never-be-stored'), false);
   console.log(
-    '  ✓ google-apps-script.js increments Outreach_Referrals aggregate counter without user IDs'
+    '  ✓ google-apps-script.js appends Outreach_Referrals rows without user IDs and rollup sums to 2'
   );
 }
 
@@ -1481,6 +1530,146 @@ function loadOutreachGas(initialSheets = {}, scriptProps = {}, { lockAvailable =
 
   console.log(
     '  ✓ syncOutreachAttribution enforces ScriptLock (retryable: true) and batches updates in 1 setValues call per tab'
+  );
+}
+
+// Test 14: handleOutreachReferral uses lock-free Sheets v4 append on warm path and caches headers on fallback
+{
+  const headers = [
+    'UTC Date',
+    'UTM Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+    'Locale',
+    'Path',
+    'Landings',
+    'Last Updated',
+  ];
+  const v4GetCalls = [];
+  const v4AppendCalls = [];
+  let shouldThrowOnSheetsV4 = false;
+
+  const initialRows = [headers];
+  const { ctx, sheets, lockEvents, cacheStore, getSpreadsheetOpenCalls } = loadAnalyticsGas(
+    { Outreach_Referrals: initialRows },
+    { SHEET_SPREADSHEET_ID: 'sheet-v4-outreach' },
+    {
+      useCacheStore: true,
+      sheetsApi: {
+        Spreadsheets: {
+          Values: {
+            get: (spreadsheetId, range) => {
+              if (shouldThrowOnSheetsV4) {
+                throw new Error('Simulated Sheets v4 outage');
+              }
+              v4GetCalls.push({ spreadsheetId, range });
+              return { values: [headers] };
+            },
+            append: (body, spreadsheetId, range, opts) => {
+              if (shouldThrowOnSheetsV4) {
+                throw new Error('Simulated Sheets v4 outage');
+              }
+              v4AppendCalls.push({ body, spreadsheetId, range, opts });
+              for (const row of body.values) {
+                sheets.Outreach_Referrals._rows.push([...row]);
+              }
+              return { updates: { updatedRows: body.values.length } };
+            },
+          },
+        },
+      },
+    }
+  );
+
+  const sendPing = (overrides = {}) =>
+    JSON.parse(
+      ctx
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'outreach_referral',
+              date: '2026-12-23',
+              utm_source: 'the_athletic',
+              utm_medium: 'outreach_email',
+              utm_campaign: 'partner_outreach_en',
+              utm_content: 'hero_cta',
+              locale: 'en',
+              path: '/',
+              host: 'playmaker.best',
+              ...overrides,
+            }),
+          },
+        })
+        .getContent()
+    );
+
+  // Cold Sheets v4 ping: fetches row 1 via Sheets v4, caches headers, appends lock-free
+  const coldRes = sendPing();
+  assert.strictEqual(coldRes.status, 'success');
+  assert.strictEqual(coldRes.landings, 1);
+  assert.strictEqual(v4GetCalls.length, 1);
+  assert.strictEqual(v4AppendCalls.length, 1);
+  assert.strictEqual(lockEvents.length, 0, 'Sheets v4 cold path must acquire 0 locks');
+  assert.strictEqual(getSpreadsheetOpenCalls(), 0, 'Sheets v4 cold path must not open workbook');
+  assert.ok(
+    cacheStore.has('sheet_headers_v1_outreach_referrals'),
+    'Cold Sheets v4 path must warm SHEET_HEADERS_CACHE_KEY_OUTREACH_REFERRALS'
+  );
+
+  // Warm Sheets v4 ping: 0 Values.get, 0 getValues, 0 DocumentLock, 0 workbook opens, 1 Values.append
+  const warmRes = sendPing();
+  assert.strictEqual(warmRes.status, 'success');
+  assert.strictEqual(warmRes.landings, 1);
+  assert.strictEqual(v4GetCalls.length, 1, 'Warm Sheets v4 path must execute 0 Values.get calls');
+  assert.strictEqual(v4AppendCalls.length, 2, 'Warm Sheets v4 path must execute 1 Values.append');
+  assert.strictEqual(lockEvents.length, 0, 'Warm Sheets v4 path must acquire 0 locks');
+  assert.strictEqual(getSpreadsheetOpenCalls(), 0, 'Warm Sheets v4 path must not open workbook');
+  assert.strictEqual(
+    sheets.Outreach_Referrals._getValuesCalls.length,
+    0,
+    'Warm Sheets v4 path must execute 0 SpreadsheetApp getValues calls'
+  );
+
+  // Rollup sums both lock-free appended rows to cookieless_landings === 2
+  const rollup = ctx.computeOutreachAttributionRollup();
+  assert.strictEqual(rollup.byPartner.the_athletic.cookieless_landings, 2);
+  assert.strictEqual(rollup.bySegment[0].cookieless_landings, 2);
+
+  // Simulated Sheets v4 outage: falls back to SpreadsheetApp under DocumentLock with cached headers & 0 scans
+  shouldThrowOnSheetsV4 = true;
+  const fallbackRes1 = sendPing({ utm_content: 'outage_fallback' });
+  assert.strictEqual(fallbackRes1.status, 'success');
+  assert.strictEqual(fallbackRes1.landings, 1);
+  assert.strictEqual(lockEvents.filter((e) => e.action === 'tryLock').length, 1);
+  assert.strictEqual(sheets.Outreach_Referrals._appendRowCalls.length, 1);
+  assert.strictEqual(
+    sheets.Outreach_Referrals._getValuesCalls.filter((c) => c.row >= 2).length,
+    0,
+    'Fallback path must perform 0 historical row scans'
+  );
+
+  // Fallback with cold cache reads row 1 once, then second fallback call uses cached headers (0 getValues)
+  cacheStore.delete('sheet_headers_v1_outreach_referrals');
+  const getValuesBeforeColdFallback = sheets.Outreach_Referrals._getValuesCalls.length;
+  const fallbackRes2 = sendPing({ utm_content: 'cold_fallback_1' });
+  assert.strictEqual(fallbackRes2.status, 'success');
+  assert.strictEqual(
+    sheets.Outreach_Referrals._getValuesCalls.length,
+    getValuesBeforeColdFallback + 1,
+    'Cold fallback must read row 1 headers once'
+  );
+  const getValuesAfterColdFallback = sheets.Outreach_Referrals._getValuesCalls.length;
+  const fallbackRes3 = sendPing({ utm_content: 'warm_fallback_2' });
+  assert.strictEqual(fallbackRes3.status, 'success');
+  assert.strictEqual(
+    sheets.Outreach_Referrals._getValuesCalls.length,
+    getValuesAfterColdFallback,
+    'Warm fallback must use cached headers with 0 getValues calls'
+  );
+
+  console.log(
+    '  ✓ handleOutreachReferral appends lock-free via Sheets v4 on warm path and falls back cleanly with cached headers'
   );
 }
 
