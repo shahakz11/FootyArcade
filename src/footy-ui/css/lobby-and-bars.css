@@ -239,3 +239,17 @@ html[data-theme='light'][data-contrast='high'] .fa-2p-badge {
 #fa-lives-bar > div:first-child:has(#fa-oc-lobby-btn) {
   flex-wrap: wrap;
 }
+@media (max-width: 639px) {
+  #fa-lives-bar {
+    gap: 6px 8px;
+    padding: 0 2px;
+  }
+  #fa-lives-bar > div:first-child {
+    gap: 6px;
+  }
+  #fa-lives-bar button {
+    min-height: 32px;
+    padding: 4px 8px;
+    font-size: 0.6875rem;
+  }
+}

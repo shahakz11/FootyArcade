@@ -20,6 +20,7 @@ import {
   ICON_EMOJI_EVENTS,
   mountStatsTrigger as _mountStatsTrigger,
   mountSettingsTrigger as _mountSettingsTrigger,
+  mountHeaderOverflowMenu,
   formatSolveTime,
   playSfx,
   isPendingLeagueLoad,
@@ -401,6 +402,7 @@ bootstrapFootyRuntime(
     }
     mountOpenChallengeTrigger(daily, gameId);
     mountSettingsTrigger();
+    mountHeaderOverflowMenu();
     scheduleModalPrefetch();
     if (daily) {
       autoInitChallenge();

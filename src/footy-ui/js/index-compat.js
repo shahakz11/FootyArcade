@@ -7,6 +7,7 @@ import {
   _tKey,
   createHeaderIconBtn,
   ICON_EMOJI_EVENTS,
+  mountHeaderOverflowMenu,
   formatSolveTime,
   playSfx,
   isPendingLeagueLoad,
@@ -395,6 +396,7 @@ function initFootyUIRuntime(global) {
         }
       }
       initDisplaySettings();
+      mountHeaderOverflowMenu();
       if (daily) {
         initOpenChallenge();
         initChallenge();

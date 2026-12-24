@@ -54,8 +54,8 @@
 
 <link rel="stylesheet" href="../../games/tailwind.min.css?v=52"/>
 <link rel="stylesheet" href="../../games/footy-ui.min.css?v=52"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-A6PXN6UK.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-WECB5EW7.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-2WEQ4J3I.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-WDQYS5PO.js"/>
 <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=52" media="print" onload="this.media='all'"/>
 <noscript>
 <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=52"/>
@@ -126,14 +126,14 @@
 </div>
 </header>
 
-<main class="pt-24 px-4 max-w-2xl mx-auto space-y-6">
+<main class="pt-24 px-4 max-w-2xl mx-auto space-y-3 sm:space-y-6">
 
-<section class="text-center space-y-3">
-<div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
-<h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow">
+<section class="text-center space-y-1.5 sm:space-y-3">
+<div class="fa-title-stepper-row flex flex-row items-center justify-between sm:justify-center gap-2 sm:gap-4">
+<h1 class="font-headline text-xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow">
 <span>PASAPORTE FC</span> <span class="fa-h1-mod">· Nacionalidades de Fútbol</span>
 </h1>
-<div class="flex items-center gap-1.5 sm:gap-2">
+<div class="flex items-center gap-1 sm:gap-2 shrink-0">
 <a id="nav-back-btn" href="passport_fc_d3.html" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle anterior (modo retro)">
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Ant.</span>
@@ -145,9 +145,9 @@
 </a>
 </div>
 </div>
-<p class="text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">Quiz Diario de Nacionalidades de Fútbol</p>
-<h2 class="font-title text-base sm:text-lg font-bold uppercase tracking-widest text-on-surface-variant">Sella el Pasaporte del Club</h2>
-<p class="text-on-surface-variant text-sm max-w-lg mx-auto">
+<p class="hidden sm:block text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">Quiz Diario de Nacionalidades de Fútbol</p>
+<h2 class="hidden sm:block font-title text-base sm:text-lg font-bold uppercase tracking-widest text-on-surface-variant">Sella el Pasaporte del Club</h2>
+<p class="hidden sm:block text-on-surface-variant text-sm max-w-lg mx-auto">
 Nombra futbolistas elegibles en 4 niveles progresivos de nacionalidad para completar el pasaporte del club de hoy — desde grandes potencias hasta unicornios de un solo jugador.
 </p>
 </section>
@@ -182,23 +182,23 @@ Sello: <span id="progress-step">1</span>/<span id="total-steps">4</span>
 </div>
 </section>
 
-<section id="anchor-club-card" class="text-center space-y-2 bg-surface/80 border border-accent/30 rounded-2xl p-6 relative overflow-hidden shadow-2xl">
+<section id="anchor-club-card" class="text-center space-y-1.5 sm:space-y-2 bg-surface/80 border border-accent/30 rounded-2xl p-3 sm:p-6 relative overflow-hidden shadow-2xl">
 <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-accent/10 rounded-full blur-3xl pointer-events-none"></div>
-<div class="relative z-10 flex flex-col items-center gap-1.5">
-<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase font-bold tracking-widest shadow-lg">
+<div class="relative z-10 flex flex-col items-center gap-1 sm:gap-1.5">
+<div class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-accent/15 border border-accent/40 text-accent font-mono text-[11px] sm:text-xs uppercase font-bold tracking-widest shadow-lg">
 <span class="material-symbols-outlined text-sm" aria-hidden="true">flight_takeoff</span>
 <span>PASAPORTE DEL CLUB DE HOY</span>
 </div>
-<h3 id="anchor-club-name" class="font-headline text-3xl sm:text-5xl text-on-background uppercase italic tracking-wide py-1 neon-text-glow">
+<h3 id="anchor-club-name" class="font-headline text-2xl sm:text-5xl text-on-background uppercase italic tracking-wide py-0 sm:py-1 neon-text-glow">
 ...
 </h3>
-<p class="text-xs sm:text-sm text-on-surface-variant font-mono">
+<p class="hidden sm:block text-xs sm:text-sm text-on-surface-variant font-mono">
 ¡Consigue los 4 sellos de nacionalidad de <strong id="anchor-club-subtext" class="text-white">...</strong>!
 </p>
 </div>
 </section>
 
-<section id="fa-guess-panel" class="bg-surface-container border border-white/10 rounded-2xl p-4 sm:p-5 shadow-2xl relative z-30 space-y-3">
+<section id="fa-guess-panel" class="bg-surface-container border border-white/10 rounded-2xl p-3 sm:p-5 shadow-2xl relative z-30 space-y-2 sm:space-y-3">
 <div class="flex items-center justify-between">
 <label id="active-step-label" for="guess-input" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant">
 PASO 1 — NOMBRA A UN JUGADOR VÁLIDO:
