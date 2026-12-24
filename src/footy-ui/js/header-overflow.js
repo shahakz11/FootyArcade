@@ -1,0 +1,166 @@
+import { $id, $el, isSpanishLocale, _tKey, createHeaderIconBtn } from './core.js';
+
+export function toggleHeaderOverflowMenu(btn, header, controls) {
+  if (!btn || !header || !controls) return;
+  if (typeof btn._faToggleOverflow === 'function') {
+    btn._faToggleOverflow();
+    return;
+  }
+
+  const isEs = isSpanishLocale();
+  const moreLabel = isEs ? 'Más opciones' : 'More options';
+  let menu = $id('fa-header-overflow-menu');
+  if (!menu) {
+    menu = $el('div');
+    menu.id = 'fa-header-overflow-menu';
+    menu.className = 'fa-header-overflow-menu hidden';
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', moreLabel);
+    controls.appendChild(menu);
+  }
+
+  let isOpen = false;
+  const close = (restoreFocus) => {
+    if (!isOpen) return;
+    isOpen = false;
+    menu.classList.add('hidden');
+    btn.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) btn.focus?.();
+  };
+
+  const addAction = (label, srcEl) => {
+    if (!srcEl) return;
+    const item = $el('button');
+    item.type = 'button';
+    item.className = 'fa-overflow-item';
+    item.setAttribute('role', 'menuitem');
+    if (srcEl.id) item.setAttribute('data-source-id', srcEl.id);
+    const iconSvg = srcEl.querySelector?.('svg');
+    item.innerHTML = `${iconSvg ? iconSvg.outerHTML : ''}<span>${label}</span>`;
+    item.addEventListener('click', () => {
+      close(false);
+      srcEl.click?.();
+    });
+    menu.appendChild(item);
+  };
+
+  const populate = () => {
+    menu.innerHTML = '';
+    addAction(_tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'), $id('stats-btn'));
+    addAction(_tKey('settings_title', isEs ? 'Ajustes' : 'Settings'), $id('fa-settings-btn'));
+    addAction(
+      _tKey('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge'),
+      $id('fa-open-challenge-btn')
+    );
+    addAction(
+      isEs ? 'Reportar problema' : 'Report Issue',
+      header.querySelector?.('.fa-header-report-btn')
+    );
+    const switcher = $id('lang-switcher');
+    const langLinks = switcher?.querySelectorAll ? Array.from(switcher.querySelectorAll('a')) : [];
+    if (langLinks.length) {
+      const div = $el('div');
+      div.className = 'fa-overflow-divider';
+      div.setAttribute('role', 'separator');
+      menu.appendChild(div);
+      for (const a of langLinks) {
+        const link = $el('a');
+        link.className = 'fa-overflow-item';
+        link.setAttribute('role', 'menuitem');
+        link.setAttribute('href', a.getAttribute?.('href') || '#');
+        const targetLang =
+          a.getAttribute?.('lang') || (a.textContent?.trim() === 'ES' ? 'es' : 'en');
+        link.textContent = targetLang === 'es' ? 'Español (ES)' : 'English (EN)';
+        link.addEventListener('click', (e) => {
+          close(false);
+          if (typeof window !== 'undefined' && window.FootyI18n?.setLang) {
+            window.FootyI18n.setLang(targetLang);
+          }
+          if (a.getAttribute?.('data-target-lang')) {
+            e.preventDefault();
+            a.click?.();
+          }
+        });
+        menu.appendChild(link);
+      }
+    }
+  };
+
+  const open = () => {
+    populate();
+    isOpen = true;
+    menu.classList.remove('hidden');
+    btn.setAttribute('aria-expanded', 'true');
+    menu.querySelector?.('[role="menuitem"]')?.focus?.();
+  };
+
+  menu.addEventListener('keydown', (e) => {
+    const items = Array.from(menu.querySelectorAll?.('[role="menuitem"]') || []);
+    const idx = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close(true);
+    } else if (e.key === 'ArrowDown' && items.length) {
+      e.preventDefault();
+      items[(idx + 1 + items.length) % items.length]?.focus?.();
+    } else if (e.key === 'ArrowUp' && items.length) {
+      e.preventDefault();
+      items[(idx - 1 + items.length) % items.length]?.focus?.();
+    } else if (e.key === 'Home' && items.length) {
+      e.preventDefault();
+      items[0]?.focus?.();
+    } else if (e.key === 'End' && items.length) {
+      e.preventDefault();
+      items[items.length - 1]?.focus?.();
+    }
+  });
+
+  document.addEventListener?.('click', (e) => {
+    if (!isOpen) return;
+    const t = e?.target;
+    if (t !== btn && !btn.contains?.(t) && !menu.contains?.(t)) close(false);
+  });
+
+  btn._faToggleOverflow = () => {
+    if (isOpen) close(true);
+    else open();
+  };
+  open();
+}
+
+export function mountHeaderOverflowMenu() {
+  if (typeof document === 'undefined') return;
+  const noteBar = $id('game-note-bar');
+  if (noteBar?.querySelector && !noteBar.querySelector('.fa-note-toggle')) {
+    const t = $el('button');
+    t.type = 'button';
+    t.className = 'fa-note-toggle';
+    t.setAttribute('aria-expanded', 'false');
+    t.setAttribute('aria-controls', $id('game-note-text')?.id || 'game-note-text');
+    t.innerHTML = `<span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span><span>${isSpanishLocale() ? 'Info de datos' : 'Data info'}</span>`;
+    t.addEventListener('click', () =>
+      t.setAttribute('aria-expanded', String(noteBar.classList.toggle('is-expanded')))
+    );
+    noteBar.insertBefore ? noteBar.insertBefore(t, noteBar.firstChild) : noteBar.appendChild?.(t);
+  }
+  if ($id('fa-header-more-btn')) return;
+  const header = document.querySelector?.('header.fa-game-header');
+  const controls = header?.querySelector?.('.fa-game-header-controls');
+  if (!header || !controls || typeof document.createElement !== 'function') return;
+
+  const moreLabel = isSpanishLocale() ? 'Más opciones' : 'More options';
+  const btn = createHeaderIconBtn(
+    'fa-header-more-btn',
+    'fa-header-more-btn',
+    moreLabel,
+    moreLabel,
+    'M5 12h.01M12 12h.01M19 12h.01',
+    (b) => toggleHeaderOverflowMenu(b, header, controls)
+  );
+  btn.setAttribute('aria-haspopup', 'menu');
+  btn.setAttribute('aria-expanded', 'false');
+  btn.setAttribute('aria-controls', 'fa-header-overflow-menu');
+  controls.appendChild(btn);
+}
+
+export const _mo = mountHeaderOverflowMenu;

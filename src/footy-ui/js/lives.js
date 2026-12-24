@@ -618,6 +618,7 @@ export function formatFee(val, transferType) {
   const es = isSpanishLocale();
   const fee = parseFloat(val);
   const t = trimLowOverride(transferType);
+  const loan = es ? 'Cesión' : 'Loan';
   if (fee > 0) {
     const f =
       fee >= 1e6
@@ -625,9 +626,9 @@ export function formatFee(val, transferType) {
         : fee >= 1e3
           ? `€${(fee / 1e3).toFixed(0)}K`
           : `€${fee}`;
-    return t === 'loan' ? `${f} (${es ? 'Cesión' : 'Loan'})` : f;
+    return t === 'loan' ? `${f} (${loan})` : f;
   }
-  if (t === 'loan') return es ? 'Cesión' : 'Loan';
+  if (t === 'loan') return loan;
   if (t === 'return from loan' || t === 'loan return') return es ? 'Fin de Cesión' : 'Loan Return';
   if (t === 'transfer' || t === 'free' || t === 'free transfer')
     return es ? 'Traspaso Libre' : 'Free Transfer';
@@ -635,7 +636,7 @@ export function formatFee(val, transferType) {
 }
 
 export function renderOutcomeBadge(status, opts) {
-  const key = typeof status === 'string' ? status.trim().toLowerCase() : '';
+  const key = trimLowOverride(status);
   const cfg = {
     solved: ['check_circle', 'Solved', 'Resuelto'],
     missed: ['cancel', 'Missed', 'Fallado'],
@@ -672,9 +673,7 @@ export function formatCompetition(slug) {
   return raw
     .replace(/[-_]+/g, ' ')
     .trim()
-    .split(/\s+/)
-    .map((w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''))
-    .join(' ');
+    .replace(/\S+/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
 }
 
 export function formatMatchDate(isoDate, lang) {
@@ -698,6 +697,7 @@ export function initGameNote(note, opts) {
   if (!bar || !text) return false;
   text.textContent = note;
   bar.classList.remove('hidden');
+  bar.classList.add?.('fa-note-collapsible');
   return true;
 }
 

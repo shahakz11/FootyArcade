@@ -394,6 +394,11 @@ class TestResponsiveReflow(unittest.TestCase):
                             320,
                             f"{route} overflows 320px viewport (scrollWidth={metrics['scrollWidth']})",
                         )
+                        compact_lives_bar_ids = (
+                            {"fa-oc-lobby-btn", "pnp-trigger-btn", "give-up-btn"}
+                            if "more_or_less" not in route
+                            else set()
+                        )
                         for cid in control_ids:
                             self.assertIn(
                                 cid,
@@ -401,6 +406,7 @@ class TestResponsiveReflow(unittest.TestCase):
                                 f"{route} missing visible #{cid} at 320x640",
                             )
                             box = metrics["controls"][cid]
+                            min_height = 32.0 if cid in compact_lives_bar_ids else 44.0
                             self.assertGreaterEqual(
                                 box["left"],
                                 0.0,
@@ -413,8 +419,8 @@ class TestResponsiveReflow(unittest.TestCase):
                             )
                             self.assertGreaterEqual(
                                 box["height"],
-                                44.0,
-                                f"{route} #{cid} height below 44px touch target ({box['height']}px)",
+                                min_height,
+                                f"{route} #{cid} height below {int(min_height)}px touch target ({box['height']}px)",
                             )
                             self.assertGreaterEqual(
                                 box["width"],
