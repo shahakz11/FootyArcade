@@ -251,7 +251,7 @@ function testScorecardLoaderResetContracts() {
   });
 }
 
-async function testAllFivePassAndPlayLoaders() {
+async function testAllNinePassAndPlayLoaders() {
   const kitSrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-engine-kit.js'), 'utf8');
   assert.match(
     kitSrc,
@@ -262,9 +262,13 @@ async function testAllFivePassAndPlayLoaders() {
   for (const rel of [
     'games/footy-top10-engine.js',
     'src/engines/anyone_but.js',
+    'src/engines/linem_up.js',
     'src/engines/more_or_less.js',
     'src/engines/passport_fc.js',
+    'src/engines/player_chain.js',
+    'src/engines/teammates.js',
     'src/engines/this_and_that.js',
+    'src/engines/transfer_destination.js',
   ]) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.ok(
@@ -344,7 +348,7 @@ async function testAllFivePassAndPlayLoaders() {
   assert.strictEqual(notifyCount, 2, `${spec.file}: successful retry must not trigger error toast`);
 
   console.log(
-    '  ✓ All 5 Pass & Play loaders clear cache, remove failed <script>, toast, and retry'
+    '  ✓ All 9 Pass & Play loaders clear cache, remove failed <script>, toast, and retry'
   );
 }
 
@@ -397,7 +401,7 @@ function testIndexAndShellContracts() {
   console.log('▶ Running Retryable Lazy Loader & Offline Toast Unit Tests...');
   await testSharedOnceAndNotifications();
   await testScorecardLoaderResetContracts();
-  await testAllFivePassAndPlayLoaders();
+  await testAllNinePassAndPlayLoaders();
   testIndexAndShellContracts();
   console.log('🎉 ALL RETRYABLE LAZY LOADER TESTS PASSED!');
 })().catch((err) => {
