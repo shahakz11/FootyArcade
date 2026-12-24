@@ -86,7 +86,10 @@ runs:
         git add -- "${PATHSPECS[@]}"
         git commit -m "$COMMIT_MESSAGE"
 
-        AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+        AUTH_B64="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+        echo "::add-mask::$AUTH_B64"
+        AUTH_HEADER="AUTHORIZATION: basic ${AUTH_B64}"
+        echo "::add-mask::$AUTH_HEADER"
         REMOTE_SHA="$(
           GIT_CONFIG_COUNT=1 \
           GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
