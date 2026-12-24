@@ -836,6 +836,10 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 page.locator("#fa-pnp-start-btn").click()
                 expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
 
+                page.wait_for_function(
+                    "() => document.activeElement && document.activeElement !== document.body",
+                    timeout=5000,
+                )
                 active_info = page.evaluate(
                     """() => {
                         const el = document.activeElement;
@@ -957,6 +961,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             self.assertIn(state_after_fail["packIndex"], range(0, 9))
             self.assertFalse(state_after_fail["btnDisabled"])
             self.assertEqual(state_after_fail["btnText"], orig_rematch_label)
+            expect(page.locator("#fa-pnp-hud")).to_contain_text("Champions League", timeout=5000)
 
             guard.assert_no_errors(context="pass_and_play offline rematch recovery")
         finally:
@@ -989,7 +994,10 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                 wait_until="networkidle",
             )
             page.wait_for_function(
-                "() => Boolean(window.__faLeaguePackCache && window.__faLeaguePackCache['champions-league:top_transfers'] && window.__faLeaguePackCache['champions-league:top_transfers'].chunks && window.__faLeaguePackCache['champions-league:top_transfers'].chunks[0])",
+                """() => {
+                    const entry = window.__faLeaguePackCache?.['champions-league:top_transfers'];
+                    return Boolean(entry && entry.manifest && entry.chunks && entry.chunks[0]);
+                }""",
                 timeout=10000,
             )
             self.assertEqual(
@@ -1019,12 +1027,26 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             page.locator("#fa-pnp-p2-input").fill("Sam")
             page.locator("#fa-pnp-start-btn").click()
             expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+            expect(page.locator("#fa-pnp-hud")).to_contain_text("Champions League", timeout=5000)
 
             page.locator("#fa-pnp-end-btn").click()
             expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
             page.locator("#fa-pnp-rematch-btn").click()
             expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
             expect(page.locator("#fa-pnp-hud")).to_contain_text("Champions League", timeout=5000)
+
+            # 3. Direct Pass & Play loader call for another puzzle in chunk 0 also reuses cache
+            loaded_idx = page.evaluate(
+                """async () => {
+                    const res = await window.FootyPassAndPlay.loadLeaguePackPuzzle(
+                        'champions-league',
+                        'top_transfers',
+                        3
+                    );
+                    return res?.meta?.packIndex;
+                }"""
+            )
+            self.assertEqual(loaded_idx, 3)
 
             self.assertEqual(
                 len(manifest_requests),
@@ -1100,7 +1122,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             self.assertEqual(var_during_match["successfulUses"], 0)
             self.assertEqual(var_during_match["maxSuccess"], 3)
 
-            # Mutate VAR state mid-match to confirm exit restores the pre-match solo snapshot
+            # Mutate VAR state mid-match and rematch -> resetVarStateForMatch clears it again
             page.evaluate(
                 """() => {
                     const vs = window.FootyUI.getVarState();
@@ -1109,6 +1131,26 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
                     vs.successfulUses = 2;
                 }"""
             )
+            page.locator("#fa-pnp-end-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+            page.locator("#fa-pnp-rematch-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=10000)
+
+            var_after_rematch = page.evaluate(
+                """() => {
+                    const vs = window.FootyUI.getVarState();
+                    return {
+                        checkedPlayers: Array.from(vs.checkedPlayers || []),
+                        tokens: vs.tokens,
+                        successfulUses: vs.successfulUses,
+                        maxSuccess: vs.maxSuccess,
+                    };
+                }"""
+            )
+            self.assertEqual(var_after_rematch["checkedPlayers"], [])
+            self.assertEqual(var_after_rematch["tokens"], 1)
+            self.assertEqual(var_after_rematch["successfulUses"], 0)
+            self.assertEqual(var_after_rematch["maxSuccess"], 3)
 
             # Exit Pass & Play -> restoreSoloVarState restores the original solo snapshot
             page.locator("#fa-pnp-exit-btn").click()
@@ -1159,42 +1201,70 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
 
             layout = page.evaluate(
                 """() => {
-                    const tileTop = document.querySelector('#fa-pnp-tile-0 .fa-pnp-tile-top');
-                    const turnPill = document.getElementById('fa-pnp-turn-0');
-                    const stats = document.querySelector('#fa-pnp-tile-0 .fa-pnp-tile-stats');
-                    const tileTopRect = tileTop.getBoundingClientRect();
-                    const pillRect = turnPill.getBoundingClientRect();
-                    const statsRect = stats.getBoundingClientRect();
+                    const tiles = [0, 1].map((idx) => {
+                        const tile = document.getElementById(`fa-pnp-tile-${idx}`);
+                        const top = tile?.querySelector('.fa-pnp-tile-top');
+                        const pill = document.getElementById(`fa-pnp-turn-${idx}`);
+                        const stats = top?.querySelector('.fa-pnp-tile-stats');
+                        const tileRect = tile?.getBoundingClientRect();
+                        const topRect = top?.getBoundingClientRect();
+                        const pillRect = pill?.getBoundingClientRect();
+                        const statsRect = stats?.getBoundingClientRect();
+                        return {
+                            flexWrap: top ? window.getComputedStyle(top).flexWrap : '',
+                            tileRight: tileRect ? tileRect.right : 0,
+                            tileTopWidth: topRect ? topRect.width : 0,
+                            pillWidth: pillRect ? pillRect.width : 0,
+                            pillBottom: pillRect ? pillRect.bottom : 0,
+                            pillRight: pillRect ? pillRect.right : 0,
+                            statsTop: statsRect ? statsRect.top : 0,
+                            statsRight: statsRect ? statsRect.right : 0,
+                        };
+                    });
                     return {
-                        flexWrap: window.getComputedStyle(tileTop).flexWrap,
-                        tileTopWidth: tileTopRect.width,
-                        pillWidth: pillRect.width,
-                        pillBottom: pillRect.bottom,
-                        statsTop: statsRect.top,
                         scrollWidth: document.documentElement.scrollWidth,
                         innerWidth: window.innerWidth,
+                        tiles,
                     };
                 }"""
-            )
-            self.assertEqual(layout["flexWrap"], "wrap")
-            self.assertGreaterEqual(
-                layout["pillWidth"],
-                layout["tileTopWidth"] - 2,
-                f"Expected .fa-pnp-turn-pill to span full row at 390px: {layout}",
-            )
-            self.assertGreaterEqual(
-                layout["statsTop"],
-                layout["pillBottom"] - 1,
-                f"Expected .fa-pnp-tile-stats to wrap below .fa-pnp-turn-pill without overlap: {layout}",
             )
             self.assertLessEqual(
                 layout["scrollWidth"],
                 layout["innerWidth"],
                 f"Unexpected horizontal overflow at 390px viewport: {layout}",
             )
+            for idx, tile_metrics in enumerate(layout["tiles"]):
+                self.assertEqual(
+                    tile_metrics["flexWrap"],
+                    "wrap",
+                    f"Tile {idx} .fa-pnp-tile-top must wrap at 390px: {tile_metrics}",
+                )
+                self.assertGreaterEqual(
+                    tile_metrics["pillWidth"],
+                    tile_metrics["tileTopWidth"] - 2,
+                    f"Tile {idx} .fa-pnp-turn-pill must span full row at 390px: {tile_metrics}",
+                )
+                self.assertGreaterEqual(
+                    tile_metrics["statsTop"],
+                    tile_metrics["pillBottom"] - 1,
+                    f"Tile {idx} .fa-pnp-tile-stats must wrap below .fa-pnp-turn-pill without overlap: {tile_metrics}",
+                )
+                self.assertLessEqual(
+                    tile_metrics["pillRight"],
+                    tile_metrics["tileRight"] + 1,
+                    f"Tile {idx} turn pill overflows tile bounds: {tile_metrics}",
+                )
+                self.assertLessEqual(
+                    tile_metrics["statsRight"],
+                    tile_metrics["tileRight"] + 1,
+                    f"Tile {idx} stats overflow tile bounds: {tile_metrics}",
+                )
 
             # End match and dismiss result modal in Spanish -> #fa-pnp-end-btn becomes 'Ver Resultados'
             end_btn = page.locator("#fa-pnp-end-btn")
+            expect(end_btn).to_have_text("Terminar", timeout=5000)
+            expect(end_btn).to_have_attribute("data-pnp-action", "end-match", timeout=5000)
+
             end_btn.click()
             result_modal = page.locator("#fa-pnp-result-modal")
             expect(result_modal).to_be_visible(timeout=5000)
@@ -1203,6 +1273,7 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
             expect(result_modal).to_be_hidden(timeout=5000)
             expect(end_btn).to_have_text("Ver Resultados", timeout=5000)
             expect(end_btn).to_have_attribute("data-pnp-action", "view-results", timeout=5000)
+            expect(end_btn).to_have_class(re.compile(r"\bis-view-results\b"), timeout=5000)
             expect(end_btn).to_be_focused(timeout=5000)
 
             guard.assert_no_errors(

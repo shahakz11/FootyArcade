@@ -960,5 +960,190 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(expected_ts["name"], html)
 
 
+class TestDailyShortsNativeScheduleParity(unittest.TestCase):
+    """Verifies 1-to-1 parity between daily_shorts_reels.yml native schedule and setup_cronjob_org.JOB_SPECS."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.wf_path = os.path.join(BASE_DIR, ".github", "workflows", "daily_shorts_reels.yml")
+        with open(cls.wf_path, encoding="utf-8") as f:
+            cls.workflow_text = f.read()
+
+    @staticmethod
+    def _extract_workflow_crons(workflow_text: str) -> list[str]:
+        import re
+
+        on_block = workflow_text.split("\npermissions:\n", 1)[0]
+        return re.findall(r"^\s*-\s*cron:\s*'([^']+)'", on_block, flags=re.MULTILINE)
+
+    @staticmethod
+    def _extract_step_run_script(workflow_text: str, step_name: str) -> str:
+        lines = workflow_text.splitlines()
+        marker = f"- name: {step_name}"
+        step_idx = None
+        for idx, line in enumerate(lines):
+            if line.strip() == marker:
+                step_idx = idx
+                break
+        if step_idx is None:
+            raise AssertionError(f"Step {step_name!r} not found in workflow")
+
+        start_idx = None
+        run_indent = None
+        for idx in range(step_idx + 1, len(lines)):
+            stripped = lines[idx].lstrip(" ")
+            if stripped == "run: |":
+                start_idx = idx + 1
+                run_indent = len(lines[idx]) - len(stripped)
+                break
+            if stripped.startswith("- name:"):
+                break
+        if start_idx is None or run_indent is None:
+            raise AssertionError(f"Could not locate `run: |` block for step {step_name!r}")
+
+        script_lines: list[str] = []
+        block_indent: int | None = None
+        for line in lines[start_idx:]:
+            if not line.strip():
+                script_lines.append("")
+                continue
+            indent = len(line) - len(line.lstrip(" "))
+            if indent <= run_indent:
+                break
+            if block_indent is None:
+                block_indent = indent
+            script_lines.append(line[block_indent:])
+        return "\n".join(script_lines) + "\n"
+
+    def test_native_workflow_schedule_matches_job_specs_one_to_one(self):
+        """Every daily_shorts_reels.yml schedule cron expression matches JOB_SPECS 1-to-1."""
+        from scripts.setup_cronjob_org import (
+            JOB_SPECS,
+            get_daily_shorts_schedule_map,
+            resolve_daily_shorts_schedule,
+        )
+
+        expected_map: dict[str, tuple[str, str]] = {}
+        for spec in JOB_SPECS:
+            if spec["workflow"] != "daily_shorts_reels.yml":
+                continue
+            hour = spec["schedule"]["hours"][0]
+            minute = spec["schedule"]["minutes"][0]
+            cron_expr = f"{minute} {hour} * * *"
+            inputs = spec["body"]["inputs"]
+            expected_map[cron_expr] = (inputs["mode"], inputs.get("lang", "en"))
+
+        self.assertEqual(len(expected_map), 10)
+        self.assertEqual(get_daily_shorts_schedule_map(), expected_map)
+
+        # Explicitly verify 00:30 UTC English This & That and all 5 Spanish slots
+        self.assertEqual(expected_map["30 0 * * *"], ("this_and_that", "en"))
+        for es_cron, es_mode in (
+            ("30 1 * * *", "short"),
+            ("30 12 * * *", "linem_up"),
+            ("30 15 * * *", "this_and_that"),
+            ("30 18 * * *", "played_with"),
+            ("30 20 * * *", "career_flight"),
+        ):
+            self.assertEqual(expected_map[es_cron], (es_mode, "es"))
+
+        workflow_crons = self._extract_workflow_crons(self.workflow_text)
+        self.assertEqual(len(workflow_crons), len(set(workflow_crons)), "Duplicate cron entries")
+        self.assertEqual(set(workflow_crons), set(expected_map.keys()))
+
+        for cron_expr in workflow_crons:
+            self.assertEqual(resolve_daily_shorts_schedule(cron_expr), expected_map[cron_expr])
+
+        with self.assertRaises(ValueError):
+            resolve_daily_shorts_schedule("59 23 * * *")
+
+    def test_resolve_slot_step_executes_for_all_schedules_and_workflow_dispatch(self):
+        """Resolve Publishing Slot step maps all 10 schedule crons and preserves workflow_dispatch inputs."""
+        import subprocess
+        import tempfile
+
+        from scripts.setup_cronjob_org import get_daily_shorts_schedule_map
+
+        run_script = self._extract_step_run_script(self.workflow_text, "Resolve Publishing Slot")
+        schedule_map = get_daily_shorts_schedule_map()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for cron_expr, (expected_mode, expected_lang) in schedule_map.items():
+                gh_out = os.path.join(tmpdir, f"out_{expected_mode}_{expected_lang}.txt")
+                env = {
+                    "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                    "EVENT_NAME": "schedule",
+                    "EVENT_SCHEDULE": cron_expr,
+                    "GITHUB_OUTPUT": gh_out,
+                }
+                proc = subprocess.run(
+                    ["bash", "-c", run_script],
+                    cwd=BASE_DIR,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                with open(gh_out, encoding="utf-8") as f:
+                    outputs = dict(
+                        line.split("=", 1) for line in f.read().splitlines() if "=" in line
+                    )
+                self.assertEqual(outputs["mode"], expected_mode)
+                self.assertEqual(outputs["lang"], expected_lang)
+                self.assertEqual(outputs["dry_run"], "false")
+                self.assertEqual(outputs["game"], "")
+
+            # Manual workflow_dispatch with dry_run=true and lang=es
+            gh_out_dispatch = os.path.join(tmpdir, "out_dispatch.txt")
+            proc_dispatch = subprocess.run(
+                ["bash", "-c", run_script],
+                cwd=BASE_DIR,
+                env={
+                    "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                    "EVENT_NAME": "workflow_dispatch",
+                    "INPUT_MODE": "this_and_that",
+                    "INPUT_LANG": "es",
+                    "INPUT_DRY_RUN": "true",
+                    "INPUT_FAST": "true",
+                    "INPUT_FORCE": "false",
+                    "GITHUB_OUTPUT": gh_out_dispatch,
+                },
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_dispatch.returncode, 0, proc_dispatch.stderr)
+            with open(gh_out_dispatch, encoding="utf-8") as f:
+                dispatch_outputs = dict(
+                    line.split("=", 1) for line in f.read().splitlines() if "=" in line
+                )
+            self.assertEqual(dispatch_outputs["mode"], "this_and_that")
+            self.assertEqual(dispatch_outputs["lang"], "es")
+            self.assertEqual(dispatch_outputs["dry_run"], "true")
+            self.assertEqual(dispatch_outputs["fast"], "true")
+
+            # Unknown schedule fails fast
+            gh_out_bad = os.path.join(tmpdir, "out_bad.txt")
+            proc_bad = subprocess.run(
+                ["bash", "-c", run_script],
+                cwd=BASE_DIR,
+                env={
+                    "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                    "EVENT_NAME": "schedule",
+                    "EVENT_SCHEDULE": "59 23 * * *",
+                    "GITHUB_OUTPUT": gh_out_bad,
+                },
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc_bad.returncode, 0)
+
+    def test_native_schedule_disable_gate_and_concurrency_preserved(self):
+        """build-and-publish gates native schedule with DISABLE_NATIVE_SHORTS_SCHEDULE and keeps concurrency."""
+        self.assertIn("vars.DISABLE_NATIVE_SHORTS_SCHEDULE != 'true'", self.workflow_text)
+        self.assertIn("github.event_name != 'schedule'", self.workflow_text)
+        self.assertIn("group: daily-shorts-reels", self.workflow_text)
+        self.assertIn("cancel-in-progress: false", self.workflow_text)
+
+
 if __name__ == "__main__":
     unittest.main()
