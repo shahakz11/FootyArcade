@@ -696,6 +696,78 @@ for (const lang of ['en', 'es']) {
     }
   }
 
+  // 10. writeJsonStorage and removeStorageItem: normal persistence, replay isolation, error safety
+  {
+    const backing = Object.create(null);
+    let replayGameId = null;
+    const { kit } = loadKit({
+      localStorage: {
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(backing, k) ? backing[k] : null),
+        setItem: (k, v) => {
+          backing[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete backing[k];
+        },
+      },
+      globals: {
+        FootyLeagueMode: {
+          isReplayMode: (gid) => Boolean(replayGameId && (!gid || gid === replayGameId)),
+        },
+      },
+    });
+
+    // Empty key is a safe no-op
+    assert.strictEqual(kit.writeJsonStorage('', { a: 1 }, 'anyone_but'), false);
+    assert.strictEqual(kit.removeStorageItem('', 'anyone_but'), false);
+    assert.deepStrictEqual(Object.keys(backing), []);
+
+    // Non-replay mode writes and removes normally
+    assert.strictEqual(kit.writeJsonStorage('snap_key', { score: 5 }, 'anyone_but'), true);
+    assert.strictEqual(backing.snap_key, JSON.stringify({ score: 5 }));
+
+    // Replay mode for matching gameId skips write and remove without mutating localStorage
+    replayGameId = 'anyone_but';
+    assert.strictEqual(kit.writeJsonStorage('snap_key', { score: 0 }, 'anyone_but'), false);
+    assert.strictEqual(
+      backing.snap_key,
+      JSON.stringify({ score: 5 }),
+      'writeJsonStorage must preserve existing snapshot during replay'
+    );
+    assert.strictEqual(kit.removeStorageItem('snap_key', 'anyone_but'), false);
+    assert.strictEqual(
+      backing.snap_key,
+      JSON.stringify({ score: 5 }),
+      'removeStorageItem must preserve existing key during replay'
+    );
+
+    // Replay mode for a different gameId does not block writes/removals for other games
+    assert.strictEqual(kit.writeJsonStorage('other_key', { ok: true }, 'passport_fc'), true);
+    assert.strictEqual(backing.other_key, JSON.stringify({ ok: true }));
+    assert.strictEqual(kit.removeStorageItem('other_key', 'passport_fc'), true);
+    assert.strictEqual(Object.prototype.hasOwnProperty.call(backing, 'other_key'), false);
+
+    // Non-replay removal deletes the key
+    replayGameId = null;
+    assert.strictEqual(kit.removeStorageItem('snap_key', 'anyone_but'), true);
+    assert.strictEqual(Object.prototype.hasOwnProperty.call(backing, 'snap_key'), false);
+
+    // Quota / privacy errors from localStorage are caught safely
+    const { kit: throwingKit } = loadKit({
+      localStorage: {
+        getItem: () => null,
+        setItem: () => {
+          throw new Error('QuotaExceededError');
+        },
+        removeItem: () => {
+          throw new Error('SecurityError');
+        },
+      },
+    });
+    assert.strictEqual(throwingKit.writeJsonStorage('k', { a: 1 }, 'anyone_but'), false);
+    assert.strictEqual(throwingKit.removeStorageItem('k', 'linem_up'), false);
+  }
+
   console.log('test_footy_engine_kit.js: all checks passed');
 })().catch((err) => {
   console.error(err);

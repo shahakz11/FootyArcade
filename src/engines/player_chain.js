@@ -986,13 +986,11 @@ FootyUI.bootGamePermalink(
 
     function saveSessionProgress() {
       if (FootyEngineKit.isPassAndPlayActive()) return;
-      try {
-        const leagueScope = FootyEngineKit.getLeagueScope(GAME_ID);
-        const stepKey = `player_chain${leagueScope}_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
-        const guessKey = `player_chain${leagueScope}_guessed_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
-        localStorage.setItem(stepKey, JSON.stringify(stepRecords));
-        localStorage.setItem(guessKey, JSON.stringify(guessedPlayers));
-      } catch (_) {}
+      const leagueScope = FootyEngineKit.getLeagueScope(GAME_ID);
+      const stepKey = `player_chain${leagueScope}_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
+      const guessKey = `player_chain${leagueScope}_guessed_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
+      FootyEngineKit.writeJsonStorage(stepKey, stepRecords, GAME_ID);
+      FootyEngineKit.writeJsonStorage(guessKey, guessedPlayers, GAME_ID);
     }
 
     function saveCurrentProgress() {
