@@ -107,11 +107,11 @@ class TestOfflinePagesParity(unittest.TestCase):
             es_html,
         )
         self.assertIn(
-            r"var m = p.match(/^\/es\/games\/([a-z0-9_-]+?)(?:_p\d+)?\.html$/);",
+            r"var m = p.match(/^\/es\/games\/(?![a-z0-9_-]*_d\d+(?:_p\d+)?\.html$)([a-z0-9_-]+?)(?:_p\d+)?\.html$/);",
             es_html,
         )
         self.assertIn(
-            "if (m && !games[m[1]]) games[m[1]] = '/es/games/' + m[1] + '.html';",
+            r"if (m && !/_d\d+$/.test(m[1]) && !games[m[1]]) games[m[1]] = '/es/games/' + m[1] + '.html';",
             es_html,
         )
 

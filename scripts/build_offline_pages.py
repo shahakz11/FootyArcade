@@ -46,7 +46,7 @@ LOCALE_CONFIGS: dict[str, dict[str, str]] = {
         "FOOTER_ALT_LANG_LABEL": "Español",
         "CATALOG_TITLE_EXPR": "catalog[i].name || ''",
         "LOBBY_PATH_CHECK_EXPR": "p === '/' || p === '/index.html'",
-        "GAME_PATH_REGEX": r"/^\/games\/([a-z0-9_-]+?)(?:_p\d+)?\.html$/",
+        "GAME_PATH_REGEX": r"/^\/games\/(?![a-z0-9_-]*_d\d+(?:_p\d+)?\.html$)([a-z0-9_-]+?)(?:_p\d+)?\.html$/",
         "GAME_PATH_PREFIX": "/games/",
     },
     "es": {
@@ -73,7 +73,7 @@ LOCALE_CONFIGS: dict[str, dict[str, str]] = {
         "FOOTER_ALT_LANG_LABEL": "English",
         "CATALOG_TITLE_EXPR": "catalog[i].name_es || catalog[i].name || ''",
         "LOBBY_PATH_CHECK_EXPR": "p === '/es/' || p === '/es' || p === '/es/index.html'",
-        "GAME_PATH_REGEX": r"/^\/es\/games\/([a-z0-9_-]+?)(?:_p\d+)?\.html$/",
+        "GAME_PATH_REGEX": r"/^\/es\/games\/(?![a-z0-9_-]*_d\d+(?:_p\d+)?\.html$)([a-z0-9_-]+?)(?:_p\d+)?\.html$/",
         "GAME_PATH_PREFIX": "/es/games/",
     },
 }
