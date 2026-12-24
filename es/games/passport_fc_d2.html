@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=41"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=41"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-7EB3YXX2.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-ID3WNJJJ.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=41" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=42"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=42"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-H7BTG2CG.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-XBNODWIE.js"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=42" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=41"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=42"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -727,9 +727,9 @@ Guía de Estrategia de Pasaporte FC
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=41"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=41"></script>
-<script defer src="../../games/footy-permalink.min.js?v=41"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=42"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=42"></script>
+<script defer src="../../games/footy-permalink.min.js?v=42"></script>
 
 <script id="daily-game-data">
         const DAILY_PASSPORT_GAME = {"club": "AS Monaco", "total_steps": 4, "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Brazil", "pool_size": 14, "sample_players": ["Naldo", "Fabinho", "Maicon"], "valid_players": ["Naldo", "Fabinho", "Maicon", "Vágner Love", "Vanderson", "Carlos Vinícius", "Caio Henrique", "Jemerson", "Jorge", "Nenê", "Jean Lucas", "Boschilia", "Matheus Carvalho", "Bolívar"], "valid_player_ids": [32213, 225693, 18301, 18829, 789082, 525287, 420064, 258254, 345084, 29091, 578872, "custom:player:boschilia-brazil-midfield", 180704, 27366], "rarity_weights": "88877777666645"}, {"step_number": 2, "difficulty": "Medium", "nationality": "Croatia", "pool_size": 4, "sample_players": ["Mario Pašalić", "Danijel Subasic", "Nikola Pokrivac"], "valid_players": ["Mario Pašalić", "Danijel Subasic", "Nikola Pokrivac", "Dario Simic"], "valid_player_ids": [205938, 27941, 27912, 2540], "rarity_weights": "7655"}, {"step_number": 3, "difficulty": "Hard", "nationality": "Poland", "pool_size": 2, "sample_players": ["Kamil Glik", "Radoslaw Majecki"], "valid_players": ["Kamil Glik", "Radoslaw Majecki"], "valid_player_ids": [46552, 346546], "rarity_weights": "76"}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Finland", "pool_size": 1, "sample_players": ["Lukas Hradecky"], "valid_players": ["Lukas Hradecky"], "valid_player_ids": [48015], "rarity_weights": "7"}]};
@@ -751,7 +751,7 @@ Guía de Estrategia de Pasaporte FC
         
         
     </script>
-<script defer src="../../games/footy-engine-kit.min.js?v=41"></script>
-<script defer src="../../games/engines/passport_fc.min.js?v=41"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=42"></script>
+<script defer src="../../games/engines/passport_fc.min.js?v=42"></script>
 </body>
 </html>
