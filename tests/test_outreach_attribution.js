@@ -255,6 +255,10 @@ console.log('▶ Running Cookieless Outreach Referral & Rollup Tests...');
 
 function createMockSheet(name, initialRows = []) {
   const rows = initialRows.map((r) => [...r]);
+  const setValueCalls = [];
+  const setValuesCalls = [];
+  const appendRowCalls = [];
+  let clearContentsCalls = 0;
 
   function makeRange(startRow, startCol, numRows = 1, numCols = 1) {
     return {
@@ -275,12 +279,19 @@ function createMockSheet(name, initialRows = []) {
         return out;
       },
       setValue(val) {
+        setValueCalls.push({ row: startRow, col: startCol, val });
         while (rows.length < startRow) rows.push([]);
         while (rows[startRow - 1].length < startCol) rows[startRow - 1].push('');
         rows[startRow - 1][startCol - 1] = val;
         return this;
       },
       setValues(vals) {
+        setValuesCalls.push({
+          row: startRow,
+          col: startCol,
+          numRows: vals.length,
+          numCols: vals[0] ? vals[0].length : 0,
+        });
         for (let r = 0; r < vals.length; r++) {
           while (rows.length < startRow + r) rows.push([]);
           for (let c = 0; c < vals[r].length; c++) {
@@ -323,19 +334,27 @@ function createMockSheet(name, initialRows = []) {
         )
       ),
     appendRow: (row) => {
+      appendRowCalls.push([...row]);
       rows.push([...row]);
     },
     clearContents: () => {
+      clearContentsCalls += 1;
       rows.length = 0;
     },
     _rows: rows,
+    _setValueCalls: setValueCalls,
+    _setValuesCalls: setValuesCalls,
+    _appendRowCalls: appendRowCalls,
+    get _clearContentsCalls() {
+      return clearContentsCalls;
+    },
   };
 }
 
 function loadAnalyticsGas(
   initialSheets = {},
   scriptProps = {},
-  { fetchResponder = null, uiAvailable = false } = {}
+  { fetchResponder = null, uiAvailable = false, lockAvailable = true } = {}
 ) {
   const sheets = {};
   for (const [k, v] of Object.entries(initialSheets)) {
@@ -343,6 +362,20 @@ function loadAnalyticsGas(
   }
   const urlFetchCalls = [];
   const menuItems = [];
+  const lockEvents = [];
+  let lockHeld = false;
+
+  const makeMockLock = (kind) => ({
+    tryLock: (waitMs) => {
+      lockEvents.push({ kind, action: 'tryLock', waitMs, acquired: lockAvailable });
+      if (lockAvailable) lockHeld = true;
+      return lockAvailable;
+    },
+    releaseLock: () => {
+      lockHeld = false;
+      lockEvents.push({ kind, action: 'releaseLock' });
+    },
+  });
 
   const mockSpreadsheet = {
     getSheetByName: (name) => sheets[name] || null,
@@ -396,7 +429,8 @@ function loadAnalyticsGas(
       getScriptCache: () => ({ get: () => null, put: () => {} }),
     },
     LockService: {
-      getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }),
+      getDocumentLock: () => makeMockLock('document'),
+      getScriptLock: () => makeMockLock('script'),
     },
     ContentService: {
       MimeType: { JSON: 'application/json' },
@@ -412,7 +446,7 @@ function loadAnalyticsGas(
     },
     UrlFetchApp: {
       fetch: (url, opts) => {
-        urlFetchCalls.push({ url, opts });
+        urlFetchCalls.push({ url, opts, lockHeldDuringFetch: lockHeld });
         if (typeof fetchResponder === 'function') {
           return fetchResponder(url, opts);
         }
@@ -425,7 +459,7 @@ function loadAnalyticsGas(
   const code = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
   const ctx = vm.createContext(sandbox);
   vm.runInContext(code, ctx);
-  return { ctx, sheets, urlFetchCalls, menuItems };
+  return { ctx, sheets, urlFetchCalls, menuItems, lockEvents };
 }
 
 // Test 5: google-apps-script.js increments Outreach_Referrals counter without raw visitor IDs
@@ -640,11 +674,12 @@ function loadAnalyticsGas(
 
 // ── 3. Outreach Sheet GAS Backend Tests (gas_outreach/Code.js) ──────────────
 
-function loadOutreachGas(initialSheets = {}, scriptProps = {}) {
+function loadOutreachGas(initialSheets = {}, scriptProps = {}, { lockAvailable = true } = {}) {
   const sheets = {};
   for (const [k, v] of Object.entries(initialSheets)) {
     sheets[k] = createMockSheet(k, v);
   }
+  const lockEvents = [];
   const mockSpreadsheet = {
     getSheetByName: (name) => sheets[name] || null,
     insertSheet: (name) => {
@@ -662,6 +697,17 @@ function loadOutreachGas(initialSheets = {}, scriptProps = {}) {
       openById: () => mockSpreadsheet,
       getActiveSpreadsheet: () => mockSpreadsheet,
       flush: () => {},
+    },
+    LockService: {
+      getScriptLock: () => ({
+        tryLock: (waitMs) => {
+          lockEvents.push({ action: 'tryLock', waitMs, acquired: lockAvailable });
+          return lockAvailable;
+        },
+        releaseLock: () => {
+          lockEvents.push({ action: 'releaseLock' });
+        },
+      }),
     },
     PropertiesService: {
       getScriptProperties: () => ({
@@ -687,7 +733,7 @@ function loadOutreachGas(initialSheets = {}, scriptProps = {}) {
   const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach/Code.js'), 'utf8');
   const ctx = vm.createContext(sandbox);
   vm.runInContext(code, ctx);
-  return { ctx, sheets };
+  return { ctx, sheets, lockEvents };
 }
 
 // Test 7: sync_outreach_attribution enforces token auth and updates matching rows in EN & ES tabs
@@ -995,6 +1041,378 @@ function loadOutreachGas(initialSheets = {}, scriptProps = {}) {
   assert.strictEqual(sheets['Outreach - English']._rows[1][17], '2026-12-22T12:00:00.000Z');
   console.log(
     '  ✓ Post-migration sync_outreach_attribution updates N-R in place without duplicating headers'
+  );
+}
+
+// Test 11: handleOutreachReferral returns busy error and performs zero sheet writes on lock contention
+{
+  const existingReferralRows = [
+    [
+      'UTC Date',
+      'UTM Source',
+      'UTM Medium',
+      'UTM Campaign',
+      'UTM Content',
+      'Locale',
+      'Path',
+      'Landings',
+      'Last Updated',
+    ],
+    [
+      '2026-12-22',
+      'the_athletic',
+      'outreach_email',
+      'partner_outreach_en',
+      'hero_cta',
+      'en',
+      '/',
+      4,
+      '2026-12-22T10:00:00.000Z',
+    ],
+  ];
+  const { ctx, sheets, lockEvents } = loadAnalyticsGas(
+    { Outreach_Referrals: existingReferralRows },
+    {},
+    { lockAvailable: false }
+  );
+  const res = JSON.parse(
+    ctx
+      .doPost({
+        postData: {
+          contents: JSON.stringify({
+            type: 'outreach_referral',
+            date: '2026-12-22',
+            utm_source: 'the_athletic',
+            utm_medium: 'outreach_email',
+            utm_campaign: 'partner_outreach_en',
+            utm_content: 'hero_cta',
+            locale: 'en',
+            path: '/',
+            host: 'playmaker.best',
+          }),
+        },
+      })
+      .getContent()
+  );
+  assert.strictEqual(res.status, 'error');
+  assert.strictEqual(res.message, 'Server busy, please retry');
+  assert.strictEqual(sheets.Outreach_Referrals._rows[1][7], 4, 'Existing count must not mutate');
+  assert.strictEqual(sheets.Outreach_Referrals._setValuesCalls.length, 0);
+  assert.strictEqual(sheets.Outreach_Referrals._setValueCalls.length, 0);
+  assert.strictEqual(sheets.Outreach_Referrals._appendRowCalls.length, 0);
+  assert.ok(
+    lockEvents.some((e) => e.action === 'tryLock' && e.acquired === false),
+    'Must attempt to acquire write lock'
+  );
+  assert.strictEqual(
+    lockEvents.filter((e) => e.action === 'releaseLock').length,
+    0,
+    'Must not release unacquired lock'
+  );
+  console.log(
+    '  ✓ handleOutreachReferral returns busy error with zero sheet writes on lock contention'
+  );
+}
+
+// Test 12: runOutreachAttributionRollup locks sheet rewrite (outside UrlFetchApp.fetch) and aborts cleanly on contention
+{
+  const initialSheets = {
+    Outreach_Referrals: [
+      [
+        'UTC Date',
+        'UTM Source',
+        'UTM Medium',
+        'UTM Campaign',
+        'UTM Content',
+        'Locale',
+        'Path',
+        'Landings',
+        'Last Updated',
+      ],
+      [
+        '2026-12-22',
+        'the_athletic',
+        'outreach_email',
+        'partner_outreach_en',
+        'hero_cta',
+        'en',
+        '/',
+        5,
+        '2026-12-22T10:00:00.000Z',
+      ],
+    ],
+    Outreach_Attribution_Rollup: [
+      [
+        'UTM Source',
+        'UTM Campaign',
+        'UTM Content',
+        'Cookieless Landings',
+        'Consented Visits',
+        'Game Starts',
+        'Press Kit Downloads',
+        'Last Referral At',
+        'Generated At',
+      ],
+      ['prior_partner', 'c', 'x', 9, 1, 1, 0, '2026-12-21T00:00:00.000Z', '2026-12-21T03:00:00Z'],
+    ],
+  };
+
+  // 12a: Unlocked contention aborts without clearing Outreach_Attribution_Rollup or calling UrlFetchApp
+  {
+    const { ctx, sheets, urlFetchCalls } = loadAnalyticsGas(
+      initialSheets,
+      {
+        ADMIN_API_TOKEN: 'admin-secret',
+        OUTREACH_WEBHOOK_URL: 'https://script.google.com/macros/s/outreach/exec',
+        OUTREACH_API_TOKEN: 'outreach-secret',
+      },
+      { lockAvailable: false }
+    );
+    const postRes = JSON.parse(
+      ctx
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'run_outreach_attribution_rollup',
+              adminToken: 'admin-secret',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(postRes.status, 'error');
+    assert.strictEqual(postRes.message, 'Server busy, please retry');
+    assert.strictEqual(postRes.rollup.skipped, true);
+    assert.strictEqual(postRes.rollup.reason, 'lock_timeout');
+    assert.strictEqual(
+      sheets.Outreach_Attribution_Rollup._clearContentsCalls,
+      0,
+      'Must never clear Outreach_Attribution_Rollup when lock acquisition fails'
+    );
+    assert.strictEqual(sheets.Outreach_Attribution_Rollup._rows.length, 2);
+    assert.strictEqual(sheets.Outreach_Attribution_Rollup._rows[1][0], 'prior_partner');
+    assert.strictEqual(urlFetchCalls.length, 0, 'Must not fire webhook sync when rollup aborted');
+  }
+
+  // 12b: Successful rollup releases lock BEFORE UrlFetchApp.fetch runs
+  {
+    const { ctx, urlFetchCalls, lockEvents } = loadAnalyticsGas(
+      initialSheets,
+      {
+        OUTREACH_WEBHOOK_URL: 'https://script.google.com/macros/s/outreach/exec',
+        OUTREACH_API_TOKEN: 'outreach-secret',
+      },
+      { lockAvailable: true }
+    );
+    const res = ctx.runOutreachAttributionRollup();
+    assert.strictEqual(res.sync.synced, true);
+    assert.strictEqual(urlFetchCalls.length, 1);
+    assert.strictEqual(
+      urlFetchCalls[0].lockHeldDuringFetch,
+      false,
+      'Sheet write lock must be released before outbound UrlFetchApp.fetch'
+    );
+    assert.strictEqual(lockEvents.filter((e) => e.action === 'tryLock').length, 1);
+    assert.strictEqual(lockEvents.filter((e) => e.action === 'releaseLock').length, 1);
+  }
+  console.log(
+    '  ✓ runOutreachAttributionRollup acquires/releases write lock before UrlFetchApp.fetch and aborts cleanly on contention'
+  );
+}
+
+// Test 13: syncOutreachAttribution enforces ScriptLock (retryable: true on contention) and batches writes with setValues
+{
+  const fullHeaders = [
+    'Status',
+    'Company / Entity',
+    'Category',
+    'Recipient Email',
+    'Fallback Channel',
+    'Fallback URL / Handle',
+    'Subject',
+    'Email Body',
+    'Sent Timestamp',
+    'Notes / Log',
+    'Thread ID',
+    'Follow-Up Stage',
+    'Next Action Date',
+    'Cookieless Landings',
+    'Consented Visits',
+    'Game Starts',
+    'Press Kit Downloads',
+    'Last Referral At',
+  ];
+
+  const makeInitialEn = () => [
+    fullHeaders,
+    [
+      'SENT',
+      'The Athletic',
+      'editorial',
+      'tips@theathletic.com',
+      '',
+      'https://theathletic.com',
+      'S',
+      'B',
+      '2026-12-20',
+      '',
+      't1',
+      1,
+      '2026-12-27',
+      0,
+      0,
+      0,
+      0,
+      '',
+    ],
+    [
+      'READY',
+      'Unmatched Partner',
+      'editorial',
+      'hello@unmatched.org',
+      '',
+      'https://unmatched.org',
+      'S',
+      'B',
+      '',
+      '',
+      '',
+      '',
+      '',
+      7,
+      2,
+      1,
+      0,
+      '2026-12-19T00:00:00.000Z',
+    ],
+    [
+      'SENT',
+      'FourFourTwo',
+      'editorial',
+      'ed@fourfourtwo.com',
+      '',
+      'https://fourfourtwo.com',
+      'S',
+      'B',
+      '2026-12-21',
+      '',
+      't2',
+      1,
+      '2026-12-28',
+      0,
+      0,
+      0,
+      0,
+      '',
+    ],
+  ];
+
+  // 13a: Lock contention returns retryable: true with zero sheet mutations
+  {
+    const { ctx, sheets } = loadOutreachGas(
+      { 'Outreach - English': makeInitialEn() },
+      { OUTREACH_API_TOKEN: 'outreach-secret' },
+      { lockAvailable: false }
+    );
+    const res = JSON.parse(
+      ctx
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              action: 'sync_outreach_attribution',
+              token: 'outreach-secret',
+              partners: {
+                the_athletic: {
+                  cookieless_landings: 12,
+                  consented_visits: 4,
+                  game_starts: 3,
+                  press_kit_downloads: 1,
+                  last_referral_at: '2026-12-22T15:00:00.000Z',
+                },
+              },
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(res.status, 'error');
+    assert.strictEqual(res.code, 'locked');
+    assert.strictEqual(res.retryable, true);
+    assert.strictEqual(sheets['Outreach - English']._setValueCalls.length, 0);
+    assert.strictEqual(sheets['Outreach - English']._setValuesCalls.length, 0);
+    assert.strictEqual(sheets['Outreach - English']._rows[1][13], 0);
+  }
+
+  // 13b: Batched setValues writes all matched rows in 1 RPC per tab with 0 setValue calls, preserving unmatched rows
+  {
+    const { ctx, sheets, lockEvents } = loadOutreachGas(
+      { 'Outreach - English': makeInitialEn() },
+      { OUTREACH_API_TOKEN: 'outreach-secret' },
+      { lockAvailable: true }
+    );
+    const res = JSON.parse(
+      ctx
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              action: 'sync_outreach_attribution',
+              token: 'outreach-secret',
+              partners: {
+                the_athletic: {
+                  cookieless_landings: 12,
+                  consented_visits: 4,
+                  game_starts: 3,
+                  press_kit_downloads: 1,
+                  last_referral_at: '2026-12-22T15:00:00.000Z',
+                },
+                fourfourtwo: {
+                  cookieless_landings: 8,
+                  consented_visits: 2,
+                  game_starts: 1,
+                  press_kit_downloads: 0,
+                  last_referral_at: '2026-12-22T16:00:00.000Z',
+                },
+              },
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(res.status, 'ok');
+    assert.strictEqual(res.result.updatedRows, 2);
+    const enSheet = sheets['Outreach - English'];
+    assert.strictEqual(
+      enSheet._setValueCalls.length,
+      0,
+      'Must perform zero per-row setValue calls when headers already exist'
+    );
+    assert.strictEqual(
+      enSheet._setValuesCalls.length,
+      1,
+      'Must perform exactly 1 batched setValues call for the tab'
+    );
+    assert.deepStrictEqual(enSheet._setValuesCalls[0], {
+      row: 2,
+      col: 14,
+      numRows: 3,
+      numCols: 5,
+    });
+    // Matched rows updated
+    assert.strictEqual(enSheet._rows[1][13], 12);
+    assert.strictEqual(enSheet._rows[1][17], '2026-12-22T15:00:00.000Z');
+    assert.strictEqual(enSheet._rows[3][13], 8);
+    assert.strictEqual(enSheet._rows[3][17], '2026-12-22T16:00:00.000Z');
+    // Unmatched row preserved verbatim
+    assert.strictEqual(enSheet._rows[2][13], 7);
+    assert.strictEqual(enSheet._rows[2][14], 2);
+    assert.strictEqual(enSheet._rows[2][17], '2026-12-19T00:00:00.000Z');
+    // Lock acquired and released
+    assert.strictEqual(lockEvents.filter((e) => e.action === 'tryLock').length, 1);
+    assert.strictEqual(lockEvents.filter((e) => e.action === 'releaseLock').length, 1);
+  }
+
+  console.log(
+    '  ✓ syncOutreachAttribution enforces ScriptLock (retryable: true) and batches updates in 1 setValues call per tab'
   );
 }
 

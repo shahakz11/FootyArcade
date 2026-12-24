@@ -51,6 +51,7 @@ const DAILY_OUTREACH_TRIGGER_HANDLERS = [DAILY_MONITOR_HANDLER, DAILY_PIPELINE_H
 const AUTO_SEND_ENABLED_PROPERTY = 'OUTREACH_AUTO_SEND_ENABLED';
 const FOLLOWUP_ENABLED_PROPERTY = 'OUTREACH_FOLLOWUP_ENABLED';
 const FOLLOWUP_DELAY_DAYS = 7;
+const FOLLOWUP_ERROR_BACKOFF_DAYS = 3;
 const MAX_FOLLOWUP_STAGE = 2;
 const FOLLOWUP_BLOCKED_STATUSES = ['REPLIED', 'BOUNCED', 'UNSUBSCRIBED', 'FALLBACK_SENT', 'SKIP'];
 const WEEKLY_FALLBACK_DIGEST_HANDLER = 'sendWeeklyFallbackDigest';
@@ -2923,19 +2924,9 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
   const ss = getTargetSpreadsheet();
   const tabName = isSpanish ? OUTREACH_TAB_ES : OUTREACH_TAB_EN;
 
-  // Prevent duplicates across both Spanish and English tabs before any sheet mutation or HTTP call
+  // Prevent duplicates across both Spanish and English tabs before any HTTP call
   if (isDomainDuplicateAcrossTabs(ss, domain)) {
     return { success: false, duplicate: true, domain: domain };
-  }
-
-  let sheet = ss.getSheetByName(tabName);
-  if (!sheet) {
-    if (isSpanish) setupSpanishOutreachTab();
-    else setupEnglishOutreachTab();
-    sheet = ss.getSheetByName(tabName);
-    if (isDomainDuplicateAcrossTabs(ss, domain)) {
-      return { success: false, duplicate: true, domain: domain };
-    }
   }
 
   // 1. Fetch Homepage (following bounded same-site redirects with followRedirects: false)
@@ -3070,32 +3061,50 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
       domain +
       ' — Sin email público detectado. Requiere contacto manual (Fallback Channel)';
 
-  sheet.appendRow(
-    sanitizeRow([
-      initialStatus,
-      company,
-      detectedCategory.label,
-      primaryEmail,
-      fallbackChannel,
-      fallbackUrl,
-      subject,
-      body,
-      '',
-      notesLog,
-      '',
-      '',
-      '',
-    ])
-  );
+  return withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'prospect domain write', () => {
+    // Re-check duplicates inside the lock to prevent concurrent duplicate appends
+    if (isDomainDuplicateAcrossTabs(ss, domain)) {
+      return { success: false, duplicate: true, domain: domain };
+    }
 
-  // Apply status dropdown validation to newly appended row
-  const lastRow = sheet.getLastRow();
-  const statusRule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(STATUS_OPTIONS, true)
-    .build();
-  sheet.getRange(lastRow, 1).setDataValidation(statusRule);
+    let sheet = ss.getSheetByName(tabName);
+    if (!sheet) {
+      if (isSpanish) setupSpanishOutreachTab();
+      else setupEnglishOutreachTab();
+      sheet = ss.getSheetByName(tabName);
+      if (isDomainDuplicateAcrossTabs(ss, domain)) {
+        return { success: false, duplicate: true, domain: domain };
+      }
+    }
 
-  return { success: true, company: company, email: primaryEmail, domain: domain };
+    sheet.appendRow(
+      sanitizeRow([
+        initialStatus,
+        company,
+        detectedCategory.label,
+        primaryEmail,
+        fallbackChannel,
+        fallbackUrl,
+        subject,
+        body,
+        '',
+        notesLog,
+        '',
+        '',
+        '',
+      ])
+    );
+
+    // Apply status dropdown validation to newly appended row
+    const lastRow = sheet.getLastRow();
+    const statusRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(STATUS_OPTIONS, true)
+      .build();
+    sheet.getRange(lastRow, 1).setDataValidation(statusRule);
+    safeSpreadsheetFlush();
+
+    return { success: true, company: company, email: primaryEmail, domain: domain };
+  });
 }
 
 /**
@@ -3427,6 +3436,41 @@ function withOutreachSendLock_(options, callback) {
       showUiAlertIfAvailable(opts.lockedAlertTitle, opts.lockedAlertBody);
     }
     return opts.lockedResult;
+  }
+
+  try {
+    return callback();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Acquires ScriptLock for sheet-mutating outreach actions (webhook syncs, reply/bounce
+ * suppression, domain prospecting). Throws a retryable error with code === 'locked' on
+ * contention so doPost returns { status: 'error', code: 'locked', retryable: true }.
+ */
+function withOutreachWriteLock_(waitMs, contextLabel, callback) {
+  const effectiveWaitMs =
+    typeof waitMs === 'number' && Number.isFinite(waitMs) && waitMs >= 0
+      ? waitMs
+      : INGEST_LOCK_WAIT_MS;
+  const lock =
+    typeof LockService !== 'undefined' &&
+    LockService &&
+    typeof LockService.getScriptLock === 'function'
+      ? LockService.getScriptLock()
+      : null;
+  if (!lock || !lock.tryLock(effectiveWaitMs)) {
+    const lockErr = new Error(
+      'Could not acquire script lock for ' +
+        (contextLabel || 'outreach sheet write') +
+        ' after waiting ' +
+        effectiveWaitMs +
+        'ms; retry shortly'
+    );
+    lockErr.code = 'locked';
+    throw lockErr;
   }
 
   try {
@@ -4310,53 +4354,64 @@ function scanRepliesAndOptOuts(startTimeMs) {
   let totalUnsubscribed = 0;
   let totalReplied = 0;
 
-  tabs.forEach((tabName) => {
-    const sheet = ss.getSheetByName(tabName);
-    if (!sheet) return;
+  if (Object.keys(senderOutcomes).length === 0) {
+    if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+      safeSpreadsheetFlush();
+    }
+    Logger.log('Reply & opt-out scan complete. Unsubscribed: 0, Replied: 0');
+    return { unsubscribed: 0, replied: 0 };
+  }
 
-    const data = sheet.getDataRange().getValues();
-    if (data.length <= 1) return;
+  withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'reply and opt-out scan', () => {
+    tabs.forEach((tabName) => {
+      const sheet = ss.getSheetByName(tabName);
+      if (!sheet) return;
 
-    for (let r = 1; r < data.length; r++) {
-      const email = String(data[r][3] || '')
-        .trim()
-        .toLowerCase();
-      if (!email || !senderOutcomes[email]) continue;
+      const data = sheet.getDataRange().getValues();
+      if (data.length <= 1) return;
 
-      const outcome = senderOutcomes[email];
-      const rowIndex = r + 1;
-      const currentStatus = String(data[r][0] || '')
-        .trim()
-        .toUpperCase();
+      for (let r = 1; r < data.length; r++) {
+        const email = String(data[r][3] || '')
+          .trim()
+          .toLowerCase();
+        if (!email || !senderOutcomes[email]) continue;
 
-      if (outcome.classification === 'UNSUBSCRIBED') {
-        const canUnsubscribe =
-          currentStatus !== 'UNSUBSCRIBED' &&
-          (OUTREACH_UNSUBSCRIBABLE_STATUSES.indexOf(currentStatus) !== -1 ||
-            outcome.fromOutreachThread);
-        if (canUnsubscribe) {
-          sheet.getRange(rowIndex, 1).setValue('UNSUBSCRIBED');
-          data[r][0] = 'UNSUBSCRIBED';
-          sheet
-            .getRange(rowIndex, 10)
-            .setValue(sanitizeCellValue('UNSUBSCRIBED: ' + outcome.snippet));
-          totalUnsubscribed++;
-          Logger.log('Marked UNSUBSCRIBED in ' + tabName + ' for: ' + email);
-        }
-      } else if (outcome.classification === 'REPLIED') {
-        // Restrict REPLIED transitions strictly to SENT or FALLBACK_SENT rows
-        if (REPLY_ELIGIBLE_STATUSES.indexOf(currentStatus) !== -1) {
-          sheet.getRange(rowIndex, 1).setValue('REPLIED');
-          data[r][0] = 'REPLIED';
-          sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue('REPLIED: ' + outcome.snippet));
-          totalReplied++;
-          Logger.log('Marked REPLIED in ' + tabName + ' for: ' + email);
+        const outcome = senderOutcomes[email];
+        const rowIndex = r + 1;
+        const currentStatus = String(data[r][0] || '')
+          .trim()
+          .toUpperCase();
+
+        if (outcome.classification === 'UNSUBSCRIBED') {
+          const canUnsubscribe =
+            currentStatus !== 'UNSUBSCRIBED' &&
+            (OUTREACH_UNSUBSCRIBABLE_STATUSES.indexOf(currentStatus) !== -1 ||
+              outcome.fromOutreachThread);
+          if (canUnsubscribe) {
+            sheet.getRange(rowIndex, 1).setValue('UNSUBSCRIBED');
+            data[r][0] = 'UNSUBSCRIBED';
+            sheet
+              .getRange(rowIndex, 10)
+              .setValue(sanitizeCellValue('UNSUBSCRIBED: ' + outcome.snippet));
+            totalUnsubscribed++;
+            Logger.log('Marked UNSUBSCRIBED in ' + tabName + ' for: ' + email);
+          }
+        } else if (outcome.classification === 'REPLIED') {
+          // Restrict REPLIED transitions strictly to SENT or FALLBACK_SENT rows
+          if (REPLY_ELIGIBLE_STATUSES.indexOf(currentStatus) !== -1) {
+            sheet.getRange(rowIndex, 1).setValue('REPLIED');
+            data[r][0] = 'REPLIED';
+            sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue('REPLIED: ' + outcome.snippet));
+            totalReplied++;
+            Logger.log('Marked REPLIED in ' + tabName + ' for: ' + email);
+          }
         }
       }
-    }
+    });
+
+    safeSpreadsheetFlush();
   });
 
-  safeSpreadsheetFlush();
   Logger.log(
     'Reply & opt-out scan complete. Unsubscribed: ' +
       totalUnsubscribed +
@@ -4415,70 +4470,81 @@ function detectAndMarkBounces(startTimeMs) {
     }
   }
 
-  tabs.forEach((tabName) => {
-    const sheet = ss.getSheetByName(tabName);
-    if (!sheet) return;
-
-    const data = sheet.getDataRange().getValues();
-    if (data.length <= 1) return;
-
-    // Map email -> list of 1-based row indices so duplicate rows are all updated
-    const emailToRows = Object.create(null);
-    for (let r = 1; r < data.length; r++) {
-      const email = String(data[r][3] || '')
-        .trim()
-        .toLowerCase();
-      if (!email) continue;
-      if (!emailToRows[email]) emailToRows[email] = [];
-      emailToRows[email].push(r + 1);
+  if (parsedMessages.length === 0) {
+    if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+      safeSpreadsheetFlush();
     }
+    Logger.log('Bounce detection complete. Hard bounces marked: 0, Soft bounces logged: 0');
+    return { bounced: 0, softBounced: 0 };
+  }
 
-    parsedMessages.forEach(({ bouncedEmails, severity, failureReason }) => {
-      for (const targetEmail in emailToRows) {
-        if (!bouncedEmails.has(targetEmail)) continue;
+  withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'bounce detection', () => {
+    tabs.forEach((tabName) => {
+      const sheet = ss.getSheetByName(tabName);
+      if (!sheet) return;
 
-        const rowIndices = emailToRows[targetEmail];
-        for (let i = 0; i < rowIndices.length; i++) {
-          const rowIndex = rowIndices[i];
-          const currentStatus = String(data[rowIndex - 1][0] || '')
-            .trim()
-            .toUpperCase();
+      const data = sheet.getDataRange().getValues();
+      if (data.length <= 1) return;
 
-          // Protect terminal statuses from status or note overwrites
-          if (BOUNCE_PROTECTED_STATUSES.indexOf(currentStatus) !== -1) {
-            continue;
-          }
-
-          if (severity === 'soft') {
-            const existingNote = String(data[rowIndex - 1][9] || '').trim();
-            const softNote = 'SOFT_BOUNCE (4xx): ' + failureReason;
-            if (!existingNote.includes(softNote)) {
-              const updatedNote = sanitizeCellValue(
-                existingNote ? existingNote + ' | ' + softNote : softNote
-              );
-              sheet.getRange(rowIndex, 10).setValue(updatedNote);
-              data[rowIndex - 1][9] = updatedNote;
-              totalSoftBounces++;
-              Logger.log('Logged 4xx soft bounce in ' + tabName + ' for: ' + targetEmail);
-            }
-            continue;
-          }
-
-          sheet.getRange(rowIndex, 1).setValue('BOUNCED');
-          data[rowIndex - 1][0] = 'BOUNCED';
-          const hardNote = sanitizeCellValue(
-            'BOUNCED: ' + failureReason + ' (Use Fallback Channel)'
-          );
-          sheet.getRange(rowIndex, 10).setValue(hardNote);
-          data[rowIndex - 1][9] = hardNote;
-          totalBouncedFound++;
-          Logger.log('Marked BOUNCED in ' + tabName + ' for: ' + targetEmail);
-        }
+      // Map email -> list of 1-based row indices so duplicate rows are all updated
+      const emailToRows = Object.create(null);
+      for (let r = 1; r < data.length; r++) {
+        const email = String(data[r][3] || '')
+          .trim()
+          .toLowerCase();
+        if (!email) continue;
+        if (!emailToRows[email]) emailToRows[email] = [];
+        emailToRows[email].push(r + 1);
       }
+
+      parsedMessages.forEach(({ bouncedEmails, severity, failureReason }) => {
+        for (const targetEmail in emailToRows) {
+          if (!bouncedEmails.has(targetEmail)) continue;
+
+          const rowIndices = emailToRows[targetEmail];
+          for (let i = 0; i < rowIndices.length; i++) {
+            const rowIndex = rowIndices[i];
+            const currentStatus = String(data[rowIndex - 1][0] || '')
+              .trim()
+              .toUpperCase();
+
+            // Protect terminal statuses from status or note overwrites
+            if (BOUNCE_PROTECTED_STATUSES.indexOf(currentStatus) !== -1) {
+              continue;
+            }
+
+            if (severity === 'soft') {
+              const existingNote = String(data[rowIndex - 1][9] || '').trim();
+              const softNote = 'SOFT_BOUNCE (4xx): ' + failureReason;
+              if (!existingNote.includes(softNote)) {
+                const updatedNote = sanitizeCellValue(
+                  existingNote ? existingNote + ' | ' + softNote : softNote
+                );
+                sheet.getRange(rowIndex, 10).setValue(updatedNote);
+                data[rowIndex - 1][9] = updatedNote;
+                totalSoftBounces++;
+                Logger.log('Logged 4xx soft bounce in ' + tabName + ' for: ' + targetEmail);
+              }
+              continue;
+            }
+
+            sheet.getRange(rowIndex, 1).setValue('BOUNCED');
+            data[rowIndex - 1][0] = 'BOUNCED';
+            const hardNote = sanitizeCellValue(
+              'BOUNCED: ' + failureReason + ' (Use Fallback Channel)'
+            );
+            sheet.getRange(rowIndex, 10).setValue(hardNote);
+            data[rowIndex - 1][9] = hardNote;
+            totalBouncedFound++;
+            Logger.log('Marked BOUNCED in ' + tabName + ' for: ' + targetEmail);
+          }
+        }
+      });
     });
+
+    safeSpreadsheetFlush();
   });
 
-  safeSpreadsheetFlush();
   Logger.log(
     'Bounce detection complete. Hard bounces marked: ' +
       totalBouncedFound +
@@ -4950,21 +5016,22 @@ function evaluateBounceCircuitBreaker(ss, runHardBounces) {
     }
   }
 
+  const recentTimestampedRows = timestampedRows.filter((row) => row.sentTsMs >= cutoffMs);
+
   let bouncedCount = 0;
   let totalDispatched = 0;
   let windowMode = 'rolling_days';
 
-  if (timestampedRows.length > 0) {
-    for (let i = 0; i < timestampedRows.length; i++) {
-      if (timestampedRows[i].sentTsMs < cutoffMs) continue;
+  if (recentTimestampedRows.length > 0) {
+    for (let i = 0; i < recentTimestampedRows.length; i++) {
       totalDispatched++;
-      if (timestampedRows[i].status === 'BOUNCED') {
+      if (recentTimestampedRows[i].status === 'BOUNCED') {
         bouncedCount++;
       }
     }
-  } else {
+  } else if (untimestampedByTab.length > 0 || timestampedRows.length === 0) {
     windowMode = 'latest_rows';
-    // Fallback when Sent Timestamp is absent: select up to windowMaxRows latest rows fairly from tab tails
+    // Fallback when no recent Sent Timestamp rows exist: select up to windowMaxRows latest rows fairly from tab tails
     const cursors = untimestampedByTab.map((rows) => rows.length - 1);
     while (totalDispatched < windowMaxRows) {
       let advanced = false;
@@ -5633,6 +5700,7 @@ function sendDueFollowUps(options) {
 
           const rowIndex = r + 1;
           const company = String(row[1] || '').trim();
+          let emailSent = false;
           try {
             const replySubject = buildFollowUpReplySubject(row[6], thread, isSpanish);
             const replyBody = buildFollowUpReplyBody(
@@ -5645,6 +5713,7 @@ function sendDueFollowUps(options) {
               name: complianceConfig.senderName,
               replyTo: complianceConfig.replyTo,
             });
+            emailSent = true;
 
             const sentAtMs = Date.now();
             const existingNotes = String(row[9] || '').trim();
@@ -5652,8 +5721,18 @@ function sendDueFollowUps(options) {
               '[' + new Date(sentAtMs).toISOString() + '] Sent 7-day in-thread follow-up (stage 2)';
             const mergedNotes = existingNotes ? existingNotes + ' | ' + followupNote : followupNote;
 
-            sheet.getRange(rowIndex, followUpCols.followupStageCol).setValue(MAX_FOLLOWUP_STAGE);
-            sheet.getRange(rowIndex, followUpCols.nextActionDateCol).setValue('');
+            if (followUpCols.nextActionDateCol === followUpCols.followupStageCol + 1) {
+              sheet
+                .getRange(rowIndex, followUpCols.followupStageCol, 1, 2)
+                .setValues([[MAX_FOLLOWUP_STAGE, '']]);
+            } else if (followUpCols.followupStageCol === followUpCols.nextActionDateCol + 1) {
+              sheet
+                .getRange(rowIndex, followUpCols.nextActionDateCol, 1, 2)
+                .setValues([['', MAX_FOLLOWUP_STAGE]]);
+            } else {
+              sheet.getRange(rowIndex, followUpCols.followupStageCol).setValue(MAX_FOLLOWUP_STAGE);
+              sheet.getRange(rowIndex, followUpCols.nextActionDateCol).setValue('');
+            }
             sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue(mergedNotes));
             safeSpreadsheetFlush();
 
@@ -5682,6 +5761,30 @@ function sendDueFollowUps(options) {
           } catch (sendErr) {
             errorCount++;
             Logger.log('Error sending follow-up to ' + recipient + ': ' + sendErr);
+            if (!emailSent) {
+              try {
+                const errAtMs = Date.now();
+                const backoffDate = computeNextActionDateIso(errAtMs, FOLLOWUP_ERROR_BACKOFF_DAYS);
+                const existingNotes = String(row[9] || '').trim();
+                const errMessage =
+                  sendErr && sendErr.message ? String(sendErr.message) : String(sendErr);
+                const errNote =
+                  '[' +
+                  new Date(errAtMs).toISOString() +
+                  '] Follow-up send error (backoff until ' +
+                  backoffDate +
+                  '): ' +
+                  errMessage;
+                const mergedErrNotes = existingNotes ? existingNotes + ' | ' + errNote : errNote;
+                sheet.getRange(rowIndex, followUpCols.nextActionDateCol).setValue(backoffDate);
+                sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue(mergedErrNotes));
+                safeSpreadsheetFlush();
+              } catch (backoffErr) {
+                Logger.log(
+                  'Failed to record follow-up error backoff for ' + recipient + ': ' + backoffErr
+                );
+              }
+            }
           }
         }
       }
@@ -6551,76 +6654,131 @@ function normalizeAttributionPartnerMap_(partnersInput) {
  */
 function syncOutreachAttribution(partnersInput) {
   const partnerMap = normalizeAttributionPartnerMap_(partnersInput);
-  const ss = getTargetSpreadsheet();
-  const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
-  const tabSummary = {};
-  let totalUpdatedRows = 0;
-  const matchedSlugs = {};
 
-  for (let t = 0; t < tabs.length; t++) {
-    const tabName = tabs[t];
-    const sheet = ss.getSheetByName(tabName);
-    if (!sheet) {
-      tabSummary[tabName] = { exists: false, updatedRows: 0 };
-      continue;
-    }
+  return withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'outreach attribution sync', () => {
+    const ss = getTargetSpreadsheet();
+    const tabs = [OUTREACH_TAB_EN, OUTREACH_TAB_ES];
+    const tabSummary = {};
+    let totalUpdatedRows = 0;
+    const matchedSlugs = {};
 
-    const headerToCol = ensureOutreachAttributionHeaders_(sheet);
-    const colLandings = headerToCol['cookieless landings'];
-    const colVisits = headerToCol['consented visits'];
-    const colStarts = headerToCol['game starts'];
-    const colDownloads = headerToCol['press kit downloads'];
-    const colLastReferral = headerToCol['last referral at'];
-
-    const lastRow = sheet.getLastRow();
-    let tabUpdated = 0;
-    if (lastRow > 1) {
-      const data = sheet.getDataRange().getValues();
-      for (let r = 1; r < data.length; r++) {
-        const row = data[r];
-        const company = row[1];
-        const email = row[3];
-        const fallbackUrl = row[5];
-        const fallbackDomain = extractDomainForAttributionSlug_(email, fallbackUrl);
-        const primarySlug = normalizeProspectSlug(company, fallbackDomain);
-        const domainSlug = fallbackDomain ? normalizeProspectSlug(fallbackDomain, '') : '';
-
-        let matchedSlug = '';
-        let metrics = null;
-        if (primarySlug && partnerMap[primarySlug]) {
-          matchedSlug = primarySlug;
-          metrics = partnerMap[primarySlug];
-        } else if (domainSlug && partnerMap[domainSlug]) {
-          matchedSlug = domainSlug;
-          metrics = partnerMap[domainSlug];
-        }
-
-        if (!metrics) continue;
-
-        const rowIndex = r + 1;
-        sheet.getRange(rowIndex, colLandings).setValue(metrics.cookieless_landings);
-        sheet.getRange(rowIndex, colVisits).setValue(metrics.consented_visits);
-        sheet.getRange(rowIndex, colStarts).setValue(metrics.game_starts);
-        sheet.getRange(rowIndex, colDownloads).setValue(metrics.press_kit_downloads);
-        sheet
-          .getRange(rowIndex, colLastReferral)
-          .setValue(sanitizeCellValue(metrics.last_referral_at));
-
-        matchedSlugs[matchedSlug] = true;
-        tabUpdated += 1;
-        totalUpdatedRows += 1;
+    for (let t = 0; t < tabs.length; t++) {
+      const tabName = tabs[t];
+      const sheet = ss.getSheetByName(tabName);
+      if (!sheet) {
+        tabSummary[tabName] = { exists: false, updatedRows: 0 };
+        continue;
       }
+
+      const headerToCol = ensureOutreachAttributionHeaders_(sheet);
+      const colLandings = headerToCol['cookieless landings'];
+      const colVisits = headerToCol['consented visits'];
+      const colStarts = headerToCol['game starts'];
+      const colDownloads = headerToCol['press kit downloads'];
+      const colLastReferral = headerToCol['last referral at'];
+
+      const lastRow = sheet.getLastRow();
+      let tabUpdated = 0;
+      if (lastRow > 1) {
+        const data = sheet.getDataRange().getValues();
+        const dataRowCount = data.length - 1;
+        if (dataRowCount > 0) {
+          const updatedLandings = new Array(dataRowCount);
+          const updatedVisits = new Array(dataRowCount);
+          const updatedStarts = new Array(dataRowCount);
+          const updatedDownloads = new Array(dataRowCount);
+          const updatedLastReferral = new Array(dataRowCount);
+
+          for (let r = 1; r < data.length; r++) {
+            const row = data[r];
+            const idx = r - 1;
+            const company = row[1];
+            const email = row[3];
+            const fallbackUrl = row[5];
+            const fallbackDomain = extractDomainForAttributionSlug_(email, fallbackUrl);
+            const primarySlug = normalizeProspectSlug(company, fallbackDomain);
+            const domainSlug = fallbackDomain ? normalizeProspectSlug(fallbackDomain, '') : '';
+
+            let matchedSlug = '';
+            let metrics = null;
+            if (primarySlug && partnerMap[primarySlug]) {
+              matchedSlug = primarySlug;
+              metrics = partnerMap[primarySlug];
+            } else if (domainSlug && partnerMap[domainSlug]) {
+              matchedSlug = domainSlug;
+              metrics = partnerMap[domainSlug];
+            }
+
+            if (metrics) {
+              updatedLandings[idx] = metrics.cookieless_landings;
+              updatedVisits[idx] = metrics.consented_visits;
+              updatedStarts[idx] = metrics.game_starts;
+              updatedDownloads[idx] = metrics.press_kit_downloads;
+              updatedLastReferral[idx] = sanitizeCellValue(metrics.last_referral_at);
+
+              matchedSlugs[matchedSlug] = true;
+              tabUpdated += 1;
+              totalUpdatedRows += 1;
+            } else {
+              updatedLandings[idx] = row[colLandings - 1] !== undefined ? row[colLandings - 1] : '';
+              updatedVisits[idx] = row[colVisits - 1] !== undefined ? row[colVisits - 1] : '';
+              updatedStarts[idx] = row[colStarts - 1] !== undefined ? row[colStarts - 1] : '';
+              updatedDownloads[idx] =
+                row[colDownloads - 1] !== undefined ? row[colDownloads - 1] : '';
+              updatedLastReferral[idx] =
+                row[colLastReferral - 1] !== undefined ? row[colLastReferral - 1] : '';
+            }
+          }
+
+          if (tabUpdated > 0) {
+            const isContiguous =
+              colVisits === colLandings + 1 &&
+              colStarts === colLandings + 2 &&
+              colDownloads === colLandings + 3 &&
+              colLastReferral === colLandings + 4;
+            if (isContiguous) {
+              const block = new Array(dataRowCount);
+              for (let i = 0; i < dataRowCount; i++) {
+                block[i] = [
+                  updatedLandings[i],
+                  updatedVisits[i],
+                  updatedStarts[i],
+                  updatedDownloads[i],
+                  updatedLastReferral[i],
+                ];
+              }
+              sheet.getRange(2, colLandings, dataRowCount, 5).setValues(block);
+            } else {
+              sheet
+                .getRange(2, colLandings, dataRowCount, 1)
+                .setValues(updatedLandings.map((v) => [v]));
+              sheet
+                .getRange(2, colVisits, dataRowCount, 1)
+                .setValues(updatedVisits.map((v) => [v]));
+              sheet
+                .getRange(2, colStarts, dataRowCount, 1)
+                .setValues(updatedStarts.map((v) => [v]));
+              sheet
+                .getRange(2, colDownloads, dataRowCount, 1)
+                .setValues(updatedDownloads.map((v) => [v]));
+              sheet
+                .getRange(2, colLastReferral, dataRowCount, 1)
+                .setValues(updatedLastReferral.map((v) => [v]));
+            }
+          }
+        }
+      }
+
+      tabSummary[tabName] = { exists: true, updatedRows: tabUpdated };
     }
 
-    tabSummary[tabName] = { exists: true, updatedRows: tabUpdated };
-  }
+    safeSpreadsheetFlush();
 
-  safeSpreadsheetFlush();
-
-  return {
-    updatedRows: totalUpdatedRows,
-    matchedPartners: Object.keys(matchedSlugs).length,
-    receivedPartners: Object.keys(partnerMap).length,
-    tabs: tabSummary,
-  };
+    return {
+      updatedRows: totalUpdatedRows,
+      matchedPartners: Object.keys(matchedSlugs).length,
+      receivedPartners: Object.keys(partnerMap).length,
+      tabs: tabSummary,
+    };
+  });
 }
