@@ -817,6 +817,21 @@ function compactRedundantI18nFallbacks(rawSource, bilingualKeys) {
     (match, fn, keyExpr, k1, k2, params) =>
       bilingualKeys.has(k1) && bilingualKeys.has(k2) ? `${fn}(${keyExpr},${params})` : match
   );
+  out = out.replace(
+    /(\b_tKey|\buiT|\bstatsT|\btr)\(\s*([^?,)]+\?\s*'([^']+)'\s*:\s*'([^']+)')\s*,\s*`(?:[^`$\\]|\\.|\$\{[^}]+\})*`\s*\)/gs,
+    (match, fn, keyExpr, k1, k2) =>
+      bilingualKeys.has(k1) && bilingualKeys.has(k2) ? `${fn}(${keyExpr})` : match
+  );
+  out = out.replace(
+    /(\b_tKey|\buiT|\bstatsT|\btr)\(\s*([^?,)]+\?\s*'([^']+)'\s*:\s*'([^']+)')\s*,\s*`(?:[^`$\\]|\\.|\$\{[^}]+\})*`\s*,/gs,
+    (match, fn, keyExpr, k1, k2) =>
+      bilingualKeys.has(k1) && bilingualKeys.has(k2) ? `${fn}(${keyExpr},'',` : match
+  );
+  out = out.replace(
+    /(\bstatsT|\b_tKey|\buiT)\(\s*([^?,)]+\?\s*'([^']+)'\s*:\s*'([^']+)')\s*,\s*[^?,)]+\?\s*isEs\w*\s*\?\s*'[^']+'\s*:\s*'[^']+'\s*:\s*isEs\w*\s*\?\s*'[^']+'\s*:\s*'[^']+'\s*\)/gs,
+    (match, fn, keyExpr, k1, k2) =>
+      bilingualKeys.has(k1) && bilingualKeys.has(k2) ? `${fn}(${keyExpr})` : match
+  );
   return out;
 }
 async function buildFootyUiJs(bilingualKeys) {

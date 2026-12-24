@@ -26,6 +26,8 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from scripts.llm_verify_utils import (
+    NON_RETRYABLE_HTTP_CODES,
+    ModelHealthTracker,
     ProviderRateLimiter,
     _normalize_pool_key,
     _resolve_catalog_entry,
@@ -41,21 +43,36 @@ from scripts.llm_verify_utils import (
 )
 
 _DEFAULT_RATE_LIMITER = ProviderRateLimiter()
+_DEFAULT_MODEL_HEALTH = ModelHealthTracker()
 
 
-def call_gemini(system_prompt, user_prompt, use_search=True, api_key=None, rate_limiter=None):
+def call_gemini(
+    system_prompt,
+    user_prompt,
+    use_search=True,
+    api_key=None,
+    rate_limiter=None,
+    health_tracker=None,
+    non_retryable_codes=None,
+    models=None,
+):
     """
     Queries Google Gemini API using the unified free-tier model waterfall with search when enabled.
-    Falls back across available model endpoints with rate-limit pacing.
+    Falls back across available model endpoints with rate-limit pacing and circuit-breaking health tracking.
     """
     limiter = rate_limiter if rate_limiter is not None else _DEFAULT_RATE_LIMITER
+    tracker = health_tracker if health_tracker is not None else _DEFAULT_MODEL_HEALTH
+    codes = NON_RETRYABLE_HTTP_CODES if non_retryable_codes is None else non_retryable_codes
     return _call_gemini(
         system_prompt,
         user_prompt,
         use_search=use_search,
         api_key=api_key,
+        models=models,
         wrap_list_key="qualifying_players",
         rate_limiter=limiter,
+        health_tracker=tracker,
+        non_retryable_codes=codes,
     )
 
 
