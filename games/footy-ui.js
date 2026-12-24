@@ -5892,7 +5892,7 @@
     }
   }
   const NAVIGATION_EVENTS = new Set(
-    'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click'.split(
+    'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click,pass_and_play_switch_game'.split(
       ','
     )
   );
@@ -5902,8 +5902,14 @@
       ','
     )
   );
-  const isProtectedPreConsent = (e) =>
-    PROTECTED_PRE_CONSENT_EVENTS.has(e) || String(e || '').startsWith('open_challenge_');
+  const isProtectedPreConsent = (e) => {
+    const name = String(e || '');
+    return (
+      PROTECTED_PRE_CONSENT_EVENTS.has(e) ||
+      name.startsWith('open_challenge_') ||
+      name.startsWith('pass_and_play_')
+    );
+  };
   const BATCH_MAX_COUNT = 10;
   const BATCH_FLUSH_DELAY_MS = 5000;
   const BATCH_MAX_BYTES = 50000;
@@ -6306,7 +6312,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
