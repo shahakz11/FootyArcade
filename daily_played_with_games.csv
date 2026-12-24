@@ -134,11 +134,11 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 27,Gianluigi Buffon,5023,Italy,Goalkeeper,35000000,3,5,5th Most Frequent,Claudio Marchisio,44716,Italy,Midfield,"[""Juventus""]",175
 27,Gianluigi Buffon,5023,Italy,Goalkeeper,35000000,4,5,2nd Most Frequent,Giorgio Chiellini,29260,Italy,Defender,"[""Juventus""]",193
 27,Gianluigi Buffon,5023,Italy,Goalkeeper,35000000,5,5,Most Frequent,Leonardo Bonucci,39983,Italy,Defender,"[""Juventus""]",222
-28,Luis Alberto,128220,Spain,Midfield,55000000,1,5,20th Most Frequent,Ivan Provedel,197929,Italy,Goalkeeper,"[""Società Sportiva Lazio S.p.A.""]",74
-28,Luis Alberto,128220,Spain,Midfield,55000000,2,5,10th Most Frequent,Stefan Radu,44420,Romania,Defender,"[""Società Sportiva Lazio S.p.A.""]",143
-28,Luis Alberto,128220,Spain,Midfield,55000000,3,5,5th Most Frequent,Felipe Anderson,159372,Brazil,Attack,"[""Società Sportiva Lazio S.p.A.""]",162
-28,Luis Alberto,128220,Spain,Midfield,55000000,4,5,2nd Most Frequent,Sergej Milinković-Savić,266302,Serbia,Midfield,"[""Società Sportiva Lazio S.p.A.""]",235
-28,Luis Alberto,128220,Spain,Midfield,55000000,5,5,Most Frequent,Ciro Immobile,105521,Italy,Attack,"[""Società Sportiva Lazio S.p.A.""]",271
+28,Luis Alberto,128220,Spain,Midfield,55000000,1,5,20th Most Frequent,Ivan Provedel,197929,Italy,Goalkeeper,"[""Lazio""]",74
+28,Luis Alberto,128220,Spain,Midfield,55000000,2,5,10th Most Frequent,Stefan Radu,44420,Romania,Defender,"[""Lazio""]",143
+28,Luis Alberto,128220,Spain,Midfield,55000000,3,5,5th Most Frequent,Felipe Anderson,159372,Brazil,Attack,"[""Lazio""]",162
+28,Luis Alberto,128220,Spain,Midfield,55000000,4,5,2nd Most Frequent,Sergej Milinković-Savić,266302,Serbia,Midfield,"[""Lazio""]",235
+28,Luis Alberto,128220,Spain,Midfield,55000000,5,5,Most Frequent,Ciro Immobile,105521,Italy,Attack,"[""Lazio""]",271
 29,Lautaro Martínez,406625,Argentina,Attack,110000000,1,5,20th Most Frequent,Carlos Augusto,585982,Brazil,Defender,"[""Inter Milan""]",114
 29,Lautaro Martínez,406625,Argentina,Attack,110000000,2,5,10th Most Frequent,Denzel Dumfries,321528,Netherlands,Defender,"[""Inter Milan""]",183
 29,Lautaro Martínez,406625,Argentina,Attack,110000000,3,5,5th Most Frequent,Matteo Darmian,54906,Italy,Defender,"[""Inter Milan""]",203
@@ -329,11 +329,11 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 66,Héctor Bellerín,191217,Spain,Defender,40000000,3,5,5th Most Frequent,Aaron Ramsey,50057,Wales,Midfield,"[""Arsenal""]",126
 66,Héctor Bellerín,191217,Spain,Defender,40000000,4,5,2nd Most Frequent,Nacho Monreal,43003,Spain,Defender,"[""Arsenal""]",139
 66,Héctor Bellerín,191217,Spain,Defender,40000000,5,5,Most Frequent,Mesut Özil,35664,Germany,Midfield,"[""Arsenal""]",146
-67,Sergej Milinković-Savić,266302,Serbia,Midfield,90000000,1,5,20th Most Frequent,Elseid Hysaj,200056,Albania,Defender,"[""Società Sportiva Lazio S.p.A.""]",76
-67,Sergej Milinković-Savić,266302,Serbia,Midfield,90000000,2,5,10th Most Frequent,Danilo Cataldi,199733,Italy,Midfield,"[""Società Sportiva Lazio S.p.A.""]",157
-67,Sergej Milinković-Savić,266302,Serbia,Midfield,90000000,3,5,5th Most Frequent,Senad Lulic,61449,Bosnia and Herzegovina,Midfield,"[""Società Sportiva Lazio S.p.A.""]",187
-67,Sergej Milinković-Savić,266302,Serbia,Midfield,90000000,4,5,2nd Most Frequent,Luis Alberto,128220,Spain,Midfield,"[""Società Sportiva Lazio S.p.A.""]",235
-67,Sergej Milinković-Savić,266302,Serbia,Midfield,90000000,5,5,Most Frequent,Ciro Immobile,105521,Italy,Attack,"[""Società Sportiva Lazio S.p.A.""]",268
+67,Sergej Milinković-Savić,266302,Serbia,Midfield,90000000,1,5,20th Most Frequent,Elseid Hysaj,200056,Albania,Defender,"[""Lazio""]",76
+67,Sergej Milinković-Savić,266302,Serbia,Midfield,90000000,2,5,10th Most Frequent,Danilo Cataldi,199733,Italy,Midfield,"[""Lazio""]",157
+67,Sergej Milinković-Savić,266302,Serbia,Midfield,90000000,3,5,5th Most Frequent,Senad Lulic,61449,Bosnia and Herzegovina,Midfield,"[""Lazio""]",187
+67,Sergej Milinković-Savić,266302,Serbia,Midfield,90000000,4,5,2nd Most Frequent,Luis Alberto,128220,Spain,Midfield,"[""Lazio""]",235
+67,Sergej Milinković-Savić,266302,Serbia,Midfield,90000000,5,5,Most Frequent,Ciro Immobile,105521,Italy,Attack,"[""Lazio""]",268
 68,William Saliba,495666,France,Defender,100000000,1,5,20th Most Frequent,Riccardo Calafiori,502821,Italy,Defender,"[""Arsenal""]",50
 68,William Saliba,495666,France,Defender,100000000,2,5,10th Most Frequent,Kai Havertz,309400,Germany,Attack,"[""Arsenal""]",94
 68,William Saliba,495666,France,Defender,100000000,3,5,5th Most Frequent,Martin Ødegaard,316264,Norway,Midfield,"[""Arsenal""]",140
@@ -471,8 +471,8 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 94,Jérémy Jacquet,1004301,France,Defender,55000000,5,5,Most Frequent,Brice Samba,191056,France,Goalkeeper,"[""Stade Rennais""]",28
 95,Miralem Pjanić,44162,Bosnia and Herzegovina,Midfield,70000000,1,5,20th Most Frequent,Cristiano Ronaldo,8198,Portugal,Attack,"[""Juventus""]",78
 95,Miralem Pjanić,44162,Bosnia and Herzegovina,Midfield,70000000,2,5,10th Most Frequent,Mario Mandzukic,34572,Croatia,Attack,"[""Juventus""]",109
-95,Miralem Pjanić,44162,Bosnia and Herzegovina,Midfield,70000000,3,5,5th Most Frequent,Wojciech Szczesny,44058,Poland,Goalkeeper,"[""Associazione Sportiva Roma"", ""Juventus""]",120
-95,Miralem Pjanić,44162,Bosnia and Herzegovina,Midfield,70000000,4,5,2nd Most Frequent,Alessandro Florenzi,130365,Italy,Defender,"[""Associazione Sportiva Roma""]",143
+95,Miralem Pjanić,44162,Bosnia and Herzegovina,Midfield,70000000,3,5,5th Most Frequent,Wojciech Szczesny,44058,Poland,Goalkeeper,"[""Roma"", ""Juventus""]",120
+95,Miralem Pjanić,44162,Bosnia and Herzegovina,Midfield,70000000,4,5,2nd Most Frequent,Alessandro Florenzi,130365,Italy,Defender,"[""Roma""]",143
 95,Miralem Pjanić,44162,Bosnia and Herzegovina,Midfield,70000000,5,5,Most Frequent,Paulo Dybala,206050,Argentina,Attack,"[""Juventus""]",148
 96,Ousmane Dembélé,288230,France,Attack,120000000,1,5,20th Most Frequent,Willian Pacho,661171,Ecuador,Defender,"[""Paris Saint-Germain""]",73
 96,Ousmane Dembélé,288230,France,Attack,120000000,2,5,10th Most Frequent,Fabián Ruiz,350219,Spain,Midfield,"[""Paris Saint-Germain""]",94
@@ -542,7 +542,7 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 109,James Rodríguez,88103,Colombia,Midfield,80000000,1,5,20th Most Frequent,Niklas Süle,166601,Germany,Defender,"[""Bayern Munich""]",53
 109,James Rodríguez,88103,Colombia,Midfield,80000000,2,5,10th Most Frequent,Gareth Bale,39381,Wales,Attack,"[""Real Madrid""]",73
 109,James Rodríguez,88103,Colombia,Midfield,80000000,3,5,5th Most Frequent,Isco,85288,Spain,Midfield,"[""Real Madrid""]",91
-109,James Rodríguez,88103,Colombia,Midfield,80000000,4,5,2nd Most Frequent,Marcelo,44501,Brazil,Defender,"[""Real Madrid"", ""Olympiakos Syndesmos Filathlon Peiraios""]",106
+109,James Rodríguez,88103,Colombia,Midfield,80000000,4,5,2nd Most Frequent,Marcelo,44501,Brazil,Defender,"[""Real Madrid"", ""Olympiacos""]",106
 109,James Rodríguez,88103,Colombia,Midfield,80000000,5,5,Most Frequent,Toni Kroos,31909,Germany,Midfield,"[""Real Madrid""]",106
 110,Trent Alexander-Arnold,314353,England,Defender,110000000,1,5,20th Most Frequent,Ibrahima Konaté,357119,France,Defender,"[""Liverpool""]",93
 110,Trent Alexander-Arnold,314353,England,Defender,110000000,2,5,10th Most Frequent,Georginio Wijnaldum,49499,Netherlands,Midfield,"[""Liverpool""]",165
@@ -770,7 +770,7 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 154,Franck Kessié,294808,Ivory Coast,Midfield,55000000,4,5,2nd Most Frequent,Alessio Romagnoli,197747,Italy,Defender,"[""AC Milan""]",161
 154,Franck Kessié,294808,Ivory Coast,Midfield,55000000,5,5,Most Frequent,Gianluigi Donnarumma,315858,Italy,Goalkeeper,"[""AC Milan""]",168
 155,Paulo Dybala,206050,Argentina,Attack,110000000,1,5,20th Most Frequent,Daniele Rugani,162959,Italy,Defender,"[""Juventus""]",98
-155,Paulo Dybala,206050,Argentina,Attack,110000000,2,5,10th Most Frequent,Gianluca Mancini,256448,Italy,Defender,"[""Associazione Sportiva Roma""]",128
+155,Paulo Dybala,206050,Argentina,Attack,110000000,2,5,10th Most Frequent,Gianluca Mancini,256448,Italy,Defender,"[""Roma""]",128
 155,Paulo Dybala,206050,Argentina,Attack,110000000,3,5,5th Most Frequent,Miralem Pjanić,44162,Bosnia and Herzegovina,Midfield,"[""Juventus""]",148
 155,Paulo Dybala,206050,Argentina,Attack,110000000,4,5,2nd Most Frequent,Juan Cuadrado,91970,Colombia,Midfield,"[""Juventus""]",213
 155,Paulo Dybala,206050,Argentina,Attack,110000000,5,5,Most Frequent,Alex Sandro,79960,Brazil,Defender,"[""Juventus""]",214
@@ -1044,11 +1044,11 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 209,Viktor Tsygankov,264372,Ukraine,Attack,30000000,3,5,5th Most Frequent,Tomasz Kędziora,181118,Poland,Defender,"[""Dynamo Kyiv""]",125
 209,Viktor Tsygankov,264372,Ukraine,Attack,30000000,4,5,2nd Most Frequent,Sergiy Sydorchuk,124182,Ukraine,Midfield,"[""Dynamo Kyiv""]",164
 209,Viktor Tsygankov,264372,Ukraine,Attack,30000000,5,5,Most Frequent,Vitaliy Buyalskyi,167722,Ukraine,Midfield,"[""Dynamo Kyiv""]",168
-210,Hulk,80562,Brazil,Attack,48000000,1,5,20th Most Frequent,Anatoliy Tymoshchuk,14944,Ukraine,Midfield,"[""AO Zenit Sankt-Peterburg""]",39
-210,Hulk,80562,Brazil,Attack,48000000,2,5,10th Most Frequent,Viktor Faizulin,40254,Russia,Midfield,"[""AO Zenit Sankt-Peterburg""]",82
-210,Hulk,80562,Brazil,Attack,48000000,3,5,5th Most Frequent,Oleg Shatov,59187,Russia,Midfield,"[""AO Zenit Sankt-Peterburg""]",103
-210,Hulk,80562,Brazil,Attack,48000000,4,5,2nd Most Frequent,Nicolas Lombaerts,20587,Belgium,Defender,"[""AO Zenit Sankt-Peterburg""]",115
-210,Hulk,80562,Brazil,Attack,48000000,5,5,Most Frequent,Axel Witsel,35047,Belgium,Midfield,"[""AO Zenit Sankt-Peterburg""]",136
+210,Hulk,80562,Brazil,Attack,48000000,1,5,20th Most Frequent,Anatoliy Tymoshchuk,14944,Ukraine,Midfield,"[""Zenit Saint Petersburg""]",39
+210,Hulk,80562,Brazil,Attack,48000000,2,5,10th Most Frequent,Viktor Faizulin,40254,Russia,Midfield,"[""Zenit Saint Petersburg""]",82
+210,Hulk,80562,Brazil,Attack,48000000,3,5,5th Most Frequent,Oleg Shatov,59187,Russia,Midfield,"[""Zenit Saint Petersburg""]",103
+210,Hulk,80562,Brazil,Attack,48000000,4,5,2nd Most Frequent,Nicolas Lombaerts,20587,Belgium,Defender,"[""Zenit Saint Petersburg""]",115
+210,Hulk,80562,Brazil,Attack,48000000,5,5,Most Frequent,Axel Witsel,35047,Belgium,Midfield,"[""Zenit Saint Petersburg""]",136
 211,Arda Güler,861410,Turkey,Midfield,90000000,1,5,20th Most Frequent,Daniel Carvajal,138927,Spain,Defender,"[""Real Madrid""]",39
 211,Arda Güler,861410,Turkey,Midfield,90000000,2,5,10th Most Frequent,Antonio Rüdiger,86202,Germany,Defender,"[""Real Madrid""]",69
 211,Arda Güler,861410,Turkey,Midfield,90000000,3,5,5th Most Frequent,Thibaut Courtois,108390,Belgium,Goalkeeper,"[""Real Madrid""]",81
@@ -1109,11 +1109,11 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 222,Jérémy Doku,486049,Belgium,Attack,75000000,3,5,5th Most Frequent,Matheus Nunes,601883,Portugal,Defender,"[""Manchester City""]",87
 222,Jérémy Doku,486049,Belgium,Attack,75000000,4,5,2nd Most Frequent,Erling Haaland,418560,Norway,Attack,"[""Manchester City""]",109
 222,Jérémy Doku,486049,Belgium,Attack,75000000,5,5,Most Frequent,Bernardo Silva,241641,Portugal,Midfield,"[""Manchester City""]",111
-223,Mário Fernandes,102740,Russia,Defender,30000000,1,5,20th Most Frequent,Igor Diveev,532732,Russia,Defender,"[""PFK CSKA Moskva""]",88
-223,Mário Fernandes,102740,Russia,Defender,30000000,2,5,10th Most Frequent,Ahmed Musa,168337,Nigeria,Attack,"[""PFK CSKA Moskva""]",129
-223,Mário Fernandes,102740,Russia,Defender,30000000,3,5,5th Most Frequent,Pontus Wernbloom,36688,Sweden,Midfield,"[""PFK CSKA Moskva""]",171
-223,Mário Fernandes,102740,Russia,Defender,30000000,4,5,2nd Most Frequent,Alan Dzagoev,69683,Russia,Midfield,"[""PFK CSKA Moskva""]",205
-223,Mário Fernandes,102740,Russia,Defender,30000000,5,5,Most Frequent,Igor Akinfeev,15570,Russia,Goalkeeper,"[""PFK CSKA Moskva""]",316
+223,Mário Fernandes,102740,Russia,Defender,30000000,1,5,20th Most Frequent,Igor Diveev,532732,Russia,Defender,"[""CSKA Moscow""]",88
+223,Mário Fernandes,102740,Russia,Defender,30000000,2,5,10th Most Frequent,Ahmed Musa,168337,Nigeria,Attack,"[""CSKA Moscow""]",129
+223,Mário Fernandes,102740,Russia,Defender,30000000,3,5,5th Most Frequent,Pontus Wernbloom,36688,Sweden,Midfield,"[""CSKA Moscow""]",171
+223,Mário Fernandes,102740,Russia,Defender,30000000,4,5,2nd Most Frequent,Alan Dzagoev,69683,Russia,Midfield,"[""CSKA Moscow""]",205
+223,Mário Fernandes,102740,Russia,Defender,30000000,5,5,Most Frequent,Igor Akinfeev,15570,Russia,Goalkeeper,"[""CSKA Moscow""]",316
 224,Joel Matip,82105,Cameroon,Defender,40000000,1,5,20th Most Frequent,Leon Goretzka,153084,Germany,Midfield,"[""Schalke 04""]",73
 224,Joel Matip,82105,Cameroon,Defender,40000000,2,5,10th Most Frequent,Virgil van Dijk,139208,Netherlands,Defender,"[""Liverpool""]",108
 224,Joel Matip,82105,Cameroon,Defender,40000000,3,5,5th Most Frequent,Sadio Mané,200512,Senegal,Attack,"[""Liverpool""]",134
@@ -1250,9 +1250,9 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 250,Nico Paz,948294,Argentina,Midfield,80000000,4,5,2nd Most Frequent,Marc Oliver Kempf,160938,Germany,Defender,"[""Como 1907""]",63
 250,Nico Paz,948294,Argentina,Midfield,80000000,5,5,Most Frequent,Lucas Da Cunha,495667,France,Midfield,"[""Como 1907""]",71
 251,Pedro,65278,Spain,Attack,30000000,1,5,20th Most Frequent,Dani Alves,15951,Brazil,Defender,"[""Barcelona""]",112
-251,Pedro,65278,Spain,Attack,30000000,2,5,10th Most Frequent,Felipe Anderson,159372,Brazil,Attack,"[""Società Sportiva Lazio S.p.A.""]",129
-251,Pedro,65278,Spain,Attack,30000000,3,5,5th Most Frequent,Mattia Zaccagni,283735,Italy,Attack,"[""Società Sportiva Lazio S.p.A.""]",157
-251,Pedro,65278,Spain,Attack,30000000,4,5,2nd Most Frequent,Adam Marusic,239802,Montenegro,Defender,"[""Società Sportiva Lazio S.p.A.""]",184
+251,Pedro,65278,Spain,Attack,30000000,2,5,10th Most Frequent,Felipe Anderson,159372,Brazil,Attack,"[""Lazio""]",129
+251,Pedro,65278,Spain,Attack,30000000,3,5,5th Most Frequent,Mattia Zaccagni,283735,Italy,Attack,"[""Lazio""]",157
+251,Pedro,65278,Spain,Attack,30000000,4,5,2nd Most Frequent,Adam Marusic,239802,Montenegro,Defender,"[""Lazio""]",184
 251,Pedro,65278,Spain,Attack,30000000,5,5,Most Frequent,Cesc Fàbregas,8806,Spain,Midfield,"[""Chelsea"", ""Barcelona""]",203
 252,Castello Lukeba,618472,France,Defender,50000000,1,5,20th Most Frequent,Malo Gusto,620322,France,Defender,"[""Olympique Lyon""]",45
 252,Castello Lukeba,618472,France,Defender,50000000,2,5,10th Most Frequent,Péter Gulácsi,57071,Hungary,Goalkeeper,"[""RB Leipzig""]",59
@@ -1340,10 +1340,10 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 268,Andrés Iniesta,7600,Spain,Midfield,70000000,4,5,2nd Most Frequent,Sergio Busquets,65230,Spain,Midfield,"[""Barcelona""]",226
 268,Andrés Iniesta,7600,Spain,Midfield,70000000,5,5,Most Frequent,Lionel Messi,28003,Argentina,Attack,"[""Barcelona""]",237
 269,Nicolò Zaniolo,392085,Italy,Attack,55000000,1,5,20th Most Frequent,Oumar Solet,463665,France,Defender,"[""Udinese Calcio""]",31
-269,Nicolò Zaniolo,392085,Italy,Attack,55000000,2,5,10th Most Frequent,Rick Karsdorp,205006,Netherlands,Defender,"[""Associazione Sportiva Roma""]",52
-269,Nicolò Zaniolo,392085,Italy,Attack,55000000,3,5,5th Most Frequent,Stephan El Shaarawy,94529,Italy,Attack,"[""Associazione Sportiva Roma""]",61
-269,Nicolò Zaniolo,392085,Italy,Attack,55000000,4,5,2nd Most Frequent,Lorenzo Pellegrini,286297,Italy,Midfield,"[""Associazione Sportiva Roma""]",81
-269,Nicolò Zaniolo,392085,Italy,Attack,55000000,5,5,Most Frequent,Bryan Cristante,199248,Italy,Midfield,"[""Associazione Sportiva Roma""]",99
+269,Nicolò Zaniolo,392085,Italy,Attack,55000000,2,5,10th Most Frequent,Rick Karsdorp,205006,Netherlands,Defender,"[""Roma""]",52
+269,Nicolò Zaniolo,392085,Italy,Attack,55000000,3,5,5th Most Frequent,Stephan El Shaarawy,94529,Italy,Attack,"[""Roma""]",61
+269,Nicolò Zaniolo,392085,Italy,Attack,55000000,4,5,2nd Most Frequent,Lorenzo Pellegrini,286297,Italy,Midfield,"[""Roma""]",81
+269,Nicolò Zaniolo,392085,Italy,Attack,55000000,5,5,Most Frequent,Bryan Cristante,199248,Italy,Midfield,"[""Roma""]",99
 270,João Pedro,626724,Brazil,Attack,80000000,1,5,20th Most Frequent,Pascal Groß,82873,Germany,Midfield,"[""Brighton & Hove Albion""]",37
 270,João Pedro,626724,Brazil,Attack,80000000,2,5,10th Most Frequent,Marc Cucurella,284857,Spain,Defender,"[""Chelsea""]",46
 270,João Pedro,626724,Brazil,Attack,80000000,3,5,5th Most Frequent,Simon Adingra,658536,Ivory Coast,Attack,"[""Brighton & Hove Albion""]",54
@@ -1376,9 +1376,9 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 275,Lennart Karl,1075147,Germany,Midfield,60000000,5,5,Most Frequent,Harry Kane,132098,England,Attack,"[""Bayern Munich""]",37
 276,Mattéo Guendouzi,465830,France,Midfield,50000000,1,5,20th Most Frequent,Alexandre Lacazette,93720,France,Attack,"[""Arsenal""]",58
 276,Mattéo Guendouzi,465830,France,Midfield,50000000,2,5,10th Most Frequent,Valentin Rongier,332889,France,Midfield,"[""Olympique Marseille""]",77
-276,Mattéo Guendouzi,465830,France,Midfield,50000000,3,5,5th Most Frequent,Alessio Romagnoli,197747,Italy,Defender,"[""Società Sportiva Lazio S.p.A.""]",90
-276,Mattéo Guendouzi,465830,France,Midfield,50000000,4,5,2nd Most Frequent,Pedro,65278,Spain,Attack,"[""Società Sportiva Lazio S.p.A.""]",97
-276,Mattéo Guendouzi,465830,France,Midfield,50000000,5,5,Most Frequent,Adam Marusic,239802,Montenegro,Defender,"[""Società Sportiva Lazio S.p.A.""]",106
+276,Mattéo Guendouzi,465830,France,Midfield,50000000,3,5,5th Most Frequent,Alessio Romagnoli,197747,Italy,Defender,"[""Lazio""]",90
+276,Mattéo Guendouzi,465830,France,Midfield,50000000,4,5,2nd Most Frequent,Pedro,65278,Spain,Attack,"[""Lazio""]",97
+276,Mattéo Guendouzi,465830,France,Midfield,50000000,5,5,Most Frequent,Adam Marusic,239802,Montenegro,Defender,"[""Lazio""]",106
 277,Daniel Carvajal,138927,Spain,Defender,60000000,1,5,20th Most Frequent,Éder Militão,401530,Brazil,Defender,"[""Real Madrid""]",118
 277,Daniel Carvajal,138927,Spain,Defender,60000000,2,5,10th Most Frequent,Casemiro,16306,Brazil,Midfield,"[""Real Madrid""]",204
 277,Daniel Carvajal,138927,Spain,Defender,60000000,3,5,5th Most Frequent,Lucas Vázquez,221316,Spain,Defender,"[""Real Madrid""]",218
@@ -1536,9 +1536,9 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 307,Jesús Corona,125165,Mexico,Attack,30000000,5,5,Most Frequent,Otávio,231289,Portugal,Midfield,"[""Porto""]",165
 308,Axel Witsel,35047,Belgium,Midfield,40000000,1,5,20th Most Frequent,Julian Brandt,187492,Germany,Midfield,"[""Borussia Dortmund""]",91
 308,Axel Witsel,35047,Belgium,Midfield,40000000,2,5,10th Most Frequent,Antoine Griezmann,125781,France,Attack,"[""Atlético Madrid""]",107
-308,Axel Witsel,35047,Belgium,Midfield,40000000,3,5,5th Most Frequent,Danny,14119,Portugal,Midfield,"[""AO Zenit Sankt-Peterburg""]",123
-308,Axel Witsel,35047,Belgium,Midfield,40000000,4,5,2nd Most Frequent,Yuriy Lodygin,126360,Russia,Goalkeeper,"[""AO Zenit Sankt-Peterburg""]",131
-308,Axel Witsel,35047,Belgium,Midfield,40000000,5,5,Most Frequent,Hulk,80562,Brazil,Attack,"[""AO Zenit Sankt-Peterburg""]",136
+308,Axel Witsel,35047,Belgium,Midfield,40000000,3,5,5th Most Frequent,Danny,14119,Portugal,Midfield,"[""Zenit Saint Petersburg""]",123
+308,Axel Witsel,35047,Belgium,Midfield,40000000,4,5,2nd Most Frequent,Yuriy Lodygin,126360,Russia,Goalkeeper,"[""Zenit Saint Petersburg""]",131
+308,Axel Witsel,35047,Belgium,Midfield,40000000,5,5,Most Frequent,Hulk,80562,Brazil,Attack,"[""Zenit Saint Petersburg""]",136
 309,Lucas Hernández,281963,France,Defender,70000000,1,5,20th Most Frequent,Kang-in Lee,557149,South Korea,Midfield,"[""Paris Saint-Germain""]",73
 309,Lucas Hernández,281963,France,Defender,70000000,2,5,10th Most Frequent,Robert Lewandowski,38253,Poland,Attack,"[""Bayern Munich""]",86
 309,Lucas Hernández,281963,France,Defender,70000000,3,5,5th Most Frequent,Serge Gnabry,159471,Germany,Attack,"[""Bayern Munich""]",94
@@ -1774,11 +1774,11 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 355,Ansu Fati,466810,Spain,Attack,80000000,3,5,5th Most Frequent,Sergi Roberto,85370,Spain,Midfield,"[""Barcelona""]",72
 355,Ansu Fati,466810,Spain,Attack,80000000,4,5,2nd Most Frequent,Sergio Busquets,65230,Spain,Midfield,"[""Barcelona""]",93
 355,Ansu Fati,466810,Spain,Attack,80000000,5,5,Most Frequent,Marc-André ter Stegen,74857,Germany,Goalkeeper,"[""Barcelona""]",96
-356,Mario Gila,618341,Spain,Defender,30000000,1,5,20th Most Frequent,Felipe Anderson,159372,Brazil,Attack,"[""Società Sportiva Lazio S.p.A.""]",38
-356,Mario Gila,618341,Spain,Defender,30000000,2,5,10th Most Frequent,Matías Vecino,143812,Uruguay,Midfield,"[""Società Sportiva Lazio S.p.A.""]",68
-356,Mario Gila,618341,Spain,Defender,30000000,3,5,5th Most Frequent,Mattia Zaccagni,283735,Italy,Attack,"[""Società Sportiva Lazio S.p.A.""]",85
-356,Mario Gila,618341,Spain,Defender,30000000,4,5,2nd Most Frequent,Pedro,65278,Spain,Attack,"[""Società Sportiva Lazio S.p.A.""]",100
-356,Mario Gila,618341,Spain,Defender,30000000,5,5,Most Frequent,Adam Marusic,239802,Montenegro,Defender,"[""Società Sportiva Lazio S.p.A.""]",108
+356,Mario Gila,618341,Spain,Defender,30000000,1,5,20th Most Frequent,Felipe Anderson,159372,Brazil,Attack,"[""Lazio""]",38
+356,Mario Gila,618341,Spain,Defender,30000000,2,5,10th Most Frequent,Matías Vecino,143812,Uruguay,Midfield,"[""Lazio""]",68
+356,Mario Gila,618341,Spain,Defender,30000000,3,5,5th Most Frequent,Mattia Zaccagni,283735,Italy,Attack,"[""Lazio""]",85
+356,Mario Gila,618341,Spain,Defender,30000000,4,5,2nd Most Frequent,Pedro,65278,Spain,Attack,"[""Lazio""]",100
+356,Mario Gila,618341,Spain,Defender,30000000,5,5,Most Frequent,Adam Marusic,239802,Montenegro,Defender,"[""Lazio""]",108
 357,Nicolas Jackson,776890,Senegal,Attack,55000000,1,5,20th Most Frequent,Michael Olise,566723,France,Attack,"[""Bayern Munich""]",31
 357,Nicolas Jackson,776890,Senegal,Attack,55000000,2,5,10th Most Frequent,Conor Gallagher,488362,England,Midfield,"[""Chelsea""]",43
 357,Nicolas Jackson,776890,Senegal,Attack,55000000,3,5,5th Most Frequent,Noni Madueke,503987,England,Attack,"[""Chelsea""]",59

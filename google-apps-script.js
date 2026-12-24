@@ -48,6 +48,18 @@ const OVERRIDE_KEYS_CACHE_TTL_SECONDS = 300; // 5 minutes (short TTL to prevent 
 const OUTREACH_REFERRALS_SHEET_NAME = 'Outreach_Referrals';
 const OUTREACH_ROLLUP_SHEET_NAME = 'Outreach_Attribution_Rollup';
 const OUTREACH_UTM_MEDIUM = 'outreach_email';
+const OUTREACH_UTM_MEDIUMS = {
+  outreach_email: true,
+  outreach_social_dm: true,
+  outreach_web_form: true,
+};
+
+function isSupportedOutreachMedium_(medium) {
+  const normalized = String(medium || '')
+    .trim()
+    .toLowerCase();
+  return Object.prototype.hasOwnProperty.call(OUTREACH_UTM_MEDIUMS, normalized);
+}
 const OPEN_CHALLENGES_SHEET_NAME = 'Open_Challenges';
 const OPEN_CHALLENGE_ENTRIES_SHEET_NAME = 'Open_Challenge_Entries';
 const OPEN_CHALLENGE_CACHE_PREFIX = 'open_challenge_v1_';
@@ -5764,12 +5776,15 @@ const VAR_CLUB_ALIASES_ = (() => {
   const spec =
     '1 fc koln|cologne|fc koln|koln;1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;' +
     'ac milan|milan;acf fiorentina|fiorentina;aek athens|pae aek;' +
-    'afc ajax|ajax|ajax amsterdam;al hilal|al hilal saudi;apol limassol|apollon limassol;' +
+    'afc ajax|ajax|ajax amsterdam;akhmat grozny|rfk akhmat grozny;al hilal|al hilal saudi;' +
+    'apol limassol|apollon limassol;' +
     'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
-    'arsenal|arsenal fc;as monaco|association sportive de monaco|monaco;as roma|roma;' +
+    'arsenal|arsenal fc;as monaco|association sportive de monaco|monaco;' +
+    'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
     'aston villa;atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
     'atl nacional|atletico nacional;' +
     'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
+    'atromitos|aps atromitos athinon;' +
     'barcelona sc|barcelona guayaquil|barcelona sporting club;' +
     'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
     'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
@@ -5782,7 +5797,7 @@ const VAR_CLUB_ALIASES_ = (() => {
     'c rizespor|caykur rizespor|caykur rizespor kulubu|rizespor;cardiff city|cardiff;' +
     'celta vigo|celta|celta de vigo|real celta de vigo s a d;cercle brugge;' +
     'chelsea|chelsea fc|in chelsea;club brugge|bruges|brugge|club brugge kv;' +
-    'coventry|coventry city;' +
+    'coventry|coventry city;cska moscow|pfk cska moskva;' +
     'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
     'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
     'dundee united|dundee utd;eintracht frankfurt|e frankfurt|frankfurt;' +
@@ -5805,7 +5820,8 @@ const VAR_CLUB_ALIASES_ = (() => {
     'marseille|olympique de marseille|olympique marseille|om;minnesota|minnesota united;' +
     'molde|molde fk;new york city;new york red bulls;newcastle united|newcastle;' +
     'norwich city|norwich;nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
-    'orlando|orlando city;paris saint germain|paris sg|psg;peterborough|peterborough united;' +
+    'olympiacos|olympiakos|olympiakos syndesmos filathlon peiraios;orlando|orlando city;' +
+    'paris saint germain|paris sg|psg;peterborough|peterborough united;' +
     'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
     'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg;' +
     'racing club;racing santander|real racing club de santander;' +
@@ -5827,7 +5843,8 @@ const VAR_CLUB_ALIASES_ = (() => {
     'villarreal|villarreal cf;' +
     'vit guimaraes|vitoria de guimaraes|vitoria guimaraes|vitoria sc;' +
     'west brom|west bromwich albion;west ham united|west ham;willem ii|willem;' +
-    'wolverhampton wanderers|wolverhampton|wolves';
+    'wolverhampton wanderers|wolverhampton|wolves;' +
+    'zenit s pb|ao fk zenit sankt peterburg|ao zenit sankt peterburg|zenit saint petersburg';
   const out = {};
   const groups = spec.split(';');
   for (let gi = 0; gi < groups.length; gi++) {
@@ -6275,7 +6292,7 @@ function handleOutreachReferral(payload) {
   const utmMedium = String(payload.utm_medium || payload.utmMedium || '')
     .trim()
     .toLowerCase();
-  if (utmMedium !== OUTREACH_UTM_MEDIUM) {
+  if (!isSupportedOutreachMedium_(utmMedium)) {
     return jsonResponse_({ status: 'ignored', reason: 'Unsupported utm_medium' });
   }
 
@@ -6299,7 +6316,7 @@ function handleOutreachReferral(payload) {
   const newRow = sanitizeRow([
     utcDate,
     utmSource,
-    OUTREACH_UTM_MEDIUM,
+    utmMedium,
     utmCampaign,
     utmContent,
     locale,
@@ -6330,7 +6347,7 @@ function handleOutreachReferral(payload) {
           normalizeOutreachSlug_(row[1]) === utmSource &&
           String(row[2] || '')
             .trim()
-            .toLowerCase() === OUTREACH_UTM_MEDIUM &&
+            .toLowerCase() === utmMedium &&
           normalizeOutreachSlug_(row[3]) === utmCampaign &&
           normalizeOutreachSlug_(row[4]) === utmContent &&
           String(row[5] || '')
@@ -6427,7 +6444,7 @@ function computeOutreachAttributionRollup(doc) {
       const medium = String(row[mediumIdx] || '')
         .trim()
         .toLowerCase();
-      if (medium && medium !== OUTREACH_UTM_MEDIUM) continue;
+      if (medium && !isSupportedOutreachMedium_(medium)) continue;
 
       const source = normalizeOutreachSlug_(row[sourceIdx]);
       if (!source) continue;
@@ -6496,7 +6513,7 @@ function computeOutreachAttributionRollup(doc) {
         const medium = String(row[mediumIdx] || '')
           .trim()
           .toLowerCase();
-        if (medium !== OUTREACH_UTM_MEDIUM) continue;
+        if (!isSupportedOutreachMedium_(medium)) continue;
 
         const eventName = String(row[eventNameIdx] || '')
           .trim()

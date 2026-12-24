@@ -114,6 +114,8 @@ const BLOCKED_DOMAIN_SUFFIXES = [
 const PLAYMAKER_URL_EN = 'https://playmaker.best';
 const PLAYMAKER_URL_ES = 'https://playmaker.best/es/';
 const OUTREACH_UTM_MEDIUM = 'outreach_email';
+const OUTREACH_UTM_MEDIUM_SOCIAL_DM = 'outreach_social_dm';
+const OUTREACH_UTM_MEDIUM_WEB_FORM = 'outreach_web_form';
 const OUTREACH_UTM_CAMPAIGN_EN = 'partner_outreach_en';
 const OUTREACH_UTM_CAMPAIGN_ES = 'partner_outreach_es';
 const OUTREACH_PRIVACY_EN =
@@ -939,12 +941,16 @@ function sanitizeUtmSlug(value) {
  * Builds a Playmaker URL with standardized outreach UTM tracking parameters
  * without relying on the browser/Node URL global (unavailable in Apps Script).
  */
-function buildPlaymakerUtmUrl(routePath, utmSource, utmCampaign, utmContent) {
+function buildPlaymakerUtmUrl(routePath, utmSource, utmCampaign, utmContent, utmMedium) {
   let normalizedPath = String(routePath || '/').trim();
   if (!normalizedPath.startsWith('/')) {
     normalizedPath = '/' + normalizedPath;
   }
   const source = encodeURIComponent(sanitizeUtmSlug(utmSource));
+  const rawMedium = String(utmMedium || '').trim();
+  const medium = encodeURIComponent(
+    /[a-z0-9]/i.test(rawMedium) ? sanitizeUtmSlug(rawMedium) : OUTREACH_UTM_MEDIUM
+  );
   const campaign = encodeURIComponent(sanitizeUtmSlug(utmCampaign));
   let url =
     PLAYMAKER_BASE_URL +
@@ -952,7 +958,7 @@ function buildPlaymakerUtmUrl(routePath, utmSource, utmCampaign, utmContent) {
     '?utm_source=' +
     source +
     '&utm_medium=' +
-    encodeURIComponent(OUTREACH_UTM_MEDIUM) +
+    medium +
     '&utm_campaign=' +
     campaign;
 
@@ -5831,10 +5837,48 @@ function runManualDueFollowUps() {
 }
 
 /**
- * Extracts the UTM-tagged Playmaker URL from an outreach Email Body, or synthesizes a
- * localized UTM-tagged fallback URL if none is present.
+ * Maps a fallback channel type or explicit UTM medium to the standardized outreach utm_medium value.
  */
-function extractPlaymakerUtmUrlFromBody(emailBody, company, isSpanish) {
+function resolveFallbackUtmMedium(channelOrMedium) {
+  const raw = String(channelOrMedium || '')
+    .trim()
+    .toLowerCase();
+  if (!raw || raw === 'email' || raw === OUTREACH_UTM_MEDIUM) {
+    return OUTREACH_UTM_MEDIUM;
+  }
+  if (raw === 'social_dm' || raw === OUTREACH_UTM_MEDIUM_SOCIAL_DM) {
+    return OUTREACH_UTM_MEDIUM_SOCIAL_DM;
+  }
+  if (raw === 'web_form' || raw === OUTREACH_UTM_MEDIUM_WEB_FORM) {
+    return OUTREACH_UTM_MEDIUM_WEB_FORM;
+  }
+  return sanitizeUtmSlug(raw);
+}
+
+/**
+ * Rewrites or appends utm_medium on a Playmaker URL without relying on the URL global.
+ */
+function rewriteUrlUtmMedium(url, targetMedium) {
+  const str = String(url || '').trim();
+  if (!str) return str;
+  const encodedMedium = encodeURIComponent(resolveFallbackUtmMedium(targetMedium));
+  if (/([?&]utm_medium=)[^&#]*/i.test(str)) {
+    return str.replace(/([?&]utm_medium=)[^&#]*/i, '$1' + encodedMedium);
+  }
+  const hashIdx = str.indexOf('#');
+  const base = hashIdx >= 0 ? str.slice(0, hashIdx) : str;
+  const hash = hashIdx >= 0 ? str.slice(hashIdx) : '';
+  const sep = base.indexOf('?') >= 0 ? '&' : '?';
+  return base + sep + 'utm_medium=' + encodedMedium + hash;
+}
+
+/**
+ * Extracts the UTM-tagged Playmaker URL from an outreach Email Body, or synthesizes a
+ * localized UTM-tagged fallback URL if none is present. When channelOrMedium is provided
+ * (e.g. 'social_dm' or 'web_form'), rewrites or emits the matching channel-specific utm_medium.
+ */
+function extractPlaymakerUtmUrlFromBody(emailBody, company, isSpanish, channelOrMedium) {
+  const targetMedium = resolveFallbackUtmMedium(channelOrMedium);
   const bodyStr = String(emailBody || '');
   const matches = bodyStr.match(/https:\/\/playmaker\.best[^\s)"'<>]*/gi) || [];
   let firstClean = '';
@@ -5842,15 +5886,21 @@ function extractPlaymakerUtmUrlFromBody(emailBody, company, isSpanish) {
     const cleaned = matches[i].replace(/[.,;:!?]+$/, '');
     if (!firstClean) firstClean = cleaned;
     if (/utm_source=/i.test(cleaned)) {
-      return cleaned;
+      return rewriteUrlUtmMedium(cleaned, targetMedium);
     }
   }
   if (firstClean) {
-    return firstClean;
+    return rewriteUrlUtmMedium(firstClean, targetMedium);
   }
   const routePath = isSpanish ? '/es/' : '/';
   const campaign = isSpanish ? OUTREACH_UTM_CAMPAIGN_ES : OUTREACH_UTM_CAMPAIGN_EN;
-  return buildPlaymakerUtmUrl(routePath, normalizeProspectSlug(company, ''), campaign, 'fallback');
+  return buildPlaymakerUtmUrl(
+    routePath,
+    normalizeProspectSlug(company, ''),
+    campaign,
+    'fallback',
+    targetMedium
+  );
 }
 
 /**
@@ -5880,14 +5930,20 @@ function buildFallbackCopyForLead(lead) {
     getConfiguredStringProperty(SENDER_NAME_PROPERTY) ||
     'Playmaker Team';
 
-  const playmakerUrl = extractPlaymakerUtmUrlFromBody(lead && lead.emailBody, company, isSpanish);
   const channelType = classifyFallbackChannelType(fallbackChannel, fallbackUrl);
+  const utmMedium = resolveFallbackUtmMedium(channelType);
+  const playmakerUrl = extractPlaymakerUtmUrlFromBody(
+    lead && lead.emailBody,
+    company,
+    isSpanish,
+    utmMedium
+  );
 
   if (channelType === 'social_dm') {
     const dmMessage = isSpanish
       ? '¡Hola ' +
         company +
-        '! Creamos Playmaker, un arcade gratuito con 12 retos diarios de fútbol sin registro (Top Fichajes, Once Inicial, Pasaporte FC y más). ¿Os apetece probar un reto diario con vuestra comunidad? ' +
+        '! Creamos Playmaker, un arcade gratuito con 12 retos diarios de fútbol sin registro (Top Fichajes, Once Inicial, Pasaporte FC y más). ¿Les gustaría probar un reto diario con su comunidad? ' +
         playmakerUrl
       : 'Hey ' +
         company +
@@ -5910,13 +5966,13 @@ function buildFallbackCopyForLead(lead) {
       'Hola equipo de ' +
       company +
       ',\n\n' +
-      'Os escribimos porque vuestra cobertura' +
+      'Les escribimos porque su cobertura' +
       (category ? ' (' + category + ')' : '') +
       ' encaja genial con Playmaker, un arcade gratuito y sin registro con 12 juegos diarios de trivia futbolera basados en datos verificados.\n\n' +
-      'Cada reto se reinicia a las 00:00 UTC y genera resultados sin spoilers listos para compartir. Podéis probarlo aquí: ' +
+      'Cada reto se reinicia a las 00:00 UTC y genera resultados sin spoilers listos para compartir. Pueden probarlo aquí: ' +
       playmakerUrl +
       '\n\n' +
-      '¿Podemos explorar incluir un enlace de reto diario para vuestra audiencia?\n\n' +
+      '¿Podemos explorar incluir un enlace de reto diario para su audiencia?\n\n' +
       'Un saludo,\n' +
       senderName;
   } else {

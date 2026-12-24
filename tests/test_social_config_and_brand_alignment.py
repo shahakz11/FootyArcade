@@ -380,6 +380,103 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             self.assertIn(f">{game['icon']}<", en_html, f"marketing.html missing icon for {gid}")
             self.assertIn(f">{game['icon']}<", es_html, f"es/marketing.html missing icon for {gid}")
 
+    def test_marketing_press_kits_and_2p_guides_stay_synced_with_games_and_localized_assets(self):
+        active_games = social_config.load_active_games()
+        pnp_count = sum(1 for g in active_games if g.get("supportsPassAndPlay"))
+        total_modes = len(active_games)
+        self.assertEqual(total_modes, 12)
+        self.assertEqual(pnp_count, 10)
+
+        en_html = (REPO_ROOT / "marketing.html").read_text(encoding="utf-8")
+        es_html = (REPO_ROOT / "es/marketing.html").read_text(encoding="utf-8")
+
+        # No stale 6 League Hubs or every-board Pass & Play claims
+        for stale in (
+            "6 LEAGUE HUBS",
+            "6 League Hubs",
+            "6 Dedicated Hubs",
+            "6 dedicated League Hubs",
+        ):
+            self.assertNotIn(stale, en_html, f"Stale hub count {stale!r} in marketing.html")
+        for stale in (
+            "6 HUBS DE LIGA",
+            "6 Hubs de Liga",
+            "6 Hubs Dedicados",
+            "6 Hubs de Liga dedicados",
+        ):
+            self.assertNotIn(stale, es_html, f"Stale hub count {stale!r} in es/marketing.html")
+        self.assertNotIn(
+            "every board supports zero-sign-up Open Challenge links, 2-Player Pass", en_html
+        )
+        self.assertNotIn(
+            "cada tablero incluye enlaces Open Challenge sin registro, duelos locales", es_html
+        )
+
+        # Accurate 7 League Hubs (54 pages), FIFA World Cup / Mundial, 10 of 12 Pass & Play, 2P guide links
+        for token in (
+            "7 LEAGUE HUBS",
+            "FIFA World Cup",
+            "54 canonical pages",
+            f"{pnp_count} of {total_modes}",
+            'href="guides/2-player-football-trivia/"',
+        ):
+            self.assertIn(token, en_html, f"Missing {token!r} in marketing.html")
+
+        for token in (
+            "7 HUBS DE LIGA",
+            "Mundial",
+            "54 páginas canónicas",
+            f"{pnp_count} de {total_modes}",
+            'href="guias/trivia-futbol-2-jugadores/"',
+        ):
+            self.assertIn(token, es_html, f"Missing {token!r} in es/marketing.html")
+
+        # Localized EN & ES gameplay screenshots and downloadable Canvas 2D PNG scorecards
+        en_assets = (
+            "assets/marketing/gameplay_lobby.png",
+            "assets/marketing/gameplay_linem_up.png",
+            "assets/marketing/gameplay_top_transfers.png",
+            "assets/marketing/scorecard_h2h_en.png",
+            "assets/marketing/scorecard_open_challenge_en.png",
+        )
+        es_assets = (
+            "assets/marketing/gameplay_lobby_es.png",
+            "assets/marketing/gameplay_linem_up_es.png",
+            "assets/marketing/gameplay_top_transfers_es.png",
+            "assets/marketing/scorecard_h2h_es.png",
+            "assets/marketing/scorecard_open_challenge_es.png",
+        )
+        for rel in en_assets:
+            self.assertIn(rel, en_html, f"marketing.html missing {rel}")
+            self.assertTrue((REPO_ROOT / rel).is_file(), f"Missing asset file {rel}")
+        for rel in es_assets:
+            self.assertIn(f"../{rel}", es_html, f"es/marketing.html missing ../{rel}")
+            self.assertTrue((REPO_ROOT / rel).is_file(), f"Missing asset file {rel}")
+
+        # Spanish press kit must not embed English-only gameplay captures
+        for en_only in (
+            "../assets/marketing/gameplay_lobby.png",
+            "../assets/marketing/gameplay_linem_up.png",
+            "../assets/marketing/gameplay_top_transfers.png",
+        ):
+            self.assertNotIn(
+                en_only, es_html, f"es/marketing.html must not embed English {en_only}"
+            )
+
+        # 2-Player guides stay synced at 10 Pass & Play modes (no stale 6-mode copy)
+        en_guide = (REPO_ROOT / "guides/2-player-football-trivia/index.html").read_text(
+            encoding="utf-8"
+        )
+        es_guide = (REPO_ROOT / "es/guias/trivia-futbol-2-jugadores/index.html").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(f'"numberOfItems": {pnp_count}', en_guide)
+        self.assertIn(f'"numberOfItems": {pnp_count}', es_guide)
+        self.assertIn(f"Pass &amp; Play on {pnp_count} modes", en_guide)
+        self.assertIn(f"Pasar y Jugar en {pnp_count} modos", es_guide)
+        self.assertNotIn("Pass &amp; Play on 6 modes", en_guide)
+        self.assertNotIn("Pasar y Jugar en 6 modos", es_guide)
+
 
 class TestSpanishSocialConfigAndCaptions(unittest.TestCase):
     def test_spanish_youtube_reply_templates_and_format_comment_reply(self):

@@ -94,6 +94,8 @@ CLUB_BADGE_MAP = {
     "Ajax Amsterdam": "assets/badges/ajax.png",
     "Arsenal FC": "assets/badges/arsenal.png",
     "Associazione Sportiva Roma": "assets/badges/roma.png",
+    "Roma": "assets/badges/roma.png",
+    "Lazio": "assets/badges/lazio.png",
     "Atlético de Madrid": "assets/badges/atletico_madrid.png",
     "Bayern Munich": "assets/badges/bayern_munich.png",
     "Borussia Dortmund": "assets/badges/borussia_dortmund.png",
@@ -427,37 +429,55 @@ RECENT_SEASONS = (2024, 2025)
 RECENT_SEASON_MIN_QUOTA = 20  # minimum matches per recent season (2024/25 and 2025/26)
 
 
+def _normalize_linem_up_club_name(club_name: str) -> str:
+    """Normalize raw Transfermarkt legal club names before persisting Lin'em Up match records."""
+    raw = str(club_name or "").strip()
+    if not raw:
+        return ""
+    if raw in TRANSFERMARKT_COMMON_CLUB_ALIASES:
+        return TRANSFERMARKT_COMMON_CLUB_ALIASES[raw]
+    return raw
+
+
+def _is_present(val) -> bool:
+    if pd is not None:
+        return bool(pd.notna(val))
+    return val is not None and val == val
+
+
 def build_match_record(day_idx, g, home_enriched, away_enriched, comp_map, existing_badges):
     home_hidden = [p["autocomplete_name"] for p in home_enriched if p["is_hidden"]]
     away_hidden = [p["autocomplete_name"] for p in away_enriched if p["is_hidden"]]
     comp_name = comp_map.get(g["competition_id"], g["competition_type"] or "Historic Clash")
-    home_crest = resolve_club_badge(g["home_club_name"], existing_badges)
-    away_crest = resolve_club_badge(g["away_club_name"], existing_badges)
+    home_club_name = _normalize_linem_up_club_name(g["home_club_name"])
+    away_club_name = _normalize_linem_up_club_name(g["away_club_name"])
+    home_crest = resolve_club_badge(home_club_name, existing_badges)
+    away_crest = resolve_club_badge(away_club_name, existing_badges)
     return {
         "game_day": day_idx,
         "game_id": int(g["game_id"]),
-        "clash_name": f"{g['home_club_name']} vs {g['away_club_name']}",
+        "clash_name": f"{home_club_name} vs {away_club_name}",
         "competition": g["competition_id"],
         "competition_name": comp_name,
         "season": str(g["season"]),
         "round": str(g["round"]),
         "date": str(g["date"])[:10],
-        "stadium": str(g["stadium"]) if pd.notna(g["stadium"]) else "Iconic Stadium",
-        "attendance": int(g["attendance"]) if pd.notna(g["attendance"]) else 0,
-        "referee": str(g["referee"]) if pd.notna(g["referee"]) else "Official",
+        "stadium": str(g["stadium"]) if _is_present(g["stadium"]) else "Iconic Stadium",
+        "attendance": int(g["attendance"]) if _is_present(g["attendance"]) else 0,
+        "referee": str(g["referee"]) if _is_present(g["referee"]) else "Official",
         "home_club_id": int(g["home_club_id"]),
-        "home_club_name": str(g["home_club_name"]),
+        "home_club_name": home_club_name,
         "home_club_crest": home_crest,
         "home_club_score": int(g["home_club_goals"]),
         "home_club_formation": str(g["home_club_formation"])
-        if pd.notna(g["home_club_formation"])
+        if _is_present(g["home_club_formation"])
         else "4-3-3",
         "away_club_id": int(g["away_club_id"]),
-        "away_club_name": str(g["away_club_name"]),
+        "away_club_name": away_club_name,
         "away_club_crest": away_crest,
         "away_club_score": int(g["away_club_goals"]),
         "away_club_formation": str(g["away_club_formation"])
-        if pd.notna(g["away_club_formation"])
+        if _is_present(g["away_club_formation"])
         else "4-3-3",
         "home_hidden_players": json.dumps(home_hidden),
         "away_hidden_players": json.dumps(away_hidden),
