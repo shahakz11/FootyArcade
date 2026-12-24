@@ -555,6 +555,11 @@ function createMockElement(id = '', tagName = 'div', onFocus = null, onDetach = 
       if (typeof el.onclick === 'function') el.onclick({ target: el, preventDefault() {} });
       for (const fn of (listeners.click || []).slice()) fn({ target: el, preventDefault() {} });
     },
+    _dispatch(ev, eventObj = {}) {
+      eventObj.target = eventObj.target || el;
+      eventObj.preventDefault = eventObj.preventDefault || (() => {});
+      for (const fn of (listeners[ev] || []).slice()) fn(eventObj);
+    },
     removeEventListener() {},
     querySelector(sel) {
       const all = el.querySelectorAll(sel);
@@ -3444,6 +3449,101 @@ function createClientEnv({
         env.document.activeElement?.id,
         'guess-input',
         `${lang}: Dismissing invalid challenge banner must preserve focus`
+      );
+    }
+  });
+
+  await test('Open Challenge forms expose aria-invalid/aria-describedby with input cleanup and dashboard table-wrap is a focusable localized scroll region (EN & ES)', async () => {
+    for (const [lang, expectedRegionAria] of [
+      ['en', 'Open Challenge leaderboard'],
+      ['es', 'Clasificación del Reto Abierto'],
+    ]) {
+      const room = {
+        id: 'oc_a11y_test',
+        gameId: 'played_with',
+        puzzleNum: 77,
+        creatorName: 'HostA',
+        creatorParticipantId: 'p_host_a',
+        entries: [
+          {
+            participantId: 'p_host_a',
+            playerName: 'HostA',
+            score: 10,
+            maxScore: 10,
+            lives: 5,
+            outcome: 'win',
+            solveTimeSec: 40,
+          },
+        ],
+      };
+      const env = createClientEnv({
+        lang,
+        fetchImpl: async () => ({
+          ok: true,
+          json: async () => ({ status: 'success', challenge: room }),
+        }),
+      });
+
+      // 1. Create form validation & input cleanup
+      env.FootyUI.openOpenChallengeModal({ mode: 'create', gameId: 'played_with', puzzleNum: 77 });
+      const createForm = env.document.getElementById('fa-oc-create-form');
+      const createInput = env.document.getElementById('fa-oc-name-input');
+      const createErr = env.document.getElementById('fa-oc-form-error');
+      createInput.value = '   ';
+      await createForm.onsubmit({ preventDefault() {} });
+      assert.strictEqual(createInput.getAttribute('aria-invalid'), 'true');
+      assert.strictEqual(createInput.getAttribute('aria-describedby'), 'fa-oc-form-error');
+      assert.strictEqual(createErr.classList.contains('hidden'), false);
+      assert.strictEqual(env.document.activeElement, createInput);
+
+      // Whitespace-only input keeps error state
+      createInput.value = '  ';
+      createInput._dispatch('input');
+      assert.strictEqual(createInput.getAttribute('aria-invalid'), 'true');
+      assert.strictEqual(createInput.getAttribute('aria-describedby'), 'fa-oc-form-error');
+      assert.strictEqual(createErr.classList.contains('hidden'), false);
+
+      // Valid input clears aria-invalid, aria-describedby, and hides error
+      createInput.value = 'Alex';
+      createInput._dispatch('input');
+      assert.strictEqual(createInput.getAttribute('aria-invalid'), null);
+      assert.strictEqual(createInput.getAttribute('aria-describedby'), null);
+      assert.strictEqual(createErr.classList.contains('hidden'), true);
+
+      // 2. Join form validation & input cleanup
+      env.FootyUI.openOpenChallengeModal({ mode: 'join', challenge: room });
+      const joinForm = env.document.getElementById('fa-oc-join-form');
+      const joinInput = env.document.getElementById('fa-oc-join-name-input');
+      const joinErr = env.document.getElementById('fa-oc-form-error');
+      joinInput.value = '';
+      await joinForm.onsubmit({ preventDefault() {} });
+      assert.strictEqual(joinInput.getAttribute('aria-invalid'), 'true');
+      assert.strictEqual(joinInput.getAttribute('aria-describedby'), 'fa-oc-form-error');
+      assert.strictEqual(joinErr.classList.contains('hidden'), false);
+      assert.strictEqual(env.document.activeElement, joinInput);
+
+      joinInput.value = 'Diego';
+      joinInput._dispatch('input');
+      assert.strictEqual(joinInput.getAttribute('aria-invalid'), null);
+      assert.strictEqual(joinInput.getAttribute('aria-describedby'), null);
+      assert.strictEqual(joinErr.classList.contains('hidden'), true);
+
+      // 3. Dashboard leaderboard scroll region markup
+      env.FootyUI.openOpenChallengeModal({ mode: 'dashboard', challenge: room });
+      const cardHtml = env.document
+        .getElementById('fa-open-challenge-modal')
+        .querySelector('.fa-oc-card').innerHTML;
+      assert.ok(
+        cardHtml.includes('class="fa-oc-table-wrap fa-scroll-region"'),
+        `${lang}: .fa-oc-table-wrap must include fa-scroll-region`
+      );
+      assert.ok(
+        cardHtml.includes('tabindex="0" role="region"'),
+        `${lang}: .fa-oc-table-wrap must declare tabindex="0" and role="region"`
+      );
+      assert.ok(
+        cardHtml.includes(`aria-label="${expectedRegionAria}"`),
+        `${lang}: .fa-oc-table-wrap must include localized aria-label="${expectedRegionAria}"`
       );
     }
   });
