@@ -8911,6 +8911,1118 @@
     }
   }
 
+  // ── Module: src/footy-ui/js/leaderboard.js ──
+  // Global Daily & Weekly Arcade Leaderboard (zero sign-up via fa_oc_participant_id)
+
+  const DAILY_LEADERBOARD_PARTICIPANT_KEY = 'fa_oc_participant_id';
+  const DAILY_LEADERBOARD_NICKNAME_KEY = 'fa_daily_lb_nickname';
+
+  // Keep in sync with OPEN_CHALLENGE_GAME_RULES in google-apps-script.js
+  const DAILY_LEADERBOARD_GAME_MAX_SCORES = {
+    top_transfers: 10,
+    transfer_destination: 10,
+    top_scorers: 10,
+    club_connect: 5,
+    player_chain: 8,
+    played_with: 5,
+    passport_fc: 6,
+    this_and_that: 12,
+    anyone_but: 60,
+    linem_up: 11,
+    teammates: 10,
+    more_or_less: 10,
+  };
+
+  const _state = {
+    period: 'daily',
+    snapshots: { daily: null, weekly: null },
+    loading: { daily: false, weekly: false },
+    errors: { daily: null, weekly: null },
+    lobbyBound: false,
+    modalSearch: '',
+    modalFocusNickname: false,
+    lastLang: null,
+  };
+
+  function _getLang(explicitLang) {
+    if (explicitLang === 'es' || explicitLang === 'en') return explicitLang;
+    if (_state.lastLang === 'es' || _state.lastLang === 'en') return _state.lastLang;
+    return isSpanishLocale() ? 'es' : 'en';
+  }
+
+  function _t(key, fallbackEn, fallbackEs, vars, lang) {
+    const resolvedLang = _getLang(lang);
+    const isEs = resolvedLang === 'es';
+    const fallback = isEs ? fallbackEs : fallbackEn;
+    let text =
+      typeof FootyI18n !== 'undefined' && typeof FootyI18n.tr === 'function'
+        ? FootyI18n.tr(key, fallback, vars, resolvedLang)
+        : uiT(key, fallback);
+    if (vars && typeof vars === 'object') {
+      Object.entries(vars).forEach(([k, v]) => {
+        text = text.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
+      });
+    }
+    return text;
+  }
+
+  function _fmtNum(n, lang) {
+    const num = Number(n) || 0;
+    try {
+      return num.toLocaleString(_getLang(lang) === 'es' ? 'es-ES' : 'en-US');
+    } catch (_) {
+      return String(num);
+    }
+  }
+
+  function getLeaderboardApiUrl() {
+    if (typeof window !== 'undefined') {
+      if (
+        typeof window.__FA_DAILY_LEADERBOARD_API_URL === 'string' &&
+        window.__FA_DAILY_LEADERBOARD_API_URL.trim()
+      ) {
+        return window.__FA_DAILY_LEADERBOARD_API_URL.trim();
+      }
+      if (
+        typeof window.__FA_OPEN_CHALLENGE_API_URL === 'string' &&
+        window.__FA_OPEN_CHALLENGE_API_URL.trim()
+      ) {
+        return window.__FA_OPEN_CHALLENGE_API_URL.trim();
+      }
+    }
+    return FEEDBACK_WEBHOOK_URL;
+  }
+
+  function sanitizeLeaderboardNickname(raw) {
+    if (raw === undefined || raw === null) return '';
+    return (
+      String(raw)
+        .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+        .replace(/<[^>]*>/g, '')
+        // eslint-disable-next-line no-control-regex
+        .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 16)
+        .trim()
+    );
+  }
+
+  function getLeaderboardParticipantId() {
+    try {
+      const existing = localStorage.getItem(DAILY_LEADERBOARD_PARTICIPANT_KEY);
+      if (existing && /^[a-zA-Z0-9_-]{6,64}$/.test(existing)) return existing;
+    } catch (_) {}
+    const generated =
+      'p_' +
+      (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+        : Math.random().toString(36).slice(2, 10) + Date.now().toString(36));
+    try {
+      localStorage.setItem(DAILY_LEADERBOARD_PARTICIPANT_KEY, generated);
+    } catch (_) {}
+    return generated;
+  }
+
+  function getDailyLeaderboardNickname() {
+    try {
+      const raw = localStorage.getItem(DAILY_LEADERBOARD_NICKNAME_KEY);
+      const clean = sanitizeLeaderboardNickname(raw);
+      return clean.length >= 2 ? clean : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function setDailyLeaderboardNickname(raw) {
+    const clean = sanitizeLeaderboardNickname(raw);
+    if (clean.length < 2) return '';
+    try {
+      localStorage.setItem(DAILY_LEADERBOARD_NICKNAME_KEY, clean);
+    } catch (_) {}
+    return clean;
+  }
+
+  function normalizeDailyGameScore(gameId, rawScore) {
+    const key = String(gameId || '')
+      .trim()
+      .toLowerCase();
+    const maxScore = DAILY_LEADERBOARD_GAME_MAX_SCORES[key];
+    if (!maxScore || maxScore <= 0) return null;
+    const numScore = Number(rawScore);
+    if (!Number.isFinite(numScore)) return null;
+    const clampedRaw = Math.max(0, Math.min(maxScore, numScore));
+    return Math.max(0, Math.min(100, Math.round((clampedRaw / maxScore) * 100)));
+  }
+
+  function collectTodayDailyLeaderboardEntries() {
+    const entries = [];
+    for (let i = 0; i < GAMES_REGISTRY.length; i++) {
+      const gameId = GAMES_REGISTRY[i].id;
+      const maxScore = DAILY_LEADERBOARD_GAME_MAX_SCORES[gameId];
+      if (!maxScore) continue;
+      try {
+        const StorageCtor = typeof window !== 'undefined' && window.FootyUI?.FootyStorage;
+        if (!StorageCtor) continue;
+        const st = new StorageCtor(gameId, { dailyOnly: true });
+        const res = st.getTodayResult?.();
+        if (!res) continue;
+        const rawScore = Number(res.score);
+        if (!Number.isFinite(rawScore)) continue;
+        const clampedScore = Math.max(0, Math.min(maxScore, rawScore));
+        entries.push({
+          gameId,
+          score: clampedScore,
+          maxScore,
+          normalizedPoints: normalizeDailyGameScore(gameId, clampedScore),
+        });
+      } catch (_) {}
+    }
+    return entries;
+  }
+
+  async function fetchDailyLeaderboard(opts = {}) {
+    const period = opts.period === 'weekly' ? 'weekly' : 'daily';
+    const participantId = opts.participantId || getLeaderboardParticipantId();
+    const baseUrl = opts.apiUrl || getLeaderboardApiUrl();
+    const sep = baseUrl.includes('?') ? '&' : '?';
+    const url = `${baseUrl}${sep}action=get_daily_leaderboard&period=${encodeURIComponent(period)}&participantId=${encodeURIComponent(participantId)}`;
+
+    const fetchFn = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+    if (!fetchFn) {
+      return { status: 'error', message: 'Fetch unavailable' };
+    }
+
+    try {
+      const res = await fetchFn(url, { method: 'GET', cache: 'no-store' });
+      if (!res || !res.ok) {
+        return { status: 'error', message: `HTTP ${res?.status || 0}` };
+      }
+      const data = await res.json();
+      if (!data || typeof data !== 'object') {
+        return { status: 'error', message: 'Invalid response' };
+      }
+      return data;
+    } catch (err) {
+      return { status: 'error', message: err?.message || 'Network error' };
+    }
+  }
+
+  async function submitDailyLeaderboardScores(opts = {}) {
+    const nickname = sanitizeLeaderboardNickname(
+      opts.nickname !== undefined ? opts.nickname : getDailyLeaderboardNickname()
+    );
+    if (nickname.length < 2) {
+      return { status: 'error', code: 'invalid_nickname', message: 'Invalid nickname' };
+    }
+    const participantId = opts.participantId || getLeaderboardParticipantId();
+    const entries = Array.isArray(opts.entries)
+      ? opts.entries
+      : collectTodayDailyLeaderboardEntries();
+    const updateNicknameOnly = Boolean(opts.updateNicknameOnly || entries.length === 0);
+
+    const payload = {
+      type: 'submit_daily_leaderboard_score',
+      participantId,
+      nickname,
+      utcDate: opts.utcDate || todayStr(),
+      url:
+        opts.url || (typeof window !== 'undefined' && window.location ? window.location.href : ''),
+      updateNicknameOnly,
+      entries: entries.map((e) => ({
+        gameId: e.gameId,
+        score: e.score,
+      })),
+    };
+
+    const fetchFn = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+    if (!fetchFn) {
+      return { status: 'error', message: 'Fetch unavailable' };
+    }
+
+    try {
+      const res = await fetchFn(opts.apiUrl || getLeaderboardApiUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+      });
+      if (!res || !res.ok) {
+        return { status: 'error', message: `HTTP ${res?.status || 0}` };
+      }
+      const data = await res.json();
+      if (data?.status === 'success') {
+        setDailyLeaderboardNickname(data.nickname || nickname);
+      }
+      return data || { status: 'error', message: 'Invalid response' };
+    } catch (err) {
+      return { status: 'error', message: err?.message || 'Network error' };
+    }
+  }
+
+  async function syncOptedInDailyScores(opts = {}) {
+    const nickname = getDailyLeaderboardNickname();
+    if (!nickname) {
+      return { status: 'skipped', reason: 'not_opted_in' };
+    }
+    const entries = Array.isArray(opts.entries)
+      ? opts.entries
+      : collectTodayDailyLeaderboardEntries();
+    if (!entries.length) {
+      return { status: 'skipped', reason: 'no_completed_games' };
+    }
+    return submitDailyLeaderboardScores({
+      ...opts,
+      nickname,
+      entries,
+      updateNicknameOnly: false,
+    });
+  }
+
+  function _formatErrorMessage(errObj, lang) {
+    if (!errObj) return '';
+    if (errObj.status === 'rate_limited') {
+      return _t(
+        'lb_rate_limited',
+        'Too many requests — please retry in {sec}s.',
+        'Demasiadas solicitudes — reintenta en {sec}s.',
+        { sec: errObj.retryAfterSec || 60 },
+        lang
+      );
+    }
+    return _t(
+      'lb_offline_error',
+      'Could not load global standings right now.',
+      'No se pudo cargar la clasificación global ahora mismo.',
+      null,
+      lang
+    );
+  }
+
+  function _renderTableRowsHtml(entries, maxGames, lang) {
+    return entries
+      .map((row) => {
+        const rankClass =
+          row.rank === 1
+            ? 'fa-lb-rank fa-lb-rank--top1'
+            : row.rank <= 3
+              ? 'fa-lb-rank fa-lb-rank--podium'
+              : 'fa-lb-rank';
+        const isMeClass = row.isMe ? ' fa-lb-row--me' : '';
+        const meBadge = row.isMe
+          ? ` <span class="fa-lb-me-pill">${escapeStatsHtml(_t('lb_you_badge', 'YOU', 'TÚ', null, lang))}</span>`
+          : '';
+        const gamesStr = _t(
+          'lb_games_short',
+          '{completed}/{total}',
+          '{completed}/{total}',
+          { completed: row.gamesCompleted, total: maxGames },
+          lang
+        );
+        const ptsStr = _t(
+          'lb_pts_unit',
+          '{pts} pts',
+          '{pts} pts',
+          { pts: _fmtNum(row.totalPoints, lang) },
+          lang
+        );
+        return `<tr class="fa-lb-row${isMeClass}"${row.isMe ? ' data-lb-me="true"' : ''}><td class="${rankClass}">${row.rank}</td><td class="fa-lb-player">${escapeStatsHtml(row.nickname)}${meBadge}</td><td class="fa-lb-games">${escapeStatsHtml(gamesStr)}</td><td class="fa-lb-points">${escapeStatsHtml(ptsStr)}</td></tr>`;
+      })
+      .join('');
+  }
+
+  function _renderLobbyCard(lang) {
+    const section = $id('fa-daily-leaderboard-section');
+    if (!section) return;
+
+    const period = _state.period;
+    const isWeekly = period === 'weekly';
+    const snapshot = _state.snapshots[period];
+    const isLoading = _state.loading[period];
+    const errObj = _state.errors[period];
+    const nickname = getDailyLeaderboardNickname();
+    const maxGames = snapshot?.maxGames || (isWeekly ? 84 : 12);
+
+    const titleEl = $id('fa-lb-title');
+    const subtitleEl = $id('fa-lb-subtitle');
+    const tabDaily = $id('fa-lb-tab-daily');
+    const tabWeekly = $id('fa-lb-tab-weekly');
+    const bodyEl = $id('fa-lb-preview-body');
+    const statusEl = $id('fa-lb-preview-status');
+    const tableWrap = $id('fa-lb-preview-table-wrap');
+    const personalBar = $id('fa-lb-personal-bar');
+
+    if (titleEl) {
+      titleEl.textContent = isWeekly
+        ? _t('lb_title_weekly', 'WEEKLY LEADERBOARD', 'CLASIFICACIÓN SEMANAL', null, lang)
+        : _t('lb_title_daily', 'DAILY LEADERBOARD', 'CLASIFICACIÓN DIARIA', null, lang);
+    }
+    if (subtitleEl) {
+      subtitleEl.textContent = isWeekly
+        ? _t(
+            'lb_subtitle_weekly',
+            'Rolling 7-day normalized score across all daily games',
+            'Puntuación normalizada acumulada de los últimos 7 días',
+            null,
+            lang
+          )
+        : _t(
+            'lb_subtitle_daily',
+            'Combined normalized score across all 12 daily games (1,200 pts max)',
+            'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
+            null,
+            lang
+          );
+    }
+    if (tabDaily && tabWeekly) {
+      tabDaily.classList.toggle('is-active', !isWeekly);
+      tabDaily.setAttribute('aria-selected', String(!isWeekly));
+      tabWeekly.classList.toggle('is-active', isWeekly);
+      tabWeekly.setAttribute('aria-selected', String(isWeekly));
+    }
+
+    if (isLoading && !snapshot) {
+      if (tableWrap) tableWrap.classList.add('hidden');
+      if (statusEl) {
+        statusEl.classList.remove('hidden');
+        statusEl.innerHTML = `<p class="fa-lb-status-text">${escapeStatsHtml(_t('lb_loading', 'Loading standings...', 'Cargando clasificación...', null, lang))}</p>`;
+      }
+    } else if (errObj && !snapshot) {
+      if (tableWrap) tableWrap.classList.add('hidden');
+      if (statusEl) {
+        statusEl.classList.remove('hidden');
+        statusEl.innerHTML = `<p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(errObj, lang))}</p><button type="button" class="fa-lb-retry-btn" data-lb-action="retry">${escapeStatsHtml(_t('lb_retry_btn', 'Retry', 'Reintentar', null, lang))}</button>`;
+      }
+    } else {
+      const top5 = Array.isArray(snapshot?.entries) ? snapshot.entries.slice(0, 5) : [];
+      if (top5.length === 0) {
+        if (tableWrap) tableWrap.classList.add('hidden');
+        if (statusEl) {
+          statusEl.classList.remove('hidden');
+          const emptyMsg = isWeekly
+            ? _t(
+                'lb_empty_weekly',
+                'No weekly scores posted yet. Be the first on the board!',
+                'Aún no hay puntuaciones esta semana. ¡Sé el primero!',
+                null,
+                lang
+              )
+            : _t(
+                'lb_empty_daily',
+                'No scores posted yet today. Be the first on the board!',
+                'Aún no hay puntuaciones hoy. ¡Sé el primero en subir!',
+                null,
+                lang
+              );
+          statusEl.innerHTML = `<p class="fa-lb-status-text">${escapeStatsHtml(emptyMsg)}</p>`;
+        }
+      } else {
+        if (statusEl) {
+          statusEl.classList.add('hidden');
+          statusEl.innerHTML = '';
+        }
+        if (tableWrap) {
+          tableWrap.classList.remove('hidden');
+          const colRank = _t('lb_col_rank', 'RANK', 'POS', null, lang);
+          const colPlayer = _t('lb_col_player', 'PLAYER', 'JUGADOR', null, lang);
+          const colGames = _t('lb_col_games', 'GAMES', 'JUEGOS', null, lang);
+          const colPoints = _t('lb_col_points', 'POINTS', 'PUNTOS', null, lang);
+          tableWrap.innerHTML = `<table class="fa-lb-table" aria-labelledby="fa-lb-title"><thead><tr><th scope="col" class="fa-lb-th fa-lb-th--rank">${escapeStatsHtml(colRank)}</th><th scope="col" class="fa-lb-th">${escapeStatsHtml(colPlayer)}</th><th scope="col" class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colGames)}</th><th scope="col" class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colPoints)}</th></tr></thead><tbody id="fa-lb-preview-body">${_renderTableRowsHtml(top5, maxGames, lang)}</tbody></table>`;
+        } else if (bodyEl) {
+          bodyEl.innerHTML = _renderTableRowsHtml(top5, maxGames, lang);
+        }
+      }
+    }
+
+    if (personalBar) {
+      const viewFullLabel = _t(
+        'lb_view_full',
+        'View Full Leaderboard',
+        'Ver Clasificación Completa',
+        null,
+        lang
+      );
+      const editNickLabel = _t('lb_edit_nickname', 'Edit Nickname', 'Editar Apodo', null, lang);
+      const joinLabel = _t(
+        'lb_join_cta',
+        'Join Daily Leaderboard',
+        'Unirse a la Clasificación',
+        null,
+        lang
+      );
+
+      let infoHtml;
+      let secondaryActionHtml;
+
+      if (snapshot?.me) {
+        const me = snapshot.me;
+        const youLabel = _t(
+          'lb_you_named',
+          'You ({name})',
+          'Tú ({name})',
+          { name: me.nickname || nickname },
+          lang
+        );
+        const gamesLabel = _t(
+          'lb_games_label',
+          '{completed}/{total} games',
+          '{completed}/{total} juegos',
+          { completed: me.gamesCompleted, total: maxGames },
+          lang
+        );
+        const ptsLabel = _t(
+          'lb_pts_unit',
+          '{pts} pts',
+          '{pts} pts',
+          { pts: _fmtNum(me.totalPoints, lang) },
+          lang
+        );
+        infoHtml =
+          `<span class="fa-lb-personal-rank">#${me.rank}</span>` +
+          `<span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span>` +
+          `<span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span>` +
+          `<span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span>`;
+        secondaryActionHtml = `<button type="button" class="fa-lb-link-btn" data-lb-action="edit-nickname">${escapeStatsHtml(editNickLabel)}</button>`;
+      } else if (nickname) {
+        const localEntries = collectTodayDailyLeaderboardEntries();
+        const localPts = localEntries.reduce((s, e) => s + (e.normalizedPoints || 0), 0);
+        const youLabel = _t(
+          'lb_you_named',
+          'You ({name})',
+          'Tú ({name})',
+          { name: nickname },
+          lang
+        );
+        if (!isWeekly && localEntries.length > 0) {
+          const gamesLabel = _t(
+            'lb_games_label',
+            '{completed}/{total} games',
+            '{completed}/{total} juegos',
+            { completed: localEntries.length, total: 12 },
+            lang
+          );
+          const ptsLabel = _t(
+            'lb_pts_unit',
+            '{pts} pts',
+            '{pts} pts',
+            { pts: _fmtNum(localPts, lang) },
+            lang
+          );
+          infoHtml =
+            `<span class="fa-lb-personal-rank">—</span>` +
+            `<span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span>` +
+            `<span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span>` +
+            `<span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span>`;
+        } else {
+          const hint = isWeekly
+            ? _t(
+                'lb_not_ranked_weekly',
+                'Play a daily game this week to appear on the weekly board.',
+                'Juega un reto diario esta semana para aparecer en el ranking semanal.',
+                null,
+                lang
+              )
+            : _t(
+                'lb_not_ranked_yet',
+                'Play a daily game to appear on today’s board.',
+                'Juega un reto diario para aparecer hoy en la tabla.',
+                null,
+                lang
+              );
+          infoHtml =
+            `<span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span>` +
+            `<span class="fa-lb-personal-hint">${escapeStatsHtml(hint)}</span>`;
+        }
+        secondaryActionHtml = `<button type="button" class="fa-lb-link-btn" data-lb-action="edit-nickname">${escapeStatsHtml(editNickLabel)}</button>`;
+      } else {
+        const optInPrompt = _t(
+          'lb_join_prompt',
+          'Set a nickname to post your daily score globally — no sign-up required.',
+          'Elige un apodo para publicar tu puntuación global sin registrarte.',
+          null,
+          lang
+        );
+        infoHtml = `<span class="fa-lb-personal-hint">${escapeStatsHtml(optInPrompt)}</span>`;
+        secondaryActionHtml = `<button type="button" class="fa-lb-link-btn fa-lb-link-btn--accent" data-lb-action="edit-nickname">${escapeStatsHtml(joinLabel)}</button>`;
+      }
+
+      personalBar.innerHTML =
+        `<div class="fa-lb-personal-info">${infoHtml}</div>` +
+        `<div class="fa-lb-personal-actions">${secondaryActionHtml}<button type="button" class="fa-lb-cta-btn" data-lb-action="open-modal">${escapeStatsHtml(viewFullLabel)}</button></div>`;
+    }
+  }
+
+  async function _loadPeriod(period, opts = {}) {
+    const lang = _getLang(opts.lang);
+    _state.loading[period] = true;
+    _state.errors[period] = null;
+    _renderLobbyCard(lang);
+    _renderFullModalContent(lang);
+
+    const res = await fetchDailyLeaderboard({
+      period,
+      apiUrl: opts.apiUrl,
+      fetchImpl: opts.fetchImpl,
+    });
+
+    _state.loading[period] = false;
+    if (res?.status === 'success') {
+      _state.snapshots[period] = res;
+      _state.errors[period] = null;
+    } else {
+      _state.errors[period] = res || { status: 'error' };
+    }
+
+    _renderLobbyCard(lang);
+    _renderFullModalContent(lang);
+    return res;
+  }
+
+  function _ensureFullModalEl(lang) {
+    let modal = $id('fa-daily-leaderboard-modal');
+    if (modal) return modal;
+    modal = $el('div');
+    modal.id = 'fa-daily-leaderboard-modal';
+    modal.className = 'fa-lb-modal-backdrop hidden';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'fa-lb-modal-heading');
+    modal.innerHTML = `<div class="fa-lb-modal-panel" tabindex="-1"><div class="fa-lb-modal-header"><div><h2 id="fa-lb-modal-heading" class="fa-lb-modal-title"></h2><p id="fa-lb-modal-subtitle" class="fa-lb-modal-subtitle"></p></div><button type="button" id="fa-lb-modal-close" class="fa-lb-modal-close" aria-label="${escapeStatsHtml(_t('lb_close_aria', 'Close leaderboard', 'Cerrar clasificación', null, lang))}">&times;</button></div><div class="fa-lb-modal-toolbar"><div class="fa-lb-tabs" role="tablist"><button type="button" id="fa-lb-modal-tab-daily" class="fa-lb-tab is-active" role="tab" aria-selected="true" data-lb-period="daily"></button><button type="button" id="fa-lb-modal-tab-weekly" class="fa-lb-tab" role="tab" aria-selected="false" data-lb-period="weekly"></button></div><div class="fa-lb-search-wrap"><input type="search" id="fa-lb-search-input" class="fa-lb-search-input" autocomplete="off" /><button type="button" id="fa-lb-jump-me-btn" class="fa-lb-jump-btn hidden"></button></div></div><form id="fa-lb-nickname-form" class="fa-lb-nick-form" novalidate><label for="fa-lb-nickname-input" id="fa-lb-nickname-label" class="fa-lb-nick-label"></label><div class="fa-lb-nick-row"><input type="text" id="fa-lb-nickname-input" class="fa-lb-nick-input" maxlength="16" autocomplete="nickname" /><button type="submit" id="fa-lb-nickname-submit" class="fa-lb-cta-btn fa-lb-cta-btn--sm"></button></div><p id="fa-lb-nickname-feedback" class="fa-lb-nick-feedback hidden" role="status"></p></form><div id="fa-lb-modal-body" class="fa-lb-modal-body"></div><div id="fa-lb-modal-footer" class="fa-lb-modal-footer hidden"></div></div>`;
+    document.body?.appendChild?.(modal);
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        closeDailyLeaderboardModal();
+        return;
+      }
+      const target = e.target?.closest
+        ? e.target.closest(
+            '[data-lb-period],[data-lb-action],#fa-lb-modal-close,#fa-lb-jump-me-btn'
+          )
+        : null;
+      if (!target) return;
+      if (target.id === 'fa-lb-modal-close') {
+        closeDailyLeaderboardModal();
+        return;
+      }
+      const nextPeriod = target.getAttribute?.('data-lb-period');
+      if (nextPeriod === 'daily' || nextPeriod === 'weekly') {
+        if (_state.period !== nextPeriod) {
+          _state.period = nextPeriod;
+          _renderLobbyCard(_getLang());
+          _renderFullModalContent(_getLang());
+          if (!_state.snapshots[nextPeriod]) {
+            _loadPeriod(nextPeriod);
+          }
+        }
+        return;
+      }
+      if (target.getAttribute?.('data-lb-action') === 'retry') {
+        _loadPeriod(_state.period);
+        return;
+      }
+      if (target.id === 'fa-lb-jump-me-btn') {
+        const meRow = modal.querySelector('tr[data-lb-me="true"]');
+        if (meRow && typeof meRow.scrollIntoView === 'function') {
+          meRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          meRow.classList.add('fa-lb-row--pulse');
+          setTimeout(() => meRow.classList.remove('fa-lb-row--pulse'), 1200);
+        } else {
+          const footer = $id('fa-lb-modal-footer');
+          footer?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+    });
+
+    const searchInput = $id('fa-lb-search-input');
+    searchInput?.addEventListener('input', (e) => {
+      _state.modalSearch = String(e.target?.value || '').trim();
+      _renderFullModalContent(_getLang());
+    });
+
+    const form = $id('fa-lb-nickname-form');
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const curLang = _getLang();
+      const input = $id('fa-lb-nickname-input');
+      const submitBtn = $id('fa-lb-nickname-submit');
+      const fb = $id('fa-lb-nickname-feedback');
+      const clean = sanitizeLeaderboardNickname(input?.value || '');
+      if (clean.length < 2) {
+        if (fb) {
+          fb.textContent = _t(
+            'lb_nickname_invalid',
+            'Enter a nickname (2–16 characters).',
+            'Introduce un apodo (2–16 caracteres).',
+            null,
+            curLang
+          );
+          fb.classList.remove('hidden', 'is-ok');
+          fb.classList.add('is-error');
+        }
+        input?.focus?.();
+        return;
+      }
+
+      const origLabel = submitBtn?.textContent || '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = _t('lb_saving', 'Syncing...', 'Sincronizando...', null, curLang);
+      }
+      if (fb) fb.classList.add('hidden');
+
+      setDailyLeaderboardNickname(clean);
+      const localEntries = collectTodayDailyLeaderboardEntries();
+      const res = await submitDailyLeaderboardScores({
+        nickname: clean,
+        entries: localEntries,
+        updateNicknameOnly: localEntries.length === 0,
+      });
+
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = origLabel;
+      }
+
+      if (res?.status === 'success') {
+        if (input) input.value = res.nickname || clean;
+        if (fb) {
+          fb.textContent = _t(
+            'lb_saved_toast',
+            'Leaderboard score synced!',
+            '¡Puntuación sincronizada!',
+            null,
+            curLang
+          );
+          fb.classList.remove('hidden', 'is-error');
+          fb.classList.add('is-ok');
+        }
+        trackEvent('daily_leaderboard_sync', {
+          daily_completed: localEntries.length,
+          locale: curLang,
+        });
+        _state.snapshots.daily = null;
+        _state.snapshots.weekly = null;
+        await _loadPeriod(_state.period, { lang: curLang });
+      } else if (fb) {
+        fb.textContent = _formatErrorMessage(res, curLang);
+        fb.classList.remove('hidden', 'is-ok');
+        fb.classList.add('is-error');
+      }
+    });
+
+    return modal;
+  }
+
+  function _renderFullModalContent(lang) {
+    const modal = $id('fa-daily-leaderboard-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+
+    const period = _state.period;
+    const isWeekly = period === 'weekly';
+    const snapshot = _state.snapshots[period];
+    const isLoading = _state.loading[period];
+    const errObj = _state.errors[period];
+    const maxGames = snapshot?.maxGames || (isWeekly ? 84 : 12);
+
+    const heading = $id('fa-lb-modal-heading');
+    const subtitle = $id('fa-lb-modal-subtitle');
+    const tabDaily = $id('fa-lb-modal-tab-daily');
+    const tabWeekly = $id('fa-lb-modal-tab-weekly');
+    const searchInput = $id('fa-lb-search-input');
+    const jumpBtn = $id('fa-lb-jump-me-btn');
+    const nickLabel = $id('fa-lb-nickname-label');
+    const nickInput = $id('fa-lb-nickname-input');
+    const nickSubmit = $id('fa-lb-nickname-submit');
+    const bodyEl = $id('fa-lb-modal-body');
+    const footerEl = $id('fa-lb-modal-footer');
+
+    if (heading) {
+      heading.textContent = _t(
+        'lb_modal_title',
+        'GLOBAL ARCADE LEADERBOARD',
+        'CLASIFICACIÓN GLOBAL DEL ARCADE',
+        null,
+        lang
+      );
+    }
+    if (subtitle) {
+      const baseSub = isWeekly
+        ? _t(
+            'lb_subtitle_weekly',
+            'Rolling 7-day normalized score across all daily games',
+            'Puntuación normalizada acumulada de los últimos 7 días',
+            null,
+            lang
+          )
+        : _t(
+            'lb_subtitle_daily',
+            'Combined normalized score across all 12 daily games (1,200 pts max)',
+            'Puntuación normalizada combinada en los 12 juegos diarios (máx. 1.200 pts)',
+            null,
+            lang
+          );
+      const playersSuffix =
+        snapshot && typeof snapshot.totalPlayers === 'number'
+          ? ` · ${_t('lb_total_players', '{count} players', '{count} jugadores', { count: _fmtNum(snapshot.totalPlayers, lang) }, lang)}`
+          : '';
+      subtitle.textContent = baseSub + playersSuffix;
+    }
+    if (tabDaily) {
+      tabDaily.textContent = _t('lb_tab_daily', 'Daily', 'Diaria', null, lang);
+      tabDaily.classList.toggle('is-active', !isWeekly);
+      tabDaily.setAttribute('aria-selected', String(!isWeekly));
+    }
+    if (tabWeekly) {
+      tabWeekly.textContent = _t('lb_tab_weekly', 'Weekly', 'Semanal', null, lang);
+      tabWeekly.classList.toggle('is-active', isWeekly);
+      tabWeekly.setAttribute('aria-selected', String(isWeekly));
+    }
+    if (searchInput) {
+      searchInput.placeholder = _t(
+        'lb_search_placeholder',
+        'Search player...',
+        'Buscar jugador...',
+        null,
+        lang
+      );
+      searchInput.setAttribute('aria-label', searchInput.placeholder);
+    }
+    if (jumpBtn) {
+      jumpBtn.textContent = _t('lb_jump_to_me', 'Jump to Me', 'Ir a mi posición', null, lang);
+      jumpBtn.classList.toggle('hidden', !snapshot?.me);
+    }
+    if (nickLabel) {
+      nickLabel.textContent = _t(
+        'lb_nickname_label',
+        'Leaderboard nickname',
+        'Apodo de clasificación',
+        null,
+        lang
+      );
+    }
+    if (nickInput) {
+      nickInput.placeholder = _t(
+        'lb_nickname_placeholder',
+        'Nickname (2–16 chars)',
+        'Apodo (2–16 caracteres)',
+        null,
+        lang
+      );
+      if (!nickInput.value && document.activeElement !== nickInput) {
+        const saved = getDailyLeaderboardNickname();
+        if (saved) nickInput.value = saved;
+      }
+    }
+    if (nickSubmit && !nickSubmit.disabled) {
+      nickSubmit.textContent = _t(
+        'lb_save_sync_btn',
+        'Save & Sync',
+        'Guardar y Sincronizar',
+        null,
+        lang
+      );
+    }
+
+    if (bodyEl) {
+      if (isLoading && !snapshot) {
+        bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_t('lb_loading', 'Loading standings...', 'Cargando clasificación...', null, lang))}</p></div>`;
+      } else if (errObj && !snapshot) {
+        bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text fa-lb-status-text--error">${escapeStatsHtml(_formatErrorMessage(errObj, lang))}</p><button type="button" class="fa-lb-retry-btn" data-lb-action="retry">${escapeStatsHtml(_t('lb_retry_btn', 'Retry', 'Reintentar', null, lang))}</button></div>`;
+      } else {
+        const allEntries = Array.isArray(snapshot?.entries) ? snapshot.entries : [];
+        const query = _state.modalSearch.toLowerCase();
+        const filtered = query
+          ? allEntries.filter((r) =>
+              String(r.nickname || '')
+                .toLowerCase()
+                .includes(query)
+            )
+          : allEntries;
+
+        if (allEntries.length === 0) {
+          const emptyMsg = isWeekly
+            ? _t(
+                'lb_empty_weekly',
+                'No weekly scores posted yet. Be the first on the board!',
+                'Aún no hay puntuaciones esta semana. ¡Sé el primero!',
+                null,
+                lang
+              )
+            : _t(
+                'lb_empty_daily',
+                'No scores posted yet today. Be the first on the board!',
+                'Aún no hay puntuaciones hoy. ¡Sé el primero en subir!',
+                null,
+                lang
+              );
+          bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(emptyMsg)}</p></div>`;
+        } else if (filtered.length === 0) {
+          bodyEl.innerHTML = `<div class="fa-lb-modal-empty"><p class="fa-lb-status-text">${escapeStatsHtml(_t('lb_search_no_results', 'No players match your search.', 'Ningún jugador coincide con tu búsqueda.', null, lang))}</p></div>`;
+        } else {
+          const colRank = _t('lb_col_rank', 'RANK', 'POS', null, lang);
+          const colPlayer = _t('lb_col_player', 'PLAYER', 'JUGADOR', null, lang);
+          const colGames = _t('lb_col_games', 'GAMES', 'JUEGOS', null, lang);
+          const colPoints = _t('lb_col_points', 'POINTS', 'PUNTOS', null, lang);
+          bodyEl.innerHTML = `<div class="fa-lb-table-scroll"><table class="fa-lb-table"><thead><tr><th class="fa-lb-th fa-lb-th--rank">${escapeStatsHtml(colRank)}</th><th class="fa-lb-th">${escapeStatsHtml(colPlayer)}</th><th class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colGames)}</th><th class="fa-lb-th fa-lb-th--right">${escapeStatsHtml(colPoints)}</th></tr></thead><tbody>${_renderTableRowsHtml(filtered, maxGames, lang)}</tbody></table></div>`;
+        }
+      }
+    }
+
+    if (footerEl) {
+      if (snapshot?.me) {
+        const me = snapshot.me;
+        const youLabel = _t(
+          'lb_you_named',
+          'You ({name})',
+          'Tú ({name})',
+          { name: me.nickname },
+          lang
+        );
+        const gamesLabel = _t(
+          'lb_games_label',
+          '{completed}/{total} games',
+          '{completed}/{total} juegos',
+          { completed: me.gamesCompleted, total: maxGames },
+          lang
+        );
+        const ptsLabel = _t(
+          'lb_pts_unit',
+          '{pts} pts',
+          '{pts} pts',
+          { pts: _fmtNum(me.totalPoints, lang) },
+          lang
+        );
+        footerEl.classList.remove('hidden');
+        footerEl.innerHTML = `<div class="fa-lb-personal-info"><span class="fa-lb-personal-rank">#${me.rank}</span><span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span><span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span><span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span></div>`;
+      } else {
+        footerEl.classList.add('hidden');
+        footerEl.innerHTML = '';
+      }
+    }
+  }
+
+  function openDailyLeaderboardModal(opts = {}) {
+    const lang = _getLang(opts.lang);
+    _state.lastLang = lang;
+    if (opts.period === 'daily' || opts.period === 'weekly') {
+      _state.period = opts.period;
+    }
+    _state.modalSearch = '';
+    const modal = _ensureFullModalEl(lang);
+    const searchInput = $id('fa-lb-search-input');
+    if (searchInput) searchInput.value = '';
+    const fb = $id('fa-lb-nickname-feedback');
+    if (fb) fb.classList.add('hidden');
+    const nickInput = $id('fa-lb-nickname-input');
+    if (nickInput) nickInput.value = getDailyLeaderboardNickname();
+
+    modal.classList.remove('hidden');
+    _renderFullModalContent(lang);
+
+    const initialFocus = opts.focusNickname
+      ? nickInput
+      : $id('fa-lb-modal-close') || modal.querySelector?.('.fa-lb-modal-panel');
+    FootyDialog.open(modal, {
+      triggerEl: opts.triggerEl || null,
+      initialFocus,
+      onClose: () => {
+        modal.classList.add('hidden');
+      },
+    });
+
+    if (!_state.snapshots[_state.period] || opts.refresh) {
+      _loadPeriod(_state.period, { lang, apiUrl: opts.apiUrl, fetchImpl: opts.fetchImpl });
+    }
+    return modal;
+  }
+
+  function closeDailyLeaderboardModal() {
+    const modal = $id('fa-daily-leaderboard-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    FootyDialog.close(modal);
+  }
+
+  function initLobbyLeaderboard(opts = {}) {
+    const lang = _getLang(opts.lang);
+    _state.lastLang = lang;
+    const section = $id('fa-daily-leaderboard-section');
+    if (!section) return null;
+
+    if (!_state.lobbyBound && section.addEventListener) {
+      _state.lobbyBound = true;
+      section.addEventListener('click', (e) => {
+        const target = e.target?.closest
+          ? e.target.closest('[data-lb-period],[data-lb-action]')
+          : null;
+        if (!target) return;
+        const nextPeriod = target.getAttribute?.('data-lb-period');
+        if (nextPeriod === 'daily' || nextPeriod === 'weekly') {
+          if (_state.period !== nextPeriod) {
+            _state.period = nextPeriod;
+            _renderLobbyCard(_getLang());
+            if (!_state.snapshots[nextPeriod]) {
+              _loadPeriod(nextPeriod, opts);
+            }
+          }
+          return;
+        }
+        const action = target.getAttribute?.('data-lb-action');
+        if (action === 'retry') {
+          _loadPeriod(_state.period, opts);
+        } else if (action === 'open-modal') {
+          openDailyLeaderboardModal({ triggerEl: target, lang: _getLang(), ...opts });
+        } else if (action === 'edit-nickname') {
+          openDailyLeaderboardModal({
+            triggerEl: target,
+            focusNickname: true,
+            lang: _getLang(),
+            ...opts,
+          });
+        }
+      });
+    }
+
+    _renderLobbyCard(lang);
+    return _loadPeriod(_state.period, opts);
+  }
+
+  function renderPostGameLeaderboardCard(container, opts = {}) {
+    if (!container) return;
+    const lang = _getLang(opts.lang);
+    const isEs = lang === 'es';
+    const savedNick = getDailyLeaderboardNickname();
+    const homeHref = isEs ? '/es/#fa-daily-leaderboard-section' : '/#fa-daily-leaderboard-section';
+
+    if (savedNick) {
+      const syncedText = _t(
+        'lb_post_game_synced',
+        'Synced to Daily Leaderboard as {name}',
+        'Sincronizado en la clasificación como {name}',
+        { name: savedNick },
+        lang
+      );
+      const viewLabel = _t('lb_post_game_view', 'View Standings', 'Ver Clasificación', null, lang);
+      container.className = 'fa-modal-lb-card is-synced';
+      container.innerHTML = `<div class="fa-modal-lb-synced-row"><span class="fa-modal-lb-synced-text">${escapeStatsHtml(syncedText)}</span><a href="${homeHref}" class="fa-modal-lb-link">${escapeStatsHtml(viewLabel)}</a></div>`;
+      if (!opts.isRestore) {
+        syncOptedInDailyScores({
+          apiUrl: opts.apiUrl,
+          fetchImpl: opts.fetchImpl,
+        }).catch(() => {});
+      }
+      return;
+    }
+
+    const title = _t(
+      'lb_post_game_title',
+      'JOIN DAILY LEADERBOARD',
+      'ÚNETE A LA CLASIFICACIÓN DIARIA',
+      null,
+      lang
+    );
+    const hint = _t(
+      'lb_join_inline_hint',
+      'Opt in to post today’s normalized score to the global standings.',
+      'Activa tu apodo para subir tu puntuación diaria al ranking global.',
+      null,
+      lang
+    );
+    const placeholder = _t(
+      'lb_nickname_placeholder',
+      'Nickname (2–16 chars)',
+      'Apodo (2–16 caracteres)',
+      null,
+      lang
+    );
+    const btnLabel = _t('lb_save_sync_btn', 'Save & Sync', 'Guardar y Sincronizar', null, lang);
+
+    container.className = 'fa-modal-lb-card';
+    container.innerHTML = `<div class="fa-modal-lb-header"><span class="fa-modal-lb-title">${escapeStatsHtml(title)}</span><p class="fa-modal-lb-hint">${escapeStatsHtml(hint)}</p></div><form class="fa-modal-lb-form" novalidate><input type="text" class="fa-lb-nick-input" maxlength="16" placeholder="${escapeStatsHtml(placeholder)}" aria-label="${escapeStatsHtml(placeholder)}" autocomplete="nickname" /><button type="submit" class="fa-lb-cta-btn fa-lb-cta-btn--sm">${escapeStatsHtml(btnLabel)}</button></form><p class="fa-lb-nick-feedback hidden" role="status"></p>`;
+
+    const form = container.querySelector('.fa-modal-lb-form');
+    const input = container.querySelector('.fa-lb-nick-input');
+    const btn = container.querySelector('button[type="submit"]');
+    const fb = container.querySelector('.fa-lb-nick-feedback');
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const clean = sanitizeLeaderboardNickname(input?.value || '');
+      if (clean.length < 2) {
+        if (fb) {
+          fb.textContent = _t(
+            'lb_nickname_invalid',
+            'Enter a nickname (2–16 characters).',
+            'Introduce un apodo (2–16 caracteres).',
+            null,
+            lang
+          );
+          fb.classList.remove('hidden', 'is-ok');
+          fb.classList.add('is-error');
+        }
+        input?.focus?.();
+        return;
+      }
+
+      const origBtnText = btn?.textContent || '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = _t('lb_saving', 'Syncing...', 'Sincronizando...', null, lang);
+      }
+      if (fb) fb.classList.add('hidden');
+
+      setDailyLeaderboardNickname(clean);
+      const localEntries = collectTodayDailyLeaderboardEntries();
+      if (
+        opts.gameId &&
+        opts.score !== undefined &&
+        !localEntries.some((item) => item.gameId === opts.gameId)
+      ) {
+        const norm = normalizeDailyGameScore(opts.gameId, opts.score);
+        if (norm !== null) {
+          localEntries.push({
+            gameId: opts.gameId,
+            score: Number(opts.score),
+            maxScore: DAILY_LEADERBOARD_GAME_MAX_SCORES[opts.gameId],
+            normalizedPoints: norm,
+          });
+        }
+      }
+
+      const res = await submitDailyLeaderboardScores({
+        nickname: clean,
+        entries: localEntries,
+        updateNicknameOnly: localEntries.length === 0,
+        apiUrl: opts.apiUrl,
+        fetchImpl: opts.fetchImpl,
+      });
+
+      if (res?.status === 'success') {
+        renderPostGameLeaderboardCard(container, { ...opts, isRestore: true });
+      } else {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = origBtnText;
+        }
+        if (fb) {
+          fb.textContent = _formatErrorMessage(res, lang);
+          fb.classList.remove('hidden', 'is-ok');
+          fb.classList.add('is-error');
+        }
+      }
+    });
+  }
+
+  function _resetDailyLeaderboardStateForTest() {
+    _state.period = 'daily';
+    _state.snapshots = { daily: null, weekly: null };
+    _state.loading = { daily: false, weekly: false };
+    _state.errors = { daily: null, weekly: null };
+    _state.lobbyBound = false;
+    _state.modalSearch = '';
+    _state.lastLang = null;
+  }
+
   // ── Module: src/footy-ui/js/stats.js ──
   // Shared Runtime Statistics Modal (#stats-btn & #stats-modal)
 
@@ -18117,6 +19229,45 @@
         renderOpenChallengeCard(null);
       }
 
+      // Global Daily Leaderboard post-game opt-in prompt / auto-sync (daily games only)
+      try {
+        const existingLbEl = modal?.querySelector?.('#fa-modal-daily-lb');
+        const isEligibleDaily =
+          !opts.isBackInTime &&
+          !meta.isBackInTime &&
+          !meta.leagueSlug &&
+          !window.FootyLeagueMode?.active &&
+          !opts.isPassAndPlay &&
+          !window.FootyPassAndPlay?.active &&
+          Boolean(activeGameId && activeGameId !== 'lobby');
+        if (isEligibleDaily && modal) {
+          let lbEl = existingLbEl;
+          if (!lbEl && typeof document !== 'undefined') {
+            lbEl = $el('div', { id: 'fa-modal-daily-lb' });
+            const ocNode = modal.querySelector?.('#fa-modal-open-challenge');
+            if (ocNode?.parentNode) {
+              ocNode.parentNode.insertBefore(lbEl, ocNode.nextSibling || null);
+            } else {
+              const panel =
+                modal.querySelector?.('.fa-modal-panel') || modal.firstElementChild || modal;
+              panel.appendChild(lbEl);
+            }
+          }
+          if (lbEl) {
+            lbEl.classList?.remove?.('hidden');
+            window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
+              lang,
+              gameId: activeGameId,
+              score: opts.score,
+              isRestore,
+            });
+          }
+        } else if (existingLbEl) {
+          existingLbEl.classList?.add?.('hidden');
+          existingLbEl.innerHTML = '';
+        }
+      } catch (_) {}
+
       const bindShare = (btn, fn) => {
         if (btn)
           btn.onclick = (e) => {
@@ -18819,6 +19970,10 @@
         initGameSuggestions,
         renderOutcomeBadge,
         playSfx,
+        syncOptedInDailyScores,
+        openDailyLeaderboardModal,
+        closeDailyLeaderboardModal,
+        renderPostGameLeaderboardCard,
       },
       null,
       () => bindGameStartListeners(),
