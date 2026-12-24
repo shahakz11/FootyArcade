@@ -1433,16 +1433,28 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
                 f"Row {idx} ({club} / {nat}) resolved to wrong pool",
             )
 
-        # Explicitly verify Ireland vs Northern Ireland collision rows (1114, 1150, 1217)
-        for row_num, expected_club, expected_nat in (
-            (1114, "Manchester City", "Northern Ireland"),
-            (1150, "Newcastle United", "Northern Ireland"),
-            (1217, "Manchester United", "Ireland"),
-        ):
-            row = rows[row_num - 1]
-            self.assertEqual(row["club"], expected_club)
-            self.assertEqual(row["nationality"], expected_nat)
-            expected_players = json.loads(row["valid_players"])
+        # Explicitly verify Ireland vs Northern Ireland collision rows dynamically
+        # (including clubs that appear for both Ireland and Northern Ireland)
+        ireland_clubs = {r["club"] for r in rows if r["nationality"] == "Ireland"}
+        ni_clubs = {r["club"] for r in rows if r["nationality"] == "Northern Ireland"}
+        shared_ireland_clubs = ireland_clubs & ni_clubs
+        self.assertTrue(
+            shared_ireland_clubs,
+            "Expected at least one club to appear for both Ireland and Northern Ireland",
+        )
+        collision_rows = [
+            (idx, r)
+            for idx, r in enumerate(rows, start=1)
+            if r["club"] in shared_ireland_clubs
+            and r["nationality"] in ("Ireland", "Northern Ireland")
+        ]
+        self.assertGreaterEqual(len(collision_rows), 2)
+        for row_num, row in collision_rows:
+            expected_club = row["club"]
+            expected_nat = row["nationality"]
+            expected_players = first_by_key[
+                (normalize_text(expected_club), normalize_text(expected_nat))
+            ]
 
             for caption in (
                 f"Name ONE {expected_nat} player for {expected_club} (No one else will say) ⚽️ #Shorts",
@@ -1457,19 +1469,95 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
                 )
 
         # Verify multi-word and hyphenated nationalities resolve in both EN and ES
-        for target_nat in (
-            "Bosnia and Herzegovina",
-            "Guinea-Bissau",
-            "Central African Republic",
-            "Trinidad and Tobago",
-            "United Arab Emirates",
-        ):
+        multi_or_hyphen_nats = sorted(
+            {r["nationality"] for r in rows if " " in r["nationality"] or "-" in r["nationality"]}
+        )
+        self.assertGreaterEqual(len(multi_or_hyphen_nats), 10)
+        self.assertTrue(any("-" in nat for nat in multi_or_hyphen_nats))
+        for target_nat in multi_or_hyphen_nats:
             sample = next(r for r in rows if r["nationality"] == target_nat)
-            expected_players = json.loads(sample["valid_players"])
+            expected_players = first_by_key[
+                (normalize_text(sample["club"]), normalize_text(target_nat))
+            ]
             en_cap = f"Name ONE {target_nat} player for {sample['club']} (No one else will say) ⚽️ #Shorts"
             es_cap = f"Nombra UN jugador de {target_nat} en {sample['club']} (Nadie más lo dirá) ⚽️ #Shorts"
             self.assertEqual(extract_pool_from_caption(en_cap, passport_pools), expected_players)
             self.assertEqual(extract_pool_from_caption(es_cap, passport_pools), expected_players)
+
+    def test_abbreviated_club_names_with_periods_resolve_without_truncation(self):
+        pools = [
+            {
+                "type": "passport_fc",
+                "entity_1": "Barcelona",
+                "entity_2": "France",
+                "players": ["Antoine Griezmann", "Thierry Henry"],
+            },
+            {
+                "type": "passport_fc",
+                "entity_1": "R. Strasbourg",
+                "entity_2": "France",
+                "players": ["Youri Djorkaeff", "Mohamed Simakan"],
+            },
+            {
+                "type": "passport_fc",
+                "entity_1": "1.FSV Mainz 05",
+                "entity_2": "France",
+                "players": ["Anthony Caci", "Jean-Philippe Mateta"],
+            },
+            {
+                "type": "passport_fc",
+                "entity_1": "Chelsea",
+                "entity_2": "France",
+                "players": ["N'Golo Kanté", "Malo Gusto"],
+            },
+            {
+                "type": "player_chain",
+                "entity_1": "Atl. Nacional",
+                "entity_2": "Vit. Guimarães",
+                "players": ["Player Alpha"],
+            },
+        ]
+
+        # Internal abbreviation periods must not truncate 'R. Strasbourg' to 'R' (which would match 'Barcelona')
+        for caption, expected in (
+            (
+                "Name ONE France player for R. Strasbourg (No one else will say) ⚽️ #Shorts",
+                ["Youri Djorkaeff", "Mohamed Simakan"],
+            ),
+            (
+                "Nombra UN jugador de Francia en R. Strasbourg (Nadie más lo dirá) ⚽️ #Shorts",
+                ["Youri Djorkaeff", "Mohamed Simakan"],
+            ),
+            (
+                "Name ONE France player for R. Strasbourg. Drop your answer below!",
+                ["Youri Djorkaeff", "Mohamed Simakan"],
+            ),
+            (
+                "Name ONE France player for 1.FSV Mainz 05 (No one else will say) ⚽️ #Shorts",
+                ["Anthony Caci", "Jean-Philippe Mateta"],
+            ),
+            (
+                "Name ONE France player for Chelsea. Drop your answer below!",
+                ["N'Golo Kanté", "Malo Gusto"],
+            ),
+            (
+                "Name ONE player for Atl. Nacional & Vit. Guimarães (No one else will say) ⚽️ #Shorts",
+                ["Player Alpha"],
+            ),
+            (
+                "Name ONE player who played for BOTH Atl. Nacional and Vit. Guimarães. Drop your answer below!",
+                ["Player Alpha"],
+            ),
+            (
+                "Nombra UN jugador que jugó en AMBOS Atl. Nacional y Vit. Guimarães (Nadie más lo dirá) ⚽️ #Shorts",
+                ["Player Alpha"],
+            ),
+        ):
+            self.assertEqual(
+                extract_pool_from_caption(caption, pools),
+                expected,
+                f"Failed to resolve abbreviated club caption: {caption!r}",
+            )
 
     def test_linem_up_caption_extraction_and_youtube_mode_routing(self):
         import json
