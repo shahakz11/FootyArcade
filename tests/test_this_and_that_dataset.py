@@ -56,12 +56,19 @@ class TestThisAndThatDataset(unittest.TestCase):
         )
 
     def test_goldilocks_pool_sizing(self):
-        """Verify every challenge has between 4 and 9 answers."""
+        """Verify every challenge has between 4 and 9 answers (up to 10 for trophy_club)."""
+        from build_this_and_that_datasets import MIN_ANSWERS, max_answers_for_category
+
         for r in self.rows:
             day = r["game_day"]
             total = int(r["total_answers"])
-            self.assertGreaterEqual(total, 4, f"Day {day} has fewer than 4 answers ({total})")
-            self.assertLessEqual(total, 9, f"Day {day} has more than 9 answers ({total})")
+            max_ans = max_answers_for_category(r.get("category", ""))
+            self.assertGreaterEqual(
+                total, MIN_ANSWERS, f"Day {day} has fewer than {MIN_ANSWERS} answers ({total})"
+            )
+            self.assertLessEqual(
+                total, max_ans, f"Day {day} has more than {max_ans} answers ({total})"
+            )
 
     def test_statements_and_translations(self):
         """Verify statements are non-empty and have both English and Spanish."""
