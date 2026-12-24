@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import json
 import unittest
+import urllib.error
+import urllib.request
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -31,6 +33,7 @@ from tests._playwright_e2e_helpers import (
 
 MOCK_GAS_API_URL = "https://mock-gas.playmaker.test/exec"
 MOCK_GAS_ROUTE_PATTERN = "https://mock-gas.playmaker.test/**"
+PROD_TELEMETRY_ORIGIN = "https://playmaker.best"
 
 _SUPPRESS_MODALS_INIT_SCRIPT = """
 localStorage.setItem('playmaker_cookie_consent', 'denied');
@@ -41,6 +44,14 @@ localStorage.setItem(
 for (const gid of ['played_with', 'top_transfers', 'more_or_less', 'club_connect', 'teammates']) {
   localStorage.setItem(`footy_v2_${gid}_htp_seen`, '1');
 }
+"""
+
+_GRANT_ANALYTICS_CONSENT_SCRIPT = """
+localStorage.setItem('playmaker_cookie_consent', 'granted');
+localStorage.setItem(
+  'fa_cookie_consent_v1',
+  JSON.stringify({ essential: true, analytics: true, timestamp: Date.now() })
+);
 """
 
 
@@ -182,6 +193,52 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
             init_parts.append(extra_init_script)
         page.add_init_script("\n".join(init_parts))
         return page, guard
+
+    def _open_telemetry_oc_page(
+        self,
+        *,
+        backend: _MockOpenChallengeBackend,
+        extra_init_script: str = "",
+    ) -> tuple[Page, PageErrorGuard]:
+        """Open an offline page served on playmaker.best with analytics consent granted."""
+        init_parts = [_GRANT_ANALYTICS_CONSENT_SCRIPT]
+        if extra_init_script:
+            init_parts.append(extra_init_script)
+        page, guard = self._open_oc_page(
+            backend=backend,
+            extra_init_script="\n".join(init_parts),
+        )
+
+        def _proxy_prod_origin(route: Route) -> None:
+            parsed = urlparse(route.request.url)
+            local_path = parsed.path or "/"
+            local_url = f"{self.base_url}{local_path}"
+            try:
+                with urllib.request.urlopen(local_url, timeout=5) as resp:
+                    content_type = resp.headers.get("Content-Type", "application/octet-stream")
+                    body = resp.read()
+                    route.fulfill(status=resp.status, content_type=content_type, body=body)
+            except urllib.error.HTTPError as exc:
+                route.fulfill(
+                    status=exc.code,
+                    content_type="text/plain; charset=utf-8",
+                    body=str(exc).encode("utf-8"),
+                )
+
+        page.route(f"{PROD_TELEMETRY_ORIGIN}/**", _proxy_prod_origin)
+        return page, guard
+
+    @staticmethod
+    def _read_datalayer_events(page: Page) -> list[dict[str, Any]]:
+        """Return gtag('event', name, params) records pushed to window.dataLayer."""
+        return page.evaluate(
+            """
+            () => Array.from(window.dataLayer || [])
+              .map((entry) => Array.from(entry || []))
+              .filter((entry) => entry[0] === 'event' && typeof entry[1] === 'string')
+              .map((entry) => ({ name: entry[1], params: entry[2] || {} }))
+            """
+        )
 
     def _show_endgame_modal(
         self,
@@ -1135,6 +1192,7 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 self.assertEqual(joined_before["syncStatus"], "pending_sync")
 
                 backend.fail_submit = False
+                reload_req_start = len(backend.requests)
                 page.reload(wait_until="domcontentloaded")
                 page.locator(".fa-oc-table").wait_for(state="visible", timeout=5000)
                 page.wait_for_function(
@@ -1145,6 +1203,24 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                     )
                     """,
                     timeout=5000,
+                )
+                reload_reqs = backend.requests[reload_req_start:]
+                self.assertEqual(
+                    len(reload_reqs), 1, f"Expected single POST on reload: {reload_reqs}"
+                )
+                self.assertEqual(reload_reqs[0]["method"], "POST")
+                self.assertEqual(
+                    reload_reqs[0]["payload"].get("type"), "submit_open_challenge_entry"
+                )
+                reload_get_oc = [
+                    r
+                    for r in reload_reqs
+                    if r["method"] == "GET" and r.get("action") == "get_open_challenge"
+                ]
+                self.assertEqual(
+                    reload_get_oc,
+                    [],
+                    f"Successful POST submit on reload must skip GET get_open_challenge: {reload_reqs}",
                 )
                 self.assertIn(
                     player_name, page.locator(".fa-oc-table tbody tr").nth(0).inner_text()
@@ -1158,21 +1234,83 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 self.assert_no_page_errors(guard, context=f"pending_reload_flush_{lang}")
 
     def test_dashboard_scorecard_png_export_en_and_es(self) -> None:
-        """Clicking #fa-oc-image-btn in the dashboard downloads a 1080x1080 PNG in EN and ES."""
+        """Clicking #fa-oc-image-btn downloads a 1080x1080 PNG on daily & league routes across themes."""
         cases = [
-            ("en", "/games/played_with.html", "oc_imgen01"),
-            ("es", "/es/games/played_with.html", "oc_imges01"),
+            ("en", "/games/played_with.html", "played_with", "", "oc_imgen01", "default", None),
+            ("es", "/es/games/played_with.html", "played_with", "", "oc_imges01", "default", None),
+            (
+                "en",
+                "/leagues/premier-league/top-transfers/index.html",
+                "top_transfers",
+                "premier-league",
+                "oc_imglgen01",
+                "default",
+                None,
+            ),
+            (
+                "en",
+                "/leagues/premier-league/top-transfers/index.html",
+                "top_transfers",
+                "premier-league",
+                "oc_imglgen02",
+                "light",
+                {"theme": "light", "contrast": "default", "sound": "on"},
+            ),
+            (
+                "en",
+                "/leagues/premier-league/top-transfers/index.html",
+                "top_transfers",
+                "premier-league",
+                "oc_imglgen03",
+                "high_contrast",
+                {"theme": "dark", "contrast": "high", "sound": "on"},
+            ),
+            (
+                "es",
+                "/es/ligas/premier-league/top-fichajes/index.html",
+                "top_transfers",
+                "premier-league",
+                "oc_imglges01",
+                "default",
+                None,
+            ),
+            (
+                "es",
+                "/es/ligas/premier-league/top-fichajes/index.html",
+                "top_transfers",
+                "premier-league",
+                "oc_imglges02",
+                "light",
+                {"theme": "light", "contrast": "default", "sound": "on"},
+            ),
+            (
+                "es",
+                "/es/ligas/premier-league/top-fichajes/index.html",
+                "top_transfers",
+                "premier-league",
+                "oc_imglges03",
+                "light_high_contrast",
+                {"theme": "light", "contrast": "high", "sound": "on"},
+            ),
         ]
-        for lang, route_path, challenge_id in cases:
-            with self.subTest(lang=lang, route=route_path):
+        for (
+            lang,
+            route_path,
+            game_id,
+            league_slug,
+            challenge_id,
+            theme_label,
+            display_prefs,
+        ) in cases:
+            with self.subTest(lang=lang, route=route_path, theme=theme_label):
                 backend = _MockOpenChallengeBackend()
                 backend.seed_room(
                     {
                         "id": challenge_id,
                         "createdAt": "2026-12-23T09:00:00Z",
-                        "gameId": "played_with",
-                        "puzzleNum": 0,
-                        "leagueSlug": "",
+                        "gameId": game_id,
+                        "puzzleNum": 1 if league_slug else 0,
+                        "leagueSlug": league_slug,
                         "creatorName": "HostPro",
                         "creatorParticipantId": "p_host_1",
                         "lang": lang,
@@ -1200,36 +1338,65 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                         ],
                     }
                 )
-                init_script = f"""
-                localStorage.setItem('fa_oc_participant_id', 'p_me_1');
-                localStorage.setItem(
-                  'fa_oc_joined_{challenge_id}',
-                  JSON.stringify({{
-                    participantId: 'p_me_1',
-                    playerName: 'PlayerMe',
-                    isCreator: false,
-                    submitted: true,
-                    joinedAt: '2026-12-23T09:08:00Z'
-                  }})
-                );
-                """
+                init_lines = [
+                    "localStorage.setItem('fa_oc_participant_id', 'p_me_1');",
+                    f"""localStorage.setItem(
+                      'fa_oc_joined_{challenge_id}',
+                      JSON.stringify({{
+                        participantId: 'p_me_1',
+                        playerName: 'PlayerMe',
+                        isCreator: false,
+                        submitted: true,
+                        joinedAt: '2026-12-23T09:08:00Z'
+                      }})
+                    );""",
+                ]
+                if display_prefs is not None:
+                    init_lines.append(
+                        f"localStorage.setItem('footy_v2_display_prefs', {json.dumps(json.dumps(display_prefs))});"
+                    )
                 page, guard = self._open_oc_page(
                     backend=backend,
-                    extra_init_script=init_script,
+                    extra_init_script="\n".join(init_lines),
                     accept_downloads=True,
                 )
                 page.goto(
                     f"{self.url_for(route_path)}?oc={challenge_id}",
                     wait_until="domcontentloaded",
                 )
+                if league_slug:
+                    page.wait_for_function(
+                        """
+                        (slug) => Boolean(
+                          window.FootyUI &&
+                          typeof window.FootyUI.getActiveGameMetadata === 'function' &&
+                          window.FootyUI.getActiveGameMetadata().leagueSlug === slug
+                        )
+                        """,
+                        arg=league_slug,
+                        timeout=10000,
+                    )
                 page.locator(".fa-oc-table").wait_for(state="visible", timeout=5000)
 
+                if display_prefs is not None:
+                    applied = page.evaluate(
+                        """
+                        () => ({
+                          theme: document.documentElement.getAttribute('data-theme'),
+                          contrast: document.documentElement.getAttribute('data-contrast'),
+                        })
+                        """
+                    )
+                    self.assertEqual(applied["theme"], display_prefs["theme"])
+                    self.assertEqual(applied["contrast"], display_prefs["contrast"])
+
+                ctx = f"oc_dashboard_png_{lang}_{league_slug or 'daily'}_{theme_label}"
                 trigger_and_verify_scorecard_png_download(
                     page,
                     "#fa-oc-image-btn",
-                    context=f"oc_dashboard_png_{lang}",
+                    context=ctx,
                 )
-                self.assert_no_page_errors(guard, context=f"oc_dashboard_png_{lang}")
+                self.assert_no_page_errors(guard, context=ctx)
 
     def test_endgame_pending_sync_queue_and_automatic_recovery_en_and_es(self) -> None:
         """Verify end-game transient failure queues pending_sync + unsynced toast and auto-retries on recovery."""
@@ -1350,6 +1517,7 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
 
                 # Restore mock backend and reload -> initOpenChallenge() automatically retries and syncs
                 fail_submit["fail"] = False
+                reload_req_start = len(backend.requests)
                 page.reload(wait_until="domcontentloaded")
 
                 table = page.locator(".fa-oc-table")
@@ -1357,6 +1525,23 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 page.wait_for_function(
                     "() => document.querySelectorAll('.fa-oc-table tbody tr').length === 2",
                     timeout=5000,
+                )
+
+                reload_reqs = backend.requests[reload_req_start:]
+                self.assertEqual(len(reload_reqs), 1, f"Expected POST-only reload: {reload_reqs}")
+                self.assertEqual(reload_reqs[0]["method"], "POST")
+                self.assertEqual(
+                    reload_reqs[0]["payload"].get("type"), "submit_open_challenge_entry"
+                )
+                reload_get_oc = [
+                    r
+                    for r in reload_reqs
+                    if r["method"] == "GET" and r.get("action") == "get_open_challenge"
+                ]
+                self.assertEqual(
+                    reload_get_oc,
+                    [],
+                    f"Successful POST submit on reload must skip GET get_open_challenge: {reload_reqs}",
                 )
 
                 rows = page.locator(".fa-oc-table tbody tr")
@@ -1501,6 +1686,286 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                     timeout=2000,
                 )
                 self.assert_no_page_errors(guard, context=f"oc_a11y_{lang}")
+
+    def test_reload_pending_sync_error_branches_and_telemetry_en_and_es(self) -> None:
+        """Verify reload POST error branches (transient GET fallback, terminal_error GET fallback, not_found zero-GET) and sync telemetry."""
+        cases = [
+            ("en", "/games/played_with.html", "HostAlex", "Taylor"),
+            ("es", "/es/games/played_with.html", "HostCarlos", "Camila"),
+        ]
+
+        def _seed_and_queue_pending(
+            backend: _MockOpenChallengeBackend,
+            page: Page,
+            route_path: str,
+            challenge_id: str,
+            host_name: str,
+            player_name: str,
+            lang: str,
+        ) -> None:
+            backend.seed_room(
+                {
+                    "id": challenge_id,
+                    "createdAt": "2026-12-23T09:00:00Z",
+                    "gameId": "played_with",
+                    "puzzleNum": 0,
+                    "leagueSlug": "",
+                    "creatorName": host_name,
+                    "creatorParticipantId": "p_host_1",
+                    "lang": lang,
+                    "entries": [
+                        {
+                            "participantId": "p_host_1",
+                            "playerName": host_name,
+                            "score": 4,
+                            "maxScore": 5,
+                            "lives": 3,
+                            "outcome": "win",
+                            "solveTimeSec": 65,
+                            "submittedAt": "2026-12-23T09:05:00Z",
+                        }
+                    ],
+                }
+            )
+            backend.fail_submit = True
+            page.goto(
+                f"{PROD_TELEMETRY_ORIGIN}{route_path}?oc={challenge_id}",
+                wait_until="domcontentloaded",
+            )
+            page.locator("#fa-oc-join-form").wait_for(state="visible", timeout=5000)
+            page.locator("#fa-oc-join-name-input").fill(player_name)
+            page.locator("#fa-oc-join-submit-btn").click()
+            page.locator("#fa-open-challenge-modal").wait_for(state="hidden", timeout=5000)
+            self._show_endgame_modal(
+                page,
+                score=5,
+                max_score=5,
+                lives=4,
+                won=True,
+                outcome="win",
+                solve_time_sec=36,
+            )
+            page.locator("#fa-open-challenge-retry-btn").wait_for(state="visible", timeout=5000)
+
+        for lang, route_path, host_name, player_name in cases:
+            # Branch 1: Transient POST error + cleared fa_open_challenges_v1 cache -> GET fallback
+            with self.subTest(branch="transient_cleared_cache_get_fallback", lang=lang):
+                challenge_id = f"oc_err1{lang}"
+                backend = _MockOpenChallengeBackend()
+                page, guard = self._open_telemetry_oc_page(backend=backend)
+                _seed_and_queue_pending(
+                    backend, page, route_path, challenge_id, host_name, player_name, lang
+                )
+
+                pre_events = self._read_datalayer_events(page)
+                initial_fail_events = [
+                    e for e in pre_events if e["name"] == "open_challenge_sync_failed"
+                ]
+                self.assertTrue(
+                    initial_fail_events,
+                    f"Expected open_challenge_sync_failed before reload, got {pre_events}",
+                )
+                self.assertEqual(initial_fail_events[-1]["params"].get("reason"), "transient")
+                self.assertEqual(
+                    initial_fail_events[-1]["params"].get("outcome_reason"), "pending_sync"
+                )
+
+                page.evaluate("() => localStorage.removeItem('fa_open_challenges_v1')")
+                reload_req_start = len(backend.requests)
+                page.reload(wait_until="domcontentloaded")
+                page.locator(".fa-oc-table").wait_for(state="visible", timeout=5000)
+                page.locator("#fa-oc-retry-sync-btn").wait_for(state="visible", timeout=5000)
+
+                reload_reqs = backend.requests[reload_req_start:]
+                self.assertEqual(len(reload_reqs), 2, f"Expected POST then GET: {reload_reqs}")
+                self.assertEqual(reload_reqs[0]["method"], "POST")
+                self.assertEqual(
+                    reload_reqs[0]["payload"].get("type"), "submit_open_challenge_entry"
+                )
+                self.assertEqual(reload_reqs[1]["method"], "GET")
+                self.assertEqual(reload_reqs[1].get("action"), "get_open_challenge")
+                self.assertEqual(reload_reqs[1].get("id"), challenge_id)
+
+                events = self._read_datalayer_events(page)
+                sync_failed = [e for e in events if e["name"] == "open_challenge_sync_failed"]
+                sync_retry = [e for e in events if e["name"] == "open_challenge_sync_retry"]
+                self.assertTrue(sync_failed, f"Missing open_challenge_sync_failed: {events}")
+                self.assertEqual(sync_failed[-1]["params"].get("reason"), "transient")
+                self.assertEqual(sync_failed[-1]["params"].get("outcome_reason"), "pending_sync")
+                self.assertTrue(sync_retry, f"Missing open_challenge_sync_retry: {events}")
+                self.assertEqual(sync_retry[-1]["params"].get("method"), "auto_retry")
+                self.assertEqual(sync_retry[-1]["params"].get("share_surface"), "oc_returning_link")
+                self.assertEqual(sync_retry[-1]["params"].get("outcome_reason"), "pending_sync")
+                self.assert_no_page_errors(guard, context=f"reload_transient_fallback_{lang}")
+
+            # Branch 2: terminal_error response -> GET fallback + error notice (no retry button)
+            with self.subTest(branch="terminal_error_get_fallback", lang=lang):
+                challenge_id = f"oc_err2{lang}"
+                backend = _MockOpenChallengeBackend()
+                page, guard = self._open_telemetry_oc_page(backend=backend)
+                _seed_and_queue_pending(
+                    backend, page, route_path, challenge_id, host_name, player_name, lang
+                )
+
+                backend.fail_submit = True
+                backend.fail_submit_message = "Participant limit reached"
+                reload_req_start = len(backend.requests)
+                page.reload(wait_until="domcontentloaded")
+                page.locator(".fa-oc-table").wait_for(state="visible", timeout=5000)
+                error_notice = page.locator('.fa-oc-sync-banner.is-error[role="alert"]')
+                error_notice.wait_for(state="visible", timeout=5000)
+                self.assertEqual(page.locator("#fa-oc-retry-sync-btn").count(), 0)
+
+                joined_after = page.evaluate(
+                    "(cid) => JSON.parse(localStorage.getItem(`fa_oc_joined_${cid}`) || 'null')",
+                    challenge_id,
+                )
+                self.assertEqual(joined_after["syncStatus"], "terminal_error")
+                self.assertEqual(joined_after["syncErrorCode"], "participant_limit")
+                self.assertIsNone(joined_after["pendingEntry"])
+
+                reload_reqs = backend.requests[reload_req_start:]
+                self.assertEqual(len(reload_reqs), 2, f"Expected POST then GET: {reload_reqs}")
+                self.assertEqual(reload_reqs[0]["method"], "POST")
+                self.assertEqual(
+                    reload_reqs[0]["payload"].get("type"), "submit_open_challenge_entry"
+                )
+                self.assertEqual(reload_reqs[1]["method"], "GET")
+                self.assertEqual(reload_reqs[1].get("action"), "get_open_challenge")
+                self.assertEqual(reload_reqs[1].get("id"), challenge_id)
+
+                events = self._read_datalayer_events(page)
+                sync_failed = [e for e in events if e["name"] == "open_challenge_sync_failed"]
+                sync_retry = [e for e in events if e["name"] == "open_challenge_sync_retry"]
+                self.assertTrue(sync_failed, f"Missing open_challenge_sync_failed: {events}")
+                self.assertEqual(sync_failed[-1]["params"].get("reason"), "participant_limit")
+                self.assertEqual(sync_failed[-1]["params"].get("outcome_reason"), "terminal_error")
+                self.assertTrue(sync_retry, f"Missing open_challenge_sync_retry: {events}")
+                self.assertEqual(sync_retry[-1]["params"].get("outcome_reason"), "terminal_error")
+                self.assertEqual(sync_retry[-1]["params"].get("reason"), "participant_limit")
+                self.assert_no_page_errors(guard, context=f"reload_terminal_error_{lang}")
+
+            # Branch 3: not_found response -> invalid link banner with zero fallback GET calls
+            with self.subTest(branch="not_found_zero_get_short_circuit", lang=lang):
+                challenge_id = f"oc_err3{lang}"
+                backend = _MockOpenChallengeBackend()
+                page, guard = self._open_telemetry_oc_page(backend=backend)
+                _seed_and_queue_pending(
+                    backend, page, route_path, challenge_id, host_name, player_name, lang
+                )
+
+                backend.fail_submit = False
+                backend.rooms.pop(challenge_id, None)
+                reload_req_start = len(backend.requests)
+                page.reload(wait_until="domcontentloaded")
+                page.locator("#fa-challenge-banner.fa-challenge-banner--invalid").wait_for(
+                    state="visible", timeout=5000
+                )
+
+                reload_reqs = backend.requests[reload_req_start:]
+                self.assertEqual(
+                    len(reload_reqs),
+                    1,
+                    f"not_found POST must short-circuit with zero GET fallback: {reload_reqs}",
+                )
+                self.assertEqual(reload_reqs[0]["method"], "POST")
+                self.assertEqual(
+                    reload_reqs[0]["payload"].get("type"), "submit_open_challenge_entry"
+                )
+                reload_get_oc = [
+                    r
+                    for r in reload_reqs
+                    if r["method"] == "GET" and r.get("action") == "get_open_challenge"
+                ]
+                self.assertEqual(reload_get_oc, [])
+
+                events = self._read_datalayer_events(page)
+                sync_failed = [e for e in events if e["name"] == "open_challenge_sync_failed"]
+                sync_retry = [e for e in events if e["name"] == "open_challenge_sync_retry"]
+                self.assertTrue(sync_failed, f"Missing open_challenge_sync_failed: {events}")
+                self.assertEqual(sync_failed[-1]["params"].get("reason"), "not_found")
+                self.assertTrue(sync_retry, f"Missing open_challenge_sync_retry: {events}")
+                self.assertEqual(sync_retry[-1]["params"].get("outcome_reason"), "terminal_error")
+                self.assertEqual(sync_retry[-1]["params"].get("reason"), "not_found")
+                self.assert_no_page_errors(guard, context=f"reload_not_found_{lang}")
+
+    def test_end_modal_create_open_challenge_and_telemetry_en_and_es(self) -> None:
+        """Creating an Open Challenge from the post-game result modal submits initialEntry and emits end_modal telemetry."""
+        cases = [
+            ("en", "/games/played_with.html", "Morgan"),
+            ("es", "/es/games/played_with.html", "Elena"),
+        ]
+
+        for lang, route_path, creator_name in cases:
+            with self.subTest(lang=lang, route=route_path):
+                backend = _MockOpenChallengeBackend()
+                page, guard = self._open_telemetry_oc_page(backend=backend)
+                page.goto(
+                    f"{PROD_TELEMETRY_ORIGIN}{route_path}",
+                    wait_until="domcontentloaded",
+                )
+                page.wait_for_function(
+                    "() => Boolean(window.FootyUI && window.FootyUI.FootyModal)",
+                    timeout=5000,
+                )
+
+                self._show_endgame_modal(
+                    page,
+                    score=4,
+                    max_score=5,
+                    lives=3,
+                    won=True,
+                    outcome="win",
+                    solve_time_sec=48,
+                )
+                create_btn = page.locator("#fa-open-challenge-create-btn")
+                create_btn.wait_for(state="visible", timeout=5000)
+                create_btn.click()
+
+                page.locator("#fa-oc-create-form").wait_for(state="visible", timeout=5000)
+                opened_events = [
+                    e
+                    for e in self._read_datalayer_events(page)
+                    if e["name"] == "open_challenge_create_opened"
+                ]
+                self.assertTrue(opened_events, "Expected open_challenge_create_opened telemetry")
+                self.assertEqual(opened_events[-1]["params"].get("entry_source"), "end_modal")
+
+                page.locator("#fa-oc-name-input").fill(creator_name)
+                page.locator("#fa-oc-submit-create-btn").click()
+                page.locator(".fa-oc-table").wait_for(state="visible", timeout=5000)
+                self.assertEqual(page.locator(".fa-oc-table tbody tr").count(), 1)
+                self.assertIn(
+                    creator_name, page.locator(".fa-oc-table tbody tr").nth(0).inner_text()
+                )
+
+                create_posts = [
+                    r
+                    for r in backend.requests
+                    if r["method"] == "POST" and r["payload"].get("type") == "create_open_challenge"
+                ]
+                self.assertEqual(len(create_posts), 1)
+                payload = create_posts[0]["payload"]
+                self.assertEqual(payload["creatorName"], creator_name)
+                self.assertIn("initialEntry", payload)
+                initial_entry = payload["initialEntry"]
+                self.assertIsInstance(initial_entry, dict)
+                self.assertEqual(initial_entry["playerName"], creator_name)
+                self.assertEqual(initial_entry["score"], 4)
+                self.assertEqual(initial_entry["maxScore"], 5)
+                self.assertEqual(initial_entry["lives"], 3)
+                self.assertEqual(initial_entry["outcome"], "win")
+                self.assertEqual(initial_entry["solveTimeSec"], 48)
+
+                created_events = [
+                    e
+                    for e in self._read_datalayer_events(page)
+                    if e["name"] == "open_challenge_created"
+                ]
+                self.assertTrue(created_events, "Expected open_challenge_created telemetry")
+                self.assertEqual(created_events[-1]["params"].get("entry_source"), "end_modal")
+                self.assertEqual(created_events[-1]["params"].get("challenge_id"), "oc_mock0001")
+                self.assert_no_page_errors(guard, context=f"end_modal_create_{lang}")
 
 
 if __name__ == "__main__":

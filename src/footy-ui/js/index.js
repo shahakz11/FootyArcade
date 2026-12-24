@@ -85,7 +85,7 @@ const ONBOARDING_REGISTRY = {};
 
 // Cached dynamic imports grouped by on-demand feature
 const _noop = () => {};
-const _isOnline = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+const _isOnline = () => globalThis.navigator?.onLine !== false;
 const _runLazy = (load, fn) => load().then(fn, _noop);
 const _openLazy = (load, fn) => load().then(fn, notifyLoadError);
 const loadVar = _once(() => import('./var.js'));
@@ -178,7 +178,7 @@ function shouldAutoOpenHowToPlayLight(id) {
     if (!GAME_ID_SET.has(id) || ls.getItem(`footy_v2_${id}_htp_seen`)) return false;
     const keys = (o) => Object.keys(o || {}).length;
     const rec = (o) => o?.played > 0 || keys(o?.history);
-    const getJ = (k) => JSON.parse(ls.getItem(k) || 'null');
+    const getJ = (k) => JSON.parse(ls.getItem(k));
     const st = new FootyStorage(id);
     return !(
       rec(st.getStats()) ||
