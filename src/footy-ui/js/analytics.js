@@ -37,15 +37,20 @@ function resolveReferrerSource() {
   try {
     refHost = new URL(doc.referrer).hostname.toLowerCase();
     if (refHost === currentHost || PROD_HOST_RE.test(refHost)) return '';
-  } catch (e) {
+  } catch (_) {
     if (currentHost && ref.startsWith(win.location.origin)) return '';
   }
 
-  for (const entry of 'google:google.|instagram:instagram.com,instagr.am|tiktok:tiktok.com|youtube:youtube.com,youtu.be|twitter:twitter.com,t.co,x.com|facebook:facebook.com,fb.com,fb.me|threads:threads.net|whatsapp:whatsapp,wa.me|reddit:reddit.com,redd.it|linkedin:linkedin.com,lnkd.in|telegram:telegram.org,t.me|discord:discord.com,discord.gg|bing:bing.com|yahoo:yahoo.co|duckduckgo:duckduckgo.com|pinterest:pinterest.com,pin.it'.split(
+  for (const entry of 'google:google.|instagram:$,instagr.am|tiktok:$|youtube:$,youtu.be|twitter:$,t.co,x.com|facebook:$,fb.com,fb.me|threads:threads.net|whatsapp:whatsapp,wa.me|reddit:$,redd.it|linkedin:$,lnkd.in|telegram:telegram.org,t.me|discord:$,discord.gg|bing:$|yahoo:yahoo.co|duckduckgo:$|pinterest:$,pin.it'.split(
     '|'
   )) {
     const [src, pats] = entry.split(':');
-    if (pats.split(',').some((p) => refHost.includes(p) || ref.includes(p))) return src;
+    if (
+      pats
+        .split(',')
+        .some((p) => ((p = p === '$' ? `${src}.com` : p), refHost.includes(p) || ref.includes(p)))
+    )
+      return src;
   }
 
   return refHost.replace(/^www\./, '');
@@ -81,14 +86,11 @@ export const readRawOpenChallengeParam = (loc) => readRawParam('oc', false, loc)
  */
 function getAttributionContext() {
   const loc = W()?.location;
-  if (!loc || (typeof FootyConsent !== 'undefined' && FootyConsent.getConsent() === 'denied')) {
-    return emptyAttr();
-  }
+  if (!loc || FootyConsent.getConsent() === 'denied') return emptyAttr();
   try {
     const params = new URLSearchParams(loc.search);
     const g = (k) => params.get(k);
-    let explicitUrlSource =
-      (g('utm_source') || g('ref') || g('source') || g('referrer'))?.trim().toLowerCase() || '';
+    let explicitUrlSource = trimLow(g('utm_source') || g('ref') || g('source') || g('referrer'));
     if (!explicitUrlSource) {
       const hit = 'gclid:google_ads,fbclid:facebook,ttclid:tiktok,twclid:twitter,msclkid:bing'
         .split(',')
@@ -114,14 +116,13 @@ function getAttributionContext() {
     }
     if (urlSource) writeAttributionStorage('fa_url_source', urlSource);
 
-    const sourceChanged = Boolean(
-      explicitUrlSource && prevStoredSource && explicitUrlSource !== prevStoredSource
-    );
+    const sourceChanged =
+      explicitUrlSource && prevStoredSource && explicitUrlSource !== prevStoredSource;
     const syncUtm = (raw, key) => {
       const val = trimLow(raw);
-      if (val) return (writeAttributionStorage(key, val), val);
-      if (sourceChanged) return (writeAttributionStorage(key, ''), '');
-      return readAttributionStorage(key);
+      return val || sourceChanged
+        ? (writeAttributionStorage(key, val), val)
+        : readAttributionStorage(key);
     };
 
     const resolvedMedium =
@@ -135,7 +136,7 @@ function getAttributionContext() {
       utmContent: syncUtm(g('utm_content'), 'fa_utm_content'),
       utmTerm: syncUtm(g('utm_term'), 'fa_utm_term'),
     };
-  } catch (e) {
+  } catch (_) {
     return emptyAttr();
   }
 }
@@ -253,10 +254,12 @@ function normalizeLeagueId(raw) {
   return LEAGUE_SLUGS.has(mapped) ? mapped : '';
 }
 
+const isEsPath = (p) => p === '/es' || p.startsWith('/es/');
+
 export function getActiveGameMetadata() {
   const path = getPathname();
   const gameIdMatch = path.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_(?:d|p)\d+)?\.html/);
-  const locale = path === '/es' || path.startsWith('/es/') ? 'es' : 'en';
+  const locale = isEsPath(path) ? 'es' : 'en';
 
   let gameId = gameIdMatch ? gameIdMatch[1] : '';
   let leagueId = '';
@@ -333,8 +336,7 @@ export function getActiveLocale(params = {}) {
     const lang = typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.();
     if (lang) return trimLow(lang);
   } catch (_) {}
-  const p = getPathname();
-  if (p === '/es' || p.startsWith('/es/')) return 'es';
+  if (isEsPath(getPathname())) return 'es';
   const docLang = trimLow(D()?.documentElement?.lang);
   return docLang ? docLang.slice(0, 2) : 'en';
 }
@@ -548,18 +550,19 @@ export function withEventHold(fn, beforeFlush) {
 
 export function replayOfflineTelemetryQueue() {
   const c = FootyConsent.getConsent();
+  const qKey = 'playmaker_offline_telemetry_queue';
   if (c === 'denied') {
     try {
-      localStorage.removeItem('playmaker_offline_telemetry_queue');
+      localStorage.removeItem(qKey);
     } catch (_) {}
     return 0;
   }
   if (c !== 'granted' || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 0;
   let items;
   try {
-    const raw = localStorage.getItem('playmaker_offline_telemetry_queue');
+    const raw = localStorage.getItem(qKey);
     if (!raw) return 0;
-    localStorage.removeItem('playmaker_offline_telemetry_queue');
+    localStorage.removeItem(qKey);
     items = JSON.parse(raw);
   } catch (_) {
     return 0;
@@ -635,9 +638,9 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   if (SOLO_GAMEPLAY_EVENTS.has(eventName) && isPassAndPlayActive()) {
     return;
   }
-  const cloneParams = () => (params && typeof params === 'object' ? { ...params } : {});
+  params = params && typeof params === 'object' ? params : {};
   if (heldEvents) {
-    heldEvents.push([eventName, cloneParams(), queuedTimestamp]);
+    heldEvents.push([eventName, { ...params }, queuedTimestamp]);
     return;
   }
   const consent = FootyConsent.getConsent();
@@ -655,7 +658,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
       }
       preConsentQueue.push({
         eventName,
-        params: cloneParams(),
+        params: { ...params },
         timestamp: queuedTimestamp || new Date().toISOString(),
       });
       if (isPageView) hasQueuedPageView = true;
@@ -665,8 +668,6 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   }
 
   if (!canDispatchAnalytics()) return;
-
-  params = params && typeof params === 'object' ? params : {};
 
   if (eventName === 'page_view') {
     if (runtimeState.hasTrackedPageView) return;
@@ -807,7 +808,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
       }
       if (useBeacon) gtagParams.transport_type = 'beacon';
       gtagFn('event', eventName, gtagParams);
-    } catch (gtagErr) {
+    } catch (_) {
       // Ignore analytics dispatch errors
     }
   }
@@ -851,9 +852,7 @@ let hasBoundDelegatedAnalyticsTracking = false;
 function resolveLanguageSwitchTargetLocale(linkEl) {
   if (!linkEl) return '';
   const g = (n) => linkEl.getAttribute?.(n) ?? null;
-  const exp = trimLow(
-    g('data-target-lang') || linkEl.dataset?.targetLang || g('hreflang') || g('lang')
-  ).slice(0, 2);
+  const exp = (dataAttr(linkEl, 'target-lang') || trimLow(g('hreflang') || g('lang'))).slice(0, 2);
   if (exp === 'en' || exp === 'es') return exp;
   const m = String(g('onclick') || '').match(/setLang\(\s*['"](en|es)['"]\s*\)/i);
   if (m) return m[1].toLowerCase();
@@ -880,8 +879,8 @@ function handleLanguageSwitcherClick(linkEl, event) {
 
 const HEADER_ARCHIVE_NAV_SELECTOR =
   '#nav-back-btn, #nav-front-btn, #prev-puzzle-btn, #next-puzzle-btn';
-const HEADER_PREV_IDS = new Set(['nav-back-btn', 'prev-puzzle-btn']);
-const HEADER_NEXT_IDS = new Set(['nav-front-btn', 'next-puzzle-btn']);
+const HEADER_PREV_RE = /^(?:nav-back|prev-puzzle)-btn$/;
+const HEADER_NAV_RE = /^(?:nav-(?:back|front)|(?:prev|next)-puzzle)-btn$/;
 
 function hasCssClass(el, token) {
   if (el.classList?.contains) return el.classList.contains(token);
@@ -934,10 +933,7 @@ function findClosestControl(target, selector) {
   return findAncestor(target, (node) => {
     const tag = tagOf(node);
     if (selector === HEADER_ARCHIVE_NAV_SELECTOR) {
-      return (
-        (tag === 'A' || tag === 'BUTTON') &&
-        (HEADER_PREV_IDS.has(node.id) || HEADER_NEXT_IDS.has(node.id))
-      );
+      return (tag === 'A' || tag === 'BUTTON') && HEADER_NAV_RE.test(node.id);
     }
     if (tag !== 'A') return false;
     if (selector === 'a[href]') return node.getAttribute?.('href') ?? node.href;
@@ -1013,6 +1009,33 @@ export function initDelegatedAnalyticsTracking() {
             `surface: ${gId} | platform: ${social}`,
             { method: 'outbound_social' }
           );
+        }
+
+        if (
+          gId === 'lobby' &&
+          findAncestor(anchor, (n) => /^explor[ae]-l(?:eagues|igas)$/.test(n.id))
+        ) {
+          const pn = '/' + href.replace(/^(?:https?:\/\/[^/?#]+)?\/+/i, '').split(/[?#]/)[0];
+          const lg = normalizeLeagueId(pn.match(LEAGUE_PATH_RE)?.[1]);
+          const gs = !lg && resolveGuideSlug(pn);
+          const rt = !lg && !gs ? classifyNonGameRoute(pn) : '';
+          const exploreTarget =
+            lg ||
+            (gs
+              ? gs === 'juegos-wordle-futbol'
+                ? 'football-wordle-games'
+                : gs === 'como-jugar'
+                  ? 'how-to-play'
+                  : gs
+              : rt === 'leagues' || rt === 'trivia' || rt === 'answers'
+                ? rt
+                : '');
+          if (exploreTarget) {
+            return trackFrom('content_cta_click', exploreTarget, 'surface: lobby_explore', {
+              method: 'lobby_explore_grid',
+              ...(lg ? { league_id: lg } : {}),
+            });
+          }
         }
 
         if (gId === 'answers') {
@@ -1108,7 +1131,7 @@ export function initDelegatedAnalyticsTracking() {
         return;
       if (event && typeof event === 'object') event.__faArchiveTracked = true;
 
-      const dir = HEADER_PREV_IDS.has(navControl.id) ? 'prev' : 'next';
+      const dir = HEADER_PREV_RE.test(navControl.id) ? 'prev' : 'next';
       trackEvent('archive_replay_click', {
         game_id: gId,
         days_ago: resolveHeaderArchiveDaysAgo(navControl, dir),
@@ -1154,15 +1177,15 @@ export function initLanguageSwitcher(containerId = 'lang-switcher') {
   const container = $id(containerId);
   if (container && !container.hasAttribute?.('data-preserve')) {
     const isEs = isSpanishLocale();
-    const mkLink = (code, active, titleKey, titleFb) => {
+    const mkLink = (code, active, title) => {
       const up = code.toUpperCase();
       const label = active ? up : `<span lang="${code}">${up}</span>`;
       const cls = active
         ? 'bg-accent/20 text-accent font-bold shadow-sm'
         : 'text-on-surface-variant hover:text-white';
-      return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${cls}" title="${FootyI18n.t(titleKey, titleFb)}" hreflang="${code}">${label}</a>`;
+      return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${cls}" title="${title}" hreflang="${code}">${label}</a>`;
     };
-    container.innerHTML = `${mkLink('en', !isEs, 'switch_to_en_title', 'Switch to English')}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, 'switch_to_es_title', 'Switch to Spanish')}`;
+    container.innerHTML = `${mkLink('en', !isEs, FootyI18n.t('switch_to_en_title', 'Switch to English'))}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, FootyI18n.t('switch_to_es_title', 'Switch to Spanish'))}`;
     container.querySelectorAll?.('a')?.forEach?.((link) => {
       link?.addEventListener?.('click', (event) => handleLanguageSwitcherClick(link, event));
     });
