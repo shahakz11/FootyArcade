@@ -37,7 +37,7 @@ const OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 const OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 const APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
-const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v11_events';
+const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v12_events';
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
@@ -1041,6 +1041,13 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.entrySource
           : '';
     }
+    if (h === 'shot clock seconds' || h === 'shot_clock_seconds') {
+      return payload.shot_clock_seconds !== undefined && payload.shot_clock_seconds !== null
+        ? payload.shot_clock_seconds
+        : payload.shotClockSeconds !== undefined && payload.shotClockSeconds !== null
+          ? payload.shotClockSeconds
+          : '';
+    }
     if (h.includes('detail') || h.includes('extra')) return payload.extraDetails || '';
     if (h.includes('utm medium') || h === 'utm_medium' || h === 'medium') {
       return payload.utmMedium || payload.utm_medium || '';
@@ -1277,6 +1284,7 @@ function ensureEventsHeaders(sheet) {
       'Cached Game Count',
       'Challenge ID',
       'Entry Source',
+      'Shot Clock Seconds',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1358,6 +1366,7 @@ function ensureEventsHeaders(sheet) {
       { name: 'Cached Game Count', exact: ['cached game count', 'cached_game_count'] },
       { name: 'Challenge ID', exact: ['challenge id', 'challenge_id'] },
       { name: 'Entry Source', exact: ['entry source', 'entry_source'] },
+      { name: 'Shot Clock Seconds', exact: ['shot clock seconds', 'shot_clock_seconds'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
