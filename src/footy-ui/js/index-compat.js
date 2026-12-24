@@ -82,6 +82,12 @@ import {
 } from './stats.js';
 import { closeSettingsModal, openSettingsModal, initDisplaySettings } from './settings.js';
 import {
+  syncOptedInDailyScores,
+  openDailyLeaderboardModal,
+  closeDailyLeaderboardModal,
+  renderPostGameLeaderboardCard,
+} from './leaderboard.js';
+import {
   CHALLENGE_SCHEMA_VERSION,
   CHALLENGE_NAME_STORAGE_KEY,
   sanitizeChallengeName,
@@ -280,6 +286,10 @@ function initFootyUIRuntime(global) {
       initGameSuggestions,
       renderOutcomeBadge,
       playSfx,
+      syncOptedInDailyScores,
+      openDailyLeaderboardModal,
+      closeDailyLeaderboardModal,
+      renderPostGameLeaderboardCard,
     },
     null,
     () => bindGameStartListeners(),
