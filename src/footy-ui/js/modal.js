@@ -1255,6 +1255,45 @@ export function FootyModal(cfg, facade) {
       renderOpenChallengeCard(null);
     }
 
+    // Global Daily Leaderboard post-game opt-in prompt / auto-sync (daily games only)
+    try {
+      const existingLbEl = modal?.querySelector?.('#fa-modal-daily-lb');
+      const isEligibleDaily =
+        !opts.isBackInTime &&
+        !meta.isBackInTime &&
+        !meta.leagueSlug &&
+        !window.FootyLeagueMode?.active &&
+        !opts.isPassAndPlay &&
+        !window.FootyPassAndPlay?.active &&
+        Boolean(activeGameId && activeGameId !== 'lobby');
+      if (isEligibleDaily && modal) {
+        let lbEl = existingLbEl;
+        if (!lbEl && typeof document !== 'undefined') {
+          lbEl = $el('div', { id: 'fa-modal-daily-lb' });
+          const ocNode = modal.querySelector?.('#fa-modal-open-challenge');
+          if (ocNode?.parentNode) {
+            ocNode.parentNode.insertBefore(lbEl, ocNode.nextSibling || null);
+          } else {
+            const panel =
+              modal.querySelector?.('.fa-modal-panel') || modal.firstElementChild || modal;
+            panel.appendChild(lbEl);
+          }
+        }
+        if (lbEl) {
+          lbEl.classList?.remove?.('hidden');
+          window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
+            lang,
+            gameId: activeGameId,
+            score: opts.score,
+            isRestore,
+          });
+        }
+      } else if (existingLbEl) {
+        existingLbEl.classList?.add?.('hidden');
+        existingLbEl.innerHTML = '';
+      }
+    } catch (_) {}
+
     const bindShare = (btn, fn) => {
       if (btn)
         btn.onclick = (e) => {
