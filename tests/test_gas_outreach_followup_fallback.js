@@ -1047,18 +1047,73 @@ function runTests() {
     const dmEntry = summaryRes.items.find((i) => i.company === 'Footy Creator');
     assert.strictEqual(dmEntry.channelType, 'social_dm');
     assert.ok(dmEntry.copyText.includes('utm_source=footy_creator'));
+    assert.ok(
+      dmEntry.playmakerUrl.includes('utm_medium=outreach_social_dm'),
+      'Social DM fallback must rewrite utm_medium to outreach_social_dm'
+    );
+    assert.strictEqual(
+      dmEntry.playmakerUrl.includes('utm_medium=outreach_email'),
+      false,
+      'Social DM fallback must not retain utm_medium=outreach_email'
+    );
     assert.strictEqual(dmEntry.subject, '');
 
     const webEnEntry = summaryRes.items.find((i) => i.company === 'Matchday Blog');
     assert.strictEqual(webEnEntry.channelType, 'web_form');
     assert.ok(webEnEntry.copyText.startsWith('Subject: '));
     assert.ok(webEnEntry.playmakerUrl.includes('utm_source=matchday_blog'));
+    assert.ok(
+      webEnEntry.playmakerUrl.includes('utm_medium=outreach_web_form'),
+      'Synthesized web form fallback must emit utm_medium=outreach_web_form'
+    );
 
     const webEsEntry = summaryRes.items.find((i) => i.company === 'Diario Gol');
     assert.strictEqual(webEsEntry.channelType, 'web_form');
     assert.strictEqual(webEsEntry.language, 'ES');
     assert.ok(webEsEntry.copyText.startsWith('Asunto: '));
     assert.ok(webEsEntry.copyText.includes('utm_source=diario_gol'));
+    assert.ok(
+      webEsEntry.playmakerUrl.includes('utm_medium=outreach_web_form'),
+      'Spanish web form fallback must rewrite utm_medium to outreach_web_form'
+    );
+
+    // 4a-ii: Spanish social DM & web form fallback copy must use neutral ustedes (zero Castilian vosotros)
+    const vosotrosRe = /\b(?:os|vuestr[oa]s?|pod[eé]is|quer[eé]is|ten[eé]is|sois)\b/i;
+    const dmEsCopy = sandbox.buildFallbackCopyForLead({
+      company: 'Fútbol Total LatAm',
+      category: 'Podcast',
+      fallbackChannel: 'Instagram DM',
+      fallbackUrl: 'https://instagram.com/futboltotallatam',
+      emailBody:
+        'Prueba: https://playmaker.best/es/?utm_source=futbol_total_latam&utm_medium=outreach_email&utm_campaign=partner_outreach_es',
+      isSpanish: true,
+    });
+    assert.strictEqual(dmEsCopy.channelType, 'social_dm');
+    assert.ok(dmEsCopy.playmakerUrl.includes('utm_medium=outreach_social_dm'));
+    assert.strictEqual(
+      vosotrosRe.test(dmEsCopy.copyText),
+      false,
+      'Spanish social DM fallback must not contain Castilian vosotros: ' + dmEsCopy.copyText
+    );
+    assert.ok(dmEsCopy.copyText.includes('¿Les gustaría'));
+    assert.ok(dmEsCopy.copyText.includes('su comunidad'));
+
+    assert.strictEqual(
+      vosotrosRe.test(webEsEntry.copyText),
+      false,
+      'Spanish web form fallback must not contain Castilian vosotros: ' + webEsEntry.copyText
+    );
+    assert.ok(webEsEntry.copyText.includes('Les escribimos'));
+    assert.ok(webEsEntry.copyText.includes('Pueden probarlo'));
+
+    // Default email UTM builder must remain outreach_email
+    const defaultEmailUrl = sandbox.buildPlaymakerUtmUrl(
+      '/',
+      'The Athletic',
+      'partner_outreach_en',
+      'hero'
+    );
+    assert.ok(defaultEmailUrl.includes('utm_medium=outreach_email'));
 
     // 4b: sendWeeklyFallbackDigest emails active user grouped EN & ES digest
     const digestRes = sandbox.sendWeeklyFallbackDigest();

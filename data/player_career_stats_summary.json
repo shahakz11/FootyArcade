@@ -9877,9 +9877,9 @@
         "minutes_played": 12869.0,
         "mins_per_ga": 165.0,
         "distinct_clubs_count": 2,
-        "primary_club": "AO FK Zenit Sankt-Peterburg",
+        "primary_club": "Zenit Saint Petersburg",
         "clubs": [
-          "AO FK Zenit Sankt-Peterburg",
+          "Zenit Saint Petersburg",
           "CS Marítimo"
         ]
       },
@@ -10047,10 +10047,10 @@
         "minutes_played": 3124.0,
         "mins_per_ga": 1562.0,
         "distinct_clubs_count": 2,
-        "primary_club": "AO FK Zenit Sankt-Peterburg",
+        "primary_club": "Zenit Saint Petersburg",
         "clubs": [
           "Bayern Munich",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {
@@ -10226,7 +10226,7 @@
         "clubs": [
           "Lokomotiv Moscow",
           "FK Spartak Moskva",
-          "PFK Krylya Sovetov Samara"
+          "Krylya Sovetov Samara"
         ]
       },
       "international": {
@@ -10618,11 +10618,10 @@
         "assists": 3,
         "minutes_played": 73246.0,
         "mins_per_ga": 24415.3,
-        "distinct_clubs_count": 2,
+        "distinct_clubs_count": 1,
         "primary_club": "CSKA Moscow",
         "clubs": [
-          "CSKA Moscow",
-          "PFK CSKA Moskva"
+          "CSKA Moscow"
         ]
       },
       "international": {
@@ -13325,9 +13324,9 @@
         "minutes_played": 16666.0,
         "mins_per_ga": 2777.7,
         "distinct_clubs_count": 2,
-        "primary_club": "AO FK Zenit Sankt-Peterburg",
+        "primary_club": "Zenit Saint Petersburg",
         "clubs": [
-          "AO FK Zenit Sankt-Peterburg",
+          "Zenit Saint Petersburg",
           "KV Oostende"
         ]
       },
@@ -14991,10 +14990,10 @@
         "minutes_played": 26937.0,
         "mins_per_ga": 498.8,
         "distinct_clubs_count": 5,
-        "primary_club": "Società Sportiva Lazio S.p.A.",
+        "primary_club": "Lazio",
         "clubs": [
           "RSC Anderlecht",
-          "Società Sportiva Lazio S.p.A.",
+          "Lazio",
           "AC Milan",
           "Fatih Karagümrük",
           "Basaksehir FK"
@@ -19621,9 +19620,9 @@
         "minutes_played": 18891.0,
         "mins_per_ga": 497.1,
         "distinct_clubs_count": 2,
-        "primary_club": "PFK CSKA Moskva",
+        "primary_club": "CSKA Moscow",
         "clubs": [
-          "PFK CSKA Moskva",
+          "CSKA Moscow",
           "Panthessalonikios Athlitikos Omilos Konstantinoupoliton"
         ]
       },
@@ -24250,7 +24249,7 @@
         "primary_club": "Juventus FC",
         "clubs": [
           "Udinese Calcio",
-          "Associazione Sportiva Roma",
+          "Roma",
           "Bayern Munich",
           "Juventus FC"
         ]
@@ -24671,7 +24670,7 @@
         "distinct_clubs_count": 4,
         "primary_club": "FK Rostov",
         "clubs": [
-          "AO FK Zenit Sankt-Peterburg",
+          "Zenit Saint Petersburg",
           "Anzhi Makhachkala ( -2022)",
           "FK Rostov",
           "FC Rubin Kazan"
@@ -26143,11 +26142,11 @@
         "minutes_played": 32520.0,
         "mins_per_ga": 115.7,
         "distinct_clubs_count": 7,
-        "primary_club": "AO FK Zenit Sankt-Peterburg",
+        "primary_club": "Zenit Saint Petersburg",
         "clubs": [
           "FK Spartak Moskva",
           "FK Rostov",
-          "AO FK Zenit Sankt-Peterburg",
+          "Zenit Saint Petersburg",
           "Arsenal Tula",
           "Adana Demirspor",
           "Lokomotiv Moscow",
@@ -28656,9 +28655,9 @@
         "minutes_played": 9383.0,
         "mins_per_ga": 3127.7,
         "distinct_clubs_count": 3,
-        "primary_club": "Associazione Sportiva Roma",
+        "primary_club": "Roma",
         "clubs": [
-          "Associazione Sportiva Roma",
+          "Roma",
           "Torino FC",
           "Cagliari Calcio"
         ]
@@ -29591,12 +29590,12 @@
         "minutes_played": 18826.0,
         "mins_per_ga": 190.2,
         "distinct_clubs_count": 5,
-        "primary_club": "PFK CSKA Moskva",
+        "primary_club": "CSKA Moscow",
         "clubs": [
           "FC Rubin Kazan",
           "Panthessalonikios Athlitikos Omilos Konstantinoupoliton",
-          "PFK CSKA Moskva",
-          "Olympiakos Syndesmos Filathlon Peiraios",
+          "CSKA Moscow",
+          "Olympiacos",
           "FK Partizan Belgrade"
         ]
       },
@@ -30739,10 +30738,10 @@
         "minutes_played": 18944.0,
         "mins_per_ga": 208.2,
         "distinct_clubs_count": 5,
-        "primary_club": "AO FK Zenit Sankt-Peterburg",
+        "primary_club": "Zenit Saint Petersburg",
         "clubs": [
           "Anzhi Makhachkala ( -2022)",
-          "AO FK Zenit Sankt-Peterburg",
+          "Zenit Saint Petersburg",
           "FK Krasnodar",
           "FC Rubin Kazan",
           "Ural Yekaterinburg"
@@ -32379,9 +32378,9 @@
         "minutes_played": 12608.0,
         "mins_per_ga": 2521.6,
         "distinct_clubs_count": 4,
-        "primary_club": "AO FK Zenit Sankt-Peterburg",
+        "primary_club": "Zenit Saint Petersburg",
         "clubs": [
-          "AO FK Zenit Sankt-Peterburg",
+          "Zenit Saint Petersburg",
           "FK Dinamo Moskva",
           "Olympique Marseille",
           "Trabzonspor"
@@ -32977,7 +32976,7 @@
           "Chelsea FC",
           "SS Lazio",
           "AS Roma",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -33653,7 +33652,7 @@
           "FC Zürich",
           "Eintracht Frankfurt",
           "VfB Stuttgart",
-          "APS Atromitos Athinon"
+          "Atromitos"
         ]
       },
       "international": {
@@ -34367,7 +34366,7 @@
           "Veria NPS",
           "APO Levadiakos Football Club",
           "Panionios Athens",
-          "Olympiakos Syndesmos Filathlon Peiraios",
+          "Olympiacos",
           "Red Star Belgrade"
         ]
       },
@@ -36108,10 +36107,10 @@
         "minutes_played": 7659.0,
         "mins_per_ga": 98.2,
         "distinct_clubs_count": 5,
-        "primary_club": "PFK CSKA Moskva",
+        "primary_club": "CSKA Moscow",
         "clubs": [
-          "PFK CSKA Moskva",
-          "Associazione Sportiva Roma",
+          "CSKA Moscow",
+          "Roma",
           "Newcastle United",
           "Sporting CP",
           "Girona FC"
@@ -37637,7 +37636,7 @@
           "Bologna Football Club 1909",
           "Kayserispor",
           "CFR Cluj",
-          "APS Atromitos Athinon",
+          "Atromitos",
           "FCSB"
         ]
       },
@@ -41490,7 +41489,7 @@
           "AS Monaco",
           "Shanghai Greenland Shenhua",
           "Genoa CFC",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -42181,10 +42180,10 @@
         "minutes_played": 4367.0,
         "mins_per_ga": 218.3,
         "distinct_clubs_count": 4,
-        "primary_club": "RFK Akhmat Grozny",
+        "primary_club": "Akhmat Grozny",
         "clubs": [
           "Petrolul Ploiesti",
-          "RFK Akhmat Grozny",
+          "Akhmat Grozny",
           "Kardemir Karabükspor",
           "Bursaspor"
         ]
@@ -45711,7 +45710,7 @@
           "Newcastle United",
           "AC Arles-Avignon",
           "Olympiacos Piraeus",
-          "Olympiakos Syndesmos Filathlon Peiraios",
+          "Olympiacos",
           "Nantes"
         ]
       },
@@ -52075,7 +52074,7 @@
         "primary_club": "Mordovia Saransk (-2020)",
         "clubs": [
           "FK Spartak Moskva",
-          "PFK Krylya Sovetov Samara",
+          "Krylya Sovetov Samara",
           "Mordovia Saransk (-2020)",
           "Boavista FC"
         ]
@@ -53199,7 +53198,7 @@
           "Central Español FC",
           "Club Nacional",
           "Cagliari Calcio",
-          "Società Sportiva Lazio S.p.A.",
+          "Lazio",
           "Celta de Vigo"
         ]
       },
@@ -64983,10 +64982,10 @@
         "distinct_clubs_count": 4,
         "primary_club": "AC Milan",
         "clubs": [
-          "Associazione Sportiva Roma",
+          "Roma",
           "UC Sampdoria",
           "AC Milan",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -65067,11 +65066,11 @@
         "minutes_played": 19944.0,
         "mins_per_ga": 19944.0,
         "distinct_clubs_count": 3,
-        "primary_club": "Società Sportiva Lazio S.p.A.",
+        "primary_club": "Lazio",
         "clubs": [
           "FC Empoli",
           "Spezia Calcio",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -65345,7 +65344,7 @@
           "Delfino Pescara 1936",
           "AC Milan",
           "US Palermo",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -65670,7 +65669,7 @@
           "ACF Fiorentina",
           "Benevento Calcio",
           "Genoa CFC",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -65758,7 +65757,7 @@
           "SSC Napoli",
           "SS Lazio",
           "FC Empoli",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -67197,7 +67196,7 @@
           "AS Roma",
           "US Palermo",
           "Instituto ACC",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -69524,7 +69523,7 @@
           "Hamburger SV",
           "Clube Náutico Capibaribe",
           "Udinese Calcio",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {
@@ -69928,7 +69927,7 @@
           "Valencia CF",
           "FC Oleksandriya",
           "Dynamo Kyiv",
-          "Olympiakos Syndesmos Filathlon Peiraios",
+          "Olympiacos",
           "Olympique Lyon"
         ]
       },
@@ -69967,9 +69966,9 @@
         "minutes_played": 24690.0,
         "mins_per_ga": null,
         "distinct_clubs_count": 3,
-        "primary_club": "Società Sportiva Lazio S.p.A.",
+        "primary_club": "Lazio",
         "clubs": [
-          "Società Sportiva Lazio S.p.A.",
+          "Lazio",
           "Brentford FC",
           "Athlitiki Enosi Konstantinoupoleos"
         ]
@@ -73376,11 +73375,11 @@
         "minutes_played": 33799.0,
         "mins_per_ga": 650.0,
         "distinct_clubs_count": 3,
-        "primary_club": "Società Sportiva Lazio S.p.A.",
+        "primary_club": "Lazio",
         "clubs": [
           "KV Kortrijk",
           "KV Oostende",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -74314,7 +74313,7 @@
           "ACF Fiorentina",
           "Genoa CFC",
           "AS Roma",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -75737,7 +75736,7 @@
           "AS Roma",
           "Istanbulspor",
           "Bursa Nilüferspor",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -76356,7 +76355,7 @@
         "distinct_clubs_count": 5,
         "primary_club": "Hatayspor",
         "clubs": [
-          "PFK CSKA Moskva",
+          "CSKA Moscow",
           "Ural Yekaterinburg",
           "Allmänna Idrottsklubben",
           "KVC Westerlo",
@@ -77255,7 +77254,7 @@
           "Atalanta BC",
           "AC Perugia Calcio",
           "ACF Fiorentina",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -77347,7 +77346,7 @@
           "Sporting CP",
           "Al-Shabab FC",
           "Moreirense FC",
-          "Olympiakos Syndesmos Filathlon Peiraios"
+          "Olympiacos"
         ]
       },
       "international": {
@@ -77437,7 +77436,7 @@
           "AS Monaco",
           "Olympiacos Piraeus",
           "Atlético de Madrid",
-          "Olympiakos Syndesmos Filathlon Peiraios"
+          "Olympiacos"
         ]
       },
       "international": {
@@ -77621,7 +77620,7 @@
           "Zenit St. Petersburg",
           "Deportes Tolima",
           "CA Boca Juniors",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {
@@ -77803,7 +77802,7 @@
           "Granada CF",
           "Vitória Setúbal FC",
           "Olympiacos Piraeus",
-          "Olympiakos Syndesmos Filathlon Peiraios"
+          "Olympiacos"
         ]
       },
       "international": {
@@ -79365,7 +79364,7 @@
         "clubs": [
           "Lokomotiv Moscow",
           "Lokomotiv Moskau",
-          "PFK CSKA Moskva"
+          "CSKA Moscow"
         ]
       },
       "international": {
@@ -79799,10 +79798,10 @@
         "minutes_played": 28140.0,
         "mins_per_ga": 216.5,
         "distinct_clubs_count": 3,
-        "primary_club": "Società Sportiva Lazio S.p.A.",
+        "primary_club": "Lazio",
         "clubs": [
           "KRC Genk",
-          "Società Sportiva Lazio S.p.A.",
+          "Lazio",
           "Al-Hilal Saudi Football Club"
         ]
       },
@@ -81172,10 +81171,10 @@
         "minutes_played": 6544.0,
         "mins_per_ga": 2181.3,
         "distinct_clubs_count": 3,
-        "primary_club": "AO FK Zenit Sankt-Peterburg",
+        "primary_club": "Zenit Saint Petersburg",
         "clubs": [
           "Olympique Lyon",
-          "AO FK Zenit Sankt-Peterburg",
+          "Zenit Saint Petersburg",
           "FK Sochi"
         ]
       },
@@ -81502,7 +81501,7 @@
           "RCD Mallorca",
           "Manchester City",
           "New York City FC",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -82092,7 +82091,7 @@
           "Real Valladolid CF",
           "AS Roma",
           "Bayer 04 Leverkusen",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -82898,7 +82897,7 @@
           "FBC Unione Venezia",
           "AS Cittadella",
           "AC Bellaria Igea Marina",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -83693,7 +83692,7 @@
         "clubs": [
           "AS Roma",
           "US Sassuolo",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -85737,9 +85736,9 @@
         "minutes_played": 3472.0,
         "mins_per_ga": 496.0,
         "distinct_clubs_count": 1,
-        "primary_club": "A.G.S Asteras Tripolis",
+        "primary_club": "Asteras Tripolis",
         "clubs": [
-          "A.G.S Asteras Tripolis"
+          "Asteras Tripolis"
         ]
       },
       "international": {
@@ -87257,9 +87256,9 @@
         "minutes_played": 7412.0,
         "mins_per_ga": 2470.7,
         "distinct_clubs_count": 3,
-        "primary_club": "Olympiakos Syndesmos Filathlon Peiraios",
+        "primary_club": "Olympiacos",
         "clubs": [
-          "Olympiakos Syndesmos Filathlon Peiraios",
+          "Olympiacos",
           "Kasimpasa",
           "Caykur Rizespor"
         ]
@@ -87308,7 +87307,7 @@
           "Rio Ave FC",
           "Iranjavan FC",
           "Shahin Bushehr FC",
-          "Olympiakos Syndesmos Filathlon Peiraios"
+          "Olympiacos"
         ]
       },
       "international": {
@@ -90702,7 +90701,7 @@
           "Hellas Verona",
           "AS Saint-Étienne",
           "Sheffield United",
-          "Olympiakos Syndesmos Filathlon Peiraios"
+          "Olympiacos"
         ]
       },
       "international": {
@@ -91139,7 +91138,7 @@
           "Borussia Dortmund",
           "PSV Eindhoven",
           "Aston Villa",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -91990,10 +91989,10 @@
         "minutes_played": 21895.0,
         "mins_per_ga": 591.8,
         "distinct_clubs_count": 2,
-        "primary_club": "Società Sportiva Lazio S.p.A.",
+        "primary_club": "Lazio",
         "clubs": [
           "SPAL",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -92926,7 +92925,7 @@
           "SS Lazio",
           "NK Rudes",
           "US Salernitana 1919",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -93597,7 +93596,7 @@
           "Olympiacos Piraeus",
           "Willem II Tilburg",
           "Esbjerg fB",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -93857,7 +93856,7 @@
           "AS Roma",
           "SL Benfica",
           "RSC Anderlecht",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -95393,7 +95392,7 @@
           "AS Roma",
           "ACF Fiorentina",
           "Zenit St. Petersburg",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {
@@ -96027,7 +96026,7 @@
           "FC Midtjylland",
           "Zaria Balti",
           "Cherkaskyi Dnipro",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -97400,7 +97399,7 @@
           "Eintracht Frankfurt",
           "Genoa CFC",
           "AS Roma",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -101437,7 +101436,7 @@
           "FC Sochi",
           "FC Groningen",
           "Racing Club",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {
@@ -102975,7 +102974,7 @@
           "Eintracht Frankfurt",
           "AS Roma",
           "AJ Auxerre",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -103492,7 +103491,7 @@
         "assists": 25,
         "minutes_played": null,
         "mins_per_ga": 271.9,
-        "distinct_clubs_count": 9,
+        "distinct_clubs_count": 8,
         "primary_club": "FC Orenburg",
         "clubs": [
           "FC Orenburg",
@@ -103502,8 +103501,7 @@
           "SC Farense",
           "Quilmes AC",
           "Club de Gimnasia y Esgrima La Plata",
-          "Akhmat Grozny",
-          "RFK Akhmat Grozny"
+          "Akhmat Grozny"
         ]
       },
       "international": {
@@ -104833,7 +104831,7 @@
           "Trabzonspor",
           "CSKA Moscow",
           "Olympiacos Piraeus",
-          "Olympiakos Syndesmos Filathlon Peiraios"
+          "Olympiacos"
         ]
       },
       "international": {
@@ -105099,7 +105097,7 @@
           "Bayer 04 Leverkusen",
           "Aston Villa",
           "KRC Genk",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -109201,7 +109199,7 @@
         "distinct_clubs_count": 4,
         "primary_club": "Udinese Calcio",
         "clubs": [
-          "PFK CSKA Moskva",
+          "CSKA Moscow",
           "Udinese Calcio",
           "Fenerbahce",
           "Kasimpasa"
@@ -110809,12 +110807,11 @@
         "assists": 52,
         "minutes_played": 26620.0,
         "mins_per_ga": 286.2,
-        "distinct_clubs_count": 3,
+        "distinct_clubs_count": 2,
         "primary_club": "CSKA Moscow",
         "clubs": [
           "CSKA Moscow",
-          "FC Ufa",
-          "PFK CSKA Moskva"
+          "FC Ufa"
         ]
       },
       "international": {
@@ -115110,7 +115107,7 @@
           "Spartak Moscow",
           "Spartak 2 Moscow",
           "FC Khimki",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {
@@ -115944,7 +115941,7 @@
           "US Cremonese",
           "Olympiacos Piraeus",
           "SPAL 2013",
-          "Olympiakos Syndesmos Filathlon Peiraios",
+          "Olympiacos",
           "Parma Calcio 1913"
         ]
       },
@@ -115983,11 +115980,11 @@
         "minutes_played": 7612.0,
         "mins_per_ga": 190.3,
         "distinct_clubs_count": 3,
-        "primary_club": "Società Sportiva Lazio S.p.A.",
+        "primary_club": "Lazio",
         "clubs": [
           "Fortuna Sittardia Combinatie",
           "Hellas Verona",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -116024,7 +116021,7 @@
         "assists": 15,
         "minutes_played": null,
         "mins_per_ga": 159.6,
-        "distinct_clubs_count": 8,
+        "distinct_clubs_count": 7,
         "primary_club": "Akhmat Grozny",
         "clubs": [
           "Akhmat Grozny",
@@ -116033,8 +116030,7 @@
           "FC Pyunik Yerevan",
           "FK Gomel",
           "Ural Yekaterinburg",
-          "FK Tambov",
-          "RFK Akhmat Grozny"
+          "FK Tambov"
         ]
       },
       "international": {
@@ -116832,7 +116828,7 @@
         "clubs": [
           "FC Midtjylland",
           "SS Lazio",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -117221,7 +117217,7 @@
           "Tom Tomsk",
           "Zenit St. Petersburg",
           "Enisey Krasnoyarsk",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {
@@ -117531,7 +117527,7 @@
           "Arsenal FC",
           "FC Lorient",
           "Hertha BSC",
-          "Società Sportiva Lazio S.p.A.",
+          "Lazio",
           "Fenerbahce"
         ]
       },
@@ -118520,7 +118516,7 @@
         "primary_club": "Ajax Amsterdam",
         "clubs": [
           "Ajax Amsterdam",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -120170,7 +120166,7 @@
           "Atromitos Athens",
           "SS Lazio",
           "OFI Crete FC",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -120561,7 +120557,7 @@
         "clubs": [
           "FC Twente Enschede",
           "Ajax Amsterdam",
-          "Associazione Sportiva Roma",
+          "Roma",
           "PSV Eindhoven"
         ]
       },
@@ -121165,7 +121161,7 @@
           "Olympiacos Piraeus",
           "AC Monza",
           "Inter Milan",
-          "Olympiakos Syndesmos Filathlon Peiraios"
+          "Olympiacos"
         ]
       },
       "international": {
@@ -122855,7 +122851,7 @@
           "Zenit St. Petersburg",
           "Sporting CP",
           "Fluminense Football Club",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {
@@ -125528,7 +125524,7 @@
         "distinct_clubs_count": 2,
         "primary_club": "Lokomotiv Moscow",
         "clubs": [
-          "PFK Krylya Sovetov Samara",
+          "Krylya Sovetov Samara",
           "Lokomotiv Moscow"
         ]
       },
@@ -125748,7 +125744,7 @@
           "Fluminense Football Club",
           "Criciúma Esporte Clube",
           "Zenit St. Petersburg",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {
@@ -125872,10 +125868,10 @@
         "minutes_played": 12074.0,
         "mins_per_ga": 113.9,
         "distinct_clubs_count": 2,
-        "primary_club": "Olympiakos Syndesmos Filathlon Peiraios",
+        "primary_club": "Olympiacos",
         "clubs": [
           "Hatayspor",
-          "Olympiakos Syndesmos Filathlon Peiraios"
+          "Olympiacos"
         ]
       },
       "international": {
@@ -126008,7 +126004,7 @@
           "Girona FC",
           "Club Atlético Torque",
           "Club Universidad de Chile",
-          "Società Sportiva Lazio S.p.A.",
+          "Lazio",
           "West Ham United"
         ]
       },
@@ -126488,7 +126484,7 @@
           "Genoa CFC",
           "AC Monza",
           "Juventus FC",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -126825,13 +126821,12 @@
         "assists": 6,
         "minutes_played": 19022.0,
         "mins_per_ga": 679.4,
-        "distinct_clubs_count": 4,
+        "distinct_clubs_count": 3,
         "primary_club": "CSKA Moscow",
         "clubs": [
           "CSKA Moscow",
           "FC Ufa",
-          "PFK CSKA Moskva",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {
@@ -127433,7 +127428,7 @@
           "SS Lazio",
           "Arsenal FC",
           "Nottingham Forest",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -128258,7 +128253,7 @@
           "Spezia Calcio",
           "Atalanta BC",
           "FC Empoli",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -130666,7 +130661,7 @@
         "primary_club": "Olympiacos Piraeus",
         "clubs": [
           "Olympiacos Piraeus",
-          "Olympiakos Syndesmos Filathlon Peiraios"
+          "Olympiacos"
         ]
       },
       "international": {
@@ -131053,7 +131048,7 @@
         "clubs": [
           "Ajax Amsterdam",
           "AS Roma",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -133491,7 +133486,7 @@
           "Red Star Belgrade",
           "Zenit St. Petersburg",
           "Graficar Belgrad",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {
@@ -137365,7 +137360,7 @@
           "SD Huesca",
           "Hellas Verona",
           "Benevento Calcio",
-          "PFK Krylya Sovetov Samara"
+          "Krylya Sovetov Samara"
         ]
       },
       "international": {
@@ -138527,7 +138522,7 @@
         "clubs": [
           "SS Lazio",
           "Real Madrid",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -139348,7 +139343,7 @@
           "Borussia Mönchengladbach",
           "FC Toulouse",
           "AS Roma",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -139569,7 +139564,7 @@
           "SS Lazio",
           "Villarreal CF",
           "Jura Sud Foot",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -140973,7 +140968,7 @@
           "AS Roma",
           "FC Empoli",
           "Empoli FC",
-          "Associazione Sportiva Roma",
+          "Roma",
           "Genoa CFC"
         ]
       },
@@ -141102,7 +141097,7 @@
         "clubs": [
           "Vejle Boldklub",
           "SS Lazio",
-          "Società Sportiva Lazio S.p.A."
+          "Lazio"
         ]
       },
       "international": {
@@ -141871,7 +141866,7 @@
           "West Ham United",
           "Bohemian Football Club",
           "AS Roma",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -142089,7 +142084,7 @@
           "Chicago Fire FC",
           "Al-Nassr FC",
           "Fenerbahce",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {
@@ -142298,9 +142293,9 @@
         "minutes_played": 6178.0,
         "mins_per_ga": 280.8,
         "distinct_clubs_count": 1,
-        "primary_club": "PFK CSKA Moskva",
+        "primary_club": "CSKA Moscow",
         "clubs": [
-          "PFK CSKA Moskva"
+          "CSKA Moscow"
         ]
       },
       "international": {
@@ -144753,7 +144748,7 @@
           "AS Roma",
           "Frosinone Calcio",
           "Juventus FC",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -147138,7 +147133,7 @@
           "Mantova 1911",
           "Hellas Verona",
           "AS Roma",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -148329,12 +148324,11 @@
         "assists": 33,
         "minutes_played": null,
         "mins_per_ga": 161.3,
-        "distinct_clubs_count": 3,
+        "distinct_clubs_count": 2,
         "primary_club": "FC Aktobe",
         "clubs": [
           "FC Aktobe",
-          "Akhmat Grozny",
-          "RFK Akhmat Grozny"
+          "Akhmat Grozny"
         ]
       },
       "international": {
@@ -148380,7 +148374,7 @@
           "Club Polideportivo El Ejido",
           "Bayern Munich",
           "Celta de Vigo",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -150011,7 +150005,7 @@
         "clubs": [
           "CA Huracán",
           "Olympiacos Piraeus",
-          "Olympiakos Syndesmos Filathlon Peiraios"
+          "Olympiacos"
         ]
       },
       "international": {
@@ -151073,9 +151067,9 @@
         "minutes_played": 6035.0,
         "mins_per_ga": 154.7,
         "distinct_clubs_count": 2,
-        "primary_club": "PFK CSKA Moskva",
+        "primary_club": "CSKA Moscow",
         "clubs": [
-          "PFK CSKA Moskva",
+          "CSKA Moscow",
           "Basaksehir FK"
         ]
       },
@@ -152091,7 +152085,7 @@
           "Real Betis Balompié",
           "Botafogo de Futebol e Regatas",
           "Zenit St. Petersburg",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {
@@ -154166,8 +154160,8 @@
           "CA Sarmiento (Junin)",
           "AA Argentinos Juniors",
           "Zenit St. Petersburg",
-          "AO FK Zenit Sankt-Peterburg",
-          "PFK CSKA Moskva"
+          "Zenit Saint Petersburg",
+          "CSKA Moscow"
         ]
       },
       "international": {
@@ -154715,9 +154709,9 @@
         "minutes_played": 3397.0,
         "mins_per_ga": 188.7,
         "distinct_clubs_count": 1,
-        "primary_club": "PFK CSKA Moskva",
+        "primary_club": "CSKA Moscow",
         "clubs": [
-          "PFK CSKA Moskva"
+          "CSKA Moscow"
         ]
       },
       "international": {
@@ -156188,7 +156182,7 @@
           "AS Nancy-Lorraine",
           "RC Lens",
           "AS Roma",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -158575,9 +158569,9 @@
         "minutes_played": 3926.0,
         "mins_per_ga": 436.2,
         "distinct_clubs_count": 1,
-        "primary_club": "Olympiakos Syndesmos Filathlon Peiraios",
+        "primary_club": "Olympiacos",
         "clubs": [
-          "Olympiakos Syndesmos Filathlon Peiraios"
+          "Olympiacos"
         ]
       },
       "international": {
@@ -158619,7 +158613,7 @@
         "clubs": [
           "CR Flamengo",
           "AS Roma",
-          "Associazione Sportiva Roma"
+          "Roma"
         ]
       },
       "international": {
@@ -158661,7 +158655,7 @@
         "clubs": [
           "Red Bull Bragantino",
           "Sociedade Esportiva Palmeiras",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {
@@ -159541,7 +159535,7 @@
         "clubs": [
           "Zenit St. Petersburg",
           "Sport Club Corinthians Paulista",
-          "AO FK Zenit Sankt-Peterburg"
+          "Zenit Saint Petersburg"
         ]
       },
       "international": {

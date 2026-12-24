@@ -644,11 +644,6 @@
     "market_value": 187950000
   },
   {
-    "club_id": "custom:club:olympiakos-syndesmos-filathlon-peiraios",
-    "name": "Olympiakos Syndesmos Filathlon Peiraios",
-    "market_value": 179850000
-  },
-  {
     "club_id": 18,
     "name": "Borussia Mönchengladbach",
     "aliases": [
@@ -806,11 +801,6 @@
     "market_value": 123400000
   },
   {
-    "club_id": "custom:club:pfk-cska-moskva",
-    "name": "PFK CSKA Moskva",
-    "market_value": 121775000
-  },
-  {
     "club_id": 367,
     "name": "Rayo Vallecano",
     "aliases": [
@@ -959,7 +949,12 @@
   {
     "club_id": 964,
     "name": "Zenit S-Pb",
-    "market_value": 87856000
+    "market_value": 87856000,
+    "aliases": [
+      "Zenit Saint Petersburg",
+      "AO Zenit Sankt-Peterburg",
+      "AO FK Zenit Sankt-Peterburg"
+    ]
   },
   {
     "club_id": 82,
@@ -1495,11 +1490,6 @@
     "market_value": 44066000
   },
   {
-    "club_id": "custom:club:rfk-akhmat-grozny",
-    "name": "RFK Akhmat Grozny",
-    "market_value": 44010000
-  },
-  {
     "club_id": 8816,
     "name": "FC Dallas",
     "aliases": [
@@ -1549,11 +1539,6 @@
     "club_id": "custom:club:heracles-almelo",
     "name": "Heracles Almelo",
     "market_value": 39186200
-  },
-  {
-    "club_id": "custom:club:aps-atromitos-athinon",
-    "name": "APS Atromitos Athinon",
-    "market_value": 38760000
   },
   {
     "club_id": "custom:club:fortuna-sittardia-combinatie",
@@ -1648,7 +1633,10 @@
   {
     "club_id": "custom:club:cska-moscow",
     "name": "CSKA Moscow",
-    "market_value": 34934800
+    "market_value": 121775000,
+    "aliases": [
+      "PFK CSKA Moskva"
+    ]
   },
   {
     "club_id": "custom:club:eyupspor",
@@ -1663,7 +1651,11 @@
   {
     "club_id": 683,
     "name": "Olympiacos",
-    "market_value": 34134000
+    "market_value": 179850000,
+    "aliases": [
+      "Olympiakos Syndesmos Filathlon Peiraios",
+      "Olympiakos"
+    ]
   },
   {
     "club_id": "custom:club:austria-vienna",
@@ -1671,9 +1663,12 @@
     "market_value": 34056600
   },
   {
-    "club_id": "custom:club:a-g-s-asteras-tripolis",
-    "name": "A.G.S Asteras Tripolis",
-    "market_value": 33910000
+    "club_id": "custom:club:asteras-tripolis",
+    "name": "Asteras Tripolis",
+    "market_value": 33910000,
+    "aliases": [
+      "A.G.S Asteras Tripolis"
+    ]
   },
   {
     "club_id": "custom:club:panetolikos-agrinio",
@@ -3739,7 +3734,10 @@
   {
     "club_id": "custom:club:akhmat-grozny",
     "name": "Akhmat Grozny",
-    "market_value": 4976000
+    "market_value": 44010000,
+    "aliases": [
+      "RFK Akhmat Grozny"
+    ]
   },
   {
     "club_id": 2524,
@@ -5244,7 +5242,10 @@
   {
     "club_id": "custom:club:atromitos",
     "name": "Atromitos",
-    "market_value": 714500
+    "market_value": 38760000,
+    "aliases": [
+      "APS Atromitos Athinon"
+    ]
   },
   {
     "club_id": "custom:club:nagoya-grampus",
@@ -21153,11 +21154,6 @@
   {
     "club_id": "custom:club:ao-zarou",
     "name": "AO Zarou",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:ao-zenit-sankt-peterburg",
-    "name": "AO Zenit Sankt-Peterburg",
     "market_value": 0
   },
   {
@@ -129651,11 +129647,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:olympiakos",
-    "name": "Olympiakos",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:olympiakos-n",
     "name": "Olympiakos N",
     "market_value": 0
@@ -200457,11 +200448,6 @@
   {
     "club_id": "custom:club:zenit-penza",
     "name": "Zenit Penza",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:zenit-saint-petersburg",
-    "name": "Zenit Saint Petersburg",
     "market_value": 0
   },
   {
