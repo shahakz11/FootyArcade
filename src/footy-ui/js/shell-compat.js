@@ -21,6 +21,23 @@ import {
   initStatsModal,
 } from './stats.js';
 import { closeSettingsModal, openSettingsModal, initDisplaySettings } from './settings.js';
+import {
+  getLeaderboardApiUrl,
+  sanitizeLeaderboardNickname,
+  getLeaderboardParticipantId,
+  getDailyLeaderboardNickname,
+  setDailyLeaderboardNickname,
+  normalizeDailyGameScore,
+  collectTodayDailyLeaderboardEntries,
+  fetchDailyLeaderboard,
+  submitDailyLeaderboardScores,
+  syncOptedInDailyScores,
+  openDailyLeaderboardModal,
+  closeDailyLeaderboardModal,
+  initLobbyLeaderboard,
+  renderPostGameLeaderboardCard,
+  _resetDailyLeaderboardStateForTest,
+} from './leaderboard.js';
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
 
 function initFootyShellRuntime(global) {
@@ -43,6 +60,21 @@ function initFootyShellRuntime(global) {
       initDisplaySettings,
       openSettingsModal,
       closeSettingsModal,
+      getLeaderboardApiUrl,
+      sanitizeLeaderboardNickname,
+      getLeaderboardParticipantId,
+      getDailyLeaderboardNickname,
+      setDailyLeaderboardNickname,
+      normalizeDailyGameScore,
+      collectTodayDailyLeaderboardEntries,
+      fetchDailyLeaderboard,
+      submitDailyLeaderboardScores,
+      syncOptedInDailyScores,
+      openDailyLeaderboardModal,
+      closeDailyLeaderboardModal,
+      initLobbyLeaderboard,
+      renderPostGameLeaderboardCard,
+      _resetDailyLeaderboardStateForTest,
     },
     null,
     null,
