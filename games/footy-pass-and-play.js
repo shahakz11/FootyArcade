@@ -86,6 +86,7 @@
       out: 'OUT',
       soloExit: 'Solo Exit',
       endMatch: 'End Match',
+      viewResults: 'View Results',
       dailyPuzzle: 'Daily Puzzle',
       puzzleHash: 'Puzzle #',
       promptSuffix: 'ENTER A QUALIFYING FOOTBALLER:',
@@ -144,6 +145,7 @@
       out: 'ELIMINADO',
       soloExit: 'Salir a Solo',
       endMatch: 'Terminar',
+      viewResults: 'Ver Resultados',
       dailyPuzzle: 'Reto Diario',
       puzzleHash: 'Reto #',
       promptSuffix: 'ESCRIBE UN FUTBOLISTA VÁLIDO:',
@@ -859,6 +861,18 @@
         outline: 2px solid var(--fa-pnp-focus-ring);
         outline-offset: 2px;
         box-shadow: 0 0 0 2px var(--fa-focus-ring-inner, #0b0d0e);
+      }
+      .fa-pnp-link-btn.is-view-results {
+        background: var(--fa-pnp-btn-img-bg);
+        border-color: var(--fa-pnp-btn-img-border);
+        color: var(--fa-pnp-btn-img-text);
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .fa-pnp-link-btn.is-view-results:hover {
+        background: var(--fa-pnp-btn-img-hover-bg);
+        border-color: var(--fa-pnp-btn-img-border);
+        color: var(--fa-pnp-btn-img-text);
       }
       .fa-pnp-slot {
         display: contents;
@@ -1895,6 +1909,11 @@
           </div>
         </div>`;
 
+    const isEnded = Boolean(matchState.ended);
+    const endBtnAction = isEnded ? 'view-results' : 'end-match';
+    const endBtnClass = isEnded ? 'fa-pnp-link-btn is-view-results' : 'fa-pnp-link-btn';
+    const endBtnLabel = t(isEnded ? 'viewResults' : 'endMatch');
+
     const buildHudHtml = () => `
       <div class="fa-pnp-meta-bar">
         <div class="fa-pnp-meta-left">
@@ -1905,7 +1924,7 @@
           <span class="fa-pnp-slot" id="fa-pnp-series-slot">${buildSeriesBadgeHtml()}</span>
         </div>
         <div class="fa-pnp-meta-actions">
-          <button type="button" id="fa-pnp-end-btn" class="fa-pnp-link-btn">${te('endMatch')}</button>
+          <button type="button" id="fa-pnp-end-btn" class="${endBtnClass}" data-pnp-action="${endBtnAction}">${escapeHtml(endBtnLabel)}</button>
           <button type="button" id="fa-pnp-exit-btn" class="fa-pnp-link-btn">${te('soloExit')}</button>
         </div>
       </div>
@@ -1919,6 +1938,13 @@
       existingPackLabel.textContent = packLabel;
       const seriesSlot = q('#fa-pnp-series-slot');
       if (seriesSlot) seriesSlot.innerHTML = buildSeriesBadgeHtml();
+      const endBtn = q('#fa-pnp-end-btn');
+      if (endBtn) {
+        endBtn.textContent = endBtnLabel;
+        endBtn.className = endBtnClass;
+        endBtn.classList?.toggle?.('is-view-results', isEnded);
+        endBtn.setAttribute('data-pnp-action', endBtnAction);
+      }
 
       players.forEach(({ idx, player, active }) => {
         const tile = q(`#fa-pnp-tile-${idx}`);
@@ -1946,7 +1972,9 @@
       const endBtn = q('#fa-pnp-end-btn') || document.getElementById('fa-pnp-end-btn');
       exitBtn?.addEventListener('click', () => exitToSolo());
       endBtn?.addEventListener('click', () => {
-        if (matchState && !matchState.ended) onMatchEnd({ reason: 'manual_end' });
+        if (!matchState) return;
+        if (matchState.ended) reopenResultModal();
+        else onMatchEnd({ reason: 'manual_end' });
       });
     }
     if (document.body?.dataset) {
@@ -2725,6 +2753,16 @@
     return winnerInfo;
   }
 
+  function reopenResultModal() {
+    if (!matchState || !matchState.ended) return null;
+    const winnerInfo = getWinnerInfo();
+    const { winnerIndex, winner, isDraw, tiebreaker } = winnerInfo;
+    const p1 = matchState.players[0];
+    const p2 = matchState.players[1];
+    renderResultModal({ winnerIndex, winner, isDraw, tiebreaker, p1, p2 });
+    return winnerInfo;
+  }
+
   function getPageLeagueSlug() {
     if (typeof document === 'undefined') return '';
     try {
@@ -3100,6 +3138,7 @@
     onReveal,
     onTurnAdvance,
     onMatchEnd,
+    reopenResultModal,
     canUseHint,
     consumeHint,
     syncPromptLabel: updatePromptLabel,
