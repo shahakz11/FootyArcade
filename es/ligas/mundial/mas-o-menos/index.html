@@ -62,7 +62,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=61"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/world-cup/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=aeb2143e5302",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/world-cup/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=f0327ade8fa8",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 251, 113, 133;
@@ -672,7 +672,7 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                         Datos Verificados del Paquete del Mundial (Transfermarkt)
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Métricas líderes en Mundial: Goles de Club, Overall Total Goals, Asistencias de Club a lo largo de 30 cadenas de 10 rondas.</li>
+                        <li class="leading-relaxed">Métricas líderes en Mundial: Overall Total Goals, Asistencias de Club, Goles de Club a lo largo de 30 cadenas de 10 rondas.</li>
                         <li class="leading-relaxed">Marca más alta en Mundial: Dani Alves registra 1010 en Overall Total Appearances.</li>
                     </ul>
                 </div>

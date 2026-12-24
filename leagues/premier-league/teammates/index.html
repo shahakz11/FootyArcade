@@ -62,7 +62,7 @@ content="teammates, football trivia, soccer quiz, guess the footballer, daily fo
 <noscript>
 <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=61"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/premier-league/teammates",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=153decc3736b",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/premier-league/teammates",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=a380c3cb2cfc",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -549,7 +549,7 @@ SUMMARY
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Romelu Lukaku</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Belgium · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€100.0M</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Eden Hazard (3), Anthony Martial (71), Juan Mata (62)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Kevin De Bruyne (5), Anthony Martial (71), Juan Mata (62)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kepa Arrizabalaga</td>
@@ -627,7 +627,7 @@ SUMMARY
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Noni Madueke</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">England · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€50.0M</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Raheem Sterling (35), Gabriel Martinelli (36), Reece James (29)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Raheem Sterling (35), Gabriel Martinelli (36), Reece James (31)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mateo Kovacic</td>

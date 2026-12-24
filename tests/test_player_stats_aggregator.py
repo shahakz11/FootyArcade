@@ -344,7 +344,7 @@ class TestHardenedCareerStatsAggregation(unittest.TestCase):
                 self.assertEqual(p301["club"]["goals"], 25)
                 self.assertEqual(p301["club"]["assists"], 10)
                 self.assertEqual(p301["club"]["minutes_played"], 4800.0)
-                self.assertEqual(p301["club"]["clubs"], ["Ajax", "Schalke 04"])
+                self.assertEqual(p301["club"]["clubs"], ["Ajax", "FC Schalke 04"])
                 self.assertEqual(p301["club"]["distinct_clubs_count"], 2)
 
                 # 303 computes mins_per_ga from plausible per-row subset (2400 / 15 = 160.0) without fabricating minutes_played
@@ -816,8 +816,8 @@ class TestSummaryDatasetIntegrity(unittest.TestCase):
             with patch.object(agg, "_resolve_paths", return_value=paths):
                 agg.load_data(force_reload=True)
                 p901 = agg.get_player_career_stats(901)
-                self.assertEqual(p901["club"]["primary_club"], "Red Bull Salzburg")
-                self.assertEqual(p901["club"]["clubs"], ["Red Bull Salzburg", "Ajax"])
+                self.assertEqual(p901["club"]["primary_club"], "Salzburg")
+                self.assertEqual(p901["club"]["clubs"], ["Salzburg", "Ajax"])
                 self.assertEqual(p901["club"]["distinct_clubs_count"], 2)
 
                 p902 = agg.get_player_career_stats(902)
@@ -937,6 +937,129 @@ class TestSummaryDatasetIntegrity(unittest.TestCase):
                 self.assertNotIn("Arsenal U21", prof["club"]["clubs"])
                 self.assertEqual(prof["international"]["caps"], 10)
                 self.assertEqual(prof["international"]["goals"], 4)
+
+    def test_non_suffixed_reserve_filtering_and_canonical_dedup_regression(self):
+        from scripts.alias_utils import (
+            SENIOR_CLUB_ALLOWLIST,
+            build_normalized_club_alias_map,
+            canonical_club_name,
+            get_club_alias_map,
+            is_youth_or_reserve_club_name,
+            load_aliases_config,
+        )
+
+        # 1. All 7 non-suffixed Spanish/Italian reserve clubs (accented & unaccented) must match
+        for reserve in (
+            "Bilbao Athletic",
+            "Atlético Madrileño",
+            "Atletico Madrileno",
+            "Sevilla Atlético",
+            "Sevilla Atletico",
+            "Betis Deportivo Balompié",
+            "Betis Deportivo Balompie",
+            "RC Celta Fortuna",
+            "Celta Fortuna",
+            "Milan Futuro",
+            "Rayo Cantabria",
+        ):
+            self.assertTrue(
+                is_youth_or_reserve_club_name(reserve),
+                f"Expected reserve club to be filtered: {reserve!r}",
+            )
+
+        # 2. All clubs in SENIOR_CLUB_ALLOWLIST must never be flagged
+        for senior in SENIOR_CLUB_ALLOWLIST:
+            self.assertFalse(
+                is_youth_or_reserve_club_name(senior),
+                f"Senior allowlisted club falsely flagged: {senior!r}",
+            )
+
+        # 3. Committed player_career_stats_summary.json must have 0 duplicate canonical clubs and 0 reserve clubs
+        cfg = load_aliases_config()
+        cmap = get_club_alias_map(cfg)
+        nmap = build_normalized_club_alias_map(cmap)
+        for pid, prof in self.profiles.items():
+            club = prof.get("club") or {}
+            clubs = club.get("clubs") or []
+            self.assertEqual(
+                club.get("distinct_clubs_count"),
+                len(clubs),
+                f"distinct_clubs_count mismatch for {pid} ({prof.get('name')})",
+            )
+            canons = [canonical_club_name(c, cmap, nmap) or c for c in clubs]
+            self.assertEqual(
+                len(set(canons)),
+                len(clubs),
+                f"Duplicate canonical clubs for {pid} ({prof.get('name')}): {clubs}",
+            )
+            for c in clubs:
+                self.assertFalse(
+                    is_youth_or_reserve_club_name(c),
+                    f"Reserve club leaked into {pid} ({prof.get('name')}): {c!r}",
+                )
+
+        # 4. Specific acceptance profiles: Lewandowski (38253), Gravenberch (478573), Koke (74229)
+        self.assertEqual(self.profiles["38253"]["club"]["distinct_clubs_count"], 5)
+        self.assertEqual(self.profiles["478573"]["club"]["distinct_clubs_count"], 3)
+        koke_clubs = self.profiles["74229"]["club"]["clubs"]
+        self.assertEqual(koke_clubs, ["Atletico Madrid"])
+        self.assertNotIn("Atlético Madrileño", koke_clubs)
+
+        # 5. Synthetic aggregator fixture: non-suffixed reserve stats excluded & variants deduplicated
+        with tempfile.TemporaryDirectory() as tmpdir:
+            players_csv = os.path.join(tmpdir, "players.csv")
+            perf_csv = os.path.join(tmpdir, "player_performances.csv")
+            app_csv = os.path.join(tmpdir, "appearances.csv")
+            clubs_csv = os.path.join(tmpdir, "clubs.csv")
+
+            with open(players_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,name,country_of_citizenship,position,sub_position,"
+                    "highest_market_value_in_eur,image_url,international_caps,international_goals\n"
+                    "950,Reserve Filter Test,Spain,Midfield,Central Midfield,40000000,,20,3\n"
+                )
+            with open(perf_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,team_name,nb_on_pitch,goals,assists,minutes_played\n"
+                    "950,Atlético de Madrid,50,5,10,4200\n"
+                    "950,Atlético Madrileño,30,4,2,2500\n"
+                    "950,Sevilla Atlético,10,1,0,800\n"
+                    "950,Associazione Sportiva Roma,20,2,3,1600\n"
+                    "950,Brugge KV,15,1,1,1200\n"
+                )
+            with open(app_csv, "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,player_club_id,date,minutes_played,goals,assists\n"
+                    "950,1,2025-11-01,90,1,0\n"
+                    "950,2,2025-11-10,90,2,1\n"
+                )
+            with open(clubs_csv, "w", encoding="utf-8") as f:
+                f.write("club_id,name\n1,Atlético Madrid\n2,Bilbao Athletic\n")
+
+            paths = {
+                "cache_json": os.path.join(tmpdir, "nonexistent_cache.json"),
+                "players_csv": players_csv,
+                "appearances_csv": app_csv,
+                "clubs_csv": clubs_csv,
+                "all_clubs_json": None,
+                "all_players_json": None,
+                "player_performances_csv": perf_csv,
+                "player_national_performances_csv": None,
+                "goalscorers_csv": None,
+                "results_csv": None,
+            }
+
+            agg = PlayerStatsAggregator(lazy_load=True)
+            with patch.object(agg, "_resolve_paths", return_value=paths):
+                agg.load_data(force_reload=True)
+                p950 = agg.get_player_career_stats(950)
+                self.assertEqual(
+                    p950["club"]["appearances"], 86
+                )  # 50+20+15 + 1 post (excl reserves)
+                self.assertEqual(p950["club"]["goals"], 9)  # 5+2+1 + 1 post
+                self.assertEqual(p950["club"]["clubs"], ["Atletico Madrid", "Roma", "Club Brugge"])
+                self.assertEqual(p950["club"]["distinct_clubs_count"], 3)
+                self.assertEqual(p950["club"]["primary_club"], "Atletico Madrid")
 
 
 if __name__ == "__main__":

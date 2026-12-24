@@ -62,7 +62,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=61"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/la-liga/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=3e26ead00ffe",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/la-liga/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=0852fae99b8e",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 251, 113, 133;
@@ -250,7 +250,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
           "name": "¿Qué métricas mide Más o Menos de LaLiga?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Las 30 cadenas de 10 rondas de la Primera División española comparan partidos, goles, asistencias y tarjetas de registros oficiales españoles de Primera División en Transfermarkt 2026, arrancando con Diego Godín (Overall Total Goals: 46) y Dakonam Djené (Overall Total Goals: 2)."
+            "text": "Las 30 cadenas de 10 rondas de la Primera División española comparan partidos, goles, asistencias y tarjetas de registros oficiales españoles de Primera División en Transfermarkt 2026, arrancando con Mahamadou Diarra (Overall Total Goals: 37) y Javi Guerra (Overall Total Goals: 12)."
           }
         },
         {
@@ -258,7 +258,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
           "name": "¿Cómo funciona la cadena de 10 duelos en Más o Menos de LaLiga?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Aurélien Tchouaméni ante Nahuel Molina (Asistencias de Club: 31)— suma más o menos dentro de tus 5 Vidas."
+            "text": "Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Viktor Tsygankov ante Darwin Núñez (Goles de Club: 108)— suma más o menos dentro de tus 5 Vidas."
           }
         },
         {
@@ -266,7 +266,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
           "name": "¿Por qué hay sorpresas en Más o Menos de LaLiga?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Relaciona las cláusulas de rescisión con las plantillas del Clásico: las carreras completas en Real Madrid, Barcelona, Atlético y Sevilla (cláusulas españolas y traspasos permanentes en euros) hacen que veteranos como Gonzalo Higuaín (Overall Total Goals: 366) superen a fichajes recientes."
+            "text": "Relaciona las cláusulas de rescisión con las plantillas del Clásico: las carreras completas en Real Madrid, Barcelona, Atlético y Sevilla (cláusulas españolas y traspasos permanentes en euros) hacen que veteranos como Lucas Hernández (Overall Total Goals: 5) superen a fichajes recientes."
           }
         },
         {
@@ -544,124 +544,124 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                             </thead>
                             <tbody class="divide-y divide-white/5">
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Diego Godín</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Uruguay · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 46</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Arthur Vermeeren (Overall Total Appearances: 145)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mahamadou Diarra</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Mali · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 37</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Santi Cazorla (International Caps: 81)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Dakonam Djené</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Togo · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 2</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Raúl de Tomás (International Caps: 4)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Javi Guerra</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 12</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Keita Baldé (International Caps: 40)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Aurélien Tchouaméni</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 16</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Nahuel Molina (Asistencias de Club: 31)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Viktor Tsygankov</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Ukraine · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 61</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Darwin Núñez (Goles de Club: 108)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Gonzalo Higuaín</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Argentina · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 366</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Thierno Barry (Overall Total Appearances: 148)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lucas Hernández</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 5</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Casemiro (International Goals: 7)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Sofyan Amrabat</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Morocco · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 438</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Giuseppe Rossi (Goles de Club: 132)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Geoffrey Kondogbia</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Central African Republic · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 16</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Lamine Yamal (Asistencias de Club: 52)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Alberto Moleiro</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 191</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Edinson Cavani (International Caps: 136)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Federico Valverde</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Uruguay · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 479</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Robert Lewandowski (Overall Total Goals: 711)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Eduardo Camavinga</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 26</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Héctor Bellerín (Goles de Club: 12)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lucas Vázquez</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Marcos Llorente</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Spain · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 43</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Jordi Alba (Overall Total Goals: 58)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 398</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Dodi Lukébakio (Partidos de Club: 292)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Arda Güler</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Turkey · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 7</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Miguel Gutiérrez (Asistencias de Club: 22)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Arthur Melo</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brazil · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 1</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Alejandro Balde (Overall Total Goals: 3)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Alex Telles</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brazil · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 89</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Robert Lewandowski (International Goals: 86)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Rodrigo Riquelme</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Roberto Soldado</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 32</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Álex Baena (Asistencias de Club: 41)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 215</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Júlio Baptista (Partidos de Club: 486)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">José María Giménez</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Uruguay · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 13</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Johnny Cardoso (International Caps: 22)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Luka Modrić</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Croatia · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 93</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Paulinho (Overall Total Goals: 168)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ayoze Pérez</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 487</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Esteban Cambiasso (Partidos de Club: 700)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kaká</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brazil · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 29</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Lucas Hernández (International Caps: 42)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">André Gomes</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Portugal · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 23</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Jonathan Bamba (Overall Total Goals: 56)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mario Gila</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 118</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Joan García (Partidos de Club: 108)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Thomas Delaney</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Denmark · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 45</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Conor Gallagher (International Caps: 22)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Rafinha</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brazil · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 274</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Mesut Özil (Overall Total Appearances: 696)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Reinildo Mandava</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Mozambique · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Yangel Herrera (International Goals: 3)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">William Carvalho</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Portugal · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 30</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Rodrigo Riquelme (Asistencias de Club: 24)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Casemiro</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brazil · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 61</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Sami Khedira (International Caps: 77)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Luis Suárez</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Colombia · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 6</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Raphaël Varane (Asistencias de Club: 8)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Junior Firpo</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Dominican Republic · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Aleix García (International Caps: 5)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 216</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Yéremy Pino (Overall Total Appearances: 231)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ferland Mendy</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 340</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Javier Mascherano (International Caps: 147)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Matteo Ruggeri</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 2</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Suso (International Caps: 5)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Maxi Gómez</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Uruguay · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 325</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Esteban Cambiasso (Overall Total Appearances: 752)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Walter Samuel</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Argentina · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 5</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Pau Cubarsí (Goles de Club: 2)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Daniel Carvajal</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 74</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Sergiño Dest (Overall Total Appearances: 243)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Fernando Llorente</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 60</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Yevgen Konoplyanka (International Goals: 21)</td>
                             </tr>
                             </tbody>
                         </table>
@@ -672,8 +672,8 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                         Datos Verificados del Paquete de LaLiga (Transfermarkt)
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Métricas líderes en LaLiga: Goles de Club, Partidos de Club, Overall Total Goals a lo largo de 30 cadenas de 10 rondas.</li>
-                        <li class="leading-relaxed">Marca más alta en LaLiga: Axel Witsel registra 903 en Overall Total Appearances.</li>
+                        <li class="leading-relaxed">Métricas líderes en LaLiga: Asistencias de Club, Goles de Club, International Caps a lo largo de 30 cadenas de 10 rondas.</li>
+                        <li class="leading-relaxed">Marca más alta en LaLiga: Robert Lewandowski registra 1024 en Overall Total Appearances.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -755,21 +755,21 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                             <span>¿Qué métricas mide Más o Menos de LaLiga?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Las 30 cadenas de 10 rondas de la Primera División española comparan partidos, goles, asistencias y tarjetas de registros oficiales españoles de Primera División en Transfermarkt 2026, arrancando con Diego Godín (Overall Total Goals: 46) y Dakonam Djené (Overall Total Goals: 2).</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Las 30 cadenas de 10 rondas de la Primera División española comparan partidos, goles, asistencias y tarjetas de registros oficiales españoles de Primera División en Transfermarkt 2026, arrancando con Mahamadou Diarra (Overall Total Goals: 37) y Javi Guerra (Overall Total Goals: 12).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>¿Cómo funciona la cadena de 10 duelos en Más o Menos de LaLiga?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Aurélien Tchouaméni ante Nahuel Molina (Asistencias de Club: 31)— suma más o menos dentro de tus 5 Vidas.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Viktor Tsygankov ante Darwin Núñez (Goles de Club: 108)— suma más o menos dentro de tus 5 Vidas.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>¿Por qué hay sorpresas en Más o Menos de LaLiga?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Relaciona las cláusulas de rescisión con las plantillas del Clásico: las carreras completas en Real Madrid, Barcelona, Atlético y Sevilla (cláusulas españolas y traspasos permanentes en euros) hacen que veteranos como Gonzalo Higuaín (Overall Total Goals: 366) superen a fichajes recientes.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Relaciona las cláusulas de rescisión con las plantillas del Clásico: las carreras completas en Real Madrid, Barcelona, Atlético y Sevilla (cláusulas españolas y traspasos permanentes en euros) hacen que veteranos como Lucas Hernández (Overall Total Goals: 5) superen a fichajes recientes.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">

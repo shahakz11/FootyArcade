@@ -62,7 +62,7 @@ content="played with, football trivia, teammates quiz, who played with who, socc
 <noscript>
 <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=61"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/bundesliga/played_with",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=905805f7a7f6",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/bundesliga/played_with",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=a1b8a376bf7d",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 249, 115, 22;
@@ -247,7 +247,7 @@ content="played with, football trivia, teammates quiz, who played with who, socc
           "name": "How do I crack Bundesliga Played With boards inside 5 Lives?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Follow German academy stepping stones into Munich and Dortmund; matching Dayot Upamecano (France · Defender) or Mats Hummels (€60.0M peak value) against shared club badges solves most puzzles early."
+            "text": "Follow German academy stepping stones into Munich and Dortmund; matching Dayot Upamecano (France · Defender) or Niklas Süle (€60.0M peak value) against shared club badges solves most puzzles early."
           }
         },
         {
@@ -511,16 +511,16 @@ INCORRECT GUESSES
                                 <td class="py-2 pr-3 text-on-surface-variant">Jamal Musiala, Joshua Kimmich, Konrad Laimer</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mats Hummels</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">€60.0M</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Emre Can, Robert Lewandowski, Marco Reus</td>
-                            </tr>
-                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Niklas Süle</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Germany · Defender</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€60.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Kingsley Coman, Thomas Müller, Robert Lewandowski</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mats Hummels</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€60.0M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Emre Can, Robert Lewandowski, Marco Reus</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">André Silva</td>
@@ -539,6 +539,12 @@ INCORRECT GUESSES
                                 <td class="py-2 pr-3 text-on-surface-variant">Croatia · Defender</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€40.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Jonathan Tah, Leon Goretzka, Joshua Kimmich</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Leroy Sané</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€100.0M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Serge Gnabry, Joshua Kimmich, Leon Goretzka</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Nico Schlotterbeck</td>
@@ -601,16 +607,10 @@ INCORRECT GUESSES
                                 <td class="py-2 pr-3 text-on-surface-variant">Ryan Gravenberch, Cody Gakpo, Virgil van Dijk</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Leroy Sané</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">€100.0M</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Serge Gnabry, Joshua Kimmich, Leon Goretzka</td>
-                            </tr>
-                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Yan Diomande</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Ivory Coast · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€90.0M</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Ridle Baku, Nicolas Seiwald, Christoph Baumgartner</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Ridle Baku, Christoph Baumgartner, Willi Orbán</td>
                             </tr>
                             </tbody>
                         </table>
@@ -718,7 +718,7 @@ INCORRECT GUESSES
                             <span>How do I crack Bundesliga Played With boards inside 5 Lives?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Follow German academy stepping stones into Munich and Dortmund; matching Dayot Upamecano (France · Defender) or Mats Hummels (€60.0M peak value) against shared club badges solves most puzzles early.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Follow German academy stepping stones into Munich and Dortmund; matching Dayot Upamecano (France · Defender) or Niklas Süle (€60.0M peak value) against shared club badges solves most puzzles early.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">

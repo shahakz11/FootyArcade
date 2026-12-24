@@ -62,7 +62,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=61"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/champions-league/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=1937e27e324b",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/champions-league/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=3cf6cbf9ce42",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 251, 113, 133;
@@ -250,7 +250,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
           "name": "¿Qué métricas mide Más o Menos de la Champions League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Las 30 cadenas de 10 rondas de la UEFA Champions League comparan partidos, goles, asistencias y tarjetas de bases europeas de la UEFA Champions League en Transfermarkt 2026, arrancando con Miroslav Klose (Overall Total Goals: 303) y Nico Schulz (Overall Total Goals: 8)."
+            "text": "Las 30 cadenas de 10 rondas de la UEFA Champions League comparan partidos, goles, asistencias y tarjetas de bases europeas de la UEFA Champions League en Transfermarkt 2026, arrancando con Miroslav Klose (Overall Total Goals: 303) y Mateus Fernandes (Overall Total Goals: 10)."
           }
         },
         {
@@ -258,7 +258,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
           "name": "¿Cómo funciona la cadena de 10 duelos en Más o Menos de la Champions League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Giorgio Chiellini ante Lorenzo Pellegrini (Overall Total Goals: 78)— suma más o menos dentro de tus 5 Vidas."
+            "text": "Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Jonathan Bamba ante Thiago Silva (Goles de Club: 50)— suma más o menos dentro de tus 5 Vidas."
           }
         },
         {
@@ -266,7 +266,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
           "name": "¿Por qué hay sorpresas en Más o Menos de la Champions League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Ubica las grandes eliminatorias europeas desde 2010 en adelante: las carreras completas en gigantes continentales de las cinco grandes ligas (cruces europeos entre fases de grupos y eliminatorias) hacen que veteranos como Davide Frattesi (Partidos de Club: 309) superen a fichajes recientes."
+            "text": "Ubica las grandes eliminatorias europeas desde 2010 en adelante: las carreras completas en gigantes continentales de las cinco grandes ligas (cruces europeos entre fases de grupos y eliminatorias) hacen que veteranos como Maxence Caqueret (Partidos de Club: 235) superen a fichajes recientes."
           }
         },
         {
@@ -547,121 +547,121 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Miroslav Klose</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Germany · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 303</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Hulk (Asistencias de Club: 231)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Erling Haaland (Goles de Club: 295)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Nico Schulz</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 8</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Yoane Wissa (International Goals: 5)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Giorgio Chiellini</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 30</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Lorenzo Pellegrini (Overall Total Goals: 78)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Davide Frattesi</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 309</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Odilon Kossounou (Overall Total Appearances: 248)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Matthijs de Ligt</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Netherlands · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 51</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Felix Nmecha (Partidos de Club: 167)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Radamel Falcao</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Colombia · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 622</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Zlatan Ibrahimović (Asistencias de Club: 203)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Samuel Lino</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brazil · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 1</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Wissam Ben Yedder (International Goals: 3)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Çağlar Söyüncü</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Turkey · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 248</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Remo Freuler (International Caps: 82)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Alex Iwobi</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Nigeria · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 482</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Héctor Bellerín (Partidos de Club: 368)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Wout Weghorst</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Netherlands · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 530</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Calvin Bassey (Overall Total Appearances: 239)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mykhaylo Mudryk</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Ukraine · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 28</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">David Beckham (International Goals: 17)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Josko Gvardiol</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Croatia · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 42</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Cristian Romero (Overall Total Goals: 22)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Gelson Martins</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Portugal · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 21</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Angelo Stiller (Asistencias de Club: 30)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Álvaro Odriozola</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 6</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Leon Bailey (International Goals: 7)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Amine Gouiri</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Algeria · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 5</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Çağlar Söyüncü (Overall Total Goals: 11)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Otávio</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mateus Fernandes</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Portugal · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Raúl Asencio (Goles de Club: 2)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 10</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Harvey Elliott (Asistencias de Club: 32)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Álvaro Negredo</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 238</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Harry Kane (International Goals: 74)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jonathan Bamba</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Ivory Coast · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 58</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Thiago Silva (Goles de Club: 50)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mohamed Simakan</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 9</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Ezri Konsa (Overall Total Goals: 14)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Maxence Caqueret</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 235</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Marcus Rashford (Overall Total Goals: 173)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Sami Khedira</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 7</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Nuno Tavares (Goles de Club: 8)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jeff Reine-Adélaïde</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 168</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Wissam Ben Yedder (Overall Total Goals: 263)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Nicolò Zaniolo</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 256</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Olivier Giroud (Overall Total Goals: 358)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jan Oblak</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Slovenia · Goalkeeper</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 641</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Bernd Leno (Overall Total Appearances: 591)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 720</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Dominic Solanke (Partidos de Club: 335)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Thierry Henry</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 794</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Hulk (Asistencias de Club: 231)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jan Bednarek</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Poland · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 427</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Kaká (Asistencias de Club: 163)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Thilo Kehrer</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 328</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Arthur Vermeeren (Overall Total Appearances: 145)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ramires</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brazil · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 51</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Ruslan Malinovskyi (Goles de Club: 95)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Nabil Fekir</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 25</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brenden Aaronson (Overall Total Goals: 46)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">João Palhinha</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Portugal · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 36</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Alphonso Davies (Goles de Club: 27)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Carlos Baleba</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Cameroon · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Yoane Wissa (International Goals: 7)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Rafael van der Vaart</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Netherlands · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 25</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Andreas Schjelderup (Overall Total Goals: 42)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Matías Vecino</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Uruguay · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 5</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Omari Hutchinson (Goles de Club: 15)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">John Stones</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">England · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 21</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Erling Haaland (International Caps: 45)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Vitolo</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 66</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Zeno Debast (Partidos de Club: 134)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">James Maddison</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">England · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 393</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Rio Ferdinand (Overall Total Appearances: 781)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Thiago Silva</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brazil · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 50</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Duván Zapata (Asistencias de Club: 67)</td>
                             </tr>
                             </tbody>
                         </table>
@@ -672,8 +672,8 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                         Datos Verificados del Paquete de la Champions League (Transfermarkt)
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Métricas líderes en Champions League: Asistencias de Club, Overall Total Goals, International Caps a lo largo de 30 cadenas de 10 rondas.</li>
-                        <li class="leading-relaxed">Marca más alta en Champions League: Iker Casillas registra 1048 en Overall Total Appearances.</li>
+                        <li class="leading-relaxed">Métricas líderes en Champions League: Goles de Club, Asistencias de Club, International Caps a lo largo de 30 cadenas de 10 rondas.</li>
+                        <li class="leading-relaxed">Marca más alta en Champions League: Gianluigi Buffon registra 975 en Partidos de Club.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -755,21 +755,21 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                             <span>¿Qué métricas mide Más o Menos de la Champions League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Las 30 cadenas de 10 rondas de la UEFA Champions League comparan partidos, goles, asistencias y tarjetas de bases europeas de la UEFA Champions League en Transfermarkt 2026, arrancando con Miroslav Klose (Overall Total Goals: 303) y Nico Schulz (Overall Total Goals: 8).</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Las 30 cadenas de 10 rondas de la UEFA Champions League comparan partidos, goles, asistencias y tarjetas de bases europeas de la UEFA Champions League en Transfermarkt 2026, arrancando con Miroslav Klose (Overall Total Goals: 303) y Mateus Fernandes (Overall Total Goals: 10).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>¿Cómo funciona la cadena de 10 duelos en Más o Menos de la Champions League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Giorgio Chiellini ante Lorenzo Pellegrini (Overall Total Goals: 78)— suma más o menos dentro de tus 5 Vidas.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Jonathan Bamba ante Thiago Silva (Goles de Club: 50)— suma más o menos dentro de tus 5 Vidas.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>¿Por qué hay sorpresas en Más o Menos de la Champions League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Ubica las grandes eliminatorias europeas desde 2010 en adelante: las carreras completas en gigantes continentales de las cinco grandes ligas (cruces europeos entre fases de grupos y eliminatorias) hacen que veteranos como Davide Frattesi (Partidos de Club: 309) superen a fichajes recientes.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Ubica las grandes eliminatorias europeas desde 2010 en adelante: las carreras completas en gigantes continentales de las cinco grandes ligas (cruces europeos entre fases de grupos y eliminatorias) hacen que veteranos como Maxence Caqueret (Partidos de Club: 235) superen a fichajes recientes.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">

@@ -62,7 +62,7 @@ content="compañeros, quiz de retratos fútbol, adivina el jugador, compañeros 
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=61"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/bundesliga/teammates",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=ef74c89c95c7",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/bundesliga/teammates",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=a3e44bed4a43",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -576,6 +576,12 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                                 <td class="py-2 pr-3 text-on-surface-variant">Antoine Griezmann (42), Koke (43), Matheus Nunes (20)</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Leon Goretzka</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€70.0M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Harry Kane (120), Ryan Gravenberch (26), Kingsley Coman (185)</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Naby Keïta</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Guinea · Midfield</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€65.0M</td>
@@ -603,7 +609,7 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Michael Olise</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">France · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€150.0M</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Harry Kane (98), Aleksandar Pavlovic (75), Dayot Upamecano (78)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Harry Kane (98), Aleksandar Pavlovic (75), Dayot Upamecano (81)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Harry Kane</td>
@@ -628,12 +634,6 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                                 <td class="py-2 pr-3 text-on-surface-variant">Belgium · Midfield</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€150.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Erling Haaland (96), Aymeric Laporte (119), Ferran Torres (20)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jamal Musiala</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">€140.0M</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Harry Kane (95), Robert Lewandowski (69), Matthijs de Ligt (66)</td>
                             </tr>
                             </tbody>
                         </table>

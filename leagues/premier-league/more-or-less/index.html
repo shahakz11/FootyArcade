@@ -62,7 +62,7 @@ content="more or less, higher or lower football, football stats quiz, soccer tri
 <noscript>
 <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=61"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/premier-league/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=2d3889d29f29",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/premier-league/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=61",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=e2e2f706ce75",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 251, 113, 133;
@@ -251,7 +251,7 @@ content="more or less, higher or lower football, football stats quiz, soccer tri
           "name": "Which stats appear in Premier League More or Less?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "All 30 10-round England's top flight chains compare senior appearances, goals, assists, and cards from Transfermarkt English domestic and European match archives through 2026, starting with Robinho (Club Assists: 123) and Habib Diarra (International Goals: 6)."
+            "text": "All 30 10-round England's top flight chains compare senior appearances, goals, assists, and cards from Transfermarkt English domestic and European match archives through 2026, starting with Robinho (Club Assists: 123) and Bernd Leno (Club Assists: 3)."
           }
         },
         {
@@ -259,7 +259,7 @@ content="more or less, higher or lower football, football stats quiz, soccer tri
           "name": "How does the 10-round sliding chain work in Premier League More or Less?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Each step keeps the previous star on screen while asking whether the next Premier League challenger—such as Giorgi Mamardashvili vs Wilfried Zaha (Overall Total Appearances: 588)—posts a higher or lower tally within 5 Lives."
+            "text": "Each step keeps the previous star on screen while asking whether the next Premier League challenger—such as Stefan Savic vs Kyle Walker (Overall Total Appearances: 775)—posts a higher or lower tally within 5 Lives."
           }
         },
         {
@@ -267,7 +267,7 @@ content="more or less, higher or lower football, football stats quiz, soccer tri
           "name": "Why do Premier League stat duels produce upsets?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Match the transfer window against English Big Six title cycles: full senior club logs across Big Six and mid-table English clubs (British Pound headlines converted to Euros (€)) mean ten-year veterans like Ben Chilwell (International Caps: 21) frequently outpace younger headlines."
+            "text": "Match the transfer window against English Big Six title cycles: full senior club logs across Big Six and mid-table English clubs (British Pound headlines converted to Euros (€)) mean ten-year veterans like Scott McTominay (International Caps: 61) frequently outpace younger headlines."
           }
         },
         {
@@ -559,121 +559,121 @@ SUMMARY
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Robinho</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Brazil · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Club Assists: 123</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Tyler Morton (Club Appearances: 137)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Habib Diarra</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Senegal · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 6</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Tammy Abraham (International Caps: 11)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Giorgi Mamardashvili</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Georgia · Goalkeeper</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Club Appearances: 219</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Wilfried Zaha (Overall Total Appearances: 588)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ben Chilwell</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 21</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Wilfred Ndidi (Club Assists: 25)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Emiliano Buendía</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Argentina · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Club Appearances: 362</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Felix Nmecha (Overall Total Appearances: 171)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Wesley Fofana</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 5</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Jonathan Rowe (Club Assists: 14)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Matthijs de Ligt (Overall Total Appearances: 412)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Bernd Leno</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Germany · Goalkeeper</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Club Appearances: 582</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Jeff Reine-Adélaïde (Overall Total Appearances: 168)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Club Assists: 3</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Joshua Zirkzee (International Caps: 6)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Sasa Kalajdzic</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Austria · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 19</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Alexis Mac Allister (Overall Total Goals: 59)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Stefan Savic</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Montenegro · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Club Appearances: 519</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Kyle Walker (Overall Total Appearances: 775)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Scott McTominay</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Scotland · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 61</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Loïc Badé (Club Appearances: 185)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Çağlar Söyüncü</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Turkey · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 2</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Taylor Harwood-Bellis (International Caps: 1)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kevin Schade</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 27</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Declan Rice (Club Goals: 36)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Hugo Ekitiké</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Club Appearances: 176</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Renan Lodi (Overall Total Appearances: 300)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Moise Kean</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 23</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Benjamin Mendy (Club Assists: 41)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Daley Blind</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Netherlands · Defender</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 26</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Sasa Kalajdzic (International Caps: 19)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Marcus Rashford (International Goals: 18)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Héctor Bellerín</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Spain · Defender</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Club Goals: 12</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Maicon (International Goals: 7)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Fábio Vieira (Club Assists: 39)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">El Hadji Malick Diouf</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Senegal · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 115</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Dimitar Berbatov (International Goals: 48)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kevin De Bruyne</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Belgium · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 34</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Caoimhín Kelleher (Club Appearances: 102)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Antonio Rüdiger</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 81</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Esteban Cambiasso (Overall Total Goals: 95)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lucas Torreira</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Uruguay · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 40</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Sasa Kalajdzic (Club Assists: 27)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Heung-min Son</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">South Korea · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Club Assists: 117</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Mika Biereth (Overall Total Goals: 46)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Donyell Malen</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Netherlands · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Club Assists: 49</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Daley Blind (Overall Total Goals: 26)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jadon Sancho</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 74</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Naby Keïta (Club Assists: 45)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ferran Torres</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 110</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Estêvão (Club Appearances: 114)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ander Herrera</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 43</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Javier Mascherano (International Caps: 147)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Junior Kroupi</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 40</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Hee-chan Hwang (International Caps: 71)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ryan Giggs</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Wales · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Club Appearances: 963</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">David Silva (Overall Total Appearances: 895)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Cristiano Ronaldo</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Portugal · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Club Appearances: 1060</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Thomas Partey (Overall Total Appearances: 505)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ivan Perišić</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Croatia · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Club Goals: 167</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Paul Pogba (Club Assists: 92)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lutsharel Geertruida</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Netherlands · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Club Goals: 25</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Shkodran Mustafi (Club Assists: 10)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Gianluigi Donnarumma</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Goalkeeper</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 527</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Georginio Rutter (Club Appearances: 199)</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Elliot Anderson</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">England · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Club Assists: 20</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Moussa Diaby (International Caps: 11)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kaoru Mitoma</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Japan · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 257</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Wojciech Szczesny (Club Appearances: 583)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Tino Livramento</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Taylor Harwood-Bellis</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">England · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 141</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Esteban Cambiasso (International Caps: 52)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 194</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Paul Scholes (Club Goals: 155)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">David Silva</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 35</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Kurt Zouma (Club Goals: 24)</td>
                             </tr>
                             </tbody>
                         </table>
@@ -684,8 +684,8 @@ SUMMARY
                         Verified Premier League Pack Highlights (Transfermarkt)
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Headline Premier League metrics: Overall Total Goals, Club Goals, Club Assists across 30 verified 10-round chains.</li>
-                        <li class="leading-relaxed">Highest single stat in Premier League: Ryan Giggs posts 963 in Club Appearances.</li>
+                        <li class="leading-relaxed">Headline Premier League metrics: Overall Total Goals, Club Assists, Club Goals across 30 verified 10-round chains.</li>
+                        <li class="leading-relaxed">Highest single stat in Premier League: Cristiano Ronaldo posts 1060 in Club Appearances.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -767,21 +767,21 @@ SUMMARY
                             <span>Which stats appear in Premier League More or Less?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">All 30 10-round England&#x27;s top flight chains compare senior appearances, goals, assists, and cards from Transfermarkt English domestic and European match archives through 2026, starting with Robinho (Club Assists: 123) and Habib Diarra (International Goals: 6).</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">All 30 10-round England&#x27;s top flight chains compare senior appearances, goals, assists, and cards from Transfermarkt English domestic and European match archives through 2026, starting with Robinho (Club Assists: 123) and Bernd Leno (Club Assists: 3).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>How does the 10-round sliding chain work in Premier League More or Less?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Each step keeps the previous star on screen while asking whether the next Premier League challenger—such as Giorgi Mamardashvili vs Wilfried Zaha (Overall Total Appearances: 588)—posts a higher or lower tally within 5 Lives.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Each step keeps the previous star on screen while asking whether the next Premier League challenger—such as Stefan Savic vs Kyle Walker (Overall Total Appearances: 775)—posts a higher or lower tally within 5 Lives.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>Why do Premier League stat duels produce upsets?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Match the transfer window against English Big Six title cycles: full senior club logs across Big Six and mid-table English clubs (British Pound headlines converted to Euros (€)) mean ten-year veterans like Ben Chilwell (International Caps: 21) frequently outpace younger headlines.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Match the transfer window against English Big Six title cycles: full senior club logs across Big Six and mid-table English clubs (British Pound headlines converted to Euros (€)) mean ten-year veterans like Scott McTominay (International Caps: 61) frequently outpace younger headlines.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
