@@ -2512,9 +2512,111 @@ function buildOverrideDedupKey_(gameId, puzzleId, guess, scopeOrOpts) {
 }
 
 /**
+ * Parses a Top Scorers puzzle theme into its active mode:
+ * - 'club_span': multi-season club scorers matching '<Club> (<YYYY>-<YYYY>)' (ASCII hyphen, en-dash, or em-dash)
+ * - 'european_competition': single-season UEFA / European cup competition
+ * - 'domestic_league': single-season domestic league competition
+ * - 'competition': fallback single-season competition
+ */
+function parseTopScorersTheme_(theme) {
+  const raw = String(theme || '').trim();
+  const clubSpanMatch = raw.match(/^(.+?)\s*\(\s*(\d{4})\s*[-–—]\s*(\d{4})\s*\)$/);
+  if (clubSpanMatch) {
+    return {
+      mode: 'club_span',
+      club: clubSpanMatch[1].trim(),
+      startYear: clubSpanMatch[2],
+      endYear: clubSpanMatch[3],
+      competition: '',
+      raw: raw,
+    };
+  }
+  if (
+    /\b(?:uefa|champions\s*league|europa\s*league|conference\s*league|ucl|uel|uecl)\b/i.test(raw)
+  ) {
+    return {
+      mode: 'european_competition',
+      club: '',
+      startYear: '',
+      endYear: '',
+      competition: raw,
+      raw: raw,
+    };
+  }
+  if (
+    /\b(?:premier\s*league|la\s*liga|serie\s*a|bundesliga|ligue\s*1|eredivisie|primeira\s*liga|liga\s*portugal|scottish\s*premiership|super\s*lig|süper\s*lig|mls|major\s*league\s*soccer|brasileirão|brasileirao|championship|pro\s*league)\b/i.test(
+      raw
+    )
+  ) {
+    return {
+      mode: 'domestic_league',
+      club: '',
+      startYear: '',
+      endYear: '',
+      competition: raw,
+      raw: raw,
+    };
+  }
+  return {
+    mode: 'competition',
+    club: '',
+    startYear: '',
+    endYear: '',
+    competition: raw,
+    raw: raw,
+  };
+}
+
+/**
  * Returns the game-specific VAR verification criteria block scoped to the active gameId.
  */
 function getVarGameCriteria_(gameId, theme, guess) {
+  const parsedTopScorers = gameId === 'top_scorers' ? parseTopScorersTheme_(theme) : null;
+  let topScorersCriteria;
+  if (parsedTopScorers && parsedTopScorers.mode === 'club_span') {
+    const yearRange = parsedTopScorers.startYear + '–' + parsedTopScorers.endYear;
+    topScorersCriteria =
+      "- For 'top_scorers' (Club Multi-Season Mode — " +
+      parsedTopScorers.club +
+      ' ' +
+      yearRange +
+      '):\n' +
+      '   * The guessed player (' +
+      guess +
+      ") MUST have scored senior professional goals FOR the exact target club '" +
+      parsedTopScorers.club +
+      "' during the " +
+      yearRange +
+      ' span (official club aliases/name variants are accepted).\n' +
+      "   * The 'goals' field MUST be the player's senior goals scored specifically for '" +
+      parsedTopScorers.club +
+      "' within " +
+      yearRange +
+      " (do NOT include goals scored for other clubs or outside that year range). You MUST return 'club' matching '" +
+      parsedTopScorers.club +
+      "'. If their qualifying goals for '" +
+      parsedTopScorers.club +
+      "' equal or exceed the 10th-place cutoff, set accepted=true, otherwise accepted=false.";
+  } else if (parsedTopScorers && parsedTopScorers.mode === 'domestic_league') {
+    topScorersCriteria =
+      "- For 'top_scorers' (Domestic League Single-Season Mode):\n" +
+      '   * The guessed player (' +
+      guess +
+      ") MUST have scored goals in the EXACT domestic league and season specified in '" +
+      theme +
+      "'.\n" +
+      "   * The 'goals' field MUST be strictly the goals scored ONLY in that domestic league and season (NEVER domestic cup, European competition, or all-competition totals). If their league goals equal or exceed the 10th-place cutoff, set accepted=true, otherwise accepted=false.";
+  } else {
+    topScorersCriteria =
+      "- For 'top_scorers':\n" +
+      '   * The guessed player (' +
+      guess +
+      ") MUST have scored goals in the EXACT competition and season specified in '" +
+      theme +
+      "'.\n" +
+      "   * The 'goals' field MUST be strictly the goals scored ONLY in that competition and season (NEVER domestic league or all-competition totals). If their goals equal or exceed the 10th-place cutoff, set accepted=true, otherwise accepted=false.";
+  }
+
   const criteriaByGame = {
     top_transfers:
       "- For 'top_transfers':\n" +
@@ -2525,14 +2627,7 @@ function getVarGameCriteria_(gameId, theme, guess) {
       '   * If Nationality Mode: The guessed player (' +
       guess +
       ") MUST be an official international representative of that country in senior football AND must have had a senior club-to-club transfer with an official fee meeting or exceeding the cutoff fee. If the fee is below the cutoff, set accepted=false. Return the exact selling club ('from_club'), buying club ('to_club'), 'year', 'fee_amount', and 'nationality'. If the player is NOT of that nationality or their record transfer fee is below the cutoff, set accepted=false.",
-    top_scorers:
-      "- For 'top_scorers':\n" +
-      '   * The guessed player (' +
-      guess +
-      ") MUST have scored goals in the EXACT competition and season specified in '" +
-      theme +
-      "'.\n" +
-      "   * The 'goals' field MUST be strictly the goals scored ONLY in that competition and season (NEVER domestic league or all-competition totals). If their goals equal or exceed the 10th-place cutoff, set accepted=true, otherwise accepted=false.",
+    top_scorers: topScorersCriteria,
     player_chain:
       "- For 'player_chain':\n" +
       "   * The context specifies required clubs (e.g. 'Must have played for Club A & Club B & Club C'). The guessed player (" +
@@ -2666,7 +2761,7 @@ function buildVarPrompt(gameId, theme, guess, context, structuredOpts) {
     "' to avoid confusing with different players sharing the same surname (e.g. Yan Diomande to Real Madrid in 2026 is distinct from Mohamed Diomande or Ousmane Diomande). If the player never played for the club, is not of that nationality, or the transfer fee is below the cutoff, you MUST set accepted=false.\n" +
     '3. STRICT NUMERIC THRESHOLD ENFORCEMENT (Compare fees/goals mathematically):\n' +
     "   * For 'top_transfers': You MUST compare the official transfer fee mathematically against the cutoff fee provided in Extra Context. If the transfer fee is even €1 below the cutoff fee (for example, a fee of €17.5M when the cutoff is €23.0M), the transfer is NOT a top record signing and you MUST set accepted=false with a reason stating the fee is below the cutoff.\n" +
-    "   * For 'top_scorers': You MUST compare the goals scored in that competition mathematically against the cutoff goals. If goals < cutoff, you MUST set accepted=false.\n\n" +
+    "   * For 'top_scorers': You MUST compare the goals scored in the active club span or competition season mathematically against the cutoff goals. If goals < cutoff, you MUST set accepted=false.\n\n" +
     'GAME SPECIFIC VERIFICATION CRITERIA:\n' +
     getVarGameCriteria_(gameId, theme, guess) +
     '\n\n' +
@@ -3455,6 +3550,7 @@ function handleVarCheck(payload) {
             varResult.reason = 'Outgoing transfers from ' + theme + ' are not valid in club mode.';
           }
         } else if (gameId === 'top_scorers') {
+          const parsedTheme = parseTopScorersTheme_(theme);
           const cutoffGoals = parseCutoffGoalsFromContext(context);
           let actualGoals = parseInt(varResult.goals, 10) || 0;
           if (!actualGoals && varResult.stat) {
@@ -3487,6 +3583,18 @@ function handleVarCheck(payload) {
               ' goals, which is below the 10th-place cutoff of ' +
               cutoffGoals +
               ' goals.';
+          } else if (
+            parsedTheme.mode === 'club_span' &&
+            (!String(varResult.club || '').trim() ||
+              !clubMatchesTheme_(varResult.club, parsedTheme.club))
+          ) {
+            varResult.accepted = false;
+            varResult.reason =
+              'VAR could not verify that ' +
+              guess +
+              ' scored those goals for ' +
+              parsedTheme.club +
+              '.';
           }
         } else if (gameId === 'anyone_but') {
           let excludedName = String(theme || '')
