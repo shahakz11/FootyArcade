@@ -81,7 +81,7 @@ class TestPlayedWithTargetNameExtraction(unittest.TestCase):
         from render_played_with_short import load_played_with_puzzle
 
         expected_puzzle = load_played_with_puzzle()
-        expected_day = expected_puzzle["game_day"]
+        expected_day = expected_puzzle["chrono_pnum"]
         self.assertEqual(target, f"WHO AM I? #{expected_day}")
         self.assertNotIn(expected_puzzle["mystery_player"], target)
 
