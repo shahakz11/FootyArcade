@@ -4876,7 +4876,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             apply_approved_review_to_csv,
         )
 
-        # 1. more_or_less must be rejected with a clear non-CSV message
+        # 1. more_or_less rejects unknown schema fields (e.g. bare 'goals' instead of 'overall.total_goals')
         ok_mol, msg_mol = apply_approved_review_to_csv(
             {
                 "gameId": "more_or_less",
@@ -4888,7 +4888,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             recompile=False,
         )
         self.assertFalse(ok_mol)
-        self.assertIn("player_career_stats_summary.json", msg_mol)
+        self.assertIn("Unknown field", msg_mol)
 
         # 2. Scoped anyone_but 'answers (Table 2)' updates only Table 2 + answer_count + answer_player_ids
         tmpdir = tempfile.mkdtemp(prefix="test_scoped_review_")
@@ -6446,7 +6446,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 rows_after_low = list(csv.DictReader(f))
             self.assertEqual(len(json.loads(rows_after_low[1]["answer_names"])), 2)
 
-            # more_or_less is registered in GAME_CSV_SCHEMAS as JSON-backed and stays read-only in CSV sync
+            # more_or_less is registered in GAME_CSV_SCHEMAS as JSON-backed and rejects unmatched values
             self.assertIn("more_or_less", GAME_CSV_SCHEMAS)
             self.assertEqual(
                 GAME_CSV_SCHEMAS["more_or_less"]["csv_resolver"](1),
@@ -6457,7 +6457,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                     "gameId": "more_or_less",
                     "puzzleNum": 1,
                     "field": "overall.total_goals",
-                    "current": "100",
+                    "current": "999999",
                     "correct": "101",
                 },
                 recompile=False,
@@ -6861,6 +6861,533 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 if i["severity"] == "ERROR" and i["game_id"] == "historical_careers"
             ]
             self.assertEqual(ok_errors, [])
+
+    def test_apply_approved_review_roundtrip_all_five_modes(self):
+        """
+        Round-trip writeback + deterministic re-validation for all five affected modes:
+        more_or_less, transfer_destination (accepted_clubs), club_connect (accepted_clubs),
+        teammates, and linem_up (home_lineup & away_lineup).
+        """
+        from more_or_less_generator import generate_more_or_less_puzzle
+        from scripts.verify_daily_puzzles import (
+            GAME_CSV_SCHEMAS,
+            apply_approved_review_to_csv,
+        )
+
+        tmpdir = tempfile.mkdtemp(prefix="test_five_modes_writeback_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+
+        # --- 1. more_or_less JSON dot-path writeback + atomic rollback on ERROR ---
+        src_mol = os.path.join(PROJECT_ROOT, "data", "player_career_stats_summary.json")
+        tmp_mol = os.path.join(tmpdir, "player_career_stats_summary.json")
+        shutil.copy2(src_mol, tmp_mol)
+
+        puzzle1 = generate_more_or_less_puzzle(1, stats_path=tmp_mol)
+        node0 = puzzle1["chain"][0]
+        pid0 = str(node0["player_id"])
+        with open(tmp_mol, encoding="utf-8") as f:
+            mol_data = json.load(f)
+        orig_club_apps = mol_data["profiles"][pid0]["club"]["appearances"]
+        new_club_apps = orig_club_apps + 1
+
+        with patch.dict(
+            GAME_CSV_SCHEMAS["more_or_less"],
+            {"csv_resolver": lambda _p: tmp_mol},
+        ):
+            ok_mol, msg_mol = apply_approved_review_to_csv(
+                {
+                    "gameId": "more_or_less",
+                    "puzzleNum": 1,
+                    "field": "club.appearances",
+                    "current": f"{node0['name']}: {orig_club_apps}",
+                    "correct": str(new_club_apps),
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok_mol, msg_mol)
+            with open(tmp_mol, encoding="utf-8") as f:
+                updated_mol = json.load(f)
+            self.assertEqual(updated_mol["profiles"][pid0]["club"]["appearances"], new_club_apps)
+
+            # Invalid edit (nationality -> 'Unknown') must fail audit_more_or_less and roll back
+            with open(tmp_mol, "rb") as f:
+                before_bad_bytes = f.read()
+            ok_bad, msg_bad = apply_approved_review_to_csv(
+                {
+                    "gameId": "more_or_less",
+                    "puzzleNum": 1,
+                    "playerId": pid0,
+                    "field": "nationality",
+                    "current": updated_mol["profiles"][pid0]["nationality"],
+                    "correct": "Unknown",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok_bad)
+            self.assertIn("rolled back", msg_bad)
+            with open(tmp_mol, "rb") as f:
+                self.assertEqual(f.read(), before_bad_bytes)
+
+        # --- 2. transfer_destination (accepted_clubs lazy column + club validation) ---
+        tmp_td = os.path.join(tmpdir, "daily_destination_games.csv")
+        with open(
+            os.path.join(PROJECT_ROOT, "daily_destination_games.csv"), encoding="utf-8"
+        ) as src_f:
+            reader = csv.DictReader(src_f)
+            td_fields = [c for c in (reader.fieldnames or []) if c != "accepted_clubs"]
+            td_day1 = [
+                {k: r[k] for k in td_fields} for r in reader if str(r.get("game_day")) == "1"
+            ]
+        with open(tmp_td, "w", encoding="utf-8", newline="") as out_f:
+            w = csv.DictWriter(out_f, fieldnames=td_fields)
+            w.writeheader()
+            w.writerows(td_day1)
+
+        with (
+            patch.dict(
+                GAME_CSV_SCHEMAS["transfer_destination"],
+                {"csv_resolver": lambda _p: tmp_td},
+            ),
+            patch.object(PuzzleVerifier, "run_deterministic_audit", return_value=(None, "", {})),
+        ):
+            # Unknown club rejected
+            ok_bad_club, msg_bad_club = apply_approved_review_to_csv(
+                {
+                    "gameId": "transfer_destination",
+                    "puzzleNum": 1,
+                    "field": "accepted_clubs (Step 1)",
+                    "current": "",
+                    "correct": "Nonexistent Fake FC 9999",
+                },
+                recompile=False,
+            )
+            self.assertFalse(ok_bad_club)
+            self.assertIn("all_clubs.json", msg_bad_club)
+
+            # Valid club accepted and column lazily added
+            ok_td, msg_td = apply_approved_review_to_csv(
+                {
+                    "gameId": "transfer_destination",
+                    "puzzleNum": 1,
+                    "field": "accepted_clubs (Step 1)",
+                    "current": "",
+                    "correct": "Real Madrid",
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok_td, msg_td)
+
+        with open(tmp_td, encoding="utf-8") as f:
+            td_reader = csv.DictReader(f)
+            self.assertIn("accepted_clubs", td_reader.fieldnames)
+            td_rows_after = list(td_reader)
+        # Step 1 targets the last chronological row
+        self.assertEqual(json.loads(td_rows_after[-1]["accepted_clubs"]), ["Real Madrid"])
+
+        # --- 3. club_connect (accepted_clubs lazy column + club validation) ---
+        tmp_cc = os.path.join(tmpdir, "daily_transfer_games.csv")
+        with open(
+            os.path.join(PROJECT_ROOT, "daily_transfer_games.csv"), encoding="utf-8"
+        ) as src_f:
+            reader = csv.DictReader(src_f)
+            cc_fields = [c for c in (reader.fieldnames or []) if c != "accepted_clubs"]
+            cc_day1 = [
+                {k: r[k] for k in cc_fields} for r in reader if str(r.get("game_day")) == "1"
+            ]
+        with open(tmp_cc, "w", encoding="utf-8", newline="") as out_f:
+            w = csv.DictWriter(out_f, fieldnames=cc_fields)
+            w.writeheader()
+            w.writerows(cc_day1)
+
+        with (
+            patch.dict(
+                GAME_CSV_SCHEMAS["club_connect"],
+                {"csv_resolver": lambda _p: tmp_cc},
+            ),
+            patch.object(PuzzleVerifier, "run_deterministic_audit", return_value=(None, "", {})),
+        ):
+            ok_cc, msg_cc = apply_approved_review_to_csv(
+                {
+                    "gameId": "club_connect",
+                    "puzzleNum": 1,
+                    "field": "accepted_clubs",
+                    "current": "",
+                    "correct": json.dumps(["Real Madrid", "FC Barcelona"]),
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok_cc, msg_cc)
+
+        with open(tmp_cc, encoding="utf-8") as f:
+            cc_reader = csv.DictReader(f)
+            self.assertIn("accepted_clubs", cc_reader.fieldnames)
+            cc_rows_after = list(cc_reader)
+        self.assertTrue(len(cc_rows_after) >= 1)
+        self.assertEqual(
+            json.loads(cc_rows_after[0]["accepted_clubs"]), ["Real Madrid", "Barcelona"]
+        )
+
+        # --- 4. teammates structured JSON-object array patching + real audit_teammates ---
+        tmp_tm = os.path.join(tmpdir, "daily_teammates_games.csv")
+        with open(
+            os.path.join(PROJECT_ROOT, "daily_teammates_games.csv"), encoding="utf-8"
+        ) as src_f:
+            reader = csv.DictReader(src_f)
+            tm_fields = list(reader.fieldnames or [])
+            tm_day1 = [r for r in reader if str(r.get("game_day")) == "1"]
+        with open(tmp_tm, "w", encoding="utf-8", newline="") as out_f:
+            w = csv.DictWriter(out_f, fieldnames=tm_fields)
+            w.writeheader()
+            w.writerows(tm_day1)
+
+        orig_teammates = json.loads(tm_day1[0]["teammates"])
+        first_tm = orig_teammates[0]
+        patched_matches = int(first_tm.get("matches_together") or 1) + 1
+
+        import fetch_daily
+
+        real_get_csv_idx = fetch_daily._get_csv_row_index
+
+        def _redirect_tm_csv_idx(path, *args, **kwargs):
+            if path == "daily_teammates_games.csv":
+                return real_get_csv_idx(tmp_tm, *args, **kwargs)
+            return real_get_csv_idx(path, *args, **kwargs)
+
+        with (
+            patch.dict(
+                GAME_CSV_SCHEMAS["teammates"],
+                {"csv_resolver": lambda _p: tmp_tm},
+            ),
+            patch("fetch_daily._get_csv_row_index", side_effect=_redirect_tm_csv_idx),
+        ):
+            ok_tm, msg_tm = apply_approved_review_to_csv(
+                {
+                    "gameId": "teammates",
+                    "puzzleNum": 1,
+                    "field": "teammates",
+                    "current": first_tm["name"],
+                    "correct": json.dumps({"matches_together": patched_matches}),
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok_tm, msg_tm)
+
+        with open(tmp_tm, encoding="utf-8") as f:
+            tm_after = json.loads(list(csv.DictReader(f))[0]["teammates"])
+        self.assertEqual(tm_after[0]["matches_together"], patched_matches)
+        self.assertEqual(tm_after[0]["name"], first_tm["name"])
+
+        # --- 5. linem_up home_lineup & away_lineup structured patching + real audit_linem_up ---
+        self.assertIn("home_lineup", GAME_CSV_SCHEMAS["linem_up"]["fields"])
+        self.assertIn("away_lineup", GAME_CSV_SCHEMAS["linem_up"]["fields"])
+
+        tmp_lu = os.path.join(tmpdir, "daily_linem_up_games.csv")
+        with open(
+            os.path.join(PROJECT_ROOT, "daily_linem_up_games.csv"), encoding="utf-8"
+        ) as src_f:
+            reader = csv.DictReader(src_f)
+            lu_fields = list(reader.fieldnames or [])
+            lu_day1 = [r for r in reader if str(r.get("game_day")) == "1"]
+        with open(tmp_lu, "w", encoding="utf-8", newline="") as out_f:
+            w = csv.DictWriter(out_f, fieldnames=lu_fields)
+            w.writeheader()
+            w.writerows(lu_day1)
+
+        home_lu = json.loads(lu_day1[0]["home_lineup"])
+        away_lu = json.loads(lu_day1[0]["away_lineup"])
+        home_p0 = home_lu[0]
+        away_p0 = away_lu[0]
+
+        def _redirect_lu_csv_idx(path, *args, **kwargs):
+            if path == "daily_linem_up_games.csv":
+                return real_get_csv_idx(tmp_lu, *args, **kwargs)
+            return real_get_csv_idx(path, *args, **kwargs)
+
+        with (
+            patch.dict(
+                GAME_CSV_SCHEMAS["linem_up"],
+                {"csv_resolver": lambda _p: tmp_lu},
+            ),
+            patch("fetch_daily._get_csv_row_index", side_effect=_redirect_lu_csv_idx),
+        ):
+            ok_hl, msg_hl = apply_approved_review_to_csv(
+                {
+                    "gameId": "linem_up",
+                    "puzzleNum": 1,
+                    "field": "home_lineup",
+                    "current": home_p0["player_name"],
+                    "correct": json.dumps({"number": 99}),
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok_hl, msg_hl)
+
+            ok_al, msg_al = apply_approved_review_to_csv(
+                {
+                    "gameId": "linem_up",
+                    "puzzleNum": 1,
+                    "field": "away_lineup",
+                    "current": away_p0["player_name"],
+                    "correct": json.dumps({"number": 88}),
+                },
+                recompile=False,
+            )
+            self.assertTrue(ok_al, msg_al)
+
+        with open(tmp_lu, encoding="utf-8") as f:
+            lu_row_after = list(csv.DictReader(f))[0]
+        self.assertEqual(json.loads(lu_row_after["home_lineup"])[0]["number"], 99)
+        self.assertEqual(json.loads(lu_row_after["away_lineup"])[0]["number"], 88)
+
+    def test_tier2_this_and_that_cap9_skip_and_over_cap_pruning(self):
+        """
+        build_tier2_tasks schedules 0 tasks for 9-answer This & That puzzles, and
+        _filter_pool_additions on an 8-answer puzzle with 2 candidates approves 1
+        and prunes the over-cap candidate from suggested_corrections.
+        """
+        nine_answers = [f"Seed Player {i}" for i in range(1, 10)]
+        tasks_capped = build_tier2_tasks(
+            {
+                "this_and_that": (
+                    10,
+                    "Q",
+                    "S",
+                    {
+                        "type": "this_and_that",
+                        "statement_a": "Won UCL",
+                        "statement_b": "Played for Chelsea",
+                        "answers": nine_answers,
+                    },
+                )
+            }
+        )
+        self.assertEqual(tasks_capped, [])
+
+        eight_answers = [f"Seed Player {i}" for i in range(1, 9)]
+        game_meta = {
+            "this_and_that": (
+                11,
+                "Q",
+                "S",
+                {
+                    "type": "this_and_that",
+                    "statement_a": "Won UCL",
+                    "statement_b": "Played for Chelsea",
+                    "answers": eight_answers,
+                },
+            )
+        }
+
+        def _fake_pool_ai(gid, p_num, sub_num, c_desc, existing, **kwargs):
+            return {
+                "status": "success",
+                "confirmed_discrepancy": True,
+                "missing_added": ["Joe Cole", "Michael Carrick"],
+                "suggested_corrections": [
+                    {"field": "answer_names", "current": "Missing", "correct": "Joe Cole"},
+                    {"field": "answer_names", "current": "Missing", "correct": "Michael Carrick"},
+                ],
+                "overflow_count": 0,
+                "primary_model": "gemini-2.5-flash",
+                "notes": "ok",
+            }
+
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        v.all_players = [
+            {"Name": "Joe Cole", "Aliases": [], "MarketValue": 35_000_000},
+            {"Name": "Michael Carrick", "Aliases": [], "MarketValue": 30_000_000},
+        ]
+
+        with patch(
+            "scripts.verify_daily_puzzles.cross_examine_pool_with_ai", side_effect=_fake_pool_ai
+        ):
+            results = execute_tier2_tasks(v, game_meta, max_workers=1, dry_run=True, fix_mode=False)
+
+        self.assertEqual(len(results), 1)
+        res = results[0]
+        self.assertTrue(res["confirmed_discrepancy"])
+        corr_names = [c["correct"] for c in res["suggested_corrections"]]
+        self.assertEqual(corr_names, ["Joe Cole"])
+        self.assertNotIn("Michael Carrick", corr_names)
+        self.assertEqual(len(v.fixes), 1)
+        self.assertIn("Joe Cole", v.fixes[0]["detail"])
+
+    def test_execute_tier2_tasks_anyone_but_numeric_cutoffs_and_missing_stats_review(self):
+        """
+        execute_tier2_tasks enforces peak market value (€80M rejects MarketValue=975000)
+        and career goal cutoffs, and routes career-goal candidates absent from
+        data/player_career_stats_summary.json to human review instead of auto-appending.
+        """
+        game_meta = {
+            "anyone_but": (
+                1,
+                "Q",
+                "S",
+                {
+                    "type": "anyone_but",
+                    "excluded_player": "Bernardo Silva",
+                    "tables": [
+                        {
+                            "table_number": 2,
+                            "label": "Played for Benfica (peak market value ≥ €80M)",
+                            "answers": ["Ángel Di María"],
+                        },
+                        {
+                            "table_number": 3,
+                            "label": "Argentinian with 150+ career goals",
+                            "answers": ["Lionel Messi"],
+                        },
+                    ],
+                },
+            )
+        }
+
+        def _fake_pool_ai(gid, p_num, sub_num, c_desc, existing, **kwargs):
+            if sub_num == 2:
+                return {
+                    "status": "success",
+                    "confirmed_discrepancy": True,
+                    "missing_added": ["Low Value Player"],
+                    "suggested_corrections": [
+                        {
+                            "field": "answers (Table 2)",
+                            "current": "Missing from Table 2",
+                            "correct": "Low Value Player",
+                        }
+                    ],
+                    "overflow_count": 0,
+                    "primary_model": "gemini-2.5-flash",
+                }
+            return {
+                "status": "success",
+                "confirmed_discrepancy": True,
+                "missing_added": [
+                    "Low Goals Player",
+                    "High Goals Player",
+                    "Absent Stats Player",
+                ],
+                "suggested_corrections": [
+                    {
+                        "field": "answers (Table 3)",
+                        "current": "Missing from Table 3",
+                        "correct": "Low Goals Player",
+                    },
+                    {
+                        "field": "answers (Table 3)",
+                        "current": "Missing from Table 3",
+                        "correct": "High Goals Player",
+                    },
+                    {
+                        "field": "answers (Table 3)",
+                        "current": "Missing from Table 3",
+                        "correct": "Absent Stats Player",
+                    },
+                ],
+                "overflow_count": 0,
+                "primary_model": "gemini-2.5-flash",
+            }
+
+        fake_stats_lookup = {
+            "by_id": {
+                "501": {
+                    "player_id": 501,
+                    "name": "Low Goals Player",
+                    "overall": {"total_goals": 90},
+                },
+                "502": {
+                    "player_id": 502,
+                    "name": "High Goals Player",
+                    "overall": {"total_goals": 210},
+                },
+            },
+            "by_name": {
+                "low goals player": {
+                    "player_id": 501,
+                    "name": "Low Goals Player",
+                    "overall": {"total_goals": 90},
+                },
+                "high goals player": {
+                    "player_id": 502,
+                    "name": "High Goals Player",
+                    "overall": {"total_goals": 210},
+                },
+            },
+        }
+
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        v.all_players = [
+            {"Name": "Low Value Player", "player_id": 500, "MarketValue": 975_000},
+            {"Name": "Low Goals Player", "player_id": 501, "MarketValue": 50_000_000},
+            {"Name": "High Goals Player", "player_id": 502, "MarketValue": 50_000_000},
+            {"Name": "Absent Stats Player", "player_id": 503, "MarketValue": 50_000_000},
+        ]
+
+        with (
+            patch(
+                "scripts.verify_daily_puzzles.cross_examine_pool_with_ai",
+                side_effect=_fake_pool_ai,
+            ),
+            patch(
+                "scripts.verify_daily_puzzles.load_career_stats_profiles_lookup",
+                return_value=fake_stats_lookup,
+            ),
+        ):
+            results = execute_tier2_tasks(v, game_meta, max_workers=1, dry_run=True, fix_mode=False)
+
+        # Table 2: MarketValue=975000 rejected, pruned from suggested_corrections, confirmed_discrepancy=False
+        res_t2 = results[0]
+        self.assertFalse(res_t2["confirmed_discrepancy"])
+        self.assertEqual(res_t2["suggested_corrections"], [])
+
+        # Table 3: Low Goals rejected, High Goals approved, Absent Stats routed to review (not auto-appended)
+        res_t3 = results[1]
+        self.assertTrue(res_t3["confirmed_discrepancy"])
+        corr_map = {c["correct"]: c for c in res_t3["suggested_corrections"]}
+        self.assertNotIn("Low Goals Player", corr_map)
+        self.assertIn("High Goals Player", corr_map)
+        self.assertIn("Absent Stats Player", corr_map)
+        self.assertIn("player_career_stats_summary.json", corr_map["Absent Stats Player"]["reason"])
+
+        # Only High Goals Player should be logged as an auto-fix append
+        self.assertEqual(len(v.fixes), 1)
+        self.assertIn("High Goals Player", v.fixes[0]["detail"])
+
+    def test_cross_examine_pool_with_ai_model2_prompt_checks_all_criteria_constraints(self):
+        """Model 2 consensus prompt verifies club appearances, nationality, peak market value, career goals, and trophies/awards."""
+        captured_m2 = []
+
+        def _fake_call_ai(models, sys_p, usr_p, **kwargs):
+            if models is PRIMARY_AI_MODELS:
+                return {
+                    "qualifying_players": ["Test Candidate"],
+                    "model_used": "gemini-3.8-flash",
+                }
+            captured_m2.append((sys_p, usr_p))
+            return {
+                "verified": True,
+                "reason": "Satisfies all criteria",
+                "model_used": "gemini-3.6-flash",
+            }
+
+        with patch("scripts.verify_daily_puzzles.call_ai_api", side_effect=_fake_call_ai):
+            res = cross_examine_pool_with_ai(
+                "anyone_but",
+                1,
+                2,
+                "Played for Benfica (peak market value ≥ €80M) (excluding Bernardo Silva)",
+                ["Ángel Di María"],
+                consensus_max_workers=1,
+            )
+
+        self.assertEqual(res["status"], "success")
+        self.assertEqual(len(captured_m2), 1)
+        sys_p, usr_p = captured_m2[0]
+        combined = f"{sys_p}\n{usr_p}".lower()
+        self.assertIn("club appearances", combined)
+        self.assertIn("nationality", combined)
+        self.assertIn("peak market value", combined)
+        self.assertIn("career goal", combined)
+        self.assertIn("trophy or award", combined)
 
 
 if __name__ == "__main__":
