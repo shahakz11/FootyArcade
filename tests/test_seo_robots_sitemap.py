@@ -1946,21 +1946,30 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 self.assertEqual(p10_payload["puzzleNum"], 10)
                 self.assertIn("data", p10_payload)
 
-                # Non-force re-run skips existing immutable JSON files
-                sentinel_payload = '{"puzzleNum":10,"puzzleId":10,"data":{"sentinel":true}}'
-                with open(p10_path, "w", encoding="utf-8") as f:
-                    f.write(sentinel_payload)
-                stats_skip = fetch_daily.export_published_puzzle_archive(
+                # Non-force re-run skips unchanged JSON files
+                stats_unchanged = fetch_daily.export_published_puzzle_archive(
                     top_transfers_cfg,
                     today_puzzle_num=10,
                     output_dir=fetch_daily.OUTPUT_DIR,
                 )
-                self.assertEqual(stats_skip["written"], 0)
-                self.assertEqual(stats_skip["skipped"], 10)
-                with open(p10_path, encoding="utf-8") as f:
-                    self.assertEqual(f.read(), sentinel_payload)
+                self.assertEqual(stats_unchanged["written"], 0)
+                self.assertEqual(stats_unchanged["skipped"], 10)
 
-                # force=True rewrites existing JSON files
+                # Non-force re-run overwrites changed JSON payloads while skipping unchanged ones
+                sentinel_payload = '{"puzzleNum":10,"puzzleId":10,"data":{"sentinel":true}}'
+                with open(p10_path, "w", encoding="utf-8") as f:
+                    f.write(sentinel_payload)
+                stats_refresh = fetch_daily.export_published_puzzle_archive(
+                    top_transfers_cfg,
+                    today_puzzle_num=10,
+                    output_dir=fetch_daily.OUTPUT_DIR,
+                )
+                self.assertEqual(stats_refresh["written"], 1)
+                self.assertEqual(stats_refresh["skipped"], 9)
+                with open(p10_path, encoding="utf-8") as f:
+                    self.assertNotEqual(f.read(), sentinel_payload)
+
+                # force=True rewrites all existing JSON files even when unchanged
                 stats_force = fetch_daily.export_published_puzzle_archive(
                     top_transfers_cfg,
                     today_puzzle_num=10,
@@ -1968,8 +1977,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     force=True,
                 )
                 self.assertEqual(stats_force["written"], 10)
-                with open(p10_path, encoding="utf-8") as f:
-                    self.assertNotEqual(f.read(), sentinel_payload)
+                self.assertEqual(stats_force["skipped"], 0)
 
             # Verify firebase.json rewrites all 11 games' EN/ES _p*.html -> shell and preserves X-Robots-Tag noindex
             with open(os.path.join(ROOT_DIR, "firebase.json"), encoding="utf-8") as f:
@@ -1991,13 +1999,15 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             has_puzzles_cache = any(
                 h.get("source") == "/games/puzzles/**"
                 and any(
-                    hdr.get("key") == "Cache-Control" and "immutable" in hdr.get("value", "")
+                    hdr.get("key") == "Cache-Control"
+                    and hdr.get("value") == "public, max-age=300, stale-while-revalidate=86400"
                     for hdr in h.get("headers", [])
                 )
                 for h in headers
             )
             self.assertTrue(
-                has_puzzles_cache, "Missing immutable Cache-Control header for /games/puzzles/**"
+                has_puzzles_cache,
+                "Missing revalidating Cache-Control header for /games/puzzles/**",
             )
             has_permalink_noindex = any(
                 "_p*.html" in h.get("source", "")

@@ -130,6 +130,20 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
         assets_headers = {h["key"]: h["value"] for h in assets_rules[0].get("headers", [])}
         self.assertEqual(assets_headers.get("Cache-Control"), "public, max-age=2592000")
 
+    def test_puzzle_archive_cache_control_revalidates(self):
+        puzzles_rules = [r for r in self.header_rules if r.get("source") == "/games/puzzles/**"]
+        self.assertEqual(
+            len(puzzles_rules),
+            1,
+            "Expected exactly one header rule with source '/games/puzzles/**'",
+        )
+        puzzles_headers = {h["key"]: h["value"] for h in puzzles_rules[0].get("headers", [])}
+        self.assertEqual(
+            puzzles_headers.get("Cache-Control"),
+            "public, max-age=300, stale-while-revalidate=86400",
+        )
+        self.assertNotIn("immutable", puzzles_headers.get("Cache-Control", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

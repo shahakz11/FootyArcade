@@ -759,6 +759,87 @@ async function run() {
     }
   });
 
+  await test('resolvePuzzleJsonUrl and footy-route-prefetch append ?v= from asset tags and stay aligned', async () => {
+    const PREFETCH_CODE = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-route-prefetch.js'),
+      'utf8'
+    );
+
+    // 1. Reads ?v= from footy-permalink script tag
+    const scriptEnv = createSandbox({ pathname: '/games/club_connect_p10.html' });
+    const origQuerySelector1 = scriptEnv.sandbox.document.querySelector;
+    scriptEnv.sandbox.document.querySelector = (sel) => {
+      if (sel === 'script[src*="footy-permalink"]') {
+        return {
+          getAttribute: (a) => (a === 'src' ? '../games/footy-permalink.min.js?v=60' : null),
+        };
+      }
+      return origQuerySelector1(sel);
+    };
+    assert.strictEqual(
+      scriptEnv.sandbox.FootyUI.resolvePuzzleJsonUrl('club_connect', 10),
+      '../games/puzzles/club_connect/p10.json?v=60'
+    );
+
+    // 2. Falls back to link[href*="footy-ui.min.css"] and aligns with footy-route-prefetch.js
+    const cssEnv = createSandbox({ pathname: '/es/games/club_connect_p10.html' });
+    const origQuerySelector2 = cssEnv.sandbox.document.querySelector;
+    cssEnv.sandbox.document.querySelector = (sel) => {
+      if (sel === 'link[href*="footy-ui.min.css"]') {
+        return { getAttribute: (a) => (a === 'href' ? '../../games/footy-ui.min.css?v=60' : null) };
+      }
+      return origQuerySelector2(sel);
+    };
+    assert.strictEqual(
+      cssEnv.sandbox.FootyUI.resolvePuzzleJsonUrl('club_connect', 10),
+      '../../games/puzzles/club_connect/p10.json?v=60'
+    );
+
+    const fetchedUrls = [];
+    cssEnv.sandbox.fetch = async (url) => {
+      fetchedUrls.push(url);
+      return {
+        ok: true,
+        json: async () => ({ puzzleId: 10, data: { grid: 'versioned-p10' } }),
+      };
+    };
+
+    vm.runInContext(PREFETCH_CODE, cssEnv.sandbox);
+    assert.ok(cssEnv.sandbox.__faRoutePrefetch);
+    assert.strictEqual(
+      cssEnv.sandbox.__faRoutePrefetch.url,
+      '../../games/puzzles/club_connect/p10.json?v=60'
+    );
+    assert.strictEqual(fetchedUrls.length, 1);
+
+    let launched = null;
+    await cssEnv.sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'club_connect',
+        embeddedData: { grid: 'today' },
+        embeddedPuzzleNum: 42,
+        todayPuzzleNum: 42,
+      },
+      (cfg) => {
+        launched = cfg;
+      }
+    );
+    assert.strictEqual(
+      fetchedUrls.length,
+      1,
+      'Versioned prefetch must be consumed without duplicate fetch'
+    );
+    assert.strictEqual(cssEnv.sandbox.__faRoutePrefetch, null);
+    assert.deepStrictEqual(launched.gameData, { grid: 'versioned-p10' });
+
+    // 3. Omits ?v= when neither footy-permalink script nor footy-ui.min.css link has ?v=
+    const unversionedEnv = createSandbox({ pathname: '/games/club_connect_p10.html' });
+    assert.strictEqual(
+      unversionedEnv.sandbox.FootyUI.resolvePuzzleJsonUrl('club_connect', 10),
+      '../games/puzzles/club_connect/p10.json'
+    );
+  });
+
   console.log(`\nAll ${passed} permalink/navigation/storage tests passed!`);
 }
 

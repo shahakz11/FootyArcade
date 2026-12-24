@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "59"
+ASSET_VERSION = "60"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 
@@ -4908,9 +4908,6 @@ def export_published_puzzle_archive(
     skipped = 0
     for pnum in range(1, max_published + 1):
         out_file = os.path.join(archive_dir, f"p{pnum}.json")
-        if not force and os.path.isfile(out_file):
-            skipped += 1
-            continue
         puzzle_date = launch_dt + timedelta(days=pnum - 1)
         _, content_id = resolve_puzzle_ids(
             puzzle_date,
@@ -4932,8 +4929,17 @@ def export_published_puzzle_archive(
             "puzzleId": resolved_content_id,
             "data": game_data,
         }
+        serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+        if not force and os.path.isfile(out_file):
+            try:
+                with open(out_file, encoding="utf-8") as existing_f:
+                    if existing_f.read() == serialized:
+                        skipped += 1
+                        continue
+            except (OSError, UnicodeDecodeError):
+                pass
         with open(out_file, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+            f.write(serialized)
         written += 1
 
     return {"written": written, "skipped": skipped, "removed": removed}
