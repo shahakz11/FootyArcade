@@ -421,9 +421,9 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
             p_data = load_played_with_puzzle(
                 day=day, date_str=played_with_target_date.strftime("%Y-%m-%d")
             )
-            game_day = p_data.get("game_day") or p_data.get("day")
-            if game_day:
-                return f"WHO AM I? #{game_day}"
+            display_day = p_data.get("chrono_pnum") or p_data.get("game_day") or p_data.get("day")
+            if display_day:
+                return f"WHO AM I? #{display_day}"
             steps = p_data.get("steps", [])
             if len(steps) >= 5:
                 s4 = steps[3]["teammate_name"].split()[-1]
@@ -474,37 +474,45 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
         except Exception:
             pass
 
-    import json
-    import re
+    if game_id == "teammates":
+        try:
+            from render_teammates_short import load_teammates_puzzle
 
-    html_path = os.path.join(BASE_DIR, "games", f"{game_id}.html")
-    if not os.path.exists(html_path):
-        return ""
+            tm_target_date = get_n_minus_2_date(get_operational_date(date_str))
+            p_data = load_teammates_puzzle(
+                puzzle_num=day, date_str=tm_target_date.strftime("%Y-%m-%d")
+            )
+            display_day = p_data.get("chrono_pnum") or p_data.get("puzzle_num")
+            if display_day:
+                return f"GUESS THE TEAMMATE #{display_day}"
+            return p_data.get("main_player", {}).get("name", "")
+        except Exception:
+            return ""
+
     try:
-        with open(html_path, encoding="utf-8") as f:
-            html = f.read()
-        var_map = {
-            "top_transfers": r"const\s+DAILY_TRANSFER_GAME\s*=\s*(\{[\s\S]*?\});",
-            "transfer_destination": r"const\s+DAILY_DESTINATION_GAME\s*=\s*(\{[\s\S]*?\});",
-            "top_scorers": r"const\s+DAILY_SCORERS_GAME\s*=\s*(\{[\s\S]*?\});",
-            "club_connect": r"const\s+DAILY_CLUBCONNECT_GAME\s*=\s*(\{[\s\S]*?\});",
-            "player_chain": r"const\s+DAILY_CHAIN_GAME\s*=\s*(\{[\s\S]*?\});",
-            "passport_fc": r"const\s+DAILY_PASSPORT_GAME\s*=\s*(\{[\s\S]*?\});",
+        import fetch_daily
+
+        _, content_id = _resolve_short_game_day(game_id, day=day, date_override=date_str)
+        loader_map = {
+            "top_transfers": (fetch_daily.load_top_transfers, ("name",)),
+            "transfer_destination": (fetch_daily.load_transfer_destination, ("player_name",)),
+            "top_scorers": (fetch_daily.load_top_scorers, ("name",)),
+            "club_connect": (fetch_daily.load_club_connect, ("club",)),
+            "anyone_but": (fetch_daily.load_anyone_but, ("excluded_player",)),
+            "player_chain": (fetch_daily.load_player_chain, ("target_player",)),
+            "passport_fc": (fetch_daily.load_passport_fc, ("club",)),
         }
-        pattern = var_map.get(game_id)
-        if pattern:
-            m = re.search(pattern, html)
-            if m:
-                data = json.loads(m.group(1))
-                return (
-                    data.get("name")
-                    or data.get("player_name")
-                    or data.get("target_player")
-                    or data.get("club")
-                    or ""
-                )
+        loader_entry = loader_map.get(game_id)
+        if loader_entry:
+            loader_fn, keys = loader_entry
+            game_data, _ = loader_fn(content_id)
+            if isinstance(game_data, dict):
+                for key in keys:
+                    val = game_data.get(key)
+                    if val:
+                        return str(val)
     except Exception as e:
-        print(f"⚠️ Could not parse target name from {game_id}.html: {e}")
+        print(f"⚠️ Could not resolve target name from dataset for {game_id}: {e}")
     return ""
 
 
@@ -1426,6 +1434,8 @@ async def process_all_games(
                         port=port,
                         force=force,
                         lang=norm_lang,
+                        target_date=op_date,
+                        day=day,
                     )
                     if isinstance(render_res, tuple):
                         video_path, target_name = render_res

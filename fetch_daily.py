@@ -3030,7 +3030,12 @@ def _get_csv_row_index(csv_path, default_day=1):
     (abs_path, st_mtime_ns, st_size, st_ino). Returns None if csv_path does not exist.
     Superseded entries for the same abs_path are evicted automatically on change.
     """
-    abs_path = os.path.realpath(csv_path)
+    resolved_path = csv_path
+    if not os.path.isabs(resolved_path) and not os.path.exists(resolved_path):
+        root_candidate = os.path.join(ROOT_DIR, resolved_path)
+        if os.path.exists(root_candidate):
+            resolved_path = root_candidate
+    abs_path = os.path.realpath(resolved_path)
     file_sig = _get_file_signature(abs_path)
     if file_sig is None:
         _CSV_ROW_INDEX_CACHE.pop(abs_path, None)
@@ -4672,6 +4677,9 @@ def compile_game(
     all_games=None,
     force=False,
     puzzle_date=None,
+    output_dir=None,
+    es_output_dir=None,
+    pools_dir=None,
 ):
     """
     Compile a single game HTML for a given puzzle_num.
@@ -4731,7 +4739,10 @@ def compile_game(
     extra_lines.append(f'        const GAME_NOTE = "{safe_note}";')
 
     if game_id == "player_chain" and isinstance(game_data, dict):
-        serialized_game_data = compact_player_chain_game_data(game_data)
+        compact_kwargs = {}
+        if pools_dir is not None:
+            compact_kwargs["pools_dir"] = pools_dir
+        serialized_game_data = compact_player_chain_game_data(game_data, **compact_kwargs)
         safe_game_data_json = _escape_inline_script_json(
             json.dumps(serialized_game_data, ensure_ascii=False, separators=(",", ":"))
         )
@@ -4847,14 +4858,16 @@ def compile_game(
         out_name = f"{game_id}_d{day_offset}.html"
 
     # Write English version
-    out_path = os.path.join(OUTPUT_DIR, out_name)
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    target_out_dir = output_dir if output_dir is not None else OUTPUT_DIR
+    out_path = os.path.join(target_out_dir, out_name)
+    os.makedirs(target_out_dir, exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(compiled)
 
     # Write Spanish version
-    es_out_path = os.path.join(ES_OUTPUT_DIR, out_name)
-    os.makedirs(ES_OUTPUT_DIR, exist_ok=True)
+    target_es_out_dir = es_output_dir if es_output_dir is not None else ES_OUTPUT_DIR
+    es_out_path = os.path.join(target_es_out_dir, out_name)
+    os.makedirs(target_es_out_dir, exist_ok=True)
     with open(es_out_path, "w", encoding="utf-8") as f:
         f.write(es_compiled)
 
