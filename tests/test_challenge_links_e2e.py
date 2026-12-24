@@ -13,7 +13,10 @@ import base64
 import json
 import unittest
 
-from tests._playwright_e2e_helpers import PlaywrightE2ETestCase
+from tests._playwright_e2e_helpers import (
+    PlaywrightE2ETestCase,
+    trigger_and_verify_scorecard_png_download,
+)
 
 _INIT_SUPPRESS_MODALS_SCRIPT = """
 localStorage.setItem('playmaker_cookie_consent', 'denied');
@@ -36,13 +39,38 @@ def _encode_raw_challenge_payload(payload: dict) -> str:
 class TestChallengeLinksE2E(PlaywrightE2ETestCase):
     """Real-browser Playwright E2E coverage for friend challenge flows."""
 
-    def _new_guarded_page(self, viewport: dict[str, int] | None = None):
+    def _new_guarded_page(
+        self,
+        viewport: dict[str, int] | None = None,
+        *,
+        accept_downloads: bool = False,
+    ):
         """Create an offline-isolated page monitored by PageErrorGuard."""
         page, guard = self.open_isolated_page(
             viewport=viewport or {"width": 1280, "height": 800},
+            accept_downloads=accept_downloads,
         )
         page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
         return page, guard
+
+    def _read_active_metadata(self, route: str) -> dict[str, int | str]:
+        """Load *route* and return its live {gameId, puzzleNum} metadata."""
+        page, guard = self._new_guarded_page()
+        page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+        page.wait_for_function(
+            """
+            () => Boolean(
+              window.FootyUI &&
+              typeof window.FootyUI.getActiveGameMetadata === 'function' &&
+              window.FootyUI.getActiveGameMetadata().gameId &&
+              Number(window.FootyUI.getActiveGameMetadata().puzzleNum) >= 1
+            )
+            """,
+            timeout=5000,
+        )
+        meta = page.evaluate("() => window.FootyUI.getActiveGameMetadata()")
+        guard.assert_no_errors(f"read metadata {route}")
+        return {"gameId": str(meta["gameId"]), "puzzleNum": int(meta["puzzleNum"])}
 
     def _wait_for_challenge_module(self, page):
         page.wait_for_function(
@@ -60,6 +88,7 @@ class TestChallengeLinksE2E(PlaywrightE2ETestCase):
         won: bool,
         outcome: str,
         solve_time_sec: int | None = None,
+        wait_for_h2h: bool = True,
     ):
         """Open the real FootyModal with the active game's metadata to trigger #fa-modal-h2h."""
         page.evaluate(
@@ -94,7 +123,10 @@ class TestChallengeLinksE2E(PlaywrightE2ETestCase):
                 "solveTimeSec": solve_time_sec,
             },
         )
-        page.wait_for_selector("#fa-modal-h2h", state="visible", timeout=5000)
+        if wait_for_h2h:
+            page.wait_for_selector("#fa-modal-h2h", state="visible", timeout=5000)
+        else:
+            page.wait_for_selector("#result-modal", state="visible", timeout=5000)
 
     def test_hash_and_query_hydration_en_and_es(self):
         """Verify #c= and ?c= hydration, ARIA semantics, localization, and layout anchors."""
@@ -586,6 +618,202 @@ class TestChallengeLinksE2E(PlaywrightE2ETestCase):
                 self.assertIn(cfg["expected_challenger_time"], h2h_text)
 
                 guard.assert_no_errors(f"solveTimeSec tie-breaker {cfg['route']}")
+
+    def test_v2_payload_hydration_and_encode_round_trip_en_and_es(self):
+        """Verify v2 payloads (v: 2, g, p) hydrate over #c= and ?c= and encodeChallengePayload emits version 2."""
+        cases = (
+            ("en", "/games/played_with.html", "hash", 4, 5, 3, "w", "Alex"),
+            ("en", "/games/played_with.html", "query", 4, 5, 3, "w", "Sam"),
+            ("es", "/es/games/top_transfers.html", "hash", 8, 10, 2, "p", "Sofía"),
+            ("es", "/es/games/top_transfers.html", "query", 9, 10, 3, "w", "Mateo"),
+        )
+        meta_cache: dict[str, dict[str, int | str]] = {}
+
+        for lang, route, param_style, score, max_score, lives, outcome, name in cases:
+            if route not in meta_cache:
+                meta_cache[route] = self._read_active_metadata(route)
+            meta = meta_cache[route]
+            payload = {
+                "v": 2,
+                "s": score,
+                "m": max_score,
+                "l": lives,
+                "o": outcome,
+                "n": name,
+                "g": meta["gameId"],
+                "p": meta["puzzleNum"],
+            }
+            encoded = _encode_raw_challenge_payload(payload)
+            sep = "#c=" if param_style == "hash" else "?c="
+
+            with self.subTest(lang=lang, route=route, param_style=param_style):
+                page, guard = self._new_guarded_page()
+                page.goto(f"{self.base_url}{route}{sep}{encoded}", wait_until="domcontentloaded")
+
+                banner = page.locator("#fa-challenge-banner")
+                banner.wait_for(state="visible", timeout=5000)
+                self.assertIn(name, banner.inner_text())
+
+                active = page.evaluate("async () => await window.FootyUI.getActiveChallenge()")
+                self.assertIsNotNone(active)
+                self.assertEqual(active["version"], 2)
+                self.assertEqual(active["gameId"], meta["gameId"])
+                self.assertEqual(active["puzzleNum"], meta["puzzleNum"])
+
+                self._show_result_modal(
+                    page,
+                    score=max_score,
+                    max_score=max_score,
+                    lives=4,
+                    won=True,
+                    outcome="win",
+                )
+                self.assertTrue(page.locator("#fa-modal-h2h").is_visible())
+                guard.assert_no_errors(f"v2 hydration {route} ({param_style})")
+
+        # Round-trip check of encodeChallengePayload emitting version: 2
+        en_meta = meta_cache["/games/played_with.html"]
+        page, guard = self._new_guarded_page()
+        page.goto(f"{self.base_url}/games/played_with.html", wait_until="domcontentloaded")
+        round_trip = page.evaluate(
+            """
+            async ({ gameId, puzzleNum }) => {
+              const encoded = await window.FootyUI.encodeChallengePayload({
+                score: 5,
+                maxScore: 5,
+                lives: 4,
+                outcome: 'win',
+                name: 'Alex',
+                solveTimeSec: 47,
+                gameId,
+                puzzleNum,
+              });
+              const decoded = await window.FootyUI.decodeChallengePayload(encoded);
+              return { encoded, decoded };
+            }
+            """,
+            {"gameId": en_meta["gameId"], "puzzleNum": en_meta["puzzleNum"]},
+        )
+        encoded_str = round_trip["encoded"]
+        decoded_obj = round_trip["decoded"]
+        self.assertTrue(encoded_str)
+        self.assertEqual(decoded_obj["version"], 2)
+        self.assertEqual(decoded_obj["gameId"], en_meta["gameId"])
+        self.assertEqual(decoded_obj["puzzleNum"], en_meta["puzzleNum"])
+        self.assertEqual(decoded_obj["solveTimeSec"], 47)
+
+        # Confirm raw base64url JSON also carries v: 2, g, and p
+        padded = encoded_str + "=" * (-len(encoded_str) % 4)
+        raw_compact = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+        self.assertEqual(raw_compact["v"], 2)
+        self.assertEqual(raw_compact["g"], en_meta["gameId"])
+        self.assertEqual(raw_compact["p"], en_meta["puzzleNum"])
+        guard.assert_no_errors("v2 encodeChallengePayload round-trip")
+
+    def test_v2_game_and_puzzle_mismatch_suppresses_h2h_modal(self):
+        """Verify stale p or mismatched g shows invalid banner and suppresses #fa-modal-h2h."""
+        routes = (
+            ("en", "/games/played_with.html", "top_transfers", 5),
+            ("es", "/es/games/top_transfers.html", "played_with", 10),
+        )
+        for lang, route, wrong_game_id, max_score in routes:
+            meta = self._read_active_metadata(route)
+            mismatch_cases = (
+                (
+                    "stale_puzzle",
+                    {
+                        "v": 2,
+                        "s": max_score - 1,
+                        "m": max_score,
+                        "l": 3,
+                        "o": "p",
+                        "n": "Alex",
+                        "g": meta["gameId"],
+                        "p": int(meta["puzzleNum"]) + 1,
+                    },
+                ),
+                (
+                    "mismatched_game",
+                    {
+                        "v": 2,
+                        "s": max_score - 1,
+                        "m": max_score,
+                        "l": 3,
+                        "o": "p",
+                        "n": "Alex",
+                        "g": wrong_game_id,
+                        "p": meta["puzzleNum"],
+                    },
+                ),
+            )
+            for reason, payload in mismatch_cases:
+                with self.subTest(lang=lang, route=route, reason=reason):
+                    encoded = _encode_raw_challenge_payload(payload)
+                    page, guard = self._new_guarded_page()
+                    page.goto(f"{self.base_url}{route}#c={encoded}", wait_until="domcontentloaded")
+
+                    banner = page.locator("#fa-challenge-banner.fa-challenge-banner--invalid")
+                    banner.wait_for(state="visible", timeout=5000)
+
+                    active = page.evaluate("async () => await window.FootyUI.getActiveChallenge()")
+                    self.assertIsNone(active)
+
+                    self._show_result_modal(
+                        page,
+                        score=max_score,
+                        max_score=max_score,
+                        lives=4,
+                        won=True,
+                        outcome="win",
+                        wait_for_h2h=False,
+                    )
+                    self.assertFalse(
+                        page.locator("#fa-modal-h2h").is_visible(),
+                        f"{route} ({reason}): #fa-modal-h2h must be suppressed on mismatch",
+                    )
+                    guard.assert_no_errors(f"v2 mismatch {reason} ({lang})")
+
+    def test_h2h_scorecard_png_export_en_and_es(self):
+        """Clicking #fa-h2h-image-btn downloads a 1080x1080 PNG in EN and ES."""
+        cases = (
+            ("en", "/games/played_with.html", 4, 5, 3, "Alex"),
+            ("es", "/es/games/top_transfers.html", 8, 10, 2, "Sofía"),
+        )
+        for lang, route, score, max_score, lives, name in cases:
+            meta = self._read_active_metadata(route)
+            encoded = _encode_raw_challenge_payload(
+                {
+                    "v": 2,
+                    "s": score,
+                    "m": max_score,
+                    "l": lives,
+                    "o": "p",
+                    "n": name,
+                    "g": meta["gameId"],
+                    "p": meta["puzzleNum"],
+                }
+            )
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._new_guarded_page(accept_downloads=True)
+                page.goto(f"{self.base_url}{route}#c={encoded}", wait_until="domcontentloaded")
+                page.locator("#fa-challenge-banner").wait_for(state="visible", timeout=5000)
+
+                self._show_result_modal(
+                    page,
+                    score=max_score,
+                    max_score=max_score,
+                    lives=4,
+                    won=True,
+                    outcome="win",
+                    solve_time_sec=51,
+                )
+
+                trigger_and_verify_scorecard_png_download(
+                    page,
+                    "#fa-h2h-image-btn",
+                    context=f"h2h_png_{lang}",
+                )
+                guard.assert_no_errors(f"h2h PNG export ({lang})")
 
 
 if __name__ == "__main__":

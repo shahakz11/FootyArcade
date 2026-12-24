@@ -515,8 +515,8 @@ if (catalog[i] && catalog[i].id) titles[catalog[i].id] = catalog[i].name || '';
 for (var j = 0; j < reqs.length; j++) {
 var p = new URL(reqs[j].url, location.origin).pathname;
 if (p === '/' || p === '/index.html') hasLobby = true;
-var m = p.match(/^\/games\/([a-z0-9_-]+?)(?:_p\d+)?\.html$/);
-if (m && !games[m[1]]) games[m[1]] = '/games/' + m[1] + '.html';
+var m = p.match(/^\/games\/(?![a-z0-9_-]*_d\d+(?:_p\d+)?\.html$)([a-z0-9_-]+?)(?:_p\d+)?\.html$/);
+if (m && !/_d\d+$/.test(m[1]) && !games[m[1]]) games[m[1]] = '/games/' + m[1] + '.html';
 }
 if (lobbyBtn && !hasLobby) lobbyBtn.hidden = true;
 var ids = Object.keys(games), wrap = document.getElementById('cached-games'), list = document.getElementById('cached-list');

@@ -150,6 +150,11 @@ class _ContrastAccessibilityMixin:
         install_external_route_blocker(ctx)
         return ctx
 
+    def _open_guarded_page(self, context, **kwargs):
+        from tests._playwright_e2e_helpers import open_guarded_page
+
+        return open_guarded_page(context, **kwargs)
+
     def _require_axe_path(self):
         axe_candidates = [
             os.environ.get("AXE_CORE_PATH", ""),
@@ -429,7 +434,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         )
         try:
             context.add_init_script("localStorage.setItem('playmaker_cookie_consent', 'granted');")
-            page = context.new_page()
+            page, guard = self._open_guarded_page(context)
 
             for route in (
                 "/games/this_and_that.html",
@@ -456,6 +461,8 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                     0,
                     f"axe-core color-contrast violations on {route}: {json.dumps(violations, indent=2)}",
                 )
+                guard.assert_no_errors(route)
+                guard.clear()
         finally:
             context.close()
 
@@ -481,7 +488,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             try:
                 if init_script:
                     m_ctx.add_init_script(init_script)
-                m_page = m_ctx.new_page()
+                m_page, m_guard = self._open_guarded_page(m_ctx)
                 m_page.goto(f"http://127.0.0.1:{port}/marketing.html", wait_until="networkidle")
                 m_page.add_script_tag(path=axe_path)
                 violations = m_page.evaluate(
@@ -498,6 +505,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                     0,
                     f"axe-core violations on /marketing.html ({state_name}): {json.dumps(violations, indent=2)}",
                 )
+                m_guard.assert_no_errors(f"/marketing.html ({state_name})")
             finally:
                 m_ctx.close()
 
@@ -664,7 +672,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                 }
                 """
             )
-            page = context.new_page()
+            page, guard = self._open_guarded_page(context)
 
             for game in games:
                 route = "/" + game["link"].lstrip("/")
@@ -789,6 +797,8 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                         expected_accent,
                         f"{route}: focus-visible outline {focused_outline_rgb} != accent {expected_accent}",
                     )
+                guard.assert_no_errors(route)
+                guard.clear()
         finally:
             context.close()
 
@@ -1017,13 +1027,14 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             )
             try:
                 ctx.add_init_script("localStorage.setItem('playmaker_cookie_consent', 'granted');")
-                page = ctx.new_page()
+                page, guard = self._open_guarded_page(ctx)
                 page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
                 page.wait_for_timeout(150)
                 samples = page.evaluate(js_probe)
                 self.assertGreater(len(samples), 0, f"No contrast probe elements found on {route}")
                 for item in samples:
                     evaluate_sample(route, item)
+                guard.assert_no_errors(route)
             finally:
                 ctx.close()
 
@@ -1065,7 +1076,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                     }
                     """
                 )
-                page = ctx.new_page()
+                page, guard = self._open_guarded_page(ctx)
                 page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
                 page.wait_for_timeout(300)
 
@@ -1199,6 +1210,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                         if f_focus["matchesFocusVisible"]:
                             self.assertEqual(f_focus["outlineWidth"], "2px")
                             self.assertEqual(f_focus["outlineStyle"], "solid")
+                guard.assert_no_errors(route)
             finally:
                 ctx.close()
 
@@ -1444,7 +1456,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             )
             try:
                 ctx.add_init_script("localStorage.setItem('playmaker_cookie_consent', 'granted');")
-                page = ctx.new_page()
+                page, guard = self._open_guarded_page(ctx)
                 page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
                 verify_fields(page, route, field_ids)
 
@@ -1460,6 +1472,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                             "fa-feedback-email",
                         ),
                     )
+                guard.assert_no_errors(route)
             finally:
                 ctx.close()
 
@@ -1548,7 +1561,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             )
             try:
                 ctx.add_init_script("localStorage.setItem('playmaker_cookie_consent', 'granted');")
-                page = ctx.new_page()
+                page, guard = self._open_guarded_page(ctx)
                 page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
                 page.evaluate(
                     """() => {
@@ -1596,6 +1609,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                         4.5,
                         f"{route}: fallback label {fg_rgb} vs {bg_label} contrast {ratio:.2f}:1 < 4.5:1",
                     )
+                guard.assert_no_errors(route)
             finally:
                 ctx.close()
 
@@ -1702,7 +1716,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                         }}));
                         """
                     )
-                    page = ctx.new_page()
+                    page, guard = self._open_guarded_page(ctx)
                     page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
                     page.wait_for_timeout(200)
                     page.add_script_tag(path=axe_path)
@@ -1763,6 +1777,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                             f"axe-core Game Over modal violations on {route}: "
                             f"{json.dumps(modal_violations, indent=2)}",
                         )
+                    guard.assert_no_errors(f"{route} (contrast={contrast_mode})")
                 finally:
                     ctx.close()
 
@@ -1830,7 +1845,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                         localStorage.setItem('footy_v2_display_prefs', {json.dumps(prefs)});
                         """
                     )
-                    page = ctx.new_page()
+                    page, guard = self._open_guarded_page(ctx)
                     page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
                     page.wait_for_selector(".htp-v.htp-c-a", state="visible", timeout=10000)
 
@@ -1893,6 +1908,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                         [],
                         f"{route} ({theme}/{contrast}): axe-core color-contrast violations: {json.dumps(violations, indent=2)}",
                     )
+                    guard.assert_no_errors(f"{route} ({theme}/{contrast})")
                 finally:
                     ctx.close()
 
@@ -2000,7 +2016,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                 ctx.add_init_script(
                     f"localStorage.setItem('footy_v2_display_prefs', {json.dumps(prefs_json)});"
                 )
-                page = ctx.new_page()
+                page, guard = self._open_guarded_page(ctx)
                 for (
                     _rel_path,
                     route,
@@ -2097,6 +2113,8 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                             0,
                             f"{route} ({theme}/{contrast}) axe color-contrast violations: {json.dumps(violations, indent=2)}",
                         )
+                    guard.assert_no_errors(f"{route} ({theme}/{contrast})")
+                    guard.clear()
             finally:
                 ctx.close()
 
@@ -2147,7 +2165,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     "const _m = window.location.pathname.match(/\\/games\\/([a-zA-Z0-9_-]+?)(?:_d\\d+)?\\.html/);"
                     "if (_m && _m[1]) { localStorage.setItem('footy_v2_' + _m[1] + '_htp_seen', '1'); }"
                 )
-                page = ctx.new_page()
+                page, guard = self._open_guarded_page(ctx)
 
                 def _assert_theme_active():
                     attrs = page.evaluate(
@@ -2208,6 +2226,8 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                 )
                 _measure_contrast(".fa-row-badge", 4.5, "top_transfers dropdown badge")
                 _measure_contrast("#lang-switcher span", 4.5, "top_transfers inactive lang label")
+                guard.assert_no_errors(f"/games/top_transfers.html ({contrast_mode})")
+                guard.clear()
 
                 # 2. more_or_less: MORE / LESS buttons
                 page.goto(
@@ -2217,6 +2237,8 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                 page.wait_for_selector("#btn-more", timeout=4000)
                 _measure_contrast("#btn-more", 4.5, "more_or_less MORE button")
                 _measure_contrast("#btn-less", 4.5, "more_or_less LESS button")
+                guard.assert_no_errors(f"/games/more_or_less.html ({contrast_mode})")
+                guard.clear()
 
                 # 3. linem_up: pitch blank slot HINT button & revealed starter
                 page.goto(
@@ -2225,6 +2247,8 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                 )
                 page.wait_for_selector(".slot-hint-btn", timeout=4000)
                 _measure_contrast(".slot-hint-btn", 4.5, "linem_up HINT button")
+                guard.assert_no_errors(f"/games/linem_up.html ({contrast_mode})")
+                guard.clear()
 
                 # 4. club_connect: card-hint-btn & revealed player name & locked card
                 page.goto(
@@ -2234,6 +2258,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                 page.wait_for_selector(".card-hint-btn", timeout=4000)
                 _measure_contrast(".card-hint-btn", 4.5, "club_connect HINT button")
                 _measure_contrast(".card-revealed", 4.5, "club_connect revealed card text")
+                guard.assert_no_errors(f"/games/club_connect.html ({contrast_mode})")
             finally:
                 ctx.close()
 
@@ -2302,7 +2327,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     "localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({essential:true,analytics:false,timestamp:Date.now()}));"
                     f"localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme:'light',contrast:'{contrast_mode}'}}));"
                 )
-                page = ctx.new_page()
+                page, guard = self._open_guarded_page(ctx)
 
                 def _measure_contrast(route_label, selector, min_ratio=4.5):
                     data = page.evaluate(
@@ -2400,6 +2425,8 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                         ):
                             _measure_contrast(route, ".fa-faq > p", 4.5)
                             _measure_contrast(route, ".fa-dlink .fa-asub", 4.5)
+                    guard.assert_no_errors(f"{route} ({contrast_mode})")
+                    guard.clear()
             finally:
                 ctx.close()
 
@@ -2571,7 +2598,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                         f"localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme: 'light', contrast: '{contrast}'}}));"
                         "localStorage.setItem('playmaker_cookie_consent', 'denied');"
                     )
-                    page = ctx.new_page()
+                    page, guard = self._open_guarded_page(ctx)
                     for route in routes:
                         page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
                         res = page.evaluate(audit_js)
@@ -2585,6 +2612,8 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                             [],
                             f"Light ({contrast}) {w}x{h} {route} accent contrast failures: {res['fails']}",
                         )
+                        guard.assert_no_errors(f"{route} ({contrast} {w}x{h})")
+                        guard.clear()
                 finally:
                     ctx.close()
 
@@ -2769,7 +2798,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             )
             try:
                 ctx.add_init_script("\n".join(init_lines))
-                page = ctx.new_page()
+                page, guard = self._open_guarded_page(ctx)
 
                 for route in core_routes:
                     page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
@@ -2779,6 +2808,8 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                         0,
                         f"{mode_name} axe color-contrast violations on {route}: {json.dumps(violations, indent=2)}",
                     )
+                    guard.assert_no_errors(f"{mode_name} {route}")
+                    guard.clear()
 
                 # Settings modal + unchecked .fa-switch-thumb non-text contrast (>= 3:1)
                 page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="networkidle")
@@ -2821,6 +2852,8 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     f"{mode_name} axe color-contrast violations in #fa-feedback-modal: {json.dumps(violations, indent=2)}",
                 )
                 page.keyboard.press("Escape")
+                guard.assert_no_errors(f"{mode_name} /index.html modals")
+                guard.clear()
 
                 # Open FootyDropdown
                 page.goto(
@@ -2867,6 +2900,8 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     3.0,
                     f"{mode_name}: .htp-i.htp-g contrast < 3.0:1 ({htp_icon})",
                 )
+                guard.assert_no_errors(f"{mode_name} /games/top_transfers.html")
+                guard.clear()
 
                 # This & That card icons non-text contrast (>= 3:1)
                 page.goto(
@@ -2895,6 +2930,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                         3.0,
                         f"{mode_name}: this_and_that {item['sel']} contrast < 3.0:1 ({fg_rgb} on {bg_rgb})",
                     )
+                guard.assert_no_errors(f"{mode_name} /games/this_and_that.html")
             finally:
                 ctx.close()
 
@@ -2927,7 +2963,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
                     """
                 )
-                page = ctx.new_page()
+                page, guard = self._open_guarded_page(ctx)
                 page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
                 page.wait_for_timeout(150)
                 vars_state = page.evaluate(
@@ -2955,6 +2991,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     (56, 189, 248),
                     f"{route}: dark HC --fa-error-rgb must be (56, 189, 248), got {vars_state['error']}",
                 )
+                guard.assert_no_errors(route)
             finally:
                 ctx.close()
 
@@ -2976,7 +3013,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');
                     """
                 )
-                page = ctx.new_page()
+                page, guard = self._open_guarded_page(ctx)
                 page.goto(
                     f"http://127.0.0.1:{port}/games/more_or_less.html",
                     wait_until="networkidle",
@@ -3067,6 +3104,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                             3.0,
                             f"{theme} HC {key}: border contrast {b_ratio:.2f}:1 < 3.0:1",
                         )
+                guard.assert_no_errors(f"/games/more_or_less.html ({theme} HC)")
             finally:
                 ctx.close()
 
@@ -3152,7 +3190,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                         ]
                     )
                 )
-                page = ctx.new_page()
+                page, guard = self._open_guarded_page(ctx)
                 game_url = f"http://127.0.0.1:{port}/games/top_transfers.html"
 
                 # 1. Transient feedback card (correct & incorrect with VAR button)
@@ -3400,6 +3438,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                         3.0,
                         f"{mode_name} iOS PWA icon ({item['cls']}) contrast < 3.0:1 ({fg_rgb} on {bg_rgb})",
                     )
+                guard.assert_no_errors(f"/games/top_transfers.html ({mode_name})")
             finally:
                 ctx.close()
 
@@ -3420,7 +3459,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
         for mode_name, theme, contrast, base_rgb in modes:
             ctx = self._new_context(browser, viewport={"width": 1280, "height": 800})
             try:
-                page = ctx.new_page()
+                page, guard = self._open_guarded_page(ctx)
                 page.add_init_script(
                     f"""
                     localStorage.setItem('playmaker_display_prefs', JSON.stringify({{theme: '{theme}', contrast: '{contrast}'}}));
@@ -3651,6 +3690,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                     overflow["innerW"],
                     f"{mode_name} horizontal overflow at 320px: {overflow}",
                 )
+                guard.assert_no_errors(f"/games/anyone_but.html ({mode_name})")
             finally:
                 ctx.close()
 

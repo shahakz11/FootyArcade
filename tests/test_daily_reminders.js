@@ -106,12 +106,9 @@ function createHarness(pathname = '/games/top_transfers.html', opts = {}) {
           const tag = m[1];
           const cid = m[2];
           const fullTag = m[0];
-          let sub = elementsById.get(cid);
-          if (!sub) {
-            sub = createEl(tag, cid);
-            sub.parentNode = el;
-            sub.parentElement = el;
-          }
+          const sub = createEl(tag, cid);
+          sub.parentNode = el;
+          sub.parentElement = el;
           const valMatch = fullTag.match(/\bvalue="([^"]*)"/);
           if (valMatch) sub.value = valMatch[1];
           const hrefMatch = fullTag.match(/\bhref="([^"]*)"/);
@@ -749,10 +746,24 @@ test('renders DAILY REMINDERS in #fa-settings-modal, handles downloads, Google C
   const timeChangeEvs = events.filter((e) => e.eventName === 'daily_reminder_time_change');
   assert.ok(icsEv, 'Should track daily_reminder_ics_download');
   assert.strictEqual(icsEv.value, '19:15');
+  assert.strictEqual(icsEv.entry_source, 'programmatic');
   assert.ok(gcalEv, 'Should track daily_reminder_gcal_click');
   assert.strictEqual(gcalEv.value, '19:15');
+  assert.strictEqual(gcalEv.entry_source, 'programmatic');
   assert.strictEqual(timeChangeEvs.length, 1, 'Should emit one daily_reminder_time_change');
   assert.strictEqual(timeChangeEvs[0].value, '19:15');
+  assert.strictEqual(timeChangeEvs[0].entry_source, 'programmatic');
+
+  // Verify GA4 gtag also received entry_source='programmatic' for all three reminder events
+  for (const name of [
+    'daily_reminder_time_change',
+    'daily_reminder_ics_download',
+    'daily_reminder_gcal_click',
+  ]) {
+    const gtagCall = h.gtagCalls.find((c) => c.eventName === name);
+    assert.ok(gtagCall, `GA4 should receive ${name}`);
+    assert.strictEqual(gtagCall.params.entry_source, 'programmatic');
+  }
 });
 
 test('tracks entry_source for header vs result modal CTA, reminder_cta_click, and ignores raw input keystrokes for time change', () => {
@@ -762,7 +773,7 @@ test('tracks entry_source for header vs result modal CTA, reminder_cta_click, an
   });
   h.fireDOMContentLoaded();
 
-  // 1. Clicking header #fa-settings-btn emits settings_modal_open with entry_source='header_settings_btn'
+  // 1. Clicking header #fa-settings-btn emits settings_modal_open and downstream reminder events with entry_source='header_settings_btn'
   const headerBtn = h.document.getElementById('fa-settings-btn');
   assert.ok(headerBtn, 'Header settings button must be mounted');
   headerBtn.click();
@@ -779,12 +790,21 @@ test('tracks entry_source for header vs result modal CTA, reminder_cta_click, an
   // Repeated change with unchanged value must not emit a duplicate
   timeInput.dispatchEvent({ type: 'change', target: timeInput });
 
-  // 2. Clicking #fa-modal-reminder-btn in post-game modal emits reminder_cta_click then settings_modal_open
+  h.document.getElementById('fa-reminder-ics-btn').click();
+  h.document.getElementById('fa-reminder-gcal-btn').click();
+
+  // 2. Clicking #fa-modal-reminder-btn in post-game modal emits reminder_cta_click then settings_modal_open and downstream reminder events with entry_source='result_modal_reminder_cta'
   const postModal = new h.FootyUI.FootyModal({ modalId: 'result-modal' });
   postModal.show({ won: true, score: 8, maxScore: 10, gameId: 'top_transfers', track: false });
   const reminderBtn = h.document.getElementById('fa-modal-reminder-btn');
   assert.ok(reminderBtn, 'Post-game reminder CTA must be rendered');
   reminderBtn.click();
+
+  const ctaTimeInput = h.document.getElementById('fa-reminder-time-input');
+  ctaTimeInput.value = '20:15';
+  ctaTimeInput.dispatchEvent({ type: 'change', target: ctaTimeInput });
+  h.document.getElementById('fa-reminder-ics-btn').click();
+  h.document.getElementById('fa-reminder-gcal-btn').click();
 
   const events = h.flushAnalyticsEvents();
   const settingsOpens = events.filter((e) => e.eventName === 'settings_modal_open');
@@ -808,14 +828,77 @@ test('tracks entry_source for header vs result modal CTA, reminder_cta_click, an
   assert.strictEqual(events[ctaIdx].locale, 'en');
 
   const timeChanges = events.filter((e) => e.eventName === 'daily_reminder_time_change');
-  assert.strictEqual(timeChanges.length, 1, 'Only committed change must emit time_change');
+  assert.strictEqual(timeChanges.length, 2, 'Only committed changes must emit time_change');
   assert.strictEqual(timeChanges[0].value, '18:45');
+  assert.strictEqual(timeChanges[0].entry_source, 'header_settings_btn');
+  assert.strictEqual(timeChanges[0].source, 'calendar_reminder');
+  assert.strictEqual(timeChanges[1].value, '20:15');
+  assert.strictEqual(timeChanges[1].entry_source, 'result_modal_reminder_cta');
+  assert.strictEqual(timeChanges[1].source, 'calendar_reminder');
 
-  // Verify GA4 gtag also received entry_source
-  const gtagSettingsOpens = h.gtagCalls.filter((c) => c.eventName === 'settings_modal_open');
-  assert.strictEqual(gtagSettingsOpens.length, 2);
-  assert.strictEqual(gtagSettingsOpens[0].params.entry_source, 'header_settings_btn');
-  assert.strictEqual(gtagSettingsOpens[1].params.entry_source, 'result_modal_reminder_cta');
+  const icsEvents = events.filter((e) => e.eventName === 'daily_reminder_ics_download');
+  assert.strictEqual(icsEvents.length, 2);
+  assert.strictEqual(icsEvents[0].entry_source, 'header_settings_btn');
+  assert.strictEqual(icsEvents[0].source, 'calendar_reminder');
+  assert.strictEqual(icsEvents[1].entry_source, 'result_modal_reminder_cta');
+  assert.strictEqual(icsEvents[1].source, 'calendar_reminder');
+
+  const gcalEvents = events.filter((e) => e.eventName === 'daily_reminder_gcal_click');
+  assert.strictEqual(gcalEvents.length, 2);
+  assert.strictEqual(gcalEvents[0].entry_source, 'header_settings_btn');
+  assert.strictEqual(gcalEvents[0].source, 'calendar_reminder');
+  assert.strictEqual(gcalEvents[1].entry_source, 'result_modal_reminder_cta');
+  assert.strictEqual(gcalEvents[1].source, 'calendar_reminder');
+
+  // Verify GA4 gtag also received entry_source across settings_modal_open and all downstream reminder events
+  for (const name of [
+    'settings_modal_open',
+    'daily_reminder_time_change',
+    'daily_reminder_ics_download',
+    'daily_reminder_gcal_click',
+  ]) {
+    const calls = h.gtagCalls.filter((c) => c.eventName === name);
+    assert.strictEqual(calls.length, 2, `GA4 expected 2 calls for ${name}`);
+    assert.strictEqual(calls[0].params.entry_source, 'header_settings_btn');
+    assert.strictEqual(calls[1].params.entry_source, 'result_modal_reminder_cta');
+  }
+});
+
+test('direct reminder helpers omit entry_source when absent or blank and accept entrySource fallback', () => {
+  const h = createHarness('/games/top_transfers.html', { grantConsent: true });
+  h.fireDOMContentLoaded();
+
+  h.FootyUI.downloadDailyReminderIcs({ time: '08:30' });
+  h.FootyUI.openGoogleCalendarReminder({ time: '08:30', skipOpen: true, entry_source: '   ' });
+  h.FootyUI.downloadDailyReminderIcs({ time: '08:45', entrySource: 'custom_cta' });
+  h.FootyUI.openGoogleCalendarReminder({
+    time: '08:45',
+    skipOpen: true,
+    entrySource: 'custom_cta',
+  });
+
+  const events = h.flushAnalyticsEvents();
+  const icsEvents = events.filter((e) => e.eventName === 'daily_reminder_ics_download');
+  const gcalEvents = events.filter((e) => e.eventName === 'daily_reminder_gcal_click');
+  assert.strictEqual(icsEvents.length, 2);
+  assert.strictEqual(gcalEvents.length, 2);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(icsEvents[0], 'entry_source'), false);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(gcalEvents[0], 'entry_source'), false);
+  assert.strictEqual(icsEvents[1].entry_source, 'custom_cta');
+  assert.strictEqual(gcalEvents[1].entry_source, 'custom_cta');
+
+  const gtagIcs = h.gtagCalls.filter((c) => c.eventName === 'daily_reminder_ics_download');
+  const gtagGcal = h.gtagCalls.filter((c) => c.eventName === 'daily_reminder_gcal_click');
+  assert.strictEqual(
+    Object.prototype.hasOwnProperty.call(gtagIcs[0].params, 'entry_source'),
+    false
+  );
+  assert.strictEqual(
+    Object.prototype.hasOwnProperty.call(gtagGcal[0].params, 'entry_source'),
+    false
+  );
+  assert.strictEqual(gtagIcs[1].params.entry_source, 'custom_cta');
+  assert.strictEqual(gtagGcal[1].params.entry_source, 'custom_cta');
 });
 
 test('renders Spanish DAILY REMINDERS in #fa-settings-modal and compact trigger in post-game modal', () => {

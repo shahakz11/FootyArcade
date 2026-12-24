@@ -185,40 +185,46 @@ class TestResponsiveReflow(unittest.TestCase):
                         ("/es/games/linem_up.html", "Escribe un futbolista..."),
                         ("/es/games/linem_up_d1.html", "Escribe un futbolista..."),
                     ]
-                    from tests._playwright_e2e_helpers import install_external_route_blocker
+                    from tests._playwright_e2e_helpers import (
+                        install_external_route_blocker,
+                        open_guarded_page,
+                    )
 
                     for route, expected_placeholder in routes:
                         ctx = browser.new_context(
                             viewport={"width": 390, "height": 844},
                             service_workers="block",
                         )
-                        install_external_route_blocker(ctx)
-                        ctx.add_init_script(
-                            "localStorage.setItem('playmaker_cookie_consent', 'accepted');"
-                        )
-                        page = ctx.new_page()
-                        page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
-                        page.wait_for_selector("#match-header-card")
+                        try:
+                            install_external_route_blocker(ctx)
+                            ctx.add_init_script(
+                                "localStorage.setItem('playmaker_cookie_consent', 'accepted');"
+                            )
+                            page, guard = open_guarded_page(ctx)
+                            page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                            page.wait_for_selector("#match-header-card")
 
-                        metrics = page.evaluate("""() => {
-                            const rect = (id) => {
-                                const el = document.getElementById(id);
-                                const r = el.getBoundingClientRect();
-                                return {left: r.left, right: r.right, width: r.width, height: r.height};
-                            };
-                            const inp = document.getElementById('guess-input');
-                            return {
-                                card: rect('match-header-card'),
-                                badges: {
-                                    homeForm: rect('home-formation-badge'),
-                                    homeFound: rect('home-found-badge'),
-                                    awayForm: rect('away-formation-badge'),
-                                    awayFound: rect('away-found-badge'),
-                                },
-                                placeholder: inp ? inp.placeholder : '',
-                            };
-                        }""")
-                        ctx.close()
+                            metrics = page.evaluate("""() => {
+                                const rect = (id) => {
+                                    const el = document.getElementById(id);
+                                    const r = el.getBoundingClientRect();
+                                    return {left: r.left, right: r.right, width: r.width, height: r.height};
+                                };
+                                const inp = document.getElementById('guess-input');
+                                return {
+                                    card: rect('match-header-card'),
+                                    badges: {
+                                        homeForm: rect('home-formation-badge'),
+                                        homeFound: rect('home-found-badge'),
+                                        awayForm: rect('away-formation-badge'),
+                                        awayFound: rect('away-found-badge'),
+                                    },
+                                    placeholder: inp ? inp.placeholder : '',
+                                };
+                            }""")
+                            guard.assert_no_errors(route)
+                        finally:
+                            ctx.close()
 
                         card = metrics["card"]
                         for name, badge in metrics["badges"].items():

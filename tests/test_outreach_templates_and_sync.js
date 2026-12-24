@@ -255,6 +255,7 @@ const LIVE_GAME_IDS = new Set(LIVE_GAMES.map((g) => g.id));
 const ALLOWED_UTM_CONTENT_SLOTS = new Set([
   'hero',
   'league_hub',
+  'world_cup_hub',
   'press_kit',
   'cta',
   'signature',

@@ -14,13 +14,13 @@ Covers:
 from __future__ import annotations
 
 import re
-import tempfile
 import unittest
-from pathlib import Path
 
-from tests._playwright_e2e_helpers import PlaywrightE2ETestCase
+from tests._playwright_e2e_helpers import (
+    PlaywrightE2ETestCase,
+    trigger_and_verify_scorecard_png_download,
+)
 
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 FORMATTED_TIME_RE = re.compile(r"^\d+:\d{2}$")
 
 _INIT_SUPPRESS_MODALS_SCRIPT = """
@@ -174,10 +174,12 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         self.assert_no_page_errors(guard, "solve-time persistence & stats modal")
 
     def test_result_modal_png_scorecard_daily_and_league_routes(self):
-        """Clicking #modal-image-btn lazy-loads scorecard-image chunk and downloads a valid PNG on daily and league routes."""
+        """Clicking #modal-image-btn lazy-loads scorecard-image chunk and downloads a 1080x1080 PNG across routes."""
         cases = (
             ("daily_route", "/games/played_with.html", 5, 5),
             ("nested_league_route", "/leagues/premier-league/top-transfers/index.html", 8, 10),
+            ("mystery_mode_en", "/games/club_connect.html", 2, 5),
+            ("ten_row_grid_es", "/es/games/top_transfers.html", 9, 10),
         )
         for label, route, score, max_score in cases:
             with self.subTest(route_kind=label, route=route):
@@ -205,38 +207,10 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                     {"score": score, "maxScore": max_score},
                 )
 
-                image_btn = page.locator("#modal-image-btn")
-                image_btn.wait_for(state="visible", timeout=5000)
-
-                with (
-                    page.expect_response(
-                        lambda resp: (
-                            "/games/chunks/scorecard-image-" in resp.url
-                            and resp.url.endswith(".js")
-                        ),
-                        timeout=10000,
-                    ) as resp_info,
-                    page.expect_download(timeout=15000) as download_info,
-                ):
-                    image_btn.click()
-
-                self.assertEqual(
-                    resp_info.value.status,
-                    200,
-                    f"{route}: lazy scorecard-image chunk must return HTTP 200",
-                )
-
-                download = download_info.value
-                with tempfile.TemporaryDirectory() as tmpdir:
-                    target = Path(tmpdir) / (download.suggested_filename or "scorecard.png")
-                    download.save_as(str(target))
-                    data = target.read_bytes()
-
-                self.assertGreater(len(data), len(PNG_SIGNATURE), f"{route}: PNG must be non-empty")
-                self.assertEqual(
-                    data[:8],
-                    PNG_SIGNATURE,
-                    f"{route}: downloaded file does not start with 8-byte PNG signature",
+                trigger_and_verify_scorecard_png_download(
+                    page,
+                    "#modal-image-btn",
+                    context=f"result modal PNG {route}",
                 )
 
                 self.assert_no_page_errors(guard, f"result modal PNG {route}")

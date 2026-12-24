@@ -56,11 +56,14 @@ class TestHintFocusPreservation(unittest.TestCase):
         cls.server.server_close()
 
     def _open_page(self, rel_path):
-        from tests._playwright_e2e_helpers import install_external_route_blocker
+        from tests._playwright_e2e_helpers import (
+            install_external_route_blocker,
+            open_guarded_page,
+        )
 
         context = self.browser.new_context(viewport={"width": 1280, "height": 800})
         install_external_route_blocker(context)
-        page = context.new_page()
+        page, guard = open_guarded_page(context)
         page.goto(f"{self.base_url}/{rel_path}", wait_until="domcontentloaded")
         page.evaluate("""() => {
             localStorage.clear();
@@ -73,7 +76,7 @@ class TestHintFocusPreservation(unittest.TestCase):
             }
         }""")
         page.reload(wait_until="networkidle")
-        return context, page
+        return context, page, guard
 
     def _active_info(self, page):
         return page.evaluate("""() => {
@@ -126,7 +129,7 @@ class TestHintFocusPreservation(unittest.TestCase):
 
     def test_this_and_that_en_and_es(self):
         for lang_prefix in ("games", "es/games"):
-            ctx, page = self._open_page(f"{lang_prefix}/this_and_that.html")
+            ctx, page, guard = self._open_page(f"{lang_prefix}/this_and_that.html")
             try:
                 # Activate #hint-btn-0 with Enter -> focus moves to #hint-btn-1
                 self._activate_key(page, page.locator("#hint-btn-0"), "Enter")
@@ -142,12 +145,13 @@ class TestHintFocusPreservation(unittest.TestCase):
                 self._assert_forward_tab_does_not_restart(
                     page, f"{lang_prefix}/this_and_that #hint-btn-2"
                 )
+                guard.assert_no_errors(f"{lang_prefix}/this_and_that.html")
             finally:
                 ctx.close()
 
     def test_top_scorers_en_and_es(self):
         for lang_prefix in ("games", "es/games"):
-            ctx, page = self._open_page(f"{lang_prefix}/top_scorers.html")
+            ctx, page, guard = self._open_page(f"{lang_prefix}/top_scorers.html")
             try:
                 # Activate #hint-btn-0 -> focus moves to #reveal-btn-0
                 self._activate_key(page, page.locator("#hint-btn-0"), "Enter")
@@ -168,12 +172,13 @@ class TestHintFocusPreservation(unittest.TestCase):
                 self._assert_forward_tab_does_not_restart(
                     page, f"{lang_prefix}/top_scorers #hint-btn-1"
                 )
+                guard.assert_no_errors(f"{lang_prefix}/top_scorers.html")
             finally:
                 ctx.close()
 
     def test_top_transfers_en_and_es(self):
         for lang_prefix in ("games", "es/games"):
-            ctx, page = self._open_page(f"{lang_prefix}/top_transfers.html")
+            ctx, page, guard = self._open_page(f"{lang_prefix}/top_transfers.html")
             try:
                 # Activate #hint-btn-0 -> focus moves to #reveal-btn-0
                 self._activate_key(page, page.locator("#hint-btn-0"), "Enter")
@@ -194,12 +199,13 @@ class TestHintFocusPreservation(unittest.TestCase):
                 self._assert_forward_tab_does_not_restart(
                     page, f"{lang_prefix}/top_transfers #hint-btn-1"
                 )
+                guard.assert_no_errors(f"{lang_prefix}/top_transfers.html")
             finally:
                 ctx.close()
 
     def test_player_chain_en_and_es(self):
         for lang_prefix in ("games", "es/games"):
-            ctx, page = self._open_page(f"{lang_prefix}/player_chain.html")
+            ctx, page, guard = self._open_page(f"{lang_prefix}/player_chain.html")
             try:
                 # #hint-nat-btn -> #hint-pos-btn
                 self._activate_key(page, page.locator("#hint-nat-btn"), "Enter")
@@ -212,12 +218,13 @@ class TestHintFocusPreservation(unittest.TestCase):
                 info2 = self._active_info(page)
                 self._assert_not_body(info2, f"{lang_prefix}/player_chain #hint-pos-btn")
                 self.assertEqual(info2["id"], "guess-input")
+                guard.assert_no_errors(f"{lang_prefix}/player_chain.html")
             finally:
                 ctx.close()
 
     def test_played_with_en_and_es(self):
         for lang_prefix in ("games", "es/games"):
-            ctx, page = self._open_page(f"{lang_prefix}/played_with.html")
+            ctx, page, guard = self._open_page(f"{lang_prefix}/played_with.html")
             try:
                 # #hint-nat-btn -> #hint-pos-btn
                 self._activate_key(page, page.locator("#hint-nat-btn"), "Enter")
@@ -240,12 +247,13 @@ class TestHintFocusPreservation(unittest.TestCase):
                     "reveal-matches-btn" in info3["cls"] or info3["id"] == "guess-input",
                     f"Expected next .reveal-matches-btn or #guess-input, got {info3}",
                 )
+                guard.assert_no_errors(f"{lang_prefix}/played_with.html")
             finally:
                 ctx.close()
 
     def test_linem_up_en_and_es(self):
         for lang_prefix in ("games", "es/games"):
-            ctx, page = self._open_page(f"{lang_prefix}/linem_up.html")
+            ctx, page, guard = self._open_page(f"{lang_prefix}/linem_up.html")
             try:
                 count_before = page.locator(".slot-hint-btn").count()
                 self.assertGreaterEqual(
@@ -260,12 +268,13 @@ class TestHintFocusPreservation(unittest.TestCase):
                 self._assert_forward_tab_does_not_restart(
                     page, f"{lang_prefix}/linem_up .slot-hint-btn"
                 )
+                guard.assert_no_errors(f"{lang_prefix}/linem_up.html")
             finally:
                 ctx.close()
 
     def test_teammates_en_and_es(self):
         for lang_prefix in ("games", "es/games"):
-            ctx, page = self._open_page(f"{lang_prefix}/teammates.html")
+            ctx, page, guard = self._open_page(f"{lang_prefix}/teammates.html")
             try:
                 # Activate #hint-nat-btn -> focuses #teammate-nat-badge (tabindex="-1")
                 self._activate_key(page, page.locator("#hint-nat-btn"), "Space")
@@ -284,12 +293,13 @@ class TestHintFocusPreservation(unittest.TestCase):
                 self._assert_forward_tab_does_not_restart(
                     page, f"{lang_prefix}/teammates #hint-panel"
                 )
+                guard.assert_no_errors(f"{lang_prefix}/teammates.html")
             finally:
                 ctx.close()
 
     def test_anyone_but_en_and_es(self):
         for lang_prefix in ("games", "es/games"):
-            ctx, page = self._open_page(f"{lang_prefix}/anyone_but.html")
+            ctx, page, guard = self._open_page(f"{lang_prefix}/anyone_but.html")
             try:
                 btns = page.locator("#tables-container button")
                 count_before = btns.count()
@@ -310,6 +320,7 @@ class TestHintFocusPreservation(unittest.TestCase):
                 self._assert_forward_tab_does_not_restart(
                     page, f"{lang_prefix}/anyone_but slot hint"
                 )
+                guard.assert_no_errors(f"{lang_prefix}/anyone_but.html")
             finally:
                 ctx.close()
 
