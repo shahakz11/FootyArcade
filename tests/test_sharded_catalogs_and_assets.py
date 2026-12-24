@@ -23,7 +23,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         p_files = sorted(glob.glob(os.path.join(players_dir, "*.json")))
         c_files = sorted(glob.glob(os.path.join(clubs_dir, "*.json")))
         total_files = len(p_files) + len(c_files)
-        self.assertLess(total_files, 2500, f"Too many catalog JSON files: {total_files}")
+        self.assertLess(total_files, 4000, f"Too many catalog JSON files: {total_files}")
 
         # Adaptive manifest must exist for players with sorted split2 and split3 arrays
         manifest_path = os.path.join(players_dir, "_manifest.json")
@@ -62,15 +62,23 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         gz_sizes = []
         max_raw = (0, "")
         max_gz = (0, "")
+        max_2_raw = (0, "")
+        max_3_raw = (0, "")
         for f in p_shards:
             with open(f, "rb") as fh:
                 raw = fh.read()
             gz_len = len(gzip.compress(raw, compresslevel=6))
             gz_sizes.append(gz_len)
+            fname = os.path.basename(f)
+            prefix = fname[:-5]
             if len(raw) > max_raw[0]:
-                max_raw = (len(raw), os.path.basename(f))
+                max_raw = (len(raw), fname)
             if gz_len > max_gz[0]:
-                max_gz = (gz_len, os.path.basename(f))
+                max_gz = (gz_len, fname)
+            if len(prefix) == 2 and len(raw) > max_2_raw[0]:
+                max_2_raw = (len(raw), fname)
+            elif len(prefix) == 3 and len(raw) > max_3_raw[0]:
+                max_3_raw = (len(raw), fname)
         avg_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(
             avg_kb, 10.0, f"Average player shard gzipped size too large: {avg_kb:.2f} KB"
@@ -84,6 +92,16 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             max_gz[0],
             30 * 1024,
             f"Largest player shard {max_gz[1]} exceeds 30 KB gzipped: {max_gz[0] / 1024.0:.1f} KB",
+        )
+        self.assertLessEqual(
+            max_2_raw[0],
+            42 * 1024,
+            f"Largest two-letter player shard {max_2_raw[1]} exceeds 42 KB raw: {max_2_raw[0] / 1024.0:.1f} KB",
+        )
+        self.assertLessEqual(
+            max_3_raw[0],
+            45 * 1024,
+            f"Largest three-letter player shard {max_3_raw[1]} exceeds 45 KB raw: {max_3_raw[0] / 1024.0:.1f} KB",
         )
 
         # Hot preview shard ma.json must remain compact (~500 items)
@@ -1704,7 +1722,7 @@ vm.createContext(sandbox);
         )
 
         # Lazy-loaded FootyModal facade budget: total initial ESM graph (entry + static chunks)
-        # must stay at least 10,000 B raw and 3,000 B gz6 below the pre-#518 split baseline
+        # must stay at least 10,000 B raw and 2,900 B gz6 below the pre-#518 split baseline
         # (133,827 B raw, 52,294 B gz6), accounting for the client-side analytics batch queue
         # added to analytics.js in PR #525, the inline clear button / two-step Escape reset
         # added to dropdown.js in PR #532, the Open Challenge header trigger / lazy-loader
@@ -1715,8 +1733,9 @@ vm.createContext(sandbox);
         # normalization.js in PR #594, the focus-only skip link / header nav landmarks added to
         # accessibility.js in PR #650, the catalog memoization / exact-match Map indexes
         # added to catalog.js and dropdown.js in PR #651, the 28px suggestions target classes
-        # added to daily-progress.js in PR #713, and the 20 split-club alias groups added to
-        # normalization.js in PR #711. Measuring the full initial graph
+        # added to daily-progress.js in PR #713, the 20 split-club alias groups added to
+        # normalization.js in PR #711, and the expanded adaptive player catalog manifest
+        # (split2 33->86, split3 4->26) embedded in PR #725. Measuring the full initial graph
         # (rather than entry alone) keeps the guard accurate now that footy-shell.min.js shares
         # the core chunks and gameplay-only helpers live in footy-ui.min.js instead of the
         # shared core chunks.
@@ -1727,8 +1746,8 @@ vm.createContext(sandbox);
         )
         self.assertLessEqual(
             initial_gz,
-            52294 - 3000,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 3000} B with lazy FootyModal",
+            52294 - 2900,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 2900} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry
