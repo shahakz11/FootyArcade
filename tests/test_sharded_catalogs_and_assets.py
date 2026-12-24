@@ -335,8 +335,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 f"Non-essential entry {removed_entry} must not be precached in sw.js",
             )
 
-        # Regression cap: total gzipped precache payload must stay at or below 210 KiB
-        # (205 KiB baseline + ~113 B from PR #350 VAR schema/alias hardening in footy-ui/footy-shell)
+        # Regression cap: total gzipped precache payload must stay at or below 213 KiB
+        # (212 KiB baseline + ~234 B from the 20 split-club alias groups added to normalization.js)
         total_precache_gzip_bytes = 0
         for entry in precache_entries:
             rel_path = entry.split("?", 1)[0].lstrip("./")
@@ -349,7 +349,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             )
             with open(full_path, "rb") as asset_f:
                 total_precache_gzip_bytes += len(gzip.compress(asset_f.read(), compresslevel=9))
-        max_precache_gzip_bytes = 212 * 1024
+        max_precache_gzip_bytes = 213 * 1024
         self.assertLessEqual(
             total_precache_gzip_bytes,
             max_precache_gzip_bytes,
