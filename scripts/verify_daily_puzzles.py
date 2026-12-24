@@ -2895,13 +2895,41 @@ class PuzzleVerifier:
                     numeric_clubs_by_norm.setdefault(norm_c, []).append((cid, cname))
                 if canon_c:
                     numeric_clubs_by_canon.setdefault(canon_c, []).append((cid, cname))
+                if isinstance(aliases, list):
+                    for alias in aliases:
+                        if not isinstance(alias, str) or not alias.strip():
+                            continue
+                        a_norm = normalize_search_text(alias)
+                        a_canon = canonicalize_club_key(alias)
+                        if a_norm:
+                            numeric_clubs_by_norm.setdefault(a_norm, []).append((cid, cname))
+                        if a_canon:
+                            numeric_clubs_by_canon.setdefault(a_canon, []).append((cid, cname))
             elif isinstance(cid, str) and cid.startswith("custom:club:"):
-                custom_clubs.append((idx, cid, cname, norm_c, canon_c))
+                custom_clubs.append(
+                    (idx, cid, cname, norm_c, canon_c, aliases if isinstance(aliases, list) else [])
+                )
 
-        for idx, cid, cname, norm_c, canon_c in custom_clubs:
-            matches = numeric_clubs_by_norm.get(norm_c) or numeric_clubs_by_canon.get(canon_c)
+        for idx, cid, cname, norm_c, canon_c, c_aliases in custom_clubs:
+            matches = list(
+                numeric_clubs_by_norm.get(norm_c) or numeric_clubs_by_canon.get(canon_c) or []
+            )
+            if not matches and c_aliases:
+                for alias in c_aliases:
+                    if not isinstance(alias, str) or not alias.strip():
+                        continue
+                    a_norm = normalize_search_text(alias)
+                    a_canon = canonicalize_club_key(alias)
+                    alias_matches = (
+                        numeric_clubs_by_norm.get(a_norm)
+                        or numeric_clubs_by_canon.get(a_canon)
+                        or []
+                    )
+                    if alias_matches:
+                        matches.extend(alias_matches)
+                        break
             if matches:
-                num_ids = [m[0] for m in matches]
+                num_ids = sorted({m[0] for m in matches}, key=lambda x: str(x))
                 self.log_issue(
                     "master_entities",
                     0,
@@ -2911,6 +2939,139 @@ class PuzzleVerifier:
                     "club",
                     cname,
                 )
+
+        # 2b. Verify games/catalog/clubs/*.json shard parity with all_clubs.json
+        explicit_club_catalog_dir = getattr(self, "_club_catalog_dir", None)
+        club_catalog_dir = (
+            explicit_club_catalog_dir
+            if explicit_club_catalog_dir is not None
+            else os.path.join(PROJECT_ROOT, "games", "catalog", "clubs")
+        )
+        if os.path.isdir(club_catalog_dir) and (
+            explicit_club_catalog_dir is not None or len(self.all_clubs) >= 100
+        ):
+            expected_club_ids = set(seen_club_ids.keys())
+            shard_club_ids = set()
+            shard_bad_names = []
+            try:
+                shard_files = sorted(
+                    fname
+                    for fname in os.listdir(club_catalog_dir)
+                    if fname.endswith(".json") and fname not in ("_seed.json", "_manifest.json")
+                )
+            except OSError:
+                shard_files = []
+
+            for fname in shard_files:
+                fpath = os.path.join(club_catalog_dir, fname)
+                try:
+                    with open(fpath, encoding="utf-8") as f:
+                        rows = json.load(f)
+                except Exception as e:
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"games/catalog/clubs/{fname}: failed to parse shard ({e})",
+                        "club",
+                        fname,
+                    )
+                    continue
+                if not isinstance(rows, list):
+                    continue
+                for row in rows:
+                    if not isinstance(row, list) or not row:
+                        continue
+                    s_name = row[0] if isinstance(row[0], str) else ""
+                    if is_placeholder_or_punctuation_club_name(s_name):
+                        shard_bad_names.append((fname, s_name))
+                    if (
+                        len(row) >= 3
+                        and not isinstance(row[2], list)
+                        and row[2] is not None
+                        and row[2] != ""
+                    ):
+                        s_cid = str(row[2])
+                    else:
+                        s_cid = make_custom_club_id(s_name)
+                    if s_cid:
+                        shard_club_ids.add(s_cid)
+
+            missing_in_shards = sorted(expected_club_ids - shard_club_ids)
+            stale_in_shards = sorted(shard_club_ids - expected_club_ids)
+            if missing_in_shards:
+                sample = missing_in_shards[:10]
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"games/catalog/clubs/*.json is missing {len(missing_in_shards)} club_id(s) "
+                    f"present in all_clubs.json (sample: {sample})",
+                    "club",
+                    "games/catalog/clubs",
+                )
+            if stale_in_shards:
+                sample = stale_in_shards[:10]
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"games/catalog/clubs/*.json contains {len(stale_in_shards)} stale club_id(s) "
+                    f"absent from all_clubs.json (sample: {sample})",
+                    "club",
+                    "games/catalog/clubs",
+                )
+            for fname, bad_name in shard_bad_names[:10]:
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"games/catalog/clubs/{fname}: placeholder/status/junk club name {bad_name!r}",
+                    "club",
+                    bad_name,
+                )
+
+            seed_path = os.path.join(club_catalog_dir, "_seed.json")
+            if os.path.isfile(seed_path):
+                try:
+                    with open(seed_path, encoding="utf-8") as f:
+                        seed_rows = json.load(f)
+                    if isinstance(seed_rows, list):
+                        stale_seed_ids = []
+                        for row in seed_rows:
+                            if not isinstance(row, list) or not row:
+                                continue
+                            s_name = row[0] if isinstance(row[0], str) else ""
+                            if (
+                                len(row) >= 3
+                                and not isinstance(row[2], list)
+                                and row[2] is not None
+                                and row[2] != ""
+                            ):
+                                s_cid = str(row[2])
+                            else:
+                                s_cid = make_custom_club_id(s_name)
+                            if s_cid and s_cid not in expected_club_ids:
+                                stale_seed_ids.append(s_cid)
+                        if stale_seed_ids:
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"games/catalog/clubs/_seed.json contains {len(stale_seed_ids)} "
+                                f"stale club_id(s) absent from all_clubs.json (sample: {stale_seed_ids[:10]})",
+                                "club",
+                                "games/catalog/clubs/_seed.json",
+                            )
+                except Exception as e:
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"games/catalog/clubs/_seed.json: failed to parse ({e})",
+                        "club",
+                        "games/catalog/clubs/_seed.json",
+                    )
 
         # 3. Audit data/aliases_config.json using unified validate_aliases_config() rules
         alias_cfg = load_aliases_config(PROJECT_ROOT)
