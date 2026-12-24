@@ -416,6 +416,7 @@ def _verify_puzzle_archive_dir(
             continue
 
         today_puzzle_num = _compute_live_today_puzzle_num(game_cfg, today_date=today_date)
+        staged_puzzle_nums: set[int] = set()
         for pfile in sorted(entry.iterdir(), key=lambda p: p.name):
             if _is_hidden_or_metadata(pfile.name):
                 continue
@@ -435,6 +436,7 @@ def _verify_puzzle_archive_dir(
                     f"(puzzle #{puzzle_num} > live today puzzle #{today_puzzle_num} for {game_id})"
                 )
                 continue
+            staged_puzzle_nums.add(puzzle_num)
             try:
                 payload = json.loads(pfile.read_text(encoding="utf-8"))
             except (ValueError, json.JSONDecodeError) as exc:
@@ -447,6 +449,13 @@ def _verify_puzzle_archive_dir(
                 errors.append(
                     f"Mismatched puzzleNum in {rel}: payload has {payload.get('puzzleNum')}, filename has {puzzle_num}"
                 )
+
+        if today_puzzle_num >= 1 and today_puzzle_num not in staged_puzzle_nums:
+            errors.append(
+                f"Missing today's live puzzle JSON in staged archive: "
+                f"{PUZZLES_ARCHIVE_SUBDIR}/{game_id}/p{today_puzzle_num}.json "
+                f"(live today puzzle #{today_puzzle_num} for {game_id})"
+            )
 
     return errors, puzzle_files_checked
 

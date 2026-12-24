@@ -136,6 +136,39 @@
     return Number.isFinite(puzzleNum) ? { gameId: match[1], puzzleNum } : null;
   }
 
+  function resolveAssetVersion() {
+    if (typeof document === 'undefined') return '';
+    try {
+      let assetUrl = '';
+      const currentSrc = document.currentScript?.getAttribute?.('src') || '';
+      if (currentSrc.includes('footy-permalink')) {
+        assetUrl = currentSrc;
+      }
+      if (!assetUrl) {
+        assetUrl =
+          document.querySelector?.('script[src*="footy-permalink"]')?.getAttribute?.('src') || '';
+      }
+      if (!assetUrl && document.scripts) {
+        for (const s of document.scripts) {
+          const c = s?.getAttribute?.('src') || s?.src || '';
+          if (c.includes('footy-permalink')) {
+            assetUrl = c;
+            break;
+          }
+        }
+      }
+      if (!assetUrl || !/[?&]v=([^&#]+)/.test(assetUrl)) {
+        const cssHref =
+          document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.('href') || '';
+        if (cssHref) assetUrl = cssHref;
+      }
+      const vMatch = assetUrl.match(/[?&]v=([^&#]+)/);
+      return vMatch ? vMatch[1] : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   function resolvePuzzleJsonUrl(gameId, puzzleNum) {
     let base = '../games/puzzles';
     try {
@@ -149,7 +182,9 @@
           : '../games/puzzles';
       }
     } catch (_) {}
-    return `${base}/${gameId}/p${puzzleNum}.json`;
+    const version = resolveAssetVersion();
+    const vQuery = version ? `?v=${version}` : '';
+    return `${base}/${gameId}/p${puzzleNum}.json${vQuery}`;
   }
 
   function setPermalinkHead(puzzleNum) {
