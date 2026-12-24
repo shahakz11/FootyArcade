@@ -13096,6 +13096,32 @@
       .toUpperCase();
   }
 
+  function resolveScorecardPuzzleLabel({
+    puzzleLabel = '',
+    puzzleNum,
+    leagueName = '',
+    isEs = false,
+  } = {}) {
+    const customLabel = String(puzzleLabel || '').trim();
+    if (customLabel) return customLabel;
+
+    const num = Number(puzzleNum);
+    const hasValidNum = Number.isInteger(num) && num > 0;
+    const hasLeague = Boolean(String(leagueName || '').trim());
+
+    if (hasLeague) {
+      if (hasValidNum) {
+        return isEs ? `Reto #${num}` : `Puzzle #${num}`;
+      }
+      return isEs ? 'Reto del Pack' : 'Pack Puzzle';
+    }
+
+    if (hasValidNum) {
+      return isEs ? `Reto Diario #${num}` : `Daily Puzzle #${num}`;
+    }
+    return isEs ? 'Reto Diario' : 'Daily Puzzle';
+  }
+
   function drawLeaguePill(ctx, palette, leagueName, cursorY) {
     ctx.save();
     ctx.font = `700 20px ${FONT_MONO}`;
@@ -13169,7 +13195,7 @@
 
     let cursorY = 188;
 
-    if (opts.leagueName) {
+    if (String(opts.leagueName || '').trim()) {
       ctx.save();
       ctx.font = `700 20px ${FONT_MONO}`;
       const leagueLabel = fitText(ctx, String(opts.leagueName).toUpperCase(), 620);
@@ -13208,16 +13234,12 @@
     cursorY += 72;
 
     // Puzzle Label
-    const puzzleNum = Number(opts.puzzleNum);
-    const puzzleLabel =
-      String(opts.puzzleLabel || '').trim() ||
-      (Number.isInteger(puzzleNum) && puzzleNum > 0
-        ? isEs
-          ? `Reto Diario #${puzzleNum}`
-          : `Daily Puzzle #${puzzleNum}`
-        : isEs
-          ? 'Reto Diario'
-          : 'Daily Puzzle');
+    const puzzleLabel = resolveScorecardPuzzleLabel({
+      puzzleLabel: opts.puzzleLabel,
+      puzzleNum: opts.puzzleNum,
+      leagueName: opts.leagueName,
+      isEs,
+    });
     ctx.font = `700 24px ${FONT_MONO}`;
     ctx.fillStyle = palette.textSecondary;
     ctx.fillText(fitText(ctx, puzzleLabel, 820), CARD_SIZE / 2, cursorY + 14);
@@ -13512,7 +13534,7 @@
 
     let cursorY = 180;
 
-    if (opts.leagueName) {
+    if (String(opts.leagueName || '').trim()) {
       cursorY = drawLeaguePill(ctx, palette, opts.leagueName, cursorY);
     }
 
@@ -13531,16 +13553,12 @@
     cursorY += 66;
 
     // Puzzle Label
-    const puzzleNum = Number(opts.puzzleNum);
-    const puzzleLabel =
-      String(opts.puzzleLabel || '').trim() ||
-      (Number.isInteger(puzzleNum) && puzzleNum > 0
-        ? isEs
-          ? `Reto Diario #${puzzleNum}`
-          : `Daily Puzzle #${puzzleNum}`
-        : isEs
-          ? 'Reto Diario'
-          : 'Daily Puzzle');
+    const puzzleLabel = resolveScorecardPuzzleLabel({
+      puzzleLabel: opts.puzzleLabel,
+      puzzleNum: opts.puzzleNum,
+      leagueName: opts.leagueName,
+      isEs,
+    });
     ctx.font = `700 22px ${FONT_MONO}`;
     ctx.fillStyle = palette.textSecondary;
     ctx.fillText(fitText(ctx, puzzleLabel, 820), CARD_SIZE / 2, cursorY + 12);
@@ -13852,7 +13870,7 @@
 
     let cursorY = 176;
 
-    if (opts.leagueName) {
+    if (String(opts.leagueName || '').trim()) {
       cursorY = drawLeaguePill(ctx, palette, opts.leagueName, cursorY);
     }
 
@@ -13871,16 +13889,12 @@
     cursorY += 60;
 
     // Puzzle Label + Creator Subtitle
-    const puzzleNum = Number(opts.puzzleNum);
-    const puzzleLabel =
-      String(opts.puzzleLabel || '').trim() ||
-      (Number.isInteger(puzzleNum) && puzzleNum > 0
-        ? isEs
-          ? `Reto Diario #${puzzleNum}`
-          : `Daily Puzzle #${puzzleNum}`
-        : isEs
-          ? 'Reto Diario'
-          : 'Daily Puzzle');
+    const puzzleLabel = resolveScorecardPuzzleLabel({
+      puzzleLabel: opts.puzzleLabel,
+      puzzleNum: opts.puzzleNum,
+      leagueName: opts.leagueName,
+      isEs,
+    });
     const creatorClean = cleanName(opts.creatorName, '');
     const subtitle = creatorClean
       ? `${puzzleLabel} · ${isEs ? `Creado por ${creatorClean}` : `Created by ${creatorClean}`}`
@@ -14240,7 +14254,12 @@
         gameId: resolvedGameId,
         gameName,
         puzzleNum: resolvedPuzzleNum,
-        puzzleLabel: explicit.puzzleLabel || '',
+        puzzleLabel: resolveScorecardPuzzleLabel({
+          puzzleLabel: explicit.puzzleLabel,
+          puzzleNum: resolvedPuzzleNum,
+          leagueName,
+          isEs,
+        }),
         leagueName,
         verdict: explicit.verdict || 'tie',
         tieBreaker: explicit.tieBreaker || '',
@@ -14271,7 +14290,12 @@
       gameId: resolvedGameId,
       gameName,
       puzzleNum: resolvedPuzzleNum,
-      puzzleLabel: explicit?.puzzleLabel || '',
+      puzzleLabel: resolveScorecardPuzzleLabel({
+        puzzleLabel: explicit?.puzzleLabel,
+        puzzleNum: resolvedPuzzleNum,
+        leagueName,
+        isEs,
+      }),
       leagueName,
       verdict: comparison.verdict || 'tie',
       tieBreaker: comparison.tieBreaker || '',
@@ -14409,7 +14433,12 @@
         gameId: resolvedGameId,
         gameName,
         puzzleNum: resolvedPuzzleNum,
-        puzzleLabel: opts.puzzleLabel || '',
+        puzzleLabel: resolveScorecardPuzzleLabel({
+          puzzleLabel: opts.puzzleLabel,
+          puzzleNum: resolvedPuzzleNum,
+          leagueName,
+          isEs,
+        }),
         leagueName,
         creatorName: challenge.creatorName || '',
         challengeId: challenge.id || '',
@@ -14545,6 +14574,7 @@
     globalThis.FootyScorecardImage = {
       getScorecardPalette,
       parseEmojiGridRows,
+      resolveScorecardPuzzleLabel,
       renderGameScorecardCanvas,
       renderDailyScorecardCanvas,
       renderPassAndPlayScorecardCanvas,
