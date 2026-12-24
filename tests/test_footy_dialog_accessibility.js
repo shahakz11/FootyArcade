@@ -428,6 +428,56 @@ function createHarness(lang = 'en') {
   console.log('✓ Test 1b passed: FootyDialog.focusView helper and fallbacks');
 }
 
+// ── Test 1c: FootyDialog.close(el, { restoreFocus: false }) suppresses trigger focus restoration ──
+{
+  const h = createHarness('en');
+  const dlg = h.createMockElement('test-restore-dialog', 'div');
+  const insideBtn = h.createMockElement('restore-inside-btn', 'button');
+  dlg.appendChild(insideBtn);
+  h.body.appendChild(dlg);
+
+  const trigger = h.createMockElement('restore-trigger-btn', 'button');
+  h.main.appendChild(trigger);
+  trigger.focus();
+
+  let onCloseCalls = 0;
+  h.FootyUI.FootyDialog.open(dlg, {
+    triggerEl: trigger,
+    initialFocus: insideBtn,
+    onClose: () => {
+      onCloseCalls += 1;
+    },
+  });
+  assert.strictEqual(h.doc.activeElement, insideBtn, 'Opening dialog moves focus inside dialog');
+  assert.strictEqual(h.main.getAttribute('aria-hidden'), 'true', 'Background hidden while open');
+
+  const closed = h.FootyUI.FootyDialog.close(dlg, { restoreFocus: false });
+  assert.strictEqual(closed, true, 'close with restoreFocus: false returns true');
+  assert.strictEqual(
+    h.main.getAttribute('aria-hidden'),
+    null,
+    'Background aria-hidden is still restored when restoreFocus is false'
+  );
+  assert.strictEqual(
+    h.doc.activeElement,
+    insideBtn,
+    'Trigger focus is NOT restored when restoreFocus is false'
+  );
+  assert.strictEqual(onCloseCalls, 1, 'onClose callback still fires when restoreFocus is false');
+
+  // Re-open and close with default options -> trigger focus IS restored
+  trigger.focus();
+  h.FootyUI.FootyDialog.open(dlg, { triggerEl: trigger, initialFocus: insideBtn });
+  assert.strictEqual(h.doc.activeElement, insideBtn);
+  h.FootyUI.FootyDialog.close(dlg);
+  assert.strictEqual(
+    h.doc.activeElement,
+    trigger,
+    'Default close(el) still restores focus to entry.triggerEl'
+  );
+  console.log('✓ Test 1c passed: FootyDialog.close restoreFocus suppression and default restore');
+}
+
 // ── Test 2: Feedback modal EN & ES labels, close aria-label, focus restore ──
 {
   const hEn = createHarness('en');

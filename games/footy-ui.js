@@ -2181,7 +2181,7 @@
       return el;
     }
 
-    function close(el) {
+    function close(el, opts) {
       if (stack.length === 0) return false;
       const idx = el ? stack.findIndex((item) => item.el === el) : stack.length - 1;
       if (idx === -1) return false;
@@ -2194,8 +2194,10 @@
       syncBackgroundInert();
       notifyDialogChange();
 
+      const shouldRestoreFocus = opts?.restoreFocus !== false;
       const trigger = entry.triggerEl;
       if (
+        shouldRestoreFocus &&
         trigger &&
         trigger !== (typeof document !== 'undefined' ? document.body : null) &&
         trigger.isConnected !== false &&
