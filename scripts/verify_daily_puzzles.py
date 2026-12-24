@@ -1403,18 +1403,28 @@ def _get_anyone_but_entity_clubs_map():
 
 def _get_anyone_but_pid_clubs(pid_key, ref_data):
     """Return all verified canonical clubs for a specific player_id across career DB, historical_careers, and stats summary."""
+    from build_player_chain_datasets import clean_club_name
+
     entity_clubs = _get_anyone_but_entity_clubs_map()
-    clubs = set()
+    raw_clubs = set()
     if pid_key in entity_clubs:
-        clubs.update(entity_clubs[pid_key])
+        raw_clubs.update(entity_clubs[pid_key])
     try:
         int_pid = int(pid_key)
         if int_pid in entity_clubs:
-            clubs.update(entity_clubs[int_pid])
+            raw_clubs.update(entity_clubs[int_pid])
     except (ValueError, TypeError):
         pass
-    clubs.update(ref_data.get("hist_clubs_by_pid", {}).get(pid_key, ()))
-    clubs.update(ref_data.get("stats_clubs_by_pid", {}).get(pid_key, ()))
+    raw_clubs.update(ref_data.get("hist_clubs_by_pid", {}).get(pid_key, ()))
+    raw_clubs.update(ref_data.get("stats_clubs_by_pid", {}).get(pid_key, ()))
+    clubs = set()
+    for c in raw_clubs:
+        if not c:
+            continue
+        clubs.add(c)
+        cleaned = clean_club_name(c)
+        if cleaned:
+            clubs.add(cleaned)
     return clubs
 
 
@@ -3975,15 +3985,23 @@ class PuzzleVerifier:
                     )
                     prev_valid_id_keys = None
                 else:
+                    from build_player_chain_datasets import clean_club_name
+
                     valid_id_keys = set()
                     step_id_to_names = {}
                     canonical_countries = get_canonical_nationalities(root_dir=PROJECT_ROOT)
                     country_constraints = [
                         c for c in active_clubs if c in canonical_countries and c != "Monaco"
                     ]
+                    club_constraints = [
+                        clean_club_name(c) or c
+                        for c in active_clubs
+                        if not (c in canonical_countries and c != "Monaco")
+                    ]
                     pid_to_nat = (
                         self._get_player_id_nationality_map() if country_constraints else {}
                     )
+                    ab_ref_data = _get_anyone_but_ref_data() if club_constraints else None
                     for vp, vpid in zip(valid, valid_ids):
                         self.verify_player_id_in_catalog(vpid, vp, "player_chain", puzzle_num)
                         if vpid is not None and str(vpid).strip():
@@ -4015,6 +4033,29 @@ class PuzzleVerifier:
                                             "player",
                                             vp,
                                         )
+                            if (
+                                club_constraints
+                                and ab_ref_data is not None
+                                and not self._is_approved_override(
+                                    "player_chain", puzzle_num, f"step:{s_num}", vp
+                                )
+                            ):
+                                norm_vpid = normalize_entity_id(vpid)
+                                norm_vpid_key = (
+                                    str(norm_vpid) if norm_vpid is not None else vpid_key
+                                )
+                                v_clubs = _get_anyone_but_pid_clubs(norm_vpid_key, ab_ref_data)
+                                missing_clubs = [c for c in club_constraints if c not in v_clubs]
+                                if missing_clubs:
+                                    self.log_issue(
+                                        "player_chain",
+                                        puzzle_num,
+                                        "ERROR",
+                                        f"Step {s_num} answer '{vp}' (player_id={vpid_key}) "
+                                        f"is not club-verified for {missing_clubs}",
+                                        "player",
+                                        vp,
+                                    )
                     target_pid_key = (
                         str(target_player_id).strip()
                         if target_player_id is not None and str(target_player_id).strip()
@@ -4086,29 +4127,54 @@ class PuzzleVerifier:
                 prev_valid_set = valid_set
             prev_valid_len = len(valid) if isinstance(valid, list) else 0
 
-            # Tier-1 single-entity Frankencareer check on Player Chain target_player
+            # Tier-1 entity-ID single-entity Frankencareer check on Player Chain target_player
             if target and active_clubs:
-                c2e, ename, _eclubs = self._get_career_db_entities()
-                if c2e and all(c in c2e for c in active_clubs):
-                    inter_eids = c2e[active_clubs[0]].copy()
-                    for c in active_clubs[1:]:
-                        inter_eids &= c2e[c]
-                        if not inter_eids:
-                            break
-                    t_norm = normalize_search_text(target)
-                    has_single_entity = any(
-                        normalize_search_text(ename.get(eid, "")) == t_norm for eid in inter_eids
-                    )
-                    if not has_single_entity:
+                from build_player_chain_datasets import clean_club_name
+
+                canonical_countries = get_canonical_nationalities(root_dir=PROJECT_ROOT)
+                step_club_constraints = [
+                    clean_club_name(c) or c
+                    for c in active_clubs
+                    if not (c in canonical_countries and c != "Monaco")
+                ]
+                norm_target_pid = normalize_entity_id(target_player_id)
+                if step_club_constraints and norm_target_pid is not None:
+                    ab_ref_data = _get_anyone_but_ref_data()
+                    t_clubs = _get_anyone_but_pid_clubs(str(norm_target_pid), ab_ref_data)
+                    missing_t_clubs = [c for c in step_club_constraints if c not in t_clubs]
+                    if missing_t_clubs:
                         self.log_issue(
                             "player_chain",
                             puzzle_num,
                             "ERROR",
-                            f"Step {s_num} multi-entity Frankencareer target_player '{target}': "
-                            f"no single entity_id satisfies all active_clubs {active_clubs}",
+                            f"Step {s_num} target_player '{target}' (player_id={norm_target_pid}) "
+                            f"is not club-verified for {missing_t_clubs} in active_clubs {active_clubs}",
                             "player",
                             target,
                         )
+                elif active_clubs:
+                    c2e, ename, _eclubs = self._get_career_db_entities()
+                    if c2e and all(c in c2e for c in active_clubs):
+                        inter_eids = c2e[active_clubs[0]].copy()
+                        for c in active_clubs[1:]:
+                            inter_eids &= c2e[c]
+                            if not inter_eids:
+                                break
+                        t_norm = normalize_search_text(target)
+                        has_single_entity = any(
+                            normalize_search_text(ename.get(eid, "")) == t_norm
+                            for eid in inter_eids
+                        )
+                        if not has_single_entity:
+                            self.log_issue(
+                                "player_chain",
+                                puzzle_num,
+                                "ERROR",
+                                f"Step {s_num} multi-entity Frankencareer target_player '{target}': "
+                                f"no single entity_id satisfies all active_clubs {active_clubs}",
+                                "player",
+                                target,
+                            )
 
             summary_lines.append(
                 f"- Step {s_num}: Clubs combination {active_clubs} ({len(valid)} qualifying players: e.g. {valid[:3]})"
@@ -4511,6 +4577,114 @@ class PuzzleVerifier:
                 m_ng = _AB_NAT_GOALS_RE.match(t_label)
                 m_cc = _AB_CLUB_CLUB_RE.match(t_label)
                 m_cv = _AB_CLUB_VALUE_RE.match(t_label)
+
+                # Validate excluded_player_id satisfies the table criteria
+                norm_ex_pid = normalize_entity_id(excluded_player_id)
+                norm_ex_pid_key = str(norm_ex_pid) if norm_ex_pid is not None else ""
+                if (
+                    norm_ex_pid_key
+                    and excluded_player
+                    and not self._is_approved_override(
+                        "anyone_but", puzzle_num, f"table:{t_num}", excluded_player
+                    )
+                ):
+                    from build_player_chain_datasets import clean_club_name
+
+                    ex_rec = ref_data["by_id"].get(norm_ex_pid_key)
+                    ex_nat = normalize_nationality(ex_rec.get("nationality", "")) if ex_rec else ""
+                    if m_nc:
+                        req_nat_ex = get_nation_from_demonym(m_nc.group(1).strip())
+                        club_ex = clean_club_name(m_nc.group(2).strip()) or m_nc.group(2).strip()
+                        if req_nat_ex and (not ex_rec or ex_nat != req_nat_ex):
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): excluded_player '{excluded_player}' "
+                                f"(player_id={excluded_player_id}) has nationality '{ex_nat or 'Unknown'}', "
+                                f"expected '{req_nat_ex}'",
+                                "player",
+                                excluded_player,
+                            )
+                        ex_clubs = _get_anyone_but_pid_clubs(norm_ex_pid_key, ref_data)
+                        if club_ex not in ex_clubs:
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): excluded_player '{excluded_player}' "
+                                f"(player_id={excluded_player_id}) is not club-verified for '{club_ex}'",
+                                "player",
+                                excluded_player,
+                            )
+                    elif m_ng:
+                        req_nat_ex = get_nation_from_demonym(m_ng.group(1).strip())
+                        thresh_ex = int(m_ng.group(2))
+                        if req_nat_ex and (not ex_rec or ex_nat != req_nat_ex):
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): excluded_player '{excluded_player}' "
+                                f"(player_id={excluded_player_id}) has nationality '{ex_nat or 'Unknown'}', "
+                                f"expected '{req_nat_ex}'",
+                                "player",
+                                excluded_player,
+                            )
+                        ex_grec = ref_data["id_goals"].get(norm_ex_pid_key)
+                        ex_goals = int(ex_grec.get("goals", 0) or 0) if ex_grec else 0
+                        if ex_goals < thresh_ex:
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): excluded_player '{excluded_player}' "
+                                f"(player_id={excluded_player_id}) has {ex_goals} verified career goals "
+                                f"(< {thresh_ex}+)",
+                                "player",
+                                excluded_player,
+                            )
+                    elif m_cc:
+                        ca_ex = clean_club_name(m_cc.group(1).strip()) or m_cc.group(1).strip()
+                        cb_ex = clean_club_name(m_cc.group(2).strip()) or m_cc.group(2).strip()
+                        ex_clubs = _get_anyone_but_pid_clubs(norm_ex_pid_key, ref_data)
+                        missing_ex = [c for c in (ca_ex, cb_ex) if c not in ex_clubs]
+                        if missing_ex:
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): excluded_player '{excluded_player}' "
+                                f"(player_id={excluded_player_id}) is not club-verified for {missing_ex}",
+                                "player",
+                                excluded_player,
+                            )
+                    elif m_cv:
+                        club_ex = clean_club_name(m_cv.group(1).strip()) or m_cv.group(1).strip()
+                        thresh_eur_ex = int(m_cv.group(2)) * 1_000_000
+                        ex_clubs = _get_anyone_but_pid_clubs(norm_ex_pid_key, ref_data)
+                        if club_ex not in ex_clubs:
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): excluded_player '{excluded_player}' "
+                                f"(player_id={excluded_player_id}) is not club-verified for '{club_ex}'",
+                                "player",
+                                excluded_player,
+                            )
+                        ex_peak_mv = _get_anyone_but_pid_peak_mv(norm_ex_pid_key, ref_data)
+                        if ex_peak_mv < thresh_eur_ex:
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): excluded_player '{excluded_player}' "
+                                f"(player_id={excluded_player_id}) peak market value "
+                                f"€{ex_peak_mv / 1_000_000:.1f}M is below €{thresh_eur_ex // 1_000_000}M threshold",
+                                "player",
+                                excluded_player,
+                            )
 
                 if m_nc:
                     req_nat = get_nation_from_demonym(m_nc.group(1).strip())
