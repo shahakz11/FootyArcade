@@ -180,31 +180,30 @@ class TestMultiDayBatchPayloadExtraction(unittest.TestCase):
             payload, path = get_or_extract_payload(day=day, overwrite=False)
             self.assertTrue(path.exists(), f"Payload file missing for day {day}: {path}")
             self.assertEqual(payload["game_day"], day)
-            self.assertEqual(payload["gameDay"], day)
             self.assertTrue(payload["title"], f"Day {day} must have a non-empty title")
             self.assertTrue(payload["competition"], f"Day {day} must have a competition")
             self.assertTrue(payload["match_date"], f"Day {day} must have a match_date")
 
-    def test_camel_case_dual_access_contract(self):
-        """Ensures that both snake_case and camelCase keys are preserved across all 5 days."""
+    def test_canonical_snake_case_contract(self):
+        """Ensures canonical snake_case keys are emitted with zero camelCase aliases across all 5 days."""
         for day in range(1, 6):
             payload, _ = get_or_extract_payload(day=day, overwrite=False)
-            self.assertIn("videoId", payload)
             self.assertIn("video_id", payload)
-            self.assertIn("homeClub", payload)
             self.assertIn("home_club", payload)
-            self.assertIn("awayClub", payload)
             self.assertIn("away_club", payload)
-            self.assertIn("outroCta", payload)
             self.assertIn("outro_cta", payload)
+            self.assertNotIn("videoId", payload)
+            self.assertNotIn("homeClub", payload)
+            self.assertNotIn("awayClub", payload)
+            self.assertNotIn("outroCta", payload)
 
             home = payload["home_club"]
-            self.assertIn("crestPath", home)
             self.assertIn("crest_path", home)
+            self.assertNotIn("crestPath", home)
 
             away = payload["away_club"]
-            self.assertIn("crestPath", away)
             self.assertIn("crest_path", away)
+            self.assertNotIn("crestPath", away)
 
 
 class TestElevenRoundContractCompliance(unittest.TestCase):
@@ -226,13 +225,11 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
             r1 = payload["rounds"][0]
 
             self.assertEqual(r1["round_index"], 1)
-            self.assertEqual(r1["roundIndex"], 1)
             self.assertEqual(r1["position_zone"], "GK")
-            self.assertEqual(r1["positionZone"], "GK")
             self.assertIn("GOALKEEPER", r1["round_label"].upper())
 
-            left_player = r1.get("player_left") or r1.get("playerLeft")
-            right_player = r1.get("player_right") or r1.get("playerRight")
+            left_player = r1["player_left"]
+            right_player = r1["player_right"]
 
             self.assertEqual(left_player["zone"], "GK")
             self.assertEqual(right_player["zone"], "GK")
@@ -245,8 +242,8 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
             payload, _ = get_or_extract_payload(day=day, overwrite=False)
             for r in payload["rounds"]:
                 idx = r["round_index"]
-                left = r.get("player_left") or r.get("playerLeft")
-                right = r.get("player_right") or r.get("playerRight")
+                left = r["player_left"]
+                right = r["player_right"]
 
                 for side, p in [("left", left), ("right", right)]:
                     self.assertTrue(p["name"], f"Day {day} R{idx} {side} player name missing")
@@ -256,7 +253,7 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
                     self.assertIn(p["zone"], {"GK", "DEF", "MID", "FWD"})
                     self.assertTrue(p["position"], f"Day {day} R{idx} {side} position missing")
                     # Portrait image path check (locally cached under assets/portraits/ or TM CDN fallback)
-                    img = p.get("image_url") or p.get("imageUrl")
+                    img = p["image_url"]
                     is_local_portrait = isinstance(img, str) and img.startswith("assets/portraits/")
                     is_tm_cdn = (
                         isinstance(img, str)
@@ -268,9 +265,9 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
                         f"Day {day} R{idx} {side} image URL missing or invalid: {img}",
                     )
                     # Market value check
-                    mv = p.get("market_value_eur") or p.get("marketValueEur")
+                    mv = p["market_value_eur"]
                     self.assertGreaterEqual(mv, 0.0)
-                    fmv = p.get("formatted_market_value") or p.get("formattedMarketValue")
+                    fmv = p["formatted_market_value"]
                     self.assertTrue(fmv.startswith("€"))
 
     def test_zero_hidden_starters_in_video_payload(self):
@@ -281,11 +278,11 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
             away_hidden = 0
 
             for r in payload["rounds"]:
-                left = r.get("player_left") or r.get("playerLeft")
-                right = r.get("player_right") or r.get("playerRight")
+                left = r["player_left"]
+                right = r["player_right"]
 
-                hl = left.get("is_hidden_starter") or left.get("isHiddenStarter", False)
-                hr = right.get("is_hidden_starter") or right.get("isHiddenStarter", False)
+                hl = left["is_hidden_starter"]
+                hr = right["is_hidden_starter"]
 
                 if hl:
                     home_hidden += 1
@@ -310,8 +307,8 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
             for r in payload["rounds"]:
                 idx = r["round_index"]
                 decision = r["decision"]
-                side = decision.get("selected_side") or decision.get("selectedSide")
-                clip = r.get("avatar_clip") or r.get("avatarClip")
+                side = decision["selected_side"]
+                clip = r["avatar_clip"]
 
                 self.assertIn(side, ("left", "right"))
                 expected_clip = f"avatar_point_{side}.mp4"
@@ -321,27 +318,25 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
                     f"Day {day} R{idx}: winning side '{side}' must map to '{expected_clip}', got '{clip}'",
                 )
 
-                left = r.get("player_left") or r.get("playerLeft")
-                right = r.get("player_right") or r.get("playerRight")
+                left = r["player_left"]
+                right = r["player_right"]
                 winner_player = left if side == "left" else right
-                winner_name = decision.get("winning_player_name") or decision.get(
-                    "winningPlayerName"
-                )
+                winner_name = decision["winning_player_name"]
                 self.assertEqual(winner_name, winner_player["name"])
 
     def test_timeline_contracts(self):
-        """Ensures monotonic timeline spacing and ~33.8s duration for 1014 frames."""
+        """Ensures monotonic timeline spacing and ~34.2s duration."""
         for day in range(1, 6):
             payload, _ = get_or_extract_payload(day=day, overwrite=False)
-            duration = payload.get("duration_sec") or payload.get("durationSec")
+            duration = payload["duration_sec"]
             self.assertAlmostEqual(duration, 33.8, delta=0.5)
 
             prev_end = 0.0
             for r in payload["rounds"]:
                 idx = r["round_index"]
-                start = r.get("start_sec") or r.get("startSec")
-                dec = r.get("decision_sec") or r.get("decisionSec")
-                end = r.get("end_sec") or r.get("endSec")
+                start = r["start_sec"]
+                dec = r["decision_sec"]
+                end = r["end_sec"]
 
                 self.assertGreaterEqual(
                     start, prev_end, f"Day {day} R{idx} start {start} < prev_end {prev_end}"

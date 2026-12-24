@@ -1,6 +1,6 @@
 import React from 'react';
 import { Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import { Club, getClubCrest } from '../types';
+import { Club } from '../types';
 import { BRAND_COLORS, BRAND_FONTS, SAFE_ZONE } from '../theme';
 
 interface HUDOverlayProps {
@@ -28,8 +28,8 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
   // Subtle pulsing glow for active round dot
   const pulse = interpolate(Math.sin((frame / fps) * 6), [-1, 1], [0.9, 1.25]);
 
-  const homeCrest = getClubCrest(homeClub);
-  const awayCrest = getClubCrest(awayClub);
+  const homeCrest = homeClub.crest_path || 'assets/badges/real_madrid.png';
+  const awayCrest = awayClub.crest_path || 'assets/badges/real_madrid.png';
   const homeCrestSrc = homeCrest.startsWith('http') ? homeCrest : staticFile(homeCrest);
   const awayCrestSrc = awayCrest.startsWith('http') ? awayCrest : staticFile(awayCrest);
 
