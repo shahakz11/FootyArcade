@@ -166,6 +166,8 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             );
             localStorage.setItem('footy_v2_played_with_htp_seen', '1');
             localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+            localStorage.setItem('footy_v2_player_chain_htp_seen', '1');
+            localStorage.setItem('footy_v2_this_and_that_htp_seen', '1');
             """
         )
         self.addCleanup(ctx.close)
@@ -850,12 +852,74 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     ("en", f"/games/played_with_p{today_num}.html", "?ref=1", "", False),
                 ),
             },
+            {
+                "name": "league_player_chain_en_to_es_and_back",
+                "start": "/leagues/premier-league/player-chain/?ref=1#chain",
+                "steps": (
+                    (
+                        "es",
+                        "/es/ligas/premier-league/cadena-de-jugadores/",
+                        "?ref=1",
+                        "#chain",
+                        False,
+                    ),
+                    ("en", "/leagues/premier-league/player-chain/", "?ref=1", "#chain", False),
+                ),
+            },
+            {
+                "name": "league_this_and_that_en_to_es_and_back",
+                "start": "/leagues/world-cup/this-and-that/",
+                "steps": (
+                    ("es", "/es/ligas/world-cup/esto-y-aquello/", "", "", False),
+                    ("en", "/leagues/world-cup/this-and-that/", "", "", False),
+                ),
+            },
+            {
+                "name": "club_hub_en_to_es_and_back",
+                "start": "/clubs/real-madrid/?ref=1",
+                "steps": (
+                    ("es", "/es/clubes/real-madrid/", "?ref=1", "", False),
+                    ("en", "/clubs/real-madrid/", "?ref=1", "", False),
+                ),
+            },
+            {
+                "name": "nation_hub_en_to_es_and_back",
+                "start": "/nations/germany/",
+                "steps": (
+                    ("es", "/es/selecciones/alemania/", "", "", False),
+                    ("en", "/nations/germany/", "", "", False),
+                ),
+            },
+            {
+                "name": "nation_hub_es_to_en_and_back",
+                "start": "/es/selecciones/brasil/",
+                "steps": (
+                    ("en", "/nations/brazil/", "", "", False),
+                    ("es", "/es/selecciones/brasil/", "", "", False),
+                ),
+            },
+            {
+                "name": "var_guide_en_to_es_and_back",
+                "start": "/guides/football-trivia-mistakes/",
+                "steps": (
+                    ("es", "/es/guias/errores-trivia-futbol/", "", "", False),
+                    ("en", "/guides/football-trivia-mistakes/", "", "", False),
+                ),
+            },
         )
 
         for case in transitions:
             with self.subTest(case=case["name"]):
                 page, guard = self._new_guarded_page()
-                page.goto(f"{self.base_url}{case['start']}", wait_until="networkidle")
+                initial_resp = page.goto(
+                    f"{self.base_url}{case['start']}", wait_until="networkidle"
+                )
+                self.assertIsNotNone(initial_resp)
+                self.assertEqual(
+                    initial_resp.status,
+                    200,
+                    f"{case['name']}: initial load returned HTTP {initial_resp.status}",
+                )
 
                 if case["name"] == "challenge_en_to_es_and_back":
                     banner = page.locator("#fa-challenge-banner")
@@ -873,8 +937,17 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         f"#lang-switcher a[data-target-lang='{target_lang}']"
                     )
                     switcher_link.wait_for(state="visible", timeout=5000)
-                    with page.expect_navigation(wait_until="networkidle", timeout=10000):
+                    with page.expect_navigation(
+                        wait_until="networkidle", timeout=10000
+                    ) as nav_info:
                         switcher_link.click()
+                    nav_resp = nav_info.value
+                    self.assertIsNotNone(nav_resp)
+                    self.assertEqual(
+                        nav_resp.status,
+                        200,
+                        f"{case['name']} -> {target_lang}: expected HTTP 200, got {nav_resp.status}",
+                    )
 
                     loc = page.evaluate(
                         """() => ({

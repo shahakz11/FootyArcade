@@ -12,7 +12,7 @@ const EN_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.en.min.js')
 const ES_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.es.min.js'), 'utf8');
 const UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
 
-function loadI18n(code, pathname = '/', hreflangMap = {}) {
+function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://playmaker.best') {
   const storage = {};
   const sandbox = {
     URL,
@@ -29,8 +29,8 @@ function loadI18n(code, pathname = '/', hreflangMap = {}) {
       pathname,
       search: '',
       hash: '',
-      origin: 'https://playmaker.best',
-      href: 'https://playmaker.best' + pathname,
+      origin,
+      href: origin + pathname,
     },
     document: {
       readyState: 'complete',
@@ -166,12 +166,14 @@ function loadI18n(code, pathname = '/', hreflangMap = {}) {
     assert.strictEqual(min.sandbox.location.href, src.sandbox.location.href);
   }
 
-  // 4b. All 54 League x Mode routes + all 7 league hubs across source and minified locale bundles
+  // 4b. All 82 League x Mode routes + all 7 league hubs + 8 club hubs + 8 nation hubs + VAR guide
   const modePairs = [
     ['club-connect', 'conexion-de-clubes'],
     ['top-transfers', 'top-fichajes'],
     ['top-scorers', 'maximos-goleadores'],
     ['linem-up', 'once-inicial'],
+    ['player-chain', 'cadena-de-jugadores'],
+    ['this-and-that', 'esto-y-aquello'],
   ];
   const leagueHubPairs = [
     ['/leagues/premier-league/', '/es/ligas/premier-league/'],
@@ -181,6 +183,29 @@ function loadI18n(code, pathname = '/', hreflangMap = {}) {
     ['/leagues/bundesliga/', '/es/ligas/bundesliga/'],
     ['/leagues/ligue-1/', '/es/ligas/ligue-1/'],
     ['/leagues/world-cup/', '/es/ligas/mundial/'],
+  ];
+  const clubHubPairs = [
+    'ac-milan',
+    'arsenal',
+    'barcelona',
+    'bayern-munich',
+    'juventus',
+    'liverpool',
+    'manchester-united',
+    'real-madrid',
+  ].map((slug) => [`/clubs/${slug}/`, `/es/clubes/${slug}/`]);
+  const nationHubPairs = [
+    ['/nations/argentina/', '/es/selecciones/argentina/'],
+    ['/nations/brazil/', '/es/selecciones/brasil/'],
+    ['/nations/england/', '/es/selecciones/inglaterra/'],
+    ['/nations/france/', '/es/selecciones/francia/'],
+    ['/nations/germany/', '/es/selecciones/alemania/'],
+    ['/nations/italy/', '/es/selecciones/italia/'],
+    ['/nations/spain/', '/es/selecciones/espana/'],
+    ['/nations/uruguay/', '/es/selecciones/uruguay/'],
+  ];
+  const extraGuidePairs = [
+    ['/guides/football-trivia-mistakes/', '/es/guias/errores-trivia-futbol/'],
   ];
   const leagueModePairs = [];
   for (const league of [
@@ -201,11 +226,17 @@ function loadI18n(code, pathname = '/', hreflangMap = {}) {
   }
   assert.strictEqual(
     leagueModePairs.length,
-    27,
-    'Expected 27 bidirectional League x Mode pairs (54 routes)'
+    41,
+    'Expected 41 bidirectional League x Mode pairs (82 routes)'
   );
 
-  for (const [enPath, esPath] of [...leagueHubPairs, ...leagueModePairs]) {
+  for (const [enPath, esPath] of [
+    ...leagueHubPairs,
+    ...leagueModePairs,
+    ...clubHubPairs,
+    ...nationHubPairs,
+    ...extraGuidePairs,
+  ]) {
     for (const code of [SRC_CODE, EN_CODE]) {
       const enEnv = loadI18n(code, enPath);
       enEnv.sandbox.location.search = '?match=7';
@@ -272,6 +303,43 @@ function loadI18n(code, pathname = '/', hreflangMap = {}) {
       '/leagues/eredivisie/linem-up/',
       'DOM hreflang must take precedence over naive /es/ligas/ prefix swap'
     );
+  }
+
+  // 4d. Localhost and preview hosts accept canonical https://playmaker.best hreflang but reject untrusted origins
+  for (const hostOrigin of ['http://127.0.0.1:8000', 'https://preview-123.web.app']) {
+    for (const code of [SRC_CODE, EN_CODE]) {
+      const envOk = loadI18n(
+        code,
+        '/leagues/eredivisie/player-chain/',
+        { es: 'https://playmaker.best/es/ligas/eredivisie/cadena-de-jugadores/' },
+        hostOrigin
+      );
+      envOk.sandbox.location.search = '?ref=local';
+      envOk.sandbox.location.hash = '#top';
+      assert.strictEqual(
+        envOk.i18n.getCounterpartUrl('es'),
+        '/es/ligas/eredivisie/cadena-de-jugadores/?ref=local#top',
+        `Canonical playmaker.best hreflang should resolve pathname on ${hostOrigin}`
+      );
+
+      for (const badHref of [
+        'https://evil.example/es/ligas/eredivisie/cadena-de-jugadores/',
+        'http://playmaker.best/es/ligas/eredivisie/cadena-de-jugadores/',
+        'https://playmaker.best.evil.com/es/ligas/eredivisie/cadena-de-jugadores/',
+      ]) {
+        const envBad = loadI18n(
+          code,
+          '/leagues/eredivisie/player-chain/',
+          { es: badHref },
+          hostOrigin
+        );
+        assert.strictEqual(
+          envBad.i18n.getCounterpartUrl('es'),
+          '/es/ligas/eredivisie/player-chain/',
+          `Untrusted hreflang "${badHref}" must be rejected on ${hostOrigin}`
+        );
+      }
+    }
   }
 }
 
@@ -417,10 +485,10 @@ function loadI18n(code, pathname = '/', hreflangMap = {}) {
   const enGz9 = zlib.gzipSync(Buffer.from(EN_CODE, 'utf8'), { level: 9 }).length;
   const esGz9 = zlib.gzipSync(Buffer.from(ES_CODE, 'utf8'), { level: 9 }).length;
 
-  assert.ok(enRaw < 26000, `EN bundle raw size too large: ${enRaw} B`);
-  assert.ok(esRaw < 31500, `ES bundle raw size too large: ${esRaw} B`);
-  assert.ok(enGz9 < 11600, `EN bundle gz9 size too large: ${enGz9} B`);
-  assert.ok(esGz9 < 13700, `ES bundle gz9 size too large: ${esGz9} B`);
+  assert.ok(enRaw < 26500, `EN bundle raw size too large: ${enRaw} B`);
+  assert.ok(esRaw < 31600, `ES bundle raw size too large: ${esRaw} B`);
+  assert.ok(enGz9 < 11800, `EN bundle gz9 size too large: ${enGz9} B`);
+  assert.ok(esGz9 < 13900, `ES bundle gz9 size too large: ${esGz9} B`);
   console.log(
     `[test_i18n_locale_bundles] PASS — EN: ${enRaw} B raw (${enGz9} B gz9), ES: ${esRaw} B raw (${esGz9} B gz9)`
   );

@@ -1312,7 +1312,8 @@
       'how-to-play;como-jugar\n' +
       'transfer-trivia-fact-check;verificacion-datos-fichajes\n' +
       'daily-football-trivia-alternatives;alternativas-trivia-futbol-diaria\n' +
-      '2-player-football-trivia;trivia-futbol-2-jugadores',
+      '2-player-football-trivia;trivia-futbol-2-jugadores\n' +
+      'football-trivia-mistakes;errores-trivia-futbol',
     (e, s) => addRoute(`/guides/${e}/`, `/es/guias/${s}/`)
   );
   _each(
@@ -1330,16 +1331,32 @@
       'anyone-but;cualquiera-menos',
     (e, s, i) => {
       addRoute(`/guides/${e}-strategy/`, `/es/guias/estrategia-${s}/`);
-      if (i < 4) {
+      if (i < 4 || e === 'player-chain' || e === 'this-and-that') {
         'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup'
           .split(',')
           .forEach((l, j) => {
-            if (j < 6 || i !== 2) addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${l}/${s}/`);
+            if (j < 6 || e !== 'club-connect')
+              addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${l}/${s}/`);
           });
       }
     }
   );
+  'ac-milan,arsenal,barcelona,bayern-munich,juventus,liverpool,manchester-united,real-madrid'
+    .split(',')
+    .forEach((c) => addRoute(`/clubs/${c}/`, `/es/clubes/${c}/`));
+  _each(
+    'argentina;argentina\n' +
+      'brazil;brasil\n' +
+      'england;inglaterra\n' +
+      'france;francia\n' +
+      'germany;alemania\n' +
+      'italy;italia\n' +
+      'spain;espana\n' +
+      'uruguay;uruguay',
+    (e, s) => addRoute(`/nations/${e}/`, `/es/selecciones/${s}/`)
+  );
 
+  const CANONICAL_ORIGIN = 'https://playmaker.best';
   function getHreflangCounterpart(lang) {
     try {
       const o = _win.location.origin;
@@ -1347,7 +1364,7 @@
         .querySelector(`link[rel="alternate"][hreflang="${lang}"]`)
         ?.getAttribute('href');
       const u = href && new URL(href, o);
-      return u?.origin === o ? u.pathname : null;
+      return u && (u.origin === o || u.origin === CANONICAL_ORIGIN) ? u.pathname : null;
     } catch {
       return null;
     }
