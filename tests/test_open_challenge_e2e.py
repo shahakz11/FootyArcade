@@ -858,28 +858,29 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
         self.assert_no_page_errors(guard, context="mode_deeplink_en")
 
     def test_site_lobby_open_challenge_discovery_en_and_es(self) -> None:
-        """Verify EN & ES site lobby Open Challenge filter chip, callout banner, and deep-link."""
+        """Verify EN & ES site lobby Open Challenge filter chip, absent promo callout, and deep-link."""
         cases = [
-            ("en", "/index.html", "Open Challenge", "Challenge Friends", "CREATE OPEN CHALLENGE"),
-            ("es", "/es/index.html", "Reto Abierto", "Retar Amigos", "CREAR RETO ABIERTO"),
+            ("en", "/index.html", "Open Challenge", "CREATE OPEN CHALLENGE"),
+            ("es", "/es/index.html", "Reto Abierto", "CREAR RETO ABIERTO"),
         ]
 
-        for lang, route_path, chip_text, callout_cta, card_cta in cases:
+        for lang, route_path, chip_text, card_cta in cases:
             with self.subTest(lang=lang, route=route_path):
                 page, guard = self._open_oc_page()
                 page.goto(self.url_for(route_path), wait_until="domcontentloaded")
 
-                oc_chip = page.locator('button[data-category="open_challenge"]')
+                oc_chip = page.locator('button.fa-filter-chip-oc[data-category="open_challenge"]')
                 oc_chip.wait_for(state="visible", timeout=5000)
                 self.assertIn(chip_text, oc_chip.inner_text())
 
-                callout = page.locator("#fa-lobby-oc-callout")
-                callout.wait_for(state="visible", timeout=5000)
-                callout_btn = callout.locator('button[data-oc-callout-toggle="true"]')
-                self.assertIn(callout_cta, callout_btn.inner_text())
+                self.assertEqual(
+                    page.locator("#fa-lobby-oc-callout").count(),
+                    0,
+                    f"#fa-lobby-oc-callout must be absent in {lang} lobby",
+                )
 
-                # Click callout CTA -> activates Open Challenge filter and rewrites card hrefs & CTAs
-                callout_btn.click()
+                # Click Open Challenge filter chip -> activates mode and rewrites card hrefs & CTAs
+                oc_chip.click()
                 self.assertTrue(oc_chip.evaluate("el => el.classList.contains('is-active')"))
 
                 card = page.locator('#games-grid a[data-game-id="club_connect"]')

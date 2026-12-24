@@ -883,7 +883,15 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 ),
             },
             {
-                "name": "nation_hub_en_to_es_and_back",
+                "name": "club_hub_es_to_en_and_back",
+                "start": "/es/clubes/barcelona/",
+                "steps": (
+                    ("en", "/clubs/barcelona/", "", "", False),
+                    ("es", "/es/clubes/barcelona/", "", "", False),
+                ),
+            },
+            {
+                "name": "nation_hub_translated_slug_en_to_es_and_back",
                 "start": "/nations/germany/",
                 "steps": (
                     ("es", "/es/selecciones/alemania/", "", "", False),
@@ -891,7 +899,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 ),
             },
             {
-                "name": "nation_hub_es_to_en_and_back",
+                "name": "nation_hub_translated_slug_es_to_en_and_back",
                 "start": "/es/selecciones/brasil/",
                 "steps": (
                     ("en", "/nations/brazil/", "", "", False),
@@ -911,14 +919,14 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
         for case in transitions:
             with self.subTest(case=case["name"]):
                 page, guard = self._new_guarded_page()
-                initial_resp = page.goto(
-                    f"{self.base_url}{case['start']}", wait_until="networkidle"
+                start_resp = page.goto(f"{self.base_url}{case['start']}", wait_until="networkidle")
+                self.assertIsNotNone(
+                    start_resp, f"{case['name']}: initial navigation response was None"
                 )
-                self.assertIsNotNone(initial_resp)
                 self.assertEqual(
-                    initial_resp.status,
+                    start_resp.status,
                     200,
-                    f"{case['name']}: initial load returned HTTP {initial_resp.status}",
+                    f"{case['name']}: initial load {case['start']} returned HTTP {start_resp.status}",
                 )
 
                 if case["name"] == "challenge_en_to_es_and_back":
@@ -942,7 +950,10 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     ) as nav_info:
                         switcher_link.click()
                     nav_resp = nav_info.value
-                    self.assertIsNotNone(nav_resp)
+                    self.assertIsNotNone(
+                        nav_resp,
+                        f"{case['name']} -> {target_lang}: navigation response was None",
+                    )
                     self.assertEqual(
                         nav_resp.status,
                         200,

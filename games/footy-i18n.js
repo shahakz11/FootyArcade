@@ -1303,6 +1303,8 @@
   _each(
     '/leagues/world-cup/;/es/ligas/mundial/\n' +
       '/guides/;/es/guias/\n' +
+      '/clubs/;/es/clubes/\n' +
+      '/nations/;/es/selecciones/\n' +
       '/trivia/;/es/trivia/\n' +
       '/answers/;/es/respuestas/',
     addRoute
@@ -1316,22 +1318,36 @@
       'football-trivia-mistakes;errores-trivia-futbol',
     (e, s) => addRoute(`/guides/${e}/`, `/es/guias/${s}/`)
   );
+  'ac-milan,arsenal,barcelona,bayern-munich,juventus,liverpool,manchester-united,real-madrid'
+    .split(',')
+    .forEach((slug) => addRoute(`/clubs/${slug}/`, `/es/clubes/${slug}/`));
+  _each(
+    'argentina;\n' +
+      'brazil;brasil\n' +
+      'england;inglaterra\n' +
+      'france;francia\n' +
+      'germany;alemania\n' +
+      'italy;italia\n' +
+      'spain;espana\n' +
+      'uruguay;',
+    (e, s) => addRoute(`/nations/${e}/`, `/es/selecciones/${s || e}/`)
+  );
   _each(
     'linem-up;once-inicial\n' +
       'top-transfers;top-fichajes\n' +
       'club-connect;conexion-de-clubes\n' +
       'top-scorers;maximos-goleadores\n' +
+      'player-chain;cadena-de-jugadores\n' +
+      'this-and-that;esto-y-aquello\n' +
       'more-or-less;mas-o-menos\n' +
       'transfer-destination;destino-de-fichaje\n' +
-      'player-chain;cadena-de-jugadores\n' +
       'teammates;companeros\n' +
-      'this-and-that;esto-y-aquello\n' +
       'played-with;jugo-con\n' +
       'passport-fc;pasaporte-fc\n' +
       'anyone-but;cualquiera-menos',
     (e, s, i) => {
       addRoute(`/guides/${e}-strategy/`, `/es/guias/estrategia-${s}/`);
-      if (i < 4 || e === 'player-chain' || e === 'this-and-that') {
+      if (i < 6) {
         'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup'
           .split(',')
           .forEach((l, j) => {
@@ -1340,20 +1356,6 @@
           });
       }
     }
-  );
-  'ac-milan,arsenal,barcelona,bayern-munich,juventus,liverpool,manchester-united,real-madrid'
-    .split(',')
-    .forEach((c) => addRoute(`/clubs/${c}/`, `/es/clubes/${c}/`));
-  _each(
-    'argentina;argentina\n' +
-      'brazil;brasil\n' +
-      'england;inglaterra\n' +
-      'france;francia\n' +
-      'germany;alemania\n' +
-      'italy;italia\n' +
-      'spain;espana\n' +
-      'uruguay;uruguay',
-    (e, s) => addRoute(`/nations/${e}/`, `/es/selecciones/${s}/`)
   );
 
   const CANONICAL_ORIGIN = 'https://playmaker.best';
@@ -1364,7 +1366,9 @@
         .querySelector(`link[rel="alternate"][hreflang="${lang}"]`)
         ?.getAttribute('href');
       const u = href && new URL(href, o);
-      return u && (u.origin === o || u.origin === CANONICAL_ORIGIN) ? u.pathname : null;
+      return u && u.origin !== 'null' && (u.origin === o || u.origin === CANONICAL_ORIGIN)
+        ? u.pathname
+        : null;
     } catch {
       return null;
     }

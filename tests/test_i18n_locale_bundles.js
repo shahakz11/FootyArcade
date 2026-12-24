@@ -166,7 +166,7 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
     assert.strictEqual(min.sandbox.location.href, src.sandbox.location.href);
   }
 
-  // 4b. All 82 League x Mode routes + all 7 league hubs + 8 club hubs + 8 nation hubs + VAR guide
+  // 4b. All 82 League x Mode routes + all 7 league hubs + club/nation/VAR hubs across source and minified locale bundles
   const modePairs = [
     ['club-connect', 'conexion-de-clubes'],
     ['top-transfers', 'top-fichajes'],
@@ -183,18 +183,16 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
     ['/leagues/bundesliga/', '/es/ligas/bundesliga/'],
     ['/leagues/ligue-1/', '/es/ligas/ligue-1/'],
     ['/leagues/world-cup/', '/es/ligas/mundial/'],
-  ];
-  const clubHubPairs = [
-    'ac-milan',
-    'arsenal',
-    'barcelona',
-    'bayern-munich',
-    'juventus',
-    'liverpool',
-    'manchester-united',
-    'real-madrid',
-  ].map((slug) => [`/clubs/${slug}/`, `/es/clubes/${slug}/`]);
-  const nationHubPairs = [
+    ['/clubs/', '/es/clubes/'],
+    ['/clubs/ac-milan/', '/es/clubes/ac-milan/'],
+    ['/clubs/arsenal/', '/es/clubes/arsenal/'],
+    ['/clubs/barcelona/', '/es/clubes/barcelona/'],
+    ['/clubs/bayern-munich/', '/es/clubes/bayern-munich/'],
+    ['/clubs/juventus/', '/es/clubes/juventus/'],
+    ['/clubs/liverpool/', '/es/clubes/liverpool/'],
+    ['/clubs/manchester-united/', '/es/clubes/manchester-united/'],
+    ['/clubs/real-madrid/', '/es/clubes/real-madrid/'],
+    ['/nations/', '/es/selecciones/'],
     ['/nations/argentina/', '/es/selecciones/argentina/'],
     ['/nations/brazil/', '/es/selecciones/brasil/'],
     ['/nations/england/', '/es/selecciones/inglaterra/'],
@@ -203,8 +201,6 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
     ['/nations/italy/', '/es/selecciones/italia/'],
     ['/nations/spain/', '/es/selecciones/espana/'],
     ['/nations/uruguay/', '/es/selecciones/uruguay/'],
-  ];
-  const extraGuidePairs = [
     ['/guides/football-trivia-mistakes/', '/es/guias/errores-trivia-futbol/'],
   ];
   const leagueModePairs = [];
@@ -230,13 +226,7 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
     'Expected 41 bidirectional League x Mode pairs (82 routes)'
   );
 
-  for (const [enPath, esPath] of [
-    ...leagueHubPairs,
-    ...leagueModePairs,
-    ...clubHubPairs,
-    ...nationHubPairs,
-    ...extraGuidePairs,
-  ]) {
+  for (const [enPath, esPath] of [...leagueHubPairs, ...leagueModePairs]) {
     for (const code of [SRC_CODE, EN_CODE]) {
       const enEnv = loadI18n(code, enPath);
       enEnv.sandbox.location.search = '?match=7';
@@ -485,10 +475,10 @@ function loadI18n(code, pathname = '/', hreflangMap = {}, origin = 'https://play
   const enGz9 = zlib.gzipSync(Buffer.from(EN_CODE, 'utf8'), { level: 9 }).length;
   const esGz9 = zlib.gzipSync(Buffer.from(ES_CODE, 'utf8'), { level: 9 }).length;
 
-  assert.ok(enRaw < 26500, `EN bundle raw size too large: ${enRaw} B`);
-  assert.ok(esRaw < 31600, `ES bundle raw size too large: ${esRaw} B`);
-  assert.ok(enGz9 < 11800, `EN bundle gz9 size too large: ${enGz9} B`);
-  assert.ok(esGz9 < 13900, `ES bundle gz9 size too large: ${esGz9} B`);
+  assert.ok(enRaw < 26600, `EN bundle raw size too large: ${enRaw} B`);
+  assert.ok(esRaw < 31700, `ES bundle raw size too large: ${esRaw} B`);
+  assert.ok(enGz9 < 11900, `EN bundle gz9 size too large: ${enGz9} B`);
+  assert.ok(esGz9 < 14000, `ES bundle gz9 size too large: ${esGz9} B`);
   console.log(
     `[test_i18n_locale_bundles] PASS — EN: ${enRaw} B raw (${enGz9} B gz9), ES: ${esRaw} B raw (${esGz9} B gz9)`
   );

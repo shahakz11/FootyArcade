@@ -27,7 +27,13 @@ try:
 except ImportError:
     pd = None
 
-from scripts.alias_utils import get_canonical_player_resolver
+from scripts.alias_utils import (
+    build_normalized_club_alias_map,
+    canonical_club_name,
+    get_club_alias_map,
+    get_canonical_player_resolver,
+    load_aliases_config,
+)
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_scores_utils import (
     CLUB_ALIASES as ALIASES,  # noqa: F401
@@ -67,10 +73,26 @@ def load_dataset(dc_path: str | None = None, all_players_path: str | None = None
     ).fillna(0)
 
     # 2. Clubs
+    aliases_cfg = load_aliases_config()
+    club_alias_map = get_club_alias_map(aliases_cfg)
+    club_norm_alias_map = build_normalized_club_alias_map(club_alias_map)
+
+    def _canon_club(raw_val) -> str:
+        raw_str = str(raw_val or "").strip()
+        if not raw_str:
+            return ""
+        cleaned = clean_club_name(raw_str) or raw_str
+        return (
+            canonical_club_name(
+                cleaned, alias_map=club_alias_map, normalized_alias_map=club_norm_alias_map
+            )
+            or cleaned
+        )
+
     df_clubs = pd.read_csv(os.path.join(dc_path, "clubs.csv"), low_memory=False)
     club_map = {}
     for _, r in df_clubs.iterrows():
-        club_map[r["club_id"]] = clean_club_name(r.get("name", ""))
+        club_map[r["club_id"]] = _canon_club(r.get("name", ""))
 
     all_players_nat_by_id, all_players_nat_by_name = _load_all_players_nationality_maps(
         all_players_path
@@ -100,7 +122,7 @@ def load_dataset(dc_path: str | None = None, all_players_path: str | None = None
             if pd.notna(r.get("sub_position", ""))
             else "",
             "peak_val": float(r["highest_market_value_in_eur"]),
-            "current_club": clean_club_name(r.get("current_club_name", ""))
+            "current_club": _canon_club(r.get("current_club_name", ""))
             if pd.notna(r.get("current_club_name", ""))
             else "",
             "image_url": r.get("image_url", "") if pd.notna(r.get("image_url", "")) else "",
