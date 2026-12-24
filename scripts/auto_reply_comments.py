@@ -1293,16 +1293,14 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
 
     # ── Pattern 2: Passport FC / Pasaporte FC: Country + Club ──
     # ("Name ONE France player to play for Chelsea" / "Nombra UN jugador de France que jugó en Chelsea")
-    # Treat "." as a sentence terminator only at EOL or after a non-initial token (preserving "R. Strasbourg", "1.FSV Mainz 05").
-    _club_dot_end = r"\.(?=\s*(?:\r?\n|$))|(?<!\b[A-Za-z0-9])\.(?=\s)"
     m_country = re.search(
-        rf"name one ([\w'-]+(?:\s+[\w'-]+)*?) player (?:to play for|for) (.+?)(?: that|\r?\n|{_club_dot_end}|\(|$)",
+        r"name one ([\w'-]+(?:\s+[\w'-]+)*?) player (?:to play for|for) (.+?)(?: that|\r?\n|\.(?=\s*(?:\r?\n|$))|\(|$)",
         caption_or_title,
         re.IGNORECASE,
     )
     if not m_country:
         m_country = re.search(
-            rf"nombra (?:a )?un jugador de ([\w'-]+(?:\s+[\w'-]+)*?) (?:que jug[oó] en|que jug[oó] para|en|para) (.+?)(?: que|\r?\n|{_club_dot_end}|\(|$)",
+            r"nombra (?:a )?un jugador de ([\w'-]+(?:\s+[\w'-]+)*?) (?:que jug[oó] en|que jug[oó] para|en|para) (.+?)(?: que|\r?\n|\.(?=\s*(?:\r?\n|$))|\(|$)",
             caption_or_title,
             re.IGNORECASE,
         )
@@ -1327,29 +1325,29 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
             ):
                 return pool["players"]
         # Second pass: exact normalized nationality (EN or localized ES) and substring club fallback
-        if len(norm_club) >= 3:
-            for pool in passport_pools:
-                p_club = normalize_text(pool.get("entity_1", ""))
-                p_nat = normalize_text(pool.get("entity_2", ""))
-                if (
-                    norm_nat
-                    and p_nat
-                    and p_nat in candidate_nats
-                    and p_club
-                    and (norm_club in p_club or p_club in norm_club)
-                ):
-                    return pool["players"]
+        for pool in passport_pools:
+            p_club = normalize_text(pool.get("entity_1", ""))
+            p_nat = normalize_text(pool.get("entity_2", ""))
+            if (
+                norm_nat
+                and p_nat
+                and p_nat in candidate_nats
+                and norm_club
+                and p_club
+                and (norm_club in p_club or p_club in norm_club)
+            ):
+                return pool["players"]
 
     # ── Pattern 3: Player Chain / Cadena de Jugadores: Club A + Club B ──
     # ("played for BOTH Barcelona and Benfica" / "jugó en AMBOS Barcelona y Benfica")
     m_clubs = re.search(
-        rf"(?:played for both|for|played for) (.+?) (?:and|&|\+) (.+?)(?: that|\r?\n|{_club_dot_end}|\(|$)",
+        r"(?:played for both|for|played for) (.+?) (?:and|&|\+) (.+?)(?: that|\r?\n|\.(?=\s*(?:\r?\n|$))|\(|$)",
         caption_or_title,
         re.IGNORECASE,
     )
     if not m_clubs:
         m_clubs = re.search(
-            rf"(?:jug[oó] en ambos|jug[oó] para ambos|jug[oó] en|jug[oó] para|jugador de|para) (.+?) (?:y|e|&|\+) (.+?)(?: que|\r?\n|{_club_dot_end}|\(|$)",
+            r"(?:jug[oó] en ambos|jug[oó] para ambos|jug[oó] en|jug[oó] para|jugador de|para) (.+?) (?:y|e|&|\+) (.+?)(?: que|\r?\n|\.(?=\s*(?:\r?\n|$))|\(|$)",
             caption_or_title,
             re.IGNORECASE,
         )
