@@ -84,7 +84,7 @@ pandas==3.1.2
     # via -r requirements.in
 pillow==13.0.0
     # via -r requirements.in
-playwright==1.66.0
+playwright==1.66.1
     # via -r requirements.in
 proto-plus==1.29.0
     # via google-api-core

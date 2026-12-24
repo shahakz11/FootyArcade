@@ -5,7 +5,6 @@ import {
   PlayerCard,
   formatPlayerAge,
   getPlayerFormattedValue,
-  getPlayerName,
   getPlayerPosition,
 } from '../types';
 import { BRAND_COLORS, BRAND_FONTS } from '../theme';
@@ -80,14 +79,14 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
   const filterStyle =
     isDecided && !isWinner ? `grayscale(${interpolate(decisionSpring, [0, 1], [0, 65])}%)` : 'none';
 
-  const name = getPlayerName(player, lang);
+  const name = player.name || (lang === 'es' ? 'Jugador desconocido' : 'Unknown Player');
   const formattedStat = getPlayerFormattedValue(player);
-  const crestPath = player.clubCrest || player.crestPath || player.crest_path || '';
+  const crestPath = player.club_crest || '';
   const crestSrc = crestPath.startsWith('http')
     ? crestPath
     : staticFile(crestPath || 'assets/badges/real_madrid.png');
 
-  const rawImageUrl = (player.imageUrl || player.image_url || '').trim();
+  const rawImageUrl = (player.image_url || '').trim();
   const portraitSrc = rawImageUrl
     ? rawImageUrl.startsWith('http://') ||
       rawImageUrl.startsWith('https://') ||
@@ -96,10 +95,10 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
       : staticFile(rawImageUrl.replace(/^\/+/, ''))
     : '';
   const showPortrait = Boolean(portraitSrc) && failedPortraitSrc !== portraitSrc;
-  const shirtNum = player.shirtNumber ?? player.shirt_number;
+  const shirtNum = player.shirt_number;
   const flag = player.flag || '⚽';
   const position = getPlayerPosition(player, lang);
-  const ageLabel = formatPlayerAge(player.ageAtMatch ?? player.age_at_match, lang);
+  const ageLabel = formatPlayerAge(player.age_at_match, lang);
 
   return (
     <div
@@ -162,7 +161,7 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
               whiteSpace: 'nowrap',
             }}
           >
-            {player.clubName || player.club_name || ''}
+            {player.club_name || ''}
           </span>
         </div>
 

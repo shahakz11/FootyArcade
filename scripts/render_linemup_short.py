@@ -251,8 +251,8 @@ def verify_payload_schema(payload: dict[str, Any]) -> None:
         if not isinstance(r, dict):
             raise ValueError(f"Round {i} must be a dictionary")
         # Ensure minimum card structure
-        left = r.get("player_left") or r.get("playerLeft")
-        right = r.get("player_right") or r.get("playerRight")
+        left = r.get("player_left")
+        right = r.get("player_right")
         decision = r.get("decision")
         if not left or not right or not decision:
             raise ValueError(f"Round {i} missing required card or decision structure")
@@ -393,18 +393,18 @@ def validate_assets(
             if not public_path.exists():
                 missing.append(asset_path)
 
-    home_club = payload.get("home_club") or payload.get("homeClub") or {}
-    away_club = payload.get("away_club") or payload.get("awayClub") or {}
-    check_local_asset(home_club.get("crest_path") or home_club.get("crestPath"))
-    check_local_asset(away_club.get("crest_path") or away_club.get("crestPath"))
+    home_club = payload.get("home_club") or {}
+    away_club = payload.get("away_club") or {}
+    check_local_asset(home_club.get("crest_path"))
+    check_local_asset(away_club.get("crest_path"))
 
     for r in payload.get("rounds", []):
-        left = r.get("player_left") or r.get("playerLeft") or {}
-        right = r.get("player_right") or r.get("playerRight") or {}
-        check_local_asset(left.get("club_crest") or left.get("clubCrest"))
-        check_local_asset(right.get("club_crest") or right.get("clubCrest"))
-        check_local_asset(left.get("image_url") or left.get("imageUrl"))
-        check_local_asset(right.get("image_url") or right.get("imageUrl"))
+        left = r.get("player_left") or {}
+        right = r.get("player_right") or {}
+        check_local_asset(left.get("club_crest"))
+        check_local_asset(right.get("club_crest"))
+        check_local_asset(left.get("image_url"))
+        check_local_asset(right.get("image_url"))
 
     # De-duplicate while preserving order
     seen = set()
@@ -826,7 +826,7 @@ def render_linemup_short(
         return 1
 
     # 4. Resolve Output Destination
-    resolved_day = payload.get("game_day") or payload.get("gameDay") or day
+    resolved_day = payload.get("game_day") or day
     if output:
         out_path = Path(output)
         if not out_path.is_absolute():
@@ -843,7 +843,7 @@ def render_linemup_short(
     if dry_run:
         title = payload.get("title", f"Day {day} Clash")
         comp = payload.get("competition", "Match")
-        duration_sec = payload.get("duration_sec") or payload.get("durationSec") or 32.0
+        duration_sec = payload.get("duration_sec") or 32.0
         total_frames = int(round(duration_sec * 30))
 
         print("==================================================================")
@@ -886,9 +886,9 @@ def render_linemup_short(
 
     # 7. Pre-Render Music Rotation & Runtime Props Staging
     video_engine_dir = (workspace_root / "video_engine").resolve()
-    music_track = str(
-        payload.get("musicTrack") or payload.get("music_track") or ""
-    ).strip() or select_linemup_music_track(workspace_root=workspace_root)
+    music_track = str(payload.get("music_track") or "").strip() or select_linemup_music_track(
+        workspace_root=workspace_root
+    )
     resolved_log_path = resolve_diagnostic_log_path(log_path=log_path)
     candidate_bundle = video_engine_dir / "build"
     active_bundle_dir = candidate_bundle if (candidate_bundle / "index.html").is_file() else None
@@ -899,7 +899,6 @@ def render_linemup_short(
             runtime_payload = dict(payload)
             runtime_payload["lang"] = norm_lang
             runtime_payload["music_track"] = music_track
-            runtime_payload["musicTrack"] = music_track
 
             staged_props_path = Path(props_temp_dir) / "linemup_runtime_props.json"
             staged_props_path.write_text(
