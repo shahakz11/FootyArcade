@@ -232,10 +232,10 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
             context.close()
 
     def test_en_and_es_offline_fallback_pages(self) -> None:
-        """Uncached EN and ES navigations offline serve localized offline.html / es/offline.html."""
+        """Uncached EN and ES archive navigations offline serve localized offline.html / es/offline.html."""
         cases = (
-            ("/games/club_connect.html", "en", "You're Offline"),
-            ("/es/games/club_connect.html", "es", "Estás Sin Conexión"),
+            ("/games/club_connect_d1.html", "en", "You're Offline"),
+            ("/es/games/club_connect_d1.html", "es", "Estás Sin Conexión"),
         )
         for route, expected_lang, expected_heading in cases:
             with self.subTest(route=route):
@@ -638,6 +638,149 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                 1,
                 f"Explicit offline click on Open Challenge must show a single error toast, got: {click_toasts}",
             )
+        finally:
+            context.close()
+
+    def test_lobby_idle_prefetch_caches_unvisited_daily_games_and_shows_offline_ready_pill(
+        self,
+    ) -> None:
+        """Opening /index.html online prefetches today's daily pack on idle, shows Offline Ready, and lets unvisited daily games load offline."""
+        context = self._new_context()
+        try:
+            page, guard = self._open_page(context)
+            self._wait_for_sw_controller(page)
+
+            # Wait for idle prefetch to complete and transition the lobby pill to Offline Ready
+            page.wait_for_function(
+                """() => {
+                    const pill = document.getElementById('fa-hub-offline-pill');
+                    return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
+                }""",
+                timeout=15000,
+            )
+            pill_text = (page.locator("#fa-hub-offline-pill").inner_text() or "").strip().upper()
+            self.assertIn("OFFLINE READY", pill_text)
+
+            # Verify an unvisited daily game page, its engine, shared scripts, and catalog seeds are cached
+            cache_check = page.evaluate(
+                """async ({ cacheName, origin }) => {
+                    const cache = await caches.open(cacheName);
+                    const keys = (await cache.keys()).map((r) => r.url);
+                    const keySet = new Set(keys);
+                    return {
+                        hasClubConnectHtml: keySet.has(`${origin}/games/club_connect.html`),
+                        hasClubConnectEngine: keys.some((u) => u.includes('/games/engines/club_connect.min.js?v=')),
+                        hasEngineKit: keys.some((u) => u.includes('/games/footy-engine-kit.min.js?v=')),
+                        hasPlayerSeed: keys.some((u) => u.includes('/games/catalog/players/_seed.json?v=')),
+                        hasClubSeed: keys.some((u) => u.includes('/games/catalog/clubs/_seed.json?v=')),
+                    };
+                }""",
+                {"cacheName": self.cache_name, "origin": self.base_url},
+            )
+            self.assertTrue(
+                cache_check["hasClubConnectHtml"],
+                "Expected unvisited club_connect.html to be cached",
+            )
+            self.assertTrue(
+                cache_check["hasClubConnectEngine"], "Expected club_connect engine to be cached"
+            )
+            self.assertTrue(cache_check["hasEngineKit"], "Expected footy-engine-kit to be cached")
+            self.assertTrue(
+                cache_check["hasPlayerSeed"], "Expected players _seed.json to be cached"
+            )
+            self.assertTrue(cache_check["hasClubSeed"], "Expected clubs _seed.json to be cached")
+
+            # Go offline and navigate to unvisited /games/club_connect.html -> loads the real game, not offline.html
+            page.evaluate("() => localStorage.setItem('footy_v2_club_connect_htp_seen', '1')")
+            context.set_offline(True)
+            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+            page.goto(f"{self.base_url}/games/club_connect.html", wait_until="domcontentloaded")
+            page.wait_for_function(
+                "() => Boolean(document.querySelector('h1')) && !document.getElementById('offline-heading')",
+                timeout=10000,
+            )
+            state = page.evaluate(
+                """() => ({
+                    pathname: window.location.pathname,
+                    hasOfflineHeading: Boolean(document.getElementById('offline-heading')),
+                    h1Text: document.querySelector('h1')?.textContent.trim() || '',
+                })"""
+            )
+            self.assertEqual(state["pathname"], "/games/club_connect.html")
+            self.assertFalse(state["hasOfflineHeading"])
+            self.assertIn("CLUB CONNECT", state["h1Text"].upper())
+            guard.assert_no_errors("lobby idle prefetch unvisited daily game offline")
+        finally:
+            context.close()
+
+    def test_save_data_skips_auto_prefetch_until_pill_clicked(self) -> None:
+        """When navigator.connection.saveData is true, lobby skips auto-prefetch and shows Save Offline until tapped."""
+        from tests._playwright_e2e_helpers import create_service_worker_context
+
+        context = create_service_worker_context(
+            self.browser,
+            viewport={"width": 1280, "height": 800},
+            init_script="""(() => {
+                try {
+                    localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
+                        essential: true, analytics: false, timestamp: Date.now()
+                    }));
+                    localStorage.setItem('playmaker_cookie_consent', 'denied');
+                    Object.defineProperty(Navigator.prototype, 'connection', {
+                        configurable: true,
+                        get: () => ({ saveData: true, effectiveType: '4g' }),
+                    });
+                } catch (e) {}
+            })();""",
+        )
+        try:
+            page, guard = self._open_page(context)
+            self._wait_for_sw_controller(page)
+
+            # Give idle callback a moment to verify auto-prefetch does NOT fire under saveData
+            page.wait_for_timeout(1800)
+
+            pill_state = page.evaluate(
+                """async ({ cacheName, origin }) => {
+                    const pill = document.getElementById('fa-hub-offline-pill');
+                    const cache = await caches.open(cacheName);
+                    const clubConnectCached = Boolean(await cache.match(`${origin}/games/club_connect.html`));
+                    return {
+                        state: pill ? pill.getAttribute('data-offline-state') : null,
+                        text: pill ? pill.textContent.trim().toUpperCase() : '',
+                        clubConnectCached,
+                    };
+                }""",
+                {"cacheName": self.cache_name, "origin": self.base_url},
+            )
+            self.assertEqual(pill_state["state"], "save")
+            self.assertIn("SAVE OFFLINE", pill_state["text"])
+            self.assertFalse(
+                pill_state["clubConnectCached"],
+                "Auto-prefetch must not cache unvisited daily games when saveData is true",
+            )
+
+            # Tapping Save Offline manually triggers caching and transitions pill to Offline Ready
+            page.locator("#fa-hub-offline-pill").click()
+            page.wait_for_function(
+                """() => {
+                    const pill = document.getElementById('fa-hub-offline-pill');
+                    return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
+                }""",
+                timeout=15000,
+            )
+            cached_after_tap = page.evaluate(
+                """async ({ cacheName, origin }) => {
+                    const cache = await caches.open(cacheName);
+                    return Boolean(await cache.match(`${origin}/games/club_connect.html`));
+                }""",
+                {"cacheName": self.cache_name, "origin": self.base_url},
+            )
+            self.assertTrue(
+                cached_after_tap,
+                "Manual Save Offline tap must cache daily games even when saveData is true",
+            )
+            guard.assert_no_errors("saveData skips auto-prefetch until pill clicked")
         finally:
             context.close()
 
