@@ -154,6 +154,10 @@ class TestSyncCronjobOrgWorkflowConfig(unittest.TestCase):
         self.assertIn("INPUT_FORCE: ${{ github.event.inputs.force }}", self.workflow_text)
         self.assertIn("CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}", self.workflow_text)
         self.assertIn("GITHUB_CRON_TOKEN: ${{ secrets.GITHUB_CRON_TOKEN }}", self.workflow_text)
+        self.assertIn(
+            "DISABLE_NATIVE_SHORTS_SCHEDULE: ${{ vars.DISABLE_NATIVE_SHORTS_SCHEDULE || 'false' }}",
+            self.workflow_text,
+        )
 
     def test_run_script_passes_bash_syntax_check(self) -> None:
         proc = subprocess.run(
@@ -180,6 +184,7 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
         input_force: str = "",
         cronjob_api_key: str | None = "TEST_SECRET_CRON_KEY_123",
         github_cron_token: str | None = "TEST_SECRET_GH_PAT_456",
+        disable_native_shorts_schedule: str = "false",
         scenario: str = "in_sync",
     ) -> tuple[subprocess.CompletedProcess[str], list[str], str]:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -198,6 +203,7 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
                 "EVENT_NAME": event_name,
                 "INPUT_ACTION": input_action,
                 "INPUT_FORCE": input_force,
+                "DISABLE_NATIVE_SHORTS_SCHEDULE": disable_native_shorts_schedule,
                 "GITHUB_STEP_SUMMARY": str(summary_file),
                 "STUB_CALLS_FILE": str(calls_file),
                 "STUB_STATE_FILE": str(state_file),
@@ -350,7 +356,22 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
                 self.assertNotIn("::error::", proc.stderr)
                 self.assertIn("Skipped: unprovisioned secrets", summary)
                 self.assertIn("CRONJOB_API_KEY", summary)
+                self.assertIn("| Native shorts schedule | Active", summary)
                 self.assertIn("#### Remediation", summary)
+
+    def test_missing_cronjob_api_key_reports_disabled_native_schedule_in_summary(self) -> None:
+        proc, calls, summary = self._run_workflow_step(
+            event_name="push",
+            cronjob_api_key="",
+            disable_native_shorts_schedule="true",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, [])
+        self.assertIn(
+            "| Native shorts schedule | Disabled (`DISABLE_NATIVE_SHORTS_SCHEDULE=true`) |",
+            summary,
+        )
+        self.assertIn("currently **disabled**", summary)
 
     def test_workflow_dispatch_fails_loudly_when_cronjob_api_key_missing(self) -> None:
         for action in ("check", "sync"):
