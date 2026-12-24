@@ -1066,14 +1066,23 @@ class TestCuratedMusicBedIntegration(unittest.TestCase):
                 "generate_background_rhythm_bed",
                 wraps=audio_sfx.generate_background_rhythm_bed,
             ) as spy_rhythm:
-                np.random.seed(42)
-                audio_sfx.build_audio_track([], 1.5, base_out, music_bed_path=None)
-                np.random.seed(42)
                 audio_sfx.build_audio_track(
-                    [], 1.5, missing_out, music_bed_path=os.path.join(tmpdir, "does_not_exist.wav")
+                    [], 1.5, base_out, music_bed_path=None, rng=np.random.default_rng(42)
                 )
-                np.random.seed(42)
-                audio_sfx.build_audio_track([], 1.5, corrupt_out, music_bed_path=corrupt_bed)
+                audio_sfx.build_audio_track(
+                    [],
+                    1.5,
+                    missing_out,
+                    music_bed_path=os.path.join(tmpdir, "does_not_exist.wav"),
+                    rng=np.random.default_rng(42),
+                )
+                audio_sfx.build_audio_track(
+                    [],
+                    1.5,
+                    corrupt_out,
+                    music_bed_path=corrupt_bed,
+                    rng=np.random.default_rng(42),
+                )
                 self.assertEqual(spy_rhythm.call_count, 3)
 
             _, d_base = wavfile.read(base_out)
@@ -1104,15 +1113,25 @@ class TestCuratedMusicBedIntegration(unittest.TestCase):
                 "generate_background_rhythm_bed",
                 wraps=rcfs.generate_background_rhythm_bed,
             ) as spy_rhythm:
-                np.random.seed(42)
-                rcfs.synthesize_career_audio(timeline, curated_out, music_bed_path=curated_wav)
+                rcfs.synthesize_career_audio(
+                    timeline,
+                    curated_out,
+                    music_bed_path=curated_wav,
+                    rng=np.random.default_rng(42),
+                )
                 self.assertEqual(spy_rhythm.call_count, 0)
 
-                np.random.seed(42)
-                rcfs.synthesize_career_audio(timeline, fallback_out, music_bed_path=None)
-                np.random.seed(42)
                 rcfs.synthesize_career_audio(
-                    timeline, missing_out, music_bed_path=os.path.join(tmpdir, "nope.wav")
+                    timeline,
+                    fallback_out,
+                    music_bed_path=None,
+                    rng=np.random.default_rng(42),
+                )
+                rcfs.synthesize_career_audio(
+                    timeline,
+                    missing_out,
+                    music_bed_path=os.path.join(tmpdir, "nope.wav"),
+                    rng=np.random.default_rng(42),
                 )
                 self.assertEqual(spy_rhythm.call_count, 2)
 
