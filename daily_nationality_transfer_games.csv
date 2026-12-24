@@ -24,7 +24,7 @@ Jørgen Strand Larsen,429983,Norway,Wolves,Crystal Palace,49700000.0,2026-02-02,
 Martin Ødegaard,316264,Norway,Real Madrid,Arsenal,35000000.0,2021-08-20,3,Norway
 Alexander Sørloth,238407,Norway,Villarreal,Atletico Madrid,32000000.0,2024-08-03,3,Norway
 Oscar Bobb,661207,Norway,Manchester City,Fulham,31200000.0,2026-01-30,3,Norway
-Sander Berge,333014,Norway,Genk,Sheff Utd,25000000.0,2020-01-30,3,Norway
+Sander Berge,333014,Norway,KRC Genk,Sheffield United,25000000.0,2020-01-30,3,Norway
 Antonio Nusa,894914,Norway,Club Brugge,Leipzig,21000000.0,2024-08-13,3,Norway
 Sindre Walle Egeli,923504,Norway,Nordsjaelland,Ipswich Town,20000000.0,2025-08-29,3,Norway
 Mohamed Elyounoussi,186644,Norway,Basel,Southampton,18000000.0,2018-07-01,3,Norway
@@ -118,7 +118,7 @@ Rade Krunic,259953,Bosnia and Herzegovina,FC Empoli,Milan,8600000.0,2019-07-08,1
 Zvjezdan Misimovic,2309,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,12,Bosnia and Herzegovina
 Ivan Šunjić,226097,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,12,Bosnia and Herzegovina
 Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,12,Bosnia and Herzegovina
-Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheff Utd,Feyenoord,6900000.0,2025-08-05,12,Bosnia and Herzegovina
+Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheffield United,Feyenoord,6900000.0,2025-08-05,12,Bosnia and Herzegovina
 Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,13,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,13,Turkey
 Arda Güler,861410,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,13,Turkey
@@ -136,7 +136,7 @@ Eliesse Ben Seghir,810895,Morocco,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-
 Medhi Benatia,45124,Morocco,Roma,Bayern Munich,28000000.0,2014-08-27,14,Morocco
 Issa Diop,272622,Morocco,Toulouse,West Ham United,25000000.0,2018-07-01,14,Morocco
 Neil El Aynaoui,901019,Morocco,Lens,Roma,23500000.0,2025-07-20,14,Morocco
-Bilal El Khannouss,654982,Morocco,Genk,Leicester City,22500000.0,2024-08-29,14,Morocco
+Bilal El Khannouss,654982,Morocco,KRC Genk,Leicester City,22500000.0,2024-08-29,14,Morocco
 Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,14,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,14,Morocco
 Pavel Nedved,3603,Czech Republic,Lazio,Juventus,45000000.0,2001-07-01,15,Czech Republic
@@ -162,7 +162,7 @@ George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,16,Romania
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,17,Scotland
 Kieran Tierney,300716,Scotland,Celtic,Arsenal,27000000.0,2019-08-08,17,Scotland
 Ben Gannon-Doak,719673,Scotland,Liverpool,Bournemouth,23200000.0,2025-08-18,17,Scotland
-Oli McBurnie,298477,Scotland,Swansea City,Sheff Utd,19100000.0,2019-08-02,17,Scotland
+Oli McBurnie,298477,Scotland,Swansea City,Sheffield United,19100000.0,2019-08-02,17,Scotland
 Ché Adams,346779,Scotland,Birmingham,Southampton,16700000.0,2019-07-01,17,Scotland
 Steven Fletcher,35099,Scotland,Wolves,Sunderland AFC,15200000.0,2012-08-24,17,Scotland
 Oliver Burke,341317,Scotland,Nottingham Forest,Leipzig,15200000.0,2016-08-29,17,Scotland
@@ -354,7 +354,7 @@ Ademola Lookman,406040,Nigeria,Atalanta BC,Atletico Madrid,35000000.0,2026-02-02
 George Ilenikhena,1004834,Nigeria,AS Monaco,Al-Ittihad,33000000.0,2026-02-02,36,Nigeria
 Alex Iwobi,242631,Nigeria,Arsenal,Everton,30400000.0,2019-08-08,36,Nigeria
 Kelechi Iheanacho,295330,Nigeria,Manchester City,Leicester City,27700000.0,2017-08-03,36,Nigeria
-Tolu Arokodare,683571,Nigeria,Genk,Wolves,26000000.0,2025-09-01,36,Nigeria
+Tolu Arokodare,683571,Nigeria,KRC Genk,Wolves,26000000.0,2025-09-01,36,Nigeria
 Nathan Tella,340322,Nigeria,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,36,Nigeria
 Odion Ighalo,62121,Nigeria,Watford,CC Yatai,23300000.0,2017-01-31,36,Nigeria
 Calvin Bassey,461883,Nigeria,Rangers,Ajax,23000000.0,2022-07-20,36,Nigeria
@@ -463,8 +463,8 @@ Min-jae Kim,503482,South Korea,Napoli,Bayern Munich,50000000.0,2023-07-18,47,Sou
 Heung-min Son,91845,South Korea,Bayer Leverkusen,Tottenham,30000000.0,2015-08-28,47,South Korea
 Kang-in Lee,557149,South Korea,RCD Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,47,South Korea
 Hee-chan Hwang,292246,South Korea,Leipzig,Wolves,16700000.0,2022-07-01,47,South Korea
-Hyeon-gyu Oh,639246,South Korea,Genk,Beşiktaş,14000000.0,2026-02-04,47,South Korea
-Kyung-won Kwon,260189,South Korea,Al-Ahli (UAE),TJ Quanjian,10500000.0,2017-01-02,47,South Korea
+Hyeon-gyu Oh,639246,South Korea,KRC Genk,Beşiktaş,14000000.0,2026-02-04,47,South Korea
+Kyung-won Kwon,260189,South Korea,Al-Ahli (UAE),Tianjin Tianhai,10500000.0,2017-01-02,47,South Korea
 Ji-sung Park,4592,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-05,47,South Korea
 In-beom Hwang,365394,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,47,South Korea
 Sung-yueng Ki,81796,South Korea,Celtic,Swansea City,7000000.0,2012-08-24,47,South Korea
@@ -492,7 +492,7 @@ Ondrej Duda,232418,Slovakia,Hertha Berlin,1.FC Köln,7000000.0,2020-09-16,49,Slo
 Chengdong Zhang,138655,China,BJ Guoan,HB CFFC,20440000.0,2017-01-12,50,China
 Elkeson,103588,China,GZ Evergrande,SH SIPG,18500000.0,2016-01-21,50,China
 Yuhao Zhao,261342,China,HZ Greentown,HB CFFC,17800000.0,2017-01-12,50,China
-Yongpo Wang,50536,China,Luneng,TJ Quanjian,12440000.0,2017-02-08,50,China
+Yongpo Wang,50536,China,Luneng,Tianjin Tianhai,12440000.0,2017-02-08,50,China
 Alan,73460,China,Salzburg,GZ Evergrande,11100000.0,2015-01-16,50,China
 Mingjian Zhao,156073,China,Luneng,HB CFFC,10950000.0,2017-02-20,50,China
 Yangyang Jin,218231,China,GZ R&F,HB CFFC,10830000.0,2016-02-19,50,China
@@ -524,7 +524,7 @@ Jørgen Strand Larsen,429983,Norway,Wolves,Crystal Palace,49700000.0,2026-02-02,
 Martin Ødegaard,316264,Norway,Real Madrid,Arsenal,35000000.0,2021-08-20,53,Norway
 Alexander Sørloth,238407,Norway,Villarreal,Atletico Madrid,32000000.0,2024-08-03,53,Norway
 Oscar Bobb,661207,Norway,Manchester City,Fulham,31200000.0,2026-01-30,53,Norway
-Sander Berge,333014,Norway,Genk,Sheff Utd,25000000.0,2020-01-30,53,Norway
+Sander Berge,333014,Norway,KRC Genk,Sheffield United,25000000.0,2020-01-30,53,Norway
 Antonio Nusa,894914,Norway,Club Brugge,Leipzig,21000000.0,2024-08-13,53,Norway
 Sindre Walle Egeli,923504,Norway,Nordsjaelland,Ipswich Town,20000000.0,2025-08-29,53,Norway
 Mohamed Elyounoussi,186644,Norway,Basel,Southampton,18000000.0,2018-07-01,53,Norway
@@ -618,7 +618,7 @@ Rade Krunic,259953,Bosnia and Herzegovina,FC Empoli,Milan,8600000.0,2019-07-08,6
 Zvjezdan Misimovic,2309,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,62,Bosnia and Herzegovina
 Ivan Šunjić,226097,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,62,Bosnia and Herzegovina
 Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,62,Bosnia and Herzegovina
-Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheff Utd,Feyenoord,6900000.0,2025-08-05,62,Bosnia and Herzegovina
+Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheffield United,Feyenoord,6900000.0,2025-08-05,62,Bosnia and Herzegovina
 Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,63,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,63,Turkey
 Arda Güler,861410,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,63,Turkey
@@ -636,7 +636,7 @@ Eliesse Ben Seghir,810895,Morocco,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-
 Medhi Benatia,45124,Morocco,Roma,Bayern Munich,28000000.0,2014-08-27,64,Morocco
 Issa Diop,272622,Morocco,Toulouse,West Ham United,25000000.0,2018-07-01,64,Morocco
 Neil El Aynaoui,901019,Morocco,Lens,Roma,23500000.0,2025-07-20,64,Morocco
-Bilal El Khannouss,654982,Morocco,Genk,Leicester City,22500000.0,2024-08-29,64,Morocco
+Bilal El Khannouss,654982,Morocco,KRC Genk,Leicester City,22500000.0,2024-08-29,64,Morocco
 Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,64,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,64,Morocco
 Pavel Nedved,3603,Czech Republic,Lazio,Juventus,45000000.0,2001-07-01,65,Czech Republic
@@ -662,7 +662,7 @@ George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,66,Romania
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,67,Scotland
 Kieran Tierney,300716,Scotland,Celtic,Arsenal,27000000.0,2019-08-08,67,Scotland
 Ben Gannon-Doak,719673,Scotland,Liverpool,Bournemouth,23200000.0,2025-08-18,67,Scotland
-Oli McBurnie,298477,Scotland,Swansea City,Sheff Utd,19100000.0,2019-08-02,67,Scotland
+Oli McBurnie,298477,Scotland,Swansea City,Sheffield United,19100000.0,2019-08-02,67,Scotland
 Ché Adams,346779,Scotland,Birmingham,Southampton,16700000.0,2019-07-01,67,Scotland
 Steven Fletcher,35099,Scotland,Wolves,Sunderland AFC,15200000.0,2012-08-24,67,Scotland
 Oliver Burke,341317,Scotland,Nottingham Forest,Leipzig,15200000.0,2016-08-29,67,Scotland
@@ -854,7 +854,7 @@ Ademola Lookman,406040,Nigeria,Atalanta BC,Atletico Madrid,35000000.0,2026-02-02
 George Ilenikhena,1004834,Nigeria,AS Monaco,Al-Ittihad,33000000.0,2026-02-02,86,Nigeria
 Alex Iwobi,242631,Nigeria,Arsenal,Everton,30400000.0,2019-08-08,86,Nigeria
 Kelechi Iheanacho,295330,Nigeria,Manchester City,Leicester City,27700000.0,2017-08-03,86,Nigeria
-Tolu Arokodare,683571,Nigeria,Genk,Wolves,26000000.0,2025-09-01,86,Nigeria
+Tolu Arokodare,683571,Nigeria,KRC Genk,Wolves,26000000.0,2025-09-01,86,Nigeria
 Nathan Tella,340322,Nigeria,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,86,Nigeria
 Odion Ighalo,62121,Nigeria,Watford,CC Yatai,23300000.0,2017-01-31,86,Nigeria
 Calvin Bassey,461883,Nigeria,Rangers,Ajax,23000000.0,2022-07-20,86,Nigeria
@@ -963,8 +963,8 @@ Min-jae Kim,503482,South Korea,Napoli,Bayern Munich,50000000.0,2023-07-18,97,Sou
 Heung-min Son,91845,South Korea,Bayer Leverkusen,Tottenham,30000000.0,2015-08-28,97,South Korea
 Kang-in Lee,557149,South Korea,RCD Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,97,South Korea
 Hee-chan Hwang,292246,South Korea,Leipzig,Wolves,16700000.0,2022-07-01,97,South Korea
-Hyeon-gyu Oh,639246,South Korea,Genk,Beşiktaş,14000000.0,2026-02-04,97,South Korea
-Kyung-won Kwon,260189,South Korea,Al-Ahli (UAE),TJ Quanjian,10500000.0,2017-01-02,97,South Korea
+Hyeon-gyu Oh,639246,South Korea,KRC Genk,Beşiktaş,14000000.0,2026-02-04,97,South Korea
+Kyung-won Kwon,260189,South Korea,Al-Ahli (UAE),Tianjin Tianhai,10500000.0,2017-01-02,97,South Korea
 Ji-sung Park,4592,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-05,97,South Korea
 In-beom Hwang,365394,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,97,South Korea
 Sung-yueng Ki,81796,South Korea,Celtic,Swansea City,7000000.0,2012-08-24,97,South Korea
@@ -992,7 +992,7 @@ Ondrej Duda,232418,Slovakia,Hertha Berlin,1.FC Köln,7000000.0,2020-09-16,99,Slo
 Chengdong Zhang,138655,China,BJ Guoan,HB CFFC,20440000.0,2017-01-12,100,China
 Elkeson,103588,China,GZ Evergrande,SH SIPG,18500000.0,2016-01-21,100,China
 Yuhao Zhao,261342,China,HZ Greentown,HB CFFC,17800000.0,2017-01-12,100,China
-Yongpo Wang,50536,China,Luneng,TJ Quanjian,12440000.0,2017-02-08,100,China
+Yongpo Wang,50536,China,Luneng,Tianjin Tianhai,12440000.0,2017-02-08,100,China
 Alan,73460,China,Salzburg,GZ Evergrande,11100000.0,2015-01-16,100,China
 Mingjian Zhao,156073,China,Luneng,HB CFFC,10950000.0,2017-02-20,100,China
 Yangyang Jin,218231,China,GZ R&F,HB CFFC,10830000.0,2016-02-19,100,China
@@ -1024,7 +1024,7 @@ Jørgen Strand Larsen,429983,Norway,Wolves,Crystal Palace,49700000.0,2026-02-02,
 Martin Ødegaard,316264,Norway,Real Madrid,Arsenal,35000000.0,2021-08-20,103,Norway
 Alexander Sørloth,238407,Norway,Villarreal,Atletico Madrid,32000000.0,2024-08-03,103,Norway
 Oscar Bobb,661207,Norway,Manchester City,Fulham,31200000.0,2026-01-30,103,Norway
-Sander Berge,333014,Norway,Genk,Sheff Utd,25000000.0,2020-01-30,103,Norway
+Sander Berge,333014,Norway,KRC Genk,Sheffield United,25000000.0,2020-01-30,103,Norway
 Antonio Nusa,894914,Norway,Club Brugge,Leipzig,21000000.0,2024-08-13,103,Norway
 Sindre Walle Egeli,923504,Norway,Nordsjaelland,Ipswich Town,20000000.0,2025-08-29,103,Norway
 Mohamed Elyounoussi,186644,Norway,Basel,Southampton,18000000.0,2018-07-01,103,Norway
@@ -1118,7 +1118,7 @@ Rade Krunic,259953,Bosnia and Herzegovina,FC Empoli,Milan,8600000.0,2019-07-08,1
 Zvjezdan Misimovic,2309,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,112,Bosnia and Herzegovina
 Ivan Šunjić,226097,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,112,Bosnia and Herzegovina
 Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,112,Bosnia and Herzegovina
-Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheff Utd,Feyenoord,6900000.0,2025-08-05,112,Bosnia and Herzegovina
+Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheffield United,Feyenoord,6900000.0,2025-08-05,112,Bosnia and Herzegovina
 Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,113,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,113,Turkey
 Arda Güler,861410,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,113,Turkey
@@ -1136,7 +1136,7 @@ Eliesse Ben Seghir,810895,Morocco,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-
 Medhi Benatia,45124,Morocco,Roma,Bayern Munich,28000000.0,2014-08-27,114,Morocco
 Issa Diop,272622,Morocco,Toulouse,West Ham United,25000000.0,2018-07-01,114,Morocco
 Neil El Aynaoui,901019,Morocco,Lens,Roma,23500000.0,2025-07-20,114,Morocco
-Bilal El Khannouss,654982,Morocco,Genk,Leicester City,22500000.0,2024-08-29,114,Morocco
+Bilal El Khannouss,654982,Morocco,KRC Genk,Leicester City,22500000.0,2024-08-29,114,Morocco
 Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,114,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,114,Morocco
 Pavel Nedved,3603,Czech Republic,Lazio,Juventus,45000000.0,2001-07-01,115,Czech Republic
@@ -1162,7 +1162,7 @@ George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,116,Romania
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,117,Scotland
 Kieran Tierney,300716,Scotland,Celtic,Arsenal,27000000.0,2019-08-08,117,Scotland
 Ben Gannon-Doak,719673,Scotland,Liverpool,Bournemouth,23200000.0,2025-08-18,117,Scotland
-Oli McBurnie,298477,Scotland,Swansea City,Sheff Utd,19100000.0,2019-08-02,117,Scotland
+Oli McBurnie,298477,Scotland,Swansea City,Sheffield United,19100000.0,2019-08-02,117,Scotland
 Ché Adams,346779,Scotland,Birmingham,Southampton,16700000.0,2019-07-01,117,Scotland
 Steven Fletcher,35099,Scotland,Wolves,Sunderland AFC,15200000.0,2012-08-24,117,Scotland
 Oliver Burke,341317,Scotland,Nottingham Forest,Leipzig,15200000.0,2016-08-29,117,Scotland
@@ -1354,7 +1354,7 @@ Ademola Lookman,406040,Nigeria,Atalanta BC,Atletico Madrid,35000000.0,2026-02-02
 George Ilenikhena,1004834,Nigeria,AS Monaco,Al-Ittihad,33000000.0,2026-02-02,136,Nigeria
 Alex Iwobi,242631,Nigeria,Arsenal,Everton,30400000.0,2019-08-08,136,Nigeria
 Kelechi Iheanacho,295330,Nigeria,Manchester City,Leicester City,27700000.0,2017-08-03,136,Nigeria
-Tolu Arokodare,683571,Nigeria,Genk,Wolves,26000000.0,2025-09-01,136,Nigeria
+Tolu Arokodare,683571,Nigeria,KRC Genk,Wolves,26000000.0,2025-09-01,136,Nigeria
 Nathan Tella,340322,Nigeria,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,136,Nigeria
 Odion Ighalo,62121,Nigeria,Watford,CC Yatai,23300000.0,2017-01-31,136,Nigeria
 Calvin Bassey,461883,Nigeria,Rangers,Ajax,23000000.0,2022-07-20,136,Nigeria
@@ -1463,8 +1463,8 @@ Min-jae Kim,503482,South Korea,Napoli,Bayern Munich,50000000.0,2023-07-18,147,So
 Heung-min Son,91845,South Korea,Bayer Leverkusen,Tottenham,30000000.0,2015-08-28,147,South Korea
 Kang-in Lee,557149,South Korea,RCD Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,147,South Korea
 Hee-chan Hwang,292246,South Korea,Leipzig,Wolves,16700000.0,2022-07-01,147,South Korea
-Hyeon-gyu Oh,639246,South Korea,Genk,Beşiktaş,14000000.0,2026-02-04,147,South Korea
-Kyung-won Kwon,260189,South Korea,Al-Ahli (UAE),TJ Quanjian,10500000.0,2017-01-02,147,South Korea
+Hyeon-gyu Oh,639246,South Korea,KRC Genk,Beşiktaş,14000000.0,2026-02-04,147,South Korea
+Kyung-won Kwon,260189,South Korea,Al-Ahli (UAE),Tianjin Tianhai,10500000.0,2017-01-02,147,South Korea
 Ji-sung Park,4592,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-05,147,South Korea
 In-beom Hwang,365394,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,147,South Korea
 Sung-yueng Ki,81796,South Korea,Celtic,Swansea City,7000000.0,2012-08-24,147,South Korea
@@ -1492,7 +1492,7 @@ Ondrej Duda,232418,Slovakia,Hertha Berlin,1.FC Köln,7000000.0,2020-09-16,149,Sl
 Chengdong Zhang,138655,China,BJ Guoan,HB CFFC,20440000.0,2017-01-12,150,China
 Elkeson,103588,China,GZ Evergrande,SH SIPG,18500000.0,2016-01-21,150,China
 Yuhao Zhao,261342,China,HZ Greentown,HB CFFC,17800000.0,2017-01-12,150,China
-Yongpo Wang,50536,China,Luneng,TJ Quanjian,12440000.0,2017-02-08,150,China
+Yongpo Wang,50536,China,Luneng,Tianjin Tianhai,12440000.0,2017-02-08,150,China
 Alan,73460,China,Salzburg,GZ Evergrande,11100000.0,2015-01-16,150,China
 Mingjian Zhao,156073,China,Luneng,HB CFFC,10950000.0,2017-02-20,150,China
 Yangyang Jin,218231,China,GZ R&F,HB CFFC,10830000.0,2016-02-19,150,China
@@ -1534,7 +1534,7 @@ Jørgen Strand Larsen,429983,Norway,Wolves,Crystal Palace,49700000.0,2026-02-02,
 Martin Ødegaard,316264,Norway,Real Madrid,Arsenal,35000000.0,2021-08-20,154,Norway
 Alexander Sørloth,238407,Norway,Villarreal,Atletico Madrid,32000000.0,2024-08-03,154,Norway
 Oscar Bobb,661207,Norway,Manchester City,Fulham,31200000.0,2026-01-30,154,Norway
-Sander Berge,333014,Norway,Genk,Sheff Utd,25000000.0,2020-01-30,154,Norway
+Sander Berge,333014,Norway,KRC Genk,Sheffield United,25000000.0,2020-01-30,154,Norway
 Antonio Nusa,894914,Norway,Club Brugge,Leipzig,21000000.0,2024-08-13,154,Norway
 Sindre Walle Egeli,923504,Norway,Nordsjaelland,Ipswich Town,20000000.0,2025-08-29,154,Norway
 Mohamed Elyounoussi,186644,Norway,Basel,Southampton,18000000.0,2018-07-01,154,Norway
@@ -1608,7 +1608,7 @@ Rade Krunic,259953,Bosnia and Herzegovina,FC Empoli,Milan,8600000.0,2019-07-08,1
 Zvjezdan Misimovic,2309,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,161,Bosnia and Herzegovina
 Ivan Šunjić,226097,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,161,Bosnia and Herzegovina
 Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,161,Bosnia and Herzegovina
-Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheff Utd,Feyenoord,6900000.0,2025-08-05,161,Bosnia and Herzegovina
+Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheffield United,Feyenoord,6900000.0,2025-08-05,161,Bosnia and Herzegovina
 Dušan Vlahović,357498,Serbia,Fiorentina,Juventus,85400000.0,2022-01-28,162,Serbia
 Luka Jović,257462,Serbia,Eintracht Frankfurt,Real Madrid,63000000.0,2019-07-02,162,Serbia
 Aleksandar Mitrović,51152,Serbia,Fulham,Al-Hilal,52600000.0,2023-08-19,162,Serbia
@@ -1626,7 +1626,7 @@ Eliesse Ben Seghir,810895,Morocco,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-
 Medhi Benatia,45124,Morocco,Roma,Bayern Munich,28000000.0,2014-08-27,163,Morocco
 Issa Diop,272622,Morocco,Toulouse,West Ham United,25000000.0,2018-07-01,163,Morocco
 Neil El Aynaoui,901019,Morocco,Lens,Roma,23500000.0,2025-07-20,163,Morocco
-Bilal El Khannouss,654982,Morocco,Genk,Leicester City,22500000.0,2024-08-29,163,Morocco
+Bilal El Khannouss,654982,Morocco,KRC Genk,Leicester City,22500000.0,2024-08-29,163,Morocco
 Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,163,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,163,Morocco
 Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,164,Turkey
@@ -1672,7 +1672,7 @@ Gabriel Gudmundsson,362108,Sweden,Lille,Leeds United,11600000.0,2025-07-08,167,S
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,168,Scotland
 Kieran Tierney,300716,Scotland,Celtic,Arsenal,27000000.0,2019-08-08,168,Scotland
 Ben Gannon-Doak,719673,Scotland,Liverpool,Bournemouth,23200000.0,2025-08-18,168,Scotland
-Oli McBurnie,298477,Scotland,Swansea City,Sheff Utd,19100000.0,2019-08-02,168,Scotland
+Oli McBurnie,298477,Scotland,Swansea City,Sheffield United,19100000.0,2019-08-02,168,Scotland
 Ché Adams,346779,Scotland,Birmingham,Southampton,16700000.0,2019-07-01,168,Scotland
 Steven Fletcher,35099,Scotland,Wolves,Sunderland AFC,15200000.0,2012-08-24,168,Scotland
 Oliver Burke,341317,Scotland,Nottingham Forest,Leipzig,15200000.0,2016-08-29,168,Scotland
@@ -1844,7 +1844,7 @@ Ademola Lookman,406040,Nigeria,Atalanta BC,Atletico Madrid,35000000.0,2026-02-02
 George Ilenikhena,1004834,Nigeria,AS Monaco,Al-Ittihad,33000000.0,2026-02-02,185,Nigeria
 Alex Iwobi,242631,Nigeria,Arsenal,Everton,30400000.0,2019-08-08,185,Nigeria
 Kelechi Iheanacho,295330,Nigeria,Manchester City,Leicester City,27700000.0,2017-08-03,185,Nigeria
-Tolu Arokodare,683571,Nigeria,Genk,Wolves,26000000.0,2025-09-01,185,Nigeria
+Tolu Arokodare,683571,Nigeria,KRC Genk,Wolves,26000000.0,2025-09-01,185,Nigeria
 Odion Ighalo,62121,Nigeria,Watford,CC Yatai,23300000.0,2017-01-31,185,Nigeria
 Nathan Tella,340322,Nigeria,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,185,Nigeria
 Calvin Bassey,461883,Nigeria,Rangers,Ajax,23000000.0,2022-07-20,185,Nigeria
@@ -1973,8 +1973,8 @@ Min-jae Kim,503482,South Korea,Napoli,Bayern Munich,50000000.0,2023-07-18,198,So
 Heung-min Son,91845,South Korea,Bayer Leverkusen,Tottenham,30000000.0,2015-08-28,198,South Korea
 Kang-in Lee,557149,South Korea,RCD Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,198,South Korea
 Hee-chan Hwang,292246,South Korea,Leipzig,Wolves,16700000.0,2022-07-01,198,South Korea
-Hyeon-gyu Oh,639246,South Korea,Genk,Beşiktaş,14000000.0,2026-02-04,198,South Korea
-Kyung-won Kwon,260189,South Korea,Al-Ahli (UAE),TJ Quanjian,10500000.0,2017-01-02,198,South Korea
+Hyeon-gyu Oh,639246,South Korea,KRC Genk,Beşiktaş,14000000.0,2026-02-04,198,South Korea
+Kyung-won Kwon,260189,South Korea,Al-Ahli (UAE),Tianjin Tianhai,10500000.0,2017-01-02,198,South Korea
 Ji-sung Park,4592,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-05,198,South Korea
 In-beom Hwang,365394,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,198,South Korea
 Sung-yueng Ki,81796,South Korea,Celtic,Swansea City,7000000.0,2012-08-24,198,South Korea
@@ -1982,7 +1982,7 @@ Chu-young Park,30982,South Korea,AS Monaco,Arsenal,6500000.0,2011-08-30,198,Sout
 Chengdong Zhang,138655,China,BJ Guoan,HB CFFC,20440000.0,2017-01-12,199,China
 Elkeson,103588,China,GZ Evergrande,SH SIPG,18500000.0,2016-01-21,199,China
 Yuhao Zhao,261342,China,HZ Greentown,HB CFFC,17800000.0,2017-01-12,199,China
-Yongpo Wang,50536,China,Luneng,TJ Quanjian,12440000.0,2017-02-08,199,China
+Yongpo Wang,50536,China,Luneng,Tianjin Tianhai,12440000.0,2017-02-08,199,China
 Alan,73460,China,Salzburg,GZ Evergrande,11100000.0,2015-01-16,199,China
 Mingjian Zhao,156073,China,Luneng,HB CFFC,10950000.0,2017-02-20,199,China
 Yangyang Jin,218231,China,GZ R&F,HB CFFC,10830000.0,2016-02-19,199,China
@@ -2024,7 +2024,7 @@ Jørgen Strand Larsen,429983,Norway,Wolves,Crystal Palace,49700000.0,2026-02-02,
 Martin Ødegaard,316264,Norway,Real Madrid,Arsenal,35000000.0,2021-08-20,203,Norway
 Alexander Sørloth,238407,Norway,Villarreal,Atletico Madrid,32000000.0,2024-08-03,203,Norway
 Oscar Bobb,661207,Norway,Manchester City,Fulham,31200000.0,2026-01-30,203,Norway
-Sander Berge,333014,Norway,Genk,Sheff Utd,25000000.0,2020-01-30,203,Norway
+Sander Berge,333014,Norway,KRC Genk,Sheffield United,25000000.0,2020-01-30,203,Norway
 Antonio Nusa,894914,Norway,Club Brugge,Leipzig,21000000.0,2024-08-13,203,Norway
 Sindre Walle Egeli,923504,Norway,Nordsjaelland,Ipswich Town,20000000.0,2025-08-29,203,Norway
 Mohamed Elyounoussi,186644,Norway,Basel,Southampton,18000000.0,2018-07-01,203,Norway
@@ -2118,7 +2118,7 @@ Rade Krunic,259953,Bosnia and Herzegovina,FC Empoli,Milan,8600000.0,2019-07-08,2
 Zvjezdan Misimovic,2309,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,212,Bosnia and Herzegovina
 Ivan Šunjić,226097,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,212,Bosnia and Herzegovina
 Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,212,Bosnia and Herzegovina
-Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheff Utd,Feyenoord,6900000.0,2025-08-05,212,Bosnia and Herzegovina
+Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheffield United,Feyenoord,6900000.0,2025-08-05,212,Bosnia and Herzegovina
 Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,213,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,213,Turkey
 Orkun Kökçü,454567,Turkey,Feyenoord,Benfica,29700000.0,2023-07-01,213,Turkey
@@ -2136,7 +2136,7 @@ Eliesse Ben Seghir,810895,Morocco,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-
 Medhi Benatia,45124,Morocco,Roma,Bayern Munich,28000000.0,2014-08-27,214,Morocco
 Issa Diop,272622,Morocco,Toulouse,West Ham United,25000000.0,2018-07-01,214,Morocco
 Neil El Aynaoui,901019,Morocco,Lens,Roma,23500000.0,2025-07-20,214,Morocco
-Bilal El Khannouss,654982,Morocco,Genk,Leicester City,22500000.0,2024-08-29,214,Morocco
+Bilal El Khannouss,654982,Morocco,KRC Genk,Leicester City,22500000.0,2024-08-29,214,Morocco
 Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,214,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,214,Morocco
 Pavel Nedved,3603,Czech Republic,Lazio,Juventus,45000000.0,2001-07-01,215,Czech Republic
@@ -2162,7 +2162,7 @@ George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,216,Romania
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,217,Scotland
 Kieran Tierney,300716,Scotland,Celtic,Arsenal,27000000.0,2019-08-08,217,Scotland
 Ben Gannon-Doak,719673,Scotland,Liverpool,Bournemouth,23200000.0,2025-08-18,217,Scotland
-Oli McBurnie,298477,Scotland,Swansea City,Sheff Utd,19100000.0,2019-08-02,217,Scotland
+Oli McBurnie,298477,Scotland,Swansea City,Sheffield United,19100000.0,2019-08-02,217,Scotland
 Ché Adams,346779,Scotland,Birmingham,Southampton,16700000.0,2019-07-01,217,Scotland
 Oliver Burke,341317,Scotland,Nottingham Forest,Leipzig,15200000.0,2016-08-29,217,Scotland
 Steven Fletcher,35099,Scotland,Wolves,Sunderland AFC,15200000.0,2012-08-24,217,Scotland
@@ -2354,7 +2354,7 @@ Ademola Lookman,406040,Nigeria,Atalanta BC,Atletico Madrid,35000000.0,2026-02-02
 George Ilenikhena,1004834,Nigeria,AS Monaco,Al-Ittihad,33000000.0,2026-02-02,236,Nigeria
 Alex Iwobi,242631,Nigeria,Arsenal,Everton,30400000.0,2019-08-08,236,Nigeria
 Kelechi Iheanacho,295330,Nigeria,Manchester City,Leicester City,27700000.0,2017-08-03,236,Nigeria
-Tolu Arokodare,683571,Nigeria,Genk,Wolves,26000000.0,2025-09-01,236,Nigeria
+Tolu Arokodare,683571,Nigeria,KRC Genk,Wolves,26000000.0,2025-09-01,236,Nigeria
 Odion Ighalo,62121,Nigeria,Watford,CC Yatai,23300000.0,2017-01-31,236,Nigeria
 Nathan Tella,340322,Nigeria,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,236,Nigeria
 Calvin Bassey,461883,Nigeria,Rangers,Ajax,23000000.0,2022-07-20,236,Nigeria
@@ -2463,8 +2463,8 @@ Min-jae Kim,503482,South Korea,Napoli,Bayern Munich,50000000.0,2023-07-18,247,So
 Heung-min Son,91845,South Korea,Bayer Leverkusen,Tottenham,30000000.0,2015-08-28,247,South Korea
 Kang-in Lee,557149,South Korea,RCD Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,247,South Korea
 Hee-chan Hwang,292246,South Korea,Leipzig,Wolves,16700000.0,2022-07-01,247,South Korea
-Hyeon-gyu Oh,639246,South Korea,Genk,Beşiktaş,14000000.0,2026-02-04,247,South Korea
-Kyung-won Kwon,260189,South Korea,Al-Ahli (UAE),TJ Quanjian,10500000.0,2017-01-02,247,South Korea
+Hyeon-gyu Oh,639246,South Korea,KRC Genk,Beşiktaş,14000000.0,2026-02-04,247,South Korea
+Kyung-won Kwon,260189,South Korea,Al-Ahli (UAE),Tianjin Tianhai,10500000.0,2017-01-02,247,South Korea
 Ji-sung Park,4592,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-05,247,South Korea
 In-beom Hwang,365394,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,247,South Korea
 Sung-yueng Ki,81796,South Korea,Celtic,Swansea City,7000000.0,2012-08-24,247,South Korea
@@ -2492,7 +2492,7 @@ Ondrej Duda,232418,Slovakia,Hertha Berlin,1.FC Köln,7000000.0,2020-09-16,249,Sl
 Chengdong Zhang,138655,China,BJ Guoan,HB CFFC,20440000.0,2017-01-12,250,China
 Elkeson,103588,China,GZ Evergrande,SH SIPG,18500000.0,2016-01-21,250,China
 Yuhao Zhao,261342,China,HZ Greentown,HB CFFC,17800000.0,2017-01-12,250,China
-Yongpo Wang,50536,China,Luneng,TJ Quanjian,12440000.0,2017-02-08,250,China
+Yongpo Wang,50536,China,Luneng,Tianjin Tianhai,12440000.0,2017-02-08,250,China
 Alan,73460,China,Salzburg,GZ Evergrande,11100000.0,2015-01-16,250,China
 Mingjian Zhao,156073,China,Luneng,HB CFFC,10950000.0,2017-02-20,250,China
 Yangyang Jin,218231,China,GZ R&F,HB CFFC,10830000.0,2016-02-19,250,China
@@ -2534,7 +2534,7 @@ Jørgen Strand Larsen,429983,Norway,Wolves,Crystal Palace,49700000.0,2026-02-02,
 Martin Ødegaard,316264,Norway,Real Madrid,Arsenal,35000000.0,2021-08-20,254,Norway
 Alexander Sørloth,238407,Norway,Villarreal,Atletico Madrid,32000000.0,2024-08-03,254,Norway
 Oscar Bobb,661207,Norway,Manchester City,Fulham,31200000.0,2026-01-30,254,Norway
-Sander Berge,333014,Norway,Genk,Sheff Utd,25000000.0,2020-01-30,254,Norway
+Sander Berge,333014,Norway,KRC Genk,Sheffield United,25000000.0,2020-01-30,254,Norway
 Antonio Nusa,894914,Norway,Club Brugge,Leipzig,21000000.0,2024-08-13,254,Norway
 Sindre Walle Egeli,923504,Norway,Nordsjaelland,Ipswich Town,20000000.0,2025-08-29,254,Norway
 Mohamed Elyounoussi,186644,Norway,Basel,Southampton,18000000.0,2018-07-01,254,Norway
@@ -2608,7 +2608,7 @@ Rade Krunic,259953,Bosnia and Herzegovina,FC Empoli,Milan,8600000.0,2019-07-08,2
 Zvjezdan Misimovic,2309,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,261,Bosnia and Herzegovina
 Ivan Šunjić,226097,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,261,Bosnia and Herzegovina
 Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,261,Bosnia and Herzegovina
-Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheff Utd,Feyenoord,6900000.0,2025-08-05,261,Bosnia and Herzegovina
+Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheffield United,Feyenoord,6900000.0,2025-08-05,261,Bosnia and Herzegovina
 Dušan Vlahović,357498,Serbia,Fiorentina,Juventus,85400000.0,2022-01-28,262,Serbia
 Luka Jović,257462,Serbia,Eintracht Frankfurt,Real Madrid,63000000.0,2019-07-02,262,Serbia
 Aleksandar Mitrović,51152,Serbia,Fulham,Al-Hilal,52600000.0,2023-08-19,262,Serbia
@@ -2626,7 +2626,7 @@ Eliesse Ben Seghir,810895,Morocco,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-
 Medhi Benatia,45124,Morocco,Roma,Bayern Munich,28000000.0,2014-08-27,263,Morocco
 Issa Diop,272622,Morocco,Toulouse,West Ham United,25000000.0,2018-07-01,263,Morocco
 Neil El Aynaoui,901019,Morocco,Lens,Roma,23500000.0,2025-07-20,263,Morocco
-Bilal El Khannouss,654982,Morocco,Genk,Leicester City,22500000.0,2024-08-29,263,Morocco
+Bilal El Khannouss,654982,Morocco,KRC Genk,Leicester City,22500000.0,2024-08-29,263,Morocco
 Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,263,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,263,Morocco
 Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,264,Turkey
@@ -2672,7 +2672,7 @@ Gabriel Gudmundsson,362108,Sweden,Lille,Leeds United,11600000.0,2025-07-08,267,S
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,268,Scotland
 Kieran Tierney,300716,Scotland,Celtic,Arsenal,27000000.0,2019-08-08,268,Scotland
 Ben Gannon-Doak,719673,Scotland,Liverpool,Bournemouth,23200000.0,2025-08-18,268,Scotland
-Oli McBurnie,298477,Scotland,Swansea City,Sheff Utd,19100000.0,2019-08-02,268,Scotland
+Oli McBurnie,298477,Scotland,Swansea City,Sheffield United,19100000.0,2019-08-02,268,Scotland
 Ché Adams,346779,Scotland,Birmingham,Southampton,16700000.0,2019-07-01,268,Scotland
 Oliver Burke,341317,Scotland,Nottingham Forest,Leipzig,15200000.0,2016-08-29,268,Scotland
 Steven Fletcher,35099,Scotland,Wolves,Sunderland AFC,15200000.0,2012-08-24,268,Scotland
@@ -2844,7 +2844,7 @@ Ademola Lookman,406040,Nigeria,Atalanta BC,Atletico Madrid,35000000.0,2026-02-02
 George Ilenikhena,1004834,Nigeria,AS Monaco,Al-Ittihad,33000000.0,2026-02-02,285,Nigeria
 Alex Iwobi,242631,Nigeria,Arsenal,Everton,30400000.0,2019-08-08,285,Nigeria
 Kelechi Iheanacho,295330,Nigeria,Manchester City,Leicester City,27700000.0,2017-08-03,285,Nigeria
-Tolu Arokodare,683571,Nigeria,Genk,Wolves,26000000.0,2025-09-01,285,Nigeria
+Tolu Arokodare,683571,Nigeria,KRC Genk,Wolves,26000000.0,2025-09-01,285,Nigeria
 Odion Ighalo,62121,Nigeria,Watford,CC Yatai,23300000.0,2017-01-31,285,Nigeria
 Nathan Tella,340322,Nigeria,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,285,Nigeria
 Calvin Bassey,461883,Nigeria,Rangers,Ajax,23000000.0,2022-07-20,285,Nigeria
@@ -2973,8 +2973,8 @@ Min-jae Kim,503482,South Korea,Napoli,Bayern Munich,50000000.0,2023-07-18,298,So
 Heung-min Son,91845,South Korea,Bayer Leverkusen,Tottenham,30000000.0,2015-08-28,298,South Korea
 Kang-in Lee,557149,South Korea,RCD Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,298,South Korea
 Hee-chan Hwang,292246,South Korea,Leipzig,Wolves,16700000.0,2022-07-01,298,South Korea
-Hyeon-gyu Oh,639246,South Korea,Genk,Beşiktaş,14000000.0,2026-02-04,298,South Korea
-Kyung-won Kwon,260189,South Korea,Al-Ahli (UAE),TJ Quanjian,10500000.0,2017-01-02,298,South Korea
+Hyeon-gyu Oh,639246,South Korea,KRC Genk,Beşiktaş,14000000.0,2026-02-04,298,South Korea
+Kyung-won Kwon,260189,South Korea,Al-Ahli (UAE),Tianjin Tianhai,10500000.0,2017-01-02,298,South Korea
 Ji-sung Park,4592,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-05,298,South Korea
 In-beom Hwang,365394,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,298,South Korea
 Sung-yueng Ki,81796,South Korea,Celtic,Swansea City,7000000.0,2012-08-24,298,South Korea
@@ -2982,7 +2982,7 @@ Chu-young Park,30982,South Korea,AS Monaco,Arsenal,6500000.0,2011-08-30,298,Sout
 Chengdong Zhang,138655,China,BJ Guoan,HB CFFC,20440000.0,2017-01-12,299,China
 Elkeson,103588,China,GZ Evergrande,SH SIPG,18500000.0,2016-01-21,299,China
 Yuhao Zhao,261342,China,HZ Greentown,HB CFFC,17800000.0,2017-01-12,299,China
-Yongpo Wang,50536,China,Luneng,TJ Quanjian,12440000.0,2017-02-08,299,China
+Yongpo Wang,50536,China,Luneng,Tianjin Tianhai,12440000.0,2017-02-08,299,China
 Alan,73460,China,Salzburg,GZ Evergrande,11100000.0,2015-01-16,299,China
 Mingjian Zhao,156073,China,Luneng,HB CFFC,10950000.0,2017-02-20,299,China
 Yangyang Jin,218231,China,GZ R&F,HB CFFC,10830000.0,2016-02-19,299,China
@@ -3024,7 +3024,7 @@ Jørgen Strand Larsen,429983,Norway,Wolves,Crystal Palace,49700000.0,2026-02-02,
 Martin Ødegaard,316264,Norway,Real Madrid,Arsenal,35000000.0,2021-08-20,303,Norway
 Alexander Sørloth,238407,Norway,Villarreal,Atletico Madrid,32000000.0,2024-08-03,303,Norway
 Oscar Bobb,661207,Norway,Manchester City,Fulham,31200000.0,2026-01-30,303,Norway
-Sander Berge,333014,Norway,Genk,Sheff Utd,25000000.0,2020-01-30,303,Norway
+Sander Berge,333014,Norway,KRC Genk,Sheffield United,25000000.0,2020-01-30,303,Norway
 Antonio Nusa,894914,Norway,Club Brugge,Leipzig,21000000.0,2024-08-13,303,Norway
 Sindre Walle Egeli,923504,Norway,Nordsjaelland,Ipswich Town,20000000.0,2025-08-29,303,Norway
 Mohamed Elyounoussi,186644,Norway,Basel,Southampton,18000000.0,2018-07-01,303,Norway
@@ -3118,7 +3118,7 @@ Rade Krunic,259953,Bosnia and Herzegovina,FC Empoli,Milan,8600000.0,2019-07-08,3
 Zvjezdan Misimovic,2309,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,312,Bosnia and Herzegovina
 Ivan Šunjić,226097,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,312,Bosnia and Herzegovina
 Benjamin Tahirović,787907,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,312,Bosnia and Herzegovina
-Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheff Utd,Feyenoord,6900000.0,2025-08-05,312,Bosnia and Herzegovina
+Anel Ahmedhodzic,377468,Bosnia and Herzegovina,Sheffield United,Feyenoord,6900000.0,2025-08-05,312,Bosnia and Herzegovina
 Arda Turan,21369,Turkey,Atletico Madrid,Barcelona,34000000.0,2015-07-06,313,Turkey
 Ferdi Kadıoğlu,369316,Turkey,Fenerbahçe,Brighton,30000000.0,2024-08-24,313,Turkey
 Orkun Kökçü,454567,Turkey,Feyenoord,Benfica,29700000.0,2023-07-01,313,Turkey
@@ -3136,7 +3136,7 @@ Eliesse Ben Seghir,810895,Morocco,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-
 Medhi Benatia,45124,Morocco,Roma,Bayern Munich,28000000.0,2014-08-27,314,Morocco
 Issa Diop,272622,Morocco,Toulouse,West Ham United,25000000.0,2018-07-01,314,Morocco
 Neil El Aynaoui,901019,Morocco,Lens,Roma,23500000.0,2025-07-20,314,Morocco
-Bilal El Khannouss,654982,Morocco,Genk,Leicester City,22500000.0,2024-08-29,314,Morocco
+Bilal El Khannouss,654982,Morocco,KRC Genk,Leicester City,22500000.0,2024-08-29,314,Morocco
 Sofiane Diop,569389,Morocco,AS Monaco,Nice,22000000.0,2022-08-29,314,Morocco
 Yassine Bounou,207834,Morocco,Sevilla,Al-Hilal,21000000.0,2023-08-17,314,Morocco
 Pavel Nedved,3603,Czech Republic,Lazio,Juventus,45000000.0,2001-07-01,315,Czech Republic
@@ -3162,7 +3162,7 @@ George Pușcaș,208690,Romania,Inter,Reading,7500000.0,2019-08-07,316,Romania
 Scott McTominay,315969,Scotland,Manchester United,Napoli,30500000.0,2024-08-30,317,Scotland
 Kieran Tierney,300716,Scotland,Celtic,Arsenal,27000000.0,2019-08-08,317,Scotland
 Ben Gannon-Doak,719673,Scotland,Liverpool,Bournemouth,23200000.0,2025-08-18,317,Scotland
-Oli McBurnie,298477,Scotland,Swansea City,Sheff Utd,19100000.0,2019-08-02,317,Scotland
+Oli McBurnie,298477,Scotland,Swansea City,Sheffield United,19100000.0,2019-08-02,317,Scotland
 Ché Adams,346779,Scotland,Birmingham,Southampton,16700000.0,2019-07-01,317,Scotland
 Oliver Burke,341317,Scotland,Nottingham Forest,Leipzig,15200000.0,2016-08-29,317,Scotland
 Steven Fletcher,35099,Scotland,Wolves,Sunderland AFC,15200000.0,2012-08-24,317,Scotland
@@ -3354,7 +3354,7 @@ Ademola Lookman,406040,Nigeria,Atalanta BC,Atletico Madrid,35000000.0,2026-02-02
 George Ilenikhena,1004834,Nigeria,AS Monaco,Al-Ittihad,33000000.0,2026-02-02,336,Nigeria
 Alex Iwobi,242631,Nigeria,Arsenal,Everton,30400000.0,2019-08-08,336,Nigeria
 Kelechi Iheanacho,295330,Nigeria,Manchester City,Leicester City,27700000.0,2017-08-03,336,Nigeria
-Tolu Arokodare,683571,Nigeria,Genk,Wolves,26000000.0,2025-09-01,336,Nigeria
+Tolu Arokodare,683571,Nigeria,KRC Genk,Wolves,26000000.0,2025-09-01,336,Nigeria
 Odion Ighalo,62121,Nigeria,Watford,CC Yatai,23300000.0,2017-01-31,336,Nigeria
 Nathan Tella,340322,Nigeria,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,336,Nigeria
 Calvin Bassey,461883,Nigeria,Rangers,Ajax,23000000.0,2022-07-20,336,Nigeria
@@ -3463,8 +3463,8 @@ Min-jae Kim,503482,South Korea,Napoli,Bayern Munich,50000000.0,2023-07-18,347,So
 Heung-min Son,91845,South Korea,Bayer Leverkusen,Tottenham,30000000.0,2015-08-28,347,South Korea
 Kang-in Lee,557149,South Korea,RCD Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,347,South Korea
 Hee-chan Hwang,292246,South Korea,Leipzig,Wolves,16700000.0,2022-07-01,347,South Korea
-Hyeon-gyu Oh,639246,South Korea,Genk,Beşiktaş,14000000.0,2026-02-04,347,South Korea
-Kyung-won Kwon,260189,South Korea,Al-Ahli (UAE),TJ Quanjian,10500000.0,2017-01-02,347,South Korea
+Hyeon-gyu Oh,639246,South Korea,KRC Genk,Beşiktaş,14000000.0,2026-02-04,347,South Korea
+Kyung-won Kwon,260189,South Korea,Al-Ahli (UAE),Tianjin Tianhai,10500000.0,2017-01-02,347,South Korea
 Ji-sung Park,4592,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-05,347,South Korea
 In-beom Hwang,365394,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,347,South Korea
 Sung-yueng Ki,81796,South Korea,Celtic,Swansea City,7000000.0,2012-08-24,347,South Korea
@@ -3492,7 +3492,7 @@ Ondrej Duda,232418,Slovakia,Hertha Berlin,1.FC Köln,7000000.0,2020-09-16,349,Sl
 Chengdong Zhang,138655,China,BJ Guoan,HB CFFC,20440000.0,2017-01-12,350,China
 Elkeson,103588,China,GZ Evergrande,SH SIPG,18500000.0,2016-01-21,350,China
 Yuhao Zhao,261342,China,HZ Greentown,HB CFFC,17800000.0,2017-01-12,350,China
-Yongpo Wang,50536,China,Luneng,TJ Quanjian,12440000.0,2017-02-08,350,China
+Yongpo Wang,50536,China,Luneng,Tianjin Tianhai,12440000.0,2017-02-08,350,China
 Alan,73460,China,Salzburg,GZ Evergrande,11100000.0,2015-01-16,350,China
 Mingjian Zhao,156073,China,Luneng,HB CFFC,10950000.0,2017-02-20,350,China
 Yangyang Jin,218231,China,GZ R&F,HB CFFC,10830000.0,2016-02-19,350,China
@@ -3534,7 +3534,7 @@ Jørgen Strand Larsen,429983,Norway,Wolves,Crystal Palace,49700000.0,2026-02-02,
 Martin Ødegaard,316264,Norway,Real Madrid,Arsenal,35000000.0,2021-08-20,354,Norway
 Alexander Sørloth,238407,Norway,Villarreal,Atletico Madrid,32000000.0,2024-08-03,354,Norway
 Oscar Bobb,661207,Norway,Manchester City,Fulham,31200000.0,2026-01-30,354,Norway
-Sander Berge,333014,Norway,Genk,Sheff Utd,25000000.0,2020-01-30,354,Norway
+Sander Berge,333014,Norway,KRC Genk,Sheffield United,25000000.0,2020-01-30,354,Norway
 Antonio Nusa,894914,Norway,Club Brugge,Leipzig,21000000.0,2024-08-13,354,Norway
 Sindre Walle Egeli,923504,Norway,Nordsjaelland,Ipswich Town,20000000.0,2025-08-29,354,Norway
 Mohamed Elyounoussi,186644,Norway,Basel,Southampton,18000000.0,2018-07-01,354,Norway

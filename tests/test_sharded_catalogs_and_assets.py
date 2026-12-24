@@ -1722,7 +1722,7 @@ vm.createContext(sandbox);
         )
 
         # Lazy-loaded FootyModal facade budget: total initial ESM graph (entry + static chunks)
-        # must stay at least 10,000 B raw and 3,100 B gz6 below the pre-#518 split baseline
+        # must stay at least 10,000 B raw and 2,900 B gz6 below the pre-#518 split baseline
         # (133,827 B raw, 52,294 B gz6), accounting for the client-side analytics batch queue
         # added to analytics.js in PR #525, the inline clear button / two-step Escape reset
         # added to dropdown.js in PR #532, the Open Challenge header trigger / lazy-loader
@@ -1731,8 +1731,11 @@ vm.createContext(sandbox);
         # Pass & Play analytics mode gate / custom parameters added to analytics.js and index.js
         # in PR #570, the Lokomotiv Moscow / Red Bull Salzburg club alias groups added to
         # normalization.js in PR #594, the focus-only skip link / header nav landmarks added to
-        # accessibility.js in PR #650, and the catalog memoization / exact-match Map indexes
-        # added to catalog.js and dropdown.js in PR #651. Measuring the full initial graph
+        # accessibility.js in PR #650, the catalog memoization / exact-match Map indexes
+        # added to catalog.js and dropdown.js in PR #651, the 28px suggestions target classes
+        # added to daily-progress.js in PR #713, the 20 split-club alias groups added to
+        # normalization.js in PR #711, and the expanded adaptive player catalog manifest
+        # (split2 33->86, split3 4->26) embedded in PR #725. Measuring the full initial graph
         # (rather than entry alone) keeps the guard accurate now that footy-shell.min.js shares
         # the core chunks and gameplay-only helpers live in footy-ui.min.js instead of the
         # shared core chunks.
@@ -1743,8 +1746,8 @@ vm.createContext(sandbox);
         )
         self.assertLessEqual(
             initial_gz,
-            52294 - 3100,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 3100} B with lazy FootyModal",
+            52294 - 2900,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 2900} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry
