@@ -15,6 +15,7 @@ import {
 import { varState, resetVarState } from './state.js';
 import {
   normalizeStr,
+  canonicalizeCountry,
   CLUB_ALIASES,
   canonicalClub,
   stripClubAffixes,
@@ -217,6 +218,7 @@ function initFootyUIRuntime(global) {
       resolveOverridePlayerId,
       upsertOverridePlayer,
       normalizeStr,
+      canonicalizeCountry,
       CLUB_ALIASES,
       canonicalClub,
       stripClubAffixes,

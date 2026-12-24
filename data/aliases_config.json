@@ -575,6 +575,52 @@
           "FC Red Bull Salzburg"
         ],
         "hidden": false
+      },
+      {
+        "display_name": "Apol. Limassol",
+        "aliases": [
+          "Apollon Limassol"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Argentinos Jrs.",
+        "aliases": [
+          "Argentinos Juniors",
+          "Asociación Atlética Argentinos Juniors"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Indep. Santa Fe",
+        "aliases": [
+          "Independiente Santa Fe"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Atl. Nacional",
+        "aliases": [
+          "Atlético Nacional"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Recr. Huelva",
+        "aliases": [
+          "Recreativo de Huelva",
+          "Recreativo Huelva"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "C. Rizespor",
+        "aliases": [
+          "Çaykur Rizespor",
+          "Çaykur Rizespor Kulübü",
+          "Rizespor"
+        ],
+        "hidden": false
       }
     ],
     "hidden_standalone": [
