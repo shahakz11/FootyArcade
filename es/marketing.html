@@ -49,13 +49,13 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=47"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=47"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=48"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=48"/>
     <link rel="modulepreload" href="../games/chunks/chunk-A6YEDQUA.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-NAOIGUIC.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=47" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=48" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=47"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=48"/>
     </noscript>
     <style>
         :root { --fa-accent-rgb: 57,255,20; }
@@ -136,14 +136,22 @@
                     </p>
                 </div>
 
-                <div class="bg-surface border border-white/10 p-6 rounded-2xl space-y-3">
-                    <div class="flex items-center justify-between">
-                        <h3 class="font-headline text-2xl text-accent uppercase italic">2 JUGADORES PASS &amp; PLAY</h3>
-                        <span class="material-symbols-outlined text-accent text-3xl" aria-hidden="true">group</span>
+                <div class="bg-surface border border-white/10 p-6 rounded-2xl flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-headline text-2xl text-accent uppercase italic">2 JUGADORES PASS &amp; PLAY</h3>
+                            <span class="material-symbols-outlined text-accent text-3xl" aria-hidden="true">group</span>
+                        </div>
+                        <p class="text-sm text-on-surface-variant leading-relaxed">
+                            Compite cara a cara en una sola pantalla en 10 de 12 modos diarios por turnos y con marcador en vivo — ideal para copresentadores de podcasts, directos y watchalongs.
+                        </p>
                     </div>
-                    <p class="text-sm text-on-surface-variant leading-relaxed">
-                        Compite cara a cara en una sola pantalla por turnos con marcador en vivo — ideal para copresentadores de podcasts, directos y watchalongs.
-                    </p>
+                    <div class="pt-3 border-t border-white/10">
+                        <a href="guias/trivia-futbol-2-jugadores/" class="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-accent hover:underline">
+                            <span>Leer Guía de 2 Jugadores</span>
+                            <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
+                        </a>
+                    </div>
                 </div>
 
                 <div class="bg-surface border border-white/10 p-6 rounded-2xl space-y-3">
@@ -158,11 +166,11 @@
 
                 <a href="ligas/" class="block bg-surface border border-white/10 p-6 rounded-2xl space-y-3 group hover:border-accent/30 transition-all">
                     <div class="flex items-center justify-between">
-                        <h3 class="font-headline text-2xl text-accent uppercase italic">6 HUBS DE LIGA</h3>
+                        <h3 class="font-headline text-2xl text-accent uppercase italic">7 HUBS DE LIGA</h3>
                         <span class="material-symbols-outlined text-accent text-3xl" aria-hidden="true">public</span>
                     </div>
                     <p class="text-sm text-on-surface-variant leading-relaxed">
-                        Hubs temáticos dedicados a Premier League, LaLiga, Serie A, Bundesliga, Ligue 1 y Champions League — explora los packs en <span class="text-accent underline">playmaker.best/es/ligas/</span>.
+                        Hubs temáticos dedicados a Premier League, LaLiga, Serie A, Bundesliga, Ligue 1, Champions League y Mundial en 54 páginas canónicas — explora los packs en <span class="text-accent underline">playmaker.best/es/ligas/</span>.
                     </p>
                 </a>
             </div>
@@ -333,7 +341,7 @@
                     </div>
                     <div class="bg-surface-container rounded-xl p-4 border border-white/5">
                         <dt class="text-xs font-mono uppercase tracking-wider text-on-surface-variant">Multijugador</dt>
-                        <dd class="text-on-background font-bold mt-1">Open Challenge y 2P Pass &amp; Play</dd>
+                        <dd class="text-on-background font-bold mt-1">Open Challenge y <a href="guias/trivia-futbol-2-jugadores/" class="text-accent hover:underline">10 de 12 Pass &amp; Play</a></dd>
                     </div>
                     <div class="bg-surface-container rounded-xl p-4 border border-white/5">
                         <dt class="text-xs font-mono uppercase tracking-wider text-on-surface-variant">Idiomas</dt>
@@ -345,7 +353,7 @@
                     </div>
                     <div class="bg-surface-container rounded-xl p-4 border border-white/5">
                         <dt class="text-xs font-mono uppercase tracking-wider text-on-surface-variant">Hubs de Liga</dt>
-                        <dd class="text-on-background font-bold mt-1"><a href="ligas/" class="text-accent hover:underline">6 Hubs Dedicados</a></dd>
+                        <dd class="text-on-background font-bold mt-1"><a href="ligas/" class="text-accent hover:underline">7 Hubs Dedicados (54 Páginas)</a></dd>
                     </div>
                     <div class="bg-surface-container rounded-xl p-4 border border-white/5">
                         <dt class="text-xs font-mono uppercase tracking-wider text-on-surface-variant">Formato Social</dt>
@@ -373,7 +381,7 @@
                             </button>
                         </div>
                         <p id="boilerplate-short-es" class="text-sm text-on-surface-variant leading-relaxed bg-surface-container p-4 rounded-xl border border-white/5">
-                            Playmaker (playmaker.best/es/) es un arcade gratuito y bilingüe de trivia diaria de fútbol con 12 modos de navegador, 6 Hubs de Liga, enlaces de Open Challenge, modo 2 Jugadores Pass &amp; Play y tarjetas PNG sin spoilers — renovado cada día a las 00:00 UTC sin registro.
+                            Playmaker (playmaker.best/es/) es un arcade gratuito y bilingüe de trivia diaria de fútbol con 12 modos de navegador, 7 Hubs de Liga (54 páginas canónicas), enlaces de Open Challenge, modo 2 Jugadores Pass &amp; Play en 10 de 12 modos y tarjetas PNG sin spoilers — renovado cada día a las 00:00 UTC sin registro.
                         </p>
                     </div>
                 </div>
@@ -388,7 +396,7 @@
                             </button>
                         </div>
                         <p id="boilerplate-long-es" class="text-sm text-on-surface-variant leading-relaxed bg-surface-container p-4 rounded-xl border border-white/5">
-                            Playmaker es un arcade independiente y gratuito de juegos diarios de fútbol disponible en español e inglés en playmaker.best/es/. Con datos verificados de Transfermarkt, ofrece 12 retos diarios — incluidos Top Fichajes, Once Inicial, Compañeros, Pasaporte FC y Más o Menos — junto a 6 Hubs de Liga dedicados. Pensado para creadores, podcasts y comunidades, cada tablero incluye enlaces Open Challenge sin registro, duelos locales de 2 Jugadores Pass &amp; Play y tarjetas PNG descargables generadas en Canvas 2D.
+                            Playmaker es un arcade independiente y gratuito de juegos diarios de fútbol disponible en español e inglés en playmaker.best/es/. Con datos verificados de Transfermarkt, ofrece 12 retos diarios — incluidos Top Fichajes, Once Inicial, Compañeros, Pasaporte FC y Más o Menos — junto a 7 Hubs de Liga dedicados (incluido el Mundial) en 54 páginas canónicas. Pensado para creadores, podcasts y comunidades, los 12 tableros incluyen enlaces Open Challenge sin registro y tarjetas PNG descargables generadas en Canvas 2D, y 10 de 12 modos admiten duelos locales de 2 Jugadores Pass &amp; Play.
                         </p>
                     </div>
                 </div>
@@ -415,31 +423,60 @@
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div class="bg-surface border border-white/10 rounded-2xl p-4 space-y-3">
                         <div class="rounded-xl overflow-hidden border border-white/10 bg-surface-container">
-                            <img loading="lazy" src="../assets/marketing/gameplay_lobby.png" alt="Captura del lobby diario de Playmaker mostrando los 12 modos y el filtro 2 Jugadores" width="1280" height="720" class="w-full h-auto block object-cover"/>
+                            <img loading="lazy" src="../assets/marketing/gameplay_lobby_es.png" alt="Captura del lobby diario de Playmaker en español mostrando los 12 modos y el filtro 2 Jugadores" width="1280" height="720" class="w-full h-auto block object-cover"/>
                         </div>
                         <div class="flex items-center justify-between gap-2 text-xs font-mono">
                             <span class="text-on-surface-variant">Lobby Diario y Filtro 2P</span>
-                            <a href="../assets/marketing/gameplay_lobby.png" download class="text-accent hover:underline">Descargar PNG</a>
+                            <a href="../assets/marketing/gameplay_lobby_es.png" download class="text-accent hover:underline">Descargar PNG</a>
                         </div>
                     </div>
 
                     <div class="bg-surface border border-white/10 rounded-2xl p-4 space-y-3">
                         <div class="rounded-xl overflow-hidden border border-white/10 bg-surface-container">
-                            <img loading="lazy" src="../assets/marketing/gameplay_linem_up.png" alt="Captura del modo Once Inicial mostrando el campo táctico del derbi de Mánchester" width="1280" height="720" class="w-full h-auto block object-cover"/>
+                            <img loading="lazy" src="../assets/marketing/gameplay_linem_up_es.png" alt="Captura del modo Once Inicial en español mostrando el campo táctico y el botón Pasar y Jugar" width="1280" height="720" class="w-full h-auto block object-cover"/>
                         </div>
                         <div class="flex items-center justify-between gap-2 text-xs font-mono">
                             <span class="text-on-surface-variant">Once Inicial Táctico</span>
-                            <a href="../assets/marketing/gameplay_linem_up.png" download class="text-accent hover:underline">Descargar PNG</a>
+                            <a href="../assets/marketing/gameplay_linem_up_es.png" download class="text-accent hover:underline">Descargar PNG</a>
                         </div>
                     </div>
 
                     <div class="bg-surface border border-white/10 rounded-2xl p-4 space-y-3">
                         <div class="rounded-xl overflow-hidden border border-white/10 bg-surface-container">
-                            <img loading="lazy" src="../assets/marketing/gameplay_top_transfers.png" alt="Captura de Top Fichajes mostrando el botón 2 Jugadores Pass &amp; Play y la tabla de traspasos" width="1280" height="720" class="w-full h-auto block object-cover"/>
+                            <img loading="lazy" src="../assets/marketing/gameplay_top_transfers_es.png" alt="Captura de Top Fichajes en español mostrando el botón Pasar y Jugar y la tabla de traspasos" width="1280" height="720" class="w-full h-auto block object-cover"/>
                         </div>
                         <div class="flex items-center justify-between gap-2 text-xs font-mono">
                             <span class="text-on-surface-variant">Top Fichajes y Pass &amp; Play</span>
-                            <a href="../assets/marketing/gameplay_top_transfers.png" download class="text-accent hover:underline">Descargar PNG</a>
+                            <a href="../assets/marketing/gameplay_top_transfers_es.png" download class="text-accent hover:underline">Descargar PNG</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tarjetas PNG descargables -->
+            <div id="scorecard-previews" class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-headline text-xl text-accent uppercase italic">TARJETAS PNG DESCARGABLES (1080 &times; 1080 PX)</h3>
+                    <span class="text-xs font-mono text-on-surface-variant uppercase tracking-wider">Exportación Canvas 2D &bull; Resultados sin spoilers</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-surface border border-white/10 rounded-2xl p-4 space-y-3">
+                        <div class="rounded-xl overflow-hidden border border-white/10 bg-surface-container">
+                            <img loading="lazy" src="../assets/marketing/scorecard_h2h_es.png" alt="Ejemplo de tarjeta PNG en Canvas 2D del modo 2 Jugadores Pasar y Jugar de Playmaker" width="1080" height="1080" class="w-full h-auto block object-cover"/>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 text-xs font-mono">
+                            <span class="text-on-surface-variant">Tarjeta H2H Pass &amp; Play</span>
+                            <a href="../assets/marketing/scorecard_h2h_es.png" download class="text-accent hover:underline">Descargar PNG</a>
+                        </div>
+                    </div>
+
+                    <div class="bg-surface border border-white/10 rounded-2xl p-4 space-y-3">
+                        <div class="rounded-xl overflow-hidden border border-white/10 bg-surface-container">
+                            <img loading="lazy" src="../assets/marketing/scorecard_open_challenge_es.png" alt="Ejemplo de tarjeta PNG en Canvas 2D de clasificación de Reto Abierto de Playmaker" width="1080" height="1080" class="w-full h-auto block object-cover"/>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 text-xs font-mono">
+                            <span class="text-on-surface-variant">Tarjeta Reto Abierto</span>
+                            <a href="../assets/marketing/scorecard_open_challenge_es.png" download class="text-accent hover:underline">Descargar PNG</a>
                         </div>
                     </div>
                 </div>
@@ -585,7 +622,7 @@
       });
     })();
     </script>
-    <script src="../games/footy-i18n.es.min.js?v=47"></script>
-    <script type="module" src="../games/footy-shell.min.js?v=47"></script>
+    <script src="../games/footy-i18n.es.min.js?v=48"></script>
+    <script type="module" src="../games/footy-shell.min.js?v=48"></script>
 </body>
 </html>

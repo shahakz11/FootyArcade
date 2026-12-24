@@ -49,13 +49,13 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="games/tailwind.min.css?v=47"/>
-    <link rel="stylesheet" href="games/footy-ui.min.css?v=47"/>
+    <link rel="stylesheet" href="games/tailwind.min.css?v=48"/>
+    <link rel="stylesheet" href="games/footy-ui.min.css?v=48"/>
     <link rel="modulepreload" href="games/chunks/chunk-A6YEDQUA.js"/>
     <link rel="modulepreload" href="games/chunks/chunk-NAOIGUIC.js"/>
-    <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=47" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=48" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=47"/>
+        <link rel="stylesheet" href="games/footy-ui-deferred.min.css?v=48"/>
     </noscript>
     <style>
         :root { --fa-accent-rgb: 57,255,20; }
@@ -136,14 +136,22 @@
                     </p>
                 </div>
 
-                <div class="bg-surface border border-white/10 p-6 rounded-2xl space-y-3">
-                    <div class="flex items-center justify-between">
-                        <h3 class="font-headline text-2xl text-accent uppercase italic">2-PLAYER PASS &amp; PLAY</h3>
-                        <span class="material-symbols-outlined text-accent text-3xl" aria-hidden="true">group</span>
+                <div class="bg-surface border border-white/10 p-6 rounded-2xl flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-headline text-2xl text-accent uppercase italic">2-PLAYER PASS &amp; PLAY</h3>
+                            <span class="material-symbols-outlined text-accent text-3xl" aria-hidden="true">group</span>
+                        </div>
+                        <p class="text-sm text-on-surface-variant leading-relaxed">
+                            Go head-to-head on a single screen across 10 of 12 daily modes with alternating turns and live score tracking — built for podcast co-hosts, watchalongs, and livestreams.
+                        </p>
                     </div>
-                    <p class="text-sm text-on-surface-variant leading-relaxed">
-                        Go head-to-head on a single screen with alternating turns and live score tracking — built for podcast co-hosts, watchalongs, and livestreams.
-                    </p>
+                    <div class="pt-3 border-t border-white/10">
+                        <a href="guides/2-player-football-trivia/" class="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-accent hover:underline">
+                            <span>Read 2-Player Guide</span>
+                            <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_forward</span>
+                        </a>
+                    </div>
                 </div>
 
                 <div class="bg-surface border border-white/10 p-6 rounded-2xl space-y-3">
@@ -158,11 +166,11 @@
 
                 <a href="leagues/" class="block bg-surface border border-white/10 p-6 rounded-2xl space-y-3 group hover:border-accent/30 transition-all">
                     <div class="flex items-center justify-between">
-                        <h3 class="font-headline text-2xl text-accent uppercase italic">6 LEAGUE HUBS</h3>
+                        <h3 class="font-headline text-2xl text-accent uppercase italic">7 LEAGUE HUBS</h3>
                         <span class="material-symbols-outlined text-accent text-3xl" aria-hidden="true">public</span>
                     </div>
                     <p class="text-sm text-on-surface-variant leading-relaxed">
-                        Dedicated trivia hubs for Premier League, La Liga, Serie A, Bundesliga, Ligue 1, and UEFA Champions League — browse curated packs at <span class="text-accent underline">playmaker.best/leagues/</span>.
+                        Dedicated trivia hubs for Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League, and FIFA World Cup across 54 canonical pages — browse curated packs at <span class="text-accent underline">playmaker.best/leagues/</span>.
                     </p>
                 </a>
             </div>
@@ -333,7 +341,7 @@
                     </div>
                     <div class="bg-surface-container rounded-xl p-4 border border-white/5">
                         <dt class="text-xs font-mono uppercase tracking-wider text-on-surface-variant">Multiplayer</dt>
-                        <dd class="text-on-background font-bold mt-1">Open Challenge &amp; 2P Pass &amp; Play</dd>
+                        <dd class="text-on-background font-bold mt-1">Open Challenge &amp; <a href="guides/2-player-football-trivia/" class="text-accent hover:underline">10 of 12 Pass &amp; Play</a></dd>
                     </div>
                     <div class="bg-surface-container rounded-xl p-4 border border-white/5">
                         <dt class="text-xs font-mono uppercase tracking-wider text-on-surface-variant">Languages</dt>
@@ -345,7 +353,7 @@
                     </div>
                     <div class="bg-surface-container rounded-xl p-4 border border-white/5">
                         <dt class="text-xs font-mono uppercase tracking-wider text-on-surface-variant">League Hubs</dt>
-                        <dd class="text-on-background font-bold mt-1"><a href="leagues/" class="text-accent hover:underline">6 Dedicated Hubs</a></dd>
+                        <dd class="text-on-background font-bold mt-1"><a href="leagues/" class="text-accent hover:underline">7 Dedicated Hubs (54 Pages)</a></dd>
                     </div>
                     <div class="bg-surface-container rounded-xl p-4 border border-white/5">
                         <dt class="text-xs font-mono uppercase tracking-wider text-on-surface-variant">Share Format</dt>
@@ -373,7 +381,7 @@
                             </button>
                         </div>
                         <p id="boilerplate-short-en" class="text-sm text-on-surface-variant leading-relaxed bg-surface-container p-4 rounded-xl border border-white/5">
-                            Playmaker (playmaker.best) is a free bilingual daily football trivia arcade with 12 browser game modes, 6 League Hubs, Open Challenge links, 2-Player Pass &amp; Play, and spoiler-free PNG scorecards — resetting automatically every day at 00:00 UTC with zero sign-up required.
+                            Playmaker (playmaker.best) is a free bilingual daily football trivia arcade with 12 browser game modes, 7 League Hubs (54 canonical pages), Open Challenge links, 2-Player Pass &amp; Play across 10 of 12 modes, and spoiler-free PNG scorecards — resetting automatically every day at 00:00 UTC with zero sign-up required.
                         </p>
                     </div>
                 </div>
@@ -388,7 +396,7 @@
                             </button>
                         </div>
                         <p id="boilerplate-long-en" class="text-sm text-on-surface-variant leading-relaxed bg-surface-container p-4 rounded-xl border border-white/5">
-                            Playmaker is an independent, free-to-play daily football trivia arcade available in English and Spanish at playmaker.best. Powered by verified Transfermarkt records, Playmaker delivers 12 daily challenges — including Top Transfers, Lin'em Up, Teammates, Passport FC, and More or Less — alongside 6 dedicated League Hubs. Built for instant sharing and creator segments, every board supports zero-sign-up Open Challenge links, 2-Player Pass &amp; Play local battles, and downloadable Canvas 2D PNG scorecards.
+                            Playmaker is an independent, free-to-play daily football trivia arcade available in English and Spanish at playmaker.best. Powered by verified Transfermarkt records, Playmaker delivers 12 daily challenges — including Top Transfers, Lin'em Up, Teammates, Passport FC, and More or Less — alongside 7 dedicated League Hubs (including FIFA World Cup) spanning 54 canonical pages. Built for instant sharing and creator segments, all 12 boards support zero-sign-up Open Challenge links and downloadable Canvas 2D PNG scorecards, while 10 of 12 modes support 2-Player Pass &amp; Play local battles.
                         </p>
                     </div>
                 </div>
@@ -425,7 +433,7 @@
 
                     <div class="bg-surface border border-white/10 rounded-2xl p-4 space-y-3">
                         <div class="rounded-xl overflow-hidden border border-white/10 bg-surface-container">
-                            <img loading="lazy" src="assets/marketing/gameplay_linem_up.png" alt="Playmaker Lin'em Up gameplay screenshot showing Manchester Derby starting XI tactical pitch" width="1280" height="720" class="w-full h-auto block object-cover"/>
+                            <img loading="lazy" src="assets/marketing/gameplay_linem_up.png" alt="Playmaker Lin'em Up gameplay screenshot showing historic starting XI tactical pitch and Pass &amp; Play button" width="1280" height="720" class="w-full h-auto block object-cover"/>
                         </div>
                         <div class="flex items-center justify-between gap-2 text-xs font-mono">
                             <span class="text-on-surface-variant">Lin'em Up Tactical XI</span>
@@ -440,6 +448,35 @@
                         <div class="flex items-center justify-between gap-2 text-xs font-mono">
                             <span class="text-on-surface-variant">Top Transfers &amp; Pass &amp; Play</span>
                             <a href="assets/marketing/gameplay_top_transfers.png" download class="text-accent hover:underline">Download PNG</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Downloadable PNG Scorecards -->
+            <div id="scorecard-previews" class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-headline text-xl text-accent uppercase italic">DOWNLOADABLE PNG SCORECARDS (1080 &times; 1080 PX)</h3>
+                    <span class="text-xs font-mono text-on-surface-variant uppercase tracking-wider">Canvas 2D Exports &bull; Spoiler-Free Social Cards</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-surface border border-white/10 rounded-2xl p-4 space-y-3">
+                        <div class="rounded-xl overflow-hidden border border-white/10 bg-surface-container">
+                            <img loading="lazy" src="assets/marketing/scorecard_h2h_en.png" alt="Playmaker 2-Player Pass &amp; Play H2H Canvas 2D PNG scorecard sample" width="1080" height="1080" class="w-full h-auto block object-cover"/>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 text-xs font-mono">
+                            <span class="text-on-surface-variant">H2H Pass &amp; Play Scorecard</span>
+                            <a href="assets/marketing/scorecard_h2h_en.png" download class="text-accent hover:underline">Download PNG</a>
+                        </div>
+                    </div>
+
+                    <div class="bg-surface border border-white/10 rounded-2xl p-4 space-y-3">
+                        <div class="rounded-xl overflow-hidden border border-white/10 bg-surface-container">
+                            <img loading="lazy" src="assets/marketing/scorecard_open_challenge_en.png" alt="Playmaker Open Challenge leaderboard Canvas 2D PNG scorecard sample" width="1080" height="1080" class="w-full h-auto block object-cover"/>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 text-xs font-mono">
+                            <span class="text-on-surface-variant">Open Challenge Scorecard</span>
+                            <a href="assets/marketing/scorecard_open_challenge_en.png" download class="text-accent hover:underline">Download PNG</a>
                         </div>
                     </div>
                 </div>
@@ -585,7 +622,7 @@
       });
     })();
     </script>
-    <script src="games/footy-i18n.en.min.js?v=47"></script>
-    <script type="module" src="games/footy-shell.min.js?v=47"></script>
+    <script src="games/footy-i18n.en.min.js?v=48"></script>
+    <script type="module" src="games/footy-shell.min.js?v=48"></script>
 </body>
 </html>

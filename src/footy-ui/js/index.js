@@ -107,40 +107,38 @@ const loadOnboarding = _once(() =>
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _once(() => import('./modal.js'));
+const loadLeaderboard = _once(() => import('./leaderboard.js'));
 
 function FootyModal(cfg) {
   const safeCfg = cfg && typeof cfg === 'object' ? cfg : {};
-  const facade = this;
   let impl = null;
   let seq = 0;
 
   this.resetTracking = () => impl?.resetTracking();
 
   const hideEl = () => {
-    const modalEl = $id(safeCfg.modalId || 'result-modal');
-    modalEl?.classList?.add('hidden');
-    if (modalEl) FootyDialog.close(modalEl);
+    const el = $id(safeCfg.modalId || 'result-modal');
+    el?.classList?.add('hidden');
+    if (el) FootyDialog.close(el);
   };
 
   this.hide = () => {
     seq += 1;
-    if (impl) return impl.hide();
-    hideEl();
+    return impl ? impl.hide() : hideEl();
   };
 
   this.show = (opts) => {
     const reqSeq = ++seq;
-    if (impl) return impl.show(opts);
-    return loadModal()
-      .then((mod) => {
-        if (reqSeq !== seq) return;
-        impl ??= new mod.FootyModal(safeCfg, facade);
-        return impl.show(opts);
-      })
-      .catch((err) => {
-        console?.error?.('[FootyModal]', err);
-        hideEl();
-      });
+    return impl
+      ? impl.show(opts)
+      : loadModal()
+          .then((mod) =>
+            reqSeq === seq ? (impl ??= new mod.FootyModal(safeCfg, this)).show(opts) : undefined
+          )
+          .catch((err) => {
+            console?.error?.('[FootyModal]', err);
+            hideEl();
+          });
   };
 }
 
@@ -151,9 +149,7 @@ function scheduleModalPrefetch() {
   const onFirstInteract = () => {
     evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
     playSfx();
-    const run = () => {
-      if (navigator.onLine !== false) loadModal().catch(_noop);
-    };
+    const run = () => navigator.onLine !== false && loadModal().catch(_noop);
     const ric = window.requestIdleCallback;
     ric ? ric(run, { timeout: 4000 }) : setTimeout(run, 1500);
   };
@@ -171,7 +167,8 @@ function resolveGameIdLight() {
 
 function shouldAutoOpenHowToPlayLight(id) {
   try {
-    if (!id || !GAME_ID_SET.has(id) || localStorage.getItem(`footy_v2_${id}_htp_seen`)) {
+    const p = `footy_v2_${id}_`;
+    if (!id || !GAME_ID_SET.has(id) || localStorage.getItem(`${p}htp_seen`)) {
       return false;
     }
     const rec = (o) => o?.played > 0 || Object.keys(o?.history || {}).length > 0;
@@ -180,7 +177,7 @@ function shouldAutoOpenHowToPlayLight(id) {
     return !(
       rec(st.getStats()) ||
       st.hasInProgressToday?.() ||
-      Object.keys(getJ(`footy_v2_${id}_inprogress_bit`) || {}).length ||
+      Object.keys(getJ(`${p}inprogress_bit`) || {}).length ||
       (id === 'teammates' && rec(getJ(id)))
     );
   } catch (_) {
@@ -329,6 +326,10 @@ bootstrapFootyRuntime(
     ],
     [loadSettings, 'openSettingsModal,closeSettingsModal'],
     [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
+    [
+      loadLeaderboard,
+      'openDailyLeaderboardModal,closeDailyLeaderboardModal,renderPostGameLeaderboardCard,syncOptedInDailyScores',
+    ],
     [
       loadChallenge,
       'getChallengeModeMeta,formatChallengeStats,sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderInvalidChallengeBanner,renderChallengeBanner,initChallenge,normalizeOpenChallengeId,getOpenChallengeParticipantId,buildOpenChallengeUrl,rankOpenChallengeEntries,createOpenChallenge,fetchOpenChallenge,submitOpenChallengeEntry,hasSubmittedOpenChallenge,getOpenChallengeSyncState,retryPendingOpenChallengeSync,getOpenChallengeSyncCopy,getActiveOpenChallenge,renderOpenChallengeBanner,openOpenChallengeModal,closeOpenChallengeModal,initOpenChallenge',
