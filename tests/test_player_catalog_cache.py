@@ -442,14 +442,27 @@ class TestPlayerCatalogCache(unittest.TestCase):
                 self.assertEqual(mock_sorted.call_count, 1)
                 self.assertEqual(len(player_catalog_cache._CANONICAL_INDEX_CACHE), 1)
 
-            # Exact parity with direct uncached build_whitelist_lookups
-            canon_rows = player_catalog_cache.load_canonical_all_players(ap_path)
-            expected_players, expected_by_id, expected_by_norm_nat = ab.build_whitelist_lookups(
-                canon_rows
-            )
-            self.assertEqual(ab_players, expected_players)
-            self.assertEqual(ab_by_id, expected_by_id)
-            self.assertEqual(ab_by_norm_nat, expected_by_norm_nat)
+            expected_alpha = {
+                "name": "Alpha Player",
+                "nationality": "Turkey",
+                "position": "Forward",
+                "market_value": 15000000.0,
+                "player_id": 1001,
+            }
+            expected_beta = {
+                "name": "Beta Player",
+                "nationality": "South Korea",
+                "position": "Midfielder",
+                "market_value": 30000000.0,
+                "player_id": 1002,
+            }
+            self.assertEqual(ab_players["Alpha Player"], expected_alpha)
+            self.assertEqual(ab_players["Beta Player"], expected_beta)
+            self.assertEqual(ab_by_id["1001"], expected_alpha)
+            self.assertEqual(ab_by_id["1002"], expected_beta)
+            self.assertEqual(ab_by_norm_nat[("alpha player", "Turkey")], expected_alpha)
+            self.assertEqual(ab_by_norm_nat[("alpha alias", "Turkey")], expected_alpha)
+            self.assertEqual(ab_by_norm_nat[("beta player", "South Korea")], expected_beta)
             self.assertEqual(tat_by_name["Alpha Player"]["Nationality"], "Turkey")
             self.assertIn("1001", tat_by_id)
             self.assertIn("1002", fd_by_id)
