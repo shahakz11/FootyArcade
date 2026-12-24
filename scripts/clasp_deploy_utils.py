@@ -219,12 +219,16 @@ def detect_target_changes(
     user_agent: str = "PlaymakerDeployDetector/1.0",
     job_name: str = "",
     allow_skipped: bool = True,
+    auto_detect_gas: str = "",
 ) -> tuple[bool, list[str], str]:
     """Determine whether an Apps Script deployment should run for the given CI event."""
     if event_name == "workflow_dispatch":
-        return dispatch_flag.strip().lower() == "true", [], "workflow_dispatch"
+        if str(dispatch_flag).strip().lower() == "true":
+            return True, [], "workflow_dispatch"
+        if str(auto_detect_gas).strip().lower() != "true":
+            return False, [], "workflow_dispatch"
 
-    if event_name in ("push", "schedule"):
+    if event_name in ("push", "schedule", "workflow_dispatch"):
         base_sha, source = resolve_push_base_sha(
             current_sha=current_sha,
             before_sha=before_sha,
@@ -257,12 +261,14 @@ def run_detect_changes_cli(
     repo_dir: str = ROOT_DIR,
     job_name: str = "",
     allow_skipped: bool = True,
+    auto_detect_env_var: str = "DISPATCH_AUTO_DETECT_GAS",
 ) -> int:
     """Evaluate Apps Script deploy necessity from CI environment variables."""
     event_name = os.environ.get("EVENT_NAME", "").strip()
     before_sha = os.environ.get("BEFORE_SHA", "").strip()
     current_sha = os.environ.get("CURRENT_SHA", "").strip() or "HEAD"
     dispatch_flag = os.environ.get(dispatch_env_var, "").strip()
+    auto_detect_gas = os.environ.get(auto_detect_env_var, "").strip()
     repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
     token = os.environ.get("GITHUB_TOKEN", "").strip()
     branch = os.environ.get("GITHUB_REF_NAME", "").strip() or "main"
@@ -283,6 +289,7 @@ def run_detect_changes_cli(
         user_agent=user_agent,
         job_name=job_name,
         allow_skipped=allow_skipped,
+        auto_detect_gas=auto_detect_gas,
     )
 
     if changed_files:

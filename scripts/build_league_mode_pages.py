@@ -32,6 +32,7 @@ import html as html_lib
 import json
 import os
 import re
+from urllib.parse import quote as url_quote
 
 from scripts.build_geo_surfaces import format_lives_label, load_seo_metadata
 from scripts.jsonld_graph import (
@@ -667,14 +668,23 @@ def _format_fee_eur(fee):
     return f"€{int(round(val))}"
 
 
-def _read_pack_total(root_dir, league_slug, game_id):
+def _read_pack_manifest_meta(root_dir, league_slug, game_id):
     idx_path = os.path.join(root_dir, "games", "league-packs", league_slug, game_id, "index.json")
     try:
         with open(idx_path, encoding="utf-8") as f:
             data = json.load(f)
-        return int(data.get("count", data.get("total", 0)))
+        total = int(data.get("count", data.get("total", 0)))
+        raw_chunk_size = int(data.get("chunk_size", 10) or 10)
+        chunk_size = raw_chunk_size if raw_chunk_size > 0 else 10
+        chunks = data.get("chunks") if isinstance(data.get("chunks"), list) else []
+        c0_hash = str((chunks[0] if chunks else "") or data.get("version") or "")
+        return {"total": total, "chunk_size": chunk_size, "c0_hash": c0_hash}
     except (OSError, ValueError, TypeError):
-        return 0
+        return {"total": 0, "chunk_size": 10, "c0_hash": ""}
+
+
+def _read_pack_total(root_dir, league_slug, game_id):
+    return _read_pack_manifest_meta(root_dir, league_slug, game_id)["total"]
 
 
 def _load_pack_puzzles(root_dir, league_slug, game_id):
@@ -2933,6 +2943,106 @@ def _strip_day_nav_links(html_text):
     )
 
 
+def _build_static_route_prefetch_script(
+    league_slug,
+    game_id,
+    asset_prefix,
+    chunk_size,
+    c0_hash,
+    css_version="",
+):
+    """Build a compact (<900 B) inline <head> prefetcher specialized for static league pages."""
+    base = f"{asset_prefix}games/league-packs"
+    rel_dir = f"/{url_quote(league_slug, safe='')}/{url_quote(game_id, safe='')}"
+    manifest_q = f"?v={url_quote(css_version, safe='')}" if css_version else ""
+    c0_q = f"?v={url_quote(c0_hash, safe='')}" if c0_hash else ""
+    cs = int(chunk_size) if int(chunk_size) > 0 else 10
+    js_base = json.dumps(base)
+    js_rel_dir = json.dumps(rel_dir)
+    js_manifest_suffix = json.dumps(f"/index.json{manifest_q}")
+    js_c0_suffix = json.dumps(f"/c0.json{c0_q}")
+    code = (
+        "(()=>{try{"
+        'let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),'
+        'p=parseInt(q.get("p")||q.get("idx"),10),'
+        f"b={js_base},d=b+{js_rel_dir},"
+        '_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),'
+        "f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),"
+        f"I=d+{js_manifest_suffix},U=f(I),"
+        'e={type:"league",manifestUrl:I,manifestPromise:U},'
+        "S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};"
+        f'!m&&!(p>{cs})?S(d+{js_c0_suffix},""):U.then(M=>{{'
+        "let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;"
+        'if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;'
+        "let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];"
+        'S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),'
+        'w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}'
+        "}).catch(_),window.__faRoutePrefetch=e}catch{}})();"
+    )
+    return f"<script data-footy-route-prefetch>{code}</script>"
+
+
+def _replace_route_prefetch_script(
+    html_text,
+    league_slug,
+    game_id,
+    asset_prefix,
+    chunk_size,
+    c0_hash,
+):
+    css_v_match = re.search(
+        r'<link\b[^>]*href=["\'][^"\']*footy-ui\.min\.css(?:\?v=([^"\'&\s]+))[^"\']*["\']',
+        html_text,
+        flags=re.IGNORECASE,
+    )
+    css_version = css_v_match.group(1) if css_v_match and css_v_match.group(1) else ""
+    script_tag = _build_static_route_prefetch_script(
+        league_slug=league_slug,
+        game_id=game_id,
+        asset_prefix=asset_prefix,
+        chunk_size=chunk_size,
+        c0_hash=c0_hash,
+        css_version=css_version,
+    )
+    return re.sub(
+        r"<script\b[^>]*\bdata-footy-route-prefetch\b[^>]*>.*?</script>",
+        lambda _: script_tag,
+        html_text,
+        count=1,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+
+
+def _strip_daily_game_data(html_text):
+    """Replace embedded daily puzzle JSON with a minimal stub keeping GAME_NOTE and defaults."""
+
+    def _build_stub(match):
+        body = match.group(1)
+        note_match = re.search(
+            r"^\s*(const\s+GAME_NOTE\s*=\s*.*?;)\s*$",
+            body,
+            flags=re.MULTILINE,
+        )
+        game_note_line = note_match.group(1) if note_match else 'const GAME_NOTE = "";'
+        return (
+            '<script id="daily-game-data">\n'
+            f"        {game_note_line}\n"
+            "        const PUZZLE_NUMBER    = 0;\n"
+            "        const IS_BACK_IN_TIME  = false;\n"
+            "        const MAX_BACK_DAYS    = 7;\n"
+            "        const DAY_OFFSET       = 0;\n"
+            "    </script>"
+        )
+
+    return re.sub(
+        r'<script\s+id=["\']daily-game-data["\'][^>]*>(.*?)</script>',
+        _build_stub,
+        html_text,
+        count=1,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+
+
 def render_league_mode_page(
     root_dir,
     entry,
@@ -2954,7 +3064,8 @@ def render_league_mode_page(
     games_by_id = {g["id"]: g for g in games}
     game_meta = games_by_id.get(game_id, {})
     lives_label = format_lives_label(game_meta, lang=lang)
-    pack_total = _read_pack_total(root_dir, league_slug, game_id)
+    pack_meta = _read_pack_manifest_meta(root_dir, league_slug, game_id)
+    pack_total = pack_meta["total"]
     if pack_total <= 0:
         raise RuntimeError(
             f"Missing or empty league pack for {league_slug}/{game_id} (total={pack_total})"
@@ -2987,8 +3098,17 @@ def render_league_mode_page(
     seo_metadata = load_seo_metadata(root_dir=root_dir)
     howto = _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata)
 
-    # 1. Rewrite relative asset & sibling links and strip/hide static day-nav anchors
+    # 1. Rewrite relative asset & sibling links, replace route prefetcher, strip daily data and day-nav anchors
     html_text = _rewrite_relative_paths(html_text, is_es=is_es)
+    html_text = _replace_route_prefetch_script(
+        html_text,
+        league_slug=league_slug,
+        game_id=game_id,
+        asset_prefix=asset_prefix,
+        chunk_size=pack_meta["chunk_size"],
+        c0_hash=pack_meta["c0_hash"],
+    )
+    html_text = _strip_daily_game_data(html_text)
     html_text = _strip_day_nav_links(html_text)
 
     # 1b. Promoted League x Mode pages unconditionally run in League Mode, so retain the
