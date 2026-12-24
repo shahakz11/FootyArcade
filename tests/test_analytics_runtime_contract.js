@@ -8528,6 +8528,180 @@ async function runSupportFormTests() {
     );
   }
 
+  // ── Test 32: Delegated lobby explore grid (#explore-leagues / #explora-ligas) tracking (EN & ES) ──
+  {
+    const enExploreCases = [
+      ['/leagues/', 'leagues', undefined],
+      ['/leagues/premier-league/', 'premier-league', 'premier-league'],
+      ['/leagues/la-liga/', 'la-liga', 'la-liga'],
+      ['/leagues/champions-league/', 'champions-league', 'champions-league'],
+      ['/leagues/serie-a/', 'serie-a', 'serie-a'],
+      ['/leagues/bundesliga/', 'bundesliga', 'bundesliga'],
+      ['/leagues/ligue-1/', 'ligue-1', 'ligue-1'],
+      ['/leagues/world-cup/', 'world-cup', 'world-cup'],
+      ['/guides/football-wordle-games/', 'football-wordle-games', undefined],
+      ['/guides/how-to-play/', 'how-to-play', undefined],
+      ['/trivia/', 'trivia', undefined],
+      ['/answers/', 'answers', undefined],
+    ];
+    const esExploreCases = [
+      ['/es/ligas/', 'leagues', undefined],
+      ['/es/ligas/premier-league/', 'premier-league', 'premier-league'],
+      ['/es/ligas/la-liga/', 'la-liga', 'la-liga'],
+      ['/es/ligas/champions-league/', 'champions-league', 'champions-league'],
+      ['/es/ligas/serie-a/', 'serie-a', 'serie-a'],
+      ['/es/ligas/bundesliga/', 'bundesliga', 'bundesliga'],
+      ['/es/ligas/ligue-1/', 'ligue-1', 'ligue-1'],
+      ['/es/ligas/mundial/', 'world-cup', 'world-cup'],
+      ['/es/guias/juegos-wordle-futbol/', 'football-wordle-games', undefined],
+      ['/es/guias/como-jugar/', 'how-to-play', undefined],
+      ['/es/trivia/', 'trivia', undefined],
+      ['/es/respuestas/', 'answers', undefined],
+    ];
+
+    // Verify the 12 test hrefs match the committed index.html and es/index.html grids
+    const enHtml = fs.readFileSync(path.join(REPO_ROOT, 'index.html'), 'utf8');
+    const esHtml = fs.readFileSync(path.join(REPO_ROOT, 'es', 'index.html'), 'utf8');
+    const extractSectionHrefs = (html, sectionId) => {
+      const m = html.match(new RegExp(`<section[^>]+id="${sectionId}"[^>]*>[\\s\\S]*?</section>`));
+      assert.ok(m, `Expected section #${sectionId} in lobby HTML`);
+      return Array.from(m[0].matchAll(/<a[^>]+href="([^"]+)"/g), (x) => x[1]);
+    };
+    assert.deepStrictEqual(
+      extractSectionHrefs(enHtml, 'explore-leagues'),
+      enExploreCases.map(([href]) => href),
+      'index.html #explore-leagues must contain the 12 expected card hrefs'
+    );
+    assert.deepStrictEqual(
+      extractSectionHrefs(esHtml, 'explora-ligas'),
+      esExploreCases.map(([href]) => href),
+      'es/index.html #explora-ligas must contain the 12 expected card hrefs'
+    );
+
+    const makeSectionAnchorTarget = (sectionId, href) => {
+      const section = { id: sectionId, tagName: 'SECTION', parentNode: null };
+      const grid = { id: '', tagName: 'DIV', parentNode: section };
+      const anchor = {
+        tagName: 'A',
+        href,
+        parentNode: grid,
+        getAttribute: (k) => (k === 'href' ? href : null),
+        closest(sel) {
+          if (sel === 'a[href]') return this;
+          if (
+            sel === '#explore-leagues, #explora-ligas' &&
+            (sectionId === 'explore-leagues' || sectionId === 'explora-ligas')
+          ) {
+            return section;
+          }
+          return null;
+        },
+      };
+      const childSpan = {
+        tagName: 'SPAN',
+        parentNode: anchor,
+        closest: (sel) => anchor.closest(sel),
+      };
+      return childSpan;
+    };
+
+    for (const [locale, url, sectionId, cases] of [
+      ['en', 'https://playmaker.best/', 'explore-leagues', enExploreCases],
+      ['es', 'https://playmaker.best/es/', 'explora-ligas', esExploreCases],
+    ]) {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url,
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      for (const [href, expectedTarget, expectedLeagueId] of cases) {
+        beaconCalls.length = 0;
+        env.gtagCalls.length = 0;
+
+        env.doc.body.dispatchEvent('click', {
+          target: makeSectionAnchorTarget(sectionId, href),
+        });
+
+        assert.strictEqual(
+          beaconCalls.length,
+          1,
+          `${locale} explore card ${href} must emit 1 beacon-backed event`
+        );
+        const ev = beaconCalls[0].body;
+        assert.strictEqual(ev.eventName, 'content_cta_click');
+        assert.strictEqual(ev.from_game, 'lobby');
+        assert.strictEqual(ev.method, 'lobby_explore_grid');
+        assert.strictEqual(ev.target, expectedTarget);
+        assert.strictEqual(ev.locale, locale);
+        assert.strictEqual(
+          ev.league_id,
+          expectedLeagueId,
+          `${locale} explore card ${href} league_id mismatch`
+        );
+        assert.ok(
+          ev.extraDetails.includes('surface: lobby_explore'),
+          `${locale} explore card ${href} extraDetails must include surface: lobby_explore`
+        );
+
+        const gtagCta = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'content_cta_click');
+        assert.ok(gtagCta, `GA4 must receive content_cta_click for ${locale} ${href}`);
+        assert.strictEqual(gtagCta[2].from_game, 'lobby');
+        assert.strictEqual(gtagCta[2].method, 'lobby_explore_grid');
+        assert.strictEqual(gtagCta[2].target, expectedTarget);
+        assert.strictEqual(gtagCta[2].league_id, expectedLeagueId);
+        assert.strictEqual(gtagCta[2].transport_type, 'beacon');
+      }
+
+      // Clicking a game card inside #games-grid must NOT emit content_cta_click
+      beaconCalls.length = 0;
+      env.gtagCalls.length = 0;
+      env.doc.body.dispatchEvent('click', {
+        target: makeSectionAnchorTarget(
+          'games-grid',
+          locale === 'es' ? '/es/games/linem_up.html' : '/games/linem_up.html'
+        ),
+      });
+      assert.strictEqual(
+        beaconCalls.length,
+        0,
+        `${locale} #games-grid card click must not emit delegated content_cta_click`
+      );
+      assert.strictEqual(
+        env.gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'content_cta_click').length,
+        0,
+        `${locale} #games-grid card click must not emit GA4 content_cta_click`
+      );
+    }
+
+    // Consent gating: denied consent emits 0 events on lobby explore clicks
+    const deniedBeacons = [];
+    const deniedEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/',
+      consent: 'denied',
+      sendBeacon: (u, b) => {
+        deniedBeacons.push({ url: u, body: JSON.parse(b) });
+        return true;
+      },
+    });
+    deniedEnv.doc.body.dispatchEvent('click', {
+      target: makeSectionAnchorTarget('explore-leagues', '/leagues/premier-league/'),
+    });
+    assert.strictEqual(deniedBeacons.length, 0, 'Denied consent must block explore card beacons');
+    assert.strictEqual(
+      deniedEnv.gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'content_cta_click').length,
+      0,
+      'Denied consent must block explore card gtag events'
+    );
+
+    console.log(
+      '  ✓ Test 32 Passed: All 12 EN (#explore-leagues) and 12 ES (#explora-ligas) lobby explore cards emit beacon-backed content_cta_click without duplicating #games-grid'
+    );
+  }
+
   console.log('\n🎉 ALL ANALYTICS RUNTIME CONTRACT TESTS PASSED!\n');
 }
 
