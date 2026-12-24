@@ -265,28 +265,50 @@ class TestTeammatesDataset(unittest.TestCase):
             )
 
     def test_clean_club_name_normalizes_legal_aliases_and_dataset_clean(self):
-        import re
+        from scripts.verify_daily_puzzles import _find_unnormalized_club_label_issue
 
         self.assertEqual(
             btd.clean_club_name('Футбольный клуб "Локомотив" Москва'), "Lokomotiv Moscow"
         )
         self.assertEqual(btd.clean_club_name("Fußballclub Red Bull Salzburg"), "Red Bull Salzburg")
+        self.assertEqual(btd.clean_club_name("Società Sportiva Lazio S.p.A."), "Lazio")
+        self.assertEqual(btd.clean_club_name("Associazione Sportiva Roma"), "Roma")
+        self.assertEqual(
+            btd.clean_club_name("Olympiakos Syndesmos Filathlon Peiraios"), "Olympiacos"
+        )
+        self.assertEqual(btd.clean_club_name("AO Zenit Sankt-Peterburg"), "Zenit Saint Petersburg")
+        self.assertEqual(btd.clean_club_name("A.G.S Asteras Tripolis"), "Asteras Tripolis")
+        self.assertEqual(btd.clean_club_name("APS Atromitos Athinon"), "Atromitos")
+        self.assertEqual(btd.clean_club_name("PFK CSKA Moskva"), "CSKA Moscow")
+        self.assertEqual(btd.clean_club_name("RFK Akhmat Grozny"), "Akhmat Grozny")
 
-        non_latin_re = re.compile(r"[\u0400-\u04FF\u0370-\u03FF\u0600-\u06FF\u4E00-\u9FFF]")
         with open(CSV_PATH, encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 gday = row["game_day"]
                 for tm in json.loads(row["teammates"]):
                     for club in tm.get("shared_clubs", []):
-                        self.assertFalse(
-                            non_latin_re.search(club),
-                            f"Teammates day {gday} ({tm['name']}) has non-Latin club: {club!r}",
+                        issue = _find_unnormalized_club_label_issue(club)
+                        self.assertIsNone(
+                            issue,
+                            f"Teammates day {gday} ({tm['name']}) failed club label check: {issue}",
                         )
-                        self.assertNotIn(
-                            "fußballclub",
-                            club.lower(),
-                            f"Teammates day {gday} ({tm['name']}) has raw Fußballclub: {club!r}",
-                        )
+
+        pw_csv_path = os.path.join(os.path.dirname(CSV_PATH), "daily_played_with_games.csv")
+        with open(pw_csv_path, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                gday = row["game_day"]
+                raw_sc = (row.get("shared_clubs") or "").strip()
+                clubs = (
+                    json.loads(raw_sc)
+                    if raw_sc.startswith("[")
+                    else [c.strip() for c in raw_sc.split(",") if c.strip()]
+                )
+                for club in clubs:
+                    issue = _find_unnormalized_club_label_issue(club)
+                    self.assertIsNone(
+                        issue,
+                        f"Played With day {gday} failed club label check: {issue}",
+                    )
 
 
 if __name__ == "__main__":
