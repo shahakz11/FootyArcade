@@ -809,6 +809,27 @@
           "RFK Akhmat Grozny"
         ],
         "hidden": false
+      },
+      {
+        "display_name": "Al-Ahli Saudi",
+        "aliases": [
+          "Al-Ahli Saudi FC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Al-Ittihad",
+        "aliases": [
+          "Al-Ittihad Jeddah"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Al-Ahli Doha",
+        "aliases": [
+          "Al-Ahli SC (Doha)"
+        ],
+        "hidden": false
       }
     ],
     "hidden_standalone": [

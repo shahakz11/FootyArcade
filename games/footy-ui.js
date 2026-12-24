@@ -1108,8 +1108,9 @@
   const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
     '1 fc koln|cologne|fc koln|koln;1 fc nurnberg|1 fc nuremberg|nuremberg|nurnberg;' +
       'ac milan|milan;acf fiorentina|fiorentina;aek athens|pae aek;' +
-      'afc ajax|ajax|ajax amsterdam;akhmat grozny|rfk akhmat grozny;al hilal|al hilal saudi;' +
-      'apol limassol|apollon limassol;' +
+      'afc ajax|ajax|ajax amsterdam;akhmat grozny|rfk akhmat grozny;' +
+      'al ahli doha|al ahli sc doha;al ahli saudi|al ahli saudi fc;al hilal|al hilal saudi;' +
+      'al ittihad|al ittihad jeddah;apol limassol|apollon limassol;' +
       'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
       'arsenal|arsenal fc;as monaco|association sportive de monaco|monaco;' +
       'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
@@ -3123,10 +3124,9 @@
     if (!hasProgrammaticLabel) {
       const fallbackName =
         placeholderText.replace(/\.+$/, '').trim() ||
-        _tKey(
-          isClubDropdown ? 'label_guess_club' : 'label_guess_player',
-          `Guess ${isClubDropdown ? 'club' : 'player'}`
-        );
+        (isClubDropdown
+          ? _tKey('label_guess_club', 'Guess club')
+          : _tKey('label_guess_player', 'Guess player'));
       setAttr(input, 'aria-label', fallbackName);
     }
 
@@ -3156,10 +3156,9 @@
       'aria-label',
       cfg.listboxLabel ||
         existingListAriaLabel ||
-        _tKey(
-          isClubDropdown ? 'listbox_matching_clubs' : 'listbox_matching_players',
-          `Matching ${isClubDropdown ? 'clubs' : 'players'}`
-        )
+        (isClubDropdown
+          ? _tKey('listbox_matching_clubs', 'Matching clubs')
+          : _tKey('listbox_matching_players', 'Matching players'))
     );
 
     const feedbackEl = ensureChild(feedbackId, 'fa-dropdown-feedback hidden');
@@ -4082,19 +4081,17 @@
 
       if (!items.length) {
         if (fetchError) {
-          const errMsg = _tKey(
-            isClubDropdown ? 'catalog_error_clubs' : 'catalog_error_players',
-            `Could not load ${isClubDropdown ? 'club' : 'player'} list. Check your connection.`
-          );
+          const errMsg = isClubDropdown
+            ? _tKey('catalog_error_clubs', 'Could not load club list. Check your connection.')
+            : _tKey('catalog_error_players', 'Could not load player list. Check your connection.');
           showFeedbackOnly(buildErrorRow(errMsg, false), errMsg);
           return;
         }
         const trimmedQuery = (typeof query === 'string' ? query : trimInput()).trim();
         if (trimmedQuery.length >= getMinQueryLength()) {
-          const emptyMsg = _tKey(
-            isClubDropdown ? 'no_matches_club' : 'no_matches',
-            `No matching ${isClubDropdown ? 'clubs' : 'players'} found`
-          );
+          const emptyMsg = isClubDropdown
+            ? _tKey('no_matches_club', 'No matching clubs found')
+            : _tKey('no_matches', 'No matching players found');
           showFeedbackOnly(mkEl('div', 'fa-dropdown-empty', emptyMsg), emptyMsg);
           return;
         }
@@ -4509,12 +4506,19 @@
     }
     const isClub = opts.entity === 'clubs' || opts.entity === 'club';
     const msg = isFetchErr
-      ? _tKey(
-          isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players',
-          isSpanishLocale()
-            ? `No se pudo verificar el ${isClub ? 'club' : 'jugador'} — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.`
-            : `Could not verify ${isClub ? 'club' : 'player'} — connection issue. Check your connection and try again.`
-        )
+      ? isClub
+        ? _tKey(
+            'catalog_submit_error_clubs',
+            isSpanishLocale()
+              ? 'No se pudo verificar el club — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
+              : 'Could not verify club — connection issue. Check your connection and try again.'
+          )
+        : _tKey(
+            'catalog_submit_error_players',
+            isSpanishLocale()
+              ? 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
+              : 'Could not verify player — connection issue. Check your connection and try again.'
+          )
       : opts.fallbackMsg || errEl?.dataset?.defaultMsg || '';
     showGuessError(msg, errEl);
     if (opts.clearSelection !== false) dropdown?.clearSelection?.();
