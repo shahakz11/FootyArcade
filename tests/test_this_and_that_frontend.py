@@ -82,7 +82,7 @@ class TestThisAndThatFrontend(unittest.TestCase):
         self.assertNotIn("sessionStorage.setItem", self.template_html)
 
     def test_previous_day_navigation_disabled_on_day_1(self):
-        """Verify navigation logic uses standard nav anchors and disables prev anchor when puzzleNum <= 1."""
+        """Verify navigation logic uses standard nav anchors and handles day 1 and archive offsets."""
         self.assertIn("FootyEngineKit.createStandardUI(", self.template_html)
         self.assertIn('<a id="nav-back-btn"', self.template_html)
         self.assertIn('<a id="nav-front-btn"', self.template_html)
@@ -124,32 +124,67 @@ function makeAnchor() {
     };
 }
 
-const prevBtn = makeAnchor();
-const nextBtn = makeAnchor();
-const ctx = {
-    window: { location: { pathname: '/games/this_and_that.html' } },
-    document: {
-        getElementById: (id) => (id === 'nav-back-btn' ? prevBtn : id === 'nav-front-btn' ? nextBtn : null),
-    },
-};
-vm.createContext(ctx);
-vm.runInContext(permalinkJs, ctx);
-ctx.window.FootyUI.initDayNavigation({
-    gameId: 'this_and_that',
-    puzzleNum: 1,
-    dayOffset: 0,
-    maxBackDays: 7,
-    isBackInTime: false,
-});
-assert.strictEqual(prevBtn.getAttribute('href'), null);
-assert.strictEqual(prevBtn.getAttribute('aria-disabled'), 'true');
-assert.strictEqual(prevBtn.getAttribute('tabindex'), '-1');
-assert.strictEqual(prevBtn.classList.contains('opacity-30'), true);
-assert.strictEqual(prevBtn.classList.contains('pointer-events-none'), true);
-assert.strictEqual(nextBtn.getAttribute('href'), null);
-assert.strictEqual(nextBtn.getAttribute('aria-disabled'), 'true');
-assert.strictEqual(nextBtn.getAttribute('tabindex'), '-1');
-console.log('DAY1_NAV_PASS');
+function runNavCase(pathname, opts) {
+    const prevBtn = makeAnchor();
+    const nextBtn = makeAnchor();
+    const ctx = {
+        window: { location: { pathname } },
+        document: {
+            getElementById: (id) => (id === 'nav-back-btn' ? prevBtn : id === 'nav-front-btn' ? nextBtn : null),
+        },
+    };
+    vm.createContext(ctx);
+    vm.runInContext(permalinkJs, ctx);
+    ctx.window.FootyUI.initDayNavigation({
+        gameId: 'this_and_that',
+        maxBackDays: 7,
+        ...opts,
+    });
+    return { prevBtn, nextBtn };
+}
+
+function assertDisabled(btn) {
+    assert.strictEqual(btn.getAttribute('href'), null);
+    assert.strictEqual(btn.getAttribute('aria-disabled'), 'true');
+    assert.strictEqual(btn.getAttribute('tabindex'), '-1');
+    assert.strictEqual(btn.classList.contains('opacity-30'), true);
+    assert.strictEqual(btn.classList.contains('pointer-events-none'), true);
+}
+
+function assertEnabled(btn, expectedHref) {
+    assert.strictEqual(btn.getAttribute('href'), expectedHref);
+    assert.strictEqual(btn.getAttribute('aria-disabled'), null);
+    assert.strictEqual(btn.getAttribute('tabindex'), null);
+    assert.strictEqual(btn.classList.contains('opacity-30'), false);
+    assert.strictEqual(btn.classList.contains('pointer-events-none'), false);
+}
+
+// 1. Day 1: both back and front disabled
+const day1 = runNavCase('/games/this_and_that.html', { puzzleNum: 1, dayOffset: 0, isBackInTime: false });
+assertDisabled(day1.prevBtn);
+assertDisabled(day1.nextBtn);
+
+// 2. Daily page (puzzle > 1): back -> d1, front disabled
+const daily = runNavCase('/games/this_and_that.html', { puzzleNum: 53, dayOffset: 0, isBackInTime: false });
+assertEnabled(daily.prevBtn, 'this_and_that_d1.html');
+assertDisabled(daily.nextBtn);
+
+// 3. Archive offset d1: back -> d2, front -> today
+const d1 = runNavCase('/games/this_and_that_d1.html', { puzzleNum: 52, dayOffset: 1, isBackInTime: true });
+assertEnabled(d1.prevBtn, 'this_and_that_d2.html');
+assertEnabled(d1.nextBtn, 'this_and_that.html');
+
+// 4. Mid-archive offset d3: back -> d4, front -> d2
+const d3 = runNavCase('/es/games/this_and_that_d3.html', { puzzleNum: 50, dayOffset: 3, isBackInTime: true });
+assertEnabled(d3.prevBtn, 'this_and_that_d4.html');
+assertEnabled(d3.nextBtn, 'this_and_that_d2.html');
+
+// 5. Oldest archive boundary d7: back disabled, front -> d6
+const d7 = runNavCase('/games/this_and_that_d7.html', { puzzleNum: 46, dayOffset: 7, isBackInTime: true });
+assertDisabled(d7.prevBtn);
+assertEnabled(d7.nextBtn, 'this_and_that_d6.html');
+
+console.log('DAY1_AND_OFFSETS_NAV_PASS');
 """
         proc = subprocess.run(
             ["node", "-e", node_script],
@@ -158,7 +193,7 @@ console.log('DAY1_NAV_PASS');
             text=True,
             check=True,
         )
-        self.assertIn("DAY1_NAV_PASS", proc.stdout)
+        self.assertIn("DAY1_AND_OFFSETS_NAV_PASS", proc.stdout)
 
     def test_partial_win_and_streak_recording(self):
         """Verify partial win (50%+ without surrender) and streak recording via storage.recordResult."""

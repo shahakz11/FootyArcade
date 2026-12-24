@@ -7,7 +7,7 @@ import re
 from zoneinfo import ZoneInfo
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PLAYMAKER_TZ = ZoneInfo("Asia/Jerusalem")
+PLAYMAKER_TZ = ZoneInfo("UTC")
 
 GAME_DEDUP_PATTERNS = {
     "top_transfers": (
@@ -95,9 +95,8 @@ _UNSET = object()
 
 def get_operational_date(date_override=None):
     """
-    Returns the operational date in Playmaker's target timezone (Asia/Jerusalem, UTC+2 / UTC+3).
-    Ensures that night runs scheduled at 23:00 UTC (01:00 AM local) correctly evaluate to the
-    new calendar day instead of lagging in UTC yesterday.
+    Returns the operational date in UTC, aligned with Playmaker's 00:02 UTC daily puzzle deploy
+    rollover and `fetch_daily.py` / `schedule_resolver.py`.
     """
     if date_override:
         if isinstance(date_override, datetime.datetime):
@@ -108,12 +107,11 @@ def get_operational_date(date_override=None):
     try:
         return datetime.datetime.now(PLAYMAKER_TZ).date()
     except Exception:
-        tz_offset = datetime.timezone(datetime.timedelta(hours=2))
-        return datetime.datetime.now(tz_offset).date()
+        return datetime.datetime.now(datetime.UTC).date()
 
 
 def to_playmaker_date_str(iso_timestamp):
-    """Converts a UTC ISO 8601 timestamp string into an Asia/Jerusalem YYYY-MM-DD date string."""
+    """Converts an ISO 8601 timestamp string into a UTC YYYY-MM-DD date string."""
     if not iso_timestamp:
         return ""
     raw = str(iso_timestamp).strip()

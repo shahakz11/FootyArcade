@@ -2,8 +2,8 @@ name: Daily Outreach Attribution Rollup
 
 on:
   schedule:
-    # Daily at 04:00 UTC
-    - cron: '0 4 * * *'
+    # Daily at 04:30 UTC (staggered 30m after Sunday 04:00 UTC weekly_outreach_discovery.yml; avoids 09:00 Asia/Jerusalem pipeline in both IST and IDT)
+    - cron: '30 4 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -39,7 +39,7 @@ jobs:
         env:
           ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
           PLAYMAKER_ANALYTICS_WEBHOOK_URL: ${{ secrets.PLAYMAKER_ANALYTICS_WEBHOOK_URL }}
-          OUTREACH_WEBHOOK_URL: ${{ secrets.OUTREACH_WEBHOOK_URL }}
+          OUTREACH_WEBAPP_URL: ${{ secrets.OUTREACH_WEBAPP_URL }}
           OUTREACH_API_TOKEN: ${{ secrets.OUTREACH_API_TOKEN }}
           INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
@@ -52,12 +52,13 @@ jobs:
 
           from scripts.fetch_analytics import DEFAULT_ANALYTICS_WEBHOOK_URL
 
+          event_name = os.environ.get("GITHUB_EVENT_NAME", "").strip()
           dry_run = os.environ.get("INPUT_DRY_RUN", "").strip().lower() == "true"
           webhook_url = (
               os.environ.get("PLAYMAKER_ANALYTICS_WEBHOOK_URL") or DEFAULT_ANALYTICS_WEBHOOK_URL
           ).strip()
           admin_token = os.environ.get("ADMIN_API_TOKEN", "").strip()
-          outreach_webhook_url = os.environ.get("OUTREACH_WEBHOOK_URL", "").strip()
+          outreach_webapp_url = os.environ.get("OUTREACH_WEBAPP_URL", "").strip()
           outreach_api_token = os.environ.get("OUTREACH_API_TOKEN", "").strip()
 
           if dry_run:
@@ -65,14 +66,20 @@ jobs:
               raise SystemExit(0)
 
           if not admin_token:
+              if event_name == "schedule":
+                  print(
+                      "::error::ADMIN_API_TOKEN must be configured for scheduled daily outreach attribution rollup runs.",
+                      file=sys.stderr,
+                  )
+                  raise SystemExit(1)
               print(
                   "::warning::ADMIN_API_TOKEN is not configured; skipping live outreach attribution rollup (dry-run)."
               )
               raise SystemExit(0)
 
-          if not outreach_webhook_url or not outreach_api_token:
+          if not outreach_webapp_url or not outreach_api_token:
               print(
-                  "::warning::OUTREACH_WEBHOOK_URL or OUTREACH_API_TOKEN is not set in GitHub Actions secrets; relying on Apps Script Script Properties for sheet sync."
+                  "::warning::OUTREACH_WEBAPP_URL or OUTREACH_API_TOKEN is not set in GitHub Actions secrets; relying on Apps Script Script Properties (OUTREACH_WEBHOOK_URL and OUTREACH_API_TOKEN) for sheet sync."
               )
 
           body = json.dumps(
@@ -133,8 +140,14 @@ jobs:
 
           if not sync.get("synced"):
               if sync.get("reason") == "not_configured":
+                  if event_name == "schedule":
+                      print(
+                          "::error::OUTREACH_WEBHOOK_URL or OUTREACH_API_TOKEN is not configured in Apps Script Script Properties (GitHub Actions secret name: OUTREACH_WEBAPP_URL); scheduled rollup requires live sheet sync.",
+                          file=sys.stderr,
+                      )
+                      raise SystemExit(1)
                   print(
-                      "::warning::OUTREACH_WEBHOOK_URL or OUTREACH_API_TOKEN is not configured in Apps Script Script Properties; rollup tab updated without sheet sync."
+                      "::warning::OUTREACH_WEBHOOK_URL or OUTREACH_API_TOKEN is not configured in Apps Script Script Properties (GitHub Actions secret name: OUTREACH_WEBAPP_URL); rollup tab updated without sheet sync."
                   )
                   raise SystemExit(0)
               sync_err = sync.get("error") or sync.get("responseStatus") or sync.get("reason") or "unknown"

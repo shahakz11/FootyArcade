@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from collections import Counter
+from functools import lru_cache
 import json
 import os
 import re
+import unicodedata
 import unittest
 from pathlib import Path
 
@@ -35,6 +38,35 @@ PROGRESSION_CASES: tuple[tuple[str, str, str], ...] = (
     ("la-liga", "club_connect", "es"),
     ("champions-league", "top_transfers", "en"),
     ("world-cup", "more_or_less", "es"),
+    ("bundesliga", "played_with", "en"),
+    ("serie-a", "club_connect", "es"),
+    ("ligue-1", "club_connect", "en"),
+)
+
+# Representative canonical League & Mode pages covering all 7 league packs,
+# all 4 canonical modes (club_connect, linem_up, top_scorers, top_transfers),
+# and both EN and ES locales.
+CANONICAL_MATRIX: tuple[tuple[str, str, str, str], ...] = (
+    ("en", "premier-league", "club_connect", "/leagues/premier-league/club-connect/index.html"),
+    ("en", "la-liga", "linem_up", "/leagues/la-liga/linem-up/index.html"),
+    ("en", "champions-league", "top_scorers", "/leagues/champions-league/top-scorers/index.html"),
+    ("en", "world-cup", "top_transfers", "/leagues/world-cup/top-transfers/index.html"),
+    ("en", "bundesliga", "club_connect", "/leagues/bundesliga/club-connect/index.html"),
+    ("en", "serie-a", "linem_up", "/leagues/serie-a/linem-up/index.html"),
+    ("en", "ligue-1", "top_scorers", "/leagues/ligue-1/top-scorers/index.html"),
+    ("es", "premier-league", "top_transfers", "/es/ligas/premier-league/top-fichajes/index.html"),
+    ("es", "la-liga", "club_connect", "/es/ligas/la-liga/conexion-de-clubes/index.html"),
+    ("es", "champions-league", "linem_up", "/es/ligas/champions-league/once-inicial/index.html"),
+    ("es", "world-cup", "top_scorers", "/es/ligas/world-cup/maximos-goleadores/index.html"),
+    ("es", "bundesliga", "club_connect", "/es/ligas/bundesliga/conexion-de-clubes/index.html"),
+    ("es", "serie-a", "top_transfers", "/es/ligas/serie-a/top-fichajes/index.html"),
+    ("es", "ligue-1", "linem_up", "/es/ligas/ligue-1/once-inicial/index.html"),
+)
+
+PLAYER_CHAIN_POOL_CASES: tuple[tuple[str, str, bool], ...] = (
+    ("premier-league", "en", False),
+    ("premier-league", "es", False),
+    ("bundesliga", "en", True),
 )
 
 
@@ -49,6 +81,85 @@ def _load_league_puzzle(slug: str, mode: str, index: int = 0) -> dict:
     chunk_path = REPO_ROOT / "games" / "league-packs" / slug / mode / "c0.json"
     chunk = json.loads(chunk_path.read_text(encoding="utf-8"))
     return chunk["puzzles"][index]["data"]
+
+
+def _norm_player_name(name: str) -> str:
+    return (
+        "".join(ch for ch in unicodedata.normalize("NFD", name) if unicodedata.category(ch) != "Mn")
+        .lower()
+        .strip()
+    )
+
+
+@lru_cache(maxsize=1)
+def _load_all_players_index() -> tuple[dict[int, str], Counter[str]]:
+    players = json.loads((REPO_ROOT / "all_players.json").read_text(encoding="utf-8"))
+    by_id: dict[int, str] = {}
+    counts: Counter[str] = Counter()
+    for entry in players:
+        name = str(entry.get("Name") or "").strip()
+        if not name:
+            continue
+        counts[_norm_player_name(name)] += 1
+        pid = entry.get("player_id")
+        if isinstance(pid, int):
+            by_id[pid] = name
+    return by_id, counts
+
+
+def _resolve_player_chain_step0_fixture(slug: str) -> tuple[str, str]:
+    """Dynamically resolve (pool_id, valid_player_name) for Step 1 of a player_chain pack."""
+    puzzle_data = _load_league_puzzle(slug, "player_chain", index=0)
+    steps = puzzle_data.get("steps") or []
+    assert steps, f"player_chain pack {slug} puzzle 0 must have steps"
+    pool_ref = steps[0].get("valid_players_pool")
+    pool_id = pool_ref if isinstance(pool_ref, str) else (pool_ref or {}).get("id")
+    assert pool_id, f"player_chain pack {slug} step 0 must reference valid_players_pool"
+
+    pool_path = REPO_ROOT / "games" / "league-packs" / "_pools" / f"{pool_id}.json"
+    pool_payload = json.loads(pool_path.read_text(encoding="utf-8"))
+    names_pool_ref = pool_payload.get("valid_names_pool")
+    names_pool_id = (
+        names_pool_ref if isinstance(names_pool_ref, str) else (names_pool_ref or {}).get("id")
+    )
+    assert names_pool_id, f"Pool {pool_id} must reference valid_names_pool"
+
+    names_path = REPO_ROOT / "games" / "pools" / f"{names_pool_id}.json"
+    names = json.loads(names_path.read_text(encoding="utf-8"))
+    assert isinstance(names, list) and names, f"Names pool {names_pool_id} must be a non-empty list"
+
+    target_norm = _norm_player_name(
+        str(puzzle_data.get("target_player") or puzzle_data.get("mystery_player") or "")
+    )
+    names_set = {str(n).strip() for n in names if str(n).strip()}
+    by_id, name_counts = _load_all_players_index()
+
+    # Prefer a player from valid_id_deltas whose normalized name is unique in all_players.json
+    # so direct text submission never collides with a homonym carrying a different player_id.
+    chosen_name = ""
+    current_pid = 0
+    for delta in pool_payload.get("valid_id_deltas") or ():
+        current_pid += int(delta)
+        candidate = by_id.get(current_pid, "")
+        if (
+            candidate
+            and candidate in names_set
+            and _norm_player_name(candidate) != target_norm
+            and name_counts[_norm_player_name(candidate)] == 1
+        ):
+            chosen_name = candidate
+            break
+
+    if not chosen_name:
+        for candidate in names:
+            text = str(candidate).strip()
+            if text and _norm_player_name(text) != target_norm:
+                chosen_name = text
+                break
+    if not chosen_name:
+        chosen_name = str(names[0]).strip()
+    assert chosen_name, f"Could not resolve a valid player name for {slug}"
+    return str(pool_id), chosen_name
 
 
 def _dismiss_htp_if_visible(page) -> None:
@@ -162,6 +273,209 @@ class TestLeagueModeE2E(PlaywrightE2ETestCase):
                         0,
                         f"#fa-league-error-banner unexpectedly rendered on {route}",
                     )
+
+    def test_canonical_league_mode_pages_boot_and_strip_day_nav_en_and_es(self):
+        """Representative EN/ES canonical pages across all 7 packs and 4 modes boot cleanly and strip daily nav."""
+        page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 800})
+        for locale, slug, mode, route in CANONICAL_MATRIX:
+            expected_hub = _resolve_league_hub_path(slug, locale)
+            guard.clear()
+            page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+            page.wait_for_selector("#fa-league-mode-bar", state="visible", timeout=10000)
+            page.wait_for_function(
+                "() => Boolean(window.FootyLeagueMode && window.FootyLeagueMode.active)",
+                timeout=10000,
+            )
+
+            snapshot = page.evaluate(
+                """() => {
+                    const active = window.FootyLeagueMode && window.FootyLeagueMode.active;
+                    const hubEl = document.getElementById('fa-lm-hub');
+                    const inspectNav = (id) => {
+                        const el = document.getElementById(id);
+                        if (!el) return null;
+                        const style = window.getComputedStyle(el);
+                        return {
+                            hasHref: el.hasAttribute('href'),
+                            ariaDisabled: el.getAttribute('aria-disabled'),
+                            hasHiddenClass: el.classList.contains('hidden'),
+                            display: style.display,
+                            visibility: style.visibility,
+                        };
+                    };
+                    return {
+                        active: active
+                            ? {
+                                  slug: active.slug,
+                                  gameId: active.gameId,
+                                  total: active.total,
+                                  index: active.index,
+                              }
+                            : null,
+                        hubHref: hubEl ? hubEl.getAttribute('href') : null,
+                        errorBannerCount: document.querySelectorAll('#fa-league-error-banner').length,
+                        navBack: inspectNav('nav-back-btn'),
+                        navFront: inspectNav('nav-front-btn'),
+                    };
+                }"""
+            )
+
+            with self.subTest(locale=locale, slug=slug, mode=mode, route=route):
+                guard.assert_no_errors(route)
+                active = snapshot["active"]
+                self.assertIsNotNone(active, f"window.FootyLeagueMode.active was null on {route}")
+                self.assertEqual(active["slug"], slug)
+                self.assertEqual(active["gameId"], mode)
+                self.assertGreaterEqual(active["total"], 1)
+                self.assertEqual(
+                    snapshot["hubHref"],
+                    expected_hub,
+                    f"Expected #fa-lm-hub href '{expected_hub}' on {route}, got '{snapshot['hubHref']}'",
+                )
+                self.assertEqual(
+                    snapshot["errorBannerCount"],
+                    0,
+                    f"#fa-league-error-banner unexpectedly rendered on {route}",
+                )
+
+                for nav_id, nav_info in (
+                    ("#nav-back-btn", snapshot["navBack"]),
+                    ("#nav-front-btn", snapshot["navFront"]),
+                ):
+                    self.assertIsNotNone(nav_info, f"{nav_id} missing from DOM on {route}")
+                    self.assertFalse(
+                        nav_info["hasHref"],
+                        f"{nav_id} must not have an href attribute on canonical page {route}",
+                    )
+                    self.assertEqual(
+                        nav_info["ariaDisabled"],
+                        "true",
+                        f"{nav_id} must have aria-disabled='true' on canonical page {route}",
+                    )
+                    is_hidden = (
+                        nav_info["hasHiddenClass"]
+                        or nav_info["display"] == "none"
+                        or nav_info["visibility"] == "hidden"
+                    )
+                    self.assertTrue(
+                        is_hidden,
+                        f"{nav_id} must be hidden on canonical page {route}: {nav_info}",
+                    )
+
+    def test_player_chain_lazy_pool_hydration_and_step1_guess_en_and_es(self):
+        """player_chain lazy-loads /games/league-packs/_pools/pc_*.json (HTTP 200) and accepts a Step 1 guess."""
+        page, guard = self.open_isolated_page(
+            viewport={"width": 1280, "height": 800},
+            reduced_motion="reduce",
+        )
+        # Disable HTTP cache on the reused context so every case records a fresh HTTP 200 pool response.
+        cdp = page.context.new_cdp_session(page)
+        cdp.send("Network.enable")
+        cdp.send("Network.setCacheDisabled", {"cacheDisabled": True})
+
+        captured_pools: list[tuple[str, int, dict]] = []
+
+        def _on_response(response) -> None:
+            if "/games/league-packs/_pools/pc_" in response.url and ".json" in response.url:
+                try:
+                    body = response.json()
+                except Exception:
+                    body = {}
+                captured_pools.append((response.url, response.status, body))
+
+        page.on("response", _on_response)
+
+        for idx, (slug, locale, expect_custom_ids) in enumerate(PLAYER_CHAIN_POOL_CASES):
+            pool_id, valid_player_name = _resolve_player_chain_step0_fixture(slug)
+            game_prefix = "/es/games" if locale == "es" else "/games"
+            route = f"{game_prefix}/player_chain.html?league={slug}"
+            expected_pool_fragment = f"/games/league-packs/_pools/{pool_id}.json"
+
+            if idx > 0:
+                page.evaluate("() => localStorage.clear()")
+            guard.clear()
+            captured_pools.clear()
+
+            page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+            page.wait_for_selector("#fa-league-mode-bar", state="visible", timeout=10000)
+            page.wait_for_function(
+                "() => Boolean(window.FootyLeagueMode && window.FootyLeagueMode.active)",
+                timeout=10000,
+            )
+            _dismiss_htp_if_visible(page)
+
+            matching_pools = [
+                (url, status, payload)
+                for url, status, payload in captured_pools
+                if expected_pool_fragment in url
+            ]
+
+            with self.subTest(slug=slug, locale=locale, pool_id=pool_id):
+                self.assertTrue(
+                    matching_pools,
+                    f"Expected network fetch for {expected_pool_fragment} on {route}; saw {[u for u, _, _ in captured_pools]}",
+                )
+                pool_url, pool_status, pool_payload = matching_pools[-1]
+                self.assertEqual(
+                    pool_status,
+                    200,
+                    f"Expected HTTP 200 for {pool_url} on {route}, got {pool_status}",
+                )
+                self.assertIsInstance(
+                    pool_payload.get("valid_id_deltas"),
+                    list,
+                    f"Pool {pool_url} missing valid_id_deltas list",
+                )
+                self.assertTrue(
+                    pool_payload.get("valid_names_pool"),
+                    f"Pool {pool_url} missing valid_names_pool",
+                )
+                self.assertIsInstance(
+                    pool_payload.get("valid_players_count"),
+                    int,
+                    f"Pool {pool_url} missing integer valid_players_count",
+                )
+                self.assertGreaterEqual(pool_payload["valid_players_count"], 1)
+                if expect_custom_ids:
+                    self.assertIsInstance(
+                        pool_payload.get("valid_custom_ids"),
+                        list,
+                        f"Pool {pool_url} expected valid_custom_ids list for {slug}",
+                    )
+                    self.assertGreaterEqual(len(pool_payload["valid_custom_ids"]), 1)
+
+                # Submit dynamically resolved Step 1 player via #guess-input and #submit-btn
+                guess_input = page.locator("#guess-input")
+                guess_input.wait_for(state="visible", timeout=5000)
+                guess_input.fill(valid_player_name)
+                page.locator("#submit-btn").click()
+
+                page.wait_for_function(
+                    """(expectedName) => {
+                        const node = document.getElementById('chain-node-0');
+                        if (!node) return false;
+                        return node.textContent.toLowerCase().includes(expectedName.toLowerCase());
+                    }""",
+                    arg=valid_player_name,
+                    timeout=10000,
+                )
+
+                step0_text = page.locator("#chain-node-0").inner_text()
+                self.assertIn(
+                    valid_player_name.lower(),
+                    step0_text.lower(),
+                    f"Solved player '{valid_player_name}' did not appear in #chain-node-0 on {route}",
+                )
+                self.assertTrue(
+                    page.locator("#error-message").is_hidden(),
+                    f"#error-message unexpectedly visible after valid guess '{valid_player_name}' on {route}",
+                )
+                self.assertEqual(
+                    page.locator("#fa-league-error-banner").count(),
+                    0,
+                    f"#fa-league-error-banner unexpectedly rendered on {route}",
+                )
+                guard.assert_no_errors(f"{route} player_chain step 1")
 
     def _assert_league_progression_flow(self, *, slug: str, mode: str, locale: str) -> None:
         puzzle_data = _load_league_puzzle(slug, mode, index=0)
