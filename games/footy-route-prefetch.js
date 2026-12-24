@@ -26,10 +26,17 @@
       return p;
     };
 
+    const cssHref =
+      (typeof document !== 'undefined' &&
+        document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.('href')) ||
+      '';
+    const vMatch = cssHref.match(/[?&]v=([^&#]+)/);
+    const vQuery = vMatch ? `?v=${vMatch[1]}` : '';
+
     if (mode === 'p') {
       const puzzleNum = +m[3];
       if (!(puzzleNum >= 1)) return;
-      const url = `${prefix}puzzles/${gameId}/p${puzzleNum}.json`;
+      const url = `${prefix}puzzles/${gameId}/p${puzzleNum}.json${vQuery}`;
       window.__faRoutePrefetch = { type: 'permalink', url, jsonPromise: fetchJson(url) };
       return;
     }
@@ -55,13 +62,8 @@
     const page = parsedPage >= 1 ? parsedPage : 1;
 
     const base = `${prefix}league-packs`;
-    const cssHref =
-      (typeof document !== 'undefined' &&
-        document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.('href')) ||
-      '';
-    const vMatch = cssHref.match(/[?&]v=([^&]+)/);
     const packDir = `${base}/${slug}/${gameId}`;
-    const manifestUrl = `${packDir}/index.json${vMatch ? `?v=${vMatch[1]}` : ''}`;
+    const manifestUrl = `${packDir}/index.json${vQuery}`;
 
     const manifestPromise = fetchJson(manifestUrl);
     const entry = { type: 'league', manifestUrl, manifestPromise };

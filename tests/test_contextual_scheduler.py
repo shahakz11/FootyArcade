@@ -824,15 +824,14 @@ class TestContextualScheduler(unittest.TestCase):
         # 4. export_published_puzzle_archive on day 361 retains p1..p360 and writes p361.json with wrapped puzzleId
         with tempfile.TemporaryDirectory() as tmpdir:
             archive_dir = os.path.join(tmpdir, "puzzles", "top_transfers")
-            os.makedirs(archive_dir, exist_ok=True)
-            for existing_num in range(1, 361):
-                with open(
-                    os.path.join(archive_dir, f"p{existing_num}.json"), "w", encoding="utf-8"
-                ) as f:
-                    json.dump(
-                        {"puzzleNum": existing_num, "puzzleId": existing_num, "data": {}},
-                        f,
-                    )
+            day360_stats = fetch_daily.export_published_puzzle_archive(
+                tt_cfg,
+                today_puzzle_num=360,
+                output_dir=tmpdir,
+                force=False,
+                schedule_ledger=empty_ledger,
+            )
+            self.assertEqual(day360_stats["written"], 360)
 
             stats = fetch_daily.export_published_puzzle_archive(
                 tt_cfg,
@@ -2404,6 +2403,132 @@ class TestContextualScheduler(unittest.TestCase):
             any("Entity Freeze Violation in this_and_that_statement" in v for v in viols),
             f"Expected this_and_that_statement violation after enforce_after, got: {viols}",
         )
+
+    def test_shared_club_canonicalization_and_zero_cross_csv_mismatches(self):
+        """Verifies shared club normalizer handles all 13 nickname variants and has 0 cross-CSV mismatches."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        # All 13 scheduler nickname variants must canonicalize identically to their canonical clubs
+        nickname_pairs = [
+            ("the gunners", "Arsenal"),
+            ("atalanta bergamo", "Atalanta BC"),
+            ("bvb", "Borussia Dortmund"),
+            ("the blues", "Chelsea"),
+            ("fenerbahce istanbul", "Fenerbahçe"),
+            ("galatasaray istanbul", "Galatasaray"),
+            ("the reds", "Liverpool"),
+            ("mancity", "Manchester City"),
+            ("manchester utd", "Manchester United"),
+            ("acmilan", "Milan"),
+            ("glasgow rangers", "Rangers"),
+            ("los blancos", "Real Madrid"),
+            ("real sociedad de futbol", "Real Sociedad"),
+            ("ACF Fiorentina", "Fiorentina"),
+            ("Athletic Bilbao", "Athletic Club"),
+            ("Feyenoord Rotterdam", "Feyenoord"),
+            ("E. Frankfurt", "Eintracht Frankfurt"),
+            ("Valencia CF", "Valencia"),
+            ("Villarreal CF", "Villarreal"),
+        ]
+        for alias, canonical in nickname_pairs:
+            self.assertEqual(
+                canonicalize_club_name(alias),
+                canonicalize_club_name(canonical),
+                f"Alias {alias!r} did not canonicalize to {canonical!r}",
+            )
+
+        issues = cps.audit_cross_csv_aliases_and_coverage()
+        self.assertEqual(
+            issues,
+            [],
+            f"Expected 0 cross-CSV alias or fixture-club coverage issues, got: {issues}",
+        )
+
+    def test_linem_up_club_lookahead_and_matchday_alignment(self):
+        """Verifies linem_up_club lookahead eliminates burns on 2027-01-15, 2027-04-17, and 2027-05-22."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        valid_entities = cps._build_bucket_valid_entities(meta)
+        self.assertIn("linem_up_club", valid_entities)
+        self.assertGreater(len(valid_entities["linem_up_club"]), 20)
+
+        fmap = load_fixtures_map()
+        upcoming, _ = cps._build_fixture_lookahead_index(fmap, DEFAULT_START_DATE, 516)
+        self.assertTrue(
+            any("linem_up_club" in day_map and day_map["linem_up_club"] for day_map in upcoming),
+            "Expected _build_fixture_lookahead_index to populate linem_up_club lookahead buckets",
+        )
+
+        for date_str in ("2027-01-15", "2027-04-17", "2027-05-22"):
+            entry = self.ledger[date_str]
+            ctx = entry["matchday_context"]
+            self.assertIsNotNone(ctx, f"Expected matchday_context on {date_str}")
+            pnum = entry["puzzles"]["linem_up"]
+            p_clubs = set(meta["puzzle_to_linem_up_clubs"].get(pnum, ()))
+            fx_clubs = {
+                canonicalize_club_name(ctx["home_club"]),
+                canonicalize_club_name(ctx["away_club"]),
+            }
+            self.assertTrue(
+                bool(p_clubs & fx_clubs),
+                f"linem_up puzzle #{pnum} ({p_clubs}) did not align with {ctx['clash_name']} "
+                f"({fx_clubs}) on {date_str}",
+            )
+
+    def test_international_matchday_alignment_across_nationality_modes(self):
+        """Verifies all 8 nationality-bearing modes align on 2027-03-25 and 2027-03-28."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        mode_extractors = {
+            "top_transfers": lambda p: (
+                {meta["puzzle_to_transfer_nat"].get(p)} if p % 2 == 0 else set()
+            ),
+            "this_and_that": lambda p: set(meta["puzzle_to_this_and_that_nats"].get(p, ())),
+            "anyone_but": lambda p: set(meta["puzzle_to_anyone_but_nats"].get(p, ())),
+            "transfer_destination": lambda p: set(meta["puzzle_to_destination_nats"].get(p, ())),
+            "played_with": lambda p: set(meta["puzzle_to_played_with_nats"].get(p, ())),
+            "player_chain": lambda p: set(meta["puzzle_to_player_chain_nats"].get(p, ())),
+            "teammates": lambda p: set(meta["puzzle_to_teammates_nats"].get(p, ())),
+            "passport_fc": lambda p: set(meta["puzzle_to_passport_nats"].get(p, ())),
+        }
+
+        for date_str in ("2027-03-25", "2027-03-28"):
+            entry = self.ledger[date_str]
+            ctx = entry["matchday_context"]
+            self.assertIsNotNone(ctx, f"Expected international matchday_context on {date_str}")
+            fx_nats = {
+                cps.canonicalize_nationality(ctx["home_club"]),
+                cps.canonicalize_nationality(ctx["away_club"]),
+            }
+            for mode, extract_fn in mode_extractors.items():
+                pnum = entry["puzzles"][mode]
+                p_nats = extract_fn(pnum)
+                self.assertTrue(
+                    bool(p_nats & fx_nats),
+                    f"{mode} puzzle #{pnum} ({p_nats}) did not align with {ctx['clash_name']} "
+                    f"({fx_nats}) on {date_str}",
+                )
+
+    def test_this_and_that_derby_alignment_on_rome_and_basque_derbies(self):
+        """Verifies this_and_that aligns on Derby della Capitale (2027-04-18) and Basque Derby (2027-05-02)."""
+        meta = load_puzzle_metadata()
+        for date_str in ("2027-04-18", "2027-05-02"):
+            entry = self.ledger[date_str]
+            ctx = entry["matchday_context"]
+            self.assertIsNotNone(ctx, f"Expected matchday_context on {date_str}")
+            pnum = entry["puzzles"]["this_and_that"]
+            p_clubs = set(meta["puzzle_to_this_and_that_clubs"].get(pnum, ()))
+            fx_clubs = {
+                canonicalize_club_name(ctx["home_club"]),
+                canonicalize_club_name(ctx["away_club"]),
+            }
+            self.assertTrue(
+                bool(p_clubs & fx_clubs),
+                f"this_and_that puzzle #{pnum} ({p_clubs}) did not align with {ctx['clash_name']} "
+                f"({fx_clubs}) on {date_str}",
+            )
 
     def test_cross_mode_player_exclusion_and_audit_detection(self):
         """Verifies same-day and consecutive-day cross-mode player exclusion and audit detection."""
