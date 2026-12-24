@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=57"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=57"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=58"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=58"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-CQ4OVYU3.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=57" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=58" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=57"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=58"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -388,6 +388,26 @@ Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
 </a>
 </section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="league-editions-heading">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+<div class="space-y-1">
+<h2 id="league-editions-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+Ediciones por Liga · Esto y Aquello
+</h2>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">Juega paquetes dedicados de Esto y Aquello por competición sin afectar tu racha diaria.</p>
+</div>
+<a href="/es/ligas/" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">Todas las Ligas →</a>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+<a href="/es/ligas/premier-league/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Premier League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/la-liga/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>LaLiga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/champions-league/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Champions League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/mundial/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Mundial</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/serie-a/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/bundesliga/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/ligue-1/esto-y-aquello/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+</div>
+</section>
 <!-- GEO:HOWTO_FAQ_END -->
 
 <div id="fa-game-suggestions" data-current-game="this_and_that">
@@ -528,7 +548,7 @@ Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/champions-league/esto-y-aquello/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Champions League</a>
 <span aria-hidden="true">·</span>
-<a href="/es/ligas/world-cup/esto-y-aquello/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Mundial</a>
+<a href="/es/ligas/mundial/esto-y-aquello/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Mundial</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/serie-a/esto-y-aquello/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Serie A</a>
 <span aria-hidden="true">·</span>
@@ -606,6 +626,16 @@ Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
 <div class="fa-footer-links mt-2">
 <a href="/es/ligas/" class="hover:underline hover:text-accent transition-colors">Todas las Ligas</a>
 <span aria-hidden="true">·</span>
+<a href="/es/clubes/" class="hover:underline hover:text-accent transition-colors">Los 16 Clubes</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/" class="hover:underline hover:text-accent transition-colors">Las 16 Selecciones</a>
+<span aria-hidden="true">·</span>
+<a href="/es/jugar/pasa-y-juega/" class="hover:underline hover:text-accent transition-colors">Pasa y Juega (2P)</a>
+<span aria-hidden="true">·</span>
+<a href="/es/jugar/reto-online/" class="hover:underline hover:text-accent transition-colors">Reto Online</a>
+<span aria-hidden="true">·</span>
+<a href="/es/jugar/practica/" class="hover:underline hover:text-accent transition-colors">Práctica (83 Packs)</a>
+<span aria-hidden="true">·</span>
 <a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a>
@@ -636,6 +666,22 @@ Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
 <span aria-hidden="true">·</span>
 <a href="/es/clubes/juventus/" class="hover:underline hover:text-accent transition-colors">Juventus</a>
 <span aria-hidden="true">·</span>
+<a href="/es/clubes/chelsea/" class="hover:underline hover:text-accent transition-colors">Chelsea</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/manchester-city/" class="hover:underline hover:text-accent transition-colors">Man City</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/paris-saint-germain/" class="hover:underline hover:text-accent transition-colors">PSG</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/inter-milan/" class="hover:underline hover:text-accent transition-colors">Inter de Milán</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/atletico-madrid/" class="hover:underline hover:text-accent transition-colors">Atlético de Madrid</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/borussia-dortmund/" class="hover:underline hover:text-accent transition-colors">Dortmund</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/tottenham-hotspur/" class="hover:underline hover:text-accent transition-colors">Tottenham</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/ajax/" class="hover:underline hover:text-accent transition-colors">Ajax</a>
+<span aria-hidden="true">·</span>
 <a href="/es/selecciones/brasil/" class="hover:underline hover:text-accent transition-colors">Brasil</a>
 <span aria-hidden="true">·</span>
 <a href="/es/selecciones/francia/" class="hover:underline hover:text-accent transition-colors">Francia</a>
@@ -651,6 +697,22 @@ Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
 <a href="/es/selecciones/espana/" class="hover:underline hover:text-accent transition-colors">España</a>
 <span aria-hidden="true">·</span>
 <a href="/es/selecciones/italia/" class="hover:underline hover:text-accent transition-colors">Italia</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/mexico/" class="hover:underline hover:text-accent transition-colors">México</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/colombia/" class="hover:underline hover:text-accent transition-colors">Colombia</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/estados-unidos/" class="hover:underline hover:text-accent transition-colors">Estados Unidos</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/portugal/" class="hover:underline hover:text-accent transition-colors">Portugal</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/paises-bajos/" class="hover:underline hover:text-accent transition-colors">Países Bajos</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/croacia/" class="hover:underline hover:text-accent transition-colors">Croacia</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/belgica/" class="hover:underline hover:text-accent transition-colors">Bélgica</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/marruecos/" class="hover:underline hover:text-accent transition-colors">Marruecos</a>
 <span aria-hidden="true">·</span>
 <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a>
 <span aria-hidden="true">·</span>
@@ -775,9 +837,9 @@ Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=57"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=57"></script>
-<script defer src="../../games/footy-permalink.min.js?v=57"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=58"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=58"></script>
+<script defer src="../../games/footy-permalink.min.js?v=58"></script>
 
 <script id="daily-game-data">
         const DAILY_THISANDTHAT_GAME = {"category": "club_club", "statement_a": "Played for Real Madrid", "statement_b": "Played for Ajax", "statement_a_es": "Jugó en el Real Madrid", "statement_b_es": "Jugó en el Ajax", "total_answers": 5, "answer_names": ["Clarence Seedorf", "Rafael van der Vaart", "Michael Laudrup", "Klaas-Jan Huntelaar", "Wesley Sneijder"], "answer_details": [{"name": "Clarence Seedorf", "nationality": "Netherlands", "position": "Midfield", "market_value": 100000000, "detail_a": "Played for Real Madrid", "detail_b": "Played for Ajax", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Jugó en el Ajax", "player_id": 4168}, {"name": "Rafael van der Vaart", "nationality": "Netherlands", "position": "Midfield", "market_value": 80000000, "detail_a": "Played for Real Madrid", "detail_b": "Played for Ajax", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Jugó en el Ajax", "player_id": 4192}, {"name": "Michael Laudrup", "nationality": "Denmark", "position": "Attack", "market_value": 80000000, "detail_a": "Played for Real Madrid", "detail_b": "Played for Ajax", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Jugó en el Ajax", "player_id": "custom:player:michael-laudrup-denmark-attack"}, {"name": "Klaas-Jan Huntelaar", "nationality": "Netherlands", "position": "Attack", "market_value": 80000000, "detail_a": "Played for Real Madrid", "detail_b": "Played for Ajax", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Jugó en el Ajax", "player_id": 4357}, {"name": "Wesley Sneijder", "nationality": "Netherlands", "position": "Midfield", "market_value": 80000000, "detail_a": "Played for Real Madrid", "detail_b": "Played for Ajax", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Jugó en el Ajax", "player_id": 4673}], "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "rarity_weights": "98888", "valid_player_ids": [4168, 4192, "custom:player:michael-laudrup-denmark-attack", 4357, 4673]};
@@ -790,7 +852,7 @@ Guía de Estrategia de Esto y Aquello (Cuadrícula de Fútbol)
         const DAY_OFFSET       = 2;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/footy-engine-kit.min.js?v=57"></script>
-<script defer src="../../games/engines/this_and_that.min.js?v=57"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=58"></script>
+<script defer src="../../games/engines/this_and_that.min.js?v=58"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
 - **Summary Index:** https://playmaker.best/llms.txt
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
-- **Sitemap:** https://playmaker.best/sitemap.xml (222 canonical EN/ES URLs: 208 core pages + 14 rolling dated answer archives; zero playable archive URL leaks)
+- **Sitemap:** https://playmaker.best/sitemap.xml (348 canonical EN/ES URLs: 334 core pages + 14 rolling dated answer archives; zero playable archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
 - **2-Player Pass & Play (10 Modes):** Local same-device 2-Player Pass & Play (Pasar y Jugar) is supported on Top Transfers (Top Fichajes), Transfer Destination (Destino de Fichaje), Top Scorers (Máximos Goleadores), Player Chain (Cadena de Jugadores), Passport FC (Pasaporte FC), This & That (Esto y Aquello), Anyone But (Cualquiera Menos), Lin'em Up (Once Inicial), Teammates (Compañeros), and More or Less (Más o Menos) with in-memory turn state, configurable lives (3, 5, or 7), 1 hint per player per round, optional turn shot clock (Off, 15s, 30s, or 45s), deterministic tie-breakers (more lives left, then fewer hints used), cumulative session series counter, result-modal cross-game switcher, and optional league packs.
 - **Open Challenge Live Leaderboards:** Players can generate shareable Open Challenge links for any daily board with live group leaderboards supporting up to 200 entries per challenge without requiring accounts.
@@ -58,7 +58,7 @@
 - **Football Trivia Bank / Banco de Preguntas de Trivia:** https://playmaker.best/trivia/ | https://playmaker.best/es/trivia/ — Curated evergreen football trivia Q&A bank grounded in verified Transfermarkt transfer, goalscoring, and appearance records.
 - **Yesterday's Answers & 7-Day Archive / Respuestas de Ayer:** https://playmaker.best/answers/ | https://playmaker.best/es/respuestas/ — Daily updated recap of yesterday's verified Playmaker puzzle answers and direct links to the 7-day playable archive.
 
-## Curated Playable League x Mode Pages (41 Bilingual Pairs)
+## Curated Playable League x Mode Pages (83 Bilingual Pairs)
 
 - **Premier League Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/premier-league/club-connect/ | https://playmaker.best/es/ligas/premier-league/conexion-de-clubes/
 - **Premier League Top Transfers / Top Fichajes:** https://playmaker.best/leagues/premier-league/top-transfers/ | https://playmaker.best/es/ligas/premier-league/top-fichajes/
@@ -66,43 +66,90 @@
 - **Premier League Lin'em Up / Once Inicial:** https://playmaker.best/leagues/premier-league/linem-up/ | https://playmaker.best/es/ligas/premier-league/once-inicial/
 - **Premier League This & That / Esto y Aquello:** https://playmaker.best/leagues/premier-league/this-and-that/ | https://playmaker.best/es/ligas/premier-league/esto-y-aquello/
 - **Premier League Player Chain / Cadena de Jugadores:** https://playmaker.best/leagues/premier-league/player-chain/ | https://playmaker.best/es/ligas/premier-league/cadena-de-jugadores/
+- **Premier League Transfer Destination / Destino de Fichaje:** https://playmaker.best/leagues/premier-league/transfer-destination/ | https://playmaker.best/es/ligas/premier-league/destino-de-fichaje/
+- **Premier League Played With / Jugó Con:** https://playmaker.best/leagues/premier-league/played-with/ | https://playmaker.best/es/ligas/premier-league/jugo-con/
+- **Premier League Teammates / Compañeros:** https://playmaker.best/leagues/premier-league/teammates/ | https://playmaker.best/es/ligas/premier-league/companeros/
+- **Premier League Passport FC / Pasaporte FC:** https://playmaker.best/leagues/premier-league/passport-fc/ | https://playmaker.best/es/ligas/premier-league/pasaporte-fc/
+- **Premier League Anyone But / Cualquiera Menos:** https://playmaker.best/leagues/premier-league/anyone-but/ | https://playmaker.best/es/ligas/premier-league/cualquiera-menos/
+- **Premier League More or Less / Más o Menos:** https://playmaker.best/leagues/premier-league/more-or-less/ | https://playmaker.best/es/ligas/premier-league/mas-o-menos/
 - **La Liga Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/la-liga/club-connect/ | https://playmaker.best/es/ligas/la-liga/conexion-de-clubes/
 - **La Liga Top Transfers / Top Fichajes:** https://playmaker.best/leagues/la-liga/top-transfers/ | https://playmaker.best/es/ligas/la-liga/top-fichajes/
 - **La Liga Top Scorers / Máximos Goleadores:** https://playmaker.best/leagues/la-liga/top-scorers/ | https://playmaker.best/es/ligas/la-liga/maximos-goleadores/
 - **La Liga Lin'em Up / Once Inicial:** https://playmaker.best/leagues/la-liga/linem-up/ | https://playmaker.best/es/ligas/la-liga/once-inicial/
 - **La Liga This & That / Esto y Aquello:** https://playmaker.best/leagues/la-liga/this-and-that/ | https://playmaker.best/es/ligas/la-liga/esto-y-aquello/
 - **La Liga Player Chain / Cadena de Jugadores:** https://playmaker.best/leagues/la-liga/player-chain/ | https://playmaker.best/es/ligas/la-liga/cadena-de-jugadores/
+- **La Liga Transfer Destination / Destino de Fichaje:** https://playmaker.best/leagues/la-liga/transfer-destination/ | https://playmaker.best/es/ligas/la-liga/destino-de-fichaje/
+- **La Liga Played With / Jugó Con:** https://playmaker.best/leagues/la-liga/played-with/ | https://playmaker.best/es/ligas/la-liga/jugo-con/
+- **La Liga Teammates / Compañeros:** https://playmaker.best/leagues/la-liga/teammates/ | https://playmaker.best/es/ligas/la-liga/companeros/
+- **La Liga Passport FC / Pasaporte FC:** https://playmaker.best/leagues/la-liga/passport-fc/ | https://playmaker.best/es/ligas/la-liga/pasaporte-fc/
+- **La Liga Anyone But / Cualquiera Menos:** https://playmaker.best/leagues/la-liga/anyone-but/ | https://playmaker.best/es/ligas/la-liga/cualquiera-menos/
+- **La Liga More or Less / Más o Menos:** https://playmaker.best/leagues/la-liga/more-or-less/ | https://playmaker.best/es/ligas/la-liga/mas-o-menos/
 - **Champions League Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/champions-league/club-connect/ | https://playmaker.best/es/ligas/champions-league/conexion-de-clubes/
 - **Champions League Top Transfers / Top Fichajes:** https://playmaker.best/leagues/champions-league/top-transfers/ | https://playmaker.best/es/ligas/champions-league/top-fichajes/
 - **Champions League Top Scorers / Máximos Goleadores:** https://playmaker.best/leagues/champions-league/top-scorers/ | https://playmaker.best/es/ligas/champions-league/maximos-goleadores/
 - **Champions League Lin'em Up / Once Inicial:** https://playmaker.best/leagues/champions-league/linem-up/ | https://playmaker.best/es/ligas/champions-league/once-inicial/
 - **Champions League This & That / Esto y Aquello:** https://playmaker.best/leagues/champions-league/this-and-that/ | https://playmaker.best/es/ligas/champions-league/esto-y-aquello/
 - **Champions League Player Chain / Cadena de Jugadores:** https://playmaker.best/leagues/champions-league/player-chain/ | https://playmaker.best/es/ligas/champions-league/cadena-de-jugadores/
-- **World Cup Top Transfers / Top Fichajes del Mundial:** https://playmaker.best/leagues/world-cup/top-transfers/ | https://playmaker.best/es/ligas/world-cup/top-fichajes/
-- **World Cup Top Scorers / Máximos Goleadores del Mundial:** https://playmaker.best/leagues/world-cup/top-scorers/ | https://playmaker.best/es/ligas/world-cup/maximos-goleadores/
-- **World Cup Lin'em Up / Once Inicial del Mundial:** https://playmaker.best/leagues/world-cup/linem-up/ | https://playmaker.best/es/ligas/world-cup/once-inicial/
-- **World Cup This & That / Esto y Aquello del Mundial:** https://playmaker.best/leagues/world-cup/this-and-that/ | https://playmaker.best/es/ligas/world-cup/esto-y-aquello/
-- **World Cup Player Chain / Cadena de Jugadores del Mundial:** https://playmaker.best/leagues/world-cup/player-chain/ | https://playmaker.best/es/ligas/world-cup/cadena-de-jugadores/
+- **Champions League Transfer Destination / Destino de Fichaje:** https://playmaker.best/leagues/champions-league/transfer-destination/ | https://playmaker.best/es/ligas/champions-league/destino-de-fichaje/
+- **Champions League Played With / Jugó Con:** https://playmaker.best/leagues/champions-league/played-with/ | https://playmaker.best/es/ligas/champions-league/jugo-con/
+- **Champions League Teammates / Compañeros:** https://playmaker.best/leagues/champions-league/teammates/ | https://playmaker.best/es/ligas/champions-league/companeros/
+- **Champions League Passport FC / Pasaporte FC:** https://playmaker.best/leagues/champions-league/passport-fc/ | https://playmaker.best/es/ligas/champions-league/pasaporte-fc/
+- **Champions League Anyone But / Cualquiera Menos:** https://playmaker.best/leagues/champions-league/anyone-but/ | https://playmaker.best/es/ligas/champions-league/cualquiera-menos/
+- **Champions League More or Less / Más o Menos:** https://playmaker.best/leagues/champions-league/more-or-less/ | https://playmaker.best/es/ligas/champions-league/mas-o-menos/
+- **World Cup Top Transfers / Top Fichajes del Mundial:** https://playmaker.best/leagues/world-cup/top-transfers/ | https://playmaker.best/es/ligas/mundial/top-fichajes/
+- **World Cup Top Scorers / Máximos Goleadores del Mundial:** https://playmaker.best/leagues/world-cup/top-scorers/ | https://playmaker.best/es/ligas/mundial/maximos-goleadores/
+- **World Cup Lin'em Up / Once Inicial del Mundial:** https://playmaker.best/leagues/world-cup/linem-up/ | https://playmaker.best/es/ligas/mundial/once-inicial/
+- **World Cup This & That / Esto y Aquello del Mundial:** https://playmaker.best/leagues/world-cup/this-and-that/ | https://playmaker.best/es/ligas/mundial/esto-y-aquello/
+- **World Cup Player Chain / Cadena de Jugadores del Mundial:** https://playmaker.best/leagues/world-cup/player-chain/ | https://playmaker.best/es/ligas/mundial/cadena-de-jugadores/
+- **World Cup Transfer Destination / Destino de Fichaje del Mundial:** https://playmaker.best/leagues/world-cup/transfer-destination/ | https://playmaker.best/es/ligas/mundial/destino-de-fichaje/
+- **World Cup Played With / Jugó Con del Mundial:** https://playmaker.best/leagues/world-cup/played-with/ | https://playmaker.best/es/ligas/mundial/jugo-con/
+- **World Cup Teammates / Compañeros del Mundial:** https://playmaker.best/leagues/world-cup/teammates/ | https://playmaker.best/es/ligas/mundial/companeros/
+- **World Cup Passport FC / Pasaporte FC del Mundial:** https://playmaker.best/leagues/world-cup/passport-fc/ | https://playmaker.best/es/ligas/mundial/pasaporte-fc/
+- **World Cup Anyone But / Cualquiera Menos del Mundial:** https://playmaker.best/leagues/world-cup/anyone-but/ | https://playmaker.best/es/ligas/mundial/cualquiera-menos/
+- **World Cup More or Less / Más o Menos del Mundial:** https://playmaker.best/leagues/world-cup/more-or-less/ | https://playmaker.best/es/ligas/mundial/mas-o-menos/
 - **Serie A Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/serie-a/club-connect/ | https://playmaker.best/es/ligas/serie-a/conexion-de-clubes/
 - **Serie A Top Transfers / Top Fichajes:** https://playmaker.best/leagues/serie-a/top-transfers/ | https://playmaker.best/es/ligas/serie-a/top-fichajes/
 - **Serie A Top Scorers / Máximos Goleadores:** https://playmaker.best/leagues/serie-a/top-scorers/ | https://playmaker.best/es/ligas/serie-a/maximos-goleadores/
 - **Serie A Lin'em Up / Once Inicial:** https://playmaker.best/leagues/serie-a/linem-up/ | https://playmaker.best/es/ligas/serie-a/once-inicial/
 - **Serie A This & That / Esto y Aquello:** https://playmaker.best/leagues/serie-a/this-and-that/ | https://playmaker.best/es/ligas/serie-a/esto-y-aquello/
 - **Serie A Player Chain / Cadena de Jugadores:** https://playmaker.best/leagues/serie-a/player-chain/ | https://playmaker.best/es/ligas/serie-a/cadena-de-jugadores/
+- **Serie A Transfer Destination / Destino de Fichaje:** https://playmaker.best/leagues/serie-a/transfer-destination/ | https://playmaker.best/es/ligas/serie-a/destino-de-fichaje/
+- **Serie A Played With / Jugó Con:** https://playmaker.best/leagues/serie-a/played-with/ | https://playmaker.best/es/ligas/serie-a/jugo-con/
+- **Serie A Teammates / Compañeros:** https://playmaker.best/leagues/serie-a/teammates/ | https://playmaker.best/es/ligas/serie-a/companeros/
+- **Serie A Passport FC / Pasaporte FC:** https://playmaker.best/leagues/serie-a/passport-fc/ | https://playmaker.best/es/ligas/serie-a/pasaporte-fc/
+- **Serie A Anyone But / Cualquiera Menos:** https://playmaker.best/leagues/serie-a/anyone-but/ | https://playmaker.best/es/ligas/serie-a/cualquiera-menos/
+- **Serie A More or Less / Más o Menos:** https://playmaker.best/leagues/serie-a/more-or-less/ | https://playmaker.best/es/ligas/serie-a/mas-o-menos/
 - **Bundesliga Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/bundesliga/club-connect/ | https://playmaker.best/es/ligas/bundesliga/conexion-de-clubes/
 - **Bundesliga Top Transfers / Top Fichajes:** https://playmaker.best/leagues/bundesliga/top-transfers/ | https://playmaker.best/es/ligas/bundesliga/top-fichajes/
 - **Bundesliga Top Scorers / Máximos Goleadores:** https://playmaker.best/leagues/bundesliga/top-scorers/ | https://playmaker.best/es/ligas/bundesliga/maximos-goleadores/
 - **Bundesliga Lin'em Up / Once Inicial:** https://playmaker.best/leagues/bundesliga/linem-up/ | https://playmaker.best/es/ligas/bundesliga/once-inicial/
 - **Bundesliga This & That / Esto y Aquello:** https://playmaker.best/leagues/bundesliga/this-and-that/ | https://playmaker.best/es/ligas/bundesliga/esto-y-aquello/
 - **Bundesliga Player Chain / Cadena de Jugadores:** https://playmaker.best/leagues/bundesliga/player-chain/ | https://playmaker.best/es/ligas/bundesliga/cadena-de-jugadores/
+- **Bundesliga Transfer Destination / Destino de Fichaje:** https://playmaker.best/leagues/bundesliga/transfer-destination/ | https://playmaker.best/es/ligas/bundesliga/destino-de-fichaje/
+- **Bundesliga Played With / Jugó Con:** https://playmaker.best/leagues/bundesliga/played-with/ | https://playmaker.best/es/ligas/bundesliga/jugo-con/
+- **Bundesliga Teammates / Compañeros:** https://playmaker.best/leagues/bundesliga/teammates/ | https://playmaker.best/es/ligas/bundesliga/companeros/
+- **Bundesliga Passport FC / Pasaporte FC:** https://playmaker.best/leagues/bundesliga/passport-fc/ | https://playmaker.best/es/ligas/bundesliga/pasaporte-fc/
+- **Bundesliga Anyone But / Cualquiera Menos:** https://playmaker.best/leagues/bundesliga/anyone-but/ | https://playmaker.best/es/ligas/bundesliga/cualquiera-menos/
+- **Bundesliga More or Less / Más o Menos:** https://playmaker.best/leagues/bundesliga/more-or-less/ | https://playmaker.best/es/ligas/bundesliga/mas-o-menos/
 - **Ligue 1 Club Connect / Conexión de Clubes:** https://playmaker.best/leagues/ligue-1/club-connect/ | https://playmaker.best/es/ligas/ligue-1/conexion-de-clubes/
 - **Ligue 1 Top Transfers / Top Fichajes:** https://playmaker.best/leagues/ligue-1/top-transfers/ | https://playmaker.best/es/ligas/ligue-1/top-fichajes/
 - **Ligue 1 Top Scorers / Máximos Goleadores:** https://playmaker.best/leagues/ligue-1/top-scorers/ | https://playmaker.best/es/ligas/ligue-1/maximos-goleadores/
 - **Ligue 1 Lin'em Up / Once Inicial:** https://playmaker.best/leagues/ligue-1/linem-up/ | https://playmaker.best/es/ligas/ligue-1/once-inicial/
 - **Ligue 1 This & That / Esto y Aquello:** https://playmaker.best/leagues/ligue-1/this-and-that/ | https://playmaker.best/es/ligas/ligue-1/esto-y-aquello/
 - **Ligue 1 Player Chain / Cadena de Jugadores:** https://playmaker.best/leagues/ligue-1/player-chain/ | https://playmaker.best/es/ligas/ligue-1/cadena-de-jugadores/
+- **Ligue 1 Transfer Destination / Destino de Fichaje:** https://playmaker.best/leagues/ligue-1/transfer-destination/ | https://playmaker.best/es/ligas/ligue-1/destino-de-fichaje/
+- **Ligue 1 Played With / Jugó Con:** https://playmaker.best/leagues/ligue-1/played-with/ | https://playmaker.best/es/ligas/ligue-1/jugo-con/
+- **Ligue 1 Teammates / Compañeros:** https://playmaker.best/leagues/ligue-1/teammates/ | https://playmaker.best/es/ligas/ligue-1/companeros/
+- **Ligue 1 Passport FC / Pasaporte FC:** https://playmaker.best/leagues/ligue-1/passport-fc/ | https://playmaker.best/es/ligas/ligue-1/pasaporte-fc/
+- **Ligue 1 Anyone But / Cualquiera Menos:** https://playmaker.best/leagues/ligue-1/anyone-but/ | https://playmaker.best/es/ligas/ligue-1/cualquiera-menos/
+- **Ligue 1 More or Less / Más o Menos:** https://playmaker.best/leagues/ligue-1/more-or-less/ | https://playmaker.best/es/ligas/ligue-1/mas-o-menos/
 
-## Curated Club & World Cup Nation Entity Hubs (16 Bilingual Pairs)
+## Entity Parent Directory Indexes (2 Bilingual Pairs)
+
+- **Global Club Hubs Directory / Directorio de 16 Clubes:** https://playmaker.best/clubs/ | https://playmaker.best/es/clubes/ — Bilingual parent directory of all 16 curated club hubs with Transfermarkt record signings, Passport FC stamps, and Lin'em Up classics.
+- **World Cup Nations Directory / Directorio de 16 Selecciones:** https://playmaker.best/nations/ | https://playmaker.best/es/selecciones/ — Bilingual parent directory of all 16 national team hubs (8 World Cup champions + 8 World Cup 2026 contenders).
+
+## Curated Club & National Team Entity Hubs (32 Bilingual Pairs)
 
 - **Real Madrid Club Hub:** https://playmaker.best/clubs/real-madrid/ | https://playmaker.best/es/clubes/real-madrid/ — Verified Real Madrid Transfermarkt record signings, Passport FC nationality stamps, Clásico & UCL Lin'em Up lineups, and club legends.
 - **Barcelona Club Hub:** https://playmaker.best/clubs/barcelona/ | https://playmaker.best/es/clubes/barcelona/ — Verified FC Barcelona Transfermarkt record signings, Passport FC stamps, iconic European lineups, and club legends.
@@ -112,6 +159,14 @@
 - **Bayern Munich Club Hub:** https://playmaker.best/clubs/bayern-munich/ | https://playmaker.best/es/clubes/bayern-munich/ — Verified Bayern Munich Bundesliga-leading transfers, Passport FC stamps, 50+ Lin'em Up classics, and club legends.
 - **AC Milan Club Hub:** https://playmaker.best/clubs/ac-milan/ | https://playmaker.best/es/clubes/ac-milan/ — Verified AC Milan Transfermarkt signings across Serie A eras, Passport FC stamps, San Siro lineups, and club legends.
 - **Juventus Club Hub:** https://playmaker.best/clubs/juventus/ | https://playmaker.best/es/clubes/juventus/ — Verified Juventus Serie A record transfers, Passport FC stamps, historic Turin lineups, and club legends.
+- **Chelsea Club Hub:** https://playmaker.best/clubs/chelsea/ | https://playmaker.best/es/clubes/chelsea/ — Verified Chelsea Transfermarkt record signings, Passport FC stamps, Champions League lineups, and Stamford Bridge legends.
+- **Manchester City Club Hub:** https://playmaker.best/clubs/manchester-city/ | https://playmaker.best/es/clubes/manchester-city/ — Verified Manchester City Transfermarkt signings, Passport FC stamps, treble-era lineups, and Etihad legends.
+- **Paris Saint-Germain Club Hub:** https://playmaker.best/clubs/paris-saint-germain/ | https://playmaker.best/es/clubes/paris-saint-germain/ — Verified Paris Saint-Germain world-record Transfermarkt signings, Passport FC stamps, Ligue 1 & UCL lineups, and Paris legends.
+- **Inter Milan Club Hub:** https://playmaker.best/clubs/inter-milan/ | https://playmaker.best/es/clubes/inter-milan/ — Verified Inter Milan Transfermarkt signings, Passport FC stamps, iconic Serie A lineups, and Nerazzurri legends.
+- **Atletico Madrid Club Hub:** https://playmaker.best/clubs/atletico-madrid/ | https://playmaker.best/es/clubes/atletico-madrid/ — Verified Atletico Madrid Transfermarkt record signings, Passport FC stamps, Champions League lineups, and Rojiblanco legends.
+- **Borussia Dortmund Club Hub:** https://playmaker.best/clubs/borussia-dortmund/ | https://playmaker.best/es/clubes/borussia-dortmund/ — Verified Borussia Dortmund Transfermarkt signings, Passport FC stamps, Der Klassiker lineups, and Signal Iduna Park legends.
+- **Tottenham Hotspur Club Hub:** https://playmaker.best/clubs/tottenham-hotspur/ | https://playmaker.best/es/clubes/tottenham-hotspur/ — Verified Tottenham Hotspur Transfermarkt record fees, Passport FC stamps, Premier League lineups, and Spurs legends.
+- **Ajax Club Hub:** https://playmaker.best/clubs/ajax/ | https://playmaker.best/es/clubes/ajax/ — Verified four-time European champions Ajax Transfermarkt signings, Passport FC stamps, Champions League lineups, and Amsterdam legends.
 - **Brazil World Cup Hub / Selección de Brasil:** https://playmaker.best/nations/brazil/ | https://playmaker.best/es/selecciones/brasil/ — Five-time World Cup champions Brazil: Transfermarkt nationality transfer records, World Cup & UCL winners, and playable World Cup modes.
 - **France World Cup Hub / Selección de Francia:** https://playmaker.best/nations/france/ | https://playmaker.best/es/selecciones/francia/ — Two-time World Cup champions France: Transfermarkt nationality transfer records, Les Bleus legends, and playable World Cup modes.
 - **England World Cup Hub / Selección de Inglaterra:** https://playmaker.best/nations/england/ | https://playmaker.best/es/selecciones/inglaterra/ — 1966 World Cup champions England: Transfermarkt Euro (€) transfer records, Three Lions legends, and playable World Cup modes.
@@ -120,6 +175,20 @@
 - **Uruguay World Cup Hub / Selección de Uruguay:** https://playmaker.best/nations/uruguay/ | https://playmaker.best/es/selecciones/uruguay/ — Two-time World Cup champions Uruguay: Transfermarkt transfer records, Celeste legends, and playable World Cup modes.
 - **Spain World Cup Hub / Selección de España:** https://playmaker.best/nations/spain/ | https://playmaker.best/es/selecciones/espana/ — 2010 World Cup champions Spain: Transfermarkt transfer records, La Roja legends, and playable World Cup modes.
 - **Italy World Cup Hub / Selección de Italia:** https://playmaker.best/nations/italy/ | https://playmaker.best/es/selecciones/italia/ — Four-time World Cup champions Italy: Transfermarkt transfer records, Azzurri legends, and playable World Cup modes.
+- **Mexico World Cup Hub / Selección de México:** https://playmaker.best/nations/mexico/ | https://playmaker.best/es/selecciones/mexico/ — 2026 World Cup co-hosts Mexico: Transfermarkt transfer records, El Tri legends, and playable World Cup modes.
+- **Colombia World Cup Hub / Selección de Colombia:** https://playmaker.best/nations/colombia/ | https://playmaker.best/es/selecciones/colombia/ — Colombia national team hub: Transfermarkt transfer records, Los Cafeteros legends, and playable World Cup modes.
+- **USA World Cup Hub / Selección de Estados Unidos:** https://playmaker.best/nations/usa/ | https://playmaker.best/es/selecciones/estados-unidos/ — 2026 World Cup co-hosts USA (USMNT): Transfermarkt transfer records, American stars in Europe, and playable World Cup modes.
+- **Portugal World Cup Hub / Selección de Portugal:** https://playmaker.best/nations/portugal/ | https://playmaker.best/es/selecciones/portugal/ — Euro 2016 champions Portugal: Transfermarkt transfer records, Seleção legends, and playable World Cup modes.
+- **Netherlands World Cup Hub / Selección de Países Bajos:** https://playmaker.best/nations/netherlands/ | https://playmaker.best/es/selecciones/paises-bajos/ — Three-time World Cup finalists Netherlands: Transfermarkt transfer records, Oranje legends, and playable World Cup modes.
+- **Croatia World Cup Hub / Selección de Croacia:** https://playmaker.best/nations/croatia/ | https://playmaker.best/es/selecciones/croacia/ — 2018 World Cup runners-up Croatia: Transfermarkt transfer records, Vatreni legends, and playable World Cup modes.
+- **Belgium World Cup Hub / Selección de Bélgica:** https://playmaker.best/nations/belgium/ | https://playmaker.best/es/selecciones/belgica/ — 2018 World Cup bronze medallists Belgium: Transfermarkt transfer records, Red Devils legends, and playable World Cup modes.
+- **Morocco World Cup Hub / Selección de Marruecos:** https://playmaker.best/nations/morocco/ | https://playmaker.best/es/selecciones/marruecos/ — 2022 World Cup semi-finalists Morocco: Transfermarkt transfer records, Atlas Lions legends, and playable World Cup modes.
+
+## Playable Modifier Hubs (3 Bilingual Pairs)
+
+- **Pass & Play (2-Player Local Mode) / Pasa y Juega:** https://playmaker.best/play/pass-and-play/ | https://playmaker.best/es/jugar/pasa-y-juega/ — Instant zero-sign-up 2-player local football trivia launcher across 6 turn-based modes on one device.
+- **Online Challenge (Seeded 1v1 Links) / Reto Online:** https://playmaker.best/play/online-challenge/ | https://playmaker.best/es/jugar/reto-online/ — Async online football trivia challenge launcher across all 12 daily modes with identical puzzle seeds.
+- **Unlimited Practice (83 League Packs) / Práctica Ilimitada:** https://playmaker.best/play/practice/ | https://playmaker.best/es/jugar/practica/ — Unlimited practice launcher across 7 competitions and 83 Transfermarkt-verified league-mode packs.
 
 ## Rolling 7-Day Dated Answer Archives (7 Bilingual Pairs)
 

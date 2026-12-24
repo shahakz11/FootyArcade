@@ -48,13 +48,13 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../games/tailwind.min.css?v=57"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=57"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=58"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=58"/>
 <link rel="modulepreload" href="../games/chunks/chunk-CQ4OVYU3.js"/>
 <link rel="modulepreload" href="../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=57" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=58" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=57"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=58"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -62,171 +62,7 @@
         :root { --fa-accent-rgb: 0,240,255; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(0,240,255,0.2); }
     </style>
 <!-- GEO:JSONLD_START -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "Organization",
-          "@id": "https://playmaker.best/#organization",
-          "name": "Playmaker",
-          "url": "https://playmaker.best/",
-          "description": "Independent free daily football trivia arcade with 12 browser game modes in English and Spanish; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026 (June 2026 for More or Less).",
-          "logo": {
-            "@type": "ImageObject",
-            "url": "https://playmaker.best/assets/logo.png",
-            "width": 512,
-            "height": 512
-          },
-          "contactPoint": {
-            "@type": "ContactPoint",
-            "contactType": "customer support",
-            "url": "https://playmaker.best/contact.html",
-            "availableLanguage": [
-              "English",
-              "Spanish"
-            ]
-          },
-          "sameAs": [
-            "https://www.instagram.com/playmaker.best1",
-            "https://www.tiktok.com/@playmaker.best",
-            "https://www.youtube.com/@best.playmaker",
-            "https://github.com/shahakz11/FootyArcade"
-          ]
-        },
-        {
-          "@type": "WebSite",
-          "@id": "https://playmaker.best/#website",
-          "name": "Playmaker",
-          "url": "https://playmaker.best/",
-          "inLanguage": "en",
-          "publisher": {
-            "@id": "https://playmaker.best/#organization"
-          }
-        },
-        {
-          "@type": "VideoGame",
-          "name": "Football Transfer Quiz - Top Transfers",
-          "description": "Play our daily football and soccer transfer quiz. Guess the top 10 record signings for a club or nation in this free Wordle-style trivia game.",
-          "inLanguage": "en",
-          "url": "https://playmaker.best/games/top_transfers.html",
-          "image": "https://playmaker.best/assets/social_share.png",
-          "datePublished": "2026-07-27",
-          "dateModified": "2026-12-24",
-          "genre": [
-            "Trivia",
-            "Sports"
-          ],
-          "gamePlatform": "Web",
-          "operatingSystem": "Web",
-          "playMode": [
-            "SinglePlayer",
-            "MultiPlayer"
-          ],
-          "numberOfPlayers": {
-            "@type": "QuantitativeValue",
-            "minValue": 1,
-            "maxValue": 2
-          },
-          "applicationCategory": "GameApplication",
-          "isAccessibleForFree": true,
-          "isPartOf": {
-            "@id": "https://playmaker.best/#website"
-          },
-          "author": {
-            "@id": "https://playmaker.best/#organization"
-          },
-          "publisher": {
-            "@id": "https://playmaker.best/#organization"
-          },
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-          }
-        },
-        {
-          "@type": "BreadcrumbList",
-          "itemListElement": [
-            {
-              "@type": "ListItem",
-              "position": 1,
-              "name": "Home",
-              "item": "https://playmaker.best/"
-            },
-            {
-              "@type": "ListItem",
-              "position": 2,
-              "name": "Top Transfers",
-              "item": "https://playmaker.best/games/top_transfers.html"
-            }
-          ]
-        },
-        {
-          "@type": "HowTo",
-          "name": "How to Play Top Transfers",
-          "description": "Step-by-step instructions for playing Top Transfers on Playmaker.",
-          "step": [
-            {
-              "@type": "HowToStep",
-              "position": 1,
-              "name": "Identify the Featured Category",
-              "text": "Check the featured football club or nationality for today's top 10 transfer leaderboard."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 2,
-              "name": "Name Record Signings",
-              "text": "Type and select player names from the dropdown to unlock record signings before losing your 5 lives."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 3,
-              "name": "Use Hints and Complete the Board",
-              "text": "Reveal transfer fees or signing years if stuck and fill all 10 slots to protect your daily streak."
-            }
-          ]
-        },
-        {
-          "@type": "FAQPage",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "What is Top Transfers?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Top Transfers is a free daily football and soccer transfer quiz by Playmaker where players guess the top 10 all-time record signings for a featured club or nationality."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "How many lives do I get in Top Transfers?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Players receive 5 lives in Top Transfers. Each incorrect guess deducts 1 life, while correct answers lock onto the leaderboard without penalty."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Where does Top Transfers get its transfer fee data?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "All transfer fees and non-loan senior signing records are sourced from Transfermarkt and updated to June 2026."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Can I play Top Transfers in 2-Player Pass & Play mode?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Yes. Tap Pass & Play in Top Transfers for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard."
-              }
-            }
-          ]
-        }
-      ]
-    }
-    </script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://playmaker.best/#organization","name":"Playmaker","url":"https://playmaker.best/","description":"Independent free daily football trivia arcade with 12 browser game modes in English and Spanish; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026 (June 2026 for More or Less).","logo":{"@type":"ImageObject","url":"https://playmaker.best/assets/logo.png","width":512,"height":512},"contactPoint":{"@type":"ContactPoint","contactType":"customer support","url":"https://playmaker.best/contact.html","availableLanguage":["English","Spanish"]},"sameAs":["https://www.instagram.com/playmaker.best1","https://www.tiktok.com/@playmaker.best","https://www.youtube.com/@best.playmaker","https://github.com/shahakz11/FootyArcade"]},{"@type":"WebSite","@id":"https://playmaker.best/#website","name":"Playmaker","url":"https://playmaker.best/","inLanguage":"en","publisher":{"@id":"https://playmaker.best/#organization"}},{"@type":"VideoGame","name":"Football Transfer Quiz - Top Transfers","description":"Play our daily football and soccer transfer quiz. Guess the top 10 record signings for a club or nation in this free Wordle-style trivia game.","inLanguage":"en","url":"https://playmaker.best/games/top_transfers.html","image":"https://playmaker.best/assets/social_share.png","datePublished":"2026-07-27","dateModified":"2026-12-24","genre":["Trivia","Sports"],"gamePlatform":"Web","operatingSystem":"Web","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":2},"applicationCategory":"GameApplication","isAccessibleForFree":true,"isPartOf":{"@id":"https://playmaker.best/#website"},"author":{"@id":"https://playmaker.best/#organization"},"publisher":{"@id":"https://playmaker.best/#organization"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://playmaker.best/"},{"@type":"ListItem","position":2,"name":"Top Transfers","item":"https://playmaker.best/games/top_transfers.html"}]},{"@type":"HowTo","name":"How to Play Top Transfers","description":"Step-by-step instructions for playing Top Transfers on Playmaker.","step":[{"@type":"HowToStep","position":1,"name":"Identify the Featured Category","text":"Check the featured football club or nationality for today's top 10 transfer leaderboard."},{"@type":"HowToStep","position":2,"name":"Name Record Signings","text":"Type and select player names from the dropdown to unlock record signings before losing your 5 lives."},{"@type":"HowToStep","position":3,"name":"Use Hints and Complete the Board","text":"Reveal transfer fees or signing years if stuck and fill all 10 slots to protect your daily streak."}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is Top Transfers?","acceptedAnswer":{"@type":"Answer","text":"Top Transfers is a free daily football and soccer transfer quiz by Playmaker where players guess the top 10 all-time record signings for a featured club or nationality."}},{"@type":"Question","name":"How many lives do I get in Top Transfers?","acceptedAnswer":{"@type":"Answer","text":"Players receive 5 lives in Top Transfers. Each incorrect guess deducts 1 life, while correct answers lock onto the leaderboard without penalty."}},{"@type":"Question","name":"Where does Top Transfers get its transfer fee data?","acceptedAnswer":{"@type":"Answer","text":"All transfer fees and non-loan senior signing records are sourced from Transfermarkt and updated to June 2026."}},{"@type":"Question","name":"Can I play Top Transfers in 2-Player Pass & Play mode?","acceptedAnswer":{"@type":"Answer","text":"Yes. Tap Pass & Play in Top Transfers for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard."}}]}]}</script>
 <!-- GEO:JSONLD_END -->
 </head>
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
@@ -365,152 +201,152 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 
 <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Game Guide and More Challenges">
 <!-- GEO:ARTICLE_START -->
-            <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
-                <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                    What is Top Transfers?
-                </h2>
-                <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    Top Transfers is a daily football and soccer transfer quiz by Playmaker where fans guess the top 10 all-time record signings for a featured club or nationality. Each daily challenge presents ten hidden leaderboard slots ordered from the most expensive signing down to the tenth largest fee. Enter footballer names before losing 5 lives to reveal verified Transfermarkt fees in Euros, buying and selling clubs, and signing years, excluding loan moves. Play solo, duel in 2-Player Pass &amp; Play on one device, or share an Open Challenge live leaderboard. Hints unlock fees or years, and fresh puzzles reset daily at 00:00 UTC.
-                </p>
-                <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
-                    <p><strong>Database Coverage:</strong> Verified senior club transfers sourced from Transfermarkt, updated to June 2026. Loan moves are excluded.</p>
-                    <p><strong>VAR Verification:</strong> Players can submit any disputed answer to the automated VAR engine to appeal real-world transfer and appearance records.</p>
-                </div>
-            </article>
+<article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
+<h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
+What is Top Transfers?
+</h2>
+<p class="font-body text-on-surface-variant text-sm leading-relaxed">
+Top Transfers is a daily football and soccer transfer quiz by Playmaker where fans guess the top 10 all-time record signings for a featured club or nationality. Each daily challenge presents ten hidden leaderboard slots ordered from the most expensive signing down to the tenth largest fee. Enter footballer names before losing 5 lives to reveal verified Transfermarkt fees in Euros, buying and selling clubs, and signing years, excluding loan moves. Play solo, duel in 2-Player Pass &amp; Play on one device, or share an Open Challenge live leaderboard. Hints unlock fees or years, and fresh puzzles reset daily at 00:00 UTC.
+</p>
+<div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
+<p><strong>Database Coverage:</strong> Verified senior club transfers sourced from Transfermarkt, updated to June 2026. Loan moves are excluded.</p>
+<p><strong>VAR Verification:</strong> Players can submit any disputed answer to the automated VAR engine to appeal real-world transfer and appearance records.</p>
+</div>
+</article>
 <!-- GEO:ARTICLE_END -->
 <!-- GEO:HOWTO_FAQ_START -->
-            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
-                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                    Top Transfers Quick Facts
-                </h2>
-                <div class="overflow-x-auto">
-                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
-                        <tbody class="divide-y divide-white/5">
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">Top 10 transfer fee leaderboard with fee and year hints</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Lives</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt (updated to June 2026)</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
-                            </tr>
-                            <tr>
-                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
-                                <td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
-                <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                    How to Play Top Transfers
-                </h2>
-                <ol class="space-y-4">
-                    <li class="flex items-start gap-3">
-                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
-                        <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Identify the Featured Category</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Check the featured football club or nationality for today's top 10 transfer leaderboard.</p>
-                        </div>
-                    </li>
-                    <li class="flex items-start gap-3">
-                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
-                        <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Name Record Signings</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Type and select player names from the dropdown to unlock record signings before losing your 5 lives.</p>
-                        </div>
-                    </li>
-                    <li class="flex items-start gap-3">
-                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
-                        <div class="min-w-0">
-                            <h3 class="font-title text-sm font-bold text-on-background">Use Hints and Complete the Board</h3>
-                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Reveal transfer fees or signing years if stuck and fill all 10 slots to protect your daily streak.</p>
-                        </div>
-                    </li>
-                </ol>
-            </section>
-            <section class="space-y-4" aria-labelledby="faq-heading">
-                <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">FREQUENTLY ASKED QUESTIONS</h2>
-                <div class="space-y-3">
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors" open>
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>What is Top Transfers?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>Top Transfers is a free daily football and soccer transfer quiz by Playmaker where players guess the top 10 all-time record signings for a featured club or nationality.</p>
-                        </div>
-                    </details>
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>How many lives do I get in Top Transfers?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>Players receive 5 lives in Top Transfers. Each incorrect guess deducts 1 life, while correct answers lock onto the leaderboard without penalty.</p>
-                        </div>
-                    </details>
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>Where does Top Transfers get its transfer fee data?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>All transfer fees and non-loan senior signing records are sourced from Transfermarkt and updated to June 2026.</p>
-                        </div>
-                    </details>
-                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
-                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
-                            <span>Can I play Top Transfers in 2-Player Pass &amp; Play mode?</span>
-                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
-                        </summary>
-                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
-                            <p>Yes. Tap Pass &amp; Play in Top Transfers for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard.</p>
-                        </div>
-                    </details>
-                </div>
-            </section>
-            <section class="bg-surface/60 border border-accent/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="strategy-guide-heading">
-                <div class="space-y-1.5">
-                    <h2 id="strategy-guide-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                        Top Transfers Strategy Guide
-                    </h2>
-                    <p class="font-body text-sm text-on-surface-variant leading-relaxed">Master club and 50-nation record boards, Euro (€) fee benchmarks, loan-exclusion rules, and VAR appeals across verified Transfermarkt records.</p>
-                </div>
-                <a href="/guides/top-transfers-strategy/" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent/25 transition-colors">
-                    <span>Read Full Top Transfers Strategy Guide</span>
-                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
-                </a>
-            </section>
-            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="league-editions-heading">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div class="space-y-1">
-                        <h2 id="league-editions-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                            Top Transfers League Editions
-                        </h2>
-                        <p class="font-body text-sm text-on-surface-variant leading-relaxed">Play dedicated Top Transfers competition packs without affecting your global daily streak.</p>
-                    </div>
-                    <a href="/leagues/" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">All Leagues →</a>
-                </div>
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-                    <a href="/leagues/premier-league/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Premier League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/la-liga/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>La Liga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/champions-league/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Champions League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/world-cup/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>World Cup</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/serie-a/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/bundesliga/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                    <a href="/leagues/ligue-1/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
-                </div>
-            </section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+<h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+Top Transfers Quick Facts
+</h2>
+<div class="overflow-x-auto">
+<table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+<tbody class="divide-y divide-white/5">
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">Top 10 transfer fee leaderboard with fee and year hints</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">5 Lives</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt (updated to June 2026)</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+</tr>
+<tr>
+<th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
+<td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
+<h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+How to Play Top Transfers
+</h2>
+<ol class="space-y-4">
+<li class="flex items-start gap-3">
+<span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
+<div class="min-w-0">
+<h3 class="font-title text-sm font-bold text-on-background">Identify the Featured Category</h3>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Check the featured football club or nationality for today's top 10 transfer leaderboard.</p>
+</div>
+</li>
+<li class="flex items-start gap-3">
+<span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
+<div class="min-w-0">
+<h3 class="font-title text-sm font-bold text-on-background">Name Record Signings</h3>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Type and select player names from the dropdown to unlock record signings before losing your 5 lives.</p>
+</div>
+</li>
+<li class="flex items-start gap-3">
+<span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
+<div class="min-w-0">
+<h3 class="font-title text-sm font-bold text-on-background">Use Hints and Complete the Board</h3>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Reveal transfer fees or signing years if stuck and fill all 10 slots to protect your daily streak.</p>
+</div>
+</li>
+</ol>
+</section>
+<section class="space-y-4" aria-labelledby="faq-heading">
+<h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">FREQUENTLY ASKED QUESTIONS</h2>
+<div class="space-y-3">
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors" open>
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>What is Top Transfers?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>Top Transfers is a free daily football and soccer transfer quiz by Playmaker where players guess the top 10 all-time record signings for a featured club or nationality.</p>
+</div>
+</details>
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>How many lives do I get in Top Transfers?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>Players receive 5 lives in Top Transfers. Each incorrect guess deducts 1 life, while correct answers lock onto the leaderboard without penalty.</p>
+</div>
+</details>
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>Where does Top Transfers get its transfer fee data?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>All transfer fees and non-loan senior signing records are sourced from Transfermarkt and updated to June 2026.</p>
+</div>
+</details>
+<details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+<summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+<span>Can I play Top Transfers in 2-Player Pass &amp; Play mode?</span>
+<svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+</summary>
+<div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+<p>Yes. Tap Pass &amp; Play in Top Transfers for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard.</p>
+</div>
+</details>
+</div>
+</section>
+<section class="bg-surface/60 border border-accent/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="strategy-guide-heading">
+<div class="space-y-1.5">
+<h2 id="strategy-guide-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+Top Transfers Strategy Guide
+</h2>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">Master club and 50-nation record boards, Euro (€) fee benchmarks, loan-exclusion rules, and VAR appeals across verified Transfermarkt records.</p>
+</div>
+<a href="/guides/top-transfers-strategy/" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs font-bold uppercase tracking-wider hover:bg-accent/25 transition-colors">
+<span>Read Full Top Transfers Strategy Guide</span>
+<span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+</a>
+</section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="league-editions-heading">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+<div class="space-y-1">
+<h2 id="league-editions-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+Top Transfers League Editions
+</h2>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">Play dedicated Top Transfers competition packs without affecting your global daily streak.</p>
+</div>
+<a href="/leagues/" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">All Leagues →</a>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+<a href="/leagues/premier-league/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Premier League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/la-liga/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>La Liga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/champions-league/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Champions League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/world-cup/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>World Cup</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/serie-a/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/bundesliga/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/ligue-1/top-transfers/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+</div>
+</section>
 <!-- GEO:HOWTO_FAQ_END -->
 
 <div id="fa-game-suggestions" data-current-game="top_transfers">
@@ -729,6 +565,16 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <div class="fa-footer-links mt-2">
 <a href="/leagues/" class="hover:underline hover:text-accent transition-colors">All Leagues</a>
 <span aria-hidden="true">·</span>
+<a href="/clubs/" class="hover:underline hover:text-accent transition-colors">All 16 Clubs</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/" class="hover:underline hover:text-accent transition-colors">All 16 Nations</a>
+<span aria-hidden="true">·</span>
+<a href="/play/pass-and-play/" class="hover:underline hover:text-accent transition-colors">Pass &amp; Play (2P)</a>
+<span aria-hidden="true">·</span>
+<a href="/play/online-challenge/" class="hover:underline hover:text-accent transition-colors">Online Challenge</a>
+<span aria-hidden="true">·</span>
+<a href="/play/practice/" class="hover:underline hover:text-accent transition-colors">Practice Packs</a>
+<span aria-hidden="true">·</span>
 <a href="/leagues/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League Trivia</a>
 <span aria-hidden="true">·</span>
 <a href="/leagues/la-liga/" class="hover:underline hover:text-accent transition-colors">La Liga Trivia</a>
@@ -759,6 +605,22 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <span aria-hidden="true">·</span>
 <a href="/clubs/juventus/" class="hover:underline hover:text-accent transition-colors">Juventus Hub</a>
 <span aria-hidden="true">·</span>
+<a href="/clubs/chelsea/" class="hover:underline hover:text-accent transition-colors">Chelsea Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/clubs/manchester-city/" class="hover:underline hover:text-accent transition-colors">Man City Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/clubs/paris-saint-germain/" class="hover:underline hover:text-accent transition-colors">PSG Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/clubs/inter-milan/" class="hover:underline hover:text-accent transition-colors">Inter Milan Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/clubs/atletico-madrid/" class="hover:underline hover:text-accent transition-colors">Atletico Madrid Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/clubs/borussia-dortmund/" class="hover:underline hover:text-accent transition-colors">Dortmund Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/clubs/tottenham-hotspur/" class="hover:underline hover:text-accent transition-colors">Tottenham Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/clubs/ajax/" class="hover:underline hover:text-accent transition-colors">Ajax Hub</a>
+<span aria-hidden="true">·</span>
 <a href="/nations/brazil/" class="hover:underline hover:text-accent transition-colors">Brazil Hub</a>
 <span aria-hidden="true">·</span>
 <a href="/nations/france/" class="hover:underline hover:text-accent transition-colors">France Hub</a>
@@ -774,6 +636,22 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
 <a href="/nations/spain/" class="hover:underline hover:text-accent transition-colors">Spain Hub</a>
 <span aria-hidden="true">·</span>
 <a href="/nations/italy/" class="hover:underline hover:text-accent transition-colors">Italy Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/mexico/" class="hover:underline hover:text-accent transition-colors">Mexico Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/colombia/" class="hover:underline hover:text-accent transition-colors">Colombia Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/usa/" class="hover:underline hover:text-accent transition-colors">USA Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/portugal/" class="hover:underline hover:text-accent transition-colors">Portugal Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/netherlands/" class="hover:underline hover:text-accent transition-colors">Netherlands Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/croatia/" class="hover:underline hover:text-accent transition-colors">Croatia Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/belgium/" class="hover:underline hover:text-accent transition-colors">Belgium Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/morocco/" class="hover:underline hover:text-accent transition-colors">Morocco Hub</a>
 <span aria-hidden="true">·</span>
 <a href="/trivia/" class="hover:underline hover:text-accent transition-colors">Football Trivia Bank</a>
 <span aria-hidden="true">·</span>
@@ -888,11 +766,11 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../games/footy-i18n.en.min.js?v=57"></script>
-<script type="module" src="../games/footy-ui.min.js?v=57"></script>
-<script defer src="../games/footy-permalink.min.js?v=57"></script>
-<script defer src="../games/footy-engine-kit.min.js?v=57"></script>
-<script defer src="../games/footy-top10-engine.min.js?v=57"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=58"></script>
+<script type="module" src="../games/footy-ui.min.js?v=58"></script>
+<script defer src="../games/footy-permalink.min.js?v=58"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=58"></script>
+<script defer src="../games/footy-top10-engine.min.js?v=58"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Como 1907", "transfers": [{"player_id": 1190411, "player_name": "Jesús Rodríguez", "nationality": "Spain", "from_club_name": "Real Betis", "to_club_name": "Como 1907", "transfer_fee": "22500000.0", "transfer_date": "2025-07-02"}, {"player_id": 336012, "player_name": "Nicolas Kühn", "nationality": "Germany", "from_club_name": "Celtic", "to_club_name": "Como 1907", "transfer_fee": "19000000.0", "transfer_date": "2025-07-11"}, {"player_id": 580451, "player_name": "Martin Baturina", "nationality": "Croatia", "from_club_name": "Dinamo Zagreb", "to_club_name": "Como 1907", "transfer_fee": "18000000.0", "transfer_date": "2025-07-01"}, {"player_id": 395237, "player_name": "Maxence Caqueret", "nationality": "France", "from_club_name": "Lyon", "to_club_name": "Como 1907", "transfer_fee": "15000000.0", "transfer_date": "2025-01-12"}, {"player_id": 747720, "player_name": "Jayden Addai", "nationality": "Netherlands", "from_club_name": "AZ Alkmaar", "to_club_name": "Como 1907", "transfer_fee": "14000000.0", "transfer_date": "2025-07-04"}, {"player_id": 523318, "player_name": "Anastasios Douvikas", "nationality": "Greece", "from_club_name": "Celta Vigo", "to_club_name": "Como 1907", "transfer_fee": "14000000.0", "transfer_date": "2025-02-03"}, {"player_id": 668547, "player_name": "Máximo Perrone", "nationality": "Argentina", "from_club_name": "Manchester City", "to_club_name": "Como 1907", "transfer_fee": "13000000.0", "transfer_date": "2025-07-18"}, {"player_id": 1061282, "player_name": "Assane Diao", "nationality": "Senegal", "from_club_name": "Real Betis", "to_club_name": "Como 1907", "transfer_fee": "12000000.0", "transfer_date": "2025-01-07"}, {"player_id": 1231993, "player_name": "Adrian Lahdo", "nationality": "Sweden", "from_club_name": "Hammarby", "to_club_name": "Como 1907", "transfer_fee": "11940000.0", "transfer_date": "2026-02-02"}, {"player_id": 385394, "player_name": "Alberto Dossena", "nationality": "Italy", "from_club_name": "Cagliari", "to_club_name": "Como 1907", "transfer_fee": "9340000.0", "transfer_date": "2024-07-01"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
@@ -903,6 +781,6 @@ CLOSE
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../games/engines/top_transfers.min.js?v=57"></script>
+<script defer src="../games/engines/top_transfers.min.js?v=58"></script>
 </body>
 </html>

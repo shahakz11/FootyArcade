@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "57"
+ASSET_VERSION = "58"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 
@@ -4363,8 +4363,20 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         *(
             (en_path.lstrip("/"), es_path.lstrip("/"), "weekly", "0.85")
             for en_path, es_path in __import__(
+                "scripts.build_entity_hubs", fromlist=["ENTITY_DIRECTORY_ROUTES"]
+            ).ENTITY_DIRECTORY_ROUTES
+        ),
+        *(
+            (en_path.lstrip("/"), es_path.lstrip("/"), "weekly", "0.85")
+            for en_path, es_path in __import__(
                 "scripts.build_entity_hubs", fromlist=["ENTITY_HUB_ROUTES"]
             ).ENTITY_HUB_ROUTES
+        ),
+        *(
+            (en_path.lstrip("/"), es_path.lstrip("/"), "weekly", "0.85")
+            for en_path, es_path in __import__(
+                "scripts.build_play_modifier_hubs", fromlist=["PLAY_MODIFIER_ROUTES"]
+            ).PLAY_MODIFIER_ROUTES
         ),
         *(
             (en_path.lstrip("/"), es_path.lstrip("/"), "weekly", "0.85")

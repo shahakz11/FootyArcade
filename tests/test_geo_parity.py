@@ -1183,12 +1183,12 @@ class TestGeoParity(unittest.TestCase):
         # daily modes); exclude only explicit Pass & Play / Pasar y Jugar count phrases from the
         # site-wide stale 10-mode check so regressions to "10 daily modes" still fail CI.
         pnp_count_re = re.compile(
-            r"\b(?:los\s+)?10\s+modos\s+(?:de\s+pasar\s+y\s+jugar|2p|por\s+turnos)\b"
-            r"|\b(?:all\s+)?10\s+(?:supported\s+)?(?:2-player\s+)?(?:pass\s+(?:&amp;|&)\s+play\s+modes|2p\s+modes|turn-based\s+modes)\b"
+            r"\b(?:los\s+)?10\s+modos\s+(?:de\s+pasar\s+y\s+jugar|de\s+pasa\s+y\s+juega|2p|por\s+turnos)\b"
+            r"|\b(?:all\s+)?10\s+(?:supported\s+)?(?:2-player\s+)?(?:pass\s+(?:&amp;|&)\s+play\s+(?:turn-based\s+)?(?:modes|football\s+trivia\s+boards)|2p\s+modes|turn-based\s+modes)\b"
             r"|\bpass\s+(?:&amp;|&)\s+play\b[^.<>]{0,90}?\b10\s+modes\b"
             r"|\b(?:10|ten)\s+modes\b[^.<>]{0,220}?\bpass\s+(?:&amp;|&)\s+play\b"
-            r"|\bpasar\s+y\s+jugar\b[^.<>]{0,110}?\b10\s+modos\b"
-            r"|\b(?:10|diez)\s+modos\b[^.<>]{0,240}?\bpasar\s+y\s+jugar\b",
+            r"|\b(?:pasar|pasa)\s+y\s+(?:jugar|juega)\b[^.<>]{0,110}?\b10\s+modos\b"
+            r"|\b(?:10|diez)\s+modos\b[^.<>]{0,240}?\b(?:pasar|pasa)\s+y\s+(?:jugar|juega)\b",
             re.IGNORECASE,
         )
         pnp_allowed_surfaces = {
@@ -1202,6 +1202,8 @@ class TestGeoParity(unittest.TestCase):
             "es/guias/alternativas-trivia-futbol-diaria/index.html",
             "guides/2-player-football-trivia/index.html",
             "es/guias/trivia-futbol-2-jugadores/index.html",
+            "play/pass-and-play/index.html",
+            "es/jugar/pasa-y-juega/index.html",
         }
 
         for loc in locs:
@@ -1374,8 +1376,8 @@ class TestGeoParity(unittest.TestCase):
         ]
         self.assertEqual(
             len(url_entries),
-            222,
-            f"Expected 222 canonical sitemap URLs, found {len(url_entries)}",
+            348,
+            f"Expected 348 canonical sitemap URLs, found {len(url_entries)}",
         )
 
         def _collect_ids(obj, defined, referenced):
@@ -1526,13 +1528,13 @@ class TestGeoParity(unittest.TestCase):
 
         self.assertEqual(
             collection_page_count,
-            68,
-            f"Expected 68 CollectionPage hubs across sitemap, found {collection_page_count}",
+            110,
+            f"Expected 110 CollectionPage hubs across sitemap, found {collection_page_count}",
         )
         self.assertEqual(
             footer_bar_count,
-            118,
-            f"Expected 118 footer-bar pages across sitemap, found {footer_bar_count}",
+            202,
+            f"Expected 202 footer-bar pages across sitemap, found {footer_bar_count}",
         )
 
     def test_load_seo_metadata_shared_cache_and_strict_missing_behavior(self):
@@ -1807,7 +1809,7 @@ class TestGeoParity(unittest.TestCase):
         sitemap_urls = [
             el.text.strip() for el in sitemap_tree.getroot().findall("sm:url/sm:loc", ns)
         ]
-        self.assertEqual(len(sitemap_urls), 222)
+        self.assertEqual(len(sitemap_urls), 348)
 
         with open(os.path.join(ROOT_DIR, "llms.txt"), encoding="utf-8") as f:
             llms_txt = f.read()
@@ -1847,7 +1849,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         )
         expected_dated_urls = len(dated_dirs) * 2
-        expected_core_urls = 208
+        expected_core_urls = 334
         expected_total_urls = expected_core_urls + expected_dated_urls
         total_urls, core_urls, dated_urls = build_geo_surfaces.compute_canonical_sitemap_counts(
             self.games, root_dir=ROOT_DIR
@@ -1879,7 +1881,7 @@ class TestGeoParity(unittest.TestCase):
             tot_tmp, core_tmp, dated_tmp = build_geo_surfaces.compute_canonical_sitemap_counts(
                 self.games, root_dir=tmpdir
             )
-            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (208 + 24, 208, 24))
+            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (334 + 24, 334, 24))
 
         # Confirm multiplayer, Open Challenge, calendar reminders, PNG scorecards, and 2-player guide are surfaced
         for surface_name, surface_txt in (("llms.txt", llms_txt), ("llms-full.txt", llms_full_txt)):

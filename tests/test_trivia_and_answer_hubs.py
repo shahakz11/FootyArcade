@@ -602,7 +602,7 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS)
-        self.assertEqual(len(locs), 208 + 2 * len(dated_dirs))
+        self.assertEqual(len(locs), 334 + 2 * len(dated_dirs))
         for loc in locs:
             self.assertNotRegex(loc, r"_d[1-7]\.html$")
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):

@@ -56,14 +56,14 @@ content="Play our daily 10-round football teammate portrait quiz. Identify 10 ca
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=57" />
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=57" />
+<link rel="stylesheet" href="../games/tailwind.min.css?v=58" />
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=58" />
 <link rel="modulepreload" href="../games/chunks/chunk-CQ4OVYU3.js"/>
 <link rel="modulepreload" href="../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=57"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=57" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=58"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=58" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=57"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=58"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -449,6 +449,26 @@ Teammates Strategy Guide
 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
 </a>
 </section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="league-editions-heading">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+<div class="space-y-1">
+<h2 id="league-editions-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+Teammates League Editions
+</h2>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">Play dedicated Teammates competition packs without affecting your global daily streak.</p>
+</div>
+<a href="/leagues/" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">All Leagues →</a>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+<a href="/leagues/premier-league/teammates/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Premier League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/la-liga/teammates/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>La Liga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/champions-league/teammates/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Champions League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/world-cup/teammates/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>World Cup</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/serie-a/teammates/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/bundesliga/teammates/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/leagues/ligue-1/teammates/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+</div>
+</section>
 <!-- GEO:HOWTO_FAQ_END -->
 
 <div id="fa-game-suggestions" data-current-game="teammates">
@@ -580,6 +600,24 @@ Teammates Strategy Guide
 <p class="fa-suggestion-tagline">Compare verified career football stats in a 10-round Higher or Lower sliding chain and predict More or Less with 5 lives.</p>
 </div>
 </a>
+</div>
+<div class="fa-suggestions-leagues mt-4 pt-4 border-t border-white/10 text-center text-xs font-mono text-on-surface-variant flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+<span class="uppercase tracking-wider font-bold text-on-background">Play by League:</span>
+<a href="/leagues/premier-league/teammates/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Premier League</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/la-liga/teammates/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">La Liga</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/champions-league/teammates/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Champions League</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/world-cup/teammates/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">World Cup</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/serie-a/teammates/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Serie A</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/bundesliga/teammates/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Bundesliga</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/ligue-1/teammates/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Ligue 1</a>
+<span aria-hidden="true">·</span>
+<a href="/leagues/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 hover:text-accent hover:underline transition-colors">All Leagues</a>
 </div>
 <div class="fa-suggestions-back mt-4 text-center">
 <a href="../" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5">← Back to Playmaker</a>
@@ -718,6 +756,16 @@ CLOSE
 <div class="fa-footer-links mt-2">
 <a href="/leagues/" class="hover:underline hover:text-accent transition-colors">All Leagues</a>
 <span aria-hidden="true">·</span>
+<a href="/clubs/" class="hover:underline hover:text-accent transition-colors">All 16 Clubs</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/" class="hover:underline hover:text-accent transition-colors">All 16 Nations</a>
+<span aria-hidden="true">·</span>
+<a href="/play/pass-and-play/" class="hover:underline hover:text-accent transition-colors">Pass &amp; Play (2P)</a>
+<span aria-hidden="true">·</span>
+<a href="/play/online-challenge/" class="hover:underline hover:text-accent transition-colors">Online Challenge</a>
+<span aria-hidden="true">·</span>
+<a href="/play/practice/" class="hover:underline hover:text-accent transition-colors">Practice Packs</a>
+<span aria-hidden="true">·</span>
 <a href="/leagues/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League Trivia</a>
 <span aria-hidden="true">·</span>
 <a href="/leagues/la-liga/" class="hover:underline hover:text-accent transition-colors">La Liga Trivia</a>
@@ -748,6 +796,22 @@ CLOSE
 <span aria-hidden="true">·</span>
 <a href="/clubs/juventus/" class="hover:underline hover:text-accent transition-colors">Juventus Hub</a>
 <span aria-hidden="true">·</span>
+<a href="/clubs/chelsea/" class="hover:underline hover:text-accent transition-colors">Chelsea Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/clubs/manchester-city/" class="hover:underline hover:text-accent transition-colors">Man City Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/clubs/paris-saint-germain/" class="hover:underline hover:text-accent transition-colors">PSG Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/clubs/inter-milan/" class="hover:underline hover:text-accent transition-colors">Inter Milan Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/clubs/atletico-madrid/" class="hover:underline hover:text-accent transition-colors">Atletico Madrid Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/clubs/borussia-dortmund/" class="hover:underline hover:text-accent transition-colors">Dortmund Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/clubs/tottenham-hotspur/" class="hover:underline hover:text-accent transition-colors">Tottenham Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/clubs/ajax/" class="hover:underline hover:text-accent transition-colors">Ajax Hub</a>
+<span aria-hidden="true">·</span>
 <a href="/nations/brazil/" class="hover:underline hover:text-accent transition-colors">Brazil Hub</a>
 <span aria-hidden="true">·</span>
 <a href="/nations/france/" class="hover:underline hover:text-accent transition-colors">France Hub</a>
@@ -763,6 +827,22 @@ CLOSE
 <a href="/nations/spain/" class="hover:underline hover:text-accent transition-colors">Spain Hub</a>
 <span aria-hidden="true">·</span>
 <a href="/nations/italy/" class="hover:underline hover:text-accent transition-colors">Italy Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/mexico/" class="hover:underline hover:text-accent transition-colors">Mexico Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/colombia/" class="hover:underline hover:text-accent transition-colors">Colombia Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/usa/" class="hover:underline hover:text-accent transition-colors">USA Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/portugal/" class="hover:underline hover:text-accent transition-colors">Portugal Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/netherlands/" class="hover:underline hover:text-accent transition-colors">Netherlands Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/croatia/" class="hover:underline hover:text-accent transition-colors">Croatia Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/belgium/" class="hover:underline hover:text-accent transition-colors">Belgium Hub</a>
+<span aria-hidden="true">·</span>
+<a href="/nations/morocco/" class="hover:underline hover:text-accent transition-colors">Morocco Hub</a>
 <span aria-hidden="true">·</span>
 <a href="/trivia/" class="hover:underline hover:text-accent transition-colors">Football Trivia Bank</a>
 <span aria-hidden="true">·</span>
@@ -810,9 +890,9 @@ CLOSE
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../games/footy-i18n.en.min.js?v=57"></script>
-<script type="module" src="../games/footy-ui.min.js?v=57"></script>
-<script defer src="../games/footy-permalink.min.js?v=57"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=58"></script>
+<script type="module" src="../games/footy-ui.min.js?v=58"></script>
+<script defer src="../games/footy-permalink.min.js?v=58"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 5, "main_player": {"player_id": 708265, "name": "Bradley Barcola", "nationality": "France", "position": "Attack", "peak_value_eur": 70000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/708265-1780989250.jpg?lm=1"}, "teammates": [{"player_id": 342229, "name": "Kylian Mbappé", "nationality": "France", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/342229-1682683695.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 36, "flag": "🇫🇷"}, {"player_id": 607223, "name": "Rayan Cherki", "nationality": "France", "position": "Midfield", "peak_value_eur": 90000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/607223-1773302431.jpg?lm=1", "shared_clubs": ["Olympique Lyon"], "matches_together": 30, "flag": "🇫🇷"}, {"player_id": 181767, "name": "Marquinhos", "nationality": "Brazil", "position": "Defender", "peak_value_eur": 75000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/181767-1672303747.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 94, "flag": "🇧🇷"}, {"player_id": 450936, "name": "Tanguy Ndombélé", "nationality": "France", "position": "Midfield", "peak_value_eur": 65000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/450936-1756824689.jpg?lm=1", "shared_clubs": ["Olympique Lyon"], "matches_together": 7, "flag": "🇫🇷"}, {"player_id": 229004, "name": "Moussa Dembélé", "nationality": "France", "position": "Attack", "peak_value_eur": 50000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/229004-1672831392.jpg?lm=1", "shared_clubs": ["Olympique Lyon"], "matches_together": 26, "flag": "🇫🇷"}, {"player_id": 131225, "name": "Nicolás Tagliafico", "nationality": "Argentina", "position": "Defender", "peak_value_eur": 35000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/131225-1668181437.jpg?lm=1", "shared_clubs": ["Olympique Lyon"], "matches_together": 27, "flag": "🇦🇷"}, {"player_id": 181778, "name": "Emerson Palmieri", "nationality": "Italy", "position": "Defender", "peak_value_eur": 30000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/181778-1660636930.jpg?lm=1", "shared_clubs": ["Olympique Lyon"], "matches_together": 8, "flag": "🇮🇹"}, {"player_id": 348026, "name": "Nordi Mukiele", "nationality": "France", "position": "Defender", "peak_value_eur": 25000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/348026-1727378130.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 13, "flag": "🇫🇷"}, {"player_id": 79422, "name": "Keylor Navas", "nationality": "Costa Rica", "position": "Goalkeeper", "peak_value_eur": 20000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/79422-1672304953.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 3, "flag": "🇨🇷"}, {"player_id": 951579, "name": "Saël Kumbedi", "nationality": "France", "position": "Defender", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/951579-1672831110.jpg?lm=1", "shared_clubs": ["Olympique Lyon"], "matches_together": 19, "flag": "🇫🇷"}]};
@@ -833,7 +913,7 @@ CLOSE
         
     </script>
 
-<script defer src="../games/footy-engine-kit.min.js?v=57"></script>
-<script defer src="../games/engines/teammates.min.js?v=57"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=58"></script>
+<script defer src="../games/engines/teammates.min.js?v=58"></script>
 </body>
 </html>

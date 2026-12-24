@@ -49,13 +49,13 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=57"/>
-    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=57"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=58"/>
+    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=58"/>
     <link rel="modulepreload" href="../../games/chunks/chunk-CQ4OVYU3.js"/>
     <link rel="modulepreload" href="../../games/chunks/chunk-TPQIXWXQ.js"/>
-    <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=57" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=58" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=57"/>
+        <link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=58"/>
     </noscript>
     <style>
         :root {
@@ -146,18 +146,12 @@
             {
               "@type": "ListItem",
               "position": 2,
-              "name": "Leagues",
-              "item": "https://playmaker.best/leagues/"
+              "name": "Nations",
+              "item": "https://playmaker.best/nations/"
             },
             {
               "@type": "ListItem",
               "position": 3,
-              "name": "World Cup",
-              "item": "https://playmaker.best/leagues/world-cup/"
-            },
-            {
-              "@type": "ListItem",
-              "position": 4,
               "name": "England",
               "item": "https://playmaker.best/nations/england/"
             }
@@ -224,7 +218,7 @@
               "name": "How many FIFA World Cups has England won?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "England has won 1 FIFA World Cup title (1966) and is one of the 8 World Cup champion nations featured in Playmaker's World Cup Hub."
+                "text": "England has won 1 FIFA World Cup title (1966) and is featured in Playmaker's 16-nation World Cup & Nations Hub directory."
               }
             },
             {
@@ -232,7 +226,7 @@
               "name": "How does Playmaker handle England nationality in Passport FC and This & That?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Playmaker validates each player's primary FIFA sporting nationality from Transfermarkt (5,381 England players indexed), preventing dual-passport ambiguity."
+                "text": "Playmaker validates each player's primary FIFA sporting nationality from Transfermarkt (5,382 England players indexed), preventing dual-passport ambiguity."
               }
             },
             {
@@ -279,15 +273,13 @@
             <nav aria-label="Breadcrumb" class="flex flex-wrap items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/" class="hover:text-on-background transition-colors">Home</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
-                <a href="/leagues/" class="hover:text-on-background transition-colors">Leagues</a>
-                <span aria-hidden="true" class="text-white/25">/</span>
-                <a href="/leagues/world-cup/" class="hover:text-on-background transition-colors">World Cup</a>
+                <a href="/nations/" class="hover:text-on-background transition-colors">Nations</a>
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">England</span>
             </nav>
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border fa-accent-badge-rose font-mono text-[11px] uppercase tracking-widest">
                 <span class="material-symbols-outlined text-[15px]" aria-hidden="true">public</span>
-                <span>WORLD CUP CHAMPION · 1★</span>
+                <a href="/leagues/world-cup/" class="hover:underline">WORLD CUP CHAMPION · 1★</a>
             </div>
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">ENGLAND <span class="text-primary-container neon-text-glow">WORLD CUP HUB</span></h1>
             <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">1966 World Cup champions England: verified Transfermarkt fee records in Euros (€), Three Lions legends, and daily football trivia modes.</p>
@@ -304,11 +296,11 @@
                 </div>
                 <div class="glass-card rounded-xl p-4 border border-white/10">
                     <div class="font-mono text-[10px] uppercase tracking-widest text-on-surface-variant">INDEXED PLAYERS</div>
-                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">5,381</div>
+                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">5,382</div>
                 </div>
                 <div class="glass-card rounded-xl p-4 border border-white/10">
                     <div class="font-mono text-[10px] uppercase tracking-widest text-on-surface-variant">VERIFIED HONOURS</div>
-                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">0 WC · 14 UCL</div>
+                    <div class="font-headline text-xl italic uppercase text-on-background mt-1">1 WC · 15 UCL</div>
                 </div>
         </section>
 
@@ -456,6 +448,12 @@
                     </thead>
                     <tbody class="divide-y divide-white/5 text-sm">
                         <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Bobby Charlton</td>
+                            <td class="py-3 px-4 font-mono text-xs text-on-surface-variant whitespace-nowrap">Midfield</td>
+                            <td class="py-3 px-4 text-on-surface-variant">Manchester United, Preston, Waterford</td>
+                            <td class="py-3 pl-4 font-mono text-xs fa-accent-amber whitespace-nowrap">World Cup · UCL · Ballon d&#x27;Or</td>
+                        </tr>
+                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">Michael Owen</td>
                             <td class="py-3 px-4 font-mono text-xs text-on-surface-variant whitespace-nowrap">Attack</td>
                             <td class="py-3 px-4 text-on-surface-variant">Liverpool, Real Madrid, Newcastle United, Manchester United</td>
@@ -509,12 +507,6 @@
                             <td class="py-3 px-4 text-on-surface-variant">Everton, Manchester United, D.C. United, Derby County</td>
                             <td class="py-3 pl-4 font-mono text-xs fa-accent-amber whitespace-nowrap">UCL</td>
                         </tr>
-                        <tr class="hover:bg-white/5 transition-colors">
-                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">John Terry</td>
-                            <td class="py-3 px-4 font-mono text-xs text-on-surface-variant whitespace-nowrap">Defender</td>
-                            <td class="py-3 px-4 text-on-surface-variant">Chelsea, Nottingham Forest, Aston Villa</td>
-                            <td class="py-3 pl-4 font-mono text-xs fa-accent-amber whitespace-nowrap">UCL</td>
-                        </tr>
                     </tbody>
                 </table>
             </div>
@@ -529,11 +521,11 @@
                 </details>
                 <details class="glass-card rounded-xl p-4 group">
                     <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">How many FIFA World Cups has England won?</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>England has won 1 FIFA World Cup title (1966) and is one of the 8 World Cup champion nations featured in Playmaker&#x27;s World Cup Hub.</p></div>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>England has won 1 FIFA World Cup title (1966) and is featured in Playmaker&#x27;s 16-nation World Cup &amp; Nations Hub directory.</p></div>
                 </details>
                 <details class="glass-card rounded-xl p-4 group">
                     <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">How does Playmaker handle England nationality in Passport FC and This &amp; That?</summary>
-                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Playmaker validates each player&#x27;s primary FIFA sporting nationality from Transfermarkt (5,381 England players indexed), preventing dual-passport ambiguity.</p></div>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>Playmaker validates each player&#x27;s primary FIFA sporting nationality from Transfermarkt (5,382 England players indexed), preventing dual-passport ambiguity.</p></div>
                 </details>
                 <details class="glass-card rounded-xl p-4 group">
                     <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Which Playmaker modes let me play England and World Cup trivia?</summary>
@@ -543,9 +535,13 @@
         </section>
 
         <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORE ALL 8 WORLD CUP CHAMPIONS, CLUBS &amp; GUIDES</h2>
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORE ALL 16 NATIONAL TEAMS, CLUBS &amp; GUIDES</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <a href="/nations/brazil/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Brazil</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/france/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">France</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/germany/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Germany</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/argentina/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Argentina</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/uruguay/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Uruguay</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/spain/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Spain</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/italy/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Italy</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>
+                <a href="/nations/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-accent/40 hover:border-accent transition-colors">
+                    <span class="font-headline text-lg italic uppercase text-accent">All 16 National Teams</span>
+                    <span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="/nations/brazil/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Brazil</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/france/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">France</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/germany/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Germany</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/argentina/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Argentina</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/uruguay/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Uruguay</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/spain/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Spain</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/italy/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Italy</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/mexico/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Mexico</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/colombia/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Colombia</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/usa/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">USA</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/portugal/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Portugal</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/netherlands/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Netherlands</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/croatia/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Croatia</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/belgium/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Belgium</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/nations/morocco/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Morocco</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>
                 <a href="/clubs/real-madrid/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-cyan">Real Madrid</span><span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/clubs/barcelona/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-cyan">Barcelona</span><span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/clubs/arsenal/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-cyan">Arsenal</span><span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/clubs/manchester-united/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors"><span class="font-headline text-lg italic uppercase fa-accent-cyan">Manchester United</span><span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a>
                 <a href="/guides/football-trivia-mistakes/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
                     <span class="font-headline text-lg italic uppercase fa-accent-amber">Football Trivia Mistakes &amp; VAR Traps</span>
@@ -560,7 +556,7 @@
         <div class="fa-footer-links"><a href="/leagues/">All Leagues</a> <span aria-hidden="true">·</span> <a href="/leagues/premier-league/">Premier League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/la-liga/">La Liga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/champions-league/">Champions League Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/serie-a/">Serie A Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/bundesliga/">Bundesliga Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/ligue-1/">Ligue 1 Trivia</a> <span aria-hidden="true">·</span> <a href="/leagues/world-cup/">World Cup Trivia</a> <span aria-hidden="true">·</span> <a href="/trivia/">Football Trivia Bank</a> <span aria-hidden="true">·</span> <a href="/answers/">Yesterday's Answers</a> <span aria-hidden="true">·</span> <a href="/games/more_or_less.html">More or Less (Higher or Lower)</a></div>
         <div class="fa-footer-links"><a href="/guides/">All Guides</a> <span aria-hidden="true">·</span> <a href="/guides/football-wordle-games/">Football Wordle Guide</a> <span aria-hidden="true">·</span> <a href="/guides/how-to-play/">How to Play</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-trivia-fact-check/">Transfer Fact-Check</a> <span aria-hidden="true">·</span> <a href="/guides/football-trivia-mistakes/">Trivia Mistakes &amp; VAR Traps</a> <span aria-hidden="true">·</span> <a href="/guides/more-or-less-strategy/">More or Less Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/transfer-destination-strategy/">Transfer Destination Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/linem-up-strategy/">Lin'em Up Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-transfers-strategy/">Top Transfers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/club-connect-strategy/">Club Connect Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/player-chain-strategy/">Player Chain Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/teammates-strategy/">Teammates Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/top-scorers-strategy/">Top Scorers Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/this-and-that-strategy/">This &amp; That Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/played-with-strategy/">Played With Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/passport-fc-strategy/">Passport FC Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/anyone-but-strategy/">Anyone But Strategy</a> <span aria-hidden="true">·</span> <a href="/guides/daily-football-trivia-alternatives/">Daily Trivia Alternatives</a> <span aria-hidden="true">·</span> <a href="/guides/2-player-football-trivia/">2-Player Football Trivia</a></div>
     </footer>
-    <script src="../../games/footy-i18n.en.min.js?v=57"></script>
-    <script type="module" src="../../games/footy-shell.min.js?v=57"></script>
+    <script src="../../games/footy-i18n.en.min.js?v=58"></script>
+    <script type="module" src="../../games/footy-shell.min.js?v=58"></script>
 </body>
 </html>

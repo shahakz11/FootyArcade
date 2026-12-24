@@ -45,6 +45,20 @@ from scripts.jsonld_graph import (
     build_website_node,
     resolve_date_modified,
 )
+from scripts.league_mode_expansion_data import (
+    EXPANSION_MODES,
+    EXPANSION_PROMOTED_MODES,
+    EXPANSION_TACTICS_EN,
+    EXPANSION_TACTICS_ES,
+    WAVE_1_MODES,
+    WAVE_2_MODES,
+    build_expansion_factoids,
+    build_expansion_faqs,
+    build_expansion_howto,
+    build_expansion_record_table,
+    build_expansion_title_and_desc,
+    validate_league_mode_quality_gate,
+)
 
 FLAGSHIP_LEAGUES = (
     "premier-league",
@@ -64,6 +78,8 @@ PROMOTED_LEAGUE_MODES = {
         "linem_up",
         "this_and_that",
         "player_chain",
+        *WAVE_1_MODES,
+        *WAVE_2_MODES,
     ),
     "la-liga": (
         "club_connect",
@@ -72,6 +88,8 @@ PROMOTED_LEAGUE_MODES = {
         "linem_up",
         "this_and_that",
         "player_chain",
+        *WAVE_1_MODES,
+        *WAVE_2_MODES,
     ),
     "champions-league": (
         "club_connect",
@@ -80,6 +98,8 @@ PROMOTED_LEAGUE_MODES = {
         "linem_up",
         "this_and_that",
         "player_chain",
+        *WAVE_1_MODES,
+        *WAVE_2_MODES,
     ),
     "world-cup": (
         "top_transfers",
@@ -87,6 +107,8 @@ PROMOTED_LEAGUE_MODES = {
         "linem_up",
         "this_and_that",
         "player_chain",
+        *WAVE_1_MODES,
+        *WAVE_2_MODES,
     ),
     "serie-a": (
         "club_connect",
@@ -95,6 +117,8 @@ PROMOTED_LEAGUE_MODES = {
         "linem_up",
         "this_and_that",
         "player_chain",
+        *WAVE_1_MODES,
+        *WAVE_2_MODES,
     ),
     "bundesliga": (
         "club_connect",
@@ -103,6 +127,8 @@ PROMOTED_LEAGUE_MODES = {
         "linem_up",
         "this_and_that",
         "player_chain",
+        *WAVE_1_MODES,
+        *WAVE_2_MODES,
     ),
     "ligue-1": (
         "club_connect",
@@ -111,6 +137,8 @@ PROMOTED_LEAGUE_MODES = {
         "linem_up",
         "this_and_that",
         "player_chain",
+        *WAVE_1_MODES,
+        *WAVE_2_MODES,
     ),
 }
 
@@ -193,11 +221,13 @@ PROMOTED_MODES = (
         "unit_en": "career path chains",
         "unit_es": "cadenas de trayectoria",
     },
+    *EXPANSION_PROMOTED_MODES,
 )
 
 PROMOTED_MODES_BY_ID = {m["game_id"]: m for m in PROMOTED_MODES}
 
-# Deterministic ordered list of all 41 curated EN/ES route pairs (82 canonical URLs)
+# Deterministic ordered list of all 83 curated EN/ES route pairs (166 canonical URLs).
+# Spanish World Cup child routes align with hub_es at /es/ligas/mundial/<slug_es>/.
 PROMOTED_LEAGUE_MODE_PAIRS = [
     {
         "league_slug": league_slug,
@@ -205,7 +235,10 @@ PROMOTED_LEAGUE_MODE_PAIRS = [
         "slug_en": PROMOTED_MODES_BY_ID[game_id]["slug_en"],
         "slug_es": PROMOTED_MODES_BY_ID[game_id]["slug_es"],
         "en_path": f"/leagues/{league_slug}/{PROMOTED_MODES_BY_ID[game_id]['slug_en']}/",
-        "es_path": f"/es/ligas/{league_slug}/{PROMOTED_MODES_BY_ID[game_id]['slug_es']}/",
+        "es_path": (
+            f"/es/ligas/{'mundial' if league_slug == 'world-cup' else league_slug}/"
+            f"{PROMOTED_MODES_BY_ID[game_id]['slug_es']}/"
+        ),
     }
     for league_slug in FLAGSHIP_LEAGUES
     for game_id in PROMOTED_LEAGUE_MODES[league_slug]
@@ -905,6 +938,11 @@ LEAGUE_META = {
     },
 }
 
+# Merge Wave 1 & Wave 2 localized tactics copy into LEAGUE_META
+for _lslug, _lcfg in LEAGUE_META.items():
+    _lcfg["tactics_en"].update(EXPANSION_TACTICS_EN.get(_lslug, {}))
+    _lcfg["tactics_es"].update(EXPANSION_TACTICS_ES.get(_lslug, {}))
+
 
 def get_promoted_league_mode_href(league_slug, game_id, is_es=False):
     """Return canonical static path if (league_slug, game_id) is promoted, else None."""
@@ -1045,6 +1083,10 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es):
     lname = lmeta["name_es"] if is_es else lmeta["name_en"]
     award = lmeta["award_es"] if is_es else lmeta["award_en"]
     prep_es = lmeta["prep_es"]
+
+    if game_id in EXPANSION_MODES:
+        puzzles = _load_pack_puzzles(root_dir, league_slug, game_id)
+        return build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es)
 
     if game_id == "top_scorers":
         if league_slug == "world-cup":
@@ -1432,6 +1474,17 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es):
 
 def _build_title_and_desc(league_slug, mode, pack_total, is_es):
     lmeta = LEAGUE_META[league_slug]
+    if mode["game_id"] in EXPANSION_MODES:
+        title, desc = build_expansion_title_and_desc(league_slug, lmeta, mode, pack_total, is_es)
+        if not (1 <= len(title) <= 65):
+            raise ValueError(
+                f"Title out of bounds ({len(title)} chars) for {league_slug}/{mode['game_id']} ({is_es}): {title}"
+            )
+        if not (100 <= len(desc) <= 160):
+            raise ValueError(
+                f"Description out of bounds ({len(desc)} chars) for {league_slug}/{mode['game_id']} ({is_es}): {desc}"
+            )
+        return title, desc
     lname = lmeta["name_es"] if is_es else lmeta["name_en"]
     lshort = lmeta["short_es"] if is_es else lmeta["short_en"]
     mname = mode["name_es"] if is_es else mode["name_en"]
@@ -1564,6 +1617,10 @@ def _build_title_and_desc(league_slug, mode, pack_total, is_es):
 def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label, is_es):
     """Build 4 competition-specific, mode-specific FAQs with zero shared boilerplate templates."""
     lmeta = LEAGUE_META[league_slug]
+    if mode["game_id"] in EXPANSION_MODES:
+        return build_expansion_faqs(
+            league_slug, lmeta, mode, table_rows, pack_total, lives_label, is_es
+        )
     award = lmeta["award_es"] if is_es else lmeta["award_en"]
     gid = mode["game_id"]
     peak = records["peak"]
@@ -3127,6 +3184,8 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
     is_es = lang == "es"
     league_slug = entry["league_slug"]
     lmeta = LEAGUE_META[league_slug]
+    if mode["game_id"] in EXPANSION_MODES:
+        return build_expansion_howto(league_slug, lmeta, mode, pack_total, lives_label, is_es)
     lname = lmeta["name_es"] if is_es else lmeta["name_en"]
     mname = mode["name_es"] if is_es else mode["name_en"]
     gid = mode["game_id"]
@@ -4447,6 +4506,9 @@ def _render_jsonld(
 def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
     """Build 4 league-and-mode-specific verified Transfermarkt historical factoids strictly from pack JSONs and records."""
     lmeta = LEAGUE_META[league_slug]
+    if game_id in EXPANSION_MODES:
+        puzzles = _load_pack_puzzles(root_dir, league_slug, game_id)
+        return build_expansion_factoids(puzzles, league_slug, lmeta, game_id, is_es)
     lname = lmeta["name_es"] if is_es else lmeta["name_en"]
     award = lmeta["award_es"] if is_es else lmeta["award_en"]
     prep_es = lmeta["prep_es"]
@@ -5894,6 +5956,30 @@ def render_league_mode_page(
         is_es=is_es,
     )
     faqs = _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label, is_es=is_es)
+    faqs_other = _build_faqs(
+        league_slug,
+        mode,
+        records,
+        table_rows,
+        pack_total,
+        format_lives_label(game_meta, lang="en" if is_es else "es"),
+        is_es=not is_es,
+    )
+    gate_errors = validate_league_mode_quality_gate(
+        league_slug=league_slug,
+        game_id=game_id,
+        pack_total=pack_total,
+        table_rows=table_rows,
+        tactics_en=lmeta["tactics_en"].get(game_id, ""),
+        tactics_es=lmeta["tactics_es"].get(game_id, ""),
+        faqs_en=faqs_other if is_es else faqs,
+        faqs_es=faqs if is_es else faqs_other,
+    )
+    if gate_errors:
+        raise ValueError(
+            f"League x Mode quality gate failed for {league_slug}/{game_id}: "
+            + "; ".join(gate_errors)
+        )
     seo_metadata = load_seo_metadata(root_dir=root_dir)
     howto = _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata)
 

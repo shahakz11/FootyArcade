@@ -1330,13 +1330,12 @@
       'anyone-but;cualquiera-menos',
     (e, s, i) => {
       addRoute(`/guides/${e}-strategy/`, `/es/guias/estrategia-${s}/`);
-      if (i < 4) {
-        'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup'
-          .split(',')
-          .forEach((l, j) => {
-            if (j < 6 || i !== 2) addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${l}/${s}/`);
-          });
-      }
+      'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup'
+        .split(',')
+        .forEach((l, j) => {
+          if (j < 6 || i !== 2)
+            addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${j > 5 ? 'mundial' : l}/${s}/`);
+        });
     }
   );
 

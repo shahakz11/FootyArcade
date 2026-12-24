@@ -60,6 +60,7 @@ ALLOWED_PUBLIC_DIRS: tuple[str, ...] = (
     "answers",
     "clubs",
     "nations",
+    "play",
 )
 
 # Explicit allowlist of public subdirectories inside assets/ served from Firebase Hosting.

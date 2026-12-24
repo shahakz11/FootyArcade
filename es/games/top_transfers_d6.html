@@ -48,13 +48,13 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=57"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=57"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=58"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=58"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-CQ4OVYU3.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=57" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=58" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=57"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=58"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -327,6 +327,26 @@ Guía de Estrategia de Top Fichajes
 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
 </a>
 </section>
+<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="league-editions-heading">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+<div class="space-y-1">
+<h2 id="league-editions-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+Ediciones por Liga · Top Fichajes
+</h2>
+<p class="font-body text-sm text-on-surface-variant leading-relaxed">Juega paquetes dedicados de Top Fichajes por competición sin afectar tu racha diaria.</p>
+</div>
+<a href="/es/ligas/" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">Todas las Ligas →</a>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+<a href="/es/ligas/premier-league/top-fichajes/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Premier League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/la-liga/top-fichajes/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>LaLiga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/champions-league/top-fichajes/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Champions League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/mundial/top-fichajes/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Mundial</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/serie-a/top-fichajes/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/bundesliga/top-fichajes/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+<a href="/es/ligas/ligue-1/top-fichajes/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+</div>
+</section>
 <!-- GEO:HOWTO_FAQ_END -->
 
 <div id="fa-game-suggestions" data-current-game="top_transfers">
@@ -463,11 +483,11 @@ Guía de Estrategia de Top Fichajes
 <span class="uppercase tracking-wider font-bold text-on-background">Jugar por Liga:</span>
 <a href="/es/ligas/premier-league/top-fichajes/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Premier League</a>
 <span aria-hidden="true">·</span>
-<a href="/es/ligas/la-liga/top-fichajes/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">La Liga</a>
+<a href="/es/ligas/la-liga/top-fichajes/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">LaLiga</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/champions-league/top-fichajes/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Champions League</a>
 <span aria-hidden="true">·</span>
-<a href="/es/ligas/world-cup/top-fichajes/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Mundial</a>
+<a href="/es/ligas/mundial/top-fichajes/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Mundial</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/serie-a/top-fichajes/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5 text-accent hover:underline font-semibold">Serie A</a>
 <span aria-hidden="true">·</span>
@@ -545,6 +565,16 @@ Guía de Estrategia de Top Fichajes
 <div class="fa-footer-links mt-2">
 <a href="/es/ligas/" class="hover:underline hover:text-accent transition-colors">Todas las Ligas</a>
 <span aria-hidden="true">·</span>
+<a href="/es/clubes/" class="hover:underline hover:text-accent transition-colors">Los 16 Clubes</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/" class="hover:underline hover:text-accent transition-colors">Las 16 Selecciones</a>
+<span aria-hidden="true">·</span>
+<a href="/es/jugar/pasa-y-juega/" class="hover:underline hover:text-accent transition-colors">Pasa y Juega (2P)</a>
+<span aria-hidden="true">·</span>
+<a href="/es/jugar/reto-online/" class="hover:underline hover:text-accent transition-colors">Reto Online</a>
+<span aria-hidden="true">·</span>
+<a href="/es/jugar/practica/" class="hover:underline hover:text-accent transition-colors">Práctica (83 Packs)</a>
+<span aria-hidden="true">·</span>
 <a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a>
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a>
@@ -575,6 +605,22 @@ Guía de Estrategia de Top Fichajes
 <span aria-hidden="true">·</span>
 <a href="/es/clubes/juventus/" class="hover:underline hover:text-accent transition-colors">Juventus</a>
 <span aria-hidden="true">·</span>
+<a href="/es/clubes/chelsea/" class="hover:underline hover:text-accent transition-colors">Chelsea</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/manchester-city/" class="hover:underline hover:text-accent transition-colors">Man City</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/paris-saint-germain/" class="hover:underline hover:text-accent transition-colors">PSG</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/inter-milan/" class="hover:underline hover:text-accent transition-colors">Inter de Milán</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/atletico-madrid/" class="hover:underline hover:text-accent transition-colors">Atlético de Madrid</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/borussia-dortmund/" class="hover:underline hover:text-accent transition-colors">Dortmund</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/tottenham-hotspur/" class="hover:underline hover:text-accent transition-colors">Tottenham</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/ajax/" class="hover:underline hover:text-accent transition-colors">Ajax</a>
+<span aria-hidden="true">·</span>
 <a href="/es/selecciones/brasil/" class="hover:underline hover:text-accent transition-colors">Brasil</a>
 <span aria-hidden="true">·</span>
 <a href="/es/selecciones/francia/" class="hover:underline hover:text-accent transition-colors">Francia</a>
@@ -590,6 +636,22 @@ Guía de Estrategia de Top Fichajes
 <a href="/es/selecciones/espana/" class="hover:underline hover:text-accent transition-colors">España</a>
 <span aria-hidden="true">·</span>
 <a href="/es/selecciones/italia/" class="hover:underline hover:text-accent transition-colors">Italia</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/mexico/" class="hover:underline hover:text-accent transition-colors">México</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/colombia/" class="hover:underline hover:text-accent transition-colors">Colombia</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/estados-unidos/" class="hover:underline hover:text-accent transition-colors">Estados Unidos</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/portugal/" class="hover:underline hover:text-accent transition-colors">Portugal</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/paises-bajos/" class="hover:underline hover:text-accent transition-colors">Países Bajos</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/croacia/" class="hover:underline hover:text-accent transition-colors">Croacia</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/belgica/" class="hover:underline hover:text-accent transition-colors">Bélgica</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/marruecos/" class="hover:underline hover:text-accent transition-colors">Marruecos</a>
 <span aria-hidden="true">·</span>
 <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a>
 <span aria-hidden="true">·</span>
@@ -699,11 +761,11 @@ Guía de Estrategia de Top Fichajes
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=57"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=57"></script>
-<script defer src="../../games/footy-permalink.min.js?v=57"></script>
-<script defer src="../../games/footy-engine-kit.min.js?v=57"></script>
-<script defer src="../../games/footy-top10-engine.min.js?v=57"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=58"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=58"></script>
+<script defer src="../../games/footy-permalink.min.js?v=58"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=58"></script>
+<script defer src="../../games/footy-top10-engine.min.js?v=58"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Athletic Club", "transfers": [{"player_id": 158863, "player_name": "Iñigo Martínez", "nationality": "Spain", "from_club_name": "Real Sociedad", "to_club_name": "Athletic Club", "transfer_fee": "32000000.0", "transfer_date": "2018-01-30"}, {"player_id": 61812, "player_name": "Yuri Berchiche", "nationality": "Spain", "from_club_name": "Paris Saint-Germain", "to_club_name": "Athletic Club", "transfer_fee": "24750000.0", "transfer_date": "2018-07-02"}, {"player_id": 671649, "player_name": "Álvaro Djaló", "nationality": "Guinea-Bissau", "from_club_name": "Braga", "to_club_name": "Athletic Club", "transfer_fee": "15000000.0", "transfer_date": "2024-07-01"}, {"player_id": 488626, "player_name": "Jesús Areso", "nationality": "Spain", "from_club_name": "Osasuna", "to_club_name": "Athletic Club", "transfer_fee": "12000000.0", "transfer_date": "2025-07-22"}, {"player_id": 338425, "player_name": "Álex Berenguer", "nationality": "Spain", "from_club_name": "Torino", "to_club_name": "Athletic Club", "transfer_fee": "11130000.0", "transfer_date": "2020-10-02"}, {"player_id": 176553, "player_name": "Aymeric Laporte", "nationality": "Spain", "from_club_name": "Al-Nassr", "to_club_name": "Athletic Club", "transfer_fee": "10000000.0", "transfer_date": "2025-09-01"}, {"player_id": 34601, "player_name": "Raúl García", "nationality": "Spain", "from_club_name": "Atletico Madrid", "to_club_name": "Athletic Club", "transfer_fee": "10000000.0", "transfer_date": "2015-08-30"}, {"player_id": 40888, "player_name": "Beñat Etxebarria", "nationality": "Spain", "from_club_name": "Real Betis", "to_club_name": "Athletic Club", "transfer_fee": "8000000.0", "transfer_date": "2013-07-01"}, {"player_id": 99343, "player_name": "Ander Herrera", "nationality": "Spain", "from_club_name": "Real Zaragoza", "to_club_name": "Athletic Club", "transfer_fee": "7500000.0", "transfer_date": "2011-07-01"}, {"player_id": 44017, "player_name": "Javi Martínez", "nationality": "Spain", "from_club_name": "Osasuna", "to_club_name": "Athletic Club", "transfer_fee": "6000000.0", "transfer_date": "2006-07-01"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
@@ -715,6 +777,6 @@ Guía de Estrategia de Top Fichajes
         const DAY_OFFSET       = 6;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/engines/top_transfers.min.js?v=57"></script>
+<script defer src="../../games/engines/top_transfers.min.js?v=58"></script>
 </body>
 </html>
