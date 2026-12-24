@@ -4171,22 +4171,25 @@ class PuzzleVerifier:
                                 vp,
                             )
 
-                        # Club-membership guard: any homonym name (2+ same-nationality IDs in catalog)
-                        # MUST be club-verified for this step's club.
+                        # Club-membership guard: every player indexed in the offline career
+                        # database (and any same-nationality homonym) MUST be club-verified
+                        # for this step's club unless covered by an approved override.
                         homonym_ids = homonyms_by_norm_nat.get(
                             (normalize_search_text(vp), norm_nat), set()
                         )
+                        is_indexed = pid_key in entity_to_clubs
                         if (
                             club_key
-                            and len(homonym_ids) > 1
+                            and (is_indexed or len(homonym_ids) > 1)
                             and club_key not in entity_to_clubs.get(pid_key, set())
                             and not is_override
                         ):
+                            label = "homonym player" if len(homonym_ids) > 1 else "player"
                             self.log_issue(
                                 "passport_fc",
                                 puzzle_num,
                                 "ERROR",
-                                f"Step {s_num} ({club} / {nat}): homonym player '{vp}' "
+                                f"Step {s_num} ({club} / {nat}): {label} '{vp}' "
                                 f"(player_id={pid_key}) is not club-verified for '{club}'",
                                 "player",
                                 vp,

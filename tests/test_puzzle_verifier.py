@@ -5619,7 +5619,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         tmpdir = tempfile.mkdtemp(prefix="test_homonym_pool_overrides_")
         self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
 
-        # 1. passport_fc #7 step 1 (real 136-player pool with 2x Rui Costa + 2x Nuno Santos)
+        # 1. passport_fc #7 step 1 (real club-verified pool with 2x Rui Costa + 2x Nuno Santos)
         pf_csv = os.path.join(tmpdir, "daily_passport_fc_games.csv")
         with open("daily_passport_fc_games.csv", encoding="utf-8") as src:
             reader = csv.DictReader(src)
@@ -5629,8 +5629,11 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         step1_orig = next(r for r in pf_day7 if r.get("step_number") == "1")
         orig_players = json.loads(step1_orig["valid_players"])
         orig_ids = json.loads(step1_orig["valid_player_ids"])
-        self.assertEqual(len(orig_players), 136)
-        self.assertEqual(len(orig_ids), 136)
+        orig_count = len(orig_players)
+        self.assertGreater(orig_count, 0)
+        self.assertEqual(len(orig_ids), orig_count)
+        self.assertEqual(orig_players.count("Rui Costa"), 2)
+        self.assertEqual(orig_players.count("Nuno Santos"), 2)
 
         with open(pf_csv, "w", encoding="utf-8", newline="") as dst:
             w = csv.DictWriter(dst, fieldnames=pf_fields)
@@ -5831,9 +5834,9 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             pf_s1 = next(r for r in csv.DictReader(f) if r["step_number"] == "1")
         pf_players = json.loads(pf_s1["valid_players"])
         pf_ids = json.loads(pf_s1["valid_player_ids"])
-        self.assertEqual(len(pf_players), 137)
-        self.assertEqual(len(pf_ids), 137)
-        self.assertEqual(pf_s1["pool_size"], "137")
+        self.assertEqual(len(pf_players), orig_count + 1)
+        self.assertEqual(len(pf_ids), orig_count + 1)
+        self.assertEqual(pf_s1["pool_size"], str(orig_count + 1))
         self.assertEqual(pf_players.count("Rui Costa"), 3)
         self.assertEqual(pf_players.count("Nuno Santos"), 2)
         self.assertIn(999001, pf_ids)
