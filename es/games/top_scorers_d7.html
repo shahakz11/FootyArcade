@@ -48,13 +48,13 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=60"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=60"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=59"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=59"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-CQ4OVYU3.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=60" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=59" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=60"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=59"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -720,11 +720,11 @@ Ediciones por Liga · Máximos Goleadores
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=60"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=60"></script>
-<script defer src="../../games/footy-permalink.min.js?v=60"></script>
-<script defer src="../../games/footy-engine-kit.min.js?v=60"></script>
-<script defer src="../../games/footy-top10-engine.min.js?v=60"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=59"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=59"></script>
+<script defer src="../../games/footy-permalink.min.js?v=59"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=59"></script>
+<script defer src="../../games/footy-top10-engine.min.js?v=59"></script>
 <script id="daily-game-data">
         const DAILY_SCORERS_GAME = {"name": "Southampton (2012–2026)", "scorers": [{"player_id": 181579, "player_name": "James Ward-Prowse", "club_name": "Southampton", "goals": 49, "appearances": 349, "nationality": "England"}, {"player_id": 134294, "player_name": "Danny Ings", "club_name": "Southampton", "goals": 41, "appearances": 91, "nationality": "England"}, {"player_id": 49655, "player_name": "Rickie Lambert", "club_name": "Southampton", "goals": 28, "appearances": 75, "nationality": "England"}, {"player_id": 37304, "player_name": "Shane Long", "club_name": "Southampton", "goals": 28, "appearances": 203, "nationality": "Ireland"}, {"player_id": 53360, "player_name": "Jay Rodríguez", "club_name": "Southampton", "goals": 27, "appearances": 108, "nationality": "England"}, {"player_id": 346779, "player_name": "Ché Adams", "club_name": "Southampton", "goals": 25, "appearances": 124, "nationality": "Scotland"}, {"player_id": 29594, "player_name": "Graziano Pellè", "club_name": "Southampton", "goals": 23, "appearances": 68, "nationality": "Italy"}, {"player_id": 200512, "player_name": "Sadio Mané", "club_name": "Southampton", "goals": 21, "appearances": 67, "nationality": "Senegal"}, {"player_id": 36139, "player_name": "Dušan Tadić", "club_name": "Southampton", "goals": 21, "appearances": 139, "nationality": "Serbia"}, {"player_id": 129078, "player_name": "Nathan Redmond", "club_name": "Southampton", "goals": 21, "appearances": 200, "nationality": "England"}]};
         const GAME_NOTE = "Datos de goles actualizados a junio de 2026 (ligas europeas, torneos UEFA y rankings de clubes 2012/13–2025/26).";
@@ -736,6 +736,6 @@ Ediciones por Liga · Máximos Goleadores
         const DAY_OFFSET       = 7;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/engines/top_scorers.min.js?v=60"></script>
+<script defer src="../../games/engines/top_scorers.min.js?v=59"></script>
 </body>
 </html>

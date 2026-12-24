@@ -1,24 +1,25 @@
-"""Playwright E2E tests for the Global Daily & Weekly Arcade Leaderboard (EN & ES).
+"""Playwright E2E tests for Global Daily & Weekly Arcade Leaderboard (EN & ES).
 
-Verifies real-browser leaderboard journeys across English and Spanish routes using
-``PlaywrightE2ETestCase``, ``PageErrorGuard``, and ``install_external_route_blocker``
-with deterministic ``page.route`` mocking of Google Apps Script leaderboard endpoints:
-- EN (``/``) and ES (``/es/``) lobby ``#fa-daily-leaderboard-section`` hydration,
-  Daily/Weekly tab switching, and offline retry UI recovery.
+Verifies real-browser leaderboard journeys across English (``/``,
+``/games/top_transfers.html``) and Spanish (``/es/``,
+``/es/games/top_transfers.html``) routes using ``PlaywrightE2ETestCase``,
+``PageErrorGuard``, and ``install_external_route_blocker`` with mocked Google
+Apps Script leaderboard responses:
+- EN & ES lobby ``#fa-daily-leaderboard-section`` hydration, Daily/Weekly tab
+  switching, and offline retry UI recovery.
 - Full ``#fa-daily-leaderboard-modal`` opening, search filtering via
-  ``#fa-lb-search-input``, jump-to-me via ``#fa-lb-jump-me-btn``, and modal close.
-- Post-game ``#result-modal`` opt-in flow (persists ``fa_daily_lb_nickname`` and
-  transitions to ``.is-synced``) and reopen idempotency (exactly one
-  ``#fa-modal-daily-lb`` and one ``.fa-modal-lb-card``).
-- HTTP 500 submit failure on both the post-game card and full modal verifying
-  localized error feedback, re-enabled submit controls, and empty
+  ``#fa-lb-search-input``, jump-to-me via ``#fa-lb-jump-me-btn``, and close.
+- Post-game ``#result-modal`` opt-in flow (persisting ``fa_daily_lb_nickname``
+  and transitioning to ``.is-synced``) and reopen idempotency verifying exactly
+  one ``#fa-modal-daily-lb`` container and one ``.fa-modal-lb-card``.
+- HTTP 500 submit failures on both the post-game card and full modal verifying
+  localized error text, re-enabled submit buttons, and unset
   ``fa_daily_lb_nickname`` in ``localStorage``.
 """
 
 from __future__ import annotations
 
 import json
-import re
 import unittest
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -29,97 +30,128 @@ from tests._playwright_e2e_helpers import (
     PageErrorGuard,
     PlaywrightE2ETestCase,
     install_external_route_blocker,
-    open_guarded_page,
 )
 
-GAS_LEADERBOARD_ROUTE_PATTERN = "https://script.google.com/macros/s/**"
-EXPECTED_HTTP_500_CONSOLE_RE = re.compile(
-    r"Failed to load resource: the server responded with a status of 500"
-)
+MOCK_LB_API_URL = "https://mock-gas.playmaker.test/exec"
+MOCK_LB_ROUTE_PATTERN = "https://mock-gas.playmaker.test/**"
 
-_SUPPRESS_MODALS_INIT_SCRIPT = """
+_HTTP_500_CONSOLE_PATTERN = "Failed to load resource: the server responded with a status of 500"
+
+_BASE_INIT_SCRIPT = f"""
+window.__FA_DAILY_LEADERBOARD_API_URL = {MOCK_LB_API_URL!r};
 localStorage.setItem('playmaker_cookie_consent', 'denied');
 localStorage.setItem(
   'fa_cookie_consent_v1',
-  JSON.stringify({ essential: true, analytics: false, timestamp: Date.now() })
+  JSON.stringify({{ essential: true, analytics: false, timestamp: Date.now() }})
 );
-for (const gid of ['top_transfers', 'played_with', 'more_or_less', 'club_connect', 'teammates']) {
-  localStorage.setItem(`footy_v2_${gid}_htp_seen`, '1');
-}
+localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+localStorage.setItem('footy_rules_seen_top_transfers', '1');
+localStorage.setItem('footy_onboarding_done', '1');
 """
 
 
-class _MockDailyLeaderboardBackend:
-    """In-memory Google Apps Script mock for deterministic leaderboard E2E tests."""
+def _make_daily_entries(include_me: bool = True) -> list[dict[str, Any]]:
+    entries: list[dict[str, Any]] = [
+        {
+            "rank": 1,
+            "nickname": "TikiTaka99",
+            "gamesCompleted": 12,
+            "totalPoints": 1140,
+            "isMe": False,
+        },
+        {
+            "rank": 2,
+            "nickname": "ElMaestro",
+            "gamesCompleted": 12,
+            "totalPoints": 1095,
+            "isMe": False,
+        },
+        {
+            "rank": 3,
+            "nickname": "FalseNine",
+            "gamesCompleted": 11,
+            "totalPoints": 1020,
+            "isMe": False,
+        },
+        {
+            "rank": 4,
+            "nickname": "BoxToBox",
+            "gamesCompleted": 10,
+            "totalPoints": 940,
+            "isMe": False,
+        },
+        {
+            "rank": 5,
+            "nickname": "WingBackPro",
+            "gamesCompleted": 9,
+            "totalPoints": 880,
+            "isMe": False,
+        },
+    ]
+    for rank in range(6, 18):
+        entries.append(
+            {
+                "rank": rank,
+                "nickname": f"SquadPlayer{rank}",
+                "gamesCompleted": 8,
+                "totalPoints": 860 - (rank * 10),
+                "isMe": False,
+            }
+        )
+    if include_me:
+        entries.append(
+            {
+                "rank": 18,
+                "nickname": "GoalPoacher",
+                "gamesCompleted": 8,
+                "totalPoints": 670,
+                "isMe": True,
+            }
+        )
+    return entries
+
+
+def _make_weekly_entries() -> list[dict[str, Any]]:
+    return [
+        {
+            "rank": 1,
+            "nickname": "WeeklyKing",
+            "gamesCompleted": 56,
+            "totalPoints": 5120,
+            "isMe": False,
+        },
+        {
+            "rank": 2,
+            "nickname": "MarathonXI",
+            "gamesCompleted": 52,
+            "totalPoints": 4890,
+            "isMe": False,
+        },
+        {
+            "rank": 3,
+            "nickname": "TikiTaka99",
+            "gamesCompleted": 48,
+            "totalPoints": 4410,
+            "isMe": False,
+        },
+    ]
+
+
+class _MockLeaderboardBackend:
+    """In-memory mock for Daily & Weekly Leaderboard GAS endpoints."""
 
     def __init__(self) -> None:
-        self.daily_entries: list[dict[str, Any]] = [
-            {
-                "rank": 1,
-                "nickname": "TikiTaka99",
-                "gamesCompleted": 12,
-                "totalPoints": 1140,
-                "isMe": False,
-            },
-            {
-                "rank": 2,
-                "nickname": "ElMaestro",
-                "gamesCompleted": 12,
-                "totalPoints": 1095,
-                "isMe": False,
-            },
-            {
-                "rank": 3,
-                "nickname": "FalseNine",
-                "gamesCompleted": 11,
-                "totalPoints": 1020,
-                "isMe": False,
-            },
-            {
-                "rank": 4,
-                "nickname": "Catenaccio",
-                "gamesCompleted": 10,
-                "totalPoints": 950,
-                "isMe": False,
-            },
-            {
-                "rank": 5,
-                "nickname": "Gegenpress",
-                "gamesCompleted": 10,
-                "totalPoints": 910,
-                "isMe": False,
-            },
-        ]
-        self.weekly_entries: list[dict[str, Any]] = [
-            {
-                "rank": 1,
-                "nickname": "WeeklyKing",
-                "gamesCompleted": 48,
-                "totalPoints": 4320,
-                "isMe": False,
-            },
-            {
-                "rank": 2,
-                "nickname": "TikiTaka99",
-                "gamesCompleted": 45,
-                "totalPoints": 4100,
-                "isMe": False,
-            },
-        ]
-        self.daily_me: dict[str, Any] | None = {
+        self.daily_entries: list[dict[str, Any]] = _make_daily_entries(include_me=True)
+        self.weekly_entries: list[dict[str, Any]] = _make_weekly_entries()
+        self.me_daily: dict[str, Any] | None = {
             "rank": 18,
             "nickname": "GoalPoacher",
             "gamesCompleted": 8,
-            "totalPoints": 740,
+            "totalPoints": 670,
         }
-        self.weekly_me: dict[str, Any] | None = {
-            "rank": 12,
-            "nickname": "GoalPoacher",
-            "gamesCompleted": 30,
-            "totalPoints": 2650,
-        }
-        self.fail_get_remaining: int = 0
-        self.fail_post_http_500: bool = False
+        self.me_weekly: dict[str, Any] | None = None
+        self.get_failures_remaining: int = 0
+        self.post_status: int = 200
         self.requests: list[dict[str, Any]] = []
 
     def handle_route(self, route: Route) -> None:
@@ -134,11 +166,12 @@ class _MockDailyLeaderboardBackend:
             self.requests.append({"method": "GET", "action": action, "period": period})
 
             if action == "get_daily_leaderboard":
-                if self.fail_get_remaining > 0:
-                    self.fail_get_remaining -= 1
+                if self.get_failures_remaining > 0:
+                    self.get_failures_remaining -= 1
                     self._fulfill_json(
                         route,
                         {"status": "error", "message": "Service temporarily unavailable"},
+                        status=200,
                     )
                     return
 
@@ -149,9 +182,9 @@ class _MockDailyLeaderboardBackend:
                             "status": "success",
                             "period": "weekly",
                             "maxGames": 84,
-                            "totalPlayers": len(self.weekly_entries) + 10,
+                            "totalPlayers": len(self.weekly_entries),
                             "entries": self.weekly_entries,
-                            "me": self.weekly_me,
+                            "me": self.me_weekly,
                         },
                     )
                     return
@@ -162,15 +195,12 @@ class _MockDailyLeaderboardBackend:
                         "status": "success",
                         "period": "daily",
                         "maxGames": 12,
-                        "totalPlayers": len(self.daily_entries) + 20,
+                        "totalPlayers": len(self.daily_entries),
                         "entries": self.daily_entries,
-                        "me": self.daily_me,
+                        "me": self.me_daily,
                     },
                 )
                 return
-
-            self._fulfill_json(route, {"status": "ok"})
-            return
 
         if method == "POST":
             raw_body = request.post_data or "{}"
@@ -181,104 +211,162 @@ class _MockDailyLeaderboardBackend:
             self.requests.append({"method": "POST", "payload": payload})
 
             if payload.get("type") == "submit_daily_leaderboard_score":
-                if self.fail_post_http_500:
-                    route.fulfill(
-                        status=500,
-                        content_type="application/json; charset=utf-8",
-                        body=json.dumps({"status": "error", "message": "Internal Server Error"}),
+                if self.post_status >= 400:
+                    self._fulfill_json(
+                        route,
+                        {"status": "error", "message": "Internal Server Error"},
+                        status=self.post_status,
                     )
                     return
 
                 nickname = str(payload.get("nickname") or "Player")
-                self.daily_me = {
-                    "rank": 6,
+                entries = payload.get("entries") or []
+                total_pts = sum(int(e.get("score", 0)) * 10 for e in entries)
+                self.me_daily = {
+                    "rank": 18,
                     "nickname": nickname,
-                    "gamesCompleted": max(1, len(payload.get("entries") or [])),
-                    "totalPoints": 800,
+                    "gamesCompleted": len(entries),
+                    "totalPoints": total_pts,
                 }
                 self._fulfill_json(
                     route,
                     {
                         "status": "success",
                         "nickname": nickname,
-                        "me": self.daily_me,
+                        "me": self.me_daily,
                     },
                 )
                 return
 
-            self._fulfill_json(route, {"status": "ok"})
-            return
-
-        self._fulfill_json(route, {"status": "ok"})
+        self._fulfill_json(route, {"status": "error", "message": "Unsupported mock request"})
 
     @staticmethod
-    def _fulfill_json(route: Route, body: dict[str, Any], status: int = 200) -> None:
+    def _fulfill_json(route: Route, body: dict[str, Any], *, status: int = 200) -> None:
         route.fulfill(
             status=status,
             content_type="application/json; charset=utf-8",
+            headers={"Access-Control-Allow-Origin": "*"},
             body=json.dumps(body),
         )
 
 
 class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
-    """Real-browser E2E coverage for Global Daily & Weekly Leaderboard flows."""
+    """Hermetic Playwright E2E suite for Daily & Weekly Arcade Leaderboard."""
 
-    def _open_leaderboard_page(
+    def _open_page_with_backend(
         self,
-        backend: _MockDailyLeaderboardBackend,
+        backend: _MockLeaderboardBackend,
         *,
         viewport: dict[str, int] | None = None,
-        allowed_console_errors: list[re.Pattern[str]] | None = None,
+        allowed_console_errors: list[str] | None = None,
         extra_init_script: str = "",
     ) -> tuple[Page, PageErrorGuard]:
-        context = self.browser.new_context(
-            service_workers="block",
+        page, guard = self.open_isolated_page(
             viewport=viewport or {"width": 1280, "height": 860},
+            allowed_console_errors=allowed_console_errors,
+            reduced_motion="reduce",
         )
-        try:
-            page, guard = open_guarded_page(
-                context,
-                allowed_console_errors=allowed_console_errors,
-            )
-            install_external_route_blocker(page, guard.blocked_external_requests)
-            page.route(GAS_LEADERBOARD_ROUTE_PATTERN, backend.handle_route)
-            page.add_init_script(_SUPPRESS_MODALS_INIT_SCRIPT + extra_init_script)
-        except Exception:
-            context.close()
-            raise
-        self._tracked_sessions.append((context, guard))
+        # Re-confirm external blocker is active and overlay only the leaderboard API mock.
+        install_external_route_blocker(page, guard.blocked_external_requests)
+        page.route(MOCK_LB_ROUTE_PATTERN, backend.handle_route)
+        page.add_init_script(_BASE_INIT_SCRIPT + "\n" + extra_init_script)
         return page, guard
 
+    @staticmethod
+    def _show_result_modal(page: Page, *, score: int = 8, max_score: int = 10) -> None:
+        page.evaluate(
+            """({ score, maxScore }) => {
+                const meta = window.FootyUI.getActiveGameMetadata();
+                const modal = new window.FootyUI.FootyModal({});
+                modal.show({
+                    gameId: meta.gameId || 'top_transfers',
+                    puzzleNum: meta.puzzleNum || 100,
+                    won: true,
+                    outcome: 'win',
+                    score,
+                    maxScore,
+                    lives: 3,
+                    initialLives: 5,
+                    solveTimeSec: 42,
+                    streak: 1,
+                    skipConfetti: true,
+                });
+            }""",
+            {"score": score, "maxScore": max_score},
+        )
+        page.locator("#result-modal").wait_for(state="visible", timeout=5000)
+
+    @staticmethod
+    def _hide_result_modal(page: Page) -> None:
+        page.evaluate(
+            """() => {
+                const modal = new window.FootyUI.FootyModal({});
+                modal.hide();
+            }"""
+        )
+        page.locator("#result-modal").wait_for(state="hidden", timeout=5000)
+
     def test_lobby_hydration_tab_switching_and_offline_retry_en_and_es(self) -> None:
-        """EN and ES lobbies hydrate standings, switch Daily/Weekly tabs, and recover via Retry."""
+        """EN (/) and ES (/es/) lobbies hydrate top 5, switch Daily/Weekly tabs, and recover via Retry."""
         cases = [
-            ("/", "DAILY LEADERBOARD", "WEEKLY LEADERBOARD", "Retry"),
-            ("/es/", "CLASIFICACIÓN DIARIA", "CLASIFICACIÓN SEMANAL", "Reintentar"),
+            {
+                "route": "/",
+                "daily_title": "DAILY LEADERBOARD",
+                "weekly_title": "WEEKLY LEADERBOARD",
+                "retry_label": "Retry",
+                "error_text": "Could not load global standings right now.",
+            },
+            {
+                "route": "/es/",
+                "daily_title": "CLASIFICACIÓN DIARIA",
+                "weekly_title": "CLASIFICACIÓN SEMANAL",
+                "retry_label": "Reintentar",
+                "error_text": "No se pudo cargar la clasificación global ahora mismo.",
+            },
         ]
-        for route_path, daily_title, weekly_title, retry_label in cases:
-            with self.subTest(route=route_path):
-                backend = _MockDailyLeaderboardBackend()
-                page, guard = self._open_leaderboard_page(backend)
-                page.goto(self.url_for(route_path), wait_until="domcontentloaded")
 
+        for case in cases:
+            with self.subTest(route=case["route"]):
+                backend = _MockLeaderboardBackend()
+                backend.get_failures_remaining = 1
+                page, guard = self._open_page_with_backend(backend)
+
+                page.goto(self.url_for(case["route"]), wait_until="domcontentloaded")
                 section = page.locator("#fa-daily-leaderboard-section")
-                section.wait_for(state="visible", timeout=15000)
+                section.wait_for(state="visible", timeout=10000)
 
-                # Daily standings hydrate
-                page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=15000)
-                self.assertIn("TikiTaka99", page.locator("#fa-lb-preview-table-wrap").inner_text())
-                self.assertEqual(page.locator("#fa-lb-title").inner_text().strip(), daily_title)
+                # Initial load fails -> localized offline error + Retry button
+                status_el = page.locator("#fa-lb-preview-status")
+                status_el.wait_for(state="visible", timeout=10000)
+                self.assertIn(case["error_text"], status_el.inner_text())
+                retry_btn = section.locator('[data-lb-action="retry"]')
+                self.assertEqual(retry_btn.inner_text().strip(), case["retry_label"])
+
+                # Click Retry -> hydrates Daily top 5 + personal bar
+                retry_btn.click()
+                table_wrap = page.locator("#fa-lb-preview-table-wrap")
+                table_wrap.wait_for(state="visible", timeout=10000)
+                self.assertEqual(
+                    page.locator("#fa-lb-title").inner_text().strip(), case["daily_title"]
+                )
+                self.assertEqual(page.locator("#fa-lb-preview-body tr.fa-lb-row").count(), 5)
+                self.assertIn("TikiTaka99", table_wrap.inner_text())
                 self.assertIn("GoalPoacher", page.locator("#fa-lb-personal-bar").inner_text())
+                self.assertIn("#18", page.locator("#fa-lb-personal-bar").inner_text())
 
-                # Switch to Weekly tab
+                # Switch to Weekly tab -> loads weekly standings & updates heading
                 page.locator("#fa-lb-tab-weekly").click()
                 page.wait_for_function(
-                    "(expected) => document.getElementById('fa-lb-title')?.textContent?.trim() === expected",
-                    arg=weekly_title,
+                    """(expectedTitle) => {
+                        const t = document.getElementById('fa-lb-title');
+                        const wrap = document.getElementById('fa-lb-preview-table-wrap');
+                        return Boolean(
+                            t && t.textContent.trim() === expectedTitle &&
+                            wrap && wrap.textContent.includes('WeeklyKing')
+                        );
+                    }""",
+                    arg=case["weekly_title"],
                     timeout=10000,
-                )
-                page.locator("#fa-lb-preview-table-wrap").get_by_text("WeeklyKing").wait_for(
-                    state="visible", timeout=10000
                 )
                 self.assertEqual(
                     page.locator("#fa-lb-tab-weekly").get_attribute("aria-selected"), "true"
@@ -287,271 +375,197 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                     page.locator("#fa-lb-tab-daily").get_attribute("aria-selected"), "false"
                 )
 
-                # Switch back to Daily tab
+                # Switch back to Daily tab -> restores cached daily snapshot
                 page.locator("#fa-lb-tab-daily").click()
                 page.wait_for_function(
-                    "(expected) => document.getElementById('fa-lb-title')?.textContent?.trim() === expected",
-                    arg=daily_title,
+                    """(expectedTitle) => {
+                        const t = document.getElementById('fa-lb-title');
+                        const wrap = document.getElementById('fa-lb-preview-table-wrap');
+                        return Boolean(
+                            t && t.textContent.trim() === expectedTitle &&
+                            wrap && wrap.textContent.includes('TikiTaka99')
+                        );
+                    }""",
+                    arg=case["daily_title"],
                     timeout=10000,
                 )
-                page.locator("#fa-lb-preview-table-wrap").get_by_text("TikiTaka99").wait_for(
-                    state="visible", timeout=10000
-                )
-                guard.assert_no_errors(context=f"lobby hydration {route_path}")
 
-            with self.subTest(route=route_path, scenario="offline_retry"):
-                backend_retry = _MockDailyLeaderboardBackend()
-                backend_retry.fail_get_remaining = 1
-                page2, guard2 = self._open_leaderboard_page(backend_retry)
-                page2.goto(self.url_for(route_path), wait_until="domcontentloaded")
-
-                retry_btn = page2.locator("#fa-lb-preview-status .fa-lb-retry-btn")
-                retry_btn.wait_for(state="visible", timeout=15000)
-                self.assertEqual(retry_btn.inner_text().strip(), retry_label)
-
-                retry_btn.click()
-                page2.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=15000)
-                self.assertIn("TikiTaka99", page2.locator("#fa-lb-preview-table-wrap").inner_text())
-                guard2.assert_no_errors(context=f"lobby retry {route_path}")
+                self.assert_no_page_errors(guard, context=f"lobby {case['route']}")
 
     def test_full_modal_search_jump_to_me_and_close(self) -> None:
-        """Full leaderboard modal supports search filtering, jump-to-me, and clean close."""
-        backend = _MockDailyLeaderboardBackend()
-        entries: list[dict[str, Any]] = []
-        for idx in range(1, 21):
-            is_me = idx == 15
-            entries.append(
-                {
-                    "rank": idx,
-                    "nickname": "GoalPoacher" if is_me else f"Baller{idx:02d}",
-                    "gamesCompleted": max(1, 12 - (idx // 3)),
-                    "totalPoints": 1200 - idx * 25,
-                    "isMe": is_me,
-                }
-            )
-        backend.daily_entries = entries
-        backend.daily_me = {
-            "rank": 15,
-            "nickname": "GoalPoacher",
-            "gamesCompleted": 7,
-            "totalPoints": 825,
-        }
+        """Full #fa-daily-leaderboard-modal opens, filters via search, jumps to user row, and closes."""
+        backend = _MockLeaderboardBackend()
+        page, guard = self._open_page_with_backend(backend)
 
-        page, guard = self._open_leaderboard_page(backend)
         page.goto(self.url_for("/"), wait_until="domcontentloaded")
-        page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=15000)
+        page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
 
-        # Open full modal
-        page.locator('#fa-daily-leaderboard-section [data-lb-action="open-modal"]').click()
+        # Open full modal from lobby CTA
+        page.locator('#fa-lb-personal-bar [data-lb-action="open-modal"]').click()
         modal = page.locator("#fa-daily-leaderboard-modal")
-        modal.wait_for(state="visible", timeout=10000)
-        self.assertEqual(modal.locator("tbody tr.fa-lb-row").count(), 20)
+        modal.wait_for(state="visible", timeout=5000)
+
+        rows = modal.locator("#fa-lb-modal-body tbody tr.fa-lb-row")
+        self.assertEqual(rows.count(), 18)
 
         # Search filtering via #fa-lb-search-input
         search_input = page.locator("#fa-lb-search-input")
-        search_input.fill("Baller03")
-        self.assertEqual(modal.locator("tbody tr.fa-lb-row").count(), 1)
-        self.assertIn("Baller03", modal.locator("tbody").inner_text())
+        search_input.fill("ElMaestro")
+        self.assertEqual(rows.count(), 1)
+        self.assertIn("ElMaestro", rows.first.inner_text())
 
-        # Empty search state
+        # Search with zero matches
         search_input.fill("NoSuchPlayerXYZ")
-        self.assertEqual(modal.locator("tbody tr.fa-lb-row").count(), 0)
+        self.assertEqual(rows.count(), 0)
         self.assertIn(
             "No players match your search.", modal.locator("#fa-lb-modal-body").inner_text()
         )
 
-        # Clear search and test jump-to-me via #fa-lb-jump-me-btn
+        # Clear search and trigger #fa-lb-jump-me-btn
         search_input.fill("")
-        self.assertEqual(modal.locator("tbody tr.fa-lb-row").count(), 20)
+        self.assertEqual(rows.count(), 18)
         jump_btn = page.locator("#fa-lb-jump-me-btn")
         jump_btn.wait_for(state="visible", timeout=5000)
         jump_btn.click()
 
         me_row = modal.locator('tr[data-lb-me="true"]')
-        self.assertEqual(me_row.count(), 1)
-        page.wait_for_function(
-            "() => Boolean(document.querySelector('#fa-daily-leaderboard-modal tr[data-lb-me=\"true\"]')?.classList.contains('fa-lb-row--pulse'))",
-            timeout=5000,
+        me_row.wait_for(state="visible", timeout=5000)
+        self.assertIn("GoalPoacher", me_row.inner_text())
+        self.assertTrue(
+            page.evaluate(
+                "() => document.querySelector('#fa-daily-leaderboard-modal tr[data-lb-me=\"true\"]')?.classList.contains('fa-lb-row--pulse') || false"
+            )
         )
 
-        # Close modal
+        # Close modal via #fa-lb-modal-close
         page.locator("#fa-lb-modal-close").click()
-        page.wait_for_function(
-            "() => Boolean(document.getElementById('fa-daily-leaderboard-modal')?.classList.contains('hidden'))",
-            timeout=5000,
-        )
-        guard.assert_no_errors(context="full modal search/jump/close")
+        modal.wait_for(state="hidden", timeout=5000)
 
-    def test_post_game_modal_opt_in_and_reopen_idempotency(self) -> None:
-        """Reopening #result-modal keeps one leaderboard card; opt-in persists and marks .is-synced."""
-        backend = _MockDailyLeaderboardBackend()
-        page, guard = self._open_leaderboard_page(backend)
+        self.assert_no_page_errors(guard, context="full modal interactions")
+
+    def test_post_game_opt_in_and_reopen_idempotency(self) -> None:
+        """Reopening #result-modal renders one #fa-modal-daily-lb card and successful opt-in syncs cleanly."""
+        backend = _MockLeaderboardBackend()
+        page, guard = self._open_page_with_backend(backend)
+
         page.goto(self.url_for("/games/top_transfers.html"), wait_until="domcontentloaded")
         page.wait_for_function(
-            "() => Boolean(window.FootyUI && window.FootyUI.FootyModal)",
-            timeout=15000,
+            "() => Boolean(window.FootyUI && window.FootyUI.FootyModal)", timeout=10000
         )
 
-        # Open, close, and reopen #result-modal repeatedly
-        page.evaluate(
-            """() => {
-                const modal = new window.FootyUI.FootyModal({});
-                const opts = {
-                    won: true,
-                    score: 9,
-                    maxScore: 10,
-                    gameId: 'top_transfers',
-                    title: 'FULL TIME',
-                    sub: 'Daily Top Transfers',
-                    shareText: 'Playmaker Top Transfers 9/10'
-                };
-                window.__lbTestModal = modal;
-                window.__lbTestOpts = opts;
-                modal.show(opts);
-            }"""
-        )
-        page.locator("#fa-modal-daily-lb.fa-modal-lb-card").wait_for(state="visible", timeout=10000)
+        # Open -> close -> reopen #result-modal and assert exactly one container & one card
+        self._show_result_modal(page, score=9, max_score=10)
+        self._hide_result_modal(page)
+        self._show_result_modal(page, score=9, max_score=10)
 
-        for _ in range(2):
-            page.evaluate(
-                """() => {
-                    window.__lbTestModal.hide();
-                    window.__lbTestModal.show(window.__lbTestOpts);
-                }"""
-            )
-            page.locator("#fa-modal-daily-lb.fa-modal-lb-card").wait_for(
-                state="visible", timeout=10000
-            )
-            self.assertEqual(page.locator("#fa-modal-daily-lb").count(), 1)
-            self.assertEqual(page.locator(".fa-modal-lb-card").count(), 1)
-
-        # Submit nickname on post-game opt-in card
-        page.locator("#fa-modal-daily-lb .fa-lb-nick-input").fill("Striker9")
-        page.locator('#fa-modal-daily-lb .fa-modal-lb-form button[type="submit"]').click()
-
-        page.locator("#fa-modal-daily-lb.fa-modal-lb-card.is-synced").wait_for(
-            state="visible", timeout=10000
+        counts = page.evaluate(
+            """() => ({
+                idCount: document.querySelectorAll('#fa-modal-daily-lb').length,
+                cardCount: document.querySelectorAll('.fa-modal-lb-card').length,
+            })"""
         )
-        self.assertIn(
-            "Synced to Daily Leaderboard as Striker9",
-            page.locator("#fa-modal-daily-lb").inner_text(),
-        )
-        stored_nick = page.evaluate("() => localStorage.getItem('fa_daily_lb_nickname')")
-        self.assertEqual(stored_nick, "Striker9")
+        self.assertEqual(counts["idCount"], 1)
+        self.assertEqual(counts["cardCount"], 1)
 
-        post_reqs = [
-            req
-            for req in backend.requests
-            if req.get("method") == "POST"
-            and req.get("payload", {}).get("type") == "submit_daily_leaderboard_score"
-        ]
-        self.assertGreaterEqual(len(post_reqs), 1)
-        self.assertEqual(post_reqs[0]["payload"].get("nickname"), "Striker9")
+        # Submit valid nickname -> persists fa_daily_lb_nickname & transitions to .is-synced
+        card = page.locator("#fa-modal-daily-lb")
+        card.locator(".fa-lb-nick-input").fill("PitchGeneral")
+        card.locator('button[type="submit"]').click()
 
-        # Reopen after opt-in and verify still exactly one synced card
-        page.evaluate(
-            """() => {
-                window.__lbTestModal.hide();
-                window.__lbTestModal.show(window.__lbTestOpts);
-            }"""
-        )
-        page.locator("#fa-modal-daily-lb.fa-modal-lb-card.is-synced").wait_for(
-            state="visible", timeout=10000
-        )
+        page.locator("#fa-modal-daily-lb.is-synced").wait_for(state="visible", timeout=5000)
+        self.assertIn("Synced to Daily Leaderboard as PitchGeneral", card.inner_text())
+        saved_nick = page.evaluate("() => localStorage.getItem('fa_daily_lb_nickname')")
+        self.assertEqual(saved_nick, "PitchGeneral")
+
+        post_reqs = [r for r in backend.requests if r["method"] == "POST"]
+        self.assertEqual(len(post_reqs), 1)
+        self.assertEqual(post_reqs[0]["payload"]["type"], "submit_daily_leaderboard_score")
+        self.assertEqual(post_reqs[0]["payload"]["nickname"], "PitchGeneral")
+
+        # Reopen again after opt-in -> still exactly one synced card
+        self._hide_result_modal(page)
+        self._show_result_modal(page, score=9, max_score=10)
         self.assertEqual(page.locator("#fa-modal-daily-lb").count(), 1)
         self.assertEqual(page.locator(".fa-modal-lb-card").count(), 1)
+        self.assertIn("Synced to Daily Leaderboard as PitchGeneral", card.inner_text())
 
-        guard.assert_no_errors(context="post-game modal opt-in and reopen idempotency")
+        self.assert_no_page_errors(guard, context="post-game opt-in & reopen")
 
-    def test_http_500_submit_failure_post_game_card_and_full_modal(self) -> None:
-        """HTTP 500 submit failures show localized errors, re-enable buttons, and do not save nickname."""
-        # 1. Post-game card (EN and ES)
-        post_game_cases = [
-            (
-                "/games/top_transfers.html",
-                "Could not load global standings right now.",
-            ),
-            (
-                "/es/games/top_transfers.html",
-                "No se pudo cargar la clasificación global ahora mismo.",
-            ),
+    def test_http_500_submit_failure_post_game_and_full_modal_en_and_es(self) -> None:
+        """HTTP 500 submit shows localized error, re-enables button, and leaves fa_daily_lb_nickname unset."""
+        cases = [
+            {
+                "lang": "en",
+                "game_route": "/games/top_transfers.html",
+                "lobby_route": "/",
+                "error_text": "Could not load global standings right now.",
+            },
+            {
+                "lang": "es",
+                "game_route": "/es/games/top_transfers.html",
+                "lobby_route": "/es/",
+                "error_text": "No se pudo cargar la clasificación global ahora mismo.",
+            },
         ]
-        for route_path, expected_error in post_game_cases:
-            with self.subTest(surface="post_game", route=route_path):
-                backend = _MockDailyLeaderboardBackend()
-                backend.fail_post_http_500 = True
-                page, guard = self._open_leaderboard_page(
+
+        for case in cases:
+            with self.subTest(surface="post-game", lang=case["lang"]):
+                backend = _MockLeaderboardBackend()
+                backend.post_status = 500
+                page, guard = self._open_page_with_backend(
                     backend,
-                    allowed_console_errors=[EXPECTED_HTTP_500_CONSOLE_RE],
+                    allowed_console_errors=[_HTTP_500_CONSOLE_PATTERN],
                 )
-                page.goto(self.url_for(route_path), wait_until="domcontentloaded")
+
+                page.goto(self.url_for(case["game_route"]), wait_until="domcontentloaded")
                 page.wait_for_function(
-                    "() => Boolean(window.FootyUI && window.FootyUI.FootyModal)",
-                    timeout=15000,
+                    "() => Boolean(window.FootyUI && window.FootyUI.FootyModal)", timeout=10000
                 )
-                page.evaluate(
-                    """() => {
-                        const modal = new window.FootyUI.FootyModal({});
-                        modal.show({
-                            won: true,
-                            score: 8,
-                            maxScore: 10,
-                            gameId: 'top_transfers',
-                            title: 'FULL TIME',
-                            sub: 'Daily Top Transfers',
-                            shareText: 'Playmaker Top Transfers 8/10'
-                        });
-                    }"""
-                )
-                input_el = page.locator("#fa-modal-daily-lb .fa-lb-nick-input")
-                submit_btn = page.locator(
-                    '#fa-modal-daily-lb .fa-modal-lb-form button[type="submit"]'
-                )
-                input_el.wait_for(state="visible", timeout=10000)
-                input_el.fill("TestStriker")
+                self._show_result_modal(page, score=8, max_score=10)
+
+                card = page.locator("#fa-modal-daily-lb")
+                card.locator(".fa-lb-nick-input").fill("TestStriker")
+                submit_btn = card.locator('button[type="submit"]')
                 submit_btn.click()
 
-                feedback = page.locator("#fa-modal-daily-lb .fa-lb-nick-feedback.is-error")
-                feedback.wait_for(state="visible", timeout=10000)
-                self.assertIn(expected_error, feedback.inner_text())
+                fb = card.locator(".fa-lb-nick-feedback.is-error")
+                fb.wait_for(state="visible", timeout=5000)
+                self.assertIn(case["error_text"], fb.inner_text())
                 self.assertFalse(submit_btn.is_disabled())
                 self.assertIsNone(
                     page.evaluate("() => localStorage.getItem('fa_daily_lb_nickname')")
                 )
-                guard.assert_no_errors(context=f"HTTP 500 post-game {route_path}")
+                self.assert_no_page_errors(guard, context=f"post-game HTTP 500 ({case['lang']})")
 
-        # 2. Full leaderboard modal (EN and ES)
-        modal_cases = [
-            ("/", "Could not load global standings right now."),
-            ("/es/", "No se pudo cargar la clasificación global ahora mismo."),
-        ]
-        for route_path, expected_error in modal_cases:
-            with self.subTest(surface="full_modal", route=route_path):
-                backend = _MockDailyLeaderboardBackend()
-                backend.fail_post_http_500 = True
-                page, guard = self._open_leaderboard_page(
+            with self.subTest(surface="full-modal", lang=case["lang"]):
+                backend = _MockLeaderboardBackend()
+                backend.me_daily = None
+                backend.daily_entries = _make_daily_entries(include_me=False)
+                backend.post_status = 500
+                page, guard = self._open_page_with_backend(
                     backend,
-                    allowed_console_errors=[EXPECTED_HTTP_500_CONSOLE_RE],
+                    allowed_console_errors=[_HTTP_500_CONSOLE_PATTERN],
                 )
-                page.goto(self.url_for(route_path), wait_until="domcontentloaded")
-                page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=15000)
 
-                page.locator('#fa-daily-leaderboard-section [data-lb-action="open-modal"]').click()
-                page.locator("#fa-daily-leaderboard-modal").wait_for(state="visible", timeout=10000)
+                page.goto(self.url_for(case["lobby_route"]), wait_until="domcontentloaded")
+                page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
 
-                nick_input = page.locator("#fa-lb-nickname-input")
-                nick_submit = page.locator("#fa-lb-nickname-submit")
-                nick_input.fill("TestStriker")
-                nick_submit.click()
+                page.locator('#fa-lb-personal-bar [data-lb-action="edit-nickname"]').click()
+                modal = page.locator("#fa-daily-leaderboard-modal")
+                modal.wait_for(state="visible", timeout=5000)
 
-                feedback = page.locator("#fa-lb-nickname-feedback.is-error")
-                feedback.wait_for(state="visible", timeout=10000)
-                self.assertIn(expected_error, feedback.inner_text())
-                self.assertFalse(nick_submit.is_disabled())
+                page.locator("#fa-lb-nickname-input").fill("TestStriker")
+                submit_btn = page.locator("#fa-lb-nickname-submit")
+                submit_btn.click()
+
+                fb = page.locator("#fa-lb-nickname-feedback.is-error")
+                fb.wait_for(state="visible", timeout=5000)
+                self.assertIn(case["error_text"], fb.inner_text())
+                self.assertFalse(submit_btn.is_disabled())
                 self.assertIsNone(
                     page.evaluate("() => localStorage.getItem('fa_daily_lb_nickname')")
                 )
-                guard.assert_no_errors(context=f"HTTP 500 full modal {route_path}")
+                self.assert_no_page_errors(guard, context=f"full-modal HTTP 500 ({case['lang']})")
 
 
 if __name__ == "__main__":

@@ -1158,12 +1158,9 @@ class TestGeoParity(unittest.TestCase):
 
     def test_dynamic_mode_count_and_spanish_entity_parity(self):
         """Verify zero stale 10-mode claims, localized Spanish Organization.description, zero Lin'em Up on ES pages, and answers schema parity."""
-        import xml.etree.ElementTree as ET
 
         live_count = len(self.live_games)
-        tree = ET.parse(os.path.join(ROOT_DIR, "sitemap.xml"))
-        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        locs = [el.text.strip() for el in tree.findall(".//sm:loc", ns)]
+        locs = build_geo_surfaces.read_sitemap_urls(ROOT_DIR)
         self.assertGreaterEqual(len(locs), 55)
 
         stale_mode_re = re.compile(
@@ -1363,19 +1360,29 @@ class TestGeoParity(unittest.TestCase):
             build_geo_surfaces.FOOTER_HUB_LINKS["es"],
         )
 
-        tree = ET.parse(os.path.join(ROOT_DIR, "sitemap.xml"))
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        url_entries = [
-            (
-                u.findtext("sm:loc", default="", namespaces=ns).strip(),
-                u.findtext("sm:lastmod", default="", namespaces=ns).strip(),
+        url_entries = []
+        for child_name in ("sitemap-core.xml", "sitemap-archive.xml"):
+            tree = ET.parse(os.path.join(ROOT_DIR, child_name))
+            url_entries.extend(
+                (
+                    u.findtext("sm:loc", default="", namespaces=ns).strip(),
+                    u.findtext("sm:lastmod", default="", namespaces=ns).strip(),
+                )
+                for u in tree.getroot().findall("sm:url", ns)
             )
-            for u in tree.getroot().findall("sm:url", ns)
+        dated_dirs = [
+            d
+            for d in os.listdir(os.path.join(ROOT_DIR, "answers"))
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)
+            and os.path.isfile(os.path.join(ROOT_DIR, "answers", d, "index.html"))
+            and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         ]
+        expected_total_urls = 212 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_entries),
-            226,
-            f"Expected 226 canonical sitemap URLs, found {len(url_entries)}",
+            expected_total_urls,
+            f"Expected {expected_total_urls} canonical sitemap URLs, found {len(url_entries)}",
         )
 
         def _collect_ids(obj, defined, referenced):
@@ -1524,10 +1531,11 @@ class TestGeoParity(unittest.TestCase):
                     f"{rel} footer bar missing link to {expected_fc_href}",
                 )
 
+        expected_collection_pages = 58 + 2 * len(dated_dirs)
         self.assertEqual(
             collection_page_count,
-            72,
-            f"Expected 72 CollectionPage hubs across sitemap, found {collection_page_count}",
+            expected_collection_pages,
+            f"Expected {expected_collection_pages} CollectionPage hubs across sitemap, found {collection_page_count}",
         )
         self.assertEqual(
             footer_bar_count,
@@ -1643,7 +1651,6 @@ class TestGeoParity(unittest.TestCase):
 
     def test_freshness_config_consistency_across_about_llms_and_org_schema(self):
         """Verify data/freshness_config.json is consistent across about.html, es/about.html, llms.txt, llms-full.txt, and Organization.description."""
-        import xml.etree.ElementTree as ET
 
         from scripts import jsonld_graph
 
@@ -1693,10 +1700,7 @@ class TestGeoParity(unittest.TestCase):
         # Organization.description across all 72 canonical pages must match build_org_description()
         expected_org_en = jsonld_graph.build_org_description(self.games, lang="en")
         expected_org_es = jsonld_graph.build_org_description(self.games, lang="es")
-        tree = ET.parse(os.path.join(ROOT_DIR, "sitemap.xml"))
-        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        for u in tree.getroot().findall("sm:url", ns):
-            loc = u.findtext("sm:loc", default="", namespaces=ns).strip()
+        for loc in build_geo_surfaces.read_sitemap_urls(ROOT_DIR):
             rel = loc.replace(SITE_URL, "", 1).lstrip("/")
             if not rel or rel.endswith("/"):
                 rel = f"{rel}index.html"
@@ -1799,15 +1803,17 @@ class TestGeoParity(unittest.TestCase):
 
     def test_llms_txt_128_sitemap_url_parity_and_dynamic_llms_full_counts(self):
         """Verify llms.txt and llms-full.txt cover all 128 canonical sitemap URLs and compute counts dynamically."""
-        import xml.etree.ElementTree as ET
         from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES
 
-        sitemap_tree = ET.parse(os.path.join(ROOT_DIR, "sitemap.xml"))
-        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        sitemap_urls = [
-            el.text.strip() for el in sitemap_tree.getroot().findall("sm:url/sm:loc", ns)
+        sitemap_urls = build_geo_surfaces.read_sitemap_urls(ROOT_DIR)
+        dated_dirs_now = [
+            d
+            for d in os.listdir(os.path.join(ROOT_DIR, "answers"))
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d)
+            and os.path.isfile(os.path.join(ROOT_DIR, "answers", d, "index.html"))
+            and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(sitemap_urls), 226)
+        self.assertEqual(len(sitemap_urls), 212 + 2 * len(dated_dirs_now))
 
         with open(os.path.join(ROOT_DIR, "llms.txt"), encoding="utf-8") as f:
             llms_txt = f.read()
@@ -2470,19 +2476,15 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
             )
 
     def test_zero_sep_2025_leaks_and_zero_repeated_june_2026_and_localized_contact_point(self):
-        """Enforce zero Sep 2025 leaks, zero repeated June 2026 strings, and localized contactPoint.url across all 226 canonical pages."""
+        """Enforce zero Sep 2025 leaks, zero repeated June 2026 strings, and localized contactPoint.url across all canonical pages."""
         import tempfile
-        import xml.etree.ElementTree as ET
 
         from scripts import build_geo_surfaces, jsonld_graph
 
-        tree = ET.parse(os.path.join(ROOT_DIR, "sitemap.xml"))
-        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        urls = [
-            u.findtext("sm:loc", default="", namespaces=ns).strip()
-            for u in tree.getroot().findall("sm:url", ns)
-        ]
-        self.assertEqual(len(urls), 226, "Expected 226 canonical URLs in sitemap.xml")
+        urls = build_geo_surfaces.read_sitemap_urls(ROOT_DIR)
+        self.assertGreaterEqual(
+            len(urls), 226, "Expected at least 226 canonical URLs across sitemap index"
+        )
 
         sep_re = re.compile(r"\b(?:sep\.?\s*2025|september\s+2025|septiembre\s+de\s+2025)\b", re.I)
 
