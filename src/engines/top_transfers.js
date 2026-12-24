@@ -238,54 +238,7 @@ FootyUI.bootGamePermalink(
         } else {
           const requiredNat = activeGameData.name || '';
           const returnedNat = (res.nationality || '').trim();
-          const normRetNat = FootyUI.normalizeStr(returnedNat);
-          const normReqNat = FootyUI.normalizeStr(requiredNat);
-          const natGroups = [
-            ['england', 'english'],
-            ['spain', 'spanish'],
-            ['france', 'french'],
-            ['netherlands', 'dutch', 'holland'],
-            ['germany', 'german'],
-            ['italy', 'italian'],
-            ['portugal', 'portuguese'],
-            ['argentina', 'argentine', 'argentinian'],
-            ['brazil', 'brazilian'],
-            ['belgium', 'belgian'],
-            ['scotland', 'scottish'],
-            ['wales', 'welsh'],
-            ['ireland', 'irish'],
-            ['sweden', 'swedish'],
-            ['denmark', 'danish'],
-            ['norway', 'norwegian'],
-            ['poland', 'polish'],
-            ['turkey', 'turkish', 'turkiye'],
-            ['greece', 'greek'],
-            ['croatia', 'croatian'],
-            ['serbia', 'serbian'],
-            ['switzerland', 'swiss'],
-            ['austria', 'austrian'],
-            ['czech republic', 'czechia', 'czech'],
-            ['ivory coast', 'cote d ivoire', 'ivorian'],
-            ['south korea', 'korea republic', 'korean'],
-            ['united states', 'usa', 'american'],
-            ['japan', 'japanese'],
-            ['senegal', 'senegalese'],
-            ['nigeria', 'nigerian'],
-            ['morocco', 'moroccan'],
-            ['egypt', 'egyptian'],
-            ['colombia', 'colombian'],
-            ['uruguay', 'uruguayan'],
-            ['chile', 'chilean'],
-            ['mexico', 'mexican'],
-            ['canada', 'canadian'],
-            ['australia', 'australian'],
-          ];
-          const natOk =
-            Boolean(normRetNat && normReqNat) &&
-            (normRetNat === normReqNat ||
-              normRetNat.includes(normReqNat) ||
-              normReqNat.includes(normRetNat) ||
-              natGroups.some((g) => g.includes(normRetNat) && g.includes(normReqNat)));
+          const natOk = FootyUI.isNationalityMatch(returnedNat, requiredNat);
           if (!natOk) {
             console.warn(
               `[VAR Top Transfers] Nationality "${returnedNat}" does not match "${requiredNat}". Rejecting approval.`
@@ -403,54 +356,7 @@ FootyUI.bootGamePermalink(
         } else {
           const requiredNat = activeGameData.name || '';
           const returnedNat = (ov.nationality || '').trim();
-          const normRetNat = FootyUI.normalizeStr(returnedNat);
-          const normReqNat = FootyUI.normalizeStr(requiredNat);
-          const natGroups = [
-            ['england', 'english'],
-            ['spain', 'spanish'],
-            ['france', 'french'],
-            ['netherlands', 'dutch', 'holland'],
-            ['germany', 'german'],
-            ['italy', 'italian'],
-            ['portugal', 'portuguese'],
-            ['argentina', 'argentine', 'argentinian'],
-            ['brazil', 'brazilian'],
-            ['belgium', 'belgian'],
-            ['scotland', 'scottish'],
-            ['wales', 'welsh'],
-            ['ireland', 'irish'],
-            ['sweden', 'swedish'],
-            ['denmark', 'danish'],
-            ['norway', 'norwegian'],
-            ['poland', 'polish'],
-            ['turkey', 'turkish', 'turkiye'],
-            ['greece', 'greek'],
-            ['croatia', 'croatian'],
-            ['serbia', 'serbian'],
-            ['switzerland', 'swiss'],
-            ['austria', 'austrian'],
-            ['czech republic', 'czechia', 'czech'],
-            ['ivory coast', 'cote d ivoire', 'ivorian'],
-            ['south korea', 'korea republic', 'korean'],
-            ['united states', 'usa', 'american'],
-            ['japan', 'japanese'],
-            ['senegal', 'senegalese'],
-            ['nigeria', 'nigerian'],
-            ['morocco', 'moroccan'],
-            ['egypt', 'egyptian'],
-            ['colombia', 'colombian'],
-            ['uruguay', 'uruguayan'],
-            ['chile', 'chilean'],
-            ['mexico', 'mexican'],
-            ['canada', 'canadian'],
-            ['australia', 'australian'],
-          ];
-          const natOk =
-            Boolean(normRetNat && normReqNat) &&
-            (normRetNat === normReqNat ||
-              normRetNat.includes(normReqNat) ||
-              normReqNat.includes(normRetNat) ||
-              natGroups.some((g) => g.includes(normRetNat) && g.includes(normReqNat)));
+          const natOk = FootyUI.isNationalityMatch(returnedNat, requiredNat);
           if (!natOk) {
             return null;
           }

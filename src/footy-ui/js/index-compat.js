@@ -21,6 +21,7 @@ import {
   stripClubAffixes,
   evidenceMentionsClub,
   isClubMatch,
+  isNationalityMatch,
   isPlayerMatch,
   dedupePlayers,
 } from './normalization.js';
@@ -230,6 +231,7 @@ function initFootyUIRuntime(global) {
       stripClubAffixes,
       evidenceMentionsClub,
       isClubMatch,
+      isNationalityMatch,
       isPlayerMatch,
       dedupePlayers,
       initPWAInstall,

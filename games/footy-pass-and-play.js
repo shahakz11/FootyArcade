@@ -1529,8 +1529,41 @@
     soloVarSnapshot = null;
     applyVarState(snap);
   }
-  let packCache = Object.create(null); // slug:gameId -> { manifest, chunks: {} }
+  let localPackCache = Object.create(null); // fallback when window is absent
   let poolCache = Object.create(null); // poolUrl -> Promise<poolData>
+
+  function getPackCache() {
+    if (typeof window !== 'undefined' && window) {
+      if (!window.__faLeaguePackCache || typeof window.__faLeaguePackCache !== 'object') {
+        window.__faLeaguePackCache = Object.create(null);
+      }
+      return window.__faLeaguePackCache;
+    }
+    return localPackCache;
+  }
+
+  function getOrCreatePackEntry(slug, gameId) {
+    const cache = getPackCache();
+    const cacheKey = `${slug}:${gameId}`;
+    let entry = cache[cacheKey];
+    if (!entry || typeof entry !== 'object') {
+      entry = {
+        manifest: null,
+        manifestPromise: null,
+        chunks: Object.create(null),
+        chunkPromises: Object.create(null),
+      };
+      cache[cacheKey] = entry;
+    } else {
+      if (!entry.chunks || typeof entry.chunks !== 'object') {
+        entry.chunks = Object.create(null);
+      }
+      if (!entry.chunkPromises || typeof entry.chunkPromises !== 'object') {
+        entry.chunkPromises = Object.create(null);
+      }
+    }
+    return entry;
+  }
   let originalPromptText = null;
   let hiddenSoloNodes = [];
   let shotClockInterval = null;
@@ -2186,7 +2219,7 @@
   }
 
   async function findCachedLeaguePackPuzzle(slug, gameId, startIdx, currentIdx, played) {
-    const entry = packCache[`${slug}:${gameId}`];
+    const entry = getPackCache()[`${slug}:${gameId}`];
     const count = entry?.chunks ? Math.max(0, Number(entry.manifest?.count) || 0) : 0;
     for (let pass = 0; pass < 2 && count > 0; pass++) {
       for (let offset = 0; offset < count; offset++) {
@@ -2204,16 +2237,64 @@
     return null;
   }
 
-  async function loadLeaguePackPuzzle(slug, gameId, puzzleIndex) {
-    const cacheKey = `${slug}:${gameId}`;
-    const base = `${resolveGamesBase()}league-packs/${encodeURIComponent(slug)}/${encodeURIComponent(gameId)}`;
-    let entry = packCache[cacheKey];
-    if (!entry) {
-      const manifest = await fetchJson(`${base}/index.json${resolveAssetVersionQuery()}`);
-      entry = { manifest, chunks: Object.create(null) };
-      packCache[cacheKey] = entry;
+  function ensurePackManifest(entry, base, assetQuery) {
+    if (entry.manifest) return Promise.resolve(entry.manifest);
+    if (!entry.manifestPromise) {
+      const p = fetchJson(`${base}/index.json${assetQuery}`).then(
+        (manifest) => {
+          entry.manifest = manifest;
+          if (entry.manifestPromise === p) entry.manifestPromise = null;
+          return manifest;
+        },
+        (err) => {
+          if (entry.manifestPromise === p) entry.manifestPromise = null;
+          throw err;
+        }
+      );
+      entry.manifestPromise = p;
     }
-    const m = entry.manifest;
+    return entry.manifestPromise;
+  }
+
+  function ensurePackChunk(entry, chunkIdx, url) {
+    if (entry.chunks[chunkIdx]) return Promise.resolve(entry.chunks[chunkIdx]);
+    if (!entry.chunkPromises[chunkIdx]) {
+      const p = fetchJson(url).then(
+        (loadedChunk) => {
+          entry.chunks[chunkIdx] = loadedChunk;
+          if (entry.chunkPromises[chunkIdx] === p) delete entry.chunkPromises[chunkIdx];
+          return loadedChunk;
+        },
+        (err) => {
+          if (entry.chunkPromises[chunkIdx] === p) delete entry.chunkPromises[chunkIdx];
+          throw err;
+        }
+      );
+      entry.chunkPromises[chunkIdx] = p;
+    }
+    return entry.chunkPromises[chunkIdx];
+  }
+
+  async function loadLeaguePackPuzzle(slug, gameId, puzzleIndex) {
+    const base = `${resolveGamesBase()}league-packs/${encodeURIComponent(slug)}/${encodeURIComponent(gameId)}`;
+    const entry = getOrCreatePackEntry(slug, gameId);
+    const assetQuery = resolveAssetVersionQuery();
+    const isColdManifest = !entry.manifest;
+    const rawIdx = Number.isFinite(Number(puzzleIndex)) ? Math.floor(Number(puzzleIndex)) : 0;
+
+    const manifestPromise = ensurePackManifest(entry, base, assetQuery);
+
+    let speculativeChunkIdx = -1;
+    let speculativeUrl = '';
+    let speculativeChunkPromise = null;
+    if (isColdManifest) {
+      speculativeChunkIdx = rawIdx <= 0 ? 0 : Math.floor(rawIdx / 10);
+      speculativeUrl = `${base}/c${speculativeChunkIdx}.json${assetQuery}`;
+      speculativeChunkPromise = ensurePackChunk(entry, speculativeChunkIdx, speculativeUrl);
+      speculativeChunkPromise.catch(() => {});
+    }
+
+    const m = await manifestPromise;
     const count = Math.max(0, Number(m?.count) || 0);
     if (count <= 0) throw new Error('Empty pack');
     const idx = ((puzzleIndex % count) + count) % count;
@@ -2224,16 +2305,24 @@
     const prefetchedPoolHash =
       prefetchedPoolId && m?.pools?.[prefetchedPoolId] ? String(m.pools[prefetchedPoolId]) : '';
 
-    const chunkPromise = entry.chunks[chunkIdx]
-      ? Promise.resolve(entry.chunks[chunkIdx])
-      : (() => {
-          const ver = m?.chunks?.[chunkIdx] || m?.version || '';
-          const q = ver ? `?v=${encodeURIComponent(ver)}` : '';
-          return fetchJson(`${base}/c${chunkIdx}.json${q}`).then((loadedChunk) => {
-            entry.chunks[chunkIdx] = loadedChunk;
-            return loadedChunk;
-          });
-        })();
+    const ver = m?.chunks?.[chunkIdx] || m?.version || '';
+    const q = ver ? `?v=${encodeURIComponent(ver)}` : '';
+    const exactChunkUrl = `${base}/c${chunkIdx}.json${q}`;
+
+    let chunkPromise;
+    if (entry.chunks[chunkIdx]) {
+      chunkPromise = Promise.resolve(entry.chunks[chunkIdx]);
+    } else if (speculativeChunkPromise && speculativeChunkIdx === chunkIdx) {
+      chunkPromise = speculativeChunkPromise.catch((err) => {
+        if (exactChunkUrl !== speculativeUrl) {
+          return ensurePackChunk(entry, chunkIdx, exactChunkUrl);
+        }
+        throw err;
+      });
+    } else {
+      chunkPromise = ensurePackChunk(entry, chunkIdx, exactChunkUrl);
+    }
+
     const poolPromise =
       prefetchedPoolId && prefetchedPoolHash
         ? fetchLeaguePool(prefetchedPoolId, prefetchedPoolHash)
@@ -2244,6 +2333,53 @@
     if (!built) throw new Error('Invalid puzzle');
     await hydratePuzzlePool(built.puzzleData, prefetchedPoolId, prefetchedPool);
     return built;
+  }
+
+  function prefetchLeaguePackPuzzle(slug, gameId, puzzleIndex) {
+    if (!slug || !gameId || typeof fetch !== 'function') return Promise.resolve(null);
+    return loadLeaguePackPuzzle(slug, gameId, puzzleIndex || 0).catch(() => null);
+  }
+
+  function resolveNextRematchTarget() {
+    if (!matchState || !activeAdapter) return null;
+    const gameId = activeAdapter.gameId;
+    const played = matchState.playedKeys;
+    let slug = matchState.packSlug || '';
+    let currentIdx = Number.isFinite(+matchState.packIndex) ? +matchState.packIndex : 0;
+    let total = matchState.packCount > 0 ? matchState.packCount : 0;
+
+    if (!slug) {
+      const activeLeague = getActiveLeagueSession(gameId);
+      if (activeLeague) {
+        slug = activeLeague.slug;
+        currentIdx = Number.isFinite(Number(activeLeague.index)) ? Number(activeLeague.index) : 0;
+        total = Number(activeLeague.total) || 0;
+      }
+    }
+
+    if (slug) {
+      const startIdx = currentIdx + 1;
+      const span = total > 0 ? total : 10;
+      for (let offset = 0; offset < span; offset++) {
+        const idx = (startIdx + offset) % span;
+        if (!played.has(`league:${slug}:${idx}`)) {
+          return { slug, gameId, index: idx };
+        }
+      }
+      return { slug, gameId, index: startIdx % span };
+    }
+
+    return {
+      slug: 'champions-league',
+      gameId,
+      index: matchState.fallbackPackIndex || 0,
+    };
+  }
+
+  function prefetchNextRematchPuzzle() {
+    const target = resolveNextRematchTarget();
+    if (!target) return Promise.resolve(null);
+    return prefetchLeaguePackPuzzle(target.slug, target.gameId, target.index);
   }
 
   async function loadNextRematchPuzzle(opts) {
@@ -2440,6 +2576,22 @@
     if (packSelect && defaultPackSlug) packSelect.value = defaultPackSlug;
     const startBtn = document.getElementById('fa-pnp-start-btn');
 
+    const prefetchSetupPack = (slug) => {
+      const cleanSlug = (slug || '').trim();
+      if (!cleanSlug || !activeAdapter) return;
+      const startIdx =
+        activeLeague &&
+        cleanSlug === activeLeague.slug &&
+        Number.isFinite(Number(activeLeague.index))
+          ? Number(activeLeague.index)
+          : 0;
+      prefetchLeaguePackPuzzle(cleanSlug, activeAdapter.gameId, startIdx);
+    };
+    if (defaultPackSlug) prefetchSetupPack(defaultPackSlug);
+    packSelect?.addEventListener('change', () => {
+      prefetchSetupPack(packSelect.value);
+    });
+
     const bindOptionGroup = (groupId, attr, isValid, onSelect) => {
       const group = document.getElementById(groupId);
       group?.addEventListener('click', (e) => {
@@ -2627,6 +2779,9 @@
       lives_per_player: livesPerPlayer,
       shot_clock_seconds: matchState.shotClockSeconds || 0,
     });
+    if (matchState.packSlug) {
+      prefetchNextRematchPuzzle();
+    }
     return matchState;
   }
 
@@ -2759,6 +2914,7 @@
       round_number: matchState.roundNumber,
     });
 
+    prefetchNextRematchPuzzle();
     renderResultModal({ winnerIndex, winner, isDraw, tiebreaker, p1, p2 });
     return winnerInfo;
   }
@@ -2953,6 +3109,15 @@
     const switchGameBtn = document.getElementById('fa-pnp-switch-game-btn');
 
     if (resultPackSelect && currentPackSlug) resultPackSelect.value = currentPackSlug;
+    resultPackSelect?.addEventListener('change', () => {
+      const chosenPack = (resultPackSelect.value || '').trim();
+      if (!chosenPack || !activeAdapter) return;
+      if (chosenPack === matchState?.packSlug) {
+        prefetchNextRematchPuzzle();
+      } else {
+        prefetchLeaguePackPuzzle(chosenPack, activeAdapter.gameId, 0);
+      }
+    });
 
     shareBtn?.addEventListener('click', () => {
       if (shareOpts && typeof global.FootyUI?.share === 'function') {
@@ -3171,6 +3336,8 @@
     createOwnerBadgeElement,
     renderOwnerBadgeHtml,
     applySlotOwnerClass,
+    loadLeaguePackPuzzle,
+    prefetchLeaguePackPuzzle,
     LEAGUE_PACKS,
     SUPPORTED_GAMES,
     SHOT_CLOCK_OPTIONS,
