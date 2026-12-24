@@ -50,6 +50,7 @@ AUTO_REPLY_WORKFLOW_PATH = WORKFLOWS_DIR / "auto_reply_comments.yml"
 WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH = WORKFLOWS_DIR / "weekly_fixtures_sync.yml"
 SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH = WORKFLOWS_DIR / "sync_approved_overrides.yml"
 SYNC_BRANCH_PROTECTION_WORKFLOW_PATH = WORKFLOWS_DIR / "sync_branch_protection.yml"
+FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH = WORKFLOWS_DIR / "fetch_footballer_broll.yml"
 SYNC_AUTOMATION_PR_ACTION_PATH = ACTIONS_DIR / "sync-automation-pr" / "action.yml"
 PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 PRETTIER_IGNORE_PATH = REPO_ROOT / ".prettierignore"
@@ -2886,6 +2887,24 @@ updates:
         )
         self.assertIn('git commit -m "$COMMIT_MESSAGE"', run_block)
 
+        # Mask both the base64 Basic Auth credential and the full AUTH_HEADER before remote git ops
+        auth_b64_mask_match = re.search(
+            r'echo "::add-mask::\$AUTH_B64"',
+            run_block,
+        )
+        auth_header_mask_match = re.search(
+            r'echo "::add-mask::\$AUTH_HEADER"',
+            run_block,
+        )
+        self.assertIsNotNone(
+            auth_b64_mask_match,
+            "sync-automation-pr action must mask base64 AUTH_B64 via ::add-mask::",
+        )
+        self.assertIsNotNone(
+            auth_header_mask_match,
+            "sync-automation-pr action must mask AUTH_HEADER via ::add-mask::",
+        )
+
         # Resolve remote SHA and fetch remote branch with ephemeral auth header before --force-with-lease
         auth_prefix = (
             r"GIT_CONFIG_COUNT=1\s+\\\s+"
@@ -2923,7 +2942,23 @@ updates:
             run_block,
             "sync-automation-pr action must not use bare --force-with-lease without explicit REMOTE_SHA",
         )
-        assert ls_remote_match is not None and fetch_match is not None and push_match is not None
+        assert (
+            auth_b64_mask_match is not None
+            and auth_header_mask_match is not None
+            and ls_remote_match is not None
+            and fetch_match is not None
+            and push_match is not None
+        )
+        self.assertLess(
+            auth_b64_mask_match.start(),
+            ls_remote_match.start(),
+            "::add-mask::$AUTH_B64 must run before git ls-remote",
+        )
+        self.assertLess(
+            auth_header_mask_match.start(),
+            ls_remote_match.start(),
+            "::add-mask::$AUTH_HEADER must run before git ls-remote",
+        )
         self.assertLess(
             ls_remote_match.start(),
             fetch_match.start(),
@@ -3136,6 +3171,93 @@ updates:
             mark_job_block,
             "mark-overrides-applied must verify head.ref == 'chore/sync-approved-overrides'",
         )
+
+    def test_fetch_footballer_broll_caches_pip_pins_ytdlp_and_uses_sync_automation_pr(self):
+        self.assertTrue(
+            FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH.is_file(),
+            ".github/workflows/fetch_footballer_broll.yml must exist",
+        )
+        workflow_text = FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH.read_text(encoding="utf-8")
+
+        # Top-level permissions remain read-only; write permissions stay job-scoped
+        jobs_start = workflow_text.index("\njobs:\n")
+        top_level_block = workflow_text[:jobs_start]
+        self.assertIn("permissions:\n  contents: read", top_level_block)
+        self.assertNotIn("contents: write", top_level_block)
+        self.assertNotIn("pull-requests: write", top_level_block)
+
+        parsed_perms = _parse_workflow_write_permissions_and_checkouts(workflow_text)
+        self.assertFalse(parsed_perms["top_level_contents_write"])
+        self.assertIn("fetch-footballer-broll", parsed_perms["jobs"])
+        self.assertTrue(parsed_perms["jobs"]["fetch-footballer-broll"]["contents_write"])
+        self.assertEqual(
+            [flag for _, flag in parsed_perms["jobs"]["fetch-footballer-broll"]["checkouts"]],
+            [False],
+            "fetch_footballer_broll.yml must keep persist-credentials: false on actions/checkout",
+        )
+
+        # actions/setup-python must cache pip against requirements.txt
+        self.assertRegex(
+            workflow_text,
+            r"uses:\s*actions/setup-python@[0-9a-f]{40}[^\n]*\n"
+            r"[ \t]+with:\s*\n"
+            r"[ \t]+python-version-file:\s*'\.python-version'\s*\n"
+            r"[ \t]+cache:\s*'pip'\s*\n"
+            r"[ \t]+cache-dependency-path:\s*'requirements\.txt'",
+            "fetch_footballer_broll.yml must enable cache: 'pip' with cache-dependency-path: 'requirements.txt'",
+        )
+
+        # yt-dlp must be pinned to an exact version
+        self.assertRegex(
+            workflow_text,
+            r"pip install[^\n]*\byt-dlp==[0-9]+(?:\.[0-9]+)+",
+            "fetch_footballer_broll.yml must pin yt-dlp to an exact ==<version> release",
+        )
+        self.assertNotRegex(
+            workflow_text,
+            r"pip install[^\n]*\byt-dlp(?:\s|$)",
+            "fetch_footballer_broll.yml must not install unpinned yt-dlp",
+        )
+
+        # PR body preparation step must run before delegating to sync-automation-pr
+        prep_marker = "- name: Prepare footballer b-roll PR body"
+        step_marker = "- name: Commit and open pull request for newly fetched b-roll clips"
+        self.assertIn(prep_marker, workflow_text)
+        self.assertIn(step_marker, workflow_text)
+        prep_start = workflow_text.index(prep_marker)
+        step_start = workflow_text.index(step_marker)
+        self.assertLess(
+            prep_start,
+            step_start,
+            "fetch_footballer_broll.yml must prepare the PR body before calling sync-automation-pr",
+        )
+        prep_block = workflow_text[prep_start:step_start]
+        step_block = workflow_text[step_start:]
+
+        expected_if = "if: steps.changes.outputs.has_changes == 'true' && github.event.inputs.dry_run != 'true'"
+        self.assertIn(expected_if, prep_block)
+        self.assertIn("/tmp/footballer_broll_pr_body.md", prep_block)
+        self.assertIn("/tmp/footballer_broll_summary.json", prep_block)
+
+        # Commit and PR step must delegate to ./.github/actions/sync-automation-pr with expected inputs
+        self.assertIn(expected_if, step_block)
+        self.assertIn("uses: ./.github/actions/sync-automation-pr", step_block)
+        for expected_input in (
+            "branch: chore/footballer-broll-sync",
+            "add-paths: 'assets/broll/'",
+            "commit-message: 'chore(broll): add watermark-free 9:16 footballer b-roll clips'",
+            "pr-title: 'chore(broll): add watermark-free 9:16 footballer b-roll clips'",
+            "pr-body-file: /tmp/footballer_broll_pr_body.md",
+            "pr-auto-update-token: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}",
+            "default-github-token: ${{ secrets.GITHUB_TOKEN }}",
+        ):
+            self.assertIn(
+                expected_input,
+                step_block,
+                f"fetch_footballer_broll.yml must pass {expected_input!r} to sync-automation-pr",
+            )
+        self.assertNotIn("git push --force-with-lease", step_block)
+        self.assertNotIn("gh pr create", step_block)
 
     def test_deploy_workflow_gates_releases_on_reusable_ci_and_lint_workflows(self):
         for name, path in (

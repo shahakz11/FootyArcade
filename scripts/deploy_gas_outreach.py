@@ -93,6 +93,7 @@ def fetch_last_successful_deploy_sha(
         timeout=timeout,
         user_agent=user_agent,
         job_name=job_name,
+        allow_skipped=False,
     )
 
 
@@ -122,6 +123,7 @@ def detect_outreach_changes(
         repo_dir=repo_dir,
         user_agent=USER_AGENT,
         job_name=job_name,
+        allow_skipped=False,
     )
 
 
@@ -135,6 +137,7 @@ def run_detect_changes_cli(repo_dir: str = ROOT_DIR) -> int:
         user_agent=USER_AGENT,
         repo_dir=repo_dir,
         job_name=DEPLOY_JOB_NAME,
+        allow_skipped=False,
     )
 
 
