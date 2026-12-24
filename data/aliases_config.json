@@ -196,7 +196,8 @@
         "display_name": "Lazio",
         "aliases": [
           "SS Lazio",
-          "Società Sportiva Lazio S.p.A"
+          "Società Sportiva Lazio S.p.A",
+          "Società Sportiva Lazio S.p.A."
         ],
         "hidden": false
       },
@@ -210,7 +211,8 @@
       {
         "display_name": "Roma",
         "aliases": [
-          "AS Roma"
+          "AS Roma",
+          "Associazione Sportiva Roma"
         ],
         "hidden": false
       },
@@ -759,6 +761,51 @@
         "display_name": "Dundee United",
         "aliases": [
           "Dundee Utd"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Olympiacos",
+        "aliases": [
+          "Olympiakos Syndesmos Filathlon Peiraios",
+          "Olympiakos"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Zenit S-Pb",
+        "aliases": [
+          "Zenit Saint Petersburg",
+          "AO Zenit Sankt-Peterburg",
+          "AO FK Zenit Sankt-Peterburg"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Asteras Tripolis",
+        "aliases": [
+          "A.G.S Asteras Tripolis"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Atromitos",
+        "aliases": [
+          "APS Atromitos Athinon"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "CSKA Moscow",
+        "aliases": [
+          "PFK CSKA Moskva"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Akhmat Grozny",
+        "aliases": [
+          "RFK Akhmat Grozny"
         ],
         "hidden": false
       }

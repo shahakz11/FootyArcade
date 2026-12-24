@@ -22,11 +22,11 @@ PINNED_PLAYER_SCORES_VERSION = "679"
 
 # Club name cleaning patterns
 CLUB_PREFIX_PATTERN = re.compile(
-    r"^(1\.\s*FC|1\.\s*FSV|1\.\s*Fußballclub|1\.\s*Fussballclub|1\.\s*|Fußballclub|Fussballclub|Футбольный\s+клуб|FC|CF|AC|AS|SS|SV|SC|SD|CD|UD|RC|RCD|FK|SK|BK|IF|IFK|OGC|US|USM|GC|AFC|SAD|CA|CE|CS|CP|VfB|VfL|TSG|BSC|FSV|SSV|SpVgg|Club(?!\s+(?:de|du)\b))\s+",
+    r"^(1\.\s*FC|1\.\s*FSV|1\.\s*Fußballclub|1\.\s*Fussballclub|1\.\s*|Fußballclub|Fussballclub|Футбольный\s+клуб|Societ[àa]\s+Sportiva|Associazione\s+Sportiva|A\.G\.S\.?|APS|PFK|RFK|AO|FC|CF|AC|AS|SS|SV|SC|SD|CD|UD|RC|RCD|FK|SK|BK|IF|IFK|OGC|US|USM|GC|AFC|SAD|CA|CE|CS|CP|VfB|VfL|TSG|BSC|FSV|SSV|SpVgg|Club(?!\s+(?:de|du)\b))\s+",
     re.I,
 )
 CLUB_SUFFIX_PATTERN = re.compile(
-    r"\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD|Res|Reserves|Youth|Yth|Academy|Junioren|Castilla|II|B|U-?\d+|Sub-?\d+|Sub\s*\d+|Under-?\d+|Under\s*\d+)\.?$",
+    r"\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.p\.A\.?|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD|Res|Reserves|Youth|Yth|Academy|Junioren|Castilla|II|B|U-?\d+|Sub-?\d+|Sub\s*\d+|Under-?\d+|Under\s*\d+)\.?$",
     re.I,
 )
 YOUTH_CLUB_NAME_RE = re.compile(
@@ -103,7 +103,10 @@ CLUB_ALIASES = {
     "SSC Napoli": "Napoli",
     "Napoli": "Napoli",
     "AS Roma": "AS Roma",
+    "Associazione Sportiva Roma": "Roma",
     "SS Lazio": "Lazio",
+    "Società Sportiva Lazio S.p.A.": "Lazio",
+    "Società Sportiva Lazio S.p.A": "Lazio",
     'Футбольный клуб "Локомотив" Москва': "Lokomotiv Moscow",
     "Lokomotiv Moscow": "Lokomotiv Moscow",
     "FC Lokomotiv Moscow": "Lokomotiv Moscow",
@@ -113,6 +116,14 @@ CLUB_ALIASES = {
     "RB Salzburg": "Red Bull Salzburg",
     "1. Fußballclub Heidenheim 1846": "Heidenheim",
     "Fußballclub Heidenheim 1846": "Heidenheim",
+    "Olympiakos Syndesmos Filathlon Peiraios": "Olympiacos",
+    "AO Zenit Sankt-Peterburg": "Zenit Saint Petersburg",
+    "AO FK Zenit Sankt-Peterburg": "Zenit Saint Petersburg",
+    "Zenit S-Pb": "Zenit Saint Petersburg",
+    "A.G.S Asteras Tripolis": "Asteras Tripolis",
+    "APS Atromitos Athinon": "Atromitos",
+    "PFK CSKA Moskva": "CSKA Moscow",
+    "RFK Akhmat Grozny": "Akhmat Grozny",
 }
 
 

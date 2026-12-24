@@ -3,7 +3,7 @@ import { FEEDBACK_WEBHOOK_URL } from './core.js';
 import { FootyConsent } from './consent.js';
 import { getActiveLocale } from './analytics.js';
 
-const OUTREACH_UTM_MEDIUM = 'outreach_email';
+const OUTREACH_UTM_MEDIUMS = new Set(['outreach_email', 'outreach_social_dm', 'outreach_web_form']);
 const OUTREACH_PROD_HOST_RE = /^(?:www\.)?playmaker\.best$/;
 let hasTrackedOutreachReferral = false;
 
@@ -62,7 +62,7 @@ export function trackOutreachReferralLanding() {
   const utmMedium = String(params.get('utm_medium') || '')
     .trim()
     .toLowerCase();
-  if (utmMedium !== OUTREACH_UTM_MEDIUM) return false;
+  if (!OUTREACH_UTM_MEDIUMS.has(utmMedium)) return false;
 
   const utmSource = normalizeOutreachSlug(params.get('utm_source'));
   if (!utmSource) return false;
@@ -76,7 +76,7 @@ export function trackOutreachReferralLanding() {
     type: 'outreach_referral',
     date: new Date().toISOString().slice(0, 10),
     utm_source: utmSource,
-    utm_medium: OUTREACH_UTM_MEDIUM,
+    utm_medium: utmMedium,
     utm_campaign: utmCampaign,
     utm_content: utmContent,
     locale,
