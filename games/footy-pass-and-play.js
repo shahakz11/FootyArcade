@@ -2018,6 +2018,65 @@
     return res.json();
   }
 
+  function buildLeaguePackPuzzleResult(slug, entry, idx) {
+    const count = Math.max(0, Number(entry?.manifest?.count) || 0);
+    if (count <= 0) return null;
+    const chunkSize =
+      Number(entry.manifest?.chunk_size) > 0 ? Number(entry.manifest.chunk_size) : 10;
+    const chunkIdx = Math.floor(idx / chunkSize);
+    const chunk = entry.chunks?.[chunkIdx];
+    if (!chunk) return null;
+    const items = Array.isArray(chunk) ? chunk : Array.isArray(chunk?.puzzles) ? chunk.puzzles : [];
+    const puzzle = items[idx % chunkSize];
+    if (!puzzle) return null;
+    const unwrapped = unwrapPuzzlePayload(puzzle);
+    if (!unwrapped || typeof unwrapped !== 'object') return null;
+    const packName = formatPackName(slug, slug);
+    const pNum = Number(puzzle.puzzle_num ?? puzzle.puzzleNum) || idx + 1;
+    const pId = resolvePuzzleId(puzzle, pNum);
+    return {
+      puzzleData: unwrapped,
+      meta: {
+        puzzleNum: pNum,
+        puzzleId: pId,
+        packSlug: slug,
+        packIndex: idx,
+        packCount: count,
+        label: `${packName} · ${t('puzzleHash')}${idx + 1}`,
+      },
+    };
+  }
+
+  function findCachedLeaguePackPuzzle(slug, gameId, startIdx, currentIdx, played) {
+    const entry = packCache[`${slug}:${gameId}`];
+    if (!entry || !entry.manifest || !entry.chunks) return null;
+    const count = Math.max(0, Number(entry.manifest.count) || 0);
+    if (count <= 0) return null;
+
+    // Prefer an unplayed cached puzzle first
+    for (let offset = 0; offset < count; offset++) {
+      const idx = (startIdx + offset) % count;
+      if (idx === currentIdx) continue;
+      const key = `league:${slug}:${idx}`;
+      if (played.has(key)) continue;
+      const built = buildLeaguePackPuzzleResult(slug, entry, idx);
+      if (built) {
+        played.add(key);
+        return built;
+      }
+    }
+
+    // Fall back to any other already-cached puzzle in the active pack
+    for (let offset = 0; offset < count; offset++) {
+      const idx = (startIdx + offset) % count;
+      if (idx === currentIdx) continue;
+      const built = buildLeaguePackPuzzleResult(slug, entry, idx);
+      if (built) return built;
+    }
+
+    return null;
+  }
+
   async function loadLeaguePackPuzzle(slug, gameId, puzzleIndex) {
     const cacheKey = `${slug}:${gameId}`;
     const base = `${resolveGamesBase()}league-packs/${encodeURIComponent(slug)}/${encodeURIComponent(gameId)}`;
@@ -2038,32 +2097,23 @@
       const q = ver ? `?v=${encodeURIComponent(ver)}` : '';
       entry.chunks[chunkIdx] = await fetchJson(`${base}/c${chunkIdx}.json${q}`);
     }
-    const chunk = entry.chunks[chunkIdx];
-    const items = Array.isArray(chunk) ? chunk : Array.isArray(chunk?.puzzles) ? chunk.puzzles : [];
-    const puzzle = items[idx % chunkSize];
-    if (!puzzle) throw new Error('Puzzle missing in chunk');
-    const unwrapped = unwrapPuzzlePayload(puzzle);
-    if (!unwrapped || typeof unwrapped !== 'object') throw new Error('Invalid puzzle payload');
-    const packName = formatPackName(slug, slug);
-    const pNum = Number(puzzle.puzzle_num ?? puzzle.puzzleNum) || idx + 1;
-    const pId = resolvePuzzleId(puzzle, pNum);
-    return {
-      puzzleData: unwrapped,
-      meta: {
-        puzzleNum: pNum,
-        puzzleId: pId,
-        packSlug: slug,
-        packIndex: idx,
-        packCount: count,
-        label: `${packName} · ${t('puzzleHash')}${idx + 1}`,
-      },
-    };
+    const built = buildLeaguePackPuzzleResult(slug, entry, idx);
+    if (!built) throw new Error('Invalid puzzle payload');
+    return built;
   }
 
-  async function loadNextRematchPuzzle() {
+  async function loadNextRematchPuzzle(opts) {
     if (!matchState || !activeAdapter) return null;
     const gameId = activeAdapter.gameId;
     const played = matchState.playedKeys;
+    const notifyError =
+      opts && typeof opts.onError === 'function'
+        ? opts.onError
+        : () => {
+            if (global.FootyUI?.toast) {
+              global.FootyUI.toast(t('packLoadErr'), 'info');
+            }
+          };
 
     if (!matchState.packSlug) {
       const activeLeague = getActiveLeagueSession(gameId);
@@ -2080,23 +2130,43 @@
 
     // 1. If a league pack was chosen or inherited from FootyLeagueMode, advance within that pack
     if (matchState.packSlug) {
-      const startIdx = (matchState.packIndex || 0) + 1;
+      const slug = matchState.packSlug;
+      const currentIdx = Number.isFinite(Number(matchState.packIndex))
+        ? Number(matchState.packIndex)
+        : 0;
+      const startIdx = currentIdx + 1;
       const total = matchState.packCount > 0 ? matchState.packCount : 10;
+      let candidateIdx = null;
+      let isWrapAround = false;
+
       for (let offset = 0; offset < total; offset++) {
-        const candidateIdx = (startIdx + offset) % total;
-        const key = `league:${matchState.packSlug}:${candidateIdx}`;
+        const idx = (startIdx + offset) % total;
+        const key = `league:${slug}:${idx}`;
         if (!played.has(key)) {
-          played.add(key);
-          return loadLeaguePackPuzzle(matchState.packSlug, gameId, candidateIdx);
+          candidateIdx = idx;
+          break;
         }
       }
-      played.clear();
-      if (global.FootyUI?.toast) {
-        global.FootyUI.toast(t('noMorePuzzles'), 'info');
+
+      if (candidateIdx === null) {
+        isWrapAround = true;
+        candidateIdx = startIdx % total;
       }
-      const wrapKey = `league:${matchState.packSlug}:${startIdx % total}`;
-      played.add(wrapKey);
-      return loadLeaguePackPuzzle(matchState.packSlug, gameId, startIdx % total);
+
+      try {
+        const loaded = await loadLeaguePackPuzzle(slug, gameId, candidateIdx);
+        if (isWrapAround) {
+          played.clear();
+          if (global.FootyUI?.toast) {
+            global.FootyUI.toast(t('noMorePuzzles'), 'info');
+          }
+        }
+        played.add(`league:${slug}:${loaded.meta.packIndex}`);
+        return loaded;
+      } catch (_) {
+        notifyError();
+        return findCachedLeaguePackPuzzle(slug, gameId, startIdx, currentIdx, played);
+      }
     }
 
     // 2. Transition directly from default Current Puzzle to Champions League pack in memory
@@ -2850,77 +2920,96 @@
   async function rematch(btnEl, opts) {
     if (!matchState || !activeAdapter) return;
     clearTurnTimer(false);
+    const savedBtnLabel = btnEl ? btnEl.textContent : '';
     if (btnEl) {
       btnEl.disabled = true;
       btnEl.textContent = t('loadingNext');
     }
 
-    const requestedPack =
-      opts && typeof opts.packSlug === 'string' ? opts.packSlug.trim() : undefined;
-    let next;
-    if (requestedPack && requestedPack !== matchState.packSlug) {
-      try {
-        next = await loadLeaguePackPuzzle(requestedPack, activeAdapter.gameId, 0);
-        matchState.packSlug = requestedPack;
-        matchState.packIndex = next.meta.packIndex;
-        matchState.packCount = next.meta.packCount;
-        matchState.playedKeys.clear();
-        matchState.playedKeys.add(`league:${requestedPack}:${next.meta.packIndex}`);
-        saveSessionPrefs({
-          p1Name: matchState.players[0].name,
-          p2Name: matchState.players[1].name,
-          livesPerPlayer: matchState.livesPerPlayer,
-          shotClockSeconds: matchState.shotClockSeconds || 0,
-          packSlug: requestedPack,
-        });
-      } catch (_) {
-        if (global.FootyUI?.toast) global.FootyUI.toast(t('packLoadErr'), 'info');
-        next = await loadNextRematchPuzzle();
+    let errorToastShown = false;
+    const notifyPackLoadError = () => {
+      if (errorToastShown) return;
+      errorToastShown = true;
+      if (global.FootyUI?.toast) {
+        global.FootyUI.toast(t('packLoadErr'), 'info');
       }
-    } else {
-      next = await loadNextRematchPuzzle();
-    }
+    };
 
-    matchState.roundNumber += 1;
-    matchState.startingIndex = matchState.startingIndex === 0 ? 1 : 0;
-    matchState.activeIndex = matchState.startingIndex;
-    matchState.ended = false;
-    matchState.turnTimeRemaining = matchState.shotClockSeconds || 0;
-    matchState.slotOwners = Object.create(null);
-    matchState.players.forEach((p) => {
-      p.score = 0;
-      p.lives = matchState.livesPerPlayer;
-      p.hintsUsed = 0;
-      p.maxHints = HINTS_PER_PLAYER_PER_ROUND;
-    });
+    try {
+      const requestedPack =
+        opts && typeof opts.packSlug === 'string' ? opts.packSlug.trim() : undefined;
+      let next;
+      if (requestedPack && requestedPack !== matchState.packSlug) {
+        try {
+          next = await loadLeaguePackPuzzle(requestedPack, activeAdapter.gameId, 0);
+          matchState.packSlug = requestedPack;
+          matchState.packIndex = next.meta.packIndex;
+          matchState.packCount = next.meta.packCount;
+          matchState.playedKeys.clear();
+          matchState.playedKeys.add(`league:${requestedPack}:${next.meta.packIndex}`);
+          saveSessionPrefs({
+            p1Name: matchState.players[0].name,
+            p2Name: matchState.players[1].name,
+            livesPerPlayer: matchState.livesPerPlayer,
+            shotClockSeconds: matchState.shotClockSeconds || 0,
+            packSlug: requestedPack,
+          });
+        } catch (_) {
+          notifyPackLoadError();
+          next = await loadNextRematchPuzzle({ onError: notifyPackLoadError });
+        }
+      } else {
+        next = await loadNextRematchPuzzle({ onError: notifyPackLoadError });
+      }
 
-    if (next) {
-      matchState.puzzleNum = next.meta.puzzleNum;
-      matchState.puzzleLabel = next.meta.label;
-      if (next.meta.packIndex !== undefined) matchState.packIndex = next.meta.packIndex;
-      if (next.meta.packCount !== undefined) matchState.packCount = next.meta.packCount;
-    }
-
-    closeResultModal();
-
-    if (typeof activeAdapter.resetBoardForMatch === 'function') {
-      activeAdapter.resetBoardForMatch(next ? next.puzzleData : null, {
-        puzzleNum: matchState.puzzleNum,
-        puzzleId: next?.meta?.puzzleId || matchState.puzzleNum,
-        livesPerPlayer: matchState.livesPerPlayer,
-        isRematch: true,
+      matchState.roundNumber += 1;
+      matchState.startingIndex = matchState.startingIndex === 0 ? 1 : 0;
+      matchState.activeIndex = matchState.startingIndex;
+      matchState.ended = false;
+      matchState.turnTimeRemaining = matchState.shotClockSeconds || 0;
+      matchState.slotOwners = Object.create(null);
+      matchState.players.forEach((p) => {
+        p.score = 0;
+        p.lives = matchState.livesPerPlayer;
+        p.hintsUsed = 0;
+        p.maxHints = HINTS_PER_PLAYER_PER_ROUND;
       });
+
+      if (next) {
+        matchState.puzzleNum = next.meta.puzzleNum;
+        matchState.puzzleLabel = next.meta.label;
+        if (next.meta.packIndex !== undefined) matchState.packIndex = next.meta.packIndex;
+        if (next.meta.packCount !== undefined) matchState.packCount = next.meta.packCount;
+      }
+
+      closeResultModal();
+
+      if (typeof activeAdapter.resetBoardForMatch === 'function') {
+        activeAdapter.resetBoardForMatch(next ? next.puzzleData : null, {
+          puzzleNum: matchState.puzzleNum,
+          puzzleId: next?.meta?.puzzleId || matchState.puzzleNum,
+          livesPerPlayer: matchState.livesPerPlayer,
+          isRematch: true,
+        });
+      }
+
+      renderHud();
+      startTurnTimer();
+
+      track('pass_and_play_rematch', {
+        game_id: matchState.gameId,
+        league_pack: matchState.packSlug || 'current',
+        round_number: matchState.roundNumber,
+        puzzle_num: matchState.puzzleNum,
+      });
+    } catch (_) {
+      notifyPackLoadError();
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = savedBtnLabel || t('rematchBtn');
+      }
     }
-
-    renderHud();
-    startTurnTimer();
-
-    track('pass_and_play_rematch', {
-      game_id: matchState.gameId,
-      league_pack: matchState.packSlug || 'current',
-      round_number: matchState.roundNumber,
-      puzzle_num: matchState.puzzleNum,
-    });
   }
 
   function exitToSolo() {

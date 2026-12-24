@@ -2859,6 +2859,359 @@ async function runTests() {
     pnp.exitToSolo();
   }
 
+  // 16. Offline rematch error recovery: HTTP 503 & rejected fetch across same-pack, wrap-around, pack-switch, cached-chunk fallback, and EN/ES
+  for (const lang of ['en', 'es']) {
+    const expectedRematchLabel =
+      lang === 'es' ? 'Revancha (Siguiente Reto)' : 'Rematch (Next Puzzle)';
+    const expectedErrToast =
+      lang === 'es'
+        ? 'No se pudo cargar el Pack de Liga. Usando el reto actual.'
+        : 'Could not load League Pack. Using current puzzle.';
+    const expectedNoMoreToast =
+      lang === 'es'
+        ? '¡No quedan retos sin jugar en este pack — empezando de nuevo!'
+        : 'No more unplayed puzzles in this pack — starting fresh!';
+
+    // 16a. Same-pack rematch offline: HTTP 503 and rejected fetch (plus index.json 200 -> c0.json 503 partial failure)
+    for (const failureMode of ['503', 'reject', 'chunk-503']) {
+      let offline = false;
+      const env = createTestEnv({
+        lang,
+        fetch: async (url) => {
+          if (offline) {
+            if (failureMode === 'reject') {
+              throw new TypeError('Failed to fetch');
+            }
+            if (failureMode === 'chunk-503' && url.includes('/index.json')) {
+              return { ok: true, json: async () => ({ count: 3, chunk_size: 10, version: 'v1' }) };
+            }
+            return { ok: false, status: 503 };
+          }
+          return { ok: false, status: 404 };
+        },
+      });
+
+      let resetCalls = 0;
+      let lastResetData = 'unset';
+      const adapter = {
+        gameId: 'this_and_that',
+        initialLives: 2,
+        getPuzzleNum: () => 1,
+        resetBoardForMatch(newData) {
+          resetCalls++;
+          lastResetData = newData;
+        },
+      };
+
+      env.pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        packSlug: 'premier-league',
+        loadedPuzzle: {
+          puzzleData: {
+            statement_a: 'Played for Arsenal',
+            statement_b: 'Played for Chelsea',
+            answer_names: ['Ashley Cole'],
+          },
+          meta: {
+            puzzleNum: 1,
+            puzzleId: 'pl-tat-1',
+            packSlug: 'premier-league',
+            packIndex: 0,
+            packCount: 3,
+            label: 'Premier League Pack · Puzzle #1',
+          },
+        },
+      });
+
+      env.pnp.onMatchEnd({ reason: 'manual_end' });
+      const rematchBtn = createFakeElement('button');
+      rematchBtn.id = 'fa-pnp-rematch-btn';
+      rematchBtn.textContent = expectedRematchLabel;
+
+      offline = true;
+      await env.pnp.rematch(rematchBtn);
+
+      assert.strictEqual(
+        rematchBtn.disabled,
+        false,
+        `[${lang}/${failureMode}] rematch button must re-enable after offline failure`
+      );
+      assert.strictEqual(
+        rematchBtn.textContent,
+        expectedRematchLabel,
+        `[${lang}/${failureMode}] rematch button must restore localized label`
+      );
+      const errToasts = env.toasts.filter((item) => item.msg === expectedErrToast);
+      assert.strictEqual(
+        errToasts.length,
+        1,
+        `[${lang}/${failureMode}] must show localized packLoadErr toast once`
+      );
+      assert.strictEqual(
+        env.pnp.getState().playedKeys.has('league:premier-league:1'),
+        false,
+        `[${lang}/${failureMode}] failed candidate index must stay out of playedKeys`
+      );
+      assert.strictEqual(
+        env.pnp.getState().playedKeys.has('league:premier-league:0'),
+        true,
+        `[${lang}/${failureMode}] already-played index must remain in playedKeys`
+      );
+      assert.strictEqual(resetCalls, 2, `[${lang}/${failureMode}] must reset board for rematch`);
+      assert.strictEqual(
+        lastResetData,
+        null,
+        `[${lang}/${failureMode}] without cached chunk, must fall back to current puzzle (null)`
+      );
+
+      // Direct pnp.rematch() without btnEl must also recover cleanly
+      await env.pnp.rematch();
+      assert.strictEqual(
+        resetCalls,
+        3,
+        `[${lang}/${failureMode}] omitted btnEl rematch must recover`
+      );
+      assert.strictEqual(
+        env.getLsWrites(),
+        0,
+        'Offline rematch recovery must never write localStorage'
+      );
+      env.pnp.exitToSolo();
+    }
+
+    // 16b. Cached-chunk fallback when next chunk (c1.json) returns HTTP 503
+    {
+      let blockChunk1 = false;
+      const env = createTestEnv({
+        lang,
+        fetch: async (url) => {
+          if (url.includes('league-packs/premier-league/this_and_that/index.json')) {
+            return {
+              ok: true,
+              json: async () => ({ count: 4, chunk_size: 2, version: 'v1' }),
+            };
+          }
+          if (url.includes('league-packs/premier-league/this_and_that/c0.json')) {
+            return {
+              ok: true,
+              json: async () => ({
+                puzzles: [
+                  {
+                    id: 'pl-1',
+                    puzzle_num: 1,
+                    data: { statement_a: 'Cached P1', statement_b: 'B1', answer_names: ['P1'] },
+                  },
+                  {
+                    id: 'pl-2',
+                    puzzle_num: 2,
+                    data: { statement_a: 'Cached P2', statement_b: 'B2', answer_names: ['P2'] },
+                  },
+                ],
+              }),
+            };
+          }
+          if (url.includes('league-packs/premier-league/this_and_that/c1.json')) {
+            if (blockChunk1) return { ok: false, status: 503 };
+            return {
+              ok: true,
+              json: async () => ({
+                puzzles: [
+                  {
+                    id: 'pl-3',
+                    puzzle_num: 3,
+                    data: { statement_a: 'Chunk1 P3', statement_b: 'B3', answer_names: ['P3'] },
+                  },
+                  {
+                    id: 'pl-4',
+                    puzzle_num: 4,
+                    data: { statement_a: 'Chunk1 P4', statement_b: 'B4', answer_names: ['P4'] },
+                  },
+                ],
+              }),
+            };
+          }
+          return { ok: false, status: 404 };
+        },
+      });
+
+      let lastResetData = null;
+      let lastResetMeta = null;
+      const adapter = {
+        gameId: 'this_and_that',
+        initialLives: 2,
+        getPuzzleNum: () => 1,
+        resetBoardForMatch(newData, meta) {
+          lastResetData = newData;
+          lastResetMeta = meta;
+        },
+      };
+
+      // Start on index 0, rematch online to populate packCache c0.json (moves to index 1)
+      env.pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        packSlug: 'premier-league',
+        loadedPuzzle: {
+          puzzleData: { statement_a: 'Cached P1', statement_b: 'B1', answer_names: ['P1'] },
+          meta: {
+            puzzleNum: 1,
+            puzzleId: 'pl-1',
+            packSlug: 'premier-league',
+            packIndex: 0,
+            packCount: 4,
+            label: 'Premier League Pack · Puzzle #1',
+          },
+        },
+      });
+      await env.pnp.rematch(); // Loads index 1 from c0.json (caches manifest + c0.json)
+      assert.strictEqual(lastResetMeta.puzzleId, 'pl-2');
+
+      // Now go offline for c1.json (index 2)
+      blockChunk1 = true;
+      const rematchBtn = createFakeElement('button');
+      rematchBtn.id = 'fa-pnp-rematch-btn';
+      rematchBtn.textContent = expectedRematchLabel;
+
+      await env.pnp.rematch(rematchBtn);
+      assert.strictEqual(rematchBtn.disabled, false);
+      assert.strictEqual(rematchBtn.textContent, expectedRematchLabel);
+      assert.strictEqual(
+        env.toasts.filter((item) => item.msg === expectedErrToast).length,
+        1,
+        `[${lang}] cached-chunk fallback must emit packLoadErr toast`
+      );
+      assert.strictEqual(
+        env.pnp.getState().playedKeys.has('league:premier-league:2'),
+        false,
+        `[${lang}] failed index 2 must not be marked as played`
+      );
+      assert.ok(
+        lastResetData && lastResetData.statement_a === 'Cached P1',
+        `[${lang}] must fall back to already-cached puzzle from c0.json`
+      );
+      assert.strictEqual(lastResetMeta.puzzleId, 'pl-1');
+      env.pnp.exitToSolo();
+    }
+
+    // 16c. Wrap-around rematch offline: playedKeys must NOT be cleared and noMorePuzzles must NOT fire
+    {
+      let blockWrap = false;
+      const env = createTestEnv({
+        lang,
+        fetch: async () => {
+          if (blockWrap) return { ok: false, status: 503 };
+          return { ok: false, status: 404 };
+        },
+      });
+
+      const adapter = {
+        gameId: 'this_and_that',
+        initialLives: 2,
+        getPuzzleNum: () => 1,
+        resetBoardForMatch() {},
+      };
+
+      env.pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        packSlug: 'la-liga',
+        loadedPuzzle: {
+          puzzleData: { statement_a: 'Only puzzle', statement_b: 'B', answer_names: ['X'] },
+          meta: {
+            puzzleNum: 1,
+            puzzleId: 'll-1',
+            packSlug: 'la-liga',
+            packIndex: 0,
+            packCount: 1,
+            label: 'La Liga Pack · Puzzle #1',
+          },
+        },
+      });
+      // packCount is 1 and index 0 is already in playedKeys -> next rematch triggers wrap-around
+      blockWrap = true;
+      const rematchBtn = createFakeElement('button');
+      rematchBtn.id = 'fa-pnp-rematch-btn';
+      rematchBtn.textContent = expectedRematchLabel;
+
+      await env.pnp.rematch(rematchBtn);
+      assert.strictEqual(rematchBtn.disabled, false);
+      assert.strictEqual(rematchBtn.textContent, expectedRematchLabel);
+      assert.strictEqual(
+        env.pnp.getState().playedKeys.has('league:la-liga:0'),
+        true,
+        `[${lang}] wrap-around failure must NOT clear playedKeys`
+      );
+      assert.strictEqual(
+        env.toasts.some((item) => item.msg === expectedNoMoreToast),
+        false,
+        `[${lang}] wrap-around failure must NOT show noMorePuzzles toast`
+      );
+      assert.strictEqual(
+        env.toasts.filter((item) => item.msg === expectedErrToast).length,
+        1,
+        `[${lang}] wrap-around failure must show packLoadErr toast once`
+      );
+      env.pnp.exitToSolo();
+    }
+
+    // 16d. Pack-switch rematch offline (both target pack and current pack fail): single packLoadErr toast, no duplicate
+    {
+      const env = createTestEnv({
+        lang,
+        fetch: async () => ({ ok: false, status: 503 }),
+      });
+
+      const adapter = {
+        gameId: 'this_and_that',
+        initialLives: 2,
+        getPuzzleNum: () => 1,
+        resetBoardForMatch() {},
+      };
+
+      env.pnp.startMatch(adapter, {
+        p1Name: 'Alex',
+        p2Name: 'Sam',
+        packSlug: 'champions-league',
+        loadedPuzzle: {
+          puzzleData: { statement_a: 'CL P1', statement_b: 'B', answer_names: ['X'] },
+          meta: {
+            puzzleNum: 1,
+            puzzleId: 'cl-1',
+            packSlug: 'champions-league',
+            packIndex: 0,
+            packCount: 5,
+            label: 'Champions League Pack · Puzzle #1',
+          },
+        },
+      });
+
+      const rematchBtn = createFakeElement('button');
+      rematchBtn.id = 'fa-pnp-rematch-btn';
+      rematchBtn.textContent = expectedRematchLabel;
+
+      await env.pnp.rematch(rematchBtn, { packSlug: 'premier-league' });
+      assert.strictEqual(rematchBtn.disabled, false);
+      assert.strictEqual(rematchBtn.textContent, expectedRematchLabel);
+      assert.strictEqual(
+        env.toasts.filter((item) => item.msg === expectedErrToast).length,
+        1,
+        `[${lang}] pack-switch + fallback failure must emit packLoadErr toast only once (no duplicate)`
+      );
+      assert.strictEqual(
+        env.pnp.getState().packSlug,
+        'champions-league',
+        `[${lang}] failed pack switch must keep original packSlug`
+      );
+      assert.strictEqual(
+        env.pnp.getState().playedKeys.has('league:champions-league:1'),
+        false,
+        `[${lang}] failed fallback index must stay out of playedKeys`
+      );
+      env.pnp.exitToSolo();
+    }
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 
