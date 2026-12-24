@@ -851,6 +851,7 @@
           varLifecycle.handleLifeLoss({
             livesCtrl,
             guessName: matched.Name,
+            player_id: matched && matched.player_id != null ? matched.player_id : null,
             onEndGame: () => endGame(false),
             delayMs: 5800,
           });

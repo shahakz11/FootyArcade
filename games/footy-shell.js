@@ -6,6 +6,7 @@
 
   // ── Module: src/footy-ui/js/state.js ──
   // Shared mutable runtime state across FootyUI modules
+
   const runtimeState = {
     lastEndGameOpts: null,
     activeLivesController: null,
@@ -28,12 +29,23 @@
 
   const activeWrongGuessesInstances = new Set();
 
-  function canAppealGuessWithVar(normGuess) {
-    if (!normGuess) return false;
+  function buildVarCheckKey(input) {
+    if (!input) return '';
+    if (typeof input === 'string') return normalizeStr(input);
+    const pid = `${input.player_id ?? ''}`.trim();
+    const base =
+      pid && pid !== '0' ? `id:${pid}` : normalizeStr(input.guess ?? input.guessName ?? '');
+    const step = parseInt(input.step_number, 10);
+    return base ? (step > 0 ? `${base}|step:${step}` : base) : '';
+  }
+
+  function canAppealGuessWithVar(input) {
+    const checkKey = buildVarCheckKey(input);
     return (
+      !!checkKey &&
       varState.tokens > 0 &&
       varState.successfulUses < varState.maxSuccess &&
-      !varState.checkedPlayers.has(normGuess)
+      !varState.checkedPlayers.has(checkKey)
     );
   }
 

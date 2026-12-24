@@ -6,9 +6,8 @@ const ICON_CANCEL = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m3 7-6 6m0-6 6 6';
 const _VAR_ICON_CHECK_CIRCLE = 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-3 10 2 2 4-4';
 const ICON_FLAG = 'M4 22V4l8-1 8 2v11l-8-2-8 1';
 const ICON_LIVE_TV = 'M3 7h18v14H3zm14-5-5 5-5-5';
-import { normalizeStr } from './normalization.js';
 import { isVarSupportedGame } from './registry.js';
-import { runtimeState, varState, activeWrongGuessesInstances } from './state.js';
+import { runtimeState, varState, activeWrongGuessesInstances, buildVarCheckKey } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
 import { FootyConsent } from './consent.js';
@@ -76,8 +75,8 @@ export function showFeedback(opts) {
 
   const meta = getActiveGameMetadata();
   const gameId = opts.gameId || meta.gameId;
-  const normGuess = opts.guess ? normalizeStr(opts.guess) : '';
-  const alreadyChecked = normGuess && varState.checkedPlayers.has(normGuess);
+  const checkKey = buildVarCheckKey(opts);
+  const alreadyChecked = Boolean(checkKey && varState.checkedPlayers.has(checkKey));
   const hasToken = varState.tokens > 0 && varState.successfulUses < varState.maxSuccess;
   const isVarEligibleGuess =
     !isPassAndPlayActive() &&
@@ -263,16 +262,16 @@ export function startVarReview(opts) {
   const gameId = opts.gameId || meta.gameId;
   const puzzleNum = opts.puzzleNum ?? meta.puzzleNum;
   const puzzleId = opts.puzzleId ?? opts.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
-  const normGuess = normalizeStr(opts.guess || '');
+  const checkKey = buildVarCheckKey(opts);
 
   const lc = resolveLivesCtrl(opts);
 
-  if (!opts.guess) {
+  if (!opts.guess || !checkKey) {
     resolvePendingDeadIfIdle(lc);
     return;
   }
 
-  if (varState.checkedPlayers.has(normGuess)) {
+  if (varState.checkedPlayers.has(checkKey)) {
     toast(
       _tKey('var_already_reviewed', `"${opts.guess}" was already reviewed by VAR!`, {
         guess: opts.guess,
@@ -291,8 +290,8 @@ export function startVarReview(opts) {
 
   // Consume token while review is in flight
   varState.tokens = 0;
-  // Mark this player as reviewed for this match (strictly 1 time per player per game)
-  varState.checkedPlayers.add(normGuess);
+  // Mark this entity/step as reviewed for this match
+  varState.checkedPlayers.add(checkKey);
   refreshAllWrongGuessVarButtons();
 
   // Build Loading Modal DOM
@@ -610,7 +609,7 @@ export function startVarReview(opts) {
       modalCard.classList.add('var-error');
       varState.tokens = isDailyLimit ? 0 : 1;
       if (!isDailyLimit) {
-        varState.checkedPlayers.delete(normGuess);
+        varState.checkedPlayers.delete(checkKey);
       }
       if (badgeEl) {
         badgeEl.textContent = varT(
