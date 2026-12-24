@@ -56,14 +56,14 @@ content="Adivina el Jugador misterioso con 5 compañeros ordenados del 20.º al 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=44"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=44" />
-<link rel="modulepreload" href="../../games/chunks/chunk-KMVWX6YV.js"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=45"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=45" />
+<link rel="modulepreload" href="../../games/chunks/chunk-A6YEDQUA.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-NAOIGUIC.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=44"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=44" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=45"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=45" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=44"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=45"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o};if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const w=u.search||"";if(d==="d"||!w)return;const r=new URLSearchParams(w),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const k=(r.get("match")||"").trim(),P=parseInt(r.get("p")||r.get("idx")||"1",10),R=P>=1?P:1,y=`${f}league-packs`,z=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&]+)/),x=`${y}/${a}/${s}`,I=`${x}/index.json${z?`?v=${z[1]}`:""}`,U=c(I),t={type:"league",manifestUrl:I,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,R-1));if(k&&e.match_ids?.findIndex){const v=e.match_ids.findIndex(M=>M!=null&&`${M}`===k);v!==-1&&(i=v)}const b=Math.floor(i/l),C=e.chunks?.[b]||e.version||"",j=`${x}/c${b}.json${g(C)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${y}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -535,12 +535,12 @@ Guía de Estrategia de Jugó Con (Adivina el Jugador)
 </div>
 </a>
 </div>
-<div class="fa-suggestions-back">
-<a href="../">← Volver a Playmaker</a>
+<div class="fa-suggestions-back mt-4 text-center">
+<a href="../" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5">← Volver a Playmaker</a>
 <span aria-hidden="true"> · </span>
-<a href="/es/guias/estrategia-jugo-con/">Guía de Estrategia Jugó Con</a>
+<a href="/es/guias/estrategia-jugo-con/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5">Guía de Estrategia Jugó Con</a>
 <span aria-hidden="true"> · </span>
-<a href="/es/guias/alternativas-trivia-futbol-diaria/">Alternativas de Trivia Diaria</a>
+<a href="/es/guias/alternativas-trivia-futbol-diaria/" class="inline-flex items-center justify-center min-w-[24px] min-h-[28px] py-1 px-1.5">Alternativas de Trivia Diaria</a>
 </div>
 </section>
 <!-- GEO:SUGGESTIONS_END -->
@@ -690,6 +690,38 @@ Guía de Estrategia de Jugó Con (Adivina el Jugador)
 <span aria-hidden="true">·</span>
 <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a>
 <span aria-hidden="true">·</span>
+<a href="/es/clubes/real-madrid/" class="hover:underline hover:text-accent transition-colors">Real Madrid</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/barcelona/" class="hover:underline hover:text-accent transition-colors">Barcelona</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/arsenal/" class="hover:underline hover:text-accent transition-colors">Arsenal</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/manchester-united/" class="hover:underline hover:text-accent transition-colors">Man United</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/liverpool/" class="hover:underline hover:text-accent transition-colors">Liverpool</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/bayern-munich/" class="hover:underline hover:text-accent transition-colors">Bayern Munich</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/ac-milan/" class="hover:underline hover:text-accent transition-colors">AC Milan</a>
+<span aria-hidden="true">·</span>
+<a href="/es/clubes/juventus/" class="hover:underline hover:text-accent transition-colors">Juventus</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/brasil/" class="hover:underline hover:text-accent transition-colors">Brasil</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/francia/" class="hover:underline hover:text-accent transition-colors">Francia</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/inglaterra/" class="hover:underline hover:text-accent transition-colors">Inglaterra</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/alemania/" class="hover:underline hover:text-accent transition-colors">Alemania</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/argentina/" class="hover:underline hover:text-accent transition-colors">Argentina</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/uruguay/" class="hover:underline hover:text-accent transition-colors">Uruguay</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/espana/" class="hover:underline hover:text-accent transition-colors">España</a>
+<span aria-hidden="true">·</span>
+<a href="/es/selecciones/italia/" class="hover:underline hover:text-accent transition-colors">Italia</a>
+<span aria-hidden="true">·</span>
 <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a>
 <span aria-hidden="true">·</span>
 <a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a>
@@ -702,6 +734,8 @@ Guía de Estrategia de Jugó Con (Adivina el Jugador)
 <a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a>
 <span aria-hidden="true">·</span>
 <a href="/es/guias/verificacion-datos-fichajes/" class="hover:underline hover:text-accent transition-colors">Verificación de Fichajes</a>
+<span aria-hidden="true">·</span>
+<a href="/es/guias/errores-trivia-futbol/" class="hover:underline hover:text-accent transition-colors">Errores y Trampas VAR</a>
 <span aria-hidden="true">·</span>
 <a href="/es/guias/estrategia-mas-o-menos/" class="hover:underline hover:text-accent transition-colors">Estrategia Más o Menos</a>
 <span aria-hidden="true">·</span>
@@ -734,9 +768,9 @@ Guía de Estrategia de Jugó Con (Adivina el Jugador)
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=44"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=44"></script>
-<script defer src="../../games/footy-permalink.min.js?v=44"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=45"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=45"></script>
+<script defer src="../../games/footy-permalink.min.js?v=45"></script>
 
 <script id="daily-game-data">
         const DAILY_PLAYEDWITH_GAME = {"mystery_player": "Thiago Silva", "mystery_id": 29241, "mystery_nationality": "Brazil", "mystery_position": "Defender", "mystery_peak_value": 40000000, "total_steps": 5, "steps": [{"step_number": 1, "clue_tier": "20th Most Frequent", "teammate_name": "Edouard Mendy", "teammate_id": 442531, "teammate_nationality": "Senegal", "shared_clubs": ["Chelsea"], "appearances_together": 81}, {"step_number": 2, "clue_tier": "10th Most Frequent", "teammate_name": "Maxwell", "teammate_id": 4317, "teammate_nationality": "Brazil", "shared_clubs": ["Paris Saint-Germain"], "appearances_together": 128}, {"step_number": 3, "clue_tier": "5th Most Frequent", "teammate_name": "Thiago Motta", "teammate_id": 7602, "teammate_nationality": "Italy", "shared_clubs": ["Paris Saint-Germain"], "appearances_together": 139}, {"step_number": 4, "clue_tier": "2nd Most Frequent", "teammate_name": "Edinson Cavani", "teammate_id": 48280, "teammate_nationality": "Uruguay", "shared_clubs": ["Paris Saint-Germain"], "appearances_together": 187}, {"step_number": 5, "clue_tier": "Most Frequent", "teammate_name": "Marco Verratti", "teammate_id": 102558, "teammate_nationality": "Italy", "shared_clubs": ["Paris Saint-Germain"], "appearances_together": 194}]};
@@ -759,7 +793,7 @@ Guía de Estrategia de Jugó Con (Adivina el Jugador)
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=44"></script>
-<script defer src="../../games/engines/played_with.min.js?v=44"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=45"></script>
+<script defer src="../../games/engines/played_with.min.js?v=45"></script>
 </body>
 </html>
