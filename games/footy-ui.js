@@ -9765,7 +9765,6 @@
       }
       if (fb) fb.classList.add('hidden');
 
-      setDailyLeaderboardNickname(clean);
       const localEntries = collectTodayDailyLeaderboardEntries();
       const res = await submitDailyLeaderboardScores({
         nickname: clean,
@@ -10166,7 +10165,6 @@
       }
       if (fb) fb.classList.add('hidden');
 
-      setDailyLeaderboardNickname(clean);
       const localEntries = collectTodayDailyLeaderboardEntries();
       if (
         opts.gameId &&
@@ -10193,6 +10191,10 @@
       });
 
       if (res?.status === 'success') {
+        trackEvent('daily_leaderboard_sync', {
+          daily_completed: localEntries.length,
+          locale: lang,
+        });
         renderPostGameLeaderboardCard(container, { ...opts, isRestore: true });
       } else {
         if (btn) {
@@ -19501,7 +19503,8 @@
         if (isEligibleDaily && modal) {
           let lbEl = existingLbEl;
           if (!lbEl && typeof document !== 'undefined') {
-            lbEl = $el('div', { id: 'fa-modal-daily-lb' });
+            lbEl = $el('div');
+            lbEl.id = 'fa-modal-daily-lb';
             const ocNode = modal.querySelector?.('#fa-modal-open-challenge');
             if (ocNode?.parentNode) {
               ocNode.parentNode.insertBefore(lbEl, ocNode.nextSibling || null);
