@@ -57,13 +57,61 @@ FLAGSHIP_LEAGUES = (
 )
 
 PROMOTED_LEAGUE_MODES = {
-    "premier-league": ("club_connect", "top_transfers", "top_scorers", "linem_up"),
-    "la-liga": ("club_connect", "top_transfers", "top_scorers", "linem_up"),
-    "champions-league": ("club_connect", "top_transfers", "top_scorers", "linem_up"),
-    "world-cup": ("top_transfers", "top_scorers", "linem_up"),
-    "serie-a": ("club_connect", "top_transfers", "top_scorers", "linem_up"),
-    "bundesliga": ("club_connect", "top_transfers", "top_scorers", "linem_up"),
-    "ligue-1": ("club_connect", "top_transfers", "top_scorers", "linem_up"),
+    "premier-league": (
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "this_and_that",
+        "player_chain",
+    ),
+    "la-liga": (
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "this_and_that",
+        "player_chain",
+    ),
+    "champions-league": (
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "this_and_that",
+        "player_chain",
+    ),
+    "world-cup": (
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "this_and_that",
+        "player_chain",
+    ),
+    "serie-a": (
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "this_and_that",
+        "player_chain",
+    ),
+    "bundesliga": (
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "this_and_that",
+        "player_chain",
+    ),
+    "ligue-1": (
+        "club_connect",
+        "top_transfers",
+        "top_scorers",
+        "linem_up",
+        "this_and_that",
+        "player_chain",
+    ),
 }
 
 PROMOTED_MODES = (
@@ -119,11 +167,37 @@ PROMOTED_MODES = (
         "unit_en": "historic match lineups",
         "unit_es": "partidos históricos",
     },
+    {
+        "game_id": "this_and_that",
+        "slug_en": "this-and-that",
+        "slug_es": "esto-y-aquello",
+        "name_en": "This & That",
+        "name_es": "Esto y Aquello",
+        "short_en": "This & That",
+        "short_es": "Esto y Aquello",
+        "guide_en": "/guides/this-and-that-strategy/",
+        "guide_es": "/es/guias/estrategia-esto-y-aquello/",
+        "unit_en": "football grid puzzles",
+        "unit_es": "retos de cuadrícula",
+    },
+    {
+        "game_id": "player_chain",
+        "slug_en": "player-chain",
+        "slug_es": "cadena-de-jugadores",
+        "name_en": "Player Chain",
+        "name_es": "Cadena de Jugadores",
+        "short_en": "Player Chain",
+        "short_es": "Cadena de Jugadores",
+        "guide_en": "/guides/player-chain-strategy/",
+        "guide_es": "/es/guias/estrategia-cadena-de-jugadores/",
+        "unit_en": "career path chains",
+        "unit_es": "cadenas de trayectoria",
+    },
 )
 
 PROMOTED_MODES_BY_ID = {m["game_id"]: m for m in PROMOTED_MODES}
 
-# Deterministic ordered list of all 27 curated EN/ES route pairs (54 canonical URLs)
+# Deterministic ordered list of all 41 curated EN/ES route pairs (82 canonical URLs)
 PROMOTED_LEAGUE_MODE_PAIRS = [
     {
         "league_slug": league_slug,
@@ -198,6 +272,22 @@ LEAGUE_META = {
                 "#1 goalkeepers rarely switch numbers mid-season—then cross-reference formation "
                 "coordinates with nationality flags before tapping a hint."
             ),
+            "this_and_that": (
+                "Premier League This & That football grids revolve around London-to-Manchester "
+                "crossings, Big Six loan-to-permanent bridges, and prolific overseas contingents "
+                "from France, Brazil, Portugal, and the Netherlands. On tight club-versus-club "
+                "squares—such as Arsenal and Chelsea or Manchester United and Tottenham—scan "
+                "veteran goalkeepers, wingers, and domestic journeymen who made senior appearances "
+                "since 1990 before spending a position hint."
+            ),
+            "player_chain": (
+                "Premier League Player Chain boards test English pyramid mobility: Championship "
+                "promotions, mid-table stepping stones like Southampton, Brighton, and Crystal "
+                "Palace, and intra-England Big Six switches. Use reliable multi-club English "
+                "or Premier League regulars as safe bridge guesses on steps 1 and 2 to unlock "
+                "nationality and position clues, then lock in the Mystery Player once the "
+                "club overlap narrows to one modern or classic English-flight career."
+            ),
         },
         "tactics_es": {
             "club_connect": (
@@ -227,6 +317,20 @@ LEAGUE_META = {
                 "dorsal y la camiseta en el esquema táctico: los laterales, mediocentros y el "
                 "arquero / portero titular en Inglaterra mantienen su número durante varias "
                 "campañas seguidas."
+            ),
+            "this_and_that": (
+                "La cuadrícula inglesa de Esto y Aquello explota traspasos cruzados entre Londres, "
+                "Mánchester y Merseyside junto a colonias brasileñas, francesas y portuguesas. "
+                "En cruces exigentes como Arsenal con Chelsea o Manchester United con Tottenham, "
+                "piensa en extremos, porteros y veteranos con partidos oficiales desde 1990 antes "
+                "de gastar tus pistas de posición."
+            ),
+            "player_chain": (
+                "Cadena de Jugadores en Inglaterra premia dominar los saltos desde el Championship "
+                "y clubes puente como Southampton, Crystal Palace o Aston Villa hacia el Big Six. "
+                "Asegura los dos primeros eslabones con futbolistas que pasaron por varios clubes "
+                "ingleses para revelar nacionalidad y demarcación antes de lanzar tu disparo "
+                "directo al Jugador Misterioso."
             ),
         },
     },
@@ -271,6 +375,20 @@ LEAGUE_META = {
                 "deduction extraordinarily reliable when identifying hidden starters in a 4-3-3 or "
                 "4-4-2 shape."
             ),
+            "this_and_that": (
+                "La Liga This & That grids highlight Spanish rivalry crossings—Real Madrid and "
+                "Atlético Madrid, Barcelona and Sevilla, Valencia and Villarreal—plus Argentine, "
+                "Uruguayan, Brazilian, and French stars who thrived in Primera División. Remember "
+                "that senior reserve-team appearances do not count as first-team spells; rely on "
+                "verified Primera and cup starters since 1990 to keep all 5 lives intact."
+            ),
+            "player_chain": (
+                "La Liga Player Chain traces Iberian and South American trajectories moving "
+                "through Sevilla, Valencia, Real Sociedad, Villarreal, and Real Betis on the way "
+                "to or from Madrid and Barcelona. Open each chain with versatile Spanish "
+                "internationals or La Liga journeymen to uncover the target's nationality and "
+                "position without wasting guesses, then pinpoint the exact career path."
+            ),
         },
         "tactics_es": {
             "club_connect": (
@@ -299,6 +417,19 @@ LEAGUE_META = {
                 "español juega a tu favor: la plantilla del primer equipo lleva dorsales del 1 al "
                 "25, y los porteros / arqueros usan exclusivamente la camiseta 1, 13 o 25. Cruza "
                 "ese número con la bandera y la posición para deducir cada titular."
+            ),
+            "this_and_that": (
+                "Esto y Aquello de LaLiga brilla en los cruces ibéricos entre Real Madrid, "
+                "Atlético, Barcelona, Sevilla, Valencia y Villarreal, además de figuras "
+                "argentinas, uruguayas y brasileñas en España. Recuerda que los partidos en "
+                "filiales no cuentan como primer equipo; apóyate en titulares verificados desde "
+                "1990 para proteger tus 5 vidas."
+            ),
+            "player_chain": (
+                "Cadena de Jugadores en LaLiga recorre trayectorias que pasan por Sevilla, "
+                "Villarreal, Real Sociedad, Valencia o Betis antes o después de llegar a los "
+                "gigantes españoles. Abre la cadena con futbolistas españoles de amplio recorrido "
+                "para desbloquear bandera y posición y resolver al Jugador Misterioso sin apuros."
             ),
         },
     },
@@ -341,6 +472,20 @@ LEAGUE_META = {
                 "Identify the match era from the visible starters first, then pair formation zones "
                 "with shirt numbers and nationalities to crack the 6 hidden starters."
             ),
+            "this_and_that": (
+                "Champions League This & That pairs Europe's biggest cross-border giants—Real "
+                "Madrid, Bayern Munich, AC Milan, Inter, Juventus, PSG, Barcelona, and Chelsea—"
+                "with continental honours and top footballing nations. Think of serial European "
+                "nomads like Zlatan Ibrahimović, Clarence Seedorf, Ángel Di María, and Arturo "
+                "Vidal who bridged multiple top-five leagues and knockout campaigns."
+            ),
+            "player_chain": (
+                "Champions League Player Chain links continental careers spanning England, Spain, "
+                "Italy, Germany, France, Portugal, and the Netherlands. Because each step adds "
+                "another European powerhouse or feeder club like Ajax, Porto, or Benfica, use "
+                "multi-league Champions League veterans to bridge the early clubs safely and "
+                "isolate the Mystery Player as soon as two elite leagues intersect."
+            ),
         },
         "tactics_es": {
             "club_connect": (
@@ -367,6 +512,18 @@ LEAGUE_META = {
                 "hasta remontadas recientes— este es el paquete táctico más profundo de Playmaker. "
                 "Ubica primero la temporada por los titulares visibles y combina dorsal, camiseta, "
                 "bandera y posición (incluido el arquero / portero) para resolver los 6 huecos."
+            ),
+            "this_and_that": (
+                "Esto y Aquello de la Champions League cruza a los grandes campeones europeos "
+                "—Real Madrid, Bayern Munich, AC Milan, Inter, Juventus, PSG y Barcelona— con "
+                "títulos continentales y selecciones top. Piensa en trotamundos de élite como "
+                "Ibrahimović, Seedorf, Di María o Robben que enlazaron varias grandes ligas."
+            ),
+            "player_chain": (
+                "Cadena de Jugadores en la Champions League conecta carreras transfronterizas "
+                "entre Inglaterra, España, Italia, Alemania, Francia, Portugal y Países Bajos. "
+                "Usa veteranos europeos que hayan pasado por clubes trampolín como Ajax, Porto o "
+                "Benfica para despejar los primeros pasos y deducir al Jugador Misterioso."
             ),
         },
     },
@@ -404,6 +561,20 @@ LEAGUE_META = {
                 "1–26 numbering, so traditional #9 strikers, #10 creators, and #1 goalkeepers "
                 "give immediate positional certainty before you spend a hint."
             ),
+            "this_and_that": (
+                "World Cup This & That blends all 8 World Cup champion nations—Brazil, France, "
+                "Argentina, Germany, Italy, Spain, England, and Uruguay—with elite club badges "
+                "and World Cup winner honours. Watch primary FIFA nationality rules carefully: "
+                "dual-eligible stars are indexed under their senior FIFA nation in Transfermarkt, "
+                "and Check VAR is live for any disputed international crossover."
+            ),
+            "player_chain": (
+                "World Cup Player Chain challenges you to trace iconic international stars across "
+                "their club careers from domestic debuts in South America or Europe to marquee "
+                "global clubs. Focus on World Cup regulars from the eight champion nations plus "
+                "knockout contenders like Netherlands, Croatia, Portugal, and Colombia, using "
+                "nationality and position reveals to spot the Mystery Player quickly."
+            ),
         },
         "tactics_es": {
             "top_transfers": (
@@ -426,6 +597,18 @@ LEAGUE_META = {
                 "histórico Brasil 1–7 Alemania y el Francia 4–3 Argentina. Los dorsales FIFA "
                 "del 1 al 23 o 26 hacen que el arquero / portero (#1), el enganche (#10) y el "
                 "nueve clásico (#9) sean pistas directas en la pizarra táctica."
+            ),
+            "this_and_that": (
+                "Esto y Aquello del Mundial cruza a las 8 selecciones campeonas —Brasil, Francia, "
+                "Argentina, Alemania, Italia, España, Inglaterra y Uruguay— con clubes gigantes "
+                "y títulos mundiales. Recuerda que cuenta la nacionalidad FIFA principal en "
+                "Transfermarkt y que Revisar VAR valida cualquier caso límite."
+            ),
+            "player_chain": (
+                "Cadena de Jugadores del Mundial sigue la ruta de clubes de estrellas "
+                "mundialistas desde Sudamérica o Europa hasta los colosos continentales. Usa "
+                "futbolistas habituales en Copas del Mundo para abrir los primeros eslabones y "
+                "combina la pista de bandera y posición para acertar al Jugador Misterioso."
             ),
         },
     },
@@ -470,6 +653,20 @@ LEAGUE_META = {
                 "with high shirt numbers (above 25), so combine wing-back coordinates with "
                 "nationality flags to narrow every hidden starter."
             ),
+            "this_and_that": (
+                "Serie A This & That is a dream for Calcio historians: Italy's top clubs share "
+                "more direct crossings between Juventus, Inter, AC Milan, Roma, Lazio, and Napoli "
+                "than any other league in Europe. Icons like Andrea Pirlo, Roberto Baggio, "
+                "Gonzalo Higuaín, and Leonardo Bonucci unlock brutal club-plus-club intersections "
+                "instantly without burning your 5 lives."
+            ),
+            "player_chain": (
+                "Serie A Player Chain navigates Italy's trademark domestic loan-and-co-ownership "
+                "ecosystem—linking Udinese, Sassuolo, Fiorentina, Genoa, and Atalanta directly "
+                "to Milan, Turin, and Rome. Start with well-traveled Italian or Argentine Serie A "
+                "veterans on step 1 to unlock nationality and position hints before isolating the "
+                "exact Calcio career."
+            ),
         },
         "tactics_es": {
             "club_connect": (
@@ -498,6 +695,18 @@ LEAGUE_META = {
                 "duelos por el Scudetto y choques romanos. El Calcio destaca por esquemas 3-5-2 "
                 "y 3-4-2-1 y dorsales altos por encima del 25; cruza la banda del carrilero con "
                 "su nacionalidad y la posición del arquero / portero antes de pedir pistas."
+            ),
+            "this_and_that": (
+                "Esto y Aquello de la Serie A aprovecha la enorme tradición de cruces directos "
+                "entre Juventus, Inter, AC Milan, Roma, Lazio y Napoli. Referentes como Pirlo, "
+                "Baggio, Higuaín o Bonucci desbloquean casillas de doble club italiano sin "
+                "comprometer tus 5 vidas ni gastar pistas antes de tiempo."
+            ),
+            "player_chain": (
+                "Cadena de Jugadores en la Serie A recorre el mercado interno del Calcio, donde "
+                "Udinese, Atalanta, Fiorentina, Génova y Sassuolo conectan sin pausa con Turín, "
+                "Milán y Roma. Empieza con veteranos italianos o argentinos de largo recorrido "
+                "para destapar nacionalidad y demarcación antes del remate final."
             ),
         },
     },
@@ -542,6 +751,20 @@ LEAGUE_META = {
                 "and full-backs by shirt number first, then use nationality flags to identify "
                 "French, Austrian, and Scandinavian starters."
             ),
+            "this_and_that": (
+                "Bundesliga This & That centers on German domestic corridors—Bayern Munich and "
+                "Borussia Dortmund, Bayer Leverkusen and RB Leipzig, Stuttgart and Eintracht "
+                "Frankfurt—alongside Austrian, Swiss, French, and Polish standouts. When two "
+                "German clubs intersect, recall Bayern's intra-league signings like Mats Hummels, "
+                "Robert Lewandowski, Niklas Süle, and Serge Gnabry to clear squares cleanly."
+            ),
+            "player_chain": (
+                "Bundesliga Player Chain highlights Germany's structured development ladder from "
+                "Hoffenheim, Freiburg, Mainz, and Gladbach up to Bayern Munich, Dortmund, "
+                "Leipzig, and Leverkusen. Bridge the opening clubs with dependable German "
+                "internationals or Austrian-league exports to reveal the Mystery Player's flag "
+                "and position before committing to a direct solve."
+            ),
         },
         "tactics_es": {
             "club_connect": (
@@ -570,6 +793,18 @@ LEAGUE_META = {
                 "Los sistemas 4-2-3-1 y 3-4-2-1 predominan en Alemania: identifica primero al "
                 "arquero / portero y al doble pivote por dorsal y nacionalidad para destrabar "
                 "el once."
+            ),
+            "this_and_that": (
+                "Esto y Aquello de la Bundesliga gira en torno a los puentes internos entre Bayern "
+                "Munich, Borussia Dortmund, Leverkusen, Leipzig, Stuttgart y Frankfurt junto a "
+                "figuras austriacas, suizas y francesas. Recordar traspasos directos dentro de "
+                "Alemania como Hummels, Lewandowski o Gnabry resuelve casillas al instante."
+            ),
+            "player_chain": (
+                "Cadena de Jugadores en la Bundesliga refleja la escalera formativa desde Mainz, "
+                "Friburgo, Hoffenheim y Gladbach hacia Bayern, Dortmund y Leipzig. Conecta los "
+                "primeros clubes con internacionales alemanes o exjugadores de Salzburgo para "
+                "desbloquear bandera y demarcación antes del acierto definitivo."
             ),
         },
     },
@@ -614,6 +849,20 @@ LEAGUE_META = {
                 "academy teenagers wearing high shirt numbers—match formation zones and "
                 "Francophone or African nationality flags to uncover every hidden starter."
             ),
+            "this_and_that": (
+                "Ligue 1 This & That celebrates France's fertile talent corridor connecting PSG, "
+                "AS Monaco, Olympique Lyonnais, Olympique de Marseille, Lille, and Rennes with "
+                "Brazilian, Moroccan, Senegalese, and Portuguese internationals. Domestic loans "
+                "and veteran returns mean players like Hatem Ben Arfa, Dimitri Payet, and Lucas "
+                "Digne frequently bridge rival French clubs across the 38-puzzle grid pack."
+            ),
+            "player_chain": (
+                "Ligue 1 Player Chain follows French academy graduates and African or South "
+                "American breakouts stepping from Rennes, Lille, Nice, and Monaco into PSG or "
+                "Europe's top four leagues. Use multi-club Ligue 1 midfielders and wingers on "
+                "steps 1 and 2 to unlock nationality and position clues, then isolate the "
+                "Mystery Player from their distinctive French-plus-abroad club sequence."
+            ),
         },
         "tactics_es": {
             "club_connect": (
@@ -639,6 +888,18 @@ LEAGUE_META = {
                 "(PSG vs Marsella), el duelo de los Olímpicos y partidos clave ante Mónaco y "
                 "Lille. Las plantillas francesas combinan capitanes consolidados con jóvenes de "
                 "cantera de dorsal alto; cruza bandera, posición y arquero / portero titular."
+            ),
+            "this_and_that": (
+                "Esto y Aquello de la Ligue 1 recorre el corredor francés entre PSG, Mónaco, "
+                "Lyon, Marsella, Lille y Rennes junto a figuras brasileñas, marroquíes y "
+                "senegalesas. Los regresos y cesiones internas hacen que perfiles como Ben Arfa, "
+                "Payet o Lucas Digne desbloqueen cruces complejos en los 38 retos galos."
+            ),
+            "player_chain": (
+                "Cadena de Jugadores en la Ligue 1 sigue el salto de canteranos franceses y "
+                "talentos africanos desde Rennes, Lille, Niza y Mónaco hacia el PSG o el resto "
+                "de Europa. Encadena mediocampistas con pasado múltiple en Francia para abrir "
+                "bandera y posición y descubrir al Jugador Misterioso."
             ),
         },
     },
@@ -770,6 +1031,8 @@ def _mode_unit(league_slug, mode, is_es):
             "top_transfers": ("tableros de selecciones", "national transfer boards"),
             "top_scorers": ("ediciones mundialistas", "World Cup tournaments"),
             "linem_up": ("partidos mundialistas", "World Cup match lineups"),
+            "this_and_that": ("cuadrículas mundialistas", "World Cup football grids"),
+            "player_chain": ("cadenas mundialistas", "World Cup career chains"),
         }
         if mode["game_id"] in wc_units:
             return wc_units[mode["game_id"]][0 if is_es else 1]
@@ -1020,6 +1283,93 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es):
             )
         return title, headers, rows
 
+    if game_id == "this_and_that":
+        puzzles = _load_pack_puzzles(root_dir, league_slug, "this_and_that")
+        if league_slug == "champions-league":
+            domestic_top = set()
+            for dom in ("premier-league", "la-liga", "serie-a", "bundesliga", "ligue-1"):
+                for dp in _load_pack_puzzles(root_dir, dom, "this_and_that")[:36]:
+                    ddata = dp.get("data", {})
+                    domestic_top.add((ddata.get("statement_a", ""), ddata.get("statement_b", "")))
+            ucl_unique = [
+                p
+                for p in puzzles
+                if (
+                    p.get("data", {}).get("statement_a", ""),
+                    p.get("data", {}).get("statement_b", ""),
+                )
+                not in domestic_top
+            ]
+            if len(ucl_unique) >= 12:
+                puzzles = ucl_unique
+        title = (
+            f"Cruces Verificados de Esto y Aquello {prep_es} {lname} (Transfermarkt)"
+            if is_es
+            else f"Verified {lname} This & That Grid Intersections (Transfermarkt)"
+        )
+        headers = (
+            ("Criterio A", "Criterio B", "Jugadores Válidos", "Ejemplos Verificados")
+            if is_es
+            else ("Criterion A", "Criterion B", "Valid Players", "Verified Examples")
+        )
+        rows = []
+        seen_pairs = set()
+        for p in puzzles:
+            pdata = p.get("data", {})
+            st_a = (
+                pdata.get("statement_a_es") if is_es else pdata.get("statement_a")
+            ) or pdata.get("statement_a", "")
+            st_b = (
+                pdata.get("statement_b_es") if is_es else pdata.get("statement_b")
+            ) or pdata.get("statement_b", "")
+            pair_key = (st_a, st_b)
+            if not st_a or not st_b or pair_key in seen_pairs:
+                continue
+            seen_pairs.add(pair_key)
+            total_ans = int(pdata.get("total_answers") or len(pdata.get("answer_names") or []))
+            examples = (pdata.get("answer_names") or [])[:10]
+            rows.append((st_a, st_b, str(total_ans), ", ".join(examples)))
+            if len(rows) >= 48:
+                break
+        return title, headers, rows
+
+    if game_id == "player_chain":
+        puzzles = _load_pack_puzzles(root_dir, league_slug, "player_chain")
+        title = (
+            f"Cadenas de Trayectoria Verificadas {prep_es} {lname} (Transfermarkt)"
+            if is_es
+            else f"Verified {lname} Player Chain Career Paths (Transfermarkt)"
+        )
+        headers = (
+            ("Jugador Misterioso", "País · Posición", "Pasos", "Cadena de Clubes Verificada")
+            if is_es
+            else ("Mystery Player", "Nation · Position", "Steps", "Verified Club Chain")
+        )
+        rows = []
+        seen_targets = set()
+        for p in puzzles:
+            pdata = p.get("data", {})
+            target = pdata.get("target_player", "")
+            if not target or target in seen_targets:
+                continue
+            seen_targets.add(target)
+            nat = pdata.get("target_nationality", "")
+            pos = pdata.get("target_position", "")
+            steps = pdata.get("steps") or []
+            clubs = [s.get("club", "") for s in steps if s.get("club")]
+            total_steps = int(pdata.get("total_steps") or len(clubs))
+            rows.append(
+                (
+                    target,
+                    f"{nat} · {pos}" if nat and pos else (nat or pos or "–"),
+                    str(total_steps),
+                    " → ".join(clubs[:6]),
+                )
+            )
+            if len(rows) >= 22:
+                break
+        return title, headers, rows
+
     # linem_up
     if league_slug == "world-cup":
         wc_linem = records.get("wc_linem", [])
@@ -1107,6 +1457,14 @@ def _build_title_and_desc(league_slug, mode, pack_total, is_es):
                     f"Juega gratis a Once Inicial del Mundial: {pack_total} partidos clásicos "
                     "(2006–2022) verificados. Deduce los 6 titulares ocultos por dorsal."
                 ),
+                "this_and_that": (
+                    f"Juega gratis a Esto y Aquello del Mundial: {pack_total} cuadrículas de fútbol "
+                    "verificadas en Transfermarkt con clubes, selecciones y VAR en vivo."
+                ),
+                "player_chain": (
+                    f"Juega gratis a Cadena de Jugadores del Mundial: {pack_total} trayectorias "
+                    "de estrellas mundialistas verificadas en Transfermarkt. Sin registro."
+                ),
             }
         else:
             desc_templates = {
@@ -1125,6 +1483,14 @@ def _build_title_and_desc(league_slug, mode, pack_total, is_es):
                 "linem_up": (
                     f"Juega gratis a Once Inicial {prep_es} {lname}: {pack_total} alineaciones clásicas "
                     "verificadas. Deduce los 6 titulares ocultos por dorsal y posición."
+                ),
+                "this_and_that": (
+                    f"Juega gratis a Esto y Aquello {prep_es} {lname}: {pack_total} retos de cuadrícula "
+                    "verificados en Transfermarkt con 5 vidas y Revisar VAR. Sin registro."
+                ),
+                "player_chain": (
+                    f"Juega gratis a Cadena de Jugadores {prep_es} {lname}: {pack_total} cadenas de "
+                    "trayectoria verificadas en Transfermarkt. Adivina al jugador misterioso."
                 ),
             }
         desc = desc_templates[mode["game_id"]]
@@ -1146,6 +1512,14 @@ def _build_title_and_desc(league_slug, mode, pack_total, is_es):
                     f"Play World Cup Lin'em Up free: {pack_total} verified classic knockout "
                     "matches (2006–2022). Deduce 6 hidden starters by number and formation."
                 ),
+                "this_and_that": (
+                    f"Play World Cup This & That free: {pack_total} football grid intersections "
+                    "across champion nations and elite clubs, verified via Transfermarkt."
+                ),
+                "player_chain": (
+                    f"Play World Cup Player Chain free: {pack_total} career path puzzles "
+                    "connecting international stars across verified Transfermarkt club histories."
+                ),
             }
         else:
             desc_templates = {
@@ -1164,6 +1538,14 @@ def _build_title_and_desc(league_slug, mode, pack_total, is_es):
                 "linem_up": (
                     f"Play {lname} Lin'em Up free: {pack_total} verified historic match lineups. "
                     "Deduce 6 missing starters using formations, shirt numbers, and flags."
+                ),
+                "this_and_that": (
+                    f"Play {lname} This & That free: {pack_total} dual-criteria football grid "
+                    "puzzles backed by Transfermarkt, with 5 lives, hints, and live Check VAR."
+                ),
+                "player_chain": (
+                    f"Play {lname} Player Chain free: {pack_total} career path puzzles where "
+                    "verified club chains reveal the mystery star. Zero sign-up required."
                 ),
             }
         desc = desc_templates[mode["game_id"]]
@@ -1571,6 +1953,268 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
                     (
                         "Which clubs besides PSG supply repeat Ligue 1 Top 10 finishers?",
                         "Olympique Lyonnais, AS Monaco, Lille, Marseille, and Montpellier regularly deliver 15–25 goal forwards, making club-and-nationality hints crucial late in a board.",
+                    ),
+                ],
+            }
+            return en_map[league_slug]
+
+        if gid == "this_and_that":
+            en_map = {
+                "premier-league": [
+                    (
+                        "How many English dual-criteria puzzles are in Premier League This & That?",
+                        f"England's Football Grid edition packs {pack_total} verified intersections—starting with {row0[0]} plus {row0[1]} ({row0[2]} valid players including {row0[3]})—built from senior appearances since 1990.",
+                    ),
+                    (
+                        "Do Premier League youth-academy or U21 games qualify on grid squares?",
+                        f"No—only official senior competitive matches count. On intersections like {row1[0]} and {row1[1]}, players must have logged first-team minutes for both sides within your {lives_label}.",
+                    ),
+                    (
+                        "Which English rivalry pairings offer the deepest player pools?",
+                        f"London crossings (Chelsea, Arsenal, Tottenham) and Manchester-to-Merseyside switches regularly produce 6–15 valid answers, whereas {row2[0]} with {row2[1]} rewards recalling specialist squad players.",
+                    ),
+                    (
+                        "Can I appeal a disputed Premier League Football Grid answer via VAR?",
+                        f"Yes—tap Check VAR whenever a real-world loan spell or cup cameo is missing. For example, verified answers like {row_last[3]} already clear {row_last[0]} and {row_last[1]} instantly.",
+                    ),
+                ],
+                "la-liga": [
+                    (
+                        "How many Spanish Football Grid boards are playable in La Liga This & That?",
+                        f"Spain's grid archive holds {pack_total} dual-criteria challenges—featuring {row0[0]} paired with {row0[1]} ({row0[2]} verified solutions such as {row0[3]})—sourced from Transfermarkt.",
+                    ),
+                    (
+                        "Do Castilla or Barça Atlètic reserve appearances count in La Liga grids?",
+                        f"Never—only senior first-team fixtures qualify. When solving {row1[0]} alongside {row1[1]}, verify the footballer played official senior matches for both criteria before risking {lives_label}.",
+                    ),
+                    (
+                        "Why do Argentine and Brazilian stars unlock so many Spanish intersections?",
+                        f"Iberian clubs recruit heavily from South America, creating high-value bridges across Madrid, Catalonia, and Andalusia—like {row2[3]} clearing {row2[0]} and {row2[1]}.",
+                    ),
+                    (
+                        "How does Check VAR work on La Liga This & That puzzles?",
+                        f"If a legitimate Primera División or Copa del Rey spell is rejected, submit it to Check VAR for automated verification. Intersections like {row_last[0]} plus {row_last[1]} already accept {row_last[2]} players.",
+                    ),
+                ],
+                "champions-league": [
+                    (
+                        "How broad is the European pool in Champions League This & That?",
+                        f"This continental grid compiles {pack_total} elite cross-league boards—led by {row0[0]} and {row0[1]} ({row0[2]} qualifying stars including {row0[3]})—spanning Europe's top seven leagues.",
+                    ),
+                    (
+                        "Do players need to have met in the Champions League to count on a club pair?",
+                        f"No—any official senior spell at both listed European clubs since 1990 qualifies. For {row1[0]} and {row1[1]}, {row1[2]} players including {row1[3]} satisfy the intersection.",
+                    ),
+                    (
+                        "Which multi-club European icons solve the toughest UCL grid squares?",
+                        f"Continental travelers who crossed England, Spain, Italy, Germany, and France unlock rare pairings like {row2[0]} with {row2[1]} ({row2[3]}) while keeping your {lives_label} safe.",
+                    ),
+                    (
+                        "How are Champions League winner badges verified on honour squares?",
+                        f"Playmaker cross-checks Wikidata and Transfermarkt trophy records (1990–2026) so boards like {row_last[0]} plus {row_last[1]} accurately recognize every verified medalist.",
+                    ),
+                ],
+                "world-cup": [
+                    (
+                        "What intersections appear in World Cup This & That?",
+                        f"The international pack gathers {pack_total} global football grids—opening with {row0[0]} and {row0[1]} ({row0[2]} verified answers including {row0[3]})—uniting World Cup nations and elite clubs.",
+                    ),
+                    (
+                        "How are dual-nationality footballers assigned on World Cup grid boards?",
+                        f"Transfermarkt's primary FIFA nationality determines every nation square. On {row1[0]} paired with {row1[1]}, {row1[2]} internationals such as {row1[3]} qualify under their senior FIFA flag.",
+                    ),
+                    (
+                        "Do historic World Cup champions before 1990 count in this international grid?",
+                        f"Cataloged legends and modern World Cup squads both appear where verified, letting stars like {row2[3]} clear {row2[0]} and {row2[1]} without costing any of your {lives_label}.",
+                    ),
+                    (
+                        "Can I use Check VAR if a World Cup squad member is flagged as invalid?",
+                        f"Yes—live Check VAR evaluates disputed international caps and club spells immediately, complementing the {row_last[2]} verified solutions already indexed for {row_last[0]} and {row_last[1]}.",
+                    ),
+                ],
+                "serie-a": [
+                    (
+                        "How many Calcio intersections are in Serie A This & That?",
+                        f"Italy's Football Grid edition delivers {pack_total} verified boards—headlined by {row0[0]} alongside {row0[1]} ({row0[2]} valid players such as {row0[3]})—drawn from senior Calcio records.",
+                    ),
+                    (
+                        "Why do Serie A club pairs often have huge valid-player pools?",
+                        f"Juventus, Inter, AC Milan, Roma, Lazio, and Napoli trade starters directly far more often than foreign rivals—for example, {row1[0]} and {row1[1]} share {row1[2]} players like {row1[3]}.",
+                    ),
+                    (
+                        "Do short Italian loan spells count on Serie A This & That squares?",
+                        f"If the player logged at least one official senior competitive appearance during the loan, yes—unlike Top Transfers, This & That counts verified senior appearances across {lives_label}.",
+                    ),
+                    (
+                        "What is the best tactic for narrow Italian club-plus-nation squares?",
+                        f"Think of Balkan, Argentine, and Brazilian Calcio specialists who spent a decade moving between northern and southern clubs, such as {row2[3]} ({row2[0]} / {row2[1]}).",
+                    ),
+                ],
+                "bundesliga": [
+                    (
+                        "How many German football grids are playable in Bundesliga This & That?",
+                        f"Germany's pack compiles {pack_total} verified dual-criteria boards—starting with {row0[0]} and {row0[1]} ({row0[2]} valid answers including {row0[3]})—grounded in Transfermarkt.",
+                    ),
+                    (
+                        "Which intra-German club switches show up most on Bundesliga grids?",
+                        f"Transfers linking Dortmund, Leipzig, Leverkusen, Gladbach, and Stuttgart directly to Bayern Munich anchor pools like {row1[0]} with {row1[1]} ({row1[2]} players, e.g., {row1[3]}).",
+                    ),
+                    (
+                        "Do 2. Bundesliga or DFB-Pokal appearances count for German clubs?",
+                        f"Yes—any official first-team match for the club since 1990 counts toward intersections such as {row2[0]} and {row2[1]} ({row2[3]}), preserving your {lives_label}.",
+                    ),
+                    (
+                        "How do position hints help on rare Bundesliga grid intersections?",
+                        f"Tapping a hint reveals whether a valid answer like {row_last[3]} ({row_last[0]} / {row_last[1]}) is a goalkeeper, defender, midfielder, or attacker without spoiling the name.",
+                    ),
+                ],
+                "ligue-1": [
+                    (
+                        "How many French grid puzzles are in Ligue 1 This & That?",
+                        f"France's grid archive features {pack_total} verified intersections—opening with {row0[0]} plus {row0[1]} ({row0[2]} valid solutions such as {row0[3]})—built from Transfermarkt.",
+                    ),
+                    (
+                        "Which French club corridors produce the best Ligue 1 grid answers?",
+                        f"Rivalries connecting PSG, Marseille, Lyon, Monaco, Lille, and Rennes generate surprising overlaps—for instance, {row1[0]} and {row1[1]} share {row1[2]} players including {row1[3]}.",
+                    ),
+                    (
+                        "Why do Francophone African internationals shine in Ligue 1 grids?",
+                        f"Moroccan, Senegalese, Ivorian, and Algerian stars frequently represent multiple French clubs, solving squares like {row2[0]} with {row2[1]} ({row2[3]}) within your {lives_label}.",
+                    ),
+                    (
+                        "Are Coupe de France appearances counted on Ligue 1 This & That boards?",
+                        f"Yes—official senior domestic cup and league outings since 1990 qualify, and Check VAR lets you appeal edge cases on boards like {row_last[0]} and {row_last[1]}.",
+                    ),
+                ],
+            }
+            return en_map[league_slug]
+
+        if gid == "player_chain":
+            en_map = {
+                "premier-league": [
+                    (
+                        "How many English career paths are in Premier League Player Chain?",
+                        f"This English pack contains {pack_total} verified career chains—featuring {row0[0]} ({row0[1]}: {row0[3]}) and {row1[0]} ({row1[3]})—each solvable via bridge players or an instant-win guess.",
+                    ),
+                    (
+                        "How do bridge players unlock clues in Premier League Player Chain?",
+                        f"Naming any footballer who matches all active clubs on screen advances the chain, exposing the target's nationality and position—crucial for spotting careers like {row2[0]} ({row2[1]}).",
+                    ),
+                    (
+                        "When should I go for an instant-win guess on an English career chain?",
+                        f"Once two distinct English clubs plus a Championship or continental stop narrow the pool—such as {row_last[3]}—fire a direct guess for {row_last[0]} before {lives_label} tighten.",
+                    ),
+                    (
+                        "Do loan spells in England appear as steps in Premier League Player Chain?",
+                        "Yes—verified senior competitive club spells (including productive Premier League or EFL loans) form valid chain nodes whenever the player logged official first-team minutes.",
+                    ),
+                ],
+                "la-liga": [
+                    (
+                        "How many Spanish career puzzles are in La Liga Player Chain?",
+                        f"Spain's career-path edition offers {pack_total} verified chains—anchored by {row0[0]} ({row0[1]}: {row0[3]}) and {row1[0]} ({row1[3]})—sourced from Transfermarkt club histories.",
+                    ),
+                    (
+                        "Why are Sevilla, Valencia, and Villarreal pivotal clubs in Spanish chains?",
+                        f"Dozens of Iberian and South American stars pass through Andalusia or Valencia before joining Madrid, Barcelona, or England, giving you safe bridge guesses on paths like {row2[0]} ({row2[3]}).",
+                    ),
+                    (
+                        "How does the instant-win rule work in La Liga Player Chain?",
+                        f"You never have to wait for the final club—as soon as the revealed badges plus nationality and position point to a target like {row_last[0]} ({row_last[1]}), enter them directly.",
+                    ),
+                    (
+                        "Are Segunda División or reserve teams mixed into La Liga club chains?",
+                        f"Reserve B-teams are excluded, while official senior top-flight and second-tier club spells count across your {lives_label} to keep every Spanish chain fair and verifiable.",
+                    ),
+                ],
+                "champions-league": [
+                    (
+                        "How many European career paths are in Champions League Player Chain?",
+                        f"This continental suite compiles {pack_total} verified chains—highlighting {row0[0]} ({row0[1]}: {row0[3]}) and {row1[0]} ({row1[3]})—across Europe's premier knockout clubs.",
+                    ),
+                    (
+                        "What makes Champions League Player Chain harder than single-league packs?",
+                        f"Targets cross borders between England, Spain, Italy, Germany, France, Portugal, and the Netherlands, so bridging early steps on paths like {row2[0]} ({row2[3]}) demands pan-European recall.",
+                    ),
+                    (
+                        "How can Ajax, Benfica, and Porto clues accelerate your solve?",
+                        f"When an elite developer club appears alongside a top-five league giant, pairing that bridge with the unlocked nationality flag quickly isolates stars like {row_last[0]} ({row_last[1]}).",
+                    ),
+                    (
+                        "Does every Champions League Player Chain target have verified senior history?",
+                        f"Yes—every club node and valid bridge pool is pre-compiled from Transfermarkt senior appearance records updated to June 2026, playable with {lives_label}.",
+                    ),
+                ],
+                "world-cup": [
+                    (
+                        "How many international career paths are in World Cup Player Chain?",
+                        f"The World Cup pack delivers {pack_total} verified star chains—including {row0[0]} ({row0[1]}: {row0[3]}) and {row1[0]} ({row1[3]})—spanning elite tournament regulars.",
+                    ),
+                    (
+                        "How do nationality clues transform a World Cup Player Chain board?",
+                        f"Because targets hail from World Cup nations across CONMEBOL, UEFA, CAF, and CONCACAF, unlocking the flag on step 2 narrows chains like {row2[0]} ({row2[1]}) down to a handful of candidates.",
+                    ),
+                    (
+                        "Can South American or MLS clubs appear in World Cup Player Chain?",
+                        f"Yes—career trajectories trace verified senior clubs worldwide, from Brazilian, Argentine, and Uruguayan giants to European heavyweights like {row_last[0]} ({row_last[3]}).",
+                    ),
+                    (
+                        "What is the safest way to preserve lives on international career chains?",
+                        f"Play famous multi-club bridge stars who wore the first two badges rather than guessing blindly, saving your {lives_label} until nationality and position clues align.",
+                    ),
+                ],
+                "serie-a": [
+                    (
+                        "How many Calcio career puzzles are in Serie A Player Chain?",
+                        f"Italy's edition packs {pack_total} verified career chains—featuring {row0[0]} ({row0[1]}: {row0[3]}) and {row1[0]} ({row1[3]})—built from Transfermarkt senior Italian records.",
+                    ),
+                    (
+                        "Why do Serie A chains feature so many domestic club hops?",
+                        f"Italian football's loan and co-ownership heritage moves stars rapidly across Udinese, Fiorentina, Roma, Inter, Milan, and Juventus, creating rich chains like {row2[0]} ({row2[3]}).",
+                    ),
+                    (
+                        "How do you pick safe bridge players on early Serie A steps?",
+                        f"Think of veteran Italian internationals and South American Calcio stalwarts who represented four or more Serie A clubs—they unlock clues for targets like {row_last[0]} ({row_last[1]}).",
+                    ),
+                    (
+                        "Can you win a Serie A Player Chain board on step 2?",
+                        f"Yes—if two distinctive Italian clubs plus the unlocked position reveal the Mystery Player immediately, submit an instant-win guess and keep your {lives_label} untouched.",
+                    ),
+                ],
+                "bundesliga": [
+                    (
+                        "How many German career paths are in Bundesliga Player Chain?",
+                        f"Germany's pack features {pack_total} verified chains—opening with {row0[0]} ({row0[1]}: {row0[3]}) and {row1[0]} ({row1[3]})—grounded in Transfermarkt senior records.",
+                    ),
+                    (
+                        "How does the Bundesliga talent pipeline shape Player Chain clues?",
+                        f"Mid-table developers like Mainz, Freiburg, Hoffenheim, and Gladbach feed directly into Bayern, Dortmund, Leipzig, and Leverkusen, making paths like {row2[0]} ({row2[3]}) recognizable fast.",
+                    ),
+                    (
+                        "Which non-German nationalities appear most often in Bundesliga chains?",
+                        f"Austrian, Swiss, French, Dutch, and Polish internationals form huge Bundesliga bridge pools, helping you narrow targets like {row_last[0]} ({row_last[1]}) inside {lives_label}.",
+                    ),
+                    (
+                        "Are Red Bull Salzburg and Austrian Bundesliga stops included?",
+                        "Whenever a Bundesliga star logged verified senior matches in Austria or Switzerland before moving to Germany, those clubs can appear as authentic career nodes.",
+                    ),
+                ],
+                "ligue-1": [
+                    (
+                        "How many French career puzzles are in Ligue 1 Player Chain?",
+                        f"France's pack compiles {pack_total} verified chains—headlined by {row0[0]} ({row0[1]}: {row0[3]}) and {row1[0]} ({row1[3]})—using Transfermarkt career logs.",
+                    ),
+                    (
+                        "How do Ligue 1 academy pipelines help you solve early chain steps?",
+                        f"Clubs like Lyon, Rennes, Monaco, Lille, and PSG export across Europe; pairing a French starter club with a Premier League or Serie A badge quickly exposes {row2[0]} ({row2[3]}).",
+                    ),
+                    (
+                        "What bridge players work best in Ligue 1 Player Chain?",
+                        f"Experienced French midfielders, full-backs, and African internationals who played for multiple Ligue 1 rivals safely advance the board toward {row_last[0]} ({row_last[1]}).",
+                    ),
+                    (
+                        "Does Ligue 1 Player Chain track progress separately from the daily mode?",
+                        f"Yes—all {pack_total} French career chains save locally in your browser with {lives_label} per puzzle without affecting your global daily Playmaker streak.",
                     ),
                 ],
             }
@@ -2083,6 +2727,268 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
         }
         return es_map[league_slug]
 
+    if gid == "this_and_that":
+        es_map = {
+            "premier-league": [
+                (
+                    "¿Cuántas parejas de criterios incluye Esto y Aquello de la Premier League?",
+                    f"El paquete inglés ofrece {pack_total} retos verificados —como {row0[0]} × {row0[1]} ({row0[2]} respuestas) y {row1[0]} × {row1[1]} ({row1[2]} respuestas)— respaldados por Transfermarkt.",
+                ),
+                (
+                    "¿Qué tipo de cruces dominan Esto y Aquello en la Premier League?",
+                    f"Muchos tableros mezclan rivales del Big Six con nacionalidades sudamericanas, nórdicas o africanas, además de ganadores de la Bota de Oro y traspasos millonarios ({row2[0]} × {row2[1]}).",
+                ),
+                (
+                    "¿Cuentan las cesiones cortas para cumplir un criterio de club en Inglaterra?",
+                    "Solo si el futbolista disputó al menos un partido oficial con el primer equipo; los juveniles sin debut sénior o los fichajes cedidos antes de jugar quedan descartados.",
+                ),
+                (
+                    "¿Cómo acertar los tableros más estrechos de la Premier League sin perder vidas?",
+                    f"Empieza por la restricción más pequeña —por ejemplo un club campeón o una selección concreta— y reserva el botón del VAR si un fichaje reciente no aparece dentro de tus {lives_label}.",
+                ),
+            ],
+            "la-liga": [
+                (
+                    "¿Cuántos tableros trae Esto y Aquello de LaLiga?",
+                    f"Esta edición española reúne {pack_total} combinaciones verificadas —desde {row0[0]} × {row0[1]} ({row0[2]} respuestas) hasta {row_last[0]} × {row_last[1]} ({row_last[2]} respuestas)— con datos de Transfermarkt.",
+                ),
+                (
+                    "¿Por qué los jugadores que cruzaron entre Madrid, Barcelona y Atlético son decisivos?",
+                    "España cuenta con una lista célebre de futbolistas que vistieron la camiseta de dos grandes o combinaron Real Sociedad, Sevilla, Valencia y Villarreal con títulos europeos.",
+                ),
+                (
+                    "¿Cómo se tratan las dobles nacionalidades iberoamericanas en LaLiga?",
+                    "El motor valida la nacionalidad FIFA principal registrada en Transfermarkt: los jugadores con pasaporte español comunitario que juegan con Argentina, Brasil o Uruguay cuentan para su selección oficial.",
+                ),
+                (
+                    "¿Qué estrategia funciona mejor en intersecciones difíciles de LaLiga?",
+                    f"Ancla primero la condición más rara —como un ganador del Pichichi o un club vasco o andaluz— y recorre plantillas desde los años 90 sin desperdiciar tus {lives_label}.",
+                ),
+            ],
+            "champions-league": [
+                (
+                    "¿Cuántas combinaciones europeas ofrece Esto y Aquello de la Champions League?",
+                    f"El archivo continental suma {pack_total} retos verificados —encabezados por {row0[0]} × {row0[1]} ({row0[2]} respuestas) y {row1[0]} × {row1[1]} ({row1[2]} respuestas)— centrados en clubes de Champions.",
+                ),
+                (
+                    "¿Incluye ganadores de la Copa de Europa anteriores a 1992?",
+                    "Los criterios de ganador de Champions League reflejan nuestro registro verificado de campeones continentales, mientras que las condiciones de club cubren carreras sénior verificadas en Transfermarkt.",
+                ),
+                (
+                    "¿Qué perfil de futbolista resuelve más rápido los tableros de Champions?",
+                    "Los trotamundos que pasaron por Serie A, LaLiga y Premier League —como Ibrahimović, Morata, Alexis Sánchez o Di María— desbloquean al instante cruces entre potencias europeas.",
+                ),
+                (
+                    "¿Se puede apelar al VAR si un jugador cumple ambos criterios en Champions?",
+                    f"Sí: Esto y Aquello admite revisión VAR en vivo si crees que un futbolista verificado cumple ambas condiciones antes de agotar tus {lives_label}.",
+                ),
+            ],
+            "world-cup": [
+                (
+                    "¿Cuántos retos internacionales tiene Esto y Aquello del Mundial?",
+                    f"El paquete mundialista cuenta con {pack_total} intersecciones verificadas —entre ellas {row0[0]} × {row0[1]} ({row0[2]} respuestas) y {row1[0]} × {row1[1]} ({row1[2]} respuestas)— sobre selecciones y campeones.",
+                ),
+                (
+                    "¿Debe haber jugado un Mundial un futbolista para cumplir un criterio de selección?",
+                    "Si el criterio indica únicamente una nacionalidad, basta con su selección oficial en Transfermarkt; cuando exige Campeón del Mundo, solo valen integrantes de una convocatoria campeona.",
+                ),
+                (
+                    "¿Cómo ayudan las ocho selecciones campeonas del mundo en este modo?",
+                    "Brasil, Alemania, Italia, Argentina, Francia, Uruguay, Inglaterra y España aportan la base de campeones mundiales que además brillaron en clubes élite europeos.",
+                ),
+                (
+                    "¿Cuál es el truco para superar cruces entre selecciones y clubes europeos?",
+                    f"Piensa en las colonias clásicas de cada club —argentinos en el Inter, brasileños en el Real Madrid, franceses en el Arsenal— para resolver con margen tus {lives_label}.",
+                ),
+            ],
+            "serie-a": [
+                (
+                    "¿Cuántas parejas de criterios incluye Esto y Aquello de la Serie A?",
+                    f"El archivo del Calcio ofrece {pack_total} tableros verificados —como {row0[0]} × {row0[1]} ({row0[2]} respuestas) y {row1[0]} × {row1[1]} ({row1[2]} respuestas)— sobre historia italiana.",
+                ),
+                (
+                    "¿Por qué son tan valiosos los traspasos entre Juventus, Inter y AC Milan aquí?",
+                    "A diferencia de otras ligas, las estrellas italianas cambian con frecuencia entre los tres gigantes del norte y clubes como Roma, Napoli o Lazio, creando múltiples soluciones válidas.",
+                ),
+                (
+                    "¿Cuentan las etapas en Serie B o los equipos Primavera en el paquete italiano?",
+                    "Solo computan apariciones sénior oficiales con el primer equipo del club; los pasos exclusivos por el filial Primavera sin debut profesional no desbloquean la casilla.",
+                ),
+                (
+                    "¿Cómo desbloquear los retos con menos respuestas en la Serie A?",
+                    f"Aísla la condición menos poblada —como un trofeo europeo o una selección balcánica o rioplatense— y repasa los años 2000 y 2010 cuidando tus {lives_label}.",
+                ),
+            ],
+            "bundesliga": [
+                (
+                    "¿Cuántos tableros reúne Esto y Aquello de la Bundesliga?",
+                    f"La edición alemana dispone de {pack_total} retos verificados —desde {row0[0]} × {row0[1]} ({row0[2]} respuestas) hasta {row_last[0]} × {row_last[1]} ({row_last[2]} respuestas)— respaldados por Transfermarkt.",
+                ),
+                (
+                    "¿Qué rutas de fichajes alemanas resuelven más cruces de la Bundesliga?",
+                    "Los saltos entre Borussia Dortmund, Bayern Munich, Bayer Leverkusen, RB Leipzig y Wolfsburgo —sumados a fichajes desde Inglaterra y Francia— resuelven gran parte de los tableros.",
+                ),
+                (
+                    "¿Se incluyen futbolistas que solo jugaron en la 2. Bundesliga?",
+                    "Las reglas de club exigen haber disputado partidos oficiales con el primer equipo del club objetivo, independientemente de si un tramo ocurrió en ascenso o en máxima categoría.",
+                ),
+                (
+                    "¿Qué consejo evita errores innecesarios en Esto y Aquello alemán?",
+                    f"Comprueba primero la pista más restrictiva —como un campeón mundial o una nacionalidad poco común en Alemania— para conservar tus {lives_label} intactas.",
+                ),
+            ],
+            "ligue-1": [
+                (
+                    "¿Cuántas combinaciones francesas trae Esto y Aquello de la Ligue 1?",
+                    f"El paquete francés incluye {pack_total} retos verificados —como {row0[0]} × {row0[1]} ({row0[2]} respuestas) y {row1[0]} × {row1[1]} ({row1[2]} respuestas)— extraídos de Transfermarkt.",
+                ),
+                (
+                    "¿Por qué el talento africano y sudamericano domina Esto y Aquello en Francia?",
+                    "PSG, Marsella, Lyon, Mónaco y Lille han fichado históricamente a grandes figuras de Brasil, Argentina, Costa de Marfil, Senegal y Marruecos que luego triunfaron en Europa.",
+                ),
+                (
+                    "¿Cuentan los pasos por el filial o la cantera en clubes de Ligue 1?",
+                    "No: un futbolista debe registrar minutos oficiales en el primer equipo del club indicado; las etapas exclusivas en reservas o categorías sub-19 no validan el criterio.",
+                ),
+                (
+                    "¿Cómo abordar un cruce estrecho entre dos clubes de Ligue 1?",
+                    f"Piensa en futbolistas que pasaron por Marsella y PSG o Lyon y Mónaco durante los años 2000 y 2010, y usa el VAR si una respuesta válida queda fuera de tus {lives_label}.",
+                ),
+            ],
+        }
+        return es_map[league_slug]
+
+    if gid == "player_chain":
+        es_map = {
+            "premier-league": [
+                (
+                    "¿Cuántas cadenas de trayectoria incluye Cadena de Jugadores de la Premier League?",
+                    f"El paquete inglés ofrece {pack_total} cadenas verificadas —entre ellas {row0[0]} ({row0[2]} clubes, {row0[3]}) y {row1[0]} ({row1[2]} clubes)— con historiales de Transfermarkt.",
+                ),
+                (
+                    "¿Puedo ganar al instante en Cadena de Jugadores de la Premier League?",
+                    f"Sí: en cualquier paso puedes nombrar directamente al Jugador Misterioso si reconoces la secuencia de clubes ingleses, o avanzar eslabón a eslabón cuidando tus {lives_label}.",
+                ),
+                (
+                    "¿Qué delata a un futbolista misterioso en los tableros ingleses?",
+                    "Los pasos tempranos por clubes puente como Southampton, Brighton, Ajax o Sporting antes de aterrizar en Liverpool, Chelsea, Arsenal o Manchester suelen acotar la respuesta a un solo nombre.",
+                ),
+                (
+                    "¿Entran clubes juveniles o cesiones sin debut en la cadena inglesa?",
+                    "No: cada paso de la cadena representa un club profesional donde el futbolista disputó partidos oficiales sénior en nuestra base de datos verificada.",
+                ),
+            ],
+            "la-liga": [
+                (
+                    "¿Cuántos retos trae Cadena de Jugadores de LaLiga?",
+                    f"La colección española reúne {pack_total} trayectorias verificadas —destacando {row0[0]} ({row0[2]} clubes, {row0[3]}) y {row1[0]} ({row1[2]} clubes)— centradas en figuras de Primera División.",
+                ),
+                (
+                    "¿Cómo ayudan los filiales y clubes vendedores españoles a leer la cadena?",
+                    "Muchos internacionales pasan por Sevilla, Valencia, Villarreal, Betis o Celta antes o después de Real Madrid, Barcelona o Atlético, creando firmas de trayectoria muy reconocibles.",
+                ),
+                (
+                    "¿Qué ocurre si nombro un futbolista que jugó en el club actual pero no es el objetivo?",
+                    f"Tu respuesta válida desbloquea el siguiente club de la cadena sin gastar vidas, acercándote a la identidad completa del Jugador Misterioso dentro de tus {lives_label}.",
+                ),
+                (
+                    "¿Incluye leyendas de los años 90 y 2000 además de jugadores en activo?",
+                    "Sí: el archivo español combina estrellas contemporáneas de LaLiga con históricos de los años 90 y 2000 cuyas trayectorias cruzaron varias ligas europeas.",
+                ),
+            ],
+            "champions-league": [
+                (
+                    "¿Cuántas trayectorias europeas incluye Cadena de Jugadores de la Champions League?",
+                    f"El paquete continental suma {pack_total} cadenas verificadas —como {row0[0]} ({row0[2]} clubes, {row0[3]}) y {row1[0]} ({row1[2]} clubes)— de figuras de noches europeas.",
+                ),
+                (
+                    "¿Qué hace únicas las cadenas de la Champions League frente a las ligas locales?",
+                    "Las trayectorias saltan entre cuatro o cinco países distintos —de Portugal o Países Bajos a España, Inglaterra e Italia— exigiendo conectar clubes de toda Europa.",
+                ),
+                (
+                    "¿Conviene buscar el acierto directo o abrir primero el tercer eslabón?",
+                    f"Si los dos primeros clubes son gigantes como Real Madrid y Chelsea, nombra un puente seguro para revelar el tercer club y acertar sin arriesgar tus {lives_label}.",
+                ),
+                (
+                    "¿Se valida la cadena con datos oficiales de carreras de clubes?",
+                    "Sí: todos los clubes en secuencia provienen de registros sénior verificados de Transfermarkt, evitando ambigüedades con categorías formativas.",
+                ),
+            ],
+            "world-cup": [
+                (
+                    "¿Cuántas cadenas mundialistas incluye Cadena de Jugadores del Mundial?",
+                    f"Este paquete internacional ofrece {pack_total} carreras verificadas —incluidas {row0[0]} ({row0[2]} clubes, {row0[3]}) y {row1[0]} ({row1[2]} clubes)— de figuras de Copas del Mundo.",
+                ),
+                (
+                    "¿Cómo ayuda conocer clubes de Sudamérica y Europa en la cadena del Mundial?",
+                    "Muchos campeones y estrellas del Mundial comienzan en Boca Juniors, River Plate, Santos, Flamengo o Peñarol antes de dar el salto a Serie A, LaLiga o Premier League.",
+                ),
+                (
+                    "¿Aparecen selecciones nacionales como pasos dentro de la cadena?",
+                    "No: cada paso de la cadena corresponde a un club de la trayectoria del futbolista; su perfil mundialista y su paso por clubes élite sirven como pista para identificarlo.",
+                ),
+                (
+                    "¿Cómo mantener la racha viva en cadenas largas del Mundial?",
+                    f"Usa jugadores puente que hayan vestido los dos últimos clubes revelados para abrir el siguiente paso con seguridad y proteger tus {lives_label}.",
+                ),
+            ],
+            "serie-a": [
+                (
+                    "¿Cuántas carreras italianas incluye Cadena de Jugadores de la Serie A?",
+                    f"El archivo del Calcio ofrece {pack_total} cadenas verificadas —entre ellas {row0[0]} ({row0[2]} clubes, {row0[3]}) y {row1[0]} ({row1[2]} clubes)— con datos de Transfermarkt.",
+                ),
+                (
+                    "¿Por qué las cadenas de Serie A suelen tener tantos clubes distintos?",
+                    "En Italia los futbolistas rotan con frecuencia entre Udinese, Atalanta, Fiorentina, Roma, Napoli, Inter, Milan y Juventus, dejando cadenas ricas en pistas locales.",
+                ),
+                (
+                    "¿Qué pista permite reconocer al instante una estrella del Calcio?",
+                    "Un salto desde Sudamérica o los Balcanes hacia Udinese, Parma o Palermo seguido de un traspaso a Juventus, Inter o AC Milan suele identificar al objetivo en el tercer paso.",
+                ),
+                (
+                    "¿Puedo usar jugadores de otras épocas para desbloquear un eslabón en Serie A?",
+                    f"Sí: cualquier futbolista verificado que haya jugado en todos los clubes revelados hasta ese momento hace avanzar la cadena sin consumir tus {lives_label}.",
+                ),
+            ],
+            "bundesliga": [
+                (
+                    "¿Cuántas trayectorias alemanas trae Cadena de Jugadores de la Bundesliga?",
+                    f"La edición alemana reúne {pack_total} cadenas verificadas —como {row0[0]} ({row0[2]} clubes, {row0[3]}) y {row1[0]} ({row1[2]} clubes)— basadas en carreras sénior de Transfermarkt.",
+                ),
+                (
+                    "¿Qué escaleras de clubes se repiten más en la Bundesliga?",
+                    "Trayectorias que pasan por RB Salzburgo y RB Leipzig, o por Friburgo, Mainz, Hoffenheim y Stuttgart rumbo a Dortmund o Bayern Munich, aparecen constantemente.",
+                ),
+                (
+                    "¿Cómo identificar a los extranjeros que brillaron en la Bundesliga?",
+                    "Combina el club alemán con su paso previo o posterior por Premier League, Serie A o Eredivisie: esa combinación suele reducir el abanico a uno o dos nombres.",
+                ),
+                (
+                    "¿Cuándo conviene arriesgar el nombre del Jugador Misterioso en Alemania?",
+                    f"En cuanto aparezca un club puente específico fuera de Bayern o Dortmund, tienes margen para intentar el acierto directo sin poner en peligro tus {lives_label}.",
+                ),
+            ],
+            "ligue-1": [
+                (
+                    "¿Cuántas carreras francesas incluye Cadena de Jugadores de la Ligue 1?",
+                    f"El paquete de Ligue 1 cuenta con {pack_total} trayectorias verificadas —encabezadas por {row0[0]} ({row0[2]} clubes, {row0[3]}) y {row1[0]} ({row1[2]} clubes)— extraídas de Transfermarkt.",
+                ),
+                (
+                    "¿Por qué los clubes formadores franceses son la clave en este paquete?",
+                    "Casi todas las estrellas de la Ligue 1 debutan en Rennes, Lille, Lyon, Mónaco, Lens o Saint-Étienne antes de fichar por PSG o dar el salto a Inglaterra y España.",
+                ),
+                (
+                    "¿Qué ventaja aporta recordar traspasos entre Ligue 1 y Premier League?",
+                    "Muchos futbolistas pasan de Lille, Mónaco o Lyon directo a Chelsea, Arsenal o Newcastle, lo que te permite nombrar puentes fiables para abrir el siguiente eslabón.",
+                ),
+                (
+                    "¿Cuenta un futbolista si solo jugó cedido en un club de la Ligue 1?",
+                    f"Sí, siempre que haya disputado partidos oficiales sénior con el club; cada eslabón refleja presencias reales para que puedas deducir el objetivo con tus {lives_label}.",
+                ),
+            ],
+        }
+        return es_map[league_slug]
+
     # Spanish linem_up
     es_map = {
         "premier-league": [
@@ -2379,6 +3285,80 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                     ("Usa pistas de nacionalidad francófona", "Identifica dorsales de cantera superiores al 30 y banderas africanas o sudamericanas para completar cada clásico francés."),
                 ],
             },
+            "this_and_that": {
+                "premier-league": [
+                    ("Lee los dos criterios ingleses", f"Revisa las dos condiciones activas del tablero entre los {pack_total} {unit} verificados de la Premier League."),
+                    ("Busca un jugador que cumpla ambos", f"Introduce futbolistas que encajen en las dos pistas inglesas usando el autocompletado con {lives_label}."),
+                    ("Usa pistas de posición o Revisar VAR", "Activa pistas de demarcación o consulta Revisar VAR en cruces cerrados para despejar el paquete inglés."),
+                ],
+                "la-liga": [
+                    ("Comprueba el doble filtro español", f"Observa los dos requisitos simultáneos que plantea el reto dentro de los {pack_total} {unit} de LaLiga."),
+                    ("Acierta el cruce en el mercado ibérico", f"Selecciona un futbolista con historial validado en ambos criterios españoles cuidando tus {lives_label}."),
+                    ("Apóyate en posición y verificación VAR", "Cuando un cruce de LaLiga admita pocos nombres, pide la pista de posición o abre Revisar VAR sin perder el ritmo."),
+                ],
+                "champions-league": [
+                    ("Examina la doble pista continental", f"Identifica los dos clubes o banderas exigidos en esta cuadrícula entre los {pack_total} {unit} de Champions League."),
+                    ("Conecta trayectorias europeas", f"Elige en el buscador un jugador que haya cumplido ambos hitos UEFA dentro del margen de {lives_label}."),
+                    ("Desbloquea pistas y auditoría VAR", "Recurrir a la demarcación o a Revisar VAR resuelve cruces exigentes a lo largo del archivo continental."),
+                ],
+                "world-cup": [
+                    ("Detecta las dos condiciones mundialistas", f"Lee el par de criterios internacionales asignados entre los {pack_total} {unit} de la Copa del Mundo."),
+                    ("Nombra un internacional válido", f"Escribe un mundialista que reúna ambos requisitos históricos usando el selector rápido con {lives_label}."),
+                    ("Consulta demarcación o Revisar VAR", "En combinaciones con pocos candidatos mundialistas, la pista de posición y Revisar VAR mantienen vivo el recorrido."),
+                ],
+                "serie-a": [
+                    ("Analiza el cruce táctico del Calcio", f"Revisa las dos etiquetas activas en pantalla dentro de los {pack_total} {unit} documentados de la Serie A."),
+                    ("Encuentra la coincidencia italiana", f"Teclea un futbolista verificado que haya cumplido ambas condiciones en Italia administrando tus {lives_label}."),
+                    ("Pide posición o revisa en VAR", "Usa la ayuda de demarcación o Revisar VAR en casos limítrofes para completar toda la colección del Calcio."),
+                ],
+                "bundesliga": [
+                    ("Observa el par de filtros germanos", f"Comprueba qué dos criterios de la Bundesliga se cruzan en este tablero de los {pack_total} {unit} alemanes."),
+                    ("Selecciona el enlace de Bundesliga", f"Busca un futbolista con ambos registros confirmados en Alemania antes de agotar tus {lives_label}."),
+                    ("Combina pista posicional y VAR", "Desvela la posición o verifica una respuesta disputada con Revisar VAR mientras avanzas por el archivo germano."),
+                ],
+                "ligue-1": [
+                    ("Revisa los dos requisitos franceses", f"Fíjate en la pareja de criterios que define el desafío entre los {pack_total} {unit} verificados de la Ligue 1."),
+                    ("Confirma un jugador del cruce galo", f"Elige en el desplegable un futbolista que cumpla ambas condiciones en Francia con {lives_label} disponibles."),
+                    ("Usa ayudas de puesto y Revisar VAR", "Activa pistas de demarcación o Revisar VAR en cruces estrechos para completar todos los retos de Ligue 1."),
+                ],
+            },
+            "player_chain": {
+                "premier-league": [
+                    ("Inspecciona los clubes ingleses revelados", f"Observa las camisetas activas de esta trayectoria entre las {pack_total} {unit} verificadas de la Premier League."),
+                    ("Nombra jugadores puente en Inglaterra", f"Elige futbolistas que compartan todos los clubes mostrados para revelar país y posición con {lives_label}."),
+                    ("Dispara al Jugador Misterioso", "En cuanto encaje la cadena inglesa, introduce al protagonista oculto y encadena las trayectorias de Premier League."),
+                ],
+                "la-liga": [
+                    ("Revisa el recorrido de clubes en España", f"Comprueba los escudos revelados en la secuencia actual dentro de las {pack_total} {unit} de LaLiga."),
+                    ("Conecta camisetas con puentes válidos", f"Introduce futbolistas que hayan defendido todos los clubes activos en España cuidando tus {lives_label}."),
+                    ("Resuelve al futbolista oculto", "Acierta al Jugador Misterioso apenas deduzcas su carrera y supera todo el archivo español de cadenas."),
+                ],
+                "champions-league": [
+                    ("Estudia la ruta continental abierta", f"Mira qué clubes de la Champions League figuran en el paso inicial de estas {pack_total} {unit} europeas."),
+                    ("Desbloquea pistas con jugadores puente", f"Nombra futbolistas que hayan pasado por todas las camisetas europeas mostradas disponiendo de {lives_label}."),
+                    ("Cierra la cadena europea al instante", "Lanza tu apuesta por el Jugador Misterioso cuando el perfil UEFA quede claro para avanzar por el paquete."),
+                ],
+                "world-cup": [
+                    ("Examina la cadena internacional activa", f"Revisa los clubes revelados en esta trayectoria mundialista entre las {pack_total} {unit} del archivo."),
+                    ("Enlaza clubes con mundialistas puente", f"Busca futbolistas que compartan los destinos mostrados para destapar nacionalidad y puesto con {lives_label}."),
+                    ("Acierta al internacional misterioso", "Resuelve el Jugador Misterioso en cuanto conectes su ruta y recorre la colección completa del Mundial."),
+                ],
+                "serie-a": [
+                    ("Analiza las camisetas del Calcio", f"Verifica los equipos italianos descubiertos en el turno actual dentro de las {pack_total} {unit} de la Serie A."),
+                    ("Suma puentes con pasado en Italia", f"Selecciona jugadores que hayan vestido todos esos escudos para abrir pistas de origen y rol con {lives_label}."),
+                    ("Identifica al protagonista del Calcio", "Remata con el Jugador Misterioso en cuanto reconozcas la trayectoria italiana y sigue por el paquete."),
+                ],
+                "bundesliga": [
+                    ("Comprueba los destinos germanos visibles", f"Observa los clubes revelados en la carrera activa entre las {pack_total} {unit} verificadas de la Bundesliga."),
+                    ("Usa puentes del fútbol alemán", f"Introduce futbolistas que hayan jugado en todos los equipos activos para revelar pistas clave con {lives_label}."),
+                    ("Descubre al Jugador Misterioso germano", "Envía tu respuesta directa por el objetivo oculto apenas cierre la secuencia y completa el bloque alemán."),
+                ],
+                "ligue-1": [
+                    ("Observa la secuencia francesa abierta", f"Revisa qué clubes de la Ligue 1 aparecen ya desbloqueados en estas {pack_total} {unit} del archivo galo."),
+                    ("Conecta puentes del campeonato galo", f"Nombra futbolistas que hayan militado en todos los clubes visibles para obtener país y posición con {lives_label}."),
+                    ("Acierta la identidad misteriosa", "Adivina al Jugador Misterioso en cuanto la trayectoria francesa encaje para superar todo el paquete."),
+                ],
+            },
         }
         raw_steps = es_steps_by_mode[gid][league_slug]
     else:
@@ -2529,6 +3509,80 @@ def _build_howto(entry, mode, pack_total, lives_label, lang, seo_metadata):
                     ("Inspect the French Classic Setup", f"Look at the formation, season, and academy shirt numbers in this pack of {pack_total} {unit} from France."),
                     ("Place All Eleven Ligue 1 Starters", f"Tap empty positions on the pitch and pick each verified starter inside your {lives_label}."),
                     ("Use Francophone Flag & Number Clues", "Squad numbers above #30 and African or South American flags quickly unlock breakout Ligue 1 starters."),
+                ],
+            },
+            "this_and_that": {
+                "premier-league": [
+                    ("Read Both English Grid Criteria", f"Check the two active Premier League conditions across this verified {pack_total}-puzzle grid pack."),
+                    ("Name a Qualifying English Overlap", f"Pick a footballer who satisfies both Premier League prompts via autocomplete while protecting your {lives_label}."),
+                    ("Use Position Clues or Check VAR", "Tap position hints or open Check VAR on tight English intersections to clear the full pack."),
+                ],
+                "la-liga": [
+                    ("Check Both Spanish Grid Prompts", f"Inspect the paired La Liga criteria displayed on the board across {pack_total} verified {unit}."),
+                    ("Match a Valid Spanish Career", f"Submit a player who meets both La Liga requirements in the search bar within {lives_label}."),
+                    ("Lean on Position Hints & VAR", "Reveal a valid player's position or trigger Check VAR on edge cases as you sweep La Liga."),
+                ],
+                "champions-league": [
+                    ("Study the Continental Pair", f"Examine both active Champions League criteria drawn from {pack_total} verified European {unit}."),
+                    ("Pick a Dual-Criteria European Star", f"Enter a player whose career ticks both UEFA boxes using autocomplete with {lives_label}."),
+                    ("Unlock Clues or Verify via VAR", "Use position hints or Check VAR on rare continental overlaps to conquer the Champions League grid."),
+                ],
+                "world-cup": [
+                    ("Review Both World Cup Conditions", f"Read the two international grid criteria active inside this {pack_total}-puzzle World Cup archive."),
+                    ("Submit a Qualifying International", f"Type a World Cup footballer matching both prompts in the dropdown while guarding your {lives_label}."),
+                    ("Tap Position Hints & Check VAR", "Unlock positional clues or consult Check VAR on narrow tournament overlaps to clear every board."),
+                ],
+                "serie-a": [
+                    ("Inspect the Calcio Grid Pair", f"Check the two Serie A criteria linked on this board across {pack_total} verified Italian {unit}."),
+                    ("Name a Matching Calcio Player", f"Choose a footballer who fulfilled both Italian conditions from the picker inside {lives_label}."),
+                    ("Use Position Clues & VAR Review", "Open position hints or Check VAR on tricky Serie A intersections to finish the full Calcio pack."),
+                ],
+                "bundesliga": [
+                    ("Read the German Grid Conditions", f"Look at the two Bundesliga prompts paired on screen across {pack_total} verified {unit}."),
+                    ("Select a Valid Bundesliga Link", f"Search for a player who checks both German boxes before spending your {lives_label}."),
+                    ("Apply Position Clues or Check VAR", "Reveal position hints or verify disputed German career records with Check VAR as you progress."),
+                ],
+                "ligue-1": [
+                    ("Check Both French Grid Prompts", f"Spot the two Ligue 1 criteria active in this challenge out of {pack_total} verified {unit}."),
+                    ("Enter a Valid French Overlap", f"Pick a footballer satisfying both Ligue 1 prompts via autocomplete while managing {lives_label}."),
+                    ("Use Position Hints & Check VAR", "Lean on positional clues or Check VAR on tight French intersections to clear the full pack."),
+                ],
+            },
+            "player_chain": {
+                "premier-league": [
+                    ("Inspect the Revealed English Clubs", f"Review the active club badges in this Premier League career path across {pack_total} {unit}."),
+                    ("Name English Bridge Players", f"Submit players who represented every revealed club to unlock nationality and position clues within {lives_label}."),
+                    ("Solve the Premier League Target", "Fire an instant-win guess for the Mystery Player as soon as the English club chain clicks."),
+                ],
+                "la-liga": [
+                    ("Study the Spanish Club Sequence", f"Examine the revealed clubs in this La Liga career chain drawn from {pack_total} verified {unit}."),
+                    ("Link Clubs With Bridge Players", f"Name footballers who played for every active Spanish-era club to reveal extra clues with {lives_label}."),
+                    ("Lock In the Mystery La Liga Star", "Guess the Mystery Player immediately once the career path points to a single Spanish-league name."),
+                ],
+                "champions-league": [
+                    ("Check the European Club Trail", f"Look at the revealed Champions League clubs in this chain across {pack_total} continental {unit}."),
+                    ("Unlock Clues via Bridge Picks", f"Enter players who wore every active jersey to uncover nationality and role hints inside {lives_label}."),
+                    ("Crack the Continental Mystery Player", "Submit the Mystery Player as soon as the UEFA club sequence narrows down to one career."),
+                ],
+                "world-cup": [
+                    ("Inspect the International Club Path", f"Review the clubs revealed so far in this World Cup star's career across {pack_total} {unit}."),
+                    ("Connect Stops With Bridge Players", f"Name footballers who shared every active club to unlock country and position hints with {lives_label}."),
+                    ("Name the World Cup Mystery Player", "Take your instant-win shot at the Mystery Player once the tournament star's journey clicks."),
+                ],
+                "serie-a": [
+                    ("Read the Calcio Club Chain", f"Check the revealed Italian-era clubs opening this puzzle inside {pack_total} Serie A {unit}."),
+                    ("Bridge Every Active Calcio Club", f"Pick players who featured for all listed teams to unlock nationality and position clues within {lives_label}."),
+                    ("Identify the Mystery Calcio Player", "Fire your guess for the Mystery Player as soon as the Serie A career trail becomes unmistakable."),
+                ],
+                "bundesliga": [
+                    ("Review the German Club Sequence", f"Inspect the revealed clubs in this Bundesliga career chain across {pack_total} verified {unit}."),
+                    ("Use Bundesliga Bridge Players", f"Name players who represented every active club to expose nationality and role clues with {lives_label}."),
+                    ("Solve the Bundesliga Mystery Target", "Submit an instant-win guess for the Mystery Player once the German club ladder locks in."),
+                ],
+                "ligue-1": [
+                    ("Check the French Career Trail", f"Look at the revealed clubs in this Ligue 1 chain out of {pack_total} verified {unit}."),
+                    ("Link Stops With French Bridges", f"Enter footballers who played for every active club to unlock nationality and position hints inside {lives_label}."),
+                    ("Guess the Ligue 1 Mystery Player", "Call the Mystery Player as soon as the French club sequence narrows to one unmistakable career."),
                 ],
             },
         }
@@ -3055,6 +4109,179 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                     f"Recurring selling clubs in {lname}: {top_feeder[0]} ({top_feeder[1]}){second_f} appear most across {total_clues} verified clues covering {len(club_names)} clubs."
                 )
         return heading_map.get(league_slug, f"{lname} Club Connect Facts"), factoids
+
+    if game_id == "this_and_that":
+        puzzles = _load_pack_puzzles(root_dir, league_slug, "this_and_that")
+        widest = None
+        tightest = None
+        criteria_counts = {}
+        categories = {}
+        unique_answers = set()
+        for p in puzzles:
+            pdata = p.get("data", {})
+            sa = pdata.get("statement_a_es" if is_es else "statement_a") or pdata.get("statement_a", "")
+            sb = pdata.get("statement_b_es" if is_es else "statement_b") or pdata.get("statement_b", "")
+            ans = pdata.get("answer_names") or []
+            tot = int(pdata.get("total_answers") or len(ans))
+            cat = pdata.get("category") or "other"
+            categories[cat] = categories.get(cat, 0) + 1
+            for name in ans:
+                unique_answers.add(name)
+            for stmt in (sa, sb):
+                if stmt:
+                    criteria_counts[stmt] = criteria_counts.get(stmt, 0) + 1
+            if sa and sb and tot > 0:
+                cand = (tot, sa, sb, ans[:2])
+                if widest is None or cand[0] > widest[0]:
+                    widest = cand
+                if tightest is None or cand[0] < tightest[0]:
+                    tightest = cand
+        sorted_crit = sorted(criteria_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+        if is_es:
+            heading_map = {
+                "premier-league": "Datos Verificados de Cruces en Premier League",
+                "la-liga": "Referencias Verificadas de Esto y Aquello en LaLiga",
+                "champions-league": "Cruces Históricos de Champions League",
+                "world-cup": "Intersecciones Verificadas de Copa del Mundo",
+                "serie-a": "Datos de Cuadrículas Verificadas de Serie A",
+                "bundesliga": "Cruces Destacados del Archivo de Bundesliga",
+                "ligue-1": "Intersecciones Verificadas de Ligue 1",
+            }
+            if widest:
+                tot, sa, sb, sample = widest
+                sample_str = f" (ej. {', '.join(sample)})" if sample else ""
+                factoids.append(
+                    f"Cruce más amplio {prep_es} {lname}: «{sa}» + «{sb}» suma {tot} futbolistas válidos{sample_str}."
+                )
+            if tightest and tightest != widest:
+                tot, sa, sb, sample = tightest
+                sample_str = f" ({', '.join(sample)})" if sample else ""
+                factoids.append(
+                    f"Intersección más exigente en {lname}: «{sa}» + «{sb}» admite {tot} respuestas verificadas{sample_str}."
+                )
+            if sorted_crit:
+                second = f" y «{sorted_crit[1][0]}» ({sorted_crit[1][1]})" if len(sorted_crit) >= 2 else ""
+                factoids.append(
+                    f"Criterios más repetidos en {lname}: «{sorted_crit[0][0]}» ({sorted_crit[0][1]} tableros){second}."
+                )
+            factoids.append(
+                f"Cobertura {prep_es} {lname}: {len(puzzles)} cuadrículas verificadas que enlazan {len(unique_answers)} futbolistas distintos."
+            )
+        else:
+            heading_map = {
+                "premier-league": "Premier League Grid Overlap Highlights",
+                "la-liga": "La Liga This & That Verified Benchmarks",
+                "champions-league": "Champions League Grid Intersection Notes",
+                "world-cup": "World Cup This & That Archive Highlights",
+                "serie-a": "Serie A Verified Grid Overlap Notes",
+                "bundesliga": "Bundesliga This & That Benchmarks",
+                "ligue-1": "Ligue 1 Verified Grid Overlap Highlights",
+            }
+            if widest:
+                tot, sa, sb, sample = widest
+                sample_str = f" (e.g., {', '.join(sample)})" if sample else ""
+                factoids.append(
+                    f"Broadest {lname} overlap: '{sa}' + '{sb}' unlocks {tot} verified players{sample_str}."
+                )
+            if tightest and tightest != widest:
+                tot, sa, sb, sample = tightest
+                sample_str = f" ({', '.join(sample)})" if sample else ""
+                factoids.append(
+                    f"Tightest {lname} intersection: '{sa}' + '{sb}' yields {tot} valid answers{sample_str}."
+                )
+            if sorted_crit:
+                second = f" and '{sorted_crit[1][0]}' ({sorted_crit[1][1]})" if len(sorted_crit) >= 2 else ""
+                factoids.append(
+                    f"Most recurring {lname} criteria: '{sorted_crit[0][0]}' ({sorted_crit[0][1]} grids){second}."
+                )
+            factoids.append(
+                f"{lname} grid depth: {len(puzzles)} verified prompts spanning {len(unique_answers)} distinct players."
+            )
+        return heading_map.get(league_slug, f"{lname} Grid Facts"), factoids
+
+    if game_id == "player_chain":
+        puzzles = _load_pack_puzzles(root_dir, league_slug, "player_chain")
+        longest = None
+        club_counts = {}
+        nat_counts = {}
+        pos_counts = {}
+        for p in puzzles:
+            pdata = p.get("data", {})
+            target = pdata.get("target_player", "")
+            steps = pdata.get("steps") or []
+            total_steps = int(pdata.get("total_steps") or len(steps))
+            clubs = [s.get("club", "") for s in steps if s.get("club")]
+            for c in clubs:
+                club_counts[c] = club_counts.get(c, 0) + 1
+            nat = pdata.get("target_nationality") or ""
+            if nat:
+                nat_counts[nat] = nat_counts.get(nat, 0) + 1
+            pos = pdata.get("target_position") or ""
+            if pos:
+                pos_counts[pos] = pos_counts.get(pos, 0) + 1
+            if target and clubs:
+                cand = (total_steps, target, clubs)
+                if longest is None or cand[0] > longest[0]:
+                    longest = cand
+        sorted_clubs = sorted(club_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+        sorted_nats = sorted(nat_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+        if is_es:
+            heading_map = {
+                "premier-league": "Datos Verificados de Cadenas en Premier League",
+                "la-liga": "Trayectorias Clave de Cadena de Jugadores en LaLiga",
+                "champions-league": "Rutas Verificadas de Champions League",
+                "world-cup": "Cadenas Internacionales del Archivo Mundialista",
+                "serie-a": "Trayectorias Verificadas del Calcio",
+                "bundesliga": "Rutas de Clubes Verificadas en Bundesliga",
+                "ligue-1": "Cadenas de Trayectorias en Ligue 1",
+            }
+            if longest:
+                steps_n, tgt, clubs = longest
+                factoids.append(
+                    f"Ruta destacada {prep_es} {lname}: {tgt} encadena {steps_n} etapas ({' → '.join(clubs[:4])})."
+                )
+            if sorted_clubs:
+                top_cl = ", ".join(f"{c} ({n})" for c, n in sorted_clubs[:3])
+                factoids.append(
+                    f"Clubes nodo más frecuentes en {lname}: {top_cl} conectan la mayor parte de los puentes."
+                )
+            if sorted_nats:
+                top_nt = ", ".join(f"{nt} ({n})" for nt, n in sorted_nats[:3])
+                factoids.append(
+                    f"Nacionalidades líderes entre objetivos {prep_es} {lname}: {top_nt}."
+                )
+            factoids.append(
+                f"Profundidad {prep_es} {lname}: {len(puzzles)} futbolistas misteriosos verificados con rutas de clubes oficiales."
+            )
+        else:
+            heading_map = {
+                "premier-league": "Premier League Career Chain Highlights",
+                "la-liga": "La Liga Player Chain Archive Notes",
+                "champions-league": "Champions League Career Trail Benchmarks",
+                "world-cup": "World Cup Player Chain Highlights",
+                "serie-a": "Serie A Verified Career Chain Notes",
+                "bundesliga": "Bundesliga Player Chain Benchmarks",
+                "ligue-1": "Ligue 1 Career Trail Highlights",
+            }
+            if longest:
+                steps_n, tgt, clubs = longest
+                factoids.append(
+                    f"Featured {lname} trail: {tgt} spans {steps_n} verified stops ({' → '.join(clubs[:4])})."
+                )
+            if sorted_clubs:
+                top_cl = ", ".join(f"{c} ({n})" for c, n in sorted_clubs[:3])
+                factoids.append(
+                    f"Most frequent hub clubs in {lname}: {top_cl} link the highest share of bridge turns."
+                )
+            if sorted_nats:
+                top_nt = ", ".join(f"{nt} ({n})" for nt, n in sorted_nats[:3])
+                factoids.append(
+                    f"Top target nationalities in {lname}: {top_nt}."
+                )
+            factoids.append(
+                f"{lname} chain depth: {len(puzzles)} verified mystery players with official Transfermarkt club paths."
+            )
+        return heading_map.get(league_slug, f"{lname} Chain Facts"), factoids
 
     # linem_up
     if league_slug == "world-cup":
@@ -4056,14 +5283,6 @@ def render_league_mode_page(
         factoids_heading=factoids_heading,
         factoids=factoids,
     )
-    html_text = re.sub(
-        r"<!-- GEO:ARTICLE_START -->.*?<!-- GEO:ARTICLE_END -->",
-        lambda _: article_block,
-        html_text,
-        count=1,
-        flags=re.DOTALL,
-    )
-
     faq_block = _render_howto_faq(
         entry=entry,
         mode=mode,
@@ -4073,13 +5292,46 @@ def render_league_mode_page(
         howto=howto,
         is_es=is_es,
     )
-    html_text = re.sub(
-        r"<!-- GEO:HOWTO_FAQ_START -->.*?<!-- GEO:HOWTO_FAQ_END -->",
-        lambda _: faq_block,
-        html_text,
-        count=1,
-        flags=re.DOTALL,
-    )
+
+    main_close_idx = html_text.find("</main>")
+    art_start_idx = html_text.find("<!-- GEO:ARTICLE_START -->")
+    if main_close_idx != -1 and art_start_idx > main_close_idx:
+        # Templates like player_chain.html place GEO editorial blocks after </main>;
+        # relocate them inside </main> so primary competition content lives in <main>.
+        html_text = re.sub(
+            r"<!-- GEO:ARTICLE_START -->.*?<!-- GEO:ARTICLE_END -->",
+            "",
+            html_text,
+            count=1,
+            flags=re.DOTALL,
+        )
+        html_text = re.sub(
+            r"<!-- GEO:HOWTO_FAQ_START -->.*?<!-- GEO:HOWTO_FAQ_END -->",
+            "",
+            html_text,
+            count=1,
+            flags=re.DOTALL,
+        )
+        html_text = html_text.replace(
+            "</main>",
+            f"\n{article_block}\n{faq_block}\n</main>",
+            1,
+        )
+    else:
+        html_text = re.sub(
+            r"<!-- GEO:ARTICLE_START -->.*?<!-- GEO:ARTICLE_END -->",
+            lambda _: article_block,
+            html_text,
+            count=1,
+            flags=re.DOTALL,
+        )
+        html_text = re.sub(
+            r"<!-- GEO:HOWTO_FAQ_START -->.*?<!-- GEO:HOWTO_FAQ_END -->",
+            lambda _: faq_block,
+            html_text,
+            count=1,
+            flags=re.DOTALL,
+        )
 
     return html_text
 
@@ -4092,7 +5344,7 @@ def generate_all_league_mode_pages(
     write_manifest_page_fn=None,
     date_modified=None,
 ):
-    """Generate all 54 curated playable League x Mode static pages (27 EN + 27 ES)."""
+    """Generate all 82 curated playable League x Mode static pages (41 EN + 41 ES)."""
     written = []
     for entry in PROMOTED_LEAGUE_MODE_PAIRS:
         league_slug = entry["league_slug"]
