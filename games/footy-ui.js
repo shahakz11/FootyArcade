@@ -20020,7 +20020,6 @@
         announceHint: (details, opts) => FootyAnnouncer.announceHint(details, opts),
         announceReveal: (details, opts) => FootyAnnouncer.announceReveal(details, opts),
         FootyCatalog,
-        loadCatalog: (type) => FootyCatalog.loadSeed(type),
         moveFocusSafely,
         preserveFocusOnRemoval,
         FootyDropdown,
