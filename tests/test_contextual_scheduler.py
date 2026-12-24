@@ -1322,7 +1322,7 @@ class TestContextualScheduler(unittest.TestCase):
         )
 
         # Verify dynamic (non-static-marquee) fixture clubs align in both club_connect & top_transfers
-        for expected_club in ("bayer leverkusen", "lille", "leipzig", "napoli"):
+        for expected_club in ("bayer leverkusen", "atalanta bc", "leipzig", "napoli"):
             self.assertIn(
                 expected_club,
                 dynamic_aligned_clubs,
@@ -2025,6 +2025,229 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertGreater(ab_exact_pair_aligned, 0)
         self.assertGreaterEqual(tat_aligned / club_days, 0.80)
         self.assertGreater(tat_pair_aligned, 0)
+
+    def test_pass2_rotation_reserves_upcoming_primary_derby_when_opponent_not_frozen(self):
+        """Pass 2 must avoid burning an upcoming primary-derby club even when opp_frozen is False."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+
+        # Build a synthetic passport_fc puzzle pool where all 360 puzzles map to 5 clubs:
+        # - Getafe (#1): used on 2026-07-27 (frozen on 2026-07-28), advancing cursor to #2
+        # - Barcelona (#2) & Real Madrid (#3): upcoming primary derby on 2026-08-05 (opp_frozen=False)
+        # - Sevilla (#4) & Valencia (#5..360): upcoming secondary fixture on 2026-08-05 (opp_frozen=False)
+        all_p_to_club = {}
+        all_p_to_raw = {}
+        for p in range(1, 361):
+            if p == 1:
+                all_p_to_club[p] = "getafe"
+                all_p_to_raw[p] = "Getafe"
+            elif p == 2:
+                all_p_to_club[p] = "barcelona"
+                all_p_to_raw[p] = "Barcelona"
+            elif p == 3:
+                all_p_to_club[p] = "real madrid"
+                all_p_to_raw[p] = "Real Madrid"
+            elif p == 4:
+                all_p_to_club[p] = "sevilla"
+                all_p_to_raw[p] = "Sevilla"
+            else:
+                all_p_to_club[p] = "valencia"
+                all_p_to_raw[p] = "Valencia"
+
+        patched_meta = dict(meta)
+        patched_meta["puzzle_to_passport_club"] = all_p_to_club
+        patched_meta["puzzle_to_passport_club_raw"] = all_p_to_raw
+        patched_meta["passport_club_puzzles"] = {
+            "getafe": [1],
+            "barcelona": [2],
+            "real madrid": [3],
+            "sevilla": [4],
+            "valencia": list(range(5, 361)),
+        }
+
+        seeded = {
+            "2026-07-27": {
+                "puzzles": {"passport_fc": 1},
+                "matchday_context": None,
+            }
+        }
+        fixtures = {
+            "2026-08-05": [
+                {
+                    "date": "2026-08-05",
+                    "clash_name": "El Clásico",
+                    "competition": "La Liga",
+                    "home_club": "Barcelona",
+                    "away_club": "Real Madrid",
+                    "hook": "⚔️ EL CLÁSICO SPECIAL!",
+                    "hashtags": ["#ElClasico"],
+                },
+                {
+                    "date": "2026-08-05",
+                    "clash_name": "Sevilla vs Valencia",
+                    "competition": "La Liga",
+                    "home_club": "Sevilla",
+                    "away_club": "Valencia",
+                    "hook": "⚔️ LA LIGA CLASH!",
+                    "hashtags": ["#LaLiga"],
+                },
+            ]
+        }
+
+        with (
+            mock.patch.object(cps, "load_fixtures_map", return_value=fixtures),
+            mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_meta),
+        ):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=3,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+
+        # On 2026-07-28, Pass 1 is exhausted (Getafe is frozen; all 4 remaining clubs are in
+        # upcoming_list with opp_frozen=False). Pass 2 must avoid burning primary-derby
+        # Barcelona (#2) or Real Madrid (#3) and select secondary-fixture Sevilla (#4) instead.
+        day2_pfc = out["2026-07-28"]["puzzles"]["passport_fc"]
+        self.assertEqual(
+            all_p_to_club[day2_pfc],
+            "sevilla",
+            f"Pass 2 burned primary-derby club {all_p_to_club[day2_pfc]!r} (#{day2_pfc}) "
+            "instead of lower-impact secondary-fixture club 'sevilla' when opp_frozen is False",
+        )
+
+    def test_multi_fixture_date_promotes_dual_primary_aligned_fixture(self):
+        """On multi-fixture dates, promote a secondary fixture that aligns both club_connect and top_transfers over a single-mode primary fixture."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        arsenal_cc = meta["transfer_club_puzzles"]["arsenal"][0]
+        chelsea_cc = meta["transfer_club_puzzles"]["chelsea"][0]
+
+        # Freeze BOTH Arsenal and Chelsea in club_connect (on 2026-07-27 and 2026-07-28),
+        # while leaving top_transfers un-frozen for Arsenal/Chelsea.
+        # On 2026-07-29:
+        # - Fixture 1 (Arsenal vs Chelsea): aligns ONLY top_transfers (score = (1, 1))
+        # - Fixture 2 (Bayern Munich vs Borussia Dortmund): aligns BOTH club_connect and top_transfers (score = (2, 1))
+        seeded = {
+            "2026-07-27": {
+                "puzzles": {"club_connect": arsenal_cc},
+                "matchday_context": None,
+            },
+            "2026-07-28": {
+                "puzzles": {"club_connect": chelsea_cc},
+                "matchday_context": None,
+            },
+        }
+        fixtures = {
+            "2026-07-29": [
+                {
+                    "date": "2026-07-29",
+                    "clash_name": "London Derby",
+                    "competition": "Premier League",
+                    "home_club": "Arsenal",
+                    "away_club": "Chelsea",
+                    "hook": "⚔️ LONDON DERBY!",
+                    "hashtags": ["#LondonDerby"],
+                },
+                {
+                    "date": "2026-07-29",
+                    "clash_name": "Der Klassiker",
+                    "competition": "Bundesliga",
+                    "home_club": "Bayern Munich",
+                    "away_club": "Borussia Dortmund",
+                    "hook": "⚔️ DER KLASSIKER!",
+                    "hashtags": ["#DerKlassiker"],
+                },
+            ]
+        }
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=4,
+                freeze_before="2026-07-28",
+                existing_ledger=seeded,
+            )
+
+        ctx = out["2026-07-29"]["matchday_context"]
+        self.assertEqual(
+            ctx["clash_name"],
+            "Der Klassiker",
+            f"Expected dual-aligned secondary fixture 'Der Klassiker' to be promoted, got {ctx['clash_name']!r}",
+        )
+        puzzles = out["2026-07-29"]["puzzles"]
+        self.assertIn(
+            meta["puzzle_to_transfer_club"].get(puzzles["club_connect"]),
+            {"bayern munich", "borussia dortmund"},
+        )
+        self.assertEqual(puzzles["top_transfers"] % 2, 1)
+        self.assertIn(
+            meta["puzzle_to_transfer_club"].get(puzzles["top_transfers"]),
+            {"bayern munich", "borussia dortmund"},
+        )
+
+        # Equal-score tie-break: when neither fixture is frozen, both score (2, 1),
+        # so Fixture 1 ('London Derby') must retain priority order.
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out_tie = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=4,
+                freeze_before="2026-07-27",
+                existing_ledger={},
+            )
+        self.assertEqual(
+            out_tie["2026-07-29"]["matchday_context"]["clash_name"],
+            "London Derby",
+            "Equal-score multi-fixture dates must preserve fixture priority order",
+        )
+
+    def test_passport_fc_covers_all_fixture_clubs_and_flagship_derbies(self):
+        """Every club in data/fixtures_calendar.json must exist in daily_passport_fc_games.csv and flagship derbies must align."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        pfc_clubs = set(meta["passport_club_puzzles"].keys())
+
+        fixture_clubs = {
+            canonicalize_club_name(fx[field])
+            for fx in self.fixtures
+            if canonicalize_competition_name(fx.get("competition", ""))
+            not in cps.INTERNATIONAL_COMPETITIONS
+            for field in ("home_club", "away_club")
+            if fx.get(field)
+        }
+        missing = sorted(fixture_clubs - pfc_clubs)
+        self.assertEqual(
+            missing,
+            [],
+            f"Found fixture clubs missing from daily_passport_fc_games.csv: {missing}",
+        )
+
+        # Non-fixture pool must be large enough to absorb non-matchday rotation across the 40-day freeze window
+        non_fixture_clubs = pfc_clubs - fixture_clubs
+        self.assertGreaterEqual(
+            len(non_fixture_clubs),
+            40,
+            f"Expected >= 40 non-fixture clubs in passport_fc pool, got {len(non_fixture_clubs)}",
+        )
+
+        # Flagship derby alignment in committed ledger (Der Klassiker & El Clásico)
+        klassiker_pfc = self.ledger["2027-03-06"]["puzzles"]["passport_fc"]
+        self.assertIn(
+            meta["puzzle_to_passport_club"].get(klassiker_pfc),
+            {"bayern munich", "borussia dortmund"},
+            f"Expected Der Klassiker (2027-03-06) passport_fc alignment, got #{klassiker_pfc}",
+        )
+        clasico_pfc = self.ledger["2027-05-09"]["puzzles"]["passport_fc"]
+        self.assertIn(
+            meta["puzzle_to_passport_club"].get(clasico_pfc),
+            {"barcelona", "real madrid"},
+            f"Expected El Clásico (2027-05-09) passport_fc alignment, got #{clasico_pfc}",
+        )
 
     def test_multi_entity_freeze_extraction_and_audit_detection(self):
         """Verifies _entities_for_puzzle and audit_schedule_freeze for anyone_but, linem_up_club, and this_and_that."""

@@ -724,11 +724,11 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         try:
             with patch("builtins.__import__", side_effect=_guarded_import):
                 reloaded = importlib.import_module("scripts.transfermarkt_club_aliases")
-            self.assertEqual(len(reloaded.TRANSFERMARKT_COMMON_CLUB_ALIASES), 202)
+            self.assertEqual(len(reloaded.TRANSFERMARKT_COMMON_CLUB_ALIASES), 204)
             self.assertEqual(len(reloaded.PLAYER_CHAIN_EXTRA_CLUB_ALIASES), 37)
             self.assertEqual(len(reloaded.TRANSFER_DATASET_EXTRA_CLUB_ALIASES), 44)
-            self.assertEqual(len(reloaded.PLAYER_CHAIN_CLUB_ALIASES), 239)
-            self.assertEqual(len(reloaded.TRANSFER_DATASET_DEFAULT_ALIASES), 246)
+            self.assertEqual(len(reloaded.PLAYER_CHAIN_CLUB_ALIASES), 241)
+            self.assertEqual(len(reloaded.TRANSFER_DATASET_DEFAULT_ALIASES), 248)
             self.assertTrue(callable(reloaded.strip_club_affixes))
             self.assertTrue(callable(reloaded.normalize_al_prefix))
         finally:
@@ -740,7 +740,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         pc_extra_keys = set(tca.PLAYER_CHAIN_EXTRA_CLUB_ALIASES)
         td_extra_keys = set(tca.TRANSFER_DATASET_EXTRA_CLUB_ALIASES)
 
-        self.assertEqual(len(common_keys), 202)
+        self.assertEqual(len(common_keys), 204)
         self.assertEqual(len(pc_extra_keys), 37)
         self.assertEqual(len(td_extra_keys), 44)
         self.assertEqual(common_keys & pc_extra_keys, set())
@@ -760,6 +760,9 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         # Representative entries from common, player-chain extra, and transfer-dataset extra maps
         self.assertEqual(tca.PLAYER_CHAIN_CLUB_ALIASES["FC Internazionale Milano"], "Inter")
         self.assertEqual(tca.TRANSFER_DATASET_DEFAULT_ALIASES["FC Internazionale Milano"], "Inter")
+        self.assertEqual(tca.PLAYER_CHAIN_CLUB_ALIASES["Racing"], "Racing Santander")
+        self.assertEqual(tca.TRANSFER_DATASET_DEFAULT_ALIASES["Racing"], "Racing Santander")
+        self.assertEqual(tca.PLAYER_CHAIN_CLUB_ALIASES["Racing Santander"], "Racing Santander")
         self.assertEqual(tca.PLAYER_CHAIN_CLUB_ALIASES["Shakhtar D."], "Shakhtar Donetsk")
         self.assertNotIn("Shakhtar D.", tca.TRANSFER_DATASET_DEFAULT_ALIASES)
         self.assertEqual(tca.TRANSFER_DATASET_DEFAULT_ALIASES["Associazione Sportiva Roma"], "Roma")
@@ -1119,6 +1122,63 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         self.assertTrue(
             any("Nationality mismatch for 'Lionel Messi'" in msg for msg in errors),
             f"Expected nationality mismatch error for Lionel Messi, got: {errors}",
+        )
+
+    def test_verifier_player_chain_fails_on_injected_invalid_target_and_valid_player_clubs(self):
+        """audit_player_chain must fail on injected invalid target_player_id and valid_player_ids clubs, including chains with a national-team step."""
+        verifier = self._new_verifier()
+        # Mario Gómez (6288, Germany) never played for Córdoba; Rio Ferdinand (3235) never played for Bayern Munich.
+        fake_game = {
+            "target_player": "Mario Gómez",
+            "target_player_id": 6288,
+            "target_nationality": "Germany",
+            "steps": [
+                {
+                    "step_number": 1,
+                    "club": "Bayern Munich",
+                    "active_clubs": ["Bayern Munich"],
+                    "valid_players": ["Mario Gómez", "Rio Ferdinand"],
+                    "valid_player_ids": [6288, 3235],
+                },
+                {
+                    "step_number": 2,
+                    "club": "Córdoba",
+                    "active_clubs": ["Bayern Munich", "Córdoba"],
+                    "valid_players": ["Mario Gómez"],
+                    "valid_player_ids": [6288],
+                },
+                {
+                    "step_number": 3,
+                    "club": "Germany",
+                    "active_clubs": ["Bayern Munich", "Córdoba", "Germany"],
+                    "valid_players": ["Mario Gómez"],
+                    "valid_player_ids": [6288],
+                },
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_player_chain", return_value=(fake_game, {})):
+            verifier.audit_player_chain(996)
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("Rio Ferdinand" in msg and "not club-verified" in msg for msg in errors),
+            f"Expected invalid valid_player_ids club error for Rio Ferdinand, got: {errors}",
+        )
+        self.assertTrue(
+            any(
+                "Step 3" in msg and "target_player 'Mario Gómez'" in msg and "Córdoba" in msg
+                for msg in errors
+            ),
+            f"Expected target_player_id club error on national-team step for Mario Gómez, got: {errors}",
+        )
+
+    def test_player_chain_repaired_days_and_day195_vitolo_pass_verifier(self):
+        """Day 195 (Vitolo, Racing Santander) and repaired Days 25, 244, 273, 317 pass audit_player_chain cleanly."""
+        verifier = self._new_verifier()
+        for day in (25, 195, 244, 273, 317):
+            verifier.audit_player_chain(day)
+        errors = [i for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertEqual(
+            errors, [], f"Expected 0 errors on repaired Player Chain days, got: {errors}"
         )
 
 

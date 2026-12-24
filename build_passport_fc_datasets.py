@@ -68,48 +68,93 @@ MAJOR_CLUBS = [
     {"name": "Villarreal", "club_id": 1050, "country": "Spain"},
     {"name": "Real Sociedad", "club_id": 681, "country": "Spain"},
     {"name": "Real Betis", "club_id": 150, "country": "Spain"},
+    {"name": "Athletic Club", "club_id": 621, "country": "Spain"},
+    {"name": "Celta Vigo", "club_id": 940, "country": "Spain"},
+    {"name": "Espanyol", "club_id": 714, "country": "Spain"},
+    {"name": "Girona", "club_id": 12321, "country": "Spain"},
+    {"name": "Osasuna", "club_id": 331, "country": "Spain"},
+    {"name": "Getafe", "club_id": 3709, "country": "Spain"},
+    {"name": "Rayo Vallecano", "club_id": 367, "country": "Spain"},
     # England
     {"name": "Arsenal", "club_id": 11, "country": "England"},
     {"name": "Manchester United", "club_id": 985, "country": "England"},
     {"name": "Liverpool", "club_id": 31, "country": "England"},
     {"name": "Chelsea", "club_id": 631, "country": "England"},
     {"name": "Manchester City", "club_id": 281, "country": "England"},
-    {"name": "Tottenham Hotspur", "club_id": 148, "country": "England"},
+    {"name": "Tottenham", "club_id": 148, "country": "England"},
     {"name": "Newcastle United", "club_id": 762, "country": "England"},
     {"name": "Aston Villa", "club_id": 405, "country": "England"},
     {"name": "Everton", "club_id": 29, "country": "England"},
     {"name": "West Ham United", "club_id": 379, "country": "England"},
+    {"name": "Brighton", "club_id": 1237, "country": "England"},
+    {"name": "Crystal Palace", "club_id": 873, "country": "England"},
+    {"name": "Nottingham Forest", "club_id": 703, "country": "England"},
+    {"name": "Leeds United", "club_id": 399, "country": "England"},
+    {"name": "Brentford", "club_id": 1148, "country": "England"},
+    {"name": "Fulham", "club_id": 931, "country": "England"},
+    {"name": "Wolves", "club_id": 543, "country": "England"},
+    {"name": "Southampton", "club_id": 180, "country": "England"},
+    {"name": "Leicester City", "club_id": 1003, "country": "England"},
+    {"name": "Bournemouth", "club_id": 989, "country": "England"},
+    {"name": "Burnley", "club_id": 1132, "country": "England"},
     # Italy
     {"name": "Juventus", "club_id": 506, "country": "Italy"},
-    {"name": "AC Milan", "club_id": 5, "country": "Italy"},
+    {"name": "Milan", "club_id": 5, "country": "Italy"},
     {"name": "Inter", "club_id": 46, "country": "Italy"},
     {"name": "Roma", "club_id": 12, "country": "Italy"},
     {"name": "Napoli", "club_id": 6195, "country": "Italy"},
     {"name": "Lazio", "club_id": 398, "country": "Italy"},
     {"name": "Fiorentina", "club_id": 430, "country": "Italy"},
-    {"name": "Atalanta", "club_id": 800, "country": "Italy"},
+    {"name": "Atalanta BC", "club_id": 800, "country": "Italy"},
+    {"name": "Bologna", "club_id": 1025, "country": "Italy"},
+    {"name": "Udinese", "club_id": 410, "country": "Italy"},
+    {"name": "Torino", "club_id": 416, "country": "Italy"},
+    {"name": "Genoa", "club_id": 252, "country": "Italy"},
+    {"name": "Parma", "club_id": 130, "country": "Italy"},
+    {"name": "Sampdoria", "club_id": 1038, "country": "Italy"},
+    {"name": "Sassuolo", "club_id": 6574, "country": "Italy"},
+    {"name": "Cagliari", "club_id": 1390, "country": "Italy"},
     # Germany
     {"name": "Bayern Munich", "club_id": 27, "country": "Germany"},
     {"name": "Borussia Dortmund", "club_id": 16, "country": "Germany"},
     {"name": "Bayer Leverkusen", "club_id": 15, "country": "Germany"},
-    {"name": "RB Leipzig", "club_id": 23826, "country": "Germany"},
+    {"name": "Leipzig", "club_id": 23826, "country": "Germany"},
     {"name": "Eintracht Frankfurt", "club_id": 24, "country": "Germany"},
     {"name": "Wolfsburg", "club_id": 82, "country": "Germany"},
+    {"name": "VfB Stuttgart", "club_id": 79, "country": "Germany"},
+    {"name": "Borussia Mönchengladbach", "club_id": 18, "country": "Germany"},
+    {"name": "Werder Bremen", "club_id": 86, "country": "Germany"},
+    {"name": "FC Schalke 04", "club_id": 33, "country": "Germany"},
+    {"name": "Hoffenheim", "club_id": 533, "country": "Germany"},
+    {"name": "1.FSV Mainz 05", "club_id": 39, "country": "Germany"},
+    {"name": "Freiburg", "club_id": 60, "country": "Germany"},
     # France
     {"name": "Paris Saint-Germain", "club_id": 583, "country": "France"},
-    {"name": "Monaco", "club_id": 162, "country": "France"},
+    {"name": "AS Monaco", "club_id": 162, "country": "France"},
     {"name": "Marseille", "club_id": 244, "country": "France"},
     {"name": "Lyon", "club_id": 1041, "country": "France"},
     {"name": "Lille", "club_id": 1082, "country": "France"},
+    {"name": "Stade Reims", "club_id": 1421, "country": "France"},
+    {"name": "Nice", "club_id": 417, "country": "France"},
+    {"name": "Lens", "club_id": 826, "country": "France"},
+    {"name": "Saint-Étienne", "club_id": 618, "country": "France"},
+    {"name": "R. Strasbourg", "club_id": 667, "country": "France"},
+    {"name": "Toulouse", "club_id": 415, "country": "France"},
     # Rest of Europe
     {"name": "Ajax", "club_id": 610, "country": "Netherlands"},
     {"name": "PSV Eindhoven", "club_id": 383, "country": "Netherlands"},
+    {"name": "Feyenoord", "club_id": 234, "country": "Netherlands"},
+    {"name": "AZ Alkmaar", "club_id": 1090, "country": "Netherlands"},
+    {"name": "Heerenveen", "club_id": 306, "country": "Netherlands"},
     {"name": "Benfica", "club_id": 294, "country": "Portugal"},
     {"name": "Porto", "club_id": 720, "country": "Portugal"},
     {"name": "Sporting CP", "club_id": 336, "country": "Portugal"},
+    {"name": "Braga", "club_id": 1075, "country": "Portugal"},
     {"name": "Celtic", "club_id": 371, "country": "Scotland"},
+    {"name": "Rangers", "club_id": 124, "country": "Scotland"},
     {"name": "Galatasaray", "club_id": 141, "country": "Turkey"},
-    {"name": "Fenerbahce", "club_id": 36, "country": "Turkey"},
+    {"name": "Fenerbahçe", "club_id": 36, "country": "Turkey"},
+    {"name": "Beşiktaş", "club_id": 114, "country": "Turkey"},
 ]
 
 
@@ -237,40 +282,11 @@ def load_data():
             return ekey, rec["name"], rec["nationality"]
         return None
 
-    # 3. Load Davidcariboo dataset with dynamic path resolution
+    # 3. Load Davidcariboo dataset with dynamic path resolution (falling back to offline career index)
     dc_path = resolve_or_download_kaggle_dataset(
         "davidcariboo/player-scores",
         default_version="679",
     )
-
-    df_players = pd.read_csv(os.path.join(dc_path, "players.csv"), low_memory=False)
-
-    # Map player_id -> canonical all_players.json entity (key, name, nationality, prominence)
-    pid_meta = {}
-    for r in df_players.itertuples(index=False):
-        pid = r.player_id
-        pname = str(r.name) if pd.notna(r.name) else ""
-        if not pname or pname == "nan":
-            continue
-        raw_nat = str(r.country_of_citizenship) if pd.notna(r.country_of_citizenship) else ""
-        mv = (
-            float(r.highest_market_value_in_eur) if pd.notna(r.highest_market_value_in_eur) else 0.0
-        )
-        caps = float(r.international_caps) if pd.notna(r.international_caps) else 0.0
-        prom = mv + (caps * 1_000_000.0)
-
-        resolved = _resolve_entity(pid, pname, raw_nat)
-        if not resolved:
-            continue
-        ekey, canon_name, canon_nat = resolved
-        canon_norm = normalize_name(canon_name).lower()
-        player_prominence[canon_norm] = max(player_prominence[canon_norm], prom)
-        pid_meta[int(pid)] = {
-            "entity_key": ekey,
-            "name": canon_name,
-            "nationality": canon_nat,
-            "prominence": prom,
-        }
 
     # Key pools by entity_key -> canonical_name to keep homonyms distinct and avoid string collisions
     club_nat_entities = defaultdict(lambda: defaultdict(dict))
@@ -278,50 +294,111 @@ def load_data():
     major_club_names = {c["name"] for c in MAJOR_CLUBS}
     target_cids = set(club_id_to_name.keys())
 
-    # Load offline career club index to cross-check appearances.csv club assignments
+    # Load offline career club index to cross-check appearances.csv club assignments (and as offline fallback)
     entity_to_clubs, club_alias_norm = load_offline_career_club_index()
     club_id_to_key = {
         c["club_id"]: normalize_passport_club_key(c["name"], club_alias_norm) for c in MAJOR_CLUBS
     }
+    club_key_to_name = {
+        normalize_passport_club_key(c["name"], club_alias_norm): c["name"] for c in MAJOR_CLUBS
+    }
 
-    # Appearances (vectorized filter)
-    df_app = pd.read_csv(
-        os.path.join(dc_path, "appearances.csv"),
-        usecols=["player_id", "player_club_id"],
-        low_memory=False,
-    )
-    df_app_filtered = df_app[df_app["player_club_id"].isin(target_cids)]
-    for r in df_app_filtered.itertuples(index=False):
-        cname = club_id_to_name.get(r.player_club_id)
-        meta = pid_meta.get(int(r.player_id)) if pd.notna(r.player_id) else None
-        if cname and meta and meta["nationality"] and meta["name"]:
-            club_key = club_id_to_key.get(r.player_club_id, "")
-            pid_key = str(meta["entity_key"])
-            if club_key and pid_key in entity_to_clubs and club_key not in entity_to_clubs[pid_key]:
+    players_csv_path = os.path.join(dc_path, "players.csv")
+    pid_meta = {}
+    if pd is not None and os.path.exists(players_csv_path):
+        df_players = pd.read_csv(players_csv_path, low_memory=False)
+
+        # Map player_id -> canonical all_players.json entity (key, name, nationality, prominence)
+        for r in df_players.itertuples(index=False):
+            pid = r.player_id
+            pname = str(r.name) if pd.notna(r.name) else ""
+            if not pname or pname == "nan":
                 continue
-            club_nat_entities[cname][meta["nationality"]][meta["entity_key"]] = meta["name"]
+            raw_nat = str(r.country_of_citizenship) if pd.notna(r.country_of_citizenship) else ""
+            mv = (
+                float(r.highest_market_value_in_eur)
+                if pd.notna(r.highest_market_value_in_eur)
+                else 0.0
+            )
+            caps = float(r.international_caps) if pd.notna(r.international_caps) else 0.0
+            prom = mv + (caps * 1_000_000.0)
 
-    # Transfers (vectorized filter, senior relevance)
-    df_tr = pd.read_csv(os.path.join(dc_path, "transfers.csv"), low_memory=False)
-    df_tr["parsed_date"] = pd.to_datetime(df_tr["transfer_date"], errors="coerce")
-    df_tr = df_tr[df_tr["parsed_date"] <= "2026-09-13"]
-    df_tr_filtered = df_tr[
-        (df_tr["from_club_id"].isin(target_cids)) | (df_tr["to_club_id"].isin(target_cids))
-    ]
+            resolved = _resolve_entity(pid, pname, raw_nat)
+            if not resolved:
+                continue
+            ekey, canon_name, canon_nat = resolved
+            canon_norm = normalize_name(canon_name).lower()
+            player_prominence[canon_norm] = max(player_prominence[canon_norm], prom)
+            pid_meta[int(pid)] = {
+                "entity_key": ekey,
+                "name": canon_name,
+                "nationality": canon_nat,
+                "prominence": prom,
+            }
 
-    for r in df_tr_filtered.itertuples(index=False):
-        fee = float(r.transfer_fee) if pd.notna(r.transfer_fee) else 0.0
-        mv = float(r.market_value_in_eur) if pd.notna(r.market_value_in_eur) else 0.0
-        if fee > 0 or mv >= 1_000_000:
+        # Appearances (vectorized filter)
+        df_app = pd.read_csv(
+            os.path.join(dc_path, "appearances.csv"),
+            usecols=["player_id", "player_club_id"],
+            low_memory=False,
+        )
+        df_app_filtered = df_app[df_app["player_club_id"].isin(target_cids)]
+        for r in df_app_filtered.itertuples(index=False):
+            cname = club_id_to_name.get(r.player_club_id)
             meta = pid_meta.get(int(r.player_id)) if pd.notna(r.player_id) else None
-            if meta and meta["nationality"] and meta["name"]:
-                ekey = meta["entity_key"]
-                p_canon = meta["name"]
-                p_nat = meta["nationality"]
-                if r.from_club_id in club_id_to_name:
-                    club_nat_entities[club_id_to_name[r.from_club_id]][p_nat][ekey] = p_canon
-                if r.to_club_id in club_id_to_name:
-                    club_nat_entities[club_id_to_name[r.to_club_id]][p_nat][ekey] = p_canon
+            if cname and meta and meta["nationality"] and meta["name"]:
+                club_key = club_id_to_key.get(r.player_club_id, "")
+                pid_key = str(meta["entity_key"])
+                if (
+                    club_key
+                    and pid_key in entity_to_clubs
+                    and club_key not in entity_to_clubs[pid_key]
+                ):
+                    continue
+                club_nat_entities[cname][meta["nationality"]][meta["entity_key"]] = meta["name"]
+
+        # Transfers (vectorized filter, senior relevance)
+        df_tr = pd.read_csv(os.path.join(dc_path, "transfers.csv"), low_memory=False)
+        df_tr["parsed_date"] = pd.to_datetime(df_tr["transfer_date"], errors="coerce")
+        df_tr = df_tr[df_tr["parsed_date"] <= "2026-09-13"]
+        df_tr_filtered = df_tr[
+            (df_tr["from_club_id"].isin(target_cids)) | (df_tr["to_club_id"].isin(target_cids))
+        ]
+
+        for r in df_tr_filtered.itertuples(index=False):
+            fee = float(r.transfer_fee) if pd.notna(r.transfer_fee) else 0.0
+            mv = float(r.market_value_in_eur) if pd.notna(r.market_value_in_eur) else 0.0
+            if fee > 0 or mv >= 1_000_000:
+                meta = pid_meta.get(int(r.player_id)) if pd.notna(r.player_id) else None
+                if meta and meta["nationality"] and meta["name"]:
+                    ekey = meta["entity_key"]
+                    p_canon = meta["name"]
+                    p_nat = meta["nationality"]
+                    if r.from_club_id in club_id_to_name:
+                        club_nat_entities[club_id_to_name[r.from_club_id]][p_nat][ekey] = p_canon
+                    if r.to_club_id in club_id_to_name:
+                        club_nat_entities[club_id_to_name[r.to_club_id]][p_nat][ekey] = p_canon
+    else:
+        print(
+            "Kaggle player-scores CSVs not present locally; building club pools from offline career club index."
+        )
+        for p in _all_players_data:
+            if not isinstance(p, dict):
+                continue
+            pname = (p.get("Name") or "").strip()
+            if not pname or re.search(r"\(\s*all\s*\)$", pname, re.I):
+                continue
+            nat = clean_nation_name(p.get("Nationality", ""))
+            neid = normalize_entity_id(p.get("player_id"))
+            if not nat or neid is None:
+                continue
+            clubs = entity_to_clubs.get(str(neid))
+            if not clubs:
+                continue
+            for ck in clubs:
+                cname = club_key_to_name.get(ck)
+                if cname:
+                    club_nat_entities[cname][nat][neid] = pname
 
     # 4. Load Salimt dataset for comprehensive transfer & career coverage
     salimt_path = resolve_or_download_kaggle_dataset(
@@ -976,26 +1053,41 @@ def build_puzzles(club_nat_players, club_nat_prominence, total_days=360, preserv
 
         if not found and nats:
             print(f"Fallback for Day {day}: {chosen_club}")
-            # Fallback if strict combo already used
-            u_pick = (
-                u_cands[0]
-                if u_cands
-                else (list(nats.keys())[0], len(list(nats.values())[0]), list(nats.values())[0], 0)
+            # Fallback if strict ladder bounds cannot be satisfied (e.g. tight-pool club)
+            if u_cands:
+                u_nat, _u_cnt, u_players, _u_prom = u_cands[0]
+            else:
+                smallest = min(nats.items(), key=lambda kv: (len(kv[1]), nat_counts[kv[0]]))
+                u_nat, u_players = smallest
+            h_cands_fb = sorted(
+                (n for n in nats.items() if n[0] != u_nat and len(n[1]) > len(u_players)),
+                key=lambda kv: (len(kv[1]), nat_counts[kv[0]], -proms.get(kv[0], 0)),
             )
-            h_cands_fb = [n for n in nats.items() if n[0] != u_pick[0] and len(n[1]) > u_pick[1]]
-            h_pick = h_cands_fb[0] if h_cands_fb else (list(nats.keys())[0], list(nats.values())[0])
-            m_cands_fb = [
-                n
-                for n in nats.items()
-                if n[0] not in (u_pick[0], h_pick[0]) and len(n[1]) > len(h_pick[1])
-            ]
-            m_pick = m_cands_fb[0] if m_cands_fb else (list(nats.keys())[0], list(nats.values())[0])
-            e_cands_fb = [
-                n
-                for n in nats.items()
-                if n[0] not in (u_pick[0], h_pick[0], m_pick[0]) and len(n[1]) > len(m_pick[1])
-            ]
-            e_pick = e_cands_fb[0] if e_cands_fb else (list(nats.keys())[0], list(nats.values())[0])
+            h_pick = h_cands_fb[0] if h_cands_fb else (u_nat, u_players)
+            m_cands_fb = sorted(
+                (
+                    n
+                    for n in nats.items()
+                    if n[0] not in (u_nat, h_pick[0]) and len(n[1]) > len(h_pick[1])
+                ),
+                key=lambda kv: (len(kv[1]), nat_counts[kv[0]], -proms.get(kv[0], 0)),
+            )
+            m_pick = m_cands_fb[0] if m_cands_fb else h_pick
+            e_cands_fb = sorted(
+                (
+                    n
+                    for n in nats.items()
+                    if n[0] not in (u_nat, h_pick[0], m_pick[0]) and len(n[1]) > len(m_pick[1])
+                ),
+                key=lambda kv: (-len(kv[1]), nat_counts[kv[0]], -proms.get(kv[0], 0)),
+            )
+            e_pick = e_cands_fb[0] if e_cands_fb else m_pick
+
+            combo = (e_pick[0], m_pick[0], h_pick[0], u_nat)
+            used_combos[chosen_club].add(combo)
+            used_unicorns[chosen_club].add(u_nat)
+            for n in combo:
+                used_nats[chosen_club][n] += 1
 
             puzzle_schedule.append(
                 {
@@ -1026,9 +1118,9 @@ def build_puzzles(club_nat_players, club_nat_prominence, total_days=360, preserv
                         {
                             "step": 4,
                             "difficulty": "The Unicorn",
-                            "nationality": u_pick[0],
-                            "count": len(u_pick[1]),
-                            "players": u_pick[1],
+                            "nationality": u_nat,
+                            "count": len(u_players),
+                            "players": u_players,
                         },
                     ],
                 }
