@@ -373,10 +373,175 @@ def _extract_low_ctr_pages(
     return candidates[:10]
 
 
+def _normalize_ga4_property_id(raw_property_id: str | None) -> str:
+    """Normalize a GA4 property ID to 'properties/<id>' or return empty string if unset."""
+    cleaned = (raw_property_id or "").strip()
+    if not cleaned:
+        return ""
+    if cleaned.startswith("properties/"):
+        cleaned = cleaned[len("properties/") :].strip()
+    return f"properties/{cleaned}" if cleaned.isdigit() else ""
+
+
+def _compute_ga4_funnel_rates(event_counts: dict[str, int], sessions: int) -> dict:
+    """Compute Playmaker gameplay funnel ratios from GA4 event totals."""
+    game_starts = int(event_counts.get("game_start", 0) or 0)
+    game_ends = int(event_counts.get("game_end", 0) or 0)
+    shares = sum(
+        int(count or 0)
+        for name, count in event_counts.items()
+        if name == "share" or "share" in name
+    )
+    return {
+        "game_starts": game_starts,
+        "game_ends": game_ends,
+        "share_events": shares,
+        "game_starts_per_session": round(game_starts / sessions, 4) if sessions > 0 else 0.0,
+        "completion_rate": round(game_ends / game_starts, 4) if game_starts > 0 else 0.0,
+        "shares_per_completion": round(shares / game_ends, 4) if game_ends > 0 else 0.0,
+    }
+
+
+def _collect_ga4_report(
+    sa_path: Path | None,
+    raw_property_id: str | None,
+    start_date_iso: str,
+    end_date_iso: str,
+    analytics_service=None,
+) -> dict:
+    """Fetch 28-day GA4 overview, top events, funnel ratios, and top pages via GA4 Data API v1beta."""
+    property_resource = _normalize_ga4_property_id(raw_property_id)
+    summary = {
+        "available": False,
+        "configured_via_env": bool(property_resource),
+        "property_id": property_resource.split("/", 1)[1] if property_resource else "unset",
+    }
+    if not property_resource:
+        summary["reason"] = (
+            "Set GA4_PROPERTY_ID to your numeric GA4 Property ID "
+            "(Admin -> Property details for G-8BC1041NX3)."
+        )
+        return summary
+    if analytics_service is None and sa_path is None:
+        summary["reason"] = "Service account JSON not found (footyarcade-gsc-sa.json)."
+        return summary
+
+    try:
+        if analytics_service is None:
+            from google.oauth2 import service_account
+            from googleapiclient.discovery import build
+
+            creds = service_account.Credentials.from_service_account_file(
+                str(sa_path),
+                scopes=["https://www.googleapis.com/auth/analytics.readonly"],
+            )
+            analytics_service = build("analyticsdata", "v1beta", credentials=creds)
+
+        date_ranges = [{"startDate": start_date_iso, "endDate": end_date_iso}]
+        properties_api = analytics_service.properties()
+
+        overview_resp = properties_api.runReport(
+            property=property_resource,
+            body={
+                "dateRanges": date_ranges,
+                "metrics": [
+                    {"name": "sessions"},
+                    {"name": "activeUsers"},
+                    {"name": "screenPageViews"},
+                    {"name": "engagementRate"},
+                    {"name": "averageSessionDuration"},
+                    {"name": "eventCount"},
+                ],
+            },
+        ).execute()
+        overview_rows = overview_resp.get("rows", [])
+        mv = overview_rows[0].get("metricValues", []) if overview_rows else []
+        sessions = int(float(mv[0]["value"])) if len(mv) > 0 else 0
+        active_users = int(float(mv[1]["value"])) if len(mv) > 1 else 0
+        page_views = int(float(mv[2]["value"])) if len(mv) > 2 else 0
+        engagement_rate = round(float(mv[3]["value"]), 4) if len(mv) > 3 else 0.0
+        avg_session_sec = round(float(mv[4]["value"]), 1) if len(mv) > 4 else 0.0
+        total_events = int(float(mv[5]["value"])) if len(mv) > 5 else 0
+
+        events_resp = properties_api.runReport(
+            property=property_resource,
+            body={
+                "dateRanges": date_ranges,
+                "dimensions": [{"name": "eventName"}],
+                "metrics": [{"name": "eventCount"}, {"name": "activeUsers"}],
+                "orderBys": [{"metric": {"metricName": "eventCount"}, "desc": True}],
+                "limit": 25,
+            },
+        ).execute()
+        top_events = []
+        event_counts = {}
+        for row in events_resp.get("rows", []):
+            name = row["dimensionValues"][0]["value"]
+            count = int(float(row["metricValues"][0]["value"]))
+            users = int(float(row["metricValues"][1]["value"]))
+            top_events.append({"event": name, "count": count, "users": users})
+            event_counts[name] = count
+
+        pages_resp = properties_api.runReport(
+            property=property_resource,
+            body={
+                "dateRanges": date_ranges,
+                "dimensions": [{"name": "pagePath"}],
+                "metrics": [
+                    {"name": "sessions"},
+                    {"name": "activeUsers"},
+                    {"name": "screenPageViews"},
+                    {"name": "engagementRate"},
+                ],
+                "orderBys": [{"metric": {"metricName": "sessions"}, "desc": True}],
+                "limit": 15,
+            },
+        ).execute()
+        top_pages = [
+            {
+                "path": row["dimensionValues"][0]["value"],
+                "sessions": int(float(row["metricValues"][0]["value"])),
+                "users": int(float(row["metricValues"][1]["value"])),
+                "views": int(float(row["metricValues"][2]["value"])),
+                "engagement_rate": round(float(row["metricValues"][3]["value"]), 4),
+            }
+            for row in pages_resp.get("rows", [])
+        ]
+
+        summary.update(
+            {
+                "available": True,
+                "period": f"{start_date_iso} to {end_date_iso}",
+                "overview": {
+                    "sessions": sessions,
+                    "active_users": active_users,
+                    "page_views": page_views,
+                    "engagement_rate": engagement_rate,
+                    "avg_session_duration_sec": avg_session_sec,
+                    "total_events": total_events,
+                },
+                "funnel": _compute_ga4_funnel_rates(event_counts, sessions),
+                "top_events": top_events,
+                "top_pages": top_pages,
+            }
+        )
+    except Exception as e:
+        summary["error"] = str(e)
+
+    return summary
+
+
 def collect_gsc_and_ga4_performance() -> dict:
-    """Collect Google Search Console (last 28 days) and GA4 configuration/analytics summary."""
+    """Collect Google Search Console (last 28 days) and GA4 analytics summary."""
+    from datetime import timedelta
+
+    end_date = datetime.now(UTC).date()
+    start_date = end_date - timedelta(days=28)
+
     gsc_summary = {"available": False}
+    sa_env = os.getenv("GA4_SA_PATH") or os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
     sa_candidates = [
+        *([] if not sa_env else [Path(sa_env)]),
         Path.home() / ".config" / "gcloud" / "footyarcade-gsc-sa.json",
         ROOT / "private" / "footyarcade-gsc-sa.json",
     ]
@@ -384,7 +549,6 @@ def collect_gsc_and_ga4_performance() -> dict:
 
     if sa_path:
         try:
-            from datetime import timedelta
             from google.oauth2 import service_account
             from googleapiclient.discovery import build
 
@@ -395,9 +559,6 @@ def collect_gsc_and_ga4_performance() -> dict:
             service = build("searchconsole", "v1", credentials=creds)
             sites = service.sites().list().execute().get("siteEntry", [])
             site_url = sites[0]["siteUrl"] if sites else "sc-domain:playmaker.best"
-
-            end_date = datetime.now(UTC).date()
-            start_date = end_date - timedelta(days=28)
 
             resp = (
                 service.searchanalytics()
@@ -462,16 +623,18 @@ def collect_gsc_and_ga4_performance() -> dict:
         except Exception as e:
             gsc_summary["error"] = str(e)
 
-    ga4_summary = {
-        "configured_via_env": bool(os.getenv("GA4_PROPERTY_ID")),
-        "property_id": os.getenv("GA4_PROPERTY_ID", "unset"),
-    }
+    ga4_summary = _collect_ga4_report(
+        sa_path=sa_path,
+        raw_property_id=os.getenv("GA4_PROPERTY_ID") or DEFAULT_GA4_PROPERTY_ID,
+        start_date_iso=start_date.isoformat(),
+        end_date_iso=end_date.isoformat(),
+    )
 
     return {
         "dataSource": "football-gsc-ga4-performance",
         "description": (
             "Google Search Console 28-day search analytics (top queries, top pages, "
-            "high-impression low-CTR opportunities) and GA4 property status."
+            "high-impression low-CTR opportunities) and GA4 28-day traffic, funnel, and event metrics."
         ),
         "annotations": {"project": "football", "stream": "gsc_ga4_performance"},
         "data": {
@@ -480,6 +643,9 @@ def collect_gsc_and_ga4_performance() -> dict:
             "ga4": ga4_summary,
         },
     }
+
+
+DEFAULT_GA4_PROPERTY_ID = "400986784"
 
 
 def run_stitch_create(payload: dict, dry_run: bool = False) -> tuple[int, str]:
@@ -532,6 +698,20 @@ def main() -> int:
         rc, out = run_stitch_create(payload, dry_run=args.dry_run)
         status = "OK" if rc == 0 else f"FAILED (rc={rc})"
         print(f"[{status}] {ds}")
+        if ds == "football-gsc-ga4-performance":
+            ga4 = payload.get("data", {}).get("ga4", {})
+            if ga4.get("available"):
+                ov = ga4.get("overview", {})
+                fn = ga4.get("funnel", {})
+                print(
+                    f"  GA4 ({ga4.get('property_id')}): "
+                    f"sessions={ov.get('sessions', 0)}, "
+                    f"game_starts={fn.get('game_starts', 0)}, "
+                    f"completion_rate={fn.get('completion_rate', 0.0)}"
+                )
+            else:
+                detail = ga4.get("error") or ga4.get("reason") or "unavailable"
+                print(f"  GA4 ({ga4.get('property_id')}): UNAVAILABLE — {detail}")
         if out:
             print(f"  {out}")
         if rc != 0:
