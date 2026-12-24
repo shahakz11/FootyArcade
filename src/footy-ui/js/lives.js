@@ -30,7 +30,7 @@ export function FootyLives(cfg, onDeadCb) {
   const addBtn = options.addBtnId ? $id(options.addBtnId) : null;
   const maxForAdd = options.maxLivesForAdd ?? initialLives;
 
-  const isOver = () => Boolean(options.isGameOver?.());
+  const isOver = () => !!options.isGameOver?.();
 
   function syncAddBtn() {
     if (!addBtn?.classList) return;
@@ -624,7 +624,7 @@ export function renderOutcomeBadge(status, opts) {
     revealed: ['visibility', 'Revealed', 'Revelado'],
   }[key];
   if (!cfg) return '';
-  const o = opts && typeof opts === 'object' ? opts : {};
+  const o = opts || {};
   const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
   const cls = [
     'fa-outcome-badge',
@@ -654,9 +654,7 @@ export function formatCompetition(slug) {
     raw
       .replace(/[-_]+/g, ' ')
       .trim()
-      .split(/\s+/)
-      .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
-      .join(' ')
+      .replace(/\S+/g, (w) => w[0].toUpperCase() + w.slice(1))
   );
 }
 

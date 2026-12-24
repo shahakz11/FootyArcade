@@ -9,7 +9,7 @@ import os
 import sys
 import re
 import math
-import json
+import datetime
 import asyncio
 import tempfile
 from PIL import Image, ImageDraw
@@ -27,6 +27,7 @@ from scripts.render_helpers import (
     get_font,
     open_rawvideo_ffmpeg_pipe,
 )
+from scripts.schedule_resolver import resolve_game_puzzle_ids
 from scripts.social_uploader_utils import get_operational_date
 from audio_sfx import build_audio_track
 from scripts.brand_tokens import (
@@ -568,32 +569,33 @@ def render_bottom_cta(lang="en"):
     return cta
 
 
-def load_game_payload(game_id, day_offset=0):
+def load_game_payload(game_id, day_offset=0, target_date=None, day=None):
     """
-    Loads the exact daily puzzle payload directly from the compiled game HTML files.
-    This guarantees 100% parity with what players see on playmaker.best today.
+    Loads the daily puzzle payload directly from the checked-in CSV datasets
+    using `scripts/schedule_resolver.py` for the target date (or explicit `day` override).
+    Never depends on stale checked-in `games/{game_id}.html` files.
     """
-    if day_offset == 0:
-        html_file = os.path.join(BASE_DIR, "games", f"{game_id}.html")
+    if game_id not in ("top_transfers", "transfer_destination"):
+        raise ValueError(f"Unsupported game_id: {game_id}")
+
+    if day is not None:
+        explicit_day = int(day)
+        chrono_pnum, content_id = explicit_day, explicit_day
     else:
-        suffix = f"_d{abs(day_offset)}" if day_offset < 0 else f"_f{day_offset}"
-        html_file = os.path.join(BASE_DIR, "games", f"{game_id}{suffix}.html")
-        if not os.path.exists(html_file):
-            html_file = os.path.join(BASE_DIR, "games", f"{game_id}.html")
+        base_date = get_operational_date(target_date)
+        resolved_date = base_date + datetime.timedelta(days=int(day_offset or 0))
+        chrono_pnum, content_id = resolve_game_puzzle_ids(game_id, target_date=resolved_date)
+        if content_id is None:
+            chrono_pnum, content_id = 1, 1
+        elif chrono_pnum is None:
+            chrono_pnum = content_id
 
-    if not os.path.exists(html_file):
-        raise FileNotFoundError(
-            f"Compiled game file {html_file} not found. Run fetch_daily.py first."
-        )
-
-    with open(html_file, encoding="utf-8") as f:
-        html = f.read()
+    import fetch_daily
 
     if game_id == "top_transfers":
-        m = re.search(r"const\s+DAILY_TRANSFER_GAME\s*=\s*(\{[\s\S]*?\});", html)
-        if not m:
-            raise ValueError(f"DAILY_TRANSFER_GAME not found in {html_file}")
-        data = json.loads(m.group(1))
+        data, _ = fetch_daily.load_top_transfers(content_id)
+        if not data:
+            raise ValueError(f"No top_transfers dataset row found for content_id={content_id}")
         target_name = data.get("name", "Unknown")
         mode = data.get("mode", "club")
         raw_transfers = data.get("transfers", [])
@@ -602,25 +604,26 @@ def load_game_payload(game_id, day_offset=0):
         )
         return {
             "game_id": "top_transfers",
+            "chrono_pnum": int(chrono_pnum),
+            "content_id": int(content_id),
             "target_name": target_name,
             "mode": mode,
             "transfers": sorted_transfers[:5],
         }
-    elif game_id == "transfer_destination":
-        m = re.search(r"const\s+DAILY_DESTINATION_GAME\s*=\s*(\{[\s\S]*?\});", html)
-        if not m:
-            raise ValueError(f"DAILY_DESTINATION_GAME not found in {html_file}")
-        data = json.loads(m.group(1))
-        target_player = data.get("player_name", "Mystery Player")
-        return {
-            "game_id": "transfer_destination",
-            "target_name": target_player,
-            "nationality": data.get("nationality", ""),
-            "position": data.get("position", ""),
-            "transfers": data.get("transfers", []),
-        }
-    else:
-        raise ValueError(f"Unsupported game_id: {game_id}")
+
+    data, _ = fetch_daily.load_transfer_destination(content_id)
+    if not data:
+        raise ValueError(f"No transfer_destination dataset row found for content_id={content_id}")
+    target_player = data.get("player_name", "Mystery Player")
+    return {
+        "game_id": "transfer_destination",
+        "chrono_pnum": int(chrono_pnum),
+        "content_id": int(content_id),
+        "target_name": target_player,
+        "nationality": data.get("nationality", ""),
+        "position": data.get("position", ""),
+        "transfers": data.get("transfers", []),
+    }
 
 
 def build_arcade_timeline(game_id):
@@ -644,7 +647,14 @@ def build_arcade_timeline(game_id):
 
 
 async def render_arcade_video(
-    game_id="top_transfers", output_path=None, force=False, lang="en", audio_path=None
+    game_id="top_transfers",
+    output_path=None,
+    force=False,
+    lang="en",
+    audio_path=None,
+    day_offset=0,
+    target_date=None,
+    day=None,
 ):
     """
     Synthesizes the complete 1080x1920 MP4 video for game_id using direct canvas rendering.
@@ -652,9 +662,12 @@ async def render_arcade_video(
     norm_lang = _normalize_lang(lang)
     is_es = norm_lang == "es"
     print(f"🎬 Initializing Arcade Video Synthesis for '{game_id}' [{norm_lang.upper()}]...")
-    payload = load_game_payload(game_id)
+    payload = load_game_payload(game_id, day_offset=day_offset, target_date=target_date, day=day)
     target_name = payload["target_name"]
-    date_str = get_operational_date().strftime("%Y-%m-%d")
+    resolved_date = get_operational_date(target_date) + datetime.timedelta(
+        days=int(day_offset or 0)
+    )
+    date_str = resolved_date.strftime("%Y-%m-%d")
 
     if not output_path:
         sanitized = re.sub(r"[^\w\-]", "", target_name.replace(" ", "_"))
@@ -887,10 +900,17 @@ if __name__ == "__main__":
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--lang", default="en", choices=["en", "es"])
     parser.add_argument("--audio", type=str, default=None, help="Path to custom music WAV bed")
+    parser.add_argument("--date", type=str, default=None, help="Target date override (YYYY-MM-DD)")
+    parser.add_argument("--day", type=int, default=None, help="Explicit puzzle day override")
     args = parser.parse_args()
 
     asyncio.run(
         render_arcade_video(
-            game_id=args.game, force=args.force, lang=args.lang, audio_path=args.audio
+            game_id=args.game,
+            force=args.force,
+            lang=args.lang,
+            audio_path=args.audio,
+            target_date=args.date,
+            day=args.day,
         )
     )
