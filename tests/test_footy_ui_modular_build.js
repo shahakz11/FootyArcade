@@ -87,6 +87,7 @@ const EXPECTED_DEFERRED_CSS_PARTIALS = [
   'onboarding.css',
   'settings.css',
   'challenge.css',
+  'leaderboard.css',
 ];
 
 const EXPECTED_CSS_PARTIALS = [
