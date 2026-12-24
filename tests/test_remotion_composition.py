@@ -6,7 +6,6 @@ Remotion Dynamic Overlay Engine & Video Composition.
 
 import json
 import os
-import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -97,13 +96,19 @@ class TestRemotionComposition(unittest.TestCase):
                 (audio_dir / sfx).exists(), f"Audio asset {sfx} must exist in assets/audio/"
             )
 
-        # Check active avatar clips
+        # Check active avatar clips (source MP4s and pre-keyed transparent WebMs)
         avatar_dir = WORKSPACE_ROOT / "assets" / "avatar_clips"
         for clip in [
             "avatar_point_up_idle.mp4",
             "avatar_point_left.mp4",
             "avatar_point_right.mp4",
             "avatar_neutral_idle.mp4",
+            "avatar_point_up_idle.webm",
+            "avatar_point_left.webm",
+            "avatar_point_right.webm",
+            "avatar_neutral_idle.webm",
+            "avatar_walk_off_left.webm",
+            "avatar_walk_off_right.webm",
         ]:
             self.assertTrue(
                 (avatar_dir / clip).exists(),
@@ -209,18 +214,36 @@ class TestRemotionComposition(unittest.TestCase):
             self.assertGreater(target_path.stat().st_size, 50000)
 
     def test_06_avatar_chroma_key_opacity_and_playback_sync(self):
-        """Verify Marco's avatar has solid opacity (> 0.8) and video playback synchronization."""
+        """Verify live SVG chroma-key is removed, pre-keyed WebM alpha clips are clean, and playback stays synced."""
+        import tempfile
+
+        from scripts.prekey_avatar_clips import ALL_AVATAR_CLIPS, resolve_media_binary
+
         avatar_layer_path = VIDEO_ENGINE_DIR / "src" / "components" / "AvatarLayer.tsx"
         self.assertTrue(avatar_layer_path.exists(), "AvatarLayer.tsx must exist")
         code = avatar_layer_path.read_text(encoding="utf-8")
 
-        # 1. Verify tuned SVG filter coefficients and transfer parameters
-        self.assertTrue(
-            bool(re.search(r"0\.7\s+-1\.6\s+0\.7\s+0\.0\s+0\.8", code)),
-            "AvatarLayer.tsx must use tuned feColorMatrix coefficients [0.7 -1.6 0.7 0.0 0.8]",
+        # 1. Verify live SVG chroma-key filter is removed and OffthreadVideo uses transparent WebM
+        self.assertNotIn(
+            "avatar-chroma-key",
+            code,
+            "AvatarLayer.tsx must not define or reference the live #avatar-chroma-key SVG filter",
         )
-        self.assertIn('slope="5.0"', code, "feFuncA must use slope=5.0")
-        self.assertIn('intercept="-2.0"', code, "feFuncA must use intercept=-2.0")
+        self.assertNotIn(
+            "<feColorMatrix",
+            code,
+            "AvatarLayer.tsx must not run per-frame SVG feColorMatrix chroma-keying",
+        )
+        self.assertIn(
+            "transparent",
+            code,
+            "AvatarLayer.tsx must enable the transparent prop on <OffthreadVideo>",
+        )
+        self.assertIn(
+            ".webm",
+            code,
+            "AvatarLayer.tsx must load pre-keyed .webm avatar clips",
+        )
 
         # 2. Verify sequence and loop synchronization without 2x speed artifact
         self.assertIn("<Sequence", code, "AvatarLayer must use Sequence for timeline segments")
@@ -229,36 +252,98 @@ class TestRemotionComposition(unittest.TestCase):
             "startFrom={startFrom}", code, "AvatarLayer must not pass dynamic startFrom to Video"
         )
 
-        # 3. Quantitative simulation on anchor frame
-        anchor_path = WORKSPACE_ROOT / "assets" / "avatar_clips" / "marco_casual_still_anchor.png"
-        self.assertTrue(anchor_path.exists(), "marco_casual_still_anchor.png must exist")
-        im = Image.open(anchor_path)
-        arr = np.array(im).astype(float) / 255.0
-        R, G, B = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
-        is_bg = (G > 0.4) & (G > R + 0.1) & (G > B + 0.1)
-        is_marco = ~is_bg
+        # 3. Verify VP9 codec, 1080x1920 dimensions, alpha_mode=1 metadata, and RGBA alpha channel quality
+        avatar_dir = WORKSPACE_ROOT / "assets" / "avatar_clips"
+        ffprobe_exe = resolve_media_binary("ffprobe", workspace_root=WORKSPACE_ROOT)
+        ffmpeg_exe = resolve_media_binary("ffmpeg", workspace_root=WORKSPACE_ROOT)
 
-        # Apply SVG chroma-key filter formula
-        mask = 0.7 * R - 1.6 * G + 0.7 * B + 0.8
-        alpha = np.clip(5.0 * mask - 2.0, 0.0, 1.0)
+        for mp4_name in ALL_AVATAR_CLIPS:
+            webm_path = avatar_dir / f"{Path(mp4_name).stem}.webm"
+            self.assertTrue(webm_path.exists(), f"Pre-keyed WebM clip missing: {webm_path}")
+            self.assertGreater(
+                webm_path.stat().st_size,
+                50000,
+                f"Pre-keyed WebM clip {webm_path.name} is suspiciously small",
+            )
 
-        mean_alpha = float(np.mean(alpha[is_marco]))
-        solid_ratio = float(np.sum(alpha[is_marco] > 0.8) / np.sum(is_marco))
-        bg_clean_ratio = float(np.sum(alpha[is_bg] == 0.0) / np.sum(is_bg))
+            probe = subprocess.run(
+                [
+                    ffprobe_exe,
+                    "-v",
+                    "error",
+                    "-show_entries",
+                    "stream=codec_name,width,height:stream_tags=alpha_mode",
+                    "-of",
+                    "json",
+                    str(webm_path),
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=30,
+            )
+            probe_data = json.loads(probe.stdout)
+            v_stream = next(
+                (s for s in probe_data.get("streams", []) if s.get("codec_name") == "vp9"),
+                None,
+            )
+            self.assertIsNotNone(v_stream, f"{webm_path.name} must contain a VP9 video stream")
+            self.assertEqual(v_stream.get("width"), 1080, f"{webm_path.name} width must be 1080")
+            self.assertEqual(v_stream.get("height"), 1920, f"{webm_path.name} height must be 1920")
+            self.assertEqual(
+                str((v_stream.get("tags") or {}).get("alpha_mode", "")),
+                "1",
+                f"{webm_path.name} must declare Matroska alpha_mode=1",
+            )
 
-        self.assertGreater(
-            mean_alpha, 0.8, f"Marco presenter mean alpha must be > 0.8, got {mean_alpha:.3f}"
-        )
-        self.assertGreater(
-            solid_ratio,
-            0.95,
-            f"Over 95% of Marco pixels must be solid (alpha > 0.8), got {solid_ratio * 100:.1f}%",
-        )
-        self.assertGreater(
-            bg_clean_ratio,
-            0.99,
-            f"Over 99% of green screen background must be completely keyed out, got {bg_clean_ratio * 100:.1f}%",
-        )
+        # Extract frame 0 with libvpx-vp9 from the core clips to verify solid Marco torso & clean background alpha
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for core_webm in (
+                "avatar_point_up_idle.webm",
+                "avatar_point_left.webm",
+                "avatar_point_right.webm",
+                "avatar_neutral_idle.webm",
+            ):
+                webm_path = avatar_dir / core_webm
+                out_png = Path(tmpdir) / f"{webm_path.stem}_f0.png"
+                subprocess.run(
+                    [
+                        ffmpeg_exe,
+                        "-y",
+                        "-v",
+                        "error",
+                        "-c:v",
+                        "libvpx-vp9",
+                        "-i",
+                        str(webm_path),
+                        "-vframes",
+                        "1",
+                        str(out_png),
+                    ],
+                    capture_output=True,
+                    check=True,
+                    timeout=30,
+                )
+                with Image.open(out_png) as frame_im:
+                    self.assertEqual(
+                        frame_im.mode,
+                        "RGBA",
+                        f"{core_webm} decoded frame must have an RGBA alpha channel",
+                    )
+                    arr = np.array(frame_im)
+                alpha = arr[:, :, 3].astype(float) / 255.0
+                torso_alpha = alpha[1100:1500, 400:680]
+                corner_alpha = alpha[0:200, 0:200]
+                self.assertGreater(
+                    float(np.mean(torso_alpha)),
+                    0.95,
+                    f"{core_webm} Marco torso mean alpha must be > 0.95",
+                )
+                self.assertLess(
+                    float(np.mean(corner_alpha)),
+                    0.02,
+                    f"{core_webm} top-left background alpha must be keyed out (< 0.02)",
+                )
 
         # 4. Check rendered test_frame.png
         test_frame_path = OUTPUT_DIR / "test_frame.png"

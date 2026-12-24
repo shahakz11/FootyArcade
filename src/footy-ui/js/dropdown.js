@@ -151,9 +151,10 @@ export function FootyDropdown(cfg) {
   if (!hasProgrammaticLabel) {
     const fallbackName =
       placeholderText.replace(/\.+$/, '').trim() ||
-      (isClubDropdown
-        ? _tKey('label_guess_club', 'Guess club')
-        : _tKey('label_guess_player', 'Guess player'));
+      _tKey(
+        isClubDropdown ? 'label_guess_club' : 'label_guess_player',
+        `Guess ${isClubDropdown ? 'club' : 'player'}`
+      );
     setAttr(input, 'aria-label', fallbackName);
   }
 
@@ -183,9 +184,10 @@ export function FootyDropdown(cfg) {
     'aria-label',
     cfg.listboxLabel ||
       existingListAriaLabel ||
-      (isClubDropdown
-        ? _tKey('listbox_matching_clubs', 'Matching clubs')
-        : _tKey('listbox_matching_players', 'Matching players'))
+      _tKey(
+        isClubDropdown ? 'listbox_matching_clubs' : 'listbox_matching_players',
+        `Matching ${isClubDropdown ? 'clubs' : 'players'}`
+      )
   );
 
   const feedbackEl = ensureChild(feedbackId, 'fa-dropdown-feedback hidden');
@@ -1098,17 +1100,19 @@ export function FootyDropdown(cfg) {
 
     if (!items.length) {
       if (fetchError) {
-        const errMsg = isClubDropdown
-          ? _tKey('catalog_error_clubs', 'Could not load club list. Check your connection.')
-          : _tKey('catalog_error_players', 'Could not load player list. Check your connection.');
+        const errMsg = _tKey(
+          isClubDropdown ? 'catalog_error_clubs' : 'catalog_error_players',
+          `Could not load ${isClubDropdown ? 'club' : 'player'} list. Check your connection.`
+        );
         showFeedbackOnly(buildErrorRow(errMsg, false), errMsg);
         return;
       }
       const trimmedQuery = (typeof query === 'string' ? query : trimInput()).trim();
       if (trimmedQuery.length >= getMinQueryLength()) {
-        const emptyMsg = isClubDropdown
-          ? _tKey('no_matches_club', 'No matching clubs found')
-          : _tKey('no_matches', 'No matching players found');
+        const emptyMsg = _tKey(
+          isClubDropdown ? 'no_matches_club' : 'no_matches',
+          `No matching ${isClubDropdown ? 'clubs' : 'players'} found`
+        );
         showFeedbackOnly(mkEl('div', 'fa-dropdown-empty', emptyMsg), emptyMsg);
         return;
       }
@@ -1520,19 +1524,10 @@ export function reportCatalogError(dropdown, opts = {}) {
   }
   const isClub = opts.entity === 'clubs' || opts.entity === 'club';
   const msg = isFetchErr
-    ? isClub
-      ? _tKey(
-          'catalog_submit_error_clubs',
-          isSpanishLocale()
-            ? 'No se pudo verificar el club — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
-            : 'Could not verify club — connection issue. Check your connection and try again.'
-        )
-      : _tKey(
-          'catalog_submit_error_players',
-          isSpanishLocale()
-            ? 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
-            : 'Could not verify player — connection issue. Check your connection and try again.'
-        )
+    ? _tKey(
+        isClub ? 'catalog_submit_error_clubs' : 'catalog_submit_error_players',
+        `Could not verify ${isClub ? 'club' : 'player'} — connection issue. Check your connection and try again.`
+      )
     : opts.fallbackMsg || errEl?.dataset?.defaultMsg || '';
   showGuessError(msg, errEl);
   if (opts.clearSelection !== false) dropdown?.clearSelection?.();

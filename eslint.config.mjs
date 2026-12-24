@@ -94,6 +94,26 @@ export default [
     rules: {
       'no-empty': ['error', { allowEmptyCatch: true }],
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'localStorage',
+          property: 'setItem',
+          message:
+            'Use FootyEngineKit.writeJsonStorage(key, value, GAME_ID) instead of localStorage.setItem in game engines so replay mode is respected.',
+        },
+        {
+          object: 'localStorage',
+          property: 'removeItem',
+          message:
+            'Use FootyEngineKit.removeStorageItem(key, GAME_ID) instead of localStorage.removeItem in game engines so replay mode is respected.',
+        },
+        {
+          object: 'localStorage',
+          property: 'clear',
+          message: 'Do not call localStorage.clear() directly in game engines.',
+        },
+      ],
     },
   },
   {
