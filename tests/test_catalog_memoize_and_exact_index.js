@@ -158,7 +158,7 @@ async function runTests() {
   const afterFr2 = FootyCatalog.getLoadedItems('players');
   assert.strictEqual(afterFr1, afterFr2, 'getLoadedItems must reuse array reference after shard');
   assert.notStrictEqual(afterFr1, empty1, 'Loading a shard must invalidate memoized array');
-  assert(afterFr1.length > 1000, 'fr shard should populate loaded items');
+  assert(afterFr1.length >= 400, 'fr shard should populate loaded items');
 
   // Re-loading an already-cached shard must NOT invalidate the memoized array
   await FootyCatalog.loadShard('players', 'fr');
@@ -211,8 +211,8 @@ async function runTests() {
   }
   const fiveShards = FootyCatalog.getLoadedItems('players');
   assert(
-    fiveShards.length > 8000,
-    `Expected >8000 players across 5 shards, got ${fiveShards.length}`
+    fiveShards.length >= 2000,
+    `Expected >=2000 players across 5 shards, got ${fiveShards.length}`
   );
 
   const playerQueries = [

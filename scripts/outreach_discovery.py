@@ -485,7 +485,7 @@ def classify_candidate_region_and_bucket(
     return region, ("football_podcast" if is_podcast else "football_media")
 
 
-FOOTBALL_KEYWORDS_EN = (
+FOOTBALL_CORE_KEYWORDS_EN = (
     "football",
     "soccer",
     "premier league",
@@ -508,17 +508,22 @@ FOOTBALL_KEYWORDS_EN = (
     "fixtures",
     "standings",
     "footy",
-    "trivia",
-    "quiz",
     "football quiz",
     "soccer trivia",
-    "club",
-    "fc",
     "uefa",
     "fifa",
 )
 
-FOOTBALL_KEYWORDS_ES = (
+FOOTBALL_AMBIGUOUS_KEYWORDS_EN = (
+    "trivia",
+    "quiz",
+    "club",
+    "fc",
+)
+
+FOOTBALL_KEYWORDS_EN = FOOTBALL_CORE_KEYWORDS_EN + FOOTBALL_AMBIGUOUS_KEYWORDS_EN
+
+FOOTBALL_CORE_KEYWORDS_ES = (
     "futbol",
     "fútbol",
     "laliga",
@@ -541,7 +546,6 @@ FOOTBALL_KEYWORDS_ES = (
     "clasificación",
     "biwenger",
     "comunio",
-    "fantasy",
     "balon",
     "balón",
     "estadio",
@@ -550,8 +554,18 @@ FOOTBALL_KEYWORDS_ES = (
     "libertadores",
     "primera division",
     "primera división",
+)
+
+FOOTBALL_AMBIGUOUS_KEYWORDS_ES = (
+    "fantasy",
     "trivia",
     "quiz",
+)
+
+FOOTBALL_KEYWORDS_ES = FOOTBALL_CORE_KEYWORDS_ES + FOOTBALL_AMBIGUOUS_KEYWORDS_ES
+
+AMBIGUOUS_FOOTBALL_TERMS = frozenset(
+    FOOTBALL_AMBIGUOUS_KEYWORDS_EN + FOOTBALL_AMBIGUOUS_KEYWORDS_ES
 )
 
 PREFERRED_EMAIL_LOCAL_PREFIXES = (
@@ -671,36 +685,58 @@ def score_football_relevance(
     title_lower = str(title or "").lower()
     content_lower = f"{meta_text} {body_text}".lower()
 
-    keywords = (
-        tuple(dict.fromkeys(FOOTBALL_KEYWORDS_ES + FOOTBALL_KEYWORDS_EN))
+    core_keywords = (
+        tuple(dict.fromkeys(FOOTBALL_CORE_KEYWORDS_ES + FOOTBALL_CORE_KEYWORDS_EN))
         if language == "es"
-        else tuple(dict.fromkeys(FOOTBALL_KEYWORDS_EN + FOOTBALL_KEYWORDS_ES))
+        else tuple(dict.fromkeys(FOOTBALL_CORE_KEYWORDS_EN + FOOTBALL_CORE_KEYWORDS_ES))
     )
+    ambiguous_keywords = (
+        tuple(dict.fromkeys(FOOTBALL_AMBIGUOUS_KEYWORDS_ES + FOOTBALL_AMBIGUOUS_KEYWORDS_EN))
+        if language == "es"
+        else tuple(dict.fromkeys(FOOTBALL_AMBIGUOUS_KEYWORDS_EN + FOOTBALL_AMBIGUOUS_KEYWORDS_ES))
+    )
+    keywords = tuple(dict.fromkeys(core_keywords + ambiguous_keywords))
 
     score = 0
     matched: list[str] = []
+    has_core_match = False
 
     for kw in keywords:
         hit = False
-        if kw in domain_lower:
-            score += 3
-            hit = True
-        elif kw in title_lower:
-            score += 2
-            hit = True
-        elif re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", content_lower):
-            score += 1
-            hit = True
+        is_ambiguous = kw in AMBIGUOUS_FOOTBALL_TERMS
+        boundary_pattern = rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])"
+        if is_ambiguous:
+            if re.search(boundary_pattern, domain_lower):
+                score += 3
+                hit = True
+            elif re.search(boundary_pattern, title_lower):
+                score += 2
+                hit = True
+            elif re.search(boundary_pattern, content_lower):
+                score += 1
+                hit = True
+        else:
+            if kw in domain_lower:
+                score += 3
+                hit = True
+            elif re.search(boundary_pattern, title_lower):
+                score += 2
+                hit = True
+            elif re.search(boundary_pattern, content_lower):
+                score += 1
+                hit = True
 
         if hit:
             matched.append(kw)
+            if not is_ambiguous:
+                has_core_match = True
             if len(matched) >= 12:
                 break
 
     return {
         "score": score,
         "matched_terms": matched,
-        "is_relevant": score >= MIN_FOOTBALL_RELEVANCE_SCORE,
+        "is_relevant": bool(has_core_match and score >= MIN_FOOTBALL_RELEVANCE_SCORE),
     }
 
 

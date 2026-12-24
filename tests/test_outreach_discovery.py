@@ -1528,6 +1528,73 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
         )
         self.assertIsNone(outreach_discovery.extract_website_domain_from_rss(self_only_atom, norm))
 
+    def test_score_football_relevance_rejects_short_substrings_and_requires_core_term(self):
+        off_topic_cases = [
+            (
+                "kfc.com",
+                "KFC | Fried Chicken & Buckets",
+                "<html><body>Order crispy chicken and family buckets online.</body></html>",
+                "en",
+            ),
+            (
+                "ufc.com",
+                "UFC - Ultimate Fighting Championship",
+                "<html><body>MMA fight night schedule, rankings, and fan club.</body></html>",
+                "en",
+            ),
+            (
+                "selfcare.com",
+                "SelfCare Daily Wellness Quiz",
+                "<html><body>Mindfulness tips, daily habits, and a wellness quiz.</body></html>",
+                "en",
+            ),
+            (
+                "bookclub.com",
+                "Book Club & Literature Trivia",
+                "<html><body>Join our fantasy book club and monthly trivia night.</body></html>",
+                "en",
+            ),
+            (
+                "quizclub.es",
+                "Quiz Club de Cultura General y Fantasy",
+                "<html><body>Preguntas de historia, cine y trivia general.</body></html>",
+                "es",
+            ),
+        ]
+        for domain, title, html, lang in off_topic_cases:
+            res = outreach_discovery.score_football_relevance(domain, title, html, language=lang)
+            self.assertFalse(
+                res["is_relevant"],
+                f"Expected off-topic domain {domain} to be irrelevant, got {res}",
+            )
+
+        legitimate_cases = [
+            (
+                "arsenal-fc.example",
+                "Arsenal FC Fan Blog",
+                "<html><body>Premier League fixtures, transfers, and matchday reports.</body></html>",
+                "en",
+            ),
+            (
+                "dailyfootyquiz.com",
+                "Daily Football Quiz",
+                "<html><body>Test your Champions League and World Cup knowledge.</body></html>",
+                "en",
+            ),
+            (
+                "clubfutbolretro.es",
+                "Club de Fútbol Retro",
+                "<html><body>Historia de LaLiga, goleadores y alineaciones clásicas.</body></html>",
+                "es",
+            ),
+        ]
+        for domain, title, html, lang in legitimate_cases:
+            res = outreach_discovery.score_football_relevance(domain, title, html, language=lang)
+            self.assertTrue(
+                res["is_relevant"],
+                f"Expected football domain {domain} to remain relevant, got {res}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
