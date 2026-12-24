@@ -3,12 +3,12 @@
   background: var(--fa-strip-bg);
   border: 1px solid rgba(var(--fa-correct-rgb), 0.26);
   border-radius: 1rem;
-  padding: 0.875rem 1.125rem;
+  padding: 0.6rem 0.95rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.875rem 1.25rem;
+  gap: 0.55rem 1rem;
   box-shadow: var(--fa-strip-shadow);
 }
 
@@ -21,7 +21,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.4rem;
 }
 
 .fa-daily-strip-meta {
@@ -29,9 +29,9 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0.35rem 0.5rem;
+  gap: 0.25rem 0.45rem;
   font-family: var(--fa-font-mono);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
 }
 
 .fa-daily-strip-count-group {
@@ -90,7 +90,7 @@
   align-items: center;
   gap: 4px;
   width: 100%;
-  height: 8px;
+  height: 6px;
 }
 
 .fa-daily-strip-seg {
@@ -187,7 +187,7 @@
   transition:
     filter 0.15s ease,
     box-shadow 0.15s ease;
-  padding: 0.625rem 0.95rem;
+  padding: 0.45rem 0.85rem;
   box-shadow: var(--fa-cta-shadow);
   display: inline-flex;
   gap: 0.65rem;
@@ -246,12 +246,38 @@
 
 @media (max-width: 639px) {
   .fa-daily-strip {
-    padding: 0.75rem 0.875rem;
-    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    gap: 0.5rem;
+  }
+
+  .fa-daily-strip-main {
+    gap: 0.35rem;
+  }
+
+  .fa-daily-strip-meta {
+    font-size: 0.625rem;
+    gap: 0.2rem 0.3rem;
+  }
+
+  .fa-daily-strip-count {
+    letter-spacing: 0.02em;
   }
 
   .fa-daily-strip-reset {
-    flex-basis: 100%;
+    gap: 0.15rem;
+    letter-spacing: 0.01em;
+  }
+
+  .fa-daily-strip-reset-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   .fa-daily-strip-action {

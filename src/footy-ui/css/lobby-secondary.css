@@ -39,6 +39,15 @@
   cursor: default;
 }
 
+@media (max-width: 639px) {
+  .fa-offline-pill {
+    gap: 0.15rem;
+    padding: 0.1rem 0.35rem;
+    font-size: 0.5625rem;
+    letter-spacing: 0.02em;
+  }
+}
+
 :root[data-contrast='high'] .fa-offline-pill.is-ready {
   background: rgba(var(--fa-correct-rgb), 0.18);
   border-color: var(--fa-correct-hex);

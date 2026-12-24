@@ -23,8 +23,8 @@
 .fa-lobby-filters {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 .fa-lobby-filters:empty,
 .fa-filter-pills::-webkit-scrollbar {
@@ -180,7 +180,59 @@ html[data-theme='light'][data-contrast='high'] .fa-2p-badge {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 6px 10px;
+}
+.fa-lobby-heading {
+  margin: 0;
+  font-family: var(--fa-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--fa-text-muted);
+  white-space: nowrap;
+}
+.fa-filter-meta-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.fa-oc-active-hint {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--fa-partial-text);
+  padding: 0 4px;
+}
+.fa-oc-active-hint[hidden] {
+  display: none;
+}
+@media (max-width: 640px) {
+  .fa-lobby-filters {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .fa-filter-meta {
+    gap: 4px 6px;
+  }
+  .fa-lobby-heading {
+    font-size: 0.65rem;
+    letter-spacing: 0.06em;
+  }
+  .fa-filter-meta-controls {
+    gap: 6px;
+  }
+  .fa-filter-toggle {
+    padding: 4px 9px;
+    gap: 4px;
+    font-size: 0.69rem;
+    white-space: nowrap;
+  }
+  .fa-filter-count {
+    font-size: 0.62rem;
+    white-space: nowrap;
+  }
 }
 .fa-filter-check {
   font-size: 14px;
