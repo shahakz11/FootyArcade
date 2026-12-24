@@ -2706,8 +2706,8 @@ def get_static_footy_shell_chunks(root_dir=ROOT_DIR):
 
 
 def get_precache_footy_ui_chunks(root_dir=ROOT_DIR):
-    """Extracts sorted static + offline-essential ESM chunks (with transitive static deps) for sw.js precaching."""
-    return get_static_footy_ui_chunks(root_dir=root_dir, include_offline_essential=True)
+    """Extracts sorted static ESM chunks (with transitive static deps) for sw.js precaching."""
+    return get_static_footy_ui_chunks(root_dir=root_dir, include_offline_essential=False)
 
 
 def inject_static_chunk_modulepreloads(html_text, root_dir=ROOT_DIR, static_chunks=None):
