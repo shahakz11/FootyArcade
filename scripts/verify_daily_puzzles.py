@@ -2268,6 +2268,30 @@ class PuzzleVerifier:
                     name,
                 )
 
+            # Placeholder or empty Position check
+            pos_str = str(pos or "").strip()
+            if not pos_str or pos_str.lower() in ("player", "missing", "unknown"):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_players.json[{idx}] ({pid}): placeholder or empty Position {pos!r}",
+                    "player",
+                    name,
+                )
+
+            # Empty Nationality check
+            nat_str = str(nat or "").strip()
+            if not nat_str:
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_players.json[{idx}] ({pid}): empty Nationality",
+                    "player",
+                    name,
+                )
+
             # Canonical player_id validation & duplicate check
             is_numeric_pid = is_numeric_entity_id(pid)
             is_custom_pid = isinstance(pid, str) and pid.startswith("custom:player:")
@@ -2686,7 +2710,7 @@ class PuzzleVerifier:
                 pname = str(p.get("Name") or "").strip()
                 ap_nat = canonicalize_country(str(p.get("Nationality") or "").strip())
                 st_nat = canonicalize_country(str(prof.get("nationality") or "").strip())
-                if ap_nat and st_nat and ap_nat != st_nat:
+                if st_nat and ap_nat != st_nat:
                     self.log_issue(
                         "master_entities",
                         0,
@@ -2696,15 +2720,9 @@ class PuzzleVerifier:
                         "player",
                         pname,
                     )
-                ap_pos = _to_macro_pos(str(p.get("Position") or "").strip())
-                st_pos = _to_macro_pos(str(prof.get("position") or "").strip())
-                if (
-                    ap_pos
-                    and ap_pos != "Player"
-                    and st_pos
-                    and st_pos != "Player"
-                    and ap_pos != st_pos
-                ):
+                ap_pos = _to_macro_pos(str(p.get("Position") or "").strip(), log_missing=False)
+                st_pos = _to_macro_pos(str(prof.get("position") or "").strip(), log_missing=False)
+                if st_pos and st_pos != "Player" and ap_pos != st_pos:
                     self.log_issue(
                         "master_entities",
                         0,

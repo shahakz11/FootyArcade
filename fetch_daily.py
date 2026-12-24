@@ -2310,13 +2310,38 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     def _csv_path(name):
         return os.path.join(root_dir, name)
 
+    def _check_aligned_player_list(game_key, names_raw, ids_raw, context_label=""):
+        try:
+            names_list = json.loads(names_raw or "[]")
+        except (ValueError, TypeError):
+            names_list = None
+        try:
+            ids_list = json.loads(ids_raw or "[]")
+        except (ValueError, TypeError):
+            ids_list = None
+        if (
+            not isinstance(names_list, list)
+            or not isinstance(ids_list, list)
+            or len(ids_list) != len(names_list)
+        ):
+            n_len = len(names_list) if isinstance(names_list, list) else "invalid"
+            i_len = len(ids_list) if isinstance(ids_list, list) else "invalid"
+            suffix = f" ({context_label})" if context_label else ""
+            _record(game_key, f"misaligned player IDs ({i_len} vs {n_len}){suffix}")
+            return
+        for pname, pid in zip(names_list, ids_list):
+            if pname and not _has_player(pname, pid, strict_id=True):
+                _record(game_key, f"{pname} (id={pid})")
+
     # 1. top_transfers (club) + club_connect
     p = _csv_path("daily_transfer_games.csv")
     if os.path.exists(p):
         with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                if r.get("player_name") and not _has_player(r["player_name"]):
-                    _record("top_transfers_club", r["player_name"])
+                if r.get("player_name") and not _has_player(
+                    r["player_name"], r.get("player_id"), strict_id=True
+                ):
+                    _record("top_transfers_club", f"{r['player_name']} (id={r.get('player_id')})")
                 if r.get("selected_club") and not _has_club(r["selected_club"]):
                     _record("club_connect", r["selected_club"])
 
@@ -2325,8 +2350,13 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     if os.path.exists(p):
         with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                if r.get("player_name") and not _has_player(r["player_name"]):
-                    _record("top_transfers_nationality", r["player_name"])
+                if r.get("player_name") and not _has_player(
+                    r["player_name"], r.get("player_id"), strict_id=True
+                ):
+                    _record(
+                        "top_transfers_nationality",
+                        f"{r['player_name']} (id={r.get('player_id')})",
+                    )
 
     # 3. transfer_destination
     p = _csv_path("daily_destination_games.csv")
@@ -2359,25 +2389,31 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     if os.path.exists(p):
         with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                if r.get("target_player") and not _has_player(r["target_player"]):
-                    _record("player_chain", r["target_player"])
-                for vp in json.loads(r.get("valid_players") or "[]"):
-                    if vp and not _has_player(vp):
-                        _record("player_chain", vp)
+                if r.get("target_player") and not _has_player(
+                    r["target_player"], r.get("target_player_id"), strict_id=True
+                ):
+                    _record(
+                        "player_chain",
+                        f"{r['target_player']} (id={r.get('target_player_id')})",
+                    )
+                _check_aligned_player_list(
+                    "player_chain",
+                    r.get("valid_players"),
+                    r.get("valid_player_ids"),
+                    context_label=f"day={r.get('game_day', '')}, target={r.get('target_player', '')}",
+                )
 
     # 6. passport_fc
     p = _csv_path("daily_passport_fc_games.csv")
     if os.path.exists(p):
         with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                v_players = json.loads(r.get("valid_players") or "[]")
-                v_ids = json.loads(r.get("valid_player_ids") or "[]")
-                has_aligned_ids = isinstance(v_ids, list) and len(v_ids) == len(v_players)
-                for idx, vp in enumerate(v_players):
-                    vpid = v_ids[idx] if has_aligned_ids else None
-                    if vp and not _has_player(vp, vpid, strict_id=has_aligned_ids):
-                        label = f"{vp} (id={vpid})" if has_aligned_ids else vp
-                        _record("passport_fc", label)
+                _check_aligned_player_list(
+                    "passport_fc",
+                    r.get("valid_players"),
+                    r.get("valid_player_ids"),
+                    context_label=f"day={r.get('game_day', '')}, club={r.get('club', '')}",
+                )
 
     # 7. played_with
     p = _csv_path("daily_played_with_games.csv")
@@ -2405,18 +2441,24 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
                         "anyone_but",
                         f"{r['excluded_player']} (id={r.get('excluded_player_id')})",
                     )
-                for ans in json.loads(r.get("answers") or "[]"):
-                    if ans and not _has_player(ans):
-                        _record("anyone_but", ans)
+                _check_aligned_player_list(
+                    "anyone_but",
+                    r.get("answers"),
+                    r.get("answer_player_ids"),
+                    context_label=f"day={r.get('game_day', '')}, table={r.get('table_number', '')}",
+                )
 
     # 9. this_and_that
     p = _csv_path("daily_this_and_that_games.csv")
     if os.path.exists(p):
         with open(p, encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                for ans in json.loads(r.get("answer_names") or "[]"):
-                    if ans and not _has_player(ans):
-                        _record("this_and_that", ans)
+                _check_aligned_player_list(
+                    "this_and_that",
+                    r.get("answer_names"),
+                    r.get("valid_player_ids"),
+                    context_label=f"day={r.get('game_day', '')}",
+                )
 
     # 10. linem_up
     p = _csv_path("daily_linem_up_games.csv")
@@ -2427,7 +2469,7 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
                     for lp in json.loads(r.get(side) or "[]"):
                         if lp.get("is_hidden"):
                             nm = lp.get("player_name") or lp.get("autocomplete_name") or ""
-                            if nm and not _has_player(nm, lp.get("player_id")):
+                            if nm and not _has_player(nm, lp.get("player_id"), strict_id=True):
                                 _record("linem_up", f"{nm} (id={lp.get('player_id')})")
 
     # 11. teammates
