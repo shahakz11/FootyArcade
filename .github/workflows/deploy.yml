@@ -127,6 +127,17 @@ jobs:
           echo "outreach_secrets_configured=${configured}" >> "$GITHUB_OUTPUT"
           echo "Computed outreach_secrets_configured=${configured} (event=${EVENT_NAME})"
 
+      - name: Skip Outreach Apps Script deploy (missing secrets)
+        id: outreach_missing_secrets_marker
+        if: >-
+          steps.outreach_changes.outputs.deploy_gas_outreach == 'true' &&
+          steps.outreach_secrets.outputs.outreach_secrets_configured != 'true' &&
+          (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.deploy_gas_outreach != true))
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          echo "::warning::Outreach Apps Script changes detected (${EVENT_NAME}), but OUTREACH_API_TOKEN and OUTREACH_DEPLOYMENT_ID/OUTREACH_WEBAPP_URL are not configured; skipping automated deploy_gas_outreach and holding outreach watermark."
+
   deploy_gas:
     name: Deploy Google Apps Script Backend
     needs:

@@ -20,6 +20,11 @@ on:
         options:
           - check
           - sync
+      force:
+        description: 'Force PATCH updates for all matched jobs during sync (e.g. after token rotation)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -50,6 +55,7 @@ jobs:
           GITHUB_CRON_TOKEN: ${{ secrets.GITHUB_CRON_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_ACTION: ${{ github.event.inputs.action }}
+          INPUT_FORCE: ${{ github.event.inputs.force }}
         run: |
           set -euo pipefail
 
@@ -126,6 +132,10 @@ jobs:
             [ -f "$log_file" ] && grep -qE 'HTTP (401|403)\b' "$log_file"
           }
 
+          is_automated_event() {
+            [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "schedule" ]
+          }
+
           if [ "$MODE" != "check" ] && [ "$MODE" != "sync" ] && [ "$MODE" != "auto-remediate" ]; then
             echo "::error::Unsupported action '${MODE}'. Expected 'check' or 'sync'." >&2
             write_summary \
@@ -136,6 +146,14 @@ jobs:
           fi
 
           if [ -z "${CRONJOB_API_KEY:-}" ]; then
+            if is_automated_event; then
+              echo "::warning::CRONJOB_API_KEY secret is not configured; skipping automated cron-job.org ${MODE} on ${EVENT_NAME}."
+              write_summary \
+                "Skipped: unprovisioned secrets (CRONJOB_API_KEY missing)" \
+                "0 (skipped)" \
+                "Add a valid cron-job.org API key to **Settings -> Secrets and variables -> Actions -> \`CRONJOB_API_KEY\`**, then re-run this workflow."
+              exit 0
+            fi
             echo "::error::CRONJOB_API_KEY secret is required to check or sync cron-job.org schedules." >&2
             write_summary \
               "Failed: missing CRONJOB_API_KEY" \
@@ -145,6 +163,14 @@ jobs:
           fi
 
           if [ "$MODE" = "sync" ] && [ -z "${GITHUB_CRON_TOKEN:-}" ]; then
+            if [ "$EVENT_NAME" = "push" ]; then
+              echo "::warning::GITHUB_CRON_TOKEN secret is not configured; skipping automated cron-job.org sync on push."
+              write_summary \
+                "Skipped: unprovisioned secrets (GITHUB_CRON_TOKEN missing)" \
+                "0 (skipped)" \
+                "Create a fine-grained GitHub PAT scoped to Actions (Read & Write) and store it as **Settings -> Secrets and variables -> Actions -> \`GITHUB_CRON_TOKEN\`**, then re-run this workflow."
+              exit 0
+            fi
             echo "::error::GITHUB_CRON_TOKEN secret is required to sync cron-job.org schedules." >&2
             write_summary \
               "Failed: missing GITHUB_CRON_TOKEN" \
@@ -155,7 +181,11 @@ jobs:
 
           if [ "$MODE" = "sync" ]; then
             SYNC_LOG="${TMP_DIR}/sync.log"
-            if python3 scripts/setup_cronjob_org.py --sync >"$SYNC_LOG" 2>&1; then
+            SYNC_ARGS=(--sync)
+            if [ "${INPUT_FORCE:-false}" = "true" ]; then
+              SYNC_ARGS+=(--force)
+            fi
+            if python3 scripts/setup_cronjob_org.py "${SYNC_ARGS[@]}" >"$SYNC_LOG" 2>&1; then
               sync_rc=0
             else
               sync_rc=$?

@@ -316,36 +316,12 @@ FootyUI.bootGamePermalink(
       });
 
       // Pass & Play Trigger & Deep Link
-      document.getElementById('pnp-trigger-btn')?.addEventListener('click', openPassAndPlaySetup);
-      if (/[?&]mode=pass-and-play(&|$)/.test(window.location?.search || '')) {
-        setTimeout(openPassAndPlaySetup, 0);
-      }
+      FootyEngineKit.bindPassAndPlay(() => pnpAdapter);
 
       // Suggestions Component
       if (typeof FootyUI.renderGameSuggestions === 'function') {
         FootyUI.renderGameSuggestions('fa-game-suggestions', GAME_ID);
       }
-    }
-
-    let pnpLoadPromise = null;
-    function loadPassAndPlay() {
-      if (window.FootyPassAndPlay) return Promise.resolve(window.FootyPassAndPlay);
-      if (pnpLoadPromise) return pnpLoadPromise;
-      pnpLoadPromise = new Promise((res, rej) => {
-        const s = document.createElement('script');
-        const fail = (err) => {
-          pnpLoadPromise = null;
-          s.remove?.();
-          rej(err || new Error('Pass & Play load failed'));
-        };
-        const ref = document.querySelector('script[src*="footy-engine-kit"]');
-        const src = ref ? ref.getAttribute('src') : '../games/footy-engine-kit.min.js';
-        s.src = src.replace(/footy-engine-kit(?:\.min)?\.js/, 'footy-pass-and-play.min.js');
-        s.onload = () => (window.FootyPassAndPlay ? res(window.FootyPassAndPlay) : fail());
-        s.onerror = fail;
-        (document.head || document.body).appendChild(s);
-      });
-      return pnpLoadPromise;
     }
 
     function tagSlot(slotId, owner) {
@@ -415,12 +391,6 @@ FootyUI.bootGamePermalink(
       tagSlot,
       revealAllRemaining: revealAllUnsolved,
     };
-
-    function openPassAndPlaySetup() {
-      loadPassAndPlay()
-        .then((ctrl) => ctrl.openSetup(pnpAdapter))
-        .catch(() => window.FootyUI?.notifyLoadError?.());
-    }
 
     function renderMatchHeader() {
       const isEs = FootyUI.isSpanishLocale();
