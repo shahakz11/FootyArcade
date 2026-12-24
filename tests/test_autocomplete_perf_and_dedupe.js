@@ -542,6 +542,199 @@ async function runTests() {
     '✓ Sharded alias matching, resolveMatch, and cross-pool canonical nationality deduplication verified'
   );
 
+  // 7. Tier-4 fuzzy fallback gating: bypass on exact matches & >=5 strict matches, preserve on typos & sparse collisions
+  const fuzzyGateInput = createEl('fuzzy-gate-input', 'input');
+  const fuzzyGateList = createEl('fuzzy-gate-list', 'div');
+  fuzzyGateList.classList.add('hidden');
+  byId.set('fuzzy-gate-input', fuzzyGateInput);
+  byId.set('fuzzy-gate-list', fuzzyGateList);
+
+  const fuzzyGateDropdown = new FootyUI.FootyDropdown({
+    inputId: 'fuzzy-gate-input',
+    listId: 'fuzzy-gate-list',
+    data: [
+      {
+        Name: 'Lionel Messi',
+        Nationality: 'Argentina',
+        Position: 'Attack',
+        MarketValue: 180000000,
+      },
+      {
+        Name: 'Marco Meszi',
+        Nationality: 'Italy',
+        Position: 'Midfield',
+        MarketValue: 1000000,
+      },
+      {
+        Name: 'Cristiano Ronaldo',
+        Nationality: 'Portugal',
+        Position: 'Attack',
+        MarketValue: 120000000,
+      },
+      {
+        Name: 'Jude Bellingham',
+        Nationality: 'England',
+        Position: 'Midfield',
+        MarketValue: 180000000,
+      },
+      {
+        Name: 'Erling Haaland',
+        Nationality: 'Norway',
+        Position: 'Attack',
+        MarketValue: 180000000,
+      },
+    ],
+    labelFn: (p) => p.Name,
+    onSelect: () => {},
+  });
+
+  // 7a. Exact-match 4+ char query must NOT return tier-4 fuzzy neighbor ("Marco Meszi")
+  fuzzyGateInput.value = 'messi';
+  fuzzyGateInput._dispatch('input');
+  await new Promise((r) => setTimeout(r, 110));
+  const exactGateNames = fuzzyGateDropdown.getCurrentItems().map((p) => p.Name);
+  assert.deepStrictEqual(
+    exactGateNames,
+    ['Lionel Messi'],
+    `Exact query "messi" must bypass tier-4 fuzzy fallback (got ${JSON.stringify(exactGateNames)})`
+  );
+
+  // Real-catalog warm exact-match 4+ char queries must return zero tier-4 fuzzy rows and stay within budget
+  const exactCatalogCases = [
+    { query: 'messi', expectedName: 'Lionel Messi' },
+    { query: 'mertens', expectedName: 'Dries Mertens' },
+    { query: 'franz', expectedName: 'Franz Beckenbauer' },
+    { query: 'kostic', expectedName: 'Filip Kostić' },
+  ];
+  for (const tc of exactCatalogCases) {
+    const t0 = performance.now();
+    const top = dropdown.getTopMatch(tc.query);
+    const dt = performance.now() - t0;
+    assert(
+      top && top.Name === tc.expectedName,
+      `Expected top match ${tc.expectedName} for "${tc.query}", got ${top && top.Name}`
+    );
+    assert(
+      dt < KEYSTROKE_BUDGET_MS,
+      `Exact 4+ char query "${tc.query}" exceeded ${KEYSTROKE_BUDGET_MS} ms (${dt.toFixed(2)} ms)`
+    );
+
+    input.value = tc.query;
+    input._dispatch('input');
+    await new Promise((r) => setTimeout(r, 110));
+    const normQ = FootyUI.normalizeStr(tc.query);
+    const rendered = dropdown.getCurrentItems();
+    assert(rendered.length > 0, `Expected visible rows for "${tc.query}"`);
+    for (const item of rendered) {
+      const matchesStrict =
+        FootyUI.normalizeStr(item.Name).includes(normQ) ||
+        (Array.isArray(item.Aliases) &&
+          item.Aliases.some((a) => FootyUI.normalizeStr(a).includes(normQ)));
+      assert(
+        matchesStrict,
+        `Exact query "${tc.query}" returned non-strict tier-4 fuzzy row "${item.Name}"`
+      );
+    }
+    console.log(
+      `✓ Exact 4+ char query "${tc.query}": ${dt.toFixed(2)} ms, ${rendered.length} strict rows (0 fuzzy)`
+    );
+  }
+
+  // 7b. Typo queries with zero exact matches still return expected tier-4 fuzzy matches
+  const typoCases = [
+    { query: 'mesi', expectedName: 'Lionel Messi' },
+    { query: 'ronalod', expectedName: 'Cristiano Ronaldo' },
+    { query: 'belinghm', expectedName: 'Jude Bellingham' },
+    { query: 'haalnad', expectedName: 'Erling Haaland' },
+  ];
+  for (const tc of typoCases) {
+    const top = fuzzyGateDropdown.getTopMatch(tc.query);
+    assert.strictEqual(
+      top && top.Name,
+      tc.expectedName,
+      `Typo query "${tc.query}" must still return "${tc.expectedName}" via tier-4 fuzzy fallback`
+    );
+  }
+
+  // 7c. Sparse non-exact collisions (tier1.length === 0 && strictCount < 5) still surface tier-4 fuzzy matches
+  const sparseInput = createEl('sparse-fuzzy-input', 'input');
+  const sparseList = createEl('sparse-fuzzy-list', 'div');
+  sparseList.classList.add('hidden');
+  byId.set('sparse-fuzzy-input', sparseInput);
+  byId.set('sparse-fuzzy-list', sparseList);
+
+  const sparseDropdown = new FootyUI.FootyDropdown({
+    inputId: 'sparse-fuzzy-input',
+    listId: 'sparse-fuzzy-list',
+    data: [
+      { Name: 'Mesziano', Nationality: 'Italy', Position: 'Midfield', MarketValue: 5000000 },
+      { Name: 'Meszico', Nationality: 'Spain', Position: 'Defender', MarketValue: 4000000 },
+      { Name: 'Meszini', Nationality: 'Brazil', Position: 'Attack', MarketValue: 3000000 },
+      {
+        Name: 'Lionel Messi',
+        Nationality: 'Argentina',
+        Position: 'Attack',
+        MarketValue: 180000000,
+      },
+    ],
+    labelFn: (p) => p.Name,
+    onSelect: () => {},
+  });
+
+  sparseInput.value = 'meszi';
+  sparseInput._dispatch('input');
+  await new Promise((r) => setTimeout(r, 110));
+  const sparseNames = sparseDropdown.getCurrentItems().map((p) => p.Name);
+  assert.deepStrictEqual(
+    sparseNames,
+    ['Mesziano', 'Meszico', 'Meszini', 'Lionel Messi'],
+    `Sparse non-exact collision (3 strict < 5) must surface fuzzy match below strict matches (got ${JSON.stringify(sparseNames)})`
+  );
+
+  // Dense non-exact collisions (strictCount >= 5) must skip tier-4 fuzzy fallback
+  const denseInput = createEl('dense-fuzzy-input', 'input');
+  const denseList = createEl('dense-fuzzy-list', 'div');
+  denseList.classList.add('hidden');
+  byId.set('dense-fuzzy-input', denseInput);
+  byId.set('dense-fuzzy-list', denseList);
+
+  const denseDropdown = new FootyUI.FootyDropdown({
+    inputId: 'dense-fuzzy-input',
+    listId: 'dense-fuzzy-list',
+    data: [
+      { Name: 'Mesziano', Nationality: 'Italy', Position: 'Midfield', MarketValue: 5000000 },
+      { Name: 'Meszico', Nationality: 'Spain', Position: 'Defender', MarketValue: 4000000 },
+      { Name: 'Meszini', Nationality: 'Brazil', Position: 'Attack', MarketValue: 3000000 },
+      { Name: 'Meszito', Nationality: 'France', Position: 'Midfield', MarketValue: 2000000 },
+      { Name: 'Mesziva', Nationality: 'Germany', Position: 'Defender', MarketValue: 1000000 },
+      {
+        Name: 'Lionel Messi',
+        Nationality: 'Argentina',
+        Position: 'Attack',
+        MarketValue: 180000000,
+      },
+    ],
+    labelFn: (p) => p.Name,
+    onSelect: () => {},
+  });
+
+  denseInput.value = 'meszi';
+  denseInput._dispatch('input');
+  await new Promise((r) => setTimeout(r, 110));
+  const denseNames = denseDropdown.getCurrentItems().map((p) => p.Name);
+  assert.strictEqual(
+    denseNames.length,
+    5,
+    `Dense non-exact collision (5 strict >= 5) must skip tier-4 fuzzy fallback (got ${JSON.stringify(denseNames)})`
+  );
+  assert(
+    !denseNames.includes('Lionel Messi'),
+    'Dense non-exact collision (5 strict >= 5) must not include tier-4 fuzzy match'
+  );
+  console.log(
+    '✓ Tier-4 fuzzy fallback gating verified (exact bypass, typo tolerance, sparse vs dense collisions)'
+  );
+
   console.log('\n✅ All autocomplete perf, idle index, dedupe, and badge tests PASSED!');
 }
 

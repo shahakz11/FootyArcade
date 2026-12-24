@@ -2905,6 +2905,8 @@
     }
 
     const maxResults = cfg.maxResults || 25;
+    const fuzzyStrictThreshold =
+      typeof cfg.fuzzyStrictThreshold === 'number' ? cfg.fuzzyStrictThreshold : 5;
     const catalogType = cfg.catalogType || null;
     const effectiveBadgeFn =
       typeof cfg.badgeFn === 'function'
@@ -3671,7 +3673,8 @@
       const strictCount = tier1.length + tier2.length + tier3.length;
       if (
         normQ.length >= 4 &&
-        strictCount < maxResults &&
+        tier1.length === 0 &&
+        strictCount < fuzzyStrictThreshold &&
         !(coldBudgetExhausted && strictCount > 0)
       ) {
         const matchedItemsSet = new Set([...tier1, ...tier2, ...tier3].map((x) => x.item));
