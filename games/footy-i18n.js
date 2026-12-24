@@ -1258,7 +1258,7 @@
   const _isEs = (p) => p === '/es' || p.startsWith('/es/');
 
   let currentLang = _isEs(_path()) ? 'es' : 'en';
-  const getLang = () => currentLang || 'en';
+  const getLang = () => currentLang;
 
   function isSpanish() {
     const p = _path();
@@ -1285,7 +1285,7 @@
     const dict = TRANSLATIONS[langOverride || getLang()] || TRANSLATIONS.en;
     let str = String(dict[key] ?? TRANSLATIONS.en[key] ?? fallback ?? key);
     if (params && typeof params === 'object') {
-      for (const k of Object.keys(params)) str = str.replaceAll(`{${k}}`, String(params[k]));
+      for (const k of Object.keys(params)) str = str.replaceAll(`{${k}}`, params[k]);
     }
     return str;
   }
@@ -1331,53 +1331,57 @@
     (e, s, i) => {
       addRoute(`/guides/${e}-strategy/`, `/es/guias/estrategia-${s}/`);
       if (i < 4) {
-        'premier-league,la-liga,champions-league'
+        'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup'
           .split(',')
-          .forEach((l) => addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${l}/${s}/`));
+          .forEach((l, j) => {
+            if (j < 6 || i !== 2) addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${l}/${s}/`);
+          });
       }
     }
   );
 
   function getHreflangCounterpart(lang) {
     try {
+      const o = _win.location.origin;
       const href = _doc
         .querySelector(`link[rel="alternate"][hreflang="${lang}"]`)
         ?.getAttribute('href');
-      return href ? new URL(href, _win.location.origin).pathname : null;
+      const u = href && new URL(href, o);
+      return u?.origin === o ? u.pathname : null;
     } catch {
       return null;
     }
   }
 
   function getCounterpartUrl(targetLang) {
-    if (!_win?.location) return '/';
-    const path = _path() || '/';
-    const suffix = (_win.location.search || '') + (_win.location.hash || '');
+    const loc = _win?.location;
+    if (!loc) return '/';
+    const path = loc.pathname || '/';
+    const suffix = (loc.search || '') + (loc.hash || '');
     let norm = path.replace(/\/index\.html$/i, '/');
-    if (!norm.startsWith('/')) norm = '/' + norm;
+    if (norm[0] !== '/') norm = '/' + norm;
     if (!norm.endsWith('/') && !/\.[a-z0-9]+$/i.test(norm)) norm += '/';
     const isEsPath = _isEs(path);
     const dest =
       targetLang === 'es'
         ? R_EN[norm] ||
-          (norm.startsWith('/leagues/')
-            ? '/es/ligas/' + norm.slice(9)
-            : isEsPath
-              ? path
-              : path === '/' || path === '/index.html'
-                ? '/es/'
-                : path.startsWith('/games/') ||
-                    /^\/(?:about|contact|privacy|terms)\.html$/.test(path)
-                  ? '/es' + path
-                  : getHreflangCounterpart('es') || '/es/')
+          (isEsPath
+            ? path
+            : norm === '/'
+              ? '/es/'
+              : /^\/(?:games\/|(?:about|contact|privacy|terms)\.html$)/.test(path)
+                ? '/es' + path
+                : getHreflangCounterpart('es') ||
+                  (norm.startsWith('/leagues/') ? '/es/ligas/' + norm.slice(9) : '/es/'))
         : R_ES[norm] ||
-          (norm.startsWith('/es/ligas/')
-            ? '/leagues/' + norm.slice(10)
+          (!isEsPath
+            ? path
             : path.startsWith('/es/games/')
               ? path.slice(3)
-              : isEsPath
-                ? getHreflangCounterpart('en') || '/' + path.replace(/^\/es\/?/, '')
-                : path);
+              : getHreflangCounterpart('en') ||
+                (norm.startsWith('/es/ligas/')
+                  ? '/leagues/' + norm.slice(10)
+                  : '/' + path.replace(/^\/es\/?/, '')));
     return dest + suffix;
   }
 
@@ -1420,87 +1424,87 @@
   const NATIONALITIES_ES = {};
   const DEMONYMS_ES = {};
   _each(
-    'Germany;Alemania;alemán\n' +
-      'Spain;España;español\n' +
-      'France;Francia;francés\n' +
-      'Italy;Italia;italiano\n' +
-      'England;Inglaterra;inglés\n' +
-      'Brazil;Brasil;brasileño\n' +
-      'Argentina;;argentino\n' +
-      'Portugal;;portugués\n' +
-      'Netherlands;Países Bajos;holandés\n' +
-      'Belgium;Bélgica;belga\n' +
-      'Croatia;Croacia;croata\n' +
-      'Uruguay;;uruguayo\n' +
-      'Colombia;;colombiano\n' +
-      'Senegal;;senegalés\n' +
-      'Japan;Japón;japonés\n' +
-      'Morocco;Marruecos;marroquí\n' +
-      'Nigeria;;nigeriano\n' +
-      'Cameroon;Camerún;camerunés\n' +
-      "Ivory Coast|Côte d'Ivoire;Costa de Marfil;marfileño\n" +
-      'Mexico;México;mexicano\n' +
-      'USA|United States;Estados Unidos;estadounidense\n' +
-      'Wales;Gales;galés\n' +
-      'Scotland;Escocia;escocés\n' +
-      'Northern Ireland;Irlanda del Norte;norirlandés\n' +
-      'Republic of Ireland|Ireland;Irlanda;irlandés\n' +
-      'Poland;Polonia;polaco\n' +
-      'Denmark;Dinamarca;danés\n' +
-      'Sweden;Suecia;sueco\n' +
-      'Switzerland;Suiza;suizo\n' +
-      'Austria;;austriaco\n' +
-      'Norway;Noruega;noruego\n' +
+    'Albania;;albanés\n' +
       'Algeria;Argelia;argelino\n' +
-      'Egypt;Egipto;egipcio\n' +
-      'Ghana;;ghanés\n' +
-      'Turkey;Turquía;turco\n' +
-      'Greece;Grecia;griego\n' +
-      'Czech Republic|Czechia;República Checa;checo\n' +
-      'Serbia;;serbio\n' +
-      'Ukraine;Ucrania;ucraniano\n' +
-      'Chile;;chileno\n' +
-      'Peru;Perú;peruano\n' +
-      'Ecuador;;ecuatoriano\n' +
-      'Paraguay;;paraguayo\n' +
-      'Venezuela;;venezolano\n' +
-      'South Korea|Korea, South;Corea del Sur;surcoreano\n' +
+      'Argentina;;argentino\n' +
+      'Armenia;;armenio\n' +
       'Australia;;australiano\n' +
-      'Canada;Canadá;canadiense\n' +
-      'Hungary;Hungría;húngaro\n' +
-      'Romania;Rumanía;rumano\n' +
+      'Austria;;austriaco\n' +
+      'Belgium;Bélgica;belga\n' +
+      'Bolivia;;boliviano\n' +
+      'Bosnia & Herzegovina;-;bosnio\n' +
+      'Bosnia-Herzegovina|Bosnia and Herzegovina;Bosnia y Herzegovina;bosnio\n' +
+      'Brazil;Brasil;brasileño\n' +
       'Bulgaria;;búlgaro\n' +
+      'Cameroon;Camerún;camerunés\n' +
+      'Canada;Canadá;canadiense\n' +
+      'Chile;;chileno\n' +
+      'Colombia;;colombiano\n' +
+      'Costa Rica;;costarricense\n' +
+      'Croatia;Croacia;croata\n' +
+      'Czech Republic|Czechia;República Checa;checo\n' +
+      'DR Congo|Democratic Republic of the Congo;RD Congo;congoleño\n' +
+      'Denmark;Dinamarca;danés\n' +
+      'Ecuador;;ecuatoriano\n' +
+      'Egypt;Egipto;egipcio\n' +
+      'England;Inglaterra;inglés\n' +
+      'Finland;Finlandia;finlandés\n' +
+      'France;Francia;francés\n' +
+      'Gabon;Gabón;gabonés\n' +
+      'Georgia;;georgiano\n' +
+      'Germany;Alemania;alemán\n' +
+      'Ghana;;ghanés\n' +
+      'Greece;Grecia;griego\n' +
+      'Guinea-Bissau;-;bisauguineano\n' +
+      'Guinea;;guineano\n' +
+      'Honduras;;hondureño\n' +
+      'Hungary;Hungría;húngaro\n' +
+      'Iceland;Islandia;islandés\n' +
+      'Iran;Irán;iraní\n' +
+      'Israel;;israelí\n' +
+      'Italy;Italia;italiano\n' +
+      "Ivory Coast|Côte d'Ivoire;Costa de Marfil;marfileño\n" +
+      'Jamaica;;jamaicano\n' +
+      'Japan;Japón;japonés\n' +
+      'Kosovo;;kosovar\n' +
+      'Mali;Malí;maliense\n' +
+      'Mexico;México;mexicano\n' +
+      'Montenegro;;montenegrino\n' +
+      'Morocco;Marruecos;marroquí\n' +
+      'Netherlands;Países Bajos;holandés\n' +
+      'New Zealand;Nueva Zelanda;neozelandés\n' +
+      'Nigeria;;nigeriano\n' +
+      'North Macedonia;Macedonia del Norte;macedonio\n' +
+      'Northern Ireland;Irlanda del Norte;norirlandés\n' +
+      'Norway;Noruega;noruego\n' +
+      'Panama;Panamá;panameño\n' +
+      'Paraguay;;paraguayo\n' +
+      'Peru;Perú;peruano\n' +
+      'Poland;Polonia;polaco\n' +
+      'Portugal;;portugués\n' +
+      'Qatar;Catar;catarí\n' +
+      'Republic of Ireland|Ireland;Irlanda;irlandés\n' +
+      'Romania;Rumanía;rumano\n' +
+      'Saudi Arabia;Arabia Saudí;saudí\n' +
+      'Scotland;Escocia;escocés\n' +
+      'Senegal;;senegalés\n' +
+      'Serbia;;serbio\n' +
       'Slovakia;Eslovaquia;eslovaco\n' +
       'Slovenia;Eslovenia;esloveno\n' +
-      'Bosnia-Herzegovina|Bosnia and Herzegovina;Bosnia y Herzegovina;bosnio\n' +
-      'Finland;Finlandia;finlandés\n' +
-      'Iceland;Islandia;islandés\n' +
-      'Albania;;albanés\n' +
-      'Georgia;;georgiano\n' +
-      'Mali;Malí;maliense\n' +
-      'Guinea;;guineano\n' +
-      'Gabon;Gabón;gabonés\n' +
-      'DR Congo|Democratic Republic of the Congo;RD Congo;congoleño\n' +
       'South Africa;Sudáfrica;sudafricano\n' +
-      'Jamaica;;jamaicano\n' +
-      'Costa Rica;;costarricense\n' +
-      'Montenegro;;montenegrino\n' +
-      'North Macedonia;Macedonia del Norte;macedonio\n' +
-      'Kosovo;;kosovar\n' +
-      'Israel;;israelí\n' +
-      'Iran;Irán;iraní\n' +
-      'Saudi Arabia;Arabia Saudí;saudí\n' +
-      'Qatar;Catar;catarí\n' +
-      'Tunisia;Túnez;tunecino\n' +
-      'Armenia;;armenio\n' +
-      'New Zealand;Nueva Zelanda;neozelandés\n' +
-      'Honduras;;hondureño\n' +
-      'Panama;Panamá;panameño\n' +
-      'Bolivia;;boliviano\n' +
+      'South Korea|Korea, South;Corea del Sur;surcoreano\n' +
+      'Spain;España;español\n' +
+      'Sweden;Suecia;sueco\n' +
+      'Switzerland;Suiza;suizo\n' +
       'Trinidad and Tobago;Trinidad y Tobago;trinitense\n' +
+      'Tunisia;Túnez;tunecino\n' +
+      'Turkey;Turquía;turco\n' +
       'Türkiye;-;turco\n' +
-      'Bosnia & Herzegovina;-;bosnio\n' +
-      'Guinea-Bissau;-;bisauguineano',
+      'USA|United States;Estados Unidos;estadounidense\n' +
+      'Ukraine;Ucrania;ucraniano\n' +
+      'Uruguay;;uruguayo\n' +
+      'Venezuela;;venezolano\n' +
+      'Wales;Gales;galés',
     (keys, nat, dem) => {
       keys.split('|').forEach((k) => {
         if (nat !== '-') NATIONALITIES_ES[k] = nat || k;
@@ -1596,9 +1600,9 @@
 
   if (_doc?.addEventListener) {
     if (_doc.readyState === 'loading') {
-      _doc.addEventListener('DOMContentLoaded', () => applyTranslations(_doc));
+      _doc.addEventListener('DOMContentLoaded', () => applyTranslations());
     } else {
-      applyTranslations(_doc);
+      applyTranslations();
     }
   }
 
