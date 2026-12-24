@@ -510,7 +510,14 @@ class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
 
         # Hosting deploy job must stay independent of deploy_gas_outreach
         deploy_start = self.workflow_text.index("\n  deploy:\n")
-        deploy_end = self.workflow_text.index("\n  proactive_ai_fact_check:", deploy_start)
+        next_job_match = re.search(
+            r"(?m)^  [a-zA-Z0-9_-]+:", self.workflow_text[deploy_start + 10 :]
+        )
+        deploy_end = (
+            deploy_start + 10 + next_job_match.start()
+            if next_job_match
+            else len(self.workflow_text)
+        )
         deploy_block = self.workflow_text[deploy_start:deploy_end]
         self.assertNotIn("deploy_gas_outreach", deploy_block)
 

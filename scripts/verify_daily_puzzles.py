@@ -228,6 +228,8 @@ from scripts.name_normalization import normalize_player_name, dedupe_canonical_n
 from scripts.llm_verify_utils import (
     DEFAULT_GEMINI_MODELS,
     DEFAULT_PROVIDER_MIN_INTERVAL_SEC as DEFAULT_PROVIDER_MIN_INTERVAL_SEC,
+    NON_RETRYABLE_HTTP_CODES as NON_RETRYABLE_HTTP_CODES,
+    ModelHealthTracker as ModelHealthTracker,
     ProviderRateLimiter,
     atomic_write_csv as _atomic_write_csv,
     build_player_catalog_lookup,
@@ -685,59 +687,6 @@ def _extract_sample_puzzle_num(puzzles_verified):
             return content_id
         return 0
     return first_val
-
-
-NON_RETRYABLE_HTTP_CODES = frozenset({400, 401, 403, 404})
-
-
-class ModelHealthTracker:
-    """Thread-safe per-run tracker that skips models returning non-retryable or exhausted HTTP errors."""
-
-    def __init__(self, max_consecutive_429=2):
-        self._lock = threading.Lock()
-        self._unhealthy = {}
-        self._consecutive_429 = {}
-        self.max_consecutive_429 = max(1, int(max_consecutive_429))
-
-    def is_unhealthy(self, provider, model):
-        with self._lock:
-            return (provider, model) in self._unhealthy
-
-    def mark_unhealthy(self, provider, model, status_code, reason=""):
-        with self._lock:
-            self._unhealthy[(provider, model)] = {
-                "code": status_code,
-                "reason": reason,
-            }
-
-    def record_429(self, provider, model, reason="", threshold=None):
-        """Record a transient HTTP 429; mark unhealthy once repeated 429s reach threshold."""
-        limit = max(1, int(threshold)) if threshold is not None else self.max_consecutive_429
-        key = (provider, model)
-        with self._lock:
-            count = self._consecutive_429.get(key, 0) + 1
-            self._consecutive_429[key] = count
-            if count >= limit:
-                self._unhealthy[key] = {
-                    "code": 429,
-                    "reason": reason or f"Repeated HTTP 429 ({count} consecutive)",
-                }
-                return True
-            return False
-
-    def record_success(self, provider, model):
-        """Clear any consecutive HTTP 429 streak after a successful response."""
-        with self._lock:
-            self._consecutive_429.pop((provider, model), None)
-
-    def get_unhealthy(self):
-        with self._lock:
-            return dict(self._unhealthy)
-
-    def reset(self):
-        with self._lock:
-            self._unhealthy.clear()
-            self._consecutive_429.clear()
 
 
 _DEFAULT_RATE_LIMITER = ProviderRateLimiter()

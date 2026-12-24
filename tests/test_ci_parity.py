@@ -49,6 +49,7 @@ DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
 AUTO_REPLY_WORKFLOW_PATH = WORKFLOWS_DIR / "auto_reply_comments.yml"
 WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH = WORKFLOWS_DIR / "weekly_fixtures_sync.yml"
 SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH = WORKFLOWS_DIR / "sync_approved_overrides.yml"
+DAILY_PUZZLE_AI_AUDIT_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_puzzle_ai_audit.yml"
 SYNC_AUTOMATION_PR_ACTION_PATH = ACTIONS_DIR / "sync-automation-pr" / "action.yml"
 PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 PRETTIER_IGNORE_PATH = REPO_ROOT / ".prettierignore"
@@ -1054,21 +1055,41 @@ class TestCiParity(unittest.TestCase):
         self.assertNotIn("continue-on-error: true", verify_daily_job_block)
         self.assertNotIn("scripts/verify_daily_puzzles.py --all-days", verify_daily_job_block)
 
-    def test_proactive_ai_fact_check_job_condition(self):
-        workflow_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
-        job_start = workflow_text.index("  proactive_ai_fact_check:")
-        next_job_match = re.search(r"(?m)^  [a-zA-Z0-9_-]+:", workflow_text[job_start + 1 :])
-        job_end = job_start + 1 + next_job_match.start() if next_job_match else len(workflow_text)
-        job_block = workflow_text[job_start:job_end]
-        self.assertRegex(
-            job_block,
-            r"needs:\s*(?:\[deploy\]|\n\s*-\s*deploy\b)",
-            "proactive_ai_fact_check must declare deploy in needs",
+    def test_proactive_ai_fact_check_decoupled_into_daily_workflow(self):
+        deploy_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
+        self.assertNotIn(
+            "proactive_ai_fact_check",
+            deploy_text,
+            "deploy.yml must not run proactive_ai_fact_check on push/deploy",
         )
-        self.assertIn("!cancelled()", job_block)
-        self.assertIn("github.event_name != 'pull_request'", job_block)
-        self.assertIn("needs.deploy.result == 'success'", job_block)
-        self.assertIn("continue-on-error: true", job_block)
+        self.assertNotIn(
+            "GEMINI_API_KEY",
+            deploy_text,
+            "deploy.yml must not trigger Gemini API calls on push to main",
+        )
+        # Blocking deterministic gates remain intact in deploy.yml
+        self.assertIn("  verify_daily_puzzles:", deploy_text)
+        self.assertIn("  verify_puzzle_integrity:", deploy_text)
+
+        self.assertTrue(
+            DAILY_PUZZLE_AI_AUDIT_WORKFLOW_PATH.is_file(),
+            ".github/workflows/daily_puzzle_ai_audit.yml must exist",
+        )
+        audit_text = DAILY_PUZZLE_AI_AUDIT_WORKFLOW_PATH.read_text(encoding="utf-8")
+        self.assertNotIn("\n  push:", audit_text)
+        self.assertIn("schedule:", audit_text)
+        self.assertRegex(audit_text, r"cron:\s*['\"][^'\"]+['\"]")
+        self.assertIn("workflow_dispatch:", audit_text)
+        self.assertIn("offsets:", audit_text)
+        self.assertRegex(audit_text, r"default:\s*['\"]1-3['\"]")
+        self.assertIn("concurrency:", audit_text)
+        self.assertIn("cancel-in-progress: false", audit_text)
+        self.assertIn(
+            'python scripts/verify_daily_puzzles.py --offsets "${OFFSETS}" --no-fix --report-sheet',
+            audit_text,
+        )
+        self.assertIn("name: puzzle-audit-reports", audit_text)
+        self.assertIn("continue-on-error: true", audit_text)
 
     def test_agents_md_documents_verify_ci_and_every_stage(self):
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
@@ -2352,7 +2373,10 @@ jobs:
         attest_block = workflow_text[attest_start:attest_end]
 
         deploy_start = workflow_text.index("  deploy:")
-        deploy_end = workflow_text.index("  proactive_ai_fact_check:", deploy_start)
+        next_job_match = re.search(r"(?m)^  [a-zA-Z0-9_-]+:", workflow_text[deploy_start + 1 :])
+        deploy_end = (
+            deploy_start + 1 + next_job_match.start() if next_job_match else len(workflow_text)
+        )
         deploy_block = workflow_text[deploy_start:deploy_end]
 
         other_workflow_text = workflow_text[:attest_start] + workflow_text[attest_end:]

@@ -5188,7 +5188,17 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             os.path.join(PROJECT_ROOT, ".github", "workflows", "deploy.yml"),
             encoding="utf-8",
         ).read()
-        self.assertIn("verify_daily_puzzles.py --offsets 1-3 --no-fix --report-sheet", deploy_wf)
+        self.assertNotIn("proactive_ai_fact_check", deploy_wf)
+
+        audit_wf = open(
+            os.path.join(PROJECT_ROOT, ".github", "workflows", "daily_puzzle_ai_audit.yml"),
+            encoding="utf-8",
+        ).read()
+        self.assertIn(
+            'verify_daily_puzzles.py --offsets "${OFFSETS}" --no-fix --report-sheet',
+            audit_wf,
+        )
+        self.assertIn("default: '1-3'", audit_wf)
 
     def test_this_and_that_auditor_enforces_per_id_metadata_parity(self):
         v = PuzzleVerifier(fix_mode=False, dry_run=True)

@@ -120,7 +120,10 @@ class TestDeployWorkflowSchedule(unittest.TestCase):
 
         # 5. deploy job runs on schedule (event != pull_request) and allows skipped deploy_gas
         deploy_start = workflow_text.index("\n  deploy:")
-        deploy_end = workflow_text.index("\n  proactive_ai_fact_check:", deploy_start)
+        next_job_match = re.search(r"(?m)^  [a-zA-Z0-9_-]+:", workflow_text[deploy_start + 10 :])
+        deploy_end = (
+            deploy_start + 10 + next_job_match.start() if next_job_match else len(workflow_text)
+        )
         deploy_block = workflow_text[deploy_start:deploy_end]
         self.assertIn("github.event_name != 'pull_request'", deploy_block)
         self.assertIn("needs.deploy_gas.result == 'skipped'", deploy_block)
