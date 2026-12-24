@@ -27,12 +27,12 @@
     "games/footy-i18n.es.min.js": "f2c563f88ea34dcb",
     "games/footy-lobby.min.js": "fc4e51a09c94d22e",
     "games/footy-permalink.min.js": "58c762ae653045ba",
-    "games/footy-league-mode.min.js": "8f4ef5881dd84239",
-    "games/footy-engine-kit.min.js": "5ad0c1454cfbe4d7",
+    "games/footy-league-mode.min.js": "4f22ceab1706034f",
+    "games/footy-engine-kit.min.js": "08c5ede0e3fc2a9f",
     "games/footy-top10-engine.min.js": "6b6489cd43f8c028",
     "games/footy-scorecard-image.min.js": "231bd53548d590e5",
     "games/footy-pass-and-play.min.js": "322c4a7fe069b0d5",
     "games/footy-sfx.min.js": "fb3dd28a8c2116b4"
   },
-  "runtimeFingerprint": "f52ee0b30cfe279d"
+  "runtimeFingerprint": "2bc8f3322815c1d0"
 }

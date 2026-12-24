@@ -267,6 +267,41 @@ JOB_SPECS = [
 ]
 
 
+def get_daily_shorts_schedule_map() -> dict[str, tuple[str, str]]:
+    """Return {cron_expr: (mode, lang)} for every daily_shorts_reels.yml slot in JOB_SPECS."""
+    schedule_map: dict[str, tuple[str, str]] = {}
+    for spec in JOB_SPECS:
+        if spec.get("workflow") != "daily_shorts_reels.yml":
+            continue
+        schedule = spec.get("schedule") or {}
+        hours = schedule.get("hours") or []
+        minutes = schedule.get("minutes") or []
+        if len(hours) != 1 or len(minutes) != 1:
+            raise ValueError(
+                f"Expected single UTC hour/minute for daily_shorts_reels.yml spec {spec.get('title')!r}"
+            )
+        cron_expr = f"{int(minutes[0])} {int(hours[0])} * * *"
+        inputs = (spec.get("body") or {}).get("inputs") or {}
+        mode = str(inputs.get("mode") or "auto").strip().lower()
+        lang = str(inputs.get("lang") or "en").strip().lower()
+        if cron_expr in schedule_map:
+            raise ValueError(f"Duplicate daily_shorts_reels.yml schedule slot: {cron_expr!r}")
+        schedule_map[cron_expr] = (mode, lang)
+    return schedule_map
+
+
+def resolve_daily_shorts_schedule(cron_expr: str) -> tuple[str, str]:
+    """Resolve a GitHub Actions cron expression to its (mode, lang) pair from JOB_SPECS."""
+    normalized = " ".join(str(cron_expr or "").strip().split())
+    schedule_map = get_daily_shorts_schedule_map()
+    if normalized not in schedule_map:
+        known = ", ".join(sorted(schedule_map))
+        raise ValueError(
+            f"Unknown daily_shorts_reels.yml schedule {cron_expr!r}; expected one of: {known}"
+        )
+    return schedule_map[normalized]
+
+
 def _build_dispatch_url(workflow: str) -> str:
     return f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/actions/workflows/{workflow}/dispatches"
 
@@ -703,6 +738,11 @@ def main():
         action="store_true",
         help="Non-interactive sync: create missing jobs and update any drifted/disabled jobs on cron-job.org.",
     )
+    mode_group.add_argument(
+        "--resolve-schedule",
+        metavar="CRON",
+        help="Resolve a daily_shorts_reels.yml UTC cron expression to its (mode, lang) slot from JOB_SPECS.",
+    )
     parser.add_argument(
         "--force",
         action="store_true",
@@ -712,6 +752,16 @@ def main():
 
     if args.force and not args.sync:
         parser.error("--force can only be used with --sync.")
+
+    if args.resolve_schedule is not None:
+        try:
+            mode, lang = resolve_daily_shorts_schedule(args.resolve_schedule)
+        except ValueError as exc:
+            print(f"❌ {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(f"mode={mode}")
+        print(f"lang={lang}")
+        sys.exit(0)
 
     cron_api_key = os.getenv("CRONJOB_API_KEY", "").strip()
     gh_token = os.getenv("GITHUB_CRON_TOKEN", "").strip()
