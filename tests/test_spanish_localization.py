@@ -1254,19 +1254,7 @@ class TestSpanishLocalization(unittest.TestCase):
                 self.assertEqual(
                     len(ld["howto_steps"]), 3, f"{gid}.{lang} must define 3 HowTo steps"
                 )
-                expected_faq_count = (
-                    4
-                    if gid
-                    in {
-                        "top_transfers",
-                        "top_scorers",
-                        "passport_fc",
-                        "this_and_that",
-                        "anyone_but",
-                        "more_or_less",
-                    }
-                    else 3
-                )
+                expected_faq_count = 4 if game.get("supportsPassAndPlay") else 3
                 self.assertEqual(
                     len(ld["faqs"]),
                     expected_faq_count,

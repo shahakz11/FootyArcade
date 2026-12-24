@@ -5139,6 +5139,7 @@ def render_guides_index(games, lang, date_modified=None):
     resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
     mode_count = len(games)
+    pnp_count = sum(1 for g in games if g.get("supportsPassAndPlay"))
     asset_prefix = "../../" if is_es else "../"
     en_path = GUIDE_ROUTES["guides_index"]["en_path"]
     es_path = GUIDE_ROUTES["guides_index"]["es_path"]
@@ -5458,11 +5459,12 @@ def render_guides_index(games, lang, date_modified=None):
             {
                 "href": two_player_path,
                 "url": f"{SITE_URL}{two_player_path}",
-                "badge": "MULTIJUGADOR · 6 MODOS 2P",
+                "badge": f"MULTIJUGADOR · {pnp_count} MODOS 2P",
                 "title": "Trivia de Fútbol para 2 Jugadores",
                 "desc": (
-                    "Reglas y estrategia para Pasar y Jugar en un mismo dispositivo (6 modos), "
-                    "Desafío Abierto en vivo (hasta 200 entradas), recordatorios .ics y tarjetas PNG."
+                    f"Reglas y estrategia para Pasar y Jugar en un mismo dispositivo ({pnp_count} modos), "
+                    "reloj de turno opcional, serie acumulada, Desafío Abierto en vivo (hasta 200 entradas), "
+                    "recordatorios .ics y tarjetas PNG."
                 ),
                 "cta": "Leer Guía 2P",
                 "accent": "#b76dff",
@@ -5699,11 +5701,12 @@ def render_guides_index(games, lang, date_modified=None):
             {
                 "href": two_player_path,
                 "url": f"{SITE_URL}{two_player_path}",
-                "badge": "MULTIPLAYER · 6 2P MODES",
+                "badge": f"MULTIPLAYER · {pnp_count} 2P MODES",
                 "title": "2-Player Football Trivia Guide",
                 "desc": (
-                    "Rules and strategy for local 2-Player Pass & Play on one device (6 modes), "
-                    "Open Challenge live leaderboards (up to 200 entries), .ics reminders, and PNG scorecards."
+                    f"Rules and strategy for local 2-Player Pass & Play on one device ({pnp_count} modes), "
+                    "optional shot clock, series counter, Open Challenge live leaderboards (up to 200 entries), "
+                    ".ics reminders, and PNG scorecards."
                 ),
                 "cta": "Read 2P Guide",
                 "accent": "#b76dff",

@@ -573,6 +573,74 @@ class TestAnyoneButDataset(unittest.TestCase):
                         f"Day {gday} T{tnum} ({lbl}): {a} ({pid_s}) below {thresh}+ goals",
                     )
 
+    def test_verifier_anyone_but_fails_on_injected_invalid_excluded_player_club_and_goals(self):
+        """audit_anyone_but must fail deterministically when excluded_player_id violates club or goal criteria."""
+        from unittest.mock import patch
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        # Kai Havertz (309400, Germany) never played for Barcelona and has 135 (< 150) verified goals.
+        fake_game = {
+            "excluded_player": "Kai Havertz",
+            "excluded_player_id": 309400,
+            "tables": [
+                {
+                    "table_number": 1,
+                    "label": "German who played for Barcelona",
+                    "answers": ["Marc-André ter Stegen", "İlkay Gündoğan", "Robert Enke"],
+                    "answer_player_ids": [74857, 53622, 134],
+                },
+                {
+                    "table_number": 2,
+                    "label": "German with 150+ career goals",
+                    "answers": ["Thomas Müller", "Marco Reus", "Timo Werner"],
+                    "answer_player_ids": [58358, 35207, 170527],
+                },
+                {
+                    "table_number": 3,
+                    "label": "Played for BOTH Arsenal & Barcelona",
+                    "answers": ["Thierry Henry", "Cesc Fàbregas", "Alexis Sánchez"],
+                    "answer_player_ids": [3207, 8806, 40433],
+                },
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_anyone_but", return_value=(fake_game, {})):
+            verifier.audit_anyone_but(995)
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any(
+                "excluded_player 'Kai Havertz'" in msg
+                and "not club-verified for 'Barcelona'" in msg
+                for msg in errors
+            ),
+            f"Expected excluded_player nat_club mismatch error, got: {errors}",
+        )
+        self.assertTrue(
+            any(
+                "excluded_player 'Kai Havertz'" in msg and "verified career goals (< 150+)" in msg
+                for msg in errors
+            ),
+            f"Expected excluded_player nat_goals shortfall error, got: {errors}",
+        )
+        self.assertTrue(
+            any(
+                "excluded_player 'Kai Havertz'" in msg and "['Barcelona']" in msg for msg in errors
+            ),
+            f"Expected excluded_player club_club mismatch error, got: {errors}",
+        )
+
+    def test_repaired_anyone_but_excluded_players_pass_verifier(self):
+        """Repaired Anyone But days (including Fred Day 58, Havertz Day 110, Adriano Day 196, Pelé Day 335, Chygrynskyi Day 351) pass audit_anyone_but with 0 errors."""
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        for day in (58, 110, 191, 194, 195, 196, 215, 234, 271, 290, 311, 316, 334, 335, 351):
+            verifier.audit_anyone_but(day)
+        errors = [i for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertEqual(
+            errors, [], f"Expected 0 errors on repaired Anyone But days, got: {errors}"
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

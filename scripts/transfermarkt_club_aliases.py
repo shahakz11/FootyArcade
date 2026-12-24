@@ -131,6 +131,8 @@ TRANSFERMARKT_COMMON_CLUB_ALIASES: dict[str, str] = {
     "Celta Vigo": "Celta Vigo",
     "Osasuna": "Osasuna",
     "CA Osasuna": "Osasuna",
+    "Racing": "Racing Santander",
+    "Racing Santander": "Racing Santander",
     # Italy
     "Inter Milan": "Inter",
     "FC Internazionale Milano": "Inter",

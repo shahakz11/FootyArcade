@@ -4466,10 +4466,10 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                     "target_position": lampard["Position"],
                     "total_steps": "2",
                     "step_number": "1",
-                    "new_constraint": "Played for Chelsea",
-                    "club": "Chelsea",
-                    "active_constraints": json.dumps(["Played for Chelsea"]),
-                    "active_clubs": json.dumps(["Chelsea"]),
+                    "new_constraint": "Played for West Ham United",
+                    "club": "West Ham United",
+                    "active_constraints": json.dumps(["Played for West Ham United"]),
+                    "active_clubs": json.dumps(["West Ham United"]),
                     "valid_players": json.dumps(
                         [lampard["Name"], ferdinand["Name"], joe_cole["Name"]]
                     ),
@@ -4487,12 +4487,12 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                     "target_position": lampard["Position"],
                     "total_steps": "2",
                     "step_number": "2",
-                    "new_constraint": "Played for West Ham United",
-                    "club": "West Ham United",
+                    "new_constraint": "Played for Chelsea",
+                    "club": "Chelsea",
                     "active_constraints": json.dumps(
-                        ["Played for Chelsea", "Played for West Ham United"]
+                        ["Played for West Ham United", "Played for Chelsea"]
                     ),
-                    "active_clubs": json.dumps(["Chelsea", "West Ham United"]),
+                    "active_clubs": json.dumps(["West Ham United", "Chelsea"]),
                     "valid_players": json.dumps([lampard["Name"]]),
                     "valid_player_ids": json.dumps([lampard["player_id"]]),
                 }
@@ -5188,7 +5188,17 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             os.path.join(PROJECT_ROOT, ".github", "workflows", "deploy.yml"),
             encoding="utf-8",
         ).read()
-        self.assertIn("verify_daily_puzzles.py --offsets 1-3 --no-fix --report-sheet", deploy_wf)
+        self.assertNotIn("proactive_ai_fact_check", deploy_wf)
+
+        audit_wf = open(
+            os.path.join(PROJECT_ROOT, ".github", "workflows", "daily_puzzle_ai_audit.yml"),
+            encoding="utf-8",
+        ).read()
+        self.assertIn(
+            'verify_daily_puzzles.py --offsets "${OFFSETS}" --no-fix --report-sheet',
+            audit_wf,
+        )
+        self.assertIn("default: '1-3'", audit_wf)
 
     def test_this_and_that_auditor_enforces_per_id_metadata_parity(self):
         v = PuzzleVerifier(fix_mode=False, dry_run=True)
