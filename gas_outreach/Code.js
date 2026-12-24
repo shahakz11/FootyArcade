@@ -3864,6 +3864,53 @@ function paginateGmailSearch(query, startTimeMs, pageSize, maxThreads) {
 }
 
 /**
+ * Fetches messages for an array of GmailThread objects in bounded chunks using
+ * GmailApp.getMessagesForThreads(chunk), respecting MAX_EXECUTION_MS before each chunk.
+ * Falls back to per-thread thread.getMessages() only when getMessagesForThreads is unavailable.
+ */
+function getMessagesForThreadsInChunks(threads, startTimeMs, chunkSize) {
+  if (!Array.isArray(threads) || threads.length === 0) {
+    return [];
+  }
+  const startedAt =
+    typeof startTimeMs === 'number' && Number.isFinite(startTimeMs) ? startTimeMs : Date.now();
+  const effectiveChunkSize =
+    typeof chunkSize === 'number' && Number.isFinite(chunkSize) && chunkSize > 0
+      ? Math.min(Math.floor(chunkSize), GMAIL_SEARCH_PAGE_SIZE)
+      : GMAIL_SEARCH_PAGE_SIZE;
+  const hasBatchFetch = typeof GmailApp.getMessagesForThreads === 'function';
+  const threadMessages = [];
+
+  for (let start = 0; start < threads.length; start += effectiveChunkSize) {
+    if (Date.now() - startedAt >= MAX_EXECUTION_MS) {
+      break;
+    }
+
+    const chunk = threads.slice(start, start + effectiveChunkSize);
+    if (hasBatchFetch) {
+      const batchResult = GmailApp.getMessagesForThreads(chunk);
+      for (let i = 0; i < chunk.length; i++) {
+        const msgs =
+          Array.isArray(batchResult) && Array.isArray(batchResult[i]) ? batchResult[i] : [];
+        threadMessages.push(msgs);
+      }
+    } else {
+      for (let i = 0; i < chunk.length; i++) {
+        if (Date.now() - startedAt >= MAX_EXECUTION_MS) {
+          return threadMessages;
+        }
+        const thread = chunk[i];
+        const msgs =
+          thread && typeof thread.getMessages === 'function' ? thread.getMessages() || [] : [];
+        threadMessages.push(msgs);
+      }
+    }
+  }
+
+  return threadMessages;
+}
+
+/**
  * Extracts a normalized lowercase email address from a header value such as
  * "Partner Name <partner@example.com>" or "partner@example.com".
  */
@@ -4297,11 +4344,17 @@ function scanRepliesAndOptOuts(startTimeMs) {
     }
   };
 
-  for (let t = 0; t < threads.length; t++) {
+  const threadMessagesList = getMessagesForThreadsInChunks(
+    threads,
+    effectiveStartTimeMs,
+    GMAIL_SEARCH_PAGE_SIZE
+  );
+
+  for (let t = 0; t < threadMessagesList.length; t++) {
     if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
       break;
     }
-    const messages = threads[t].getMessages();
+    const messages = threadMessagesList[t] || [];
 
     // Pass 1: collect original outbound To: recipients from self-sent messages in this thread
     const threadOutboundRecipients = [];
@@ -4458,11 +4511,16 @@ function detectAndMarkBounces(startTimeMs) {
   }
 
   const parsedMessages = [];
-  for (let t = 0; t < threads.length; t++) {
+  const threadMessagesList = getMessagesForThreadsInChunks(
+    threads,
+    effectiveStartTimeMs,
+    GMAIL_SEARCH_PAGE_SIZE
+  );
+  for (let t = 0; t < threadMessagesList.length; t++) {
     if (Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
       break;
     }
-    const messages = threads[t].getMessages();
+    const messages = threadMessagesList[t] || [];
     for (let m = 0; m < messages.length; m++) {
       const msg = messages[m];
       const rawBody =
@@ -4504,10 +4562,10 @@ function detectAndMarkBounces(startTimeMs) {
       }
 
       parsedMessages.forEach(({ bouncedEmails, severity, failureReason }) => {
-        for (const targetEmail in emailToRows) {
-          if (!bouncedEmails.has(targetEmail)) continue;
-
+        if (!bouncedEmails) return;
+        bouncedEmails.forEach((targetEmail) => {
           const rowIndices = emailToRows[targetEmail];
+          if (!rowIndices) return;
           for (let i = 0; i < rowIndices.length; i++) {
             const rowIndex = rowIndices[i];
             const currentStatus = String(data[rowIndex - 1][0] || '')
@@ -4544,7 +4602,7 @@ function detectAndMarkBounces(startTimeMs) {
             totalBouncedFound++;
             Logger.log('Marked BOUNCED in ' + tabName + ' for: ' + targetEmail);
           }
-        }
+        });
       });
     });
 
@@ -5449,15 +5507,12 @@ function buildFollowUpBlockedRecipientsSet(ss) {
 }
 
 /**
- * Inspects a GmailThread and returns true if it contains zero messages, an unidentifiable
- * sender, any bounce daemon message, or any non-draft message from an external sender.
+ * Inspects an array of GmailMessages and returns true if it contains zero messages,
+ * an unidentifiable sender, any bounce daemon message, or any non-draft message from
+ * an external sender.
  */
-function threadHasExternalOrBounceMessage(thread, selfAddresses) {
-  if (!thread || typeof thread.getMessages !== 'function') {
-    return true;
-  }
-  const messages = thread.getMessages() || [];
-  if (messages.length === 0) {
+function messagesHaveExternalOrBounceMessage(messages, selfAddresses) {
+  if (!Array.isArray(messages) || messages.length === 0) {
     return true;
   }
 
@@ -5483,6 +5538,18 @@ function threadHasExternalOrBounceMessage(thread, selfAddresses) {
   }
 
   return !sawSelfMessage;
+}
+
+/**
+ * Inspects a GmailThread and returns true if it contains zero messages, an unidentifiable
+ * sender, any bounce daemon message, or any non-draft message from an external sender.
+ */
+function threadHasExternalOrBounceMessage(thread, selfAddresses) {
+  if (!thread || typeof thread.getMessages !== 'function') {
+    return true;
+  }
+  const messages = thread.getMessages() || [];
+  return messagesHaveExternalOrBounceMessage(messages, selfAddresses);
 }
 
 /**
@@ -5641,6 +5708,7 @@ function sendDueFollowUps(options) {
         }
 
         const data = sheet.getDataRange().getValues();
+        const tabCandidates = [];
         for (let r = 1; r < data.length; r++) {
           const row = data[r];
           const status = String(row[0] || '')
@@ -5655,7 +5723,15 @@ function sendDueFollowUps(options) {
             .replace(/^'/, '')
             .trim();
           if (!threadId) {
-            skippedCount++;
+            tabCandidates.push({
+              rowIndex: r + 1,
+              row,
+              threadId: '',
+              recipient: '',
+              missingThreadId: true,
+              thread: null,
+              messages: null,
+            });
             continue;
           }
 
@@ -5667,6 +5743,79 @@ function sendDueFollowUps(options) {
           const recipient = String(row[3] || '')
             .trim()
             .toLowerCase();
+          tabCandidates.push({
+            rowIndex: r + 1,
+            row,
+            threadId,
+            recipient,
+            missingThreadId: false,
+            thread: null,
+            messages: null,
+          });
+        }
+
+        if (
+          tabCandidates.length > 0 &&
+          totalSent < maxSends &&
+          MailApp.getRemainingDailyQuota() > quotaReserve &&
+          Date.now() - startedAt < MAX_EXECUTION_MS
+        ) {
+          const resolvedCandidates = [];
+          const validThreads = [];
+          for (let c = 0; c < tabCandidates.length; c++) {
+            const candidate = tabCandidates[c];
+            if (
+              candidate.missingThreadId ||
+              !candidate.recipient ||
+              blockedRecipients.has(candidate.recipient) ||
+              followedUpThisRun.has(candidate.recipient)
+            ) {
+              continue;
+            }
+            if (Date.now() - startedAt >= MAX_EXECUTION_MS) {
+              break;
+            }
+            let thread = null;
+            try {
+              if (typeof GmailApp.getThreadById === 'function') {
+                thread = GmailApp.getThreadById(candidate.threadId);
+              }
+            } catch (lookupErr) {
+              Logger.log(
+                'Follow-up skipped: GmailApp.getThreadById failed for ' +
+                  candidate.threadId +
+                  ': ' +
+                  lookupErr
+              );
+              thread = null;
+            }
+            if (thread) {
+              candidate.thread = thread;
+              resolvedCandidates.push(candidate);
+              validThreads.push(thread);
+            }
+          }
+
+          if (validThreads.length > 0) {
+            const fetchedMessages = getMessagesForThreadsInChunks(
+              validThreads,
+              startedAt,
+              GMAIL_SEARCH_PAGE_SIZE
+            );
+            for (let i = 0; i < fetchedMessages.length; i++) {
+              resolvedCandidates[i].messages = fetchedMessages[i];
+            }
+          }
+        }
+
+        for (let c = 0; c < tabCandidates.length; c++) {
+          const candidate = tabCandidates[c];
+          if (candidate.missingThreadId) {
+            skippedCount++;
+            continue;
+          }
+
+          const recipient = candidate.recipient;
           if (!recipient || blockedRecipients.has(recipient) || followedUpThisRun.has(recipient)) {
             skippedCount++;
             continue;
@@ -5687,24 +5836,15 @@ function sendDueFollowUps(options) {
             break;
           }
 
-          let thread = null;
-          try {
-            if (typeof GmailApp.getThreadById === 'function') {
-              thread = GmailApp.getThreadById(threadId);
-            }
-          } catch (lookupErr) {
-            Logger.log(
-              'Follow-up skipped: GmailApp.getThreadById failed for ' + threadId + ': ' + lookupErr
-            );
-            thread = null;
-          }
-
-          if (!thread || threadHasExternalOrBounceMessage(thread, selfAddresses)) {
+          const thread = candidate.thread;
+          if (!thread || messagesHaveExternalOrBounceMessage(candidate.messages, selfAddresses)) {
             skippedCount++;
             continue;
           }
 
-          const rowIndex = r + 1;
+          const row = candidate.row;
+          const rowIndex = candidate.rowIndex;
+          const threadId = candidate.threadId;
           const company = String(row[1] || '').trim();
           let emailSent = false;
           try {
