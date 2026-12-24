@@ -687,7 +687,17 @@ class TestContentHubsAndGuides(unittest.TestCase):
         sitemap_xml = (REPO_ROOT / "sitemap.xml").read_text(encoding="utf-8")
         root = ET.fromstring(sitemap_xml)
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
+        self.assertTrue(root.tag.endswith("sitemapindex"))
+        child_files = [
+            REPO_ROOT / el.text.strip().replace(SITE_ORIGIN, "", 1).lstrip("/")
+            for el in root.findall("sm:sitemap/sm:loc", ns)
+        ]
+        url_nodes = []
+        for child_file in child_files:
+            self.assertTrue(child_file.is_file(), f"Missing child sitemap: {child_file}")
+            child_root = ET.fromstring(child_file.read_text(encoding="utf-8"))
+            url_nodes.extend(child_root.findall("sm:url", ns))
+        locs = [el.findtext("sm:loc", default="", namespaces=ns).strip() for el in url_nodes]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
         dated_dirs = sorted(
@@ -704,7 +714,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         self.assertEqual(
             len(locs),
             expected_total,
-            f"Expected {expected_total} URLs in sitemap.xml, found {len(locs)}",
+            f"Expected {expected_total} URLs across sitemap index, found {len(locs)}",
         )
         for loc in locs:
             self.assertNotRegex(loc, r"_d[1-7]\.html$")
@@ -712,7 +722,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
             el.findtext("sm:loc", default="", namespaces=ns).strip(): el.findtext(
                 "sm:lastmod", default="", namespaces=ns
             ).strip()
-            for el in root.findall("sm:url", ns)
+            for el in url_nodes
         }
         for d_str in dated_dirs:
             self.assertEqual(lastmod_by_loc.get(f"{SITE_ORIGIN}/answers/{d_str}/"), d_str)
@@ -1492,10 +1502,9 @@ class TestContentHubsAndGuides(unittest.TestCase):
 
     def test_strategy_and_alternatives_guides_reach_20_static_inlinks(self):
         """Verify all 12 EN & 12 ES guides plus /leagues/ and /es/ligas/ receive >= 20 static internal links across canonical pages."""
-        sitemap_xml = (REPO_ROOT / "sitemap.xml").read_text(encoding="utf-8")
-        root = ET.fromstring(sitemap_xml)
-        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
+        from scripts import build_geo_surfaces
+
+        locs = build_geo_surfaces.read_sitemap_urls(str(REPO_ROOT))
 
         target_routes = [
             "/leagues/",
@@ -1680,10 +1689,9 @@ class TestContentHubsAndGuides(unittest.TestCase):
 
     def test_all_canonical_images_declare_explicit_loading_hints(self):
         """Verify 100% of <img> tags across all canonical EN and ES pages specify loading='eager' or loading='lazy'."""
-        sitemap_xml = (REPO_ROOT / "sitemap.xml").read_text(encoding="utf-8")
-        root = ET.fromstring(sitemap_xml)
-        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
+        from scripts import build_geo_surfaces
+
+        locs = build_geo_surfaces.read_sitemap_urls(str(REPO_ROOT))
 
         missing = []
         total_imgs = 0
@@ -2625,10 +2633,9 @@ class TestLeagueHubPlaywrightKeyboardScroll(unittest.TestCase):
         self.assertIn('id="today-answers-policy"', es_ans)
         self.assertIn("respuestas de hoy", es_ans.lower())
 
-        sitemap_xml = (REPO_ROOT / "sitemap.xml").read_text(encoding="utf-8")
-        root = ET.fromstring(sitemap_xml)
-        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        sitemap_count = len(root.findall("sm:url/sm:loc", ns))
+        from scripts import build_geo_surfaces
+
+        sitemap_count = len(build_geo_surfaces.read_sitemap_urls(str(REPO_ROOT)))
         llms_full = (REPO_ROOT / "llms-full.txt").read_text(encoding="utf-8")
         self.assertIn(
             f"{sitemap_count} canonical EN/ES URLs",
