@@ -1502,7 +1502,7 @@ function extractStaticFootyShellChunks(outputsOrRoot = ROOT, options = {}) {
 }
 
 function extractPrecacheFootyUiChunks(outputsOrRoot = ROOT) {
-  return extractStaticFootyUiChunks(outputsOrRoot, { includeOfflineEssential: true });
+  return extractStaticFootyUiChunks(outputsOrRoot);
 }
 
 function syncModulePreloadsInHtml(rawHtml, staticChunks) {
