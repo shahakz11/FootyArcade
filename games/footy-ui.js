@@ -13983,9 +13983,7 @@
         renderInvalidChallengeBanner();
         return null;
       }
-      const res = await fetchOpenChallenge(id);
-      if (res?.status !== 'success' || !res.challenge) {
-        const reason = res?.status === 'error' ? 'network_error' : 'not_found';
+      const renderOcLinkError = (reason) => {
         trackEvent('challenge_link_invalid', {
           gameId: meta.gameId,
           puzzleNum: meta.puzzleNum,
@@ -13996,7 +13994,7 @@
         const textEl = banner?.querySelector?.('.fa-challenge-banner-text');
         if (textEl) {
           textEl.textContent =
-            res?.status === 'error'
+            reason === 'network_error'
               ? _ocT(
                   'oc_load_error_banner',
                   "Couldn't load this Open Challenge right now — check your connection or play solo.",
@@ -14009,22 +14007,33 @@
                 );
         }
         return null;
-      }
+      };
 
-      let challenge = res.challenge;
-      runtimeState.activeOpenChallenge = challenge;
-      _setScopeOpenChallengeId(meta.gameId, meta.puzzleNum, meta.leagueSlug, challenge.id);
-
-      if (getOpenChallengeSyncState(challenge.id)?.status === 'pending_sync') {
-        const retryRes = await retryPendingOpenChallengeSync(challenge.id, {
+      let challenge = null;
+      if (getOpenChallengeSyncState(id)?.status === 'pending_sync') {
+        const retryRes = await retryPendingOpenChallengeSync(id, {
           method: 'auto_retry',
           shareSurface: 'oc_returning_link',
         });
         if (retryRes?.status === 'success' && retryRes.challenge) {
           challenge = retryRes.challenge;
-          runtimeState.activeOpenChallenge = challenge;
+        } else if (retryRes?.status === 'not_found') {
+          return renderOcLinkError('not_found');
+        } else if (retryRes?.status === 'pending_sync' && retryRes.challenge) {
+          challenge = retryRes.challenge;
         }
       }
+
+      if (!challenge) {
+        const res = await fetchOpenChallenge(id);
+        if (res?.status !== 'success' || !res.challenge) {
+          return renderOcLinkError(res?.status === 'error' ? 'network_error' : 'not_found');
+        }
+        challenge = res.challenge;
+      }
+
+      runtimeState.activeOpenChallenge = challenge;
+      _setScopeOpenChallengeId(meta.gameId, meta.puzzleNum, meta.leagueSlug, challenge.id);
 
       renderOpenChallengeBanner(challenge);
 
@@ -14033,6 +14042,7 @@
       const syncState = getOpenChallengeSyncState(challenge.id);
       const alreadySubmitted = Boolean(
         syncState?.status !== 'pending_sync' &&
+        syncState?.status !== 'terminal_error' &&
         (joined?.submitted ||
           (Array.isArray(challenge.entries) &&
             challenge.entries.some((e) => e.participantId === participantId)))
@@ -14045,7 +14055,11 @@
         extraDetails: `challenge_id: ${challenge.id} | already_submitted: ${alreadySubmitted} | has_joined_name: ${Boolean(joined?.playerName)}`,
       });
 
-      if (alreadySubmitted || syncState?.status === 'pending_sync') {
+      if (
+        alreadySubmitted ||
+        syncState?.status === 'pending_sync' ||
+        syncState?.status === 'terminal_error'
+      ) {
         openOpenChallengeModal({
           mode: 'dashboard',
           challenge,

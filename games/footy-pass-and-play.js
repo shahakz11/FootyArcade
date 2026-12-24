@@ -421,6 +421,7 @@
         --fa-pnp-input-focus-border: var(--fa-accent-purple, #c084fc);
         --fa-pnp-input-focus-ring: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.28);
 
+        --fa-pnp-life-opt-text: var(--fa-pnp-text-secondary);
         --fa-pnp-life-selected-bg: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.24);
         --fa-pnp-life-selected-border: var(--fa-accent-purple, #c084fc);
         --fa-pnp-life-selected-text: var(--fa-text-strong, #ffffff);
@@ -503,7 +504,7 @@
         --fa-pnp-out-pill-border: var(--fa-badge-missed-border, rgba(185, 28, 28, 0.38));
         --fa-pnp-out-pill-text: var(--fa-badge-missed-text, #991b1b);
 
-        --fa-pnp-heart: #e11d48;
+        --fa-pnp-heart: #be123c;
         --fa-pnp-heart-lost-opacity: 0.25;
 
         --fa-pnp-hint-bg: #fef3c7;
@@ -518,6 +519,7 @@
         --fa-pnp-input-focus-border: var(--fa-accent-purple, #7e22ce);
         --fa-pnp-input-focus-ring: rgba(var(--fa-accent-purple-rgb, 126, 34, 206), 0.2);
 
+        --fa-pnp-life-opt-text: #1e293b;
         --fa-pnp-life-selected-bg: #f3e8ff;
         --fa-pnp-life-selected-border: var(--fa-accent-purple, #7e22ce);
         --fa-pnp-life-selected-text: #581c87;
@@ -1234,7 +1236,7 @@
         padding: 0.55rem 0.5rem;
         background: var(--fa-pnp-control-bg);
         border: 1.5px solid var(--fa-pnp-border);
-        color: var(--fa-pnp-text-secondary);
+        color: var(--fa-pnp-life-opt-text);
         font-family: var(--fa-font-mono, ui-monospace, monospace);
         font-size: 0.8rem;
         font-weight: 700;
@@ -1456,10 +1458,30 @@
           gap: 0.06rem;
         }
       }
+      @media (max-width: 430px) {
+        .fa-pnp-tile-top {
+          flex-wrap: wrap;
+          align-items: stretch;
+          row-gap: 0.3rem;
+        }
+        .fa-pnp-turn-pill {
+          display: block;
+          flex: 1 0 100%;
+          width: 100%;
+          box-sizing: border-box;
+        }
+        .fa-pnp-tile-top .fa-pnp-tile-stats {
+          width: 100%;
+          justify-content: space-between;
+        }
+        .fa-pnp-tile-top .fa-pnp-score {
+          margin-left: auto;
+        }
+      }
       html[data-theme="light"] .fa-pnp-timer-pill {
-        background: rgba(2, 132, 199, 0.12);
-        border-color: rgba(2, 132, 199, 0.45);
-        color: #0369a1;
+        background: #e0f2fe;
+        border-color: #0284c7;
+        color: #0c4a6e;
       }
       html[data-theme="light"] .fa-pnp-timer-pill.is-urgent {
         background: rgba(220, 38, 38, 0.14);
