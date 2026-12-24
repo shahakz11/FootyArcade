@@ -2580,7 +2580,8 @@ def register_retired_dated_archive_redirects(root_dir, retired_dates):
         ),
         len(redirects),
     )
-    redirects[insert_idx:insert_idx] = new_rules
+    for offset, rule in enumerate(new_rules):
+        redirects.insert(insert_idx + offset, rule)
     with open(firebase_path, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2, ensure_ascii=False)
         f.write("\n")
