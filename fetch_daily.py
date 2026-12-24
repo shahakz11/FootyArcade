@@ -4363,8 +4363,8 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         *(
             (en_path.lstrip("/"), es_path.lstrip("/"), "weekly", "0.85")
             for en_path, es_path in __import__(
-                "scripts.build_entity_hubs", fromlist=["ENTITY_HUB_ROUTES"]
-            ).ENTITY_HUB_ROUTES
+                "scripts.build_entity_hubs", fromlist=["ALL_ENTITY_ROUTES"]
+            ).ALL_ENTITY_ROUTES
         ),
         *(
             (en_path.lstrip("/"), es_path.lstrip("/"), "weekly", "0.85")
