@@ -2150,7 +2150,7 @@ function testCanonicalClubAliasesExhaustive() {
       );
     }
   }
-  assert.strictEqual(aliasCount, 170, 'Expected 170 club aliases in aliases_config.json');
+  assert.strictEqual(aliasCount, 171, 'Expected 171 club aliases in aliases_config.json');
 
   // Homonyms remain strictly distinct
   assert.notStrictEqual(

@@ -208,13 +208,18 @@ try:
     from scripts.alias_utils import (
         CLUB_CANONICAL_ALIASES,
         INVISIBLE_CHARS_RE as INVISIBLE_UNICODE_RE,
+        SENIOR_CLUB_ALLOWLIST,
+        build_normalized_club_alias_map,
+        canonical_club_name,
         canonicalize_club_key,
         canonicalize_country,
+        get_club_alias_map,
         has_invisible_format_chars,
         has_mixed_cyrillic_latin,
         is_mangled_club_name,
         is_numeric_entity_id,
         is_placeholder_or_punctuation_club_name,
+        is_youth_or_reserve_club_name,
         load_aliases_config,
         make_custom_club_id,
         normalize_entity_id,
@@ -226,13 +231,18 @@ except ImportError:
     from alias_utils import (
         CLUB_CANONICAL_ALIASES,
         INVISIBLE_CHARS_RE as INVISIBLE_UNICODE_RE,
+        SENIOR_CLUB_ALLOWLIST,
+        build_normalized_club_alias_map,
+        canonical_club_name,
         canonicalize_club_key,
         canonicalize_country,
+        get_club_alias_map,
         has_invisible_format_chars,
         has_mixed_cyrillic_latin,
         is_mangled_club_name,
         is_numeric_entity_id,
         is_placeholder_or_punctuation_club_name,
+        is_youth_or_reserve_club_name,
         load_aliases_config,
         make_custom_club_id,
         normalize_entity_id,
@@ -6018,6 +6028,9 @@ class PuzzleVerifier:
         """
         issues_before = len(self.issues)
         canonical_set = get_canonical_nationalities(root_dir=root_dir)
+        aliases_cfg = load_aliases_config()
+        club_alias_map = get_club_alias_map(aliases_cfg)
+        club_norm_alias_map = build_normalized_club_alias_map(club_alias_map)
 
         def _check_nat(dataset_label, entry_label, raw_val, allow_empty=False):
             val = "" if raw_val is None else str(raw_val).strip()
@@ -6261,7 +6274,15 @@ class PuzzleVerifier:
                                         f"{label}: club.clubs must be a list of non-empty strings",
                                     )
                                 else:
-                                    youth_clubs = [c for c in clubs if YOUTH_CLUB_NAME_RE.search(c)]
+                                    youth_clubs = [
+                                        c
+                                        for c in clubs
+                                        if is_youth_or_reserve_club_name(c)
+                                        or (
+                                            c.strip().lower() not in SENIOR_CLUB_ALLOWLIST
+                                            and YOUTH_CLUB_NAME_RE.search(c)
+                                        )
+                                    ]
                                     if youth_clubs:
                                         self.log_issue(
                                             "player_career_stats_summary",
@@ -6269,6 +6290,43 @@ class PuzzleVerifier:
                                             "ERROR",
                                             f"{label} ({prof.get('name', '')}): youth/reserve/B-team club(s) leaked into club.clubs: {youth_clubs}",
                                         )
+                                    seen_canon: dict[str, str] = {}
+                                    dup_canon_clubs: list[str] = []
+                                    for c in clubs:
+                                        canon_c = (
+                                            canonical_club_name(
+                                                c,
+                                                alias_map=club_alias_map,
+                                                normalized_alias_map=club_norm_alias_map,
+                                            )
+                                            or c.strip()
+                                        )
+                                        if canon_c in seen_canon:
+                                            dup_canon_clubs.append(
+                                                f"{seen_canon[canon_c]!r} vs {c!r} -> {canon_c!r}"
+                                            )
+                                        else:
+                                            seen_canon[canon_c] = c
+                                    if dup_canon_clubs:
+                                        self.log_issue(
+                                            "player_career_stats_summary",
+                                            0,
+                                            "ERROR",
+                                            f"{label} ({prof.get('name', '')}): duplicate canonical club(s) in club.clubs: {dup_canon_clubs}",
+                                        )
+                                    if "distinct_clubs_count" in club_sec:
+                                        dcc = club_sec.get("distinct_clubs_count")
+                                        if (
+                                            not isinstance(dcc, int)
+                                            or isinstance(dcc, bool)
+                                            or dcc != len(clubs)
+                                        ):
+                                            self.log_issue(
+                                                "player_career_stats_summary",
+                                                0,
+                                                "ERROR",
+                                                f"{label} ({prof.get('name', '')}): distinct_clubs_count={dcc!r} does not match len(club.clubs)={len(clubs)}",
+                                            )
                             for sec_name in ("club", "international", "overall"):
                                 sec_data = prof.get(sec_name)
                                 if isinstance(sec_data, dict):
@@ -6503,6 +6561,94 @@ class PuzzleVerifier:
                                     "ERROR",
                                     f"Failed cross-mode monotonicity check against daily_scorers_games.csv ({exc})",
                                 )
+
+        # 1b. Audit canonical shared_clubs in daily_teammates_games.csv and daily_played_with_games.csv
+        teammates_csv_path = os.path.join(root_dir, "daily_teammates_games.csv")
+        if os.path.exists(teammates_csv_path):
+            try:
+                with open(teammates_csv_path, encoding="utf-8", newline="") as tf:
+                    for row_num, trow in enumerate(csv.DictReader(tf), start=2):
+                        raw_tms = trow.get("teammates") or ""
+                        if not raw_tms.strip():
+                            continue
+                        try:
+                            tms_list = json.loads(raw_tms)
+                        except Exception:
+                            continue
+                        if not isinstance(tms_list, list):
+                            continue
+                        gday = int(trow.get("game_day") or 0)
+                        for tm in tms_list:
+                            if not isinstance(tm, dict):
+                                continue
+                            for sc in tm.get("shared_clubs") or []:
+                                if not isinstance(sc, str) or not sc.strip():
+                                    continue
+                                canon_sc = (
+                                    canonical_club_name(
+                                        sc,
+                                        alias_map=club_alias_map,
+                                        normalized_alias_map=club_norm_alias_map,
+                                    )
+                                    or sc.strip()
+                                )
+                                if canon_sc != sc:
+                                    self.log_issue(
+                                        "teammates",
+                                        gday,
+                                        "ERROR",
+                                        f"daily_teammates_games.csv:{row_num} ({trow.get('name', '')} / {tm.get('name', '')}): "
+                                        f"non-canonical shared_clubs entry {sc!r} (expected {canon_sc!r})",
+                                    )
+            except Exception as exc:
+                self.log_issue(
+                    "teammates",
+                    0,
+                    "ERROR",
+                    f"Failed shared_clubs canonicalization audit for daily_teammates_games.csv ({exc})",
+                )
+
+        played_with_csv_path = os.path.join(root_dir, "daily_played_with_games.csv")
+        if os.path.exists(played_with_csv_path):
+            try:
+                with open(played_with_csv_path, encoding="utf-8", newline="") as pwf:
+                    for row_num, pwrow in enumerate(csv.DictReader(pwf), start=2):
+                        raw_sc = pwrow.get("shared_clubs") or ""
+                        if not raw_sc.strip():
+                            continue
+                        try:
+                            sc_list = json.loads(raw_sc)
+                        except Exception:
+                            continue
+                        if not isinstance(sc_list, list):
+                            continue
+                        gday = int(pwrow.get("game_day") or 0)
+                        for sc in sc_list:
+                            if not isinstance(sc, str) or not sc.strip():
+                                continue
+                            canon_sc = (
+                                canonical_club_name(
+                                    sc,
+                                    alias_map=club_alias_map,
+                                    normalized_alias_map=club_norm_alias_map,
+                                )
+                                or sc.strip()
+                            )
+                            if canon_sc != sc:
+                                self.log_issue(
+                                    "played_with",
+                                    gday,
+                                    "ERROR",
+                                    f"daily_played_with_games.csv:{row_num} ({pwrow.get('mystery_player', '')} / {pwrow.get('teammate_name', '')}): "
+                                    f"non-canonical shared_clubs entry {sc!r} (expected {canon_sc!r})",
+                                )
+            except Exception as exc:
+                self.log_issue(
+                    "played_with",
+                    0,
+                    "ERROR",
+                    f"Failed shared_clubs canonicalization audit for daily_played_with_games.csv ({exc})",
+                )
 
         # 2. Audit historical_careers.json
         hc_path = os.path.join(root_dir, "historical_careers.json")

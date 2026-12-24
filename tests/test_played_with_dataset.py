@@ -141,6 +141,66 @@ class TestPlayedWithDataset(unittest.TestCase):
             "Tier fallback must increment fallback cursor and never duplicate mystery_id values",
         )
 
+    def test_shared_clubs_canonicalized_in_load_dataset_and_csv(self):
+        import json
+        import tempfile
+        import build_played_with_datasets as bpw
+        from scripts.alias_utils import (
+            build_normalized_club_alias_map,
+            canonical_club_name,
+            get_club_alias_map,
+            load_aliases_config,
+        )
+
+        cfg = load_aliases_config()
+        cmap = get_club_alias_map(cfg)
+        nmap = build_normalized_club_alias_map(cmap)
+
+        # 1. Committed CSV must have 0 non-canonical shared_clubs
+        with open(CSV_PATH, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                gday = row["game_day"]
+                for club in json.loads(row["shared_clubs"]):
+                    canon = canonical_club_name(club, cmap, nmap) or club
+                    self.assertEqual(
+                        club,
+                        canon,
+                        f"Played With day {gday} has non-canonical club {club!r} != {canon!r}",
+                    )
+
+        # 2. Synthetic load_dataset fixture verifies raw legal names normalize to canonical clubs
+        if bpw.pd is None:
+            return
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, "clubs.csv"), "w", encoding="utf-8") as f:
+                f.write(
+                    "club_id,name\n"
+                    "1,Associazione Sportiva Roma\n"
+                    "2,Società Sportiva Lazio S.p.A.\n"
+                    "3,Brugge KV\n"
+                )
+            with open(os.path.join(tmpdir, "players.csv"), "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,name,country_of_citizenship,position,sub_position,"
+                    "highest_market_value_in_eur,current_club_name,image_url\n"
+                    "10,Mystery Star,Italy,Midfield,Central Midfield,50000000,Brugge KV,https://img.a.com/10.jpg\n"
+                    "20,Clue Mate,Italy,Attack,Centre-Forward,20000000,Associazione Sportiva Roma,https://img.a.com/20.jpg\n"
+                )
+            with open(os.path.join(tmpdir, "appearances.csv"), "w", encoding="utf-8") as f:
+                f.write(
+                    "game_id,player_id,player_club_id,minutes_played\n"
+                    "100,10,1,90\n"
+                    "100,20,1,90\n"
+                    "101,10,2,90\n"
+                    "101,20,2,90\n"
+                    "102,10,3,90\n"
+                    "102,20,3,90\n"
+                )
+            p_info, _targets, _matrix, shared = bpw.load_dataset(dc_path=tmpdir)
+            self.assertEqual(shared[10][20], {"Roma", "Lazio", "Club Brugge"})
+            self.assertEqual(p_info[10]["current_club"], "Club Brugge")
+            self.assertEqual(p_info[20]["current_club"], "Roma")
+
 
 if __name__ == "__main__":
     unittest.main()

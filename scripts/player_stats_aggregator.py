@@ -16,9 +16,25 @@ from collections import defaultdict
 
 # Import alias utilities for text normalization & alias resolution
 try:
-    from scripts.alias_utils import normalize_search_text
+    from scripts.alias_utils import (
+        SENIOR_CLUB_ALLOWLIST,
+        build_normalized_club_alias_map,
+        canonical_club_name,
+        get_club_alias_map,
+        is_youth_or_reserve_club_name,
+        load_aliases_config,
+        normalize_search_text,
+    )
 except ImportError:
-    from alias_utils import normalize_search_text
+    from alias_utils import (
+        SENIOR_CLUB_ALLOWLIST,
+        build_normalized_club_alias_map,
+        canonical_club_name,
+        get_club_alias_map,
+        is_youth_or_reserve_club_name,
+        load_aliases_config,
+        normalize_search_text,
+    )
 
 try:
     from scripts.kaggle_cache import resolve_kaggle_dataset_dir
@@ -100,6 +116,58 @@ def _is_youth_team_name(team_name: object) -> bool:
     return bool(YOUTH_TEAM_NAME_RE.search(str(team_name)))
 
 
+_CLUB_ALIAS_MAPS_CACHE: tuple[dict[str, str], dict[str, str], set[str]] | None = None
+
+
+def _get_club_alias_maps() -> tuple[dict[str, str], dict[str, str], set[str]]:
+    """Lazily loads and caches club alias lookup maps from data/aliases_config.json."""
+    global _CLUB_ALIAS_MAPS_CACHE
+    if _CLUB_ALIAS_MAPS_CACHE is None:
+        cfg = load_aliases_config()
+        alias_map = get_club_alias_map(cfg)
+        norm_map = build_normalized_club_alias_map(alias_map)
+        canonical_displays = set(alias_map.values())
+        _CLUB_ALIAS_MAPS_CACHE = (alias_map, norm_map, canonical_displays)
+    return _CLUB_ALIAS_MAPS_CACHE
+
+
+def _canonicalize_club_name(raw_name: object) -> str:
+    """Cleans and canonicalizes a club name using data/aliases_config.json (idempotent)."""
+    if raw_name is None or (isinstance(raw_name, float) and pd.isna(raw_name)):
+        return ""
+    raw_str = str(raw_name).strip()
+    if not raw_str:
+        return ""
+    alias_map, norm_map, canonical_displays = _get_club_alias_maps()
+    if raw_str in canonical_displays:
+        return raw_str
+    if raw_str in alias_map:
+        return alias_map[raw_str]
+    raw_norm = normalize_search_text(raw_str)
+    if raw_norm in norm_map:
+        return norm_map[raw_norm]
+    cleaned = _clean_club_name(raw_str) or raw_str
+    return (
+        canonical_club_name(cleaned, alias_map=alias_map, normalized_alias_map=norm_map) or cleaned
+    )
+
+
+def _deduplicate_canonical_clubs(raw_clubs: list[str]) -> list[str]:
+    """Filters out reserve clubs, canonicalizes each name, and deduplicates preserving order."""
+    seen: set[str] = set()
+    result: list[str] = []
+    for raw in raw_clubs:
+        if not raw or _is_youth_or_reserve_club_name(raw):
+            continue
+        canon = _canonicalize_club_name(raw)
+        if not canon or _is_youth_or_reserve_club_name(canon):
+            continue
+        if canon not in seen:
+            seen.add(canon)
+            result.append(canon)
+    return result
+
+
 def _is_youth_or_reserve_club_name(club_name: object) -> bool:
     """Returns True if a club name represents a youth, reserve, or B-team squad."""
     if club_name is None or (isinstance(club_name, float) and pd.isna(club_name)):
@@ -107,7 +175,12 @@ def _is_youth_or_reserve_club_name(club_name: object) -> bool:
     cleaned = str(club_name).strip()
     if not cleaned or re.fullmatch(r"Club\s+[A-Z]", cleaned):
         return False
-    return bool(YOUTH_CLUB_NAME_RE.search(cleaned))
+    folded_lower = "".join(
+        ch for ch in unicodedata.normalize("NFKD", cleaned) if unicodedata.category(ch) != "Mn"
+    ).lower()
+    if cleaned.lower() in SENIOR_CLUB_ALLOWLIST or folded_lower in SENIOR_CLUB_ALLOWLIST:
+        return False
+    return bool(is_youth_or_reserve_club_name(cleaned) or YOUTH_CLUB_NAME_RE.search(cleaned))
 
 
 def _sanitize_display_name(raw_name: object) -> str:
@@ -509,8 +582,8 @@ class PlayerStatsAggregator:
                     if pd.notna(cid_val):
                         raw_cname = club_id_to_name.get(int(cid_val))
                         if raw_cname and not _is_youth_or_reserve_club_name(raw_cname):
-                            cname = _clean_club_name(raw_cname) or str(raw_cname).strip()
-                            if not cname:
+                            cname = _canonicalize_club_name(raw_cname)
+                            if not cname or _is_youth_or_reserve_club_name(cname):
                                 continue
                             pid_int = int(pid_val)
                             dc_club_counts[pid_int][cname] += 1
@@ -593,19 +666,24 @@ class PlayerStatsAggregator:
             for col in ("nb_on_pitch", "goals", "assists", "minutes_played"):
                 df_perf[col] = pd.to_numeric(df_perf[col], errors="coerce").fillna(0)
 
-            # Exclude youth, reserve, and B-team squads from senior club totals
-            df_perf = df_perf[~df_perf["team_name"].apply(_is_youth_or_reserve_club_name)]
+            # Exclude youth, reserve, and B-team squads from senior club totals (deduped over unique names)
+            unique_team_names = df_perf["team_name"].dropna().unique()
+            reserve_team_names = {t for t in unique_team_names if _is_youth_or_reserve_club_name(t)}
+            if reserve_team_names:
+                df_perf = df_perf[~df_perf["team_name"].isin(reserve_team_names)]
 
             # Precompute senior clubs and primary club per player in a single vectorized pass
             perf_clubs_by_pid: dict[int, list[str]] = defaultdict(list)
             perf_primary_club_by_pid: dict[int, str] = {}
             df_perf_named = df_perf.dropna(subset=["team_name"]).copy()
-            df_perf_named["team_name"] = (
-                df_perf_named["team_name"]
-                .astype(str)
-                .str.strip()
-                .map(lambda name: _clean_club_name(name) or name)
-            )
+            remaining_unique = df_perf_named["team_name"].unique()
+            canon_team_map = {}
+            for raw_t in remaining_unique:
+                canon_t = _canonicalize_club_name(raw_t)
+                canon_team_map[raw_t] = (
+                    "" if (not canon_t or _is_youth_or_reserve_club_name(canon_t)) else canon_t
+                )
+            df_perf_named["team_name"] = df_perf_named["team_name"].map(canon_team_map)
             df_perf_named = df_perf_named[df_perf_named["team_name"] != ""]
             if not df_perf_named.empty:
                 club_apps_df = (
@@ -837,8 +915,10 @@ class PlayerStatsAggregator:
             if pd.notna(p_row["country_of_citizenship"])
             else ""
         )
-        if not raw_nationality or raw_nationality.lower() in ("unknown", "nan", "none"):
-            nationality = self._all_players_nat_map.get(p_id, "Unknown")
+        if p_id in self._all_players_nat_map:
+            nationality = self._all_players_nat_map[p_id]
+        elif not raw_nationality or raw_nationality.lower() in ("unknown", "nan", "none"):
+            nationality = "Unknown"
         else:
             nationality = normalize_nationality(raw_nationality)
         position = str(p_row["position"]) if pd.notna(p_row["position"]) else "Unknown"
@@ -1025,6 +1105,16 @@ class PlayerStatsAggregator:
         else:
             mins_per_ga = None
 
+        canonical_clubs = _deduplicate_canonical_clubs(list(club_data.get("clubs") or []))
+        raw_primary = club_data.get("primary_club") or ""
+        canonical_primary = (
+            _canonicalize_club_name(raw_primary)
+            if raw_primary and not _is_youth_or_reserve_club_name(raw_primary)
+            else ""
+        )
+        if not canonical_primary or _is_youth_or_reserve_club_name(canonical_primary):
+            canonical_primary = canonical_clubs[0] if canonical_clubs else ""
+
         profile = {
             "player_id": p_id,
             "name": canonical_name,
@@ -1039,10 +1129,9 @@ class PlayerStatsAggregator:
                 "assists": club_data["assists"],
                 "minutes_played": verified_club_minutes,
                 "mins_per_ga": mins_per_ga,
-                "distinct_clubs_count": len(club_data["clubs"]),
-                "primary_club": club_data.get("primary_club")
-                or (club_data["clubs"][0] if club_data["clubs"] else ""),
-                "clubs": club_data["clubs"],
+                "distinct_clubs_count": len(canonical_clubs),
+                "primary_club": canonical_primary,
+                "clubs": canonical_clubs,
             },
             "international": {
                 "caps": intl_caps,
@@ -1186,8 +1275,12 @@ def reconcile_summary_with_appearances(
                 if cid_int is not None and cid_int in club_id_to_name:
                     raw_cname = club_id_to_name[cid_int]
                     if raw_cname and not _is_youth_or_reserve_club_name(raw_cname):
-                        cleaned = _clean_club_name(raw_cname) or raw_cname.strip()
-                        if cleaned and cleaned not in post_clubs[pid_s]:
+                        cleaned = _canonicalize_club_name(raw_cname)
+                        if (
+                            cleaned
+                            and not _is_youth_or_reserve_club_name(cleaned)
+                            and cleaned not in post_clubs[pid_s]
+                        ):
                             post_clubs[pid_s].append(cleaned)
 
     # 4. Reconcile each profile and recompute overall totals
@@ -1251,12 +1344,21 @@ def reconcile_summary_with_appearances(
             else:
                 new_mins = None
 
-            clubs_list = list(club.get("clubs") or [])
-            for cname in post_clubs.get(pid_s, []):
-                if cname and cname not in clubs_list:
-                    clubs_list.append(cname)
-            club["clubs"] = clubs_list
-            club["distinct_clubs_count"] = len(clubs_list)
+        raw_clubs_combined = list(club.get("clubs") or [])
+        if not already_from_dc_all:
+            raw_clubs_combined.extend(post_clubs.get(pid_s, []))
+        clubs_list = _deduplicate_canonical_clubs(raw_clubs_combined)
+        raw_primary = club.get("primary_club") or ""
+        canon_primary = (
+            _canonicalize_club_name(raw_primary)
+            if raw_primary and not _is_youth_or_reserve_club_name(raw_primary)
+            else ""
+        )
+        if not canon_primary or _is_youth_or_reserve_club_name(canon_primary):
+            canon_primary = clubs_list[0] if clubs_list else ""
+        club["clubs"] = clubs_list
+        club["primary_club"] = canon_primary
+        club["distinct_clubs_count"] = len(clubs_list)
 
         club["appearances"] = new_apps
         club["goals"] = new_goals

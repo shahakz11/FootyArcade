@@ -5796,7 +5796,7 @@ const VAR_CLUB_ALIASES_ = (() => {
     'brighton and hove albion|brighton|brighton hove albion;' +
     'c rizespor|caykur rizespor|caykur rizespor kulubu|rizespor;cardiff city|cardiff;' +
     'celta vigo|celta|celta de vigo|real celta de vigo s a d;cercle brugge;' +
-    'chelsea|chelsea fc|in chelsea;club brugge|bruges|brugge|club brugge kv;' +
+    'chelsea|chelsea fc|in chelsea;club brugge|bruges|brugge|brugge kv|club brugge kv;' +
     'coventry|coventry city;cska moscow|pfk cska moskva;' +
     'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
     'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +

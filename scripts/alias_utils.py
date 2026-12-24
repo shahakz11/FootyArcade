@@ -606,6 +606,7 @@ CLUB_CANONICAL_ALIASES = {
     "club brugge": "club brugge",
     "bruges": "club brugge",
     "brugge": "club brugge",
+    "brugge kv": "club brugge",
     "club brugge kv": "club brugge",
     "coventry": "coventry",
     "coventry city": "coventry",
@@ -1324,7 +1325,9 @@ YOUTH_OR_RESERVE_CLUB_RE = re.compile(
     r"|(?<!S\.\sA\.)(?<!S\.A\.)\s+(?:C|D)$"
     r"|\s+(?:Atl[eè]tic|Atlco|Atl\.?|You|Yo|Y\.?|2)$"
     r"|^(?:Jong|U\d{2})\s+"
-    r"|^(?:Betis\s+Deportivo|Bilbao\s+Athletic)$",
+    r"|^(?:Betis\s+Deportivo(?:\s+Balompi[eé])?|Bilbao\s+Athletic|"
+    r"Atl[eé]tico\s+Madrile[nñ]o|Sevilla\s+Atl[eé]tico|"
+    r"(?:RC\s+)?Celta\s+Fortuna|Milan\s+Futuro|Rayo\s+Cantabria)$",
     re.I,
 )
 
@@ -1340,6 +1343,8 @@ SENIOR_CLUB_ALLOWLIST = {
     "atléti",
     "real betis",
     "willem ii",
+    "willem ii tilburg",
+    "b sad",
     "shakhtar d",
     "shakhtar d.",
 }
@@ -1377,6 +1382,13 @@ def is_mangled_club_name(name):
     return bool(MANGLED_CLUB_LEADING_PREP_RE.match(s) or MANGLED_CLUB_FOOTBALL_PREFIX_RE.match(s))
 
 
+def _strip_accents(text):
+    """Strip Unicode combining diacritical marks for accent-insensitive matching."""
+    return "".join(
+        ch for ch in unicodedata.normalize("NFKD", text) if unicodedata.category(ch) != "Mn"
+    )
+
+
 def is_youth_or_reserve_club_name(name):
     """Returns True if a raw club name represents a youth, reserve, amateur, U19/U21/U23, or B/C/D/II squad."""
     if not name or not isinstance(name, str):
@@ -1384,9 +1396,10 @@ def is_youth_or_reserve_club_name(name):
     s = name.strip()
     if not s:
         return False
-    if s.lower() in SENIOR_CLUB_ALLOWLIST:
+    s_folded = _strip_accents(s)
+    if s.lower() in SENIOR_CLUB_ALLOWLIST or s_folded.lower() in SENIOR_CLUB_ALLOWLIST:
         return False
-    return bool(YOUTH_OR_RESERVE_CLUB_RE.search(s))
+    return bool(YOUTH_OR_RESERVE_CLUB_RE.search(s) or YOUTH_OR_RESERVE_CLUB_RE.search(s_folded))
 
 
 def is_womens_club_name(name):
@@ -2263,6 +2276,9 @@ KNOWN_CANONICAL_CLUBS = {
     "internazionale": "Inter",
     "fc internazionale milano": "Inter",
     "as roma": "Roma",
+    "associazione sportiva roma": "Roma",
+    "brugge kv": "Club Brugge",
+    "club brugge kv": "Club Brugge",
     "psg": "Paris Saint-Germain",
     "paris sg": "Paris Saint-Germain",
     "atletico de madrid": "Atletico Madrid",
@@ -2295,6 +2311,10 @@ KNOWN_CANONICAL_CLUBS = {
     "tianjin quanjian": "Tianjin Tianhai",
     "tianjin tianhai": "Tianjin Tianhai",
     "willem ii": "Willem II",
+    "vfb stuttgart": "VfB Stuttgart",
+    "stuttgart": "VfB Stuttgart",
+    "1 fsv mainz 05": "1.FSV Mainz 05",
+    "mainz 05": "1.FSV Mainz 05",
 }
 
 
@@ -2355,7 +2375,7 @@ def canonical_club_name(c, alias_map=None, normalized_alias_map=None):
     stripped = CLUB_SUFFIX_RE.sub("", stripped)
     stripped = CLUB_PREFIX_RE.sub("", stripped)
     stripped = CLUB_SUFFIX_RE.sub("", stripped).strip().strip(".")
-    if stripped and stripped.lower() not in DUMMY_STATUS_CLUBS:
+    if stripped and len(stripped) >= 2 and stripped.lower() not in DUMMY_STATUS_CLUBS:
         if alias_map and stripped in alias_map:
             return alias_map[stripped]
         stripped_norm = normalize_search_text(stripped)
