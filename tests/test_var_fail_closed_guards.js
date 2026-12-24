@@ -235,6 +235,7 @@ this.CLUB_ALIASES = CLUB_ALIASES;
 this.stripClubAffixes = stripClubAffixes;
 this.canonicalClub = canonicalClub;
 this.isClubMatch = isClubMatch;
+this.isNationalityMatch = isNationalityMatch;
 this.evidenceMentionsClub = evidenceMentionsClub;`,
     clientSandbox,
     { filename: 'src/footy-ui/js/normalization.js' }
@@ -248,6 +249,7 @@ const canonicalizeCountry = CLIENT_NORM.canonicalizeCountry;
 const CLUB_ALIASES = CLIENT_NORM.CLUB_ALIASES;
 const stripClubAffixes = CLIENT_NORM.stripClubAffixes;
 const isClubMatch = CLIENT_NORM.isClubMatch;
+const isNationalityMatch = CLIENT_NORM.isNationalityMatch;
 const evidenceMentionsClub = CLIENT_NORM.evidenceMentionsClub;
 
 function extractFunctionFromSource(filePath, fnName) {
@@ -282,6 +284,7 @@ function extractTop10Config(engineRelPath) {
       normalizeStr,
       stripClubAffixes,
       isClubMatch,
+      isNationalityMatch,
       evidenceMentionsClub,
       formatFee: (v) => `€${(Number(v) / 1e6).toFixed(1)}M`,
       FootyCatalog: { findCached: () => null },
@@ -879,6 +882,7 @@ function testClientFourNonTop10Engines() {
         normalizeStr,
         stripClubAffixes,
         isClubMatch,
+        isNationalityMatch,
         toast: () => {},
       },
       FootyI18n: { t: () => '' },
@@ -3295,6 +3299,51 @@ function testTopScorersModeAwareCriteriaAndClubGuard() {
   console.log('  ✓ Mode-aware Top Scorers VAR prompt, club guard, and client buildVarContext pass');
 }
 
+function testFootyUIIsNationalityMatch() {
+  // Exact matches (including case and diacritic normalization)
+  assert.strictEqual(isNationalityMatch('Brazil', 'Brazil'), true);
+  assert.strictEqual(isNationalityMatch('  brazil ', 'BRAZIL'), true);
+  assert.strictEqual(isNationalityMatch('Côte d’Ivoire', 'cote d ivoire'), true);
+  assert.strictEqual(isNationalityMatch('Türkiye', 'turkiye'), true);
+
+  // Substring matches (bidirectional)
+  assert.strictEqual(isNationalityMatch('Republic of Ireland', 'Ireland'), true);
+  assert.strictEqual(isNationalityMatch('Ireland', 'Republic of Ireland'), true);
+  assert.strictEqual(isNationalityMatch('Brazil U21', 'Brazil'), true);
+
+  // Synonym groups (demonyms & aliases)
+  assert.strictEqual(isNationalityMatch('Brazilian', 'Brazil'), true);
+  assert.strictEqual(isNationalityMatch('Brazil', 'Brazilian'), true);
+  assert.strictEqual(isNationalityMatch('Dutch', 'Netherlands'), true);
+  assert.strictEqual(isNationalityMatch('Holland', 'Dutch'), true);
+  assert.strictEqual(isNationalityMatch('USA', 'United States'), true);
+  assert.strictEqual(isNationalityMatch('American', 'USA'), true);
+  assert.strictEqual(isNationalityMatch('Ivorian', 'Ivory Coast'), true);
+  assert.strictEqual(isNationalityMatch('Czechia', 'Czech Republic'), true);
+  assert.strictEqual(isNationalityMatch('Turkish', 'Turkiye'), true);
+  assert.strictEqual(isNationalityMatch('Argentinian', 'Argentina'), true);
+  assert.strictEqual(isNationalityMatch('Korean', 'Korea Republic'), true);
+
+  // Empty, whitespace, punctuation-only, and null/undefined inputs fail closed
+  assert.strictEqual(isNationalityMatch('', 'Brazil'), false);
+  assert.strictEqual(isNationalityMatch('Brazil', ''), false);
+  assert.strictEqual(isNationalityMatch('', ''), false);
+  assert.strictEqual(isNationalityMatch('   ', 'Brazil'), false);
+  assert.strictEqual(isNationalityMatch(null, 'Brazil'), false);
+  assert.strictEqual(isNationalityMatch('Brazil', undefined), false);
+  assert.strictEqual(isNationalityMatch('---', 'Brazil'), false);
+
+  // Mismatches
+  assert.strictEqual(isNationalityMatch('Brazil', 'Argentina'), false);
+  assert.strictEqual(isNationalityMatch('French', 'England'), false);
+  assert.strictEqual(isNationalityMatch('Dutch', 'Germany'), false);
+  assert.strictEqual(isNationalityMatch('Spanish', 'Portugal'), false);
+
+  console.log(
+    '  ✓ FootyUI.isNationalityMatch covers exact, substring, synonym, empty, and mismatch cases'
+  );
+}
+
 function runAll() {
   console.log('=== Testing Fail-Closed Server VAR Guards & Strict Client VAR Parsers ===');
   testFeeParsers();
@@ -3318,6 +3367,7 @@ function runAll() {
   testHardenedFeeParsersGoalIsolationCriteriaAndAliases();
   testPlayerChainNationalityAndDottedTransferAliases();
   testTopScorersModeAwareCriteriaAndClubGuard();
+  testFootyUIIsNationalityMatch();
   console.log('\n✅ All VAR fail-closed guard & parser regression tests passed!');
 }
 

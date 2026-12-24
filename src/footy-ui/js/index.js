@@ -34,6 +34,7 @@ import {
   stripClubAffixes,
   evidenceMentionsClub,
   isClubMatch,
+  isNationalityMatch,
   isPlayerMatch,
   dedupePlayers,
 } from './normalization.js';
@@ -282,6 +283,7 @@ bootstrapFootyRuntime(
     stripClubAffixes,
     evidenceMentionsClub,
     isClubMatch,
+    isNationalityMatch,
     isPlayerMatch,
     dedupePlayers,
     ONBOARDING_REGISTRY,
