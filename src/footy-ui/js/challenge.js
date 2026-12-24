@@ -17,6 +17,9 @@ import { ICON_DOWNLOAD, ICON_WARNING, ICON_ROTATE_RIGHT, ICON_LEADERBOARD } from
 const _CH_ICON_CHAT = 'M21 12a8.5 8.5 0 0 1-12 7.5L3 21l1.5-6A8.5 8.5 0 1 1 21 12';
 const _CH_ICON_LINK =
   'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2';
+const _CH_ICON_SHARE =
+  'M18 5a3 3 0 1 0 0 .01M6 12a3 3 0 1 0 0 .01M18 19a3 3 0 1 0 0 .01M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98';
+const _CH_ICON_CHEVRON_DOWN = 'm6 9 6 6 6-6';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, getGameDisplayName } from './registry.js';
 import { FootyDialog, preserveFocusOnRemoval, setFieldInvalid } from './accessibility.js';
@@ -1449,11 +1452,14 @@ export function closeOpenChallengeModal() {
   FootyDialog.close(modal);
 }
 
-function _ocSetCardBody(card, title, subtitle, bodyHtml) {
+function _ocSetCardBody(card, title, subtitle, bodyHtml, opts = {}) {
   const closeAria = _ocT('oc_close_aria', 'Close Open Challenge', 'Cerrar Reto Abierto');
+  const headerActionsHtml = opts.headerActionsHtml || '';
+  const footerHtml = opts.footerHtml ? `<div class="fa-oc-footer">${opts.footerHtml}</div>` : '';
   card.innerHTML =
-    `<div class="fa-oc-header"><div class="fa-oc-header-copy"><h2 id="fa-oc-modal-title" class="fa-oc-title">${escapeStatsHtml(title)}</h2><p class="fa-oc-subtitle">${escapeStatsHtml(subtitle)}</p></div><button id="fa-oc-close-btn" type="button" class="fa-oc-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${faIconSvg(ICON_CLOSE, 20)}</button></div>` +
-    `<div class="fa-oc-body">${bodyHtml}</div>`;
+    `<div class="fa-oc-header"><div class="fa-oc-header-copy"><h2 id="fa-oc-modal-title" class="fa-oc-title">${escapeStatsHtml(title)}</h2><p class="fa-oc-subtitle">${escapeStatsHtml(subtitle)}</p></div><div class="fa-oc-header-actions">${headerActionsHtml}<button id="fa-oc-close-btn" type="button" class="fa-oc-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${faIconSvg(ICON_CLOSE, 20)}</button></div></div>` +
+    `<div class="fa-oc-body">${bodyHtml}</div>` +
+    footerHtml;
   const closeBtn = _ocQ(card, 'fa-oc-close-btn');
   if (closeBtn) closeBtn.onclick = closeOpenChallengeModal;
 }
@@ -1654,7 +1660,9 @@ function _renderJoinView(card, challenge) {
   if (peekBtn) {
     peekBtn.onclick = () => {
       _renderDashboardView(card, challenge, { shareSurface: 'oc_join_peek' });
-      _focusOpenChallengeView('#fa-oc-copy-btn');
+      _focusOpenChallengeView(
+        _ocQ(card, 'fa-oc-play-now-btn') ? '#fa-oc-play-now-btn' : '#fa-oc-copy-btn'
+      );
     };
   }
 
@@ -1760,6 +1768,8 @@ function _renderDashboardView(card, challenge, opts = {}) {
   );
   const imageLabel = _ocT('oc_share_image', 'Share Image', 'Compartir Imagen');
   const refreshLabel = _ocT('oc_refresh', 'Refresh', 'Actualizar');
+  const refreshAria = _ocT('oc_refresh_aria', 'Refresh leaderboard', 'Actualizar clasificación');
+  const shareToggleLabel = _ocT('oc_share_challenge', 'Share Challenge', 'Compartir Reto');
   const playLabel = _ocT('oc_play_now', 'Play Puzzle', 'Jugar Reto');
   const youBadge = _ocT('oc_you_badge', 'YOU', 'TÚ');
   const hostBadge = _ocT('oc_host_badge', 'HOST', 'ANFITRIÓN');
@@ -1901,6 +1911,27 @@ function _renderDashboardView(card, challenge, opts = {}) {
   const playCtaHtml = needsPlayCta
     ? `<button id="fa-oc-play-now-btn" type="button" class="fa-oc-primary-btn fa-oc-play-cta">${escapeStatsHtml(joined?.playerName ? playLabel : _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar'))}</button>`
     : '';
+  const shareExpanded =
+    typeof opts.shareExpanded === 'boolean'
+      ? opts.shareExpanded
+      : Boolean(opts.justCreated || myEntry || !needsPlayCta);
+  const refreshHeaderBtnHtml = `<button id="fa-oc-refresh-btn" type="button" class="fa-oc-icon-btn" aria-label="${escapeStatsHtml(refreshAria)}" title="${escapeStatsHtml(refreshLabel)}">${faIconSvg(ICON_ROTATE_RIGHT, 20)}</button>`;
+  const shareDrawerHtml =
+    `<button id="fa-oc-share-toggle-btn" type="button" class="fa-oc-secondary-btn fa-oc-share-toggle" aria-expanded="${shareExpanded ? 'true' : 'false'}" aria-controls="fa-oc-share-drawer">` +
+    `${faIconSvg(_CH_ICON_SHARE, 16, 'fa-oc-share-toggle-icon')}` +
+    `<span>${escapeStatsHtml(shareToggleLabel)}</span>` +
+    `${faIconSvg(_CH_ICON_CHEVRON_DOWN, 16, 'fa-oc-share-toggle-chevron')}` +
+    `</button>` +
+    `<div id="fa-oc-share-drawer" class="fa-oc-share-drawer${shareExpanded ? '' : ' hidden'}"${shareExpanded ? '' : ' hidden'}>` +
+    `<div class="fa-oc-share-bar">` +
+    `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(shareUrlAria)}" />` +
+    `<div class="fa-oc-share-actions">` +
+    `<button id="fa-oc-copy-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--accent">${faIconSvg(_CH_ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
+    `<button id="fa-oc-image-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(imageLabel)}</span></button>` +
+    `<button id="fa-oc-wa-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--wa">${faIconSvg(_CH_ICON_CHAT, 15)}<span>WhatsApp</span></button>` +
+    `</div>` +
+    `</div>` +
+    `</div>`;
 
   _ocSetCardBody(
     card,
@@ -1908,23 +1939,33 @@ function _renderDashboardView(card, challenge, opts = {}) {
     sub,
     syncNoticeHtml +
       returningBanner +
-      `<div class="fa-oc-share-bar">` +
-      `<input id="fa-oc-share-url-input" class="fa-oc-url-input" type="text" readonly value="${escapeStatsHtml(shareUrl)}" aria-label="${escapeStatsHtml(shareUrlAria)}" />` +
-      `<div class="fa-oc-share-actions">` +
-      `<button id="fa-oc-copy-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--accent">${faIconSvg(_CH_ICON_LINK, 15)}<span>${escapeStatsHtml(copyLabel)}</span></button>` +
-      `<button id="fa-oc-image-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_DOWNLOAD, 15)}<span>${escapeStatsHtml(imageLabel)}</span></button>` +
-      `<button id="fa-oc-wa-btn" type="button" class="fa-oc-action-btn fa-oc-action-btn--wa">${faIconSvg(_CH_ICON_CHAT, 15)}<span>WhatsApp</span></button>` +
-      `<button id="fa-oc-refresh-btn" type="button" class="fa-oc-action-btn">${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(refreshLabel)}</span></button>` +
-      `</div>` +
-      `</div>` +
       `<div class="fa-oc-summary-strip">` +
       `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${totalPlayers}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_players', 'Players', 'Jugadores'))}</span></div>` +
       `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${solvedPct}%</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_solved', 'Solved', 'Resueltos'))}</span></div>` +
       `<div class="fa-oc-metric"><span class="fa-oc-metric-val">${escapeStatsHtml(bestTimeStr)}</span><span class="fa-oc-metric-lbl">${escapeStatsHtml(_ocT('oc_stat_best_time', 'Best Time', 'Mejor Tiempo'))}</span></div>` +
       `</div>` +
-      boardHtml +
-      playCtaHtml
+      boardHtml,
+    {
+      headerActionsHtml: refreshHeaderBtnHtml,
+      footerHtml: playCtaHtml + shareDrawerHtml,
+    }
   );
+
+  const shareToggleBtn = _ocQ(card, 'fa-oc-share-toggle-btn');
+  const shareDrawer = _ocQ(card, 'fa-oc-share-drawer');
+  if (shareToggleBtn && shareDrawer) {
+    shareToggleBtn.onclick = () => {
+      const nextExpanded = shareToggleBtn.getAttribute?.('aria-expanded') !== 'true';
+      shareToggleBtn.setAttribute?.('aria-expanded', nextExpanded ? 'true' : 'false');
+      if (nextExpanded) {
+        shareDrawer.classList?.remove?.('hidden');
+        shareDrawer.removeAttribute?.('hidden');
+      } else {
+        shareDrawer.classList?.add?.('hidden');
+        shareDrawer.setAttribute?.('hidden', '');
+      }
+    };
+  }
 
   const copyBtn = _ocQ(card, 'fa-oc-copy-btn');
   if (copyBtn) {
@@ -1994,8 +2035,12 @@ function _renderDashboardView(card, challenge, opts = {}) {
   const refreshBtn = _ocQ(card, 'fa-oc-refresh-btn');
   if (refreshBtn) {
     refreshBtn.onclick = async () => {
+      const wasShareExpanded = shareToggleBtn?.getAttribute?.('aria-expanded') === 'true';
       refreshBtn.disabled = true;
-      refreshBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(_ocT('oc_refreshing', 'Refreshing...', 'Actualizando...'))}</span>`;
+      refreshBtn.setAttribute?.(
+        'aria-label',
+        _ocT('oc_refreshing', 'Refreshing...', 'Actualizando...')
+      );
       const res = await fetchOpenChallenge(challenge.id);
       if (res?.status === 'success' && res.challenge && !res.fromCache) {
         runtimeState.activeOpenChallenge = res.challenge;
@@ -2003,12 +2048,13 @@ function _renderDashboardView(card, challenge, opts = {}) {
         _renderDashboardView(card, res.challenge, {
           shareSurface: 'oc_dashboard_refresh',
           isRefresh: true,
+          shareExpanded: wasShareExpanded,
         });
         _focusOpenChallengeView('#fa-oc-refresh-btn');
         toast(_ocT('oc_updated_now', 'Updated just now', 'Actualizado ahora'));
       } else {
         refreshBtn.disabled = false;
-        refreshBtn.innerHTML = `${faIconSvg(ICON_ROTATE_RIGHT, 15)}<span>${escapeStatsHtml(refreshLabel)}</span>`;
+        refreshBtn.setAttribute?.('aria-label', refreshAria);
         toast(
           res?.fromCache
             ? _ocT(

@@ -3344,7 +3344,7 @@ function createClientEnv({
       );
 
       // 3. Unjoined visitor: Dashboard -> Join via Play Now focuses #fa-oc-join-name-input,
-      //    and Join -> Dashboard via Peek focuses #fa-oc-copy-btn
+      //    and Join -> Dashboard via Peek focuses #fa-oc-play-now-btn (with share drawer collapsed)
       const visitorEnv = createClientEnv({
         url: isEs
           ? 'https://playmaker.best/es/games/top_transfers_p97.html'
@@ -3365,6 +3365,39 @@ function createClientEnv({
       const visitorModal = visitorEnv.document.getElementById('fa-open-challenge-modal');
       const playNowBtn = visitorEnv.document.getElementById('fa-oc-play-now-btn');
       assert.ok(playNowBtn, `${lang}: #fa-oc-play-now-btn should exist for unjoined visitor`);
+      const visitorShareToggle = visitorEnv.document.getElementById('fa-oc-share-toggle-btn');
+      const visitorShareDrawer = visitorEnv.document.getElementById('fa-oc-share-drawer');
+      assert.ok(visitorShareToggle, `${lang}: #fa-oc-share-toggle-btn must exist`);
+      assert.strictEqual(
+        visitorShareToggle.getAttribute('aria-expanded'),
+        'false',
+        `${lang}: share drawer must default to collapsed for invited players`
+      );
+      assert.ok(
+        visitorShareDrawer?.classList?.contains('hidden'),
+        `${lang}: #fa-oc-share-drawer must start hidden when collapsed`
+      );
+      const visitorCard = visitorEnv.document.getElementById('fa-oc-card');
+      assert.ok(
+        (visitorCard?.innerHTML || '').includes(isEs ? 'Compartir Reto' : 'Share Challenge'),
+        `${lang}: Share Challenge toggle must use localized copy`
+      );
+      visitorShareToggle.onclick();
+      assert.strictEqual(
+        visitorShareToggle.getAttribute('aria-expanded'),
+        'true',
+        `${lang}: toggling Share Challenge must set aria-expanded=true`
+      );
+      assert.ok(
+        !visitorShareDrawer.classList.contains('hidden'),
+        `${lang}: toggling Share Challenge must reveal #fa-oc-share-drawer`
+      );
+      visitorShareToggle.onclick();
+      assert.strictEqual(
+        visitorShareToggle.getAttribute('aria-expanded'),
+        'false',
+        `${lang}: toggling Share Challenge again must collapse drawer`
+      );
       playNowBtn.focus();
       playNowBtn.onclick();
       assert.strictEqual(
@@ -3374,14 +3407,14 @@ function createClientEnv({
       );
       assert.ok(visitorModal.contains(visitorEnv.document.activeElement));
 
-      // 4. Join -> Dashboard via Peek focuses #fa-oc-copy-btn
+      // 4. Join -> Dashboard via Peek focuses #fa-oc-play-now-btn (share drawer starts collapsed)
       const peekBtn = visitorEnv.document.getElementById('fa-oc-peek-board-btn');
       peekBtn.focus();
       peekBtn.onclick();
       assert.strictEqual(
         visitorEnv.document.activeElement?.id,
-        'fa-oc-copy-btn',
-        `${lang}: Join -> Dashboard via Peek must focus #fa-oc-copy-btn`
+        'fa-oc-play-now-btn',
+        `${lang}: Join -> Dashboard via Peek must focus #fa-oc-play-now-btn`
       );
 
       // 4b. Join -> Dashboard via immediate submit (already completed puzzle) focuses #fa-oc-copy-btn

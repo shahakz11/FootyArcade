@@ -1202,6 +1202,11 @@
       }
       .fa-pnp-btn-go {
         flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
         border-radius: 0.75rem;
         background: var(--fa-pnp-p2-pill-bg);
         border: 1px solid var(--fa-pnp-p2-border);
@@ -1220,6 +1225,10 @@
         box-shadow: 0 0 0 2px var(--fa-focus-ring-inner, #0b0d0e);
       }
       .fa-pnp-life-opt {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
         border-radius: 0.7rem;
         padding: 0.55rem 0.5rem;
         background: var(--fa-pnp-control-bg);
@@ -1239,6 +1248,7 @@
       }
       .fa-pnp-btn-primary {
         width: 100%;
+        min-height: 44px;
         border-radius: 0.85rem;
         background: var(--fa-pnp-btn-primary-bg);
         color: var(--fa-pnp-btn-primary-text);
@@ -1255,6 +1265,7 @@
       .fa-pnp-btn-primary:disabled { opacity: 0.6; cursor: wait; }
       .fa-pnp-btn-secondary {
         width: 100%;
+        min-height: 44px;
         border-radius: 0.85rem;
         background: var(--fa-pnp-btn-secondary-bg);
         color: var(--fa-pnp-btn-secondary-text);
@@ -1286,6 +1297,7 @@
       .fa-pnp-btn-share {
         grid-column: 1 / -1;
         width: 100%;
+        min-height: 44px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -1306,6 +1318,7 @@
       .fa-pnp-btn-wa,
       .fa-pnp-btn-img {
         width: 100%;
+        min-height: 44px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
