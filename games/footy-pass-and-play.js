@@ -421,6 +421,7 @@
         --fa-pnp-input-focus-border: var(--fa-accent-purple, #c084fc);
         --fa-pnp-input-focus-ring: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.28);
 
+        --fa-pnp-life-opt-text: var(--fa-pnp-text-secondary);
         --fa-pnp-life-selected-bg: rgba(var(--fa-accent-purple-rgb, 192, 132, 252), 0.24);
         --fa-pnp-life-selected-border: var(--fa-accent-purple, #c084fc);
         --fa-pnp-life-selected-text: var(--fa-text-strong, #ffffff);
@@ -503,7 +504,7 @@
         --fa-pnp-out-pill-border: var(--fa-badge-missed-border, rgba(185, 28, 28, 0.38));
         --fa-pnp-out-pill-text: var(--fa-badge-missed-text, #991b1b);
 
-        --fa-pnp-heart: #e11d48;
+        --fa-pnp-heart: #be123c;
         --fa-pnp-heart-lost-opacity: 0.25;
 
         --fa-pnp-hint-bg: #fef3c7;
@@ -518,6 +519,7 @@
         --fa-pnp-input-focus-border: var(--fa-accent-purple, #7e22ce);
         --fa-pnp-input-focus-ring: rgba(var(--fa-accent-purple-rgb, 126, 34, 206), 0.2);
 
+        --fa-pnp-life-opt-text: #1e293b;
         --fa-pnp-life-selected-bg: #f3e8ff;
         --fa-pnp-life-selected-border: var(--fa-accent-purple, #7e22ce);
         --fa-pnp-life-selected-text: #581c87;
@@ -798,6 +800,12 @@
         color: #fca5a5;
         animation: fa-pnp-timer-pulse 0.85s ease-in-out infinite;
       }
+      .fa-pnp-timer-pill.is-paused {
+        background: rgba(148, 163, 184, 0.18);
+        border-color: rgba(148, 163, 184, 0.55);
+        color: #cbd5e1;
+        animation: none;
+      }
       @keyframes fa-pnp-timer-pulse {
         0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
         50% { transform: scale(1.04); box-shadow: 0 0 0 4px rgba(239, 68, 68, 0); }
@@ -808,6 +816,10 @@
           border-width: 2px;
           background: rgba(239, 68, 68, 0.3);
           color: #ffffff;
+        }
+        .fa-pnp-timer-pill.is-paused {
+          animation: none;
+          border-style: dashed;
         }
       }
       .fa-pnp-sr-only {
@@ -1224,7 +1236,7 @@
         padding: 0.55rem 0.5rem;
         background: var(--fa-pnp-control-bg);
         border: 1.5px solid var(--fa-pnp-border);
-        color: var(--fa-pnp-text-secondary);
+        color: var(--fa-pnp-life-opt-text);
         font-family: var(--fa-font-mono, ui-monospace, monospace);
         font-size: 0.8rem;
         font-weight: 700;
@@ -1446,15 +1458,40 @@
           gap: 0.06rem;
         }
       }
+      @media (max-width: 430px) {
+        .fa-pnp-tile-top {
+          flex-wrap: wrap;
+          align-items: stretch;
+          row-gap: 0.3rem;
+        }
+        .fa-pnp-turn-pill {
+          display: block;
+          flex: 1 0 100%;
+          width: 100%;
+          box-sizing: border-box;
+        }
+        .fa-pnp-tile-top .fa-pnp-tile-stats {
+          width: 100%;
+          justify-content: space-between;
+        }
+        .fa-pnp-tile-top .fa-pnp-score {
+          margin-left: auto;
+        }
+      }
       html[data-theme="light"] .fa-pnp-timer-pill {
-        background: rgba(2, 132, 199, 0.12);
-        border-color: rgba(2, 132, 199, 0.45);
-        color: #0369a1;
+        background: #e0f2fe;
+        border-color: #0284c7;
+        color: #0c4a6e;
       }
       html[data-theme="light"] .fa-pnp-timer-pill.is-urgent {
         background: rgba(220, 38, 38, 0.14);
         border-color: #dc2626;
         color: #991b1b;
+      }
+      html[data-theme="light"] .fa-pnp-timer-pill.is-paused {
+        background: rgba(100, 116, 139, 0.14);
+        border-color: rgba(71, 85, 105, 0.5);
+        color: #334155;
       }
       html[data-contrast="high"] .fa-pnp-timer-pill {
         background: #0c1b29;
@@ -1466,6 +1503,11 @@
         border-color: var(--fa-correct-hex, #f5793a);
         color: var(--fa-positive-text, #ffcfb3);
       }
+      html[data-contrast="high"] .fa-pnp-timer-pill.is-paused {
+        background: #1e293b;
+        border-color: #cbd5e1;
+        color: #f8fafc;
+      }
       html[data-theme="light"][data-contrast="high"] .fa-pnp-timer-pill {
         background: #e0f2fe;
         border-color: #075985;
@@ -1476,10 +1518,19 @@
         border-color: #8c2d0b;
         color: #7c2d12;
       }
+      html[data-theme="light"][data-contrast="high"] .fa-pnp-timer-pill.is-paused {
+        background: #e2e8f0;
+        border-color: #1e293b;
+        color: #0f172a;
+      }
       @media (prefers-reduced-motion: reduce) {
         html[data-theme="light"] .fa-pnp-timer-pill.is-urgent {
           background: rgba(220, 38, 38, 0.2);
           color: #7f1d1d;
+        }
+        html[data-theme="light"] .fa-pnp-timer-pill.is-paused {
+          background: rgba(100, 116, 139, 0.2);
+          color: #1e293b;
         }
       }
     `;
@@ -1568,21 +1619,77 @@
   let hiddenSoloNodes = [];
   let shotClockInterval = null;
   let visibilityHandler = null;
+  let dialogChangeHandler = null;
+
+  const NON_MODAL_OVERLAY_IDS = new Set(['fa-toast-container', 'fa-cookie-consent-banner']);
+  const LEGACY_MODAL_IDS = [
+    'fa-pnp-setup-modal',
+    'fa-pnp-result-modal',
+    'how-to-play-modal',
+    'result-modal',
+    'fa-confirm-modal',
+    'fa-settings-modal',
+    'stats-modal',
+    'fa-open-challenge-modal',
+    'fa-feedback-modal',
+  ];
+
+  function isDialogElementVisible(el) {
+    if (!el) return false;
+    const footyDialog = global.FootyUI?.FootyDialog;
+    const boundary = typeof document !== 'undefined' ? document.body || null : null;
+    if (typeof footyDialog?.isElementVisible === 'function') {
+      return Boolean(footyDialog.isElementVisible(el, boundary));
+    }
+    let cur = el;
+    while (cur && cur !== boundary) {
+      const hasHiddenAttr =
+        typeof cur.hasAttribute === 'function'
+          ? cur.hasAttribute('hidden')
+          : cur.getAttribute?.('hidden') !== null && cur.getAttribute?.('hidden') !== undefined;
+      if (
+        cur.classList?.contains?.('hidden') ||
+        hasHiddenAttr ||
+        cur.hidden === true ||
+        cur.getAttribute?.('aria-hidden') === 'true' ||
+        cur.style?.display === 'none' ||
+        cur.style?.visibility === 'hidden'
+      ) {
+        return false;
+      }
+      if (
+        typeof window !== 'undefined' &&
+        typeof window.getComputedStyle === 'function' &&
+        typeof HTMLElement !== 'undefined' &&
+        cur instanceof HTMLElement
+      ) {
+        const cs = window.getComputedStyle(cur);
+        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+      }
+      cur = cur.parentNode;
+    }
+    return true;
+  }
 
   function isAnyModalOpen() {
+    if (global.FootyUI?.FootyDialog?.isOpen?.()) return true;
     if (typeof document === 'undefined') return false;
-    const modalIds = [
-      'fa-pnp-setup-modal',
-      'fa-pnp-result-modal',
-      'how-to-play-modal',
-      'result-modal',
-      'fa-confirm-modal',
-    ];
-    for (const id of modalIds) {
+    if (typeof document.querySelectorAll === 'function') {
+      const dialogs = document.querySelectorAll('[aria-modal="true"], [role="dialog"]');
+      for (const el of dialogs) {
+        if (
+          !el ||
+          NON_MODAL_OVERLAY_IDS.has(el.id) ||
+          el.closest?.('#fa-toast-container, #fa-cookie-consent-banner')
+        ) {
+          continue;
+        }
+        if (isDialogElementVisible(el)) return true;
+      }
+    }
+    for (const id of LEGACY_MODAL_IDS) {
       const el = document.getElementById(id);
-      if (!el) continue;
-      const isHidden = Boolean(el.classList?.contains?.('hidden')) || el.style?.display === 'none';
-      if (!isHidden) return true;
+      if (el && isDialogElementVisible(el)) return true;
     }
     return false;
   }
@@ -1597,9 +1704,15 @@
       clearInterval(shotClockInterval);
     }
     shotClockInterval = null;
-    if (detachVisibility && visibilityHandler && typeof document !== 'undefined') {
-      document.removeEventListener?.('visibilitychange', visibilityHandler);
-      visibilityHandler = null;
+    if (detachVisibility) {
+      if (visibilityHandler && typeof document !== 'undefined') {
+        document.removeEventListener?.('visibilitychange', visibilityHandler);
+        visibilityHandler = null;
+      }
+      if (dialogChangeHandler && typeof global !== 'undefined') {
+        global.removeEventListener?.('footy:dialog-change', dialogChangeHandler);
+        dialogChangeHandler = null;
+      }
     }
   }
 
@@ -1608,9 +1721,12 @@
     const sec = Math.max(0, Number(matchState.turnTimeRemaining) || 0);
     const badge = document.getElementById('fa-pnp-timer-badge');
     if (!badge) return;
-    badge.textContent = `⏱ ${sec}s`;
+    const paused = isTimerPaused();
+    badge.textContent = paused ? `⏸ ${sec}s` : `⏱ ${sec}s`;
     badge.setAttribute('data-seconds', String(sec));
-    badge.classList?.toggle?.('is-urgent', sec <= SHOT_CLOCK_URGENT_SEC);
+    badge.setAttribute('data-paused', paused ? 'true' : 'false');
+    badge.classList?.toggle?.('is-paused', paused);
+    badge.classList?.toggle?.('is-urgent', !paused && sec <= SHOT_CLOCK_URGENT_SEC);
   }
 
   function announceTimerThreshold(sec) {
@@ -1652,7 +1768,10 @@
       clearTurnTimer(true);
       return;
     }
-    if (isTimerPaused()) return;
+    if (isTimerPaused()) {
+      updateTimerBadge();
+      return;
+    }
     matchState.turnTimeRemaining = Math.max(0, (Number(matchState.turnTimeRemaining) || 0) - 1);
     updateTimerBadge();
     if (SHOT_CLOCK_ANNOUNCE_THRESHOLDS.includes(matchState.turnTimeRemaining)) {
@@ -1675,6 +1794,14 @@
         }
       };
       document.addEventListener?.('visibilitychange', visibilityHandler);
+    }
+    if (!dialogChangeHandler && typeof global !== 'undefined') {
+      dialogChangeHandler = () => {
+        if (matchState && matchState.active && !matchState.ended) {
+          updateTimerBadge();
+        }
+      };
+      global.addEventListener?.('footy:dialog-change', dialogChangeHandler);
     }
     if (typeof setInterval === 'function') {
       shotClockInterval = setInterval(onTimerTick, 1000);
@@ -1874,8 +2001,11 @@
         ? matchState.turnTimeRemaining
         : matchState.shotClockSeconds
     );
-    const urgentCls = sec <= SHOT_CLOCK_URGENT_SEC ? ' is-urgent' : '';
-    return `<span class="fa-pnp-timer-pill${urgentCls}" id="fa-pnp-timer-badge" data-seconds="${sec}" aria-live="off" aria-hidden="true">⏱ ${sec}s</span>`;
+    const paused = isTimerPaused();
+    const urgentCls = !paused && sec <= SHOT_CLOCK_URGENT_SEC ? ' is-urgent' : '';
+    const pausedCls = paused ? ' is-paused' : '';
+    const icon = paused ? '⏸' : '⏱';
+    return `<span class="fa-pnp-timer-pill${urgentCls}${pausedCls}" id="fa-pnp-timer-badge" data-seconds="${sec}" data-paused="${paused ? 'true' : 'false'}" aria-live="off" aria-hidden="true">${icon} ${sec}s</span>`;
   }
 
   function buildSeriesBadgeHtml() {
