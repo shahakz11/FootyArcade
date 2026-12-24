@@ -15132,9 +15132,7 @@
         titleLine = titleFor('Anyone But', 'Cualquiera Menos');
         const excluded =
           opts.targetName ||
-          (typeof DAILY_ANYONE_BUT_GAME !== 'undefined'
-            ? DAILY_ANYONE_BUT_GAME.excluded_player
-            : '');
+          (typeof DAILY_ANYONEBUT_GAME !== 'undefined' ? DAILY_ANYONEBUT_GAME.excluded_player : '');
         subLine = excluded
           ? `🚫 ${excluded}`
           : isEs
@@ -15153,8 +15151,8 @@
         titleLine = titleFor("Lin'em Up", 'Once Inicial');
         const clash =
           opts.targetName ||
-          (typeof DAILY_LINEM_UP_GAME !== 'undefined'
-            ? `${DAILY_LINEM_UP_GAME.clash_name} (${DAILY_LINEM_UP_GAME.season})`
+          (typeof DAILY_LINEMUP_GAME !== 'undefined'
+            ? `${DAILY_LINEMUP_GAME.clash_name} (${DAILY_LINEMUP_GAME.season})`
             : isEs
               ? 'Alineación Histórica'
               : 'Historic Lineup');
