@@ -178,7 +178,7 @@
       "lastmod": "2026-12-24"
     },
     "es/ligas/bundesliga/index.html": {
-      "sha256": "6002de6a89bef976cfe6f2b89d22a89ad776ec9df16747cb80ee162a06c9be2a",
+      "sha256": "920a38b89d80807bcbb87f2573016f9c89da83045fc86b5778353251310cb3b6",
       "lastmod": "2026-12-24"
     },
     "es/ligas/bundesliga/maximos-goleadores/index.html": {
@@ -238,7 +238,7 @@
       "lastmod": "2026-12-24"
     },
     "es/ligas/la-liga/index.html": {
-      "sha256": "3c96d215049380740934daf82156a66155dcdab90be5a00c291078413c6a83a5",
+      "sha256": "0566a6b0af42382cfad31302ef213224ab683e2774238c655ce4138a9c2970d8",
       "lastmod": "2026-12-24"
     },
     "es/ligas/la-liga/maximos-goleadores/index.html": {
@@ -266,7 +266,7 @@
       "lastmod": "2026-12-24"
     },
     "es/ligas/ligue-1/index.html": {
-      "sha256": "6053f8dfb1721484d21f3f2a83e283106aa38b6d0a6309dc3118fcae9c1ffe62",
+      "sha256": "7f0bdf84c68c2310462d87d6368f10be320573774971055e8149a90b15854ba7",
       "lastmod": "2026-12-24"
     },
     "es/ligas/ligue-1/maximos-goleadores/index.html": {
@@ -410,7 +410,7 @@
       "lastmod": "2026-12-24"
     },
     "es/trivia/index.html": {
-      "sha256": "1f1d0601fbab16794b8c16b2292cbd68fcd32d0bf5ff06e3eb0917dc4b1fe900",
+      "sha256": "194b261135886d817d50ed443ff8af2a3afa642c46abf0174623b8e34c73461a",
       "lastmod": "2026-12-24"
     },
     "guides/2-player-football-trivia/index.html": {
@@ -494,7 +494,7 @@
       "lastmod": "2026-12-24"
     },
     "leagues/bundesliga/index.html": {
-      "sha256": "118a44325ce084f0927d3c212f286037bf4515b5809526b4fa5266667346a962",
+      "sha256": "3cec776f528a5992519d0b3626db3b4b6b6dab5cbe5cf7b48fc3f3dc544c2545",
       "lastmod": "2026-12-24"
     },
     "leagues/bundesliga/linem-up/index.html": {
@@ -554,7 +554,7 @@
       "lastmod": "2026-12-24"
     },
     "leagues/la-liga/index.html": {
-      "sha256": "e89a56ae29ed0178bbb2f6e5c97c4827cde502fddbd4f2f14c596a19400e3cf8",
+      "sha256": "0732720ed721abe73f40b407d93bad94777d4cd4442b4c8dfaef72d7a2246286",
       "lastmod": "2026-12-24"
     },
     "leagues/la-liga/linem-up/index.html": {
@@ -582,7 +582,7 @@
       "lastmod": "2026-12-24"
     },
     "leagues/ligue-1/index.html": {
-      "sha256": "ea2441a671df357df02d068ff6f844683b6aca9de8690ca9b94af936f7cbb13f",
+      "sha256": "f3f3b2f0b755fbaab6f1b5ac7eb6a325a385f6b1bbdcdd6c0b6bde1354fb256a",
       "lastmod": "2026-12-24"
     },
     "leagues/ligue-1/linem-up/index.html": {
@@ -734,7 +734,7 @@
       "lastmod": "2026-12-24"
     },
     "trivia/index.html": {
-      "sha256": "e079f1e239174347a46638dd10eb07f3038d2e738502acadf6c81b6f4196e13b",
+      "sha256": "a368459ae2df6cbaf678da9933f9c5784a4182a88825e0e7be800eabd34e6dd8",
       "lastmod": "2026-12-24"
     }
   }

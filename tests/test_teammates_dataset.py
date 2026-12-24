@@ -310,6 +310,64 @@ class TestTeammatesDataset(unittest.TestCase):
                         f"Played With day {gday} failed club label check: {issue}",
                     )
 
+    def test_shared_clubs_canonicalized_in_load_dataset_and_csv(self):
+        import tempfile
+        from scripts.alias_utils import (
+            build_normalized_club_alias_map,
+            canonical_club_name,
+            get_club_alias_map,
+            load_aliases_config,
+        )
+
+        cfg = load_aliases_config()
+        cmap = get_club_alias_map(cfg)
+        nmap = build_normalized_club_alias_map(cmap)
+
+        # 1. Committed CSV must have 0 non-canonical shared_clubs
+        with open(CSV_PATH, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                gday = row["game_day"]
+                for tm in json.loads(row["teammates"]):
+                    for club in tm.get("shared_clubs", []):
+                        canon = canonical_club_name(club, cmap, nmap) or club
+                        self.assertEqual(
+                            club,
+                            canon,
+                            f"Teammates day {gday} ({tm['name']}) has non-canonical club {club!r} != {canon!r}",
+                        )
+
+        # 2. Synthetic load_dataset fixture verifies raw legal names normalize to canonical clubs
+        if btd.pd is None:
+            return
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(os.path.join(tmpdir, "competitions.csv"), "w", encoding="utf-8") as f:
+                f.write("competition_id\nIT1\n")
+            with open(os.path.join(tmpdir, "clubs.csv"), "w", encoding="utf-8") as f:
+                f.write(
+                    "club_id,name\n"
+                    "1,Associazione Sportiva Roma\n"
+                    "2,Società Sportiva Lazio S.p.A.\n"
+                    "3,Club Brugge KV\n"
+                )
+            with open(os.path.join(tmpdir, "players.csv"), "w", encoding="utf-8") as f:
+                f.write(
+                    "player_id,name,country_of_citizenship,position,highest_market_value_in_eur,image_url\n"
+                    "10,Main Star,Italy,Midfield,60000000,https://img.a.com/10.jpg\n"
+                    "20,Teammate One,Italy,Attack,20000000,https://img.a.com/20.jpg\n"
+                )
+            with open(os.path.join(tmpdir, "appearances.csv"), "w", encoding="utf-8") as f:
+                f.write(
+                    "game_id,player_id,player_club_id,competition_id,minutes_played\n"
+                    "100,10,1,IT1,90\n"
+                    "100,20,1,IT1,90\n"
+                    "101,10,2,IT1,90\n"
+                    "101,20,2,IT1,90\n"
+                    "102,10,3,IT1,90\n"
+                    "102,20,3,IT1,90\n"
+                )
+            _p_info, _mains, _matrix, shared = btd.load_dataset(dc_path=tmpdir)
+            self.assertEqual(shared[10][20], {"Roma", "Lazio", "Club Brugge"})
+
 
 if __name__ == "__main__":
     unittest.main()
