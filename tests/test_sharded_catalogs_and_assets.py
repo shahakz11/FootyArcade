@@ -1740,11 +1740,12 @@ vm.createContext(sandbox);
         # (player_id + step_number) added to state.js and lives.js in PR #726, the 6
         # legal-club alias groups added to normalization.js in PR #729, the centralized
         # 38-country NATIONALITY_GROUPS table / isNationalityMatch helper moved from
-        # passport_fc.js and top_transfers.js into normalization.js in PR #723, and the
-        # header-overflow lazy loader / collapsible game-note class added to index.js and
-        # lives.js in PR #748. Measuring the full initial graph (rather than entry alone) keeps
-        # the guard accurate now that footy-shell.min.js shares the core chunks and gameplay-only
-        # helpers live in footy-ui.min.js instead of the shared core chunks.
+        # passport_fc.js and top_transfers.js into normalization.js in PR #723, the compact
+        # mobile game header / lazy header-overflow facade added in PR #748, and the club
+        # alias groups added to normalization.js in PR #751. Measuring the full initial graph
+        # (rather than entry alone) keeps the guard accurate now that footy-shell.min.js shares
+        # the core chunks and gameplay-only helpers live in footy-ui.min.js instead of the
+        # shared core chunks.
         self.assertLessEqual(
             initial_raw,
             133827 - 10000,

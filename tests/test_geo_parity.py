@@ -2469,6 +2469,173 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
                 f"{lang} same-mode 5-gram Jaccard average {avg_score:.4f} must be < 0.25",
             )
 
+    def test_zero_sep_2025_leaks_and_zero_repeated_june_2026_and_localized_contact_point(self):
+        """Enforce zero Sep 2025 leaks, zero repeated June 2026 strings, and localized contactPoint.url across all 222 canonical pages."""
+        import tempfile
+        import xml.etree.ElementTree as ET
+
+        from scripts import build_geo_surfaces, jsonld_graph
+
+        tree = ET.parse(os.path.join(ROOT_DIR, "sitemap.xml"))
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        urls = [
+            u.findtext("sm:loc", default="", namespaces=ns).strip()
+            for u in tree.getroot().findall("sm:url", ns)
+        ]
+        self.assertEqual(len(urls), 222, "Expected 222 canonical URLs in sitemap.xml")
+
+        sep_re = re.compile(r"\b(?:sep\.?\s*2025|september\s+2025|septiembre\s+de\s+2025)\b", re.I)
+
+        for loc in urls:
+            rel = loc.replace(SITE_URL, "", 1).lstrip("/")
+            if not rel or rel.endswith("/"):
+                rel = f"{rel}index.html"
+            with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
+                html_text = f.read()
+
+            self.assertIsNone(
+                sep_re.search(html_text),
+                f"{rel} contains stale Sep 2025 reference",
+            )
+
+            is_es = rel.startswith("es/")
+            expected_contact_url = (
+                f"{SITE_URL}/es/contact.html" if is_es else f"{SITE_URL}/contact.html"
+            )
+            ld_blocks = _extract_jsonld(html_text)
+            org_found = False
+            for raw in ld_blocks:
+                parsed = json.loads(raw)
+                for node in parsed.get("@graph", [parsed]):
+                    if not isinstance(node, dict):
+                        continue
+                    ntype = node.get("@type")
+                    if ntype == "Organization":
+                        org_found = True
+                        cp = node.get("contactPoint") or {}
+                        self.assertEqual(
+                            cp.get("url"),
+                            expected_contact_url,
+                            f"{rel} Organization.contactPoint.url must be {expected_contact_url}",
+                        )
+                        desc = node.get("description", "")
+                        self.assertLessEqual(
+                            desc.lower().count("june 2026"),
+                            1,
+                            f"{rel} Organization.description repeats June 2026: {desc}",
+                        )
+                        self.assertLessEqual(
+                            desc.lower().count("junio de 2026"),
+                            1,
+                            f"{rel} Organization.description repeats junio de 2026: {desc}",
+                        )
+                    elif ntype == "Dataset":
+                        desc = node.get("description", "")
+                        self.assertLessEqual(
+                            desc.lower().count("june 2026"),
+                            1,
+                            f"{rel} Dataset.description repeats June 2026: {desc}",
+                        )
+                        self.assertLessEqual(
+                            desc.lower().count("junio de 2026"),
+                            1,
+                            f"{rel} Dataset.description repeats junio de 2026: {desc}",
+                        )
+            self.assertTrue(org_found, f"{rel} missing Organization JSON-LD node")
+
+        # Check llms.txt, llms-full.txt, and GEO-ANALYSIS.md for zero Sep 2025 leaks and zero repeated June 2026 per line
+        for fname in ("llms.txt", "llms-full.txt", "GEO-ANALYSIS.md"):
+            with open(os.path.join(ROOT_DIR, fname), encoding="utf-8") as f:
+                txt = f.read()
+            self.assertIsNone(sep_re.search(txt), f"{fname} contains stale Sep 2025 reference")
+            if fname in ("llms.txt", "llms-full.txt"):
+                for line in txt.splitlines():
+                    self.assertLessEqual(
+                        line.lower().count("june 2026"),
+                        1,
+                        f"{fname} repeats June 2026 on a single line: {line}",
+                    )
+                    self.assertLessEqual(
+                        line.lower().count("junio de 2026"),
+                        1,
+                        f"{fname} repeats junio de 2026 on a single line: {line}",
+                    )
+
+        # Verify conditional override logic still renders distinct more_or_less cutoff when configured
+        with tempfile.TemporaryDirectory() as tmpdir:
+            os.makedirs(os.path.join(tmpdir, "data"), exist_ok=True)
+            override_cfg = {
+                "version": 1,
+                "daily_puzzle_cadence": {"reset_time_utc": "00:00 UTC"},
+                "editorial_review": {
+                    "iso_date": "2026-12",
+                    "en": "December 2026",
+                    "es": "diciembre de 2026",
+                },
+                "dataset_cutoff": {
+                    "default": {"iso_date": "2026-06", "en": "June 2026", "es": "junio de 2026"},
+                    "mode_overrides": {
+                        "more_or_less": {
+                            "iso_date": "2026-01",
+                            "en": "January 2026",
+                            "es": "enero de 2026",
+                        }
+                    },
+                },
+            }
+            with open(
+                os.path.join(tmpdir, "data", "freshness_config.json"), "w", encoding="utf-8"
+            ) as f:
+                json.dump(override_cfg, f)
+
+            games = build_geo_surfaces.load_games_registry(os.path.join(ROOT_DIR, "games.json"))
+            org_en = jsonld_graph.build_org_description(games, lang="en", root_dir=tmpdir)
+            org_es = jsonld_graph.build_org_description(games, lang="es", root_dir=tmpdir)
+            self.assertIn("January 2026 for More or Less", org_en)
+            self.assertIn("enero de 2026 para Más o Menos", org_es)
+
+            ds_en = jsonld_graph.build_dataset_node(lang="en", root_dir=tmpdir)
+            ds_es = jsonld_graph.build_dataset_node(lang="es", root_dir=tmpdir)
+            self.assertIn("January 2026, for More or Less", ds_en["description"])
+            self.assertIn("enero de 2026, para Más o Menos", ds_es["description"])
+
+            faqs_en = build_geo_surfaces.build_homepage_faqs(games, lang="en", root_dir=tmpdir)
+            faqs_es = build_geo_surfaces.build_homepage_faqs(games, lang="es", root_dir=tmpdir)
+            self.assertTrue(any("January 2026 for More or Less" in f["answer"] for f in faqs_en))
+            self.assertTrue(any("enero de 2026 para Más o Menos" in f["answer"] for f in faqs_es))
+
+    def test_static_global_leaderboard_and_community_benchmarks_copy(self):
+        """Verify static crawler-readable copy for Global Leaderboard and Daily Community Benchmarks across EN/ES surfaces."""
+        en_surfaces = ("index.html", "about.html", "llms.txt", "llms-full.txt", "GEO-ANALYSIS.md")
+        for rel in en_surfaces:
+            with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
+                txt = f.read()
+            lower = txt.lower()
+            self.assertIn(
+                "1,200", txt, f"{rel} missing 1,200 max daily points for Global Leaderboard"
+            )
+            self.assertIn("leaderboard", lower, f"{rel} missing Global Leaderboard copy")
+            self.assertIn(
+                "community benchmarks", lower, f"{rel} missing Daily Community Benchmarks copy"
+            )
+            self.assertIn("top x%", lower, f"{rel} missing Top X% percentile benchmark copy")
+
+        es_surfaces = ("es/index.html", "es/about.html")
+        for rel in es_surfaces:
+            with open(os.path.join(ROOT_DIR, rel), encoding="utf-8") as f:
+                txt = f.read()
+            lower = txt.lower()
+            self.assertIn(
+                "1.200", txt, f"{rel} missing 1.200 max daily points for Clasificación Global"
+            )
+            self.assertIn("clasificación global", lower, f"{rel} missing Clasificación Global copy")
+            self.assertIn(
+                "referencias diarias de la comunidad",
+                lower,
+                f"{rel} missing Referencias Diarias de la Comunidad copy",
+            )
+            self.assertIn("top x%", lower, f"{rel} missing Top X% percentile benchmark copy")
+
 
 if __name__ == "__main__":
     unittest.main()
