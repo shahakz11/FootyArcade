@@ -1951,6 +1951,7 @@ vm.createContext(sandbox);
             "played_with",
             "player_chain",
             "teammates",
+            "this_and_that",
             "transfer_destination",
         )
         nav_tag_re = {
