@@ -26,6 +26,61 @@ const getFeedbackPreviewNotice = (isEs) =>
       : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
   );
 
+const getEmptySupportMessage = (isEs) =>
+  isEs
+    ? 'Por favor escribe tu mensaje antes de enviar.'
+    : 'Please enter your message before submitting.';
+
+function bindSupportMessageValidation({
+  form,
+  messageEl,
+  statusId,
+  emptyMsg,
+  showError,
+  hideError,
+}) {
+  const setMessageInvalid = (isInvalid) => {
+    if (!messageEl) return;
+    if (isInvalid) {
+      messageEl.setAttribute?.('aria-invalid', 'true');
+      messageEl.setAttribute?.('aria-describedby', statusId);
+    } else {
+      messageEl.removeAttribute?.('aria-invalid');
+      messageEl.removeAttribute?.('aria-describedby');
+    }
+  };
+
+  messageEl?.addEventListener?.('input', () => {
+    if (String(messageEl.value || '').trim()) {
+      setMessageInvalid(false);
+    }
+  });
+
+  form?.addEventListener?.('reset', () => {
+    setMessageInvalid(false);
+    hideError?.();
+  });
+
+  return {
+    validateMessage() {
+      const message = String(messageEl?.value || '').trim();
+      if (!message) {
+        showError?.(emptyMsg);
+        setMessageInvalid(true);
+        messageEl?.focus?.();
+        return '';
+      }
+      setMessageInvalid(false);
+      hideError?.();
+      return message;
+    },
+    clearValidation() {
+      setMessageInvalid(false);
+      hideError?.();
+    },
+  };
+}
+
 export async function submitFeedbackPayload(rawPayload) {
   const isEs = isSpanishLocale();
   const host = window.location.hostname;
@@ -165,7 +220,7 @@ export function initFeedbackSystem() {
     `<h2 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${t('feedback_modal_title_puzzle', '')}</h2>` +
     `<div id="fa-feedback-context-pill" class="fa-feedback-context-pill hidden" aria-live="polite"></div>` +
     `<p id="fa-feedback-subtitle" class="text-on-surface-variant text-xs mb-4">${t('feedback_modal_subtitle', '')}</p>` +
-    `<form id="fa-feedback-form" class="space-y-4 text-left">` +
+    `<form id="fa-feedback-form" class="space-y-4 text-left" novalidate>` +
     `<div><label for="fa-feedback-category" class="${lblCls}">${t('feedback_category_label', 'Category')}</label>` +
     `<select id="fa-feedback-category" class="fa-feedback-input" required>${cats.map(([v, k]) => `<option value="${v}">${t(k, v)}</option>`).join('')}</select></div>` +
     `<div><label for="fa-feedback-message" class="${lblCls}">${t('feedback_message_label', 'Message')}</label>` +
@@ -216,15 +271,24 @@ export function initFeedbackSystem() {
     guess: '',
   };
 
-  const showFeedbackError = (msg, isInfo) => {
+  const showFeedbackError = (msg, isInfo, hideRetry = isInfo) => {
     if (errorMsgEl) errorMsgEl.textContent = msg;
     if (errorBox) {
       errorBox.classList[isInfo ? 'add' : 'remove']('fa-feedback-error--info');
       errorBox.setAttribute('role', isInfo ? 'status' : 'alert');
       errorBox.classList[msg ? 'remove' : 'add']('hidden');
     }
-    if (retryBtn) retryBtn.classList[isInfo ? 'add' : 'remove']('hidden');
+    if (retryBtn) retryBtn.classList[hideRetry ? 'add' : 'remove']('hidden');
   };
+
+  const { validateMessage, clearValidation } = bindSupportMessageValidation({
+    form,
+    messageEl,
+    statusId: 'fa-feedback-error',
+    emptyMsg: getEmptySupportMessage(isEs),
+    showError: (msg) => showFeedbackError(msg, false, true),
+    hideError: () => showFeedbackError('', false),
+  });
 
   const syncContextUI = (prefillOpts) => {
     const meta = getActiveGameMetadata();
@@ -298,7 +362,7 @@ export function initFeedbackSystem() {
         ? { triggerEl: prefillOrTrigger, category: attrCat }
         : { triggerEl: prefillOrTrigger }
       : prefillOrTrigger || {};
-    showFeedbackError('', false);
+    clearValidation();
     syncContextUI(prefill);
     modal.classList.remove('hidden');
     FootyDialog.open(modal, {
@@ -332,9 +396,11 @@ export function initFeedbackSystem() {
 
   // Submit form
   const submitFeedback = async () => {
+    const message = validateMessage();
+    if (!message) return;
+
     const category = categoryEl ? categoryEl.value : 'Bug Report';
-    const message = messageEl ? messageEl.value : '';
-    const email = emailEl ? emailEl.value : '';
+    const email = String(emailEl?.value || '').trim();
 
     const meta = getActiveGameMetadata();
     const {
@@ -345,7 +411,6 @@ export function initFeedbackSystem() {
       guess = '',
     } = activeFeedbackContext;
 
-    showFeedbackError('', false);
     submitBtn.disabled = true;
     if (retryBtn) retryBtn.disabled = true;
     submitBtn.textContent = submittingLabel;
@@ -475,25 +540,13 @@ export function initContactForm() {
       statusEl.classList.add('hidden');
     }
   };
-  const setMessageInvalid = (isInvalid) => {
-    if (!messageEl) return;
-    if (isInvalid) {
-      messageEl.setAttribute?.('aria-invalid', 'true');
-      messageEl.setAttribute?.('aria-describedby', 'contact-status');
-    } else {
-      messageEl.removeAttribute?.('aria-invalid');
-      messageEl.removeAttribute?.('aria-describedby');
-    }
-  };
-
-  messageEl?.addEventListener?.('input', () => {
-    if (String(messageEl.value || '').trim()) {
-      setMessageInvalid(false);
-    }
-  });
-  form.addEventListener?.('reset', () => {
-    setMessageInvalid(false);
-    hideStatus();
+  const { validateMessage } = bindSupportMessageValidation({
+    form,
+    messageEl,
+    statusId: 'contact-status',
+    emptyMsg: getEmptySupportMessage(isEs),
+    showError: (msg) => showStatus(msg, true),
+    hideError: hideStatus,
   });
 
   const submitLabelEl = submitBtn?.querySelector?.('span:not([aria-hidden="true"])') || submitBtn;
@@ -502,9 +555,6 @@ export function initContactForm() {
   const submittingLabel = _tKey('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
   const previewNotice = getFeedbackPreviewNotice(isEs);
 
-  const emptyMsg = isEs
-    ? 'Por favor escribe tu mensaje antes de enviar.'
-    : 'Please enter your message before submitting.';
   const successMsg = isEs
     ? '¡Mensaje recibido! Gracias por contactar con Playmaker.'
     : 'Message received! Thank you for contacting Playmaker.';
@@ -514,15 +564,8 @@ export function initContactForm() {
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const message = String(messageEl?.value || '').trim();
-    if (!message) {
-      showStatus(emptyMsg, true);
-      setMessageInvalid(true);
-      messageEl?.focus?.();
-      return;
-    }
-    setMessageInvalid(false);
-    hideStatus();
+    const message = validateMessage();
+    if (!message) return;
     if (submitBtn) submitBtn.disabled = true;
     if (submitLabelEl) submitLabelEl.textContent = submittingLabel;
     const payload = {
@@ -628,14 +671,28 @@ export function initReportBugForm() {
       ok ? 'fa-support-status--ok' : 'fa-support-status--error'
     }`;
   };
+  const hideStatus = () => {
+    if (!statusEl) return;
+    statusEl.textContent = '';
+    statusEl.className = 'hidden rounded-xl p-3 text-xs font-mono';
+  };
+  const { validateMessage } = bindSupportMessageValidation({
+    form,
+    messageEl,
+    statusId: 'rb-status',
+    emptyMsg: getEmptySupportMessage(isEs),
+    showError: (msg) => showStatus(msg, false),
+    hideError: hideStatus,
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const message = validateMessage();
+    if (!message) return;
     if (submitBtn) {
       submitBtn.disabled = true;
       submitBtn.textContent = submittingLabel;
     }
-    if (statusEl) statusEl.className = 'hidden';
 
     const rawPuzzle = String(puzzleEl?.value || '').trim();
     const parsedPuzzle = rawPuzzle ? parseInt(rawPuzzle, 10) : 0;
@@ -646,8 +703,8 @@ export function initReportBugForm() {
       const submitFn = resolveSubmitFeedbackFn() || submitFeedbackPayload;
       const res = await submitFn({
         category: categoryEl ? categoryEl.value : 'Bug Report',
-        message: messageEl ? messageEl.value : '',
-        email: emailEl ? emailEl.value : '',
+        message,
+        email: String(emailEl?.value || '').trim(),
         gameId: gameEl?.value || 'lobby',
         puzzleNum: parsedPuzzle,
         puzzleId: parsedPuzzleId,

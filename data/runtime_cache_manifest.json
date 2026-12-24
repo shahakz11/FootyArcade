@@ -6,7 +6,7 @@
     "chunk-CBYLEGD5.js",
     "chunk-CVRGMAXH.js",
     "chunk-OS7GAGEE.js",
-    "feedback-P23GT7K3.js",
+    "feedback-IUALIS2V.js",
     "modal-L55R5N2Q.js",
     "onboarding-XTBK6AIU.js",
     "pwa-HHI2DL7V.js",
@@ -17,8 +17,8 @@
     "var-C6BLRMZQ.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "b7e729023b4d24fb",
-    "games/footy-shell.min.js": "b9ddd2dd9f3d2333",
+    "games/footy-ui.min.js": "2294c9f52dd64f48",
+    "games/footy-shell.min.js": "75ae65cb84d503a1",
     "games/footy-ui.min.css": "e8fa946455dfec2c",
     "games/footy-ui-deferred.min.css": "5ab152ca4a2427a4",
     "games/footy-i18n.en.min.js": "56c499ea9256761a",
@@ -32,5 +32,5 @@
     "games/footy-pass-and-play.min.js": "0d5c5ab650238d8f",
     "games/footy-sfx.min.js": "fb3dd28a8c2116b4"
   },
-  "runtimeFingerprint": "f5d72107e8981489"
+  "runtimeFingerprint": "14a03e7ef79d2ba7"
 }
