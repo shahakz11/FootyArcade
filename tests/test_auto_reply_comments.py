@@ -1433,16 +1433,25 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
                 f"Row {idx} ({club} / {nat}) resolved to wrong pool",
             )
 
-        # Explicitly verify Ireland vs Northern Ireland collision rows (1114, 1150, 1217)
-        for row_num, expected_club, expected_nat in (
-            (1114, "Manchester City", "Northern Ireland"),
-            (1150, "Newcastle United", "Northern Ireland"),
-            (1217, "Manchester United", "Ireland"),
-        ):
-            row = rows[row_num - 1]
-            self.assertEqual(row["club"], expected_club)
-            self.assertEqual(row["nationality"], expected_nat)
-            expected_players = json.loads(row["valid_players"])
+        # Explicitly verify Ireland vs Northern Ireland collision rows across all caption formats
+        ireland_rows = [
+            (idx, r)
+            for idx, r in enumerate(rows, start=1)
+            if r["nationality"] in ("Ireland", "Northern Ireland")
+        ]
+        ni_clubs = {r["club"] for _, r in ireland_rows if r["nationality"] == "Northern Ireland"}
+        ie_clubs = {r["club"] for _, r in ireland_rows if r["nationality"] == "Ireland"}
+        self.assertTrue(ni_clubs, "Expected at least one Northern Ireland row in Passport FC CSV")
+        self.assertTrue(
+            ni_clubs & ie_clubs,
+            "Expected at least one club with both Ireland and Northern Ireland rows",
+        )
+        for row_num, row in ireland_rows:
+            expected_club = row["club"]
+            expected_nat = row["nationality"]
+            expected_players = first_by_key[
+                (normalize_text(expected_club), normalize_text(expected_nat))
+            ]
 
             for caption in (
                 f"Name ONE {expected_nat} player for {expected_club} (No one else will say) ⚽️ #Shorts",
@@ -1456,16 +1465,44 @@ class TestHardenedPoolsParserAndDryRun(unittest.TestCase):
                     f"Collision on row {row_num} ({expected_club} / {expected_nat}) for {caption!r}",
                 )
 
+        # Verify clubs containing dotted abbreviations (e.g. "R. Strasbourg", "1.FSV Mainz 05")
+        dotted_club_rows = [(idx, r) for idx, r in enumerate(rows, start=1) if "." in r["club"]]
+        self.assertTrue(
+            dotted_club_rows, "Expected dotted-abbreviation club rows in Passport FC CSV"
+        )
+        for row_num, row in dotted_club_rows:
+            expected_club = row["club"]
+            expected_nat = row["nationality"]
+            expected_players = first_by_key[
+                (normalize_text(expected_club), normalize_text(expected_nat))
+            ]
+            for caption in (
+                f"Name ONE {expected_nat} player for {expected_club} (No one else will say) ⚽️ #Shorts",
+                f"Name ONE {expected_nat} player to play for {expected_club}.",
+                f"Nombra UN jugador de {expected_nat} en {expected_club} (Nadie más lo dirá) ⚽️ #Shorts",
+            ):
+                extracted = extract_pool_from_caption(caption, passport_pools)
+                self.assertEqual(
+                    extracted,
+                    expected_players,
+                    f"Dotted club row {row_num} ({expected_club} / {expected_nat}) failed for {caption!r}",
+                )
+
         # Verify multi-word and hyphenated nationalities resolve in both EN and ES
-        for target_nat in (
-            "Bosnia and Herzegovina",
-            "Guinea-Bissau",
-            "Central African Republic",
-            "Trinidad and Tobago",
-            "United Arab Emirates",
-        ):
+        multi_word_nats = sorted(
+            {r["nationality"] for r in rows if " " in r["nationality"] or "-" in r["nationality"]}
+        )
+        self.assertGreaterEqual(len(multi_word_nats), 5)
+        self.assertTrue(any("-" in n for n in multi_word_nats), "Expected hyphenated nationality")
+        self.assertTrue(
+            any(len(n.split()) >= 3 for n in multi_word_nats),
+            "Expected 3+ word nationality",
+        )
+        for target_nat in multi_word_nats:
             sample = next(r for r in rows if r["nationality"] == target_nat)
-            expected_players = json.loads(sample["valid_players"])
+            expected_players = first_by_key[
+                (normalize_text(sample["club"]), normalize_text(target_nat))
+            ]
             en_cap = f"Name ONE {target_nat} player for {sample['club']} (No one else will say) ⚽️ #Shorts"
             es_cap = f"Nombra UN jugador de {target_nat} en {sample['club']} (Nadie más lo dirá) ⚽️ #Shorts"
             self.assertEqual(extract_pool_from_caption(en_cap, passport_pools), expected_players)
