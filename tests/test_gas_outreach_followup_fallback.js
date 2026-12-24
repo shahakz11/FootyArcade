@@ -33,6 +33,7 @@ function createMockSheet(name, initialRows = [], { supportInsertColumns = false 
   const rows = initialRows.map((r) => [...r]);
   const columnWidths = {};
   const insertColumnsCalls = [];
+  const writeLog = [];
 
   function makeRange(startRow, startCol, numRows, numCols) {
     return {
@@ -53,12 +54,21 @@ function createMockSheet(name, initialRows = [], { supportInsertColumns = false 
         return out;
       },
       setValue(val) {
+        writeLog.push({ op: 'setValue', row: startRow, col: startCol, val });
         while (rows.length < startRow) rows.push([]);
         while (rows[startRow - 1].length < startCol) rows[startRow - 1].push('');
         rows[startRow - 1][startCol - 1] = val;
         return this;
       },
       setValues(values) {
+        writeLog.push({
+          op: 'setValues',
+          row: startRow,
+          col: startCol,
+          numRows: values.length,
+          numCols: values[0] ? values[0].length : 0,
+          values: values.map((r) => [...r]),
+        });
         for (let r = 0; r < values.length; r++) {
           const targetRowIdx = startRow - 1 + r;
           while (rows.length <= targetRowIdx) rows.push([]);
@@ -92,6 +102,7 @@ function createMockSheet(name, initialRows = [], { supportInsertColumns = false 
     _rows: rows,
     _columnWidths: columnWidths,
     _insertColumnsCalls: insertColumnsCalls,
+    _writeLog: writeLog,
     getName: () => name,
     getLastRow: () => rows.length,
     getLastColumn: () => rows.reduce((m, r) => Math.max(m, r.length), 0),
@@ -162,6 +173,7 @@ function loadSandbox({
   dateNow = null,
   uiAvailable = false,
   initialTriggers = [],
+  sendEmailError = null,
 } = {}) {
   const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
   const draftSends = [];
@@ -299,6 +311,12 @@ function loadSandbox({
     GmailApp: {
       search: () => [],
       sendEmail: (recipient, subject, body, opts) => {
+        if (typeof sendEmailError === 'function') {
+          const maybeErr = sendEmailError(recipient, subject, body, opts);
+          if (maybeErr) throw maybeErr;
+        } else if (sendEmailError instanceof Error) {
+          throw sendEmailError;
+        }
         sentEmails.push({ recipient, subject, body, opts });
         quotaCounter = Math.max(0, quotaCounter - 1);
       },
@@ -1496,6 +1514,162 @@ function runTests() {
 
     console.log(
       '  ✓ Asia/Jerusalem Date normalization, Re: subject fallback, empty-company greetings, UTMs, and neutral Spanish copy verified'
+    );
+  }
+
+  // 7. Batched post-send Follow-Up Stage + Next Action Date write (contiguous & non-contiguous) and send-error backoff
+  {
+    const nowMs = Date.parse('2026-12-22T10:00:00.000Z');
+    const thrOk = createMockThread('thr_ok_batch', [
+      createMockMessage('ops@playmaker.best', 'Initial email'),
+    ]);
+    const thrErr = createMockThread('thr_err_backoff', [
+      createMockMessage('ops@playmaker.best', 'Initial email'),
+    ]);
+
+    // 7a: Contiguous stage & next-action cols (12, 13) coalesce into a single setValues([[2, '']])
+    const enSheetContig = createMockSheet('Outreach - English', [
+      FULL_HEADERS,
+      [
+        'SENT',
+        'Batch FC',
+        'Media',
+        'ok@batchfc.example',
+        'Web',
+        'https://batchfc.example',
+        'Partnership idea',
+        'Body',
+        '2026-12-15T09:00:00.000Z',
+        'Initial note',
+        'thr_ok_batch',
+        1,
+        '2026-12-22',
+      ],
+      [
+        'SENT',
+        'Fail FC',
+        'Media',
+        'fail@failfc.example',
+        'Web',
+        'https://failfc.example',
+        'Partnership idea',
+        'Body',
+        '2026-12-15T09:00:00.000Z',
+        'Prior note',
+        'thr_err_backoff',
+        1,
+        '2026-12-22',
+      ],
+    ]);
+
+    const { sandbox, sentEmails } = loadSandbox({
+      sheets: { 'Outreach - English': enSheetContig },
+      scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+      threadsById: { thr_ok_batch: thrOk, thr_err_backoff: thrErr },
+      dateNow: () => nowMs,
+      sendEmailError: (recipient) =>
+        recipient === 'fail@failfc.example' ? new Error('=Permanent recipient error 550') : null,
+    });
+
+    const res = sandbox.sendDueFollowUps();
+    assert.strictEqual(res.sent, 1);
+    assert.strictEqual(res.errors, 1);
+    assert.strictEqual(sentEmails.length, 1);
+
+    // Row 2 (success): Follow-Up Stage & Next Action Date written together in 1 setValues call
+    const row2BatchWrites = enSheetContig._writeLog.filter(
+      (w) => w.row === 2 && w.op === 'setValues' && w.col === 12 && w.numCols === 2
+    );
+    assert.strictEqual(
+      row2BatchWrites.length,
+      1,
+      'Must coalesce Follow-Up Stage and Next Action Date into a single setValues call'
+    );
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(row2BatchWrites[0].values)), [[2, '']]);
+    assert.strictEqual(enSheetContig._rows[1][11], 2);
+    assert.strictEqual(enSheetContig._rows[1][12], '');
+
+    // Row 3 (send error): stage stays 1, Next Action Date advances by 3 days to 2026-12-25, error logged & sanitized
+    assert.strictEqual(enSheetContig._rows[2][11], 1, 'Failed row must remain stage 1');
+    assert.strictEqual(
+      enSheetContig._rows[2][12],
+      '2026-12-25',
+      'Failed row Next Action Date must advance by FOLLOWUP_ERROR_BACKOFF_DAYS (3 days)'
+    );
+    assert.ok(
+      String(enSheetContig._rows[2][9]).includes('Follow-up send error (backoff until 2026-12-25)'),
+      'Failed row Notes / Log must record backoff error note'
+    );
+    assert.ok(
+      String(enSheetContig._rows[2][9]).includes('Permanent recipient error 550'),
+      'Error note must include error message'
+    );
+
+    // Re-running on 2026-12-23 (next day) must NOT retry the backed-off row
+    const dayNextMs = Date.parse('2026-12-23T10:00:00.000Z');
+    const { sandbox: nextDaySb } = loadSandbox({
+      sheets: { 'Outreach - English': enSheetContig },
+      scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+      threadsById: { thr_ok_batch: thrOk, thr_err_backoff: thrErr },
+      dateNow: () => dayNextMs,
+      sendEmailError: () => new Error('Should not be called during backoff window'),
+    });
+    const nextDayRes = nextDaySb.sendDueFollowUps();
+    assert.strictEqual(nextDayRes.sent, 0);
+    assert.strictEqual(
+      nextDayRes.errors,
+      0,
+      'Backed-off row must not be retried before backoff date'
+    );
+
+    // 7b: Non-contiguous Follow-Up Stage & Next Action Date writes Follow-Up Stage FIRST
+    const nonContigHeaders = LEGACY_HEADERS.concat([
+      'Thread ID',
+      'Follow-Up Stage',
+      'Custom Spacer',
+      'Next Action Date',
+    ]);
+    const enSheetNonContig = createMockSheet('Outreach - English', [
+      nonContigHeaders,
+      [
+        'SENT',
+        'NonContig FC',
+        'Media',
+        'nc@noncontig.example',
+        'Web',
+        'https://noncontig.example',
+        'Partnership idea',
+        'Body',
+        '2026-12-15T09:00:00.000Z',
+        '',
+        'thr_ok_batch',
+        1,
+        'spacer',
+        '2026-12-22',
+      ],
+    ]);
+    const { sandbox: ncSb } = loadSandbox({
+      sheets: { 'Outreach - English': enSheetNonContig },
+      scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+      threadsById: { thr_ok_batch: thrOk },
+      dateNow: () => nowMs,
+    });
+    const ncRes = ncSb.sendDueFollowUps();
+    assert.strictEqual(ncRes.sent, 1);
+    const ncRowWrites = enSheetNonContig._writeLog.filter((w) => w.row === 2);
+    const stageIdx = ncRowWrites.findIndex((w) => w.col === 12 && w.val === 2);
+    const nextActionIdx = ncRowWrites.findIndex((w) => w.col === 14 && w.val === '');
+    assert.ok(
+      stageIdx !== -1 && nextActionIdx !== -1,
+      'Both stage and next action must be written'
+    );
+    assert.ok(
+      stageIdx < nextActionIdx,
+      'Non-contiguous fallback must write Follow-Up Stage BEFORE Next Action Date'
+    );
+
+    console.log(
+      '  ✓ sendDueFollowUps coalesces post-send stage/next-action writes (stage-first fallback) and backs off failed rows'
     );
   }
 

@@ -337,6 +337,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Install Method",
             "Cached Game Count",
             "Challenge ID",
+            "Entry Source",
         ]
 
         gas_rel = "google-apps-script.js"
@@ -404,6 +405,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "payload.install_method",
             "payload.cached_game_count",
             "payload.challenge_id",
+            "payload.entry_source",
         ):
             self.assertIn(payload_key, gas_content, f"Missing {payload_key} in {gas_rel}")
 
@@ -1634,7 +1636,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             self.assertIn(key, t10_giveups[0], f"footy-top10-engine trackGiveUp missing {key}")
 
     def test_cross_layer_analytics_schema_parity(self):
-        """Assert every trackEvent key emitted in src/footy-ui/js/*.js and games/footy-lobby.js is forwarded by analytics.js and handled by google-apps-script.js."""
+        """Assert every trackEvent key emitted in src/footy-ui/js/*.js, games/footy-lobby.js, games/footy-league-mode.js, and games/footy-pass-and-play.js is forwarded by analytics.js and handled by google-apps-script.js."""
         ui_js_dir = os.path.join(REPO_ROOT, "src", "footy-ui", "js")
         emitter_sources = {}
         for fname in sorted(os.listdir(ui_js_dir)):
@@ -1643,9 +1645,13 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             with open(os.path.join(ui_js_dir, fname), encoding="utf-8") as f:
                 emitter_sources[f"src/footy-ui/js/{fname}"] = f.read()
 
-        lobby_path = os.path.join(REPO_ROOT, "games", "footy-lobby.js")
-        with open(lobby_path, encoding="utf-8") as f:
-            emitter_sources["games/footy-lobby.js"] = f.read()
+        for extra_rel in (
+            "games/footy-lobby.js",
+            "games/footy-league-mode.js",
+            "games/footy-pass-and-play.js",
+        ):
+            with open(os.path.join(REPO_ROOT, extra_rel), encoding="utf-8") as f:
+                emitter_sources[extra_rel] = f.read()
 
         analytics_source = emitter_sources["src/footy-ui/js/analytics.js"]
         with open(os.path.join(REPO_ROOT, "google-apps-script.js"), encoding="utf-8") as f:
@@ -1659,6 +1665,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         for expected_emitted in (
             "setting",
             "value",
+            "entry_source",
             "puzzleNum",
             "is_auto_open",
             "duration_ms",
@@ -1693,6 +1700,30 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 "games/footy-lobby.js",
                 emitted_keys.get(expected_lobby_key, set()),
                 f"Parity scanner failed to detect {expected_lobby_key!r} from games/footy-lobby.js",
+            )
+
+        for expected_league_key in ("league_id", "method", "to_game", "extraDetails"):
+            self.assertIn(
+                "games/footy-league-mode.js",
+                emitted_keys.get(expected_league_key, set()),
+                f"Parity scanner failed to detect {expected_league_key!r} from games/footy-league-mode.js",
+            )
+
+        for expected_pnp_key in (
+            "game_id",
+            "league_pack",
+            "lives_per_player",
+            "winner",
+            "p1_score",
+            "p2_score",
+            "reason",
+            "round_number",
+            "puzzle_num",
+        ):
+            self.assertIn(
+                "games/footy-pass-and-play.js",
+                emitted_keys.get(expected_pnp_key, set()),
+                f"Parity scanner failed to detect {expected_pnp_key!r} from games/footy-pass-and-play.js",
             )
 
         self.assertEqual(
@@ -2570,19 +2601,55 @@ def _extract_local_object_keys_before(content, var_name, call_start_idx):
 
 
 def _extract_emitted_track_event_keys(emitter_sources):
-    """Scan JS emitter files for all keys passed to trackEvent(eventName, params)."""
+    """Scan JS emitter files for all keys passed to trackEvent(eventName, params) and local FootyUI.trackEvent wrappers/aliases."""
     emitted = {}
     for rel_path, content in emitter_sources.items():
+        skip_ranges = []
         # Skip the trackEvent function declaration itself in analytics.js when scanning callers
-        skip_range = None
         decl_match = re.search(r"\bexport\s+function\s+trackEvent\s*\([^)]*\)\s*\{", content)
         if decl_match:
             fn_block = _extract_balanced_brace_block(content, decl_match.end() - 1)
             if fn_block:
-                skip_range = (decl_match.start(), decl_match.end() - 1 + len(fn_block))
+                skip_ranges.append((decl_match.start(), decl_match.end() - 1 + len(fn_block)))
 
-        for match in re.finditer(r"(?<!function\s)\btrackEvent(?:\?\.)?\s*\(", content):
-            if skip_range and skip_range[0] <= match.start() < skip_range[1]:
+        # Detect local wrapper functions and variable aliases that delegate to FootyUI.trackEvent
+        local_track_aliases = set()
+        for fn_match in re.finditer(
+            r"\bfunction\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*,\s*([A-Za-z_$][A-Za-z0-9_$]*)[^)]*\)\s*\{",
+            content,
+        ):
+            fn_name, ev_param, params_param = (
+                fn_match.group(1),
+                fn_match.group(2),
+                fn_match.group(3),
+            )
+            if fn_name == "trackEvent":
+                continue
+            fn_block = _extract_balanced_brace_block(content, fn_match.end() - 1)
+            if fn_block and re.search(
+                rf"\bFootyUI(?:\?\.)?\.trackEvent(?:\?\.)?\s*\(\s*{re.escape(ev_param)}\s*,\s*[^)]*\b{re.escape(params_param)}\b",
+                fn_block,
+            ):
+                local_track_aliases.add(fn_name)
+                skip_ranges.append((fn_match.start(), fn_match.end() - 1 + len(fn_block)))
+
+        for alias_match in re.finditer(
+            r"\b(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*[^;]*\bFootyUI(?:\?\.)?\.trackEvent\b",
+            content,
+        ):
+            alias_name = alias_match.group(1)
+            if alias_name != "trackEvent":
+                local_track_aliases.add(alias_name)
+
+        call_patterns = [r"(?<!function\s)\btrackEvent(?:\?\.)?\s*\("]
+        for alias_name in sorted(local_track_aliases):
+            call_patterns.append(
+                rf"(?<!function\s)(?<![.\w$])\b{re.escape(alias_name)}(?:\?\.)?\s*\("
+            )
+        combined_pattern = "|".join(call_patterns)
+
+        for match in re.finditer(combined_pattern, content):
+            if any(start <= match.start() < end for start, end in skip_ranges):
                 continue
             raw_args = _extract_balanced_call_args(content, match.end() - 1)
             if not raw_args:

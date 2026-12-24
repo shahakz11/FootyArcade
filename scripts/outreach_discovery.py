@@ -44,6 +44,7 @@ from outreach_domain_checks import (  # noqa: E402
 from verify_outreach_leads import (  # noqa: E402
     BLOCKED_PRIMARY_PREFIXES,
     KNOWN_PARKED_OR_MISMATCHED_DOMAINS,
+    PUBLIC_WEBMAIL_DOMAINS,
 )
 
 ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
@@ -58,134 +59,142 @@ RSS_ALLOWED_CONTENT_TYPES = (
 )
 RSS_HEADER_MAX_BYTES = 65536
 DEFAULT_ITUNES_TIME_BUDGET_SECONDS = 45.0
+DEFAULT_ITUNES_REQUEST_DELAY_SECONDS = 0.2
+WIKIDATA_MAX_ROTATION_PAGES = 10
 
-_RSS_ITEM_TAG_RE = re.compile(r"<item(?:\s|>|/>)", re.IGNORECASE)
+_RSS_ITEM_TAG_RE = re.compile(r"<(?:item|entry)(?:\s|>|/>)", re.IGNORECASE)
 _RSS_CHANNEL_OPEN_RE = re.compile(r"<channel(?:\s|>)", re.IGNORECASE)
+_ATOM_FEED_OPEN_RE = re.compile(r"<feed(?:\s|>)", re.IGNORECASE)
 _RSS_IMAGE_BLOCK_RE = re.compile(r"<image\b[^>]*>.*?(?:</image\s*>|$)", re.IGNORECASE | re.DOTALL)
 _RSS_LINK_TAG_RE = re.compile(r"<link\b[^>]*>(.*?)</link\s*>", re.IGNORECASE | re.DOTALL)
+_ATOM_LINK_TAG_RE = re.compile(r"<link\b([^>]*?)/?>", re.IGNORECASE | re.DOTALL)
+_XML_ATTR_RE = re.compile(r"""\b([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 _CDATA_WRAPPER_RE = re.compile(r"^\s*<!\[CDATA\[(.*?)\]\]>\s*$", re.DOTALL)
 
 MIN_FOOTBALL_RELEVANCE_SCORE = 2
 
 # Generic hosting / social / CDN / big-tech domains that should never be treated as
 # standalone prospect websites when discovered from podcast feeds, Wikidata, or outbound links.
-EXCLUDED_DISCOVERY_DOMAINS = frozenset(
-    {
-        "apple.com",
-        "podcasts.apple.com",
-        "spotify.com",
-        "open.spotify.com",
-        "youtube.com",
-        "youtu.be",
-        "twitter.com",
-        "x.com",
-        "facebook.com",
-        "instagram.com",
-        "tiktok.com",
-        "linkedin.com",
-        "reddit.com",
-        "pinterest.com",
-        "twitch.tv",
-        "discord.gg",
-        "discord.com",
-        "t.me",
-        "telegram.me",
-        "whatsapp.com",
-        "google.com",
-        "play.google.com",
-        "wikipedia.org",
-        "wikidata.org",
-        "wikimedia.org",
-        "github.com",
-        "wordpress.org",
-        "w3.org",
-        "cloudflare.com",
-        "amazonaws.com",
-        "cloudfront.net",
-        "doubleclick.net",
-        "googlesyndication.com",
-        "googletagmanager.com",
-        "gravatar.com",
-        "anchor.fm",
-        "buzzsprout.com",
-        "libsyn.com",
-        "megaphone.fm",
-        "megaphone.link",
-        "omny.fm",
-        "omnycontent.com",
-        "podbean.com",
-        "simplecast.com",
-        "simplecast.fm",
-        "spreaker.com",
-        "soundcloud.com",
-        "acast.com",
-        "acast.io",
-        "pippa.io",
-        "transistor.fm",
-        "captivate.fm",
-        "audioboom.com",
-        "audioboom.fm",
-        "ivoox.com",
-        "ivoox.es",
-        "podomatic.com",
-        "blubrry.com",
-        "redcircle.com",
-        "rss.com",
-        "feedburner.com",
-        "feeds.feedburner.com",
-        "art19.com",
-        "podcache.net",
-        "podigee.io",
-        "pinecast.com",
-        "pinecast.co",
-        "castos.com",
-        "fireside.fm",
-        "sounder.fm",
-        "podtrac.com",
-        "chtbl.com",
-        "chartable.com",
-        "pdst.fm",
-        "podscribe.com",
-        "streamguys1.com",
-        "pod.co",
-        "pod.link",
-        "pca.st",
-        "pocketcasts.com",
-        "castbox.fm",
-        "overcast.fm",
-        "stitcher.com",
-        "tunein.com",
-        "podimo.com",
-        "audible.com",
-        "zeno.fm",
-        "podserve.fm",
-        "zencast.fm",
-        "whooshkaa.com",
-        "podspace.com",
-        "subsplash.com",
-        "podiant.co",
-        "podpage.com",
-        "podfollow.com",
-        "podlink.to",
-        "prxu.org",
-        "feedpress.me",
-        "feedblitz.com",
-        "feedly.com",
-        "spotifycdn.com",
-        "scdn.co",
-        "substackcdn.com",
-        "googleapis.com",
-        "fastly.net",
-        "akamaized.net",
-        "akamaihd.net",
-        "b-cdn.net",
-        "patreon.com",
-        "ko-fi.com",
-        "linktr.ee",
-        "bit.ly",
-        "tinyurl.com",
-        "playmaker.best",
-    }
+EXCLUDED_DISCOVERY_DOMAINS = (
+    frozenset(
+        {
+            "apple.com",
+            "podcasts.apple.com",
+            "spotify.com",
+            "open.spotify.com",
+            "youtube.com",
+            "youtu.be",
+            "twitter.com",
+            "x.com",
+            "facebook.com",
+            "instagram.com",
+            "tiktok.com",
+            "linkedin.com",
+            "reddit.com",
+            "pinterest.com",
+            "twitch.tv",
+            "discord.gg",
+            "discord.com",
+            "t.me",
+            "telegram.me",
+            "whatsapp.com",
+            "google.com",
+            "play.google.com",
+            "wikipedia.org",
+            "wikidata.org",
+            "wikimedia.org",
+            "github.com",
+            "wordpress.org",
+            "w3.org",
+            "cloudflare.com",
+            "amazonaws.com",
+            "cloudfront.net",
+            "doubleclick.net",
+            "googlesyndication.com",
+            "googletagmanager.com",
+            "gravatar.com",
+            "anchor.fm",
+            "buzzsprout.com",
+            "libsyn.com",
+            "megaphone.fm",
+            "megaphone.link",
+            "omny.fm",
+            "omnycontent.com",
+            "podbean.com",
+            "simplecast.com",
+            "simplecast.fm",
+            "spreaker.com",
+            "soundcloud.com",
+            "acast.com",
+            "acast.io",
+            "pippa.io",
+            "transistor.fm",
+            "captivate.fm",
+            "audioboom.com",
+            "audioboom.fm",
+            "ivoox.com",
+            "ivoox.es",
+            "podomatic.com",
+            "blubrry.com",
+            "redcircle.com",
+            "rss.com",
+            "feedburner.com",
+            "feeds.feedburner.com",
+            "art19.com",
+            "podcache.net",
+            "podigee.io",
+            "pinecast.com",
+            "pinecast.co",
+            "castos.com",
+            "fireside.fm",
+            "sounder.fm",
+            "podtrac.com",
+            "chtbl.com",
+            "chartable.com",
+            "pdst.fm",
+            "podscribe.com",
+            "streamguys1.com",
+            "pod.co",
+            "pod.link",
+            "pca.st",
+            "pocketcasts.com",
+            "castbox.fm",
+            "overcast.fm",
+            "stitcher.com",
+            "tunein.com",
+            "podimo.com",
+            "audible.com",
+            "zeno.fm",
+            "podserve.fm",
+            "zencast.fm",
+            "whooshkaa.com",
+            "podspace.com",
+            "subsplash.com",
+            "podiant.co",
+            "podpage.com",
+            "podfollow.com",
+            "podlink.to",
+            "prxu.org",
+            "feedpress.me",
+            "feedblitz.com",
+            "feedly.com",
+            "spotifycdn.com",
+            "scdn.co",
+            "substackcdn.com",
+            "googleapis.com",
+            "fastly.net",
+            "akamaized.net",
+            "akamaihd.net",
+            "b-cdn.net",
+            "patreon.com",
+            "ko-fi.com",
+            "linktr.ee",
+            "bit.ly",
+            "tinyurl.com",
+            "playmaker.best",
+        }
+    )
+    | PUBLIC_WEBMAIL_DOMAINS
 )
 
 ITUNES_COUNTRY_STOREFRONTS: dict[str, tuple[str, ...]] = {
@@ -581,7 +590,7 @@ META_DESC_RE = re.compile(
 
 
 def is_excluded_discovery_domain(domain: str) -> bool:
-    """Returns True if domain is a generic hosting, social, CDN, or known parked domain."""
+    """Returns True if domain is a generic hosting, social, CDN, webmail, or known parked domain."""
     normalized = str(domain or "").strip().lower().rstrip(".")
     if not normalized:
         return True
@@ -589,6 +598,9 @@ def is_excluded_discovery_domain(domain: str) -> bool:
         return True
     for excluded in EXCLUDED_DISCOVERY_DOMAINS:
         if normalized == excluded or normalized.endswith(f".{excluded}"):
+            return True
+    for webmail in PUBLIC_WEBMAIL_DOMAINS:
+        if normalized == webmail or normalized.endswith(f".{webmail}"):
             return True
     return False
 
@@ -712,14 +724,44 @@ def _extract_domain_from_url(
     return domain
 
 
-def _http_get_text(
+def _normalize_dedupe_domains(
+    dedupe_domains: Iterable[str] | None,
+    normalize_domain: Callable[[str], str],
+) -> set[str]:
+    """Normalizes an optional iterable of known domains for dedupe-aware crawling."""
+    known: set[str] = set()
+    for raw_dom in dedupe_domains or ():
+        try:
+            known.add(normalize_domain(str(raw_dom)))
+        except ValueError:
+            cleaned = str(raw_dom or "").strip().lower().rstrip(".")
+            if cleaned:
+                known.add(cleaned)
+    return known
+
+
+def _parse_retry_after_seconds(value: str | None) -> float | None:
+    """Parses a numeric Retry-After header value into non-negative seconds."""
+    if not value:
+        return None
+    raw = str(value).strip()
+    if not raw:
+        return None
+    try:
+        seconds = float(raw)
+    except ValueError:
+        return None
+    return max(0.0, seconds) if math.isfinite(seconds) else None
+
+
+def _http_get_text_with_status(
     url: str,
     *,
     headers: dict[str, str] | None = None,
     timeout: int = 10,
     max_bytes: int = 512 * 1024,
-) -> str | None:
-    """Fetches text from fixed allowlisted public API endpoints only (iTunes Search, Wikidata)."""
+) -> tuple[str | None, int | None, float | None]:
+    """Fetches text from allowlisted public API endpoints, returning (body, status_code, retry_after)."""
     parsed = urllib.parse.urlsplit(str(url or "").strip())
     if (
         parsed.scheme.lower() != "https"
@@ -727,7 +769,7 @@ def _http_get_text(
         or parsed.password is not None
         or f"https://{parsed.netloc.lower()}{parsed.path}" not in ALLOWED_PUBLIC_API_URLS
     ):
-        return None
+        return None, None, None
 
     req_headers = {"User-Agent": USER_AGENT}
     if headers:
@@ -736,9 +778,32 @@ def _http_get_text(
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = resp.read(max_bytes)
-            return raw.decode("utf-8", errors="ignore")
+            status = getattr(resp, "status", 200)
+            return raw.decode("utf-8", errors="ignore"), status, None
+    except urllib.error.HTTPError as exc:
+        retry_after = _parse_retry_after_seconds(
+            exc.headers.get("Retry-After") if exc.headers else None
+        )
+        return None, exc.code, retry_after
     except Exception:
-        return None
+        return None, None, None
+
+
+def _http_get_text(
+    url: str,
+    *,
+    headers: dict[str, str] | None = None,
+    timeout: int = 10,
+    max_bytes: int = 512 * 1024,
+) -> str | None:
+    """Fetches text from fixed allowlisted public API endpoints only (iTunes Search, Wikidata)."""
+    body, _status, _retry_after = _http_get_text_with_status(
+        url,
+        headers=headers,
+        timeout=timeout,
+        max_bytes=max_bytes,
+    )
+    return body
 
 
 def parse_itunes_podcast_payload(
@@ -746,12 +811,14 @@ def parse_itunes_podcast_payload(
     normalize_domain: Callable[[str], str],
     rss_fetcher: Callable[[str], str | None] | None = None,
     max_rss_fetches: int = 8,
+    dedupe_domains: Iterable[str] | None = None,
 ) -> list[dict[str, str]]:
     """Extracts candidate football domains from an Apple iTunes Search API JSON response."""
     results = payload.get("results") if isinstance(payload, dict) else None
     if not isinstance(results, list):
         return []
 
+    known = _normalize_dedupe_domains(dedupe_domains, normalize_domain)
     candidates: list[dict[str, str]] = []
     seen: set[str] = set()
     rss_fetches_done = 0
@@ -772,6 +839,9 @@ def parse_itunes_podcast_payload(
             if domain:
                 break
 
+        if domain and domain in known:
+            continue
+
         # Never treat feedUrl hosts as prospect websites; resolve publisher website from RSS <link>
         if not domain and feed_url and rss_fetcher and rss_fetches_done < max_rss_fetches:
             rss_fetches_done += 1
@@ -779,7 +849,7 @@ def parse_itunes_podcast_payload(
             if rss_xml:
                 domain = extract_website_domain_from_rss(rss_xml, normalize_domain)
 
-        if domain and domain not in seen:
+        if domain and domain not in seen and domain not in known:
             seen.add(domain)
             candidates.append(
                 {
@@ -845,14 +915,14 @@ def extract_website_domain_from_rss(
     rss_xml: str,
     normalize_domain: Callable[[str], str],
 ) -> str | None:
-    """Extracts the <channel><link> domain from an RSS header fragment (including truncated feeds)."""
+    """Extracts the publisher domain from an RSS <channel><link> or Atom <feed><link> header."""
     if not rss_xml:
         return None
 
     item_match = _RSS_ITEM_TAG_RE.search(rss_xml)
     header_xml = rss_xml[: item_match.start()] if item_match else rss_xml
 
-    # 1. Incremental XML parsing of the channel header fragment before <item>
+    # 1. Incremental XML parsing of the channel/feed header fragment before <item>/<entry>
     parser = ET.XMLPullParser(["start", "end"])
     try:
         parser.feed(header_xml)
@@ -860,40 +930,80 @@ def extract_website_domain_from_rss(
         pass
 
     stack: list[str] = []
+    atom_alternate_domain: str | None = None
+    atom_default_domain: str | None = None
+    atom_other_domain: str | None = None
     try:
         for event, elem in parser.read_events():
             tag = elem.tag.rsplit("}", 1)[-1].lower() if isinstance(elem.tag, str) else ""
             if event == "start":
                 stack.append(tag)
             elif event == "end":
-                if (
-                    len(stack) >= 2
-                    and stack[-1] == "link"
-                    and stack[-2] == "channel"
-                    and elem.text
-                    and elem.text.strip()
-                ):
-                    domain = _extract_domain_from_url(elem.text.strip(), normalize_domain)
-                    if domain:
-                        return domain
+                if len(stack) >= 2 and stack[-1] == "link":
+                    parent = stack[-2]
+                    if parent == "channel" and elem.text and elem.text.strip():
+                        domain = _extract_domain_from_url(elem.text.strip(), normalize_domain)
+                        if domain:
+                            return domain
+                    elif parent == "feed":
+                        href = (elem.attrib.get("href") or "").strip()
+                        rel = (elem.attrib.get("rel") or "").strip().lower()
+                        if href and rel != "self":
+                            domain = _extract_domain_from_url(href, normalize_domain)
+                            if domain:
+                                if rel == "alternate" and atom_alternate_domain is None:
+                                    atom_alternate_domain = domain
+                                elif not rel and atom_default_domain is None:
+                                    atom_default_domain = domain
+                                elif atom_other_domain is None:
+                                    atom_other_domain = domain
                 if stack:
                     stack.pop()
     except ET.ParseError:
         pass
 
+    if atom_alternate_domain or atom_default_domain or atom_other_domain:
+        return atom_alternate_domain or atom_default_domain or atom_other_domain
+
     # 2. Regex fallback when truncation cuts mid-tag or header XML is malformed before <link>
     channel_match = _RSS_CHANNEL_OPEN_RE.search(header_xml)
-    if not channel_match:
-        return None
-    channel_header = _RSS_IMAGE_BLOCK_RE.sub("", header_xml[channel_match.start() :])
-    for raw_link in _RSS_LINK_TAG_RE.findall(channel_header):
-        cdata_match = _CDATA_WRAPPER_RE.match(raw_link)
-        cleaned = cdata_match.group(1) if cdata_match else html_module.unescape(raw_link)
-        cleaned = cleaned.strip()
-        if cleaned:
-            domain = _extract_domain_from_url(cleaned, normalize_domain)
-            if domain:
-                return domain
+    if channel_match:
+        channel_header = _RSS_IMAGE_BLOCK_RE.sub("", header_xml[channel_match.start() :])
+        for raw_link in _RSS_LINK_TAG_RE.findall(channel_header):
+            cdata_match = _CDATA_WRAPPER_RE.match(raw_link)
+            cleaned = cdata_match.group(1) if cdata_match else html_module.unescape(raw_link)
+            cleaned = cleaned.strip()
+            if cleaned:
+                domain = _extract_domain_from_url(cleaned, normalize_domain)
+                if domain:
+                    return domain
+
+    feed_match = _ATOM_FEED_OPEN_RE.search(header_xml)
+    if feed_match:
+        feed_header = header_xml[feed_match.start() :]
+        fallback_alt: str | None = None
+        fallback_default: str | None = None
+        fallback_other: str | None = None
+        for attr_str in _ATOM_LINK_TAG_RE.findall(feed_header):
+            attrs = {
+                name.lower(): html_module.unescape(v1 or v2).strip()
+                for name, v1, v2 in _XML_ATTR_RE.findall(attr_str)
+            }
+            href = attrs.get("href", "")
+            rel = attrs.get("rel", "").lower()
+            if not href or rel == "self":
+                continue
+            domain = _extract_domain_from_url(href, normalize_domain)
+            if not domain:
+                continue
+            if rel == "alternate" and fallback_alt is None:
+                fallback_alt = domain
+            elif not rel and fallback_default is None:
+                fallback_default = domain
+            elif fallback_other is None:
+                fallback_other = domain
+        return fallback_alt or fallback_default or fallback_other
+
     return None
 
 
@@ -904,10 +1014,16 @@ def discover_itunes_podcast_domains(
     fetch_url_fn: Callable[..., tuple[str | None, str]] | None = None,
     limit: int = 20,
     timeout: int = 10,
-    http_get: Callable[..., str | None] = _http_get_text,
+    http_get: Callable[..., Any] = _http_get_text,
     countries: tuple[str, ...] | None = None,
     time_budget_seconds: float | None = DEFAULT_ITUNES_TIME_BUDGET_SECONDS,
     rotation_week: int | None = None,
+    dedupe_domains: Iterable[str] | None = None,
+    request_delay_seconds: float = DEFAULT_ITUNES_REQUEST_DELAY_SECONDS,
+    max_rate_limit_retries: int = 2,
+    max_consecutive_rate_limits: int = 3,
+    backoff_base_seconds: float = 1.0,
+    max_backoff_seconds: float = 8.0,
 ) -> list[dict[str, str]]:
     """Queries the free Apple iTunes Podcast Search API across multi-country EN/ES storefronts."""
     if limit <= 0:
@@ -922,6 +1038,12 @@ def discover_itunes_podcast_domains(
     week = _current_rotation_week() if rotation_week is None else int(rotation_week)
     storefronts = tuple(_rotate_sequence(base_storefronts, week))
     terms = tuple(_rotate_sequence(base_terms, week))
+    known = _normalize_dedupe_domains(dedupe_domains, normalize_domain)
+    pacing_delay = max(0.0, float(request_delay_seconds))
+    retry_cap = max(0, int(max_rate_limit_retries))
+    consecutive_limit_cap = max(1, int(max_consecutive_rate_limits))
+    backoff_base = max(0.0, float(backoff_base_seconds))
+    backoff_cap = max(backoff_base, float(max_backoff_seconds))
 
     deadline: float | None = (
         time.monotonic() + max(0.0, float(time_budget_seconds))
@@ -931,6 +1053,35 @@ def discover_itunes_podcast_domains(
 
     def _budget_expired() -> bool:
         return deadline is not None and time.monotonic() >= deadline
+
+    def _sleep_within_budget(seconds: float) -> bool:
+        if seconds <= 0:
+            return not _budget_expired()
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or seconds >= remaining:
+                return False
+        time.sleep(seconds)
+        return not _budget_expired()
+
+    def _fetch_itunes(
+        req_url: str, req_timeout: int
+    ) -> tuple[str | None, int | None, float | None]:
+        if http_get is _http_get_text:
+            return _http_get_text_with_status(req_url, timeout=req_timeout)
+        try:
+            result = http_get(req_url, timeout=req_timeout)
+        except urllib.error.HTTPError as exc:
+            retry_after = _parse_retry_after_seconds(
+                exc.headers.get("Retry-After") if exc.headers else None
+            )
+            return None, exc.code, retry_after
+        if isinstance(result, tuple):
+            if len(result) == 3:
+                return result[0], result[1], result[2]
+            if len(result) == 2:
+                return result[0], result[1], None
+        return result, (200 if result is not None else None), None
 
     discovered: list[dict[str, str]] = []
     seen: set[str] = set()
@@ -958,15 +1109,23 @@ def discover_itunes_podcast_domains(
 
         rss_fetcher = _fetch_rss
 
+    requests_made = 0
+    consecutive_rate_limits = 0
+    stop_due_to_rate_limit = False
+
     # Interleave storefronts per search term so every country storefront gets fair coverage.
     for term in terms:
-        if len(discovered) >= limit or _budget_expired():
+        if len(discovered) >= limit or _budget_expired() or stop_due_to_rate_limit:
             break
         for country in storefronts:
-            if len(discovered) >= limit or _budget_expired():
+            if len(discovered) >= limit or _budget_expired() or stop_due_to_rate_limit:
                 break
             if per_country_counts[country] >= per_country_cap:
                 continue
+
+            if requests_made > 0 and pacing_delay > 0:
+                if not _sleep_within_budget(pacing_delay):
+                    break
 
             query = urllib.parse.urlencode(
                 {
@@ -977,7 +1136,43 @@ def discover_itunes_podcast_domains(
                     "limit": min(25, max(8, per_country_cap * 2)),
                 }
             )
-            raw = http_get(f"{ITUNES_SEARCH_URL}?{query}", timeout=timeout)
+            req_url = f"{ITUNES_SEARCH_URL}?{query}"
+
+            raw: str | None = None
+            rate_limited = False
+            for attempt in range(retry_cap + 1):
+                if _budget_expired():
+                    break
+                effective_timeout = timeout
+                if deadline is not None:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        break
+                    effective_timeout = max(1, min(timeout, int(math.ceil(remaining))))
+                requests_made += 1
+                body, status_code, retry_after = _fetch_itunes(req_url, effective_timeout)
+                if status_code in (429, 403):
+                    rate_limited = True
+                    if attempt < retry_cap:
+                        backoff = min(backoff_cap, backoff_base * (2**attempt))
+                        if retry_after is not None:
+                            backoff = min(backoff_cap, max(backoff, retry_after))
+                        if not _sleep_within_budget(backoff):
+                            break
+                        continue
+                    break
+                rate_limited = False
+                raw = body
+                break
+
+            if rate_limited:
+                consecutive_rate_limits += 1
+                if consecutive_rate_limits >= consecutive_limit_cap:
+                    stop_due_to_rate_limit = True
+                    break
+                continue
+
+            consecutive_rate_limits = 0
             if not raw or _budget_expired():
                 continue
             try:
@@ -990,9 +1185,10 @@ def discover_itunes_podcast_domains(
                 normalize_domain,
                 rss_fetcher=rss_fetcher,
                 max_rss_fetches=5,
+                dedupe_domains=known | seen,
             )
             for item in parsed:
-                if item["domain"] not in seen:
+                if item["domain"] not in seen and item["domain"] not in known:
                     seen.add(item["domain"])
                     region, bucket = classify_candidate_region_and_bucket(
                         item["domain"],
@@ -1053,35 +1249,67 @@ def discover_wikidata_football_domains(
     limit: int = 20,
     timeout: int = 12,
     http_get: Callable[..., str | None] = _http_get_text,
+    dedupe_domains: Iterable[str] | None = None,
+    rotation_week: int | None = None,
 ) -> list[dict[str, str]]:
     """Queries Wikidata SPARQL for association football websites/publications in EN or ES."""
-    lang_key = "es" if language == "es" else "en"
-    lang_qid = "Q1321" if lang_key == "es" else "Q1860"  # Spanish vs English
-    sparql = (
-        "SELECT DISTINCT ?itemLabel ?website WHERE { "
-        "  ?item wdt:P921 wd:Q2736 ; "
-        "        wdt:P856 ?website . "
-        f"  ?item wdt:P407 wd:{lang_qid} . "
-        f'  SERVICE wikibase:label {{ bd:serviceParam wikibase:language "{lang_key},en". }} '
-        f"}} LIMIT {max(1, min(100, int(limit) * 2))}"
-    )
-    query = urllib.parse.urlencode({"query": sparql, "format": "json"})
-    raw = http_get(
-        f"{WIKIDATA_SPARQL_URL}?{query}",
-        headers={
-            "Accept": "application/sparql-results+json",
-            "User-Agent": "PlaymakerOutreachDiscovery/1.0 (https://playmaker.best)",
-        },
-        timeout=timeout,
-    )
-    if not raw:
-        return []
-    try:
-        payload = json.loads(raw)
-    except json.JSONDecodeError:
+    if limit <= 0:
         return []
 
-    parsed = parse_wikidata_sparql_payload(payload, normalize_domain)
+    lang_key = "es" if language == "es" else "en"
+    lang_qid = "Q1321" if lang_key == "es" else "Q1860"  # Spanish vs English
+    page_size = max(1, min(100, int(limit) * 2))
+    week = _current_rotation_week() if rotation_week is None else int(rotation_week)
+    offset = (week % WIKIDATA_MAX_ROTATION_PAGES) * page_size
+    known = _normalize_dedupe_domains(dedupe_domains, normalize_domain)
+
+    headers = {
+        "Accept": "application/sparql-results+json",
+        "User-Agent": "PlaymakerOutreachDiscovery/1.0 (https://playmaker.best)",
+    }
+
+    def _query_page(page_offset: int) -> dict[str, Any] | None:
+        sparql = (
+            "SELECT DISTINCT ?item ?itemLabel ?website WHERE { "
+            "  ?item wdt:P921 wd:Q2736 ; "
+            "        wdt:P856 ?website . "
+            f"  ?item wdt:P407 wd:{lang_qid} . "
+            f'  SERVICE wikibase:label {{ bd:serviceParam wikibase:language "{lang_key},en". }} '
+            f"}} ORDER BY ?item LIMIT {page_size} OFFSET {page_offset}"
+        )
+        query = urllib.parse.urlencode({"query": sparql, "format": "json"})
+        raw = http_get(
+            f"{WIKIDATA_SPARQL_URL}?{query}",
+            headers=headers,
+            timeout=timeout,
+        )
+        if not raw:
+            return None
+        try:
+            parsed_json = json.loads(raw)
+        except json.JSONDecodeError:
+            return None
+        return parsed_json if isinstance(parsed_json, dict) else None
+
+    payload = _query_page(offset)
+    if payload is None:
+        return []
+
+    bindings = (
+        payload.get("results", {}).get("bindings", [])
+        if isinstance(payload.get("results"), dict)
+        else []
+    )
+    if offset > 0 and (not isinstance(bindings, list) or len(bindings) == 0):
+        fallback_payload = _query_page(0)
+        if fallback_payload is not None:
+            payload = fallback_payload
+
+    parsed = [
+        item
+        for item in parse_wikidata_sparql_payload(payload, normalize_domain)
+        if item["domain"] not in known
+    ]
     out: list[dict[str, str]] = []
     for item in parsed[:limit]:
         region, bucket = classify_candidate_region_and_bucket(
@@ -1137,12 +1365,14 @@ def extract_outbound_domains_from_html(
     normalize_domain: Callable[[str], str],
     *,
     max_links: int = 8,
+    dedupe_domains: Iterable[str] | None = None,
 ) -> list[str]:
     """Extracts bounded outbound public domains from HTML href attributes."""
-    if not html:
+    if not html or max_links <= 0:
         return []
+    known = _normalize_dedupe_domains(dedupe_domains, normalize_domain)
     found: list[str] = []
-    seen: set[str] = {source_domain}
+    seen: set[str] = {source_domain} | known
     for m in HREF_RE.findall(html):
         href = (m[0] or m[1] or "").strip()
         if not href or not href.lower().startswith(("http://", "https://")):
@@ -1167,9 +1397,14 @@ def discover_outbound_links(
     max_seeds: int = 4,
     max_per_seed: int = 5,
     rotation_week: int | None = None,
+    dedupe_domains: Iterable[str] | None = None,
 ) -> list[dict[str, str]]:
     """Crawls bounded outbound links from verified lead homepages using SSRF-safe fetch_url."""
+    if limit <= 0:
+        return []
+
     lang_key = "es" if language == "es" else "en"
+    known = _normalize_dedupe_domains(dedupe_domains, normalize_domain)
     discovered: list[dict[str, str]] = []
     seen: set[str] = set()
 
@@ -1188,10 +1423,14 @@ def discover_outbound_links(
         if not html:
             continue
         outbound = extract_outbound_domains_from_html(
-            html, seed, normalize_domain, max_links=max_per_seed
+            html,
+            seed,
+            normalize_domain,
+            max_links=max_per_seed,
+            dedupe_domains=known | seen,
         )
         for dom in outbound:
-            if dom not in seen:
+            if dom not in seen and dom not in known:
                 seen.add(dom)
                 region, bucket = classify_candidate_region_and_bucket(
                     dom,
@@ -1357,9 +1596,10 @@ def discover_candidate_domains(
     verified_seed_domains: list[str] | None = None,
     dedupe_domains: Iterable[str] | None = None,
     sources: tuple[str, ...] = ("itunes", "wikidata", "outbound", "curated"),
-    http_get: Callable[..., str | None] = _http_get_text,
+    http_get: Callable[..., Any] = _http_get_text,
     quota_targets: dict[str, Any] | None = None,
     quota_summary_out: dict[str, Any] | None = None,
+    rotation_week: int | None = None,
 ) -> list[dict[str, str]]:
     """Aggregates, tags, deduplicates, and quota-allocates candidate domains from free sources."""
     if max_candidates <= 0:
@@ -1380,14 +1620,7 @@ def discover_candidate_domains(
     lang_key = "es" if language == "es" else "en"
     pool: list[dict[str, str]] = []
     seen: set[str] = set()
-    known_domains: set[str] = set()
-    for raw_dom in dedupe_domains or ():
-        try:
-            known_domains.add(normalize_domain(str(raw_dom)))
-        except ValueError:
-            cleaned = str(raw_dom or "").strip().lower().rstrip(".")
-            if cleaned:
-                known_domains.add(cleaned)
+    known_domains = _normalize_dedupe_domains(dedupe_domains, normalize_domain)
 
     def _extend_pool(items: list[dict[str, str]]) -> None:
         for item in items:
@@ -1416,6 +1649,8 @@ def discover_candidate_domains(
                     fetch_url_fn=fetch_url_fn,
                     limit=per_source_limit,
                     http_get=http_get,
+                    dedupe_domains=known_domains,
+                    rotation_week=rotation_week,
                 )
             )
         elif source == "wikidata":
@@ -1425,6 +1660,8 @@ def discover_candidate_domains(
                     normalize_domain,
                     limit=per_source_limit,
                     http_get=http_get,
+                    dedupe_domains=known_domains,
+                    rotation_week=rotation_week,
                 )
             )
         elif source == "outbound" and verified_seed_domains:
@@ -1435,6 +1672,8 @@ def discover_candidate_domains(
                     normalize_domain,
                     fetch_url_fn,
                     limit=max(10, max_candidates // 2),
+                    dedupe_domains=known_domains,
+                    rotation_week=rotation_week,
                 )
             )
         elif source == "curated":
