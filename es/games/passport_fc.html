@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=61"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=61"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=62"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=62"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-CQ4OVYU3.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=61" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=62" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=61"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=62"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -845,9 +845,9 @@ Ediciones por Liga · Pasaporte FC
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=61"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=61"></script>
-<script defer src="../../games/footy-permalink.min.js?v=61"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=62"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=62"></script>
+<script defer src="../../games/footy-permalink.min.js?v=62"></script>
 
 <script id="daily-game-data">
         const DAILY_PASSPORT_GAME = {"club": "Porto", "total_steps": 4, "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Argentina", "pool_size": 16, "sample_players": ["Lisandro López", "Lucho González", "Alan Varela"], "valid_players": ["Lisandro López", "Lucho González", "Alan Varela", "Nicolás Otamendi", "Nehuén Pérez", "Fernando Belluschi", "Agustín Marchesín", "Renzo Saravia", "Tomás Pérez", "Lucas Mareque", "Federico Scoppa", "Hugo Ibarra", "Diego Váleri", "Mario Bolatti", "Mariano González", "Ernesto Farías"], "valid_player_ids": [27661, 26244, 756990, 54781, 491693, 26460, 54534, 268642, 1152154, 39114, 78621, 6985, 54588, 52343, 21409, 18539], "rarity_weights": "8877666555555555"}, {"step_number": 2, "difficulty": "Medium", "nationality": "Uruguay", "pool_size": 5, "sample_players": ["Cristian Rodríguez", "Álvaro Pereira", "Maximiliano Pereira"], "valid_players": ["Cristian Rodríguez", "Álvaro Pereira", "Maximiliano Pereira", "Jorge Fucile", "Luis Aguiar"], "valid_player_ids": [33448, 54859, 57834, 44057, 51454], "rarity_weights": "87765"}, {"step_number": 3, "difficulty": "Hard", "nationality": "Algeria", "pool_size": 3, "sample_players": ["Rabah Madjer", "Yacine Brahimi", "Nabil Ghilas"], "valid_players": ["Rabah Madjer", "Yacine Brahimi", "Nabil Ghilas"], "valid_player_ids": ["custom:player:rabah-madjer-algeria-attack", 60517, 193515], "rarity_weights": "876"}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Japan", "pool_size": 1, "sample_players": ["Shoya Nakajima"], "valid_players": ["Shoya Nakajima"], "valid_player_ids": [188911], "rarity_weights": "8"}]};
@@ -869,7 +869,7 @@ Ediciones por Liga · Pasaporte FC
         
         
     </script>
-<script defer src="../../games/footy-engine-kit.min.js?v=61"></script>
-<script defer src="../../games/engines/passport_fc.min.js?v=61"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=62"></script>
+<script defer src="../../games/engines/passport_fc.min.js?v=62"></script>
 </body>
 </html>

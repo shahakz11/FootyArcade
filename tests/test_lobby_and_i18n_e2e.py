@@ -876,10 +876,10 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
             },
             {
                 "name": "club_hub_en_to_es_and_back",
-                "start": "/clubs/real-madrid/",
+                "start": "/clubs/real-madrid/?ref=1",
                 "steps": (
-                    ("es", "/es/clubes/real-madrid/", "", "", False),
-                    ("en", "/clubs/real-madrid/", "", "", False),
+                    ("es", "/es/clubes/real-madrid/", "?ref=1", "", False),
+                    ("en", "/clubs/real-madrid/", "?ref=1", "", False),
                 ),
             },
             {
@@ -949,15 +949,15 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                         wait_until="networkidle", timeout=10000
                     ) as nav_info:
                         switcher_link.click()
-
+                    nav_resp = nav_info.value
                     self.assertIsNotNone(
-                        nav_info.value,
+                        nav_resp,
                         f"{case['name']} -> {target_lang}: navigation response was None",
                     )
                     self.assertEqual(
-                        nav_info.value.status,
+                        nav_resp.status,
                         200,
-                        f"{case['name']} -> {target_lang}: expected HTTP 200, got {nav_info.value.status}",
+                        f"{case['name']} -> {target_lang}: expected HTTP 200, got {nav_resp.status}",
                     )
 
                     loc = page.evaluate(
