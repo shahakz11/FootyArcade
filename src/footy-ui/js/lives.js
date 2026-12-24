@@ -698,7 +698,6 @@ export function initGameNote(note, opts) {
   if (!bar || !text) return false;
   text.textContent = note;
   bar.classList.remove('hidden');
-  bar.classList.add?.('fa-note-collapsible');
   return true;
 }
 

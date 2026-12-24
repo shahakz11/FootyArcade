@@ -107,7 +107,6 @@ const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _once(() => import('./modal.js'));
 const loadLeaderboard = _once(() => import('./leaderboard.js'));
-const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
 
 function FootyModal(cfg) {
   const safeCfg = cfg && typeof cfg === 'object' ? cfg : {};
@@ -156,8 +155,7 @@ function scheduleModalPrefetch() {
     evs.forEach((ev) => document.removeEventListener(ev, onFirstInteract, true));
     playSfx();
     const run = () => {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-      _runLazy(loadModal, _noop);
+      if (window.navigator?.onLine !== false) _runLazy(loadModal, _noop);
     };
     window.requestIdleCallback?.(run, { timeout: 4000 }) ?? setTimeout(run, 1500);
   };
@@ -401,8 +399,8 @@ bootstrapFootyRuntime(
     }
     mountOpenChallengeTrigger(daily, gameId);
     mountSettingsTrigger();
-    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-      _runLazy(loadHeaderOverflow, (m) => m.mountHeaderOverflowMenu());
+    if (window.navigator?.onLine !== false) {
+      import('./overflow.js').then((m) => m.mountHeader(), _noop);
     }
     scheduleModalPrefetch();
     if (daily) {

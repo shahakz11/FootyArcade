@@ -12,7 +12,7 @@ import {
   isPendingLeagueLoad,
   buildEmojiGrid,
 } from './core.js';
-import { mountHeaderOverflowMenu } from './header-overflow.js';
+import { mountHeader } from './overflow.js';
 import { varState, resetVarState } from './state.js';
 import {
   normalizeStr,
@@ -395,7 +395,7 @@ function initFootyUIRuntime(global) {
         }
       }
       initDisplaySettings();
-      mountHeaderOverflowMenu();
+      mountHeader();
       if (daily) {
         initOpenChallenge();
         initChallenge();

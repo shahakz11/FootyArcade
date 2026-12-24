@@ -450,7 +450,7 @@
     return 'browser';
   }
 
-  // ── Module: src/footy-ui/js/header-overflow.js ──
+  // ── Module: src/footy-ui/js/overflow.js ──
   function toggleHeaderOverflowMenu(btn, header, controls) {
     if (!btn || !header || !controls) return;
     if (typeof btn._faToggleOverflow === 'function') {
@@ -581,9 +581,10 @@
     open();
   }
 
-  function mountHeaderOverflowMenu() {
+  function mountHeader() {
     if (typeof document === 'undefined') return;
     const noteBar = $id('game-note-bar');
+    if (noteBar) noteBar.classList?.add?.('fa-note-collapsible');
     if (noteBar?.querySelector && !noteBar.querySelector('.fa-note-toggle')) {
       const t = $el('button');
       t.type = 'button';
@@ -5243,7 +5244,6 @@
     if (!bar || !text) return false;
     text.textContent = note;
     bar.classList.remove('hidden');
-    bar.classList.add?.('fa-note-collapsible');
     return true;
   }
 
@@ -20341,7 +20341,7 @@
           }
         }
         initDisplaySettings();
-        mountHeaderOverflowMenu();
+        mountHeader();
         if (daily) {
           initOpenChallenge();
           initChallenge();

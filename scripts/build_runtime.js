@@ -16,7 +16,7 @@ const PRETTIER_CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, '.prettierrc.
 const FOOTY_UI_JS_MODULES = [
   'state.js',
   'core.js',
-  'header-overflow.js',
+  'overflow.js',
   'lazy-utils.js',
   'normalization.js',
   'registry.js',

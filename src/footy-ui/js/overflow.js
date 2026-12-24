@@ -128,9 +128,10 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
   open();
 }
 
-export function mountHeaderOverflowMenu() {
+export function mountHeader() {
   if (typeof document === 'undefined') return;
   const noteBar = $id('game-note-bar');
+  if (noteBar) noteBar.classList?.add?.('fa-note-collapsible');
   if (noteBar?.querySelector && !noteBar.querySelector('.fa-note-toggle')) {
     const t = $el('button');
     t.type = 'button';
