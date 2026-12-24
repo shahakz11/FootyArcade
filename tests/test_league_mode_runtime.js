@@ -4403,5 +4403,250 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     }
   }
 
+  // 45. Pack fetch failures (manifest, chunk, pool, PII-bearing network error) emit sanitized league_pack_load_error (EN & ES)
+  {
+    const cases = [
+      {
+        label: 'EN manifest HTTP 503',
+        lang: 'en',
+        pathname: '/games/top_scorers.html',
+        search: '?league=premier-league',
+        gameId: 'top_scorers',
+        expectedLeague: 'premier-league',
+        expectedReason: 'manifest_http_503',
+        fetchImpl: async () => ({ ok: false, status: 503 }),
+      },
+      {
+        label: 'ES chunk HTTP 404',
+        lang: 'es',
+        pathname: '/es/games/this_and_that.html',
+        search: '?league=world-cup',
+        gameId: 'this_and_that',
+        expectedLeague: 'world-cup',
+        expectedReason: 'chunk_http_404',
+        fetchImpl: async (url) => {
+          if (String(url).includes('/index.json')) {
+            return {
+              ok: true,
+              json: async () => ({
+                league: 'world-cup',
+                name_en: 'World Cup',
+                name_es: 'Mundial',
+                hub_en: '/leagues/world-cup/',
+                hub_es: '/es/ligas/mundial/',
+                game_id: 'this_and_that',
+                count: 1,
+                chunk_size: 10,
+                chunks: ['h0'],
+              }),
+            };
+          }
+          return { ok: false, status: 404 };
+        },
+      },
+      {
+        label: 'EN player_chain invalid pool payload',
+        lang: 'en',
+        pathname: '/games/player_chain.html',
+        search: '?league=la-liga',
+        gameId: 'player_chain',
+        expectedLeague: 'la-liga',
+        expectedReason: 'pool_invalid_pool_payload',
+        fetchImpl: async (url) => {
+          const clean = String(url).split('?')[0];
+          if (clean.endsWith('/index.json')) {
+            return {
+              ok: true,
+              json: async () => ({
+                league: 'la-liga',
+                name_en: 'La Liga',
+                name_es: 'LaLiga',
+                hub_en: '/leagues/la-liga/',
+                hub_es: '/es/ligas/la-liga/',
+                game_id: 'player_chain',
+                count: 1,
+                chunk_size: 10,
+                chunks: ['h0'],
+              }),
+            };
+          }
+          if (clean.endsWith('/c0.json')) {
+            return {
+              ok: true,
+              json: async () => ({
+                puzzles: [
+                  {
+                    id: 'll-pc-1',
+                    puzzle_num: 1,
+                    data: { steps: [{ valid_players_pool: 'pool_bad' }] },
+                  },
+                ],
+              }),
+            };
+          }
+          return { ok: true, json: async () => ({ malformed: true }) };
+        },
+      },
+      {
+        label: 'ES manifest network error strips stack trace and PII',
+        lang: 'es',
+        pathname: '/es/games/top_scorers.html',
+        search: '?league=world-cup',
+        gameId: 'top_scorers',
+        expectedLeague: 'world-cup',
+        expectedReason: 'manifest_network_error',
+        fetchImpl: async () => {
+          const err = new TypeError(
+            'Failed to fetch https://user:secret@example.com/alice@example.com?token=abc\n    at loadPack (https://playmaker.best/games/footy-league-mode.js:12:3)'
+          );
+          throw err;
+        },
+      },
+    ];
+
+    for (const tc of cases) {
+      const tracked = [];
+      const { sandbox, main } = createSandbox({
+        pathname: tc.pathname,
+        search: tc.search,
+        lang: tc.lang,
+        fetchImpl: tc.fetchImpl,
+      });
+      sandbox.FootyUI.trackEvent = (name, params) => {
+        tracked.push({ name, params: params || {} });
+      };
+
+      await sandbox.FootyUI.bootGamePermalink(
+        { gameId: tc.gameId, embeddedData: { daily: true }, embeddedPuzzleNum: 12 },
+        () => {}
+      );
+
+      const banner = main.children.find((c) => c.id === 'fa-league-error-banner');
+      assert.ok(banner, `${tc.label}: error banner must mount`);
+
+      const errEvents = tracked.filter((e) => e.name === 'league_pack_load_error');
+      assert.strictEqual(
+        errEvents.length,
+        1,
+        `${tc.label}: must emit exactly 1 league_pack_load_error`
+      );
+      assert.strictEqual(errEvents[0].params.league_id, tc.expectedLeague);
+      assert.strictEqual(errEvents[0].params.game_id, tc.gameId);
+      assert.strictEqual(errEvents[0].params.reason, tc.expectedReason);
+      assert.ok(
+        !/[@\n\r]|https?:|secret|token|footy-league-mode/i.test(
+          `${errEvents[0].params.reason} ${errEvents[0].params.extraDetails || ''}`
+        ),
+        `${tc.label}: reason/extraDetails must never contain PII or stack traces`
+      );
+    }
+  }
+
+  // 46. Error banner recovery controls (#fa-lm-retry-btn, #fa-lm-error-hub, #fa-lm-error-daily) emit beacon league_nav_click (EN & ES)
+  {
+    for (const tc of [
+      {
+        lang: 'en',
+        pathname: '/games/top_scorers.html',
+        search: '?league=premier-league',
+        gameId: 'top_scorers',
+        expectedLeague: 'premier-league',
+      },
+      {
+        lang: 'es',
+        pathname: '/es/games/this_and_that.html',
+        search: '?league=world-cup',
+        gameId: 'this_and_that',
+        expectedLeague: 'world-cup',
+      },
+    ]) {
+      const tracked = [];
+      let attempt = 0;
+      const { sandbox, main } = createSandbox({
+        pathname: tc.pathname,
+        search: tc.search,
+        lang: tc.lang,
+        fetchImpl: async () => {
+          attempt += 1;
+          return { ok: false, status: 503 };
+        },
+      });
+      sandbox.FootyUI.trackEvent = (name, params) => {
+        tracked.push({ name, params: params || {} });
+      };
+
+      const btnListeners = new Map();
+      const origCreate = sandbox.document.createElement.bind(sandbox.document);
+      sandbox.document.createElement = (tag) => {
+        const el = origCreate(tag);
+        el.querySelector = (sel) => {
+          if (
+            sel === '#fa-lm-retry-btn' ||
+            sel === '#fa-lm-error-hub' ||
+            sel === '#fa-lm-error-daily'
+          ) {
+            return {
+              addEventListener(evt, fn) {
+                if (evt === 'click') btnListeners.set(sel, fn);
+              },
+            };
+          }
+          return null;
+        };
+        return el;
+      };
+
+      let bootedDaily = null;
+      await sandbox.FootyUI.bootGamePermalink(
+        { gameId: tc.gameId, embeddedData: { dailyFallback: true }, embeddedPuzzleNum: 77 },
+        (ctx) => {
+          bootedDaily = ctx;
+        }
+      );
+
+      assert.ok(main.children.find((c) => c.id === 'fa-league-error-banner'));
+      assert.ok(btnListeners.has('#fa-lm-retry-btn'));
+      assert.ok(btnListeners.has('#fa-lm-error-hub'));
+      assert.ok(btnListeners.has('#fa-lm-error-daily'));
+
+      // 1) Hub link click emits league_nav_click with method: 'error_hub' and useBeacon: true
+      tracked.length = 0;
+      btnListeners.get('#fa-lm-error-hub')();
+      const hubEv = tracked.find((e) => e.name === 'league_nav_click');
+      assert.ok(hubEv, `${tc.lang}: #fa-lm-error-hub must emit league_nav_click`);
+      assert.strictEqual(hubEv.params.league_id, tc.expectedLeague);
+      assert.strictEqual(hubEv.params.method, 'error_hub');
+      assert.strictEqual(hubEv.params.to_game, 'leagues');
+      assert.strictEqual(hubEv.params.useBeacon, true);
+
+      // 2) Retry button click emits league_nav_click with method: 'error_retry' and useBeacon: true
+      tracked.length = 0;
+      const beforeAttempts = attempt;
+      btnListeners.get('#fa-lm-retry-btn')();
+      await new Promise((r) => setImmediate(r));
+      const retryEv = tracked.find((e) => e.name === 'league_nav_click');
+      assert.ok(retryEv, `${tc.lang}: #fa-lm-retry-btn must emit league_nav_click`);
+      assert.strictEqual(retryEv.params.league_id, tc.expectedLeague);
+      assert.strictEqual(retryEv.params.method, 'error_retry');
+      assert.strictEqual(retryEv.params.useBeacon, true);
+      assert.ok(attempt > beforeAttempts, `${tc.lang}: Retry must re-attempt pack fetch`);
+
+      // 3) Daily fallback button emits league_nav_click (error_daily_fallback) before fallbackToDaily page_view
+      tracked.length = 0;
+      btnListeners.get('#fa-lm-error-daily')();
+      assert.deepStrictEqual(
+        tracked.map((e) => e.name),
+        ['league_nav_click', 'page_view'],
+        `${tc.lang}: #fa-lm-error-daily must emit league_nav_click before fallbackToDaily page_view`
+      );
+      assert.strictEqual(tracked[0].params.league_id, tc.expectedLeague);
+      assert.strictEqual(tracked[0].params.method, 'error_daily_fallback');
+      assert.strictEqual(tracked[0].params.to_game, tc.gameId);
+      assert.strictEqual(tracked[0].params.useBeacon, true);
+      assert.strictEqual(tracked[1].params.league_id, '');
+      assert.ok(bootedDaily && bootedDaily.gameData && bootedDaily.gameData.dailyFallback === true);
+    }
+  }
+
   console.log('✓ All league mode runtime tests passed');
 })();
