@@ -1078,7 +1078,7 @@
     const [oLabel, oIcon, oReady, oSaving] = getOfflinePillMeta(currentOfflineStatus, lang);
     const offlinePillHtml = `<button id="fa-hub-offline-pill" type="button" class="fa-offline-pill${oReady ? ' is-ready' : ''}" data-offline-state="${currentOfflineStatus}" aria-live="polite" aria-busy="${oSaving ? 'true' : 'false'}"${oSaving ? ' disabled' : ''}>${oIcon}<span>${oLabel}</span></button>`;
 
-    strip.innerHTML = `<div class="fa-daily-strip-main"><div class="fa-daily-strip-meta"><span class="fa-daily-strip-count-group"><span class="fa-daily-strip-count">${playedLabel}</span>${streakPillHtml}</span>${offlinePillHtml}<span class="fa-daily-strip-reset"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span>${resetLabel}</span><span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span></span></div><div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${segmentsHtml}</div></div><div class="fa-daily-strip-action">${actionHtml}</div>`;
+    strip.innerHTML = `<div class="fa-daily-strip-main"><div class="fa-daily-strip-meta"><span class="fa-daily-strip-count-group"><span class="fa-daily-strip-count">${playedLabel}</span>${streakPillHtml}</span>${offlinePillHtml}<span class="fa-daily-strip-reset"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span class="fa-sr-only">${resetLabel} </span><span class="fa-daily-strip-reset-label" aria-hidden="true">${resetLabel}</span><span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span></span></div><div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${segmentsHtml}</div></div><div class="fa-daily-strip-action">${actionHtml}</div>`;
 
     strip.classList?.remove?.('hidden');
 
@@ -1284,7 +1284,11 @@
     pillsWrap.appendChild(pillsEl);
     pillsWrap.appendChild(cueEl);
 
+    const existingHeading = filterEl.querySelector?.('#fa-lobby-heading, h3') || null;
     const metaEl = mk('div', 'fa-filter-meta');
+    if (existingHeading) metaEl.appendChild(existingHeading);
+
+    const metaControls = mk('div', 'fa-filter-meta-controls');
     const toggleBtn = mk('button', 'fa-filter-toggle');
     toggleBtn.type = 'button';
     toggleBtn.setAttribute?.('type', 'button');
@@ -1302,23 +1306,18 @@
     const countEl = mk('span', 'fa-filter-count');
     countEl.setAttribute?.('aria-live', 'polite');
 
-    metaEl.appendChild(toggleBtn);
-    metaEl.appendChild(countEl);
+    metaControls.appendChild(toggleBtn);
+    metaControls.appendChild(countEl);
+    metaEl.appendChild(metaControls);
 
-    const ocCalloutEl = mk(
-      'div',
-      'flex items-center flex-wrap justify-between gap-3 rounded-xl px-3.5 py-2.5'
-    );
-    ocCalloutEl.id = 'fa-lobby-oc-callout';
-    ocCalloutEl.innerHTML = `<div class="flex items-center flex-wrap gap-2"><span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold uppercase">${OC_ICON}<b></b></span><span class="text-xs fa-wrap-card-copy"></span></div><button type="button" class="fa-filter-chip fa-filter-chip-oc" data-oc-callout-toggle="true"></button>`;
-    const ocBadgeLabel = ocCalloutEl.querySelector?.('b') || null;
-    const ocDescEl = ocCalloutEl.querySelector?.('div>span:last-child') || null;
-    const ocActionBtn = ocCalloutEl.querySelector?.('button') || null;
+    const ocHintEl = mk('p', 'fa-oc-active-hint');
+    ocHintEl.hidden = true;
+    ocHintEl.setAttribute?.('hidden', '');
 
     filterEl.innerHTML = '';
-    filterEl.appendChild(pillsWrap);
     filterEl.appendChild(metaEl);
-    filterEl.appendChild(ocCalloutEl);
+    filterEl.appendChild(pillsWrap);
+    filterEl.appendChild(ocHintEl);
 
     const nodes = {
       pillsWrap,
@@ -1328,10 +1327,7 @@
       toggleBtn,
       toggleLabelEl,
       countEl,
-      ocCalloutEl,
-      ocBadgeLabel,
-      ocDescEl,
-      ocActionBtn,
+      ocHintEl,
     };
     filterEl._faFilterNodes = nodes;
     return nodes;
@@ -1385,15 +1381,20 @@
       if (labelTarget.textContent !== label) labelTarget.textContent = label;
     });
 
-    if (nodes.ocCalloutEl) {
-      const isOcActive = activeCategory === 'open_challenge';
-      nodes.ocCalloutEl.classList?.toggle?.('is-active', isOcActive);
-      const ocLabel = tr('lobby_cat_open_challenge', copy.categories.open_challenge, null, lang);
-      if (nodes.ocBadgeLabel) nodes.ocBadgeLabel.textContent = ocLabel;
-      if (nodes.ocDescEl) nodes.ocDescEl.textContent = copy.ocCalloutText;
-      if (nodes.ocActionBtn) {
-        setButtonActiveState(nodes.ocActionBtn, 'fa-filter-chip fa-filter-chip-oc', isOcActive);
-        nodes.ocActionBtn.textContent = isOcActive ? copy.ocCalloutResetCta : copy.ocCalloutCta;
+    const isOcActive = activeCategory === 'open_challenge';
+    const ocChip = nodes.chipsByCat?.open_challenge;
+    if (ocChip) {
+      setAttr(ocChip, 'title', copy.ocCalloutText);
+    }
+    if (nodes.ocHintEl) {
+      nodes.ocHintEl.hidden = !isOcActive;
+      if (isOcActive) {
+        nodes.ocHintEl.removeAttribute?.('hidden');
+        if (nodes.ocHintEl.textContent !== copy.ocCalloutText) {
+          nodes.ocHintEl.textContent = copy.ocCalloutText;
+        }
+      } else {
+        nodes.ocHintEl.setAttribute?.('hidden', '');
       }
     }
 
@@ -1867,14 +1868,6 @@
             filterState.category = nextCat;
             applyFilterChange('category', nextCat);
           }
-          return;
-        }
-        if (
-          findClickTarget(event?.target, 'button[data-oc-callout-toggle]', 'data-oc-callout-toggle')
-        ) {
-          const nextCat = filterState.category === 'open_challenge' ? 'all' : 'open_challenge';
-          filterState.category = nextCat;
-          applyFilterChange('oc_callout', nextCat);
           return;
         }
         if (
