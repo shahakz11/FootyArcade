@@ -386,9 +386,15 @@ class TestStageHostingDist(unittest.TestCase):
 
     def test_verify_puzzle_archive_staging_and_rejects_future_puzzles(self):
         """Verification accepts published puzzle JSONs and fails if any future puzzle (N > today) is staged."""
+        from scripts.stage_hosting_dist import _compute_live_today_puzzle_num
+
         with tempfile.TemporaryDirectory() as tmp:
             dist_dir = Path(tmp) / "dist"
             stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+
+            games_list = json.loads((dist_dir / "games.json").read_text(encoding="utf-8"))
+            club_cfg = next(g for g in games_list if g["id"] == "club_connect")
+            today_num = _compute_live_today_puzzle_num(club_cfg)
 
             puzzles_dir = dist_dir / "games" / "puzzles" / "club_connect"
             puzzles_dir.mkdir(parents=True, exist_ok=True)
@@ -396,8 +402,19 @@ class TestStageHostingDist(unittest.TestCase):
                 json.dumps({"puzzleNum": 1, "puzzleId": 1, "data": {"clubs": []}}),
                 encoding="utf-8",
             )
+            if today_num >= 1:
+                (puzzles_dir / f"p{today_num}.json").write_text(
+                    json.dumps(
+                        {"puzzleNum": today_num, "puzzleId": today_num, "data": {"clubs": []}}
+                    ),
+                    encoding="utf-8",
+                )
             errors, _ = verify_staged_dist(dist_dir)
-            self.assertEqual(errors, [], f"Valid p1.json should pass verification, got: {errors}")
+            self.assertEqual(
+                errors,
+                [],
+                f"Valid p1.json and today's puzzle should pass verification, got: {errors}",
+            )
 
             # Future puzzle JSON (N > today) must fail staging verification
             future_file = puzzles_dir / "p9999.json"
@@ -1023,6 +1040,67 @@ class TestStageHostingDist(unittest.TestCase):
                 ),
                 f"Expected missing entity hub page error, got: {errors}",
             )
+
+    def test_verify_puzzle_archive_requires_today_puzzle_and_allows_prelaunch(self):
+        """_verify_puzzle_archive_dir rejects missing today's live puzzle after rollover and allows today_puzzle_num == 0."""
+        from datetime import date
+
+        from scripts.stage_hosting_dist import _verify_puzzle_archive_dir
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            puzzles_dir = dist_dir / "games" / "puzzles"
+            top_dir = puzzles_dir / "top_transfers"
+            prelaunch_dir = puzzles_dir / "future_game"
+            top_dir.mkdir(parents=True)
+            prelaunch_dir.mkdir(parents=True)
+
+            games_json = dist_dir / "games.json"
+            games_json.write_text(
+                json.dumps(
+                    [
+                        {"id": "top_transfers", "launchDate": "2026-07-27", "cycleDays": 360},
+                        {"id": "future_game", "launchDate": "2027-01-10", "cycleDays": 360},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            # On 2026-07-28, top_transfers live today puzzle is #2, future_game is #0 (pre-launch).
+            # Staging only p1.json for top_transfers (missing p2.json) must fail verification.
+            (top_dir / "p1.json").write_text(
+                json.dumps({"puzzleNum": 1, "puzzleId": 1, "data": {"ok": True}}),
+                encoding="utf-8",
+            )
+            errors, checked = _verify_puzzle_archive_dir(
+                dist_dir, games_json, today_date=date(2026, 7, 28)
+            )
+            self.assertEqual(checked, 1)
+            self.assertTrue(
+                any(
+                    "Missing today's live puzzle JSON" in err
+                    and "games/puzzles/top_transfers/p2.json" in err
+                    for err in errors
+                ),
+                f"Expected missing today puzzle error for top_transfers/p2.json, got: {errors}",
+            )
+            self.assertFalse(
+                any("future_game" in err for err in errors),
+                f"Pre-launch game with today_puzzle_num == 0 must not error: {errors}",
+            )
+
+            # Adding p2.json for top_transfers satisfies today's live puzzle requirement.
+            (top_dir / "p2.json").write_text(
+                json.dumps({"puzzleNum": 2, "puzzleId": 2, "data": {"ok": True}}),
+                encoding="utf-8",
+            )
+            errors, checked = _verify_puzzle_archive_dir(
+                dist_dir, games_json, today_date=date(2026, 7, 28)
+            )
+            self.assertEqual(
+                errors, [], f"Expected clean verification once p2.json is staged: {errors}"
+            )
+            self.assertEqual(checked, 2)
 
 
 if __name__ == "__main__":

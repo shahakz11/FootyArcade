@@ -824,15 +824,14 @@ class TestContextualScheduler(unittest.TestCase):
         # 4. export_published_puzzle_archive on day 361 retains p1..p360 and writes p361.json with wrapped puzzleId
         with tempfile.TemporaryDirectory() as tmpdir:
             archive_dir = os.path.join(tmpdir, "puzzles", "top_transfers")
-            os.makedirs(archive_dir, exist_ok=True)
-            for existing_num in range(1, 361):
-                with open(
-                    os.path.join(archive_dir, f"p{existing_num}.json"), "w", encoding="utf-8"
-                ) as f:
-                    json.dump(
-                        {"puzzleNum": existing_num, "puzzleId": existing_num, "data": {}},
-                        f,
-                    )
+            day360_stats = fetch_daily.export_published_puzzle_archive(
+                tt_cfg,
+                today_puzzle_num=360,
+                output_dir=tmpdir,
+                force=False,
+                schedule_ledger=empty_ledger,
+            )
+            self.assertEqual(day360_stats["written"], 360)
 
             stats = fetch_daily.export_published_puzzle_archive(
                 tt_cfg,
@@ -2272,13 +2271,14 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertTrue(all(b == "this_and_that_statement" for b, _, _ in tat_entities))
         self.assertEqual(cps._entity_for_puzzle("this_and_that", 1, meta), tat_entities[0])
 
-        # Verify all 11 buckets are configured and linem_up_club uses club_secondary
-        self.assertEqual(len(cps.ENTITY_FREEZE_CONFIG), 11)
+        # Verify all 12 buckets are configured and linem_up_club uses club_secondary
+        self.assertEqual(len(cps.ENTITY_FREEZE_CONFIG), 12)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up_club"]["entity_type"], "club_secondary")
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up_club"]["min_days"], 3)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["linem_up"]["min_days"], 40)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["anyone_but_table_label"]["min_days"], 14)
         self.assertEqual(cps.ENTITY_FREEZE_CONFIG["this_and_that_statement"]["min_days"], 7)
+        self.assertEqual(cps.ENTITY_FREEZE_CONFIG["more_or_less_player"]["min_days"], 7)
 
         # Build a clean 365-day fresh ledger and confirm zero violations across all 11 buckets
         fresh_ledger = build_schedule_ledger(
@@ -2403,6 +2403,368 @@ class TestContextualScheduler(unittest.TestCase):
             any("Entity Freeze Violation in this_and_that_statement" in v for v in viols),
             f"Expected this_and_that_statement violation after enforce_after, got: {viols}",
         )
+
+    def test_shared_club_canonicalization_and_zero_cross_csv_mismatches(self):
+        """Verifies shared club normalizer handles all 13 nickname variants and has 0 cross-CSV mismatches."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        # All 13 scheduler nickname variants must canonicalize identically to their canonical clubs
+        nickname_pairs = [
+            ("the gunners", "Arsenal"),
+            ("atalanta bergamo", "Atalanta BC"),
+            ("bvb", "Borussia Dortmund"),
+            ("the blues", "Chelsea"),
+            ("fenerbahce istanbul", "Fenerbahçe"),
+            ("galatasaray istanbul", "Galatasaray"),
+            ("the reds", "Liverpool"),
+            ("mancity", "Manchester City"),
+            ("manchester utd", "Manchester United"),
+            ("acmilan", "Milan"),
+            ("glasgow rangers", "Rangers"),
+            ("los blancos", "Real Madrid"),
+            ("real sociedad de futbol", "Real Sociedad"),
+            ("ACF Fiorentina", "Fiorentina"),
+            ("Athletic Bilbao", "Athletic Club"),
+            ("Feyenoord Rotterdam", "Feyenoord"),
+            ("E. Frankfurt", "Eintracht Frankfurt"),
+            ("Valencia CF", "Valencia"),
+            ("Villarreal CF", "Villarreal"),
+        ]
+        for alias, canonical in nickname_pairs:
+            self.assertEqual(
+                canonicalize_club_name(alias),
+                canonicalize_club_name(canonical),
+                f"Alias {alias!r} did not canonicalize to {canonical!r}",
+            )
+
+        issues = cps.audit_cross_csv_aliases_and_coverage()
+        self.assertEqual(
+            issues,
+            [],
+            f"Expected 0 cross-CSV alias or fixture-club coverage issues, got: {issues}",
+        )
+
+    def test_linem_up_club_lookahead_and_matchday_alignment(self):
+        """Verifies linem_up_club lookahead eliminates burns on 2027-01-15, 2027-04-17, and 2027-05-22."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        valid_entities = cps._build_bucket_valid_entities(meta)
+        self.assertIn("linem_up_club", valid_entities)
+        self.assertGreater(len(valid_entities["linem_up_club"]), 20)
+
+        fmap = load_fixtures_map()
+        upcoming, _ = cps._build_fixture_lookahead_index(fmap, DEFAULT_START_DATE, 516)
+        self.assertTrue(
+            any("linem_up_club" in day_map and day_map["linem_up_club"] for day_map in upcoming),
+            "Expected _build_fixture_lookahead_index to populate linem_up_club lookahead buckets",
+        )
+
+        for date_str in ("2027-01-15", "2027-04-17", "2027-05-22"):
+            entry = self.ledger[date_str]
+            ctx = entry["matchday_context"]
+            self.assertIsNotNone(ctx, f"Expected matchday_context on {date_str}")
+            pnum = entry["puzzles"]["linem_up"]
+            p_clubs = set(meta["puzzle_to_linem_up_clubs"].get(pnum, ()))
+            fx_clubs = {
+                canonicalize_club_name(ctx["home_club"]),
+                canonicalize_club_name(ctx["away_club"]),
+            }
+            self.assertTrue(
+                bool(p_clubs & fx_clubs),
+                f"linem_up puzzle #{pnum} ({p_clubs}) did not align with {ctx['clash_name']} "
+                f"({fx_clubs}) on {date_str}",
+            )
+
+    def test_international_matchday_alignment_across_nationality_modes(self):
+        """Verifies all 8 nationality-bearing modes align on 2027-03-25 and 2027-03-28."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+        mode_extractors = {
+            "top_transfers": lambda p: (
+                {meta["puzzle_to_transfer_nat"].get(p)} if p % 2 == 0 else set()
+            ),
+            "this_and_that": lambda p: set(meta["puzzle_to_this_and_that_nats"].get(p, ())),
+            "anyone_but": lambda p: set(meta["puzzle_to_anyone_but_nats"].get(p, ())),
+            "transfer_destination": lambda p: set(meta["puzzle_to_destination_nats"].get(p, ())),
+            "played_with": lambda p: set(meta["puzzle_to_played_with_nats"].get(p, ())),
+            "player_chain": lambda p: set(meta["puzzle_to_player_chain_nats"].get(p, ())),
+            "teammates": lambda p: set(meta["puzzle_to_teammates_nats"].get(p, ())),
+            "passport_fc": lambda p: set(meta["puzzle_to_passport_nats"].get(p, ())),
+        }
+
+        for date_str in ("2027-03-25", "2027-03-28"):
+            entry = self.ledger[date_str]
+            ctx = entry["matchday_context"]
+            self.assertIsNotNone(ctx, f"Expected international matchday_context on {date_str}")
+            fx_nats = {
+                cps.canonicalize_nationality(ctx["home_club"]),
+                cps.canonicalize_nationality(ctx["away_club"]),
+            }
+            for mode, extract_fn in mode_extractors.items():
+                pnum = entry["puzzles"][mode]
+                p_nats = extract_fn(pnum)
+                self.assertTrue(
+                    bool(p_nats & fx_nats),
+                    f"{mode} puzzle #{pnum} ({p_nats}) did not align with {ctx['clash_name']} "
+                    f"({fx_nats}) on {date_str}",
+                )
+
+    def test_this_and_that_derby_alignment_on_rome_and_basque_derbies(self):
+        """Verifies this_and_that aligns on Derby della Capitale (2027-04-18) and Basque Derby (2027-05-02)."""
+        meta = load_puzzle_metadata()
+        for date_str in ("2027-04-18", "2027-05-02"):
+            entry = self.ledger[date_str]
+            ctx = entry["matchday_context"]
+            self.assertIsNotNone(ctx, f"Expected matchday_context on {date_str}")
+            pnum = entry["puzzles"]["this_and_that"]
+            p_clubs = set(meta["puzzle_to_this_and_that_clubs"].get(pnum, ()))
+            fx_clubs = {
+                canonicalize_club_name(ctx["home_club"]),
+                canonicalize_club_name(ctx["away_club"]),
+            }
+            self.assertTrue(
+                bool(p_clubs & fx_clubs),
+                f"this_and_that puzzle #{pnum} ({p_clubs}) did not align with {ctx['clash_name']} "
+                f"({fx_clubs}) on {date_str}",
+            )
+
+    def test_cross_mode_player_exclusion_and_audit_detection(self):
+        """Verifies same-day and consecutive-day cross-mode player exclusion and audit detection."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+
+        # 1. All 5 player-centric modes must have canonical player_id mappings extracted
+        for key, min_count in (
+            ("puzzle_to_played_with_mystery_id", 365),
+            ("puzzle_to_teammates_player_id", 365),
+            ("puzzle_to_destination_player_id", 360),
+            ("puzzle_to_player_chain_player_id", 360),
+            ("puzzle_to_anyone_but_player_id", 360),
+        ):
+            self.assertGreaterEqual(
+                len(meta[key]), min_count, f"Missing canonical player IDs in {key}"
+            )
+
+        # 2. Scheduler must reject same-day and consecutive-day cross-mode player repeats
+        patched_meta = dict(meta)
+        shared_pid = "999999001"
+        patched_td = dict(meta["puzzle_to_destination_player_id"])
+        patched_td_names = dict(meta["puzzle_to_destination_player_name"])
+        patched_pw = dict(meta["puzzle_to_played_with_mystery_id"])
+        patched_pw_names = dict(meta["puzzle_to_played_with_mystery_name"])
+        patched_tm = dict(meta["puzzle_to_teammates_player_id"])
+        patched_tm_names = dict(meta["puzzle_to_teammates_player_name"])
+
+        # Cursor starts at puzzle #2 on 2026-07-28 after seeding puzzle #1 on 2026-07-27.
+        # Assign shared_pid to transfer_destination #2, played_with #2 (same-day collision),
+        # and teammates #3 (consecutive-day repeat on 2026-07-29).
+        patched_td[2] = shared_pid
+        patched_td_names[2] = "Synthetic Star"
+        patched_pw[2] = shared_pid
+        patched_pw_names[2] = "Synthetic Star"
+        patched_tm[3] = shared_pid
+        patched_tm_names[3] = "Synthetic Star"
+        patched_meta["puzzle_to_destination_player_id"] = patched_td
+        patched_meta["puzzle_to_destination_player_name"] = patched_td_names
+        patched_meta["puzzle_to_played_with_mystery_id"] = patched_pw
+        patched_meta["puzzle_to_played_with_mystery_name"] = patched_pw_names
+        patched_meta["puzzle_to_teammates_player_id"] = patched_tm
+        patched_meta["puzzle_to_teammates_player_name"] = patched_tm_names
+
+        seeded = {
+            "2026-07-27": {
+                "puzzles": {
+                    "transfer_destination": 1,
+                    "played_with": 1,
+                    "teammates": 1,
+                    "player_chain": 1,
+                    "anyone_but": 1,
+                },
+                "matchday_context": None,
+            }
+        }
+        with (
+            mock.patch.object(cps, "load_fixtures_map", return_value={}),
+            mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_meta),
+        ):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=4,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+            valid, issues = audit_schedule_freeze(out, entity_freeze_after="2026-07-27")
+
+        self.assertTrue(valid, f"Expected valid cross-mode player schedule, got: {issues}")
+        self.assertEqual(out["2026-07-28"]["puzzles"]["transfer_destination"], 2)
+        self.assertNotEqual(
+            out["2026-07-28"]["puzzles"]["played_with"],
+            2,
+            "played_with must skip puzzle #2 because transfer_destination already used shared_pid on the same day",
+        )
+        self.assertNotEqual(
+            out["2026-07-29"]["puzzles"]["teammates"],
+            3,
+            "teammates must skip puzzle #3 because transfer_destination used shared_pid on the previous day",
+        )
+
+        # 3. Audit must detect injected same-day collision and consecutive-day repeat
+        mutated_same_day = json.loads(json.dumps(out))
+        mutated_same_day["2026-07-28"]["puzzles"]["played_with"] = 2
+        with mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_meta):
+            ok_same, viols_same = audit_schedule_freeze(
+                mutated_same_day, entity_freeze_after="2026-07-27"
+            )
+        self.assertFalse(ok_same, "Audit must fail on same-day cross-mode player collision")
+        self.assertTrue(
+            any("Cross-Mode Player Collision" in v for v in viols_same),
+            f"Expected Cross-Mode Player Collision, got: {viols_same}",
+        )
+
+        mutated_consec = json.loads(json.dumps(out))
+        mutated_consec["2026-07-29"]["puzzles"]["teammates"] = 3
+        with mock.patch.object(cps, "load_puzzle_metadata", return_value=patched_meta):
+            ok_consec, viols_consec = audit_schedule_freeze(
+                mutated_consec, entity_freeze_after="2026-07-27"
+            )
+        self.assertFalse(ok_consec, "Audit must fail on consecutive-day cross-mode player repeat")
+        self.assertTrue(
+            any("Cross-Mode Player Repeat" in v for v in viols_consec),
+            f"Expected Cross-Mode Player Repeat, got: {viols_consec}",
+        )
+
+    def test_non_matchday_club_exclusion_and_matchday_alignment_exception(self):
+        """Verifies non-matchday same-day club exclusion while allowing intentional matchday club overlap."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+
+        # Find a club present in both club_connect and passport_fc
+        shared_club = "arsenal"
+        cc_p = meta["transfer_club_puzzles"][shared_club][0]
+        pfc_p = meta["passport_club_puzzles"][shared_club][0]
+        # Seed previous day so cursors point directly to cc_p and pfc_p on 2026-07-28
+        cc_prev = ((cc_p - 2) % 360) + 1
+        pfc_prev = ((pfc_p - 2) % 360) + 1
+        seeded = {
+            "2026-07-27": {
+                "puzzles": {
+                    "club_connect": cc_prev,
+                    "passport_fc": pfc_prev,
+                },
+                "matchday_context": None,
+            }
+        }
+
+        # 1. Non-matchday: passport_fc must NOT pick the same club as club_connect
+        with mock.patch.object(cps, "load_fixtures_map", return_value={}):
+            out_non_md = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=2,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+        cc_chosen = out_non_md["2026-07-28"]["puzzles"]["club_connect"]
+        pfc_chosen = out_non_md["2026-07-28"]["puzzles"]["passport_fc"]
+        self.assertEqual(meta["puzzle_to_transfer_club"][cc_chosen], shared_club)
+        self.assertNotEqual(
+            meta["puzzle_to_passport_club"][pfc_chosen],
+            shared_club,
+            "passport_fc must avoid repeating club_connect's club on a non-matchday",
+        )
+        valid_non_md, issues_non_md = audit_schedule_freeze(
+            out_non_md, entity_freeze_after="2026-07-27"
+        )
+        self.assertTrue(valid_non_md, f"Non-matchday ledger failed audit: {issues_non_md}")
+
+        # Injecting a same-day club collision on a non-matchday must fail audit_schedule_freeze
+        mutated_non_md = json.loads(json.dumps(out_non_md))
+        mutated_non_md["2026-07-28"]["puzzles"]["passport_fc"] = pfc_p
+        ok_mut, viols_mut = audit_schedule_freeze(mutated_non_md, entity_freeze_after="2026-07-27")
+        self.assertFalse(ok_mut, "Audit must fail on non-matchday cross-mode club collision")
+        self.assertTrue(
+            any("Cross-Mode Club Collision" in v for v in viols_mut),
+            f"Expected Cross-Mode Club Collision, got: {viols_mut}",
+        )
+
+        # 2. Matchday exception: active matchday_context allows intentional club overlap across modes
+        fixtures = {
+            "2026-07-28": [
+                {
+                    "date": "2026-07-28",
+                    "clash_name": "North London Derby",
+                    "competition": "Premier League",
+                    "home_club": "Arsenal",
+                    "away_club": "Tottenham",
+                    "hook": "⚔️ NORTH LONDON DERBY!",
+                    "hashtags": ["#NorthLondonDerby"],
+                }
+            ]
+        }
+        with mock.patch.object(cps, "load_fixtures_map", return_value=fixtures):
+            out_md = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=2,
+                freeze_before="2026-07-27",
+                existing_ledger=seeded,
+            )
+        self.assertIsNotNone(out_md["2026-07-28"]["matchday_context"])
+        md_puzzles = out_md["2026-07-28"]["puzzles"]
+        self.assertEqual(meta["puzzle_to_transfer_club"][md_puzzles["club_connect"]], shared_club)
+        self.assertEqual(meta["puzzle_to_passport_club"][md_puzzles["passport_fc"]], shared_club)
+        valid_md, issues_md = audit_schedule_freeze(out_md, entity_freeze_after="2026-07-27")
+        self.assertTrue(
+            valid_md,
+            f"Matchday intentional club overlap must pass audit_schedule_freeze, got: {issues_md}",
+        )
+
+    def test_more_or_less_player_cooldown_and_post_cutoff_ledger_invariants(self):
+        """Verifies More or Less 11-player extraction, 7-day cooldown, and committed post-cutoff invariants."""
+        from scripts import contextual_puzzle_scheduler as cps
+
+        meta = load_puzzle_metadata()
+
+        # 1. Precomputation covers all 365 puzzles with 11 distinct players each
+        mol_map = meta["puzzle_to_more_or_less_players"]
+        self.assertEqual(len(mol_map), 365)
+        for pnum in range(1, 366):
+            self.assertEqual(len(mol_map[pnum]), 11, f"more_or_less #{pnum} must have 11 players")
+        mol_entities = cps._entities_for_puzzle("more_or_less", 1, meta)
+        self.assertEqual(len(mol_entities), 11)
+        self.assertTrue(all(b == "more_or_less_player" for b, _, _ in mol_entities))
+
+        # 2. Injecting two distinct more_or_less puzzles sharing a player within 7 days must fail audit
+        mol_by_pid = {}
+        for pnum, pids in mol_map.items():
+            for pid in pids:
+                mol_by_pid.setdefault(pid, []).append(pnum)
+        mol_dup_pair = next((pnums[:2] for pnums in mol_by_pid.values() if len(pnums) >= 2), None)
+        self.assertIsNotNone(mol_dup_pair, "Expected two more_or_less puzzles sharing a player")
+
+        cutoff_str = cps.CROSS_MODE_FREEZE_CUTOFF.isoformat()
+        post_dates = [d for d in sorted(self.ledger.keys()) if d > cutoff_str]
+        mutated = json.loads(json.dumps(self.ledger))
+        mutated[post_dates[1]]["puzzles"]["more_or_less"] = mol_dup_pair[0]
+        mutated[post_dates[4]]["puzzles"]["more_or_less"] = mol_dup_pair[1]
+        is_valid, viols = audit_schedule_freeze(mutated)
+        self.assertFalse(
+            is_valid, "Default audit must fail when a more_or_less player repeats within 7 days"
+        )
+        self.assertTrue(
+            any("Entity Freeze Violation in more_or_less_player" in v for v in viols),
+            f"Expected more_or_less_player violation, got: {viols}",
+        )
+
+        # 3. Committed ledger must have zero cross-mode player collisions, zero non-matchday club
+        #    collisions, and zero more_or_less within-7-day player repeats after CROSS_MODE_FREEZE_CUTOFF
+        ok_committed, viols_committed = audit_schedule_freeze(self.ledger)
+        self.assertTrue(ok_committed, f"Committed ledger failed audit: {viols_committed}")
+        self.assertEqual(viols_committed, [])
 
 
 if __name__ == "__main__":
