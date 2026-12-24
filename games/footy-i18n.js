@@ -1351,7 +1351,8 @@
         'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup'
           .split(',')
           .forEach((l, j) => {
-            if (j < 6 || i !== 2) addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${l}/${s}/`);
+            if (j < 6 || e !== 'club-connect')
+              addRoute(`/leagues/${l}/${e}/`, `/es/ligas/${l}/${s}/`);
           });
       }
     }
