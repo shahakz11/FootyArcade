@@ -4608,10 +4608,11 @@
         extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
       });
       if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-        toast(
-          _tKey('toast_life_added', isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'),
-          'success'
+        const toastMsg = _tKey(
+          'toast_life_added',
+          isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
         );
+        toast(toastMsg, 'success');
       }
     };
     this.lose = (n = 1, opts) => {
