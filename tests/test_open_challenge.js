@@ -3448,6 +3448,596 @@ function createClientEnv({
     }
   });
 
+  await test('Client Analytics: sync failure, retry across all 5 callers, create funnel/failure, leaderboard dedupe, and consent gating', async () => {
+    const makeTrackedEnv = ({ url, localStore = {}, consent = 'granted', onPost, onGet }) => {
+      const webhookEvents = [];
+      const gtagEvents = [];
+      const env = createClientEnv({
+        url,
+        localStore: { playmaker_cookie_consent: consent, ...localStore },
+        fetchImpl: async (fetchUrl, opts) => {
+          if (opts && opts.method === 'POST') {
+            const parsed = JSON.parse(opts.body);
+            if (parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+              webhookEvents.push(...parsed.events);
+              return { ok: true, json: async () => ({ status: 'success' }) };
+            }
+            if (parsed.type === 'event') {
+              webhookEvents.push(parsed);
+              return { ok: true, json: async () => ({ status: 'success' }) };
+            }
+            return onPost ? onPost(parsed) : { ok: true, json: async () => ({ status: 'error' }) };
+          }
+          return onGet ? onGet(fetchUrl) : { ok: true, json: async () => ({ status: 'error' }) };
+        },
+      });
+      env.window.gtag = (cmd, name, params) => {
+        if (cmd === 'event') gtagEvents.push({ name, params });
+      };
+      return { env, webhookEvents, gtagEvents };
+    };
+
+    const baseRoom = {
+      id: 'oc_tele0001',
+      createdAt: '2026-12-23T10:00:00Z',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      leagueSlug: '',
+      creatorName: 'HostOne',
+      creatorParticipantId: 'p_host_tele',
+      entries: [],
+    };
+    const syncedRoom = {
+      ...baseRoom,
+      entries: [
+        {
+          participantId: 'p_player_tele',
+          playerName: 'PlayerOne',
+          score: 8,
+          maxScore: 10,
+          lives: 3,
+          outcome: 'win',
+          solveTimeSec: 40,
+        },
+      ],
+    };
+
+    // 1. submitOpenChallengeEntry terminal errors (participant_limit, not_found, invalid_payload) + transient pending_sync
+    {
+      let postResponse = {
+        ok: true,
+        json: async () => ({ status: 'error', message: 'Participant limit reached' }),
+      };
+      const { env, webhookEvents, gtagEvents } = makeTrackedEnv({
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+        localStore: {
+          fa_oc_participant_id: 'p_player_tele',
+          fa_open_challenges_v1: JSON.stringify({ [baseRoom.id]: baseRoom }),
+        },
+        onPost: async () => postResponse,
+      });
+
+      await env.FootyUI.submitOpenChallengeEntry(baseRoom.id, {
+        playerName: 'PlayerOne',
+        score: 8,
+        maxScore: 10,
+        lives: 3,
+        outcome: 'win',
+      });
+      const limitEv = webhookEvents.find(
+        (e) => e.eventName === 'open_challenge_sync_failed' && e.reason === 'participant_limit'
+      );
+      assert.ok(limitEv, 'open_challenge_sync_failed must fire for participant_limit');
+      assert.strictEqual(limitEv.challenge_id, baseRoom.id);
+      assert.strictEqual(limitEv.gameId, 'top_transfers');
+      assert.strictEqual(limitEv.puzzleNum, 97);
+      assert.strictEqual(limitEv.outcome_reason, 'terminal_error');
+      assert.strictEqual(limitEv.method, 'initial_submit');
+      assert.ok(limitEv.extraDetails.includes('outcome_reason: terminal_error'));
+      assert.ok(limitEv.extraDetails.includes('reason: participant_limit'));
+      const gtagLimit = gtagEvents.find(
+        (e) => e.name === 'open_challenge_sync_failed' && e.params.reason === 'participant_limit'
+      );
+      assert.ok(gtagLimit, 'gtag must receive open_challenge_sync_failed');
+      assert.strictEqual(gtagLimit.params.outcome_reason, 'terminal_error');
+
+      postResponse = {
+        ok: true,
+        json: async () => ({ status: 'not_found', message: 'Not found' }),
+      };
+      await env.FootyUI.submitOpenChallengeEntry(baseRoom.id, {
+        playerName: 'PlayerOne',
+        score: 8,
+        maxScore: 10,
+        lives: 3,
+        outcome: 'win',
+      });
+      assert.ok(
+        webhookEvents.some(
+          (e) =>
+            e.eventName === 'open_challenge_sync_failed' &&
+            e.reason === 'not_found' &&
+            e.outcome_reason === 'terminal_error'
+        ),
+        'open_challenge_sync_failed must fire for not_found'
+      );
+
+      postResponse = {
+        ok: true,
+        json: async () => ({ status: 'error', message: 'Invalid score value' }),
+      };
+      await env.FootyUI.submitOpenChallengeEntry(baseRoom.id, {
+        playerName: 'PlayerOne',
+        score: 8,
+        maxScore: 10,
+        lives: 3,
+        outcome: 'win',
+      });
+      assert.ok(
+        webhookEvents.some(
+          (e) =>
+            e.eventName === 'open_challenge_sync_failed' &&
+            e.reason === 'invalid_payload' &&
+            e.outcome_reason === 'terminal_error'
+        ),
+        'open_challenge_sync_failed must fire for invalid_payload'
+      );
+
+      postResponse = { ok: false, json: async () => null };
+      await env.FootyUI.submitOpenChallengeEntry(baseRoom.id, {
+        playerName: 'PlayerOne',
+        score: 8,
+        maxScore: 10,
+        lives: 3,
+        outcome: 'win',
+      });
+      const transientEv = webhookEvents.find(
+        (e) => e.eventName === 'open_challenge_sync_failed' && e.reason === 'transient'
+      );
+      assert.ok(transientEv, 'open_challenge_sync_failed must fire for transient pending_sync');
+      assert.strictEqual(transientEv.outcome_reason, 'pending_sync');
+      assert.strictEqual(transientEv.method, 'initial_submit');
+    }
+
+    // 2. Dashboard auto-retry + manual retry (#fa-oc-retry-sync-btn) + refresh: dedupe leaderboard_viewed & emit sync_retry
+    {
+      let postMode = 'fail';
+      const { env, webhookEvents } = makeTrackedEnv({
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+        localStore: {
+          fa_oc_participant_id: 'p_player_tele',
+          fa_open_challenges_v1: JSON.stringify({ [baseRoom.id]: baseRoom }),
+        },
+        onPost: async () => {
+          if (postMode === 'fail') return { ok: false, json: async () => null };
+          if (postMode === 'terminal') {
+            return {
+              ok: true,
+              json: async () => ({ status: 'error', message: 'Participant limit reached' }),
+            };
+          }
+          return { ok: true, json: async () => ({ status: 'success', challenge: syncedRoom }) };
+        },
+        onGet: async () => ({
+          ok: true,
+          json: async () => ({ status: 'success', challenge: syncedRoom }),
+        }),
+      });
+
+      // Queue pending_sync
+      await env.FootyUI.submitOpenChallengeEntry(baseRoom.id, {
+        playerName: 'PlayerOne',
+        score: 8,
+        maxScore: 10,
+        lives: 3,
+        outcome: 'win',
+      });
+      webhookEvents.length = 0;
+
+      // Open pending_sync dashboard -> auto-retry succeeds and redraws, but leaderboard_viewed fires ONLY ONCE
+      postMode = 'success';
+      env.FootyUI.openOpenChallengeModal({
+        mode: 'dashboard',
+        challenge: baseRoom,
+        shareSurface: 'header_btn',
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+
+      const lbViewsAfterAuto = webhookEvents.filter(
+        (e) => e.eventName === 'open_challenge_leaderboard_viewed'
+      );
+      assert.strictEqual(
+        lbViewsAfterAuto.length,
+        1,
+        'Auto-retry redraw in openOpenChallengeModal must emit open_challenge_leaderboard_viewed only once'
+      );
+      const autoRetryEv = webhookEvents.find((e) => e.eventName === 'open_challenge_sync_retry');
+      assert.ok(
+        autoRetryEv,
+        'open_challenge_sync_retry must fire on openOpenChallengeModal auto-retry'
+      );
+      assert.strictEqual(autoRetryEv.method, 'auto_retry');
+      assert.strictEqual(autoRetryEv.share_surface, 'header_btn');
+      assert.strictEqual(autoRetryEv.outcome_reason, 'synced');
+      assert.strictEqual(autoRetryEv.reason, undefined);
+
+      // Explicit #fa-oc-refresh-btn click MUST still emit open_challenge_leaderboard_viewed with is_refresh: true
+      await env.document.getElementById('fa-oc-refresh-btn').onclick();
+      const lbViewsAfterRefresh = webhookEvents.filter(
+        (e) => e.eventName === 'open_challenge_leaderboard_viewed'
+      );
+      assert.strictEqual(
+        lbViewsAfterRefresh.length,
+        2,
+        'Explicit #fa-oc-refresh-btn must still emit open_challenge_leaderboard_viewed'
+      );
+      assert.ok(lbViewsAfterRefresh[1].extraDetails.includes('is_refresh: true'));
+
+      // Re-queue pending_sync and test manual #fa-oc-retry-sync-btn failure + success redraws (0 extra leaderboard_viewed)
+      postMode = 'fail';
+      env.window.localStorage.setItem(
+        `fa_oc_joined_${baseRoom.id}`,
+        JSON.stringify({
+          participantId: 'p_player_tele',
+          playerName: 'PlayerOne',
+          submitted: false,
+          syncStatus: 'pending_sync',
+          syncErrorCode: 'transient',
+          pendingEntry: {
+            participantId: 'p_player_tele',
+            playerName: 'PlayerOne',
+            score: 8,
+            maxScore: 10,
+            lives: 3,
+            outcome: 'win',
+          },
+        })
+      );
+      webhookEvents.length = 0;
+      env.FootyUI.openOpenChallengeModal({
+        mode: 'dashboard',
+        challenge: baseRoom,
+        skipAutoRetry: true,
+        shareSurface: 'oc_banner',
+      });
+      assert.strictEqual(
+        webhookEvents.filter((e) => e.eventName === 'open_challenge_leaderboard_viewed').length,
+        1
+      );
+
+      // Manual retry fails (pending_sync) -> zero extra leaderboard_viewed, sync_retry records pending_sync + transient
+      await env.document.getElementById('fa-oc-retry-sync-btn').onclick();
+      assert.strictEqual(
+        webhookEvents.filter((e) => e.eventName === 'open_challenge_leaderboard_viewed').length,
+        1,
+        'Failed manual retry redraw must not emit duplicate open_challenge_leaderboard_viewed'
+      );
+      const manualFailRetry = webhookEvents.find(
+        (e) =>
+          e.eventName === 'open_challenge_sync_retry' &&
+          e.method === 'manual_retry' &&
+          e.outcome_reason === 'pending_sync'
+      );
+      assert.ok(manualFailRetry, 'manual retry failure must emit open_challenge_sync_retry');
+      assert.strictEqual(manualFailRetry.share_surface, 'oc_dashboard');
+      assert.strictEqual(manualFailRetry.reason, 'transient');
+
+      // Manual retry succeeds -> still zero extra leaderboard_viewed, sync_retry records synced
+      postMode = 'success';
+      await env.document.getElementById('fa-oc-retry-sync-btn').onclick();
+      assert.strictEqual(
+        webhookEvents.filter((e) => e.eventName === 'open_challenge_leaderboard_viewed').length,
+        1,
+        'Successful manual retry redraw must not emit duplicate open_challenge_leaderboard_viewed'
+      );
+      const manualOkRetry = webhookEvents.find(
+        (e) =>
+          e.eventName === 'open_challenge_sync_retry' &&
+          e.method === 'manual_retry' &&
+          e.outcome_reason === 'synced'
+      );
+      assert.ok(manualOkRetry, 'manual retry success must emit open_challenge_sync_retry');
+      assert.strictEqual(manualOkRetry.share_surface, 'oc_dashboard');
+      assert.strictEqual(manualOkRetry.reason, undefined);
+
+      // Auto-retry terminal_error redraw -> 1 leaderboard_viewed, sync_retry records terminal_error + participant_limit
+      postMode = 'terminal';
+      env.window.localStorage.setItem(
+        `fa_oc_joined_${baseRoom.id}`,
+        JSON.stringify({
+          participantId: 'p_player_tele',
+          playerName: 'PlayerOne',
+          submitted: false,
+          syncStatus: 'pending_sync',
+          syncErrorCode: 'transient',
+          pendingEntry: {
+            participantId: 'p_player_tele',
+            playerName: 'PlayerOne',
+            score: 8,
+            maxScore: 10,
+            lives: 3,
+            outcome: 'win',
+          },
+        })
+      );
+      webhookEvents.length = 0;
+      env.FootyUI.openOpenChallengeModal({
+        mode: 'dashboard',
+        challenge: baseRoom,
+        shareSurface: 'end_modal',
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(
+        webhookEvents.filter((e) => e.eventName === 'open_challenge_leaderboard_viewed').length,
+        1,
+        'Terminal auto-retry redraw must not emit duplicate open_challenge_leaderboard_viewed'
+      );
+      const autoTermRetry = webhookEvents.find(
+        (e) => e.eventName === 'open_challenge_sync_retry' && e.outcome_reason === 'terminal_error'
+      );
+      assert.ok(autoTermRetry, 'terminal auto-retry must emit open_challenge_sync_retry');
+      assert.strictEqual(autoTermRetry.method, 'auto_retry');
+      assert.strictEqual(autoTermRetry.share_surface, 'end_modal');
+      assert.strictEqual(autoTermRetry.reason, 'participant_limit');
+    }
+
+    // 3. Remaining 3 retry callers: initOpenChallenge (?oc=), initOpenChallenge (scoped), and end-game modal (#fa-open-challenge-retry-btn)
+    {
+      const pendingJoined = JSON.stringify({
+        participantId: 'p_player_tele',
+        playerName: 'PlayerOne',
+        submitted: false,
+        syncStatus: 'pending_sync',
+        syncErrorCode: 'transient',
+        pendingEntry: {
+          participantId: 'p_player_tele',
+          playerName: 'PlayerOne',
+          score: 8,
+          maxScore: 10,
+          lives: 3,
+          outcome: 'win',
+        },
+      });
+
+      // 3a. initOpenChallenge ?oc= auto-retry
+      const { webhookEvents: ocInitEvents } = makeTrackedEnv({
+        url: `https://playmaker.best/games/top_transfers_p97.html?oc=${baseRoom.id}`,
+        localStore: {
+          fa_oc_participant_id: 'p_player_tele',
+          fa_open_challenges_v1: JSON.stringify({ [baseRoom.id]: baseRoom }),
+          [`fa_oc_joined_${baseRoom.id}`]: pendingJoined,
+        },
+        onGet: async () => ({
+          ok: true,
+          json: async () => ({ status: 'success', challenge: baseRoom }),
+        }),
+        onPost: async () => ({
+          ok: true,
+          json: async () => ({ status: 'success', challenge: syncedRoom }),
+        }),
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      const ocInitRetry = ocInitEvents.find((e) => e.eventName === 'open_challenge_sync_retry');
+      assert.ok(
+        ocInitRetry,
+        'initOpenChallenge ?oc= auto-retry must emit open_challenge_sync_retry'
+      );
+      assert.strictEqual(ocInitRetry.method, 'auto_retry');
+      assert.strictEqual(ocInitRetry.share_surface, 'oc_returning_link');
+      assert.strictEqual(ocInitRetry.outcome_reason, 'synced');
+
+      // 3b. initOpenChallenge scoped auto-retry
+      const { env: scopedEnv, webhookEvents: scopedEvents2 } = makeTrackedEnv({
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+        localStore: {
+          fa_oc_participant_id: 'p_player_tele',
+          fa_open_challenges_v1: JSON.stringify({ [baseRoom.id]: baseRoom }),
+          [`fa_oc_joined_${baseRoom.id}`]: pendingJoined,
+        },
+        onPost: async () => ({
+          ok: true,
+          json: async () => ({ status: 'success', challenge: syncedRoom }),
+        }),
+      });
+      scopedEnv.window.sessionStorage.setItem('fa_oc_scope_top_transfers_97', baseRoom.id);
+      await scopedEnv.FootyUI.initOpenChallenge();
+      const scopedRetry = scopedEvents2.find((e) => e.eventName === 'open_challenge_sync_retry');
+      assert.ok(
+        scopedRetry,
+        'initOpenChallenge scoped auto-retry must emit open_challenge_sync_retry'
+      );
+      assert.strictEqual(scopedRetry.method, 'auto_retry');
+      assert.strictEqual(scopedRetry.share_surface, 'init_scoped');
+      assert.strictEqual(scopedRetry.outcome_reason, 'synced');
+
+      // 3c. End-game modal #fa-open-challenge-retry-btn
+      let endModalPostOk = false;
+      const { env: modalEnv, webhookEvents: modalEvents } = makeTrackedEnv({
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+        localStore: {
+          fa_oc_participant_id: 'p_player_tele',
+          fa_open_challenges_v1: JSON.stringify({ [baseRoom.id]: baseRoom }),
+          [`fa_oc_joined_${baseRoom.id}`]: JSON.stringify({
+            participantId: 'p_player_tele',
+            playerName: 'PlayerOne',
+            submitted: false,
+          }),
+        },
+        onPost: async () =>
+          endModalPostOk
+            ? { ok: true, json: async () => ({ status: 'success', challenge: syncedRoom }) }
+            : { ok: false, json: async () => null },
+      });
+      modalEnv.window.sessionStorage.setItem('fa_oc_scope_top_transfers_97', baseRoom.id);
+      const endModal = new modalEnv.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        titleId: 'modal-title',
+      });
+      endModal.show({
+        gameId: 'top_transfers',
+        puzzleNum: 97,
+        won: true,
+        score: 8,
+        maxScore: 10,
+        lives: 3,
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      const modalRetryBtn = modalEnv.document.getElementById('fa-open-challenge-retry-btn');
+      assert.ok(modalRetryBtn, '#fa-open-challenge-retry-btn must render when pending_sync');
+      endModalPostOk = true;
+      modalRetryBtn.onclick();
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      const endModalRetryEv = modalEvents.find((e) => e.eventName === 'open_challenge_sync_retry');
+      assert.ok(endModalRetryEv, 'End-game modal retry button must emit open_challenge_sync_retry');
+      assert.strictEqual(endModalRetryEv.method, 'manual_retry');
+      assert.strictEqual(endModalRetryEv.share_surface, 'end_modal');
+      assert.strictEqual(endModalRetryEv.outcome_reason, 'synced');
+    }
+
+    // 4. Create funnel attribution (header_btn, lobby_btn, end_modal, lobby_deeplink) + open_challenge_create_failed
+    {
+      let createResp = { ok: false, json: async () => null };
+      const { env, webhookEvents } = makeTrackedEnv({
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+        onPost: async () => createResp,
+      });
+
+      // Header button -> open_challenge_create_opened (header_btn) -> network_error -> backend status -> success
+      env.document.getElementById('fa-open-challenge-btn').click();
+      const headerOpened = webhookEvents.find(
+        (e) => e.eventName === 'open_challenge_create_opened' && e.entry_source === 'header_btn'
+      );
+      assert.ok(
+        headerOpened,
+        'open_challenge_create_opened must fire with entry_source: header_btn'
+      );
+
+      env.document.getElementById('fa-oc-name-input').value = 'HostOne';
+      await env.document.getElementById('fa-oc-create-form').onsubmit({ preventDefault() {} });
+      const netFail = webhookEvents.find(
+        (e) => e.eventName === 'open_challenge_create_failed' && e.reason === 'network_error'
+      );
+      assert.ok(netFail, 'open_challenge_create_failed must fire with reason: network_error');
+      assert.strictEqual(netFail.entry_source, 'header_btn');
+      assert.strictEqual(netFail.gameId, 'top_transfers');
+      assert.strictEqual(netFail.puzzleNum, 97);
+
+      createResp = {
+        ok: true,
+        json: async () => ({ status: 'rate_limited', message: 'Slow down' }),
+      };
+      await env.document.getElementById('fa-oc-create-form').onsubmit({ preventDefault() {} });
+      const rateFail = webhookEvents.find(
+        (e) => e.eventName === 'open_challenge_create_failed' && e.reason === 'rate_limited'
+      );
+      assert.ok(rateFail, 'open_challenge_create_failed must fire with backend status reason');
+      assert.strictEqual(rateFail.entry_source, 'header_btn');
+
+      createResp = { ok: true, json: async () => ({ status: 'success', challenge: baseRoom }) };
+      await env.document.getElementById('fa-oc-create-form').onsubmit({ preventDefault() {} });
+      const headerCreated = webhookEvents.find(
+        (e) => e.eventName === 'open_challenge_created' && e.entry_source === 'header_btn'
+      );
+      assert.ok(headerCreated, 'open_challenge_created must forward entry_source: header_btn');
+      assert.ok(headerCreated.extraDetails.includes('entry_source: header_btn'));
+
+      // In-game lobby chip (#fa-oc-lobby-btn) -> entry_source: lobby_btn
+      const { env: lobbyBtnEnv, webhookEvents: lobbyBtnEvents } = makeTrackedEnv({
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+      });
+      const lobbyChip = lobbyBtnEnv.document.getElementById('fa-oc-lobby-btn');
+      if (lobbyChip) {
+        lobbyChip.click();
+        assert.ok(
+          lobbyBtnEvents.some(
+            (e) => e.eventName === 'open_challenge_create_opened' && e.entry_source === 'lobby_btn'
+          ),
+          'in-game lobby chip must emit open_challenge_create_opened with entry_source: lobby_btn'
+        );
+      }
+
+      // End-game modal create button -> entry_source: end_modal
+      const { env: endCreateEnv, webhookEvents: endCreateEvents } = makeTrackedEnv({
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+        onPost: async () => ({
+          ok: true,
+          json: async () => ({ status: 'success', challenge: baseRoom }),
+        }),
+      });
+      const endCreateModal = new endCreateEnv.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        titleId: 'modal-title',
+      });
+      endCreateModal.show({ won: true, score: 8, maxScore: 10, lives: 3 });
+      endCreateEnv.document.getElementById('fa-open-challenge-create-btn').onclick();
+      assert.ok(
+        endCreateEvents.some(
+          (e) => e.eventName === 'open_challenge_create_opened' && e.entry_source === 'end_modal'
+        ),
+        'end-game modal create button must emit open_challenge_create_opened with entry_source: end_modal'
+      );
+      endCreateEnv.document.getElementById('fa-oc-name-input').value = 'HostEnd';
+      await endCreateEnv.document
+        .getElementById('fa-oc-create-form')
+        .onsubmit({ preventDefault() {} });
+      assert.ok(
+        endCreateEvents.some(
+          (e) => e.eventName === 'open_challenge_created' && e.entry_source === 'end_modal'
+        ),
+        'open_challenge_created must forward entry_source: end_modal'
+      );
+
+      // Deep link (?mode=open-challenge) -> entry_source: lobby_deeplink
+      const { webhookEvents: deepEvents } = makeTrackedEnv({
+        url: 'https://playmaker.best/games/top_transfers_p97.html?mode=open-challenge',
+      });
+      await new Promise((r) => setImmediate(r));
+      assert.ok(
+        deepEvents.some(
+          (e) =>
+            e.eventName === 'open_challenge_create_opened' && e.entry_source === 'lobby_deeplink'
+        ),
+        '?mode=open-challenge deep link must emit open_challenge_create_opened with entry_source: lobby_deeplink'
+      );
+    }
+
+    // 5. Consent denied suppresses all new Open Challenge telemetry events
+    {
+      const { env, webhookEvents, gtagEvents } = makeTrackedEnv({
+        url: 'https://playmaker.best/games/top_transfers_p97.html',
+        consent: 'denied',
+        localStore: {
+          fa_oc_participant_id: 'p_player_tele',
+          fa_open_challenges_v1: JSON.stringify({ [baseRoom.id]: baseRoom }),
+        },
+        onPost: async () => ({ ok: false, json: async () => null }),
+      });
+      env.FootyUI.openOpenChallengeModal({ mode: 'create', entrySource: 'header_btn' });
+      await env.FootyUI.createOpenChallenge({
+        creatorName: 'HostDenied',
+        entrySource: 'header_btn',
+      });
+      await env.FootyUI.submitOpenChallengeEntry(baseRoom.id, {
+        playerName: 'DeniedPlayer',
+        score: 5,
+        maxScore: 10,
+        lives: 2,
+        outcome: 'partial',
+      });
+      await env.FootyUI.retryPendingOpenChallengeSync(baseRoom.id, {
+        method: 'manual_retry',
+        shareSurface: 'oc_dashboard',
+      });
+      assert.strictEqual(webhookEvents.length, 0, 'Denied consent must block all webhook events');
+      assert.strictEqual(gtagEvents.length, 0, 'Denied consent must block all gtag events');
+    }
+  });
+
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);
 })().catch((err) => {
   console.error(err);
