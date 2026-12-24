@@ -51,6 +51,7 @@ const FOOTY_UI_JS_MODULES = [
 const FOOTY_SHELL_JS_MODULES = [
   'state.js',
   'core.js',
+  'lazy-utils.js',
   'registry.js',
   'accessibility.js',
   'notifications.js',
