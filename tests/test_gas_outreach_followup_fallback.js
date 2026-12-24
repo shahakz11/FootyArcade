@@ -139,16 +139,22 @@ function createMockSheet(name, initialRows = [], { supportInsertColumns = false 
 
 function createMockThread(id, messages = [], { firstMessageSubject = '' } = {}) {
   const replies = [];
-  return {
+  const thread = {
     _id: id,
+    _messages: messages,
     _replies: replies,
+    _getMessagesCalls: 0,
     getId: () => id,
-    getMessages: () => messages,
+    getMessages: () => {
+      thread._getMessagesCalls++;
+      return messages;
+    },
     getFirstMessageSubject: () => firstMessageSubject,
     reply: (body, opts) => {
       replies.push({ body, opts });
     },
   };
+  return thread;
 }
 
 function createMockMessage(from, body = '', { isDraft = false } = {}) {
@@ -165,6 +171,7 @@ function loadSandbox({
   activeSheetName = null,
   scriptProperties = {},
   threadsById = {},
+  includeBatchFetch = true,
   activeUserEmail = 'ops@playmaker.best',
   scriptTimeZone = 'Asia/Jerusalem',
   includeUtilitiesFormatDate = true,
@@ -178,6 +185,7 @@ function loadSandbox({
   const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
   const draftSends = [];
   const sentEmails = [];
+  const gmailBatchFetchCalls = [];
   const sleepCalls = [];
   const uiAlerts = [];
   const menuItems = [];
@@ -308,32 +316,48 @@ function loadSandbox({
         return mockUi;
       },
     },
-    GmailApp: {
-      search: () => [],
-      sendEmail: (recipient, subject, body, opts) => {
-        if (typeof sendEmailError === 'function') {
-          const maybeErr = sendEmailError(recipient, subject, body, opts);
-          if (maybeErr) throw maybeErr;
-        } else if (sendEmailError instanceof Error) {
-          throw sendEmailError;
-        }
-        sentEmails.push({ recipient, subject, body, opts });
-        quotaCounter = Math.max(0, quotaCounter - 1);
-      },
-      createDraft: (recipient, subject, body, opts) => ({
-        send: () => {
-          const threadId = 'thr_' + (draftSends.length + 1);
-          draftSends.push({ recipient, subject, body, opts, threadId });
+    GmailApp: Object.assign(
+      {
+        search: () => [],
+        sendEmail: (recipient, subject, body, opts) => {
+          if (typeof sendEmailError === 'function') {
+            const maybeErr = sendEmailError(recipient, subject, body, opts);
+            if (maybeErr) throw maybeErr;
+          } else if (sendEmailError instanceof Error) {
+            throw sendEmailError;
+          }
+          sentEmails.push({ recipient, subject, body, opts });
           quotaCounter = Math.max(0, quotaCounter - 1);
-          return { getThread: () => ({ getId: () => threadId }) };
         },
-      }),
-      getThreadById: (id) => {
-        const entry = threadsById[id];
-        if (entry instanceof Error) throw entry;
-        return entry || null;
+        createDraft: (recipient, subject, body, opts) => ({
+          send: () => {
+            const threadId = 'thr_' + (draftSends.length + 1);
+            draftSends.push({ recipient, subject, body, opts, threadId });
+            quotaCounter = Math.max(0, quotaCounter - 1);
+            return { getThread: () => ({ getId: () => threadId }) };
+          },
+        }),
+        getThreadById: (id) => {
+          const entry = threadsById[id];
+          if (entry instanceof Error) throw entry;
+          return entry || null;
+        },
       },
-    },
+      includeBatchFetch
+        ? {
+            getMessagesForThreads: (chunk) => {
+              gmailBatchFetchCalls.push({ count: chunk.length });
+              return chunk.map((t) =>
+                Array.isArray(t && t._messages)
+                  ? t._messages
+                  : t && typeof t.getMessages === 'function'
+                    ? t.getMessages()
+                    : []
+              );
+            },
+          }
+        : {}
+    ),
     ScriptApp: {
       WeekDay: { MONDAY: 'MONDAY' },
       getProjectTriggers: () =>
@@ -390,6 +414,7 @@ function loadSandbox({
     sheets,
     draftSends,
     sentEmails,
+    gmailBatchFetchCalls,
     sleepCalls,
     uiAlerts,
     menuItems,
@@ -1725,6 +1750,157 @@ function runTests() {
 
     console.log(
       '  ✓ sendDueFollowUps coalesces post-send stage/next-action writes (stage-first fallback) and backs off failed rows'
+    );
+  }
+
+  // 8. sendDueFollowUps batch-fetches messages via GmailApp.getMessagesForThreads, preserves row-order guards, and keeps threadHasExternalOrBounceMessage backward-compatible
+  {
+    const nowMs = Date.parse('2026-12-22T12:00:00.000Z');
+
+    // 8a: 20 due follow-up rows (including external reply, bounce, missing threadId, duplicate recipient)
+    //     must batch-fetch messages in 1 getMessagesForThreads call with 0 direct thread.getMessages() calls
+    {
+      const enRows = [FULL_HEADERS];
+      const threadsById = {};
+      for (let i = 0; i < 20; i++) {
+        const tid = `thr_batch_${i}`;
+        const email = i === 19 ? 'due0@batch-fu.example' : `due${i}@batch-fu.example`;
+        const threadCell = i === 18 ? '' : tid;
+        enRows.push([
+          'SENT',
+          `BatchCo ${i}`,
+          'Media',
+          email,
+          'Web',
+          `https://batchco${i}.example`,
+          `Pitch ${i}`,
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          threadCell,
+          1,
+          '2026-12-20',
+        ]);
+        if (threadCell) {
+          let msgs = [createMockMessage('ops@playmaker.best', 'Initial outreach')];
+          if (i === 3) {
+            msgs.push(createMockMessage('due3@batch-fu.example', 'Thanks, we already replied'));
+          } else if (i === 7) {
+            msgs.push(createMockMessage('mailer-daemon@googlemail.com', '550 5.1.1 bounce'));
+          }
+          threadsById[tid] = createMockThread(tid, msgs, { firstMessageSubject: `Pitch ${i}` });
+        }
+      }
+
+      const enSheet = createMockSheet('Outreach - English', enRows);
+      const { sandbox, sentEmails, gmailBatchFetchCalls } = loadSandbox({
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [FULL_HEADERS]),
+        },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true', OUTREACH_DAILY_SEND_CAP: '20' },
+        threadsById,
+        dateNow: () => nowMs,
+      });
+
+      const res = sandbox.sendDueFollowUps();
+      // 20 rows total: row 3 external reply (skip), row 7 bounce (skip), row 18 missing threadId (skip), row 19 dup of row 0 (skip) => 16 sent, 4 skipped
+      assert.strictEqual(res.sent, 16);
+      assert.strictEqual(res.sentEn, 16);
+      assert.strictEqual(res.skipped, 4);
+      assert.strictEqual(res.stoppedReason, 'completed');
+      assert.strictEqual(sentEmails.length, 16);
+      assert.deepStrictEqual(
+        gmailBatchFetchCalls.map((c) => c.count),
+        [19],
+        'sendDueFollowUps must batch-fetch all 19 resolved valid threads in 1 GmailApp.getMessagesForThreads call'
+      );
+      const totalDirectCalls = Object.values(threadsById).reduce(
+        (sum, thr) => sum + thr._getMessagesCalls,
+        0
+      );
+      assert.strictEqual(
+        totalDirectCalls,
+        0,
+        'sendDueFollowUps must make 0 direct thread.getMessages() calls when getMessagesForThreads exists'
+      );
+
+      // Verify threadHasExternalOrBounceMessage remains backward-compatible and delegates to messagesHaveExternalOrBounceMessage
+      const selfAddresses = new Set(['ops@playmaker.best', 'alex@playmaker.best']);
+      assert.strictEqual(
+        sandbox.messagesHaveExternalOrBounceMessage(
+          threadsById.thr_batch_0._messages,
+          selfAddresses
+        ),
+        false
+      );
+      assert.strictEqual(
+        sandbox.messagesHaveExternalOrBounceMessage(
+          threadsById.thr_batch_3._messages,
+          selfAddresses
+        ),
+        true
+      );
+      assert.strictEqual(
+        sandbox.messagesHaveExternalOrBounceMessage(
+          threadsById.thr_batch_7._messages,
+          selfAddresses
+        ),
+        true
+      );
+      assert.strictEqual(
+        sandbox.threadHasExternalOrBounceMessage(threadsById.thr_batch_0, selfAddresses),
+        false
+      );
+      assert.strictEqual(
+        sandbox.threadHasExternalOrBounceMessage(threadsById.thr_batch_3, selfAddresses),
+        true
+      );
+    }
+
+    // 8b: Fallback when GmailApp.getMessagesForThreads is unavailable still works
+    {
+      const thrFallback = createMockThread(
+        'thr_fb_1',
+        [createMockMessage('ops@playmaker.best', 'Initial outreach')],
+        { firstMessageSubject: 'Fallback test' }
+      );
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'FallbackCo',
+          'Media',
+          'fb@followup.example',
+          'Web',
+          'https://fb.example',
+          'Fallback test',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_fb_1',
+          1,
+          '2026-12-20',
+        ],
+      ]);
+      const { sandbox } = loadSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        threadsById: { thr_fb_1: thrFallback },
+        includeBatchFetch: false,
+        dateNow: () => nowMs,
+      });
+      const res = sandbox.sendDueFollowUps();
+      assert.strictEqual(res.sent, 1);
+      assert.strictEqual(
+        thrFallback._getMessagesCalls,
+        1,
+        'Must fall back to thread.getMessages() when getMessagesForThreads is unavailable'
+      );
+    }
+
+    console.log(
+      '  ✓ sendDueFollowUps batch-fetches thread messages (20 due rows), preserves row-order guards, and keeps threadHasExternalOrBounceMessage compatible'
     );
   }
 

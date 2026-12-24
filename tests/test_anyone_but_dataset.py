@@ -6,6 +6,7 @@ tests/test_anyone_but_dataset.py — Unit & Integrity Tests for Anyone But Game
 import os
 import csv
 import json
+import tempfile
 import unittest
 
 CSV_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "daily_anyone_but_games.csv")
@@ -107,10 +108,7 @@ class TestAnyoneButDataset(unittest.TestCase):
 
     def test_whitelist_market_value_deduplication_and_secondary_lookup(self):
         """Higher MarketValue keeps canonical priority and (normalized_name, nationality) lookup preserves homonyms."""
-        from build_anyone_but_datasets import (
-            build_whitelist_lookups,
-            load_player_whitelist_with_lookups,
-        )
+        from build_anyone_but_datasets import load_player_whitelist_with_lookups
         from scripts.alias_utils import normalize_search_text
 
         synthetic = [
@@ -143,7 +141,13 @@ class TestAnyoneButDataset(unittest.TestCase):
                 "MarketValue": 300_000,
             },
         ]
-        players, by_id, by_norm_nat = build_whitelist_lookups(synthetic)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = os.path.join(tmp_dir, "all_players.json")
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(synthetic, f)
+            players, by_id, by_norm_nat = load_player_whitelist_with_lookups(
+                whitelist_file=tmp_path
+            )
 
         self.assertEqual(players["Robinho"]["nationality"], "Brazil")
         self.assertEqual(players["Robinho"]["market_value"], 80_000_000.0)
@@ -310,7 +314,7 @@ class TestAnyoneButDataset(unittest.TestCase):
 
     def test_player_index_homonym_id_isolation_and_peak_market_value(self):
         """PlayerIndex isolates homonyms by player_id across peak market value, nat_club, club_club, club_value, and nat_goals."""
-        from build_anyone_but_datasets import PlayerIndex, build_whitelist_lookups
+        from build_anyone_but_datasets import PlayerIndex, load_player_whitelist_with_lookups
 
         synthetic_catalog = [
             {
@@ -363,7 +367,13 @@ class TestAnyoneButDataset(unittest.TestCase):
                 "MarketValue": 180_000_000,
             },
         ]
-        players, by_id, by_norm_nat = build_whitelist_lookups(synthetic_catalog)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = os.path.join(tmp_dir, "all_players.json")
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(synthetic_catalog, f)
+            players, by_id, by_norm_nat = load_player_whitelist_with_lookups(
+                whitelist_file=tmp_path
+            )
         club_to_entities = {
             "Barcelona": {466805, 28003},
             "Manchester City": {466805},

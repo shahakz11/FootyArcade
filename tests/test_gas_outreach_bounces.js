@@ -78,6 +78,8 @@ function loadOutreachSandbox({
   activeSheetName = null,
   gmailThreads = [],
   gmailSearchHandler = null,
+  includeBatchFetch = true,
+  gmailBatchFetchHandler = null,
   activeUserEmail = 'playmaker.team@gmail.com',
   remainingQuota = 100,
   uiAvailable = false,
@@ -89,6 +91,7 @@ function loadOutreachSandbox({
 } = {}) {
   const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
   const gmailSearchCalls = [];
+  const gmailBatchFetchCalls = [];
   const sentEmails = [];
   const uiAlerts = [];
   const menuItems = [];
@@ -209,27 +212,49 @@ function loadOutreachSandbox({
         return mockUi;
       },
     },
-    GmailApp: {
-      search: (query, start, max) => {
-        gmailSearchCalls.push({ query, start, max, lockHeldDuringSearch: lockHeld });
-        if (gmailSearchHandler) {
-          return gmailSearchHandler(query, start, max);
-        }
-        return gmailThreads;
-      },
-      sendEmail: (recipient, subject, body, opts) => {
-        sentEmails.push({ recipient, subject, body, opts });
-        quotaCounter = Math.max(0, quotaCounter - 1);
-      },
-      createDraft: (recipient, subject, body, opts) => ({
-        send: () => {
+    GmailApp: Object.assign(
+      {
+        search: (query, start, max) => {
+          gmailSearchCalls.push({ query, start, max, lockHeldDuringSearch: lockHeld });
+          if (gmailSearchHandler) {
+            return gmailSearchHandler(query, start, max);
+          }
+          return gmailThreads;
+        },
+        sendEmail: (recipient, subject, body, opts) => {
           sentEmails.push({ recipient, subject, body, opts });
           quotaCounter = Math.max(0, quotaCounter - 1);
-          const threadId = 'thread_' + sentEmails.length;
-          return { getThread: () => ({ getId: () => threadId }) };
         },
-      }),
-    },
+        createDraft: (recipient, subject, body, opts) => ({
+          send: () => {
+            sentEmails.push({ recipient, subject, body, opts });
+            quotaCounter = Math.max(0, quotaCounter - 1);
+            const threadId = 'thread_' + sentEmails.length;
+            return { getThread: () => ({ getId: () => threadId }) };
+          },
+        }),
+      },
+      includeBatchFetch
+        ? {
+            getMessagesForThreads: (chunk) => {
+              gmailBatchFetchCalls.push({
+                count: chunk.length,
+                lockHeldDuringBatchFetch: lockHeld,
+              });
+              if (typeof gmailBatchFetchHandler === 'function') {
+                return gmailBatchFetchHandler(chunk);
+              }
+              return chunk.map((t) =>
+                Array.isArray(t && t._messages)
+                  ? t._messages
+                  : t && typeof t.getMessages === 'function'
+                    ? t.getMessages()
+                    : []
+              );
+            },
+          }
+        : {}
+    ),
     ScriptApp: {
       getProjectTriggers: () =>
         triggers.map((t) => ({
@@ -293,6 +318,7 @@ function loadOutreachSandbox({
     sandbox,
     sheets,
     gmailSearchCalls,
+    gmailBatchFetchCalls,
     sentEmails,
     uiAlerts,
     menuItems,
@@ -2086,6 +2112,295 @@ function runTests() {
 
     console.log(
       '  ✓ evaluateBounceCircuitBreaker falls back to untimestamped rows when all timestamped rows are older than cutoffMs'
+    );
+  }
+
+  // 20. Batch GmailApp.getMessagesForThreads in scanRepliesAndOptOuts & detectAndMarkBounces, fallback, and indexed O(M*B) bounce matching
+  {
+    // 20a: scanRepliesAndOptOuts on 120 threads batches into chunks of [50, 50, 20] with 0 direct getMessages() calls
+    {
+      const enRows = [HEADERS];
+      for (let i = 0; i < 120; i++) {
+        enRows.push(makeLeadRow('SENT', `Lead${i}`, `lead${i}@batch.example`));
+      }
+      let directGetMessagesCalls = 0;
+      const allThreads = Array.from({ length: 120 }, (_, i) => {
+        const msgs = [
+          {
+            isDraft: () => false,
+            getFrom: () => 'playmaker.team@gmail.com',
+            getTo: () => `lead${i}@batch.example`,
+            getHeader: () => '',
+            getPlainBody: () => 'Initial outreach',
+          },
+          {
+            isDraft: () => false,
+            getFrom: () => `lead${i}@batch.example`,
+            getTo: () => 'playmaker.team@gmail.com',
+            getHeader: () => '',
+            getSubject: () => 'Re: Partnership',
+            getPlainBody: () =>
+              i % 10 === 0 ? 'Please unsubscribe me' : 'Interested, let us talk',
+          },
+        ];
+        return {
+          _messages: msgs,
+          getMessages: () => {
+            directGetMessagesCalls++;
+            return msgs;
+          },
+        };
+      });
+
+      const enSheet = createMockSheet('Outreach - English', enRows);
+      const { sandbox, gmailBatchFetchCalls } = loadOutreachSandbox({
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [HEADERS]),
+        },
+        gmailSearchHandler: (query, start, max) => allThreads.slice(start, start + max),
+      });
+
+      const res = sandbox.scanRepliesAndOptOuts();
+      assert.strictEqual(res.unsubscribed, 12);
+      assert.strictEqual(res.replied, 108);
+      assert.strictEqual(
+        directGetMessagesCalls,
+        0,
+        'scanRepliesAndOptOuts must make 0 direct thread.getMessages() calls when getMessagesForThreads exists'
+      );
+      assert.deepStrictEqual(
+        gmailBatchFetchCalls.map((c) => c.count),
+        [50, 50, 20],
+        'scanRepliesAndOptOuts on 120 threads must batch into chunks of [50, 50, 20]'
+      );
+      assert.ok(
+        gmailBatchFetchCalls.every((c) => c.lockHeldDuringBatchFetch === false),
+        'getMessagesForThreads in scanRepliesAndOptOuts must run outside ScriptLock'
+      );
+    }
+
+    // 20b: detectAndMarkBounces on 120 threads batches into chunks of [50, 50, 20] with 0 direct getMessages() calls
+    {
+      const enRows = [HEADERS];
+      for (let i = 0; i < 120; i++) {
+        enRows.push(makeLeadRow('SENT', `BounceLead${i}`, `bounce${i}@batch.example`));
+      }
+      let directGetMessagesCalls = 0;
+      const allThreads = Array.from({ length: 120 }, (_, i) => {
+        const msgs = [
+          {
+            getFrom: () => 'mailer-daemon@googlemail.com',
+            getHeader: (h) =>
+              h === 'Final-Recipient'
+                ? `rfc822; bounce${i}@batch.example`
+                : h === 'Status'
+                  ? '5.1.1'
+                  : '',
+            getPlainBody: () => 'Address not found 550 5.1.1',
+          },
+        ];
+        return {
+          _messages: msgs,
+          getMessages: () => {
+            directGetMessagesCalls++;
+            return msgs;
+          },
+        };
+      });
+
+      const enSheet = createMockSheet('Outreach - English', enRows);
+      const { sandbox, gmailBatchFetchCalls } = loadOutreachSandbox({
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [HEADERS]),
+        },
+        gmailSearchHandler: (query, start, max) => allThreads.slice(start, start + max),
+      });
+
+      const res = sandbox.detectAndMarkBounces();
+      assert.strictEqual(res.bounced, 120);
+      assert.strictEqual(res.softBounced, 0);
+      assert.strictEqual(
+        directGetMessagesCalls,
+        0,
+        'detectAndMarkBounces must make 0 direct thread.getMessages() calls when getMessagesForThreads exists'
+      );
+      assert.deepStrictEqual(
+        gmailBatchFetchCalls.map((c) => c.count),
+        [50, 50, 20],
+        'detectAndMarkBounces on 120 threads must batch into chunks of [50, 50, 20]'
+      );
+      assert.ok(
+        gmailBatchFetchCalls.every((c) => c.lockHeldDuringBatchFetch === false),
+        'getMessagesForThreads in detectAndMarkBounces must run outside ScriptLock'
+      );
+    }
+
+    // 20c: Fallback to per-thread getMessages() when GmailApp.getMessagesForThreads is unavailable, plus chunk cap & MAX_EXECUTION_MS
+    {
+      let fallbackGetMessagesCalls = 0;
+      const threads = Array.from({ length: 3 }, (_, i) => {
+        const msgs = [
+          {
+            getFrom: () => 'mailer-daemon@googlemail.com',
+            getHeader: (h) =>
+              h === 'Final-Recipient'
+                ? `rfc822; fb${i}@example.org`
+                : h === 'Status'
+                  ? '5.1.1'
+                  : '',
+            getPlainBody: () => '550 5.1.1 User unknown',
+          },
+        ];
+        return {
+          _messages: msgs,
+          getMessages: () => {
+            fallbackGetMessagesCalls++;
+            return msgs;
+          },
+        };
+      });
+      const enSheet = createMockSheet('Outreach - English', [
+        HEADERS,
+        makeLeadRow('SENT', 'FB0', 'fb0@example.org'),
+        makeLeadRow('SENT', 'FB1', 'fb1@example.org'),
+        makeLeadRow('SENT', 'FB2', 'fb2@example.org'),
+      ]);
+      const { sandbox } = loadOutreachSandbox({
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [HEADERS]),
+        },
+        includeBatchFetch: false,
+        gmailThreads: threads,
+      });
+      const res = sandbox.detectAndMarkBounces();
+      assert.strictEqual(res.bounced, 3);
+      assert.strictEqual(
+        fallbackGetMessagesCalls,
+        3,
+        'Must fall back to per-thread getMessages() when GmailApp.getMessagesForThreads is unavailable'
+      );
+
+      // Verify getMessagesForThreadsInChunks clamps chunkSize > 50 to 50 and stops at MAX_EXECUTION_MS
+      let fakeNow = 1000;
+      const { sandbox: capSb, gmailBatchFetchCalls: capCalls } = loadOutreachSandbox({
+        dateNow: () => fakeNow,
+        gmailBatchFetchHandler: (chunk) => {
+          fakeNow += 200000; // Exceeds 270000ms after 2 chunks
+          return chunk.map(() => []);
+        },
+      });
+      const dummyThreads = Array.from({ length: 120 }, () => ({ _messages: [] }));
+      const fetched = capSb.getMessagesForThreadsInChunks(dummyThreads, 1000, 999);
+      assert.deepStrictEqual(
+        capCalls.map((c) => c.count),
+        [50, 50],
+        'getMessagesForThreadsInChunks must clamp chunkSize to 50 and stop before exceeding MAX_EXECUTION_MS'
+      );
+      assert.strictEqual(fetched.length, 100);
+    }
+
+    // 20d: Scale benchmark & regression guard on 500 threads and 2,000 sheet rows:
+    // proves 10 batch RPCs (0 per-thread) and O(M*B) indexed bounce matching (0 bouncedEmails.has() full-table scans)
+    {
+      const enRows = [HEADERS];
+      for (let i = 0; i < 1998; i++) {
+        enRows.push(makeLeadRow('SENT', `Row${i}`, `lead${i}@scale.example`));
+      }
+      // Add duplicate row for lead0 and a protected REPLIED row for lead1
+      enRows.push(makeLeadRow('SENT', 'Row0Dup', 'lead0@scale.example'));
+      enRows.push(makeLeadRow('REPLIED', 'Row1Protected', 'lead1@scale.example', 'REPLIED: hello'));
+
+      let directGetMessagesCalls = 0;
+      let setHasCalls = 0;
+      let setForEachIterations = 0;
+      const allThreads = Array.from({ length: 500 }, (_, i) => {
+        const msgs = [
+          {
+            getFrom: () => 'mailer-daemon@googlemail.com',
+            getHeader: (h) =>
+              h === 'Final-Recipient'
+                ? `rfc822; lead${i}@scale.example`
+                : h === 'Status'
+                  ? '5.1.1'
+                  : '',
+            getPlainBody: () => '550 5.1.1 Address not found',
+          },
+        ];
+        return {
+          _messages: msgs,
+          getMessages: () => {
+            directGetMessagesCalls++;
+            return msgs;
+          },
+        };
+      });
+
+      const enSheet = createMockSheet('Outreach - English', enRows);
+      const { sandbox, gmailBatchFetchCalls } = loadOutreachSandbox({
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [HEADERS]),
+        },
+        gmailSearchHandler: (query, start, max) => allThreads.slice(start, start + max),
+      });
+
+      const origExtract = sandbox.extractBouncedEmailsFromMessage;
+      sandbox.extractBouncedEmailsFromMessage = function (msg) {
+        const set = origExtract(msg);
+        const origHas = set.has.bind(set);
+        const origForEach = set.forEach.bind(set);
+        set.has = function (key) {
+          setHasCalls++;
+          return origHas(key);
+        };
+        set.forEach = function (cb) {
+          return origForEach((val) => {
+            setForEachIterations++;
+            cb(val);
+          });
+        };
+        return set;
+      };
+
+      const res = sandbox.detectAndMarkBounces();
+      assert.strictEqual(
+        res.bounced,
+        501,
+        'All 500 bounced addresses plus duplicate row for lead0 must be marked BOUNCED while protected REPLIED row stays untouched'
+      );
+      assert.strictEqual(enSheet._rows[1999][0], 'BOUNCED', 'Duplicate row must be marked BOUNCED');
+      assert.strictEqual(
+        enSheet._rows[2000][0],
+        'REPLIED',
+        'Protected REPLIED row must remain untouched'
+      );
+      assert.strictEqual(
+        directGetMessagesCalls,
+        0,
+        '500-thread bounce scan must make 0 direct thread.getMessages() calls'
+      );
+      assert.strictEqual(
+        gmailBatchFetchCalls.length,
+        10,
+        '500-thread bounce scan must make exactly 10 GmailApp.getMessagesForThreads calls'
+      );
+      assert.strictEqual(
+        setHasCalls,
+        0,
+        'detectAndMarkBounces must not scan emailToRows keys via bouncedEmails.has()'
+      );
+      assert.strictEqual(
+        setForEachIterations,
+        500,
+        'detectAndMarkBounces must iterate only over bouncedEmails (500 lookups vs 1,000,000 O(M*R) scans)'
+      );
+    }
+
+    console.log(
+      '  ✓ Batched getMessagesForThreads (120 & 500 threads), fallback, and O(M*B) indexed bounce matching verified'
     );
   }
 
