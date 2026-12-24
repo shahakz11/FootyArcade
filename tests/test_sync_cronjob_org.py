@@ -11,6 +11,7 @@ import tempfile
 import textwrap
 import unittest
 import urllib.error
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -129,10 +130,15 @@ class TestSyncCronjobOrgWorkflowConfig(unittest.TestCase):
             r"(?m)^\s*-\s*cron:\s*'15 6 \* \* \*'\s*$",
         )
         # Manual workflow_dispatch with check/sync choice input defaulting to check
+        # and boolean force input defaulting to false
         self.assertIn("workflow_dispatch:", self.workflow_text)
         self.assertIn("default: 'check'", self.workflow_text)
         self.assertRegex(self.workflow_text, r"(?m)^\s*- check\s*$")
         self.assertRegex(self.workflow_text, r"(?m)^\s*- sync\s*$")
+        self.assertRegex(
+            self.workflow_text,
+            r"(?ms)^\s+force:\s*\n(?:\s+[^\n]+\n)*?\s+default:\s*false\s*\n\s+type:\s*boolean\s*$",
+        )
 
     def test_permissions_and_concurrency_guardrails(self) -> None:
         self.assertRegex(
@@ -145,6 +151,7 @@ class TestSyncCronjobOrgWorkflowConfig(unittest.TestCase):
         )
         self.assertIn("EVENT_NAME: ${{ github.event_name }}", self.workflow_text)
         self.assertIn("INPUT_ACTION: ${{ github.event.inputs.action }}", self.workflow_text)
+        self.assertIn("INPUT_FORCE: ${{ github.event.inputs.force }}", self.workflow_text)
         self.assertIn("CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}", self.workflow_text)
         self.assertIn("GITHUB_CRON_TOKEN: ${{ secrets.GITHUB_CRON_TOKEN }}", self.workflow_text)
 
@@ -170,6 +177,7 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
         *,
         event_name: str,
         input_action: str = "",
+        input_force: str = "",
         cronjob_api_key: str | None = "TEST_SECRET_CRON_KEY_123",
         github_cron_token: str | None = "TEST_SECRET_GH_PAT_456",
         scenario: str = "in_sync",
@@ -189,6 +197,7 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
                 "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
                 "EVENT_NAME": event_name,
                 "INPUT_ACTION": input_action,
+                "INPUT_FORCE": input_force,
                 "GITHUB_STEP_SUMMARY": str(summary_file),
                 "STUB_CALLS_FILE": str(calls_file),
                 "STUB_STATE_FILE": str(state_file),
@@ -304,6 +313,20 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
         self.assertIn("| Sync outcome | Synced and verified |", summary)
         self.assertIn("| Verified jobs | 12 / 12 |", summary)
 
+    def test_workflow_dispatch_sync_force_passes_force_flag(self) -> None:
+        proc, calls, summary = self._run_workflow_step(
+            event_name="workflow_dispatch",
+            input_action="sync",
+            input_force="true",
+            scenario="in_sync",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, ["--sync --force", "--check"])
+        self.assertIn("| Trigger event | `workflow_dispatch` |", summary)
+        self.assertIn("| Operation mode | `sync` |", summary)
+        self.assertIn("| Sync outcome | Synced and verified |", summary)
+        self.assertIn("| Verified jobs | 12 / 12 |", summary)
+
     def test_workflow_dispatch_invalid_action_fails_loudly(self) -> None:
         proc, calls, summary = self._run_workflow_step(
             event_name="workflow_dispatch",
@@ -314,16 +337,26 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
         self.assertIn("::error::Unsupported action 'delete_all'", proc.stderr)
         self.assertIn("Failed: unsupported action 'delete_all'", summary)
 
-    def test_missing_cronjob_api_key_fails_loudly_across_events(self) -> None:
-        for event_name, action in (
-            ("push", ""),
-            ("schedule", ""),
-            ("workflow_dispatch", "check"),
-            ("workflow_dispatch", "sync"),
-        ):
-            with self.subTest(event_name=event_name, action=action):
+    def test_automated_events_skip_cleanly_when_cronjob_api_key_missing(self) -> None:
+        for event_name in ("push", "schedule"):
+            with self.subTest(event_name=event_name):
                 proc, calls, summary = self._run_workflow_step(
                     event_name=event_name,
+                    cronjob_api_key="",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(calls, [])
+                self.assertIn("::warning::CRONJOB_API_KEY", proc.stdout + proc.stderr)
+                self.assertNotIn("::error::", proc.stderr)
+                self.assertIn("Skipped: unprovisioned secrets", summary)
+                self.assertIn("CRONJOB_API_KEY", summary)
+                self.assertIn("#### Remediation", summary)
+
+    def test_workflow_dispatch_fails_loudly_when_cronjob_api_key_missing(self) -> None:
+        for action in ("check", "sync"):
+            with self.subTest(action=action):
+                proc, calls, summary = self._run_workflow_step(
+                    event_name="workflow_dispatch",
                     input_action=action,
                     cronjob_api_key="",
                 )
@@ -333,19 +366,30 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
                 self.assertIn("Failed: missing CRONJOB_API_KEY", summary)
                 self.assertIn("#### Remediation", summary)
 
-    def test_missing_github_cron_token_fails_before_sync(self) -> None:
-        for event_name, action in (("push", ""), ("workflow_dispatch", "sync")):
-            with self.subTest(event_name=event_name, action=action):
-                proc, calls, summary = self._run_workflow_step(
-                    event_name=event_name,
-                    input_action=action,
-                    github_cron_token="",
-                )
-                self.assertEqual(proc.returncode, 1)
-                self.assertEqual(calls, [])
-                self.assertIn("::error::GITHUB_CRON_TOKEN", proc.stderr)
-                self.assertIn("Failed: missing GITHUB_CRON_TOKEN", summary)
-                self.assertIn("#### Remediation", summary)
+    def test_push_event_skips_cleanly_when_github_cron_token_missing(self) -> None:
+        proc, calls, summary = self._run_workflow_step(
+            event_name="push",
+            github_cron_token="",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, [])
+        self.assertIn("::warning::GITHUB_CRON_TOKEN", proc.stdout + proc.stderr)
+        self.assertNotIn("::error::", proc.stderr)
+        self.assertIn("Skipped: unprovisioned secrets", summary)
+        self.assertIn("GITHUB_CRON_TOKEN", summary)
+        self.assertIn("#### Remediation", summary)
+
+    def test_workflow_dispatch_sync_fails_loudly_when_github_cron_token_missing(self) -> None:
+        proc, calls, summary = self._run_workflow_step(
+            event_name="workflow_dispatch",
+            input_action="sync",
+            github_cron_token="",
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(calls, [])
+        self.assertIn("::error::GITHUB_CRON_TOKEN", proc.stderr)
+        self.assertIn("Failed: missing GITHUB_CRON_TOKEN", summary)
+        self.assertIn("#### Remediation", summary)
 
     def test_auth_rejection_fails_loudly_without_retrying_sync_on_schedule(self) -> None:
         proc, calls, summary = self._run_workflow_step(
@@ -414,7 +458,9 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
         call_methods: list[str] = []
         rate_limited_once = [False]
 
-        def fake_urlopen(req, timeout=20):
+        def fake_urlopen(req, timeout=None):
+            if timeout is None or timeout <= 0:
+                raise AssertionError(f"Expected positive timeout, got {timeout!r}")
             method = req.get_method()
             call_methods.append(method)
             if method == "PUT" and not rate_limited_once[0]:
@@ -460,8 +506,147 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
             self.assertEqual(call_methods, ["GET"])
             self.assertEqual(len(stored_jobs), 12)
 
-            # Check passes with all 12 jobs in sync
+            # Check passes with all 12 jobs in sync (both with and without token)
             self.assertTrue(cron.check_cronjob_api("KEY_1"))
+            self.assertTrue(cron.check_cronjob_api("KEY_1", github_token="PAT_1"))
+
+    def test_header_drift_normalization_and_redaction(self) -> None:
+        spec = cron.JOB_SPECS[0]
+        base_job = cron._build_job_payload(spec, "OLD_SECRET_PAT_ABC")["job"]
+
+        # Case-insensitive header names should match cleanly
+        lowercase_job = json.loads(json.dumps(base_job))
+        lowercase_job["extendedData"]["headers"] = {
+            k.lower(): v for k, v in base_job["extendedData"]["headers"].items()
+        }
+        self.assertEqual(cron._compute_job_drift(spec, lowercase_job), [])
+        self.assertEqual(
+            cron._compute_job_drift(spec, lowercase_job, github_token="OLD_SECRET_PAT_ABC"),
+            [],
+        )
+
+        # Missing Authorization header is detected even without github_token
+        no_auth_job = json.loads(json.dumps(base_job))
+        del no_auth_job["extendedData"]["headers"]["Authorization"]
+        self.assertIn("headers.Authorization missing", cron._compute_job_drift(spec, no_auth_job))
+
+        # Non-secret header drift is detected
+        bad_ua_job = json.loads(json.dumps(base_job))
+        bad_ua_job["extendedData"]["headers"]["User-Agent"] = "Other-Agent"
+        ua_drifts = cron._compute_job_drift(spec, bad_ua_job)
+        self.assertTrue(any("headers.User-Agent" in d for d in ua_drifts), ua_drifts)
+
+        # Token mismatch produces redacted drift without leaking old or new token
+        drifts = cron._compute_job_drift(spec, base_job, github_token="NEW_SECRET_PAT_XYZ")
+        self.assertEqual(drifts, ["headers.Authorization mismatch (redacted)"])
+        joined = " ".join(drifts)
+        self.assertNotIn("OLD_SECRET_PAT_ABC", joined)
+        self.assertNotIn("NEW_SECRET_PAT_XYZ", joined)
+
+    def test_token_rotation_and_force_sync_patch_all_twelve_jobs_without_leaking_secrets(
+        self,
+    ) -> None:
+        api_key = "SUPER_SECRET_API_KEY_999"
+        old_token = "OLD_ROTATED_GH_TOKEN_111"
+        new_token = "NEW_ROTATED_GH_TOKEN_222"
+
+        stored_jobs: list[dict] = []
+        for idx, spec in enumerate(cron.JOB_SPECS, start=100):
+            job_obj = json.loads(json.dumps(cron._build_job_payload(spec, old_token)["job"]))
+            job_obj["jobId"] = idx
+            stored_jobs.append(job_obj)
+
+        call_methods: list[str] = []
+
+        def fake_urlopen(req, timeout=None):
+            if timeout is None or timeout <= 0:
+                raise AssertionError(f"Expected positive timeout, got {timeout!r}")
+            method = req.get_method()
+            call_methods.append(method)
+            resp = mock.MagicMock()
+            if method == "GET" and req.full_url.endswith("/jobs"):
+                payload = {"jobs": [json.loads(json.dumps(j)) for j in stored_jobs]}
+            elif method == "PATCH":
+                jid = int(req.full_url.rsplit("/", 1)[1])
+                body = json.loads(req.data.decode("utf-8"))
+                for i, existing in enumerate(stored_jobs):
+                    if existing["jobId"] == jid:
+                        updated = dict(body["job"])
+                        updated["jobId"] = jid
+                        stored_jobs[i] = updated
+                        break
+                payload = {}
+            else:
+                raise AssertionError(f"Unexpected HTTP call: {method} {req.full_url}")
+
+            resp.read.return_value = json.dumps(payload).encode("utf-8")
+            resp.__enter__.return_value = resp
+            resp.__exit__.return_value = None
+            return resp
+
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            mock.patch("time.sleep", return_value=None),
+        ):
+            # 1. Check with new token detects drift on all 12 jobs and redacts tokens
+            buf = io.StringIO()
+            with redirect_stdout(buf), redirect_stderr(buf):
+                self.assertFalse(cron.check_cronjob_api(api_key, github_token=new_token))
+            check_out = buf.getvalue()
+            self.assertEqual(check_out.count("headers.Authorization mismatch (redacted)"), 12)
+            for secret in (api_key, old_token, new_token):
+                self.assertNotIn(secret, check_out)
+
+            # 2. Sync with new token PATCHes all 12 jobs without leaking secrets
+            call_methods.clear()
+            buf = io.StringIO()
+            with redirect_stdout(buf), redirect_stderr(buf):
+                self.assertTrue(cron.deploy_via_cronjob_api(api_key, new_token))
+            sync_out = buf.getvalue()
+            self.assertEqual(call_methods.count("PATCH"), 12)
+            for secret in (api_key, old_token, new_token):
+                self.assertNotIn(secret, sync_out)
+            for job in stored_jobs:
+                self.assertEqual(
+                    job["extendedData"]["headers"]["Authorization"],
+                    f"Bearer {new_token}",
+                )
+
+            # 3. Check with new token now passes
+            self.assertTrue(cron.check_cronjob_api(api_key, github_token=new_token))
+
+            # 4. Sync with force=True PATCHes all 12 jobs even when already in sync
+            call_methods.clear()
+            buf = io.StringIO()
+            with redirect_stdout(buf), redirect_stderr(buf):
+                self.assertTrue(cron.deploy_via_cronjob_api(api_key, new_token, force=True))
+            force_out = buf.getvalue()
+            self.assertEqual(call_methods.count("PATCH"), 12)
+            for secret in (api_key, old_token, new_token):
+                self.assertNotIn(secret, force_out)
+
+    def test_api_request_json_rejects_non_positive_timeout_and_cli_rejects_force_without_sync(
+        self,
+    ) -> None:
+        for bad_timeout in (0, -1, -0.5):
+            with self.subTest(timeout=bad_timeout):
+                with self.assertRaises(ValueError):
+                    cron._api_request_json(
+                        "https://api.cron-job.org/jobs",
+                        "KEY_1",
+                        timeout=bad_timeout,
+                    )
+
+        script_path = REPO_ROOT / "scripts" / "setup_cronjob_org.py"
+        for argv in (["--force"], ["--check", "--force"]):
+            with self.subTest(argv=argv):
+                proc = subprocess.run(
+                    [sys.executable, str(script_path), *argv],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn("--force can only be used with --sync", proc.stderr)
 
 
 if __name__ == "__main__":

@@ -653,16 +653,18 @@ for (const lang of ['en', 'es']) {
     );
   }
 
-  // 9e. Static guard: zero duplicated loadPassAndPlay or #pnp-trigger-btn wiring in the 5 Pass & Play engines
+  // 9e. Static guard: zero duplicated loadPassAndPlay or #pnp-trigger-btn wiring across all engines,
+  // and bindPassAndPlay delegation across all 9 Pass & Play engines
   {
-    const pnpEngines = [
-      path.join('src', 'engines', 'anyone_but.js'),
-      path.join('src', 'engines', 'more_or_less.js'),
-      path.join('src', 'engines', 'passport_fc.js'),
-      path.join('src', 'engines', 'this_and_that.js'),
+    const allEngineFiles = [
+      ...fs
+        .readdirSync(path.join(ROOT, 'src', 'engines'))
+        .filter((f) => f.endsWith('.js'))
+        .sort()
+        .map((f) => path.join('src', 'engines', f)),
       path.join('games', 'footy-top10-engine.js'),
     ];
-    for (const rel of pnpEngines) {
+    for (const rel of allEngineFiles) {
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       assert.ok(
         !src.includes('function loadPassAndPlay'),
@@ -672,6 +674,21 @@ for (const lang of ['en', 'es']) {
         !src.includes('pnp-trigger-btn'),
         `${rel} must not duplicate #pnp-trigger-btn trigger wiring`
       );
+    }
+
+    const pnpEngines = [
+      path.join('src', 'engines', 'anyone_but.js'),
+      path.join('src', 'engines', 'linem_up.js'),
+      path.join('src', 'engines', 'more_or_less.js'),
+      path.join('src', 'engines', 'passport_fc.js'),
+      path.join('src', 'engines', 'player_chain.js'),
+      path.join('src', 'engines', 'teammates.js'),
+      path.join('src', 'engines', 'this_and_that.js'),
+      path.join('src', 'engines', 'transfer_destination.js'),
+      path.join('games', 'footy-top10-engine.js'),
+    ];
+    for (const rel of pnpEngines) {
+      const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       assert.ok(
         src.includes('bindPassAndPlay(') || src.includes('bindPassAndPlay?.('),
         `${rel} must delegate Pass & Play bootstrap to FootyEngineKit.bindPassAndPlay`
