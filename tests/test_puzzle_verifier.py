@@ -5188,7 +5188,17 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             os.path.join(PROJECT_ROOT, ".github", "workflows", "deploy.yml"),
             encoding="utf-8",
         ).read()
-        self.assertIn("verify_daily_puzzles.py --offsets 1-3 --no-fix --report-sheet", deploy_wf)
+        self.assertNotIn("proactive_ai_fact_check", deploy_wf)
+
+        audit_wf = open(
+            os.path.join(PROJECT_ROOT, ".github", "workflows", "daily_puzzle_ai_audit.yml"),
+            encoding="utf-8",
+        ).read()
+        self.assertIn(
+            'verify_daily_puzzles.py --offsets "${OFFSETS}" --no-fix --report-sheet',
+            audit_wf,
+        )
+        self.assertIn("default: '1-3'", audit_wf)
 
     def test_this_and_that_auditor_enforces_per_id_metadata_parity(self):
         v = PuzzleVerifier(fix_mode=False, dry_run=True)
@@ -5889,14 +5899,14 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             ("Erling Haaland", "418560") if 418560 not in step1_ids else ("Harry Kane", "132098")
         )
 
-        def _load_pc_tmp(puzzle_num):
+        def _load_pc_tmp(puzzle_num, **kwargs):
             with patch(
                 "fetch_daily._get_csv_row_index",
                 side_effect=lambda _p: {
                     "rows_by_day": {1: list(csv.DictReader(open(pc_csv, encoding="utf-8")))}
                 },
             ):
-                return load_player_chain(puzzle_num)
+                return load_player_chain(puzzle_num, **kwargs)
 
         with (
             patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
@@ -5954,7 +5964,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         patched_schemas = dict(GAME_CSV_SCHEMAS)
         patched_schemas["top_transfers"] = {"csv_resolver": lambda _p: tt_csv}
 
-        def _load_tt_tmp(puzzle_num):
+        def _load_tt_tmp(puzzle_num, **kwargs):
             from fetch_daily import load_top_transfers
 
             with patch(
@@ -5963,7 +5973,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                     "rows_by_day": {1: list(csv.DictReader(open(tt_csv, encoding="utf-8")))}
                 },
             ):
-                return load_top_transfers(puzzle_num)
+                return load_top_transfers(puzzle_num, **kwargs)
 
         with (
             patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),

@@ -35,7 +35,8 @@ from audio_sfx import build_audio_track
 from scripts.alias_utils import normalize_text
 from scripts.audio_manager import select_audio_track
 from scripts.brand_tokens import FRAME_HEIGHT, FRAME_WIDTH
-from scripts.video_copy_i18n import get_this_and_that_footer_btn_text
+from scripts.i18n_es import translate_nationality_es
+from scripts.video_copy_i18n import get_this_and_that_footer_btn_text, normalize_lang
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
@@ -212,55 +213,6 @@ DEFAULT_SOUND_EVENTS = [
     ("tick_go", 8.0),
 ]
 
-NATION_ES_NAMES = {
-    "England": "Inglaterra",
-    "France": "Francia",
-    "Argentina": "Argentina",
-    "Portugal": "Portugal",
-    "Brazil": "Brasil",
-    "Germany": "Alemania",
-    "Spain": "España",
-    "Italy": "Italia",
-    "Netherlands": "Países Bajos",
-    "Belgium": "Bélgica",
-    "Uruguay": "Uruguay",
-    "Nigeria": "Nigeria",
-    "Switzerland": "Suiza",
-    "Ireland": "Irlanda",
-    "Sweden": "Suecia",
-    "Mexico": "México",
-    "Norway": "Noruega",
-    "Poland": "Polonia",
-    "Colombia": "Colombia",
-    "Chile": "Chile",
-    "Denmark": "Dinamarca",
-    "Serbia": "Serbia",
-    "Wales": "Gales",
-    "Croatia": "Croacia",
-    "Scotland": "Escocia",
-    "Morocco": "Marruecos",
-    "Senegal": "Senegal",
-    "Egypt": "Egipto",
-    "Japan": "Japón",
-    "South Korea": "Corea del Sur",
-    "United States": "Estados Unidos",
-    "Algeria": "Argelia",
-    "Cameroon": "Camerún",
-    "Ghana": "Ghana",
-    "Ivory Coast": "Costa de Marfil",
-    "Turkey": "Turquía",
-    "Austria": "Austria",
-    "Czech Republic": "República Checa",
-    "Ukraine": "Ucrania",
-    "Peru": "Perú",
-    "Ecuador": "Ecuador",
-}
-
-
-def normalize_lang(lang: str | None = "en") -> str:
-    """Normalizes requested language code to 'en' or 'es'."""
-    return "es" if str(lang or "en").strip().lower() == "es" else "en"
-
 
 def format_position_pill(position: str | None, lang: str = "en") -> str:
     """Returns localized 3-letter position pill (FWD/MID/DEF for EN, DEL/MED/DEF for ES)."""
@@ -342,7 +294,7 @@ def resolve_criteria_info(statement: str, lang: str = "en") -> dict:
     if s.startswith("Represented ") and "internationally" in s:
         nat = s.replace("Represented ", "", 1).replace(" internationally", "").strip()
         flag = FLAG_EMOJIS.get(nat, "🌍")
-        display_nat = NATION_ES_NAMES.get(nat, nat) if norm_lang == "es" else nat
+        display_nat = translate_nationality_es(nat) if norm_lang == "es" else nat
         return {
             "type": "nation",
             "sub": labels["nation"],

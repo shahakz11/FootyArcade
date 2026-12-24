@@ -3051,7 +3051,7 @@ def _get_club_connect_answer_clubs_json(csv_index):
     return answer_clubs_json
 
 
-def load_top_transfers(puzzle_num):
+def load_top_transfers(puzzle_num, players_by_id=None):
     """Returns (game_data_dict, extra_data_dict) for the top_transfers game."""
     game_mode = "nationality" if puzzle_num % 2 == 0 else "club"
     game_data = {"mode": game_mode, "name": "", "transfers": []}
@@ -3068,7 +3068,10 @@ def load_top_transfers(puzzle_num):
         print(f"  ERROR: {csv_path} not found.")
         return None, None
 
-    _, _, by_player_id = _get_player_catalog_index()
+    if players_by_id is not None:
+        by_player_id = players_by_id
+    else:
+        _, _, by_player_id = _get_player_catalog_index()
 
     for r in index["rows_by_day"].get(puzzle_num, ()):
         if not game_data["name"]:
@@ -3581,7 +3584,7 @@ def compact_player_chain_game_data(
     return {**game_data, "steps": new_steps}
 
 
-def load_player_chain(puzzle_num):
+def load_player_chain(puzzle_num, include_rarity=True):
     """Returns (game_data_dict, extra_data_dict) for the player_chain game."""
     csv_path = "daily_player_chain_games.csv"
     index = _get_csv_row_index(csv_path)
@@ -3596,7 +3599,7 @@ def load_player_chain(puzzle_num):
 
     rows = sorted(day_rows, key=lambda x: int(x.get("step_number", 1)))
     first = rows[0]
-    mv_map = _get_player_market_value_map()
+    mv_map = _get_player_market_value_map() if include_rarity else None
 
     game_data = {
         "target_player": first.get("target_player", ""),
@@ -3621,10 +3624,11 @@ def load_player_chain(puzzle_num):
             "active_constraints": json.loads(r.get("active_constraints", "[]")),
             "active_clubs": json.loads(r.get("active_clubs", "[]")),
             "valid_players": valid_players,
-            "rarity_weights": encode_rarity_weights(
-                valid_players, pool_size=len(valid_players), mv_map=mv_map
-            ),
         }
+        if include_rarity:
+            step_obj["rarity_weights"] = encode_rarity_weights(
+                valid_players, pool_size=len(valid_players), mv_map=mv_map
+            )
         if valid_player_ids:
             step_obj["valid_player_ids"] = valid_player_ids
         game_data["steps"].append(step_obj)

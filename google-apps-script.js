@@ -4697,6 +4697,21 @@ function handleMarkReviewApplied(payload) {
 }
 
 /**
+ * Builds a normalized deduplication key for a 'Puzzle Review' entry from
+ * (game_id, puzzle_num, field, correct).
+ */
+function normalizePuzzleReviewKey_(gameId, puzzleNum, field, correct) {
+  function normPart(val) {
+    let str = val === null || val === undefined ? '' : String(val);
+    if (str.length > 1 && str.charAt(0) === "'" && /^[=+\-@\t\r]/.test(str.charAt(1))) {
+      str = str.slice(1);
+    }
+    return str.trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+  return [normPart(gameId), normPart(puzzleNum), normPart(field), normPart(correct)].join('\u001f');
+}
+
+/**
  * Handles daily puzzle verification cron audit reports
  */
 function handlePuzzleAudit(payload) {
@@ -4777,10 +4792,50 @@ function handlePuzzleAudit(payload) {
         reviewSheet.setFrozenRows(1);
       }
 
-      // Build all flagged rows in memory and write/style in a single batch
+      const lastRow = reviewSheet.getLastRow();
+      const existingReviewKeys = new Set();
+      if (lastRow > 1) {
+        // Read columns C..I (Game ID, Puzzle #, Field, Current, Correct, Reason, Status) in one batch
+        const existingRows = reviewSheet.getRange(2, 3, lastRow - 1, 7).getValues();
+        for (let r = 0; r < existingRows.length; r++) {
+          const existingRow = existingRows[r];
+          const existingStatus = String(existingRow[6] || '')
+            .trim()
+            .toLowerCase();
+          if (
+            existingStatus === 'pending' ||
+            existingStatus === 'approved' ||
+            existingStatus === 'rejected'
+          ) {
+            existingReviewKeys.add(
+              normalizePuzzleReviewKey_(
+                existingRow[0],
+                existingRow[1],
+                existingRow[2],
+                existingRow[4]
+              )
+            );
+          }
+        }
+      }
+
+      // Build deduplicated flagged rows in memory and write/style in a single batch
       const rows = [];
       for (let f = 0; f < flaggedReviews.length; f++) {
         const item = flaggedReviews[f];
+        if (!item || typeof item !== 'object') {
+          continue;
+        }
+        const key = normalizePuzzleReviewKey_(
+          item.game_id,
+          item.puzzle_num,
+          item.field,
+          item.correct
+        );
+        if (existingReviewKeys.has(key)) {
+          continue;
+        }
+        existingReviewKeys.add(key);
         rows.push(
           sanitizeRow([
             timestamp,
@@ -4797,20 +4852,22 @@ function handlePuzzleAudit(payload) {
         );
       }
 
-      const startRow = reviewSheet.getLastRow() + 1;
-      reviewSheet.getRange(startRow, 1, rows.length, 10).setValues(rows);
+      if (rows.length > 0) {
+        const startRow = lastRow + 1;
+        reviewSheet.getRange(startRow, 1, rows.length, 10).setValues(rows);
 
-      // Build interactive dropdown in Column I: Pending, Approved, Rejected
-      const rule = SpreadsheetApp.newDataValidation()
-        .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
-        .setAllowInvalid(false)
-        .build();
-      reviewSheet
-        .getRange(startRow, 9, rows.length, 1)
-        .setDataValidation(rule)
-        .setFontWeight('bold')
-        .setFontColor('#ffaa00');
-      invalidateApprovedReviewsCache_();
+        // Build interactive dropdown in Column I: Pending, Approved, Rejected
+        const rule = SpreadsheetApp.newDataValidation()
+          .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
+          .setAllowInvalid(false)
+          .build();
+        reviewSheet
+          .getRange(startRow, 9, rows.length, 1)
+          .setDataValidation(rule)
+          .setFontWeight('bold')
+          .setFontColor('#ffaa00');
+        invalidateApprovedReviewsCache_();
+      }
     } catch (revErr) {
       console.error('Failed to log to Puzzle Review sheet:', revErr);
     }

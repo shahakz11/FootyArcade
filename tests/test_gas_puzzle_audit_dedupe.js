@@ -1,0 +1,421 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+
+const REPO_ROOT = path.resolve(__dirname, '..');
+
+function createTrackedSheet(initialRows = []) {
+  const rows = initialRows.map((r) => [...r]);
+  const stats = {
+    getLastRowCalls: 0,
+    setValuesCalls: 0,
+    appendCalls: 0,
+    setDataValidationCalls: 0,
+  };
+
+  function makeRange(startRow, startCol, numRows, numCols) {
+    return {
+      getValues() {
+        const out = [];
+        for (let r = 0; r < numRows; r++) {
+          const row = rows[startRow - 1 + r] || [];
+          const slice = [];
+          for (let c = 0; c < numCols; c++) {
+            slice.push(row[startCol - 1 + c] !== undefined ? row[startCol - 1 + c] : '');
+          }
+          out.push(slice);
+        }
+        return out;
+      },
+      setValue(val) {
+        while (rows.length < startRow) rows.push([]);
+        while (rows[startRow - 1].length < startCol) rows[startRow - 1].push('');
+        rows[startRow - 1][startCol - 1] = val;
+        return this;
+      },
+      setValues(values) {
+        stats.setValuesCalls++;
+        for (let r = 0; r < values.length; r++) {
+          while (rows.length < startRow + r) rows.push([]);
+          while (rows[startRow - 1 + r].length < startCol - 1 + numCols) {
+            rows[startRow - 1 + r].push('');
+          }
+          for (let c = 0; c < numCols; c++) {
+            rows[startRow - 1 + r][startCol - 1 + c] = values[r][c];
+          }
+        }
+        return this;
+      },
+      setFontWeight() {
+        return this;
+      },
+      setBackground() {
+        return this;
+      },
+      setFontColor() {
+        return this;
+      },
+      setDataValidation() {
+        stats.setDataValidationCalls++;
+        return this;
+      },
+    };
+  }
+
+  return {
+    _rows: rows,
+    stats,
+    getLastRow: () => {
+      stats.getLastRowCalls++;
+      return rows.length;
+    },
+    getLastColumn: () => rows.reduce((m, r) => Math.max(m, r.length), 0),
+    appendRow: (row) => {
+      stats.appendCalls++;
+      rows.push([...row]);
+    },
+    getDataRange: () => ({
+      getValues: () => rows.map((r) => [...r]),
+    }),
+    getRange: (r, c, nr = 1, nc = 1) => makeRange(r, c, nr, nc),
+    setFrozenRows: () => {},
+  };
+}
+
+function loadGasSandbox({ sheets = {}, cacheStore = new Map() } = {}) {
+  const code = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
+  const mockSpreadsheet = {
+    getSheetByName: (name) => sheets[name] || null,
+    insertSheet: (name) => {
+      sheets[name] = createTrackedSheet([]);
+      return sheets[name];
+    },
+  };
+
+  const sandbox = {
+    console: { log: () => {}, warn: () => {}, error: () => {} },
+    Logger: { log: () => {} },
+    CacheService: {
+      getScriptCache: () => ({
+        get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
+        put: (k, v) => cacheStore.set(k, String(v)),
+        remove: (k) => cacheStore.delete(k),
+        removeAll: (keys) => keys.forEach((k) => cacheStore.delete(k)),
+      }),
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k) => (k === 'ADMIN_API_TOKEN' ? 'test-admin-token' : null),
+        setProperty: () => {},
+      }),
+    },
+    LockService: {
+      getScriptLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {},
+      }),
+    },
+    ContentService: {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput: (txt) => ({
+        _txt: txt,
+        setMimeType() {
+          return this;
+        },
+        getContent() {
+          return this._txt;
+        },
+      }),
+    },
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => mockSpreadsheet,
+      openById: () => mockSpreadsheet,
+      newDataValidation: () => ({
+        requireValueInList() {
+          return this;
+        },
+        setAllowInvalid() {
+          return this;
+        },
+        build() {
+          return { built: true };
+        },
+      }),
+    },
+    Utilities: {
+      computeDigest: () => [],
+      DigestAlgorithm: { SHA_256: 'SHA_256' },
+      Charset: { UTF_8: 'UTF_8' },
+    },
+  };
+
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox, { filename: 'google-apps-script.js' });
+  return { sandbox, sheets, cacheStore };
+}
+
+function postPuzzleAudit(sandbox, flaggedReviews, overrides = {}) {
+  return JSON.parse(
+    sandbox
+      .doPost({
+        postData: {
+          contents: JSON.stringify({
+            type: 'puzzle_audit',
+            adminToken: 'test-admin-token',
+            targetDate: '2026-12-25',
+            puzzleNum: 42,
+            status: 'ISSUES_FOUND',
+            gamesAudited: 'top_transfers,top_scorers',
+            issuesCount: flaggedReviews.length,
+            fixesCount: 0,
+            execTimeSec: 1.2,
+            summary: 'Daily audit run',
+            flaggedReviews,
+            ...overrides,
+          }),
+        },
+      })
+      .getContent()
+  );
+}
+
+console.log('Running GAS handlePuzzleAudit deduplication tests...');
+
+// 1. Repeated calls with identical flaggedReviews insert each unique key once and skip cache invalidation on no-op rerun
+{
+  const auditSheet = createTrackedSheet([
+    [
+      'Timestamp',
+      'Target Date',
+      'Puzzle Number',
+      'Status',
+      'Games Audited',
+      'Issues Detected',
+      'Auto-Fixes Applied',
+      'Execution Time (s)',
+      'Details / Summary',
+    ],
+  ]);
+  const reviewSheet = createTrackedSheet([
+    [
+      'Timestamp',
+      'Target Date',
+      'Game ID',
+      'Puzzle #',
+      'Field / Player',
+      'Current Value',
+      'Suggested / Correct',
+      'Reason / Note',
+      'Status (Action)',
+      'Applied Date',
+    ],
+  ]);
+  const cacheStore = new Map([['approved_reviews_v1', '[]']]);
+  const { sandbox } = loadGasSandbox({
+    sheets: {
+      'Puzzle Audits': auditSheet,
+      'Puzzle Review': reviewSheet,
+    },
+    cacheStore,
+  });
+
+  const payloadReviews = [
+    {
+      game_id: 'top_transfers',
+      puzzle_num: 42,
+      field: 'Neymar Fee',
+      current: '€200M',
+      correct: '€222M',
+      reason: 'Official PSG fee',
+    },
+    // Duplicate within the same incoming payload (case + whitespace variation)
+    {
+      game_id: '  TOP_TRANSFERS ',
+      puzzle_num: '42',
+      field: 'neymar   fee',
+      current: '€200M',
+      correct: ' €222m ',
+      reason: 'Duplicate in same batch',
+    },
+    {
+      game_id: 'top_scorers',
+      puzzle_num: 42,
+      field: '=SUM(A1:A2)',
+      current: '10',
+      correct: '11',
+      reason: 'Formula-prefixed field',
+    },
+  ];
+
+  const firstRes = postPuzzleAudit(sandbox, payloadReviews);
+  assert.strictEqual(firstRes.status, 'success');
+  assert.strictEqual(
+    reviewSheet._rows.length,
+    3,
+    'First call must append only the 2 unique items (header + 2 rows)'
+  );
+  assert.strictEqual(reviewSheet.stats.setValuesCalls, 1);
+  assert.strictEqual(
+    cacheStore.has('approved_reviews_v1'),
+    false,
+    'Cache must be invalidated when new rows are appended'
+  );
+
+  // Re-warm cache and rerun with the exact same payload
+  cacheStore.set('approved_reviews_v1', '[{"rowIndex":2}]');
+  const secondRes = postPuzzleAudit(sandbox, payloadReviews);
+  assert.strictEqual(secondRes.status, 'success');
+  assert.strictEqual(
+    reviewSheet._rows.length,
+    3,
+    'Second call with identical payload must append 0 duplicate rows'
+  );
+  assert.strictEqual(
+    reviewSheet.stats.setValuesCalls,
+    1,
+    'Second call must not call setValues when all items are duplicates'
+  );
+  assert.strictEqual(
+    cacheStore.has('approved_reviews_v1'),
+    true,
+    'Cache must NOT be invalidated when 0 new rows are appended'
+  );
+  console.log('  ✓ Deduplicates within-payload repeats and across reruns without cache churn');
+}
+
+// 2. Skips duplicates matching existing Pending, Approved, and Rejected rows without overwriting reviewer decisions
+{
+  const auditSheet = createTrackedSheet([
+    [
+      'Timestamp',
+      'Target Date',
+      'Puzzle Number',
+      'Status',
+      'Games Audited',
+      'Issues Detected',
+      'Auto-Fixes Applied',
+      'Execution Time (s)',
+      'Details / Summary',
+    ],
+  ]);
+  const reviewSheet = createTrackedSheet([
+    [
+      'Timestamp',
+      'Target Date',
+      'Game ID',
+      'Puzzle #',
+      'Field / Player',
+      'Current Value',
+      'Suggested / Correct',
+      'Reason / Note',
+      'Status (Action)',
+      'Applied Date',
+    ],
+    [
+      '2026-12-23T00:00:00Z',
+      '2026-12-24',
+      'top_transfers',
+      10,
+      'Pending Player',
+      '€50M',
+      '€55M',
+      'Already pending',
+      'Pending',
+      '',
+    ],
+    [
+      '2026-12-23T00:00:00Z',
+      '2026-12-24',
+      'top_scorers',
+      11,
+      'Approved Player',
+      '20',
+      '21',
+      'Already approved',
+      'Approved',
+      '2026-12-23T12:00:00Z',
+    ],
+    [
+      '2026-12-23T00:00:00Z',
+      '2026-12-24',
+      'club_connect',
+      12,
+      'Rejected Player',
+      'Arsenal',
+      'Chelsea',
+      'Already rejected',
+      'Rejected',
+      '',
+    ],
+  ]);
+  const cacheStore = new Map([['approved_reviews_v1', '[]']]);
+  const { sandbox } = loadGasSandbox({
+    sheets: {
+      'Puzzle Audits': auditSheet,
+      'Puzzle Review': reviewSheet,
+    },
+    cacheStore,
+  });
+
+  const res = postPuzzleAudit(sandbox, [
+    {
+      game_id: 'top_transfers',
+      puzzle_num: 10,
+      field: 'pending player',
+      current: '€50M',
+      correct: '€55m',
+      reason: 'Overlap with pending',
+    },
+    {
+      game_id: 'top_scorers',
+      puzzle_num: 11,
+      field: 'Approved  Player',
+      current: '20',
+      correct: '21',
+      reason: 'Overlap with approved',
+    },
+    {
+      game_id: 'club_connect',
+      puzzle_num: 12,
+      field: 'Rejected Player',
+      current: 'Arsenal',
+      correct: 'Chelsea',
+      reason: 'Overlap with rejected',
+    },
+    {
+      game_id: 'passport_fc',
+      puzzle_num: 13,
+      field: 'New Player',
+      current: 'Missing',
+      correct: 'Add to pool',
+      reason: 'Brand new finding',
+    },
+  ]);
+
+  assert.strictEqual(res.status, 'success');
+  assert.strictEqual(
+    reviewSheet._rows.length,
+    5,
+    'Must append only the 1 genuinely new finding (header + 3 existing + 1 new)'
+  );
+  // Existing Approved & Rejected rows must remain untouched
+  assert.strictEqual(reviewSheet._rows[2][8], 'Approved');
+  assert.strictEqual(reviewSheet._rows[2][9], '2026-12-23T12:00:00Z');
+  assert.strictEqual(reviewSheet._rows[3][8], 'Rejected');
+  // New row appended as Pending
+  assert.strictEqual(reviewSheet._rows[4][2], 'passport_fc');
+  assert.strictEqual(reviewSheet._rows[4][3], 13);
+  assert.strictEqual(reviewSheet._rows[4][4], 'New Player');
+  assert.strictEqual(reviewSheet._rows[4][8], 'Pending');
+  assert.strictEqual(
+    cacheStore.has('approved_reviews_v1'),
+    false,
+    'Cache must be invalidated when 1 new row is appended'
+  );
+  console.log('  ✓ Skips existing Pending/Approved/Rejected rows without reopening decisions');
+}
+
+console.log('✅ All GAS handlePuzzleAudit deduplication tests passed!');
