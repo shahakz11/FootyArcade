@@ -806,10 +806,10 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 ("/es/games/top_transfers.html", "es", "/es/manifest.json"),
             ):
                 with self.subTest(route=route):
-                    nav_page, nav_guard = self._open_page(context)
-                    nav_page.goto(f"{self.base_url}{route}", wait_until="load")
-                    nav_page.wait_for_selector("#offline-heading", timeout=10000)
-                    head_check = nav_page.evaluate(
+                    page.goto("about:blank")
+                    page.goto(f"{self.base_url}{route}", wait_until="load")
+                    page.wait_for_selector("#offline-heading", timeout=10000)
+                    head_check = page.evaluate(
                         """async () => {
                             const manifestEl = document.querySelector('link[rel="manifest"]');
                             const appleEl = document.querySelector('link[rel="apple-touch-icon"]');
@@ -828,9 +828,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                     self.assertEqual(head_check["manifestHref"], expected_manifest)
                     self.assertEqual(head_check["appleHref"], "/assets/apple-touch-icon.png")
                     self.assertEqual(head_check["manifestStatus"], 200)
-                    nav_guard.assert_no_errors(f"nested route offline head links ({route})")
-
-            guard.assert_no_errors("nested route offline head links and precached es manifest")
+                    guard.assert_no_errors(f"nested route offline head links ({route})")
         finally:
             context.close()
 
@@ -868,16 +866,15 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             page.wait_for_function("() => navigator.onLine === false", timeout=5000)
 
             # 1. EN nested fallback: shows Played With, grouped Top Transfers, and La Liga · Top Scorers
-            en_page, en_guard = self._open_page(context)
-            en_page.goto(
+            page.goto(
                 f"{self.base_url}/leagues/premier-league/top-transfers/",
                 wait_until="load",
             )
-            en_page.wait_for_function(
+            page.wait_for_function(
                 "() => document.querySelectorAll('#cached-list a.cached-link').length === 3",
                 timeout=10000,
             )
-            en_links = en_page.evaluate(
+            en_links = page.evaluate(
                 """() => Array.from(document.querySelectorAll('#cached-list a.cached-link')).map((a) => ({
                     label: a.querySelector('span')?.textContent.trim() || '',
                     href: a.getAttribute('href') || '',
@@ -897,21 +894,20 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             )
 
             # Clicking the cached EN League Mode card opens it offline
-            en_page.locator("#cached-list a.cached-link", has_text="La Liga · Top Scorers").click()
-            en_page.wait_for_function(
+            page.locator("#cached-list a.cached-link", has_text="La Liga · Top Scorers").click()
+            page.wait_for_function(
                 "() => window.location.pathname === '/leagues/la-liga/top-scorers/' && !document.getElementById('offline-heading')",
                 timeout=15000,
             )
-            en_guard.assert_no_errors("offline EN league mode discovery")
+            guard.assert_no_errors("offline EN league mode discovery")
 
             # 2. ES nested fallback: shows Jugó Con, grouped Top Fichajes, and Mundial · Top Fichajes
-            es_page, es_guard = self._open_page(context)
-            es_page.goto(f"{self.base_url}/es/games/club_connect.html", wait_until="load")
-            es_page.wait_for_function(
+            page.goto(f"{self.base_url}/es/games/club_connect.html", wait_until="load")
+            page.wait_for_function(
                 "() => document.querySelectorAll('#cached-list a.cached-link').length === 3",
                 timeout=10000,
             )
-            es_links = es_page.evaluate(
+            es_links = page.evaluate(
                 """() => Array.from(document.querySelectorAll('#cached-list a.cached-link')).map((a) => ({
                     label: a.querySelector('span')?.textContent.trim() || '',
                     href: a.getAttribute('href') || '',
@@ -931,14 +927,12 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             )
 
             # Clicking the cached ES League Mode card opens it offline
-            es_page.locator("#cached-list a.cached-link", has_text="Mundial · Top Fichajes").click()
-            es_page.wait_for_function(
+            page.locator("#cached-list a.cached-link", has_text="Mundial · Top Fichajes").click()
+            page.wait_for_function(
                 "() => window.location.pathname === '/es/ligas/world-cup/top-fichajes/' && !document.getElementById('offline-heading')",
                 timeout=15000,
             )
-            es_guard.assert_no_errors("offline ES league mode discovery")
-
-            guard.assert_no_errors("offline league mode discovery and archive grouping")
+            guard.assert_no_errors("offline ES league mode discovery")
         finally:
             context.close()
 
