@@ -522,7 +522,7 @@ for (const lang of ['en', 'es']) {
     localStore: sharedStore,
     leagueActive,
     extraGlobals: {
-      DAILY_CLUB_CONNECT_GAME: CC_GAME,
+      DAILY_CLUBCONNECT_GAME: CC_GAME,
       ALL_CLUBS: ['Liverpool', 'Arsenal'],
       PUZZLE_NUMBER: 1,
       PUZZLE_ID: 1,
@@ -558,7 +558,7 @@ for (const lang of ['en', 'es']) {
     localStore: sharedStore,
     leagueActive,
     extraGlobals: {
-      DAILY_CLUB_CONNECT_GAME: CC_GAME,
+      DAILY_CLUBCONNECT_GAME: CC_GAME,
       ALL_CLUBS: ['Liverpool', 'Arsenal'],
       PUZZLE_NUMBER: 1,
       PUZZLE_ID: 1,
@@ -580,7 +580,7 @@ for (const lang of ['en', 'es']) {
     lang,
     leagueActive,
     extraGlobals: {
-      DAILY_CLUB_CONNECT_GAME: CC_GAME,
+      DAILY_CLUBCONNECT_GAME: CC_GAME,
       ALL_CLUBS: ['Liverpool', 'Arsenal'],
       PUZZLE_NUMBER: 1,
       PUZZLE_ID: 1,
@@ -700,7 +700,7 @@ for (const lang of ['en', 'es']) {
     localStore: pwStore,
     leagueActive: pwLeague,
     extraGlobals: {
-      DAILY_PLAYED_WITH_GAME: PW_GAME,
+      DAILY_PLAYEDWITH_GAME: PW_GAME,
       ALL_PLAYERS: [],
       PUZZLE_NUMBER: 1,
       PUZZLE_ID: 1,
@@ -725,7 +725,7 @@ for (const lang of ['en', 'es']) {
     localStore: pwStore,
     leagueActive: pwLeague,
     extraGlobals: {
-      DAILY_PLAYED_WITH_GAME: PW_GAME,
+      DAILY_PLAYEDWITH_GAME: PW_GAME,
       ALL_PLAYERS: [],
       PUZZLE_NUMBER: 1,
       PUZZLE_ID: 1,
