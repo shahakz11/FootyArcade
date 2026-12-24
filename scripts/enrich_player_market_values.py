@@ -2,10 +2,13 @@ import argparse
 import collections
 import csv
 import json
+import logging
 import os
 import pickle
 import re
 import sys
+
+logger = logging.getLogger(__name__)
 
 try:
     import pandas as pd
@@ -53,10 +56,13 @@ def normalize_name(name):
     return normalize_search_text(name)
 
 
-def to_macro_pos(pos):
+def to_macro_pos(pos, *, context=None, log_missing=True):
     p = (pos or "").lower().strip()
-    if not p or p == "player" or p == "missing":
-        return "Player"
+    if not p or p in ("player", "missing", "unknown"):
+        if log_missing:
+            ctx = f" ({context})" if context else ""
+            logger.error("Unresolved missing player position%s: %r", ctx, pos)
+        return ""
     if "goal" in p or p == "gk":
         return "Goalkeeper"
     if "mid" in p:
@@ -65,12 +71,12 @@ def to_macro_pos(pos):
         return "Defender"
     if "att" in p or "forward" in p or "wing" in p or "striker" in p:
         return "Attack"
-    return pos.capitalize() if pos else "Player"
+    return pos.capitalize() if pos else ""
 
 
 def role_bucket(pos):
     """Separates goalkeepers from outfield players so same-nationality GK/outfield homonyms stay distinct."""
-    return "gk" if to_macro_pos(pos).lower() == "goalkeeper" else "outfield"
+    return "gk" if to_macro_pos(pos, log_missing=False).lower() == "goalkeeper" else "outfield"
 
 
 def _is_unknown_pos(pos):
@@ -406,8 +412,32 @@ def _load_wikidata_metadata_cache(base_dir):
                 if not is_numeric_entity_id(pid) or not isinstance(rec, dict):
                     continue
                 nat = canonicalize_country(str(rec.get("Nationality") or "").strip())
-                pos = to_macro_pos(str(rec.get("Position") or "").strip())
+                pos = to_macro_pos(str(rec.get("Position") or "").strip(), log_missing=False)
                 out[pid] = {
+                    "Nationality": nat,
+                    "Position": pos if pos != "Player" else "",
+                }
+    except Exception:
+        pass
+    return out
+
+
+def _load_player_metadata_overrides(base_dir):
+    """Loads versioned player metadata overrides keyed by canonical player_id (numeric or custom:player:*)."""
+    override_path = os.path.join(base_dir, "data", "player_metadata_overrides.json")
+    out = {}
+    if not os.path.exists(override_path):
+        return out
+    try:
+        with open(override_path, encoding="utf-8") as f:
+            raw = json.load(f)
+        if isinstance(raw, dict):
+            for pid_str, rec in raw.items():
+                if not isinstance(rec, dict):
+                    continue
+                nat = canonicalize_country(str(rec.get("Nationality") or "").strip())
+                pos = to_macro_pos(str(rec.get("Position") or "").strip(), log_missing=False)
+                out[str(pid_str).strip()] = {
                     "Nationality": nat,
                     "Position": pos if pos != "Player" else "",
                 }
@@ -1027,6 +1057,7 @@ def main(argv=None):
         base_dir
     )
     wikidata_meta_by_id = _load_wikidata_metadata_cache(base_dir)
+    metadata_overrides_by_id = _load_player_metadata_overrides(base_dir)
     club_mv_by_norm, pkl_clubs_by_id = _load_club_prominence_and_pkl_clubs(base_dir)
     print(f"Loaded {len(local_by_id):,} authoritative local Transfermarkt player IDs.")
 
@@ -1035,7 +1066,11 @@ def main(argv=None):
             market_val_by_id[pid] = int(lrec["MarketValue"])
 
     def _resolve_blank_nationality(pid=None):
-        """Resolves blank nationality strictly by numeric player_id (no name-only homonym guessing)."""
+        """Resolves blank nationality strictly by canonical player_id (no name-only homonym guessing)."""
+        if pid is not None:
+            orec = metadata_overrides_by_id.get(str(pid).strip())
+            if orec and orec.get("Nationality"):
+                return orec["Nationality"]
         if not is_numeric_entity_id(pid):
             return ""
         lrec = local_by_id.get(pid)
@@ -1297,7 +1332,7 @@ def main(argv=None):
             nationality = restored["Nationality"]
             position = restored["Position"]
 
-        macro_pos = to_macro_pos(position)
+        macro_pos = to_macro_pos(position, context=f"player_id={orig_pid}, name={raw_name}")
         mv = int(float(p.get("MarketValue") or p.get("market_value") or 0))
         if is_numeric_entity_id(orig_pid) and orig_pid in hijacked_modern_ids and mv >= 50000000:
             mv = int(market_val_by_id.get(orig_pid, 0))
@@ -1305,10 +1340,20 @@ def main(argv=None):
         norm_pos = normalize_name(macro_pos)
         if not nationality:
             nationality = _resolve_blank_nationality(orig_pid)
-        if macro_pos == "Player" and is_numeric_entity_id(orig_pid):
-            w_pos = (wikidata_meta_by_id.get(orig_pid) or {}).get("Position")
-            if w_pos and w_pos != "Player":
-                macro_pos = w_pos
+        if not macro_pos or macro_pos == "Player":
+            o_pos = (
+                (metadata_overrides_by_id.get(str(orig_pid).strip()) or {}).get("Position")
+                if orig_pid is not None
+                else ""
+            )
+            w_pos = (
+                (wikidata_meta_by_id.get(orig_pid) or {}).get("Position")
+                if is_numeric_entity_id(orig_pid)
+                else ""
+            )
+            resolved_pos = o_pos or w_pos
+            if resolved_pos and resolved_pos != "Player":
+                macro_pos = resolved_pos
                 norm_pos = normalize_name(macro_pos)
         norm_nat = normalize_name(nationality)
         existing_aliases = list(p.get("Aliases") or p.get("aliases") or [])
@@ -1606,6 +1651,20 @@ def main(argv=None):
     for p in clean_players[:10]:
         print(
             f"  [{p['player_id']}] {p['Name']} ({p['Nationality']} · {p['Position']}) — €{p['MarketValue']:,}"
+        )
+
+    unresolved_pos = [
+        p
+        for p in clean_players
+        if not (p.get("Position") or "").strip() or p.get("Position") == "Player"
+    ]
+    unresolved_nat = [p for p in clean_players if not (p.get("Nationality") or "").strip()]
+    if unresolved_pos or unresolved_nat:
+        logger.error(
+            "Unresolved player metadata before writing all_players.json: "
+            "%d missing/placeholder positions, %d blank nationalities.",
+            len(unresolved_pos),
+            len(unresolved_nat),
         )
 
     with open(all_players_path, "w", encoding="utf-8") as f:

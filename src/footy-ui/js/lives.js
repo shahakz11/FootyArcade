@@ -52,8 +52,7 @@ export function FootyLives(cfg, onDeadCb) {
     FootyAnnouncer.announce(msg, 'polite');
   }
 
-  function update(prevLives, updateOpts) {
-    const deferDead = Boolean(updateOpts?.deferDead);
+  function update(prevLives, announce, deferDead) {
     if (lives > 0) pendingDead = false;
 
     if (counterEl) counterEl.textContent = lives;
@@ -67,16 +66,12 @@ export function FootyLives(cfg, onDeadCb) {
       target.classList.add('fa-heart-pulse');
     }
 
-    if (updateOpts?.announce && lives !== prevLives) announceLivesCount(lives);
+    if (announce && lives !== prevLives) announceLivesCount(lives);
 
     options.onChange?.(lives);
     if (lives <= 0) {
-      if (deferDead) {
-        pendingDead = true;
-      } else {
-        pendingDead = false;
-        options.onDead?.();
-      }
+      pendingDead = Boolean(deferDead);
+      if (!pendingDead) options.onDead?.();
     }
     syncAddBtn();
   }
@@ -85,31 +80,30 @@ export function FootyLives(cfg, onDeadCb) {
   this.set = (n, opts) => {
     const prev = lives;
     lives = n;
-    update(prev, { announce: !opts?.silent, deferDead: Boolean(opts?.deferDead) });
+    update(prev, !opts?.silent, opts?.deferDead);
   };
   this.add = (n = 1, reason = 'bonus', opts = {}) => {
     const before = lives;
     lives += n;
     // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
-    update(before, { announce: false });
+    update(before, false);
     if (!opts?.silent && n > 0) playSfx('bonus');
     trackEvent('extra_life', {
       lives,
       extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
     });
     if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-      const toastMsg = _tKey(
-        'toast_life_added',
-        isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
+      toast(
+        _tKey('toast_life_added', isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'),
+        'success'
       );
-      toast(toastMsg, 'success');
     }
   };
   this.lose = (n = 1, opts) => {
     const prev = lives;
     lives = Math.max(0, lives - n);
     if (lives < prev) playSfx('wrong');
-    update(prev, { announce: true, deferDead: Boolean(opts?.deferDead) });
+    update(prev, true, opts?.deferDead);
   };
   this.loseLife = this.lose;
   this.isDead = () => lives <= 0;
@@ -147,10 +141,7 @@ export function createVarLifecycleController(cfg = {}) {
   let suppress = false;
   let lastLc = null;
   let lastEnd = null;
-  const isOver = (o) => {
-    const f = o !== undefined ? o : cfg.isGameOver;
-    return !!(isFn(f) ? f() : f);
-  };
+  const isOver = (o = cfg.isGameOver) => !!(isFn(o) ? o() : o);
   const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
   const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
   const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
@@ -172,18 +163,13 @@ export function createVarLifecycleController(cfg = {}) {
         if (isOver(ov.isGameOver)) return;
         const lc = getLc(ov.livesCtrl);
         if (lc?.isDead?.() === false) return;
+        const doc = globalThis.document;
         if (
-          typeof document !== 'undefined' &&
-          (document.querySelector?.('.fa-var-modal-backdrop') ||
-            document.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'))
-        ) {
-          schedulePendingLoss(1000, ov);
-          return;
-        }
-        if (typeof lc?.confirmDead === 'function' && lc.hasPendingDead?.()) {
-          lc.confirmDead();
-          return;
-        }
+          doc?.querySelector?.('.fa-var-modal-backdrop') ||
+          doc?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]')
+        )
+          return schedulePendingLoss(1000, ov);
+        if (isFn(lc?.confirmDead) && lc.hasPendingDead?.()) return lc.confirmDead();
         getEnd(ov.onEndGame)?.();
       },
       toMs(ms, defMs)
@@ -586,19 +572,19 @@ export function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum)
     typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
       ? currentPuzzleNum
       : getActiveGameMetadata().puzzleNum;
+  const isDay = !(resolvedPuzzleNum > 0);
   const links = [];
   for (let d = 1; d <= maxDays; d++) {
-    const isDay = !(resolvedPuzzleNum > 0);
     const targetPuzzleNum = resolvedPuzzleNum - d;
     if (!isDay && targetPuzzleNum < 1) break;
     links.push({
       label: isDay
-        ? d === 1
-          ? isEs
+        ? isEs
+          ? d === 1
             ? 'Ayer'
-            : 'Yesterday'
-          : isEs
-            ? `Hace ${d} días`
+            : `Hace ${d} días`
+          : d === 1
+            ? 'Yesterday'
             : `${d} days ago`
         : _tKey(
             'puzzle_pill',
@@ -618,6 +604,7 @@ export function formatFee(val, transferType) {
   const es = isSpanishLocale();
   const fee = parseFloat(val);
   const t = trimLowOverride(transferType);
+  const loan = es ? 'Cesión' : 'Loan';
   if (fee > 0) {
     const f =
       fee >= 1e6
@@ -625,9 +612,9 @@ export function formatFee(val, transferType) {
         : fee >= 1e3
           ? `€${(fee / 1e3).toFixed(0)}K`
           : `€${fee}`;
-    return t === 'loan' ? `${f} (${es ? 'Cesión' : 'Loan'})` : f;
+    return t === 'loan' ? `${f} (${loan})` : f;
   }
-  if (t === 'loan') return es ? 'Cesión' : 'Loan';
+  if (t === 'loan') return loan;
   if (t === 'return from loan' || t === 'loan return') return es ? 'Fin de Cesión' : 'Loan Return';
   if (t === 'transfer' || t === 'free' || t === 'free transfer')
     return es ? 'Traspaso Libre' : 'Free Transfer';
@@ -635,7 +622,7 @@ export function formatFee(val, transferType) {
 }
 
 export function renderOutcomeBadge(status, opts) {
-  const key = typeof status === 'string' ? status.trim().toLowerCase() : '';
+  const key = trimLowOverride(status);
   const cfg = {
     solved: ['check_circle', 'Solved', 'Resuelto'],
     missed: ['cancel', 'Missed', 'Fallado'],
@@ -698,6 +685,7 @@ export function initGameNote(note, opts) {
   if (!bar || !text) return false;
   text.textContent = note;
   bar.classList.remove('hidden');
+  bar.classList.add?.('fa-note-collapsible');
   return true;
 }
 
@@ -715,10 +703,10 @@ export function createSolveTimer(opts = {}) {
   const maxSec = opts.maxSec > 0 && Number.isFinite(opts.maxSec) ? Math.round(opts.maxSec) : 3600;
   const maxMs = maxSec * 1000;
   const now = asFn(opts.now) || Date.now;
-  const doc = typeof document !== 'undefined' ? document : null;
-  const win = typeof window !== 'undefined' ? window : null;
+  const doc = globalThis.document;
+  const win = globalThis.window;
   const isPaused = () =>
-    Boolean(doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || '')));
+    doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || ''));
   const listen = (el, on, name, fn, cap) =>
     el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
   let onPauseSave = asFn(opts.onPauseSave);

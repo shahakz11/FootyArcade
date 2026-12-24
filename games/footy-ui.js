@@ -450,6 +450,172 @@
     return 'browser';
   }
 
+  // ── Module: src/footy-ui/js/header-overflow.js ──
+  function toggleHeaderOverflowMenu(btn, header, controls) {
+    if (!btn || !header || !controls) return;
+    if (typeof btn._faToggleOverflow === 'function') {
+      btn._faToggleOverflow();
+      return;
+    }
+
+    const isEs = isSpanishLocale();
+    const moreLabel = isEs ? 'Más opciones' : 'More options';
+    let menu = $id('fa-header-overflow-menu');
+    if (!menu) {
+      menu = $el('div');
+      menu.id = 'fa-header-overflow-menu';
+      menu.className = 'fa-header-overflow-menu hidden';
+      menu.setAttribute('role', 'menu');
+      menu.setAttribute('aria-label', moreLabel);
+      controls.appendChild(menu);
+    }
+
+    let isOpen = false;
+    const close = (restoreFocus) => {
+      if (!isOpen) return;
+      isOpen = false;
+      menu.classList.add('hidden');
+      btn.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) btn.focus?.();
+    };
+
+    const addAction = (label, srcEl) => {
+      if (!srcEl) return;
+      const item = $el('button');
+      item.type = 'button';
+      item.className = 'fa-overflow-item';
+      item.setAttribute('role', 'menuitem');
+      if (srcEl.id) item.setAttribute('data-source-id', srcEl.id);
+      const iconSvg = srcEl.querySelector?.('svg');
+      item.innerHTML = `${iconSvg ? iconSvg.outerHTML : ''}<span>${label}</span>`;
+      item.addEventListener('click', () => {
+        close(false);
+        srcEl.click?.();
+      });
+      menu.appendChild(item);
+    };
+
+    const populate = () => {
+      menu.innerHTML = '';
+      addAction(_tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'), $id('stats-btn'));
+      addAction(_tKey('settings_title', isEs ? 'Ajustes' : 'Settings'), $id('fa-settings-btn'));
+      addAction(
+        _tKey('oc_title', isEs ? 'Reto Abierto' : 'Open Challenge'),
+        $id('fa-open-challenge-btn')
+      );
+      addAction(
+        isEs ? 'Reportar problema' : 'Report Issue',
+        header.querySelector?.('.fa-header-report-btn')
+      );
+      const switcher = $id('lang-switcher');
+      const langLinks = switcher?.querySelectorAll
+        ? Array.from(switcher.querySelectorAll('a'))
+        : [];
+      if (langLinks.length) {
+        const div = $el('div');
+        div.className = 'fa-overflow-divider';
+        div.setAttribute('role', 'separator');
+        menu.appendChild(div);
+        for (const a of langLinks) {
+          const link = $el('a');
+          link.className = 'fa-overflow-item';
+          link.setAttribute('role', 'menuitem');
+          link.setAttribute('href', a.getAttribute?.('href') || '#');
+          const targetLang =
+            a.getAttribute?.('lang') || (a.textContent?.trim() === 'ES' ? 'es' : 'en');
+          link.textContent = targetLang === 'es' ? 'Español (ES)' : 'English (EN)';
+          link.addEventListener('click', (e) => {
+            close(false);
+            if (typeof window !== 'undefined' && window.FootyI18n?.setLang) {
+              window.FootyI18n.setLang(targetLang);
+            }
+            if (a.getAttribute?.('data-target-lang')) {
+              e.preventDefault();
+              a.click?.();
+            }
+          });
+          menu.appendChild(link);
+        }
+      }
+    };
+
+    const open = () => {
+      populate();
+      isOpen = true;
+      menu.classList.remove('hidden');
+      btn.setAttribute('aria-expanded', 'true');
+      menu.querySelector?.('[role="menuitem"]')?.focus?.();
+    };
+
+    menu.addEventListener('keydown', (e) => {
+      const items = Array.from(menu.querySelectorAll?.('[role="menuitem"]') || []);
+      const idx = items.indexOf(document.activeElement);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close(true);
+      } else if (e.key === 'ArrowDown' && items.length) {
+        e.preventDefault();
+        items[(idx + 1 + items.length) % items.length]?.focus?.();
+      } else if (e.key === 'ArrowUp' && items.length) {
+        e.preventDefault();
+        items[(idx - 1 + items.length) % items.length]?.focus?.();
+      } else if (e.key === 'Home' && items.length) {
+        e.preventDefault();
+        items[0]?.focus?.();
+      } else if (e.key === 'End' && items.length) {
+        e.preventDefault();
+        items[items.length - 1]?.focus?.();
+      }
+    });
+
+    document.addEventListener?.('click', (e) => {
+      if (!isOpen) return;
+      const t = e?.target;
+      if (t !== btn && !btn.contains?.(t) && !menu.contains?.(t)) close(false);
+    });
+
+    btn._faToggleOverflow = () => {
+      if (isOpen) close(true);
+      else open();
+    };
+    open();
+  }
+
+  function mountHeaderOverflowMenu() {
+    if (typeof document === 'undefined') return;
+    const noteBar = $id('game-note-bar');
+    if (noteBar?.querySelector && !noteBar.querySelector('.fa-note-toggle')) {
+      const t = $el('button');
+      t.type = 'button';
+      t.className = 'fa-note-toggle';
+      t.setAttribute('aria-expanded', 'false');
+      t.setAttribute('aria-controls', $id('game-note-text')?.id || 'game-note-text');
+      t.innerHTML = `<span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span><span>${isSpanishLocale() ? 'Info de datos' : 'Data info'}</span>`;
+      t.addEventListener('click', () =>
+        t.setAttribute('aria-expanded', String(noteBar.classList.toggle('is-expanded')))
+      );
+      noteBar.insertBefore ? noteBar.insertBefore(t, noteBar.firstChild) : noteBar.appendChild?.(t);
+    }
+    if ($id('fa-header-more-btn')) return;
+    const header = document.querySelector?.('header.fa-game-header');
+    const controls = header?.querySelector?.('.fa-game-header-controls');
+    if (!header || !controls || typeof document.createElement !== 'function') return;
+
+    const moreLabel = isSpanishLocale() ? 'Más opciones' : 'More options';
+    const btn = createHeaderIconBtn(
+      'fa-header-more-btn',
+      'fa-header-more-btn',
+      moreLabel,
+      moreLabel,
+      'M5 12h.01M12 12h.01M19 12h.01',
+      (b) => toggleHeaderOverflowMenu(b, header, controls)
+    );
+    btn.setAttribute('aria-haspopup', 'menu');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', 'fa-header-overflow-menu');
+    controls.appendChild(btn);
+  }
+
   // ── Module: src/footy-ui/js/lazy-utils.js ──
   // Lazy-only helpers and icon paths shared by dynamically loaded game chunks
   // (kept out of core.js so footy-shell.min.js and footy-ui.min.js stay under initial-graph budgets).
@@ -4430,8 +4596,7 @@
       FootyAnnouncer.announce(msg, 'polite');
     }
 
-    function update(prevLives, updateOpts) {
-      const deferDead = Boolean(updateOpts?.deferDead);
+    function update(prevLives, announce, deferDead) {
       if (lives > 0) pendingDead = false;
 
       if (counterEl) counterEl.textContent = lives;
@@ -4445,16 +4610,12 @@
         target.classList.add('fa-heart-pulse');
       }
 
-      if (updateOpts?.announce && lives !== prevLives) announceLivesCount(lives);
+      if (announce && lives !== prevLives) announceLivesCount(lives);
 
       options.onChange?.(lives);
       if (lives <= 0) {
-        if (deferDead) {
-          pendingDead = true;
-        } else {
-          pendingDead = false;
-          options.onDead?.();
-        }
+        pendingDead = Boolean(deferDead);
+        if (!pendingDead) options.onDead?.();
       }
       syncAddBtn();
     }
@@ -4463,31 +4624,30 @@
     this.set = (n, opts) => {
       const prev = lives;
       lives = n;
-      update(prev, { announce: !opts?.silent, deferDead: Boolean(opts?.deferDead) });
+      update(prev, !opts?.silent, opts?.deferDead);
     };
     this.add = (n = 1, reason = 'bonus', opts = {}) => {
       const before = lives;
       lives += n;
       // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
-      update(before, { announce: false });
+      update(before, false);
       if (!opts?.silent && n > 0) playSfx('bonus');
       trackEvent('extra_life', {
         lives,
         extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
       });
       if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-        const toastMsg = _tKey(
-          'toast_life_added',
-          isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
+        toast(
+          _tKey('toast_life_added', isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'),
+          'success'
         );
-        toast(toastMsg, 'success');
       }
     };
     this.lose = (n = 1, opts) => {
       const prev = lives;
       lives = Math.max(0, lives - n);
       if (lives < prev) playSfx('wrong');
-      update(prev, { announce: true, deferDead: Boolean(opts?.deferDead) });
+      update(prev, true, opts?.deferDead);
     };
     this.loseLife = this.lose;
     this.isDead = () => lives <= 0;
@@ -4525,10 +4685,7 @@
     let suppress = false;
     let lastLc = null;
     let lastEnd = null;
-    const isOver = (o) => {
-      const f = o !== undefined ? o : cfg.isGameOver;
-      return !!(isFn(f) ? f() : f);
-    };
+    const isOver = (o = cfg.isGameOver) => !!(isFn(o) ? o() : o);
     const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
     const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
     const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
@@ -4550,18 +4707,13 @@
           if (isOver(ov.isGameOver)) return;
           const lc = getLc(ov.livesCtrl);
           if (lc?.isDead?.() === false) return;
+          const doc = globalThis.document;
           if (
-            typeof document !== 'undefined' &&
-            (document.querySelector?.('.fa-var-modal-backdrop') ||
-              document.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'))
-          ) {
-            schedulePendingLoss(1000, ov);
-            return;
-          }
-          if (typeof lc?.confirmDead === 'function' && lc.hasPendingDead?.()) {
-            lc.confirmDead();
-            return;
-          }
+            doc?.querySelector?.('.fa-var-modal-backdrop') ||
+            doc?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]')
+          )
+            return schedulePendingLoss(1000, ov);
+          if (isFn(lc?.confirmDead) && lc.hasPendingDead?.()) return lc.confirmDead();
           getEnd(ov.onEndGame)?.();
         },
         toMs(ms, defMs)
@@ -4964,19 +5116,19 @@
       typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
         ? currentPuzzleNum
         : getActiveGameMetadata().puzzleNum;
+    const isDay = !(resolvedPuzzleNum > 0);
     const links = [];
     for (let d = 1; d <= maxDays; d++) {
-      const isDay = !(resolvedPuzzleNum > 0);
       const targetPuzzleNum = resolvedPuzzleNum - d;
       if (!isDay && targetPuzzleNum < 1) break;
       links.push({
         label: isDay
-          ? d === 1
-            ? isEs
+          ? isEs
+            ? d === 1
               ? 'Ayer'
-              : 'Yesterday'
-            : isEs
-              ? `Hace ${d} días`
+              : `Hace ${d} días`
+            : d === 1
+              ? 'Yesterday'
               : `${d} days ago`
           : _tKey(
               'puzzle_pill',
@@ -4996,6 +5148,7 @@
     const es = isSpanishLocale();
     const fee = parseFloat(val);
     const t = trimLowOverride(transferType);
+    const loan = es ? 'Cesión' : 'Loan';
     if (fee > 0) {
       const f =
         fee >= 1e6
@@ -5003,9 +5156,9 @@
           : fee >= 1e3
             ? `€${(fee / 1e3).toFixed(0)}K`
             : `€${fee}`;
-      return t === 'loan' ? `${f} (${es ? 'Cesión' : 'Loan'})` : f;
+      return t === 'loan' ? `${f} (${loan})` : f;
     }
-    if (t === 'loan') return es ? 'Cesión' : 'Loan';
+    if (t === 'loan') return loan;
     if (t === 'return from loan' || t === 'loan return')
       return es ? 'Fin de Cesión' : 'Loan Return';
     if (t === 'transfer' || t === 'free' || t === 'free transfer')
@@ -5014,7 +5167,7 @@
   }
 
   function renderOutcomeBadge(status, opts) {
-    const key = typeof status === 'string' ? status.trim().toLowerCase() : '';
+    const key = trimLowOverride(status);
     const cfg = {
       solved: ['check_circle', 'Solved', 'Resuelto'],
       missed: ['cancel', 'Missed', 'Fallado'],
@@ -5077,6 +5230,7 @@
     if (!bar || !text) return false;
     text.textContent = note;
     bar.classList.remove('hidden');
+    bar.classList.add?.('fa-note-collapsible');
     return true;
   }
 
@@ -5094,12 +5248,10 @@
     const maxSec = opts.maxSec > 0 && Number.isFinite(opts.maxSec) ? Math.round(opts.maxSec) : 3600;
     const maxMs = maxSec * 1000;
     const now = asFn(opts.now) || Date.now;
-    const doc = typeof document !== 'undefined' ? document : null;
-    const win = typeof window !== 'undefined' ? window : null;
+    const doc = globalThis.document;
+    const win = globalThis.window;
     const isPaused = () =>
-      Boolean(
-        doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || ''))
-      );
+      doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || ''));
     const listen = (el, on, name, fn, cap) =>
       el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
     let onPauseSave = asFn(opts.onPauseSave);
@@ -20220,6 +20372,7 @@
           }
         }
         initDisplaySettings();
+        mountHeaderOverflowMenu();
         if (daily) {
           initOpenChallenge();
           initChallenge();
