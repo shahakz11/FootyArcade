@@ -164,6 +164,10 @@ def _resolve_player_chain_step0_fixture(slug: str) -> tuple[str, str]:
 
 def _dismiss_htp_if_visible(page) -> None:
     close_htp = page.locator("#close-how-to-play-btn2")
+    try:
+        close_htp.wait_for(state="visible", timeout=1500)
+    except Exception:
+        return
     if close_htp.is_visible():
         close_htp.click()
         page.wait_for_selector("#how-to-play-modal", state="hidden", timeout=3000)
