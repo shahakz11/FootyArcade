@@ -731,13 +731,69 @@
     }
   }
 
-  function renderErrorBanner(parsed, opts, startFn, origBoot) {
+  function tagStageError(err, stage, code) {
+    if (err && typeof err === 'object') {
+      if (!err._faStage && stage) err._faStage = stage;
+      if (!err._faCode && code) err._faCode = code;
+      return err;
+    }
+    const wrapped = new Error(code || 'load_failed');
+    if (stage) wrapped._faStage = stage;
+    if (code) wrapped._faCode = code;
+    return wrapped;
+  }
+
+  function sanitizePackLoadErrorReason(errorCtx) {
+    const err =
+      errorCtx && typeof errorCtx === 'object' && 'error' in errorCtx ? errorCtx.error : errorCtx;
+    const rawStage =
+      (err && typeof err === 'object' && err._faStage) ||
+      (errorCtx && typeof errorCtx === 'object' && errorCtx.stage) ||
+      'pack';
+    const stage =
+      rawStage === 'manifest' || rawStage === 'chunk' || rawStage === 'pool' ? rawStage : 'pack';
+    const rawCode =
+      err && typeof err === 'object' && typeof err._faCode === 'string' ? err._faCode : '';
+    if (/^(?:http_\d{3}|http_error|invalid_json)$/.test(rawCode)) {
+      return `${stage}_${rawCode}`;
+    }
+    const firstLine = String(err && typeof err === 'object' ? err.message || '' : err || '')
+      .split(/[\r\n]/)[0]
+      .trim()
+      .toLowerCase();
+    let code = 'load_failed';
+    if (firstLine.includes('empty league pack')) code = 'empty_pack';
+    else if (firstLine.includes('missing puzzle entry')) code = 'missing_entry';
+    else if (firstLine.includes('invalid valid_players_pool')) code = 'invalid_pool_ref';
+    else if (firstLine.includes('invalid player_chain pool')) code = 'invalid_pool_payload';
+    else if (firstLine.includes('fetch unavailable')) code = 'fetch_unavailable';
+    else if (/^http_\d{3}$/.test(firstLine)) code = firstLine;
+    else if (firstLine.includes('http error') || firstLine === 'http_error') code = 'http_error';
+    else if (/abort|timeout|timed out/.test(firstLine)) code = 'timeout';
+    else if (/json|unexpected token/.test(firstLine) || (err && err.name === 'SyntaxError')) {
+      code = 'invalid_json';
+    } else if (
+      /network|failed to fetch|load failed|offline/.test(firstLine) ||
+      (err && err.name === 'TypeError')
+    ) {
+      code = 'network_error';
+    }
+    return `${stage}_${code}`;
+  }
+
+  function renderErrorBanner(parsed, opts, startFn, origBoot, errorCtx) {
     if (typeof document === 'undefined') return;
     const mount = () => {
       removeContextBar();
       injectStyles();
       const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
       const hubUrl = resolveLeagueHubUrl(parsed.league, es);
+      const gameId =
+        (opts && opts.gameId) ||
+        parsed.gameId ||
+        (typeof window !== 'undefined' && window.GAME_ID) ||
+        '';
+      const reason = sanitizePackLoadErrorReason(errorCtx);
       const titleText = es
         ? 'No se pudo cargar el pack de liga'
         : 'Could not load League Mode pack';
@@ -747,6 +803,33 @@
       const retryLabel = es ? 'Reintentar' : 'Retry';
       const hubLabel = es ? 'Volver al Hub de la Liga' : 'Back to League Hub';
       const dailyLabel = es ? 'Jugar Reto Diario' : 'Play Daily Puzzle Instead';
+
+      const track = typeof window !== 'undefined' && window.FootyUI && window.FootyUI.trackEvent;
+      if (typeof track === 'function') {
+        track('league_pack_load_error', {
+          league_id: parsed.league,
+          game_id: gameId,
+          gameId,
+          reason,
+          extraDetails: `surface: league_error_banner | reason: ${reason}`,
+        });
+      }
+
+      const trackErrorRecovery = (method, toGame) => {
+        const trackFn =
+          typeof window !== 'undefined' && window.FootyUI && window.FootyUI.trackEvent;
+        if (typeof trackFn !== 'function') return;
+        const payload = {
+          league_id: parsed.league,
+          game_id: gameId,
+          gameId,
+          method,
+          useBeacon: true,
+          extraDetails: `surface: league_error_banner | action: ${method}`,
+        };
+        if (toGame) payload.to_game = toGame;
+        trackFn('league_nav_click', payload);
+      };
 
       const existing = document.getElementById('fa-league-error-banner');
       if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
@@ -780,10 +863,20 @@
         document.getElementById('fa-lm-retry-btn');
       if (retryBtn && typeof retryBtn.addEventListener === 'function') {
         retryBtn.addEventListener('click', () => {
+          trackErrorRecovery('error_retry');
           if (banner.parentNode) banner.parentNode.removeChild(banner);
           if (window.FootyUI && typeof window.FootyUI.bootGamePermalink === 'function') {
             window.FootyUI.bootGamePermalink(opts, startFn);
           }
+        });
+      }
+
+      const hubLink =
+        (banner.querySelector && banner.querySelector('#fa-lm-error-hub')) ||
+        document.getElementById('fa-lm-error-hub');
+      if (hubLink && typeof hubLink.addEventListener === 'function') {
+        hubLink.addEventListener('click', () => {
+          trackErrorRecovery('error_hub', 'leagues');
         });
       }
 
@@ -792,10 +885,9 @@
         document.getElementById('fa-lm-error-daily');
       if (dailyBtn && typeof dailyBtn.addEventListener === 'function') {
         dailyBtn.addEventListener('click', () => {
+          trackErrorRecovery('error_daily_fallback', gameId);
           if (banner.parentNode) banner.parentNode.removeChild(banner);
           if (parsed && parsed.isStatic) {
-            const gameId =
-              (opts && opts.gameId) || (typeof window !== 'undefined' && window.GAME_ID) || '';
             if (gameId && typeof window !== 'undefined' && window.location) {
               const target = es ? `/es/games/${gameId}.html` : `/games/${gameId}.html`;
               if (typeof window.location.assign === 'function') {
@@ -1391,18 +1483,42 @@
         }
 
         pendingLoad = true;
+        let loadStage = 'manifest';
 
-        const fetchJson = (url) => {
-          if (!fetchFn) return Promise.reject(new Error('Fetch unavailable'));
-          return fetchFn(url).then((resp) => {
-            if (!resp || !resp.ok) throw new Error('League pack HTTP error');
-            return resp.json();
-          });
+        const fetchJson = (url, stage) => {
+          if (!fetchFn) {
+            return Promise.reject(tagStageError(new Error('Fetch unavailable'), stage));
+          }
+          let req;
+          try {
+            req = fetchFn(url);
+          } catch (syncErr) {
+            return Promise.reject(tagStageError(syncErr, stage));
+          }
+          return Promise.resolve(req)
+            .then((resp) => {
+              if (!resp || !resp.ok) {
+                const status =
+                  resp && Number.isFinite(Number(resp.status)) && Number(resp.status) > 0
+                    ? Number(resp.status)
+                    : 0;
+                const code = status ? `http_${status}` : 'http_error';
+                throw tagStageError(new Error('League pack HTTP error'), stage, code);
+              }
+              return resp.json().catch((jsonErr) => {
+                throw tagStageError(jsonErr, stage, 'invalid_json');
+              });
+            })
+            .catch((err) => {
+              throw tagStageError(err, stage);
+            });
         };
 
         const manifestPromise = consumedPrefetch
-          ? consumedPrefetch.manifestPromise
-          : fetchJson(manifestUrl);
+          ? Promise.resolve(consumedPrefetch.manifestPromise).catch((err) => {
+              throw tagStageError(err, 'manifest');
+            })
+          : fetchJson(manifestUrl, 'manifest');
 
         return manifestPromise
           .then((manifest) => {
@@ -1416,7 +1532,7 @@
                 : 10;
             const idx = selectPuzzleIndex(manifest, parsed);
             if (total <= 0 || idx < 0) {
-              throw new Error('Empty league pack');
+              throw tagStageError(new Error('Empty league pack'), 'manifest');
             }
             const chunkIdx = Math.floor(idx / chunkSize);
             const offsetInChunk = idx % chunkSize;
@@ -1438,26 +1554,31 @@
               ? resolveLeaguePoolUrl(prefetchedPoolId, prefetchedPoolHash)
               : '';
 
+            loadStage = 'chunk';
             const chunkPromise =
               consumedPrefetch &&
               consumedPrefetch.chunkPromise &&
               normalizePrefetchUrl(consumedPrefetch.chunkUrl) === normalizePrefetchUrl(chunkUrl)
-                ? consumedPrefetch.chunkPromise
-                : fetchJson(chunkUrl);
+                ? Promise.resolve(consumedPrefetch.chunkPromise).catch((err) => {
+                    throw tagStageError(err, 'chunk');
+                  })
+                : fetchJson(chunkUrl, 'chunk');
             const poolPromise = prefetchedPoolId
               ? consumedPrefetch &&
                 consumedPrefetch.poolPromise &&
                 normalizePrefetchUrl(consumedPrefetch.poolUrl) ===
                   normalizePrefetchUrl(prefetchedPoolUrl)
-                ? consumedPrefetch.poolPromise
-                : fetchJson(prefetchedPoolUrl)
+                ? Promise.resolve(consumedPrefetch.poolPromise).catch((err) => {
+                    throw tagStageError(err, 'pool');
+                  })
+                : fetchJson(prefetchedPoolUrl, 'pool')
               : Promise.resolve(null);
 
             return Promise.all([chunkPromise, poolPromise]).then(([chunk, prefetchedPool]) => {
               const chunkPuzzles = chunk && Array.isArray(chunk.puzzles) ? chunk.puzzles : [];
               const entry = chunkPuzzles[offsetInChunk];
               if (!entry || !entry.data) {
-                throw new Error('Missing puzzle entry in league chunk');
+                throw tagStageError(new Error('Missing puzzle entry in league chunk'), 'chunk');
               }
 
               const step0 =
@@ -1467,17 +1588,18 @@
                 return { manifest, idx, total, entry };
               }
 
+              loadStage = 'pool';
               const poolId = typeof poolRef === 'string' ? poolRef : poolRef.id;
               const poolHash =
                 typeof poolRef === 'object' && poolRef ? poolRef.v || poolRef.hash || '' : '';
               if (!poolId) {
-                throw new Error('Invalid valid_players_pool reference');
+                throw tagStageError(new Error('Invalid valid_players_pool reference'), 'pool');
               }
 
               const loadPool =
                 prefetchedPool !== null && prefetchedPoolId === String(poolId)
                   ? Promise.resolve(prefetchedPool)
-                  : fetchJson(resolveLeaguePoolUrl(poolId, poolHash));
+                  : fetchJson(resolveLeaguePoolUrl(poolId, poolHash), 'pool');
 
               return loadPool.then((poolData) => {
                 const isCompactPool =
@@ -1522,7 +1644,7 @@
                     ? poolData.valid_players
                     : null;
                 if (!Array.isArray(validPlayers)) {
-                  throw new Error('Invalid player_chain pool payload');
+                  throw tagStageError(new Error('Invalid player_chain pool payload'), 'pool');
                 }
                 step0.valid_players = validPlayers;
                 if (!Array.isArray(poolData) && Array.isArray(poolData.valid_player_ids)) {
@@ -1533,14 +1655,17 @@
               });
             });
           })
-          .catch(() => {
+          .catch((err) => {
             activeState = null;
             pendingLoad = false;
             if (typeof window !== 'undefined' && window.FootyLeagueMode) {
               window.FootyLeagueMode.active = null;
             }
             removeContextBar();
-            renderErrorBanner(parsed, opts, startFn, origBoot);
+            renderErrorBanner(parsed, opts, startFn, origBoot, {
+              error: err,
+              stage: (err && typeof err === 'object' && err._faStage) || loadStage,
+            });
             return null;
           })
           .then((payload) => {
