@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 import asyncio
+import contextlib
 import datetime
+import http.server
 import os
+import posixpath
 import sys
 import re
 import math
 import fcntl
 import tempfile
+import threading
 import argparse
+import urllib.parse
 import cv2
 import numpy as np
 
@@ -112,6 +117,98 @@ def _decode_png_to_bgr_bytes(png_bytes, width, height):
     return np.ascontiguousarray(frame).tobytes()
 
 
+def compile_game_html_to_temp_dir(
+    game_id: str,
+    temp_dir: str,
+    *,
+    target_date=None,
+    day: int | None = None,
+    base_dir: str = BASE_DIR,
+) -> dict:
+    """Compile the ledger-resolved puzzle HTML for `game_id` into `temp_dir`.
+
+    Avoids reading stale checked-in `games/{game_id}.html` files and leaves the
+    repository working tree untouched.
+    """
+    import fetch_daily
+
+    resolved_date = get_operational_date(target_date)
+    if day is not None:
+        explicit_day = int(day)
+        chrono_pnum, content_id = explicit_day, explicit_day
+    else:
+        chrono_pnum, content_id = resolve_game_puzzle_ids(game_id, target_date=resolved_date)
+        if content_id is None:
+            chrono_pnum, content_id = 1, 1
+        elif chrono_pnum is None:
+            chrono_pnum = content_id
+
+    games_json_path = os.path.join(base_dir, "games.json")
+    all_games = fetch_daily.load_all_games(games_json_path)
+    game_cfg = next((g for g in all_games if g.get("id") == game_id), None)
+    if game_cfg is None:
+        raise ValueError(f"Unknown game_id '{game_id}' not found in {games_json_path}")
+
+    out_dir = os.path.join(temp_dir, "games")
+    es_out_dir = os.path.join(temp_dir, "es", "games")
+    pools_dir = os.path.join(temp_dir, "games", "puzzles", "player_chain_pools")
+    ok = fetch_daily.compile_game(
+        game_cfg,
+        puzzle_num=int(chrono_pnum),
+        day_offset=0,
+        max_back_days=0,
+        content_puzzle_id=int(content_id),
+        all_games=all_games,
+        puzzle_date=resolved_date.strftime("%Y-%m-%d"),
+        output_dir=out_dir,
+        es_output_dir=es_out_dir,
+        pools_dir=pools_dir,
+    )
+    if not ok:
+        raise RuntimeError(
+            f"Failed to compile HTML for '{game_id}' (chrono_pnum={chrono_pnum}, content_id={content_id})"
+        )
+    return {
+        "temp_dir": temp_dir,
+        "chrono_pnum": int(chrono_pnum),
+        "content_id": int(content_id),
+        "puzzle_date": resolved_date.strftime("%Y-%m-%d"),
+        "en_html": os.path.join(out_dir, f"{game_id}.html"),
+        "es_html": os.path.join(es_out_dir, f"{game_id}.html"),
+    }
+
+
+@contextlib.contextmanager
+def _serve_temp_overlay(temp_dir: str, base_dir: str = BASE_DIR):
+    """Serve files from `temp_dir` first, falling back to `base_dir` for static assets."""
+    abs_temp = os.path.abspath(temp_dir)
+    abs_base = os.path.abspath(base_dir)
+
+    class _OverlayHandler(http.server.SimpleHTTPRequestHandler):
+        def translate_path(self, path):
+            clean = urllib.parse.urlsplit(path).path
+            clean = posixpath.normpath(urllib.parse.unquote(clean))
+            parts = [p for p in clean.split("/") if p and p not in (".", "..")]
+            temp_candidate = os.path.join(abs_temp, *parts)
+            if os.path.exists(temp_candidate):
+                return temp_candidate
+            return os.path.join(abs_base, *parts)
+
+        def log_message(self, format, *args):
+            return
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _OverlayHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield port
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2.0)
+
+
 async def record_short_video(
     game_id="top_transfers",
     day_offset=0,
@@ -120,10 +217,15 @@ async def record_short_video(
     force=False,
     lang="en",
     audio_path=None,
+    target_date=None,
+    day=None,
 ):
     norm_lang = "es" if str(lang or "").strip().lower() == "es" else "en"
     is_es = norm_lang == "es"
     lang_suffix = "_es" if is_es else ""
+    resolved_date = get_operational_date(target_date) + datetime.timedelta(
+        days=int(day_offset or 0)
+    )
 
     lock_fd = acquire_recording_lock()
     try:
@@ -131,17 +233,19 @@ async def record_short_video(
             from render_this_and_that_final_video import render_video
             import pandas as pd
 
-            df = pd.read_csv("daily_this_and_that_games.csv")
-            today = get_operational_date() + datetime.timedelta(days=day_offset)
-            _, content_id = resolve_game_puzzle_ids("this_and_that", target_date=today)
-            game_day = content_id if content_id is not None else 1
+            df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
+            if day is not None:
+                game_day = int(day)
+            else:
+                _, content_id = resolve_game_puzzle_ids("this_and_that", target_date=resolved_date)
+                game_day = content_id if content_id is not None else 1
             row = (
                 df[df["game_day"] == game_day].iloc[0]
                 if len(df[df["game_day"] == game_day]) > 0
                 else df.iloc[0]
             )
             target_name = f"{row['statement_a']} & {row['statement_b']}"
-            out_file = f"output_shorts/this_and_that_day_{game_day}_{today.strftime('%Y-%m-%d')}{lang_suffix}.mp4"
+            out_file = f"output_shorts/this_and_that_day_{game_day}_{resolved_date.strftime('%Y-%m-%d')}{lang_suffix}.mp4"
             os.makedirs("output_shorts", exist_ok=True)
             print(
                 f"🚀 Using 3D Animated Arena Renderer for 'this_and_that' (Day {game_day}, lang={norm_lang}: {target_name})..."
@@ -152,24 +256,26 @@ async def record_short_video(
         if game_id in ["top_transfers", "transfer_destination"]:
             from render_arcade_short import render_arcade_video, load_game_payload
 
-            payload = load_game_payload(game_id)
+            payload = load_game_payload(game_id, target_date=resolved_date, day=day)
             target_name = payload["target_name"]
             print(
                 f"🚀 Using Next-Gen Arcade Video Renderer for '{game_id}' ({target_name}, lang={norm_lang})..."
             )
-            final_mp4 = await render_arcade_video(game_id=game_id, force=force, lang=norm_lang)
+            final_mp4 = await render_arcade_video(
+                game_id=game_id,
+                force=force,
+                lang=norm_lang,
+                audio_path=audio_path,
+                target_date=resolved_date,
+                day=day,
+            )
             return final_mp4, target_name
 
-        url = (
-            f"http://127.0.0.1:{port}/es/games/{game_id}.html"
-            if is_es
-            else f"http://127.0.0.1:{port}/games/{game_id}.html"
-        )
         WIDTH, HEIGHT = 1080, 1920
         FPS = 30
 
         print(
-            f"🎬 Initializing Universal Video Generator (Game: {game_id}, Day Offset: {day_offset}, Lang: {norm_lang})..."
+            f"🎬 Initializing Universal Video Generator (Game: {game_id}, Date: {resolved_date}, Day Override: {day}, Lang: {norm_lang})..."
         )
 
         if async_playwright is None:
@@ -177,6 +283,53 @@ async def record_short_video(
                 "playwright is required to record UI short frames; install playwright to run record_short_video."
             )
 
+        with tempfile.TemporaryDirectory(prefix=f"real_ui_{game_id}_") as compiled_dir:
+            compile_game_html_to_temp_dir(
+                game_id,
+                compiled_dir,
+                target_date=resolved_date,
+                day=day,
+                base_dir=BASE_DIR,
+            )
+            with _serve_temp_overlay(compiled_dir, base_dir=BASE_DIR) as temp_port:
+                url = (
+                    f"http://127.0.0.1:{temp_port}/es/games/{game_id}.html"
+                    if is_es
+                    else f"http://127.0.0.1:{temp_port}/games/{game_id}.html"
+                )
+                return await _record_playwright_ui_short(
+                    game_id=game_id,
+                    url=url,
+                    width=WIDTH,
+                    height=HEIGHT,
+                    fps=FPS,
+                    fast_mode=fast_mode,
+                    force=force,
+                    is_es=is_es,
+                    lang_suffix=lang_suffix,
+                    audio_path=audio_path,
+                    resolved_date=resolved_date,
+                )
+    finally:
+        release_recording_lock(lock_fd)
+
+
+async def _record_playwright_ui_short(
+    *,
+    game_id,
+    url,
+    width,
+    height,
+    fps,
+    fast_mode,
+    force,
+    is_es,
+    lang_suffix,
+    audio_path,
+    resolved_date,
+):
+    WIDTH, HEIGHT, FPS = width, height, fps
+    if True:
         async with async_playwright() as p:
             browser = await p.chromium.launch(headless=True)
             context = await browser.new_context(
@@ -201,15 +354,6 @@ async def record_short_video(
                 await page.evaluate("document.fonts.ready")
             except Exception:
                 pass
-
-            if day_offset < 0:
-                for _ in range(abs(day_offset)):
-                    await page.click("#nav-back-btn")
-                    await page.wait_for_timeout(150)
-            elif day_offset > 0:
-                for _ in range(day_offset):
-                    await page.click("#nav-front-btn")
-                    await page.wait_for_timeout(150)
 
             css_offsets = compute_ui_safe_css_offsets()
             await page.add_style_tag(
@@ -514,9 +658,7 @@ async def record_short_video(
                 target_name = game_id.upper()
 
             target_clean = sanitize_filename(target_name)
-            target_date = (get_operational_date() + datetime.timedelta(days=day_offset)).strftime(
-                "%Y-%m-%d"
-            )
+            target_date = resolved_date.strftime("%Y-%m-%d")
 
             repo_dir = os.path.dirname(os.path.abspath(__file__))
             output_mp4 = os.path.join(
@@ -878,8 +1020,6 @@ async def record_short_video(
 
                 print(f"✨ Video successfully created with audio: {output_mp4}")
                 return output_mp4, target_name
-    finally:
-        release_recording_lock(lock_fd)
 
 
 def ensure_server_running(port=8080):
@@ -952,25 +1092,26 @@ if __name__ == "__main__":
         default=None,
         help="Optional path to custom background music WAV bed",
     )
+    parser.add_argument(
+        "--date",
+        type=str,
+        default=None,
+        help="Optional target date override (YYYY-MM-DD)",
+    )
     args = parser.parse_args()
 
-    server_proc = ensure_server_running(args.port)
-    try:
-        video_path, target_name = asyncio.run(
-            record_short_video(
-                game_id=args.game,
-                day_offset=args.day,
-                fast_mode=args.fast,
-                port=args.port,
-                force=args.force,
-                lang=args.lang,
-                audio_path=args.audio,
-            )
+    video_path, target_name = asyncio.run(
+        record_short_video(
+            game_id=args.game,
+            day_offset=args.day,
+            fast_mode=args.fast,
+            port=args.port,
+            force=args.force,
+            lang=args.lang,
+            audio_path=args.audio,
+            target_date=args.date,
         )
-    finally:
-        if server_proc:
-            server_proc.terminate()
-            print("📡 Background HTTP server stopped.")
+    )
 
     if args.upload and video_path and os.path.exists(video_path):
         from scripts.youtube_uploader import upload_short, build_default_metadata
