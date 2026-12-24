@@ -925,6 +925,12 @@ async function buildFootyUiJs(bilingualKeys) {
             if (base === 'catalog.js') {
               contents = contents.replace(/\b__FOOTY_PLAYERS_MANIFEST__\b/g, playersManifestJson);
             }
+            if (base === 'state.js') {
+              contents = contents.replace(
+                /^import\s+\{\s*normalizeStr\s*\}\s+from\s+'\.\/normalization\.js';\n?/m,
+                'const normalizeStr = (s) => globalThis.FootyUI.normalizeStr(s);\n'
+              );
+            }
             if (base === 'var.js') {
               contents = contents.replace(
                 /^import\s+\{\s*normalizeStr\s*\}\s+from\s+'\.\/normalization\.js';\n?/m,

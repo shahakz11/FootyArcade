@@ -1016,6 +1016,9 @@ FootyUI.bootGamePermalink(
           varLifecycle.handleLifeLoss({
             livesCtrl,
             guessName: playerName,
+            player_id:
+              matchedPlayer && matchedPlayer.player_id != null ? matchedPlayer.player_id : null,
+            step_number: currentStep.step_number,
             onEndGame: () => endGame(false, 'out_of_lives'),
             delayMs: 5800,
           });

@@ -153,7 +153,8 @@ export function createVarLifecycleController(cfg = {}) {
   };
   const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
   const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
-  const canOfferVar = (g) => !!g && canAppealGuessWithVar(normalizeStr(g));
+  const canOfferVar = (g, meta) =>
+    Boolean(g) && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
   const clearTimer = () => {
     if (timer) {
       clearTimeout(timer);
@@ -192,6 +193,8 @@ export function createVarLifecycleController(cfg = {}) {
   const handleLifeLoss = ({
     livesCtrl,
     guessName,
+    player_id,
+    step_number,
     onEndGame,
     delayMs = defMs,
     amount = 1,
@@ -201,7 +204,7 @@ export function createVarLifecycleController(cfg = {}) {
     if (isFn(onEndGame)) lastEnd = onEndGame;
     if (!lc?.lose) return { isFinalLife: false, varAvailable: false, isDead: false };
     const isFinalLife = lc.get ? lc.get() <= amount : false;
-    const varAvailable = isFinalLife && canOfferVar(guessName);
+    const varAvailable = isFinalLife && canOfferVar(guessName, { player_id, step_number });
     suppress = varAvailable;
     try {
       lc.lose(amount, { deferDead: varAvailable });
@@ -294,8 +297,13 @@ export function FootyWrongGuesses(sectionId, containerId) {
     const existingBtn = badge.querySelector?.('.fa-wrong-var-btn') || null;
     const appealOpts = varAppeals.get(entryKey);
     const entry = entries.get(entryKey);
-    const varNorm = (entry && entry.norm) || entryKey;
-    const eligible = Boolean(appealOpts) && canAppealGuessWithVar(varNorm);
+    const eligible =
+      Boolean(appealOpts) &&
+      canAppealGuessWithVar({
+        ...appealOpts,
+        guess: appealOpts.guess || entry?.norm || entryKey,
+        player_id: normOverridePid(appealOpts.player_id) ?? entry?.id,
+      });
 
     if (!eligible) {
       existingBtn?.remove?.();
