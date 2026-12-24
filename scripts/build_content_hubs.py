@@ -2586,39 +2586,51 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     prep_es = cfg.get("preposition_es", "de")
     prep_es_upper = prep_es.upper()
 
+    from scripts.build_league_quizzes import (
+        build_competition_quiz_questions,
+        build_quiz_jsonld_node,
+        render_league_quiz_section,
+    )
+
+    quiz_questions = build_competition_quiz_questions(cfg, records, lang, root_dir=_ROOT_DIR)
+    quiz_section_html = render_league_quiz_section(league_name, quiz_questions, lang)
+
     itemlist_id = f"{canonical_url}#itemlist"
     breadcrumb_id = f"{canonical_url}#breadcrumb"
+    graph_nodes = [
+        build_organization_node(games=games, lang=lang),
+        build_website_node(lang=lang),
+        build_collection_page_node(
+            canonical_url=canonical_url,
+            name=title.replace(" | Playmaker", ""),
+            description=description,
+            lang=lang,
+            date_modified=resolved_date_modified,
+            itemlist_id=itemlist_id,
+            breadcrumb_id=breadcrumb_id,
+        ),
+        build_item_list_node(
+            name=f"{league_name} Trivia Challenges"
+            if not is_es
+            else f"Retos de Trivia {prep_es} {league_name}",
+            items=[(c["title"], f"{SITE_URL}{c['href']}") for c in challenges],
+            node_id=itemlist_id,
+        ),
+        build_breadcrumb_node(
+            [
+                ("Inicio" if is_es else "Home", home_url),
+                ("Ligas" if is_es else "Leagues", f"{SITE_URL}{leagues_anchor}"),
+                (league_name, canonical_url),
+            ],
+            node_id=breadcrumb_id,
+        ),
+        build_faq_node(faqs),
+    ]
+    if quiz_questions:
+        graph_nodes.append(build_quiz_jsonld_node(canonical_url, league_name, quiz_questions, lang))
     jsonld_obj = {
         "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(games=games, lang=lang),
-            build_website_node(lang=lang),
-            build_collection_page_node(
-                canonical_url=canonical_url,
-                name=title.replace(" | Playmaker", ""),
-                description=description,
-                lang=lang,
-                date_modified=resolved_date_modified,
-                itemlist_id=itemlist_id,
-                breadcrumb_id=breadcrumb_id,
-            ),
-            build_item_list_node(
-                name=f"{league_name} Trivia Challenges"
-                if not is_es
-                else f"Retos de Trivia {prep_es} {league_name}",
-                items=[(c["title"], f"{SITE_URL}{c['href']}") for c in challenges],
-                node_id=itemlist_id,
-            ),
-            build_breadcrumb_node(
-                [
-                    ("Inicio" if is_es else "Home", home_url),
-                    ("Ligas" if is_es else "Leagues", f"{SITE_URL}{leagues_anchor}"),
-                    (league_name, canonical_url),
-                ],
-                node_id=breadcrumb_id,
-            ),
-            build_faq_node(faqs),
-        ],
+        "@graph": graph_nodes,
     }
 
     cta_label = "JUGAR RETO" if is_es else "PLAY CHALLENGE"
@@ -3105,7 +3117,9 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     )
     header_html = render_header(lang, asset_prefix, cfg["en_path"], cfg["es_path"])
     footer_html = render_footer(
-        lang, asset_prefix, extra_scripts=["games/footy-league-mode.min.js"]
+        lang,
+        asset_prefix,
+        extra_scripts=["games/footy-league-mode.min.js", "games/league-quiz.js"],
     )
 
     return f"""{head_html}
@@ -3139,6 +3153,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
 {chr(10).join(challenge_cards_html)}
             </div>
         </section>
+{quiz_section_html}
 
 {data_sections_html}
 
@@ -5749,6 +5764,9 @@ def _render_structured_guide_page(
         )
         explore_h2 = "EXPLORA MÁS GUÍAS Y HUBS DE PLAYMAKER"
         companion_links = [
+            ("/es/jugar/pasa-y-juega/", "Pasa y Juega (2 Jugadores)", "#39ff14"),
+            ("/es/jugar/reto-online/", "Reto Online (1v1)", "#00f0ff"),
+            ("/es/jugar/practica/", "Práctica Ilimitada (83 Packs)", "#f59e0b"),
             (GUIDE_ROUTES["guides_index"]["es_path"], "Todas las Guías", "#00f0ff"),
             (
                 GUIDE_ROUTES["how_to_play"]["es_path"],
@@ -5768,6 +5786,9 @@ def _render_structured_guide_page(
         )
         explore_h2 = "EXPLORE MORE PLAYMAKER GUIDES & HUBS"
         companion_links = [
+            ("/play/pass-and-play/", "Pass & Play (2-Player)", "#39ff14"),
+            ("/play/online-challenge/", "Online Challenge (1v1)", "#00f0ff"),
+            ("/play/practice/", "Unlimited Practice (83 Packs)", "#f59e0b"),
             (GUIDE_ROUTES["guides_index"]["en_path"], "All Guides", "#00f0ff"),
             (
                 GUIDE_ROUTES["how_to_play"]["en_path"],
@@ -7238,10 +7259,18 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
     )
 
     hubs_mod = sys.modules[__name__]
-    from scripts import build_entity_hubs
+    from scripts import build_entity_hubs, build_play_modifier_hubs
 
     written.extend(
         build_entity_hubs.generate_all_entity_hubs(
+            hubs_mod,
+            root_dir,
+            games,
+            date_modified=date_modified,
+        )
+    )
+    written.extend(
+        build_play_modifier_hubs.generate_all_play_modifier_hubs(
             hubs_mod,
             root_dir,
             games,

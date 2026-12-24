@@ -55,13 +55,13 @@
     </noscript>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=61"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=61"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=62"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=62"/>
     <link rel="modulepreload" href="../games/chunks/chunk-CQ4OVYU3.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-TPQIXWXQ.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=61" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=62" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=61"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=62"/>
     </noscript>
     <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 
@@ -438,6 +438,26 @@
                     <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                 </a>
             </section>
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="league-editions-heading">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="space-y-1">
+                        <h2 id="league-editions-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                            Passport FC League Editions
+                        </h2>
+                        <p class="font-body text-sm text-on-surface-variant leading-relaxed">Play dedicated Passport FC competition packs without affecting your global daily streak.</p>
+                    </div>
+                    <a href="/leagues/" class="shrink-0 font-mono text-xs uppercase tracking-wider text-accent hover:underline font-bold">All Leagues →</a>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                    <a href="/leagues/premier-league/passport-fc/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Premier League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                    <a href="/leagues/la-liga/passport-fc/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>La Liga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                    <a href="/leagues/champions-league/passport-fc/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Champions League</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                    <a href="/leagues/world-cup/passport-fc/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>World Cup</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                    <a href="/leagues/serie-a/passport-fc/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Serie A</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                    <a href="/leagues/bundesliga/passport-fc/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Bundesliga</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                    <a href="/leagues/ligue-1/passport-fc/" class="inline-flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/25 border border-white/10 hover:border-accent/40 hover:bg-white/5 text-on-background font-mono text-xs font-semibold transition-colors"><span>Ligue 1</span><span class="material-symbols-outlined text-[15px] text-accent" aria-hidden="true">arrow_forward</span></a>
+                </div>
+            </section>
 <!-- GEO:HOWTO_FAQ_END -->
 
         <!-- More Daily Challenges (Directory linking all Playmaker games) -->
@@ -450,9 +470,9 @@
     <!-- PARTIAL:game_footer -->
 
     <!-- Shared component library -->
-    <script defer src="../games/footy-i18n.en.min.js?v=61"></script>
-    <script type="module" src="../games/footy-ui.min.js?v=61"></script>
-    <script defer src="../games/footy-permalink.min.js?v=61"></script>
+    <script defer src="../games/footy-i18n.en.min.js?v=62"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=62"></script>
+    <script defer src="../games/footy-permalink.min.js?v=62"></script>
 
     <!-- Micro-interaction Script -->
     <script id="daily-game-data">
@@ -514,7 +534,7 @@
         const GAME_NOTE = "Transfer and appearance data updated to June 2026.";
     </script>
 
-    <script defer src="../games/footy-engine-kit.min.js?v=61"></script>
-    <script defer src="../games/engines/passport_fc.min.js?v=61"></script>
+    <script defer src="../games/footy-engine-kit.min.js?v=62"></script>
+    <script defer src="../games/engines/passport_fc.min.js?v=62"></script>
 </body>
 </html>

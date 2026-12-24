@@ -252,6 +252,83 @@ class TestOutreachAttributionReporting(unittest.TestCase):
             ["https://playmaker.best/b", "https://playmaker.best/a"],
         )
 
+    def test_ga4_property_normalization_and_funnel_report(self):
+        self.assertEqual(
+            send_stitch_loop_streams._normalize_ga4_property_id("412345678"),
+            "properties/412345678",
+        )
+        self.assertEqual(
+            send_stitch_loop_streams._normalize_ga4_property_id("properties/412345678"),
+            "properties/412345678",
+        )
+        self.assertEqual(send_stitch_loop_streams._normalize_ga4_property_id("G-8BC1041NX3"), "")
+
+        fake_responses = [
+            {
+                "rows": [
+                    {
+                        "metricValues": [
+                            {"value": "500"},
+                            {"value": "320"},
+                            {"value": "1400"},
+                            {"value": "0.625"},
+                            {"value": "142.4"},
+                            {"value": "4200"},
+                        ]
+                    }
+                ]
+            },
+            {
+                "rows": [
+                    {
+                        "dimensionValues": [{"value": "game_start"}],
+                        "metricValues": [{"value": "400"}, {"value": "250"}],
+                    },
+                    {
+                        "dimensionValues": [{"value": "game_end"}],
+                        "metricValues": [{"value": "200"}, {"value": "150"}],
+                    },
+                    {
+                        "dimensionValues": [{"value": "share"}],
+                        "metricValues": [{"value": "40"}, {"value": "35"}],
+                    },
+                ]
+            },
+            {
+                "rows": [
+                    {
+                        "dimensionValues": [{"value": "/games/top_transfers.html"}],
+                        "metricValues": [
+                            {"value": "180"},
+                            {"value": "120"},
+                            {"value": "210"},
+                            {"value": "0.71"},
+                        ],
+                    }
+                ]
+            },
+        ]
+
+        fake_service = mock.MagicMock()
+        fake_service.properties.return_value.runReport.return_value.execute.side_effect = (
+            fake_responses
+        )
+
+        report = send_stitch_loop_streams._collect_ga4_report(
+            sa_path=None,
+            raw_property_id="412345678",
+            start_date_iso="2026-11-26",
+            end_date_iso="2026-12-24",
+            analytics_service=fake_service,
+        )
+        self.assertTrue(report["available"])
+        self.assertEqual(report["property_id"], "412345678")
+        self.assertEqual(report["overview"]["sessions"], 500)
+        self.assertEqual(report["funnel"]["game_starts_per_session"], 0.8)
+        self.assertEqual(report["funnel"]["completion_rate"], 0.5)
+        self.assertEqual(report["funnel"]["shares_per_completion"], 0.2)
+        self.assertEqual(report["top_pages"][0]["path"], "/games/top_transfers.html")
+
 
 class TestDailyOutreachAttributionRollupWorkflowContract(unittest.TestCase):
     ROLLUP_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "daily_outreach_attribution_rollup.yml"

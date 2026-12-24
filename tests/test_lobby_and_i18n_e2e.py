@@ -870,7 +870,7 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                 "name": "league_this_and_that_en_to_es_and_back",
                 "start": "/leagues/world-cup/this-and-that/",
                 "steps": (
-                    ("es", "/es/ligas/world-cup/esto-y-aquello/", "", "", False),
+                    ("es", "/es/ligas/mundial/esto-y-aquello/", "", "", False),
                     ("en", "/leagues/world-cup/this-and-that/", "", "", False),
                 ),
             },

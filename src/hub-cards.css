@@ -492,13 +492,13 @@ details[open] > summary .fa-chev {
 }
 
 .fa-cta-cyan {
-  background: rgba(0, 240, 255, 0.15);
-  border-color: rgba(0, 240, 255, 0.4);
+  background: rgba(var(--fa-accent-cyan-rgb, 0, 240, 255), 0.15);
+  border-color: rgba(var(--fa-accent-cyan-rgb, 0, 240, 255), 0.4);
   color: var(--fa-accent-cyan, #00f0ff);
 }
 
 .fa-cta-cyan:hover {
-  background: rgba(0, 240, 255, 0.25);
+  background: rgba(var(--fa-accent-cyan-rgb, 0, 240, 255), 0.25);
 }
 
 .fa-cta-mut {

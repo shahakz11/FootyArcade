@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "61"
+ASSET_VERSION = "62"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 
@@ -4374,6 +4374,12 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         ),
         *(
             (en_path.lstrip("/"), es_path.lstrip("/"), "weekly", "0.85")
+            for en_path, es_path in __import__(
+                "scripts.build_play_modifier_hubs", fromlist=["PLAY_MODIFIER_ROUTES"]
+            ).PLAY_MODIFIER_ROUTES
+        ),
+        *(
+            (en_path.lstrip("/"), es_path.lstrip("/"), "weekly", "0.85")
             for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES
         ),
         ("trivia/", "es/trivia/", "weekly", "0.85"),
@@ -5180,7 +5186,8 @@ def main():
             )
 
         # Export published-only compact JSON archive (1 <= N <= today_puzzle_num)
-        if pnum_today is not None:
+        should_export_archive = args.offset == 0 and args.puzzle == 0 and not args.random
+        if pnum_today is not None and should_export_archive:
             archive_stats = export_published_puzzle_archive(
                 game_cfg,
                 pnum_today,
@@ -5192,6 +5199,11 @@ def main():
                 f"  ✓ games/puzzles/{gid}/p1..p{pnum_today}.json "
                 f"(written={archive_stats['written']}, cached={archive_stats['skipped']}, "
                 f"pruned={archive_stats['removed']})"
+            )
+        elif pnum_today is not None:
+            print(
+                f"  ℹ Skipping games/puzzles/{gid}/ archive export "
+                "(custom --offset/--puzzle/--random flag active)"
             )
 
         print()

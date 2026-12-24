@@ -67,7 +67,7 @@ CANONICAL_MATRIX: tuple[tuple[str, str, str, str], ...] = (
         "this_and_that",
         "/es/ligas/champions-league/esto-y-aquello/index.html",
     ),
-    ("es", "world-cup", "top_scorers", "/es/ligas/world-cup/maximos-goleadores/index.html"),
+    ("es", "world-cup", "top_scorers", "/es/ligas/mundial/maximos-goleadores/index.html"),
     ("es", "bundesliga", "club_connect", "/es/ligas/bundesliga/conexion-de-clubes/index.html"),
     ("es", "serie-a", "top_transfers", "/es/ligas/serie-a/top-fichajes/index.html"),
     ("es", "ligue-1", "linem_up", "/es/ligas/ligue-1/once-inicial/index.html"),
@@ -77,7 +77,7 @@ CANONICAL_MATRIX: tuple[tuple[str, str, str, str], ...] = (
         "player_chain",
         "/es/ligas/premier-league/cadena-de-jugadores/index.html",
     ),
-    ("es", "world-cup", "this_and_that", "/es/ligas/world-cup/esto-y-aquello/index.html"),
+    ("es", "world-cup", "this_and_that", "/es/ligas/mundial/esto-y-aquello/index.html"),
 )
 
 PLAYER_CHAIN_POOL_CASES: tuple[tuple[str, str, bool], ...] = (

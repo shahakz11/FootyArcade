@@ -35,7 +35,51 @@ DATE_PUBLISHED = "2026-06-01"
 FRESHNESS_CONFIG_REL_PATH = os.path.join("data", "freshness_config.json")
 LASTMOD_MANIFEST_REL_PATH = os.path.join("data", "lastmod_manifest.json")
 
-# All 184 non-daily canonical routes tracked via content-hash manifest
+# Shared registry of all 83 curated playable League x Mode EN/ES pairs (166 canonical URLs).
+# Spanish World Cup child routes publish under /es/ligas/mundial/<slug_es>/ matching the parent hub.
+_CURATED_LEAGUE_LABELS: tuple[tuple[str, str, str], ...] = (
+    ("premier-league", "Premier League", "premier-league"),
+    ("la-liga", "La Liga", "la-liga"),
+    ("champions-league", "Champions League", "champions-league"),
+    ("world-cup", "World Cup", "mundial"),
+    ("serie-a", "Serie A", "serie-a"),
+    ("bundesliga", "Bundesliga", "bundesliga"),
+    ("ligue-1", "Ligue 1", "ligue-1"),
+)
+
+_CURATED_MODE_SPECS: tuple[tuple[str, str, str, str, str], ...] = (
+    ("club_connect", "Club Connect", "Conexión de Clubes", "club-connect", "conexion-de-clubes"),
+    ("top_transfers", "Top Transfers", "Top Fichajes", "top-transfers", "top-fichajes"),
+    ("top_scorers", "Top Scorers", "Máximos Goleadores", "top-scorers", "maximos-goleadores"),
+    ("linem_up", "Lin'em Up", "Once Inicial", "linem-up", "once-inicial"),
+    ("this_and_that", "This & That", "Esto y Aquello", "this-and-that", "esto-y-aquello"),
+    ("player_chain", "Player Chain", "Cadena de Jugadores", "player-chain", "cadena-de-jugadores"),
+    (
+        "transfer_destination",
+        "Transfer Destination",
+        "Destino de Fichaje",
+        "transfer-destination",
+        "destino-de-fichaje",
+    ),
+    ("played_with", "Played With", "Jugó Con", "played-with", "jugo-con"),
+    ("teammates", "Teammates", "Compañeros", "teammates", "companeros"),
+    ("passport_fc", "Passport FC", "Pasaporte FC", "passport-fc", "pasaporte-fc"),
+    ("anyone_but", "Anyone But", "Cualquiera Menos", "anyone-but", "cualquiera-menos"),
+    ("more_or_less", "More or Less", "Más o Menos", "more-or-less", "mas-o-menos"),
+)
+
+CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = tuple(
+    (
+        f"{l_name} {m_en} / {m_es}" + (" del Mundial" if l_slug == "world-cup" else ""),
+        f"/leagues/{l_slug}/{slug_en}/",
+        f"/es/ligas/{l_es_slug}/{slug_es}/",
+    )
+    for l_slug, l_name, l_es_slug in _CURATED_LEAGUE_LABELS
+    for gid, m_en, m_es, slug_en, slug_es in _CURATED_MODE_SPECS
+    if not (l_slug == "world-cup" and gid == "club_connect")
+)
+
+# All 306 non-daily canonical routes tracked via content-hash manifest
 NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     # 2 Bilingual League Directory Indexes (EN + ES)
     "leagues/index.html",
@@ -45,6 +89,13 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/clubes/index.html",
     "nations/index.html",
     "es/selecciones/index.html",
+    # 6 Bilingual Playable Modifier Hubs (3 EN + 3 ES)
+    "play/pass-and-play/index.html",
+    "play/online-challenge/index.html",
+    "play/practice/index.html",
+    "es/jugar/pasa-y-juega/index.html",
+    "es/jugar/reto-online/index.html",
+    "es/jugar/practica/index.html",
     # 14 League & Competition Hubs (7 EN + 7 ES)
     "leagues/premier-league/index.html",
     "leagues/la-liga/index.html",
@@ -60,90 +111,10 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/ligas/bundesliga/index.html",
     "es/ligas/ligue-1/index.html",
     "es/ligas/mundial/index.html",
-    # 82 Curated Playable League x Mode Pages (41 EN + 41 ES)
-    "leagues/premier-league/club-connect/index.html",
-    "leagues/premier-league/top-transfers/index.html",
-    "leagues/premier-league/top-scorers/index.html",
-    "leagues/premier-league/linem-up/index.html",
-    "leagues/premier-league/this-and-that/index.html",
-    "leagues/premier-league/player-chain/index.html",
-    "leagues/la-liga/club-connect/index.html",
-    "leagues/la-liga/top-transfers/index.html",
-    "leagues/la-liga/top-scorers/index.html",
-    "leagues/la-liga/linem-up/index.html",
-    "leagues/la-liga/this-and-that/index.html",
-    "leagues/la-liga/player-chain/index.html",
-    "leagues/champions-league/club-connect/index.html",
-    "leagues/champions-league/top-transfers/index.html",
-    "leagues/champions-league/top-scorers/index.html",
-    "leagues/champions-league/linem-up/index.html",
-    "leagues/champions-league/this-and-that/index.html",
-    "leagues/champions-league/player-chain/index.html",
-    "leagues/serie-a/club-connect/index.html",
-    "leagues/serie-a/top-transfers/index.html",
-    "leagues/serie-a/top-scorers/index.html",
-    "leagues/serie-a/linem-up/index.html",
-    "leagues/serie-a/this-and-that/index.html",
-    "leagues/serie-a/player-chain/index.html",
-    "leagues/bundesliga/club-connect/index.html",
-    "leagues/bundesliga/top-transfers/index.html",
-    "leagues/bundesliga/top-scorers/index.html",
-    "leagues/bundesliga/linem-up/index.html",
-    "leagues/bundesliga/this-and-that/index.html",
-    "leagues/bundesliga/player-chain/index.html",
-    "leagues/ligue-1/club-connect/index.html",
-    "leagues/ligue-1/top-transfers/index.html",
-    "leagues/ligue-1/top-scorers/index.html",
-    "leagues/ligue-1/linem-up/index.html",
-    "leagues/ligue-1/this-and-that/index.html",
-    "leagues/ligue-1/player-chain/index.html",
-    "leagues/world-cup/top-transfers/index.html",
-    "leagues/world-cup/top-scorers/index.html",
-    "leagues/world-cup/linem-up/index.html",
-    "leagues/world-cup/this-and-that/index.html",
-    "leagues/world-cup/player-chain/index.html",
-    "es/ligas/premier-league/conexion-de-clubes/index.html",
-    "es/ligas/premier-league/top-fichajes/index.html",
-    "es/ligas/premier-league/maximos-goleadores/index.html",
-    "es/ligas/premier-league/once-inicial/index.html",
-    "es/ligas/premier-league/esto-y-aquello/index.html",
-    "es/ligas/premier-league/cadena-de-jugadores/index.html",
-    "es/ligas/la-liga/conexion-de-clubes/index.html",
-    "es/ligas/la-liga/top-fichajes/index.html",
-    "es/ligas/la-liga/maximos-goleadores/index.html",
-    "es/ligas/la-liga/once-inicial/index.html",
-    "es/ligas/la-liga/esto-y-aquello/index.html",
-    "es/ligas/la-liga/cadena-de-jugadores/index.html",
-    "es/ligas/champions-league/conexion-de-clubes/index.html",
-    "es/ligas/champions-league/top-fichajes/index.html",
-    "es/ligas/champions-league/maximos-goleadores/index.html",
-    "es/ligas/champions-league/once-inicial/index.html",
-    "es/ligas/champions-league/esto-y-aquello/index.html",
-    "es/ligas/champions-league/cadena-de-jugadores/index.html",
-    "es/ligas/serie-a/conexion-de-clubes/index.html",
-    "es/ligas/serie-a/top-fichajes/index.html",
-    "es/ligas/serie-a/maximos-goleadores/index.html",
-    "es/ligas/serie-a/once-inicial/index.html",
-    "es/ligas/serie-a/esto-y-aquello/index.html",
-    "es/ligas/serie-a/cadena-de-jugadores/index.html",
-    "es/ligas/bundesliga/conexion-de-clubes/index.html",
-    "es/ligas/bundesliga/top-fichajes/index.html",
-    "es/ligas/bundesliga/maximos-goleadores/index.html",
-    "es/ligas/bundesliga/once-inicial/index.html",
-    "es/ligas/bundesliga/esto-y-aquello/index.html",
-    "es/ligas/bundesliga/cadena-de-jugadores/index.html",
-    "es/ligas/ligue-1/conexion-de-clubes/index.html",
-    "es/ligas/ligue-1/top-fichajes/index.html",
-    "es/ligas/ligue-1/maximos-goleadores/index.html",
-    "es/ligas/ligue-1/once-inicial/index.html",
-    "es/ligas/ligue-1/esto-y-aquello/index.html",
-    "es/ligas/ligue-1/cadena-de-jugadores/index.html",
-    "es/ligas/world-cup/top-fichajes/index.html",
-    "es/ligas/world-cup/maximos-goleadores/index.html",
-    "es/ligas/world-cup/once-inicial/index.html",
-    "es/ligas/world-cup/esto-y-aquello/index.html",
-    "es/ligas/world-cup/cadena-de-jugadores/index.html",
-    # 32 Curated Club & Nation Entity Hubs (16 EN + 16 ES)
+    # 166 Curated Playable League x Mode Pages (83 EN + 83 ES)
+    *(f"{en_path.strip('/')}/index.html" for _, en_path, _ in CURATED_LEAGUE_MODE_ROUTES),
+    *(f"{es_path.strip('/')}/index.html" for _, _, es_path in CURATED_LEAGUE_MODE_ROUTES),
+    # 64 Curated Club & Nation Entity Hubs (32 EN + 32 ES)
     "clubs/real-madrid/index.html",
     "clubs/barcelona/index.html",
     "clubs/arsenal/index.html",
@@ -152,6 +123,14 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "clubs/bayern-munich/index.html",
     "clubs/ac-milan/index.html",
     "clubs/juventus/index.html",
+    "clubs/chelsea/index.html",
+    "clubs/manchester-city/index.html",
+    "clubs/paris-saint-germain/index.html",
+    "clubs/inter-milan/index.html",
+    "clubs/atletico-madrid/index.html",
+    "clubs/borussia-dortmund/index.html",
+    "clubs/tottenham-hotspur/index.html",
+    "clubs/ajax/index.html",
     "es/clubes/real-madrid/index.html",
     "es/clubes/barcelona/index.html",
     "es/clubes/arsenal/index.html",
@@ -160,6 +139,14 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/clubes/bayern-munich/index.html",
     "es/clubes/ac-milan/index.html",
     "es/clubes/juventus/index.html",
+    "es/clubes/chelsea/index.html",
+    "es/clubes/manchester-city/index.html",
+    "es/clubes/paris-saint-germain/index.html",
+    "es/clubes/inter-milan/index.html",
+    "es/clubes/atletico-madrid/index.html",
+    "es/clubes/borussia-dortmund/index.html",
+    "es/clubes/tottenham-hotspur/index.html",
+    "es/clubes/ajax/index.html",
     "nations/brazil/index.html",
     "nations/france/index.html",
     "nations/england/index.html",
@@ -168,6 +155,14 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "nations/uruguay/index.html",
     "nations/spain/index.html",
     "nations/italy/index.html",
+    "nations/mexico/index.html",
+    "nations/colombia/index.html",
+    "nations/usa/index.html",
+    "nations/portugal/index.html",
+    "nations/netherlands/index.html",
+    "nations/croatia/index.html",
+    "nations/belgium/index.html",
+    "nations/morocco/index.html",
     "es/selecciones/brasil/index.html",
     "es/selecciones/francia/index.html",
     "es/selecciones/inglaterra/index.html",
@@ -176,6 +171,14 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/selecciones/uruguay/index.html",
     "es/selecciones/espana/index.html",
     "es/selecciones/italia/index.html",
+    "es/selecciones/mexico/index.html",
+    "es/selecciones/colombia/index.html",
+    "es/selecciones/estados-unidos/index.html",
+    "es/selecciones/portugal/index.html",
+    "es/selecciones/paises-bajos/index.html",
+    "es/selecciones/croacia/index.html",
+    "es/selecciones/belgica/index.html",
+    "es/selecciones/marruecos/index.html",
     # 38 Evergreen Guides (19 EN + 19 ES)
     "guides/index.html",
     "guides/football-wordle-games/index.html",
@@ -229,215 +232,6 @@ NON_DAILY_MANIFEST_ROUTES: tuple[str, ...] = (
     "es/privacy.html",
     "terms.html",
     "es/terms.html",
-)
-
-# Shared registry of all 41 curated playable League x Mode EN/ES pairs (82 canonical URLs)
-CURATED_LEAGUE_MODE_ROUTES: tuple[tuple[str, str, str], ...] = (
-    (
-        "Premier League Club Connect / Conexión de Clubes",
-        "/leagues/premier-league/club-connect/",
-        "/es/ligas/premier-league/conexion-de-clubes/",
-    ),
-    (
-        "Premier League Top Transfers / Top Fichajes",
-        "/leagues/premier-league/top-transfers/",
-        "/es/ligas/premier-league/top-fichajes/",
-    ),
-    (
-        "Premier League Top Scorers / Máximos Goleadores",
-        "/leagues/premier-league/top-scorers/",
-        "/es/ligas/premier-league/maximos-goleadores/",
-    ),
-    (
-        "Premier League Lin'em Up / Once Inicial",
-        "/leagues/premier-league/linem-up/",
-        "/es/ligas/premier-league/once-inicial/",
-    ),
-    (
-        "Premier League This & That / Esto y Aquello",
-        "/leagues/premier-league/this-and-that/",
-        "/es/ligas/premier-league/esto-y-aquello/",
-    ),
-    (
-        "Premier League Player Chain / Cadena de Jugadores",
-        "/leagues/premier-league/player-chain/",
-        "/es/ligas/premier-league/cadena-de-jugadores/",
-    ),
-    (
-        "La Liga Club Connect / Conexión de Clubes",
-        "/leagues/la-liga/club-connect/",
-        "/es/ligas/la-liga/conexion-de-clubes/",
-    ),
-    (
-        "La Liga Top Transfers / Top Fichajes",
-        "/leagues/la-liga/top-transfers/",
-        "/es/ligas/la-liga/top-fichajes/",
-    ),
-    (
-        "La Liga Top Scorers / Máximos Goleadores",
-        "/leagues/la-liga/top-scorers/",
-        "/es/ligas/la-liga/maximos-goleadores/",
-    ),
-    (
-        "La Liga Lin'em Up / Once Inicial",
-        "/leagues/la-liga/linem-up/",
-        "/es/ligas/la-liga/once-inicial/",
-    ),
-    (
-        "La Liga This & That / Esto y Aquello",
-        "/leagues/la-liga/this-and-that/",
-        "/es/ligas/la-liga/esto-y-aquello/",
-    ),
-    (
-        "La Liga Player Chain / Cadena de Jugadores",
-        "/leagues/la-liga/player-chain/",
-        "/es/ligas/la-liga/cadena-de-jugadores/",
-    ),
-    (
-        "Champions League Club Connect / Conexión de Clubes",
-        "/leagues/champions-league/club-connect/",
-        "/es/ligas/champions-league/conexion-de-clubes/",
-    ),
-    (
-        "Champions League Top Transfers / Top Fichajes",
-        "/leagues/champions-league/top-transfers/",
-        "/es/ligas/champions-league/top-fichajes/",
-    ),
-    (
-        "Champions League Top Scorers / Máximos Goleadores",
-        "/leagues/champions-league/top-scorers/",
-        "/es/ligas/champions-league/maximos-goleadores/",
-    ),
-    (
-        "Champions League Lin'em Up / Once Inicial",
-        "/leagues/champions-league/linem-up/",
-        "/es/ligas/champions-league/once-inicial/",
-    ),
-    (
-        "Champions League This & That / Esto y Aquello",
-        "/leagues/champions-league/this-and-that/",
-        "/es/ligas/champions-league/esto-y-aquello/",
-    ),
-    (
-        "Champions League Player Chain / Cadena de Jugadores",
-        "/leagues/champions-league/player-chain/",
-        "/es/ligas/champions-league/cadena-de-jugadores/",
-    ),
-    (
-        "World Cup Top Transfers / Top Fichajes del Mundial",
-        "/leagues/world-cup/top-transfers/",
-        "/es/ligas/world-cup/top-fichajes/",
-    ),
-    (
-        "World Cup Top Scorers / Máximos Goleadores del Mundial",
-        "/leagues/world-cup/top-scorers/",
-        "/es/ligas/world-cup/maximos-goleadores/",
-    ),
-    (
-        "World Cup Lin'em Up / Once Inicial del Mundial",
-        "/leagues/world-cup/linem-up/",
-        "/es/ligas/world-cup/once-inicial/",
-    ),
-    (
-        "World Cup This & That / Esto y Aquello del Mundial",
-        "/leagues/world-cup/this-and-that/",
-        "/es/ligas/world-cup/esto-y-aquello/",
-    ),
-    (
-        "World Cup Player Chain / Cadena de Jugadores del Mundial",
-        "/leagues/world-cup/player-chain/",
-        "/es/ligas/world-cup/cadena-de-jugadores/",
-    ),
-    (
-        "Serie A Club Connect / Conexión de Clubes",
-        "/leagues/serie-a/club-connect/",
-        "/es/ligas/serie-a/conexion-de-clubes/",
-    ),
-    (
-        "Serie A Top Transfers / Top Fichajes",
-        "/leagues/serie-a/top-transfers/",
-        "/es/ligas/serie-a/top-fichajes/",
-    ),
-    (
-        "Serie A Top Scorers / Máximos Goleadores",
-        "/leagues/serie-a/top-scorers/",
-        "/es/ligas/serie-a/maximos-goleadores/",
-    ),
-    (
-        "Serie A Lin'em Up / Once Inicial",
-        "/leagues/serie-a/linem-up/",
-        "/es/ligas/serie-a/once-inicial/",
-    ),
-    (
-        "Serie A This & That / Esto y Aquello",
-        "/leagues/serie-a/this-and-that/",
-        "/es/ligas/serie-a/esto-y-aquello/",
-    ),
-    (
-        "Serie A Player Chain / Cadena de Jugadores",
-        "/leagues/serie-a/player-chain/",
-        "/es/ligas/serie-a/cadena-de-jugadores/",
-    ),
-    (
-        "Bundesliga Club Connect / Conexión de Clubes",
-        "/leagues/bundesliga/club-connect/",
-        "/es/ligas/bundesliga/conexion-de-clubes/",
-    ),
-    (
-        "Bundesliga Top Transfers / Top Fichajes",
-        "/leagues/bundesliga/top-transfers/",
-        "/es/ligas/bundesliga/top-fichajes/",
-    ),
-    (
-        "Bundesliga Top Scorers / Máximos Goleadores",
-        "/leagues/bundesliga/top-scorers/",
-        "/es/ligas/bundesliga/maximos-goleadores/",
-    ),
-    (
-        "Bundesliga Lin'em Up / Once Inicial",
-        "/leagues/bundesliga/linem-up/",
-        "/es/ligas/bundesliga/once-inicial/",
-    ),
-    (
-        "Bundesliga This & That / Esto y Aquello",
-        "/leagues/bundesliga/this-and-that/",
-        "/es/ligas/bundesliga/esto-y-aquello/",
-    ),
-    (
-        "Bundesliga Player Chain / Cadena de Jugadores",
-        "/leagues/bundesliga/player-chain/",
-        "/es/ligas/bundesliga/cadena-de-jugadores/",
-    ),
-    (
-        "Ligue 1 Club Connect / Conexión de Clubes",
-        "/leagues/ligue-1/club-connect/",
-        "/es/ligas/ligue-1/conexion-de-clubes/",
-    ),
-    (
-        "Ligue 1 Top Transfers / Top Fichajes",
-        "/leagues/ligue-1/top-transfers/",
-        "/es/ligas/ligue-1/top-fichajes/",
-    ),
-    (
-        "Ligue 1 Top Scorers / Máximos Goleadores",
-        "/leagues/ligue-1/top-scorers/",
-        "/es/ligas/ligue-1/maximos-goleadores/",
-    ),
-    (
-        "Ligue 1 Lin'em Up / Once Inicial",
-        "/leagues/ligue-1/linem-up/",
-        "/es/ligas/ligue-1/once-inicial/",
-    ),
-    (
-        "Ligue 1 This & That / Esto y Aquello",
-        "/leagues/ligue-1/this-and-that/",
-        "/es/ligas/ligue-1/esto-y-aquello/",
-    ),
-    (
-        "Ligue 1 Player Chain / Cadena de Jugadores",
-        "/leagues/ligue-1/player-chain/",
-        "/es/ligas/ligue-1/cadena-de-jugadores/",
-    ),
 )
 
 SOCIAL_SAME_AS = [
