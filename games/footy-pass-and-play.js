@@ -104,7 +104,6 @@
       winsTitle: '{name} WINS!',
       drawTitle: "IT'S A DRAW!",
       matchOverSub: 'Pass & Play Match Complete',
-      scoreLabel: 'Score',
       livesLeftLabel: 'Lives Left',
       tiebreakerLives: 'Tie-Breaker: More Lives Left',
       tiebreakerHints: 'Tie-Breaker: Fewer Hints Used',
@@ -164,7 +163,6 @@
       winsTitle: '¡GANA {name}!',
       drawTitle: '¡EMPATE!',
       matchOverSub: 'Duelo Pasar y Jugar Finalizado',
-      scoreLabel: 'Puntos',
       livesLeftLabel: 'Vidas',
       tiebreakerLives: 'Desempate: Más Vidas Restantes',
       tiebreakerHints: 'Desempate: Menos Pistas Usadas',
@@ -2078,22 +2076,22 @@
     return `${resolveGamesBase()}league-packs/_pools/${encodeURIComponent(poolId)}.json${q}`;
   }
 
+  const COMPACT_POOL_KEYS = ['valid_id_deltas', 'valid_custom_ids', 'valid_names_no_id'];
+
   function isCompactPoolPayload(poolData) {
     return Boolean(
       poolData &&
       typeof poolData === 'object' &&
       !Array.isArray(poolData) &&
-      (Array.isArray(poolData.valid_id_deltas) ||
-        Array.isArray(poolData.valid_custom_ids) ||
-        Array.isArray(poolData.valid_names_no_id))
+      COMPACT_POOL_KEYS.some((k) => Array.isArray(poolData[k]))
     );
   }
 
   function isValidPoolPayload(poolData) {
-    if (isCompactPoolPayload(poolData)) return true;
-    return Boolean(
+    return (
+      isCompactPoolPayload(poolData) ||
       Array.isArray(poolData) ||
-      (poolData && typeof poolData === 'object' && Array.isArray(poolData.valid_players))
+      Array.isArray(poolData?.valid_players)
     );
   }
 
@@ -2115,83 +2113,61 @@
     return poolCache[url];
   }
 
-  async function hydratePuzzlePool(puzzleData, prefetchedPoolId, prefetchedPool) {
-    const step0 = puzzleData && Array.isArray(puzzleData.steps) ? puzzleData.steps[0] : null;
-    const poolRef = step0 && step0.valid_players_pool ? step0.valid_players_pool : null;
+  async function hydratePuzzlePool(puzzleData, prefetchedPoolId, prefetchedPool, cacheOnly) {
+    const step0 = puzzleData?.steps?.[0];
+    const poolRef = step0?.valid_players_pool;
     if (!poolRef) return puzzleData;
 
     const poolId = typeof poolRef === 'string' ? poolRef : poolRef.id;
-    const poolHash = typeof poolRef === 'object' && poolRef ? poolRef.v || poolRef.hash || '' : '';
+    const poolHash = (typeof poolRef === 'object' && (poolRef.v || poolRef.hash)) || '';
     if (!poolId) {
+      if (cacheOnly) return null;
       throw new Error('Invalid valid_players_pool reference');
     }
 
-    const rawPoolData =
-      prefetchedPool !== null && prefetchedPoolId === String(poolId)
-        ? prefetchedPool
-        : await fetchLeaguePool(poolId, poolHash);
+    let rawPoolData;
+    if (cacheOnly) {
+      const url = resolveLeaguePoolUrl(poolId, poolHash);
+      if (!poolCache[url]) return null;
+      try {
+        rawPoolData = await poolCache[url];
+      } catch (_) {
+        return null;
+      }
+    } else {
+      rawPoolData =
+        prefetchedPool !== null && prefetchedPoolId === String(poolId)
+          ? prefetchedPool
+          : await fetchLeaguePool(poolId, poolHash);
+    }
     if (!isValidPoolPayload(rawPoolData)) {
+      if (cacheOnly) return null;
       throw new Error('Invalid player_chain pool payload');
     }
     const poolData = clonePuzzlePayload(rawPoolData);
 
     if (isCompactPoolPayload(poolData)) {
-      if (Array.isArray(poolData.valid_id_deltas)) {
-        step0.valid_id_deltas = poolData.valid_id_deltas;
-      }
-      if (Array.isArray(poolData.valid_custom_ids)) {
-        step0.valid_custom_ids = poolData.valid_custom_ids;
-      }
-      if (Array.isArray(poolData.valid_names_no_id)) {
-        step0.valid_names_no_id = poolData.valid_names_no_id;
+      for (const k of COMPACT_POOL_KEYS) {
+        if (Array.isArray(poolData[k])) step0[k] = poolData[k];
       }
       if (typeof poolData.valid_players_count === 'number') {
         step0.valid_players_count = poolData.valid_players_count;
       }
-      if (poolData.valid_names_pool) {
-        step0.valid_names_pool = poolData.valid_names_pool;
-      }
+      if (poolData.valid_names_pool) step0.valid_names_pool = poolData.valid_names_pool;
       if (typeof poolData.rarity_weights === 'string') {
         step0.rarity_weights = poolData.rarity_weights;
       }
       if (poolData.rarity_benchmarks && typeof poolData.rarity_benchmarks === 'object') {
         step0.rarity_benchmarks = poolData.rarity_benchmarks;
       }
-      delete step0.valid_players_pool;
-      return puzzleData;
-    }
-
-    const validPlayers = Array.isArray(poolData)
-      ? poolData
-      : poolData && Array.isArray(poolData.valid_players)
-        ? poolData.valid_players
-        : null;
-    if (!Array.isArray(validPlayers)) {
-      throw new Error('Invalid player_chain pool payload');
-    }
-    step0.valid_players = validPlayers;
-    if (!Array.isArray(poolData) && Array.isArray(poolData.valid_player_ids)) {
-      step0.valid_player_ids = poolData.valid_player_ids;
+    } else {
+      step0.valid_players = Array.isArray(poolData) ? poolData : poolData.valid_players;
+      if (!Array.isArray(poolData) && Array.isArray(poolData.valid_player_ids)) {
+        step0.valid_player_ids = poolData.valid_player_ids;
+      }
     }
     delete step0.valid_players_pool;
     return puzzleData;
-  }
-
-  async function hydrateCachedPuzzlePool(puzzleData) {
-    const step0 = puzzleData && Array.isArray(puzzleData.steps) ? puzzleData.steps[0] : null;
-    const poolRef = step0 && step0.valid_players_pool ? step0.valid_players_pool : null;
-    if (!poolRef) return puzzleData;
-    const poolId = typeof poolRef === 'string' ? poolRef : poolRef.id;
-    const poolHash = typeof poolRef === 'object' && poolRef ? poolRef.v || poolRef.hash || '' : '';
-    if (!poolId) return null;
-    const url = resolveLeaguePoolUrl(poolId, poolHash);
-    if (!poolCache[url]) return null;
-    try {
-      const cachedPool = await poolCache[url];
-      return await hydratePuzzlePool(puzzleData, String(poolId), cachedPool);
-    } catch (_) {
-      return null;
-    }
   }
 
   function buildLeaguePackPuzzleResult(slug, entry, idx) {
@@ -2199,64 +2175,41 @@
     if (count <= 0) return null;
     const chunkSize =
       Number(entry.manifest?.chunk_size) > 0 ? Number(entry.manifest.chunk_size) : 10;
-    const chunkIdx = Math.floor(idx / chunkSize);
-    const chunk = entry.chunks?.[chunkIdx];
-    if (!chunk) return null;
+    const chunk = entry.chunks?.[Math.floor(idx / chunkSize)];
     const items = Array.isArray(chunk) ? chunk : Array.isArray(chunk?.puzzles) ? chunk.puzzles : [];
     const puzzle = items[idx % chunkSize];
-    if (!puzzle) return null;
-    const unwrapped = unwrapPuzzlePayload(puzzle);
+    const unwrapped = puzzle && unwrapPuzzlePayload(puzzle);
     if (!unwrapped || typeof unwrapped !== 'object') return null;
-    const cloned = clonePuzzlePayload(unwrapped);
-    const packName = formatPackName(slug, slug);
     const pNum = Number(puzzle.puzzle_num ?? puzzle.puzzleNum) || idx + 1;
-    const pId = resolvePuzzleId(puzzle, pNum);
     return {
-      puzzleData: cloned,
+      puzzleData: clonePuzzlePayload(unwrapped),
       meta: {
         puzzleNum: pNum,
-        puzzleId: pId,
+        puzzleId: resolvePuzzleId(puzzle, pNum),
         packSlug: slug,
         packIndex: idx,
         packCount: count,
-        label: `${packName} · ${t('puzzleHash')}${idx + 1}`,
+        label: `${formatPackName(slug, slug)} · ${t('puzzleHash')}${idx + 1}`,
       },
     };
   }
 
   async function findCachedLeaguePackPuzzle(slug, gameId, startIdx, currentIdx, played) {
     const entry = packCache[`${slug}:${gameId}`];
-    if (!entry || !entry.manifest || !entry.chunks) return null;
-    const count = Math.max(0, Number(entry.manifest.count) || 0);
-    if (count <= 0) return null;
-
-    // Prefer an unplayed cached puzzle first
-    for (let offset = 0; offset < count; offset++) {
-      const idx = (startIdx + offset) % count;
-      if (idx === currentIdx) continue;
-      const key = `league:${slug}:${idx}`;
-      if (played.has(key)) continue;
-      const built = buildLeaguePackPuzzleResult(slug, entry, idx);
-      if (!built) continue;
-      const hydrated = await hydrateCachedPuzzlePool(built.puzzleData);
-      if (!hydrated) continue;
-      built.puzzleData = hydrated;
-      played.add(key);
-      return built;
+    const count = entry?.chunks ? Math.max(0, Number(entry.manifest?.count) || 0) : 0;
+    for (let pass = 0; pass < 2 && count > 0; pass++) {
+      for (let offset = 0; offset < count; offset++) {
+        const idx = (startIdx + offset) % count;
+        const key = `league:${slug}:${idx}`;
+        if (idx === currentIdx || (!pass && played.has(key))) continue;
+        const built = buildLeaguePackPuzzleResult(slug, entry, idx);
+        const hydrated = built && (await hydratePuzzlePool(built.puzzleData, '', null, true));
+        if (!hydrated) continue;
+        built.puzzleData = hydrated;
+        if (!pass) played.add(key);
+        return built;
+      }
     }
-
-    // Fall back to any other already-cached puzzle in the active pack
-    for (let offset = 0; offset < count; offset++) {
-      const idx = (startIdx + offset) % count;
-      if (idx === currentIdx) continue;
-      const built = buildLeaguePackPuzzleResult(slug, entry, idx);
-      if (!built) continue;
-      const hydrated = await hydrateCachedPuzzlePool(built.puzzleData);
-      if (!hydrated) continue;
-      built.puzzleData = hydrated;
-      return built;
-    }
-
     return null;
   }
 
@@ -2269,26 +2222,21 @@
       entry = { manifest, chunks: Object.create(null) };
       packCache[cacheKey] = entry;
     }
-    const count = Math.max(0, Number(entry.manifest?.count) || 0);
+    const m = entry.manifest;
+    const count = Math.max(0, Number(m?.count) || 0);
     if (count <= 0) throw new Error('Empty league pack');
     const idx = ((puzzleIndex % count) + count) % count;
-    const chunkSize =
-      Number(entry.manifest?.chunk_size) > 0 ? Number(entry.manifest.chunk_size) : 10;
+    const chunkSize = Number(m?.chunk_size) > 0 ? Number(m.chunk_size) : 10;
     const chunkIdx = Math.floor(idx / chunkSize);
 
-    const prefetchedPoolId =
-      Array.isArray(entry.manifest?.puzzle_pools) && entry.manifest.puzzle_pools[idx]
-        ? String(entry.manifest.puzzle_pools[idx])
-        : '';
+    const prefetchedPoolId = m?.puzzle_pools?.[idx] ? String(m.puzzle_pools[idx]) : '';
     const prefetchedPoolHash =
-      prefetchedPoolId && entry.manifest?.pools && entry.manifest.pools[prefetchedPoolId]
-        ? String(entry.manifest.pools[prefetchedPoolId])
-        : '';
+      prefetchedPoolId && m?.pools?.[prefetchedPoolId] ? String(m.pools[prefetchedPoolId]) : '';
 
     const chunkPromise = entry.chunks[chunkIdx]
       ? Promise.resolve(entry.chunks[chunkIdx])
       : (() => {
-          const ver = entry.manifest?.chunks?.[chunkIdx] || entry.manifest?.version || '';
+          const ver = m?.chunks?.[chunkIdx] || m?.version || '';
           const q = ver ? `?v=${encodeURIComponent(ver)}` : '';
           return fetchJson(`${base}/c${chunkIdx}.json${q}`).then((loadedChunk) => {
             entry.chunks[chunkIdx] = loadedChunk;
@@ -2311,14 +2259,6 @@
     if (!matchState || !activeAdapter) return null;
     const gameId = activeAdapter.gameId;
     const played = matchState.playedKeys;
-    const notifyError =
-      opts && typeof opts.onError === 'function'
-        ? opts.onError
-        : () => {
-            if (global.FootyUI?.toast) {
-              global.FootyUI.toast(t('packLoadErr'), 'info');
-            }
-          };
 
     if (!matchState.packSlug) {
       const activeLeague = getActiveLeagueSession(gameId);
@@ -2336,40 +2276,31 @@
     // 1. If a league pack was chosen or inherited from FootyLeagueMode, advance within that pack
     if (matchState.packSlug) {
       const slug = matchState.packSlug;
-      const currentIdx = Number.isFinite(Number(matchState.packIndex))
-        ? Number(matchState.packIndex)
-        : 0;
+      const currentIdx = Number.isFinite(+matchState.packIndex) ? +matchState.packIndex : 0;
       const startIdx = currentIdx + 1;
       const total = matchState.packCount > 0 ? matchState.packCount : 10;
       let candidateIdx = null;
-      let isWrapAround = false;
-
       for (let offset = 0; offset < total; offset++) {
         const idx = (startIdx + offset) % total;
-        const key = `league:${slug}:${idx}`;
-        if (!played.has(key)) {
+        if (!played.has(`league:${slug}:${idx}`)) {
           candidateIdx = idx;
           break;
         }
       }
-
-      if (candidateIdx === null) {
-        isWrapAround = true;
-        candidateIdx = startIdx % total;
-      }
+      const isWrapAround = candidateIdx === null;
+      if (isWrapAround) candidateIdx = startIdx % total;
 
       try {
         const loaded = await loadLeaguePackPuzzle(slug, gameId, candidateIdx);
         if (isWrapAround) {
           played.clear();
-          if (global.FootyUI?.toast) {
-            global.FootyUI.toast(t('noMorePuzzles'), 'info');
-          }
+          global.FootyUI?.toast?.(t('noMorePuzzles'), 'info');
         }
         played.add(`league:${slug}:${loaded.meta.packIndex}`);
         return loaded;
       } catch (_) {
-        notifyError();
+        if (typeof opts?.onError === 'function') opts.onError();
+        else global.FootyUI?.toast?.(t('packLoadErr'), 'info');
         return findCachedLeaguePackPuzzle(slug, gameId, startIdx, currentIdx, played);
       }
     }
@@ -3148,7 +3079,7 @@
   async function rematch(btnEl, opts) {
     if (!matchState || !activeAdapter) return;
     clearTurnTimer(false);
-    const savedBtnLabel = btnEl ? btnEl.textContent : '';
+    const savedBtnLabel = btnEl?.textContent || '';
     if (btnEl) {
       btnEl.disabled = true;
       btnEl.textContent = t('loadingNext');
@@ -3156,16 +3087,14 @@
 
     let errorToastShown = false;
     const notifyPackLoadError = () => {
-      if (errorToastShown) return;
-      errorToastShown = true;
-      if (global.FootyUI?.toast) {
-        global.FootyUI.toast(t('packLoadErr'), 'info');
+      if (!errorToastShown) {
+        errorToastShown = true;
+        global.FootyUI?.toast?.(t('packLoadErr'), 'info');
       }
     };
 
     try {
-      const requestedPack =
-        opts && typeof opts.packSlug === 'string' ? opts.packSlug.trim() : undefined;
+      const requestedPack = typeof opts?.packSlug === 'string' ? opts.packSlug.trim() : '';
       let next;
       if (requestedPack && requestedPack !== matchState.packSlug) {
         try {
@@ -3191,7 +3120,7 @@
       }
 
       matchState.roundNumber += 1;
-      matchState.startingIndex = matchState.startingIndex === 0 ? 1 : 0;
+      matchState.startingIndex ^= 1;
       matchState.activeIndex = matchState.startingIndex;
       matchState.ended = false;
       matchState.turnTimeRemaining = matchState.shotClockSeconds || 0;
@@ -3213,14 +3142,12 @@
       closeResultModal();
       resetVarStateForMatch();
 
-      if (typeof activeAdapter.resetBoardForMatch === 'function') {
-        activeAdapter.resetBoardForMatch(next ? next.puzzleData : null, {
-          puzzleNum: matchState.puzzleNum,
-          puzzleId: next?.meta?.puzzleId || matchState.puzzleNum,
-          livesPerPlayer: matchState.livesPerPlayer,
-          isRematch: true,
-        });
-      }
+      activeAdapter.resetBoardForMatch?.(next ? next.puzzleData : null, {
+        puzzleNum: matchState.puzzleNum,
+        puzzleId: next?.meta?.puzzleId || matchState.puzzleNum,
+        livesPerPlayer: matchState.livesPerPlayer,
+        isRematch: true,
+      });
 
       renderHud();
       startTurnTimer();
