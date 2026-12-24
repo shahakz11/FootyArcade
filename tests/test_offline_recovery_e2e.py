@@ -875,7 +875,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 "/leagues/la-liga/top-scorers/",
                 "/es/games/played_with.html",
                 "/es/games/top_transfers_d1.html",
-                "/es/ligas/world-cup/top-fichajes/",
+                "/es/ligas/mundial/top-fichajes/",
             )
             for route in routes_to_cache:
                 target_url = f"{self.base_url}{route}"
@@ -944,13 +944,13 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
             self.assertFalse(any("D1" in lbl for lbl in es_by_label))
             self.assertEqual(
                 es_by_label.get("Mundial · Top Fichajes"),
-                "/es/ligas/world-cup/top-fichajes/?utm_source=offline_fallback&utm_medium=cached_game",
+                "/es/ligas/mundial/top-fichajes/?utm_source=offline_fallback&utm_medium=cached_game",
             )
 
             # Clicking the cached ES League Mode card opens it offline
             page.locator("#cached-list a.cached-link", has_text="Mundial · Top Fichajes").click()
             page.wait_for_function(
-                "() => window.location.pathname === '/es/ligas/world-cup/top-fichajes/' && !document.getElementById('offline-heading')",
+                "() => window.location.pathname === '/es/ligas/mundial/top-fichajes/' && !document.getElementById('offline-heading')",
                 timeout=15000,
             )
             guard.assert_no_errors("offline ES league mode discovery")
