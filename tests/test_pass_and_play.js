@@ -4346,6 +4346,191 @@ async function runTests() {
     assert.strictEqual(getLsWrites(), 0, `[${lang}] must never write to localStorage`);
   }
 
+  // 19. Pass & Play v2 full telemetry coverage
+  {
+    // 19a. pass_and_play_start emits shot_clock_seconds (both 0 and configured value),
+    //      onTurnTimeout emits pass_and_play_turn_timeout with remaining lives,
+    //      and pass_and_play_complete emits tie_breaker and round_number without PII.
+    const env = createTestEnv({ pathname: '/games/this_and_that.html' });
+    const adapter = {
+      gameId: 'this_and_that',
+      accentColor: '#c084fc',
+      defaultLives: 2,
+      anchorSelector: '#fa-guess-panel',
+      getPuzzleNum: () => 12,
+      resetBoardForMatch() {},
+      exitToSolo() {},
+    };
+
+    // Match with shot clock disabled -> shot_clock_seconds: 0
+    env.pnp.startMatch(adapter, {
+      p1Name: 'SecretAlice',
+      p2Name: 'SecretBob',
+      livesPerPlayer: 2,
+      shotClockSeconds: 0,
+    });
+    const startOff = env.trackedEvents.find((e) => e.name === 'pass_and_play_start');
+    assert.ok(startOff, 'pass_and_play_start must be emitted when shot clock is off');
+    assert.strictEqual(startOff.params.shot_clock_seconds, 0);
+    assert.strictEqual(startOff.params.game_id, 'this_and_that');
+    assert.strictEqual(startOff.params.league_pack, 'current');
+    assert.strictEqual(startOff.params.lives_per_player, 2);
+    env.pnp.exitToSolo();
+
+    // Match with 15s shot clock and league pack
+    env.trackedEvents.length = 0;
+    env.pnp.startMatch(adapter, {
+      p1Name: 'SecretAlice',
+      p2Name: 'SecretBob',
+      livesPerPlayer: 2,
+      shotClockSeconds: 15,
+      packSlug: 'champions-league',
+      loadedPuzzle: {
+        puzzleData: { statement_a: 'A', statement_b: 'B', answer_names: ['X'] },
+        meta: {
+          puzzleNum: 1,
+          puzzleId: 'cl-1',
+          packSlug: 'champions-league',
+          packIndex: 0,
+          packCount: 2,
+          label: 'Champions League · #1',
+        },
+      },
+    });
+    const startOn = env.trackedEvents.find((e) => e.name === 'pass_and_play_start');
+    assert.ok(startOn, 'pass_and_play_start must be emitted when shot clock is enabled');
+    assert.strictEqual(startOn.params.shot_clock_seconds, 15);
+    assert.strictEqual(startOn.params.league_pack, 'champions-league');
+
+    // Expire P1's first turn (15s) -> P1 drops from 2 lives to 1 and emits pass_and_play_turn_timeout
+    env.tickSeconds(15);
+    const timeouts1 = env.trackedEvents.filter((e) => e.name === 'pass_and_play_turn_timeout');
+    assert.strictEqual(timeouts1.length, 1, 'onTurnTimeout must emit pass_and_play_turn_timeout');
+    assert.deepStrictEqual(
+      { ...timeouts1[0].params },
+      {
+        game_id: 'this_and_that',
+        league_pack: 'champions-league',
+        round_number: 1,
+        shot_clock_seconds: 15,
+        lives: 1,
+      }
+    );
+
+    // P2 scores 1 (now P2 leads 1-0, lives 2 vs 1), then P1 scores 1 (tied 1-1, P2 leads on lives 2 vs 1)
+    env.pnp.onGuessResult({ isCorrect: true, slotKey: 's1' });
+    env.pnp.onGuessResult({ isCorrect: true, slotKey: 's2' });
+    // End board -> tie on score (1-1), broken by lives (P2 has 2, P1 has 1)
+    env.pnp.onMatchEnd({ reason: 'board_complete' });
+    const complete1 = env.trackedEvents.find((e) => e.name === 'pass_and_play_complete');
+    assert.ok(complete1, 'pass_and_play_complete must be emitted');
+    assert.strictEqual(complete1.params.winner, 'player_2');
+    assert.strictEqual(complete1.params.tie_breaker, 'lives');
+    assert.strictEqual(complete1.params.round_number, 1);
+
+    // Rematch -> round 2, then test #fa-pnp-switch-game-btn emits pass_and_play_switch_game
+    // with useBeacon: true BEFORE global.location.assign(targetUrl)
+    const modalEls = {};
+    const origAppend = env.document.body.appendChild.bind(env.document.body);
+    const origGetById = env.document.getElementById.bind(env.document);
+    env.document.body.appendChild = (child) => {
+      const res = origAppend(child);
+      if (child && child.id === 'fa-pnp-result-modal') {
+        const gameSel = createFakeElement('select');
+        gameSel.id = 'fa-pnp-game-select';
+        gameSel.value = 'linem_up';
+        modalEls['fa-pnp-game-select'] = gameSel;
+
+        const packSel = createFakeElement('select');
+        packSel.id = 'fa-pnp-result-pack-select';
+        packSel.value = 'premier-league';
+        modalEls['fa-pnp-result-pack-select'] = packSel;
+
+        const switchBtnEl = createFakeElement('button');
+        switchBtnEl.id = 'fa-pnp-switch-game-btn';
+        modalEls['fa-pnp-switch-game-btn'] = switchBtnEl;
+      }
+      return res;
+    };
+    env.document.getElementById = (id) => modalEls[id] || origGetById(id);
+
+    await env.pnp.rematch();
+    // Expire turns until both players lose all lives -> verify final timeout emits lives: 0 before complete
+    env.trackedEvents.length = 0;
+    env.tickSeconds(15); // P2 -> 1 life
+    env.tickSeconds(15); // P1 -> 1 life
+    env.tickSeconds(15); // P2 -> 0 lives
+    env.tickSeconds(15); // P1 -> 0 lives -> triggers onMatchEnd({ reason: 'timeout' })
+    const r2Timeouts = env.trackedEvents.filter((e) => e.name === 'pass_and_play_turn_timeout');
+    assert.strictEqual(r2Timeouts.length, 4, 'Every turn timeout must emit an event');
+    assert.strictEqual(r2Timeouts[3].params.lives, 0);
+    assert.strictEqual(r2Timeouts[3].params.round_number, 2);
+    const lastTimeoutIdx = env.trackedEvents.findLastIndex(
+      (e) => e.name === 'pass_and_play_turn_timeout'
+    );
+    const r2CompleteIdx = env.trackedEvents.findIndex((e) => e.name === 'pass_and_play_complete');
+    assert.ok(
+      lastTimeoutIdx >= 0 && r2CompleteIdx > lastTimeoutIdx,
+      'Final pass_and_play_turn_timeout must fire before pass_and_play_complete'
+    );
+    const complete2 = env.trackedEvents[r2CompleteIdx];
+    assert.strictEqual(complete2.params.round_number, 2);
+    assert.strictEqual(complete2.params.tie_breaker, 'none');
+    assert.strictEqual(complete2.params.reason, 'timeout');
+
+    // Track call order between pass_and_play_switch_game and location.assign
+    const callOrder = [];
+    const origTrack = env.window.FootyUI.trackEvent;
+    env.window.FootyUI.trackEvent = (name, params) => {
+      if (name === 'pass_and_play_switch_game') callOrder.push('track');
+      return origTrack(name, params);
+    };
+    const origAssign = env.window.location.assign.bind(env.window.location);
+    env.window.location.assign = (u) => {
+      callOrder.push('assign');
+      return origAssign(u);
+    };
+
+    const gameSelect = modalEls['fa-pnp-game-select'];
+    const packSelect = modalEls['fa-pnp-result-pack-select'];
+    const switchBtn = modalEls['fa-pnp-switch-game-btn'];
+    assert.ok(switchBtn, 'Result modal must render #fa-pnp-switch-game-btn');
+    gameSelect.value = 'linem_up';
+    packSelect.value = 'premier-league';
+
+    switchBtn.click();
+    assert.deepStrictEqual(
+      callOrder,
+      ['track', 'assign'],
+      'pass_and_play_switch_game must be tracked BEFORE calling location.assign'
+    );
+    const switchEvent = env.trackedEvents.find((e) => e.name === 'pass_and_play_switch_game');
+    assert.ok(switchEvent, 'Clicking #fa-pnp-switch-game-btn must emit pass_and_play_switch_game');
+    assert.deepStrictEqual(
+      { ...switchEvent.params },
+      {
+        from_game: 'this_and_that',
+        to_game: 'linem_up',
+        league_pack: 'premier-league',
+        round_number: 2,
+        useBeacon: true,
+      }
+    );
+    assert.ok(
+      env.window.location.assignedUrl.includes('linem_up.html'),
+      'Navigation target URL must still be assigned'
+    );
+
+    // Ensure no player names / PII leaked into any emitted Pass & Play telemetry event
+    const serialized = JSON.stringify(env.trackedEvents);
+    assert.strictEqual(
+      serialized.includes('SecretAlice') || serialized.includes('SecretBob'),
+      false,
+      'Pass & Play analytics payloads must never contain player names or PII'
+    );
+    env.pnp.exitToSolo();
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 

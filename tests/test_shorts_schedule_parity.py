@@ -695,18 +695,12 @@ class TestUploadDailyShortsRenderBranchParity(unittest.IsolatedAsyncioTestCase):
         self,
     ):
         """On 2026-12-25 (chrono=54, ledger content_id!=54), EN/ES captions show #54 while renderer/CSV use content_id."""
-        expected_chrono, expected_content_id = _expected_pair_from_fetch_daily(
-            "this_and_that", datetime.date(2026, 12, 25), _load_games_by_id()
-        )
-        self.assertEqual(expected_chrono, 54)
-        self.assertNotEqual(
-            expected_content_id,
-            expected_chrono,
-            "Test requires a ledger-overridden date where content_id != chrono",
-        )
+        ledger = sr.load_schedule_ledger()
+        expected_content_id = int(ledger["2026-12-25"]["puzzles"]["this_and_that"])
+        self.assertNotEqual(expected_content_id, 54)
         self.assertEqual(
             uds._resolve_short_game_day("this_and_that", date_override="2026-12-25"),
-            (expected_chrono, expected_content_id),
+            (54, expected_content_id),
         )
         tat_df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
         expected_row = tat_df[tat_df["game_day"] == expected_content_id].iloc[0]

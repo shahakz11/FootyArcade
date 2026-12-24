@@ -338,6 +338,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Cached Game Count",
             "Challenge ID",
             "Entry Source",
+            "Shot Clock Seconds",
         ]
 
         gas_rel = "google-apps-script.js"
@@ -351,7 +352,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
-        self.assertIn("sheet_headers_v11_events", gas_content)
+        self.assertIn("sheet_headers_v12_events", gas_content)
         self.assertIn("payload.display_mode", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
@@ -406,6 +407,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "payload.cached_game_count",
             "payload.challenge_id",
             "payload.entry_source",
+            "payload.shot_clock_seconds",
         ):
             self.assertIn(payload_key, gas_content, f"Missing {payload_key} in {gas_rel}")
 
@@ -1719,6 +1721,11 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "reason",
             "round_number",
             "puzzle_num",
+            "shot_clock_seconds",
+            "tie_breaker",
+            "from_game",
+            "to_game",
+            "lives",
         ):
             self.assertIn(
                 "games/footy-pass-and-play.js",

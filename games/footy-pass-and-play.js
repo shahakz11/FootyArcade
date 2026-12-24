@@ -1597,6 +1597,13 @@
     const activePlayer = matchState.players[matchState.activeIndex];
     if (!activePlayer) return;
     activePlayer.lives = Math.max(0, activePlayer.lives - 1);
+    track('pass_and_play_turn_timeout', {
+      game_id: matchState.gameId,
+      league_pack: matchState.packSlug || 'current',
+      round_number: matchState.roundNumber,
+      shot_clock_seconds: matchState.shotClockSeconds || 0,
+      lives: activePlayer.lives,
+    });
     global.FootyUI?.playSfx?.('wrong');
     toastInfo(t('timeoutToast', { name: activePlayer.name }));
     const bothOut = matchState.players.every((p) => p.lives <= 0);
@@ -2736,6 +2743,7 @@
       game_id: activeAdapter.gameId,
       league_pack: matchState.packSlug || 'current',
       lives_per_player: livesPerPlayer,
+      shot_clock_seconds: matchState.shotClockSeconds || 0,
     });
     return matchState;
   }
@@ -2865,6 +2873,8 @@
       p1_score: p1.score,
       p2_score: p2.score,
       reason,
+      tie_breaker: tiebreaker,
+      round_number: matchState.roundNumber,
     });
 
     renderResultModal({ winnerIndex, winner, isDraw, tiebreaker, p1, p2 });
@@ -3091,6 +3101,13 @@
       saveCurrentSessionPrefs(chosenPack);
       clearTurnTimer(true);
       const targetUrl = resolveGamePageUrl(targetGameId, chosenPack);
+      track('pass_and_play_switch_game', {
+        from_game: matchState?.gameId || activeAdapter?.gameId || '',
+        to_game: targetGameId,
+        league_pack: chosenPack || 'current',
+        round_number: matchState?.roundNumber || 1,
+        useBeacon: true,
+      });
       if (targetUrl && global.location) {
         if (typeof global.location.assign === 'function') {
           global.location.assign(targetUrl);
