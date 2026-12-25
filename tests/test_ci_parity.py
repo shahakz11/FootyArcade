@@ -19,6 +19,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from scripts.lint_composite_actions import parse_composite_action
 from scripts.run_unittest import (
     DEFAULT_MAX_JOBS,
     discover_target_test_ids,
@@ -2556,6 +2557,142 @@ jobs:
         self.assertIn("if: ${{ !cancelled() }}", aggregator_block)
         self.assertNotIn("if: always()", aggregator_block)
         self.assertIn("needs.playwright-e2e-shard.result", aggregator_block)
+
+    def test_setup_playwright_chromium_cache_recovery_branches(self):
+        action_path = ACTIONS_DIR / "setup-playwright-chromium" / "action.yml"
+        parsed = parse_composite_action(action_path.read_text(encoding="utf-8"), action_path)
+        install_steps = [
+            step for step in parsed.steps if step.name == "Install Playwright Chromium dependencies"
+        ]
+        self.assertEqual(
+            len(install_steps),
+            1,
+            "setup-playwright-chromium must define the Install Playwright Chromium dependencies step",
+        )
+        install_step = install_steps[0]
+        self.assertEqual(install_step.shell, "bash")
+        self.assertIsNotNone(install_step.run)
+        step_script = install_step.run
+
+        def _run_step(
+            *,
+            cache_hit: str,
+            setup_cache: str,
+            ldd_mode: str = "ok",
+        ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                tmp_path = Path(tmpdir)
+                fake_home = tmp_path / "home"
+                fake_home.mkdir()
+                bin_dir = tmp_path / "bin"
+                bin_dir.mkdir()
+                log_file = tmp_path / "python3_calls.log"
+
+                python3_stub = bin_dir / "python3"
+                python3_stub.write_text(
+                    '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$STUB_PYTHON_LOG"\n',
+                    encoding="utf-8",
+                )
+                python3_stub.chmod(0o755)
+
+                ldd_stub = bin_dir / "ldd"
+                ldd_stub.write_text(
+                    "#!/usr/bin/env bash\n"
+                    'case "${STUB_LDD_MODE:-ok}" in\n'
+                    "  ok)\n"
+                    '    echo "    libnss3.so => /usr/lib/x86_64-linux-gnu/libnss3.so (0x00007f)"\n'
+                    "    exit 0\n"
+                    "    ;;\n"
+                    "  missing)\n"
+                    '    echo "    libgbm.so.1 => not found"\n'
+                    "    exit 0\n"
+                    "    ;;\n"
+                    "  fail)\n"
+                    '    echo "ldd: failed" >&2\n'
+                    "    exit 1\n"
+                    "    ;;\n"
+                    "esac\n",
+                    encoding="utf-8",
+                )
+                ldd_stub.chmod(0o755)
+
+                cache_root = fake_home / ".cache" / "ms-playwright"
+                if setup_cache == "empty":
+                    cache_root.mkdir(parents=True)
+                elif setup_cache == "corrupted":
+                    chrome_bin = cache_root / "chromium-1255" / "chrome-linux" / "chrome"
+                    chrome_bin.parent.mkdir(parents=True)
+                    chrome_bin.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+                    chrome_bin.chmod(0o644)
+                elif setup_cache == "executable":
+                    chrome_bin = cache_root / "chromium-1255" / "chrome-linux" / "chrome"
+                    chrome_bin.parent.mkdir(parents=True)
+                    chrome_bin.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+                    chrome_bin.chmod(0o755)
+
+                env = os.environ.copy()
+                env.update(
+                    {
+                        "HOME": str(fake_home),
+                        "PATH": f"{bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
+                        "CACHE_HIT": cache_hit,
+                        "STUB_PYTHON_LOG": str(log_file),
+                        "STUB_LDD_MODE": ldd_mode,
+                    }
+                )
+                proc = subprocess.run(
+                    ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step_script],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                calls = (
+                    log_file.read_text(encoding="utf-8").splitlines() if log_file.exists() else []
+                )
+                return proc, calls
+
+        cases = [
+            (
+                "cache_miss",
+                {"cache_hit": "false", "setup_cache": "none", "ldd_mode": "ok"},
+                ["-m playwright install --with-deps chromium"],
+            ),
+            (
+                "empty_cache_hit",
+                {"cache_hit": "true", "setup_cache": "empty", "ldd_mode": "ok"},
+                ["-m playwright install --with-deps chromium"],
+            ),
+            (
+                "corrupted_non_executable_cache_hit",
+                {"cache_hit": "true", "setup_cache": "corrupted", "ldd_mode": "ok"},
+                ["-m playwright install --with-deps chromium"],
+            ),
+            (
+                "cache_hit_missing_ldd_library",
+                {"cache_hit": "true", "setup_cache": "executable", "ldd_mode": "missing"},
+                ["-m playwright install-deps chromium"],
+            ),
+            (
+                "healthy_cache_hit",
+                {"cache_hit": "true", "setup_cache": "executable", "ldd_mode": "ok"},
+                [],
+            ),
+        ]
+
+        for label, kwargs, expected_calls in cases:
+            with self.subTest(case=label):
+                proc, calls = _run_step(**kwargs)
+                self.assertEqual(
+                    proc.returncode,
+                    0,
+                    f"{label} exited with {proc.returncode}: stdout={proc.stdout!r}, stderr={proc.stderr!r}",
+                )
+                self.assertEqual(
+                    calls,
+                    expected_calls,
+                    f"Unexpected playwright commands for {label}: {calls!r}",
+                )
 
     def test_deploy_workflow_hardens_artifact_integrity_provenance_and_firebase_cli(self):
         workflow_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
