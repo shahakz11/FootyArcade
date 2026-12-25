@@ -62,6 +62,7 @@ jobs:
             tests/test_lint_composite_actions.py \
             tests/test_llm_verify_utils.py \
             tests/test_more_or_less.py \
+            tests/test_multi_source_media_pipeline.py \
             tests/test_nationality_taxonomy.py \
             tests/test_oauth_and_credentials_hardening.py \
             tests/test_offline_pages_parity.py \

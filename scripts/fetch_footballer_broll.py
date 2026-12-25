@@ -35,6 +35,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.parse
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -57,13 +59,27 @@ from scripts.broll_manager import (  # noqa: E402
     MIN_ASPECT_RATIO,
     PREFERRED_BROLL_HEIGHT,
     PREFERRED_BROLL_WIDTH,
+    is_off_brand_broll_clip,
     is_off_brand_broll_text,
     validate_broll_dimensions,
+)
+from scripts.fetch_broll import (  # noqa: E402
+    PEXELS_VIDEO_SEARCH_URL,
+    PIXABAY_VIDEO_SEARCH_URL,
+    _download_http_stream,
+    _fetch_json,
+    select_pexels_video_file,
+    select_pixabay_video_stream,
 )
 from scripts.name_normalization import (  # noqa: E402
     dedupe_canonical_names,
     normalize_player_name,
     strip_invisible_chars,
+)
+from scripts.procedural_broll import (  # noqa: E402
+    PROCEDURAL_PRESETS,
+    generate_procedural_broll_clip,
+    render_ken_burns_portrait_clip,
 )
 from scripts.render_helpers import get_ffmpeg_exe  # noqa: E402
 from scripts.schedule_resolver import (  # noqa: E402
@@ -80,6 +96,22 @@ MAX_SOURCE_DURATION_SEC = 360.0
 MIN_OUTPUT_BYTES = 100_000
 YTDLP_COOKIES_ENV_VAR = "YTDLP_COOKIES_FILE"
 DEFAULT_MAX_CONSECUTIVE_BLOCKING_FAILURES = 3
+WIKIMEDIA_COMMONS_API_URL = "https://commons.wikimedia.org/w/api.php"
+MULTI_SOURCE_DEFAULT_ORDER: tuple[str, ...] = (
+    "pexels",
+    "pixabay",
+    "wikimedia",
+    "ytdlp",
+    "procedural",
+)
+DEFAULT_STOCK_FOOTBALL_QUERIES: tuple[str, ...] = (
+    "football stadium pitch",
+    "soccer player training",
+    "football match goalkeeper",
+    "soccer ball grass field",
+)
+WIKIMEDIA_VIDEO_MIMES: tuple[str, ...] = ("video/mp4", "video/webm", "application/ogg")
+WIKIMEDIA_IMAGE_MIMES: tuple[str, ...] = ("image/jpeg", "image/png", "image/webp")
 
 YTDLP_BLOCKING_ERROR_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"sign in to confirm you['’]?re not a bot", re.IGNORECASE),
@@ -101,9 +133,10 @@ _COOKIE_PATH_RE = re.compile(
     r"(?:/[^\s'\",;:]*cookie[^\s'\",;:]*|[A-Za-z]:\\[^\s'\",;:]*cookie[^\s'\",;:]*)", re.IGNORECASE
 )
 _SENSITIVE_HEADER_RE = re.compile(
-    r"((?:set-)?cookie|authorization|x-goog-authuser)\s*[:=]\s*[^\r\n]+",
+    r"((?:set-)?cookie|authorization|x-goog-authuser|x-api-key)\s*[:=]\s*[^\r\n]+",
     re.IGNORECASE,
 )
+_SENSITIVE_KEY_PARAM_RE = re.compile(r"([?&](?:key|api_key|token)=)[^&\s]+", re.IGNORECASE)
 
 YTDLP_PORTRAIT_HD_FORMAT = (
     f"bestvideo[vcodec^=avc1][width>={PREFERRED_BROLL_WIDTH}][height>={PREFERRED_BROLL_HEIGHT}]"
@@ -247,11 +280,14 @@ class ClipAuditEntry:
     slug: str
     status: str  # "accepted" | "rejected" | "skipped" | "dry_run"
     reason: str
+    source: str = "ytdlp"
     source_url: str = ""
     output_path: str = ""
     width: int | None = None
     height: int | None = None
     codec_mode: str = ""
+    license: str = ""
+    attribution: str = ""
 
 
 @dataclass
@@ -263,9 +299,17 @@ class PipelineReport:
     rejected: list[dict[str, Any]] = field(default_factory=list)
     planned_queries: list[dict[str, Any]] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    source_counts: dict[str, dict[str, int]] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def _bump_source_count(report: PipelineReport, source: str, field_name: str) -> None:
+    bucket = report.source_counts.setdefault(
+        source, {"attempted": 0, "accepted": 0, "rejected": 0, "skipped": 0, "errors": 0}
+    )
+    bucket[field_name] = bucket.get(field_name, 0) + 1
 
 
 def player_name_to_slug(name: str) -> str:
@@ -1020,8 +1064,10 @@ def resolve_cookies_file(cookies_file: str | None = None) -> str | None:
     return cleaned or None
 
 
-def redact_sensitive_text(text: str, *, cookies_file: str | None = None) -> str:
-    """Redacts cookie file paths and credential headers from error logs and audit artifacts."""
+def redact_sensitive_text(
+    text: str, *, cookies_file: str | None = None, secrets: Sequence[str] = ()
+) -> str:
+    """Redacts cookie file paths, API keys, and credential headers from logs and audit artifacts."""
     if not text:
         return ""
     sanitized = str(text)
@@ -1033,8 +1079,16 @@ def redact_sensitive_text(text: str, *, cookies_file: str | None = None) -> str:
         for secret_ref in sorted(candidates, key=len, reverse=True):
             if secret_ref:
                 sanitized = sanitized.replace(secret_ref, "[REDACTED_COOKIES_PATH]")
+    env_secrets = [
+        os.environ.get("PEXELS_API_KEY", "").strip(),
+        os.environ.get("PIXABAY_API_KEY", "").strip(),
+        *[str(s).strip() for s in secrets if s],
+    ]
+    for secret_val in sorted({s for s in env_secrets if len(s) >= 4}, key=len, reverse=True):
+        sanitized = sanitized.replace(secret_val, "[REDACTED_KEY]")
     sanitized = _COOKIES_CLI_ARG_RE.sub(r"\1[REDACTED_COOKIES_PATH]", sanitized)
     sanitized = _COOKIE_PATH_RE.sub("[REDACTED_COOKIES_PATH]", sanitized)
+    sanitized = _SENSITIVE_KEY_PARAM_RE.sub(r"\1[REDACTED_KEY]", sanitized)
     sanitized = _SENSITIVE_HEADER_RE.sub(r"\1: [REDACTED]", sanitized)
     collapsed = " | ".join(line.strip() for line in sanitized.splitlines() if line.strip())
     if len(collapsed) > 400:
@@ -1154,6 +1208,484 @@ def _next_available_clip_path(broll_dir: str, slug: str) -> str:
         idx += 1
 
 
+def _strip_html_tags(raw: str) -> str:
+    return re.sub(r"<[^>]+>", "", str(raw or "")).strip()
+
+
+def is_allowed_wikimedia_license(license_short: str, license_url: str = "") -> tuple[bool, str]:
+    """
+    Validates that a Wikimedia Commons asset carries a CC0 / Public Domain or
+    commercial-safe CC-BY license (rejecting NC, ND, or unknown licenses).
+    """
+    combined = f"{license_short} {license_url}".strip().lower()
+    if not combined:
+        return (False, "missing license metadata")
+    if any(
+        bad in combined for bad in ("-nc", "nc-", "noncommercial", "non-commercial", "-nd", "nd-")
+    ):
+        return (False, f"non-commercial or no-derivatives license ({license_short})")
+    if any(ok in combined for ok in ("cc0", "public domain", "pd-", "cc-zero", "pdm")):
+        return (True, "CC0/Public Domain")
+    if re.search(r"\bcc[\s_-]*by\b", combined):
+        return (True, license_short or "CC-BY")
+    return (False, f"unsupported license ({license_short})")
+
+
+def search_pexels_candidates(
+    query: str,
+    *,
+    api_key: str | None = None,
+    per_page: int = 12,
+    errors: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """
+    Queries Pexels Video API (reusing `scripts.fetch_broll.select_pexels_video_file`)
+    for vertical 9:16 >=720x1280 football clips. Gracefully returns `[]` when key is unset.
+    """
+    is_off_brand_q, _ = is_off_brand_broll_text(query)
+    if is_off_brand_q:
+        return []
+    resolved_key = (api_key or os.environ.get("PEXELS_API_KEY") or "").strip()
+    if not resolved_key:
+        return []
+
+    params = urllib.parse.urlencode(
+        {"query": query, "orientation": "portrait", "per_page": max(4, per_page)}
+    )
+    url = f"{PEXELS_VIDEO_SEARCH_URL}?{params}"
+    try:
+        payload = _fetch_json(url, headers={"Authorization": resolved_key})
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
+        if errors is not None:
+            errors.append(
+                f"pexels search failed for {query!r}: "
+                f"{redact_sensitive_text(str(exc), secrets=[resolved_key])}"
+            )
+        return []
+
+    videos = payload.get("videos") if isinstance(payload, dict) else []
+    candidates: list[dict[str, Any]] = []
+    for video in videos or []:
+        if not isinstance(video, dict):
+            continue
+        is_off_brand_meta, _ = is_off_brand_broll_clip("", metadata=video)
+        if is_off_brand_meta:
+            continue
+        selected = select_pexels_video_file(video.get("video_files"))
+        if not selected:
+            continue
+        vid_id = str(video.get("id") or "")
+        if not vid_id:
+            continue
+        author = ""
+        if isinstance(video.get("user"), dict):
+            author = str(video["user"].get("name") or "")
+        candidates.append(
+            {
+                "source": "pexels",
+                "media_type": "video",
+                "slug": f"pexels_{player_name_to_slug(vid_id)}",
+                "label": f"Pexels {vid_id}",
+                "download_url": str(selected["link"]),
+                "source_url": str(video.get("url") or selected["link"]),
+                "width": int(selected["width"]),
+                "height": int(selected["height"]),
+                "license": "Pexels License (Free Commercial)",
+                "attribution": author or "Pexels Creator",
+                "metadata": video,
+            }
+        )
+    return candidates
+
+
+def search_pixabay_candidates(
+    query: str,
+    *,
+    api_key: str | None = None,
+    per_page: int = 12,
+    errors: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """
+    Queries Pixabay Video API (reusing `scripts.fetch_broll.select_pixabay_video_stream`)
+    for vertical 9:16 >=720x1280 football clips. Gracefully returns `[]` when key is unset.
+    """
+    is_off_brand_q, _ = is_off_brand_broll_text(query)
+    if is_off_brand_q:
+        return []
+    resolved_key = (api_key or os.environ.get("PIXABAY_API_KEY") or "").strip()
+    if not resolved_key:
+        return []
+
+    params = urllib.parse.urlencode(
+        {
+            "key": resolved_key,
+            "q": query,
+            "per_page": max(4, per_page),
+            "safesearch": "true",
+        }
+    )
+    url = f"{PIXABAY_VIDEO_SEARCH_URL}?{params}"
+    try:
+        payload = _fetch_json(url)
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
+        if errors is not None:
+            errors.append(
+                f"pixabay search failed for {query!r}: "
+                f"{redact_sensitive_text(str(exc), secrets=[resolved_key])}"
+            )
+        return []
+
+    hits = payload.get("hits") if isinstance(payload, dict) else []
+    candidates: list[dict[str, Any]] = []
+    for hit in hits or []:
+        if not isinstance(hit, dict):
+            continue
+        is_off_brand_meta, _ = is_off_brand_broll_clip("", metadata=hit)
+        if is_off_brand_meta:
+            continue
+        selected = select_pixabay_video_stream(hit.get("videos"))
+        if not selected:
+            continue
+        vid_id = str(hit.get("id") or "")
+        if not vid_id:
+            continue
+        candidates.append(
+            {
+                "source": "pixabay",
+                "media_type": "video",
+                "slug": f"pixabay_{player_name_to_slug(vid_id)}",
+                "label": f"Pixabay {vid_id}",
+                "download_url": str(selected["url"]),
+                "source_url": str(hit.get("pageURL") or selected["url"]),
+                "width": int(selected["width"]),
+                "height": int(selected["height"]),
+                "license": "Pixabay Content License (Royalty-Free)",
+                "attribution": str(hit.get("user") or "Pixabay Creator"),
+                "metadata": hit,
+            }
+        )
+    return candidates
+
+
+def search_wikimedia_candidates(
+    query: str,
+    *,
+    limit: int = 8,
+    errors: list[str] | None = None,
+) -> list[dict[str, Any]]:
+    """
+    Searches Wikimedia Commons for CC0/CC-BY vertical 9:16 HD football videos and
+    high-resolution portrait stills (for smooth Ken Burns 9:16 motion conversion).
+    """
+    is_off_brand_q, _ = is_off_brand_broll_text(query)
+    if is_off_brand_q:
+        return []
+
+    params = urllib.parse.urlencode(
+        {
+            "action": "query",
+            "format": "json",
+            "generator": "search",
+            "gsrnamespace": "6",
+            "gsrlimit": str(max(limit * 3, 12)),
+            "gsrsearch": query,
+            "prop": "imageinfo",
+            "iiprop": "url|size|mime|extmetadata",
+        }
+    )
+    url = f"{WIKIMEDIA_COMMONS_API_URL}?{params}"
+    try:
+        payload = _fetch_json(url)
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
+        if errors is not None:
+            errors.append(
+                f"wikimedia search failed for {query!r}: {redact_sensitive_text(str(exc))}"
+            )
+        return []
+
+    pages = (payload.get("query") or {}).get("pages") if isinstance(payload, dict) else {}
+    if not isinstance(pages, dict):
+        return []
+
+    candidates: list[dict[str, Any]] = []
+    for page in pages.values():
+        if not isinstance(page, dict):
+            continue
+        title = str(page.get("title") or "")
+        ii_list = page.get("imageinfo") or []
+        if not ii_list or not isinstance(ii_list[0], dict):
+            continue
+        info = ii_list[0]
+        mime = str(info.get("mime") or "").lower()
+        download_url = str(info.get("url") or "").strip()
+        if not download_url:
+            continue
+
+        extmeta = info.get("extmetadata") or {}
+        lic_short = _strip_html_tags((extmeta.get("LicenseShortName") or {}).get("value", ""))
+        lic_url = _strip_html_tags((extmeta.get("LicenseUrl") or {}).get("value", ""))
+        ok_lic, _ = is_allowed_wikimedia_license(lic_short, lic_url)
+        if not ok_lic:
+            continue
+
+        desc = _strip_html_tags((extmeta.get("ImageDescription") or {}).get("value", ""))
+        artist = _strip_html_tags((extmeta.get("Artist") or {}).get("value", ""))
+        credit = _strip_html_tags((extmeta.get("Credit") or {}).get("value", ""))
+        attribution = artist or credit or "Wikimedia Commons"
+
+        is_off_brand_meta, _ = is_off_brand_broll_clip(
+            title, metadata={"title": title, "description": desc, "url": download_url}
+        )
+        if is_off_brand_meta:
+            continue
+
+        try:
+            w = int(info.get("width") or 0)
+            h = int(info.get("height") or 0)
+        except (TypeError, ValueError):
+            continue
+
+        clean_title = re.sub(r"^File:", "", title, flags=re.IGNORECASE)
+        stem = player_name_to_slug(os.path.splitext(clean_title)[0])[:48]
+        if not stem:
+            continue
+
+        if any(mime.startswith(m) for m in WIKIMEDIA_VIDEO_MIMES):
+            ok_dims, _ = validate_broll_dimensions(
+                w,
+                h,
+                min_width=PREFERRED_BROLL_WIDTH,
+                min_height=PREFERRED_BROLL_HEIGHT,
+                aspect_tolerance=ASPECT_RATIO_TOLERANCE,
+            )
+            if not ok_dims:
+                continue
+            media_type = "video"
+        elif any(mime.startswith(m) for m in WIKIMEDIA_IMAGE_MIMES):
+            # Require high-resolution portrait still suitable for 9:16 HD Ken Burns crop
+            if h <= w or w < PREFERRED_BROLL_WIDTH or h < 1000:
+                continue
+            media_type = "image"
+        else:
+            continue
+
+        candidates.append(
+            {
+                "source": "wikimedia",
+                "media_type": media_type,
+                "slug": f"wikimedia_{stem}",
+                "label": clean_title,
+                "download_url": download_url,
+                "source_url": str(info.get("descriptionurl") or download_url),
+                "width": w,
+                "height": h,
+                "license": lic_short or "CC-BY",
+                "license_url": lic_url,
+                "attribution": attribution,
+                "metadata": {"title": clean_title, "description": desc},
+            }
+        )
+
+    # Prefer native vertical videos ahead of portrait Ken Burns stills
+    candidates.sort(key=lambda c: (0 if c["media_type"] == "video" else 1, -(c["width"] * c["height"])))
+    return candidates
+
+
+def _ingest_multi_source_candidate(
+    cand: dict[str, Any],
+    *,
+    broll_dir: str,
+    existing_slugs: set[str],
+    manifest: dict[str, Any],
+    report: PipelineReport,
+    max_duration_sec: float,
+    ffmpeg_exe: str | None = None,
+) -> bool:
+    """
+    Downloads (or Ken Burns renders) a Pexels/Pixabay/Wikimedia candidate, applies
+    strict 9:16 HD + off-brand + frame-level inspection, trims to H.264 yuv420p,
+    and records audit & attribution metadata.
+    """
+    src = cand["source"]
+    slug = cand["slug"]
+    label = cand.get("label", slug)
+    source_url = cand.get("source_url", "")
+
+    if slug in existing_slugs or slug.replace("_", "") in existing_slugs:
+        _bump_source_count(report, src, "skipped")
+        return False
+
+    is_off_brand, ob_reason = is_off_brand_broll_clip(slug, metadata=cand.get("metadata"))
+    if is_off_brand:
+        _bump_source_count(report, src, "rejected")
+        report.rejected.append(
+            asdict(
+                ClipAuditEntry(
+                    player=label,
+                    slug=slug,
+                    status="rejected",
+                    reason=ob_reason,
+                    source=src,
+                    source_url=source_url,
+                )
+            )
+        )
+        return False
+
+    _bump_source_count(report, src, "attempted")
+    tmp_dir = tempfile.mkdtemp(prefix=f"footy_{src}_{slug[:24]}_")
+    try:
+        ext = ".jpg" if cand.get("media_type") == "image" else ".mp4"
+        raw_path = os.path.join(tmp_dir, f"raw_{slug[:24]}{ext}")
+        try:
+            _download_http_stream(cand["download_url"], raw_path)
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            _bump_source_count(report, src, "errors")
+            report.errors.append(
+                f"{src} download failed for {label}: {redact_sensitive_text(str(exc))}"
+            )
+            return False
+
+        if cand.get("media_type") == "image":
+            rendered_path = os.path.join(tmp_dir, f"kb_{slug[:24]}.mp4")
+            ok_kb, _kb_mode, kb_reason = render_ken_burns_portrait_clip(
+                raw_path,
+                rendered_path,
+                duration_sec=min(max_duration_sec, 6.0),
+                ffmpeg_exe=ffmpeg_exe,
+            )
+            if not ok_kb:
+                _bump_source_count(report, src, "rejected")
+                report.rejected.append(
+                    asdict(
+                        ClipAuditEntry(
+                            player=label,
+                            slug=slug,
+                            status="rejected",
+                            reason=f"ken burns conversion failed: {kb_reason}",
+                            source=src,
+                            source_url=source_url,
+                        )
+                    )
+                )
+                return False
+            video_input = rendered_path
+        else:
+            video_input = raw_path
+
+        stream_info = probe_video_stream(video_input)
+        w, h = stream_info.get("width"), stream_info.get("height")
+        ok_dims, dims_reason = validate_broll_dimensions(
+            w,
+            h,
+            min_width=PREFERRED_BROLL_WIDTH,
+            min_height=PREFERRED_BROLL_HEIGHT,
+            aspect_tolerance=ASPECT_RATIO_TOLERANCE,
+        )
+        if not ok_dims:
+            _bump_source_count(report, src, "rejected")
+            report.rejected.append(
+                asdict(
+                    ClipAuditEntry(
+                        player=label,
+                        slug=slug,
+                        status="rejected",
+                        reason=f"post-download dimension check failed: {dims_reason}",
+                        source=src,
+                        source_url=source_url,
+                        width=w,
+                        height=h,
+                    )
+                )
+            )
+            return False
+
+        ok_frames, frame_reason = inspect_video_frames(video_input, ffmpeg_exe=ffmpeg_exe)
+        if not ok_frames:
+            _bump_source_count(report, src, "rejected")
+            report.rejected.append(
+                asdict(
+                    ClipAuditEntry(
+                        player=label,
+                        slug=slug,
+                        status="rejected",
+                        reason=f"frame inspection failed: {frame_reason}",
+                        source=src,
+                        source_url=source_url,
+                        width=w,
+                        height=h,
+                    )
+                )
+            )
+            return False
+
+        final_path = _next_available_clip_path(broll_dir, slug)
+        ok_trim, codec_mode, trim_reason = trim_and_encode_clip(
+            video_input,
+            final_path,
+            max_duration_sec=max_duration_sec,
+            codec_name=str(stream_info.get("codec_name") or ""),
+            ffmpeg_exe=ffmpeg_exe,
+        )
+        if not ok_trim:
+            _bump_source_count(report, src, "rejected")
+            report.rejected.append(
+                asdict(
+                    ClipAuditEntry(
+                        player=label,
+                        slug=slug,
+                        status="rejected",
+                        reason=f"trim/encode failed: {trim_reason}",
+                        source=src,
+                        source_url=source_url,
+                        width=w,
+                        height=h,
+                    )
+                )
+            )
+            return False
+
+        existing_slugs.add(slug)
+        existing_slugs.add(slug.replace("_", ""))
+        _bump_source_count(report, src, "accepted")
+        rel_out = os.path.relpath(final_path, BASE_DIR)
+        report.accepted.append(
+            asdict(
+                ClipAuditEntry(
+                    player=label,
+                    slug=slug,
+                    status="accepted",
+                    reason="ok",
+                    source=src,
+                    source_url=source_url,
+                    output_path=rel_out,
+                    width=w,
+                    height=h,
+                    codec_mode=codec_mode,
+                    license=cand.get("license", ""),
+                    attribution=cand.get("attribution", ""),
+                )
+            )
+        )
+        manifest.setdefault("clips", {})[os.path.basename(final_path)] = {
+            "player": label,
+            "slug": slug,
+            "source": src,
+            "media_type": cand.get("media_type", "video"),
+            "source_url": source_url,
+            "license": cand.get("license", ""),
+            "license_url": cand.get("license_url", ""),
+            "attribution": cand.get("attribution", ""),
+            "width": w,
+            "height": h,
+            "codec_mode": codec_mode,
+            "fetched_at": datetime.datetime.now(datetime.UTC).isoformat(),
+        }
+        return True
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def run_pipeline(
     players: Sequence[str],
     *,
@@ -1169,262 +1701,492 @@ def run_pipeline(
     ffmpeg_exe: str | None = None,
     cookies_file: str | None = None,
     max_consecutive_blocking_failures: int = DEFAULT_MAX_CONSECUTIVE_BLOCKING_FAILURES,
+    sources: Sequence[str] | None = None,
+    pexels_api_key: str | None = None,
+    pixabay_api_key: str | None = None,
+    require_cookies_for_ytdlp: bool = False,
 ) -> PipelineReport:
-    """Executes the footballer b-roll fetching, filtering, inspection, and trimming pipeline."""
+    """Executes the multi-source footballer & pitch b-roll fetching, filtering, and trimming pipeline."""
     report = PipelineReport(dry_run=dry_run, requested_players=list(players))
     os.makedirs(broll_dir, exist_ok=True)
     existing_slugs = discover_existing_broll_slugs(broll_dir=broll_dir, manifest_path=manifest_path)
     manifest = load_manifest(manifest_path)
     effective_cookies = resolve_cookies_file(cookies_file)
     blocking_threshold = max(1, int(max_consecutive_blocking_failures))
+    active_sources = tuple(
+        s.strip().lower() for s in (sources if sources is not None else ("ytdlp",)) if s.strip()
+    )
 
     total_saved = 0
     seen_urls: set[str] = set()
-    consecutive_blocking_failures = 0
 
-    for player in players:
+    for source_name in active_sources:
         if total_saved >= limit:
             break
-        slug = player_name_to_slug(player)
-        if not slug:
-            continue
 
-        if not include_existing and has_existing_clip(player, existing_slugs):
-            report.skipped_existing.append(
-                asdict(
-                    ClipAuditEntry(
-                        player=player,
-                        slug=slug,
-                        status="skipped",
-                        reason="clip already exists in assets/broll/",
-                    )
-                )
-            )
-            continue
-
-        queries = build_footballer_search_queries(player)
-        if dry_run:
-            report.planned_queries.append(
-                {
-                    "player": player,
-                    "slug": slug,
-                    "target_filename": clip_filename_for_slug(slug, index=1),
-                    "queries": queries,
-                }
-            )
-            total_saved += 1
-            continue
-
-        saved_for_player = 0
-        player_had_blocking_error = False
-        player_had_non_blocking_success = False
-
-        for query in queries:
-            if saved_for_player >= max_per_player or total_saved >= limit:
-                break
-            search_errors: list[str] = []
-            try:
-                candidates = search_ytdlp_candidates(
-                    query,
-                    max_results=search_results,
-                    ytdlp_exe=ytdlp_exe,
-                    cookies_file=effective_cookies,
-                    errors=search_errors,
-                )
-            except (OSError, subprocess.SubprocessError) as exc:
-                safe_exc = redact_sensitive_text(str(exc), cookies_file=effective_cookies)
-                err_msg = f"search failed for '{player}' ({query}): {safe_exc}"
-                search_errors.append(err_msg)
-                candidates = []
-
-            if search_errors:
-                report.errors.extend(search_errors)
-                if any(is_ytdlp_blocking_error(err) for err in search_errors):
-                    player_had_blocking_error = True
-                    if not candidates:
-                        break
-
-            if candidates:
-                player_had_non_blocking_success = True
-
-            for entry in candidates:
-                if saved_for_player >= max_per_player or total_saved >= limit:
+        if source_name == "pexels":
+            key = (pexels_api_key or os.environ.get("PEXELS_API_KEY") or "").strip()
+            if not key:
+                _bump_source_count(report, "pexels", "skipped")
+                continue
+            if dry_run:
+                _bump_source_count(report, "pexels", "skipped")
+                continue
+            for query in DEFAULT_STOCK_FOOTBALL_QUERIES:
+                if total_saved >= limit:
                     break
-                source_url = str(entry.get("webpage_url") or entry.get("url") or "").strip()
-                if not source_url or source_url in seen_urls:
-                    continue
-                seen_urls.add(source_url)
+                s_errs: list[str] = []
+                cands = search_pexels_candidates(
+                    query, api_key=key, per_page=max(limit * 2, 8), errors=s_errs
+                )
+                if s_errs:
+                    report.errors.extend(s_errs)
+                    _bump_source_count(report, "pexels", "errors")
+                for cand in cands:
+                    if total_saved >= limit:
+                        break
+                    if cand["source_url"] in seen_urls:
+                        continue
+                    seen_urls.add(cand["source_url"])
+                    if _ingest_multi_source_candidate(
+                        cand,
+                        broll_dir=broll_dir,
+                        existing_slugs=existing_slugs,
+                        manifest=manifest,
+                        report=report,
+                        max_duration_sec=max_duration_sec,
+                        ffmpeg_exe=ffmpeg_exe,
+                    ):
+                        total_saved += 1
 
-                ok_meta, meta_reason = evaluate_candidate_metadata(entry)
-                if not ok_meta:
-                    report.rejected.append(
+        elif source_name == "pixabay":
+            key = (pixabay_api_key or os.environ.get("PIXABAY_API_KEY") or "").strip()
+            if not key:
+                _bump_source_count(report, "pixabay", "skipped")
+                continue
+            if dry_run:
+                _bump_source_count(report, "pixabay", "skipped")
+                continue
+            for query in DEFAULT_STOCK_FOOTBALL_QUERIES:
+                if total_saved >= limit:
+                    break
+                s_errs = []
+                cands = search_pixabay_candidates(
+                    query, api_key=key, per_page=max(limit * 2, 8), errors=s_errs
+                )
+                if s_errs:
+                    report.errors.extend(s_errs)
+                    _bump_source_count(report, "pixabay", "errors")
+                for cand in cands:
+                    if total_saved >= limit:
+                        break
+                    if cand["source_url"] in seen_urls:
+                        continue
+                    seen_urls.add(cand["source_url"])
+                    if _ingest_multi_source_candidate(
+                        cand,
+                        broll_dir=broll_dir,
+                        existing_slugs=existing_slugs,
+                        manifest=manifest,
+                        report=report,
+                        max_duration_sec=max_duration_sec,
+                        ffmpeg_exe=ffmpeg_exe,
+                    ):
+                        total_saved += 1
+
+        elif source_name == "wikimedia":
+            if dry_run:
+                _bump_source_count(report, "wikimedia", "skipped")
+                continue
+            wiki_queries = list(DEFAULT_STOCK_FOOTBALL_QUERIES[:2])
+            for p in list(players)[:3]:
+                if p and not has_existing_clip(p, existing_slugs):
+                    wiki_queries.insert(0, f"{p} football")
+            for query in wiki_queries:
+                if total_saved >= limit:
+                    break
+                s_errs = []
+                cands = search_wikimedia_candidates(query, limit=limit - total_saved, errors=s_errs)
+                if s_errs:
+                    report.errors.extend(s_errs)
+                    _bump_source_count(report, "wikimedia", "errors")
+                for cand in cands:
+                    if total_saved >= limit:
+                        break
+                    if cand["source_url"] in seen_urls:
+                        continue
+                    seen_urls.add(cand["source_url"])
+                    if _ingest_multi_source_candidate(
+                        cand,
+                        broll_dir=broll_dir,
+                        existing_slugs=existing_slugs,
+                        manifest=manifest,
+                        report=report,
+                        max_duration_sec=max_duration_sec,
+                        ffmpeg_exe=ffmpeg_exe,
+                    ):
+                        total_saved += 1
+
+        elif source_name == "ytdlp":
+            if require_cookies_for_ytdlp and not effective_cookies and not dry_run:
+                _bump_source_count(report, "ytdlp", "skipped")
+                continue
+
+            consecutive_blocking_failures = 0
+            for player in players:
+                if total_saved >= limit:
+                    break
+                slug = player_name_to_slug(player)
+                if not slug:
+                    continue
+
+                if not include_existing and has_existing_clip(player, existing_slugs):
+                    report.skipped_existing.append(
                         asdict(
                             ClipAuditEntry(
                                 player=player,
                                 slug=slug,
-                                status="rejected",
-                                reason=meta_reason,
-                                source_url=source_url,
+                                status="skipped",
+                                reason="clip already exists in assets/broll/",
+                                source="ytdlp",
                             )
                         )
                     )
+                    _bump_source_count(report, "ytdlp", "skipped")
                     continue
 
-                tmp_dir = tempfile.mkdtemp(prefix=f"footy_broll_{slug}_")
-                download_errors: list[str] = []
-                try:
+                queries = build_footballer_search_queries(player)
+                if dry_run:
+                    report.planned_queries.append(
+                        {
+                            "player": player,
+                            "slug": slug,
+                            "target_filename": clip_filename_for_slug(slug, index=1),
+                            "queries": queries,
+                        }
+                    )
+                    total_saved += 1
+                    continue
+
+                saved_for_player = 0
+                player_had_blocking_error = False
+                player_had_non_blocking_success = False
+
+                for query in queries:
+                    if saved_for_player >= max_per_player or total_saved >= limit:
+                        break
+                    search_errors: list[str] = []
                     try:
-                        downloaded_path = download_candidate_video(
-                            source_url,
-                            tmp_dir,
+                        candidates = search_ytdlp_candidates(
+                            query,
+                            max_results=search_results,
                             ytdlp_exe=ytdlp_exe,
                             cookies_file=effective_cookies,
-                            errors=download_errors,
+                            errors=search_errors,
                         )
                     except (OSError, subprocess.SubprocessError) as exc:
                         safe_exc = redact_sensitive_text(str(exc), cookies_file=effective_cookies)
-                        download_errors.append(
-                            f"download failed for '{player}' ({source_url}): {safe_exc}"
-                        )
-                        downloaded_path = None
+                        err_msg = f"search failed for '{player}' ({query}): {safe_exc}"
+                        search_errors.append(err_msg)
+                        candidates = []
 
-                    if download_errors:
-                        report.errors.extend(download_errors)
-                        if any(is_ytdlp_blocking_error(err) for err in download_errors):
+                    if search_errors:
+                        report.errors.extend(search_errors)
+                        _bump_source_count(report, "ytdlp", "errors")
+                        if any(is_ytdlp_blocking_error(err) for err in search_errors):
                             player_had_blocking_error = True
+                            if not candidates:
+                                break
 
-                    if not downloaded_path:
-                        report.rejected.append(
-                            asdict(
-                                ClipAuditEntry(
-                                    player=player,
-                                    slug=slug,
-                                    status="rejected",
-                                    reason="download failed or no 9:16 portrait HD MP4 stream available",
-                                    source_url=source_url,
-                                )
-                            )
-                        )
-                        if player_had_blocking_error:
+                    if candidates:
+                        player_had_non_blocking_success = True
+
+                    for entry in candidates:
+                        if saved_for_player >= max_per_player or total_saved >= limit:
                             break
-                        continue
+                        source_url = str(entry.get("webpage_url") or entry.get("url") or "").strip()
+                        if not source_url or source_url in seen_urls:
+                            continue
+                        seen_urls.add(source_url)
+                        _bump_source_count(report, "ytdlp", "attempted")
 
-                    player_had_non_blocking_success = True
-                    stream_info = probe_video_stream(downloaded_path)
-                    w, h = stream_info.get("width"), stream_info.get("height")
-                    ok_dims, dims_reason = validate_broll_dimensions(
-                        w,
-                        h,
-                        min_width=PREFERRED_BROLL_WIDTH,
-                        min_height=PREFERRED_BROLL_HEIGHT,
-                        aspect_tolerance=ASPECT_RATIO_TOLERANCE,
-                    )
-                    if not ok_dims:
-                        report.rejected.append(
-                            asdict(
-                                ClipAuditEntry(
-                                    player=player,
-                                    slug=slug,
-                                    status="rejected",
-                                    reason=f"post-download dimension check failed: {dims_reason}",
-                                    source_url=source_url,
-                                    width=w,
-                                    height=h,
+                        ok_meta, meta_reason = evaluate_candidate_metadata(entry)
+                        if not ok_meta:
+                            _bump_source_count(report, "ytdlp", "rejected")
+                            report.rejected.append(
+                                asdict(
+                                    ClipAuditEntry(
+                                        player=player,
+                                        slug=slug,
+                                        status="rejected",
+                                        reason=meta_reason,
+                                        source="ytdlp",
+                                        source_url=source_url,
+                                    )
                                 )
                             )
-                        )
-                        continue
+                            continue
 
-                    ok_frames, frame_reason = inspect_video_frames(
-                        downloaded_path, ffmpeg_exe=ffmpeg_exe
-                    )
-                    if not ok_frames:
-                        report.rejected.append(
-                            asdict(
-                                ClipAuditEntry(
-                                    player=player,
-                                    slug=slug,
-                                    status="rejected",
-                                    reason=f"frame inspection failed: {frame_reason}",
-                                    source_url=source_url,
-                                    width=w,
-                                    height=h,
+                        tmp_dir = tempfile.mkdtemp(prefix=f"footy_broll_{slug}_")
+                        download_errors: list[str] = []
+                        try:
+                            try:
+                                downloaded_path = download_candidate_video(
+                                    source_url,
+                                    tmp_dir,
+                                    ytdlp_exe=ytdlp_exe,
+                                    cookies_file=effective_cookies,
+                                    errors=download_errors,
+                                )
+                            except (OSError, subprocess.SubprocessError) as exc:
+                                safe_exc = redact_sensitive_text(
+                                    str(exc), cookies_file=effective_cookies
+                                )
+                                download_errors.append(
+                                    f"download failed for '{player}' ({source_url}): {safe_exc}"
+                                )
+                                downloaded_path = None
+
+                            if download_errors:
+                                report.errors.extend(download_errors)
+                                _bump_source_count(report, "ytdlp", "errors")
+                                if any(is_ytdlp_blocking_error(err) for err in download_errors):
+                                    player_had_blocking_error = True
+
+                            if not downloaded_path:
+                                _bump_source_count(report, "ytdlp", "rejected")
+                                report.rejected.append(
+                                    asdict(
+                                        ClipAuditEntry(
+                                            player=player,
+                                            slug=slug,
+                                            status="rejected",
+                                            reason="download failed or no 9:16 portrait HD MP4 stream available",
+                                            source="ytdlp",
+                                            source_url=source_url,
+                                        )
+                                    )
+                                )
+                                if player_had_blocking_error:
+                                    break
+                                continue
+
+                            player_had_non_blocking_success = True
+                            stream_info = probe_video_stream(downloaded_path)
+                            w, h = stream_info.get("width"), stream_info.get("height")
+                            ok_dims, dims_reason = validate_broll_dimensions(
+                                w,
+                                h,
+                                min_width=PREFERRED_BROLL_WIDTH,
+                                min_height=PREFERRED_BROLL_HEIGHT,
+                                aspect_tolerance=ASPECT_RATIO_TOLERANCE,
+                            )
+                            if not ok_dims:
+                                _bump_source_count(report, "ytdlp", "rejected")
+                                report.rejected.append(
+                                    asdict(
+                                        ClipAuditEntry(
+                                            player=player,
+                                            slug=slug,
+                                            status="rejected",
+                                            reason=f"post-download dimension check failed: {dims_reason}",
+                                            source="ytdlp",
+                                            source_url=source_url,
+                                            width=w,
+                                            height=h,
+                                        )
+                                    )
+                                )
+                                continue
+
+                            ok_frames, frame_reason = inspect_video_frames(
+                                downloaded_path, ffmpeg_exe=ffmpeg_exe
+                            )
+                            if not ok_frames:
+                                _bump_source_count(report, "ytdlp", "rejected")
+                                report.rejected.append(
+                                    asdict(
+                                        ClipAuditEntry(
+                                            player=player,
+                                            slug=slug,
+                                            status="rejected",
+                                            reason=f"frame inspection failed: {frame_reason}",
+                                            source="ytdlp",
+                                            source_url=source_url,
+                                            width=w,
+                                            height=h,
+                                        )
+                                    )
+                                )
+                                continue
+
+                            final_path = _next_available_clip_path(broll_dir, slug)
+                            ok_trim, codec_mode, trim_reason = trim_and_encode_clip(
+                                downloaded_path,
+                                final_path,
+                                max_duration_sec=max_duration_sec,
+                                codec_name=str(stream_info.get("codec_name") or ""),
+                                ffmpeg_exe=ffmpeg_exe,
+                            )
+                            if not ok_trim:
+                                _bump_source_count(report, "ytdlp", "rejected")
+                                report.rejected.append(
+                                    asdict(
+                                        ClipAuditEntry(
+                                            player=player,
+                                            slug=slug,
+                                            status="rejected",
+                                            reason=f"trim/encode failed: {trim_reason}",
+                                            source="ytdlp",
+                                            source_url=source_url,
+                                            width=w,
+                                            height=h,
+                                        )
+                                    )
+                                )
+                                continue
+
+                            saved_for_player += 1
+                            total_saved += 1
+                            existing_slugs.add(slug)
+                            existing_slugs.add(slug.replace("_", ""))
+                            _bump_source_count(report, "ytdlp", "accepted")
+
+                            rel_out = os.path.relpath(final_path, BASE_DIR)
+                            report.accepted.append(
+                                asdict(
+                                    ClipAuditEntry(
+                                        player=player,
+                                        slug=slug,
+                                        status="accepted",
+                                        reason="ok",
+                                        source="ytdlp",
+                                        source_url=source_url,
+                                        output_path=rel_out,
+                                        width=w,
+                                        height=h,
+                                        codec_mode=codec_mode,
+                                    )
                                 )
                             )
+                            manifest.setdefault("clips", {})[os.path.basename(final_path)] = {
+                                "player": player,
+                                "slug": slug,
+                                "source": "ytdlp",
+                                "source_url": source_url,
+                                "width": w,
+                                "height": h,
+                                "codec_mode": codec_mode,
+                                "fetched_at": datetime.datetime.now(datetime.UTC).isoformat(),
+                            }
+                        finally:
+                            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+                    if player_had_blocking_error:
+                        break
+
+                if player_had_blocking_error and saved_for_player == 0:
+                    consecutive_blocking_failures += 1
+                    if consecutive_blocking_failures >= blocking_threshold:
+                        report.errors.append(
+                            f"circuit breaker tripped after {consecutive_blocking_failures} consecutive "
+                            "yt-dlp bot-check/HTTP 403/429 failures across players; aborting remaining "
+                            "schedule"
                         )
-                        continue
+                        break
+                elif player_had_non_blocking_success or saved_for_player > 0:
+                    consecutive_blocking_failures = 0
 
-                    final_path = _next_available_clip_path(broll_dir, slug)
-                    ok_trim, codec_mode, trim_reason = trim_and_encode_clip(
-                        downloaded_path,
-                        final_path,
-                        max_duration_sec=max_duration_sec,
-                        codec_name=str(stream_info.get("codec_name") or ""),
-                        ffmpeg_exe=ffmpeg_exe,
-                    )
-                    if not ok_trim:
-                        report.rejected.append(
-                            asdict(
-                                ClipAuditEntry(
-                                    player=player,
-                                    slug=slug,
-                                    status="rejected",
-                                    reason=f"trim/encode failed: {trim_reason}",
-                                    source_url=source_url,
-                                    width=w,
-                                    height=h,
-                                )
-                            )
-                        )
-                        continue
-
-                    saved_for_player += 1
-                    total_saved += 1
-                    existing_slugs.add(slug)
-                    existing_slugs.add(slug.replace("_", ""))
-
-                    rel_out = os.path.relpath(final_path, BASE_DIR)
-                    report.accepted.append(
+        elif source_name == "procedural":
+            if dry_run:
+                _bump_source_count(report, "procedural", "skipped")
+                continue
+            for preset in PROCEDURAL_PRESETS:
+                if total_saved >= limit:
+                    break
+                proc_slug = f"procedural_{preset.slug}"
+                if proc_slug in existing_slugs or proc_slug.replace("_", "") in existing_slugs:
+                    _bump_source_count(report, "procedural", "skipped")
+                    continue
+                _bump_source_count(report, "procedural", "attempted")
+                final_path = _next_available_clip_path(broll_dir, proc_slug)
+                ok_proc, proc_meta, proc_reason = generate_procedural_broll_clip(
+                    final_path,
+                    preset_slug=preset.slug,
+                    duration_sec=min(max_duration_sec, 6.0),
+                    ffmpeg_exe=ffmpeg_exe,
+                )
+                if not ok_proc:
+                    _bump_source_count(report, "procedural", "rejected")
+                    report.rejected.append(
                         asdict(
                             ClipAuditEntry(
-                                player=player,
-                                slug=slug,
-                                status="accepted",
-                                reason="ok",
-                                source_url=source_url,
-                                output_path=rel_out,
-                                width=w,
-                                height=h,
-                                codec_mode=codec_mode,
+                                player=preset.label,
+                                slug=proc_slug,
+                                status="rejected",
+                                reason=proc_reason,
+                                source="procedural",
                             )
                         )
                     )
-                    manifest.setdefault("clips", {})[os.path.basename(final_path)] = {
-                        "player": player,
-                        "slug": slug,
-                        "source_url": source_url,
-                        "width": w,
-                        "height": h,
-                        "codec_mode": codec_mode,
-                        "fetched_at": datetime.datetime.now(datetime.UTC).isoformat(),
-                    }
-                finally:
-                    shutil.rmtree(tmp_dir, ignore_errors=True)
+                    continue
 
-            if player_had_blocking_error:
-                break
+                ok_frames, frame_reason = inspect_video_frames(final_path, ffmpeg_exe=ffmpeg_exe)
+                if not ok_frames:
+                    try:
+                        os.remove(final_path)
+                    except OSError:
+                        pass
+                    _bump_source_count(report, "procedural", "rejected")
+                    report.rejected.append(
+                        asdict(
+                            ClipAuditEntry(
+                                player=preset.label,
+                                slug=proc_slug,
+                                status="rejected",
+                                reason=f"frame inspection failed: {frame_reason}",
+                                source="procedural",
+                            )
+                        )
+                    )
+                    continue
 
-        if player_had_blocking_error and saved_for_player == 0:
-            consecutive_blocking_failures += 1
-            if consecutive_blocking_failures >= blocking_threshold:
-                report.errors.append(
-                    f"circuit breaker tripped after {consecutive_blocking_failures} consecutive "
-                    "yt-dlp bot-check/HTTP 403/429 failures across players; aborting remaining "
-                    "schedule"
+                total_saved += 1
+                existing_slugs.add(proc_slug)
+                existing_slugs.add(proc_slug.replace("_", ""))
+                _bump_source_count(report, "procedural", "accepted")
+                rel_out = os.path.relpath(final_path, BASE_DIR)
+                w = proc_meta.get("width", PREFERRED_BROLL_WIDTH)
+                h = proc_meta.get("height", PREFERRED_BROLL_HEIGHT)
+                report.accepted.append(
+                    asdict(
+                        ClipAuditEntry(
+                            player=preset.label,
+                            slug=proc_slug,
+                            status="accepted",
+                            reason="ok",
+                            source="procedural",
+                            output_path=rel_out,
+                            width=w,
+                            height=h,
+                            codec_mode=str(proc_meta.get("codec_mode", "libx264")),
+                            license=str(proc_meta.get("license", "CC0-1.0")),
+                            attribution=str(proc_meta.get("attribution", "")),
+                        )
+                    )
                 )
-                break
-        elif player_had_non_blocking_success or saved_for_player > 0:
-            consecutive_blocking_failures = 0
+                manifest.setdefault("clips", {})[os.path.basename(final_path)] = {
+                    "player": preset.label,
+                    "slug": proc_slug,
+                    "source": "procedural",
+                    "preset": preset.slug,
+                    "license": proc_meta.get("license", "CC0-1.0"),
+                    "attribution": proc_meta.get("attribution", ""),
+                    "width": w,
+                    "height": h,
+                    "codec_mode": proc_meta.get("codec_mode", "libx264"),
+                    "fetched_at": datetime.datetime.now(datetime.UTC).isoformat(),
+                }
 
     if not dry_run and report.accepted and manifest_path:
         save_manifest(manifest_path, manifest)
@@ -1449,9 +2211,11 @@ def print_audit_summary(report: PipelineReport) -> None:
         print(f"Accepted clips: {len(report.accepted)}")
         for item in report.accepted:
             print(
-                f"  [ACCEPTED] {item['player']} -> {item['output_path']} "
+                f"  [ACCEPTED] ({item.get('source', 'ytdlp')}) {item['player']} -> {item['output_path']} "
                 f"({item['width']}x{item['height']}, codec={item['codec_mode']})"
             )
+        if report.source_counts:
+            print(f"Per-source counts: {report.source_counts}")
         print(f"Rejected candidates: {len(report.rejected)}")
         for item in report.rejected:
             print(f"  [REJECTED] {item['player']} ({item['source_url']}): {item['reason']}")
@@ -1558,6 +2322,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--sources",
+        type=str,
+        default=None,
+        help=(
+            "Comma-separated source priority list "
+            "(e.g. 'pexels,pixabay,wikimedia,ytdlp,procedural'). "
+            "Defaults to multi-source for --auto-discover and 'ytdlp' for explicit --players."
+        ),
+    )
+    parser.add_argument(
         "--json-summary",
         type=str,
         default=None,
@@ -1604,6 +2378,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
 
     players = dedupe_canonical_names(players)
+    if args.sources:
+        active_sources = tuple(s.strip().lower() for s in args.sources.split(",") if s.strip())
+        multi_source_mode = any(s != "ytdlp" for s in active_sources)
+    elif should_auto:
+        active_sources = MULTI_SOURCE_DEFAULT_ORDER
+        multi_source_mode = True
+    else:
+        active_sources = ("ytdlp",)
+        multi_source_mode = False
+
     report = run_pipeline(
         players,
         broll_dir=args.broll_dir,
@@ -1615,6 +2399,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         include_existing=args.include_existing,
         dry_run=args.dry_run,
         cookies_file=args.cookies,
+        sources=active_sources,
+        require_cookies_for_ytdlp=multi_source_mode,
     )
 
     eligible_players = max(
@@ -1637,8 +2423,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             json.dump(report.to_dict(), fh, indent=2)
             fh.write("\n")
 
-    if not args.dry_run and (report.errors or (eligible_players > 0 and not report.accepted)):
-        return 1
+    if not args.dry_run:
+        if multi_source_mode:
+            if not report.accepted:
+                return 1
+        elif report.errors or (eligible_players > 0 and not report.accepted):
+            return 1
 
     return 0
 

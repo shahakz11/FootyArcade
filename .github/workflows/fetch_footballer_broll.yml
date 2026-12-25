@@ -70,9 +70,13 @@ jobs:
           pip install --disable-pip-version-check -r "$PIPELINE_REQS"
           pip install --disable-pip-version-check yt-dlp==2026.12.12
 
-      - name: Run footballer b-roll unit tests
+      - name: Run footballer b-roll and audio unit tests
         run: |
-          python3 scripts/run_unittest.py --fail-on-skip tests/test_fetch_footballer_broll.py
+          python3 scripts/run_unittest.py --fail-on-skip \
+            tests/test_fetch_footballer_broll.py \
+            tests/test_broll_manager.py \
+            tests/test_audio_manager.py \
+            tests/test_multi_source_media_pipeline.py
 
       - name: Prepare optional yt-dlp cookies file
         id: ytdlp_cookies
@@ -100,6 +104,8 @@ jobs:
           INPUT_MAX_DURATION: ${{ github.event.inputs.max_duration }}
           INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
           YTDLP_COOKIES_CONFIGURED: ${{ steps.ytdlp_cookies.outputs.configured }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: |
           LIMIT_VAL="${INPUT_LIMIT:-3}"
           if [[ ! "$LIMIT_VAL" =~ ^[0-9]+$ ]] || [ "$LIMIT_VAL" -lt 1 ] || [ "$LIMIT_VAL" -gt 20 ]; then
@@ -124,6 +130,7 @@ jobs:
             --limit "$LIMIT_VAL"
             --max-per-player "$MAX_PER_VAL"
             --max-duration "$MAX_DUR_VAL"
+            --sources pexels,pixabay,wikimedia,ytdlp,procedural
             --json-summary /tmp/footballer_broll_summary.json
           )
 
@@ -146,6 +153,22 @@ jobs:
             printf '\n'
           fi
           "${CMD[@]}"
+
+      - name: Refresh royalty-free background music tracks
+        env:
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: |
+          AUDIO_CMD=(
+            python3 scripts/fetch_audio.py
+            --limit 4
+            --sources pixabay,wikimedia,procedural
+            --json-summary /tmp/audio_refresh_summary.json
+          )
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            AUDIO_CMD+=(--dry-run)
+          fi
+          "${AUDIO_CMD[@]}"
 
       - name: Clean up temporary yt-dlp cookies file
         if: always()
@@ -182,14 +205,34 @@ jobs:
                       f"| Errors | {len(data.get('errors') or [])} |",
                   ]
               )
+              source_counts = data.get("source_counts") or {}
+              if source_counts:
+                  lines.extend(["", "### Per-Source B-Roll Breakdown", "", "| Source | Attempted | Accepted | Rejected | Skipped | Errors |", "| --- | --- | --- | --- | --- | --- |"])
+                  for src_name, counts in source_counts.items():
+                      lines.append(
+                          f"| `{src_name}` | {counts.get('attempted', 0)} | {counts.get('accepted', 0)} "
+                          f"| {counts.get('rejected', 0)} | {counts.get('skipped', 0)} | {counts.get('errors', 0)} |"
+                      )
               accepted = data.get("accepted") or []
               if accepted:
                   lines.extend(["", "### Accepted Clips", ""])
                   for item in accepted:
                       lines.append(
-                          f"- `{item.get('output_path')}` ({item.get('player')}, "
+                          f"- `{item.get('output_path')}` ({item.get('source', 'ytdlp')}, {item.get('player')}, "
                           f"{item.get('width')}x{item.get('height')}, codec=`{item.get('codec_mode')}`)"
                       )
+              audio_summary_path = pathlib.Path("/tmp/audio_refresh_summary.json")
+              if audio_summary_path.is_file():
+                  audio_data = json.loads(audio_summary_path.read_text(encoding="utf-8"))
+                  lines.extend(
+                      [
+                          "",
+                          "### Audio Refresh Summary",
+                          f"- Accepted tracks: **{len(audio_data.get('accepted') or [])}**",
+                          f"- Rejected candidates: **{len(audio_data.get('rejected') or [])}**",
+                          f"- Source counts: `{audio_data.get('source_counts') or {}}`",
+                      ]
+                  )
               rejected = data.get("rejected") or []
               if rejected:
                   lines.extend(["", "### Rejected Candidates (first 25)", ""])
@@ -214,17 +257,17 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Check for newly fetched b-roll clips
+      - name: Check for newly fetched b-roll clips or audio tracks
         id: changes
         run: |
-          CHANGED="$(git status --porcelain -- assets/broll/)"
+          CHANGED="$(git status --porcelain -- assets/broll/ assets/audio/)"
           if [ -n "$CHANGED" ]; then
             echo "has_changes=true" >> "$GITHUB_OUTPUT"
-            echo "Detected newly fetched b-roll clips:"
+            echo "Detected newly fetched media assets:"
             echo "$CHANGED"
           else
             echo "has_changes=false" >> "$GITHUB_OUTPUT"
-            echo "No new b-roll clips were added."
+            echo "No new b-roll clips or audio tracks were added."
           fi
 
       - name: Prepare footballer b-roll PR body
@@ -267,7 +310,7 @@ jobs:
         uses: ./.github/actions/sync-automation-pr
         with:
           branch: chore/footballer-broll-sync
-          add-paths: 'assets/broll/'
+          add-paths: 'assets/broll/ assets/audio/'
           commit-message: 'chore(broll): add watermark-free 9:16 footballer b-roll clips'
           pr-title: 'chore(broll): add watermark-free 9:16 footballer b-roll clips'
           pr-body-file: /tmp/footballer_broll_pr_body.md
