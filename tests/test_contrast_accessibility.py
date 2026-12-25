@@ -3715,6 +3715,336 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             finally:
                 ctx.close()
 
+    def test_shared_cta_tokens_archive_badges_and_league_quiz_static_rules(self):
+        """WCAG 2.2 SC 1.4.3: verify Editorial Light CTA tokens (resting & hover), Daily Sweep button, Back-in-Time status tokens, and 14 EN/ES league hub quiz surfaces."""
+        white = hex_to_rgb("#ffffff")
+        cta_start = hex_to_rgb("#047857")
+        cta_end = hex_to_rgb("#065f46")
+        self.assertGreaterEqual(contrast_ratio(white, cta_start), 4.5)
+        self.assertGreaterEqual(contrast_ratio(white, cta_end), 4.5)
+
+        # Hover filter: brightness(1.06) and brightness(1.1) on #047857 must stay >= 4.5:1
+        for factor in (1.06, 1.1):
+            brightened = tuple(min(255, round(c * factor)) for c in cta_start)
+            self.assertGreaterEqual(
+                contrast_ratio(white, brightened),
+                4.5,
+                f"#047857 at brightness({factor}) fell below 4.5:1",
+            )
+
+        # Dark-mode CTA tokens (#06120c on #00ff87..#00e676)
+        dark_cta_text = hex_to_rgb("#06120c")
+        self.assertGreaterEqual(contrast_ratio(dark_cta_text, hex_to_rgb("#00ff87")), 4.5)
+        self.assertGreaterEqual(contrast_ratio(dark_cta_text, hex_to_rgb("#00e676")), 4.5)
+
+        # High-contrast light & dark CTA tokens
+        self.assertGreaterEqual(contrast_ratio(white, hex_to_rgb("#8c2d0b")), 4.5)
+        self.assertGreaterEqual(contrast_ratio(hex_to_rgb("#0b0d0e"), hex_to_rgb("#f5793a")), 4.5)
+
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.min.css"), encoding="utf-8") as f:
+            min_css = f.read()
+        with open(
+            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.min.css"), encoding="utf-8"
+        ) as f:
+            deferred_min_css = f.read()
+
+        self.assertRegex(
+            min_css,
+            r":root\{[^}]*--fa-cta-start:#047857;[^}]*--fa-cta-end:#065f46;[^}]*--fa-cta-rgb:4,120,87;[^}]*--fa-cta-text:#fff(?:fff)?\b",
+            "games/footy-ui.min.css missing updated Editorial Light CTA tokens",
+        )
+        self.assertIn(
+            r".bg-black\/25",
+            min_css,
+            "games/footy-ui.min.css missing .bg-black\\/25 light-mode bridge selector",
+        )
+        self.assertRegex(
+            deferred_min_css,
+            r"#modal-share-btn\.is-daily-sweep-primary\{[^}]*var\(--fa-cta-start\)[^}]*var\(--fa-cta-end\)[^}]*color:var\(--fa-cta-text\)!important",
+            "games/footy-ui-deferred.min.css must wire #modal-share-btn.is-daily-sweep-primary to CTA tokens",
+        )
+        for cls_name, token_name in (
+            ("won", "--fa-correct-hex"),
+            ("partial", "--fa-partial-text"),
+            ("loss", "--fa-error-text"),
+            ("in_progress", "--fa-in-progress-text"),
+        ):
+            self.assertRegex(
+                deferred_min_css,
+                rf"\.fa-bit-status--{cls_name}\{{[^}}]*color:var\({token_name}(?:,|\))",
+                f"games/footy-ui-deferred.min.css .fa-bit-status--{cls_name} must use {token_name}",
+            )
+
+        with open(
+            os.path.join(PROJECT_ROOT, "scripts", "build_league_quizzes.py"), encoding="utf-8"
+        ) as f:
+            quiz_builder_src = f.read()
+        self.assertIn(
+            '<details data-quiz-crawlable="true" class="rounded-xl border border-white/10 bg-surface-container p-4">',
+            quiz_builder_src,
+        )
+
+        league_hub_paths = [
+            "leagues/premier-league/index.html",
+            "leagues/la-liga/index.html",
+            "leagues/serie-a/index.html",
+            "leagues/bundesliga/index.html",
+            "leagues/ligue-1/index.html",
+            "leagues/champions-league/index.html",
+            "leagues/world-cup/index.html",
+            "es/ligas/premier-league/index.html",
+            "es/ligas/la-liga/index.html",
+            "es/ligas/serie-a/index.html",
+            "es/ligas/bundesliga/index.html",
+            "es/ligas/ligue-1/index.html",
+            "es/ligas/champions-league/index.html",
+            "es/ligas/mundial/index.html",
+        ]
+        for rel_path in league_hub_paths:
+            with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as f:
+                html = f.read()
+            m = re.search(r'<details\b[^>]*data-quiz-crawlable="true"[^>]*>', html)
+            self.assertIsNotNone(m, f"{rel_path} missing crawlable quiz <details>")
+            self.assertIn(
+                "bg-surface-container", m.group(0), f"{rel_path} must use bg-surface-container"
+            )
+            self.assertNotIn("bg-black/25", m.group(0), f"{rel_path} must not use bg-black/25")
+
+    def test_shared_cta_archive_badges_daily_sweep_and_league_quiz_playwright(self):
+        """WCAG 2.2 SC 1.4.3: Playwright + axe-core verification on Editorial Light lobby CTAs/skip link, archive badges, dark Daily Sweep button, and EN/ES league hub quizzes."""
+        browser, port = self._require_browser()
+        axe_path = self._require_axe_path()
+        with open(axe_path, encoding="utf-8") as f:
+            axe_src = f.read()
+
+        def open_ctx(theme="light", contrast="normal"):
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+                reduced_motion="reduce",
+            )
+            ctx.add_init_script(
+                "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                "localStorage.setItem('footy_consent', 'accepted');"
+                "localStorage.setItem('footy_cookie_consent_v1', 'accepted');"
+                "localStorage.setItem('footy_onboarding_done', '1');"
+                "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');"
+                "localStorage.setItem('footy_rules_seen_top_transfers', '1');"
+                f"localStorage.setItem('footy_theme', '{theme}');"
+                f"localStorage.setItem('footy_contrast', '{contrast}');"
+            )
+            return ctx
+
+        # 1. Editorial Light lobby: focused skip link + daily strip CTA
+        ctx = open_ctx("light")
+        try:
+            page, guard = self._open_guarded_page(ctx)
+            page.goto(f"http://127.0.0.1:{port}/", wait_until="domcontentloaded")
+            page.wait_for_load_state("networkidle")
+            page.keyboard.press("Tab")
+            page.wait_for_timeout(120)
+
+            cta_styles = page.evaluate(
+                """() => {
+                    const skip = document.querySelector('.fa-skip-link');
+                    const cta = document.querySelector('.fa-daily-strip-cta');
+                    return {
+                        skipFocused: document.activeElement === skip,
+                        skipColor: skip ? getComputedStyle(skip).color : null,
+                        skipBg: skip ? getComputedStyle(skip).backgroundColor : null,
+                        ctaColor: cta ? getComputedStyle(cta).color : null,
+                        ctaBg: cta ? getComputedStyle(cta).backgroundColor : null,
+                    };
+                }"""
+            )
+            self.assertTrue(cta_styles["skipFocused"], "Tab must focus .fa-skip-link")
+            skip_ratio = contrast_ratio(
+                _parse_css_rgba(cta_styles["skipColor"])[:3],
+                _parse_css_rgba(cta_styles["skipBg"])[:3],
+            )
+            self.assertGreaterEqual(skip_ratio, 4.5, f"Skip link contrast {skip_ratio:.2f}:1 < 4.5")
+            cta_ratio = contrast_ratio(
+                _parse_css_rgba(cta_styles["ctaColor"])[:3],
+                _parse_css_rgba(cta_styles["ctaBg"])[:3],
+            )
+            self.assertGreaterEqual(
+                cta_ratio, 4.5, f"Daily strip CTA contrast {cta_ratio:.2f}:1 < 4.5"
+            )
+
+            page.add_script_tag(content=axe_src)
+            violations = page.evaluate(
+                """async () => {
+                    const res = await axe.run({ include: [['.fa-skip-link'], ['.fa-daily-strip-cta']] }, {
+                        rules: { 'color-contrast': { enabled: true } }
+                    });
+                    return res.violations;
+                }"""
+            )
+            self.assertEqual(violations, [], f"Lobby CTA/skip-link axe violations: {violations}")
+            guard.assert_no_errors("/")
+        finally:
+            ctx.close()
+
+        # 2. Archive status badges (Editorial Light & Dark) + Daily Sweep share button (Dark & Light)
+        for theme in ("light", "dark"):
+            ctx = open_ctx(theme)
+            try:
+                page, guard = self._open_guarded_page(ctx)
+                page.goto(
+                    f"http://127.0.0.1:{port}/games/top_transfers.html",
+                    wait_until="domcontentloaded",
+                )
+                page.wait_for_load_state("networkidle")
+                page.evaluate(
+                    f"""() => {{
+                        document.documentElement.setAttribute('data-theme', '{theme}');
+                        const htp = document.getElementById('how-to-play-modal');
+                        if (htp) htp.classList.add('hidden');
+                        const main = document.querySelector('main');
+                        if (main) main.inert = false;
+                    }}"""
+                )
+                page.click("#give-up-btn")
+                page.wait_for_timeout(120)
+                for conf_sel in ("#fa-confirm-ok", "#fa-confirm-yes", "#confirm-modal-ok"):
+                    btn = page.locator(conf_sel)
+                    if btn.count() > 0 and btn.is_visible():
+                        btn.click()
+                        break
+                page.locator("#modal-share-btn").wait_for(state="visible", timeout=10000)
+
+                page.evaluate(
+                    """() => {
+                        const shareBtn = document.getElementById('modal-share-btn');
+                        if (shareBtn) shareBtn.classList.add('is-daily-sweep-primary');
+                        const bit = document.getElementById('back-in-time-container');
+                        if (bit) {
+                            bit.classList.remove('hidden');
+                            if (bit.parentElement) bit.parentElement.classList.remove('hidden');
+                            bit.innerHTML = `
+                                <a class="fa-bit-link fa-bit-link--won" href="#"><span>D1</span><span class="fa-bit-status fa-bit-status--won">Solved</span></a>
+                                <a class="fa-bit-link fa-bit-link--partial" href="#"><span>D2</span><span class="fa-bit-status fa-bit-status--partial">Partial</span></a>
+                                <a class="fa-bit-link fa-bit-link--in_progress" href="#"><span>D3</span><span class="fa-bit-status fa-bit-status--in_progress">In progress</span></a>
+                                <a class="fa-bit-link fa-bit-link--loss" href="#"><span>D4</span><span class="fa-bit-status fa-bit-status--loss">Missed</span></a>
+                            `;
+                        }
+                    }"""
+                )
+                page.wait_for_timeout(150)
+
+                # Verify composited contrast on all 4 Back-in-Time status badges
+                badge_info = page.evaluate(
+                    """() => {
+                        const statuses = ['won', 'partial', 'in_progress', 'loss'];
+                        return statuses.map((s) => {
+                            const el = document.querySelector(`.fa-bit-status--${s}`);
+                            const cs = getComputedStyle(el);
+                            const ancestors = [];
+                            let p = el.parentElement;
+                            while (p) {
+                                ancestors.push(getComputedStyle(p).backgroundColor);
+                                p = p.parentElement;
+                            }
+                            return { status: s, color: cs.color, bg: cs.backgroundColor, ancestors };
+                        });
+                    }"""
+                )
+                base_rgb = (248, 250, 252) if theme == "light" else (14, 14, 14)
+                for item in badge_info:
+                    bg_rgb = base_rgb
+                    for anc_bg in reversed(item["ancestors"]):
+                        rgba = _parse_css_rgba(anc_bg)
+                        if rgba[3] > 0:
+                            bg_rgb = _composite_rgba_over_rgb(rgba, bg_rgb)
+                    pill_bg = _composite_rgba_over_rgb(_parse_css_rgba(item["bg"]), bg_rgb)
+                    fg_rgb = _parse_css_rgba(item["color"])[:3]
+                    ratio = contrast_ratio(fg_rgb, pill_bg)
+                    self.assertGreaterEqual(
+                        ratio,
+                        4.5,
+                        f"[{theme}] .fa-bit-status--{item['status']} contrast {ratio:.2f}:1 < 4.5",
+                    )
+
+                # Verify Daily Sweep share button color matches theme CTA token
+                sweep_info = page.evaluate(
+                    """() => {
+                        const btn = document.getElementById('modal-share-btn');
+                        const cs = getComputedStyle(btn);
+                        return { color: cs.color, bgImage: cs.backgroundImage };
+                    }"""
+                )
+                if theme == "dark":
+                    self.assertEqual(sweep_info["color"], "rgb(6, 18, 12)")
+                    self.assertIn("rgb(0, 255, 135)", sweep_info["bgImage"])
+                else:
+                    self.assertEqual(sweep_info["color"], "rgb(255, 255, 255)")
+                    self.assertIn("rgb(4, 120, 87)", sweep_info["bgImage"])
+
+                page.add_script_tag(content=axe_src)
+                violations = page.evaluate(
+                    """async () => {
+                        const res = await axe.run({ include: [['#back-in-time-container']] }, {
+                            rules: { 'color-contrast': { enabled: true } }
+                        });
+                        return res.violations;
+                    }"""
+                )
+                self.assertEqual(
+                    violations,
+                    [],
+                    f"[{theme}] #back-in-time-container axe violations: {violations}",
+                )
+                guard.assert_no_errors(f"/games/top_transfers.html ({theme})")
+            finally:
+                ctx.close()
+
+        # 3. EN & ES league hub crawlable quiz summary
+        for route in ("/leagues/premier-league/", "/es/ligas/premier-league/"):
+            ctx = open_ctx("light")
+            try:
+                page, guard = self._open_guarded_page(ctx)
+                page.goto(f"http://127.0.0.1:{port}{route}", wait_until="domcontentloaded")
+                page.wait_for_load_state("networkidle")
+
+                quiz_info = page.evaluate(
+                    """() => {
+                        const details = document.querySelector('details[data-quiz-crawlable="true"]');
+                        const summary = details ? details.querySelector('summary') : null;
+                        if (!details || !summary) return null;
+                        const ds = getComputedStyle(details);
+                        const ss = getComputedStyle(summary);
+                        return { bg: ds.backgroundColor, color: ss.color };
+                    }"""
+                )
+                self.assertIsNotNone(quiz_info, f"{route}: crawlable quiz details missing")
+                quiz_bg = _composite_rgba_over_rgb(
+                    _parse_css_rgba(quiz_info["bg"]), (255, 255, 255)
+                )
+                quiz_fg = _parse_css_rgba(quiz_info["color"])[:3]
+                quiz_ratio = contrast_ratio(quiz_fg, quiz_bg)
+                self.assertGreaterEqual(
+                    quiz_ratio,
+                    4.5,
+                    f"{route} crawlable quiz summary contrast {quiz_ratio:.2f}:1 < 4.5",
+                )
+
+                page.add_script_tag(content=axe_src)
+                violations = page.evaluate(
+                    """async () => {
+                        const res = await axe.run('details[data-quiz-crawlable="true"]', {
+                            rules: { 'color-contrast': { enabled: true } }
+                        });
+                        return res.violations;
+                    }"""
+                )
+                self.assertEqual(
+                    violations, [], f"{route} crawlable quiz axe violations: {violations}"
+                )
+                guard.assert_no_errors(route)
+            finally:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()
