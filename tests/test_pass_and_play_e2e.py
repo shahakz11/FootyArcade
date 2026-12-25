@@ -1386,6 +1386,152 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
         finally:
             context.close()
 
+    def test_pass_and_play_hud_anchor_and_solo_controls_layout(self) -> None:
+        """HUD mounts above configured anchors on More or Less and Teammates and hides solo buttons."""
+        cases = (
+            ("games/more_or_less.html?mode=pass-and-play", 390, 844, "#arena-section", True),
+            ("es/games/more_or_less.html?mode=pass-and-play", 390, 844, "#arena-section", True),
+            ("games/more_or_less.html?mode=pass-and-play", 1280, 800, "#arena-section", True),
+            ("es/games/more_or_less.html?mode=pass-and-play", 1280, 800, "#arena-section", True),
+            ("games/teammates.html?mode=pass-and-play", 390, 844, "#active-round-card", False),
+            ("es/games/teammates.html?mode=pass-and-play", 390, 844, "#active-round-card", False),
+        )
+
+        for route, width, height, anchor_sel, is_more_or_less in cases:
+            context, page, guard = create_isolated_page(
+                self.browser,
+                viewport={"width": width, "height": height},
+            )
+            try:
+                context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+                page.goto(self.url_for(route), wait_until="domcontentloaded")
+                _assert_setup_visible_and_onboarding_suppressed(page)
+
+                page.locator("#fa-pnp-start-btn").click()
+                expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+
+                # Solo Give Up and Pass & Play trigger buttons stay hidden during active match
+                expect(page.locator("#give-up-btn")).to_be_hidden(timeout=5000)
+                expect(page.locator("#pnp-trigger-btn")).to_be_hidden(timeout=5000)
+
+                # Guess panel stays visible
+                expect(page.locator("#fa-guess-panel")).to_be_visible(timeout=5000)
+
+                metrics = page.evaluate(
+                    """(anchorSel) => {
+                        const hud = document.getElementById('fa-pnp-hud');
+                        const anchor = document.querySelector(anchorSel);
+                        const main = document.querySelector('main');
+                        const guessPanel = document.getElementById('fa-guess-panel');
+                        const hudRect = hud ? hud.getBoundingClientRect() : null;
+                        const anchorRect = anchor ? anchor.getBoundingClientRect() : null;
+                        const guessRect = guessPanel ? guessPanel.getBoundingClientRect() : null;
+                        const mainChildren = main ? Array.from(main.children) : [];
+                        return {
+                            hudParentTag: hud?.parentElement?.tagName || '',
+                            hudIndex: mainChildren.indexOf(hud),
+                            anchorIndex: mainChildren.indexOf(anchor),
+                            hudBottom: hudRect ? hudRect.bottom : -1,
+                            anchorTop: anchorRect ? anchorRect.top : -1,
+                            guessTop: guessRect ? guessRect.top : -1,
+                            guessBottom: guessRect ? guessRect.bottom : -1,
+                            guessWidth: guessRect ? guessRect.width : 0,
+                            guessHeight: guessRect ? guessRect.height : 0,
+                            scrollWidth: document.documentElement.scrollWidth,
+                            clientWidth: document.documentElement.clientWidth,
+                            viewportHeight: window.innerHeight,
+                        };
+                    }""",
+                    anchor_sel,
+                )
+
+                self.assertEqual(
+                    metrics["hudParentTag"],
+                    "MAIN",
+                    f"{route} ({width}x{height}): #fa-pnp-hud must be a direct child of <main>",
+                )
+                self.assertGreaterEqual(metrics["hudIndex"], 0)
+                self.assertEqual(
+                    metrics["hudIndex"] + 1,
+                    metrics["anchorIndex"],
+                    f"{route} ({width}x{height}): #fa-pnp-hud must sit directly before {anchor_sel}",
+                )
+                self.assertLessEqual(
+                    metrics["hudBottom"],
+                    metrics["anchorTop"] + 1,
+                    f"{route} ({width}x{height}): #fa-pnp-hud must render above {anchor_sel}",
+                )
+                self.assertLessEqual(
+                    metrics["scrollWidth"],
+                    metrics["clientWidth"],
+                    f"{route} ({width}x{height}): horizontal overflow detected",
+                )
+                self.assertGreater(metrics["guessWidth"], 0)
+                self.assertGreater(metrics["guessHeight"], 0)
+                if width <= 430 and is_more_or_less:
+                    self.assertLessEqual(
+                        metrics["guessBottom"],
+                        metrics["viewportHeight"] + 1,
+                        f"{route} ({width}x{height}): #fa-guess-panel must stay within mobile viewport",
+                    )
+                elif width <= 430:
+                    self.assertGreaterEqual(metrics["guessTop"], 0)
+                    self.assertLess(
+                        metrics["guessTop"],
+                        metrics["viewportHeight"],
+                        f"{route} ({width}x{height}): #fa-guess-panel must be visible within mobile viewport",
+                    )
+
+                if is_more_or_less:
+                    expect(page.locator("#status-hud")).to_be_visible(timeout=5000)
+                    mol_metrics = page.evaluate(
+                        """() => {
+                            const card = document.getElementById('challenger-card');
+                            const name = document.getElementById('challenger-name');
+                            const flag = document.getElementById('challenger-flag');
+                            const cardRect = card?.getBoundingClientRect();
+                            const nameRect = name?.getBoundingClientRect();
+                            const flagRect = flag?.getBoundingClientRect();
+                            return {
+                                nameWidth: nameRect ? nameRect.width : 0,
+                                flagLeft: flagRect ? flagRect.left : 0,
+                                flagRight: flagRect ? flagRect.right : 0,
+                                cardLeft: cardRect ? cardRect.left : 0,
+                                cardRight: cardRect ? cardRect.right : 0,
+                            };
+                        }"""
+                    )
+                    self.assertGreater(
+                        mol_metrics["nameWidth"],
+                        0,
+                        f"{route} ({width}x{height}): #challenger-name must retain non-zero width",
+                    )
+                    self.assertGreaterEqual(
+                        mol_metrics["flagLeft"],
+                        mol_metrics["cardLeft"] - 1,
+                        f"{route} ({width}x{height}): #challenger-flag overflows left of #challenger-card",
+                    )
+                    self.assertLessEqual(
+                        mol_metrics["flagRight"],
+                        mol_metrics["cardRight"] + 1,
+                        f"{route} ({width}x{height}): #challenger-flag overflows right of #challenger-card",
+                    )
+                else:
+                    expect(page.locator("#hint-btn")).to_be_visible(timeout=5000)
+                    expect(page.locator("#hint-nat-btn")).to_be_visible(timeout=5000)
+
+                # Exit to Solo restores #give-up-btn and #pnp-trigger-btn and removes #fa-pnp-hud
+                page.locator("#fa-pnp-exit-btn").click()
+                expect(page.locator("#fa-pnp-hud")).to_be_hidden(timeout=5000)
+                expect(page.locator("#give-up-btn")).to_be_visible(timeout=5000)
+                expect(page.locator("#pnp-trigger-btn")).to_be_visible(timeout=5000)
+
+                guard.assert_no_errors(
+                    context=f"pass_and_play HUD anchor layout ({route} {width}x{height})"
+                )
+            finally:
+                context.close()
+
 
 if __name__ == "__main__":
     unittest.main()
