@@ -48,7 +48,7 @@
 }
 .fa-dropdown-row.fa-active {
   background: var(--fa-dropdown-active-bg);
-  border-left-color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  border-left-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
   color: var(--fa-text-strong);
 }
 .fa-dropdown-row .fa-row-badge {
@@ -99,7 +99,7 @@
   border: 1px solid var(--fa-border-default);
 }
 .fa-dropdown-row .fa-match-highlight {
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
   background: transparent;
   font-weight: 800;
 }
@@ -118,8 +118,8 @@
   width: 12px;
   height: 12px;
   border-radius: 9999px;
-  border: 2px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.25);
-  border-top-color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  border: 2px solid rgba(var(--fa-accent-rgb, 4, 120, 87), 0.25);
+  border-top-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
   animation: fa-spin 0.65s linear 6;
   flex-shrink: 0;
 }

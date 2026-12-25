@@ -2110,7 +2110,7 @@ def render_head(
         for chunk in get_static_footy_shell_chunks(_ROOT_DIR)
     )
     return f"""<!DOCTYPE html>
-<html class="dark" lang="{lang}">
+<html lang="{lang}">
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
@@ -2123,7 +2123,7 @@ def render_head(
     <link rel="alternate" hreflang="x-default" href="{en_url}"/>
 
     <link rel="manifest" href="{manifest_href}"/>
-    <meta name="theme-color" content="#0e0e0e"/>
+    <meta name="theme-color" content="#f8fafc"/>
     <link rel="shortcut icon" href="{asset_prefix}favicon.ico"/>
     <link rel="icon" type="image/x-icon" href="{asset_prefix}favicon.ico"/>
     <link rel="icon" type="image/png" sizes="32x32" href="{asset_prefix}assets/favicon-32.png"/>
@@ -2155,10 +2155,10 @@ def render_head(
 
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" media="print" onload="this.media='all'"/>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
     </noscript>
     <link rel="stylesheet" href="{asset_prefix}games/tailwind.min.css?v={ASSET_VERSION}"/>
     <link rel="stylesheet" href="{asset_prefix}games/footy-ui.min.css?v={ASSET_VERSION}"/>{shell_preload_links}
