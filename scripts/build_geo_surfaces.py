@@ -1082,7 +1082,7 @@ LLMS_FULL_GUIDES = [
         "Football Trivia Mistakes & VAR Traps / Errores y Trampas de Trivia de Fútbol",
         "/guides/football-trivia-mistakes/",
         "/es/guias/errores-trivia-futbol/",
-        "VAR-backed guide covering the 5 most frequent football trivia near-misses (loan vs. permanent fees, Euro vs. Pound conversions, academy vs. senior appearances, dual-nationality caps, and competition-era cutoffs) with Transfermarkt-verified benchmarks.",
+        "Comprehensive 16-chapter VAR-backed reference guide (4,500+ words in EN & ES) covering loan vs. permanent fees, Euro vs. Pound conversions, academy vs. senior appearances, dual-nationality caps, competition-era cutoffs, buy-back & swap valuations, free Bosman transfers, UCL vs. Europa League rules, Ballon d'Or eligibility eras, LatAm-to-Europe bridges, winter window cutoffs, shared appearances vs. squad membership, club name aliases, caps vs. club appearances, market value vs. transfer fees, and Anyone But inverse trivia.",
     ),
     (
         "Football Trivia Bank / Banco de Preguntas de Trivia",
@@ -1101,10 +1101,10 @@ LLMS_FULL_GUIDES = [
 
 LLMS_FULL_ENTITY_DIRECTORY_HUBS = [
     (
-        "Global Club Hubs Directory / Directorio de 16 Clubes",
+        "Global Club Hubs Directory / Directorio de 40 Clubes",
         "/clubs/",
         "/es/clubes/",
-        "Bilingual parent directory of all 16 curated club hubs with Transfermarkt record signings, Passport FC stamps, and Lin'em Up classics.",
+        "Bilingual parent directory of all 40 verified club hubs across Europe and Latin America with Transfermarkt record signings, Passport FC stamps, Lin'em Up classics, and club legends.",
     ),
     (
         "World Cup Nations Directory / Directorio de 16 Selecciones",
@@ -1233,6 +1233,150 @@ LLMS_FULL_ENTITY_HUBS = [
         "Verified four-time European champions Ajax Transfermarkt signings, Passport FC stamps, Champions League lineups, and Amsterdam legends.",
     ),
     (
+        "AS Roma Club Hub",
+        "/clubs/roma/",
+        "/es/clubes/roma/",
+        "Verified AS Roma Transfermarkt record signings, Passport FC nationality stamps, Serie A & European lineups, and Giallorossi legends.",
+    ),
+    (
+        "Napoli Club Hub",
+        "/clubs/napoli/",
+        "/es/clubes/napoli/",
+        "Verified SSC Napoli Transfermarkt record signings, Passport FC nationality stamps, Serie A lineups, and Stadio Maradona legends.",
+    ),
+    (
+        "Benfica Club Hub",
+        "/clubs/benfica/",
+        "/es/clubes/benfica/",
+        "Verified SL Benfica Transfermarkt record signings, Passport FC nationality stamps, European lineups, and Lisbon legends.",
+    ),
+    (
+        "FC Porto Club Hub",
+        "/clubs/porto/",
+        "/es/clubes/porto/",
+        "Verified FC Porto Transfermarkt record signings, Passport FC nationality stamps, Champions League lineups, and Dragão legends.",
+    ),
+    (
+        "Sporting CP Club Hub",
+        "/clubs/sporting-cp/",
+        "/es/clubes/sporting-cp/",
+        "Verified Sporting CP Transfermarkt record signings, Passport FC nationality stamps, European lineups, and Alvalade legends.",
+    ),
+    (
+        "AS Monaco Club Hub",
+        "/clubs/as-monaco/",
+        "/es/clubes/as-monaco/",
+        "Verified AS Monaco Transfermarkt record signings, Passport FC nationality stamps, Ligue 1 & Champions League lineups, and Principality legends.",
+    ),
+    (
+        "Aston Villa Club Hub",
+        "/clubs/aston-villa/",
+        "/es/clubes/aston-villa/",
+        "Verified Aston Villa Transfermarkt record signings, Passport FC nationality stamps, Premier League lineups, and Villa Park legends.",
+    ),
+    (
+        "Bayer Leverkusen Club Hub",
+        "/clubs/bayer-leverkusen/",
+        "/es/clubes/bayer-leverkusen/",
+        "Verified Bayer 04 Leverkusen Transfermarkt record signings, Passport FC nationality stamps, Bundesliga lineups, and BayArena legends.",
+    ),
+    (
+        "Galatasaray Club Hub",
+        "/clubs/galatasaray/",
+        "/es/clubes/galatasaray/",
+        "Verified Galatasaray Transfermarkt record signings, Passport FC nationality stamps, European lineups, and Istanbul legends.",
+    ),
+    (
+        "Olympique Lyonnais Club Hub",
+        "/clubs/lyon/",
+        "/es/clubes/lyon/",
+        "Verified Olympique Lyonnais Transfermarkt record signings, Passport FC nationality stamps, Ligue 1 & UCL lineups, and Lyon legends.",
+    ),
+    (
+        "Newcastle United Club Hub",
+        "/clubs/newcastle-united/",
+        "/es/clubes/newcastle-united/",
+        "Verified Newcastle United Transfermarkt record signings, Passport FC nationality stamps, Premier League lineups, and St James' Park legends.",
+    ),
+    (
+        "Sevilla FC Club Hub",
+        "/clubs/sevilla/",
+        "/es/clubes/sevilla/",
+        "Verified Sevilla FC Transfermarkt record signings, Passport FC nationality stamps, La Liga & Europa League lineups, and Nervión legends.",
+    ),
+    (
+        "Celtic FC Club Hub",
+        "/clubs/celtic/",
+        "/es/clubes/celtic/",
+        "Verified Celtic FC Transfermarkt record signings, Passport FC nationality stamps, European lineups, and Celtic Park legends.",
+    ),
+    (
+        "West Ham United Club Hub",
+        "/clubs/west-ham-united/",
+        "/es/clubes/west-ham-united/",
+        "Verified West Ham United Transfermarkt record signings, Passport FC nationality stamps, Premier League lineups, and East London legends.",
+    ),
+    (
+        "Valencia CF Club Hub",
+        "/clubs/valencia/",
+        "/es/clubes/valencia/",
+        "Verified Valencia CF Transfermarkt record signings, Passport FC nationality stamps, La Liga & UCL lineups, and Mestalla legends.",
+    ),
+    (
+        "PSV Eindhoven Club Hub",
+        "/clubs/psv-eindhoven/",
+        "/es/clubes/psv-eindhoven/",
+        "Verified PSV Eindhoven Transfermarkt record signings, Passport FC nationality stamps, European lineups, and Eindhoven legends.",
+    ),
+    (
+        "Olympique de Marseille Club Hub",
+        "/clubs/marseille/",
+        "/es/clubes/marseille/",
+        "Verified Olympique de Marseille Transfermarkt record signings, Passport FC nationality stamps, Ligue 1 lineups, and Vélodrome legends.",
+    ),
+    (
+        "Villarreal CF Club Hub",
+        "/clubs/villarreal/",
+        "/es/clubes/villarreal/",
+        "Verified Villarreal CF Transfermarkt record signings, Passport FC nationality stamps, La Liga & European lineups, and Yellow Submarine legends.",
+    ),
+    (
+        "SS Lazio Club Hub",
+        "/clubs/lazio/",
+        "/es/clubes/lazio/",
+        "Verified SS Lazio Transfermarkt record signings, Passport FC nationality stamps, Serie A lineups, and Biancocelesti legends.",
+    ),
+    (
+        "ACF Fiorentina Club Hub",
+        "/clubs/fiorentina/",
+        "/es/clubes/fiorentina/",
+        "Verified ACF Fiorentina Transfermarkt record signings, Passport FC nationality stamps, Serie A lineups, and Viola legends.",
+    ),
+    (
+        "Everton FC Club Hub",
+        "/clubs/everton/",
+        "/es/clubes/everton/",
+        "Verified Everton FC Transfermarkt record signings, Passport FC nationality stamps, Premier League lineups, and Goodison legends.",
+    ),
+    (
+        "SE Palmeiras Club Hub",
+        "/clubs/palmeiras/",
+        "/es/clubes/palmeiras/",
+        "Verified SE Palmeiras Transfermarkt record transfers, verified club legends, and cross-mode Brazilian trivia links.",
+    ),
+    (
+        "River Plate Club Hub",
+        "/clubs/river-plate/",
+        "/es/clubes/river-plate/",
+        "Verified Club Atlético River Plate Transfermarkt record transfers, verified Argentine legends, and cross-mode trivia links.",
+    ),
+    (
+        "CR Flamengo Club Hub",
+        "/clubs/flamengo/",
+        "/es/clubes/flamengo/",
+        "Verified CR Flamengo Transfermarkt record transfers, verified Brazilian legends, and cross-mode trivia links.",
+    ),
+    (
         "Brazil World Cup Hub / Selección de Brasil",
         "/nations/brazil/",
         "/es/selecciones/brasil/",
@@ -1327,6 +1471,18 @@ LLMS_FULL_ENTITY_HUBS = [
         "/nations/morocco/",
         "/es/selecciones/marruecos/",
         "2022 World Cup semi-finalists Morocco: Transfermarkt transfer records, Atlas Lions legends, and playable World Cup modes.",
+    ),
+    (
+        "UEFA Europa League Trivia Hub / Hub de UEFA Europa League",
+        "/leagues/europa-league/",
+        "/es/ligas/europa-league/",
+        "14 seasons (2012/13–2025/26) and 140 verified UEFA Europa League Top Scorers records from Transfermarkt with golden-boot leaders and multi-season standouts.",
+    ),
+    (
+        "Ballon d'Or Winners Hub / Ganadores del Balón de Oro",
+        "/awards/ballon-dor/",
+        "/es/premios/balon-de-oro/",
+        "Verified 1956–2025 Ballon d'Or winners hub backed by 34 resolved legends in Playmaker's honours registry with nationality and career timelines.",
     ),
 ]
 
@@ -2540,8 +2696,10 @@ def get_footer_guide_links(lang="en"):
 FOOTER_HUB_LINKS = {
     "en": [
         ("/leagues/", "All Leagues"),
-        ("/clubs/", "All 16 Clubs"),
+        ("/clubs/", "All 40 Clubs"),
         ("/nations/", "All 16 Nations"),
+        ("/leagues/europa-league/", "Europa League Trivia"),
+        ("/awards/ballon-dor/", "Ballon d'Or Winners"),
         ("/play/pass-and-play/", "Pass & Play (2P)"),
         ("/play/online-challenge/", "Online Challenge"),
         ("/play/practice/", "Practice Packs"),
@@ -2592,8 +2750,10 @@ FOOTER_HUB_LINKS = {
     ],
     "es": [
         ("/es/ligas/", "Todas las Ligas"),
-        ("/es/clubes/", "Los 16 Clubes"),
+        ("/es/clubes/", "Los 40 Clubes"),
         ("/es/selecciones/", "Las 16 Selecciones"),
+        ("/es/ligas/europa-league/", "Europa League"),
+        ("/es/premios/balon-de-oro/", "Balón de Oro"),
         ("/es/jugar/pasa-y-juega/", "Pasa y Juega (2P)"),
         ("/es/jugar/reto-online/", "Reto Online"),
         ("/es/jugar/practica/", "Práctica (83 Packs)"),

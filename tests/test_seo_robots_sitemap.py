@@ -1180,9 +1180,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 .getroot()
                 .findall("sm:url", ns)
             )
-            self.assertEqual(len(core_nodes), 336)
+            self.assertEqual(len(core_nodes), 388)
             self.assertEqual(len(archive_nodes), 2 * len(retained_dates))
-            self.assertEqual(len(url_nodes), 336 + 2 * len(retained_dates))
+            self.assertEqual(len(url_nodes), 388 + 2 * len(retained_dates))
 
             by_loc = {}
             for node in url_nodes:
@@ -1459,7 +1459,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 336 + 2 * len(dated_dirs)
+        expected_canonical_count = 388 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
             expected_canonical_count,
@@ -1912,7 +1912,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(url_nodes), 336 + 2 * len(dated_dirs))
+        self.assertEqual(len(url_nodes), 388 + 2 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -2340,13 +2340,13 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            308,
-            f"Expected exactly 308 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            360,
+            f"Expected exactly 360 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         self.assertEqual(
             set(routes.keys()),
             set(jsonld_graph.NON_DAILY_MANIFEST_ROUTES),
-            "NON_DAILY_MANIFEST_ROUTES must match all 308 routes in data/lastmod_manifest.json",
+            "NON_DAILY_MANIFEST_ROUTES must match all 360 routes in data/lastmod_manifest.json",
         )
         for rel_route in jsonld_graph.NON_DAILY_MANIFEST_ROUTES:
             self.assertIn(rel_route, routes, f"Manifest missing non-daily route: {rel_route}")
@@ -2405,7 +2405,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in future_nodes
             }
-            self.assertEqual(len(future_locs), 350)
+            self.assertEqual(len(future_locs), 402)
 
             future_base_dt = date.fromisoformat(future_date)
             future_dated_urls = {}
@@ -2656,7 +2656,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 336 + 2 * len(dated_dirs)
+        expected_canonical_count = 388 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_canonical_count,

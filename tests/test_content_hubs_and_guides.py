@@ -722,7 +722,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), 90)
-        expected_total = 336 + 2 * len(dated_dirs)
+        expected_total = 388 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_total,
@@ -2100,7 +2100,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     )
 
     def test_var_mistakes_pillar_word_counts_and_schema(self):
-        """Both EN and ES VAR pillar pages must have 5 Transfermarkt answer blocks (134-167 words each) and Article/Dataset/BreadcrumbList/FAQPage JSON-LD."""
+        """Both EN and ES VAR pillar pages must have 16 Transfermarkt answer blocks (134-167 words each), 4,500+ words, and Article/Dataset/BreadcrumbList/FAQPage JSON-LD."""
         for _lang, rel in (
             ("en", "guides/football-trivia-mistakes/index.html"),
             ("es", "es/guias/errores-trivia-futbol/index.html"),
@@ -2108,12 +2108,20 @@ class TestContentHubsAndGuides(unittest.TestCase):
             fpath = REPO_ROOT / rel
             self.assertTrue(fpath.is_file(), f"Missing VAR pillar page: {rel}")
             html = fpath.read_text(encoding="utf-8")
+            main_match = re.search(r"<main\b[^>]*>(.*?)</main>", html, flags=re.S | re.I)
+            self.assertIsNotNone(main_match, f"{rel} missing <main> landmark")
+            main_words = re.findall(r"\S+", re.sub(r"<[^>]+>", " ", main_match.group(1)))
+            self.assertGreaterEqual(
+                len(main_words),
+                4500,
+                f"{rel} must contain at least 4,500 visible words in <main>, got {len(main_words)}",
+            )
             blocks = re.findall(
                 r'<article\b[^>]*data-var-trap-block="true"[^>]*>(.*?)</article>',
                 html,
                 flags=re.S | re.I,
             )
-            self.assertEqual(len(blocks), 5, f"{rel} must have exactly 5 VAR trap answer blocks")
+            self.assertEqual(len(blocks), 16, f"{rel} must have 16 VAR trap answer blocks")
             for idx, block_html in enumerate(blocks, 1):
                 p_match = re.search(r"<p\b[^>]*>(.*?)</p>", block_html, flags=re.S | re.I)
                 self.assertIsNotNone(p_match, f"{rel} block #{idx} missing answer paragraph")
@@ -2147,7 +2155,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
             r"<td\b[^>]*>\s*(?:Croatia|Spain|England|Germany|France|Italy|Brazil|Netherlands|Sweden|Belgium|Switzerland|Norway|Denmark|Poland|Scotland|Wales|Greece|Turkey|Japan|Morocco|Ivory Coast|United States|Mexico)\s*</td>"
         )
 
-        self.assertEqual(len(build_entity_hubs.ENTITY_HUB_ROUTES), 32)
+        self.assertEqual(len(build_entity_hubs.ENTITY_HUB_ROUTES), 58)
         for en_path, es_path in build_entity_hubs.ENTITY_HUB_ROUTES:
             for lang, p in (("en", en_path), ("es", es_path)):
                 rel = p.strip("/") + "/index.html"

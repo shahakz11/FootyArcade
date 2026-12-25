@@ -27,6 +27,8 @@ module.exports = {
     './es/clubes/**/*.html',
     './nations/**/*.html',
     './es/selecciones/**/*.html',
+    './awards/**/*.html',
+    './es/premios/**/*.html',
     './templates/*.html',
     './templates/partials/*.html',
     './scripts/build_content_hubs.py',

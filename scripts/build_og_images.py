@@ -248,10 +248,10 @@ def render_og_card(
     )
     draw.text((btn_x0 + 28, btn_y0 + 12), cta_text, fill=DARK_TEXT, font=cta_font)
 
-    # Quantize to compact 128-color adaptive palette for crisp typography under 150 KB
-    quantized = img.convert("P", palette=Image.Palette.ADAPTIVE, colors=128)
+    # Quantize to compact 48-color adaptive palette (no dither) for crisp dark-UI typography under 150 KB
+    quantized = img.quantize(colors=48, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    quantized.save(out_path, format="PNG", optimize=True)
+    quantized.save(out_path, format="PNG", optimize=True, compress_level=9)
     return out_path
 
 
@@ -498,12 +498,16 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
             )
         )
 
-    # 4. Curated club & nation entity hub cards (32 cards: 16 EN + 16 ES)
+    # 4. Curated club, nation, Europa League & Ballon d'Or entity hub cards
     import sys
 
     if str(ROOT_DIR) not in sys.path:
         sys.path.insert(0, str(ROOT_DIR))
-    from scripts.build_entity_hubs import CLUB_HUB_CONFIGS, NATION_HUB_CONFIGS
+    from scripts.build_entity_hubs import (
+        CLUB_HUB_CONFIGS,
+        NATION_HUB_CONFIGS,
+        SPECIAL_ENTITY_HUB_CONFIGS,
+    )
 
     for club in CLUB_HUB_CONFIGS:
         slug = club["slug"]
@@ -566,6 +570,56 @@ def generate_all_og_images(root_dir: Path = ROOT_DIR) -> list[Path]:
                 accent_hex=accent,
                 domain_label=f"playmaker.best{nation['es_path']}",
                 out_path=og_dir / f"nation-{slug}-es.png",
+                logo=logo,
+            )
+        )
+
+    for special in SPECIAL_ENTITY_HUB_CONFIGS:
+        slug = special["slug"]
+        accent = special["accent"]
+        if slug == "europa-league":
+            en_title = "UEFA Europa League Hub"
+            es_title = "Hub de UEFA Europa League"
+            en_badge = "EUROPEAN COMPETITION · 14 SEASONS"
+            es_badge = "COMPETICIÓN EUROPEA · 14 TEMPORADAS"
+            en_chips = ["140 Verified Scorers", "2012/13–2025/26", "Transfermarkt"]
+            es_chips = ["140 Goleadores", "2012/13–2025/26", "Transfermarkt"]
+            en_cta = "EXPLORE HUB →"
+            es_cta = "VER HUB →"
+            file_prefix = "league-europa-league"
+        else:
+            en_title = "Ballon d'Or Winners Hub"
+            es_title = "Ganadores del Balón de Oro"
+            en_badge = "HONOURS REGISTRY · 1956–2025"
+            es_badge = "PALMARÉS · 1956–2025"
+            en_chips = ["34 Resolved Legends", "1956–2025", "Wikidata & Transfermarkt"]
+            es_chips = ["34 Leyendas", "1956–2025", "Wikidata y Transfermarkt"]
+            en_cta = "EXPLORE WINNERS →"
+            es_cta = "VER PALMARÉS →"
+            file_prefix = f"award-{slug}"
+        written.append(
+            render_og_card(
+                title=en_title,
+                subtitle=_clean_tagline(special["blurb_en"]),
+                badge=en_badge,
+                chips=en_chips,
+                cta=en_cta,
+                accent_hex=accent,
+                domain_label=f"playmaker.best{special['en_path']}",
+                out_path=og_dir / f"{file_prefix}-en.png",
+                logo=logo,
+            )
+        )
+        written.append(
+            render_og_card(
+                title=es_title,
+                subtitle=_clean_tagline(special["blurb_es"]),
+                badge=es_badge,
+                chips=es_chips,
+                cta=es_cta,
+                accent_hex=accent,
+                domain_label=f"playmaker.best{special['es_path']}",
+                out_path=og_dir / f"{file_prefix}-es.png",
                 logo=logo,
             )
         )
