@@ -1,6 +1,6 @@
 /* ── Secondary Lobby Empty State, Back-in-Time Links & Post-Game Reopen Bar (Deferred) ── */
 .fa-daily-strip-share-image-btn {
-  border-color: rgba(var(--fa-cta-rgb, 0, 255, 135), 0.45);
+  border-color: rgba(var(--fa-cta-rgb, 5, 150, 105), 0.45);
 }
 
 .fa-daily-strip-share-image-btn:disabled {
@@ -182,13 +182,13 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
     background 0.2s;
 }
 .fa-bit-link:hover {
-  border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.4);
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
-  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.06);
+  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.4);
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.06);
 }
 .fa-bit-link--today {
-  border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.5);
-  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
+  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.5);
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.1);
   color: var(--fa-text-strong);
 }
 .fa-bit-status {
@@ -203,32 +203,32 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
   letter-spacing: 0.04em;
 }
 .fa-bit-status--won {
-  background: rgba(57, 255, 20, 0.14);
-  color: var(--fa-correct-hex, #39ff14);
+  background: rgba(var(--fa-correct-rgb, 4, 120, 87), 0.14);
+  color: #15803d;
 }
 .fa-bit-status--partial {
   background: rgba(245, 158, 11, 0.16);
-  color: #fbbf24;
+  color: #b45309;
 }
 .fa-bit-status--loss {
   background: rgba(255, 77, 77, 0.16);
-  color: #ff6b6b;
+  color: #b91c1c;
 }
 .fa-bit-status--in_progress {
   background: rgba(249, 115, 22, 0.16);
-  color: var(--fa-in-progress-text, #fb923c);
-}
-html[data-theme='light'] .fa-bit-status--won {
-  color: #15803d;
-}
-html[data-theme='light'] .fa-bit-status--partial {
-  color: #b45309;
-}
-html[data-theme='light'] .fa-bit-status--loss {
-  color: #b91c1c;
-}
-html[data-theme='light'] .fa-bit-status--in_progress {
   color: #c2410c;
+}
+html[data-theme='dark'] .fa-bit-status--won {
+  color: var(--fa-correct-hex, #39ff14);
+}
+html[data-theme='dark'] .fa-bit-status--partial {
+  color: #fbbf24;
+}
+html[data-theme='dark'] .fa-bit-status--loss {
+  color: #ff6b6b;
+}
+html[data-theme='dark'] .fa-bit-status--in_progress {
+  color: var(--fa-in-progress-text, #fb923c);
 }
 
 /* ── Lobby Card Primary + Archive Sibling Layout ─────────── */
@@ -251,11 +251,11 @@ html[data-theme='light'] .fa-bit-status--in_progress {
 }
 .fa-card-primary-link:focus-visible,
 .fa-card-archive-link:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: -2px;
 }
 .fa-card-archive-row {
-  border-top: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.06));
+  border-top: 1px solid var(--fa-border-subtle, rgba(15, 23, 42, 0.08));
   padding: 8px 16px;
 }
 .fa-card-archive-link {
@@ -278,7 +278,7 @@ html[data-theme='light'] .fa-bit-status--in_progress {
 }
 .fa-card-archive-link:hover {
   color: var(--fa-text-strong);
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--fa-surface-subtle-bg);
 }
 .fa-card-archive-label {
   display: inline-flex;
@@ -298,9 +298,9 @@ html[data-theme='light'] .fa-bit-status--in_progress {
   color: var(--fa-text-secondary);
 }
 .fa-card-archive-progress.is-complete {
-  border-color: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.4);
-  background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.12);
-  color: var(--fa-correct-hex, #39ff14);
+  border-color: rgba(var(--fa-correct-rgb, 4, 120, 87), 0.4);
+  background: rgba(var(--fa-correct-rgb, 4, 120, 87), 0.12);
+  color: var(--fa-correct-hex, #047857);
 }
 
 /* ── Shared Post-Game Reopen Bar ──────────────────────────── */
@@ -314,8 +314,8 @@ html[data-theme='light'] .fa-bit-status--in_progress {
   padding: 10px 12px;
   border-radius: 14px;
   background: var(--fa-surface-elevated-bg);
-  border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.4);
-  box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 57, 255, 20), 0.16);
+  border: 1px solid rgba(var(--fa-accent-rgb, 4, 120, 87), 0.4);
+  box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 4, 120, 87), 0.16);
 }
 .fa-post-game-status-wrap {
   display: inline-flex;
@@ -326,7 +326,7 @@ html[data-theme='light'] .fa-bit-status--in_progress {
 .fa-post-game-icon {
   font-size: 19px;
   line-height: 1;
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
   font-variation-settings: 'FILL' 1;
   flex-shrink: 0;
 }
@@ -347,9 +347,9 @@ html[data-theme='light'] .fa-bit-status--in_progress {
   padding: 8px 12px;
   border: none;
   border-radius: 10px;
-  background: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  background: rgb(var(--fa-accent-rgb, 4, 120, 87));
   color: var(--fa-accent-btn-text);
-  font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   font-size: 0.875rem;
   font-weight: 800;
   font-style: italic;
@@ -357,7 +357,7 @@ html[data-theme='light'] .fa-bit-status--in_progress {
   text-transform: uppercase;
   line-height: 1.15;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(var(--fa-accent-rgb, 57, 255, 20), 0.22);
+  box-shadow: 0 4px 14px rgba(var(--fa-accent-rgb, 4, 120, 87), 0.22);
   transition:
     filter 0.18s ease,
     transform 0.12s ease;

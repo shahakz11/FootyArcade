@@ -9,7 +9,7 @@ function gtag() {
 window.gtag = gtag;
 
 (function initFootyDisplayPrefs() {
-  var theme = 'dark';
+  var theme = 'light';
   var contrast = 'default';
   try {
     var raw = localStorage.getItem('footy_v2_display_prefs');
@@ -31,15 +31,15 @@ window.gtag = gtag;
     root.setAttribute('data-theme', theme);
     root.setAttribute('data-contrast', contrast);
     if (root.classList) {
-      if (theme === 'light') {
-        root.classList.remove('dark');
-      } else {
+      if (theme === 'dark') {
         root.classList.add('dark');
+      } else {
+        root.classList.remove('dark');
       }
     }
   }
   if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
-    var tc = theme === 'light' ? '#f6f7f9' : '#0e0e0e';
+    var tc = theme === 'dark' ? '#0e0e0e' : '#f8fafc';
     var meta = document.querySelector('meta[name="theme-color"]');
     if (!meta && document.head && typeof document.createElement === 'function') {
       meta = document.createElement('meta');

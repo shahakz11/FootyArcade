@@ -59,7 +59,7 @@
   color: var(--fa-badge-solved-text);
 }
 .fa-wrong-var-btn:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
 }
 @keyframes fa-wrong-in {
