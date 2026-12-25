@@ -483,7 +483,7 @@
     const style = document.createElement('style');
     style.id = 'fa-league-mode-styles';
     style.textContent =
-      '#fa-league-mode-bar,.fa-lm-hub-label,.fa-lm-hub-count,.fa-lm-hub-cta,.fa-lm-card-count,.fa-lm-completed-badge,.fa-lm-err-title,.fa-lm-err-btn{' +
+      '#fa-league-mode-bar,.fa-lm-err-title,.fa-lm-err-btn{' +
       'font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);}' +
       '#fa-league-mode-bar{' +
       'width:100%;max-width:48rem;margin:0 auto 1rem;padding:.625rem .875rem;' +
@@ -505,7 +505,7 @@
       'display:inline-flex;align-items:center;padding:.18rem .5rem;border-radius:9999px;' +
       'background:rgba(var(--fa-accent-rgb,57,255,20),.12);border:1px solid rgb(var(--fa-accent-rgb,57,255,20));' +
       'color:rgb(var(--fa-accent-rgb,57,255,20));font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;}' +
-      '#fa-league-mode-bar .fa-lm-btn,.fa-lm-hub-icon,.fa-lm-hub-cta,.fa-lm-err-btn{' +
+      '#fa-league-mode-bar .fa-lm-btn,.fa-lm-err-btn{' +
       'display:inline-flex;align-items:center;justify-content:center;}' +
       '#fa-league-mode-bar .fa-lm-btn{' +
       'gap:.2rem;min-height:36px;padding:.35rem .65rem;border-radius:.625rem;' +
@@ -515,31 +515,6 @@
       '#fa-league-mode-bar .fa-lm-btn:hover:not(.fa-lm-disabled){background:var(--fa-surface-subtle-hover-bg);border-color:var(--fa-text-secondary);}' +
       '#fa-league-mode-bar .fa-lm-btn.fa-lm-daily{border-color:rgb(var(--fa-accent-rgb,57,255,20));color:rgb(var(--fa-accent-rgb,57,255,20));background:rgba(var(--fa-accent-rgb,57,255,20),.08);}' +
       '#fa-league-mode-bar .fa-lm-btn.fa-lm-disabled{opacity:.35;pointer-events:none;cursor:default;}' +
-      '#fa-league-hub-progress{background:var(--fa-strip-bg);' +
-      'backdrop-filter:blur(12px);border:1px solid var(--fa-input-border-resting);border-radius:.875rem;' +
-      'padding:.875rem 1.25rem;display:flex;flex-wrap:wrap;align-items:center;' +
-      'justify-content:space-between;gap:.875rem 1.25rem;box-shadow:var(--fa-strip-shadow);}' +
-      '#fa-league-hub-progress.hidden{display:none!important;}' +
-      '.fa-lm-hub-left{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem 1rem;min-width:0;}' +
-      '.fa-lm-hub-title-row{display:flex;align-items:center;gap:.6rem;}' +
-      '.fa-lm-hub-icon{width:28px;height:28px;border-radius:.375rem;border:1px solid var(--fa-correct-hex);background:rgba(var(--fa-correct-rgb,57,255,20),.12);color:var(--fa-correct-hex);flex-shrink:0;}' +
-      '.fa-lm-hub-label{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--fa-text-strong);}' +
-      '.fa-lm-hub-bar-wrap{display:flex;align-items:center;gap:.75rem;}' +
-      '.fa-lm-hub-track{width:9rem;height:6px;box-sizing:content-box;border-radius:9999px;background:var(--fa-stats-bar-bg);border:1px solid var(--fa-input-border-resting);overflow:hidden;flex-shrink:0;}' +
-      '.fa-lm-hub-fill{height:100%;border-radius:9999px;background:var(--fa-correct-hex);transition:width .3s ease;}' +
-      '.fa-lm-hub-count{font-size:.75rem;font-weight:500;color:var(--fa-text-muted);white-space:nowrap;}' +
-      '.fa-lm-hub-cta{gap:.45rem;min-height:36px;border-radius:9999px;background:var(--fa-cta-start);color:var(--fa-cta-text);padding:.45rem 1rem;' +
-      'font-size:.75rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;' +
-      'box-shadow:var(--fa-cta-shadow);transition:filter .15s ease;flex-shrink:0;}' +
-      '.fa-lm-hub-cta:hover{filter:brightness(1.1);}' +
-      '.fa-lm-card-progress{display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem;}' +
-      '.fa-lm-card-track{flex:1 1 auto;height:4px;box-sizing:content-box;border-radius:9999px;background:var(--fa-stats-bar-bg);border:1px solid var(--fa-input-border-resting);overflow:hidden;}' +
-      '.fa-lm-card-fill{height:100%;border-radius:9999px;background:var(--fa-lm-fill,var(--fa-correct-hex));transition:width .3s ease;}' +
-      '.fa-lm-card-count{font-size:.6875rem;font-weight:600;white-space:nowrap;}' +
-      '.fa-lm-card-count:not([class*="fa-accent-"]){color:var(--fa-text-muted);}' +
-      '.fa-lm-badge-group{display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap;justify-content:flex-end;}' +
-      '.fa-lm-completed-badge{padding:.125rem .625rem;border-radius:9999px;border:1px solid currentColor;font-size:.625rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;}' +
-      '.fa-lm-completed-badge[class*="fa-accent-badge-"]{border-color:currentColor;}' +
       '#fa-league-error-banner{width:100%;max-width:48rem;margin:0 auto 1.25rem;padding:1rem 1.25rem;border-radius:1rem;' +
       'border:1px solid var(--fa-error-banner-border);background:var(--fa-error-banner-bg);' +
       'box-shadow:var(--fa-strip-shadow);color:var(--fa-error-banner-text);box-sizing:border-box;}' +
@@ -565,9 +540,6 @@
       '#fa-league-mode-bar #fa-lm-prev>span:not(.material-symbols-outlined),#fa-league-mode-bar #fa-lm-next>span:not(.material-symbols-outlined),#fa-league-mode-bar #fa-lm-hub>span:not(.material-symbols-outlined),#fa-league-mode-bar #fa-lm-daily>span:not(.material-symbols-outlined){position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0;}' +
       '#fa-league-mode-bar #fa-lm-hub,#fa-league-mode-bar #fa-lm-daily{flex:0 0 44px;width:44px;min-width:44px;min-height:44px;padding:0;gap:0;position:relative;}' +
       '#fa-league-mode-bar #fa-lm-daily>svg{display:block;}' +
-      '#fa-league-hub-progress{padding:.85rem 1rem;}' +
-      '.fa-lm-hub-cta,.fa-lm-hub-bar-wrap{width:100%;}' +
-      '.fa-lm-hub-track{flex:1 1 auto;width:auto;}' +
       '.fa-lm-err-btn{flex:1 1 auto;}}';
     document.head.appendChild(style);
   }
@@ -905,245 +877,6 @@
     } else {
       document.addEventListener('DOMContentLoaded', mount, { once: true });
     }
-  }
-
-  function stripCardQueryParams(href) {
-    const str = String(href || '');
-    const qIdx = str.indexOf('?');
-    if (qIdx === -1) return str;
-    const pathPart = str.slice(0, qIdx);
-    const hashIdx = str.indexOf('#', qIdx);
-    const queryPart = hashIdx === -1 ? str.slice(qIdx + 1) : str.slice(qIdx + 1, hashIdx);
-    const hashPart = hashIdx === -1 ? '' : str.slice(hashIdx);
-    try {
-      const params = new URLSearchParams(queryPart);
-      params.delete('p');
-      params.delete('replay');
-      const qs = params.toString();
-      return `${pathPart}${qs ? `?${qs}` : ''}${hashPart}`;
-    } catch (_) {
-      return str.replace(/[?&](?:p=\d+|replay=[^&#]*)/gi, '');
-    }
-  }
-
-  const ACCENT_HEX_TO_HUE = {
-    '#00f0ff': 'cyan',
-    '#39ff14': 'green',
-    '#f59e0b': 'amber',
-    '#a3e635': 'lime',
-    '#e879f9': 'fuchsia',
-    '#38bdf8': 'sky',
-    '#f97316': 'orange',
-    '#10b981': 'emerald',
-    '#c084fc': 'purple',
-    '#ff6699': 'pink',
-    '#06b6d4': 'teal',
-    '#fb7185': 'rose',
-  };
-
-  const ACCENT_HUE_RE =
-    /\bfa-accent-(?:(?:badge|border|hover)-)?(cyan|green|amber|lime|fuchsia|sky|orange|emerald|purple|pink|teal|rose)\b/;
-
-  function resolveCardAccentHue(card) {
-    if (card) {
-      const selfClass = typeof card.className === 'string' ? card.className : '';
-      const selfMatch = ACCENT_HUE_RE.exec(selfClass);
-      if (selfMatch) return selfMatch[1];
-
-      if (typeof card.querySelector === 'function') {
-        const accented = card.querySelector('[class*="fa-accent-"]');
-        const childClass =
-          accented && typeof accented.className === 'string' ? accented.className : '';
-        const childMatch = ACCENT_HUE_RE.exec(childClass);
-        if (childMatch) return childMatch[1];
-      }
-
-      const rawHex = String(
-        (typeof card.getAttribute === 'function' && card.getAttribute('data-accent-color')) || ''
-      )
-        .trim()
-        .toLowerCase();
-      if (rawHex && Object.prototype.hasOwnProperty.call(ACCENT_HEX_TO_HUE, rawHex)) {
-        return ACCENT_HEX_TO_HUE[rawHex];
-      }
-    }
-    return 'green';
-  }
-
-  function hydrateLeagueHub() {
-    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') {
-      return null;
-    }
-    const cards = Array.from(
-      document.querySelectorAll('a[data-league-slug][data-game-id][data-pack-total]')
-    );
-    if (!cards.length) return null;
-
-    injectStyles();
-    const es = typeof FootyI18n !== 'undefined' && FootyI18n.isSpanish();
-    let totalSolved = 0;
-    let totalPuzzles = 0;
-    let leagueSlug = '';
-    let firstResume = null;
-    let firstUnfinished = null;
-    let firstCardInfo = null;
-
-    cards.forEach((card) => {
-      const slug = card.getAttribute('data-league-slug') || '';
-      const gameId = card.getAttribute('data-game-id') || '';
-      const packTotal = Math.max(0, parseInt(card.getAttribute('data-pack-total') || '0', 10) || 0);
-      const hue = resolveCardAccentHue(card);
-      if (!slug || !gameId || packTotal <= 0) return;
-      if (!leagueSlug) leagueSlug = slug;
-
-      const data = readLeagueStorage(gameId, slug);
-      const solvedSet = getSolvedPuzzleNums(data);
-      const solved = Math.min(packTotal, solvedSet.size);
-      const isCompleted = solved >= packTotal;
-      const pct = Math.round((solved / packTotal) * 100);
-
-      let nextNum = 1;
-      if (!isCompleted) {
-        for (let i = 1; i <= packTotal; i++) {
-          if (!solvedSet.has(i)) {
-            nextNum = i;
-            break;
-          }
-        }
-      }
-
-      totalSolved += solved;
-      totalPuzzles += packTotal;
-
-      const rawHref = card.getAttribute('data-base-href') || card.getAttribute('href') || '';
-      const baseHref = stripCardQueryParams(rawHref);
-      card.setAttribute('data-base-href', baseHref);
-      const sep = baseHref.includes('?') ? '&' : '?';
-      const targetHref = isCompleted
-        ? `${baseHref}${sep}p=1&replay=1`
-        : solved > 0
-          ? `${baseHref}${sep}p=${nextNum}`
-          : baseHref;
-      card.setAttribute('href', targetHref);
-      card.setAttribute('data-solved-count', String(solved));
-
-      const titleEl = card.querySelector && card.querySelector('h3');
-      const modeTitle = (titleEl && titleEl.textContent ? titleEl.textContent : gameId)
-        .trim()
-        .toUpperCase();
-
-      const info = { gameId, modeTitle, solved, packTotal, nextNum, targetHref, isCompleted };
-      if (!firstCardInfo) firstCardInfo = info;
-      if (!isCompleted && solved > 0 && !firstResume) firstResume = info;
-      if (!isCompleted && !firstUnfinished) firstUnfinished = info;
-
-      // Update CTA label
-      const ctaSpan = (card.querySelector && card.querySelector('[data-lm-cta-label]')) || null;
-      if (ctaSpan) {
-        if (isCompleted) {
-          ctaSpan.textContent = es ? 'REPETIR PACK' : 'REPLAY PACK';
-        } else if (solved > 0) {
-          ctaSpan.textContent = es ? `CONTINUAR #${nextNum}` : `CONTINUE #${nextNum}`;
-        } else {
-          ctaSpan.textContent = es ? 'EMPEZAR PACK' : 'START PACK';
-        }
-      }
-
-      // Inject or update slim card progress bar above bottom CTA divider
-      let progRow = card.querySelector && card.querySelector('.fa-lm-card-progress');
-      const solvedText = es
-        ? `${solved} / ${packTotal} RESUELTOS`
-        : `${solved} / ${packTotal} SOLVED`;
-      const fillWidth = solved > 0 ? Math.max(4, pct) : 0;
-      const countClass = solved > 0 ? `fa-lm-card-count fa-accent-${hue}` : 'fa-lm-card-count';
-      const progHtml =
-        `<div class="fa-lm-card-track"><div class="fa-lm-card-fill" style="width:${fillWidth}%;--fa-lm-fill:var(--fa-accent-${hue})"></div></div>` +
-        `<span class="${countClass}">${escapeHtml(solvedText)}</span>`;
-
-      if (!progRow) {
-        progRow = document.createElement('div');
-        progRow.className = 'fa-lm-card-progress';
-        const ctaRow = ctaSpan && ctaSpan.parentNode ? ctaSpan.parentNode : null;
-        if (ctaRow && ctaRow.parentNode === card && typeof card.insertBefore === 'function') {
-          card.insertBefore(progRow, ctaRow);
-        } else if (typeof card.appendChild === 'function') {
-          card.appendChild(progRow);
-        }
-      }
-      progRow.innerHTML = progHtml;
-
-      // Add COMPLETED badge when pack is 100% solved
-      const existingDone = card.querySelector && card.querySelector('.fa-lm-completed-badge');
-      if (isCompleted && !existingDone) {
-        const topRow =
-          card.children && card.children[0] && card.children[0].children
-            ? card.children[0].children[0]
-            : null;
-        const tagSpan = topRow && topRow.children ? topRow.children[1] : null;
-        if (topRow && tagSpan) {
-          const wrap = document.createElement('div');
-          wrap.className = 'fa-lm-badge-group';
-          const badge = document.createElement('span');
-          badge.className = `fa-lm-completed-badge fa-accent-badge-${hue}`;
-          badge.textContent = es ? 'COMPLETADO' : 'COMPLETED';
-          if (typeof topRow.insertBefore === 'function') {
-            topRow.insertBefore(wrap, tagSpan);
-            wrap.appendChild(badge);
-            wrap.appendChild(tagSpan);
-          }
-        }
-      }
-    });
-
-    const stripEl = document.getElementById('fa-league-hub-progress');
-    if (stripEl && totalPuzzles > 0) {
-      const leagueName =
-        stripEl.getAttribute('data-league-name') || leagueSlug.replace(/-/g, ' ').toUpperCase();
-      const iconName = leagueSlug === 'world-cup' ? 'public' : 'emoji_events';
-      const totalPct = Math.round((totalSolved / totalPuzzles) * 100);
-      const fillPct = totalSolved > 0 ? Math.max(4, totalPct) : 0;
-      const stripLabel = es
-        ? `PROGRESO ${leagueName.toUpperCase()}`
-        : `${leagueName.toUpperCase()} PROGRESS`;
-      const stripCount = es
-        ? `${totalSolved} / ${totalPuzzles} PUZZLES RESUELTOS`
-        : `${totalSolved} / ${totalPuzzles} PUZZLES SOLVED`;
-
-      const ctaTarget = firstResume || firstUnfinished || firstCardInfo;
-      let ctaText = '';
-      let ctaHref = '#';
-      if (ctaTarget) {
-        ctaHref = ctaTarget.targetHref;
-        if (firstResume) {
-          ctaText = es
-            ? `CONTINUAR: ${ctaTarget.modeTitle} #${ctaTarget.nextNum}`
-            : `CONTINUE: ${ctaTarget.modeTitle} #${ctaTarget.nextNum}`;
-        } else if (firstUnfinished) {
-          ctaText = es
-            ? `EMPEZAR: ${ctaTarget.modeTitle} #${ctaTarget.nextNum}`
-            : `START: ${ctaTarget.modeTitle} #${ctaTarget.nextNum}`;
-        } else {
-          ctaText = es ? `REPETIR: ${ctaTarget.modeTitle}` : `REPLAY: ${ctaTarget.modeTitle}`;
-        }
-      }
-
-      stripEl.innerHTML =
-        `<div class="fa-lm-hub-left">` +
-        `<div class="fa-lm-hub-title-row">` +
-        `<span class="fa-lm-hub-icon"><span class="material-symbols-outlined" style="font-size:17px" aria-hidden="true">${iconName}</span></span>` +
-        `<span class="fa-lm-hub-label">${escapeHtml(stripLabel)}</span>` +
-        `</div>` +
-        `<div class="fa-lm-hub-bar-wrap">` +
-        `<div class="fa-lm-hub-track"><div class="fa-lm-hub-fill" role="progressbar" aria-label="${escapeHtml(stripLabel)}" aria-valuemin="0" aria-valuemax="${totalPuzzles}" aria-valuenow="${totalSolved}" style="width:${fillPct}%"></div></div>` +
-        `<span class="fa-lm-hub-count">${escapeHtml(stripCount)}</span>` +
-        `</div></div>` +
-        (ctaTarget
-          ? `<a id="fa-lm-hub-continue-cta" class="fa-lm-hub-cta" href="${escapeHtml(ctaHref)}"><span>${escapeHtml(ctaText)}</span><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">arrow_forward</span></a>`
-          : '');
-      if (stripEl.classList) stripEl.classList.remove('hidden');
-    }
-
-    return { leagueSlug, totalSolved, totalPuzzles, resumeTarget: firstResume || firstUnfinished };
   }
 
   function injectModalReplayCta() {
@@ -1849,7 +1582,6 @@
     selectPuzzleIndex,
     buildPuzzleHref,
     getPackProgress,
-    hydrateLeagueHub,
     get active() {
       return activeState;
     },
@@ -1878,12 +1610,5 @@
   if (typeof window !== 'undefined') {
     window.FootyLeagueMode = api;
     installRuntimeWrappers();
-    if (typeof document !== 'undefined') {
-      if (document.readyState !== 'loading') {
-        hydrateLeagueHub();
-      } else if (typeof document.addEventListener === 'function') {
-        document.addEventListener('DOMContentLoaded', hydrateLeagueHub, { once: true });
-      }
-    }
   }
 })();
