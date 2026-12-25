@@ -389,12 +389,12 @@ async function run() {
     assert.strictEqual(shareCalled, false);
   }
 
-  // 3. Verify critical CSS stayed flat (<= 34292 B) and deferred CSS contains new tactile motion rules
+  // 3. Verify critical CSS stayed flat (<= 34437 B, +145 B over 34292 B for light-theme .text-error contrast override) and deferred CSS contains new tactile motion rules
   {
     const critBytes = fs.statSync(path.join(ROOT, 'games', 'footy-ui.min.css')).size;
     assert.ok(
-      critBytes <= 34292,
-      `games/footy-ui.min.css grew beyond 34292 B baseline: ${critBytes} B`
+      critBytes <= 34437,
+      `games/footy-ui.min.css grew beyond 34437 B baseline: ${critBytes} B`
     );
     const defCss = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui-deferred.css'), 'utf8');
     const modalProgressCss = fs.readFileSync(
