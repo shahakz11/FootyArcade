@@ -323,6 +323,13 @@ export function buildShareText(opts, source) {
       ? `⚽ Playmaker Pasar y Jugar: ${fallbackGameName}${puzzleSuffix}`
       : `⚽ Playmaker Pass & Play: ${fallbackGameName}${puzzleSuffix}`;
     const puzzleLine = pnp.puzzleLabel ? `🎯 ${pnp.puzzleLabel}` : '';
+    const shotClockSeconds = Number(pnp.shotClockSeconds) || 0;
+    const shotClockLine =
+      shotClockSeconds > 0
+        ? isEs
+          ? `⏱️ Reloj de turno: ${shotClockSeconds}s`
+          : `⏱️ Shot clock: ${shotClockSeconds}s`
+        : '';
     const outcomeLine = isDraw
       ? isEs
         ? '🤝 ¡Empate en duelo local 2J!'
@@ -358,6 +365,7 @@ export function buildShareText(opts, source) {
     return [
       titleLine,
       puzzleLine,
+      shotClockLine,
       outcomeLine,
       tiebreakerLine,
       p1Line,
