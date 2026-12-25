@@ -389,7 +389,12 @@ function buildClubAliasSpecFromConfig(rootDir = ROOT) {
   const jsonGroups = (cfg && cfg.clubs && cfg.clubs.groups) || [];
   for (const g of jsonGroups) {
     if (!g || !g.display_name) continue;
-    addGroup([g.display_name, ...(Array.isArray(g.aliases) ? g.aliases : [])]);
+    const rawTerms = [g.display_name, ...(Array.isArray(g.aliases) ? g.aliases : [])];
+    const uniqueNorms = new Set(rawTerms.map((t) => normalizeTaxonomyText(t)).filter(Boolean));
+    // Skip pure diacritic-only groups whose non-empty aliases all collapse to the same ASCII key
+    // as display_name (preserving intentional empty-alias homonym guards like Liverpool Montevideo).
+    if (Array.isArray(g.aliases) && g.aliases.length > 0 && uniqueNorms.size < 2) continue;
+    addGroup(rawTerms);
   }
 
   // Fail-fast homonym isolation checks
