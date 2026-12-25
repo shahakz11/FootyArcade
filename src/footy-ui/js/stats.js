@@ -10,17 +10,25 @@ import {
   todayStr,
   ICON_CLOSE,
 } from './core.js';
-import {
-  fetchDailyBenchmark,
-  renderCommunityBenchmarkHtml,
-  computeArcadeStreakFromRecords,
-} from './lazy-utils.js';
+import { fetchDailyBenchmark, renderCommunityBenchmarkHtml } from './lazy-utils.js';
 
 const _STATS_ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, getGamePuzzleNum } from './registry.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { FootyStorage } from './storage.js';
+import {
+  computeArcadeStreakMetrics,
+  isStreakRiskDismissedToday,
+  dismissStreakRiskBanner,
+} from './arcade-streak.js';
+
+export {
+  computeArcadeStreakMetrics,
+  isStreakRiskDismissedToday,
+  dismissStreakRiskBanner,
+} from './arcade-streak.js';
+import { formatLocalUtcResetTime } from './reminders.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
 
@@ -206,13 +214,21 @@ export function computeLobbyStatsData(referenceDate) {
   });
 
   const winPct = totalPlayed > 0 ? Math.round((totalWon / totalPlayed) * 100) : 0;
-  const arcadeStreak = computeArcadeStreakFromRecords(rawRecords, referenceDate);
+  const streakMetrics = computeArcadeStreakMetrics(rawRecords, referenceDate);
+  const arcadeStreak = streakMetrics.currentArcadeStreak;
+  const bestArcadeStreak = streakMetrics.bestArcadeStreak;
+  const isStreakAtRisk = arcadeStreak >= 2 && playedTodayCount === 0;
 
   return {
     totalPlayed,
     totalWon,
     winPct,
     arcadeStreak,
+    currentArcadeStreak: arcadeStreak,
+    bestArcadeStreak,
+    streakFreezes: streakMetrics.freezes,
+    maxStreakFreezes: streakMetrics.maxFreezes,
+    isStreakAtRisk,
     bestGameStreak,
     playedTodayCount,
     totalGames: games.length,
@@ -448,8 +464,19 @@ function openLobbyStatsModal(triggerEl) {
   const playedLabel = statsT('played', isEs ? 'Jugadas' : 'Played');
   const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
   const streakLabel = statsT('streak', isEs ? 'Racha' : 'Streak');
-  const arcadeStreakLabel = isEs ? 'Racha Arcade' : 'Arcade Streak';
-  const bestGameStreakLabel = isEs ? 'Mejor Racha' : 'Best Game Streak';
+  const arcadeStreakLabel = statsT('played_streak', isEs ? 'Racha Jugada' : 'Played Streak');
+  const bestArcadeStreakLabel = statsT(
+    'best_played_streak',
+    isEs ? 'Mejor Racha Jugada' : 'Best Played Streak'
+  );
+  const bestGameStreakLabel = statsT(
+    'best_win_streak',
+    isEs ? 'Mejor Racha Ganada' : 'Best Win Streak'
+  );
+  const backupBtnLabel = statsT(
+    'stats_backup_btn',
+    isEs ? 'Copia / Restaurar' : 'Backup / Restore'
+  );
   const detailFallbackLabel = statsT(
     'stats_title',
     isEs ? 'Estadísticas del juego' : 'Game statistics'
@@ -459,17 +486,64 @@ function openLobbyStatsModal(triggerEl) {
   const playNowLabel = isEs ? 'Jugar' : 'Play';
   const nextPuzzleLabel = statsT('next_puzzle_in', isEs ? 'Próximo puzzle en' : 'Next puzzle in');
 
+  const freezeBadgeHtml =
+    lobbyData.streakFreezes > 0
+      ? `<span class="fa-stats-freeze-pill" id="stats-val-freezes" title="${escapeStatsHtml(
+          isEs ? 'Escudos de Racha disponibles' : 'Streak Freezes available'
+        )}">❄️ ${lobbyData.streakFreezes}/${lobbyData.maxStreakFreezes}</span>`
+      : '';
+
   const summaryHtml = [
-    ['played', lobbyData.totalPlayed, playedLabel, ''],
-    ['winpct', `${lobbyData.winPct}%`, winPctLabel, ''],
-    ['arcadestreak', lobbyData.arcadeStreak, arcadeStreakLabel, ''],
-    ['bestgamestreak', lobbyData.bestGameStreak, bestGameStreakLabel, ' is-accent'],
+    ['played', lobbyData.totalPlayed, playedLabel, '', ''],
+    ['winpct', `${lobbyData.winPct}%`, winPctLabel, '', ''],
+    ['arcadestreak', lobbyData.arcadeStreak, arcadeStreakLabel, '', freezeBadgeHtml],
+    ['bestarcadestreak', lobbyData.bestArcadeStreak, bestArcadeStreakLabel, ' is-accent', ''],
+    ['bestgamestreak', lobbyData.bestGameStreak, bestGameStreakLabel, ' is-accent', ''],
   ]
     .map(
-      ([k, v, lbl, x]) =>
-        `<div class="fa-stats-metric${x ? ' is-accent-col' : ''}"><span id="stats-val-${k}" class="font-headline fa-stats-metric-val${x}">${v}</span><span class="fa-stats-metric-label">${escapeStatsHtml(lbl)}</span></div>`
+      ([k, v, lbl, x, extra]) =>
+        `<div class="fa-stats-metric${x ? ' is-accent-col' : ''}"><span id="stats-val-${k}" class="font-headline fa-stats-metric-val${x}">${v}</span><span class="fa-stats-metric-label">${escapeStatsHtml(lbl)}</span>${extra}</div>`
     )
     .join('');
+
+  const showRiskBanner = lobbyData.isStreakAtRisk && !isStreakRiskDismissedToday();
+  const resetInfo = showRiskBanner ? formatLocalUtcResetTime({ isEs }) : null;
+  const riskTitle = showRiskBanner
+    ? statsT(
+        'streak_risk_title',
+        { count: lobbyData.arcadeStreak },
+        isEs
+          ? `¡Tu racha de ${lobbyData.arcadeStreak} días está en riesgo!`
+          : `Your ${lobbyData.arcadeStreak}-day Played Streak is at risk!`
+      )
+    : '';
+  const riskDesc = showRiskBanner
+    ? statsT(
+        'streak_risk_desc',
+        { resetTime: resetInfo.label },
+        isEs
+          ? `Completa 1 juego hoy antes de ${resetInfo.label}.`
+          : `Complete 1 game today before ${resetInfo.label}.`
+      )
+    : '';
+  const riskFreezeNote =
+    showRiskBanner && lobbyData.streakFreezes > 0
+      ? ` · ❄️ ${statsT(
+          'streak_risk_freeze_note',
+          { count: lobbyData.streakFreezes },
+          isEs
+            ? `${lobbyData.streakFreezes} escudo${lobbyData.streakFreezes > 1 ? 's' : ''} listo${lobbyData.streakFreezes > 1 ? 's' : ''}`
+            : `${lobbyData.streakFreezes} freeze${lobbyData.streakFreezes > 1 ? 's' : ''} ready`
+        )}`
+      : '';
+  const riskBannerHtml = showRiskBanner
+    ? `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats" role="status">` +
+      `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title">🔥 ${escapeStatsHtml(riskTitle)}</strong>` +
+      `<span class="fa-streak-risk-desc">${escapeStatsHtml(riskDesc + riskFreezeNote)}</span></div>` +
+      `<button type="button" id="stats-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${escapeStatsHtml(
+        statsT('streak_risk_dismiss_aria', isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert')
+      )}">${statsSvg(16, 2.2, ICON_CLOSE)}</button></div>`
+    : '';
 
   const rowsHtml = lobbyData.games
     .map((game) => {
@@ -511,7 +585,8 @@ function openLobbyStatsModal(triggerEl) {
     `<div class="fa-stats-header fa-lobby-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(title)}</h2>` +
     `<p class="fa-stats-subtitle">${escapeStatsHtml(subtitle)}</p></div>` +
     `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div>` +
-    `<div class="fa-stats-strip fa-lobby-stats-strip" role="group" aria-label="${escapeStatsHtml(title)}">${summaryHtml}</div>` +
+    riskBannerHtml +
+    `<div class="fa-stats-strip fa-lobby-stats-strip fa-lobby-stats-strip--5" role="group" aria-label="${escapeStatsHtml(title)}">${summaryHtml}</div>` +
     `<div class="fa-lobby-stats-body" id="stats-lobby-body">` +
     `<div class="fa-lobby-stats-list" id="stats-lobby-list" role="region" aria-label="${escapeStatsHtml(subtitle)}">${rowsHtml}</div>` +
     `<div class="fa-lobby-stats-detail" id="stats-lobby-detail" role="region" ${initialDetailNameAttr}>${initialDetailHtml}</div>` +
@@ -519,8 +594,10 @@ function openLobbyStatsModal(triggerEl) {
     `<footer class="fa-stats-footer fa-lobby-stats-footer" id="stats-modal-footer">` +
     `<div class="fa-lobby-countdown-wrap"><span class="fa-lobby-countdown-dot" aria-hidden="true"></span>` +
     `<span class="fa-lobby-countdown-text">${escapeStatsHtml(nextPuzzleLabel)} <strong class="fa-lobby-countdown-val" id="stats-countdown-timer">${countdownInitial}</strong></span></div>` +
+    `<div class="fa-lobby-footer-actions">` +
+    `<button id="stats-lobby-backup-btn" type="button" class="fa-lobby-backup-footer-btn">${escapeStatsHtml(backupBtnLabel)}</button>` +
     `<button id="stats-lobby-close-footer-btn" type="button" class="fa-lobby-close-footer-btn">${escapeStatsHtml(closeText)}</button>` +
-    `</footer></section>`;
+    `</div></footer></section>`;
 
   const selectGame = (gameId) => {
     if (!lobbyModalState) return;
@@ -591,6 +668,16 @@ function openLobbyStatsModal(triggerEl) {
   modal.querySelector('#stats-close-btn')?.addEventListener('click', closeStatsModal);
   modal.querySelector('#stats-lobby-close-footer-btn')?.addEventListener('click', closeStatsModal);
   modal.querySelector('#stats-lobby-back-btn')?.addEventListener('click', returnToOverview);
+  modal.querySelector('#stats-streak-risk-dismiss-btn')?.addEventListener('click', () => {
+    dismissStreakRiskBanner();
+    modal.querySelector('#stats-streak-risk-banner')?.remove?.();
+    $id('fa-streak-risk-banner')?.remove?.();
+  });
+  const backupBtn = modal.querySelector('#stats-lobby-backup-btn');
+  backupBtn?.addEventListener('click', () => {
+    closeStatsModal();
+    window.FootyUI?.openSettingsModal?.(backupBtn, { focusSection: 'backup' });
+  });
 
   const listEl = $id('stats-lobby-list') || modal.querySelector?.('#stats-lobby-list');
   listEl?.addEventListener?.('click', (e) => {
