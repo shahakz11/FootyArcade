@@ -81,6 +81,9 @@ const OPEN_CHALLENGE_RATE_LIMITS = {
   get_open_challenge: { participantMaxPerMin: 60, globalMaxPerMin: 600 },
   submit_daily_leaderboard_score: { participantMaxPerMin: 30, globalMaxPerMin: 400 },
   get_daily_leaderboard: { participantMaxPerMin: 60, globalMaxPerMin: 600 },
+  create_private_league: { participantMaxPerMin: 10, globalMaxPerMin: 120 },
+  join_private_league: { participantMaxPerMin: 20, globalMaxPerMin: 240 },
+  leave_private_league: { participantMaxPerMin: 20, globalMaxPerMin: 240 },
 };
 const DAILY_LEADERBOARD_SHEET_NAME = 'Daily_Leaderboard_Entries';
 const DAILY_LEADERBOARD_CACHE_PREFIX = 'daily_lb_v1_';
@@ -97,6 +100,28 @@ const DAILY_LEADERBOARD_HEADERS = [
   'Max Score',
   'Normalized Points',
   'Updated At',
+];
+const PRIVATE_LEAGUES_SHEET_NAME = 'Private_Leagues';
+const PRIVATE_LEAGUE_MEMBERS_SHEET_NAME = 'Private_League_Members';
+const PRIVATE_LEAGUE_CACHE_PREFIX = 'priv_league_v1_';
+const PRIVATE_LEAGUE_CACHE_TTL_SECONDS = 60;
+const PRIVATE_LEAGUE_MAX_MEMBERS = 50;
+const PRIVATE_LEAGUE_MAX_PER_PARTICIPANT = 10;
+const PRIVATE_LEAGUE_INACTIVE_TTL_DAYS = 90;
+const PRIVATE_LEAGUE_CODE_MAX_RETRIES = 8;
+const PRIVATE_LEAGUE_HEADERS = [
+  'League Code',
+  'League Name',
+  'Created By',
+  'Created At',
+  'Last Active At',
+];
+const PRIVATE_LEAGUE_MEMBERS_HEADERS = [
+  'League Code',
+  'Participant ID',
+  'Player Name',
+  'Joined At',
+  'Status',
 ];
 // Keep in sync with GAMES_REGISTRY in src/footy-ui/js/registry.js
 const OPEN_CHALLENGE_GAME_RULES = {
@@ -2441,6 +2466,17 @@ function doPost(e) {
     // ── 2a2. Global Daily & Weekly Leaderboard Score Submission ─
     if (type === 'submit_daily_leaderboard_score') {
       return handleSubmitDailyLeaderboardScore_(payload);
+    }
+
+    // ── 2a3. Invite-Code Private Friend Leagues ─────────────────
+    if (type === 'create_private_league') {
+      return handleCreatePrivateLeague_(payload);
+    }
+    if (type === 'join_private_league') {
+      return handleJoinPrivateLeague_(payload);
+    }
+    if (type === 'leave_private_league') {
+      return handleLeavePrivateLeague_(payload);
     }
 
     // ── 2b. Cookieless Outreach Referral Aggregate Counter ───────
@@ -9507,6 +9543,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     getDailyLeaderboardCacheKey_('daily', todayUtc),
     getDailyLeaderboardCacheKey_('weekly', todayUtc),
   ]);
+  invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc);
 
   return jsonResponse_({
     status: 'success',
@@ -9706,12 +9743,32 @@ function handleGetDailyLeaderboard_(params) {
   const participantId =
     params && params.participantId ? sanitizeOpenChallengeParticipantId_(params.participantId) : '';
 
+  const rawLeagueCode =
+    params && params.leagueCode !== undefined && params.leagueCode !== null
+      ? params.leagueCode
+      : params && params.league !== undefined && params.league !== null
+        ? params.league
+        : '';
+  const hasLeagueParam = String(rawLeagueCode || '').trim() !== '';
+
   const rl = checkOpenChallengeRateLimit_('get_daily_leaderboard', participantId);
   if (!rl.allowed) {
     return buildOpenChallengeRateLimitResponse_(rl);
   }
 
   const todayUtc = formatDailyLeaderboardUtcDate_(new Date());
+
+  if (hasLeagueParam) {
+    const leagueCode = normalizePrivateLeagueCode_(rawLeagueCode);
+    if (!leagueCode) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'invalid_league_code',
+        message: 'Invalid league code (must be 6 alphanumeric characters)',
+      });
+    }
+    return handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, todayUtc);
+  }
   const cacheKey = getDailyLeaderboardCacheKey_(period, todayUtc);
   let cachedSnapshot = safeCacheGetJson_(cacheKey);
   let fullSnapshot = null;
@@ -9865,6 +9922,8 @@ function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
       }
     }
 
+    const leaguePrune = pruneInactivePrivateLeaguesInDoc_(doc, nowMs);
+
     safeCacheRemoveKeys_([
       getDailyLeaderboardCacheKey_('daily', todayUtc),
       getDailyLeaderboardCacheKey_('weekly', todayUtc),
@@ -9874,8 +9933,729 @@ function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
       prunedEntries: prunedEntries,
       remainingEntries: remainingEntries,
       cutoffDate: cutoffDate,
+      prunedLeagues: leaguePrune.prunedLeagues,
+      prunedLeagueMembers: leaguePrune.prunedLeagueMembers,
     };
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Daily Leaderboard prune');
   }
+}
+
+// ── Invite-Code Private Friend Leagues ─────────────────────────────────────
+
+function normalizePrivateLeagueCode_(raw) {
+  if (raw === undefined || raw === null) return '';
+  const cleaned = String(raw).trim().toUpperCase();
+  return /^[A-Z0-9]{6}$/.test(cleaned) ? cleaned : '';
+}
+
+function generatePrivateLeagueCode_() {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return code;
+}
+
+function sanitizePrivateLeagueName_(raw) {
+  if (raw === undefined || raw === null) return '';
+  return (
+    String(raw)
+      .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
+      .replace(/<[^>]*>/g, '')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[<>"'`\u0000-\u001F\u007F]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 24)
+      .trim()
+  );
+}
+
+function getPrivateLeagueCacheKey_(leagueCode, period, utcDate) {
+  return PRIVATE_LEAGUE_CACHE_PREFIX + leagueCode + '_' + period + '_' + utcDate;
+}
+
+function ensurePrivateLeaguesSheet_(doc) {
+  let sheet = doc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
+  if (!sheet) {
+    sheet = doc.insertSheet(PRIVATE_LEAGUES_SHEET_NAME);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, PRIVATE_LEAGUE_HEADERS.length).setValues([PRIVATE_LEAGUE_HEADERS]);
+    styleHeaderRange_(sheet.getRange(1, 1, 1, PRIVATE_LEAGUE_HEADERS.length), '#39ff14');
+  }
+  return sheet;
+}
+
+function ensurePrivateLeagueMembersSheet_(doc) {
+  let sheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+  if (!sheet) {
+    sheet = doc.insertSheet(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet
+      .getRange(1, 1, 1, PRIVATE_LEAGUE_MEMBERS_HEADERS.length)
+      .setValues([PRIVATE_LEAGUE_MEMBERS_HEADERS]);
+    styleHeaderRange_(sheet.getRange(1, 1, 1, PRIVATE_LEAGUE_MEMBERS_HEADERS.length), '#39ff14');
+  }
+  return sheet;
+}
+
+function invalidatePrivateLeagueCache_(leagueCode, todayUtc) {
+  const code = normalizePrivateLeagueCode_(leagueCode);
+  if (!code) return;
+  const dateStr = todayUtc || formatDailyLeaderboardUtcDate_(new Date());
+  safeCacheRemoveKeys_([
+    getPrivateLeagueCacheKey_(code, 'daily', dateStr),
+    getPrivateLeagueCacheKey_(code, 'weekly', dateStr),
+  ]);
+}
+
+function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc) {
+  if (!participantId) return;
+  try {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+    if (!membersSheet || membersSheet.getLastRow() < 2) return;
+    const data = membersSheet.getDataRange().getValues();
+    const keys = [];
+    const seen = new Set();
+    for (let i = 1; i < data.length; i++) {
+      const row = data[i];
+      const pid = String(unquoteSheetCell_(row[1]) || '').trim();
+      const status = String(unquoteSheetCell_(row[4]) || '')
+        .trim()
+        .toLowerCase();
+      if (pid === participantId && status === 'active') {
+        const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[0]));
+        if (code && !seen.has(code)) {
+          seen.add(code);
+          keys.push(getPrivateLeagueCacheKey_(code, 'daily', todayUtc));
+          keys.push(getPrivateLeagueCacheKey_(code, 'weekly', todayUtc));
+        }
+      }
+    }
+    if (keys.length > 0) {
+      safeCacheRemoveKeys_(keys);
+    }
+  } catch (_) {}
+}
+
+function handleCreatePrivateLeague_(payload) {
+  const rawParticipantId = payload.participantId;
+  if (!isValidDailyLeaderboardParticipantId_(rawParticipantId)) {
+    return jsonResponse_({ status: 'error', message: 'Invalid participant ID' });
+  }
+  const participantId = String(rawParticipantId).trim();
+
+  const nickname = sanitizeOpenChallengeName_(
+    payload.nickname !== undefined
+      ? payload.nickname
+      : payload.playerName !== undefined
+        ? payload.playerName
+        : payload.name
+  );
+  if (!nickname || nickname.length < 2) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_nickname',
+      message: 'Nickname must be 2 to 16 characters',
+    });
+  }
+
+  const leagueName = sanitizePrivateLeagueName_(
+    payload.leagueName !== undefined ? payload.leagueName : payload.name
+  );
+  if (!leagueName || leagueName.length < 2) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_league_name',
+      message: 'League name must be 2 to 24 characters',
+    });
+  }
+
+  const rl = checkOpenChallengeRateLimit_('create_private_league', participantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
+  const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
+  if (!lockHandle.acquired) {
+    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+  }
+
+  const nowIso = new Date().toISOString();
+  let leagueCode = '';
+  try {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const leaguesSheet = ensurePrivateLeaguesSheet_(doc);
+    const membersSheet = ensurePrivateLeagueMembersSheet_(doc);
+
+    const existingCodes = new Set();
+    if (leaguesSheet.getLastRow() >= 2) {
+      const leagueRows = leaguesSheet.getRange(2, 1, leaguesSheet.getLastRow() - 1, 1).getValues();
+      for (let i = 0; i < leagueRows.length; i++) {
+        const c = normalizePrivateLeagueCode_(unquoteSheetCell_(leagueRows[i][0]));
+        if (c) existingCodes.add(c);
+      }
+    }
+
+    let participantActiveLeagues = 0;
+    if (membersSheet.getLastRow() >= 2) {
+      const memberRows = membersSheet
+        .getRange(2, 1, membersSheet.getLastRow() - 1, PRIVATE_LEAGUE_MEMBERS_HEADERS.length)
+        .getValues();
+      for (let i = 0; i < memberRows.length; i++) {
+        const pid = String(unquoteSheetCell_(memberRows[i][1]) || '').trim();
+        const status = String(unquoteSheetCell_(memberRows[i][4]) || '')
+          .trim()
+          .toLowerCase();
+        if (pid === participantId && status === 'active') {
+          participantActiveLeagues += 1;
+        }
+      }
+    }
+
+    if (participantActiveLeagues >= PRIVATE_LEAGUE_MAX_PER_PARTICIPANT) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'max_leagues_reached',
+        message: 'You can belong to at most ' + PRIVATE_LEAGUE_MAX_PER_PARTICIPANT + ' leagues',
+      });
+    }
+
+    for (let attempt = 0; attempt < PRIVATE_LEAGUE_CODE_MAX_RETRIES; attempt++) {
+      const candidate = generatePrivateLeagueCode_();
+      if (!existingCodes.has(candidate)) {
+        leagueCode = candidate;
+        break;
+      }
+    }
+    if (!leagueCode) {
+      return jsonResponse_({ status: 'error', message: 'Could not allocate league code, retry' });
+    }
+
+    const leagueRow = sanitizeRow([leagueCode, leagueName, participantId, nowIso, nowIso]);
+    const memberRow = sanitizeRow([leagueCode, participantId, nickname, nowIso, 'active']);
+
+    const nextLeagueRow = Math.max(2, leaguesSheet.getLastRow() + 1);
+    leaguesSheet
+      .getRange(nextLeagueRow, 1, 1, PRIVATE_LEAGUE_HEADERS.length)
+      .setValues([leagueRow]);
+
+    const nextMemberRow = Math.max(2, membersSheet.getLastRow() + 1);
+    membersSheet
+      .getRange(nextMemberRow, 1, 1, PRIVATE_LEAGUE_MEMBERS_HEADERS.length)
+      .setValues([memberRow]);
+  } finally {
+    releaseSheetWriteLock_(lockHandle, 'Create Private League');
+  }
+
+  invalidatePrivateLeagueCache_(leagueCode);
+
+  return jsonResponse_({
+    status: 'success',
+    nickname: nickname,
+    league: {
+      code: leagueCode,
+      name: leagueName,
+      memberCount: 1,
+      createdAt: nowIso,
+    },
+  });
+}
+
+function handleJoinPrivateLeague_(payload) {
+  const rawParticipantId = payload.participantId;
+  if (!isValidDailyLeaderboardParticipantId_(rawParticipantId)) {
+    return jsonResponse_({ status: 'error', message: 'Invalid participant ID' });
+  }
+  const participantId = String(rawParticipantId).trim();
+
+  const nickname = sanitizeOpenChallengeName_(
+    payload.nickname !== undefined
+      ? payload.nickname
+      : payload.playerName !== undefined
+        ? payload.playerName
+        : payload.name
+  );
+  if (!nickname || nickname.length < 2) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_nickname',
+      message: 'Nickname must be 2 to 16 characters',
+    });
+  }
+
+  const leagueCode = normalizePrivateLeagueCode_(
+    payload.leagueCode !== undefined ? payload.leagueCode : payload.code
+  );
+  if (!leagueCode) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_league_code',
+      message: 'Invalid league code (must be 6 alphanumeric characters)',
+    });
+  }
+
+  const rl = checkOpenChallengeRateLimit_('join_private_league', participantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
+  const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
+  if (!lockHandle.acquired) {
+    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+  }
+
+  const nowIso = new Date().toISOString();
+  let leagueName = '';
+  let alreadyMember = false;
+  let memberCount;
+
+  try {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const leaguesSheet = doc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
+    if (!leaguesSheet || leaguesSheet.getLastRow() < 2) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'league_not_found',
+        message: 'League not found',
+      });
+    }
+
+    const leagueRows = leaguesSheet
+      .getRange(2, 1, leaguesSheet.getLastRow() - 1, PRIVATE_LEAGUE_HEADERS.length)
+      .getValues();
+    let leagueRowIndex = -1;
+    for (let i = 0; i < leagueRows.length; i++) {
+      if (normalizePrivateLeagueCode_(unquoteSheetCell_(leagueRows[i][0])) === leagueCode) {
+        leagueRowIndex = i;
+        leagueName = sanitizePrivateLeagueName_(unquoteSheetCell_(leagueRows[i][1])) || leagueCode;
+        break;
+      }
+    }
+    if (leagueRowIndex === -1) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'league_not_found',
+        message: 'League not found',
+      });
+    }
+
+    const membersSheet = ensurePrivateLeagueMembersSheet_(doc);
+    const memberRows =
+      membersSheet.getLastRow() >= 2
+        ? membersSheet
+            .getRange(2, 1, membersSheet.getLastRow() - 1, PRIVATE_LEAGUE_MEMBERS_HEADERS.length)
+            .getValues()
+        : [];
+
+    let activeInLeague = 0;
+    let participantActiveLeagues = 0;
+    let existingRowIndex = -1;
+    let existingStatus = '';
+
+    for (let i = 0; i < memberRows.length; i++) {
+      const rCode = normalizePrivateLeagueCode_(unquoteSheetCell_(memberRows[i][0]));
+      const rPid = String(unquoteSheetCell_(memberRows[i][1]) || '').trim();
+      const rStatus = String(unquoteSheetCell_(memberRows[i][4]) || '')
+        .trim()
+        .toLowerCase();
+      if (rCode === leagueCode && rStatus === 'active') {
+        activeInLeague += 1;
+      }
+      if (rPid === participantId && rStatus === 'active') {
+        participantActiveLeagues += 1;
+      }
+      if (rCode === leagueCode && rPid === participantId) {
+        existingRowIndex = i;
+        existingStatus = rStatus;
+      }
+    }
+
+    if (existingRowIndex !== -1 && existingStatus === 'active') {
+      alreadyMember = true;
+      memberCount = activeInLeague;
+      const prevNick = String(unquoteSheetCell_(memberRows[existingRowIndex][2]) || '').trim();
+      if (prevNick !== nickname) {
+        membersSheet
+          .getRange(existingRowIndex + 2, 3, 1, 1)
+          .setValues([[sanitizeCellValue(nickname)]]);
+      }
+      leaguesSheet.getRange(leagueRowIndex + 2, 5, 1, 1).setValues([[sanitizeCellValue(nowIso)]]);
+    } else {
+      if (activeInLeague >= PRIVATE_LEAGUE_MAX_MEMBERS) {
+        return jsonResponse_({
+          status: 'error',
+          code: 'league_full',
+          message: 'This league has reached the ' + PRIVATE_LEAGUE_MAX_MEMBERS + '-member limit',
+        });
+      }
+      if (participantActiveLeagues >= PRIVATE_LEAGUE_MAX_PER_PARTICIPANT) {
+        return jsonResponse_({
+          status: 'error',
+          code: 'max_leagues_reached',
+          message: 'You can belong to at most ' + PRIVATE_LEAGUE_MAX_PER_PARTICIPANT + ' leagues',
+        });
+      }
+
+      const memberRow = sanitizeRow([leagueCode, participantId, nickname, nowIso, 'active']);
+      if (existingRowIndex !== -1) {
+        membersSheet
+          .getRange(existingRowIndex + 2, 1, 1, PRIVATE_LEAGUE_MEMBERS_HEADERS.length)
+          .setValues([memberRow]);
+      } else {
+        const nextRow = Math.max(2, membersSheet.getLastRow() + 1);
+        membersSheet
+          .getRange(nextRow, 1, 1, PRIVATE_LEAGUE_MEMBERS_HEADERS.length)
+          .setValues([memberRow]);
+      }
+      leaguesSheet.getRange(leagueRowIndex + 2, 5, 1, 1).setValues([[sanitizeCellValue(nowIso)]]);
+      memberCount = activeInLeague + 1;
+    }
+  } finally {
+    releaseSheetWriteLock_(lockHandle, 'Join Private League');
+  }
+
+  invalidatePrivateLeagueCache_(leagueCode);
+
+  return jsonResponse_({
+    status: 'success',
+    alreadyMember: alreadyMember,
+    nickname: nickname,
+    league: {
+      code: leagueCode,
+      name: leagueName,
+      memberCount: memberCount,
+    },
+  });
+}
+
+function handleLeavePrivateLeague_(payload) {
+  const rawParticipantId = payload.participantId;
+  if (!isValidDailyLeaderboardParticipantId_(rawParticipantId)) {
+    return jsonResponse_({ status: 'error', message: 'Invalid participant ID' });
+  }
+  const participantId = String(rawParticipantId).trim();
+
+  const leagueCode = normalizePrivateLeagueCode_(
+    payload.leagueCode !== undefined ? payload.leagueCode : payload.code
+  );
+  if (!leagueCode) {
+    return jsonResponse_({
+      status: 'error',
+      code: 'invalid_league_code',
+      message: 'Invalid league code',
+    });
+  }
+
+  const rl = checkOpenChallengeRateLimit_('leave_private_league', participantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
+  const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
+  if (!lockHandle.acquired) {
+    return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
+  }
+
+  let changed = false;
+  try {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+    if (membersSheet && membersSheet.getLastRow() >= 2) {
+      const memberRows = membersSheet
+        .getRange(2, 1, membersSheet.getLastRow() - 1, PRIVATE_LEAGUE_MEMBERS_HEADERS.length)
+        .getValues();
+      for (let i = 0; i < memberRows.length; i++) {
+        const rCode = normalizePrivateLeagueCode_(unquoteSheetCell_(memberRows[i][0]));
+        const rPid = String(unquoteSheetCell_(memberRows[i][1]) || '').trim();
+        const rStatus = String(unquoteSheetCell_(memberRows[i][4]) || '')
+          .trim()
+          .toLowerCase();
+        if (rCode === leagueCode && rPid === participantId && rStatus === 'active') {
+          membersSheet.getRange(i + 2, 5, 1, 1).setValues([['left']]);
+          changed = true;
+          break;
+        }
+      }
+    }
+  } finally {
+    releaseSheetWriteLock_(lockHandle, 'Leave Private League');
+  }
+
+  invalidatePrivateLeagueCache_(leagueCode);
+
+  return jsonResponse_({
+    status: 'success',
+    leagueCode: leagueCode,
+    left: true,
+    wasMember: changed,
+  });
+}
+
+function buildPrivateLeagueLeaderboardSnapshot_(leagueCode, period, todayUtc) {
+  const doc = getActiveSpreadsheetAndPersistId_();
+  const sheetTz = getSpreadsheetTimeZoneSafe_(doc);
+  const leaguesSheet = doc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
+  if (!leaguesSheet || leaguesSheet.getLastRow() < 2) {
+    return null;
+  }
+
+  const leagueRows = leaguesSheet
+    .getRange(2, 1, leaguesSheet.getLastRow() - 1, PRIVATE_LEAGUE_HEADERS.length)
+    .getValues();
+  let leagueMeta = null;
+  for (let i = 0; i < leagueRows.length; i++) {
+    if (normalizePrivateLeagueCode_(unquoteSheetCell_(leagueRows[i][0])) === leagueCode) {
+      leagueMeta = {
+        code: leagueCode,
+        name: sanitizePrivateLeagueName_(unquoteSheetCell_(leagueRows[i][1])) || leagueCode,
+      };
+      break;
+    }
+  }
+  if (!leagueMeta) {
+    return null;
+  }
+
+  const membersByPid = new Map();
+  const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+  if (membersSheet && membersSheet.getLastRow() >= 2) {
+    const memberRows = membersSheet
+      .getRange(2, 1, membersSheet.getLastRow() - 1, PRIVATE_LEAGUE_MEMBERS_HEADERS.length)
+      .getValues();
+    for (let i = 0; i < memberRows.length; i++) {
+      const rCode = normalizePrivateLeagueCode_(unquoteSheetCell_(memberRows[i][0]));
+      const rStatus = String(unquoteSheetCell_(memberRows[i][4]) || '')
+        .trim()
+        .toLowerCase();
+      if (rCode !== leagueCode || rStatus !== 'active') continue;
+      const pid = String(unquoteSheetCell_(memberRows[i][1]) || '').trim();
+      if (!pid) continue;
+      const memberNick =
+        sanitizeOpenChallengeName_(unquoteSheetCell_(memberRows[i][2])) || 'Player';
+      membersByPid.set(pid, {
+        participantId: pid,
+        nickname: memberNick,
+        latestTs: 0,
+        games: new Map(),
+      });
+    }
+  }
+
+  const windowDates =
+    period === 'weekly'
+      ? getDailyLeaderboardWindowDates_(todayUtc, DAILY_LEADERBOARD_WEEKLY_DAYS)
+      : new Set([todayUtc]);
+
+  const lbSheet = doc.getSheetByName(DAILY_LEADERBOARD_SHEET_NAME);
+  if (lbSheet && lbSheet.getLastRow() >= 2 && membersByPid.size > 0) {
+    const data = lbSheet.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) {
+      const row = data[i];
+      const pid = String(unquoteSheetCell_(row[1]) || '').trim();
+      if (!pid || !membersByPid.has(pid)) continue;
+      const rec = membersByPid.get(pid);
+      const nickname = sanitizeOpenChallengeName_(unquoteSheetCell_(row[2]));
+      const tsMs = parseSheetTimestampMs_(row[7]);
+      const safeTs = Number.isFinite(tsMs) ? tsMs : 0;
+      if (nickname && safeTs >= rec.latestTs) {
+        rec.latestTs = safeTs;
+        rec.nickname = nickname;
+      }
+
+      const rowDate = normalizeSheetDateString_(row[0], sheetTz);
+      if (!rowDate || !windowDates.has(rowDate)) continue;
+      const gameId = String(unquoteSheetCell_(row[3]) || '')
+        .trim()
+        .toLowerCase();
+      if (!getOpenChallengeGameRules_(gameId)) continue;
+      const pts = Math.max(0, Math.min(100, Math.round(Number(row[6]) || 0)));
+      const dedupKey = rowDate + '|' + gameId;
+      const prev = rec.games.get(dedupKey);
+      if (!prev || pts > prev.pts || (pts === prev.pts && safeTs >= prev.ts)) {
+        rec.games.set(dedupKey, { pts: pts, ts: safeTs });
+      }
+    }
+  }
+
+  const aggregated = [];
+  membersByPid.forEach((rec) => {
+    let totalPoints = 0;
+    let lastUpdatedMs = 0;
+    rec.games.forEach((g) => {
+      totalPoints += g.pts;
+      if (g.ts > lastUpdatedMs) lastUpdatedMs = g.ts;
+    });
+    aggregated.push({
+      participantId: rec.participantId,
+      nickname: rec.nickname,
+      totalPoints: totalPoints,
+      gamesCompleted: rec.games.size,
+      lastUpdatedMs: rec.games.size > 0 ? lastUpdatedMs : Number.MAX_SAFE_INTEGER,
+    });
+  });
+
+  aggregated.sort((a, b) => {
+    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+    if (b.gamesCompleted !== a.gamesCompleted) return b.gamesCompleted - a.gamesCompleted;
+    if (a.lastUpdatedMs !== b.lastUpdatedMs) return a.lastUpdatedMs - b.lastUpdatedMs;
+    return a.nickname.localeCompare(b.nickname);
+  });
+
+  const ranked = [];
+  for (let i = 0; i < aggregated.length; i++) {
+    const item = aggregated[i];
+    const prev = i > 0 ? ranked[i - 1] : null;
+    const rank =
+      prev && prev.totalPoints === item.totalPoints && prev.gamesCompleted === item.gamesCompleted
+        ? prev.rank
+        : i + 1;
+    ranked.push({
+      rank: rank,
+      participantId: item.participantId,
+      nickname: item.nickname,
+      totalPoints: item.totalPoints,
+      gamesCompleted: item.gamesCompleted,
+    });
+  }
+
+  return {
+    period: period,
+    utcDate: todayUtc,
+    maxPoints: period === 'weekly' ? 1200 * DAILY_LEADERBOARD_WEEKLY_DAYS : 1200,
+    maxGames: period === 'weekly' ? 12 * DAILY_LEADERBOARD_WEEKLY_DAYS : 12,
+    totalPlayers: ranked.length,
+    updatedAt: new Date().toISOString(),
+    league: {
+      code: leagueMeta.code,
+      name: leagueMeta.name,
+      memberCount: ranked.length,
+    },
+    ranked: ranked,
+  };
+}
+
+function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, todayUtc) {
+  const cacheKey = getPrivateLeagueCacheKey_(leagueCode, period, todayUtc);
+  let snapshot = safeCacheGetJson_(cacheKey);
+  let fromCache = true;
+  if (!snapshot || !Array.isArray(snapshot.ranked) || !snapshot.league) {
+    fromCache = false;
+    snapshot = buildPrivateLeagueLeaderboardSnapshot_(leagueCode, period, todayUtc);
+    if (!snapshot) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'league_not_found',
+        message: 'League not found',
+      });
+    }
+    safeCachePutJson_(cacheKey, snapshot, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
+  }
+
+  const entries = [];
+  let me = null;
+  for (let i = 0; i < snapshot.ranked.length; i++) {
+    const row = snapshot.ranked[i];
+    const isMe = Boolean(participantId && row.participantId === participantId);
+    if (isMe) {
+      me = {
+        rank: row.rank,
+        nickname: row.nickname,
+        totalPoints: row.totalPoints,
+        gamesCompleted: row.gamesCompleted,
+      };
+    }
+    entries.push({
+      rank: row.rank,
+      nickname: row.nickname,
+      totalPoints: row.totalPoints,
+      gamesCompleted: row.gamesCompleted,
+      isMe: isMe,
+    });
+  }
+
+  return jsonResponse_({
+    status: 'success',
+    period: snapshot.period,
+    utcDate: snapshot.utcDate,
+    maxPoints: snapshot.maxPoints,
+    maxGames: snapshot.maxGames,
+    totalPlayers: snapshot.totalPlayers,
+    updatedAt: snapshot.updatedAt,
+    cached: fromCache,
+    league: {
+      code: snapshot.league.code,
+      name: snapshot.league.name,
+      memberCount: snapshot.league.memberCount,
+    },
+    entries: entries,
+    me: me,
+  });
+}
+
+function pruneInactivePrivateLeaguesInDoc_(doc, nowMs) {
+  const cutoffMs = nowMs - PRIVATE_LEAGUE_INACTIVE_TTL_DAYS * 86400 * 1000;
+  const leaguesSheet = doc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
+  const prunedCodes = new Set();
+  let prunedLeagues = 0;
+  let prunedLeagueMembers = 0;
+
+  if (leaguesSheet && leaguesSheet.getLastRow() >= 2) {
+    const data = leaguesSheet.getDataRange().getValues();
+    const numCols = data[0].length || PRIVATE_LEAGUE_HEADERS.length;
+    const keptRows = [];
+    for (let i = 1; i < data.length; i++) {
+      const row = data[i];
+      const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[0]));
+      const lastActiveMs = parseSheetTimestampMs_(row[4]);
+      const createdMs = parseSheetTimestampMs_(row[3]);
+      const effectiveMs = Number.isFinite(lastActiveMs) ? lastActiveMs : createdMs;
+      if (Number.isFinite(effectiveMs) && effectiveMs < cutoffMs) {
+        prunedLeagues += 1;
+        if (code) prunedCodes.add(code);
+      } else {
+        keptRows.push(row);
+      }
+    }
+    if (prunedLeagues > 0) {
+      if (keptRows.length > 0) {
+        leaguesSheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows);
+      }
+      leaguesSheet.deleteRows(2 + keptRows.length, prunedLeagues);
+    }
+  }
+
+  if (prunedCodes.size > 0) {
+    const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+    if (membersSheet && membersSheet.getLastRow() >= 2) {
+      const mData = membersSheet.getDataRange().getValues();
+      const mCols = mData[0].length || PRIVATE_LEAGUE_MEMBERS_HEADERS.length;
+      const keptMemberRows = [];
+      for (let i = 1; i < mData.length; i++) {
+        const row = mData[i];
+        const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[0]));
+        if (code && prunedCodes.has(code)) {
+          prunedLeagueMembers += 1;
+        } else {
+          keptMemberRows.push(row);
+        }
+      }
+      if (prunedLeagueMembers > 0) {
+        if (keptMemberRows.length > 0) {
+          membersSheet.getRange(2, 1, keptMemberRows.length, mCols).setValues(keptMemberRows);
+        }
+        membersSheet.deleteRows(2 + keptMemberRows.length, prunedLeagueMembers);
+      }
+    }
+  }
+
+  return {
+    prunedLeagues: prunedLeagues,
+    prunedLeagueMembers: prunedLeagueMembers,
+  };
 }
