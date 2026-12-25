@@ -2517,15 +2517,15 @@ async function runTests() {
       return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
     }
 
-    const baseDark = extractVars(baseTokensCss, /:root\s*\{([\s\S]*?)\n\}/);
-    const baseLight = extractVars(baseTokensCss, /:root\[data-theme='light'\]\s*\{([\s\S]*?)\n\}/);
-    const baseDarkHc = extractVars(
+    const baseLight = extractVars(baseTokensCss, /:root\s*\{([\s\S]*?)\n\}/);
+    const baseDark = extractVars(baseTokensCss, /:root\[data-theme='dark'\]\s*\{([\s\S]*?)\n\}/);
+    const baseLightHc = extractVars(
       baseTokensCss,
       /:root\[data-contrast='high'\]\s*\{([\s\S]*?)\n\}/
     );
-    const baseLightHc = extractVars(
+    const baseDarkHc = extractVars(
       baseTokensCss,
-      /:root\[data-theme='light'\]\[data-contrast='high'\]\s*\{([\s\S]*?)\n\}/
+      /:root\[data-theme='dark'\]\[data-contrast='high'\]\s*\{([\s\S]*?)\n\}/
     );
 
     const pnpDark = extractVars(css, /:root\s*\{([\s\S]*?)\n\s*\}/);
@@ -2550,17 +2550,17 @@ async function runTests() {
       {
         name: 'dark',
         pageBg: { r: 14, g: 14, b: 14, a: 1 },
-        vars: { ...baseDark, ...pnpDark },
+        vars: { ...baseLight, ...baseDark, ...pnpDark },
       },
       {
         name: 'light',
-        pageBg: { r: 246, g: 247, b: 249, a: 1 },
-        vars: { ...baseDark, ...baseLight, ...pnpDark, ...pnpLight },
+        pageBg: { r: 248, g: 250, b: 252, a: 1 },
+        vars: { ...baseLight, ...pnpDark, ...pnpLight },
       },
       {
         name: 'dark-hc',
         pageBg: { r: 14, g: 14, b: 14, a: 1 },
-        vars: { ...baseDark, ...baseDarkHc, ...pnpDark, ...pnpDarkHc },
+        vars: { ...baseLight, ...baseDark, ...baseDarkHc, ...pnpDark, ...pnpDarkHc },
       },
       {
         name: 'light-hc',

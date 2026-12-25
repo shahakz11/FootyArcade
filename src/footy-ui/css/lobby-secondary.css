@@ -1,6 +1,6 @@
 /* ── Secondary Lobby Empty State, Back-in-Time Links & Post-Game Reopen Bar (Deferred) ── */
 .fa-daily-strip-share-image-btn {
-  border-color: rgba(var(--fa-cta-rgb, 0, 255, 135), 0.45);
+  border-color: rgba(var(--fa-cta-rgb, 5, 150, 105), 0.45);
 }
 
 .fa-daily-strip-share-image-btn:disabled {
@@ -182,9 +182,9 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
     background 0.2s;
 }
 .fa-bit-link:hover {
-  border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.4);
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
-  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.06);
+  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.4);
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.06);
 }
 
 /* ── Shared Post-Game Reopen Bar ──────────────────────────── */
@@ -198,8 +198,8 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
   padding: 10px 12px;
   border-radius: 14px;
   background: var(--fa-surface-elevated-bg);
-  border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.4);
-  box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 57, 255, 20), 0.16);
+  border: 1px solid rgba(var(--fa-accent-rgb, 4, 120, 87), 0.4);
+  box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 4, 120, 87), 0.16);
 }
 .fa-post-game-status-wrap {
   display: inline-flex;
@@ -210,7 +210,7 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
 .fa-post-game-icon {
   font-size: 19px;
   line-height: 1;
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
   font-variation-settings: 'FILL' 1;
   flex-shrink: 0;
 }
@@ -231,9 +231,9 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
   padding: 8px 12px;
   border: none;
   border-radius: 10px;
-  background: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  background: rgb(var(--fa-accent-rgb, 4, 120, 87));
   color: var(--fa-accent-btn-text);
-  font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   font-size: 0.875rem;
   font-weight: 800;
   font-style: italic;
@@ -241,7 +241,7 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
   text-transform: uppercase;
   line-height: 1.15;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(var(--fa-accent-rgb, 57, 255, 20), 0.22);
+  box-shadow: 0 4px 14px rgba(var(--fa-accent-rgb, 4, 120, 87), 0.22);
   transition:
     filter 0.18s ease,
     transform 0.12s ease;

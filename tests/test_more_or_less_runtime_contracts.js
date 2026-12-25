@@ -890,8 +890,8 @@ async function runTests() {
     assert.strictEqual(storage.getStats().streak, 0);
     env.elementsById.get('inline-share-btn').click();
     assert.ok(
-      env.clipboardWrites[0].includes('🟥🟥🟥🟥🟥\n⬛⬛⬛⬛⬛'),
-      `Loss grid should pad unplayed rounds with ⬛:\n${env.clipboardWrites[0]}`
+      env.clipboardWrites[0].includes('🟥🟥🟥🟥🟥\n⬜⬜⬜⬜⬜'),
+      `Loss grid should pad unplayed rounds with ⬜ in default light mode:\n${env.clipboardWrites[0]}`
     );
     console.log('  ✓ Loss (0 lives) resets streak and pads unplayed rounds with ⬛');
   }

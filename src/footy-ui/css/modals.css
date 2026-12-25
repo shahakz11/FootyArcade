@@ -320,7 +320,7 @@
   background: transparent;
   color: var(--fa-text-primary, #f1f5f9);
   font-family:
-    'Space Grotesk',
+    'Plus Jakarta Sans',
     system-ui,
     -apple-system,
     sans-serif;
@@ -337,9 +337,9 @@
 
 .fa-overflow-item:hover,
 .fa-overflow-item:focus-visible {
-  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.12);
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.12);
   color: var(--fa-text-strong, #ffffff);
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: -2px;
 }
 
