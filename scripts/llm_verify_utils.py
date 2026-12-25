@@ -31,6 +31,17 @@ try:
 except ImportError:
     from alias_utils import normalize_text, normalize_verifier_text
 
+try:
+    from scripts.player_catalog_cache import (
+        load_cached_derived_stat_view,
+        load_raw_all_players,
+    )
+except ImportError:
+    from player_catalog_cache import (
+        load_cached_derived_stat_view,
+        load_raw_all_players,
+    )
+
 DEFAULT_GEMINI_MODELS = (
     "gemini-3.8-flash",
     "gemini-3.6-flash",
@@ -493,9 +504,8 @@ def build_player_catalog_lookup(catalog=None, include_aliases=True):
     into a lookup mapping normalize_verifier_text(name/alias) -> player record.
     """
     if catalog is None:
-        raw_catalog = load_all_players_catalog(include_aliases=include_aliases, fallback_js=False)
-    else:
-        raw_catalog = catalog
+        return load_all_players_catalog(include_aliases=include_aliases, fallback_js=False)
+    raw_catalog = catalog
 
     lookup = {}
     ranks = {}
@@ -596,17 +606,28 @@ def load_all_players_catalog(catalog_path=None, include_aliases=True, fallback_j
         if not path or not os.path.exists(path):
             continue
         try:
-            with open(path, encoding="utf-8") as f:
-                if path.endswith(".json"):
-                    data = json.load(f)
-                elif path.endswith(".js"):
+            if path.endswith(".json"):
+                view_name = (
+                    "llm_player_catalog_lookup_with_aliases"
+                    if include_aliases
+                    else "llm_player_catalog_lookup_no_aliases"
+                )
+                cached_lookup = load_cached_derived_stat_view(
+                    view_name,
+                    path,
+                    lambda abs_p, _inc=include_aliases: build_player_catalog_lookup(
+                        load_raw_all_players(abs_p),
+                        include_aliases=_inc,
+                    ),
+                )
+                return dict(cached_lookup)
+            if path.endswith(".js"):
+                with open(path, encoding="utf-8") as f:
                     content = f.read().strip()
-                    if content.startswith("var ALL_PLAYERS ="):
-                        content = content[len("var ALL_PLAYERS =") :].rstrip("; ")
-                    data = json.loads(content)
-                else:
-                    continue
-            return build_player_catalog_lookup(data, include_aliases=include_aliases)
+                if content.startswith("var ALL_PLAYERS ="):
+                    content = content[len("var ALL_PLAYERS =") :].rstrip("; ")
+                data = json.loads(content)
+                return build_player_catalog_lookup(data, include_aliases=include_aliases)
         except Exception:
             pass
     return {}
