@@ -154,7 +154,7 @@ function shouldAutoOpenHowToPlayLight(id) {
     if (!GAME_ID_SET.has(id) || ls.getItem(`${pre}htp_seen`)) return false;
     const keys = (o) => Object.keys(o || {}).length;
     const rec = (o) => o?.played > 0 || keys(o?.history);
-    const getJ = (k) => JSON.parse(ls.getItem(k) || 'null');
+    const getJ = (k) => JSON.parse(ls.getItem(k) || 0);
     const st = new FootyStorage(id);
     return !(
       rec(st.getStats()) ||
@@ -170,10 +170,8 @@ function shouldAutoOpenHowToPlayLight(id) {
 const autoInitHowToPlay = createAutoInitHowToPlay(
   resolveGameIdLight,
   shouldAutoOpenHowToPlayLight,
-  (m) => {
-    if (m.dataset?.htp) m._faScheduleAutoOpen?.();
-    else _runLazy(loadOnboarding, (o) => o.initHowToPlay());
-  }
+  (m) =>
+    m.dataset?.htp ? m._faScheduleAutoOpen?.() : _runLazy(loadOnboarding, (o) => o.initHowToPlay())
 );
 
 const autoInitChallenge = createAutoInitChallenge(
@@ -220,10 +218,14 @@ bootstrapFootyRuntime(
     createVarLifecycleController,
     getVarState: () => varState,
     resetVarState,
-    trackGuess: (p) => (
-      p?.isCorrect && !p.isDuplicate && !isPassAndPlayActive() && playSfx('correct'),
-      trackEvent('guess', p)
-    ),
+    trackGuess: (params) => {
+      if (!params?.isDuplicate && !isPassAndPlayActive()) {
+        if (params?.isCorrect) playSfx('correct');
+        else if (params?.isCorrect === false && !runtimeState.activeLivesController)
+          playSfx('wrong');
+      }
+      return trackEvent('guess', params);
+    },
     trackHint: _te('hint'),
     trackSkip: _te('skip'),
     trackGiveUp: _te('give_up'),

@@ -3,7 +3,7 @@
 
 import { formatSolveTime, playSfx, isPendingLeagueLoad, buildEmojiGrid } from './core.js';
 import { mountHeaderOverflowMenu } from './header-overflow.js';
-import { varState, resetVarState, runtimeState } from './state.js';
+import { runtimeState, varState, resetVarState } from './state.js';
 import {
   normalizeStr,
   canonicalizeCountry,
@@ -225,7 +225,11 @@ function initFootyUIRuntime(global) {
       resetVarState,
       trackOutreachReferralLanding,
       trackGuess: (params) => {
-        if (params?.isCorrect && !params?.isDuplicate && !isPassAndPlayActive()) playSfx('correct');
+        if (!params?.isDuplicate && !isPassAndPlayActive()) {
+          if (params?.isCorrect) playSfx('correct');
+          else if (params?.isCorrect === false && !runtimeState.activeLivesController)
+            playSfx('wrong');
+        }
         return trackEvent('guess', params);
       },
       trackHint: _te('hint'),

@@ -21,7 +21,7 @@ export function createAutoInitHowToPlay(
   resolveGameId,
   shouldAutoOpen,
   onAutoOpen,
-  globalObj = window,
+  globalObj,
   fallbackSignal
 ) {
   return () => {
@@ -42,7 +42,7 @@ export function createAutoInitHowToPlay(
   };
 }
 
-export function createAutoInitChallenge(onInit, globalObj = window, fallbackSignal) {
+export function createAutoInitChallenge(onInit, globalObj, fallbackSignal) {
   return () =>
     hasSignal(
       /[?&](?:oc=|c=|mode=open-challenge)/,
@@ -58,10 +58,6 @@ export function createAutoInitChallenge(onInit, globalObj = window, fallbackSign
 export function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
   if (typeof document === 'undefined' || !gameId || gameId === 'lobby') return;
   const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
-  const onClick = (b) => {
-    const s = b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn';
-    return onOpen({ triggerEl: b, shareSurface: s, entrySource: s });
-  };
   for (const [anchor, id, cls, aria] of [
     [
       document.querySelector?.('header') && $id('how-to-play-btn'),
@@ -73,7 +69,10 @@ export function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
   ]) {
     const p = anchor?.parentNode;
     if (!p || $id(id)) continue;
-    const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, onClick);
+    const s = cls ? 'header_btn' : 'lobby_btn';
+    const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, (el) =>
+      onOpen({ triggerEl: el, shareSurface: s, entrySource: s })
+    );
     if (!cls) {
       b.className = `fa-filter-chip ${id}`;
       b.innerHTML += `<span>${label}</span>`;
