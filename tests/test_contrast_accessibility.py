@@ -4080,11 +4080,16 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
     def test_modal_input_resting_border_and_focus_visible_css_rules(self):
         """WCAG 2.2 SC 1.4.11 (G209) & SC 2.4.7 (G195): modal inputs use --fa-input-border-resting and visible :focus-visible outlines."""
         lb_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "leaderboard.css")
+        modal_lb_card_path = os.path.join(
+            PROJECT_ROOT, "src", "footy-ui", "css", "modal-leaderboard-card.css"
+        )
         modals_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "modals.css")
         ch_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "challenge.css")
 
         with open(lb_path, encoding="utf-8") as f:
             lb_css = f.read()
+        with open(modal_lb_card_path, encoding="utf-8") as f:
+            modal_lb_card_css = f.read()
         with open(modals_path, encoding="utf-8") as f:
             modals_css = f.read()
         with open(ch_path, encoding="utf-8") as f:
@@ -4109,9 +4114,14 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
         # Verify resting border declarations in source CSS
         expected_source_blocks = [
             (
-                "leaderboard.css",
+                "leaderboard.css (.fa-lb-search-input)",
                 lb_css,
-                r"\.fa-lb-search-input,\s*\.fa-lb-nick-input\s*\{([^}]*)\}",
+                r"\.fa-lb-search-input\s*\{([^}]*)\}",
+            ),
+            (
+                "modal-leaderboard-card.css (.fa-lb-nick-input)",
+                modal_lb_card_css,
+                r"\.fa-lb-nick-input\s*\{([^}]*)\}",
             ),
             (
                 "modals.css (#fa-challenge-name-input)",
@@ -4157,9 +4167,14 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
         # Verify compiled minified rules in co-located lazy ESM chunks
         expected_chunk_blocks = [
             (
-                "leaderboard chunk (.fa-lb-search-input,.fa-lb-nick-input)",
+                "leaderboard chunk (.fa-lb-search-input)",
                 lb_chunk_js,
-                r"\.fa-lb-search-input,\s*\.fa-lb-nick-input\{([^}]*)\}",
+                r"\.fa-lb-search-input\{([^}]*)\}",
+            ),
+            (
+                "shared modal leaderboard card chunk (.fa-lb-nick-input)",
+                shared_chunks_js,
+                r"\.fa-lb-nick-input\{([^}]*)\}",
             ),
             (
                 "shared modal chunk (#fa-challenge-name-input)",
@@ -4193,12 +4208,17 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
         # Verify visible :focus-visible outlines (G195 / no F78) in compiled chunks
         focus_checks = [
             (
-                "leaderboard chunk",
+                "leaderboard chunk (.fa-lb-search-input)",
                 lb_chunk_js,
-                r"\.fa-lb-search-input:focus-visible,\s*\.fa-lb-nick-input:focus-visible\{([^}]*)\}",
+                r"\.fa-lb-search-input:focus-visible\{([^}]*)\}",
             ),
             (
-                "shared modal chunk",
+                "shared modal leaderboard card chunk (.fa-lb-nick-input)",
+                shared_chunks_js,
+                r"\.fa-lb-nick-input:focus-visible\{([^}]*)\}",
+            ),
+            (
+                "shared modal chunk (#fa-challenge-name-input)",
                 shared_chunks_js,
                 r"#fa-challenge-name-input:focus-visible\{([^}]*)\}",
             ),
