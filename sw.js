@@ -9,7 +9,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v64';
+const CACHE_NAME = 'playmaker-v65';
 const PRECACHE_ASSETS = [
   './games.json',
   './offline.html',
@@ -18,15 +18,15 @@ const PRECACHE_ASSETS = [
   './es/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=64',
-  './games/footy-ui.min.css?v=64',
-  './games/fonts/material-symbols-outlined.woff2?v=64',
-  './games/footy-shell.min.js?v=64',
-  './games/footy-ui.min.js?v=64',
-  './games/chunks/chunk-KRRNKMOZ.js',
-  './games/chunks/chunk-VA3FD73S.js',
-  './games/footy-lobby.min.js?v=64',
-  './games/footy-sfx.min.js?v=64',
+  './games/tailwind.min.css?v=65',
+  './games/footy-ui.min.css?v=65',
+  './games/fonts/material-symbols-outlined.woff2?v=65',
+  './games/footy-shell.min.js?v=65',
+  './games/footy-ui.min.js?v=65',
+  './games/chunks/chunk-BDXDVE27.js',
+  './games/chunks/chunk-DLGEJXGT.js',
+  './games/footy-lobby.min.js?v=65',
+  './games/footy-sfx.min.js?v=65',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set(['./games.json', './offline.html', './es/offline.html']);
 
@@ -329,10 +329,50 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Stale-While-Revalidate keyed by canonical pathname for games.json and league-pack index.json manifests
+  // 2a. Network-First keyed by canonical pathname for games.json so UTC midnight rollovers
+  // serve fresh daily catalog metadata immediately while preserving offline cache fallback.
   const isGamesCatalog = url.pathname === '/games.json' || url.pathname.endsWith('/games.json');
 
-  if (isGamesCatalog || isLeaguePackManifest) {
+  if (isGamesCatalog) {
+    const canonicalCatalogKey = url.origin + url.pathname;
+    event.respondWith(
+      fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseClone = networkResponse.clone();
+            trackCacheWrite(
+              event,
+              caches.open(CACHE_NAME).then((cache) => cache.put(canonicalCatalogKey, responseClone))
+            );
+          }
+          return networkResponse;
+        })
+        .catch(() => {
+          return caches.open(CACHE_NAME).then((cache) =>
+            cache.match(canonicalCatalogKey).then((cachedResponse) => {
+              if (cachedResponse) {
+                return cachedResponse;
+              }
+              return new Response(
+                JSON.stringify({
+                  error: 'offline',
+                  message: 'Network unavailable and no cached data found.',
+                }),
+                {
+                  status: 503,
+                  statusText: 'Service Unavailable',
+                  headers: { 'Content-Type': 'application/json; charset=utf-8' },
+                }
+              );
+            })
+          );
+        })
+    );
+    return;
+  }
+
+  // 2b. Stale-While-Revalidate keyed by canonical pathname for league-pack index.json manifests
+  if (isLeaguePackManifest) {
     const canonicalCatalogKey = url.origin + url.pathname;
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) => {

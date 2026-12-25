@@ -198,9 +198,9 @@ Notes:
    ```
    See the `python-pipeline-tests` job in `.github/workflows/ci.yml` for the full explicit list.
 
-6. **Playwright E2E Tests (`playwright-e2e-shard` → `playwright-e2e-tests`)** — Python 3.13 (`.python-version`) + `pip install -c requirements.txt playwright` + Chromium (`python3 -m playwright install --with-deps chromium`; on cache hit, `ldd` verifies cached Chromium shared libraries and skips redundant `install-deps`), zero-skip enforced. Suites are sharded across 4 parallel matrix runners (`fail-fast: false`) and aggregated under the required `Playwright E2E Tests` (`playwright-e2e-tests`) status check (which uses `if: ${{ !cancelled() }}` so superseded pull request runs report as cancelled rather than failed). Node.js 22 and `npm ci --no-audit --no-fund` (for pinned `axe-core` at `node_modules/axe-core/axe.min.js`) are only required for the two contrast shards (`contrast-a11y-1` and `contrast-a11y-2`):
+6. **Playwright E2E Tests (`playwright-e2e-shard` → `playwright-e2e-tests`)** — Python 3.13 (`.python-version`) + `pip install -c requirements.txt playwright` + Chromium (`python3 -m playwright install --with-deps chromium`; on cache hit, `ldd` verifies cached Chromium shared libraries and skips redundant `install-deps`), zero-skip enforced. Suites are sharded across 5 parallel matrix runners (`fail-fast: false`) and aggregated under the required `Playwright E2E Tests` (`playwright-e2e-tests`) status check (which uses `if: ${{ !cancelled() }}` so superseded pull request runs report as cancelled rather than failed). Node.js 22 and `npm ci --no-audit --no-fund` (for pinned `axe-core` at `node_modules/axe-core/axe.min.js`) are only required for the contrast/axe shards (`contrast-a11y-1`, `contrast-a11y-2`, and `focus-layout-e2e`):
    ```bash
-   # Required only for Shard 1 (contrast-a11y-1) and Shard 2 (contrast-a11y-2)
+   # Required only for Shard 1 (contrast-a11y-1), Shard 2 (contrast-a11y-2), and Shard 4 (focus-layout-e2e)
    npm ci --no-audit --no-fund
 
    # Shard 1 (contrast-a11y-1)
@@ -224,8 +224,8 @@ Notes:
      tests/test_league_mode_e2e.py \
      tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
 
-   # Shard 4 (focus-layout-e2e — no npm ci / axe-core required)
-   python3 scripts/run_unittest.py --fail-on-skip \
+   # Shard 4 (focus-layout-e2e)
+   AXE_CORE_PATH=node_modules/axe-core/axe.min.js python3 scripts/run_unittest.py --fail-on-skip \
      tests/test_hint_focus_preservation.py \
      tests/test_text_spacing.py \
      tests/test_responsive_reflow.py \
@@ -235,6 +235,10 @@ Notes:
      tests/test_pwa_offline_and_installability_e2e.py \
      tests/test_this_and_that_fonts_e2e.py \
      tests/test_pass_and_play_e2e.py
+
+   # Shard 5 (visual-rubric-e2e — no npm ci / axe-core required; uploads mobile & desktop PNG artifacts in CI)
+   python3 scripts/run_unittest.py --fail-on-skip \
+     tests/test_visual_rubric_and_density.py
    ```
 
 #### Zero-Skip CI Guardrail & Dependency Parity
