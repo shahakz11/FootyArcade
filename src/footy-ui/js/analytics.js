@@ -182,7 +182,7 @@ export const getSessionId = () => getOrCreateStorageId(SS(), 'footy_session_id',
 
 // ── Feedback System ──────────────────────────────────────
 const ROUTE_PREFIX_RE =
-  /^\/(?:(guides|guias)|(leagues|ligas)|(answers|respuestas)|(trivia))(?:\/|$)/;
+  /^\/(?:(guides|guias)|(leagues|ligas)|(answers|respuestas)|(trivia)|(clubs|clubes)|(nations|selecciones)|(play|jugar))(?:\/|$)/;
 const SIMPLE_STANDALONE_ROUTES = new Set(csv('contact,about,privacy,terms,marketing,404'));
 
 function classifyNonGameRoute(pathname) {
@@ -193,7 +193,21 @@ function classifyNonGameRoute(pathname) {
 
   const stripped = normalized.replace(/^\/es(?=\/)/, '');
   const pm = stripped.match(ROUTE_PREFIX_RE);
-  if (pm) return pm[1] ? 'guides' : pm[2] ? 'leagues' : pm[3] ? 'answers' : 'trivia';
+  if (pm) {
+    return pm[1]
+      ? 'guides'
+      : pm[2]
+        ? 'leagues'
+        : pm[3]
+          ? 'answers'
+          : pm[4]
+            ? 'trivia'
+            : pm[5]
+              ? 'clubs'
+              : pm[6]
+                ? 'nations'
+                : 'play';
+  }
 
   const key = stripped.replace(/\/+$/, '').replace(/^\/|\.html$/g, '');
   return key === 'report-bug' ? 'report_bug' : SIMPLE_STANDALONE_ROUTES.has(key) ? key : 'lobby';
@@ -225,11 +239,41 @@ const LEAGUE_SLUGS = new Set(
 );
 const LEAGUE_PATH_RE =
   /(?:^|\/)(?:es\/ligas|leagues)\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?(?:\/(?:index\.html)?)?(?:[?#].*)?$/i;
+const ES_NATION_SLUGS = {
+  alemania: 'germany',
+  belgica: 'belgium',
+  brasil: 'brazil',
+  croacia: 'croatia',
+  espana: 'spain',
+  'estados-unidos': 'usa',
+  francia: 'france',
+  inglaterra: 'england',
+  italia: 'italy',
+  marruecos: 'morocco',
+  'paises-bajos': 'netherlands',
+};
+
+function resolveEntityHubSlug(pathname) {
+  const m = trimLow(pathname).match(
+    /^\/(?:es\/(?:clubes|selecciones)|(?:clubs|nations))\/([a-z0-9-]+)(?:\/|$)/
+  );
+  if (!m || m[1] === 'index') return '';
+  return ES_NATION_SLUGS[m[1]] || m[1];
+}
+
 const ES_MODE_SLUGS = {
-  'maximos-goleadores': 'top_scorers',
-  'top-fichajes': 'top_transfers',
-  'once-inicial': 'linem_up',
+  'cadena-de-jugadores': 'player_chain',
+  companeros: 'teammates',
   'conexion-de-clubes': 'club_connect',
+  'cualquiera-menos': 'anyone_but',
+  'destino-de-fichaje': 'transfer_destination',
+  'esto-y-aquello': 'this_and_that',
+  'jugo-con': 'played_with',
+  'mas-o-menos': 'more_or_less',
+  'maximos-goleadores': 'top_scorers',
+  'once-inicial': 'linem_up',
+  'pasaporte-fc': 'passport_fc',
+  'top-fichajes': 'top_transfers',
 };
 
 const dataAttr = (el, k) =>
@@ -918,6 +962,7 @@ const findClosestControl = (target, selector) =>
       ? target.closest(selector)
       : findAncestor(target, (node) => {
           const tag = tagOf(node);
+          if (selector === '[data-copy-target]') return !!dataAttr(node, 'copy-target');
           return selector === HEADER_ARCHIVE_NAV_SELECTOR
             ? (tag === 'A' || tag === 'BUTTON') && HEADER_NAV_RE.test(node.id)
             : tag === 'A' &&
@@ -935,7 +980,11 @@ const SOCIAL_HOST_RE =
 const GAME_HREF_RE = /(?:^|\/)(?:es\/)?games\/([\w-]+)\.html(?:[?#].*)?$/i;
 const ARCHIVE_HREF_RE = /(?:^|\/)(?:es\/)?games\/([\w-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i;
 const LOBBY_HREF_RE = /^\/(?:es\/?)?(?:[?#].*)?$/i;
-const CONTENT_CTA_ROUTES = new Set(csv('guides,trivia,marketing,answers,leagues'));
+const PLAY_OPEN_CHALLENGE_HREF_RE =
+  /(?:^|\/)(?:(?:es\/)?jugar\/reto-online|play\/online-challenge)(?:\/(?:index\.html)?)?(?:[?#].*)?$/i;
+const CONTENT_CTA_ROUTES = new Set(
+  csv('guides,trivia,marketing,answers,leagues,clubs,nations,play')
+);
 const tagOf = (el) => String(el?.tagName || '').toUpperCase();
 const getAnswersSurface = () =>
   `answers_${resolveArchiveDateSlug(getPathname()) ? 'archive' : 'hub'}`;
@@ -994,19 +1043,23 @@ export function initDelegatedAnalyticsTracking() {
 
         if (
           gId === 'lobby' &&
-          findAncestor(anchor, (n) => /^explor[ae]-l(?:eagues|igas)$/.test(n.id))
+          findAncestor(anchor, (n) =>
+            /^explor[ae]-(?:l(?:eagues|igas)|ent(?:ities|idades))$/.test(n.id)
+          )
         ) {
           const pn = '/' + stripQH(href).replace(/^(?:https?:\/\/[^/?#]+)?\/+/i, '');
           const lg = normalizeLeagueId(pn.match(LEAGUE_PATH_RE)?.[1]);
           const gs = !lg && resolveGuideSlug(pn);
-          const rt = !lg && !gs ? classifyNonGameRoute(pn) : '';
+          const es = !lg && !gs && resolveEntityHubSlug(pn);
+          const rt = !lg && !gs && !es ? classifyNonGameRoute(pn) : '';
           const exploreTarget =
             lg ||
+            es ||
             (gs
               ? { 'juegos-wordle-futbol': 'football-wordle-games', 'como-jugar': 'how-to-play' }[
                   gs
                 ] || gs
-              : /^(?:leagues|trivia|answers)$/.test(rt)
+              : /^(?:leagues|trivia|answers|clubs|nations)$/.test(rt)
                 ? rt
                 : '');
           if (exploreTarget) {
@@ -1064,27 +1117,43 @@ export function initDelegatedAnalyticsTracking() {
           }
         }
 
-        if (
-          gId === 'marketing' &&
-          (anchor.hasAttribute?.('download') || attr(anchor, 'download') != null)
-        ) {
-          const asset = stripQH(href).split('/').pop() || '';
-          if (asset) {
-            return trackFrom('press_kit_download', asset, `marketing_press_kit | asset: ${asset}`, {
-              method: 'download',
+        if (gId === 'marketing') {
+          if (anchor.hasAttribute?.('download') || attr(anchor, 'download') != null) {
+            const asset = stripQH(href).split('/').pop() || '';
+            if (asset) {
+              return trackFrom(
+                'press_kit_download',
+                asset,
+                `marketing_press_kit | asset: ${asset}`,
+                {
+                  method: 'download',
+                }
+              );
+            }
+          }
+          if (PLAY_OPEN_CHALLENGE_HREF_RE.test(href)) {
+            return trackFrom('content_cta_click', 'open_challenge', 'marketing_hero_cta', {
+              to_game: 'play',
+              method: 'marketing_hero_cta',
             });
           }
         }
 
         if (CONTENT_CTA_ROUTES.has(gId)) {
+          const isBreadcrumb = !!findAncestor(
+            anchor,
+            (n) => tagOf(n) === 'NAV' && /breadcrumb|ruta/i.test(attr(n, 'aria-label') || '')
+          );
+          const dailyGame = matchDailyGame(href);
+          const lm = !dailyGame && !isBreadcrumb && href.match(LEAGUE_PATH_RE);
+          const leagueModeGame = lm?.[2] ? resolveLeagueModeSlug(lm[2].toLowerCase()) : '';
+          const leagueModeId = leagueModeGame ? normalizeLeagueId(lm[1]) : '';
           const toGame =
-            matchDailyGame(href) ||
+            dailyGame ||
+            (leagueModeGame && leagueModeId ? leagueModeGame : '') ||
             (LOBBY_HREF_RE.test(href) &&
-            findAncestor(anchor, (n) => tagOf(n) === 'MAIN') &&
-            !findAncestor(
-              anchor,
-              (n) => tagOf(n) === 'NAV' && /breadcrumb|ruta/i.test(attr(n, 'aria-label') || '')
-            )
+            !isBreadcrumb &&
+            findAncestor(anchor, (n) => tagOf(n) === 'MAIN')
               ? 'lobby'
               : '');
           if (toGame) {
@@ -1092,7 +1161,24 @@ export function initDelegatedAnalyticsTracking() {
               'content_cta_click',
               toGame,
               `${gId}_cta${toGame === 'lobby' ? ' | cta: lobby_hero' : ''}`,
-              { to_game: toGame }
+              { to_game: toGame, ...(leagueModeId ? { league_id: leagueModeId } : {}) }
+            );
+          }
+        }
+      }
+
+      if (gId === 'marketing') {
+        const copyBtn = findClosestControl(target, '[data-copy-target]');
+        if (copyBtn && !isInteractiveControlDisabled(copyBtn)) {
+          const copyTarget = dataAttr(copyBtn, 'copy-target');
+          if (copyTarget) {
+            return trackFrom(
+              'press_snippet_copy',
+              copyTarget,
+              `marketing_press_kit | snippet: ${copyTarget}`,
+              {
+                method: 'copy_button',
+              }
             );
           }
         }
