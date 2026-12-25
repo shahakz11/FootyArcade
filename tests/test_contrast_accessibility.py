@@ -549,7 +549,8 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), encoding="utf-8") as f:
             css = f.read()
         with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css"), encoding="utf-8"
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "feedback-modal.css"),
+            encoding="utf-8",
         ) as f:
             deferred_css = f.read()
 
@@ -1224,20 +1225,26 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         self.assertGreaterEqual(contrast_ratio(placeholder_fg, input_bg), 4.5)
 
         with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css"), encoding="utf-8"
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "feedback-modal.css"),
+            encoding="utf-8",
         ) as f:
-            deferred_dev_css = f.read()
+            feedback_dev_css = f.read()
         with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.min.css"), encoding="utf-8") as f:
             min_css = f.read()
-        with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.min.css"), encoding="utf-8"
-        ) as f:
-            deferred_min_css = f.read()
+        feedback_chunk_paths = sorted(
+            glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", "feedback-*.js"))
+        )
+        self.assertTrue(
+            feedback_chunk_paths,
+            "Expected compiled lazy feedback chunk under games/chunks/feedback-*.js",
+        )
+        with open(feedback_chunk_paths[0], encoding="utf-8") as f:
+            feedback_chunk_js = f.read()
 
         self.assertRegex(
-            deferred_dev_css,
+            feedback_dev_css,
             r"\.fa-feedback-input::placeholder\s*\{[^}]*color:\s*var\(--fa-text-placeholder,\s*#a3a3a3\);[^}]*opacity:\s*1;",
-            "games/footy-ui-deferred.css missing .fa-feedback-input::placeholder AA contrast rule",
+            "src/footy-ui/css/feedback-modal.css missing .fa-feedback-input::placeholder AA contrast rule",
         )
         self.assertRegex(
             min_css,
@@ -1250,9 +1257,9 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             "games/footy-ui.min.css missing :root[data-theme=dark] --fa-text-placeholder:#a3a3a3 token",
         )
         self.assertRegex(
-            deferred_min_css,
+            feedback_chunk_js,
             r"\.fa-feedback-input::placeholder\{[^}]*color:var\(--fa-text-placeholder(?:,\s*#a3a3a3)?\)[^}]*opacity:1",
-            "games/footy-ui-deferred.min.css missing compiled .fa-feedback-input::placeholder rule",
+            "games/chunks/feedback-*.js missing compiled .fa-feedback-input::placeholder rule",
         )
 
         for rel_path in ("contact.html", os.path.join("es", "contact.html")):
@@ -1788,25 +1795,41 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
     def test_onboarding_active_badge_css_rule_and_contrast_tokens(self):
         """WCAG 2.2 SC 1.4.3: .htp-v.htp-c-a restores --fa-text-strong and prevents duplicate translucent compositing."""
-        for rel_path in ("src/footy-ui/css/onboarding.css", "games/footy-ui-deferred.css"):
-            with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as fh:
-                css = fh.read()
-            match = re.search(r"\.htp-v\.htp-c-a\s*\{([^}]*)\}", css)
-            self.assertIsNotNone(
-                match,
-                f"{rel_path}: missing .htp-v.htp-c-a compound selector rule",
-            )
-            body = match.group(1)
-            self.assertIn(
-                "color: var(--fa-text-strong)",
-                body,
-                f"{rel_path}: .htp-v.htp-c-a must set color: var(--fa-text-strong)",
-            )
-            self.assertIn(
-                "background: transparent",
-                body,
-                f"{rel_path}: .htp-v.htp-c-a must set background: transparent to avoid double-compositing",
-            )
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "onboarding.css"),
+            encoding="utf-8",
+        ) as fh:
+            css = fh.read()
+        match = re.search(r"\.htp-v\.htp-c-a\s*\{([^}]*)\}", css)
+        self.assertIsNotNone(
+            match,
+            "src/footy-ui/css/onboarding.css: missing .htp-v.htp-c-a compound selector rule",
+        )
+        body = match.group(1)
+        self.assertIn(
+            "color: var(--fa-text-strong)",
+            body,
+            "src/footy-ui/css/onboarding.css: .htp-v.htp-c-a must set color: var(--fa-text-strong)",
+        )
+        self.assertIn(
+            "background: transparent",
+            body,
+            "src/footy-ui/css/onboarding.css: .htp-v.htp-c-a must set background: transparent to avoid double-compositing",
+        )
+        onboarding_chunks = sorted(
+            glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", "onboarding-*.js"))
+        )
+        self.assertTrue(
+            onboarding_chunks,
+            "Expected compiled lazy onboarding chunk under games/chunks/onboarding-*.js",
+        )
+        with open(onboarding_chunks[0], encoding="utf-8") as fh:
+            onboarding_chunk_js = fh.read()
+        self.assertIn(
+            ".htp-v.htp-c-a{",
+            onboarding_chunk_js,
+            "games/chunks/onboarding-*.js missing compiled .htp-v.htp-c-a rule",
+        )
 
         # Verify expected single-composite contrast ratios in dark/HC-dark and light/HC-light modes
         dark_tile_bg = composite_rgba("#ffffff", 0.1, "#0c0d10")
@@ -3758,10 +3781,19 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             min_css,
             "games/footy-ui.min.css missing .bg-black\\/25 light-mode bridge selector",
         )
+        modal_chunk_paths = sorted(
+            glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", "modal-*.js"))
+        )
+        self.assertTrue(
+            modal_chunk_paths,
+            "Expected compiled lazy modal chunk under games/chunks/modal-*.js",
+        )
+        with open(modal_chunk_paths[0], encoding="utf-8") as f:
+            modal_chunk_js = f.read()
         self.assertRegex(
-            deferred_min_css,
+            modal_chunk_js,
             r"#modal-share-btn\.is-daily-sweep-primary\{[^}]*var\(--fa-cta-start\)[^}]*var\(--fa-cta-end\)[^}]*color:var\(--fa-cta-text\)!important",
-            "games/footy-ui-deferred.min.css must wire #modal-share-btn.is-daily-sweep-primary to CTA tokens",
+            "games/chunks/modal-*.js must wire #modal-share-btn.is-daily-sweep-primary to CTA tokens",
         )
         for cls_name, token_name in (
             ("won", "--fa-correct-hex"),
@@ -4048,26 +4080,42 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
     def test_modal_input_resting_border_and_focus_visible_css_rules(self):
         """WCAG 2.2 SC 1.4.11 (G209) & SC 2.4.7 (G195): modal inputs use --fa-input-border-resting and visible :focus-visible outlines."""
         lb_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "leaderboard.css")
+        modals_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "modals.css")
         ch_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "challenge.css")
-        deferred_path = os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css")
 
         with open(lb_path, encoding="utf-8") as f:
             lb_css = f.read()
+        with open(modals_path, encoding="utf-8") as f:
+            modals_css = f.read()
         with open(ch_path, encoding="utf-8") as f:
             ch_css = f.read()
-        with open(deferred_path, encoding="utf-8") as f:
-            deferred_css = f.read()
 
-        # Verify resting border declarations in source and compiled deferred CSS
-        expected_blocks = [
+        # Read compiled co-located CSS from lazy ESM chunks
+        def read_chunk_bundle(pattern, label):
+            paths = sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", pattern)))
+            self.assertTrue(
+                paths, f"Expected compiled chunk(s) matching games/chunks/{pattern} ({label})"
+            )
+            parts = []
+            for p in paths:
+                with open(p, encoding="utf-8") as fh:
+                    parts.append(fh.read())
+            return "\n".join(parts)
+
+        lb_chunk_js = read_chunk_bundle("leaderboard-*.js", "leaderboard")
+        ch_chunk_js = read_chunk_bundle("challenge-*.js", "challenge")
+        shared_chunks_js = read_chunk_bundle("chunk-*.js", "shared modal css")
+
+        # Verify resting border declarations in source CSS
+        expected_source_blocks = [
             (
                 "leaderboard.css",
                 lb_css,
                 r"\.fa-lb-search-input,\s*\.fa-lb-nick-input\s*\{([^}]*)\}",
             ),
             (
-                "challenge.css (#fa-challenge-name-input)",
-                ch_css,
+                "modals.css (#fa-challenge-name-input)",
+                modals_css,
                 r"#fa-challenge-name-input\s*\{([^}]*)\}",
             ),
             (
@@ -4080,28 +4128,8 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                 ch_css,
                 r"\.fa-oc-url-input\s*\{([^}]*)\}",
             ),
-            (
-                "footy-ui-deferred.css (.fa-lb-search-input, .fa-lb-nick-input)",
-                deferred_css,
-                r"\.fa-lb-search-input,\s*\.fa-lb-nick-input\s*\{([^}]*)\}",
-            ),
-            (
-                "footy-ui-deferred.css (#fa-challenge-name-input)",
-                deferred_css,
-                r"#fa-challenge-name-input\s*\{([^}]*)\}",
-            ),
-            (
-                "footy-ui-deferred.css (.fa-oc-input)",
-                deferred_css,
-                r"\.fa-oc-input\s*\{([^}]*)\}",
-            ),
-            (
-                "footy-ui-deferred.css (.fa-oc-url-input)",
-                deferred_css,
-                r"\.fa-oc-url-input\s*\{([^}]*)\}",
-            ),
         ]
-        for label, css_text, pattern in expected_blocks:
+        for label, css_text, pattern in expected_source_blocks:
             match = re.search(pattern, css_text)
             self.assertIsNotNone(match, f"{label}: rule block not found")
             body = match.group(1)
@@ -4126,24 +4154,76 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
                 f"{label}: resting border must not use !important",
             )
 
-        # Verify visible :focus-visible outlines (G195 / no F78) in compiled deferred CSS
-        focus_patterns = [
-            r"\.fa-lb-search-input:focus-visible,\s*\.fa-lb-nick-input:focus-visible\s*\{([^}]*)\}",
-            r"#fa-challenge-name-input:focus-visible\s*\{([^}]*)\}",
-            r"\.fa-oc-input:focus-visible\s*\{([^}]*)\}",
-            r"\.fa-oc-url-input:focus-visible\s*\{([^}]*)\}",
+        # Verify compiled minified rules in co-located lazy ESM chunks
+        expected_chunk_blocks = [
+            (
+                "leaderboard chunk (.fa-lb-search-input,.fa-lb-nick-input)",
+                lb_chunk_js,
+                r"\.fa-lb-search-input,\s*\.fa-lb-nick-input\{([^}]*)\}",
+            ),
+            (
+                "shared modal chunk (#fa-challenge-name-input)",
+                shared_chunks_js,
+                r"#fa-challenge-name-input\{([^}]*)\}",
+            ),
+            (
+                "challenge chunk (.fa-oc-input)",
+                ch_chunk_js,
+                r"\.fa-oc-input\{([^}]*)\}",
+            ),
+            (
+                "challenge chunk (.fa-oc-url-input)",
+                ch_chunk_js,
+                r"\.fa-oc-url-input\{([^}]*)\}",
+            ),
         ]
-        for pattern in focus_patterns:
-            match = re.search(pattern, deferred_css)
-            self.assertIsNotNone(match, f"Missing :focus-visible rule matching {pattern}")
+        for label, chunk_text, pattern in expected_chunk_blocks:
+            match = re.search(pattern, chunk_text)
+            self.assertIsNotNone(match, f"{label}: compiled rule block not found")
             body = match.group(1)
-            self.assertIn("outline: 2px solid", body)
-            self.assertIn("outline-offset: 2px", body)
+            self.assertRegex(
+                body,
+                r"border:1px solid var\(--fa-input-border-resting(?:,\s*#8a8a8a)?\)",
+                f"{label}: must compile with var(--fa-input-border-resting)",
+            )
+            self.assertNotIn("--fa-border-default", body)
+            self.assertNotIn("--fa-border-subtle", body)
+            self.assertNotIn("!important", body)
 
-        # Preserve invalid border override on .fa-oc-input
+        # Verify visible :focus-visible outlines (G195 / no F78) in compiled chunks
+        focus_checks = [
+            (
+                "leaderboard chunk",
+                lb_chunk_js,
+                r"\.fa-lb-search-input:focus-visible,\s*\.fa-lb-nick-input:focus-visible\{([^}]*)\}",
+            ),
+            (
+                "shared modal chunk",
+                shared_chunks_js,
+                r"#fa-challenge-name-input:focus-visible\{([^}]*)\}",
+            ),
+            (
+                "challenge chunk (.fa-oc-input)",
+                ch_chunk_js,
+                r"\.fa-oc-input:focus-visible\{([^}]*)\}",
+            ),
+            (
+                "challenge chunk (.fa-oc-url-input)",
+                ch_chunk_js,
+                r"\.fa-oc-url-input:focus-visible\{([^}]*)\}",
+            ),
+        ]
+        for label, chunk_text, pattern in focus_checks:
+            match = re.search(pattern, chunk_text)
+            self.assertIsNotNone(match, f"{label}: missing :focus-visible rule matching {pattern}")
+            body = match.group(1)
+            self.assertIn("outline:2px solid", body)
+            self.assertIn("outline-offset:2px", body)
+
+        # Preserve invalid border override on .fa-oc-input in compiled challenge chunk
         self.assertRegex(
-            deferred_css,
-            r"\.fa-oc-input\[aria-invalid=['\"]?true['\"]?\]\s*\{\s*border-color:\s*var\(--fa-error-hex\);\s*\}",
+            ch_chunk_js,
+            r"\.fa-oc-input\[aria-invalid=['\"]?true['\"]?\]\{border-color:var\(--fa-error-hex\)\}",
         )
 
     def test_modal_inputs_non_text_contrast_and_focus_states_playwright(self):
