@@ -344,8 +344,10 @@ bootstrapFootyRuntime(
       _openLazy(loadChallenge, (m) => m.openOpenChallengeModal(opts))
     );
     mountSettingsTrigger();
-    if (_isOnline()) import('./header-overflow.js').then((m) => m._mo(), _noop);
-    import('./delegated-analytics.js').then((m) => m.initDelegatedAnalyticsTracking(), _noop);
+    if (_isOnline()) {
+      import('./header-overflow.js').then((m) => m._mo(), _noop);
+      import('./delegated-analytics.js').then((m) => m.initDelegatedAnalyticsTracking(), _noop);
+    }
     scheduleModalPrefetch();
     if (daily) {
       autoInitChallenge();
