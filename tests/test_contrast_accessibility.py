@@ -4045,6 +4045,325 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             finally:
                 ctx.close()
 
+    def test_modal_input_resting_border_and_focus_visible_css_rules(self):
+        """WCAG 2.2 SC 1.4.11 (G209) & SC 2.4.7 (G195): modal inputs use --fa-input-border-resting and visible :focus-visible outlines."""
+        lb_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "leaderboard.css")
+        ch_path = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "challenge.css")
+        deferred_path = os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css")
+
+        with open(lb_path, encoding="utf-8") as f:
+            lb_css = f.read()
+        with open(ch_path, encoding="utf-8") as f:
+            ch_css = f.read()
+        with open(deferred_path, encoding="utf-8") as f:
+            deferred_css = f.read()
+
+        # Verify resting border declarations in source and compiled deferred CSS
+        expected_blocks = [
+            (
+                "leaderboard.css",
+                lb_css,
+                r"\.fa-lb-search-input,\s*\.fa-lb-nick-input\s*\{([^}]*)\}",
+            ),
+            (
+                "challenge.css (#fa-challenge-name-input)",
+                ch_css,
+                r"#fa-challenge-name-input\s*\{([^}]*)\}",
+            ),
+            (
+                "challenge.css (.fa-oc-input)",
+                ch_css,
+                r"\.fa-oc-input\s*\{([^}]*)\}",
+            ),
+            (
+                "challenge.css (.fa-oc-url-input)",
+                ch_css,
+                r"\.fa-oc-url-input\s*\{([^}]*)\}",
+            ),
+            (
+                "footy-ui-deferred.css (.fa-lb-search-input, .fa-lb-nick-input)",
+                deferred_css,
+                r"\.fa-lb-search-input,\s*\.fa-lb-nick-input\s*\{([^}]*)\}",
+            ),
+            (
+                "footy-ui-deferred.css (#fa-challenge-name-input)",
+                deferred_css,
+                r"#fa-challenge-name-input\s*\{([^}]*)\}",
+            ),
+            (
+                "footy-ui-deferred.css (.fa-oc-input)",
+                deferred_css,
+                r"\.fa-oc-input\s*\{([^}]*)\}",
+            ),
+            (
+                "footy-ui-deferred.css (.fa-oc-url-input)",
+                deferred_css,
+                r"\.fa-oc-url-input\s*\{([^}]*)\}",
+            ),
+        ]
+        for label, css_text, pattern in expected_blocks:
+            match = re.search(pattern, css_text)
+            self.assertIsNotNone(match, f"{label}: rule block not found")
+            body = match.group(1)
+            self.assertIn(
+                "border: 1px solid var(--fa-input-border-resting, #8a8a8a);",
+                body,
+                f"{label}: must use var(--fa-input-border-resting, #8a8a8a)",
+            )
+            self.assertNotIn(
+                "--fa-border-default",
+                body,
+                f"{label}: must not regress to --fa-border-default",
+            )
+            self.assertNotIn(
+                "--fa-border-subtle",
+                body,
+                f"{label}: must not regress to --fa-border-subtle",
+            )
+            self.assertNotIn(
+                "!important",
+                body,
+                f"{label}: resting border must not use !important",
+            )
+
+        # Verify visible :focus-visible outlines (G195 / no F78) in compiled deferred CSS
+        focus_patterns = [
+            r"\.fa-lb-search-input:focus-visible,\s*\.fa-lb-nick-input:focus-visible\s*\{([^}]*)\}",
+            r"#fa-challenge-name-input:focus-visible\s*\{([^}]*)\}",
+            r"\.fa-oc-input:focus-visible\s*\{([^}]*)\}",
+            r"\.fa-oc-url-input:focus-visible\s*\{([^}]*)\}",
+        ]
+        for pattern in focus_patterns:
+            match = re.search(pattern, deferred_css)
+            self.assertIsNotNone(match, f"Missing :focus-visible rule matching {pattern}")
+            body = match.group(1)
+            self.assertIn("outline: 2px solid", body)
+            self.assertIn("outline-offset: 2px", body)
+
+        # Preserve invalid border override on .fa-oc-input
+        self.assertRegex(
+            deferred_css,
+            r"\.fa-oc-input\[aria-invalid=['\"]?true['\"]?\]\s*\{\s*border-color:\s*var\(--fa-error-hex\);\s*\}",
+        )
+
+    def test_modal_inputs_non_text_contrast_and_focus_states_playwright(self):
+        """WCAG 2.2 SC 1.4.11: verify computed resting border contrast >= 3.0:1 and :focus-visible outlines on modal inputs in Light and Dark themes."""
+        browser, port = self._require_browser()
+
+        def assert_modal_input(page, selector, theme, label):
+            resting = page.evaluate(
+                """(sel) => {
+                    const el = document.querySelector(sel);
+                    if (!el) return null;
+                    el.blur();
+                    const cs = getComputedStyle(el);
+                    const ancestors = [];
+                    let p = el.parentElement;
+                    while (p) {
+                        ancestors.push(getComputedStyle(p).backgroundColor);
+                        p = p.parentElement;
+                    }
+                    return {
+                        borderColor: cs.borderTopColor,
+                        borderWidth: cs.borderTopWidth,
+                        bg: cs.backgroundColor,
+                        ancestors,
+                    };
+                }""",
+                selector,
+            )
+            self.assertIsNotNone(resting, f"[{theme}] {label} ({selector}) not found")
+            self.assertNotEqual(
+                resting["borderWidth"], "0px", f"[{theme}] {label} has 0px resting border"
+            )
+
+            base_rgb = (248, 250, 252) if theme == "light" else (14, 14, 14)
+            parent_rgb = base_rgb
+            for anc_bg in reversed(resting["ancestors"]):
+                rgba = _parse_css_rgba(anc_bg)
+                if rgba[3] > 0:
+                    parent_rgb = _composite_rgba_over_rgb(rgba, parent_rgb)
+            fill_rgb = _composite_rgba_over_rgb(_parse_css_rgba(resting["bg"]), parent_rgb)
+            border_rgb = _composite_rgba_over_rgb(
+                _parse_css_rgba(resting["borderColor"]), parent_rgb
+            )
+
+            ratio_fill = contrast_ratio(border_rgb, fill_rgb)
+            ratio_parent = contrast_ratio(border_rgb, parent_rgb)
+            self.assertGreaterEqual(
+                ratio_fill,
+                3.0,
+                f"[{theme}] {label} resting border {border_rgb} vs fill {fill_rgb} "
+                f"contrast {ratio_fill:.2f}:1 < 3.0:1",
+            )
+            self.assertGreaterEqual(
+                ratio_parent,
+                3.0,
+                f"[{theme}] {label} resting border {border_rgb} vs parent {parent_rgb} "
+                f"contrast {ratio_parent:.2f}:1 < 3.0:1",
+            )
+
+            # Verify keyboard :focus-visible outline (G195 / no F78)
+            focused = page.evaluate(
+                """(sel) => {
+                    const el = document.querySelector(sel);
+                    el.focus({ focusVisible: true });
+                    const cs = getComputedStyle(el);
+                    return {
+                        outlineWidth: cs.outlineWidth,
+                        outlineStyle: cs.outlineStyle,
+                        matchesFocusVisible: el.matches(':focus-visible'),
+                    };
+                }""",
+                selector,
+            )
+            if focused["matchesFocusVisible"]:
+                outline_px = float(focused["outlineWidth"].replace("px", "") or "0")
+                self.assertGreaterEqual(
+                    outline_px,
+                    2.0,
+                    f"[{theme}] {label} expected >= 2px :focus-visible outline, got {focused['outlineWidth']}",
+                )
+                self.assertEqual(
+                    focused["outlineStyle"],
+                    "solid",
+                    f"[{theme}] {label} expected solid :focus-visible outline",
+                )
+            page.evaluate(
+                "(sel) => { const el = document.querySelector(sel); if (el) el.blur(); }", selector
+            )
+
+        for theme in ("light", "dark"):
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+            )
+            try:
+                ctx.add_init_script(
+                    "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                    "localStorage.setItem('footy_consent', 'accepted');"
+                    "localStorage.setItem('footy_cookie_consent_v1', 'accepted');"
+                    "localStorage.setItem('footy_onboarding_done', '1');"
+                    "localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');"
+                    "localStorage.setItem('footy_rules_seen_top_transfers', '1');"
+                    f"localStorage.setItem('footy_theme', '{theme}');"
+                )
+                page, guard = self._open_guarded_page(ctx)
+
+                # 1. Leaderboard modal inputs (#fa-lb-search-input, #fa-lb-nickname-input)
+                page.goto(f"http://127.0.0.1:{port}/", wait_until="domcontentloaded")
+                page.wait_for_load_state("networkidle")
+                page.evaluate(
+                    f"document.documentElement.setAttribute('data-theme', '{theme}');"
+                    "window.FootyUI.openDailyLeaderboardModal();"
+                )
+                page.locator("#fa-lb-search-input").wait_for(state="visible", timeout=10000)
+                page.wait_for_timeout(120)
+                assert_modal_input(page, "#fa-lb-search-input", theme, "Leaderboard search")
+                assert_modal_input(page, "#fa-lb-nickname-input", theme, "Leaderboard nickname")
+                guard.assert_no_errors(f"/ leaderboard modal ({theme})")
+                guard.clear()
+
+                # 2. Post-Game modal inputs (#fa-challenge-name-input, .fa-modal-lb-card .fa-lb-nick-input)
+                page.goto(
+                    f"http://127.0.0.1:{port}/games/top_transfers.html",
+                    wait_until="domcontentloaded",
+                )
+                page.wait_for_load_state("networkidle")
+                page.evaluate(
+                    f"""() => {{
+                        document.documentElement.setAttribute('data-theme', '{theme}');
+                        const htp = document.getElementById('how-to-play-modal');
+                        if (htp) htp.classList.add('hidden');
+                        const main = document.querySelector('main');
+                        if (main) main.inert = false;
+                    }}"""
+                )
+                page.click("#give-up-btn")
+                page.wait_for_timeout(120)
+                for conf_sel in ("#fa-confirm-ok", "#fa-confirm-yes", "#confirm-modal-ok"):
+                    btn = page.locator(conf_sel)
+                    if btn.count() > 0 and btn.is_visible():
+                        btn.click()
+                        break
+                page.locator("#fa-challenge-name-input").wait_for(state="visible", timeout=10000)
+                page.wait_for_timeout(120)
+                assert_modal_input(
+                    page, "#fa-challenge-name-input", theme, "Post-game challenge name"
+                )
+                assert_modal_input(
+                    page,
+                    ".fa-modal-lb-card .fa-lb-nick-input",
+                    theme,
+                    "Post-game leaderboard nickname",
+                )
+
+                # 3. Open Challenge modal create mode (#fa-oc-name-input / .fa-oc-input)
+                page.evaluate(
+                    "window.FootyUI.openOpenChallengeModal({ mode: 'create', gameId: 'top_transfers', puzzleNum: 1 });"
+                )
+                page.locator("#fa-oc-name-input").wait_for(state="visible", timeout=10000)
+                page.wait_for_timeout(120)
+                assert_modal_input(
+                    page, "#fa-oc-name-input", theme, "Open Challenge name (.fa-oc-input)"
+                )
+
+                # Verify aria-invalid='true' overrides resting border with --fa-error-hex
+                invalid_border = page.evaluate(
+                    """() => {
+                        const el = document.getElementById('fa-oc-name-input');
+                        el.blur();
+                        el.setAttribute('aria-invalid', 'true');
+                        return getComputedStyle(el).borderTopColor;
+                    }"""
+                )
+                expected_err_rgb = (185, 28, 28) if theme == "light" else (255, 77, 77)
+                actual_err_rgb = tuple(round(c) for c in _parse_css_rgba(invalid_border)[:3])
+                self.assertEqual(
+                    actual_err_rgb,
+                    expected_err_rgb,
+                    f"[{theme}] .fa-oc-input[aria-invalid='true'] border {actual_err_rgb} != {expected_err_rgb}",
+                )
+
+                # 4. Open Challenge modal share mode (#fa-oc-share-url-input / .fa-oc-url-input)
+                page.evaluate(
+                    """() => {
+                        window.FootyUI.openOpenChallengeModal({
+                            mode: 'dashboard',
+                            challenge: {
+                                code: 'TEST01',
+                                gameId: 'top_transfers',
+                                puzzleNum: 1,
+                                hostName: 'Alex',
+                                entries: [{ name: 'Alex', score: 8, maxScore: 10, won: true, livesLeft: 2, solveMs: 42000, isHost: true }]
+                            }
+                        });
+                    }"""
+                )
+                page.locator(".fa-oc-share-toggle").wait_for(state="visible", timeout=10000)
+                page.evaluate(
+                    """() => {
+                        const toggle = document.querySelector('.fa-oc-share-toggle');
+                        if (toggle && toggle.getAttribute('aria-expanded') !== 'true') {
+                            toggle.click();
+                        }
+                        const drawer = document.querySelector('.fa-oc-share-drawer');
+                        if (drawer) { drawer.hidden = false; drawer.classList.remove('hidden'); }
+                    }"""
+                )
+                page.locator("#fa-oc-share-url-input").wait_for(state="visible", timeout=10000)
+                page.wait_for_timeout(120)
+                assert_modal_input(
+                    page,
+                    "#fa-oc-share-url-input",
+                    theme,
+                    "Open Challenge share URL (.fa-oc-url-input)",
+                )
+                guard.assert_no_errors(f"/games/top_transfers.html modals ({theme})")
+            finally:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()

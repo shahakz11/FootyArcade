@@ -6835,7 +6835,7 @@ html[data-contrast=high] .fa-png-preview-btn {
   padding: 0.35rem 0.65rem;
   border-radius: 0.625rem;
   background: var(--fa-surface-input-bg);
-  border: 1px solid var(--fa-border-default);
+  border: 1px solid var(--fa-input-border-resting, #8a8a8a);
   color: var(--fa-text-strong);
   font-size: 0.8125rem;
 }
@@ -6844,6 +6844,12 @@ html[data-contrast=high] .fa-png-preview-btn {
 }
 #fa-challenge-name-input:focus {
   border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+}
+#fa-challenge-name-input:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }
 .fa-oc-banner-actions {
   display: inline-flex;
@@ -7185,12 +7191,18 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   padding: 0.5rem 0.75rem;
   border-radius: 0.625rem;
   background: var(--fa-surface-input-bg);
-  border: 1px solid var(--fa-border-default);
+  border: 1px solid var(--fa-input-border-resting, #8a8a8a);
   color: var(--fa-text-strong);
   font-size: 0.9375rem;
 }
 .fa-oc-input:focus {
   border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+}
+.fa-oc-input:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }
 .fa-oc-input[aria-invalid=true] {
   border-color: var(--fa-error-hex);
@@ -7287,10 +7299,26 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   padding: 0.35rem 0.65rem;
   border-radius: 0.5rem;
   background: var(--fa-surface-input-bg);
-  border: 1px solid var(--fa-border-subtle);
+  border: 1px solid var(--fa-input-border-resting, #8a8a8a);
   color: var(--fa-text-secondary);
   font-family: var(--fa-font-mono);
   font-size: 0.75rem;
+}
+.fa-oc-url-input:focus {
+  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+}
+.fa-oc-url-input:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
+}
+@media (forced-colors: active) {
+  #fa-challenge-name-input,
+  .fa-oc-input,
+  .fa-oc-url-input {
+    border-color: CanvasText;
+  }
 }
 .fa-oc-share-actions {
   display: grid;
@@ -8164,10 +8192,27 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   min-height: 40px;
   padding: 8px 12px;
   border-radius: 10px;
-  border: 1px solid var(--fa-border-default, rgba(255, 255, 255, 0.15));
+  border: 1px solid var(--fa-input-border-resting, #8a8a8a);
   background: rgba(0, 0, 0, 0.35);
   color: var(--fa-text-strong, #f8fafc);
   font-size: 0.88rem;
+}
+.fa-lb-search-input:focus,
+.fa-lb-nick-input:focus {
+  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+}
+.fa-lb-search-input:focus-visible,
+.fa-lb-nick-input:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
+}
+@media (forced-colors: active) {
+  .fa-lb-search-input,
+  .fa-lb-nick-input {
+    border-color: CanvasText;
+  }
 }
 .fa-lb-jump-btn {
   min-height: 40px;
