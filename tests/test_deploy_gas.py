@@ -470,8 +470,8 @@ class TestDetectGasChanges(unittest.TestCase):
             self.assertEqual(changed, [])
             self.assertEqual(source, "last_successful_deploy")
 
-    def test_mixed_run_backend_success_with_outreach_failure_advances_backend_watermark(self):
-        """A failed overall run where backend succeeded still advances the backend watermark."""
+    def test_mixed_run_overall_failure_is_skipped_in_favor_of_last_successful_run(self):
+        """Overall failed runs are skipped so failure streaks cannot exhaust the lookback window."""
         with tempfile.TemporaryDirectory() as tmpdir:
             sha_initial, sha_backend, sha_frontend = self._init_repo_with_history(tmpdir)
             runs = [
@@ -501,8 +501,8 @@ class TestDetectGasChanges(unittest.TestCase):
                     branch="main",
                     repo_dir=tmpdir,
                 )
-            self.assertFalse(should_deploy)
-            self.assertEqual(changed, [])
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, ["google-apps-script.js"])
             self.assertEqual(source, "last_successful_deploy")
 
     def test_push_after_cancelled_intermediate_backend_push_triggers_deploy(self):
