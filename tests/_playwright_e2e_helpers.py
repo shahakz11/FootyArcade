@@ -479,6 +479,7 @@ def trigger_and_verify_scorecard_png_download(
     page: Page,
     trigger_selector: str,
     *,
+    confirm_selector: str | None = None,
     expected_width: int = 1080,
     expected_height: int = 1080,
     expect_chunk_load: bool = True,
@@ -491,7 +492,31 @@ def trigger_and_verify_scorecard_png_download(
     trigger = page.locator(trigger_selector)
     trigger.wait_for(state="visible", timeout=5000)
 
-    if expect_chunk_load:
+    if confirm_selector:
+        if expect_chunk_load:
+            with page.expect_response(
+                lambda resp: _SCORECARD_CHUNK_FRAGMENT in resp.url and resp.url.endswith(".js"),
+                timeout=chunk_timeout_ms,
+            ) as resp_info:
+                trigger.click()
+            if resp_info.value.status != 200:
+                raise AssertionError(
+                    f"{prefix}Lazy scorecard-image chunk returned HTTP {resp_info.value.status}, "
+                    f"expected 200 ({resp_info.value.url})"
+                )
+        else:
+            trigger.click()
+
+        confirm = page.locator(confirm_selector)
+        confirm.wait_for(state="visible", timeout=chunk_timeout_ms)
+        page.wait_for_function(
+            "sel => { const el = document.querySelector(sel); return Boolean(el && !el.disabled); }",
+            arg=confirm_selector,
+            timeout=chunk_timeout_ms,
+        )
+        with page.expect_download(timeout=download_timeout_ms) as download_info:
+            confirm.click()
+    elif expect_chunk_load:
         with (
             page.expect_response(
                 lambda resp: _SCORECARD_CHUNK_FRAGMENT in resp.url and resp.url.endswith(".js"),
