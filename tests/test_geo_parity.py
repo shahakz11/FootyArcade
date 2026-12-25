@@ -1882,7 +1882,7 @@ class TestGeoParity(unittest.TestCase):
                 )
 
     def test_llms_txt_128_sitemap_url_parity_and_dynamic_llms_full_counts(self):
-        """Verify llms.txt and llms-full.txt cover all 128 canonical sitemap URLs and compute counts dynamically."""
+        """Verify llms-full.txt covers all canonical sitemap URLs while llms.txt stays under 10,240 bytes with core URLs and directory pointers."""
         from scripts.jsonld_graph import CURATED_LEAGUE_MODE_ROUTES
 
         sitemap_urls = build_geo_surfaces.read_sitemap_urls(ROOT_DIR)
@@ -1895,32 +1895,70 @@ class TestGeoParity(unittest.TestCase):
         ]
         self.assertEqual(len(sitemap_urls), 336 + 2 * len(dated_dirs_now))
 
-        with open(os.path.join(ROOT_DIR, "llms.txt"), encoding="utf-8") as f:
+        llms_path = os.path.join(ROOT_DIR, "llms.txt")
+        with open(llms_path, encoding="utf-8") as f:
             llms_txt = f.read()
         with open(os.path.join(ROOT_DIR, "llms-full.txt"), encoding="utf-8") as f:
             llms_full_txt = f.read()
+
+        # llms.txt must remain a concise directory manifest under 10,240 bytes
+        llms_bytes = len(llms_txt.encode("utf-8"))
+        self.assertLess(
+            llms_bytes,
+            10240,
+            f"llms.txt must stay under 10,240 bytes (got {llms_bytes} bytes)",
+        )
 
         url_re = re.compile(r"https://playmaker\.best[^\s|)>]*")
         llms_urls = set(url_re.findall(llms_txt))
         llms_full_urls = set(url_re.findall(llms_full_txt))
 
-        missing_from_llms = [u for u in sitemap_urls if u not in llms_urls]
         missing_from_llms_full = [u for u in sitemap_urls if u not in llms_full_urls]
-        self.assertEqual(
-            missing_from_llms,
-            [],
-            f"llms.txt missing canonical sitemap URLs: {missing_from_llms}",
-        )
         self.assertEqual(
             missing_from_llms_full,
             [],
             f"llms-full.txt missing canonical sitemap URLs: {missing_from_llms_full}",
         )
 
-        # Explicitly confirm all 12 EN + 12 ES curated league-mode URLs are present
+        # llms.txt must retain all 24 core EN/ES game URLs, primary hubs, play modifier hubs, and directory pointers
+        required_llms_urls = [
+            f"{SITE_URL}/",
+            f"{SITE_URL}/es/",
+            f"{SITE_URL}/about.html",
+            f"{SITE_URL}/es/about.html",
+            f"{SITE_URL}/marketing.html",
+            f"{SITE_URL}/es/marketing.html",
+            f"{SITE_URL}/leagues/",
+            f"{SITE_URL}/es/ligas/",
+            f"{SITE_URL}/clubs/",
+            f"{SITE_URL}/es/clubes/",
+            f"{SITE_URL}/nations/",
+            f"{SITE_URL}/es/selecciones/",
+            f"{SITE_URL}/answers/",
+            f"{SITE_URL}/es/respuestas/",
+            f"{SITE_URL}/llms-full.txt",
+            f"{SITE_URL}/sitemap.xml",
+            f"{SITE_URL}/sitemap-core.xml",
+            f"{SITE_URL}/sitemap-archive.xml",
+            f"{SITE_URL}/play/pass-and-play/",
+            f"{SITE_URL}/es/jugar/pasa-y-juega/",
+            f"{SITE_URL}/play/online-challenge/",
+            f"{SITE_URL}/es/jugar/reto-online/",
+            f"{SITE_URL}/play/practice/",
+            f"{SITE_URL}/es/jugar/practica/",
+        ]
+        for g in self.live_games:
+            required_llms_urls.append(f"{SITE_URL}/games/{g['id']}.html")
+            required_llms_urls.append(f"{SITE_URL}/es/games/{g['id']}.html")
+        missing_from_llms = [u for u in required_llms_urls if u not in llms_urls]
+        self.assertEqual(
+            missing_from_llms,
+            [],
+            f"llms.txt missing required core or directory URLs: {missing_from_llms}",
+        )
+
+        # Explicitly confirm all curated league-mode URLs are present in llms-full.txt
         for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES:
-            self.assertIn(f"{SITE_URL}{en_path}", llms_txt)
-            self.assertIn(f"{SITE_URL}{es_path}", llms_txt)
             self.assertIn(f"{SITE_URL}{en_path}", llms_full_txt)
             self.assertIn(f"{SITE_URL}{es_path}", llms_full_txt)
 
@@ -2717,6 +2755,72 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
                 f"{rel} missing Referencias Diarias de la Comunidad copy",
             )
             self.assertIn("top x%", lower, f"{rel} missing Top X% percentile benchmark copy")
+
+    def test_social_features_geo_copy_and_llms_txt_hygiene(self):
+        """Verify llms.txt byte budget, clean archive headings, valid sitemap-archive.xml URL, GEO-ANALYSIS.md 516-URL inventory, and social feature copy across all 11 EN/ES surfaces."""
+        for fname in ("llms.txt", "llms-full.txt"):
+            txt = open(os.path.join(ROOT_DIR, fname), encoding="utf-8").read()
+            self.assertNotIn(
+                "sitemap-archive.xml;",
+                txt,
+                f"{fname} contains malformed trailing semicolon on sitemap-archive.xml;",
+            )
+            self.assertIsNone(
+                re.search(r"Rolling 7-Day[^\n]*\b90\b", txt, re.IGNORECASE),
+                f"{fname} contains contradictory Rolling 7-Day heading paired with 90",
+            )
+
+        llms_bytes = os.path.getsize(os.path.join(ROOT_DIR, "llms.txt"))
+        self.assertLess(
+            llms_bytes,
+            10240,
+            f"llms.txt must stay under 10,240 bytes (got {llms_bytes} bytes)",
+        )
+
+        # All 7 EN / bilingual surfaces
+        en_surfaces = (
+            "llms.txt",
+            "llms-full.txt",
+            "index.html",
+            "play/online-challenge/index.html",
+            "about.html",
+            "marketing.html",
+            "GEO-ANALYSIS.md",
+        )
+        for rel in en_surfaces:
+            txt = open(os.path.join(ROOT_DIR, rel), encoding="utf-8").read()
+            lower = txt.lower()
+            self.assertIn("private friend leagues", lower, f"{rel} missing Private Friend Leagues")
+            self.assertIn("?league=code", lower, f"{rel} missing ?league=CODE invite link copy")
+            self.assertIn("pick rarity", lower, f"{rel} missing Live Per-Slot Pick Rarity copy")
+            self.assertIn("18 milestone badges", lower, f"{rel} missing 18 Milestone Badges copy")
+            self.assertIn("trophy shelf", lower, f"{rel} missing Trophy Shelf copy")
+
+        # All 4 ES surfaces
+        es_surfaces = (
+            "es/index.html",
+            "es/jugar/reto-online/index.html",
+            "es/about.html",
+            "es/marketing.html",
+        )
+        for rel in es_surfaces:
+            txt = open(os.path.join(ROOT_DIR, rel), encoding="utf-8").read()
+            lower = txt.lower()
+            self.assertIn(
+                "ligas privadas de amigos", lower, f"{rel} missing Ligas Privadas de Amigos"
+            )
+            self.assertIn("?league=code", lower, f"{rel} missing ?league=CODE invite link copy")
+            self.assertIn("rareza de elección", lower, f"{rel} missing Rareza de Elección copy")
+            self.assertIn("18 insignias", lower, f"{rel} missing 18 insignias copy")
+            self.assertIn("vitrina de trofeos", lower, f"{rel} missing Vitrina de Trofeos copy")
+
+        # GEO-ANALYSIS.md live 516-URL canonical inventory parity
+        geo_analysis = open(os.path.join(ROOT_DIR, "GEO-ANALYSIS.md"), encoding="utf-8").read()
+        self.assertIn("516", geo_analysis)
+        self.assertIn("336", geo_analysis)
+        self.assertIn("180", geo_analysis)
+        self.assertNotIn("222 canonical URLs", geo_analysis)
+        self.assertNotIn("222-URL", geo_analysis)
 
 
 if __name__ == "__main__":
