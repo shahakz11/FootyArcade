@@ -1651,13 +1651,13 @@ const SPANISH_LEADS = [
     body: 'Hola equipo de La Palabra del Día,\n\nLa Palabra del Día es una referencia para los jugadores hispanohablantes que disfrutan cada mañana de retos diarios tipo Wordle. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPueden enlazar hoy mismo Cadena de Jugadores en sus artículos, newsletter o redes sin carga técnica:\nhttps://playmaker.best/es/games/player_chain.html?utm_source=la_palabra_del_dia&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_player_chain\n\nLogos, capturas de juego y ficha editorial listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=la_palabra_del_dia&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría incluir o recomendar Playmaker en su directorio de juegos diarios o en una próxima guía?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
-    company: 'Deportes Inc (México)',
-    category: 'Medio Deportivo y Trivia (México / LatAm)',
-    email: 'deportesinc1@gmail.com',
-    fallbackChannel: 'Web Contacto',
-    fallbackUrl: 'https://www.deportesinc.com/contacto/',
-    subject: 'Retos diarios de fútbol gratis para la comunidad de Deportes Inc en México',
-    body: 'Hola equipo de Deportes Inc,\n\nDeportes Inc conecta cada semana con aficionados al fútbol y al deporte en México y Latinoamérica. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPueden enlazar hoy mismo Máximos Goleadores en sus artículos, newsletter o redes sin carga técnica:\nhttps://playmaker.best/es/games/top_scorers.html?utm_source=deportes_inc_mexico&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_top_scorers\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=deportes_inc_mexico&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría compartir un enlace diario de Playmaker en sus artículos o redes sociales?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    company: 'Récord (México)',
+    category: 'Medio Deportivo Digital (México / LatAm)',
+    email: 'contacto@record.com.mx',
+    fallbackChannel: 'X DM',
+    fallbackUrl: 'https://x.com/record_mexico',
+    subject: 'Retos diarios de fútbol gratis para la comunidad de Récord en México',
+    body: 'Hola equipo de Récord,\n\nRécord conecta cada día con millones de aficionados al fútbol mexicano, Liga MX y el fútbol internacional. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPueden enlazar hoy mismo Máximos Goleadores en sus artículos, newsletter o redes sin carga técnica:\nhttps://playmaker.best/es/games/top_scorers.html?utm_source=record_mexico&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_top_scorers\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=record_mexico&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría compartir un enlace diario de Playmaker en sus artículos o redes sociales?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'LevelUp',
@@ -1669,13 +1669,13 @@ const SPANISH_LEADS = [
     body: 'Hola Santiago,\n\nLevelUp es uno de los medios de videojuegos y entretenimiento digital más leídos en México y Latinoamérica. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPueden enlazar hoy mismo Cualquiera Menos en sus artículos, newsletter o redes sin carga técnica:\nhttps://playmaker.best/es/games/anyone_but.html?utm_source=levelup&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_anyone_but\n\nLogos, capturas de juego y ficha editorial listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=levelup&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría incluir o recomendar Playmaker en su directorio de juegos diarios o en una próxima guía?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
-    company: 'Balón Dividido',
-    category: 'Creador TikTok / Shorts / Fútbol',
-    email: 'balondivididoes@gmail.com',
-    fallbackChannel: 'Web Contacto / TikTok',
-    fallbackUrl: 'https://balondividido.com/contacto/ | https://www.tiktok.com/@balondividido',
-    subject: 'Reto diario "Supera mi puntuación" para vídeos cortos y comunidad de Balón Dividido',
-    body: 'Hola equipo de Balón Dividido,\n\nSeguimos su cobertura futbolera y el formato ágil con el que activan debates diarios entre aficionados. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt actualizados a junio de 2026 que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Reto Abierto con su audiencia o competir en directo con Pasar y Jugar (2 jugadores) en Compañeros — con Clasificación Global Diaria y Semanal, Referencias Diarias de la Comunidad y Archivo de 7 Días:\nhttps://playmaker.best/es/games/teammates.html?utm_source=balon_dividido&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_teammates\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=balon_dividido&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les encajaría probar un reto diario rápido en un próximo vídeo corto o publicación?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    company: 'MuchoDeporte',
+    category: 'Medio Deportivo Digital / Shorts (España)',
+    email: 'redaccion@muchodeporte.com',
+    fallbackChannel: 'Web Contacto',
+    fallbackUrl: 'https://www.muchodeporte.com/contacto/',
+    subject: 'Reto diario "Supera mi puntuación" para vídeos cortos y comunidad de MuchoDeporte',
+    body: 'Hola equipo de MuchoDeporte,\n\nSeguimos su cobertura futbolera diaria y el ritmo ágil con el que generan conversación entre aficionados en web y vídeo corto. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt actualizados a junio de 2026 que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Reto Abierto con su audiencia o competir en directo con Pasar y Jugar (2 jugadores) en Compañeros — con Clasificación Global Diaria y Semanal, Referencias Diarias de la Comunidad y Archivo de 7 Días:\nhttps://playmaker.best/es/games/teammates.html?utm_source=muchodeporte&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_teammates\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=muchodeporte&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les encajaría probar un reto diario rápido en un próximo vídeo corto o publicación?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'La Pelotona',
@@ -1833,13 +1833,13 @@ const SPANISH_LEADS = [
     body: 'Hola equipo de Unanimo Deportes,\n\nLos Mero Meros de la Raza acompaña cada semana a la afición de la Liga MX y el fútbol latinoamericano. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt actualizados a junio de 2026 que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Reto Abierto con su audiencia o competir en directo con Pasar y Jugar (2 jugadores) en Máximos Goleadores — con Clasificación Global Diaria y Semanal, Referencias Diarias de la Comunidad y Archivo de 7 Días:\nhttps://playmaker.best/es/games/top_scorers.html?utm_source=los_mero_meros_de_la_raza_unanimo_deportes&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_top_scorers\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=los_mero_meros_de_la_raza_unanimo_deportes&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría compartir un reto diario de Playmaker con sus oyentes en un próximo episodio?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
-    company: 'Juegos.es (Juegos de Fútbol)',
+    company: 'CrazyGames (Juegos de Fútbol)',
     category: 'Directorio de Juegos de Fútbol y Trivia',
-    email: 'info@juegos.es',
+    email: 'general@crazygames.com',
     fallbackChannel: 'Web Contacto',
-    fallbackUrl: 'https://www.juegos.es/contacto',
-    subject: 'Nuevo arcade gratuito de retos diarios de fútbol para el directorio de Juegos.es',
-    body: 'Hola equipo de Juegos.es,\n\nJuegos.es es uno de los directorios en español de referencia para jugadores que buscan juegos de fútbol y trivia online. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPueden enlazar hoy mismo Esto y Aquello en sus artículos, newsletter o redes sin carga técnica:\nhttps://playmaker.best/es/games/this_and_that.html?utm_source=juegos_es_juegos_de_futbol&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_this_and_that\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=juegos_es_juegos_de_futbol&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Podríamos incluir Playmaker en su catálogo de juegos de fútbol y retos diarios en español?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    fallbackUrl: 'https://www.crazygames.com/es/t/soccer',
+    subject: 'Nuevo arcade gratuito de retos diarios de fútbol para CrazyGames en español',
+    body: 'Hola equipo de CrazyGames,\n\nCrazyGames es uno de los directorios en español de referencia para jugadores que buscan juegos de fútbol y retos diarios online. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt que se renueva cada día a las 00:00 UTC sin registro.\n\nPueden enlazar hoy mismo Esto y Aquello en sus artículos, newsletter o redes sin carga técnica:\nhttps://playmaker.best/es/games/this_and_that.html?utm_source=crazygames_juegos_de_futbol&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_this_and_that\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=crazygames_juegos_de_futbol&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Podríamos incluir Playmaker en su catálogo de juegos de fútbol y retos diarios en español?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'Fútbol de Primera Daily Show',
@@ -1898,7 +1898,7 @@ const SPANISH_LEADS = [
   {
     company: 'Diario Líbero (Perú)',
     category: 'Medio Deportivo Digital (Perú / LatAm)',
-    email: 'redaccion@libero.pe',
+    email: 'infolibero@glr.pe',
     fallbackChannel: 'Web Contacto',
     fallbackUrl: 'https://libero.pe/contacto',
     subject: 'Pasatiempos diarios de trivia futbolera para lectores de Diario Líbero',
@@ -1923,13 +1923,13 @@ const SPANISH_LEADS = [
     body: 'Hola Luis,\n\nLadra el Fútbol mantiene una comunidad muy activa de hinchas y analistas del fútbol en Perú y Latinoamérica. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt actualizados a junio de 2026 que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Reto Abierto con su audiencia o competir en directo con Pasar y Jugar (2 jugadores) en Compañeros — con Clasificación Global Diaria y Semanal, Referencias Diarias de la Comunidad y Archivo de 7 Días:\nhttps://playmaker.best/es/games/teammates.html?utm_source=ladra_el_futbol_peru&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_teammates\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=ladra_el_futbol_peru&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Te gustaría lanzar un reto diario de Playmaker con tu comunidad de oyentes?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
-    company: 'Emisor Podcasting (Expediente Bianchi)',
+    company: 'Los Tenores de ADN (Chile)',
     category: 'Podcast de Fútbol (Chile / LatAm)',
-    email: 'receptor@emisorpodcasting.cl',
-    fallbackChannel: 'Web Contacto',
-    fallbackUrl: 'https://www.emisorpodcasting.com/contacto/',
-    subject: 'Sección breve de trivia diaria de fútbol para Emisor Podcasting',
-    body: 'Hola equipo de Emisor Podcasting,\n\nEmisor Podcasting produce programas deportivos de referencia en Chile como Expediente Bianchi, con una audiencia muy fiel al fútbol. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt actualizados a junio de 2026 que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Reto Abierto con su audiencia o competir en directo con Pasar y Jugar (2 jugadores) en Pasaporte FC — con Clasificación Global Diaria y Semanal, Referencias Diarias de la Comunidad y Archivo de 7 Días:\nhttps://playmaker.best/es/games/passport_fc.html?utm_source=emisor_podcasting_expediente_bianchi&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_passport_fc\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=emisor_podcasting_expediente_bianchi&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección corta de reto diario en alguno de sus podcasts deportivos?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
+    email: 'bliberona@prisamedia.com',
+    fallbackChannel: 'Apple Podcasts',
+    fallbackUrl: 'https://podcasts.apple.com/cl/podcast/los-tenores-de-adn/id1587747037',
+    subject: 'Sección breve de trivia diaria de fútbol para Los Tenores de ADN en Chile',
+    body: 'Hola equipo de Los Tenores de ADN,\n\nLos Tenores de ADN es una cita diaria imprescindible para los hinchas del fútbol chileno y sudamericano. Creamos Playmaker, un arcade gratuito de retos diarios de fútbol con datos verificados de Transfermarkt actualizados a junio de 2026 que se renueva cada día a las 00:00 UTC sin registro.\n\nPara un segmento rápido de "Supera mi puntuación", pueden compartir un enlace de Reto Abierto con su audiencia o competir en directo con Pasar y Jugar (2 jugadores) en Pasaporte FC — con Clasificación Global Diaria y Semanal, Referencias Diarias de la Comunidad y Archivo de 7 Días:\nhttps://playmaker.best/es/games/passport_fc.html?utm_source=los_tenores_de_adn_chile&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_passport_fc\n\nLogos, capturas y recursos listos en nuestro kit de prensa: https://playmaker.best/es/marketing.html?utm_source=los_tenores_de_adn_chile&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=press_kit\n\n¿Les gustaría probar una sección corta de reto diario con su comunidad de oyentes en Chile?\n\nUn saludo cordial,\n\nPlaymaker Team\n\nRecibes este correo B2B en una dirección profesional pública por interés legítimo (RGPD art. 6.1.f); solo conservamos tus datos de contacto profesional para colaboraciones editoriales y atendemos cualquier solicitud de baja o supresión de inmediato.\nSi prefieres no recibir más correos nuestros, simplemente responde con "baja" y te eliminaremos de inmediato.',
   },
   {
     company: 'Cooperativa Deportes (Chile)',
@@ -2099,9 +2099,10 @@ const ENGLISH_LEADS = [
     body: 'Hi The Sweeper Team,\n\nThe Sweeper\'s coverage of world football stories and hidden gems is a favorite among hardcore global football fans. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data updated through June 2026 that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nFor a quick "Beat My Score" segment, share an Open Challenge link with your audience or go head-to-head on air with 2-Player Pass & Play on Player Chain — with Global Daily & Weekly Leaderboard, Daily Community Benchmarks, and a 7-Day Archive:\nhttps://playmaker.best/games/player_chain.html?utm_source=the_sweeper&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_player_chain\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=the_sweeper&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you like to feature a daily challenge link in an upcoming video, thread, or newsletter issue?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
+    status: 'NEEDS_FALLBACK',
     company: 'These Football Times',
     category: 'Newsletter / Culture Creator',
-    email: 'editorial@thesefootballtimes.co',
+    email: '',
     fallbackChannel: 'Web Contact',
     fallbackUrl: 'https://thesefootballtimes.co/contact/',
     subject: '"Beat My Score" Daily Football Challenge Links for These Football Times',
@@ -2451,13 +2452,13 @@ const ENGLISH_LEADS = [
     body: 'Hi Quinton,\n\nKwizzBit\'s football trivia guides and pub-quiz hubs reach dedicated football quiz fans across the UK and beyond. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nWith zero engineering work, your team can share a direct daily link to Top Scorers:\nhttps://playmaker.best/games/top_scorers.html?utm_source=kwizzbit_football_trivia_hub&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_top_scorers\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=kwizzbit_football_trivia_hub&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to featuring Playmaker in your football trivia resources or daily quiz roundups?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
-    company: 'PubQuizzy (Football Quiz Directory)',
+    company: 'Planet Football (Football Quizzes)',
     category: 'Football Trivia & Daily Football Game Directory',
-    email: 'hello@pubquizzy.com',
+    email: 'contact@planetfootball.com',
     fallbackChannel: 'Web Contact',
-    fallbackUrl: 'https://pubquizzy.com/contact/',
-    subject: "Free Daily Football Quiz Directory Addition for PubQuizzy's Football Section",
-    body: 'Hi PubQuizzy Team,\n\nPubQuizzy\'s football quiz directory is a trusted resource for trivia fans looking for fresh football questions. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nWith zero engineering work, your team can share a direct daily link to Anyone But:\nhttps://playmaker.best/games/anyone_but.html?utm_source=pubquizzy_football_quiz_directory&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_anyone_but\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=pubquizzy_football_quiz_directory&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you consider adding Playmaker as a featured daily football trivia link for your visitors?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
+    fallbackUrl: 'https://www.planetfootball.com/contact',
+    subject: 'Free Daily Football Quiz Addition for Planet Football\'s Quizzes Section',
+    body: 'Hi Planet Football Team,\n\nPlanet Football\'s quizzes hub is one of the best destinations for fans who love testing their football knowledge every day. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nWith zero engineering work, your team can share a direct daily link to Anyone But:\nhttps://playmaker.best/games/anyone_but.html?utm_source=planet_football_football_quizzes&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_anyone_but\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=planet_football_football_quizzes&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you consider adding Playmaker as a featured daily football trivia link for your quiz readers?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
     company: 'World Soccer Talk',
@@ -2508,8 +2509,8 @@ const ENGLISH_LEADS = [
     company: 'OneSoccer',
     category: 'Canadian Soccer Media & Broadcast (Canada / North America)',
     email: 'info@onesoccer.ca',
-    fallbackChannel: 'Web Contact',
-    fallbackUrl: 'https://onesoccer.ca/contact',
+    fallbackChannel: 'YouTube',
+    fallbackUrl: 'https://www.youtube.com/@OneSoccer',
     subject: 'Daily World Cup 2026 & Football Trivia Links for OneSoccer Fans',
     body: 'Hi OneSoccer Team,\n\nOneSoccer is the home of Canadian soccer coverage, bringing together CPL, CanMNT, and North American World Cup 2026 fans. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nWith zero engineering work, your team can share a direct daily link to Anyone But:\nhttps://playmaker.best/games/anyone_but.html?utm_source=onesoccer&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_anyone_but\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=onesoccer&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you be open to featuring a daily Playmaker trivia link for OneSoccer readers and viewers?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
@@ -2695,8 +2696,17 @@ function setupSheetTab(tabName, leads) {
     const existing = existingByKey.get(key);
 
     if (!existing) {
+      const normalizedLeadStatus = String(lead.status || '')
+        .trim()
+        .toUpperCase();
+      const initialStatus =
+        normalizedLeadStatus && STATUS_OPTIONS.indexOf(normalizedLeadStatus) !== -1
+          ? normalizedLeadStatus
+          : lead.email
+            ? 'READY'
+            : 'NEEDS_FALLBACK';
       const sanitizedNewRow = sanitizeRow([
-        'READY',
+        initialStatus,
         lead.company || '',
         lead.category || '',
         lead.email || '',
