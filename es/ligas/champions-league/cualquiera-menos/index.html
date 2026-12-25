@@ -52,15 +52,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=75"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=75"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-OCZADWND.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-PFYV3RLZ.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=75" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=76"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=76"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-OUSTPNOI.js"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-VF5EYI7S.js"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=76" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=75"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=76"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/champions-league/anyone_but",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=75",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=3c64c60046e6",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/champions-league/anyone_but",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=76",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=3c64c60046e6",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 255, 102, 153;
@@ -462,22 +462,10 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
                                 <td class="py-2 pr-3 text-on-surface-variant">15</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Eiður Guðjohnsen</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Barcelona &amp; Chelsea</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">16</td>
-                            </tr>
-                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Thiago Alcántara</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Spanish who played for Bayern Munich</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">7</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Miralem Pjanić</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Played for BOTH Barcelona &amp; Juventus</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">13</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Wojciech Szczesny</td>
@@ -534,16 +522,28 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
                                 <td class="py-2 pr-3 text-on-surface-variant">7</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Boudewijn Zenden</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Dutch who played for Chelsea</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">14</td>
-                            </tr>
-                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jari Litmanen</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Finnish who played for Ajax</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Fabinho</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">3</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brazilian who played for Real Madrid</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">19</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Adrian Mutu</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">3</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Romanian who played for Inter</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Cesc Fàbregas</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">3</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Spanish who played for Arsenal</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">18</td>
                             </tr>
                             </tbody>
                         </table>
@@ -555,7 +555,7 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
                         <li class="leading-relaxed">Volumen verificado en Champions League: 80 tableros con 240 listas de exclusión.</li>
-                        <li class="leading-relaxed">Lista más amplia en Champions League: 25 respuestas válidas en «Played for Eintracht Frankfurt (peak market value ≥ €30M)» (sin Andreas Möller).</li>
+                        <li class="leading-relaxed">Lista más amplia en Champions League: 24 respuestas válidas en «Played for Real Madrid (peak market value ≥ €100M)» (sin Trent Alexander-Arnold).</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -1077,10 +1077,10 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=75"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=75"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=75"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=75"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=76"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=76"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=76"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=76"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Apariciones y traspasos oficiales desde 1990 hasta junio de 2026.";
@@ -1090,7 +1090,7 @@ class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl p
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../../games/footy-engine-kit.min.js?v=75"></script>
-<script defer src="../../../../games/engines/anyone_but.min.js?v=75"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=76"></script>
+<script defer src="../../../../games/engines/anyone_but.min.js?v=76"></script>
 </body>
 </html>

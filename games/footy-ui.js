@@ -7404,6 +7404,7 @@
       );
     if (shareChannel) payload.shareChannel = shareChannel;
     if (shareSurface) payload.share_surface = shareSurface;
+    if (params.slot_picks !== undefined) payload.slot_picks = params.slot_picks;
     for (const k of EXTRA_EVENT_KEYS) {
       if (params[k] !== undefined) payload[k] = params[k];
     }
@@ -22786,14 +22787,95 @@
   // ── Module: src/footy-ui/js/modal.js ──
   // End-game modal (win / partial / loss) & post-game reopen bar
 
-  function _extractModalRarityFields(opts) {
+  const OPEN_ANSWER_RARITY_MODES = new Set([
+    'passport_fc',
+    'anyone_but',
+    'player_chain',
+    'this_and_that',
+  ]);
+
+  function _serializeCompactSlotPicks(opts) {
+    if (!opts || typeof opts !== 'object') return '';
+    const raw = opts.slotPicks;
+    const out = {};
+    let slotCount = 0;
+
+    const pushClean = (slotKey, val) => {
+      const k = String(slotKey == null ? '' : slotKey).trim();
+      if (!k || k.length > 24) return;
+      if (typeof val === 'string') {
+        const clean = val.trim().slice(0, 120);
+        if (clean) {
+          out[k] = clean;
+          slotCount++;
+        }
+        return;
+      }
+      if (Array.isArray(val)) {
+        const seen = new Set();
+        const arr = [];
+        for (let i = 0; i < val.length && arr.length < 60; i++) {
+          const clean = typeof val[i] === 'string' ? val[i].trim().slice(0, 120) : '';
+          if (clean && !seen.has(clean)) {
+            seen.add(clean);
+            arr.push(clean);
+          }
+        }
+        if (arr.length > 0) {
+          out[k] = arr;
+          slotCount++;
+        }
+      }
+    };
+
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      const keys = Object.keys(raw);
+      for (let i = 0; i < keys.length && slotCount < 32; i++) {
+        pushClean(keys[i], raw[keys[i]]);
+      }
+    } else if (Array.isArray(opts.pickBreakdown)) {
+      const grouped = new Map();
+      opts.pickBreakdown.forEach((entry, idx) => {
+        if (!entry || !entry.name || entry.solved === false) return;
+        const k =
+          entry.slotKey !== undefined && entry.slotKey !== null
+            ? String(entry.slotKey)
+            : String(idx);
+        const clean = String(entry.name).trim().slice(0, 120);
+        if (!clean) return;
+        if (!grouped.has(k)) grouped.set(k, []);
+        const list = grouped.get(k);
+        if (!list.includes(clean) && list.length < 60) list.push(clean);
+      });
+      grouped.forEach((list, k) => {
+        if (slotCount >= 32) return;
+        pushClean(k, list.length === 1 ? list[0] : list);
+      });
+    }
+
+    if (slotCount === 0) return '';
+    try {
+      return JSON.stringify(out);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function _extractModalRarityFields(opts, ctx) {
     if (!opts || !Number.isFinite(opts.rarityScore)) return;
     const tier = opts.rarityTierKey || opts.rarityTier;
     const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
+    const includeSlotPicks = Boolean(
+      ctx &&
+      ctx.includeSlotPicks &&
+      OPEN_ANSWER_RARITY_MODES.has(String(ctx.gameId || opts.gameId || '').toLowerCase())
+    );
+    const slotPicksJson = includeSlotPicks ? _serializeCompactSlotPicks(opts) : '';
     return {
       rarity_score: Math.round(opts.rarityScore),
       ...(tier && { rarity_tier: tier }),
       ...(pick && { rarest_pick: pick }),
+      ...(slotPicksJson && { slot_picks: slotPicksJson }),
     };
   }
 
@@ -23397,6 +23479,9 @@
             sessionStorage.setItem('fa_session_games_completed', String(sessionGamesCompleted));
           }
         } catch (_) {}
+        const includeSlotPicks = Boolean(
+          !isArchivePath && !activeLeague && !isLeagueReplay && !opts.isReplay
+        );
         trackEvent('game_end', {
           won: opts.won,
           outcome,
@@ -23414,7 +23499,7 @@
           session_games_completed: sessionGamesCompleted,
           solve_time_sec: resolvedSolveTimeSec ?? undefined,
           extraDetails: opts.title,
-          ..._extractModalRarityFields(opts),
+          ..._extractModalRarityFields(opts, { includeSlotPicks, gameId: activeGameId }),
         });
       }
 
@@ -23852,6 +23937,39 @@
               surface: 'post_game_modal',
             }).then((bench) => {
               if (benchReqSeq !== benchmarkSeq || !bench) return;
+              if (
+                bench.ready &&
+                bench.slotPicks &&
+                typeof bench.slotPicks === 'object' &&
+                rarityRow &&
+                !rarityRow.classList?.contains('hidden') &&
+                Number.isFinite(opts.rarityScore) &&
+                Array.isArray(opts.pickBreakdown) &&
+                opts.pickBreakdown.length > 0 &&
+                OPEN_ANSWER_RARITY_MODES.has(String(activeGameId).toLowerCase())
+              ) {
+                const kit = typeof window !== 'undefined' && window.FootyEngineKit;
+                if (kit?.computeRaritySummary && kit?.renderModalRarityRow) {
+                  const liveSummary = kit.computeRaritySummary(
+                    opts.pickBreakdown,
+                    opts.totalSlots || opts.maxScore || opts.pickBreakdown.length,
+                    {
+                      instantWin: Boolean(opts.instantWin || opts.didInstantWin),
+                      liveSlotPicks: bench.slotPicks,
+                      liveSampleCount: bench.sampleCount,
+                    }
+                  );
+                  if (liveSummary && liveSummary.isLiveRarity) {
+                    opts.rarityScore = liveSummary.rarityScore;
+                    opts.rarityTierKey = liveSummary.rarityTierKey;
+                    opts.rarityTier = liveSummary.rarityTier;
+                    opts.rarestPick = liveSummary.rarestPick;
+                    opts.isLiveRarity = true;
+                    opts.liveSampleCount = liveSummary.liveSampleCount;
+                    kit.renderModalRarityRow(rarityRow, liveSummary);
+                  }
+                }
+              }
               const html = renderCommunityBenchmarkHtml(bench, {
                 gameId: activeGameId,
                 puzzleNum: resolvedPuzzleNum,
