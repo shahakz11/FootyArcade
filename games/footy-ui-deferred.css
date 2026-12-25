@@ -4054,6 +4054,17 @@ textarea.fa-feedback-input:focus-visible,
 }
 
 /* src/footy-ui/css/modal-daily-progress.css */
+.fa-modal-action-zone {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.fa-modal-action-zone > .fa-modal-daily-progress,
+.fa-modal-action-zone > .fa-modal-next-cta-wrap {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
 .fa-modal-daily-progress {
   width: 100%;
   background: var(--fa-surface-subtle-bg);

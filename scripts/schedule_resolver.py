@@ -39,7 +39,7 @@ def _to_date(value) -> date:
     if isinstance(value, date):
         return value
     if isinstance(value, str):
-        return datetime.strptime(value.strip(), "%Y-%m-%d").date()
+        return date.fromisoformat(value.strip())
     raise TypeError(f"Unsupported date value: {value!r}")
 
 
