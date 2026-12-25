@@ -2457,7 +2457,7 @@ const ENGLISH_LEADS = [
     email: 'contact@planetfootball.com',
     fallbackChannel: 'Web Contact',
     fallbackUrl: 'https://www.planetfootball.com/contact',
-    subject: 'Free Daily Football Quiz Addition for Planet Football\'s Quizzes Section',
+    subject: "Free Daily Football Quiz Addition for Planet Football's Quizzes Section",
     body: 'Hi Planet Football Team,\n\nPlanet Football\'s quizzes hub is one of the best destinations for fans who love testing their football knowledge every day. We built Playmaker, a free daily football trivia arcade backed by verified Transfermarkt data that resets automatically at 00:00 UTC with spoiler-free share grids.\n\nWith zero engineering work, your team can share a direct daily link to Anyone But:\nhttps://playmaker.best/games/anyone_but.html?utm_source=planet_football_football_quizzes&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_anyone_but\n\nLogos and screenshots are ready in our press kit: https://playmaker.best/marketing.html?utm_source=planet_football_football_quizzes&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=press_kit\n\nWould you consider adding Playmaker as a featured daily football trivia link for your quiz readers?\n\nBest regards,\n\nPlaymaker Team\n\nYou are receiving this B2B outreach at a public editorial/business address under legitimate interest (GDPR Art. 6(1)(f)); we retain only your business contact details for partnership outreach and honor all opt-out or erasure requests immediately.\nIf you prefer not to receive future emails from us, simply reply with "unsubscribe" and we will remove you immediately.',
   },
   {
