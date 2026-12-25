@@ -100,6 +100,7 @@ ALLOWED_RUNTIME_GAMES_JSON_KEYS: frozenset[str] = frozenset(
     {
         # Active lobby & shared UI runtime keys
         "id",
+        "category",
         "name",
         "name_es",
         "description",
@@ -108,6 +109,9 @@ ALLOWED_RUNTIME_GAMES_JSON_KEYS: frozenset[str] = frozenset(
         "link_es",
         "icon",
         "accentHex",
+        "initialLives",
+        "livesLabel",
+        "livesLabel_es",
         "launchDate",
         "cycleDays",
         # Optional runtime & staging flags
