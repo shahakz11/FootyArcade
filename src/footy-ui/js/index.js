@@ -186,8 +186,12 @@ const autoInitChallenge = createAutoInitChallenge(
       .catch(() => null))
 );
 
+const _es = (el) => el?._faEntrySourceOverride && { entrySource: el._faEntrySourceOverride };
 const mountSettingsTrigger = () =>
-  _mountSettingsTrigger((b) => _openLazy(loadSettings, (m) => m.openSettingsModal(b)));
+  _mountSettingsTrigger((b) => {
+    const o = _es(b);
+    _openLazy(loadSettings, (m) => m.openSettingsModal(b, o));
+  });
 
 const _te = (name) => (params) => trackEvent(name, params);
 
@@ -300,11 +304,23 @@ bootstrapFootyRuntime(
         const id = el.id;
         if (id === 'how-to-play-btn') return _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
         if (id !== 'fa-feedback-btn') e.preventDefault?.();
+        const o = _es(el);
         _openLazy(
           id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats'
             ? loadStats
             : loadFeedback,
-          (m) => (m.openStatsModal ? m.openStatsModal('lobby', el) : m.openFeedback(el))
+          (m) =>
+            m.openStatsModal
+              ? m.openStatsModal('lobby', el, o)
+              : m.openFeedback(
+                  o
+                    ? {
+                        triggerEl: el,
+                        category: el.getAttribute?.('data-feedback-category') || '',
+                        ...o,
+                      }
+                    : el
+                )
         );
       });
     }
@@ -328,9 +344,10 @@ bootstrapFootyRuntime(
     autoInitHowToPlay();
     const statsGameId = rawId === 'lobby' ? rawId : gameId;
     if (statsGameId) {
-      _mountStatsTrigger(statsGameId, (b) =>
-        _openLazy(loadStats, (m) => m.openStatsModal(statsGameId, b))
-      );
+      _mountStatsTrigger(statsGameId, (b) => {
+        const o = _es(b);
+        _openLazy(loadStats, (m) => m.openStatsModal(statsGameId, b, o));
+      });
     }
     mountOpenChallengeTrigger(daily, gameId, (opts) =>
       _openLazy(loadChallenge, (m) => m.openOpenChallengeModal(opts))

@@ -492,7 +492,12 @@
       item.innerHTML = `${iconSvg ? iconSvg.outerHTML : ''}<span>${label}</span>`;
       item.addEventListener('click', () => {
         close(false);
-        srcEl.click?.();
+        srcEl._faEntrySourceOverride = 'mobile_overflow_menu';
+        try {
+          srcEl.click?.();
+        } finally {
+          delete srcEl._faEntrySourceOverride;
+        }
       });
       menu.appendChild(item);
     };
@@ -524,16 +529,36 @@
           link.setAttribute('role', 'menuitem');
           link.setAttribute('href', a.getAttribute?.('href') || '#');
           const targetLang =
-            a.getAttribute?.('lang') || (a.textContent?.trim() === 'ES' ? 'es' : 'en');
+            a.getAttribute?.('data-target-lang') ||
+            a.getAttribute?.('hreflang') ||
+            a.getAttribute?.('lang') ||
+            (a.textContent?.trim() === 'ES' ? 'es' : 'en');
+          link.setAttribute('data-target-lang', targetLang);
           link.textContent = targetLang === 'es' ? 'Español (ES)' : 'English (EN)';
           link.addEventListener('click', (e) => {
             close(false);
+            const sourceLocale = isSpanishLocale() ? 'es' : 'en';
+            if (!e?.__faLangSwitchTracked) {
+              if (e && typeof e === 'object') e.__faLangSwitchTracked = true;
+              trackEvent('language_switch_click', {
+                locale: sourceLocale,
+                source_locale: sourceLocale,
+                target_locale: targetLang,
+                entry_source: 'mobile_overflow_menu',
+                extraDetails: `from: ${sourceLocale} | to: ${targetLang}`,
+              });
+            }
             if (typeof window !== 'undefined' && window.FootyI18n?.setLang) {
               window.FootyI18n.setLang(targetLang);
             }
             if (a.getAttribute?.('data-target-lang')) {
-              e.preventDefault();
-              a.click?.();
+              e?.preventDefault?.();
+              a._faSkipLangSwitchTrack = true;
+              try {
+                a.click?.();
+              } finally {
+                delete a._faSkipLangSwitchTrack;
+              }
             }
           });
           menu.appendChild(link);
@@ -547,6 +572,7 @@
       menu.classList.remove('hidden');
       btn.setAttribute('aria-expanded', 'true');
       menu.querySelector?.('[role="menuitem"]')?.focus?.();
+      trackEvent('header_overflow_open', { entry_source: 'header_more_btn' });
     };
 
     menu.addEventListener('keydown', (e) => {
@@ -593,9 +619,14 @@
       t.setAttribute('aria-expanded', 'false');
       t.setAttribute('aria-controls', $id('game-note-text')?.id || 'game-note-text');
       t.innerHTML = `<span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span><span>${isSpanishLocale() ? 'Info de datos' : 'Data info'}</span>`;
-      t.addEventListener('click', () =>
-        t.setAttribute('aria-expanded', String(noteBar.classList.toggle('is-expanded')))
-      );
+      t.addEventListener('click', () => {
+        const expanded = noteBar.classList.toggle('is-expanded');
+        t.setAttribute('aria-expanded', String(expanded));
+        trackEvent('data_info_toggle', {
+          value: expanded ? 'expanded' : 'collapsed',
+          entry_source: 'note_toggle_btn',
+        });
+      });
       noteBar.insertBefore ? noteBar.insertBefore(t, noteBar.firstChild) : noteBar.appendChild?.(t);
     }
     if ($id('fa-header-more-btn')) return;
@@ -7444,17 +7475,22 @@
     return isLang(text) ? text : getActiveLocale() === 'es' ? 'en' : 'es';
   }
 
+  const hasParentId = (el, id) =>
+    findAncestor(el?.parentElement || el?.parentNode, (p) => p.id === id);
+
   function handleLanguageSwitcherClick(linkEl, event) {
-    if (!linkEl || event?.__faLangSwitchTracked) return;
+    if (!linkEl || linkEl._faSkipLangSwitchTrack || event?.__faLangSwitchTracked) return;
     if (isAObj(event)) event.__faLangSwitchTracked = true;
     const sourceLocale = getActiveLocale();
     const targetLocale = resolveLanguageSwitchTargetLocale(linkEl);
     const meta = getActiveGameMetadata();
+    const isOverflow = hasParentId(linkEl, 'fa-header-overflow-menu');
     trackEvent('language_switch_click', {
       gameId: meta.gameId,
       locale: sourceLocale,
       source_locale: sourceLocale,
       target_locale: targetLocale,
+      ...(isOverflow ? { entry_source: 'mobile_overflow_menu' } : {}),
       extraDetails: `from: ${sourceLocale} | to: ${targetLocale}`,
     });
   }
@@ -7519,11 +7555,10 @@
               : tag === 'A' &&
                   (selector === 'a[href]'
                     ? (attr(node, 'href') ?? node.href)
-                    : selector !== '#lang-switcher a' ||
-                      findAncestor(
-                        node.parentElement || node.parentNode,
-                        (p) => p.id === 'lang-switcher'
-                      ));
+                    : selector === '#lang-switcher a'
+                      ? hasParentId(node, 'lang-switcher')
+                      : selector !== '#fa-header-overflow-menu a' ||
+                        hasParentId(node, 'fa-header-overflow-menu'));
           });
 
   const SOCIAL_HOST_RE =
@@ -7572,7 +7607,9 @@
         const target = event?.target;
         if (!target) return;
 
-        const langLink = findClosestControl(target, '#lang-switcher a');
+        const langLink =
+          findClosestControl(target, '#lang-switcher a') ||
+          findClosestControl(target, '#fa-header-overflow-menu a');
         if (langLink) return handleLanguageSwitcherClick(langLink, event);
 
         const meta = getActiveGameMetadata();
@@ -8229,7 +8266,13 @@
         triggerEl: prefill.triggerEl || trigger,
         onRequestClose: closeModal,
       });
+      const entrySource =
+        prefill.entrySource ||
+        prefill.entry_source ||
+        prefill.triggerEl?._faEntrySourceOverride ||
+        '';
       trackEvent('feedback_open', {
+        ...(entrySource ? { entry_source: entrySource } : {}),
         extraDetails: activeFeedbackContext.gameId !== 'lobby' ? activeFeedbackContext.gameId : '',
       });
     };
@@ -11329,7 +11372,7 @@
     );
   }
 
-  function openLobbyStatsModal(triggerEl) {
+  function openLobbyStatsModal(triggerEl, opts) {
     const isEs = isSpanishLocale();
     const lobbyData = computeLobbyStatsData();
     const defaultSelectedId =
@@ -11622,16 +11665,21 @@
       labelledBy: 'stats-modal-title',
       onRequestClose: closeStatsModal,
     });
-    trackEvent('stats_modal_open', { game_id: 'lobby' });
+    const entrySource =
+      opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+    trackEvent('stats_modal_open', {
+      game_id: 'lobby',
+      ...(entrySource ? { entry_source: entrySource } : {}),
+    });
   }
 
-  function openStatsModal(explicitGameId, triggerEl) {
+  function openStatsModal(explicitGameId, triggerEl, opts) {
     const gameId = resolveStatsGameId(explicitGameId);
     if (!gameId || typeof document === 'undefined' || !document.body) return;
     activeStatsGameId = gameId;
 
     if (gameId === 'lobby') {
-      openLobbyStatsModal(triggerEl);
+      openLobbyStatsModal(triggerEl, opts);
       return;
     }
 
@@ -11752,7 +11800,12 @@
       labelledBy: 'stats-modal-title',
       onRequestClose: closeStatsModal,
     });
-    trackEvent('stats_modal_open', { game_id: gameId });
+    const entrySource =
+      opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+    trackEvent('stats_modal_open', {
+      game_id: gameId,
+      ...(entrySource ? { entry_source: entrySource } : {}),
+    });
 
     const benchReqSeq = ++statsBenchmarkSeq;
     const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
@@ -12815,6 +12868,9 @@
 
     const triggerId = triggerEl?.id || '';
     const entry_source =
+      opts?.entrySource ||
+      opts?.entry_source ||
+      triggerEl?._faEntrySourceOverride ||
       {
         'fa-modal-reminder-btn': 'result_modal_reminder_cta',
         'fa-settings-btn': 'header_settings_btn',
@@ -22666,6 +22722,7 @@
                   from_game: activeGameId || 'unknown',
                   daily_completed: snapshot.completed,
                   locale: snapshot.locale,
+                  entry_source: 'result_modal_reminder_cta',
                 });
                 window.FootyUI?.openSettingsModal?.(reminderBtn);
               });
@@ -23031,7 +23088,7 @@
       if (!p || $id(id)) continue;
       const s = cls ? 'header_btn' : 'lobby_btn';
       const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, (el) =>
-        onOpen({ triggerEl: el, shareSurface: s, entrySource: s })
+        onOpen({ triggerEl: el, shareSurface: s, entrySource: el._faEntrySourceOverride || s })
       );
       if (!cls) {
         b.className = `fa-filter-chip ${id}`;

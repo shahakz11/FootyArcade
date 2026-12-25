@@ -3861,17 +3861,22 @@
     return isLang(text) ? text : getActiveLocale() === 'es' ? 'en' : 'es';
   }
 
+  const hasParentId = (el, id) =>
+    findAncestor(el?.parentElement || el?.parentNode, (p) => p.id === id);
+
   function handleLanguageSwitcherClick(linkEl, event) {
-    if (!linkEl || event?.__faLangSwitchTracked) return;
+    if (!linkEl || linkEl._faSkipLangSwitchTrack || event?.__faLangSwitchTracked) return;
     if (isAObj(event)) event.__faLangSwitchTracked = true;
     const sourceLocale = getActiveLocale();
     const targetLocale = resolveLanguageSwitchTargetLocale(linkEl);
     const meta = getActiveGameMetadata();
+    const isOverflow = hasParentId(linkEl, 'fa-header-overflow-menu');
     trackEvent('language_switch_click', {
       gameId: meta.gameId,
       locale: sourceLocale,
       source_locale: sourceLocale,
       target_locale: targetLocale,
+      ...(isOverflow ? { entry_source: 'mobile_overflow_menu' } : {}),
       extraDetails: `from: ${sourceLocale} | to: ${targetLocale}`,
     });
   }
@@ -3936,11 +3941,10 @@
               : tag === 'A' &&
                   (selector === 'a[href]'
                     ? (attr(node, 'href') ?? node.href)
-                    : selector !== '#lang-switcher a' ||
-                      findAncestor(
-                        node.parentElement || node.parentNode,
-                        (p) => p.id === 'lang-switcher'
-                      ));
+                    : selector === '#lang-switcher a'
+                      ? hasParentId(node, 'lang-switcher')
+                      : selector !== '#fa-header-overflow-menu a' ||
+                        hasParentId(node, 'fa-header-overflow-menu'));
           });
 
   const SOCIAL_HOST_RE =
@@ -3989,7 +3993,9 @@
         const target = event?.target;
         if (!target) return;
 
-        const langLink = findClosestControl(target, '#lang-switcher a');
+        const langLink =
+          findClosestControl(target, '#lang-switcher a') ||
+          findClosestControl(target, '#fa-header-overflow-menu a');
         if (langLink) return handleLanguageSwitcherClick(langLink, event);
 
         const meta = getActiveGameMetadata();
@@ -4646,7 +4652,13 @@
         triggerEl: prefill.triggerEl || trigger,
         onRequestClose: closeModal,
       });
+      const entrySource =
+        prefill.entrySource ||
+        prefill.entry_source ||
+        prefill.triggerEl?._faEntrySourceOverride ||
+        '';
       trackEvent('feedback_open', {
+        ...(entrySource ? { entry_source: entrySource } : {}),
         extraDetails: activeFeedbackContext.gameId !== 'lobby' ? activeFeedbackContext.gameId : '',
       });
     };
@@ -7337,7 +7349,7 @@
     );
   }
 
-  function openLobbyStatsModal(triggerEl) {
+  function openLobbyStatsModal(triggerEl, opts) {
     const isEs = isSpanishLocale();
     const lobbyData = computeLobbyStatsData();
     const defaultSelectedId =
@@ -7630,16 +7642,21 @@
       labelledBy: 'stats-modal-title',
       onRequestClose: closeStatsModal,
     });
-    trackEvent('stats_modal_open', { game_id: 'lobby' });
+    const entrySource =
+      opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+    trackEvent('stats_modal_open', {
+      game_id: 'lobby',
+      ...(entrySource ? { entry_source: entrySource } : {}),
+    });
   }
 
-  function openStatsModal(explicitGameId, triggerEl) {
+  function openStatsModal(explicitGameId, triggerEl, opts) {
     const gameId = resolveStatsGameId(explicitGameId);
     if (!gameId || typeof document === 'undefined' || !document.body) return;
     activeStatsGameId = gameId;
 
     if (gameId === 'lobby') {
-      openLobbyStatsModal(triggerEl);
+      openLobbyStatsModal(triggerEl, opts);
       return;
     }
 
@@ -7760,7 +7777,12 @@
       labelledBy: 'stats-modal-title',
       onRequestClose: closeStatsModal,
     });
-    trackEvent('stats_modal_open', { game_id: gameId });
+    const entrySource =
+      opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+    trackEvent('stats_modal_open', {
+      game_id: gameId,
+      ...(entrySource ? { entry_source: entrySource } : {}),
+    });
 
     const benchReqSeq = ++statsBenchmarkSeq;
     const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
@@ -8823,6 +8845,9 @@
 
     const triggerId = triggerEl?.id || '';
     const entry_source =
+      opts?.entrySource ||
+      opts?.entry_source ||
+      triggerEl?._faEntrySourceOverride ||
       {
         'fa-modal-reminder-btn': 'result_modal_reminder_cta',
         'fa-settings-btn': 'header_settings_btn',

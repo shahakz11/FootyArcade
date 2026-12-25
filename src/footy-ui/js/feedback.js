@@ -361,7 +361,13 @@ export function initFeedbackSystem() {
       triggerEl: prefill.triggerEl || trigger,
       onRequestClose: closeModal,
     });
+    const entrySource =
+      prefill.entrySource ||
+      prefill.entry_source ||
+      prefill.triggerEl?._faEntrySourceOverride ||
+      '';
     trackEvent('feedback_open', {
+      ...(entrySource ? { entry_source: entrySource } : {}),
       extraDetails: activeFeedbackContext.gameId !== 'lobby' ? activeFeedbackContext.gameId : '',
     });
   };

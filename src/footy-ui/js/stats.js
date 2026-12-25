@@ -442,7 +442,7 @@ function renderLobbyDetailHtml(lobbyData, selectedGameId, isEs) {
   );
 }
 
-function openLobbyStatsModal(triggerEl) {
+function openLobbyStatsModal(triggerEl, opts) {
   const isEs = isSpanishLocale();
   const lobbyData = computeLobbyStatsData();
   const defaultSelectedId =
@@ -726,16 +726,21 @@ function openLobbyStatsModal(triggerEl) {
     labelledBy: 'stats-modal-title',
     onRequestClose: closeStatsModal,
   });
-  trackEvent('stats_modal_open', { game_id: 'lobby' });
+  const entrySource =
+    opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+  trackEvent('stats_modal_open', {
+    game_id: 'lobby',
+    ...(entrySource ? { entry_source: entrySource } : {}),
+  });
 }
 
-export function openStatsModal(explicitGameId, triggerEl) {
+export function openStatsModal(explicitGameId, triggerEl, opts) {
   const gameId = resolveStatsGameId(explicitGameId);
   if (!gameId || typeof document === 'undefined' || !document.body) return;
   activeStatsGameId = gameId;
 
   if (gameId === 'lobby') {
-    openLobbyStatsModal(triggerEl);
+    openLobbyStatsModal(triggerEl, opts);
     return;
   }
 
@@ -856,7 +861,12 @@ export function openStatsModal(explicitGameId, triggerEl) {
     labelledBy: 'stats-modal-title',
     onRequestClose: closeStatsModal,
   });
-  trackEvent('stats_modal_open', { game_id: gameId });
+  const entrySource =
+    opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+  trackEvent('stats_modal_open', {
+    game_id: gameId,
+    ...(entrySource ? { entry_source: entrySource } : {}),
+  });
 
   const benchReqSeq = ++statsBenchmarkSeq;
   const isArchivePath = /_(?:p|d)\d+\.html$/i.test(

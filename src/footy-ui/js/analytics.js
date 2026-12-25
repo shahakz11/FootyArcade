@@ -852,17 +852,22 @@ function resolveLanguageSwitchTargetLocale(linkEl) {
   return isLang(text) ? text : getActiveLocale() === 'es' ? 'en' : 'es';
 }
 
+const hasParentId = (el, id) =>
+  findAncestor(el?.parentElement || el?.parentNode, (p) => p.id === id);
+
 function handleLanguageSwitcherClick(linkEl, event) {
-  if (!linkEl || event?.__faLangSwitchTracked) return;
+  if (!linkEl || linkEl._faSkipLangSwitchTrack || event?.__faLangSwitchTracked) return;
   if (isAObj(event)) event.__faLangSwitchTracked = true;
   const sourceLocale = getActiveLocale();
   const targetLocale = resolveLanguageSwitchTargetLocale(linkEl);
   const meta = getActiveGameMetadata();
+  const isOverflow = hasParentId(linkEl, 'fa-header-overflow-menu');
   trackEvent('language_switch_click', {
     gameId: meta.gameId,
     locale: sourceLocale,
     source_locale: sourceLocale,
     target_locale: targetLocale,
+    ...(isOverflow ? { entry_source: 'mobile_overflow_menu' } : {}),
     extraDetails: `from: ${sourceLocale} | to: ${targetLocale}`,
   });
 }
@@ -923,11 +928,10 @@ const findClosestControl = (target, selector) =>
             : tag === 'A' &&
                 (selector === 'a[href]'
                   ? (attr(node, 'href') ?? node.href)
-                  : selector !== '#lang-switcher a' ||
-                    findAncestor(
-                      node.parentElement || node.parentNode,
-                      (p) => p.id === 'lang-switcher'
-                    ));
+                  : selector === '#lang-switcher a'
+                    ? hasParentId(node, 'lang-switcher')
+                    : selector !== '#fa-header-overflow-menu a' ||
+                      hasParentId(node, 'fa-header-overflow-menu'));
         });
 
 const SOCIAL_HOST_RE =
@@ -972,7 +976,9 @@ export function initDelegatedAnalyticsTracking() {
       const target = event?.target;
       if (!target) return;
 
-      const langLink = findClosestControl(target, '#lang-switcher a');
+      const langLink =
+        findClosestControl(target, '#lang-switcher a') ||
+        findClosestControl(target, '#fa-header-overflow-menu a');
       if (langLink) return handleLanguageSwitcherClick(langLink, event);
 
       const meta = getActiveGameMetadata();
