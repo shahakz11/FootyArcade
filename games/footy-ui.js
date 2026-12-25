@@ -4567,7 +4567,10 @@
   // Animated life counter with ARIA live announcements & synchronous wrong-guess / VAR lifecycle helpers
 
   const isFn = (v) => typeof v === 'function';
+  const isLivesObj = (v) => !!(v && typeof v === 'object');
+  const isLivesArr = Array.isArray;
   const getWin = () => (typeof window !== 'undefined' ? window : null);
+  const getDoc = () => (typeof document !== 'undefined' ? document : null);
 
   // ────────────────────────────────────────────────────────
   // 2. FootyLives — Life counter with animation
@@ -4712,10 +4715,7 @@
     let suppress = false;
     let lastLc = null;
     let lastEnd = null;
-    const isOver = (o) => {
-      const f = o !== undefined ? o : cfg.isGameOver;
-      return !!(isFn(f) ? f() : f);
-    };
+    const isOver = (f = cfg.isGameOver) => !!(isFn(f) ? f() : f);
     const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
     const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
     const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
@@ -4734,18 +4734,14 @@
           if (isOver(ov.isGameOver)) return;
           const lc = getLc(ov.livesCtrl);
           if (lc?.isDead?.() === false) return;
+          const d = getDoc();
           if (
-            typeof document !== 'undefined' &&
-            (document.querySelector?.('.fa-var-modal-backdrop') ||
-              document.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'))
+            d?.querySelector?.('.fa-var-modal-backdrop') ||
+            d?.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]')
           ) {
-            schedulePendingLoss(1000, ov);
-            return;
+            return schedulePendingLoss(1000, ov);
           }
-          if (isFn(lc?.confirmDead) && lc.hasPendingDead?.()) {
-            lc.confirmDead();
-            return;
-          }
+          if (isFn(lc?.confirmDead) && lc.hasPendingDead?.()) return lc.confirmDead();
           getEnd(ov.onEndGame)?.();
         },
         toMs(ms, defMs)
@@ -4773,7 +4769,7 @@
       if (
         isOver(isGameOver) ||
         (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep()) ||
-        (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
+        (res !== undefined && (!isLivesObj(res) || res.accepted === false))
       )
         return false;
       const out = isFn(onApprove) ? onApprove(res) : true;
@@ -4815,10 +4811,9 @@
     const varAppeals = new Map();
     const badgeElements = new Map();
     const maps = [entries, varAppeals, badgeElements];
+    const over = (x) => !!(isFn(x?.isGameOver) ? x.isGameOver() : x?.isGameOver);
     const isOver = (a) =>
-      [opts, a, a?.livesCtrl || runtimeState.activeLivesController].some((x) =>
-        isFn(x?.isGameOver) ? x.isGameOver() : x?.isGameOver
-      );
+      over(opts) || over(a) || over(a?.livesCtrl || runtimeState.activeLivesController);
 
     function parseEntry(item) {
       if (!item) return null;
@@ -4911,7 +4906,7 @@
       refreshVarButtons: () => badgeElements.forEach(renderBadgeVarButton),
       has: (item) => !!findMatchKey(parseEntry(item)),
       restore: (list) => {
-        if (Array.isArray(list)) list.forEach((item) => item && this.add(item));
+        if (isLivesArr(list)) list.forEach((item) => item && this.add(item));
       },
       add: (item, appealOpts) => {
         const parsed = parseEntry(item);
@@ -4962,7 +4957,7 @@
   };
 
   function resolveOverridePlayerId(ov, list, opts) {
-    if (!ov || typeof ov !== 'object') return null;
+    if (!isLivesObj(ov)) return null;
     const idOf = (v) => {
       const s = normOverridePid(v);
       return s ? (typeof v === 'string' ? s : v) : null;
@@ -4991,7 +4986,7 @@
   }
 
   function upsertOverridePlayer(pool, ov, defaults) {
-    if (!Array.isArray(pool) || !ov?.player_name) return false;
+    if (!isLivesArr(pool) || !ov?.player_name) return false;
     const entry = {
       player_id: (ov.player_id ?? '') !== '' ? ov.player_id : null,
       Name: ov.player_name,
@@ -5026,7 +5021,7 @@
   const toInt = (v) => parseInt(v, 10) || 0;
 
   function sanitizeOverrideRecord(ov) {
-    if (!ov || typeof ov !== 'object') return null;
+    if (!isLivesObj(ov)) return null;
     const t = sanitizeOverrideText;
     const nonEmpty = (v) => !!(v != null && String(v).trim());
     const sanitized = {
@@ -5056,20 +5051,20 @@
         rawTables = null;
       }
     }
-    if (Array.isArray(rawTables)) {
+    if (isLivesArr(rawTables)) {
       sanitized.table_numbers = rawTables.map(toInt).filter((n) => n > 0);
     }
     return sanitized;
   }
 
   function sanitizeOverrideList(list, puzzleKey) {
-    if (!Array.isArray(list)) return [];
+    if (!isLivesArr(list)) return [];
     const out = list.map(sanitizeOverrideRecord).filter(Boolean);
     return puzzleKey ? out.filter((ov) => !ov.puzzleId || ov.puzzleId === puzzleKey) : out;
   }
 
   function resolveOverrideSteps(steps, ov, opts) {
-    if (!Array.isArray(steps) || !ov || typeof ov !== 'object') return [];
+    if (!isLivesArr(steps) || !isLivesObj(ov)) return [];
     const num =
       toInt(ov.step_number) ||
       +(`${ov.reason || ''} ${ov.stat || ''}`.match(/step\s*(\d+)/i)?.[1] || 0);
@@ -5095,7 +5090,7 @@
         ct = +ls.getItem(tk) || 0;
       if (c && ct > 0 && now - ct < 9e5) {
         const p = JSON.parse(c);
-        if (Array.isArray(p)) {
+        if (isLivesArr(p)) {
           try {
             apply(sanitizeOverrideList(p, pk));
           } catch (_) {}
@@ -5110,7 +5105,7 @@
         `${FEEDBACK_WEBHOOK_URL}?action=get_overrides&gameId=${enc(gameId)}&puzzleId=${epk}&puzzleNum=${epk}`
       );
       const data = res.ok && (await res.json());
-      if (data?.status === 'success' && Array.isArray(data.overrides)) {
+      if (data?.status === 'success' && isLivesArr(data.overrides)) {
         const list = sanitizeOverrideList(data.overrides, pk);
         try {
           ls.setItem(ck, JSON.stringify(list));
@@ -5295,7 +5290,7 @@
     const maxSec = opts.maxSec > 0 && isFin(opts.maxSec) ? Math.round(opts.maxSec) : 3600;
     const maxMs = maxSec * 1000;
     const now = isFn(opts.now) ? opts.now : Date.now;
-    const doc = typeof document !== 'undefined' ? document : null;
+    const doc = getDoc();
     const win = getWin();
     const isPaused = () =>
       !!(doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || '')));
