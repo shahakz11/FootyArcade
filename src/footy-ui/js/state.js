@@ -9,6 +9,8 @@ export const runtimeState = {
   hasRestoredCompletedPuzzle: false,
   activeChallenge: null,
   activeOpenChallenge: null,
+  challengeInitPromise: null,
+  refreshModalChallengeCards: null,
   entryScriptUrl: '',
   delegatedTriggers: false,
 };
