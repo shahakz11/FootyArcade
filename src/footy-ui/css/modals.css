@@ -130,6 +130,321 @@
   border-color: rgba(var(--fa-partial-rgb), 0.35) !important;
 }
 
+/* ── Full Win Editorial Celebration State ────────────────── */
+.fa-modal-card.is-win {
+  border-color: rgba(5, 150, 105, 0.55) !important;
+  box-shadow:
+    0 0 42px rgba(5, 150, 105, 0.2),
+    0 0 18px rgba(245, 158, 11, 0.14),
+    0 25px 50px -12px rgba(0, 0, 0, 0.8) !important;
+  position: relative;
+}
+.fa-modal-card.is-win::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 140px;
+  background: radial-gradient(
+    ellipse at top,
+    rgba(5, 150, 105, 0.28) 0%,
+    rgba(245, 158, 11, 0.1) 45%,
+    transparent 78%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+.fa-modal-card.is-win > * {
+  position: relative;
+  z-index: 1;
+}
+.fa-modal-card.is-win #modal-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 9999px;
+  background: linear-gradient(145deg, #059669 0%, #047857 100%);
+  color: #fcca66 !important;
+  font-size: 2.25rem !important;
+  line-height: 1;
+  font-variation-settings: 'FILL' 1;
+  box-shadow:
+    0 0 0 4px rgba(245, 158, 11, 0.28),
+    0 10px 24px -6px rgba(5, 150, 105, 0.55);
+  animation: fa-win-trophy-reveal 0.65s cubic-bezier(0.16, 1, 0.3, 1) 1 both;
+}
+.fa-modal-card.is-win.is-win-static #modal-icon {
+  animation: none !important;
+}
+@keyframes fa-win-trophy-reveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) translateY(8px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.07) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+.fa-modal-card.is-win #modal-title {
+  color: #34d399 !important;
+  text-shadow: 0 0 22px rgba(5, 150, 105, 0.35);
+}
+.fa-modal-card.is-win #modal-score {
+  color: #34d399 !important;
+}
+.fa-modal-card.is-win #modal-streak {
+  color: #fbbf24 !important;
+}
+
+/* ── Self-Contained Finite Emerald & Gold Confetti Burst ─── */
+.fa-win-confetti {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 150px;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2 !important;
+}
+.fa-confetti-piece {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.4);
+  animation: fa-confetti-burst 1.55s cubic-bezier(0.16, 0.88, 0.32, 1) 1 forwards;
+  animation-delay: var(--fa-delay, 0ms);
+  will-change: transform, opacity;
+}
+@keyframes fa-confetti-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(
+        calc(-50% + var(--fa-cx, 0px) * 0.72),
+        calc(-50% + var(--fa-cy, 0px) * 0.72)
+      )
+      scale(1.05) rotate(calc(var(--fa-rot, 0deg) * 0.6));
+  }
+  72% {
+    opacity: 0.95;
+    transform: translate(calc(-50% + var(--fa-cx, 0px)), calc(-50% + var(--fa-cy, 0px) + 18px))
+      scale(1) rotate(var(--fa-rot, 0deg));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(
+        calc(-50% + var(--fa-cx, 0px) * 1.08),
+        calc(-50% + var(--fa-cy, 0px) + 46px)
+      )
+      scale(0.7) rotate(calc(var(--fa-rot, 0deg) * 1.35));
+  }
+}
+
+/* ── Clean Sheet Pill & +1 Streak Delta ──────────────────── */
+.fa-clean-sheet-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.375rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+  font-family: var(--fa-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.25;
+  max-width: 100%;
+}
+.fa-clean-sheet-pill.hidden {
+  display: none !important;
+}
+.fa-modal-streak-delta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 0.25rem;
+  padding: 0.1rem 0.375rem;
+  border-radius: 9999px;
+  vertical-align: middle;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  color: #fde68a;
+  font-family: var(--fa-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.fa-modal-streak-delta.hidden {
+  display: none !important;
+}
+
+/* ── End-Game Modal Streak Milestone Strip (3/7/14/30 Days) ─ */
+.fa-streak-milestone {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  font-family: var(--fa-font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.25;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fde68a;
+  animation: fa-milestone-pulse 1.2s ease-in-out 2;
+}
+.fa-streak-milestone.is-static {
+  animation: none !important;
+}
+.fa-streak-milestone.hidden {
+  display: none !important;
+}
+.fa-streak-milestone--tier-3 {
+  border-color: rgba(5, 150, 105, 0.55);
+  background: rgba(5, 150, 105, 0.16);
+  color: #a7f3d0;
+}
+.fa-streak-milestone--tier-7 {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+}
+.fa-streak-milestone--tier-14 {
+  border-color: rgba(245, 158, 11, 0.72);
+  background: linear-gradient(90deg, rgba(5, 150, 105, 0.2) 0%, rgba(245, 158, 11, 0.24) 100%);
+  color: #fef3c7;
+}
+.fa-streak-milestone--tier-30 {
+  border-color: #f59e0b;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.26) 0%, rgba(5, 150, 105, 0.26) 100%);
+  color: #fef9c3;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.22);
+}
+.fa-streak-milestone-icon {
+  color: #f59e0b;
+}
+.fa-streak-milestone--tier-3 .fa-streak-milestone-icon {
+  color: #10b981;
+}
+@keyframes fa-milestone-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 rgba(245, 158, 11, 0);
+  }
+  50% {
+    transform: scale(1.015);
+    box-shadow: 0 0 16px rgba(245, 158, 11, 0.28);
+  }
+}
+
+/* ── Light & High-Contrast Overrides for Win Celebration ─── */
+:root[data-theme='light'] .fa-modal-card.is-win {
+  border-color: rgba(5, 150, 105, 0.42) !important;
+  box-shadow:
+    0 12px 36px -6px rgba(17, 28, 45, 0.16),
+    0 0 0 1px rgba(5, 150, 105, 0.15) !important;
+}
+:root[data-theme='light'] .fa-modal-card.is-win::before {
+  background: linear-gradient(
+    180deg,
+    rgba(159, 244, 204, 0.42) 0%,
+    rgba(255, 222, 164, 0.14) 52%,
+    transparent 100%
+  );
+}
+:root[data-theme='light'] .fa-modal-card.is-win #modal-icon {
+  background: #0b6e4f;
+  color: #fcca66 !important;
+  box-shadow:
+    0 0 0 4px #ffffff,
+    0 8px 18px -4px rgba(11, 110, 79, 0.38);
+}
+:root[data-theme='light'] .fa-modal-card.is-win #modal-title {
+  color: #00543b !important;
+  text-shadow: none;
+}
+:root[data-theme='light'] .fa-modal-card.is-win #modal-score {
+  color: #0b6e4f !important;
+}
+:root[data-theme='light'] .fa-modal-card.is-win #modal-streak {
+  color: #7b5900 !important;
+}
+:root[data-theme='light'] .fa-clean-sheet-pill {
+  background: rgba(255, 222, 164, 0.7);
+  border-color: rgba(245, 158, 11, 0.65);
+  color: #5d4200;
+}
+:root[data-theme='light'] .fa-modal-streak-delta {
+  background: #ffdea4;
+  border-color: rgba(245, 158, 11, 0.6);
+  color: #5d4200;
+}
+:root[data-theme='light'] .fa-streak-milestone {
+  background: rgba(255, 222, 164, 0.48);
+  border-color: rgba(245, 158, 11, 0.6);
+  color: #5d4200;
+}
+:root[data-theme='light'] .fa-streak-milestone--tier-3 {
+  background: #ecfdf5;
+  border-color: rgba(5, 150, 105, 0.48);
+  color: #065f46;
+}
+:root[data-theme='light'] .fa-streak-milestone--tier-14,
+:root[data-theme='light'] .fa-streak-milestone--tier-30 {
+  background: linear-gradient(90deg, rgba(159, 244, 204, 0.35) 0%, rgba(255, 222, 164, 0.65) 100%);
+  border-color: #d97706;
+  color: #451a03;
+}
+:root[data-theme='light'] .fa-streak-milestone-icon {
+  color: #7b5900;
+}
+:root[data-theme='light'] .fa-streak-milestone--tier-3 .fa-streak-milestone-icon {
+  color: #047857;
+}
+:root[data-contrast='high'] .fa-modal-card.is-win {
+  border-width: 2px !important;
+  border-color: var(--fa-correct-hex) !important;
+}
+:root[data-contrast='high'] .fa-clean-sheet-pill,
+:root[data-contrast='high'] .fa-streak-milestone {
+  border-width: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fa-modal-card.is-win #modal-icon,
+  .fa-streak-milestone,
+  .fa-confetti-piece {
+    animation: none !important;
+  }
+  .fa-win-confetti {
+    display: none !important;
+  }
+}
+
 /* ── Result Modal Rarity Score Row & Rarity Badges ───────── */
 #modal-rarity-row {
   overflow-wrap: anywhere;
