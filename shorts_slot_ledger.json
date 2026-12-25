@@ -8,6 +8,15 @@
     "status": "completed",
     "utc_date": "2026-12-25"
   },
+  "2026-12-25|linem_up|es": {
+    "completed_at": "2026-12-25T19:07:41Z",
+    "event_name": "schedule",
+    "lang": "es",
+    "mode": "linem_up",
+    "run_id": "51832580254",
+    "status": "completed",
+    "utc_date": "2026-12-25"
+  },
   "2026-12-25|played_with|en": {
     "completed_at": "2026-12-25T14:12:06Z",
     "event_name": "workflow_dispatch",
