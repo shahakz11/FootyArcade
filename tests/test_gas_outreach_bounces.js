@@ -22,14 +22,19 @@ const HEADERS = [
 
 function createMockSheet(name, initialRows = []) {
   const rows = initialRows.map((r) => [...r]);
+  const rpcCounts = { getValue: 0, getValues: 0, setValue: 0, setValues: 0 };
+  const setValueCalls = [];
+  const setValuesCalls = [];
 
   function makeRange(startRow, startCol, numRows, numCols) {
     return {
       getValue() {
+        rpcCounts.getValue++;
         const row = rows[startRow - 1] || [];
         return row[startCol - 1] !== undefined ? row[startCol - 1] : '';
       },
       getValues() {
+        rpcCounts.getValues++;
         const out = [];
         for (let r = 0; r < numRows; r++) {
           const row = rows[startRow - 1 + r] || [];
@@ -42,9 +47,43 @@ function createMockSheet(name, initialRows = []) {
         return out;
       },
       setValue(val) {
+        rpcCounts.setValue++;
+        setValueCalls.push({ startRow, startCol, value: val });
         while (rows.length < startRow) rows.push([]);
         while (rows[startRow - 1].length < startCol) rows[startRow - 1].push('');
         rows[startRow - 1][startCol - 1] = val;
+        return this;
+      },
+      setValues(matrix) {
+        rpcCounts.setValues++;
+        setValuesCalls.push({
+          startRow,
+          startCol,
+          numRows,
+          numCols,
+          values: matrix.map((r) => [...r]),
+        });
+        for (let r = 0; r < matrix.length; r++) {
+          const targetRow = startRow - 1 + r;
+          while (rows.length <= targetRow) rows.push([]);
+          for (let c = 0; c < matrix[r].length; c++) {
+            const targetCol = startCol - 1 + c;
+            while (rows[targetRow].length <= targetCol) rows[targetRow].push('');
+            rows[targetRow][targetCol] = matrix[r][c];
+          }
+        }
+        return this;
+      },
+      setBackground() {
+        return this;
+      },
+      setFontColor() {
+        return this;
+      },
+      setFontWeight() {
+        return this;
+      },
+      setHorizontalAlignment() {
         return this;
       },
       setDataValidation() {
@@ -55,8 +94,12 @@ function createMockSheet(name, initialRows = []) {
 
   return {
     _rows: rows,
+    _rpcCounts: rpcCounts,
+    _setValueCalls: setValueCalls,
+    _setValuesCalls: setValuesCalls,
     getName: () => name,
     getLastRow: () => rows.length,
+    getLastColumn: () => rows.reduce((max, r) => Math.max(max, r.length), 0),
     getDataRange: () => ({
       getValues: () => rows.map((r) => [...r]),
     }),
@@ -98,6 +141,8 @@ function loadOutreachSandbox({
   const logMessages = [];
   const lockEvents = [];
   const urlFetchCalls = [];
+  const flushCalls = [];
+  let quotaCalls = 0;
   let lockHeld = false;
   const triggers = initialTriggers.map((t) => ({ ...t }));
   let quotaCounter = remainingQuota;
@@ -185,7 +230,10 @@ function loadOutreachSandbox({
       },
     },
     MailApp: {
-      getRemainingDailyQuota: () => quotaCounter,
+      getRemainingDailyQuota: () => {
+        quotaCalls++;
+        return quotaCounter;
+      },
     },
     PropertiesService: {
       getScriptProperties: () => ({
@@ -196,7 +244,9 @@ function loadOutreachSandbox({
     SpreadsheetApp: {
       getActiveSpreadsheet: () => mockSpreadsheet,
       openById: () => mockSpreadsheet,
-      flush: () => {},
+      flush: () => {
+        flushCalls.push({ sentSoFar: sentEmails.length });
+      },
       newDataValidation: () => ({
         requireValueInList() {
           return this;
@@ -326,6 +376,8 @@ function loadOutreachSandbox({
     triggers,
     lockEvents,
     urlFetchCalls,
+    flushCalls,
+    getQuotaCalls: () => quotaCalls,
   };
 }
 
@@ -2634,6 +2686,533 @@ function runTests() {
     assert.strictEqual(enSheet._rows[1][0], 'BOUNCED');
     console.log(
       '  ✓ getMessagesForThreadsInChunks falls back to per-thread reads with alignment preserved on Gmail errors'
+    );
+  }
+
+  // Batched SpreadsheetApp writes & in-memory quota regression tests
+  {
+    const FULL_HEADERS = HEADERS.concat(['Thread ID', 'Follow-Up Stage', 'Next Action Date']);
+
+    // A. scanRepliesAndOptOuts: 0 setValue(), <= 2 setValues() per modified tab, 0 writes when no rows match
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        HEADERS,
+        makeLeadRow('SENT', 'ReplyCo1', 'r1@batch.example'),
+        makeLeadRow('SENT', 'ReplyCo2', 'r2@batch.example'),
+        makeLeadRow('SENT', 'UnsubCo1', 'u1@batch.example'),
+        makeLeadRow('READY', 'UntouchedCo', 'stay@batch.example', 'keep-note'),
+      ]);
+      const esSheet = createMockSheet('Outreach - Spanish', [
+        HEADERS,
+        makeLeadRow('SENT', 'NoMatchEs', 'nomatch@batch.es'),
+      ]);
+
+      const { sandbox, flushCalls } = loadOutreachSandbox({
+        sheets: { 'Outreach - English': enSheet, 'Outreach - Spanish': esSheet },
+        gmailThreads: [
+          {
+            getMessages: () => [
+              {
+                isDraft: () => false,
+                getFrom: () => 'r1@batch.example',
+                getPlainBody: () => 'Yes!',
+              },
+            ],
+          },
+          {
+            getMessages: () => [
+              {
+                isDraft: () => false,
+                getFrom: () => 'r2@batch.example',
+                getPlainBody: () => 'Interested',
+              },
+            ],
+          },
+          {
+            getMessages: () => [
+              {
+                isDraft: () => false,
+                getFrom: () => 'u1@batch.example',
+                getPlainBody: () => 'Please unsubscribe me',
+              },
+            ],
+          },
+        ],
+      });
+
+      const res = sandbox.scanRepliesAndOptOuts();
+      assert.strictEqual(res.replied, 2);
+      assert.strictEqual(res.unsubscribed, 1);
+      assert.strictEqual(
+        enSheet._rpcCounts.setValue,
+        0,
+        'scanRepliesAndOptOuts must perform 0 setValue() calls'
+      );
+      assert.strictEqual(
+        enSheet._rpcCounts.setValues,
+        2,
+        'scanRepliesAndOptOuts must perform at most 2 setValues() calls per modified tab'
+      );
+      assert.strictEqual(esSheet._rpcCounts.setValue, 0);
+      assert.strictEqual(
+        esSheet._rpcCounts.setValues,
+        0,
+        'scanRepliesAndOptOuts must perform 0 write calls on unmodified tabs'
+      );
+      assert.strictEqual(
+        flushCalls.length,
+        1,
+        'scanRepliesAndOptOuts must flush once after batched writes'
+      );
+      assert.strictEqual(enSheet._rows[1][0], 'REPLIED');
+      assert.strictEqual(enSheet._rows[2][0], 'REPLIED');
+      assert.strictEqual(enSheet._rows[3][0], 'UNSUBSCRIBED');
+      assert.strictEqual(enSheet._rows[4][0], 'READY');
+      assert.strictEqual(enSheet._rows[4][9], 'keep-note');
+    }
+
+    // B. detectAndMarkBounces: 0 setValue(), 1 setValues() for soft-only tab, 2 setValues() for hard-bounce tab, 0 when no match
+    {
+      const enSoftSheet = createMockSheet('Outreach - English', [
+        HEADERS,
+        makeLeadRow('SENT', 'Soft1', 'soft1@bounce.example'),
+        makeLeadRow('SENT', 'Soft2', 'soft2@bounce.example'),
+      ]);
+      const esHardSheet = createMockSheet('Outreach - Spanish', [
+        HEADERS,
+        makeLeadRow('SENT', 'Hard1', 'hard1@bounce.es'),
+        makeLeadRow('SENT', 'Hard2', 'hard2@bounce.es'),
+      ]);
+
+      const { sandbox, flushCalls } = loadOutreachSandbox({
+        sheets: { 'Outreach - English': enSoftSheet, 'Outreach - Spanish': esHardSheet },
+        gmailThreads: [
+          {
+            getMessages: () => [
+              {
+                isDraft: () => false,
+                getFrom: () => 'mailer-daemon@googlemail.com',
+                getHeader: (h) =>
+                  h === 'Final-Recipient'
+                    ? 'rfc822; soft1@bounce.example'
+                    : h === 'Status'
+                      ? '4.2.2'
+                      : '',
+                getPlainBody: () => '452 4.2.2 Mailbox full',
+              },
+              {
+                isDraft: () => false,
+                getFrom: () => 'mailer-daemon@googlemail.com',
+                getHeader: (h) =>
+                  h === 'Final-Recipient'
+                    ? 'rfc822; soft2@bounce.example'
+                    : h === 'Status'
+                      ? '4.2.2'
+                      : '',
+                getPlainBody: () => '452 4.2.2 Mailbox full',
+              },
+              {
+                isDraft: () => false,
+                getFrom: () => 'mailer-daemon@googlemail.com',
+                getHeader: (h) =>
+                  h === 'Final-Recipient'
+                    ? 'rfc822; hard1@bounce.es'
+                    : h === 'Status'
+                      ? '5.1.1'
+                      : '',
+                getPlainBody: () => '550 5.1.1 User unknown',
+              },
+              {
+                isDraft: () => false,
+                getFrom: () => 'mailer-daemon@googlemail.com',
+                getHeader: (h) =>
+                  h === 'Final-Recipient'
+                    ? 'rfc822; hard2@bounce.es'
+                    : h === 'Status'
+                      ? '5.1.1'
+                      : '',
+                getPlainBody: () => '550 5.1.1 User unknown',
+              },
+            ],
+          },
+        ],
+      });
+
+      const res = sandbox.detectAndMarkBounces();
+      assert.strictEqual(res.softBounced, 2);
+      assert.strictEqual(res.bounced, 2);
+      assert.strictEqual(enSoftSheet._rpcCounts.setValue, 0);
+      assert.strictEqual(
+        enSoftSheet._rpcCounts.setValues,
+        1,
+        'Soft-bounce-only tab must issue exactly 1 setValues() call (col 10 only)'
+      );
+      assert.strictEqual(enSoftSheet._setValuesCalls[0].startCol, 10);
+      assert.strictEqual(esHardSheet._rpcCounts.setValue, 0);
+      assert.strictEqual(
+        esHardSheet._rpcCounts.setValues,
+        2,
+        'Hard-bounce tab must issue exactly 2 setValues() calls (col 1 and col 10)'
+      );
+      assert.strictEqual(flushCalls.length, 1);
+
+      // Re-running with no new matches produces 0 write calls
+      const enSoftWritesBefore = enSoftSheet._rpcCounts.setValues;
+      const esHardWritesBefore = esHardSheet._rpcCounts.setValues;
+      const resRepeat = sandbox.detectAndMarkBounces();
+      assert.strictEqual(resRepeat.bounced, 0);
+      assert.strictEqual(resRepeat.softBounced, 0);
+      assert.strictEqual(enSoftSheet._rpcCounts.setValues, enSoftWritesBefore);
+      assert.strictEqual(esHardSheet._rpcCounts.setValues, esHardWritesBefore);
+    }
+
+    // C. resetErrorsToReady: 1 getValues(), 0 getValue(), 1 setValues() when ERROR exists, 0 writes when none exist
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        HEADERS,
+        makeLeadRow('ERROR', 'Err1', 'e1@reset.example', 'err1'),
+        makeLeadRow('SENT', 'Sent1', 's1@reset.example', 'sent1'),
+        makeLeadRow('ERROR', 'Err2', 'e2@reset.example', 'err2'),
+      ]);
+      const { sandbox } = loadOutreachSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        activeSheetName: 'Outreach - English',
+      });
+
+      const res1 = sandbox.resetErrorsToReady();
+      assert.strictEqual(res1.reset, 2);
+      assert.strictEqual(
+        enSheet._rpcCounts.getValue,
+        0,
+        'resetErrorsToReady must not call getValue()'
+      );
+      assert.strictEqual(
+        enSheet._rpcCounts.getValues,
+        1,
+        'resetErrorsToReady must issue 1 getValues() read'
+      );
+      assert.strictEqual(
+        enSheet._rpcCounts.setValue,
+        0,
+        'resetErrorsToReady must not call setValue()'
+      );
+      assert.strictEqual(
+        enSheet._rpcCounts.setValues,
+        1,
+        'resetErrorsToReady must issue 1 setValues() write'
+      );
+      assert.strictEqual(enSheet._rows[1][0], 'READY');
+      assert.strictEqual(enSheet._rows[2][0], 'SENT');
+      assert.strictEqual(enSheet._rows[3][0], 'READY');
+
+      // Second call with 0 ERROR rows performs 1 read and 0 writes
+      const res2 = sandbox.resetErrorsToReady();
+      assert.strictEqual(res2.reset, 0);
+      assert.strictEqual(enSheet._rpcCounts.getValues, 2);
+      assert.strictEqual(enSheet._rpcCounts.setValues, 1, 'No writes when 0 ERROR rows exist');
+    }
+
+    // D. dispatchInitialOutreachRow_ & callers: 0 per-row quota RPCs, 2 setValues() per sent row, non-contiguous fallback, deferred SKIP/ERROR flush
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        ['READY', 'Send1', 'Media', 's1@disp.example', '', '', 'Sub1', 'Body1', '', '', '', '', ''],
+        ['READY', 'Send2', 'Media', 's2@disp.example', '', '', 'Sub2', 'Body2', '', '', '', '', ''],
+        [
+          'READY',
+          'Dup1',
+          'Media',
+          's1@disp.example',
+          '',
+          '',
+          'SubDup',
+          'BodyDup',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'READY',
+          'Blank1',
+          'Media',
+          'blank@disp.example',
+          '',
+          '',
+          '',
+          'BodyOnly',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+      const { sandbox, flushCalls, getQuotaCalls } = loadOutreachSandbox({
+        sheets: { 'Outreach - English': enSheet },
+        activeSheetName: 'Outreach - English',
+        remainingQuota: 100,
+      });
+
+      const res = sandbox.batchSendActiveTabOutreach('Outreach - English');
+      assert.strictEqual(res.sent, 2);
+      assert.strictEqual(res.skipped, 1);
+      assert.strictEqual(res.errors, 1);
+      assert.strictEqual(res.remainingQuota, 98);
+      assert.strictEqual(
+        getQuotaCalls(),
+        1,
+        'batchSendActiveTabOutreach must call MailApp.getRemainingDailyQuota() once in preflight and 0 times per row'
+      );
+      assert.strictEqual(
+        enSheet._rpcCounts.setValue,
+        0,
+        'dispatchInitialOutreachRow_ must perform 0 setValue() calls'
+      );
+      // 2 sent rows * 2 setValues (col 1 + cols 9..13) + 1 skip * 2 + 1 error * 2 = 8 total
+      assert.strictEqual(enSheet._rpcCounts.setValues, 8);
+      assert.strictEqual(enSheet._setValuesCalls[0].startCol, 1);
+      assert.strictEqual(enSheet._setValuesCalls[0].numCols, 1);
+      assert.strictEqual(enSheet._setValuesCalls[1].startCol, 9);
+      assert.strictEqual(
+        enSheet._setValuesCalls[1].numCols,
+        5,
+        'Contiguous columns 9..13 must be written in a single 1x5 setValues() call'
+      );
+      // 2 immediate SENT flushes + 1 loop-exit batch flush for trailing SKIP/ERROR = 3 flushes
+      assert.strictEqual(flushCalls.length, 3);
+      assert.strictEqual(flushCalls[0].sentSoFar, 1);
+      assert.strictEqual(flushCalls[1].sentSoFar, 2);
+      assert.strictEqual(flushCalls[2].sentSoFar, 2);
+
+      // Non-contiguous custom layout falls back to minimal contiguous runs without touching intervening cols
+      const customHeaders = FULL_HEADERS.slice(0, 10).concat([
+        'Custom A',
+        'Custom B',
+        'Custom C',
+        'Thread ID',
+        'Follow-Up Stage',
+        'Custom D',
+        'Next Action Date',
+      ]);
+      const customSheet = createMockSheet('Outreach - English', [
+        customHeaders,
+        [
+          'READY',
+          'CustomCo',
+          'Media',
+          'custom@disp.example',
+          '',
+          '',
+          'SubC',
+          'BodyC',
+          '',
+          '',
+          'keepA',
+          'keepB',
+          'keepC',
+          '',
+          '',
+          'keepD',
+          '',
+        ],
+      ]);
+      const customSb = loadOutreachSandbox({
+        sheets: { 'Outreach - English': customSheet },
+        activeSheetName: 'Outreach - English',
+        remainingQuota: 50,
+      });
+      const customRes = customSb.sandbox.batchSendActiveTabOutreach('Outreach - English');
+      assert.strictEqual(customRes.sent, 1);
+      assert.strictEqual(customSheet._rpcCounts.setValue, 0);
+      // Runs: [1], [9,10], [14,15], [17] -> 4 minimal contiguous setValues() calls
+      assert.strictEqual(customSheet._rpcCounts.setValues, 4);
+      assert.deepStrictEqual(
+        customSheet._setValuesCalls.map((c) => [c.startCol, c.numCols]),
+        [
+          [1, 1],
+          [9, 2],
+          [14, 2],
+          [17, 1],
+        ]
+      );
+      assert.strictEqual(customSheet._rows[1][10], 'keepA');
+      assert.strictEqual(customSheet._rows[1][11], 'keepB');
+      assert.strictEqual(customSheet._rows[1][12], 'keepC');
+      assert.strictEqual(customSheet._rows[1][15], 'keepD');
+
+      // sendDailyBilingualBatch also uses 1 preflight quota RPC and 0 per-row quota RPCs
+      const biEn = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        ['READY', 'BiEn1', 'Media', 'bien1@disp.example', '', '', 'S1', 'B1', '', '', '', '', ''],
+      ]);
+      const biEs = createMockSheet('Outreach - Spanish', [
+        FULL_HEADERS,
+        ['READY', 'BiEs1', 'Media', 'bies1@disp.es', '', '', 'S2', 'B2', '', '', '', '', ''],
+      ]);
+      const biSb = loadOutreachSandbox({
+        sheets: { 'Outreach - English': biEn, 'Outreach - Spanish': biEs },
+        remainingQuota: 60,
+      });
+      const biRes = biSb.sandbox.sendDailyBilingualBatch();
+      assert.strictEqual(biRes.sent, 2);
+      assert.strictEqual(biRes.remainingQuota, 58);
+      assert.strictEqual(
+        biSb.getQuotaCalls(),
+        1,
+        'sendDailyBilingualBatch must call MailApp.getRemainingDailyQuota() once in preflight and 0 times per row'
+      );
+      assert.strictEqual(biEn._rpcCounts.setValue, 0);
+      assert.strictEqual(biEn._rpcCounts.setValues, 2);
+      assert.strictEqual(biEs._rpcCounts.setValue, 0);
+      assert.strictEqual(biEs._rpcCounts.setValues, 2);
+    }
+
+    // E. 500-row scale regression test confirming O(1) write RPCs for scans, bounces, resets, and 2 RPCs/email for sends
+    {
+      const rows500Replies = [HEADERS];
+      const replyThreads = [];
+      for (let i = 1; i <= 500; i++) {
+        const email = `lead${i}@scale.example`;
+        rows500Replies.push(makeLeadRow('SENT', `Co ${i}`, email));
+        if (i <= 200) {
+          replyThreads.push({
+            getMessages: () => [
+              {
+                isDraft: () => false,
+                getFrom: () => email,
+                getPlainBody: () => (i % 2 === 0 ? 'Please unsubscribe me' : 'Thanks, interested!'),
+              },
+            ],
+          });
+        }
+      }
+      const replySheet500 = createMockSheet('Outreach - English', rows500Replies);
+      const replySb500 = loadOutreachSandbox({
+        sheets: { 'Outreach - English': replySheet500 },
+        gmailThreads: replyThreads,
+      });
+      const replyRes500 = replySb500.sandbox.scanRepliesAndOptOuts();
+      assert.strictEqual(replyRes500.replied, 100);
+      assert.strictEqual(replyRes500.unsubscribed, 100);
+      assert.strictEqual(replySheet500._rpcCounts.setValue, 0);
+      assert.strictEqual(
+        replySheet500._rpcCounts.setValues,
+        2,
+        '500-row reply scan with 200 matches must stay O(1) at 2 setValues() calls'
+      );
+
+      const rows500Bounces = [HEADERS];
+      const softMessages = [];
+      const hardMessages = [];
+      for (let i = 1; i <= 500; i++) {
+        const email = `b${i}@scale.example`;
+        rows500Bounces.push(makeLeadRow('SENT', `BCo ${i}`, email));
+        if (i <= 200) {
+          softMessages.push({
+            isDraft: () => false,
+            getFrom: () => 'mailer-daemon@googlemail.com',
+            getHeader: (h) =>
+              h === 'Final-Recipient' ? `rfc822; ${email}` : h === 'Status' ? '4.2.2' : '',
+            getPlainBody: () => '452 4.2.2 Temporary mailbox full',
+          });
+          hardMessages.push({
+            isDraft: () => false,
+            getFrom: () => 'mailer-daemon@googlemail.com',
+            getHeader: (h) =>
+              h === 'Final-Recipient' ? `rfc822; ${email}` : h === 'Status' ? '5.1.1' : '',
+            getPlainBody: () => '550 5.1.1 User unknown',
+          });
+        }
+      }
+      const softSheet500 = createMockSheet('Outreach - English', rows500Bounces);
+      const softSb500 = loadOutreachSandbox({
+        sheets: { 'Outreach - English': softSheet500 },
+        gmailThreads: [{ getMessages: () => softMessages }],
+      });
+      const softRes500 = softSb500.sandbox.detectAndMarkBounces();
+      assert.strictEqual(softRes500.softBounced, 200);
+      assert.strictEqual(softSheet500._rpcCounts.setValue, 0);
+      assert.strictEqual(
+        softSheet500._rpcCounts.setValues,
+        1,
+        '500-row soft-bounce-only scan must stay O(1) at 1 setValues() call'
+      );
+
+      const hardSheet500 = createMockSheet('Outreach - English', rows500Bounces);
+      const hardSb500 = loadOutreachSandbox({
+        sheets: { 'Outreach - English': hardSheet500 },
+        gmailThreads: [{ getMessages: () => hardMessages }],
+      });
+      const hardRes500 = hardSb500.sandbox.detectAndMarkBounces();
+      assert.strictEqual(hardRes500.bounced, 200);
+      assert.strictEqual(hardSheet500._rpcCounts.setValue, 0);
+      assert.strictEqual(
+        hardSheet500._rpcCounts.setValues,
+        2,
+        '500-row hard-bounce scan must stay O(1) at 2 setValues() calls'
+      );
+
+      const rows500Reset = [HEADERS];
+      for (let i = 1; i <= 500; i++) {
+        rows500Reset.push(
+          makeLeadRow(i % 2 === 0 ? 'ERROR' : 'SENT', `RCo ${i}`, `r${i}@scale.example`)
+        );
+      }
+      const resetSheet500 = createMockSheet('Outreach - English', rows500Reset);
+      const resetSb500 = loadOutreachSandbox({
+        sheets: { 'Outreach - English': resetSheet500 },
+        activeSheetName: 'Outreach - English',
+      });
+      const resetRes500 = resetSb500.sandbox.resetErrorsToReady();
+      assert.strictEqual(resetRes500.reset, 250);
+      assert.strictEqual(resetSheet500._rpcCounts.getValue, 0);
+      assert.strictEqual(resetSheet500._rpcCounts.getValues, 1);
+      assert.strictEqual(resetSheet500._rpcCounts.setValue, 0);
+      assert.strictEqual(
+        resetSheet500._rpcCounts.setValues,
+        1,
+        '500-row resetErrorsToReady must stay O(1) at 1 getValues() + 1 setValues()'
+      );
+
+      const rowsSendScale = [FULL_HEADERS];
+      for (let i = 1; i <= 25; i++) {
+        rowsSendScale.push([
+          'READY',
+          `SendCo ${i}`,
+          'Media',
+          `send${i}@scale.example`,
+          '',
+          '',
+          `Sub ${i}`,
+          `Body ${i}`,
+          '',
+          '',
+          '',
+          '',
+          '',
+        ]);
+      }
+      const sendSheetScale = createMockSheet('Outreach - English', rowsSendScale);
+      const sendSbScale = loadOutreachSandbox({
+        sheets: { 'Outreach - English': sendSheetScale },
+        activeSheetName: 'Outreach - English',
+        remainingQuota: 200,
+      });
+      const sendResScale = sendSbScale.sandbox.batchSendActiveTabOutreach('Outreach - English');
+      assert.strictEqual(sendResScale.sent, 25);
+      assert.strictEqual(sendSheetScale._rpcCounts.setValue, 0);
+      assert.strictEqual(
+        sendSheetScale._rpcCounts.setValues,
+        50,
+        '25 sent emails must issue exactly 50 setValues() calls (2 per sent email vs 6 previously)'
+      );
+      assert.strictEqual(sendSbScale.getQuotaCalls(), 1);
+    }
+
+    console.log(
+      '  ✓ Batched SpreadsheetApp writes & in-memory quota tracking verified (including 500-row O(1) scale regression)'
     );
   }
 
