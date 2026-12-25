@@ -292,7 +292,7 @@ FootyUI.bootGamePermalink(
             : String(lockedAriaRaw).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
         const wrapper = document.createElement('div');
         wrapper.className =
-          'player-card' +
+          'player-card min-w-0' +
           (i === 0 ? ' card-current' : '') +
           (i === 4 ? ' col-span-2 sm:col-span-1' : '');
         wrapper.id = `card-wrapper-${i}`;
@@ -301,7 +301,7 @@ FootyUI.bootGamePermalink(
                 <!-- Front: locked -->
                 <div class="card-face card-locked card-front flex flex-col items-center justify-center gap-1 p-2 text-center" id="card-front-${i}">
                     <span class="material-symbols-outlined lock-icon" aria-hidden="true">lock</span>
-                    <span class="text-[11px] sm:text-[10px] font-mono uppercase tracking-widest fa-locked-text text-center w-full block">${playerLabel} ${i + 1}</span>
+                    <span class="text-[11px] sm:text-[10px] font-mono uppercase tracking-widest fa-locked-text text-center w-full block break-words">${playerLabel} ${i + 1}</span>
                 </div>
                 <!-- Back: revealed -->
                 <div class="card-face card-back card-revealed p-3 flex flex-col items-center justify-between text-center" id="card-revealed-${i}" inert aria-hidden="true">
