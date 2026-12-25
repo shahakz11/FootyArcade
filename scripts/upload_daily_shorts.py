@@ -736,6 +736,7 @@ async def process_all_games(
 
     # 4. Verify TikTok identity
     tt_username = None
+    tt_open_id = None
     tt_auth_error = None
     if not no_tiktok and check_tt_connection:
         tt_config_path = os.path.join(BASE_DIR, "private", "tiktok_config.json")
@@ -751,9 +752,10 @@ async def process_all_games(
                     tt_auth_error = "TikTok preflight returned empty account info"
                     print(f"⚠️ TikTok auth warning: {tt_auth_error}")
                 else:
-                    tt_username = tt_info.get("username", "unknown")
+                    tt_username = tt_info.get("username") or None
+                    tt_open_id = tt_info.get("open_id") or None
                     print(
-                        f"🎵 TikTok Account: \033[1;32m@{tt_username}\033[0m ({tt_info.get('display_name', '')})"
+                        f"🎵 TikTok Account: \033[1;32m@{tt_username or 'unknown'}\033[0m ({tt_info.get('display_name', '')})"
                     )
             except Exception as e:
                 tt_auth_error = str(e)
@@ -1644,7 +1646,13 @@ async def process_all_games(
                             use_trending_audio=False,
                         )
                         mark_ig_as_posted(
-                            game_id, today_str, permalink, ig_media_id, lang=norm_lang
+                            game_id,
+                            today_str,
+                            permalink,
+                            ig_media_id,
+                            lang=norm_lang,
+                            account_handle=ig_username,
+                            account_id=ig_id,
                         )
                         ig_status = "Live Now"
                         ig_url = permalink
@@ -1733,6 +1741,8 @@ async def process_all_games(
                             target_name=target_name,
                             post_data=tt_res,
                             lang=norm_lang,
+                            account_handle=tt_username,
+                            account_id=tt_open_id,
                         )
                     raw_tt_status = tt_res.get("status", "") if isinstance(tt_res, dict) else ""
                     if raw_tt_status == "SEND_TO_USER_INBOX":
