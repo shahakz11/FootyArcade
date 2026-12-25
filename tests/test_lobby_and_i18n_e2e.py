@@ -1183,6 +1183,118 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
                 guard.assert_no_errors(f"lobby settings daily reminders {route}")
 
+    def test_lobby_utc_midnight_rollover_and_live_sync(self):
+        """Open Lobby refreshes strip, cards, stats, and games.json across 00:00 UTC, storage, and pageshow."""
+        page, guard = self._new_guarded_page()
+        games_json_fetches = 0
+
+        def _count_games_json(route):
+            nonlocal games_json_fetches
+            games_json_fetches += 1
+            route.continue_()
+
+        page.route("**/games.json*", _count_games_json)
+        page.clock.install(time="2026-12-23T23:59:58Z")
+        page.add_init_script(
+            """
+            localStorage.setItem('footy_v2_top_transfers', JSON.stringify({
+                played: 5, won: 5, streak: 5, bestStreak: 5,
+                lastPlayedDate: '2026-12-23', lastPuzzleNum: 150,
+                history: { '150': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-23' } }
+            }));
+            localStorage.setItem('footy_v2_club_connect', JSON.stringify({
+                played: 3, won: 3, streak: 3, bestStreak: 3,
+                lastPlayedDate: '2026-12-23', lastPuzzleNum: 146,
+                history: { '146': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-23' } }
+            }));
+            """
+        )
+
+        page.goto(f"{self.base_url}/index.html", wait_until="domcontentloaded")
+        self._wait_for_lobby_cards(page, 12)
+        page.wait_for_selector("#fa-hub-reset-timer", timeout=5000)
+
+        strip = page.locator("#fa-daily-progress-strip")
+        self.assertIn("2 / 12", strip.inner_text())
+        self.assertEqual(
+            page.locator('#games-grid a[data-game-id="top_transfers"]').get_attribute(
+                "data-card-status"
+            ),
+            "won",
+        )
+        fetches_before_rollover = games_json_fetches
+
+        # Advance clock across 00:00:00 UTC -> open Lobby must auto-refresh without reload
+        page.clock.fast_forward(4000)
+        page.wait_for_function(
+            """() => {
+                const strip = document.getElementById('fa-daily-progress-strip');
+                return strip && strip.textContent.includes('0 / 12');
+            }""",
+            timeout=5000,
+        )
+        self.assertGreater(
+            games_json_fetches,
+            fetches_before_rollover,
+            "00:00 UTC rollover must re-fetch games.json",
+        )
+        self.assertEqual(
+            page.locator('#games-grid a[data-game-id="top_transfers"]').get_attribute(
+                "data-card-status"
+            ),
+            "unplayed",
+            "Day D+1 card must reset to unplayed after 00:00 UTC rollover",
+        )
+
+        # Cross-tab storage write updates Lobby strip and card badge immediately
+        page.evaluate(
+            """() => {
+                const key = 'footy_v2_top_transfers';
+                const val = JSON.stringify({
+                    played: 6, won: 6, streak: 6, bestStreak: 6,
+                    lastPlayedDate: '2026-12-24', lastPuzzleNum: 151,
+                    history: {
+                        '150': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-23' },
+                        '151': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-24' }
+                    }
+                });
+                localStorage.setItem(key, val);
+                window.dispatchEvent(new StorageEvent('storage', { key, newValue: val }));
+            }"""
+        )
+        self.assertIn("1 / 12", strip.inner_text())
+        self.assertEqual(
+            page.locator('#games-grid a[data-game-id="top_transfers"]').get_attribute(
+                "data-card-status"
+            ),
+            "won",
+        )
+
+        # bfcache pageshow restore updates Lobby strip and card badge immediately
+        page.evaluate(
+            """() => {
+                const key = 'footy_v2_club_connect';
+                localStorage.setItem(key, JSON.stringify({
+                    played: 4, won: 4, streak: 4, bestStreak: 4,
+                    lastPlayedDate: '2026-12-24', lastPuzzleNum: 147,
+                    history: {
+                        '146': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-23' },
+                        '147': { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-24' }
+                    }
+                }));
+                window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+            }"""
+        )
+        self.assertIn("2 / 12", strip.inner_text())
+        self.assertEqual(
+            page.locator('#games-grid a[data-game-id="club_connect"]').get_attribute(
+                "data-card-status"
+            ),
+            "won",
+        )
+
+        guard.assert_no_errors("lobby UTC rollover and live sync")
+
 
 if __name__ == "__main__":
     unittest.main()

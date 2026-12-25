@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=62"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=62"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-CQ4OVYU3.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=62" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=63"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=63"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-C3GP7UGQ.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-P7EGXWOU.js"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=63" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=62"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=63"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -841,9 +841,9 @@ Ediciones por Liga · Esto y Aquello
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=62"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=62"></script>
-<script defer src="../../games/footy-permalink.min.js?v=62"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=63"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=63"></script>
+<script defer src="../../games/footy-permalink.min.js?v=63"></script>
 
 <script id="daily-game-data">
         const DAILY_THISANDTHAT_GAME = {"category": "club_club", "statement_a": "Played for Borussia Dortmund", "statement_b": "Played for Paris Saint-Germain", "statement_a_es": "Jugó en el Borussia Dortmund", "statement_b_es": "Jugó en el Paris Saint-Germain", "total_answers": 4, "answer_names": ["Ousmane Dembélé", "Achraf Hakimi", "Thomas Meunier", "Abdou Diallo"], "answer_details": [{"name": "Ousmane Dembélé", "nationality": "France", "position": "Attack", "market_value": 120000000, "detail_a": "Played for Borussia Dortmund", "detail_b": "Played for Paris Saint-Germain", "detail_a_es": "Jugó en el Borussia Dortmund", "detail_b_es": "Jugó en el Paris Saint-Germain", "player_id": 288230}, {"name": "Achraf Hakimi", "nationality": "Morocco", "position": "Defender", "market_value": 80000000, "detail_a": "Played for Borussia Dortmund", "detail_b": "Played for Paris Saint-Germain", "detail_a_es": "Jugó en el Borussia Dortmund", "detail_b_es": "Jugó en el Paris Saint-Germain", "player_id": 398073}, {"name": "Thomas Meunier", "nationality": "Belgium", "position": "Defender", "market_value": 35000000, "detail_a": "Played for Borussia Dortmund", "detail_b": "Played for Paris Saint-Germain", "detail_a_es": "Jugó en el Borussia Dortmund", "detail_b_es": "Jugó en el Paris Saint-Germain", "player_id": 100986}, {"name": "Abdou Diallo", "nationality": "Senegal", "position": "Defender", "market_value": 35000000, "detail_a": "Played for Borussia Dortmund", "detail_b": "Played for Paris Saint-Germain", "detail_a_es": "Jugó en el Borussia Dortmund", "detail_b_es": "Jugó en el Paris Saint-Germain", "player_id": 229005}], "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "rarity_weights": "9888", "valid_player_ids": [288230, 398073, 100986, 229005]};
@@ -856,7 +856,7 @@ Ediciones por Liga · Esto y Aquello
         const DAY_OFFSET       = 4;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/footy-engine-kit.min.js?v=62"></script>
-<script defer src="../../games/engines/this_and_that.min.js?v=62"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=63"></script>
+<script defer src="../../games/engines/this_and_that.min.js?v=63"></script>
 </body>
 </html>
