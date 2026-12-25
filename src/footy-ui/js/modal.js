@@ -1923,7 +1923,6 @@ export function FootyModal(cfg, facade) {
     try {
       const existingLbEl = modal?.querySelector?.('#fa-modal-daily-lb');
       const isEligibleDaily =
-        (typeof navigator === 'undefined' || navigator.onLine !== false) &&
         !opts.isBackInTime &&
         !meta.isBackInTime &&
         !meta.leagueSlug &&
@@ -1946,15 +1945,21 @@ export function FootyModal(cfg, facade) {
           }
         }
         if (lbEl) {
-          lbEl.classList?.remove?.('hidden');
-          window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
-            lang,
-            gameId: activeGameId,
-            score: opts.score,
-            maxScore: opts.maxScore,
-            won: Boolean(opts.won || outcome === 'win'),
-            isRestore,
-          });
+          const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+          if (isOnline) {
+            lbEl.classList?.remove?.('hidden');
+            window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
+              lang,
+              gameId: activeGameId,
+              score: opts.score,
+              maxScore: opts.maxScore,
+              won: Boolean(opts.won || outcome === 'win'),
+              isRestore,
+            });
+          } else {
+            lbEl.classList?.add?.('hidden');
+            lbEl.innerHTML = '';
+          }
         }
       } else if (existingLbEl) {
         existingLbEl.classList?.add?.('hidden');

@@ -441,7 +441,7 @@
     'chunk-ENJGG2F7.js',
     'chunk-OS7GAGEE.js',
     'header-overflow-VNNCDUBA.js',
-    'modal-DG57UEIB.js',
+    'modal-NTQP3LI7.js',
     'onboarding-7LB7LA5S.js',
     'settings-PRVOSIJW.js',
     'share-O4B37SLR.js',
