@@ -103,7 +103,7 @@ const OPEN_CHALLENGE_GAME_RULES = {
   top_transfers: { maxScore: 10, maxLives: 5 },
   transfer_destination: { maxScore: 10, maxLives: 5 },
   top_scorers: { maxScore: 10, maxLives: 6 },
-  club_connect: { maxScore: 5, maxLives: 3 },
+  club_connect: { maxScore: 5, maxLives: 3, lowerIsBetter: true },
   player_chain: { maxScore: 8, maxLives: 5 },
   played_with: { maxScore: 5, maxLives: 5 },
   passport_fc: { maxScore: 6, maxLives: 5 },
@@ -5525,47 +5525,47 @@ function parseVarJsonResponse(text) {
 }
 
 /**
+ * Normalizes thousands-separator commas and European decimal commas in fee text.
+ */
+function normalizeFeeCommas_(text) {
+  return String(text || '')
+    .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+    .replace(/(\d),(\d{1,2})(?!\d)/g, '$1.$2');
+}
+
+/**
+ * Scales a regex match ([_, numericText, unitText]) into a positive finite euro amount, or 0.
+ */
+function scaleMatchedFee_(match) {
+  if (!match) return 0;
+  let v = parseFloat(match[1]);
+  if (!Number.isFinite(v) || v <= 0) return 0;
+  const u = (match[2] || '').toLowerCase();
+  if (u.startsWith('b')) v *= 1000000000;
+  else if (u.startsWith('m')) v *= 1000000;
+  else if (u.startsWith('k')) v *= 1000;
+  else if (v < 1000) v *= 1000000;
+  return Number.isFinite(v) && v > 0 ? v : 0;
+}
+
+/**
  * Parses numeric transfer fee from number or string representation with units (e.g. 17500000, "€17.5M", "approx. €60,5M", "35m").
  */
 function parseNumericFee(feeVal, textFallback) {
   if (typeof feeVal === 'number' && Number.isFinite(feeVal) && feeVal > 0) return feeVal;
   if (typeof feeVal === 'string' && feeVal.trim() !== '') {
-    const str = feeVal
-      .trim()
-      .toLowerCase()
-      .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
-      .replace(/(\d),(\d{1,2})(?!\d)/g, '$1.$2');
+    const str = normalizeFeeCommas_(feeVal.trim().toLowerCase());
     const m =
       str.match(/€\s*(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i) ||
       str.match(/(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
-    if (m) {
-      let v = parseFloat(m[1]);
-      if (Number.isFinite(v) && v > 0) {
-        const u = (m[2] || '').toLowerCase();
-        if (u.startsWith('b')) v *= 1000000000;
-        else if (u.startsWith('m')) v *= 1000000;
-        else if (u.startsWith('k')) v *= 1000;
-        else if (v < 1000) v *= 1000000;
-        if (Number.isFinite(v) && v > 0) return v;
-      }
-    }
+    const scaled = scaleMatchedFee_(m);
+    if (scaled > 0) return scaled;
   }
   if (textFallback && typeof textFallback === 'string') {
-    const cleanFallback = textFallback
-      .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
-      .replace(/(\d),(\d{1,2})(?!\d)/g, '$1.$2');
+    const cleanFallback = normalizeFeeCommas_(textFallback);
     const mText = cleanFallback.match(/€\s*(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
-    if (mText) {
-      let vT = parseFloat(mText[1]);
-      if (Number.isFinite(vT) && vT > 0) {
-        const uT = (mText[2] || '').toLowerCase();
-        if (uT.startsWith('b')) vT *= 1000000000;
-        else if (uT.startsWith('m')) vT *= 1000000;
-        else if (uT.startsWith('k')) vT *= 1000;
-        else if (vT < 1000) vT *= 1000000;
-        if (Number.isFinite(vT) && vT > 0) return vT;
-      }
-    }
+    const scaled = scaleMatchedFee_(mText);
+    if (scaled > 0) return scaled;
   }
   return 0;
 }
@@ -5575,24 +5575,11 @@ function parseNumericFee(feeVal, textFallback) {
  */
 function parseCutoffFeeFromContext(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return 0;
-  const cleanCtx = contextStr
-    .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
-    .replace(/(\d),(\d{1,2})(?!\d)/g, '$1.$2');
+  const cleanCtx = normalizeFeeCommas_(contextStr);
   const m = cleanCtx.match(
     /cutoff\s*(?:fee)?\s*(?:is|:)?\s*(?:(?:approx\.?|about|around|circa|ca\.?|~)\s*)?€?\s*(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i
   );
-  if (m) {
-    let v = parseFloat(m[1]);
-    if (Number.isFinite(v) && v > 0) {
-      const u = (m[2] || '').toLowerCase();
-      if (u.startsWith('b')) v *= 1000000000;
-      else if (u.startsWith('m')) v *= 1000000;
-      else if (u.startsWith('k')) v *= 1000;
-      else if (v < 1000) v *= 1000000;
-      if (Number.isFinite(v) && v > 0) return v;
-    }
-  }
-  return 0;
+  return scaleMatchedFee_(m);
 }
 
 /**
@@ -6239,11 +6226,20 @@ function isProductionOutreachPayload_(payload) {
 }
 
 /**
- * Converts a cell value (possibly a Date object from Sheets) into an ISO-8601 timestamp string.
+ * Converts a cell value (Date object, numeric Google Sheets serial date, or string)
+ * into an ISO-8601 UTC timestamp string.
  */
 function toIsoTimestampCellString_(val) {
   if (val instanceof Date && !isNaN(val.getTime())) {
     return val.toISOString();
+  }
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val) || val <= 0) return '';
+    const serialDate = new Date(Math.round((val - 25569) * 86400000));
+    if (!isNaN(serialDate.getTime())) {
+      return serialDate.toISOString();
+    }
+    return '';
   }
   const str = String(val || '').trim();
   if (!str) return '';
@@ -6282,6 +6278,27 @@ function ensureOutreachReferralsHeaders_(sheet) {
 }
 
 /**
+ * Maps outreach referral fields into an array matching the live Outreach_Referrals header order.
+ */
+function buildOutreachReferralRow_(headers, fields) {
+  const effectiveHeaders =
+    Array.isArray(headers) && headers.length > 0 ? headers : OUTREACH_REFERRALS_HEADERS;
+  return effectiveHeaders.map((header) => {
+    const h = normalizeHeaderName_(header);
+    if (h === 'utc date' || h === 'utc_date') return fields.utcDate;
+    if (h === 'utm source' || h === 'utm_source') return fields.utmSource;
+    if (h === 'utm medium' || h === 'utm_medium') return fields.utmMedium;
+    if (h === 'utm campaign' || h === 'utm_campaign') return fields.utmCampaign;
+    if (h === 'utm content' || h === 'utm_content') return fields.utmContent;
+    if (h === 'locale') return fields.locale;
+    if (h === 'path') return fields.routePath;
+    if (h === 'landings') return fields.landings;
+    if (h === 'last updated' || h === 'last_updated') return fields.lastUpdated;
+    return '';
+  });
+}
+
+/**
  * Handles type: "outreach_referral" cookieless aggregate counter increments.
  * Stores strictly non-identifying aggregate counters in Outreach_Referrals.
  */
@@ -6314,22 +6331,22 @@ function handleOutreachReferral(payload) {
     .slice(0, 8);
   const locale = rawLocale === 'es' ? 'es' : 'en';
   const routePath = normalizeOutreachPath_(payload.path);
-  const newRow = sanitizeRow([
-    utcDate,
-    utmSource,
-    utmMedium,
-    utmCampaign,
-    utmContent,
-    locale,
-    routePath,
-    1,
-    nowIso,
-  ]);
+  const referralFields = {
+    utcDate: utcDate,
+    utmSource: utmSource,
+    utmMedium: utmMedium,
+    utmCampaign: utmCampaign,
+    utmContent: utmContent,
+    locale: locale,
+    routePath: routePath,
+    landings: 1,
+    lastUpdated: nowIso,
+  };
 
   const fastResult = tryAppendRowsViaSheetsV4_(
     OUTREACH_REFERRALS_SHEET_NAME,
     OUTREACH_REFERRALS_SHEET_HEADER_CONFIG_,
-    () => [newRow],
+    (headers) => [sanitizeRow(buildOutreachReferralRow_(headers, referralFields))],
     'outreach referral append'
   );
   if (fastResult.ok) {
@@ -6347,8 +6364,8 @@ function handleOutreachReferral(payload) {
     if (!sheet) {
       sheet = doc.insertSheet(OUTREACH_REFERRALS_SHEET_NAME);
     }
-    ensureOutreachReferralsHeaders_(sheet);
-    sheet.appendRow(newRow);
+    const headers = ensureOutreachReferralsHeaders_(sheet);
+    sheet.appendRow(sanitizeRow(buildOutreachReferralRow_(headers, referralFields)));
 
     return jsonResponse_({ status: 'success', landings: 1 });
   } finally {
@@ -6480,6 +6497,8 @@ function readProjectedEventsColumns_(eventsSheet, spreadsheetId, lastRow, colInd
       const batch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
         ranges: ranges,
         majorDimension: 'COLUMNS',
+        valueRenderOption: 'UNFORMATTED_VALUE',
+        dateTimeRenderOption: 'SERIAL_NUMBER',
       });
       if (
         batch &&
@@ -8207,34 +8226,37 @@ function handleCreateOpenChallenge_(payload) {
   }
 
   const createdAt = new Date().toISOString();
+  const buildOpenChallengeRows = (id) => ({
+    challengeRow: sanitizeRow([
+      id,
+      createdAt,
+      gameId,
+      puzzleNum,
+      leagueSlug,
+      creatorName,
+      creatorParticipantId,
+      puzzleUrl,
+      lang,
+      matchId,
+    ]),
+    initialEntryRow: initialEntry
+      ? sanitizeRow([
+          id,
+          initialEntry.participantId,
+          initialEntry.playerName,
+          initialEntry.score,
+          initialEntry.maxScore,
+          initialEntry.lives,
+          initialEntry.attempts !== null ? initialEntry.attempts : '',
+          initialEntry.outcome,
+          initialEntry.solveTimeSec !== null ? initialEntry.solveTimeSec : '',
+          initialEntry.rarityScore !== null ? initialEntry.rarityScore : '',
+          initialEntry.submittedAt,
+        ])
+      : null,
+  });
   let challengeId = generateOpenChallengeId_();
-  let challengeRow = sanitizeRow([
-    challengeId,
-    createdAt,
-    gameId,
-    puzzleNum,
-    leagueSlug,
-    creatorName,
-    creatorParticipantId,
-    puzzleUrl,
-    lang,
-    matchId,
-  ]);
-  let initialEntryRow = initialEntry
-    ? sanitizeRow([
-        challengeId,
-        initialEntry.participantId,
-        initialEntry.playerName,
-        initialEntry.score,
-        initialEntry.maxScore,
-        initialEntry.lives,
-        initialEntry.attempts !== null ? initialEntry.attempts : '',
-        initialEntry.outcome,
-        initialEntry.solveTimeSec !== null ? initialEntry.solveTimeSec : '',
-        initialEntry.rarityScore !== null ? initialEntry.rarityScore : '',
-        initialEntry.submittedAt,
-      ])
-    : null;
+  let { challengeRow, initialEntryRow } = buildOpenChallengeRows(challengeId);
 
   const persistedSpreadsheetId = getPersistedSpreadsheetId_();
   const canUseV4Create = Boolean(
@@ -8271,33 +8293,7 @@ function handleCreateOpenChallenge_(payload) {
           message: 'Failed to generate unique challenge ID, please retry',
         });
       }
-      challengeRow = sanitizeRow([
-        challengeId,
-        createdAt,
-        gameId,
-        puzzleNum,
-        leagueSlug,
-        creatorName,
-        creatorParticipantId,
-        puzzleUrl,
-        lang,
-        matchId,
-      ]);
-      if (initialEntry) {
-        initialEntryRow = sanitizeRow([
-          challengeId,
-          initialEntry.participantId,
-          initialEntry.playerName,
-          initialEntry.score,
-          initialEntry.maxScore,
-          initialEntry.lives,
-          initialEntry.attempts !== null ? initialEntry.attempts : '',
-          initialEntry.outcome,
-          initialEntry.solveTimeSec !== null ? initialEntry.solveTimeSec : '',
-          initialEntry.rarityScore !== null ? initialEntry.rarityScore : '',
-          initialEntry.submittedAt,
-        ]);
-      }
+      ({ challengeRow, initialEntryRow } = buildOpenChallengeRows(challengeId));
     }
 
     doc = appendOpenChallengeRow_(
@@ -8663,26 +8659,87 @@ function isValidDailyLeaderboardParticipantId_(raw) {
   return /^[a-zA-Z0-9_-]{6,64}$/.test(trimmed);
 }
 
-function normalizeDailyLeaderboardPoints_(gameId, rawScore) {
+function normalizeDailyLeaderboardPoints_(gameId, rawScore, rawMaxScore, rawWon) {
   const rules = getOpenChallengeGameRules_(gameId);
   if (!rules || !rules.maxScore || rules.maxScore <= 0) {
     return { valid: false, reason: 'Invalid gameId' };
   }
+  let effectiveMax = rules.maxScore;
+  if (rawMaxScore !== undefined && rawMaxScore !== null && rawMaxScore !== '') {
+    const numMax = Number(rawMaxScore);
+    if (!Number.isFinite(numMax) || numMax < 1 || numMax > rules.maxScore) {
+      return { valid: false, reason: 'Max score out of bounds for ' + gameId };
+    }
+    effectiveMax = numMax;
+  }
   const numScore = Number(rawScore);
-  if (!Number.isFinite(numScore) || numScore < 0 || numScore > rules.maxScore) {
+  if (!Number.isFinite(numScore) || numScore < 0 || numScore > effectiveMax) {
     return { valid: false, reason: 'Score out of bounds for ' + gameId };
   }
-  const normalized = Math.max(0, Math.min(100, Math.round((numScore / rules.maxScore) * 100)));
+  let normalized;
+  if (rules.lowerIsBetter) {
+    if (rawWon === false || (rawWon === undefined && numScore <= 0)) {
+      normalized = 0;
+    } else {
+      const clampedScore = Math.max(1, Math.min(effectiveMax, numScore));
+      normalized = Math.max(
+        0,
+        Math.min(100, Math.round(((effectiveMax - clampedScore + 1) / effectiveMax) * 100))
+      );
+    }
+  } else {
+    normalized = Math.max(0, Math.min(100, Math.round((numScore / effectiveMax) * 100)));
+  }
   return {
     valid: true,
     rawScore: numScore,
-    maxScore: rules.maxScore,
+    maxScore: effectiveMax,
     normalizedPoints: normalized,
   };
 }
 
 function getDailyLeaderboardCacheKey_(period, utcDate) {
   return DAILY_LEADERBOARD_CACHE_PREFIX + period + '_' + utcDate;
+}
+
+function getDailyLeaderboardIndexCacheKey_(period, utcDate, version, bucket) {
+  return (
+    DAILY_LEADERBOARD_CACHE_PREFIX + 'idx_' + period + '_' + utcDate + '_' + version + '_' + bucket
+  );
+}
+
+function hashDailyLeaderboardBucket_(participantId, numBuckets) {
+  if (numBuckets <= 1) return 0;
+  let hash = 2166136261;
+  const s = String(participantId || '');
+  for (let i = 0; i < s.length; i++) {
+    hash ^= s.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % numBuckets;
+}
+
+function formatSheetPlainTextDate_(utcDate) {
+  const s = String(utcDate || '').trim();
+  if (!s) return '';
+  return s.charAt(0) === "'" ? s : "'" + s;
+}
+
+function getSpreadsheetTimeZoneSafe_(doc) {
+  try {
+    const activeDoc = doc || getActiveSpreadsheetAndPersistId_();
+    if (activeDoc && typeof activeDoc.getSpreadsheetTimeZone === 'function') {
+      const tz = activeDoc.getSpreadsheetTimeZone();
+      if (tz) return tz;
+    }
+  } catch (_) {}
+  try {
+    if (typeof Session !== 'undefined' && typeof Session.getScriptTimeZone === 'function') {
+      const tz = Session.getScriptTimeZone();
+      if (tz) return tz;
+    }
+  } catch (_) {}
+  return 'UTC';
 }
 
 function ensureDailyLeaderboardSheet_(doc) {
@@ -8754,7 +8811,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
         .trim()
         .toLowerCase();
       if (seenGames.has(gameId)) continue;
-      const check = normalizeDailyLeaderboardPoints_(gameId, item.score);
+      const check = normalizeDailyLeaderboardPoints_(gameId, item.score, item.maxScore, item.won);
       if (!check.valid) {
         return jsonResponse_({ status: 'error', message: check.reason });
       }
@@ -8770,7 +8827,12 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     const gameId = String(payload.gameId || '')
       .trim()
       .toLowerCase();
-    const check = normalizeDailyLeaderboardPoints_(gameId, payload.score);
+    const check = normalizeDailyLeaderboardPoints_(
+      gameId,
+      payload.score,
+      payload.maxScore,
+      payload.won
+    );
     if (!check.valid) {
       return jsonResponse_({ status: 'error', message: check.reason });
     }
@@ -8792,9 +8854,12 @@ function handleSubmitDailyLeaderboardScore_(payload) {
   }
 
   const updatedAt = now.toISOString();
+  const plainTodayUtc = formatSheetPlainTextDate_(todayUtc);
+  const sanitizedNickname = sanitizeCellValue(nickname);
   let upsertedCount = 0;
   try {
     const doc = getActiveSpreadsheetAndPersistId_();
+    const sheetTz = getSpreadsheetTimeZoneSafe_(doc);
     const sheet = ensureDailyLeaderboardSheet_(doc);
     const lastRow = sheet.getLastRow();
     const existingRows =
@@ -8806,7 +8871,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     const nicknameRowsToUpdate = [];
     for (let i = 0; i < existingRows.length; i++) {
       const row = existingRows[i];
-      const rowDate = normalizeSheetDateString_(unquoteSheetCell_(row[0]));
+      const rowDate = normalizeSheetDateString_(row[0], sheetTz);
       const rowPid = String(unquoteSheetCell_(row[1]) || '').trim();
       const rowGame = String(unquoteSheetCell_(row[3]) || '')
         .trim()
@@ -8828,7 +8893,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
       const entry = normalizedEntries[j];
       const key = todayUtc + '|' + participantId + '|' + entry.gameId;
       const newRow = sanitizeRow([
-        todayUtc,
+        plainTodayUtc,
         participantId,
         nickname,
         entry.gameId,
@@ -8839,41 +8904,78 @@ function handleSubmitDailyLeaderboardScore_(payload) {
       ]);
       if (existingIndexByKey.has(key)) {
         const idx = existingIndexByKey.get(key);
-        const prevPts = Number(existingRows[idx][6]) || 0;
-        if (entry.normalizedPoints >= prevPts) {
+        const prevRow = existingRows[idx];
+        const prevPts = Number(prevRow[6]) || 0;
+        const prevNickname = String(unquoteSheetCell_(prevRow[2]) || '').trim();
+        const prevUpdatedAt = prevRow[7] || updatedAt;
+        if (entry.normalizedPoints > prevPts) {
           existingRows[idx] = newRow;
-        } else {
+          updatedIndices.add(idx);
+        } else if (prevNickname !== nickname) {
           existingRows[idx] = sanitizeRow([
-            todayUtc,
+            plainTodayUtc,
             participantId,
             nickname,
             entry.gameId,
-            Number(existingRows[idx][4]) || 0,
-            entry.maxScore,
+            Number(prevRow[4]) || 0,
+            Number(prevRow[5]) || entry.maxScore,
             prevPts,
-            updatedAt,
+            prevUpdatedAt,
           ]);
+          updatedIndices.add(idx);
         }
-        updatedIndices.add(idx);
       } else {
         rowsToAppend.push(newRow);
       }
       upsertedCount += 1;
     }
 
+    const nicknameOnlyIndices = [];
     for (let k = 0; k < nicknameRowsToUpdate.length; k++) {
       const idx = nicknameRowsToUpdate[k];
       if (!updatedIndices.has(idx)) {
-        existingRows[idx][2] = sanitizeRow([nickname])[0];
-        updatedIndices.add(idx);
+        existingRows[idx][2] = sanitizedNickname;
+        nicknameOnlyIndices.push(idx);
       }
     }
 
-    updatedIndices.forEach((idx) => {
-      sheet
-        .getRange(idx + 2, 1, 1, DAILY_LEADERBOARD_HEADERS.length)
-        .setValues([existingRows[idx]]);
-    });
+    // Batch contiguous full-row updates to avoid N+1 setValues calls under DocumentLock
+    const sortedUpdated = Array.from(updatedIndices).sort((a, b) => a - b);
+    let runStart = 0;
+    while (runStart < sortedUpdated.length) {
+      let runEnd = runStart;
+      while (
+        runEnd + 1 < sortedUpdated.length &&
+        sortedUpdated[runEnd + 1] === sortedUpdated[runEnd] + 1
+      ) {
+        runEnd += 1;
+      }
+      const firstIdx = sortedUpdated[runStart];
+      const count = runEnd - runStart + 1;
+      const batchRows = [];
+      for (let r = firstIdx; r < firstIdx + count; r++) {
+        batchRows.push(existingRows[r]);
+      }
+      sheet.getRange(firstIdx + 2, 1, count, DAILY_LEADERBOARD_HEADERS.length).setValues(batchRows);
+      runStart = runEnd + 1;
+    }
+
+    // Batch all historical nickname-only updates into a single column-3 range write
+    if (nicknameOnlyIndices.length === 1) {
+      sheet.getRange(nicknameOnlyIndices[0] + 2, 3, 1, 1).setValues([[sanitizedNickname]]);
+    } else if (nicknameOnlyIndices.length > 1) {
+      let minNickIdx = nicknameOnlyIndices[0];
+      let maxNickIdx = nicknameOnlyIndices[0];
+      for (let k = 1; k < nicknameOnlyIndices.length; k++) {
+        if (nicknameOnlyIndices[k] < minNickIdx) minNickIdx = nicknameOnlyIndices[k];
+        if (nicknameOnlyIndices[k] > maxNickIdx) maxNickIdx = nicknameOnlyIndices[k];
+      }
+      const colValues = [];
+      for (let r = minNickIdx; r <= maxNickIdx; r++) {
+        colValues.push([sanitizeCellValue(existingRows[r][2])]);
+      }
+      sheet.getRange(minNickIdx + 2, 3, colValues.length, 1).setValues(colValues);
+    }
 
     if (rowsToAppend.length > 0) {
       const appendStart = Math.max(2, sheet.getLastRow() + 1);
@@ -8899,11 +9001,18 @@ function handleSubmitDailyLeaderboardScore_(payload) {
   });
 }
 
-function normalizeSheetDateString_(raw) {
+function normalizeSheetDateString_(raw, timeZone) {
   if (raw instanceof Date && !isNaN(raw.getTime())) {
+    if (typeof Utilities !== 'undefined' && typeof Utilities.formatDate === 'function') {
+      const tz = timeZone || getSpreadsheetTimeZoneSafe_();
+      try {
+        return Utilities.formatDate(raw, tz, 'yyyy-MM-dd');
+      } catch (_) {}
+    }
     return formatDailyLeaderboardUtcDate_(raw);
   }
-  const s = String(raw || '').trim();
+  const s = unquoteSheetCell_(raw).trim();
+  if (!s) return '';
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
   const parsed = Date.parse(s);
   if (Number.isFinite(parsed)) {
@@ -8914,6 +9023,7 @@ function normalizeSheetDateString_(raw) {
 
 function buildDailyLeaderboardSnapshot_(period, todayUtc) {
   const doc = getActiveSpreadsheetAndPersistId_();
+  const sheetTz = getSpreadsheetTimeZoneSafe_(doc);
   const sheet = doc.getSheetByName(DAILY_LEADERBOARD_SHEET_NAME);
   const windowDates =
     period === 'weekly'
@@ -8925,7 +9035,7 @@ function buildDailyLeaderboardSnapshot_(period, todayUtc) {
     const data = sheet.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
       const row = data[i];
-      const rowDate = normalizeSheetDateString_(unquoteSheetCell_(row[0]));
+      const rowDate = normalizeSheetDateString_(row[0], sheetTz);
       if (!rowDate || !windowDates.has(rowDate)) continue;
       const pid = String(unquoteSheetCell_(row[1]) || '').trim();
       if (!pid) continue;
@@ -9012,6 +9122,61 @@ function buildDailyLeaderboardSnapshot_(period, todayUtc) {
   };
 }
 
+function cacheDailyLeaderboardSnapshot_(period, todayUtc, snapshot) {
+  const topRanked = snapshot.ranked.slice(0, DAILY_LEADERBOARD_MAX_RANKED);
+  const tail = snapshot.ranked.slice(DAILY_LEADERBOARD_MAX_RANKED);
+  const indexVersion = Date.now().toString(36);
+  let indexBuckets = 0;
+
+  if (tail.length > 0) {
+    // Estimate compact index size (~48 bytes per tail entry) and shard below CACHE_MAX_BYTES
+    const singleMap = {};
+    for (let i = 0; i < tail.length; i++) {
+      const r = tail[i];
+      singleMap[r.participantId] = [r.rank, r.nickname, r.totalPoints, r.gamesCompleted];
+    }
+    const singleKey = getDailyLeaderboardIndexCacheKey_(period, todayUtc, indexVersion, 0);
+    if (safeCachePutJson_(singleKey, singleMap, DAILY_LEADERBOARD_CACHE_TTL_SECONDS)) {
+      indexBuckets = 1;
+    } else {
+      const estBytes = getUtf8ByteLength_(JSON.stringify(singleMap));
+      const numBuckets = Math.min(16, Math.max(2, Math.ceil(estBytes / (CACHE_MAX_BYTES * 0.7))));
+      const buckets = [];
+      for (let b = 0; b < numBuckets; b++) buckets.push({});
+      for (let i = 0; i < tail.length; i++) {
+        const r = tail[i];
+        const b = hashDailyLeaderboardBucket_(r.participantId, numBuckets);
+        buckets[b][r.participantId] = [r.rank, r.nickname, r.totalPoints, r.gamesCompleted];
+      }
+      let allWritten = true;
+      for (let b = 0; b < numBuckets; b++) {
+        const bKey = getDailyLeaderboardIndexCacheKey_(period, todayUtc, indexVersion, b);
+        if (!safeCachePutJson_(bKey, buckets[b], DAILY_LEADERBOARD_CACHE_TTL_SECONDS)) {
+          allWritten = false;
+        }
+      }
+      if (allWritten) {
+        indexBuckets = numBuckets;
+      }
+    }
+  }
+
+  const cachedPayload = {
+    period: snapshot.period,
+    utcDate: snapshot.utcDate,
+    maxPoints: snapshot.maxPoints,
+    maxGames: snapshot.maxGames,
+    totalPlayers: snapshot.totalPlayers,
+    updatedAt: snapshot.updatedAt,
+    topEntries: topRanked,
+    indexVersion: indexVersion,
+    indexBuckets: indexBuckets,
+  };
+  const cacheKey = getDailyLeaderboardCacheKey_(period, todayUtc);
+  safeCachePutJson_(cacheKey, cachedPayload, DAILY_LEADERBOARD_CACHE_TTL_SECONDS);
+  return cachedPayload;
+}
+
 function handleGetDailyLeaderboard_(params) {
   const rawPeriod =
     params && params.period !== undefined && params.period !== null
@@ -9032,18 +9197,19 @@ function handleGetDailyLeaderboard_(params) {
 
   const todayUtc = formatDailyLeaderboardUtcDate_(new Date());
   const cacheKey = getDailyLeaderboardCacheKey_(period, todayUtc);
-  let snapshot = safeCacheGetJson_(cacheKey);
+  let cachedSnapshot = safeCacheGetJson_(cacheKey);
+  let fullSnapshot = null;
   let fromCache = true;
-  if (!snapshot || !Array.isArray(snapshot.ranked)) {
+  if (!cachedSnapshot || !Array.isArray(cachedSnapshot.topEntries)) {
     fromCache = false;
-    snapshot = buildDailyLeaderboardSnapshot_(period, todayUtc);
-    safeCachePutJson_(cacheKey, snapshot, DAILY_LEADERBOARD_CACHE_TTL_SECONDS);
+    fullSnapshot = buildDailyLeaderboardSnapshot_(period, todayUtc);
+    cachedSnapshot = cacheDailyLeaderboardSnapshot_(period, todayUtc, fullSnapshot);
   }
 
   const topEntries = [];
   let me = null;
-  for (let i = 0; i < snapshot.ranked.length; i++) {
-    const row = snapshot.ranked[i];
+  for (let i = 0; i < cachedSnapshot.topEntries.length; i++) {
+    const row = cachedSnapshot.topEntries[i];
     const isMe = Boolean(participantId && row.participantId === participantId);
     if (isMe) {
       me = {
@@ -9053,25 +9219,79 @@ function handleGetDailyLeaderboard_(params) {
         gamesCompleted: row.gamesCompleted,
       };
     }
-    if (i < DAILY_LEADERBOARD_MAX_RANKED) {
-      topEntries.push({
-        rank: row.rank,
-        nickname: row.nickname,
-        totalPoints: row.totalPoints,
-        gamesCompleted: row.gamesCompleted,
-        isMe: isMe,
-      });
+    topEntries.push({
+      rank: row.rank,
+      nickname: row.nickname,
+      totalPoints: row.totalPoints,
+      gamesCompleted: row.gamesCompleted,
+      isMe: isMe,
+    });
+  }
+
+  if (participantId && !me && cachedSnapshot.totalPlayers > DAILY_LEADERBOARD_MAX_RANKED) {
+    if (fullSnapshot && Array.isArray(fullSnapshot.ranked)) {
+      for (let i = DAILY_LEADERBOARD_MAX_RANKED; i < fullSnapshot.ranked.length; i++) {
+        const row = fullSnapshot.ranked[i];
+        if (row.participantId === participantId) {
+          me = {
+            rank: row.rank,
+            nickname: row.nickname,
+            totalPoints: row.totalPoints,
+            gamesCompleted: row.gamesCompleted,
+          };
+          break;
+        }
+      }
+    } else {
+      let resolvedFromIndex = false;
+      if (cachedSnapshot.indexBuckets > 0 && cachedSnapshot.indexVersion) {
+        const bucket = hashDailyLeaderboardBucket_(participantId, cachedSnapshot.indexBuckets);
+        const idxKey = getDailyLeaderboardIndexCacheKey_(
+          period,
+          todayUtc,
+          cachedSnapshot.indexVersion,
+          bucket
+        );
+        const idxObj = safeCacheGetJson_(idxKey);
+        if (idxObj && typeof idxObj === 'object') {
+          resolvedFromIndex = true;
+          const tuple = idxObj[participantId];
+          if (Array.isArray(tuple) && tuple.length >= 4) {
+            me = {
+              rank: tuple[0],
+              nickname: tuple[1],
+              totalPoints: tuple[2],
+              gamesCompleted: tuple[3],
+            };
+          }
+        }
+      }
+      if (!resolvedFromIndex) {
+        const fallbackSnapshot = buildDailyLeaderboardSnapshot_(period, todayUtc);
+        for (let i = 0; i < fallbackSnapshot.ranked.length; i++) {
+          const row = fallbackSnapshot.ranked[i];
+          if (row.participantId === participantId) {
+            me = {
+              rank: row.rank,
+              nickname: row.nickname,
+              totalPoints: row.totalPoints,
+              gamesCompleted: row.gamesCompleted,
+            };
+            break;
+          }
+        }
+      }
     }
   }
 
   return jsonResponse_({
     status: 'success',
-    period: snapshot.period,
-    utcDate: snapshot.utcDate,
-    maxPoints: snapshot.maxPoints,
-    maxGames: snapshot.maxGames,
-    totalPlayers: snapshot.totalPlayers,
-    updatedAt: snapshot.updatedAt,
+    period: cachedSnapshot.period,
+    utcDate: cachedSnapshot.utcDate,
+    maxPoints: cachedSnapshot.maxPoints,
+    maxGames: cachedSnapshot.maxGames,
+    totalPlayers: cachedSnapshot.totalPlayers,
+    updatedAt: cachedSnapshot.updatedAt,
     cached: fromCache,
     entries: topEntries,
     me: me,
@@ -9102,6 +9322,7 @@ function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
       new Date(nowMs - DAILY_LEADERBOARD_TTL_DAYS * 86400 * 1000)
     );
     const doc = getActiveSpreadsheetAndPersistId_();
+    const sheetTz = getSpreadsheetTimeZoneSafe_(doc);
     const sheet = doc.getSheetByName(DAILY_LEADERBOARD_SHEET_NAME);
 
     let prunedEntries = 0;
@@ -9112,7 +9333,7 @@ function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
       const keptRows = [];
       for (let i = 1; i < data.length; i++) {
         const row = data[i];
-        const rowDate = normalizeSheetDateString_(unquoteSheetCell_(row[0]));
+        const rowDate = normalizeSheetDateString_(row[0], sheetTz);
         if (rowDate && rowDate < cutoffDate) {
           prunedEntries += 1;
         } else {

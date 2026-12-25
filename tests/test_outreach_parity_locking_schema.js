@@ -1,0 +1,743 @@
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const REPO_ROOT = path.resolve(__dirname, '..');
+const OUTREACH_CODE = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
+const ANALYTICS_CODE = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
+
+function createMockSheet(name, initialRows = []) {
+  const rows = initialRows.map((r) => r.slice());
+  return {
+    _name: name,
+    _rows: rows,
+    _appendCalls: [],
+    getName: () => name,
+    getLastRow: () => rows.length,
+    getLastColumn: () => rows.reduce((max, r) => Math.max(max, r.length), 0),
+    getDataRange: () => ({
+      getValues: () => rows.map((r) => r.slice()),
+    }),
+    getRange: (startRow, startCol, numRows = 1, numCols = 1) => {
+      const rangeApi = {
+        getValue: () => {
+          const r = rows[startRow - 1];
+          return r && startCol - 1 < r.length ? r[startCol - 1] : '';
+        },
+        getValues: () => {
+          const out = [];
+          for (let r = 0; r < numRows; r++) {
+            const rowArr = rows[startRow - 1 + r] || [];
+            const slice = [];
+            for (let c = 0; c < numCols; c++) {
+              slice.push(startCol - 1 + c < rowArr.length ? rowArr[startCol - 1 + c] : '');
+            }
+            out.push(slice);
+          }
+          return out;
+        },
+        setValue: (val) => {
+          while (rows.length < startRow) rows.push([]);
+          while (rows[startRow - 1].length < startCol) rows[startRow - 1].push('');
+          rows[startRow - 1][startCol - 1] = val;
+          return rangeApi;
+        },
+        setValues: (vals) => {
+          for (let r = 0; r < vals.length; r++) {
+            const targetIdx = startRow - 1 + r;
+            while (rows.length <= targetIdx) rows.push([]);
+            for (let c = 0; c < vals[r].length; c++) {
+              const colIdx = startCol - 1 + c;
+              while (rows[targetIdx].length <= colIdx) rows[targetIdx].push('');
+              rows[targetIdx][colIdx] = vals[r][c];
+            }
+          }
+          return rangeApi;
+        },
+        setBackground: () => rangeApi,
+        setFontColor: () => rangeApi,
+        setFontWeight: () => rangeApi,
+        setHorizontalAlignment: () => rangeApi,
+        setVerticalAlignment: () => rangeApi,
+        setWrap: () => rangeApi,
+        setDataValidation: () => rangeApi,
+        clearDataValidations: () => rangeApi,
+      };
+      return rangeApi;
+    },
+    appendRow: (row) => {
+      const copy = row.slice();
+      rows.push(copy);
+      return copy;
+    },
+    setFrozenRows: () => {},
+    setColumnWidth: () => {},
+  };
+}
+
+function loadOutreachSandbox(opts = {}) {
+  const sheets = Object.assign({}, opts.sheets || {});
+  const scriptProps = Object.assign(
+    { OUTREACH_API_TOKEN: opts.apiToken || 'test-token' },
+    opts.scriptProps || {}
+  );
+  const urlFetchCalls = [];
+  const lockEvents = [];
+  let lockHeld = false;
+
+  const ss = {
+    getId: () => 'outreach-sheet-id',
+    getSheetByName: (name) => sheets[name] || null,
+    insertSheet: (name) => {
+      const s = createMockSheet(name, []);
+      sheets[name] = s;
+      return s;
+    },
+    getActiveSheet: () => sheets['Outreach - English'] || sheets['Outreach - Spanish'] || null,
+  };
+
+  const sandbox = {
+    console,
+    Date,
+    Math,
+    JSON,
+    RegExp,
+    Map,
+    Set,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    Error,
+    parseInt,
+    parseFloat,
+    isNaN,
+    Logger: { log: () => {} },
+    Utilities: {
+      sleep: () => {},
+      formatDate: (d) => d.toISOString().slice(0, 16).replace('T', ' '),
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k) =>
+          Object.prototype.hasOwnProperty.call(scriptProps, k) ? scriptProps[k] : null,
+        setProperty: (k, v) => {
+          scriptProps[k] = String(v);
+        },
+      }),
+    },
+    ContentService: {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput: (content) => ({
+        _content: content,
+        getContent: () => content,
+        setMimeType: function () {
+          return this;
+        },
+      }),
+    },
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => ss,
+      openById: () => ss,
+      flush: () => {},
+      newDataValidation: () => ({
+        requireValueInList: () => ({
+          build: () => ({}),
+        }),
+      }),
+    },
+    LockService: {
+      getScriptLock: () => ({
+        tryLock: (waitMs) => {
+          lockEvents.push({ action: 'tryLock', waitMs, alreadyHeld: lockHeld });
+          if (opts.forceLockContention) return false;
+          if (lockHeld) {
+            throw new Error('Nested ScriptLock deadlock detected');
+          }
+          lockHeld = true;
+          return true;
+        },
+        releaseLock: () => {
+          lockEvents.push({ action: 'releaseLock' });
+          lockHeld = false;
+        },
+      }),
+    },
+    UrlFetchApp: {
+      fetch: (url, params) => {
+        urlFetchCalls.push({ url, params });
+        if (typeof opts.onFetch === 'function') {
+          return opts.onFetch(url, params);
+        }
+        return {
+          getResponseCode: () => 200,
+          getHeaders: () => ({}),
+          getContentText: () => '<html><title>Default</title><body></body></html>',
+        };
+      },
+    },
+  };
+
+  vm.createContext(sandbox);
+  vm.runInContext(OUTREACH_CODE, sandbox);
+  sandbox.HEADERS = vm.runInContext('HEADERS', sandbox);
+  return { sandbox, sheets, urlFetchCalls, lockEvents };
+}
+
+function loadAnalyticsSandbox(opts = {}) {
+  const sheets = Object.assign({}, opts.sheets || {});
+  const cacheStore = new Map(Object.entries(opts.initialCache || {}));
+  const scriptProps = Object.assign(
+    { SHEET_SPREADSHEET_ID: opts.spreadsheetId || 'analytics-sheet-id' },
+    opts.scriptProps || {}
+  );
+  const v4AppendCalls = [];
+  const v4BatchGetCalls = [];
+  const v4GetCalls = [];
+
+  const ss = {
+    getId: () => opts.spreadsheetId || 'analytics-sheet-id',
+    getSheetByName: (name) => sheets[name] || null,
+    insertSheet: (name) => {
+      const s = createMockSheet(name, []);
+      sheets[name] = s;
+      return s;
+    },
+  };
+
+  const sandbox = {
+    console,
+    Date,
+    Math,
+    JSON,
+    RegExp,
+    Map,
+    Set,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    Error,
+    parseInt,
+    parseFloat,
+    isNaN,
+    ContentService: {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput: (content) => ({
+        getContent: () => content,
+        setMimeType: function () {
+          return this;
+        },
+      }),
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k) =>
+          Object.prototype.hasOwnProperty.call(scriptProps, k) ? scriptProps[k] : null,
+        setProperty: (k, v) => {
+          scriptProps[k] = String(v);
+        },
+      }),
+    },
+    CacheService: {
+      getScriptCache: () => ({
+        get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
+        put: (k, v) => {
+          cacheStore.set(k, String(v));
+        },
+        remove: (k) => {
+          cacheStore.delete(k);
+        },
+      }),
+    },
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => ss,
+      openById: () => ss,
+      flush: () => {},
+    },
+    LockService: {
+      getDocumentLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {},
+      }),
+      getScriptLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {},
+      }),
+    },
+  };
+
+  if (opts.enableSheetsV4) {
+    sandbox.Sheets = {
+      Spreadsheets: {
+        Values: {
+          get: (spreadsheetId, range) => {
+            v4GetCalls.push({ spreadsheetId, range });
+            if (typeof opts.onV4Get === 'function') {
+              return opts.onV4Get(spreadsheetId, range);
+            }
+            return { values: [] };
+          },
+          append: (body, spreadsheetId, range, params) => {
+            v4AppendCalls.push({ body, spreadsheetId, range, params });
+            if (opts.failV4Append) {
+              throw new Error('Simulated v4 append failure');
+            }
+            return { updates: { updatedRows: body.values.length } };
+          },
+          batchGet: (spreadsheetId, params) => {
+            v4BatchGetCalls.push({ spreadsheetId, params });
+            if (typeof opts.onV4BatchGet === 'function') {
+              return opts.onV4BatchGet(spreadsheetId, params);
+            }
+            return { valueRanges: [] };
+          },
+        },
+      },
+    };
+  }
+
+  vm.createContext(sandbox);
+  vm.runInContext(ANALYTICS_CODE, sandbox);
+  return { sandbox, sheets, cacheStore, v4AppendCalls, v4BatchGetCalls, v4GetCalls };
+}
+
+console.log('▶ Running Outreach Parity, Locking & Schema-Safe Fix Tests...');
+
+// 1. Requirement 1: extractDomainForAttributionSlug_ strips social suffixes & matches fallback-only leads
+{
+  const { sandbox } = loadOutreachSandbox();
+  assert.strictEqual(
+    sandbox.extractDomainForAttributionSlug_('', 'https://example.com (Twitter: @handle)'),
+    'example.com',
+    'Must strip Twitter suffix separated by space'
+  );
+  assert.strictEqual(
+    sandbox.extractDomainForAttributionSlug_(
+      '',
+      'https://www.footyblog.es/contacto (LinkedIn: https://linkedin.com/company/footyblog)'
+    ),
+    'footyblog.es',
+    'Must strip www., path, and LinkedIn suffix'
+  );
+  assert.strictEqual(
+    sandbox.extractDomainForAttributionSlug_('', 'http://tactics.co.uk\t(Twitter: @tactics)'),
+    'tactics.co.uk',
+    'Must split on tab whitespace as well as spaces'
+  );
+  assert.strictEqual(
+    sandbox.extractDomainForAttributionSlug_(
+      'editor@actual.org',
+      'https://other.com (Twitter: @x)'
+    ),
+    'actual.org',
+    'Email domain must continue taking precedence over fallbackUrl'
+  );
+
+  // End-to-end syncOutreachAttribution matching a fallback-only row with appended Twitter suffix
+  const headers = sandbox.HEADERS.slice();
+  const enSheet = createMockSheet('Outreach - English', [
+    headers,
+    [
+      'NEEDS_FALLBACK',
+      'Some Unrelated Label',
+      'Sports Media / Web',
+      '',
+      'Twitter DM',
+      'https://example.com (Twitter: @handle)',
+      'Subject',
+      'Body',
+      '',
+      'Notes',
+      '',
+      '',
+      '',
+    ],
+  ]);
+  const syncEnv = loadOutreachSandbox({ sheets: { 'Outreach - English': enSheet } });
+  const syncRes = syncEnv.sandbox.syncOutreachAttribution([
+    {
+      utm_source: 'example_com',
+      cookieless_landings: 12,
+      consented_visits: 5,
+      game_starts: 3,
+      press_kit_downloads: 1,
+      last_referral_at: '2026-12-23T14:00:00.000Z',
+    },
+  ]);
+  assert.strictEqual(
+    syncRes.updatedRows,
+    1,
+    'Fallback-only lead with Twitter suffix must match partner slug'
+  );
+  assert.strictEqual(enSheet._rows[1][13], 12);
+  assert.strictEqual(enSheet._rows[1][14], 5);
+  assert.strictEqual(enSheet._rows[1][15], 3);
+  assert.strictEqual(enSheet._rows[1][16], 1);
+  assert.strictEqual(enSheet._rows[1][17], '2026-12-23T14:00:00.000Z');
+  console.log(
+    '  ✓ extractDomainForAttributionSlug_ strips social suffixes and syncOutreachAttribution matches fallback-only leads'
+  );
+}
+
+// 2. Requirement 2: prospectAndAddDomain parity (parked domains, isBlockedPrimaryEmail, suppressed recipients, duplicate primary emails, deadlock-free tab creation)
+{
+  // 2a: Parked domains rejected before any HTTP call or sheet write
+  const enSheet = createMockSheet('Outreach - English', [loadOutreachSandbox().sandbox.HEADERS]);
+  const parkedEnv = loadOutreachSandbox({ sheets: { 'Outreach - English': enSheet } });
+  const parkedRes = parkedEnv.sandbox.prospectAndAddDomain('https://www.mundomaldini.com', true);
+  assert.strictEqual(parkedRes.success, false);
+  assert.strictEqual(parkedRes.parked, true);
+  assert.strictEqual(parkedRes.domain, 'mundomaldini.com');
+  assert.strictEqual(
+    parkedEnv.urlFetchCalls.length,
+    0,
+    'Parked domain must not trigger HTTP fetches'
+  );
+  assert.strictEqual(enSheet._rows.length, 1, 'Parked domain must not append any row');
+
+  // 2b: Blocked primary prefixes & malformed emails filtered via isBlockedPrimaryEmail -> NEEDS_FALLBACK when only blocked emails exist
+  const blockedSheet = createMockSheet('Outreach - English', [parkedEnv.sandbox.HEADERS]);
+  const blockedEnv = loadOutreachSandbox({
+    sheets: { 'Outreach - English': blockedSheet },
+    onFetch: () => ({
+      getResponseCode: () => 200,
+      getHeaders: () => ({}),
+      getContentText: () =>
+        '<html><title>Blocked Only FC</title><body>noreply@blockedfc.example support@blockedfc.example admin@blockedfc.example bad@.invalid</body></html>',
+    }),
+  });
+  const blockedRes = blockedEnv.sandbox.prospectAndAddDomain('blockedfc.example', false);
+  assert.strictEqual(blockedRes.success, true);
+  assert.strictEqual(blockedRes.email, '', 'All blocked/malformed emails must be filtered out');
+  assert.strictEqual(blockedSheet._rows.length, 2);
+  assert.strictEqual(
+    blockedSheet._rows[1][0],
+    'NEEDS_FALLBACK',
+    'Lead with only blocked emails must route to NEEDS_FALLBACK'
+  );
+  assert.strictEqual(blockedSheet._rows[1][3], '');
+
+  // 2c: Blocked email skipped in favor of valid editorial email on the same page
+  const mixedSheet = createMockSheet('Outreach - English', [parkedEnv.sandbox.HEADERS]);
+  const mixedEnv = loadOutreachSandbox({
+    sheets: { 'Outreach - English': mixedSheet },
+    onFetch: () => ({
+      getResponseCode: () => 200,
+      getHeaders: () => ({}),
+      getContentText: () =>
+        '<html><title>Mixed Media</title><body>support@mixedmedia.example editorial@mixedmedia.example</body></html>',
+    }),
+  });
+  const mixedRes = mixedEnv.sandbox.prospectAndAddDomain('mixedmedia.example', false);
+  assert.strictEqual(mixedRes.success, true);
+  assert.strictEqual(mixedRes.email, 'editorial@mixedmedia.example');
+  assert.strictEqual(mixedSheet._rows[1][0], 'PENDING_REVIEW');
+
+  // 2d: Suppressed recipient skipped inside lock without appending row
+  const headers = parkedEnv.sandbox.HEADERS;
+  const esSuppressedSheet = createMockSheet('Outreach - Spanish', [
+    headers,
+    [
+      'UNSUBSCRIBED',
+      'Old Brand',
+      'Medio Deportivo / Web',
+      'press@shared-agency.example',
+      'Web Form / Direct',
+      'https://oldbrand.example',
+      'Sub',
+      'Body',
+      '',
+      'Opted out',
+      '',
+      '',
+      '',
+    ],
+  ]);
+  const enEmptySheet = createMockSheet('Outreach - English', [headers]);
+  const suppressedEnv = loadOutreachSandbox({
+    sheets: { 'Outreach - Spanish': esSuppressedSheet, 'Outreach - English': enEmptySheet },
+    onFetch: () => ({
+      getResponseCode: () => 200,
+      getHeaders: () => ({}),
+      getContentText: () =>
+        '<html><title>New Sister Site</title><body>press@shared-agency.example</body></html>',
+    }),
+  });
+  const suppressedRes = suppressedEnv.sandbox.prospectAndAddDomain('sistersite.example', false);
+  assert.strictEqual(suppressedRes.success, false);
+  assert.strictEqual(suppressedRes.suppressed, true);
+  assert.strictEqual(suppressedRes.email, 'press@shared-agency.example');
+  assert.strictEqual(enEmptySheet._rows.length, 1, 'Suppressed recipient must not be appended');
+
+  // 2e: Duplicate primary email (non-suppressed PENDING_REVIEW) skipped inside lock
+  const esDupEmailSheet = createMockSheet('Outreach - Spanish', [
+    headers,
+    [
+      'PENDING_REVIEW',
+      'Existing Partner',
+      'Medio Deportivo / Web',
+      'partners@shared-group.example',
+      'Web Form / Direct',
+      'https://existingpartner.example',
+      'Sub',
+      'Body',
+      '',
+      'Notes',
+      '',
+      '',
+      '',
+    ],
+  ]);
+  const enDupSheet = createMockSheet('Outreach - English', [headers]);
+  const dupEmailEnv = loadOutreachSandbox({
+    sheets: { 'Outreach - Spanish': esDupEmailSheet, 'Outreach - English': enDupSheet },
+    onFetch: () => ({
+      getResponseCode: () => 200,
+      getHeaders: () => ({}),
+      getContentText: () =>
+        '<html><title>Another Brand</title><body>partners@shared-group.example</body></html>',
+    }),
+  });
+  const dupEmailRes = dupEmailEnv.sandbox.prospectAndAddDomain('anotherbrand.example', false);
+  assert.strictEqual(dupEmailRes.success, false);
+  assert.strictEqual(dupEmailRes.duplicate, true);
+  assert.strictEqual(dupEmailRes.email, 'partners@shared-group.example');
+  assert.strictEqual(enDupSheet._rows.length, 1, 'Duplicate primary email must not be appended');
+
+  // 2f: Deadlock-free auto-creation of missing tab from inside prospectAndAddDomain
+  const missingTabEnv = loadOutreachSandbox({
+    sheets: {},
+    onFetch: () => ({
+      getResponseCode: () => 200,
+      getHeaders: () => ({}),
+      getContentText: () =>
+        '<html><title>Fresh FC</title><body>contact@freshfc.example</body></html>',
+    }),
+  });
+  const freshRes = missingTabEnv.sandbox.prospectAndAddDomain('freshfc.example', false);
+  assert.strictEqual(
+    freshRes.success,
+    true,
+    'Missing tab setup inside prospectAndAddDomain must not deadlock'
+  );
+  assert.strictEqual(
+    missingTabEnv.lockEvents.filter((e) => e.action === 'tryLock').length,
+    1,
+    'Must acquire ScriptLock exactly once without nested re-acquisition'
+  );
+  assert.strictEqual(missingTabEnv.lockEvents.filter((e) => e.action === 'releaseLock').length, 1);
+
+  console.log(
+    '  ✓ prospectAndAddDomain enforces parked domains, isBlockedPrimaryEmail, suppressed/duplicate email checks, and deadlock-free tab setup'
+  );
+}
+
+// 3. Requirement 3: setup_es and setup_en webhook dispatch uses withOutreachWriteLock_
+{
+  for (const action of ['setup_es', 'setup_en']) {
+    const okEnv = loadOutreachSandbox({ apiToken: 'tok-123' });
+    const okResp = JSON.parse(
+      okEnv.sandbox
+        .doPost({
+          postData: { contents: JSON.stringify({ action, token: 'tok-123' }) },
+        })
+        .getContent()
+    );
+    assert.strictEqual(okResp.status, 'ok', `${action} must succeed when lock is free`);
+    assert.strictEqual(okResp.action, action);
+    assert.strictEqual(okEnv.lockEvents.filter((e) => e.action === 'tryLock').length, 1);
+    assert.strictEqual(okEnv.lockEvents.filter((e) => e.action === 'releaseLock').length, 1);
+
+    const lockedEnv = loadOutreachSandbox({ apiToken: 'tok-123', forceLockContention: true });
+    const lockedResp = JSON.parse(
+      lockedEnv.sandbox
+        .doPost({
+          postData: { contents: JSON.stringify({ action, token: 'tok-123' }) },
+        })
+        .getContent()
+    );
+    assert.strictEqual(lockedResp.status, 'error');
+    assert.strictEqual(lockedResp.code, 'locked');
+    assert.strictEqual(lockedResp.retryable, true);
+  }
+  console.log(
+    '  ✓ doPost setup_es and setup_en serialize under withOutreachWriteLock_ and return retryable locked error on contention'
+  );
+}
+
+// 4. Requirement 4: handleOutreachReferral maps fields by live header order in both Sheets v4 and fallback paths
+{
+  const reorderedHeaders = [
+    'Last Updated',
+    'Custom Notes',
+    'Landings',
+    'Path',
+    'Locale',
+    'UTM Content',
+    'UTM Campaign',
+    'UTM Medium',
+    'UTM Source',
+    'UTC Date',
+  ];
+
+  const payload = {
+    type: 'outreach_referral',
+    url: 'https://playmaker.best/es/games/player-chain?utm_source=panenka&utm_medium=outreach_email',
+    date: '2026-12-23',
+    utm_source: 'panenka',
+    utm_medium: 'outreach_email',
+    utm_campaign: 'partner_outreach_es',
+    utm_content: 'hero_cta',
+    locale: 'es',
+    path: '/es/games/player-chain',
+  };
+
+  // 4a: Sheets v4 warm fast path with reordered + extended headers
+  const v4Env = loadAnalyticsSandbox({
+    enableSheetsV4: true,
+    initialCache: {
+      sheet_headers_v1_outreach_referrals: JSON.stringify(reorderedHeaders),
+    },
+  });
+  const v4Resp = JSON.parse(
+    v4Env.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).getContent()
+  );
+  assert.strictEqual(v4Resp.status, 'success');
+  assert.strictEqual(v4Env.v4AppendCalls.length, 1);
+  const v4Row = v4Env.v4AppendCalls[0].body.values[0];
+  assert.strictEqual(v4Row.length, reorderedHeaders.length);
+  assert.ok(/^\d{4}-\d{2}-\d{2}T/.test(v4Row[0]), 'Last Updated in col 0');
+  assert.strictEqual(v4Row[1], '', 'Extra custom column must be empty string');
+  assert.strictEqual(v4Row[2], 1, 'Landings in col 2');
+  assert.strictEqual(v4Row[3], '/es/games/player-chain', 'Path in col 3');
+  assert.strictEqual(v4Row[4], 'es', 'Locale in col 4');
+  assert.strictEqual(v4Row[5], 'hero_cta', 'UTM Content in col 5');
+  assert.strictEqual(v4Row[6], 'partner_outreach_es', 'UTM Campaign in col 6');
+  assert.strictEqual(v4Row[7], 'outreach_email', 'UTM Medium in col 7');
+  assert.strictEqual(v4Row[8], 'panenka', 'UTM Source in col 8');
+  assert.strictEqual(v4Row[9], '2026-12-23', 'UTC Date in col 9');
+
+  // 4b: SpreadsheetApp ensureOutreachReferralsHeaders_ fallback path with reordered + extended headers
+  const refSheet = createMockSheet('Outreach_Referrals', [reorderedHeaders]);
+  const fallbackEnv = loadAnalyticsSandbox({
+    sheets: { Outreach_Referrals: refSheet },
+    enableSheetsV4: true,
+    failV4Append: true,
+    initialCache: {
+      sheet_headers_v1_outreach_referrals: JSON.stringify(reorderedHeaders),
+    },
+  });
+  const fbResp = JSON.parse(
+    fallbackEnv.sandbox.doPost({ postData: { contents: JSON.stringify(payload) } }).getContent()
+  );
+  assert.strictEqual(fbResp.status, 'success');
+  assert.strictEqual(refSheet._rows.length, 2);
+  const fbRow = refSheet._rows[1];
+  assert.strictEqual(fbRow.length, reorderedHeaders.length);
+  assert.ok(/^\d{4}-\d{2}-\d{2}T/.test(fbRow[0]), 'Fallback Last Updated in col 0');
+  assert.strictEqual(fbRow[1], '', 'Fallback extra custom column must be empty string');
+  assert.strictEqual(fbRow[2], 1, 'Fallback Landings in col 2');
+  assert.strictEqual(fbRow[3], '/es/games/player-chain', 'Fallback Path in col 3');
+  assert.strictEqual(fbRow[4], 'es', 'Fallback Locale in col 4');
+  assert.strictEqual(fbRow[5], 'hero_cta', 'Fallback UTM Content in col 5');
+  assert.strictEqual(fbRow[6], 'partner_outreach_es', 'Fallback UTM Campaign in col 6');
+  assert.strictEqual(fbRow[7], 'outreach_email', 'Fallback UTM Medium in col 7');
+  assert.strictEqual(fbRow[8], 'panenka', 'Fallback UTM Source in col 8');
+  assert.strictEqual(fbRow[9], '2026-12-23', 'Fallback UTC Date in col 9');
+
+  console.log(
+    '  ✓ handleOutreachReferral maps values by live Outreach_Referrals header order on both Sheets v4 and fallback paths'
+  );
+}
+
+// 5. Requirement 5: readProjectedEventsColumns_ passes UNFORMATTED_VALUE + SERIAL_NUMBER and toIsoTimestampCellString_ converts serial dates
+{
+  const env = loadAnalyticsSandbox();
+  // Backward compatibility checks
+  assert.strictEqual(
+    env.sandbox.toIsoTimestampCellString_(new Date('2026-12-23T15:30:00.000Z')),
+    '2026-12-23T15:30:00.000Z'
+  );
+  assert.strictEqual(
+    env.sandbox.toIsoTimestampCellString_('2026-12-23'),
+    '2026-12-23T00:00:00.000Z'
+  );
+  assert.strictEqual(
+    env.sandbox.toIsoTimestampCellString_('2026-12-23T18:45:00.000Z'),
+    '2026-12-23T18:45:00.000Z'
+  );
+  assert.strictEqual(env.sandbox.toIsoTimestampCellString_(0), '');
+  assert.strictEqual(env.sandbox.toIsoTimestampCellString_(-5), '');
+  assert.strictEqual(env.sandbox.toIsoTimestampCellString_(NaN), '');
+
+  // Serial date conversion checks (Google Sheets epoch: 25569 = 1970-01-01T00:00:00.000Z)
+  const serialEarly = Date.UTC(2026, 11, 20, 9, 0, 0) / 86400000 + 25569; // 2026-12-20T09:00:00.000Z
+  const serialLate = Date.UTC(2026, 11, 23, 18, 30, 0) / 86400000 + 25569; // 2026-12-23T18:30:00.000Z
+  assert.strictEqual(
+    env.sandbox.toIsoTimestampCellString_(serialEarly),
+    '2026-12-20T09:00:00.000Z'
+  );
+  assert.strictEqual(env.sandbox.toIsoTimestampCellString_(serialLate), '2026-12-23T18:30:00.000Z');
+
+  // End-to-end computeOutreachAttributionRollup verifying batchGet options & maxTimestamp ordering
+  const eventsHeaders = [
+    'Timestamp',
+    'Event Name',
+    'URL Source',
+    'UTM Medium',
+    'UTM Campaign',
+    'UTM Content',
+  ];
+  const eventsSheet = createMockSheet('Events', [
+    eventsHeaders,
+    [serialEarly, 'page_view', 'the_athletic', 'outreach_email', 'camp_en', 'cta_a'],
+    [serialLate, 'game_start', 'the_athletic', 'outreach_email', 'camp_en', 'cta_a'],
+  ]);
+  const rollupEnv = loadAnalyticsSandbox({
+    sheets: { Events: eventsSheet },
+    enableSheetsV4: true,
+    initialCache: {
+      sheet_headers_v12_events: JSON.stringify(eventsHeaders),
+    },
+    onV4BatchGet: () => ({
+      valueRanges: [
+        { values: [[serialEarly, serialLate]] },
+        { values: [['page_view', 'game_start']] },
+        { values: [['the_athletic', 'the_athletic']] },
+        { values: [['outreach_email', 'outreach_email']] },
+        { values: [['camp_en', 'camp_en']] },
+        { values: [['cta_a', 'cta_a']] },
+      ],
+    }),
+  });
+
+  const rollup = rollupEnv.sandbox.computeOutreachAttributionRollup();
+  assert.strictEqual(rollupEnv.v4BatchGetCalls.length, 1);
+  assert.strictEqual(
+    rollupEnv.v4BatchGetCalls[0].params.valueRenderOption,
+    'UNFORMATTED_VALUE',
+    'batchGet must request UNFORMATTED_VALUE'
+  );
+  assert.strictEqual(
+    rollupEnv.v4BatchGetCalls[0].params.dateTimeRenderOption,
+    'SERIAL_NUMBER',
+    'batchGet must request SERIAL_NUMBER'
+  );
+  assert.strictEqual(
+    rollup.byPartner.the_athletic.last_referral_at,
+    '2026-12-23T18:30:00.000Z',
+    'maxTimestamp must order converted serial dates accurately'
+  );
+  assert.strictEqual(rollup.totals.last_referral_at, '2026-12-23T18:30:00.000Z');
+  console.log(
+    '  ✓ readProjectedEventsColumns_ requests UNFORMATTED_VALUE + SERIAL_NUMBER and toIsoTimestampCellString_ converts serial dates accurately'
+  );
+}
+
+console.log('✅ All Outreach Parity, Locking & Schema-Safe Fix Tests passed!');

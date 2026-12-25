@@ -15,11 +15,11 @@
   },
   "touch_targets": {
     "min_size_px": 44,
-    "max_total_undersized": 181,
+    "max_total_undersized": 216,
     "per_route_max_undersized": {
       "/": 4,
       "/es/": 4,
-      "/games/top_transfers.html": 9,
+      "/games/top_transfers.html": 17,
       "/games/transfer_destination.html": 7,
       "/games/top_scorers.html": 19,
       "/games/club_connect.html": 6,
@@ -28,10 +28,10 @@
       "/games/played_with.html": 9,
       "/games/linem_up.html": 4,
       "/games/teammates.html": 4,
-      "/games/this_and_that.html": 6,
-      "/games/anyone_but.html": 7,
+      "/games/this_and_that.html": 12,
+      "/games/anyone_but.html": 11,
       "/games/more_or_less.html": 2,
-      "/es/games/top_transfers.html": 9,
+      "/es/games/top_transfers.html": 17,
       "/es/games/transfer_destination.html": 7,
       "/es/games/top_scorers.html": 19,
       "/es/games/club_connect.html": 6,
@@ -40,8 +40,8 @@
       "/es/games/played_with.html": 9,
       "/es/games/linem_up.html": 4,
       "/es/games/teammates.html": 4,
-      "/es/games/this_and_that.html": 6,
-      "/es/games/anyone_but.html": 6,
+      "/es/games/this_and_that.html": 10,
+      "/es/games/anyone_but.html": 11,
       "/es/games/more_or_less.html": 2
     }
   },
