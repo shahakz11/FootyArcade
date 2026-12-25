@@ -246,12 +246,11 @@
   function mountStatsTrigger(gameId, onOpenStats) {
     if (typeof document === 'undefined' || !gameId || $id('stats-btn')) return;
 
-    const isEs = isSpanishLocale();
     const statsBtn = createHeaderIconBtn(
       'stats-btn',
       'fa-header-stats-btn',
-      _tKey('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics'),
-      _tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'),
+      _tKey('stats_btn_aria', isSpanishLocale() ? 'Ver estadísticas' : 'View statistics'),
+      _tKey('stats_title', isSpanishLocale() ? 'Estadísticas' : 'Statistics'),
       'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z',
       onOpenStats
     );
@@ -277,12 +276,11 @@
     const header = document.querySelector?.('header');
     if (!header) return;
 
-    const isEs = isSpanishLocale();
     const btn = createHeaderIconBtn(
       'fa-settings-btn',
       'fa-header-settings-btn',
-      _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings'),
-      _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'),
+      _tKey('settings_btn_aria', isSpanishLocale() ? 'Ajustes de pantalla' : 'Display settings'),
+      _tKey('settings_title', isSpanishLocale() ? 'Ajustes' : 'Settings'),
       'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
       onOpenSettings
     );
@@ -500,7 +498,12 @@
       item.innerHTML = `${iconSvg ? iconSvg.outerHTML : ''}<span>${label}</span>`;
       item.addEventListener('click', () => {
         close(false);
-        srcEl.click?.();
+        srcEl._faEntrySourceOverride = 'mobile_overflow_menu';
+        try {
+          srcEl.click?.();
+        } finally {
+          delete srcEl._faEntrySourceOverride;
+        }
       });
       menu.appendChild(item);
     };
@@ -532,16 +535,36 @@
           link.setAttribute('role', 'menuitem');
           link.setAttribute('href', a.getAttribute?.('href') || '#');
           const targetLang =
-            a.getAttribute?.('lang') || (a.textContent?.trim() === 'ES' ? 'es' : 'en');
+            a.getAttribute?.('data-target-lang') ||
+            a.getAttribute?.('hreflang') ||
+            a.getAttribute?.('lang') ||
+            (a.textContent?.trim() === 'ES' ? 'es' : 'en');
+          link.setAttribute('data-target-lang', targetLang);
           link.textContent = targetLang === 'es' ? 'Español (ES)' : 'English (EN)';
           link.addEventListener('click', (e) => {
             close(false);
+            const sourceLocale = isSpanishLocale() ? 'es' : 'en';
+            if (!e?.__faLangSwitchTracked) {
+              if (e && typeof e === 'object') e.__faLangSwitchTracked = true;
+              trackEvent('language_switch_click', {
+                locale: sourceLocale,
+                source_locale: sourceLocale,
+                target_locale: targetLang,
+                entry_source: 'mobile_overflow_menu',
+                extraDetails: `from: ${sourceLocale} | to: ${targetLang}`,
+              });
+            }
             if (typeof window !== 'undefined' && window.FootyI18n?.setLang) {
               window.FootyI18n.setLang(targetLang);
             }
             if (a.getAttribute?.('data-target-lang')) {
-              e.preventDefault();
-              a.click?.();
+              e?.preventDefault?.();
+              a._faSkipLangSwitchTrack = true;
+              try {
+                a.click?.();
+              } finally {
+                delete a._faSkipLangSwitchTrack;
+              }
             }
           });
           menu.appendChild(link);
@@ -555,6 +578,7 @@
       menu.classList.remove('hidden');
       btn.setAttribute('aria-expanded', 'true');
       menu.querySelector?.('[role="menuitem"]')?.focus?.();
+      trackEvent('header_overflow_open', { entry_source: 'header_more_btn' });
     };
 
     menu.addEventListener('keydown', (e) => {
@@ -658,9 +682,14 @@
       t.setAttribute('aria-expanded', 'false');
       t.setAttribute('aria-controls', $id('game-note-text')?.id || 'game-note-text');
       t.innerHTML = `<span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span><span>${isSpanishLocale() ? 'Info de datos' : 'Data info'}</span>`;
-      t.addEventListener('click', () =>
-        t.setAttribute('aria-expanded', String(noteBar.classList.toggle('is-expanded')))
-      );
+      t.addEventListener('click', () => {
+        const expanded = noteBar.classList.toggle('is-expanded');
+        t.setAttribute('aria-expanded', String(expanded));
+        trackEvent('data_info_toggle', {
+          value: expanded ? 'expanded' : 'collapsed',
+          entry_source: 'note_toggle_btn',
+        });
+      });
       noteBar.insertBefore ? noteBar.insertBefore(t, noteBar.firstChild) : noteBar.appendChild?.(t);
     }
     if ($id('fa-header-more-btn')) return;
@@ -2616,9 +2645,12 @@
     function announceHint(details, opts = {}) {
       const cleanDetails = formatDetails(details);
       if (!cleanDetails) return '';
-      const prefix = isSpanishLocale() ? 'Pista revelada' : 'Hint revealed';
       return announce(
-        uiT('a11y_hint_revealed', { details: cleanDetails }, `${prefix}: ${cleanDetails}`),
+        uiT(
+          'a11y_hint_revealed',
+          { details: cleanDetails },
+          isSpanishLocale() ? `Pista revelada: ${cleanDetails}` : `Hint revealed: ${cleanDetails}`
+        ),
         opts?.politeness || 'polite'
       );
     }
@@ -2626,23 +2658,23 @@
     function announceReveal(details, opts = {}) {
       const cleanDetails = formatDetails(details);
       if (!cleanDetails) return '';
-      const isStep = Boolean(opts?.type === 'step');
-      const isEs = isSpanishLocale();
-      const prefix = isStep
-        ? isEs
-          ? 'Paso revelado'
-          : 'Step revealed'
-        : isEs
-          ? 'Jugador revelado'
-          : 'Player revealed';
-      return announce(
-        uiT(
-          isStep ? 'a11y_step_revealed' : 'a11y_player_revealed',
-          { name: cleanDetails, details: cleanDetails },
-          `${prefix}: ${cleanDetails}`
-        ),
-        opts?.politeness || 'polite'
-      );
+      const msg =
+        opts?.type === 'step'
+          ? uiT(
+              'a11y_step_revealed',
+              { name: cleanDetails, details: cleanDetails },
+              isSpanishLocale()
+                ? `Paso revelado: ${cleanDetails}`
+                : `Step revealed: ${cleanDetails}`
+            )
+          : uiT(
+              'a11y_player_revealed',
+              { name: cleanDetails, details: cleanDetails },
+              isSpanishLocale()
+                ? `Jugador revelado: ${cleanDetails}`
+                : `Player revealed: ${cleanDetails}`
+            );
+      return announce(msg, opts?.politeness || 'polite');
     }
 
     function clear() {
@@ -3209,12 +3241,14 @@
     const doc = typeof document !== 'undefined' && document.body ? document : null;
     if (!doc) return { skipLink: null, main: null, nav: null };
 
-    const isEs = isSpanishLocale();
     const skipLabel = uiT(
       'skip_to_main',
-      isEs ? 'Saltar al contenido principal' : 'Skip to main content'
+      isSpanishLocale() ? 'Saltar al contenido principal' : 'Skip to main content'
     );
-    const navLabel = uiT('nav_primary_aria', isEs ? 'Navegación principal' : 'Primary navigation');
+    const navLabel = uiT(
+      'nav_primary_aria',
+      isSpanishLocale() ? 'Navegación principal' : 'Primary navigation'
+    );
     const ensureTab = (el) => {
       if (!el.hasAttribute?.('tabindex') && el.getAttribute?.('tabindex') == null)
         el.setAttribute?.('tabindex', '-1');
@@ -5473,16 +5507,17 @@
 
   function renderOutcomeBadge(status, opts = {}) {
     const key = typeof status === 'string' ? trimLowOverride(status) : '';
-    const cfg = {
-      solved: ['check_circle', 'Solved', 'Resuelto'],
-      missed: ['cancel', 'Missed', 'Fallado'],
-      revealed: ['visibility', 'Revealed', 'Revelado'],
-    }[key];
-    if (!cfg) return '';
+    const outcomeIcon = { solved: 'check_circle', missed: 'cancel', revealed: 'visibility' }[key];
+    if (!outcomeIcon) return '';
     const p = 'fa-outcome-badge';
-    const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
+    const label =
+      key === 'solved'
+        ? _tKey('outcome_solved', isSpanishLocale() ? 'Resuelto' : 'Solved')
+        : key === 'missed'
+          ? _tKey('outcome_missed', isSpanishLocale() ? 'Fallado' : 'Missed')
+          : _tKey('outcome_revealed', isSpanishLocale() ? 'Revelado' : 'Revealed');
     const extra = opts.className ? ` ${String(opts.className).trim()}` : '';
-    return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${cfg[0]}</span><span class="${p}__label">${label}</span></span>`;
+    return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${outcomeIcon}</span><span class="${p}__label">${label}</span></span>`;
   }
 
   const COMPETITION_LABELS = {
@@ -7390,15 +7425,15 @@
       banner.setAttribute('aria-labelledby', 'fa-consent-title');
 
       const prefix = isSpanishLocale() ? '/es' : '';
-      const link = (p, k, fb) =>
-        `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${uiT(k, fb)}</a>`;
+      const link = (p, label) =>
+        `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${label}</a>`;
 
       banner.innerHTML =
         `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${uiT('cookie_consent_title', 'COOKIE PREFERENCES')}</h2>` +
         `<div class="fa-consent-copy">${faIconSvg(ICON_COOKIE, 20, 'text-accent fa-consent-icon select-none shrink-0')}` +
-        `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', 'cookie_privacy_link', 'Privacy')} ` +
+        `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', uiT('cookie_privacy_link', 'Privacy'))} ` +
         `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
-        `${link('terms', 'cookie_terms_link', 'Terms')}</p></div>` +
+        `${link('terms', uiT('cookie_terms_link', 'Terms'))}</p></div>` +
         `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
         `<button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
 
@@ -8430,8 +8465,11 @@
     return isLang(text) ? text : getActiveLocale() === 'es' ? 'en' : 'es';
   }
 
+  const OVERFLOW_ID = 'fa-header-overflow-menu';
+  const hasParentId = (el, id) => findAncestor(el, (p) => p.id === id);
+
   function handleLanguageSwitcherClick(linkEl, event) {
-    if (!linkEl || event?.__faLangSwitchTracked) return;
+    if (!linkEl || linkEl._faSkipLangSwitchTrack || event?.__faLangSwitchTracked) return;
     if (isAObj(event)) event.__faLangSwitchTracked = true;
     const sourceLocale = getActiveLocale();
     const targetLocale = resolveLanguageSwitchTargetLocale(linkEl);
@@ -8441,6 +8479,7 @@
       locale: sourceLocale,
       source_locale: sourceLocale,
       target_locale: targetLocale,
+      entry_source: hasParentId(linkEl, OVERFLOW_ID) ? 'mobile_overflow_menu' : undefined,
       extraDetails: `from: ${sourceLocale} | to: ${targetLocale}`,
     });
   }
@@ -8487,10 +8526,7 @@
             tag === 'A' &&
             (selector === 'a[href]'
               ? (attr(node, 'href') ?? node.href)
-              : findAncestor(
-                  node.parentElement || node.parentNode,
-                  (p) => p.id === 'lang-switcher'
-                ))
+              : hasParentId(node.parentElement || node.parentNode, selector.slice(1, -2)))
           );
         });
 
@@ -8545,7 +8581,9 @@
         const target = event?.target;
         if (!target) return;
 
-        const langLink = findClosestControl(target, '#lang-switcher a');
+        const langLink =
+          findClosestControl(target, '#lang-switcher a') ||
+          findClosestControl(target, `#${OVERFLOW_ID} a`);
         if (langLink) return handleLanguageSwitcherClick(langLink, event);
 
         const meta = getActiveGameMetadata();
@@ -8980,12 +9018,12 @@
     return { ok: true, data, payload };
   }
 
-  function openFeedback(prefill) {
+  function openFeedback(prefill, opts) {
     if (typeof openFeedbackModalHandler !== 'function') {
       initFeedbackSystem();
     }
     if (typeof openFeedbackModalHandler === 'function') {
-      openFeedbackModalHandler(prefill || {});
+      openFeedbackModalHandler(prefill || {}, opts);
     }
   }
 
@@ -9187,7 +9225,7 @@
     closeBtn?.addEventListener('click', closeModal);
 
     // Open modal helper
-    const openFeedbackModal = (prefillOrTrigger) => {
+    const openFeedbackModal = (prefillOrTrigger, opts) => {
       const isEl = prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number';
       const attrCat = isEl && prefillOrTrigger.getAttribute?.('data-feedback-category');
       const prefill = isEl
@@ -9203,7 +9241,15 @@
         triggerEl: prefill.triggerEl || trigger,
         onRequestClose: closeModal,
       });
+      const entrySource =
+        opts?.entrySource ||
+        opts?.entry_source ||
+        prefill.entrySource ||
+        prefill.entry_source ||
+        prefill.triggerEl?._faEntrySourceOverride ||
+        '';
       trackEvent('feedback_open', {
+        ...(entrySource ? { entry_source: entrySource } : {}),
         extraDetails: activeFeedbackContext.gameId !== 'lobby' ? activeFeedbackContext.gameId : '',
       });
     };
@@ -10686,10 +10732,14 @@
     more_or_less: 10,
   };
 
+  const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;
+
   const _state = {
     period: 'daily',
     scope: 'global',
     snapshots: {},
+    fetchedAt: {},
+    inflight: {},
     loading: {},
     errors: {},
     lobbyBound: false,
@@ -10705,6 +10755,14 @@
     searchTimer: null,
     searchTracked: false,
   };
+
+  function _isSnapshotFresh(key) {
+    return Boolean(
+      _state.snapshots[key] &&
+      _state.fetchedAt[key] > 0 &&
+      Date.now() - _state.fetchedAt[key] < DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS
+    );
+  }
 
   const SEARCH_DEBOUNCE_MS = 400;
 
@@ -11565,6 +11623,11 @@
       : collectTodayDailyLeaderboardEntries();
     const updateNicknameOnly = Boolean(opts.updateNicknameOnly || entries.length === 0);
 
+    const includeSnapshotPeriod =
+      opts.includeSnapshotPeriod === 'daily' || opts.includeSnapshotPeriod === 'weekly'
+        ? opts.includeSnapshotPeriod
+        : '';
+
     const payload = {
       type: 'submit_daily_leaderboard_score',
       participantId,
@@ -11573,6 +11636,7 @@
       url:
         opts.url || (typeof window !== 'undefined' && window.location ? window.location.href : ''),
       updateNicknameOnly,
+      ...(includeSnapshotPeriod ? { includeSnapshotPeriod } : {}),
       entries: entries.map((e) => {
         const item = {
           gameId: e.gameId,
@@ -12242,42 +12306,67 @@
     const lang = _getLang(merged.lang);
     const scope = merged.scope || _state.scope || 'global';
     const key = _scopeKey(scope, period);
+    const force = Boolean(merged.force);
+
+    if (!force && _isSnapshotFresh(key)) {
+      _renderLobbyCard(lang);
+      _renderFullModalContent(lang);
+      return _state.snapshots[key];
+    }
+
+    if (_state.inflight[key]) {
+      return _state.inflight[key];
+    }
+
     _state.loading[key] = true;
     _state.errors[key] = null;
     _renderLobbyCard(lang);
     _renderFullModalContent(lang);
 
-    const res = await fetchDailyLeaderboard({
-      period,
-      leagueCode: scope !== 'global' ? scope : '',
-      apiUrl: merged.apiUrl,
-      fetchImpl: merged.fetchImpl,
-    });
+    const req = (async () => {
+      try {
+        const res = await fetchDailyLeaderboard({
+          period,
+          leagueCode: scope !== 'global' ? scope : '',
+          apiUrl: merged.apiUrl,
+          fetchImpl: merged.fetchImpl,
+        });
 
-    _state.loading[key] = false;
-    if (res?.status === 'success') {
-      _state.snapshots[key] = res;
-      _state.errors[key] = null;
-      if (scope !== 'global' && res.league?.code && res.league?.name) {
-        const joined = getJoinedPrivateLeagues();
-        if (joined.some((l) => l.code === res.league.code)) {
-          _upsertLocalLeague(res.league);
+        _state.loading[key] = false;
+        if (res?.status === 'success') {
+          _state.snapshots[key] = res;
+          _state.fetchedAt[key] = Date.now();
+          _state.errors[key] = null;
+          if (scope !== 'global' && res.league?.code && res.league?.name) {
+            const joined = getJoinedPrivateLeagues();
+            if (joined.some((l) => l.code === res.league.code)) {
+              _upsertLocalLeague(res.league);
+            }
+          }
+        } else {
+          _state.errors[key] = res || { status: 'error' };
+          trackEvent('daily_leaderboard_error', {
+            surface: merged.surface || 'lobby_card',
+            method: 'fetch',
+            value: period,
+            reason: _classifyLeaderboardError(res),
+            locale: lang,
+          });
+        }
+
+        const activeLang = _getLang(merged.lang);
+        _renderLobbyCard(activeLang);
+        _renderFullModalContent(activeLang);
+        return res;
+      } finally {
+        if (_state.inflight[key] === req) {
+          _state.inflight[key] = null;
         }
       }
-    } else {
-      _state.errors[key] = res || { status: 'error' };
-      trackEvent('daily_leaderboard_error', {
-        surface: merged.surface || 'lobby_card',
-        method: 'fetch',
-        value: period,
-        reason: _classifyLeaderboardError(res),
-        locale: lang,
-      });
-    }
+    })();
 
-    _renderLobbyCard(lang);
-    _renderFullModalContent(lang);
-    return res;
+    _state.inflight[key] = req;
+    return req;
   }
 
   function _switchScope(nextScope, opts = {}) {
@@ -12289,8 +12378,13 @@
     _renderLobbyCard(lang);
     _renderFullModalContent(lang);
     const key = _scopeKey(resolved, _state.period);
-    if (!_state.snapshots[key] || opts.refresh) {
-      return _loadPeriod(_state.period, { ...opts, scope: resolved, lang });
+    if (!_isSnapshotFresh(key) || opts.refresh) {
+      return _loadPeriod(_state.period, {
+        ...opts,
+        scope: resolved,
+        lang,
+        force: Boolean(opts.refresh),
+      });
     }
     return Promise.resolve(_state.snapshots[key]);
   }
@@ -12360,7 +12454,7 @@
         _renderLobbyCard(curLang);
         _renderFullModalContent(curLang);
         const key = _scopeKey(_state.scope, nextPeriod);
-        if (!_state.snapshots[key]) {
+        if (!_isSnapshotFresh(key)) {
           _loadPeriod(nextPeriod, { lang: curLang, surface: 'full_modal' });
         }
       }
@@ -12408,7 +12502,7 @@
           value: _state.period,
           locale: curLang,
         });
-        _loadPeriod(_state.period, { lang: curLang, surface: 'full_modal' });
+        _loadPeriod(_state.period, { lang: curLang, force: true, surface: 'full_modal' });
         return;
       }
       if (action === 'open-league-manage') {
@@ -12605,12 +12699,14 @@
       }
       if (fb) fb.classList.add('hidden');
 
+      const submitPeriod = _state.period;
       const localEntries = collectTodayDailyLeaderboardEntries();
       const merged = _state.lobbyOpts || {};
       const res = await submitDailyLeaderboardScores({
         nickname: clean,
         entries: localEntries,
         updateNicknameOnly: localEntries.length === 0,
+        includeSnapshotPeriod: _state.scope === 'global' ? submitPeriod : undefined,
         apiUrl: merged.apiUrl,
         fetchImpl: merged.fetchImpl,
       });
@@ -12640,8 +12736,26 @@
           daily_completed: localEntries.length,
           locale: curLang,
         });
-        _state.snapshots = {};
-        await _loadPeriod(_state.period, { lang: curLang, surface: 'full_modal' });
+        const returnedSnapshot = res.snapshot;
+        const snapshotPeriod =
+          returnedSnapshot?.period === 'weekly' || returnedSnapshot?.period === 'daily'
+            ? returnedSnapshot.period
+            : submitPeriod;
+        if (returnedSnapshot?.status === 'success' && Array.isArray(returnedSnapshot.entries)) {
+          const globalKey = _scopeKey('global', snapshotPeriod);
+          _state.snapshots = { [globalKey]: returnedSnapshot };
+          _state.fetchedAt = { [globalKey]: Date.now() };
+          _state.errors[globalKey] = null;
+          _renderLobbyCard(curLang);
+          _renderFullModalContent(curLang);
+          if (_state.scope !== 'global' || _state.period !== snapshotPeriod) {
+            await _loadPeriod(_state.period, { lang: curLang, force: true, surface: 'full_modal' });
+          }
+        } else {
+          _state.snapshots = {};
+          _state.fetchedAt = {};
+          await _loadPeriod(_state.period, { lang: curLang, force: true, surface: 'full_modal' });
+        }
       } else {
         trackEvent('daily_leaderboard_error', {
           entry_source: 'full_modal',
@@ -13457,11 +13571,12 @@
     });
 
     const key = _scopeKey(_state.scope, _state.period);
-    if (_state.modalView === 'standings' && (!_state.snapshots[key] || opts.refresh)) {
+    if (_state.modalView === 'standings' && (!_isSnapshotFresh(key) || opts.refresh)) {
       _loadPeriod(_state.period, {
         lang,
         apiUrl: opts.apiUrl,
         fetchImpl: opts.fetchImpl,
+        force: Boolean(opts.refresh),
         surface: 'full_modal',
       });
     }
@@ -13532,7 +13647,7 @@
           });
           _renderLobbyCard(curLang);
           const key = _scopeKey(_state.scope, nextPeriod);
-          if (!_state.snapshots[key]) {
+          if (!_isSnapshotFresh(key)) {
             _loadPeriod(nextPeriod, { ...opts, surface: 'lobby_card' });
           }
         }
@@ -13564,7 +13679,7 @@
             value: _state.period,
             locale: _getLang(),
           });
-          _loadPeriod(_state.period, { ...opts, surface: 'lobby_card' });
+          _loadPeriod(_state.period, { ...opts, force: true, surface: 'lobby_card' });
         } else if (action === 'open-modal') {
           openDailyLeaderboardModal({
             triggerEl: target,
@@ -13808,6 +13923,8 @@
     _state.period = 'daily';
     _state.scope = 'global';
     _state.snapshots = {};
+    _state.fetchedAt = {};
+    _state.inflight = {};
     _state.loading = {};
     _state.errors = {};
     _state.lobbyBound = false;
@@ -14675,7 +14792,12 @@
       labelledBy: 'stats-modal-title',
       onRequestClose: closeStatsModal,
     });
-    trackEvent('stats_modal_open', { game_id: 'lobby' });
+    const entrySource =
+      opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+    trackEvent('stats_modal_open', {
+      game_id: 'lobby',
+      ...(entrySource ? { entry_source: entrySource } : {}),
+    });
   }
 
   function openStatsModal(explicitGameId, triggerEl, opts) {
@@ -14806,7 +14928,12 @@
       labelledBy: 'stats-modal-title',
       onRequestClose: closeStatsModal,
     });
-    trackEvent('stats_modal_open', { game_id: gameId });
+    const entrySource =
+      opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+    trackEvent('stats_modal_open', {
+      game_id: gameId,
+      ...(entrySource ? { entry_source: entrySource } : {}),
+    });
 
     const benchReqSeq = ++statsBenchmarkSeq;
     const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
@@ -15877,6 +16004,9 @@
 
     const triggerId = triggerEl?.id || '';
     const entry_source =
+      opts?.entrySource ||
+      opts?.entry_source ||
+      triggerEl?._faEntrySourceOverride ||
       {
         'fa-modal-reminder-btn': 'result_modal_reminder_cta',
         'fa-settings-btn': 'header_settings_btn',
@@ -26773,6 +26903,7 @@
                   from_game: activeGameId || 'unknown',
                   daily_completed: snapshot.completed,
                   locale: snapshot.locale,
+                  entry_source: 'result_modal_reminder_cta',
                 });
                 window.FootyUI?.openSettingsModal?.(reminderBtn);
               });
@@ -27129,7 +27260,7 @@
   }
 
   function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
-    if (typeof document === 'undefined' || !gameId || gameId === 'lobby') return;
+    if (typeof document > 'u' || !gameId || gameId === 'lobby') return;
     const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
     for (const [anchor, id, cls, aria] of [
       [
@@ -27144,7 +27275,7 @@
       if (!p || $id(id)) continue;
       const s = cls ? 'header_btn' : 'lobby_btn';
       const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, (el) =>
-        onOpen({ triggerEl: el, shareSurface: s, entrySource: s })
+        onOpen({ triggerEl: el, shareSurface: s, entrySource: el._faEntrySourceOverride || s })
       );
       if (!cls) {
         b.className = `fa-filter-chip ${id}`;

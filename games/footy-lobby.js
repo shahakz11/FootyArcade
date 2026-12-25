@@ -439,20 +439,20 @@
   const DAILY_PACK_LAZY_CHUNKS = [
     'chunk-6Z7X5KMN.js',
     'chunk-D5AEM6ST.js',
-    'chunk-NB2FRNLO.js',
+    'chunk-HGMSFHY3.js',
     'chunk-OS7GAGEE.js',
-    'chunk-RELGVBTA.js',
-    'chunk-RFIZW6ZU.js',
-    'chunk-RXTKVVNV.js',
+    'chunk-R3ZJKYVI.js',
+    'chunk-SMBHAIP3.js',
     'chunk-W6CXWXHT.js',
     'chunk-XQFG6ECC.js',
-    'header-overflow-JDA46MX2.js',
-    'modal-Z7EDMA65.js',
-    'onboarding-NAT3IONQ.js',
-    'settings-JXRAMWGR.js',
-    'share-QLPVRH65.js',
-    'stats-AJXU2SLK.js',
-    'var-NTIPE2XK.js',
+    'chunk-ZQF33ZIQ.js',
+    'header-overflow-C6VROL4C.js',
+    'modal-2P227H47.js',
+    'onboarding-LKYDNT4F.js',
+    'settings-IGU5HH65.js',
+    'share-TI6JTG5K.js',
+    'stats-KKXDDK6M.js',
+    'var-AZ5CS7JH.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -2600,6 +2600,78 @@
     setVal('global-best-arcade-streak', bestArcadeStreak);
   }
 
+  function scheduleLobbyLeaderboardHydration(lang) {
+    if (typeof document === 'undefined') return;
+    const section = document.getElementById('fa-daily-leaderboard-section');
+    if (!section) return;
+
+    let hydrated = false;
+    let observer = null;
+
+    const cleanup = () => {
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+      section.removeEventListener?.('click', trigger);
+      section.removeEventListener?.('focusin', trigger);
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('hashchange', onHashChange);
+      }
+    };
+
+    const trigger = () => {
+      if (hydrated) return;
+      hydrated = true;
+      cleanup();
+      ui()?.initLobbyLeaderboard?.({ lang });
+    };
+
+    const onHashChange = () => {
+      if (
+        typeof window !== 'undefined' &&
+        window.location?.hash === '#fa-daily-leaderboard-section'
+      ) {
+        trigger();
+      }
+    };
+
+    const hasLeagueDeepLink =
+      typeof window !== 'undefined' &&
+      typeof window.location?.search === 'string' &&
+      /[?&]league=[^&]+/i.test(window.location.search);
+
+    if (
+      hasLeagueDeepLink ||
+      (typeof window !== 'undefined' && window.location?.hash === '#fa-daily-leaderboard-section')
+    ) {
+      trigger();
+      return;
+    }
+
+    section.addEventListener?.('click', trigger, { passive: true });
+    section.addEventListener?.('focusin', trigger);
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('hashchange', onHashChange);
+    }
+
+    if (typeof IntersectionObserver === 'function') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries && entries.some((entry) => entry && entry.isIntersecting)) {
+            trigger();
+          }
+        },
+        { rootMargin: '250px 0px' }
+      );
+      observer.observe(section);
+    } else if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(trigger, { timeout: 2000 });
+    } else {
+      setTimeout(trigger, 300);
+    }
+  }
+
   function init(config) {
     const opts = config || {};
     const lang = opts.lang === 'es' ? 'es' : 'en';
@@ -2623,7 +2695,7 @@
           ...(opts.revalidateCatalog === true ? { revalidateCatalog: true } : {}),
         })?.statsByGameId
       );
-      ui()?.initLobbyLeaderboard?.({ lang });
+      scheduleLobbyLeaderboardHydration(lang);
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp);
     else startApp();
