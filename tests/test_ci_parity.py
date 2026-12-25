@@ -4554,12 +4554,16 @@ updates:
         # Read-only default for push/schedule and opt-in apply gated on ADMIN_RULESET_TOKEN
         self.assertIn("ADMIN_RULESET_TOKEN: ${{ secrets.ADMIN_RULESET_TOKEN }}", workflow_text)
         self.assertIn("DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", workflow_text)
+        self.assertIn("retire_classic:", workflow_text)
         self.assertIn("python3 scripts/sync_branch_protection.py --validate", workflow_text)
         self.assertIn("python3 scripts/sync_branch_protection.py --apply", workflow_text)
         self.assertIn("python3 scripts/sync_branch_protection.py --diff", workflow_text)
+        self.assertIn("python3 scripts/sync_branch_protection.py --retire-classic", workflow_text)
+        self.assertIn("--sync-alert-issue", workflow_text)
+        self.assertIn("issues: write", workflow_text)
         self.assertNotIn("pull_request:", workflow_text)
 
-        # AGENTS.md must document ADMIN_RULESET_TOKEN, workflow dispatch, and classic cleanup
+        # AGENTS.md must document ADMIN_RULESET_TOKEN, workflow dispatch, classic retirement, and drift alerting
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
         for expected in (
             ".github/workflows/sync_branch_protection.yml",
@@ -4567,6 +4571,9 @@ updates:
             "Administration: Read and write",
             "action: diff",
             "action: apply",
+            "retire_classic",
+            "--retire-classic",
+            "branch-protection-drift",
             "branches/main/protection",
         ):
             self.assertIn(
