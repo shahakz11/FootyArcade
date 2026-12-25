@@ -6254,11 +6254,20 @@ function toUtcDateCellString_(val) {
 }
 
 /**
- * Converts a cell value (possibly a Date object from Sheets) into an ISO-8601 timestamp string.
+ * Converts a cell value (Date object, numeric Google Sheets serial date, or string)
+ * into an ISO-8601 UTC timestamp string.
  */
 function toIsoTimestampCellString_(val) {
   if (val instanceof Date && !isNaN(val.getTime())) {
     return val.toISOString();
+  }
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val) || val <= 0) return '';
+    const serialDate = new Date(Math.round((val - 25569) * 86400000));
+    if (!isNaN(serialDate.getTime())) {
+      return serialDate.toISOString();
+    }
+    return '';
   }
   const str = String(val || '').trim();
   if (!str) return '';
@@ -6297,6 +6306,27 @@ function ensureOutreachReferralsHeaders_(sheet) {
 }
 
 /**
+ * Maps outreach referral fields into an array matching the live Outreach_Referrals header order.
+ */
+function buildOutreachReferralRow_(headers, fields) {
+  const effectiveHeaders =
+    Array.isArray(headers) && headers.length > 0 ? headers : OUTREACH_REFERRALS_HEADERS;
+  return effectiveHeaders.map((header) => {
+    const h = normalizeHeaderName_(header);
+    if (h === 'utc date' || h === 'utc_date') return fields.utcDate;
+    if (h === 'utm source' || h === 'utm_source') return fields.utmSource;
+    if (h === 'utm medium' || h === 'utm_medium') return fields.utmMedium;
+    if (h === 'utm campaign' || h === 'utm_campaign') return fields.utmCampaign;
+    if (h === 'utm content' || h === 'utm_content') return fields.utmContent;
+    if (h === 'locale') return fields.locale;
+    if (h === 'path') return fields.routePath;
+    if (h === 'landings') return fields.landings;
+    if (h === 'last updated' || h === 'last_updated') return fields.lastUpdated;
+    return '';
+  });
+}
+
+/**
  * Handles type: "outreach_referral" cookieless aggregate counter increments.
  * Stores strictly non-identifying aggregate counters in Outreach_Referrals.
  */
@@ -6329,22 +6359,22 @@ function handleOutreachReferral(payload) {
     .slice(0, 8);
   const locale = rawLocale === 'es' ? 'es' : 'en';
   const routePath = normalizeOutreachPath_(payload.path);
-  const newRow = sanitizeRow([
-    utcDate,
-    utmSource,
-    utmMedium,
-    utmCampaign,
-    utmContent,
-    locale,
-    routePath,
-    1,
-    nowIso,
-  ]);
+  const referralFields = {
+    utcDate: utcDate,
+    utmSource: utmSource,
+    utmMedium: utmMedium,
+    utmCampaign: utmCampaign,
+    utmContent: utmContent,
+    locale: locale,
+    routePath: routePath,
+    landings: 1,
+    lastUpdated: nowIso,
+  };
 
   const fastResult = tryAppendRowsViaSheetsV4_(
     OUTREACH_REFERRALS_SHEET_NAME,
     OUTREACH_REFERRALS_SHEET_HEADER_CONFIG_,
-    () => [newRow],
+    (headers) => [sanitizeRow(buildOutreachReferralRow_(headers, referralFields))],
     'outreach referral append'
   );
   if (fastResult.ok) {
@@ -6362,8 +6392,8 @@ function handleOutreachReferral(payload) {
     if (!sheet) {
       sheet = doc.insertSheet(OUTREACH_REFERRALS_SHEET_NAME);
     }
-    ensureOutreachReferralsHeaders_(sheet);
-    sheet.appendRow(newRow);
+    const headers = ensureOutreachReferralsHeaders_(sheet);
+    sheet.appendRow(sanitizeRow(buildOutreachReferralRow_(headers, referralFields)));
 
     return jsonResponse_({ status: 'success', landings: 1 });
   } finally {
@@ -6495,6 +6525,8 @@ function readProjectedEventsColumns_(eventsSheet, spreadsheetId, lastRow, colInd
       const batch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
         ranges: ranges,
         majorDimension: 'COLUMNS',
+        valueRenderOption: 'UNFORMATTED_VALUE',
+        dateTimeRenderOption: 'SERIAL_NUMBER',
       });
       if (
         batch &&
