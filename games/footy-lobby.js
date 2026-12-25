@@ -447,7 +447,7 @@
     'settings-KLOHWBPE.js',
     'share-RWSFYS2C.js',
     'stats-XGQTGISX.js',
-    'var-CULFRCCL.js',
+    'var-VE72YBYZ.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
