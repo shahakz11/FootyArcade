@@ -232,7 +232,7 @@ class TestPlayerChainPhases(unittest.TestCase):
             "scripts.verify_daily_puzzles.load_player_chain", return_value=(synthetic_puzzle, "")
         ):
             verifier.audit_player_chain(999)
-        pc_msgs = [i["detail"] for i in verifier.issues if i["game_id"] == "player_chain"]
+        pc_msgs = [i["message"] for i in verifier.issues if i["game_id"] == "player_chain"]
         self.assertTrue(
             any("repeats canonical club 'Nottingham Forest'" in m for m in pc_msgs),
             f"Expected duplicate canonical club error in audit_player_chain, got: {pc_msgs}",
@@ -252,7 +252,7 @@ class TestPlayerChainPhases(unittest.TestCase):
                 json.dump({"puzzles": [{"id": "p1", "data": synthetic_puzzle}]}, f)
             lp_verifier = PuzzleVerifier(fix_mode=False, dry_run=True, strict_league_data=False)
             lp_verifier.audit_league_packs(root_dir=tmpdir)
-            lp_msgs = [i["detail"] for i in lp_verifier.issues if i["game_id"] == "league_packs"]
+            lp_msgs = [i["message"] for i in lp_verifier.issues if i["game_id"] == "league_packs"]
             self.assertTrue(
                 any("duplicate canonical club 'Nottingham Forest'" in m for m in lp_msgs),
                 f"Expected duplicate canonical club error in audit_league_packs, got: {lp_msgs}",
