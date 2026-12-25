@@ -106,7 +106,7 @@ Or run individual checks (these match the exact commands executed by `.github/wo
 | `npm --prefix video_engine run typecheck` | TypeScript strict typecheck (`tsc --noEmit`) | `video_engine/tsconfig.json` |
 | `npm run lint` | Runs `npm run lint:js && ruff check .` | `eslint.config.mjs`, `pyproject.toml` |
 | `npm run typecheck` | Alias for `npm --prefix video_engine run typecheck` | `video_engine/tsconfig.json` |
-| `npm run check:hygiene` | Runs `actionlint`, `bash -n` on tracked `*.command`/`*.sh`, `pre-commit run shellcheck --all-files`, and `pre-commit run lint-composite-actions --all-files` (chained in `npm run check:all`) | `.github/workflows/lint.yml`, `.pre-commit-config.yaml` |
+| `npm run check:hygiene` | Runs `actionlint`, `bash -n` on tracked `*.command`/`*.sh`, and all 8 `repo-hygiene` `pre-commit` hooks (`check-yaml`, `check-json`, `check-ast`, `check-merge-conflict`, `trailing-whitespace`, `end-of-file-fixer`, `lint-composite-actions`, and `shellcheck`) with `--all-files` (chained in `npm run check:all`) | `.github/workflows/lint.yml`, `.pre-commit-config.yaml` |
 | `actionlint` | GitHub Actions workflow syntax & expression check across `.github/workflows/*.{yml,yaml}` (`repo-hygiene` CI job) | `.github/workflows/*.{yml,yaml}` |
 | `bash -n` & `pre-commit run shellcheck --all-files` | Strict shell syntax and pinned `shellcheck-py` static analysis on tracked `*.command` / `*.sh` (`repo-hygiene` CI job; run `for f in $(git ls-files '*.command' '*.sh'); do bash -n "$f"; done && pre-commit run shellcheck --all-files`) | `.github/workflows/lint.yml`, `.pre-commit-config.yaml` |
 | `pre-commit run lint-composite-actions --all-files` (or `python3 scripts/lint_composite_actions.py`) | Local composite action structure, `uses:` SHA pinning, `${{ ... }}` interpolation, `sh`/`bash`/`dash -n`, and pinned `shellcheck-py==0.10.0.1` check (`repo-hygiene` CI job & `lint-composite-actions` pre-commit hook) | `.github/actions/**/action.y{ml,aml}`, `.pre-commit-config.yaml` |
@@ -216,6 +216,7 @@ Notes:
    python3 scripts/run_unittest.py --fail-on-skip \
      tests/test_all_arcade_modes_e2e.py \
      tests/test_challenge_links_e2e.py \
+     tests/test_daily_leaderboard_e2e.py \
      tests/test_open_challenge_e2e.py \
      tests/test_interactive_ui_flows_e2e.py \
      tests/test_played_with_e2e.py \
