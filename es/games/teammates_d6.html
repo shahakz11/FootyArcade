@@ -56,14 +56,14 @@ content="Juega gratis al quiz diario de 10 rondas de retratos. Identifica a 10 c
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=75" />
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=75" />
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=76" />
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=76" />
 <link rel="modulepreload" href="../../games/chunks/chunk-OCZADWND.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-PFYV3RLZ.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=75"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=75" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=76"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=76" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=75"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=76"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -876,9 +876,9 @@ Ediciones por Liga · Compañeros
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=75"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=75"></script>
-<script defer src="../../games/footy-permalink.min.js?v=75"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=76"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=76"></script>
+<script defer src="../../games/footy-permalink.min.js?v=76"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 3, "main_player": {"player_id": 364135, "name": "Moise Kean", "nationality": "Italy", "position": "Attack", "peak_value_eur": 50000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/364135-1725532147.jpg?lm=1"}, "teammates": [{"player_id": 342229, "name": "Kylian Mbappé", "nationality": "France", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/342229-1682683695.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 31, "flag": "🇫🇷"}, {"player_id": 362842, "name": "Arthur Melo", "nationality": "Brazil", "position": "Midfield", "peak_value_eur": 70000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/362842-1692880101.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 24, "flag": "🇧🇷"}, {"player_id": 661053, "name": "Jarrad Branthwaite", "nationality": "England", "position": "Defender", "peak_value_eur": 50000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/661053-1687975679.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 3, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 119296, "name": "Emre Can", "nationality": "Germany", "position": "Defender", "peak_value_eur": 40000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/119296-1709561046.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 14, "flag": "🇩🇪"}, {"player_id": 44716, "name": "Claudio Marchisio", "nationality": "Italy", "position": "Midfield", "peak_value_eur": 31000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/44716-1557249476.png?lm=1", "shared_clubs": ["Juventus"], "matches_together": 2, "flag": "🇮🇹"}, {"player_id": 29260, "name": "Giorgio Chiellini", "nationality": "Italy", "position": "Defender", "peak_value_eur": 28500000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/29260-1678025858.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 32, "flag": "🇮🇹"}, {"player_id": 45671, "name": "Cenk Tosun", "nationality": "Turkey", "position": "Attack", "peak_value_eur": 23000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/45671-1765459685.png?lm=1", "shared_clubs": ["Everton"], "matches_together": 2, "flag": "🇹🇷"}, {"player_id": 68390, "name": "Séamus Coleman", "nationality": "Ireland", "position": "Defender", "peak_value_eur": 19000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/68390-1774469102.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 26, "flag": "🇮🇪"}, {"player_id": 50362, "name": "Fabian Delph", "nationality": "England", "position": "Midfield", "peak_value_eur": 15000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/50362-1583252426.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 15, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 167859, "name": "Stefano Sturaro", "nationality": "Italy", "position": "Midfield", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/167859-1701772192.png?lm=1", "shared_clubs": ["Juventus"], "matches_together": 3, "flag": "🇮🇹"}]};
@@ -900,7 +900,7 @@ Ediciones por Liga · Compañeros
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=75"></script>
-<script defer src="../../games/engines/teammates.min.js?v=75"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=76"></script>
+<script defer src="../../games/engines/teammates.min.js?v=76"></script>
 </body>
 </html>

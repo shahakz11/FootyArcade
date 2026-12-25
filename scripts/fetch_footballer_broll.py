@@ -558,7 +558,7 @@ def _extract_host(url: str) -> str:
     if not url:
         return ""
     try:
-        return (urlparse(url).hostname or "").lower().lstrip("www.")
+        return (urlparse(url).hostname or "").lower().removeprefix("www.")
     except ValueError:
         return ""
 

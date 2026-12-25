@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "75"
+ASSET_VERSION = "76"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 
@@ -222,6 +222,9 @@ def compact_compiled_game_html(html_text):
             out.append(cleaned)
     return "".join(out)
 
+
+if __name__ == "__main__":
+    sys.modules.setdefault("fetch_daily", sys.modules[__name__])
 
 from scripts import build_content_hubs
 from scripts.i18n_es import DEMONYM_EN_TO_ES, localize_anyone_but_label_es  # noqa: F401
@@ -3499,6 +3502,8 @@ def build_compact_player_chain_step(
         raw_pid = valid_player_ids[idx] if idx < len(valid_player_ids) else None
         pid = normalize_entity_id(raw_pid)
 
+        norm_name = normalize_player_name(name) or name.lower()
+
         if pid is not None:
             pid_str = str(pid).strip()
             if pid_str.isdigit():
@@ -3511,14 +3516,12 @@ def build_compact_player_chain_step(
                     seen_custom_ids.add(pid_str)
                     custom_entries.append((pid_str, name, w_char))
         else:
-            norm_no_id = normalize_player_name(name) or name.lower()
-            if norm_no_id not in seen_no_id_names:
-                seen_no_id_names.add(norm_no_id)
+            if norm_name not in seen_no_id_names:
+                seen_no_id_names.add(norm_name)
                 no_id_entries.append((name, w_char))
 
-        norm_disp = normalize_player_name(name) or name.lower()
-        if norm_disp not in seen_display_norms:
-            seen_display_norms.add(norm_disp)
+        if norm_name not in seen_display_norms:
+            seen_display_norms.add(norm_name)
             deduped_names.append(name)
             if has_weights:
                 deduped_weight_chars.append(w_char)
