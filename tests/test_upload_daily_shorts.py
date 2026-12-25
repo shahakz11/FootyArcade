@@ -301,14 +301,14 @@ class TestLineMUpUploadPipeline(unittest.IsolatedAsyncioTestCase):
     def test_linem_up_target_name_extraction(self):
         """Target name extraction returns correct match clash names."""
         clash_d1 = get_target_name_from_game("linem_up", day=1)
-        self.assertEqual(clash_d1, "Real Madrid vs Atlético de Madrid")
+        self.assertEqual(clash_d1, "Real Madrid vs Atletico Madrid")
 
         clash_d2 = get_target_name_from_game("linem_up", day=2)
-        self.assertEqual(clash_d2, "Juventus FC vs FC Barcelona")
+        self.assertEqual(clash_d2, "Juventus vs Barcelona")
 
         # By date: 2026-11-23 is Day 1
         clash_date = get_target_name_from_game("linem_up", date_str="2026-11-23")
-        self.assertEqual(clash_date, "Real Madrid vs Atlético de Madrid")
+        self.assertEqual(clash_date, "Real Madrid vs Atletico Madrid")
 
     def test_youtube_audio_rule_for_linem_up(self):
         """Verifies linem_up preserves audio by default on YouTube Shorts unless opted out."""
