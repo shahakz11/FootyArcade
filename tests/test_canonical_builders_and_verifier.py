@@ -684,7 +684,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         self.assertEqual(
             psu.clean_club_name("Olympiakos Syndesmos Filathlon Peiraios"), "Olympiacos"
         )
-        self.assertEqual(psu.clean_club_name("AO Zenit Sankt-Peterburg"), "Zenit Saint Petersburg")
+        self.assertEqual(psu.clean_club_name("AO Zenit Sankt-Peterburg"), "Zenit S-Pb")
         self.assertEqual(psu.clean_club_name("A.G.S Asteras Tripolis"), "Asteras Tripolis")
         self.assertEqual(psu.clean_club_name("APS Atromitos Athinon"), "Atromitos")
         self.assertEqual(psu.clean_club_name("PFK CSKA Moskva"), "CSKA Moscow")

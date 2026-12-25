@@ -22,7 +22,7 @@ import os
 import csv
 import json
 import argparse
-from datetime import datetime
+from datetime import date
 from collections import defaultdict
 
 try:
@@ -206,8 +206,8 @@ def resolve_club_badge(club_name, existing_badges):
 
 def calculate_age(dob_str, match_date_str):
     try:
-        dob = datetime.strptime(str(dob_str)[:10], "%Y-%m-%d")
-        mdate = datetime.strptime(str(match_date_str)[:10], "%Y-%m-%d")
+        dob = date.fromisoformat(str(dob_str)[:10])
+        mdate = date.fromisoformat(str(match_date_str)[:10])
         age = mdate.year - dob.year - ((mdate.month, mdate.day) < (dob.month, dob.day))
         return age
     except Exception:

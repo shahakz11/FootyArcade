@@ -123,7 +123,7 @@ def load_played_with_puzzle(day: int | None = None, date_str: str | None = None)
             if isinstance(date_str, datetime.date):
                 dt = date_str
             else:
-                dt = datetime.datetime.strptime(date_str, "%Y-%m-%d").date()
+                dt = datetime.date.fromisoformat(date_str)
         except Exception as e:
             raise ValueError(f"Invalid date format '{date_str}', expected YYYY-MM-DD: {e}")
         chrono_pnum, puzzle_day = get_puzzle_ids_for_date(dt)
