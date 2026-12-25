@@ -1500,8 +1500,8 @@ async function run() {
     assert.strictEqual(snap.ranked[0].nickname, 'TzPlayer');
   });
 
-  await test('GAS: batches nickname updates across 20 historical rows and preserves updatedAt on unchanged scores', () => {
-    const { ctx, post, sheetWriteCounts } = createGasSandbox();
+  await test('GAS: skips historical row rewrites on nickname change, preserves updatedAt on unchanged scores, and resolves new nickname on daily & weekly reads', () => {
+    const { ctx, post, get, sheetWriteCounts } = createGasSandbox();
     const sheet = ctx.ensureDailyLeaderboardSheet_(ctx.SpreadsheetApp.getActiveSpreadsheet());
     const nowMs = Date.now();
     const todayUtc = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs));
@@ -1578,7 +1578,7 @@ async function run() {
     assert.strictEqual(sheet._rows[sheet._rows.length - 1][6], 80);
     assert.strictEqual(sheet._rows[sheet._rows.length - 1][7], earlierTs);
 
-    // 3. Update nickname across all 20 historical rows + today row -> batched writes (<= 2 calls), updatedAt preserved
+    // 3. Update nickname with today's score -> updates ONLY today's row (1 write, 0 historical rewrites)
     sheetWriteCounts.clear();
     const resNick = post({
       type: 'submit_daily_leaderboard_score',
@@ -1592,20 +1592,119 @@ async function run() {
     });
     assert.strictEqual(resNick.status, 'success');
     const writeCalls = sheetWriteCounts.get('Daily_Leaderboard_Entries') || 0;
-    assert.ok(
-      writeCalls >= 1 && writeCalls <= 2,
-      `Expected batched writes (<=2), got ${writeCalls}`
+    assert.strictEqual(
+      writeCalls,
+      1,
+      `Expected 1 write call for today row only, got ${writeCalls}`
     );
-    // Verify all 21 rows of p_batch_nick have NewBatchedNick and preserved updatedAt
-    let nickCount = 0;
+    // Historical rows remain untouched; today's row gets NewBatchedNick and refreshed updatedAt
+    let historicalOldNickCount = 0;
+    let updatedTodayNickCount = 0;
     for (let r = 1; r < sheet._rows.length; r++) {
       if (sheet._rows[r][1] === 'p_batch_nick') {
-        assert.strictEqual(sheet._rows[r][2], 'NewBatchedNick');
-        nickCount += 1;
+        if (sheet._rows[r][0] === "'" + todayUtc) {
+          assert.strictEqual(sheet._rows[r][2], 'NewBatchedNick');
+          assert.notStrictEqual(sheet._rows[r][7], earlierTs);
+          updatedTodayNickCount += 1;
+        } else {
+          assert.strictEqual(sheet._rows[r][2], 'OldNick');
+          historicalOldNickCount += 1;
+        }
       }
     }
-    assert.strictEqual(nickCount, 21);
-    assert.strictEqual(sheet._rows[sheet._rows.length - 1][7], earlierTs);
+    assert.strictEqual(historicalOldNickCount, 20);
+    assert.strictEqual(updatedTodayNickCount, 1);
+
+    // Both daily and weekly leaderboard reads display NewBatchedNick via latest Updated At resolution
+    const dailyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_batch_nick',
+    });
+    assert.strictEqual(dailyBoard.status, 'success');
+    assert.strictEqual(dailyBoard.me.nickname, 'NewBatchedNick');
+
+    const weeklyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      participantId: 'p_batch_nick',
+    });
+    assert.strictEqual(weeklyBoard.status, 'success');
+    assert.strictEqual(weeklyBoard.me.nickname, 'NewBatchedNick');
+  });
+
+  await test('GAS: updateNicknameOnly with 168 historical rows updates at most 1 row and displays new nickname on daily & weekly reads', () => {
+    const { ctx, post, get, sheetWriteCounts } = createGasSandbox();
+    const sheet = ctx.ensureDailyLeaderboardSheet_(ctx.SpreadsheetApp.getActiveSpreadsheet());
+    const nowMs = Date.now();
+    const games = [
+      'top_transfers',
+      'transfer_destination',
+      'top_scorers',
+      'club_connect',
+      'player_chain',
+      'played_with',
+      'passport_fc',
+      'this_and_that',
+      'anyone_but',
+      'linem_up',
+      'teammates',
+      'more_or_less',
+    ];
+    assert.strictEqual(games.length, 12);
+
+    // Seed 14 days * 12 games = 168 rows for p_nickonly_168
+    const seedRows = [];
+    for (let d = 13; d >= 0; d--) {
+      const dayStr = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs - d * 86400000));
+      for (let g = 0; g < games.length; g++) {
+        const ts = new Date(nowMs - (d * 24 + (12 - g)) * 3600 * 1000).toISOString();
+        seedRows.push(["'" + dayStr, 'p_nickonly_168', 'LegacyNick', games[g], 5, 10, 50, ts]);
+      }
+    }
+    assert.strictEqual(seedRows.length, 168);
+    sheet.getRange(2, 1, seedRows.length, 8).setValues(seedRows);
+
+    sheetWriteCounts.clear();
+    const res = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_nickonly_168',
+      nickname: 'FreshNick168',
+      updateNicknameOnly: true,
+    });
+    assert.strictEqual(res.status, 'success');
+    assert.strictEqual(res.upserted, 0);
+    assert.strictEqual(
+      sheetWriteCounts.get('Daily_Leaderboard_Entries') || 0,
+      1,
+      'updateNicknameOnly must issue at most 1 write RPC'
+    );
+
+    let updatedRows = 0;
+    let untouchedRows = 0;
+    for (let r = 1; r < sheet._rows.length; r++) {
+      if (sheet._rows[r][2] === 'FreshNick168') updatedRows += 1;
+      else if (sheet._rows[r][2] === 'LegacyNick') untouchedRows += 1;
+    }
+    assert.strictEqual(updatedRows, 1, 'updateNicknameOnly must update exactly 1 row');
+    assert.strictEqual(untouchedRows, 167, 'Remaining 167 historical rows must stay untouched');
+
+    const dailyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_nickonly_168',
+    });
+    assert.strictEqual(dailyBoard.status, 'success');
+    assert.strictEqual(dailyBoard.me.nickname, 'FreshNick168');
+
+    const weeklyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      participantId: 'p_nickonly_168',
+    });
+    assert.strictEqual(weeklyBoard.status, 'success');
+    assert.strictEqual(weeklyBoard.me.nickname, 'FreshNick168');
   });
 
   await test('GAS: caches 1,000-player leaderboard under CACHE_MAX_BYTES and resolves player #850 on cache hit', () => {
