@@ -1380,26 +1380,117 @@
     return out;
   };
 
-  const CANONICAL_COUNTRY_MAP = /* @__PURE__ */ _expandMap(
-    'Ivory Coast|cote d ivoire;Bosnia and Herzegovina|bosnia herzegovina;' +
-      'South Korea|korea south|republic of korea;North Korea|korea north;' +
-      'Turkey|turkiye;United States|usa|u s a|united states of america;' +
-      'Czech Republic|czechia;Ireland|republic of ireland;' +
-      'DR Congo|democratic republic of the congo|congo dr;Cape Verde|cabo verde;' +
-      'North Macedonia|macedonia|fyr macedonia;New Caledonia|neukaledonien;' +
-      'Turks and Caicos Islands|turks and caicosinseln;' +
-      'South Sudan|southern sudan;Hong Kong|hongkong;' +
-      'United Arab Emirates|uae;The Gambia|gambia;' +
-      'Curacao;Réunion;St. Vincent & the Grenadines|st vincent and grenadinen|saint vincent and the grenadines;' +
-      'St. Kitts & Nevis|saint kitts and nevis;St. Lucia|saint lucia'
+  const _expandMultiMap = (str) => {
+    const out = {};
+    str.split(';').forEach((g) => {
+      const parts = g.split('|');
+      const canon = parts[0];
+      if (!canon) return;
+      parts.forEach((k) => {
+        if (!k) return;
+        if (!out[k]) out[k] = [canon];
+        else if (!out[k].includes(canon)) out[k].push(canon);
+      });
+    });
+    return out;
+  };
+
+  // BEGIN GENERATED: NATIONALITY_MAP (from data/nationality_taxonomy.json — run `npm run build:runtime`)
+  const NATIONALITY_MAP = /* @__PURE__ */ _expandMultiMap(
+    'afghanistan|afghan;albania|albanian;algeria|algerian;american samoa|american samoan;' +
+      'american virgin islands|u s virgin islands|united states virgin islands|us virgin islander|us virgin islands|virgin islands u s;' +
+      'andorra|andorran;angola|angolan;anguilla|anguillan;antigua and barbuda|antiguan;' +
+      'argentina|argentine|argentinian;armenia|armenian;aruba|aruban;australia|australian;' +
+      'austria|austrian;azerbaijan|azerbaijani;bahamas|bahamian|the bahamas;bahrain|bahraini;' +
+      'bangladesh|bangladeshi;barbados|barbadian;belarus|belarusian;belgium|belgian;' +
+      'belize|belizean;benin|beninese;bermuda|bermudian;bhutan|bhutanese;bolivia|bolivian;' +
+      'bonaire|bonaire sint eustatius and saba|bonairean;' +
+      'bosnia and herzegovina|bosnia|bosnia herzegovina|bosnian;botswana|motswana;' +
+      'brazil|brasil|brazilian;' +
+      'british virgin islands|british virgin islander|virgin islands british;' +
+      'brunei darussalam|brunei|bruneian;bulgaria|bulgarian;burkina faso|burkinabe;' +
+      'burundi|burundian;cambodia|cambodian;cameroon|cameroonian;canada|canadian;' +
+      'cape verde|cabo verde|cape verdean;cayman islands|caymanian;' +
+      'central african republic|central african;chad|chadian;chile|chilean;' +
+      'china|china pr|chinese|people s republic of china;chinese taipei|taiwan|taiwanese;' +
+      'colombia|colombian;comoros|comorian;' +
+      'congo|congo brazzaville|congolese|republic of the congo;cook islands|cook islander;' +
+      'costa rica|costa rican;croatia|croatian;cuba|cuban;curacao|curacaoan;cyprus|cypriot;' +
+      'czech republic|czech|czechia;denmark|danish;djibouti|djiboutian;' +
+      'dominican republic|dominican;dominica|dominican;' +
+      'dr congo|congo dr|congo kinshasa|democratic republic of the congo|dr congolese|zaire;' +
+      'ecuador|ecuadorian;egypt|egyptian;el salvador|salvadoran;england|english;' +
+      'equatorial guinea|equatoguinean;eritrea|eritrean;estonia|estonian;' +
+      'eswatini|swazi|swaziland;ethiopia|ethiopian;falkland islands|falkland islander;' +
+      'faroe islands|faroese;fiji|fijian;finland|finnish;france|french;' +
+      'french guiana|french guianese;gabon|gabonese;georgia|georgian;' +
+      'germany|east germany|german|west germany;ghana|ghanaian;gibraltar|gibraltarian;' +
+      'greece|greek;grenada|grenadian;guadeloupe|guadeloupean;guam|guamanian;' +
+      'guatemala|guatemalan;guinea bissau|bissau guinean;guinea|guinean;guyana|guyanese;' +
+      'haiti|haitian;honduras|honduran;hong kong|hong kong china|hong konger|hongkong;' +
+      'hungary|hungarian;iceland|icelandic;india|indian;indonesia|indonesian;' +
+      'iran|ir iran|iranian|islamic republic of iran;iraq|iraqi;' +
+      'ireland|irish|republic of ireland;isle of man|manx;israel|israeli;italy|italian;' +
+      'ivory coast|cote d ivoire|ivorian;jamaica|jamaican;japan|japanese;jersey|jerseyman;' +
+      'jordan|jordanian;kazakhstan|kazakh|kazakhstani;kenya|kenyan;kiribati|i kiribati;' +
+      'kosovo|kosovan;kuwait|kuwaiti;kyrgyzstan|kyrgyz|kyrgyz republic;laos|lao pdr|laotian;' +
+      'latvia|latvian;lebanon|lebanese;lesotho|basotho;liberia|liberian;libya|libyan;' +
+      'liechtenstein|liechtensteiner;lithuania|lithuanian;luxembourg|luxembourgish;' +
+      'macao|macanese|macau;madagascar|malagasy;malawi|malawian;malaysia|malaysian;' +
+      'maldives|maldivian;mali|malian;malta|maltese;marshall islands|marshallese;' +
+      'martinique|martiniquais;mauritania|mauritanian;mauritius|mauritian;mexico|mexican;' +
+      'micronesia|federated states of micronesia|micronesian;moldova|moldovan;' +
+      'monaco|monegasque;mongolia|mongolian;montenegro|montenegrin;montserrat|montserratian;' +
+      'morocco|moroccan;mozambique|mozambican;myanmar|burma|burmese;namibia|namibian;' +
+      'nauru|nauruan;nepal|nepalese;netherlands|dutch|holland|the netherlands;' +
+      'new caledonia|neukaledonien|new caledonian;new zealand|new zealander;' +
+      'nicaragua|nicaraguan;nigeria|nigerian;niger|nigerien;' +
+      'north korea|dpr korea|korea dpr|korea north|north korean;' +
+      'north macedonia|fyr macedonia|macedonia|macedonian|north macedonian;' +
+      'northern ireland|northern irish;norway|norwegian;oman|omani;pakistan|pakistani;' +
+      'palau|palauan;palestine|palestinian;panama|panamanian;' +
+      'papua new guinea|papua new guinean;paraguay|paraguayan;peru|peruvian;' +
+      'philippines|filipino;poland|polish;portugal|portuguese;puerto rico|puerto rican;' +
+      'qatar|qatari;reunion|reunionese;romania|romanian;' +
+      'russia|russian|russian federation|soviet union|ussr;rwanda|rwandan;' +
+      'saint martin|saint martinoise;samoa|samoan;san marino|sammarinese;' +
+      'sao tome and principe|sao tomean;saudi arabia|saudi|saudi arabian;scotland|scottish;' +
+      'senegal|senegalese;serbia|serbia and montenegro|serbian|yugoslavia;' +
+      'seychelles|seychellois;sierra leone|sierra leonean;singapore|singaporean;' +
+      'sint maarten|sint maartener;slovakia|slovak|slovakian;slovenia|slovene|slovenian;' +
+      'solomon islands|solomon islander;somalia|somali;south africa|south african;' +
+      'south korea|korea republic|korea south|republic of korea|south korean;' +
+      'south sudan|south sudanese|southern sudan;spain|spanish;sri lanka|sri lankan;' +
+      'st kitts and nevis|kittitian|saint kitts and nevis;st lucia|saint lucia|saint lucian;' +
+      'st vincent and the grenadines|saint vincent and the grenadines|st vincent and grenadinen|st vincent and grenadines|vincentian;' +
+      'sudan|sudanese;suriname|surinamese;sweden|swedish;switzerland|swiss;' +
+      'syria|syrian|syrian arab republic;tahiti|french polynesia|tahitian;tajikistan|tajik;' +
+      'tanzania|tanzanian;thailand|thai;the gambia|gambia|gambian;' +
+      'timor leste|east timor|timorese;togo|togolese;tonga|tongan;' +
+      'trinidad and tobago|trinidadian;tunisia|tunisian;turkey|turkish|turkiye;' +
+      'turkmenistan|turkmen;' +
+      'turks and caicos islands|turks and caicos islander|turks and caicosinseln;' +
+      'tuvalu|tuvaluan;uganda|ugandan;ukraine|ukrainian;united arab emirates|emirati|u a e|uae;' +
+      'united kingdom|british|great britain|uk;' +
+      'united states|american|u s a|united states of america|usa;uruguay|uruguayan;' +
+      'uzbekistan|uzbek;vanuatu|ni vanuatu;vatican city|holy see|vatican;venezuela|venezuelan;' +
+      'vietnam|viet nam|vietnamese;wales|welsh;yemen|yemeni;zambia|zambian;zimbabwe|zimbabwean'
   );
+  // END GENERATED: NATIONALITY_MAP
+
+  const _normNat = (s) =>
+    normalizeStr(s || '')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
 
   function canonicalizeCountry(country) {
     if (!country || typeof country !== 'string') return '';
     const raw = country.trim();
     if (!raw) return '';
-    const norm = normalizeStr(raw.replace(/&/g, ' and ').replace(/,/g, ' '));
-    return CANONICAL_COUNTRY_MAP[norm] || raw;
+    const norm = _normNat(raw);
+    const canons = NATIONALITY_MAP[norm];
+    return canons && canons.length === 1 ? canons[0] : raw;
   }
 
   /**
@@ -1495,6 +1586,7 @@
   // END GENERATED: CLUB_ALIASES
 
   const _brState = /-[A-Z]{2}$/;
+  const _ambiguousAffixStems = new Set(['atletico', 'inter', 'sporting', 'athletic']);
 
   const _stripClubAffixBase = (norm) =>
     norm
@@ -1514,6 +1606,14 @@
     // Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
     if (_brState.test(raw)) return norm;
     const stripped = _stripClubAffixBase(norm);
+    if (
+      stripped !== norm &&
+      _ambiguousAffixStems.has(stripped) &&
+      CLUB_ALIASES[stripped] &&
+      CLUB_ALIASES[stripped] !== stripped
+    ) {
+      return norm;
+    }
     if (CLUB_ALIASES[stripped]) return CLUB_ALIASES[stripped];
     return stripped;
   }
@@ -1620,30 +1720,14 @@
     );
   }
 
-  const NATIONALITY_GROUPS = (
-    'england|english;spain|spanish;france|french;netherlands|dutch|holland;germany|german;' +
-    'italy|italian;portugal|portuguese;argentina|argentine|argentinian;brazil|brazilian;' +
-    'belgium|belgian;scotland|scottish;wales|welsh;ireland|irish;sweden|swedish;denmark|danish;' +
-    'norway|norwegian;poland|polish;turkey|turkish|turkiye;greece|greek;croatia|croatian;' +
-    'serbia|serbian;switzerland|swiss;austria|austrian;czech republic|czechia|czech;' +
-    'ivory coast|cote d ivoire|ivorian;south korea|korea republic|korean;' +
-    'united states|usa|american;japan|japanese;senegal|senegalese;nigeria|nigerian;' +
-    'morocco|moroccan;egypt|egyptian;colombia|colombian;uruguay|uruguayan;chile|chilean;' +
-    'mexico|mexican;canada|canadian;australia|australian'
-  )
-    .split(';')
-    .map((g) => g.split('|'));
-
   function isNationalityMatch(returnedNat, requiredNat) {
-    const normRetNat = normalizeStr(returnedNat || '');
-    const normReqNat = normalizeStr(requiredNat || '');
-    return (
-      Boolean(normRetNat && normReqNat) &&
-      (normRetNat === normReqNat ||
-        normRetNat.includes(normReqNat) ||
-        normReqNat.includes(normRetNat) ||
-        NATIONALITY_GROUPS.some((g) => g.includes(normRetNat) && g.includes(normReqNat)))
-    );
+    const a = _normNat(returnedNat).replace(/\s+u\d{2}$/, '');
+    const b = _normNat(requiredNat).replace(/\s+u\d{2}$/, '');
+    if (!a || !b) return false;
+    if (a === b) return true;
+    const setA = NATIONALITY_MAP[a];
+    const setB = NATIONALITY_MAP[b];
+    return Boolean(setA && setB && setA.some((c) => setB.includes(c)));
   }
 
   function isPlayerMatch(guess, target) {

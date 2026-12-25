@@ -6294,6 +6294,13 @@ const VAR_NATIONALITY_MAP_ = (() => {
 })();
 // END GENERATED: VAR_NATIONALITY_MAP_
 
+const VAR_AMBIGUOUS_CLUB_AFFIX_STEMS_ = {
+  atletico: true,
+  inter: true,
+  sporting: true,
+  athletic: true,
+};
+
 /**
  * Canonicalizes a club name using exact alias lookup before affix stripping so
  * distinct homonyms (e.g. FC Barcelona vs Barcelona SC, AC Milan vs Inter Milan)
@@ -6314,6 +6321,15 @@ function canonicalVarClub_(clubName) {
     )
     .replace(/\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$/, '')
     .trim();
+  if (
+    stripped &&
+    stripped !== norm &&
+    VAR_AMBIGUOUS_CLUB_AFFIX_STEMS_[stripped] &&
+    VAR_CLUB_ALIASES_[stripped] &&
+    VAR_CLUB_ALIASES_[stripped] !== stripped
+  ) {
+    return norm;
+  }
   if (VAR_CLUB_ALIASES_[stripped]) return VAR_CLUB_ALIASES_[stripped];
   return stripped || norm;
 }
