@@ -2542,9 +2542,14 @@
       }
     };
 
-    if (
+    const hasLeagueDeepLink =
       typeof window !== 'undefined' &&
-      window.location?.hash === '#fa-daily-leaderboard-section'
+      typeof window.location?.search === 'string' &&
+      /[?&]league=[^&]+/i.test(window.location.search);
+
+    if (
+      hasLeagueDeepLink ||
+      (typeof window !== 'undefined' && window.location?.hash === '#fa-daily-leaderboard-section')
     ) {
       trigger();
       return;
