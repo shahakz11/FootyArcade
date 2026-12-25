@@ -273,5 +273,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-25_this_and_that": {
+    "game_id": "this_and_that",
+    "date": "2026-12-25",
+    "lang": "en",
+    "posted_at": "2026-12-25T06:52:48.566202+00:00",
+    "publish_id": "v_inbox_file~v2.7723130145321764885",
+    "target_name": "Won the UEFA Champions League & Played for Werder Bremen",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
