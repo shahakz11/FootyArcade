@@ -290,6 +290,7 @@ jobs:
             /tmp/compiled-site.tar.gz
             /tmp/firebase.json
           retention-days: 1
+          overwrite: true
 
   attest_site:
     name: Attest Compiled Site Provenance

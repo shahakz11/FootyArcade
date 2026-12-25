@@ -55,6 +55,7 @@ SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH = WORKFLOWS_DIR / "sync_approved_overrides
 DAILY_PUZZLE_AI_AUDIT_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_puzzle_ai_audit.yml"
 SYNC_BRANCH_PROTECTION_WORKFLOW_PATH = WORKFLOWS_DIR / "sync_branch_protection.yml"
 FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH = WORKFLOWS_DIR / "fetch_footballer_broll.yml"
+WEEKLY_OUTREACH_DISCOVERY_WORKFLOW_PATH = WORKFLOWS_DIR / "weekly_outreach_discovery.yml"
 SYNC_AUTOMATION_PR_ACTION_PATH = ACTIONS_DIR / "sync-automation-pr" / "action.yml"
 PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 PRETTIER_IGNORE_PATH = REPO_ROOT / ".prettierignore"
@@ -821,6 +822,173 @@ def _parse_workflow_write_permissions_and_checkouts(workflow_text: str) -> dict:
         "top_level_contents_write": top_level_contents_write,
         "jobs": jobs,
     }
+
+
+def _parse_workflow_upload_artifact_steps(workflow_text: str) -> list[dict[str, object]]:
+    """Parse `actions/upload-artifact` steps and their `with:` parameters using stdlib only."""
+    uploads: list[dict[str, object]] = []
+    in_jobs = False
+    job_indent: int | None = None
+    current_job: str | None = None
+    prop_indent: int | None = None
+    in_steps = False
+    step_item_indent: int | None = None
+    in_upload_step = False
+    upload_prop_indent: int | None = None
+    in_upload_with = False
+    upload_with_indent: int | None = None
+    block_scalar_parent_indent: int | None = None
+
+    for line_no, raw_line in enumerate(workflow_text.splitlines(), start=1):
+        stripped = raw_line.strip()
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if block_scalar_parent_indent is not None:
+            if not stripped or indent > block_scalar_parent_indent:
+                continue
+            block_scalar_parent_indent = None
+
+        if not stripped or stripped.startswith("#"):
+            continue
+
+        if indent == 0:
+            if re.match(r"^jobs:\s*(?:#.*)?$", stripped):
+                in_jobs = True
+                job_indent = None
+                current_job = None
+            else:
+                in_jobs = False
+                current_job = None
+                if _BLOCK_SCALAR_RE.search(stripped):
+                    block_scalar_parent_indent = indent
+            continue
+
+        if not in_jobs:
+            if _BLOCK_SCALAR_RE.search(stripped):
+                block_scalar_parent_indent = indent
+            continue
+
+        if job_indent is None:
+            job_indent = indent
+
+        if indent == job_indent:
+            job_match = _JOB_KEY_RE.match(stripped)
+            if job_match:
+                current_job = job_match.group(1)
+                prop_indent = None
+                in_steps = False
+                step_item_indent = None
+                in_upload_step = False
+                upload_prop_indent = None
+                in_upload_with = False
+                upload_with_indent = None
+            continue
+
+        if current_job is None or indent < job_indent:
+            continue
+
+        if prop_indent is None:
+            prop_indent = indent
+
+        if indent == prop_indent:
+            in_steps = False
+            step_item_indent = None
+            in_upload_step = False
+            upload_prop_indent = None
+            in_upload_with = False
+            upload_with_indent = None
+
+            if re.match(r"^steps:\s*(?:#.*)?$", stripped):
+                in_steps = True
+            elif _BLOCK_SCALAR_RE.search(stripped):
+                block_scalar_parent_indent = indent
+            continue
+
+        if in_steps:
+            if stripped.startswith("- ") and (
+                step_item_indent is None or indent == step_item_indent
+            ):
+                step_item_indent = indent
+                in_upload_step = False
+                upload_prop_indent = None
+                in_upload_with = False
+                upload_with_indent = None
+
+            if re.match(r"^(?:-\s*)?uses:\s*['\"]?actions/upload-artifact@", stripped):
+                uploads.append(
+                    {
+                        "job": current_job,
+                        "line": line_no,
+                        "name": None,
+                        "retention_days": None,
+                        "overwrite": None,
+                    }
+                )
+                in_upload_step = True
+                upload_prop_indent = indent + (2 if stripped.startswith("- ") else 0)
+                in_upload_with = False
+                upload_with_indent = None
+            elif in_upload_step:
+                if (
+                    upload_prop_indent is not None
+                    and indent <= upload_prop_indent
+                    and re.match(r"^with:\s*(?:#.*)?$", stripped)
+                ):
+                    in_upload_with = True
+                    upload_with_indent = indent
+                elif in_upload_with:
+                    if upload_with_indent is not None and indent <= upload_with_indent:
+                        in_upload_with = False
+                    else:
+                        name_match = re.match(r"^name:\s*(.+)$", stripped)
+                        if name_match:
+                            uploads[-1]["name"] = _unquote_yaml_scalar(name_match.group(1))
+                        else:
+                            retention_match = re.match(r"^retention-days:\s*(.+)$", stripped)
+                            if retention_match:
+                                uploads[-1]["retention_days"] = _unquote_yaml_scalar(
+                                    retention_match.group(1)
+                                )
+                            else:
+                                overwrite_match = re.match(r"^overwrite:\s*(.+)$", stripped)
+                                if overwrite_match:
+                                    raw_overwrite = _unquote_yaml_scalar(
+                                        overwrite_match.group(1)
+                                    ).lower()
+                                    if raw_overwrite == "true":
+                                        uploads[-1]["overwrite"] = True
+                                    elif raw_overwrite == "false":
+                                        uploads[-1]["overwrite"] = False
+                                    else:
+                                        uploads[-1]["overwrite"] = raw_overwrite
+
+        if _BLOCK_SCALAR_RE.search(stripped):
+            block_scalar_parent_indent = indent
+
+    return uploads
+
+
+def _find_upload_artifact_safety_violations(workflow_name: str, workflow_text: str) -> list[str]:
+    """Return violations for `actions/upload-artifact` steps missing retention or rerun safety."""
+    violations: list[str] = []
+    uploads = _parse_workflow_upload_artifact_steps(workflow_text)
+    for upload in uploads:
+        location = f"{workflow_name}:{upload['line']} (job {upload['job']})"
+        retention_days = upload["retention_days"]
+        if retention_days is None or not re.fullmatch(r"[1-9]\d*", str(retention_days)):
+            violations.append(
+                f"{location}: actions/upload-artifact must set a positive integer retention-days "
+                f"(got {retention_days!r})"
+            )
+        name = upload["name"]
+        has_run_attempt = isinstance(name, str) and "github.run_attempt" in name
+        has_overwrite = upload["overwrite"] is True
+        if not (has_overwrite or has_run_attempt):
+            violations.append(
+                f"{location}: actions/upload-artifact must set overwrite: true or include "
+                f"github.run_attempt in name (got name={name!r}, overwrite={upload['overwrite']!r})"
+            )
+    return violations
 
 
 def _strip_yaml_comment(value: str) -> str:
@@ -4795,6 +4963,70 @@ updates:
             ),
             "scripts/sync_fixtures_calendar.py validation must remain in compile_and_stage",
         )
+
+    def test_deploy_and_scheduled_artifact_uploads_are_rerun_safe_with_bounded_retention(self):
+        scoped_workflows = (
+            DEPLOY_WORKFLOW_PATH,
+            DAILY_PUZZLE_AI_AUDIT_WORKFLOW_PATH,
+            FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH,
+            WEEKLY_OUTREACH_DISCOVERY_WORKFLOW_PATH,
+            DAILY_SHORTS_WORKFLOW_PATH,
+        )
+
+        all_violations: list[str] = []
+        uploads_by_workflow: dict[str, list[dict[str, object]]] = {}
+        for wf_path in scoped_workflows:
+            self.assertTrue(wf_path.is_file(), f"Missing workflow file: {wf_path}")
+            wf_text = wf_path.read_text(encoding="utf-8")
+            uploads = _parse_workflow_upload_artifact_steps(wf_text)
+            self.assertGreaterEqual(
+                len(uploads),
+                1,
+                f"Expected at least one actions/upload-artifact step in {wf_path.name}",
+            )
+            uploads_by_workflow[wf_path.name] = uploads
+            all_violations.extend(_find_upload_artifact_safety_violations(wf_path.name, wf_text))
+
+        self.assertEqual(
+            all_violations,
+            [],
+            "Deploy and scheduled artifact uploads must set retention-days and be rerun-safe:\n"
+            + "\n".join(all_violations),
+        )
+
+        # deploy.yml must keep the static compiled-site name with overwrite: true for partial reruns
+        deploy_uploads = uploads_by_workflow["deploy.yml"]
+        self.assertEqual(len(deploy_uploads), 1)
+        self.assertEqual(deploy_uploads[0]["name"], "compiled-site")
+        self.assertIs(deploy_uploads[0]["overwrite"], True)
+        self.assertEqual(deploy_uploads[0]["retention_days"], "1")
+
+        # daily_puzzle_ai_audit.yml must bound retention to 14 days and scope by run_attempt
+        audit_uploads = uploads_by_workflow["daily_puzzle_ai_audit.yml"]
+        self.assertEqual(len(audit_uploads), 1)
+        self.assertEqual(audit_uploads[0]["retention_days"], "14")
+        self.assertIn("github.run_attempt", str(audit_uploads[0]["name"]))
+
+        # Negative regression checks: ensure missing retention-days or static rerun-unsafe uploads fail
+        unsafe_workflow = (
+            "name: Synthetic\n"
+            "jobs:\n"
+            "  build:\n"
+            "    runs-on: ubuntu-latest\n"
+            "    steps:\n"
+            "      - name: Upload without retention or rerun safety\n"
+            "        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9\n"
+            "        with:\n"
+            "          name: static-report\n"
+            "          path: /tmp/report.json\n"
+            "          overwrite: false\n"
+        )
+        synthetic_violations = _find_upload_artifact_safety_violations(
+            "synthetic.yml", unsafe_workflow
+        )
+        self.assertEqual(len(synthetic_violations), 2, synthetic_violations)
+        self.assertTrue(any("retention-days" in v for v in synthetic_violations))
+        self.assertTrue(any("overwrite: true" in v for v in synthetic_violations))
 
 
 class TestRunUnittestParallelRunner(unittest.TestCase):
