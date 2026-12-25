@@ -1772,6 +1772,12 @@ input.fa-has-clear-btn {
     padding: 8px 10px;
     font-size: 0.6875rem;
   }
+  #cards-grid .player-card:not(:has(.card-inner.flipped)) {
+    min-height: 88px;
+  }
+  #cards-grid .player-card.col-span-2:not(:has(.card-inner.flipped)) {
+    min-height: 76px;
+  }
   #game-note-bar.fa-note-collapsible {
     text-align: center;
   }
