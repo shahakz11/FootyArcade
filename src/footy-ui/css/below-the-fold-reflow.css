@@ -24,12 +24,12 @@
 .fa-footer-links a:hover,
 .fa-footer-links button:hover {
   text-decoration: underline;
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
 }
 
 .fa-footer-links a:focus-visible,
 .fa-footer-links button:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
 }
 
@@ -92,7 +92,7 @@
 
   .fa-leaderboard-table th.text-right,
   .fa-leaderboard-table td.text-right {
-    width: 64px;
+    width: 60px;
     padding-left: 4px;
     padding-right: 4px;
     font-size: 0.75rem;
@@ -101,9 +101,9 @@
 
   .fa-leaderboard-table th:last-child,
   .fa-leaderboard-table td:last-child {
-    width: 100px;
+    width: 104px;
     padding-left: 4px;
-    padding-right: 6px;
+    padding-right: 4px;
   }
 
   .fa-leaderboard-table .fa-outcome-badge {
@@ -123,15 +123,26 @@
   }
 
   .fa-leaderboard-table td:last-child > div {
-    gap: 8px;
+    gap: 6px;
   }
 
   .fa-leaderboard-table td:last-child button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 40px;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  #cards-grid .card-revealed {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+
+  #cards-grid .card-hint-btn {
+    min-width: 44px;
+    padding-left: 2px;
+    padding-right: 2px;
   }
 
   /* ── Shared Lobby Standings Fluid Grid (WCAG 2.2 SC 1.4.10 / C32) ── */
@@ -160,9 +171,22 @@
   }
 }
 
+/* ── Deferred Mobile Gameplay Control Touch Targets (WCAG 2.2 SC 2.5.5 / 2.5.8) ── */
+@media (max-width: 640px), (pointer: coarse) {
+  #hint-pos-btn,
+  #skip-step-btn,
+  #skip-clue-btn,
+  .reveal-matches-btn {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+}
+
 /* ── Visible Game Page FAQ Accordion ── */
 .fa-faq-item[open] {
-  border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.45);
+  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.45);
 }
 
 .fa-faq-item summary::-webkit-details-marker {

@@ -548,7 +548,8 @@ FootyUI.bootGamePermalink(
                 : `Reveal hint for ${tbl.label || ''} slot #${sIdx + 1}`;
             const hintBtn = document.createElement('button');
             hintBtn.type = 'button';
-            hintBtn.className = 'fa-icon-action-btn transition-colors p-0.5 rounded cursor-pointer';
+            hintBtn.className =
+              'fa-icon-action-btn inline-flex items-center justify-center min-w-[44px] min-h-[44px] transition-colors p-2 rounded-lg cursor-pointer';
             hintBtn.title = slotHintTitle;
             hintBtn.setAttribute('aria-label', slotHintAria);
             hintBtn.setAttribute('data-pnp-hint-btn', 'true');

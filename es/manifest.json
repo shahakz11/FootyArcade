@@ -8,8 +8,8 @@
   "scope": "/es/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0e0e0e",
-  "theme_color": "#0e0e0e",
+  "background_color": "#f8fafc",
+  "theme_color": "#f8fafc",
   "categories": ["games", "sports", "trivia"],
   "icons": [
     {
