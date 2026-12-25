@@ -315,7 +315,7 @@
 
       const stats = store.getStats?.() || { streak: result.streak || 0, bestStreak: 0 };
       const bitLinks =
-        isBit || typeof FootyUI === 'undefined'
+        typeof FootyUI === 'undefined'
           ? []
           : FootyUI.buildBackInTimeLinks?.(cfg.gameId, resolve(cfg.maxBackDays), store, pNum) || [];
       const completedSnapshot = cfg.getCompletedSnapshotKey
