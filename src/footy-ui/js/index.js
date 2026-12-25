@@ -294,7 +294,11 @@ bootstrapFootyRuntime(
     getVarState: () => varState,
     resetVarState,
     trackGuess: (params) => {
-      if (params?.isCorrect && !params?.isDuplicate && !isPassAndPlayActive()) playSfx('correct');
+      if (!params?.isDuplicate && !isPassAndPlayActive()) {
+        if (params?.isCorrect) playSfx('correct');
+        else if (params?.isCorrect === false && !runtimeState.activeLivesController)
+          playSfx('wrong');
+      }
       return trackEvent('guess', params);
     },
     trackHint: _te('hint'),

@@ -1234,9 +1234,26 @@
       { completed: snapshot.completed, total: snapshot.total },
       lang
     );
+    const milestoneTier =
+      arcadeStreak >= 30
+        ? 30
+        : arcadeStreak >= 14
+          ? 14
+          : arcadeStreak >= 7
+            ? 7
+            : arcadeStreak >= 3
+              ? 3
+              : null;
+    const streakTierCls = milestoneTier
+      ? ` fa-daily-strip-streak--milestone fa-streak-tier-${milestoneTier}`
+      : '';
+    const streakTierAttr = milestoneTier ? ` data-milestone-tier="${milestoneTier}"` : '';
+    const streakFlameHtml = milestoneTier
+      ? '<svg class="fa-daily-strip-streak-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2c.5 3.2-2.5 5.2-2.5 8.2 0 1.4.9 2.5 2.1 2.8-.4-1.3.3-2.6 1.4-3.4.5 2 2.5 3.3 2.5 5.7A5.5 5.5 0 0 1 10 21a5.5 5.5 0 0 1-5.5-5.5c0-3.7 3.2-6 4.7-9.6.6-1.4 1.6-2.8 2.8-3.9z"/></svg>'
+      : '';
     const streakPillHtml =
       arcadeStreak > 0
-        ? `<span id="fa-hub-arcade-streak-pill" class="fa-daily-strip-streak">${
+        ? `<span id="fa-hub-arcade-streak-pill" class="fa-daily-strip-streak${streakTierCls}"${streakTierAttr}>${streakFlameHtml}${
             arcadeStreak === 1
               ? tr('daily_streak_pill_one', isEs ? 'RACHA DE 1 DÍA' : '1-DAY STREAK', null, lang)
               : tr(
@@ -1291,14 +1308,11 @@
       const shareBtnHtml = snapshot.completed > 0 ? buildShareBtnHtml(false) : '';
       actionHtml = `${shareBtnHtml}<a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}"><span class="fa-daily-strip-cta-title">${playNextText}</span><span class="fa-daily-strip-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
     } else {
-      const allDoneBadge = tr(
-        'daily_all_done_badge',
-        isEs ? `TODOS LOS ${snapshot.total} COMPLETADOS` : `ALL ${snapshot.total} COMPLETED`,
-        { total: snapshot.total },
-        lang
-      );
+      const sweepBadgeText = isEs
+        ? `PLENO DIARIO ${snapshot.total}/${snapshot.total}`
+        : `DAILY SWEEP ${snapshot.total}/${snapshot.total}`;
       const shareBtnHtml = snapshot.completed > 0 ? buildShareBtnHtml(true) : '';
-      actionHtml = `<div id="fa-hub-all-done-badge" class="fa-daily-strip-done-badge"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">check_circle</span><span>${allDoneBadge}</span></div>${shareBtnHtml}`;
+      actionHtml = `<div id="fa-hub-all-done-badge" class="fa-daily-strip-done-badge fa-daily-sweep-banner"><span class="material-symbols-outlined fa-daily-sweep-badge-icon" aria-hidden="true">emoji_events</span><span>${sweepBadgeText}</span></div>${shareBtnHtml}`;
     }
 
     const offlineToday = getUtcTodayStr();
@@ -1309,6 +1323,7 @@
     const [oLabel, oIcon, oReady, oSaving] = getOfflinePillMeta(currentOfflineStatus, lang);
     const offlinePillHtml = `<button id="fa-hub-offline-pill" type="button" class="fa-offline-pill${oReady ? ' is-ready' : ''}" data-offline-state="${currentOfflineStatus}" aria-live="polite" aria-busy="${oSaving ? 'true' : 'false'}"${oSaving ? ' disabled' : ''}>${oIcon}<span>${oLabel}</span></button>`;
 
+    strip.classList?.[snapshot.allCompleted ? 'add' : 'remove']?.('is-daily-sweep');
     strip.innerHTML = `<div class="fa-daily-strip-main"><div class="fa-daily-strip-meta"><span class="fa-daily-strip-count-group"><span class="fa-daily-strip-count">${playedLabel}</span>${streakPillHtml}</span>${offlinePillHtml}<span class="fa-daily-strip-reset"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span class="fa-sr-only">${resetLabel} </span><span class="fa-daily-strip-reset-label" aria-hidden="true">${resetLabel}</span><span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span></span></div><div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${segmentsHtml}</div></div><div class="fa-daily-strip-action">${actionHtml}</div>`;
 
     strip.classList?.remove?.('hidden');
