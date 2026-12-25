@@ -761,15 +761,20 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             11500,
             f"Critical games/footy-ui.min.css gzip9 size exceeded 11,500 B budget: {critical_gz_bytes} B",
         )
+        deferred_raw_bytes = len(deferred_min_css.encode("utf-8"))
+        deferred_gz_bytes = len(gzip.compress(deferred_min_css.encode("utf-8"), compresslevel=9))
+        self.assertLess(
+            deferred_raw_bytes,
+            42000,
+            f"Deferred games/footy-ui-deferred.min.css raw size exceeded 42,000 B budget: {deferred_raw_bytes} B",
+        )
+        self.assertLess(
+            deferred_gz_bytes,
+            8000,
+            f"Deferred games/footy-ui-deferred.min.css gzip9 size exceeded 8,000 B budget: {deferred_gz_bytes} B",
+        )
         for deferred_selector in (
-            ".fa-modal-card{",
-            ".fa-feedback-modal-backdrop{",
-            ".fa-var-btn{",
-            ".fa-pwa-banner-wrap{",
             ".fa-suggestions-wrapper{",
-            "#stats-modal{",
-            "#fa-settings-modal{",
-            "#fa-challenge-banner{",
             ".fa-dropdown-listbox{",
             ".fa-dropdown-row{",
             "#fa-toast-container{",
@@ -788,6 +793,53 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 deferred_selector,
                 deferred_min_css,
                 f"Deferred selector {deferred_selector} missing from games/footy-ui-deferred.min.css",
+            )
+
+        # On-demand modal & feature CSS must be co-located inside lazy chunks under games/chunks/
+        # and absent from both critical games/footy-ui.min.css and games/footy-ui-deferred.min.css.
+        chunk_contents = {}
+        for chunk_path in sorted(glob.glob(os.path.join(ROOT_DIR, "games", "chunks", "*.js"))):
+            with open(chunk_path, encoding="utf-8") as cf:
+                chunk_contents[os.path.basename(chunk_path)] = cf.read()
+        all_chunks_text = "\n".join(chunk_contents.values())
+        for lazy_modal_selector in (
+            ".fa-modal-card{",
+            ".fa-confirm-backdrop{",
+            ".fa-feedback-modal-backdrop{",
+            ".fa-var-btn{",
+            ".fa-pwa-banner-wrap{",
+            "#stats-modal{",
+            ".fa-modal-daily-progress{",
+            ".htp-cd{",
+            "#fa-settings-modal{",
+            "#fa-challenge-banner{",
+            ".fa-lb-card{",
+        ):
+            self.assertNotIn(
+                lazy_modal_selector,
+                min_css,
+                f"Lazy modal selector {lazy_modal_selector} must not enter critical games/footy-ui.min.css",
+            )
+            self.assertNotIn(
+                lazy_modal_selector,
+                deferred_min_css,
+                f"Lazy modal selector {lazy_modal_selector} must not re-enter games/footy-ui-deferred.min.css",
+            )
+            self.assertIn(
+                lazy_modal_selector,
+                all_chunks_text,
+                f"Lazy modal selector {lazy_modal_selector} missing from lazy chunks under games/chunks/",
+            )
+
+        # Shared modals.css rules must be emitted once in a single deduplicated chunk
+        for shared_modal_token in (".fa-modal-card{", "@keyframes fa-modal-card-in{"):
+            matching_chunks = [
+                name for name, text in chunk_contents.items() if shared_modal_token in text
+            ]
+            self.assertEqual(
+                len(matching_chunks),
+                1,
+                f"Expected shared modals.css token {shared_modal_token} in exactly 1 lazy chunk, found in {matching_chunks}",
             )
 
         # Every HTML page loading footy-ui.min.css must load footy-ui-deferred.min.css asynchronously + <noscript>
@@ -1857,11 +1909,12 @@ vm.createContext(sandbox);
         # storage.js, and daily-progress.js in PR #794, the Open Challenge scope & post-game
         # modal hierarchy updates in PR #796 and PR #809, the archive modal routing & status
         # badge updates added to lives.js and storage.js in PR #795, the streak freeze /
-        # yesterday repair hooks added to storage.js and index.js in PR #801, and the 22 live
-        # club alias groups added to normalization.js in PR #830. Measuring the full initial graph
-        # (rather than entry alone) keeps the guard accurate now that footy-shell.min.js shares
-        # the core chunks and gameplay-only helpers live in footy-ui.min.js instead of the
-        # shared core chunks.
+        # yesterday repair hooks added to storage.js and index.js in PR #801, the 22 live
+        # club alias groups added to normalization.js in PR #830, and the boot-time session
+        # mode latching and daily_return_click telemetry added in PR #843. Measuring the full
+        # initial graph (rather than entry alone) keeps the guard accurate now that
+        # footy-shell.min.js shares the core chunks and gameplay-only helpers live in
+        # footy-ui.min.js instead of the shared core chunks.
         self.assertLessEqual(
             initial_raw,
             133827 - 7000,
@@ -1869,8 +1922,8 @@ vm.createContext(sandbox);
         )
         self.assertLessEqual(
             initial_gz,
-            52294 - 200,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 200} B with lazy FootyModal",
+            52294 - 50,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 50} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry

@@ -78,13 +78,17 @@ const EXPECTED_DEFERRED_CSS_PARTIALS = [
   'consent.css',
   'below-the-fold-reflow.css',
   'daily-progress.css',
-  'modals.css',
   'lobby-secondary.css',
+  'suggestions.css',
+];
+
+const EXPECTED_LAZY_CSS_PARTIALS = [
+  'modals.css',
+  'header-overflow.css',
   'notifications-modal.css',
   'feedback-modal.css',
   'var.css',
   'pwa.css',
-  'suggestions.css',
   'stats-modal.css',
   'modal-daily-progress.css',
   'onboarding.css',
@@ -98,6 +102,7 @@ const EXPECTED_CSS_PARTIALS = [
   'deferred.css',
   ...EXPECTED_CRITICAL_CSS_PARTIALS,
   ...EXPECTED_DEFERRED_CSS_PARTIALS,
+  ...EXPECTED_LAZY_CSS_PARTIALS,
 ];
 
 function loadFootyUiInSandbox(relPath) {
