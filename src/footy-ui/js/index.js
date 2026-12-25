@@ -178,11 +178,12 @@ const autoInitHowToPlay = createAutoInitHowToPlay(
 const autoInitChallenge = createAutoInitChallenge(
   () =>
     (runtimeState.challengeInitPromise = loadChallenge()
-      .then((m) =>
-        Promise.resolve(m.initChallenge())
-          .then(() => m.initOpenChallenge())
-          .then(() => (runtimeState.refreshModalChallengeCards?.(m), m))
-      )
+      .then(async (m) => {
+        await m.initChallenge();
+        await m.initOpenChallenge();
+        runtimeState.refreshModalChallengeCards?.(m);
+        return m;
+      })
       .catch(() => null))
 );
 

@@ -56,7 +56,7 @@ export function createAutoInitChallenge(onInit, globalObj, fallbackSignal) {
 }
 
 export function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
-  if (typeof document === 'undefined' || !gameId || gameId === 'lobby') return;
+  if (typeof document > 'u' || !gameId || gameId === 'lobby') return;
   const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
   for (const [anchor, id, cls, aria] of [
     [

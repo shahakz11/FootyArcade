@@ -188,7 +188,7 @@ function classifyNonGameRoute(pathname) {
   const s = n.replace(/^\/es(?=\/)/, '');
   const pm = s.match(ROUTE_PREFIX_RE);
   if (pm) return pm[1] ? 'guides' : pm[2] ? 'leagues' : pm[3] ? 'answers' : 'trivia';
-  const k = s.replace(/\/+$/, '').replace(/^\/|\.html$/g, '');
+  const k = s.replace(/^\/|\/+$|\.html$/g, '');
   return k === 'report-bug' ? 'report_bug' : SIMPLE_STANDALONE_ROUTES.has(k) ? k : 'lobby';
 }
 
@@ -237,8 +237,7 @@ const resolveLeagueModeSlug = (s) => {
 
 function normalizeLeagueId(raw) {
   const s = trimLow(raw);
-  const mapped = s === 'mundial' ? 'world-cup' : s;
-  return LEAGUE_SLUGS.has(mapped) ? mapped : '';
+  return LEAGUE_SLUGS.has(s) ? s : s === 'mundial' ? 'world-cup' : '';
 }
 
 const isEsPath = (p) => p === '/es' || p.startsWith('/es/');
@@ -320,7 +319,6 @@ const GAME_START_TRIGGER_EVENTS = new Set([
   'extra_life',
   'game_end',
 ]);
-const SOLO_GAMEPLAY_EVENTS = new Set(['game_start', ...GAME_START_TRIGGER_EVENTS]);
 
 export const isPassAndPlayActive = () =>
   safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
@@ -604,10 +602,14 @@ const toggleStartListeners = (method) => {
 export const detachGameStartListeners = () => toggleStartListeners('removeEventListener');
 
 export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
-  if (SOLO_GAMEPLAY_EVENTS.has(eventName) && isPassAndPlayActive()) {
+  if (
+    (eventName === 'game_start' || GAME_START_TRIGGER_EVENTS.has(eventName)) &&
+    isPassAndPlayActive()
+  ) {
     return;
   }
   params = isAObj(params) ? params : {};
+  const pNul = (k) => params[k] ?? params[toSnake(k)];
   const resolveEventMeta = (m) => {
     const puzzleNum = params.puzzleNum ?? params.puzzle_num ?? m.puzzleNum;
     return {
@@ -623,17 +625,20 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   }
   const consent = getConsent();
   if (consent !== 'granted') {
-    if (consent === 'denied') {
-      clearPreConsentEvents();
-    } else if (consent === null) {
+    if (consent === 'denied') clearPreConsentEvents();
+    else if (consent === null) {
       hydratePreConsentQueue();
       const isPageView = eventName === 'page_view';
       const isStart = eventName === 'game_start';
-      if (isPageView && (hasQueuedPageView || runtimeState.hasTrackedPageView)) return;
-      if (isStart && (hasQueuedGameStart || runtimeState.hasTrackedGameStart)) return;
+      if (
+        (isPageView && (hasQueuedPageView || runtimeState.hasTrackedPageView)) ||
+        (isStart && (hasQueuedGameStart || runtimeState.hasTrackedGameStart))
+      )
+        return;
       if (preConsentQueue.length >= PRE_CONSENT_QUEUE_MAX) {
-        if (!isProtectedPreConsent(eventName)) return;
-        const i = preConsentQueue.findIndex((q) => !isProtectedPreConsent(q[0]));
+        const i = isProtectedPreConsent(eventName)
+          ? preConsentQueue.findIndex((q) => !isProtectedPreConsent(q[0]))
+          : -1;
         if (i < 0) return;
         preConsentQueue.splice(i, 1);
       }
@@ -643,8 +648,8 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
         queuedTimestamp || nowIso(),
       ]);
       persistPreConsentQueue();
-      if (isPageView) hasQueuedPageView = true;
-      if (isStart) hasQueuedGameStart = true;
+      hasQueuedPageView ||= isPageView;
+      hasQueuedGameStart ||= isStart;
     }
     return;
   }
@@ -688,9 +693,9 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   const locale = getActiveLocale(params);
   const displayMode = params.display_mode || getDisplayMode();
 
-  const isDuplicate = params.isDuplicate ?? params.is_duplicate;
-  const hintType = params.hintType ?? params.hint_type;
-  const hintText = params.hintText ?? params.hint_text;
+  const isDuplicate = pNul('isDuplicate');
+  const hintType = pNul('hintType');
+  const hintText = pNul('hintText');
 
   let extraDetails = params.extraDetails || '';
   const path = getPathname();
@@ -784,7 +789,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
         [csv('utmMedium,utmCampaign,utmContent,utmTerm,shareChannel,shareUrl'), 1],
       ]) {
         for (const pk of keys) {
-          if (mode === undefined || (mode ? payload[pk] : payload[pk] !== undefined)) {
+          if (mode == null || (mode ? payload[pk] : payload[pk] !== undefined)) {
             gtagParams[toSnake(pk)] = payload[pk];
           }
         }
@@ -994,7 +999,7 @@ export function initDelegatedAnalyticsTracking() {
           if (exploreTarget) {
             return trackFrom('content_cta_click', exploreTarget, 'lobby_explore', {
               method: 'lobby_explore_grid',
-              ...(lg ? { league_id: lg } : {}),
+              league_id: lg || undefined,
             });
           }
         }
@@ -1007,7 +1012,7 @@ export function initDelegatedAnalyticsTracking() {
             return trackEvent('archive_replay_click', {
               game_id: m[1],
               extraDetails: `surface: ${surface}`,
-              ...(m[2].toLowerCase() === 'd' ? { days_ago: n } : { puzzleNum: n }),
+              [m[2].toLowerCase() === 'd' ? 'days_ago' : 'puzzleNum']: n,
             });
           }
           const archiveTarget = resolveArchiveDateSlug(href);
@@ -1103,17 +1108,17 @@ export function initDelegatedAnalyticsTracking() {
       if (tagOf(d) !== 'DETAILS' || d.open !== true || hasCssClass(d, 'fa-faq')) return;
       const meta = getActiveGameMetadata();
       const gId = meta.gameId;
-      const emitSpoiler = (target, surface, key, val) =>
+      const emitSpoiler = (target, surface, key) =>
         trackEvent('spoiler_reveal', {
           from_game: gId,
           target,
           method: 'details_toggle',
           extraDetails: `surface: ${surface}`,
-          [key]: val,
+          [key]: target,
         });
       if (gId === 'leagues' && dataAttr(d, 'quiz-crawlable') === 'true') {
         const lg = meta.league_id || normalizeLeagueId(getPathname().match(LEAGUE_PATH_RE)?.[1]);
-        return lg && emitSpoiler(lg, `league_quiz | league: ${lg}`, 'league_id', lg);
+        return lg && emitSpoiler(lg, `league_quiz | league: ${lg}`, 'league_id');
       }
       const cls =
         gId === 'answers' && hasCssClass(d, 'fa-adetails')
@@ -1128,8 +1133,7 @@ export function initDelegatedAnalyticsTracking() {
           return emitSpoiler(
             mode,
             gId === 'answers' ? getAnswersSurface() : 'trivia_hub',
-            'to_game',
-            mode
+            'to_game'
           );
         }
       }

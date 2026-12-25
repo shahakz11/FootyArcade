@@ -67660,7 +67660,7 @@
         "nationality": "Germany",
         "flag": "🇩🇪",
         "age_at_match": 22,
-        "market_value": 0.0,
+        "market_value": null,
         "in_autocomplete": true,
         "is_hidden": true
       },

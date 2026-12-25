@@ -437,17 +437,17 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-6YULOJ4Y.js',
-    'chunk-DEA4ZPNF.js',
+    'chunk-BWY7Q5E4.js',
+    'chunk-IU6UILMG.js',
     'chunk-OS7GAGEE.js',
-    'chunk-QK63L5ON.js',
-    'header-overflow-F22TVMI2.js',
-    'modal-AC22ZPIK.js',
-    'onboarding-MJ3EKWTY.js',
-    'settings-ZQK5WJQJ.js',
-    'share-QSPVIH36.js',
-    'stats-PSDUKFNL.js',
-    'var-HV3CYMSO.js',
+    'chunk-SLFA7YWK.js',
+    'header-overflow-2WZGCLJU.js',
+    'modal-4WZSX3ES.js',
+    'onboarding-XQ5YAD3L.js',
+    'settings-IOQGHR3H.js',
+    'share-6PLTGENS.js',
+    'stats-DFQUSBUN.js',
+    'var-J3UDZFQZ.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -495,6 +495,22 @@
     }
   };
 
+  function syncOfflinePackStateForToday(lang) {
+    const today = getUtcTodayStr();
+    const l = lang === 'es' ? 'es' : offlinePackState.lang === 'es' ? 'es' : 'en';
+    const v = offlinePackState.version || resolveAssetVersion();
+    if (offlinePackState.dateKey !== today || offlinePackState.lang !== l) {
+      offlinePackState = {
+        status: isPackReady(l, today, v) ? 'ready' : 'save',
+        dateKey: today,
+        lang: l,
+        version: v,
+      };
+      return true;
+    }
+    return false;
+  }
+
   function getOfflinePillMeta(status, lang) {
     const isEs = lang === 'es';
     if (status === 'ready')
@@ -524,7 +540,12 @@
     const l = lang === 'es' ? 'es' : 'en';
     const d = getUtcTodayStr();
     const v = resolveAssetVersion();
-    offlinePackState = { status: 'save', dateKey: d, lang: l, version: v };
+    offlinePackState = {
+      status: isPackReady(l, d, v) ? 'ready' : 'save',
+      dateKey: d,
+      lang: l,
+      version: v,
+    };
 
     if (!offlineSwListenerBound && sw.addEventListener) {
       offlineSwListenerBound = true;
@@ -1373,10 +1394,9 @@
     offlinePillEl?.addEventListener?.('click', () => {
       const today = getUtcTodayStr();
       if (
-        offlinePackState.status === 'saving' ||
-        (offlinePackState.status === 'ready' &&
-          offlinePackState.dateKey === today &&
-          offlinePackState.lang === lang)
+        offlinePackState.dateKey === today &&
+        offlinePackState.lang === lang &&
+        (offlinePackState.status === 'saving' || offlinePackState.status === 'ready')
       ) {
         return;
       }
@@ -2271,6 +2291,7 @@
 
     const refreshLobbyState = ({ refetchCatalog = false } = {}) => {
       lastRenderedDate = getUtcTodayStr();
+      syncOfflinePackStateForToday(lang);
       storageMap.clear();
       const updated = renderCurrent();
       calculateGlobalStats(updated.statsByGameId);
@@ -2281,12 +2302,6 @@
     };
 
     const handleRollover = () => {
-      offlinePackState = {
-        status: 'save',
-        dateKey: getUtcTodayStr(),
-        lang: lang === 'es' ? 'es' : 'en',
-        version: resolveAssetVersion(),
-      };
       refreshLobbyState({ refetchCatalog: true });
       scheduleDailyOfflinePrefetch(() => currentGames, lang);
     };
