@@ -96,10 +96,9 @@ const loadChallenge = _once(() =>
 const loadFeedback = _once(() => import('./feedback.js'));
 const loadStats = _once(() => import('./stats.js'));
 const loadOnboarding = _once(() =>
-  import('./onboarding.js').then((mod) => {
-    Object.assign(ONBOARDING_REGISTRY, mod?.ONBOARDING_REGISTRY);
-    return mod;
-  })
+  import('./onboarding.js').then(
+    (m) => (Object.assign(ONBOARDING_REGISTRY, m?.ONBOARDING_REGISTRY), m)
+  )
 );
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
@@ -107,35 +106,27 @@ const loadModal = _once(() => import('./modal.js'));
 const loadLeaderboard = _once(() => import('./leaderboard.js'));
 
 function FootyModal(cfg) {
-  const safeCfg = cfg && typeof cfg === 'object' ? cfg : {};
+  const c = cfg || {};
   let impl = null;
   let seq = 0;
 
   this.resetTracking = () => impl?.resetTracking();
 
   const hideEl = () => {
-    const el = $id(safeCfg.modalId || 'result-modal');
-    if (el) {
-      el.classList?.add('hidden');
-      FootyDialog.close(el);
-    }
+    const el = $id(c.modalId || 'result-modal');
+    el && (el.classList?.add('hidden'), FootyDialog.close(el));
   };
 
-  this.hide = () => {
-    seq++;
-    return impl ? impl.hide() : hideEl();
-  };
+  this.hide = () => (++seq, impl ? impl.hide() : hideEl());
 
   this.show = (opts) => {
     const reqSeq = ++seq;
     return impl
       ? impl.show(opts)
       : loadModal().then(
-          (mod) => {
-            if (reqSeq === seq) return (impl ??= new mod.FootyModal(safeCfg, this)).show(opts);
-          },
+          (mod) => (reqSeq === seq ? (impl ??= new mod.FootyModal(c, this)).show(opts) : undefined),
           (err) => {
-            console.error?.('[FootyModal]', err);
+            console.error?.(err);
             hideEl();
           }
         );
@@ -167,15 +158,16 @@ function resolveGameIdLight() {
 function shouldAutoOpenHowToPlayLight(id) {
   try {
     const ls = localStorage;
-    if (!GAME_ID_SET.has(id) || ls.getItem(`footy_v2_${id}_htp_seen`)) return false;
+    const p = `footy_v2_${id}_`;
+    if (!GAME_ID_SET.has(id) || ls.getItem(`${p}htp_seen`)) return false;
     const keys = (o) => Object.keys(o || {}).length;
     const rec = (o) => o?.played > 0 || keys(o?.history);
-    const getJ = (k) => JSON.parse(ls.getItem(k) || 'null');
+    const getJ = (k) => JSON.parse(ls.getItem(k));
     const st = new FootyStorage(id);
     return !(
       rec(st.getStats()) ||
       st.hasInProgressToday?.() ||
-      keys(getJ(`footy_v2_${id}_inprogress_bit`)) ||
+      keys(getJ(`${p}inprogress_bit`)) ||
       (id === 'teammates' && rec(getJ(id)))
     );
   } catch (_) {
@@ -183,12 +175,15 @@ function shouldAutoOpenHowToPlayLight(id) {
   }
 }
 
+const OC_SEARCH_RE = /[?&](?:oc(?:_rematch=1(?:&|$)|=)|mode=open-challenge)/;
+
 function hasSignal(searchRe, hashRe, prefixRe) {
   try {
     const { hash = '', search = '' } = window.location || {};
-    if (searchRe.test(search) || hashRe.test(hash)) return true;
-    for (let i = 0; i < sessionStorage.length; i++) {
-      if (prefixRe.test(sessionStorage.key(i))) return true;
+    if (OC_SEARCH_RE.test(search) || searchRe.test(search) || hashRe.test(hash)) return true;
+    const ss = sessionStorage;
+    for (let i = ss.length; i--;) {
+      if (prefixRe.test(ss.key(i))) return true;
     }
   } catch (_) {}
   return false;
@@ -198,47 +193,30 @@ function autoInitHowToPlay() {
   const m = $id('how-to-play-modal');
   if (
     m &&
-    !hasSignal(
-      /[?&](?:oc=|oc_rematch=1(?:&|$)|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
-      /[#&]oc=/,
-      /^fa_oc_scope_/
-    ) &&
+    !hasSignal(/[?&]mode=pass-and-play(?:&|$)/, /[#&]oc=/, /^fa_oc_scope_/) &&
     shouldAutoOpenHowToPlayLight(resolveGameIdLight())
   ) {
-    if (m.dataset?.htp) m._faScheduleAutoOpen?.();
-    else _runLazy(loadOnboarding, (o) => o.initHowToPlay());
+    m.dataset?.htp ? m._faScheduleAutoOpen?.() : _runLazy(loadOnboarding, (o) => o.initHowToPlay());
   }
 }
 
 function autoInitChallenge() {
-  if (
-    hasSignal(
-      /[?&](?:oc=|c=|oc_rematch=1(?:&|$)|mode=open-challenge)/,
-      /[#&](?:oc|c)=/,
-      /^fa_(?:oc_scope|challenge)_/
-    )
-  ) {
-    const initPromise = loadChallenge()
-      .then((m) =>
-        Promise.resolve(m.initChallenge())
-          .then(() => m.initOpenChallenge())
-          .then(() => {
-            runtimeState.refreshModalChallengeCards?.(m);
-            return m;
-          })
-      )
-      .catch(() => null);
-    runtimeState.challengeInitPromise = initPromise;
-    return initPromise;
-  }
-  return null;
+  return hasSignal(/[?&]c=/, /[#&](?:oc|c)=/, /^fa_(?:oc_scope|challenge)_/)
+    ? (runtimeState.challengeInitPromise = loadChallenge()
+        .then((m) =>
+          Promise.resolve(m.initChallenge())
+            .then(() => m.initOpenChallenge())
+            .then(() => (runtimeState.refreshModalChallengeCards?.(m), m))
+        )
+        .catch(() => null))
+    : null;
 }
 
 function mountOpenChallengeTrigger(showLobbyBtn, gameId) {
   if (!gameId) return;
   const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
   const onClick = (b) => {
-    const s = b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn';
+    const s = b.id === 'fa-oc-lobby-btn' ? 'lobby_btn' : 'header_btn';
     return _openLazy(loadChallenge, (m) =>
       m.openOpenChallengeModal({ triggerEl: b, shareSurface: s, entrySource: s })
     );
@@ -357,36 +335,35 @@ bootstrapFootyRuntime(
     ],
     [
       loadChallenge,
-      'getChallengeModeMeta,formatChallengeStats,sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderInvalidChallengeBanner,renderChallengeBanner,initChallenge,normalizeOpenChallengeId,getOpenChallengeParticipantId,buildOpenChallengeUrl,rankOpenChallengeEntries,createOpenChallenge,fetchOpenChallenge,submitOpenChallengeEntry,hasSubmittedOpenChallenge,getOpenChallengeSyncState,retryPendingOpenChallengeSync,getOpenChallengeSyncCopy,getActiveOpenChallenge,renderOpenChallengeBanner,resolveOpenChallengeRematchTarget,openOpenChallengeModal,closeOpenChallengeModal,initOpenChallenge',
+      'getChallengeModeMeta,formatChallengeStats,sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderInvalidChallengeBanner,renderChallengeBanner,initChallenge,normalizeOpenChallengeId,getOpenChallengeParticipantId,buildOpenChallengeUrl,rankOpenChallengeEntries,createOpenChallenge,fetchOpenChallenge,submitOpenChallengeEntry,hasSubmittedOpenChallenge,getOpenChallengeSyncState,retryPendingOpenChallengeSync,getOpenChallengeSyncCopy,getActiveOpenChallenge,renderOpenChallengeBanner,openOpenChallengeModal,closeOpenChallengeModal,initOpenChallenge',
     ],
   ],
   () => {
     bindGameStartListeners();
-    if (!runtimeState.delegatedTriggers) {
-      runtimeState.delegatedTriggers = true;
-      document.addEventListener?.('click', (e) => {
-        const t = e?.target;
-        const el = (t?.closest ? t : t?.parentNode)?.closest?.(
-          '#fa-feedback-btn,[data-action="open-feedback"],#how-to-play-btn,#lobby-stats-btn,[data-action="open-lobby-stats"]'
-        );
-        if (!el) return;
-        const id = el.id;
-        if (id === 'how-to-play-btn') return _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
-        if (id !== 'fa-feedback-btn') e.preventDefault?.();
-        _openLazy(
-          id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats'
-            ? loadStats
-            : loadFeedback,
-          (m) => (m.openStatsModal ? m.openStatsModal('lobby', el) : m.openFeedback(el))
-        );
-      });
-    }
+    if (runtimeState.delegatedTriggers) return;
+    runtimeState.delegatedTriggers = true;
+    document.addEventListener?.('click', (e) => {
+      const t = e?.target;
+      const el = (t?.closest ? t : t?.parentNode)?.closest?.(
+        '#fa-feedback-btn,[data-action="open-feedback"],#how-to-play-btn,#lobby-stats-btn,[data-action="open-lobby-stats"]'
+      );
+      if (!el) return;
+      const id = el.id;
+      if (id === 'how-to-play-btn') return _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
+      if (id !== 'fa-feedback-btn') e.preventDefault?.();
+      _openLazy(
+        id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats'
+          ? loadStats
+          : loadFeedback,
+        (m) => (m.openStatsModal ? m.openStatsModal('lobby', el) : m.openFeedback(el))
+      );
+    });
   },
   () => {
-    const pendingLeague = isPendingLeagueLoad(getActiveGameMetadata().gameId);
+    const p = isPendingLeagueLoad(getActiveGameMetadata().gameId);
     const lm = window.FootyLeagueMode;
-    if (lm) lm.pendingLoad = pendingLeague;
-    return !pendingLeague && !lm?.active;
+    if (lm) lm.pendingLoad = p;
+    return !p && !lm?.active;
   },
   () => _runLazy(loadFeedback, (m) => m.trackOutreachReferralLanding()),
   null,
@@ -396,9 +373,10 @@ bootstrapFootyRuntime(
       .catch(_noop),
   () => initPwaBoot(loadPwa),
   (daily) => {
-    const gameId = resolveGameIdLight();
+    const rawId = getActiveGameMetadata()?.gameId;
+    const gameId = GAME_ID_SET.has(rawId) ? rawId : '';
     autoInitHowToPlay();
-    const statsGameId = getActiveGameMetadata()?.gameId === 'lobby' ? 'lobby' : gameId;
+    const statsGameId = rawId === 'lobby' ? 'lobby' : gameId;
     if (statsGameId) {
       _mountStatsTrigger(statsGameId, (b) =>
         _openLazy(loadStats, (m) => m.openStatsModal(statsGameId, b))
@@ -406,9 +384,7 @@ bootstrapFootyRuntime(
     }
     mountOpenChallengeTrigger(daily, gameId);
     mountSettingsTrigger();
-    if (_isOnline()) {
-      import('./header-overflow.js').then((m) => m._mo(), _noop);
-    }
+    if (_isOnline()) import('./header-overflow.js').then((m) => m._mo(), _noop);
     scheduleModalPrefetch();
     if (daily) {
       autoInitChallenge();

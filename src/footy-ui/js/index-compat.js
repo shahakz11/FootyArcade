@@ -329,7 +329,6 @@ function initFootyUIRuntime(global) {
       getOpenChallengeSyncCopy,
       getActiveOpenChallenge,
       renderOpenChallengeBanner,
-      resolveOpenChallengeRematchTarget,
       openOpenChallengeModal,
       closeOpenChallengeModal,
       initOpenChallenge,

@@ -4659,7 +4659,8 @@ function createClientEnv({
       url: 'https://playmaker.best/games/top_transfers_p97.html',
       lang: 'en',
     });
-    const dailyTarget = env.FootyUI.resolveOpenChallengeRematchTarget(
+    const challengeApi = await env.FootyUI._loadChallenge();
+    const dailyTarget = challengeApi.resolveOpenChallengeRematchTarget(
       { id: 'oc_rematch1', gameId: 'top_transfers', puzzleNum: 97 },
       { lang: 'en' }
     );
@@ -4679,7 +4680,8 @@ function createClientEnv({
       active: { slug: 'premier-league', hubUrl: '/leagues/premier-league/' },
       LEAGUE_MODES: { 'premier-league': ['top_transfers', 'club_connect'] },
     };
-    const leagueTarget = leagueEnv.FootyUI.resolveOpenChallengeRematchTarget(
+    const leagueChallengeApi = await leagueEnv.FootyUI._loadChallenge();
+    const leagueTarget = leagueChallengeApi.resolveOpenChallengeRematchTarget(
       {
         id: 'oc_rematch2',
         gameId: 'top_transfers',
@@ -4697,14 +4699,14 @@ function createClientEnv({
     const allWonStatus = Object.fromEntries(
       env.FootyUI.GAMES_REGISTRY.map((g) => [g.id, { status: 'won', score: 10, maxScore: 10 }])
     );
-    const enFallback = env.FootyUI.resolveOpenChallengeRematchTarget(
+    const enFallback = challengeApi.resolveOpenChallengeRematchTarget(
       { id: 'oc_rematch3', gameId: 'top_transfers', puzzleNum: 97 },
       { lang: 'en', snapshotOpts: { statusByGameId: allWonStatus } }
     );
     assert.strictEqual(enFallback.type, 'lobby');
     assert.strictEqual(enFallback.url, '/?cat=open_challenge');
 
-    const esFallback = env.FootyUI.resolveOpenChallengeRematchTarget(
+    const esFallback = challengeApi.resolveOpenChallengeRematchTarget(
       { id: 'oc_rematch4', gameId: 'top_transfers', puzzleNum: 97 },
       { lang: 'es', snapshotOpts: { statusByGameId: allWonStatus } }
     );

@@ -683,7 +683,8 @@ export function openStatsModal(explicitGameId, triggerEl) {
   }
 
   lobbyModalState = null;
-  const data = computeGameStatsData(gameId);
+  const { todayStatus, stats } = new FootyStorage(gameId).getLobbyState();
+  const data = buildGameStatsData(gameId, stats, todayStatus);
   const regEntry = GAMES_REGISTRY.find((g) => g.id === gameId);
   const isEs = isSpanishLocale();
   const gameTitle = regEntry
@@ -816,11 +817,12 @@ export function openStatsModal(explicitGameId, triggerEl) {
         const benchEl =
           $id('stats-community-benchmark') || modal.querySelector?.('#stats-community-benchmark');
         if (!benchEl) return;
+        const benchResult = data.todayResult || stats?.history?.[String(todayPuzzleNum)] || null;
         const html = renderCommunityBenchmarkHtml(bench, {
           gameId,
           puzzleNum: todayPuzzleNum,
-          score: data.todayResult?.score,
-          maxScore: data.todayResult?.maxScore,
+          score: benchResult?.score,
+          maxScore: benchResult?.maxScore,
         });
         if (!html) return;
         benchEl.innerHTML = html;

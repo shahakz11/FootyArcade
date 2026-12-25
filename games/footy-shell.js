@@ -7631,7 +7631,8 @@
     }
 
     lobbyModalState = null;
-    const data = computeGameStatsData(gameId);
+    const { todayStatus, stats } = new FootyStorage(gameId).getLobbyState();
+    const data = buildGameStatsData(gameId, stats, todayStatus);
     const regEntry = GAMES_REGISTRY.find((g) => g.id === gameId);
     const isEs = isSpanishLocale();
     const gameTitle = regEntry
@@ -7764,11 +7765,12 @@
           const benchEl =
             $id('stats-community-benchmark') || modal.querySelector?.('#stats-community-benchmark');
           if (!benchEl) return;
+          const benchResult = data.todayResult || stats?.history?.[String(todayPuzzleNum)] || null;
           const html = renderCommunityBenchmarkHtml(bench, {
             gameId,
             puzzleNum: todayPuzzleNum,
-            score: data.todayResult?.score,
-            maxScore: data.todayResult?.maxScore,
+            score: benchResult?.score,
+            maxScore: benchResult?.maxScore,
           });
           if (!html) return;
           benchEl.innerHTML = html;
@@ -8436,7 +8438,7 @@
       initAnalyticsAndConsent();
       if (
         !FootyConsent.getConsent() &&
-        /utm_medium=(?:outreach_email|outreach_social_dm|outreach_web_form)(?:&|$)/i.test(
+        /utm_medium=outreach_(?:email|social_dm|web_form)(?:&|$)/i.test(
           global.location?.search || ''
         )
       ) {
