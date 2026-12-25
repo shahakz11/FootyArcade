@@ -122,6 +122,11 @@ IGNORED_EMAIL_ASSET_EXTENSIONS = (
     ".gif",
     ".css",
     ".js",
+    ".avif",
+    ".ico",
+    ".woff2",
+    ".pdf",
+    ".json",
 )
 
 # Social media pattern matchers and non-profile route exclusions
@@ -133,6 +138,9 @@ EXCLUDED_SOCIAL_ROUTES = frozenset(
         "home",
         "search",
         "watch",
+        "shorts",
+        "embed",
+        "playlist",
         "p",
         "reel",
         "reels",
@@ -154,10 +162,12 @@ SOCIAL_PATTERNS = {
         re.IGNORECASE,
     ),
     "youtube": re.compile(
-        r"^https?://(?:www\.|m\.)?youtube\.com/(?:@|channel/|c/|user/)?([a-zA-Z0-9_.-]+)(?:[/?#]|$)",
+        r"^https?://(?:www\.|m\.)?youtube\.com/(?:@|channel/|c/|user/)([a-zA-Z0-9_.-]+)(?:[/?#]|$)",
         re.IGNORECASE,
     ),
 }
+
+_RUN_MX_CACHE: dict[str, bool | None] | None = None
 
 
 def validate_and_normalize_domain(raw_domain: str) -> str:
@@ -621,8 +631,26 @@ def scan_prospect_domain(
         all_forms.update(extracted["contact_forms"])
         all_socials.update(extracted["socials"])
 
-    # Try discovered same-site form links first, then common contact subpaths if no viable emails found
-    if reachable and not any(_is_viable_email_candidate(em) for em in all_emails) and not parked:
+    mx_cache = _RUN_MX_CACHE if _RUN_MX_CACHE is not None else {}
+
+    def _get_email_mx_status(em: str) -> bool | None:
+        if "@" not in em:
+            return False
+        em_dom = em.rsplit("@", 1)[1].strip().lower().rstrip(".")
+        if em_dom in mx_cache:
+            return mx_cache[em_dom]
+        status = _check_email_domain_mx(em)
+        mx_cache[em_dom] = status
+        return status
+
+    def _has_verified_viable_email(emails: set[str]) -> bool:
+        for em in sorted(emails):
+            if _is_viable_email_candidate(em) and _get_email_mx_status(em) is True:
+                return True
+        return False
+
+    # Try discovered same-site form links first, then common contact subpaths if no MX-verified email found
+    if reachable and not _has_verified_viable_email(all_emails) and not parked:
         candidate_urls: list[str] = []
         seen_urls: set[str] = set()
 
@@ -664,7 +692,7 @@ def scan_prospect_domain(
                 for k, v in sub_extracted["socials"].items():
                     if k not in all_socials:
                         all_socials[k] = v
-                if any(_is_viable_email_candidate(em) for em in all_emails):
+                if _has_verified_viable_email(all_emails):
                     break
 
     # Validate emails via DNS MX and apply hygiene rules (blocked prefixes, parked domains)
@@ -679,7 +707,7 @@ def scan_prospect_domain(
         if em_domain in KNOWN_PARKED_OR_MISMATCHED_DOMAINS:
             rejected_emails.append(em)
             continue
-        mx_status = _check_email_domain_mx(em)
+        mx_status = _get_email_mx_status(em)
         if mx_status is True:
             verified_emails.append(em)
         elif mx_status is None:
@@ -1206,14 +1234,14 @@ def run_discovery_pipeline(
     scanned_count = 0
     push_response = None
     budget_exceeded = False
-    deadline = (
+    overall_deadline = (
         time.monotonic() + max(0.0, float(time_budget_seconds))
         if time_budget_seconds is not None
         else None
     )
 
-    def _is_budget_exceeded() -> bool:
-        return deadline is not None and time.monotonic() >= deadline
+    def _is_overall_budget_exceeded() -> bool:
+        return overall_deadline is not None and time.monotonic() >= overall_deadline
 
     def _flush_pending_prospects(label: str) -> None:
         nonlocal push_response, push_ok
@@ -1301,6 +1329,10 @@ def run_discovery_pipeline(
         except ValueError:
             sigterm_registered = False
 
+    global _RUN_MX_CACHE
+    prev_mx_cache = _RUN_MX_CACHE
+    _RUN_MX_CACHE = {}
+
     try:
         if not dry_run:
             try:
@@ -1316,29 +1348,45 @@ def run_discovery_pipeline(
                 print(f"❌ Error fetching existing sheet domains: {exc}")
                 return _build_summary()
 
-        for lang in languages:
-            if _is_budget_exceeded():
+        for lang_idx, lang in enumerate(languages):
+            if _is_overall_budget_exceeded():
                 budget_exceeded = True
                 print(
                     f"⏱️ Time budget ({time_budget_seconds}s) reached before {lang.upper()} discovery; "
                     "stopping cleanly."
                 )
                 break
+            lang_deadline: float | None = None
+            if overall_deadline is not None:
+                remaining_languages = len(languages) - lang_idx
+                now = time.monotonic()
+                overall_remaining = max(0.0, overall_deadline - now)
+                lang_budget_seconds = overall_remaining / remaining_languages
+                lang_deadline = min(overall_deadline, now + lang_budget_seconds)
+
+            def _is_lang_budget_exceeded(_deadline: float | None = lang_deadline) -> bool:
+                return _deadline is not None and time.monotonic() >= _deadline
+
             lang_key = "es" if lang == "es" else "en"
             lang_seed_pool = seeds_by_lang.get(lang_key) or dedupe_domains
             verified_seed_list = sorted(
                 dom for dom in lang_seed_pool if not is_excluded_discovery_domain(dom)
             )
             lang_quota_summary: dict[str, any] = {}
+            discover_kwargs: dict[str, any] = {
+                "max_candidates": max(max_prospects * 3, 20),
+                "verified_seed_domains": verified_seed_list,
+                "dedupe_domains": dedupe_domains | seen_run_domains,
+                "quota_summary_out": lang_quota_summary,
+                "rotation_week": rotation_week,
+            }
+            if lang_deadline is not None:
+                discover_kwargs["deadline"] = lang_deadline
             candidates = discover_candidate_domains(
                 lang,
                 validate_and_normalize_domain,
                 fetch_url,
-                max_candidates=max(max_prospects * 3, 20),
-                verified_seed_domains=verified_seed_list,
-                dedupe_domains=dedupe_domains | seen_run_domains,
-                quota_summary_out=lang_quota_summary,
-                rotation_week=rotation_week,
+                **discover_kwargs,
             )
             discovered_by_region: dict[str, int] = dict(lang_quota_summary.get("by_region") or {})
             discovered_by_bucket: dict[str, int] = dict(
@@ -1363,7 +1411,7 @@ def run_discovery_pipeline(
             for cand in candidates:
                 if lang_accepted >= max_prospects:
                     break
-                if _is_budget_exceeded():
+                if _is_lang_budget_exceeded():
                     budget_exceeded = True
                     print(
                         f"⏱️ Time budget ({time_budget_seconds}s) reached during {lang.upper()} scan; "
@@ -1425,6 +1473,9 @@ def run_discovery_pipeline(
                     f"{primary_email or 'no-email'} [score={result['relevance_score']}, {status_hint}]"
                 )
 
+            if _is_lang_budget_exceeded():
+                budget_exceeded = True
+
             quota_allocations[lang] = {
                 "category_targets": dict(lang_quota_summary.get("category_targets") or {}),
                 "region_targets": dict(lang_quota_summary.get("region_targets") or {}),
@@ -1435,7 +1486,8 @@ def run_discovery_pipeline(
             }
 
             _flush_pending_prospects(lang.upper())
-            if budget_exceeded:
+            if _is_overall_budget_exceeded():
+                budget_exceeded = True
                 break
 
         _flush_pending_prospects("final")
@@ -1452,6 +1504,7 @@ def run_discovery_pipeline(
             errors.append(f"Discovery pipeline aborted: {type(exc).__name__}: {exc}")
         raise
     finally:
+        _RUN_MX_CACHE = prev_mx_cache
         if sigterm_registered:
             signal.signal(signal.SIGTERM, prev_sigterm_handler)
         if json_out:
