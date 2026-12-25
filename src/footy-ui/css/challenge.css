@@ -503,12 +503,18 @@
   padding: 0.5rem 0.75rem;
   border-radius: 0.625rem;
   background: var(--fa-surface-input-bg);
-  border: 1px solid var(--fa-border-default);
+  border: 1px solid var(--fa-input-border-resting, #8a8a8a);
   color: var(--fa-text-strong);
   font-size: 0.9375rem;
 }
 .fa-oc-input:focus {
   border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+}
+.fa-oc-input:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
 }
 .fa-oc-input[aria-invalid='true'] {
   border-color: var(--fa-error-hex);
@@ -603,10 +609,25 @@
   padding: 0.35rem 0.65rem;
   border-radius: 0.5rem;
   background: var(--fa-surface-input-bg);
-  border: 1px solid var(--fa-border-subtle);
+  border: 1px solid var(--fa-input-border-resting, #8a8a8a);
   color: var(--fa-text-secondary);
   font-family: var(--fa-font-mono);
   font-size: 0.75rem;
+}
+.fa-oc-url-input:focus {
+  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+}
+.fa-oc-url-input:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
+}
+@media (forced-colors: active) {
+  .fa-oc-input,
+  .fa-oc-url-input {
+    border-color: CanvasText;
+  }
 }
 .fa-oc-share-actions {
   display: grid;
