@@ -194,7 +194,7 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         self.assert_no_page_errors(guard, "solve-time persistence & stats modal")
 
     def test_result_modal_png_scorecard_daily_and_league_routes(self):
-        """Clicking #modal-image-btn lazy-loads scorecard-image chunk and downloads a 1080x1080 PNG across routes."""
+        """Clicking #modal-image-btn lazy-loads scorecard-image chunk, renders inline preview, and #fa-png-save-btn downloads a 1080x1080 PNG."""
         cases = (
             ("daily_route", "/games/played_with.html", 5, 5),
             ("nested_league_route", "/leagues/premier-league/top-transfers/index.html", 8, 10),
@@ -233,9 +233,15 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                     confirm_selector="#fa-png-save-btn",
                     context=f"result modal PNG {route}",
                 )
+                preview_img = page.locator("#fa-png-preview-sheet .fa-png-preview-img")
                 self.assertTrue(
-                    page.locator("#fa-png-preview-sheet .fa-png-preview-img").is_visible(),
+                    preview_img.is_visible(),
                     f"[{route}] Inline PNG preview image should be visible inside #fa-png-preview-sheet",
+                )
+                preview_src = preview_img.get_attribute("src") or ""
+                self.assertTrue(
+                    preview_src.startswith("data:image/png;base64,"),
+                    f"Expected inline PNG data URL preview on {route}, got {preview_src[:40]!r}",
                 )
 
                 self.assert_no_page_errors(guard, f"result modal PNG {route}")
