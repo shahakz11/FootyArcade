@@ -52,8 +52,11 @@ function resolveLanguageSwitchTargetLocale(linkEl) {
   return isLang(text) ? text : getActiveLocale() === 'es' ? 'en' : 'es';
 }
 
+const OVERFLOW_ID = 'fa-header-overflow-menu';
+const hasParentId = (el, id) => findAncestor(el, (p) => p.id === id);
+
 export function handleLanguageSwitcherClick(linkEl, event) {
-  if (!linkEl || event?.__faLangSwitchTracked) return;
+  if (!linkEl || linkEl._faSkipLangSwitchTrack || event?.__faLangSwitchTracked) return;
   if (isAObj(event)) event.__faLangSwitchTracked = true;
   const sourceLocale = getActiveLocale();
   const targetLocale = resolveLanguageSwitchTargetLocale(linkEl);
@@ -63,6 +66,7 @@ export function handleLanguageSwitcherClick(linkEl, event) {
     locale: sourceLocale,
     source_locale: sourceLocale,
     target_locale: targetLocale,
+    entry_source: hasParentId(linkEl, OVERFLOW_ID) ? 'mobile_overflow_menu' : undefined,
     extraDetails: `from: ${sourceLocale} | to: ${targetLocale}`,
   });
 }
@@ -109,7 +113,7 @@ const findClosestControl = (target, selector) =>
           tag === 'A' &&
           (selector === 'a[href]'
             ? (attr(node, 'href') ?? node.href)
-            : findAncestor(node.parentElement || node.parentNode, (p) => p.id === 'lang-switcher'))
+            : hasParentId(node.parentElement || node.parentNode, selector.slice(1, -2)))
         );
       });
 
@@ -160,7 +164,9 @@ export function initDelegatedAnalyticsTracking() {
       const target = event?.target;
       if (!target) return;
 
-      const langLink = findClosestControl(target, '#lang-switcher a');
+      const langLink =
+        findClosestControl(target, '#lang-switcher a') ||
+        findClosestControl(target, `#${OVERFLOW_ID} a`);
       if (langLink) return handleLanguageSwitcherClick(langLink, event);
 
       const meta = getActiveGameMetadata();
