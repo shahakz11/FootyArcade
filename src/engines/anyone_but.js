@@ -1608,9 +1608,7 @@ FootyUI.bootGamePermalink(
         outcome
       );
 
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
+      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
       const isEs = FootyUI.isSpanishLocale();
 

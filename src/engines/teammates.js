@@ -978,9 +978,7 @@ FootyUI.bootGamePermalink(
       if (headEl) headEl.textContent = FootyI18n.tr('teammates_breakdown_title', 'ROUND BREAKDOWN');
       renderBreakdownInto('modal-breakdown-list');
 
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
       modal.show({
         ...shareOpts,

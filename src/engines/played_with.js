@@ -747,9 +747,7 @@ FootyUI.bootGamePermalink(
         `${natVal} · ${posVal} · ${peakStr}`;
       document.getElementById('modal-best').textContent = stats.bestStreak || 0;
 
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
       modal.show({
         gameId: GAME_ID,

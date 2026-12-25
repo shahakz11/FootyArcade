@@ -1235,9 +1235,7 @@ FootyUI.bootGamePermalink(
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
       const stats = storage.getStats();
       const customEmojiGrid = generateEmojiGrid(isFullWin, score, total);
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
       const hasI18n = typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function';
       const club = activeGameData.club;
       const livesLeft = livesCtrl ? livesCtrl.get() : 0;

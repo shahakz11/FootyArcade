@@ -625,9 +625,7 @@ FootyUI.bootGamePermalink(
           ...(resolvedReason ? { outcomeReason: resolvedReason } : {}),
         }
       );
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
+      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
       setTimeout(() => {
         showResultModal(won, score, stats, bitLinks, false, resolvedReason);

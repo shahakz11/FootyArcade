@@ -460,7 +460,7 @@ function runMoreOrLessEnv({
 }
 
 // ---------------------------------------------------------------------------
-// 2. Back-in-time mode keeps backInTimeLinks empty and Spanish uses /es/ + Rendirse
+// 2. Back-in-time mode builds Today's Puzzle + adjacent archive links and Spanish uses /es/ + Rendirse
 // ---------------------------------------------------------------------------
 {
   const envEs = runMoreOrLessEnv({ lang: 'es', puzzleNum: 5, isBackInTime: true, dayOffset: 2 });
@@ -490,10 +490,28 @@ function runMoreOrLessEnv({
   assert.strictEqual(modalOpts.won, false, 'Give-up must record loss');
   assert.strictEqual(modalOpts.outcome, 'loss');
   assert.strictEqual(modalOpts.lives, 5, 'Give-up preserves current remaining lives in modal opts');
+  assert.ok(
+    Array.isArray(modalOpts.backInTimeLinks) && modalOpts.backInTimeLinks.length > 0,
+    'backInTimeLinks must be populated when isBackInTime is true'
+  );
   assert.strictEqual(
-    modalOpts.backInTimeLinks.length,
-    0,
-    'backInTimeLinks must stay empty when isBackInTime is true'
+    modalOpts.backInTimeLinks[0].href,
+    'more_or_less.html',
+    "First archive modal link must be Today's Puzzle"
+  );
+  assert.strictEqual(
+    modalOpts.backInTimeLinks[0].label,
+    'Puzzle de Hoy',
+    "Spanish archive modal must localize Today's Puzzle label"
+  );
+  assert.strictEqual(
+    modalOpts.backInTimeLinks[0].isToday,
+    true,
+    'First archive modal link must mark isToday: true'
+  );
+  assert.ok(
+    !modalOpts.backInTimeLinks.some((l) => l.href === 'more_or_less_p5.html'),
+    'Active archive puzzle #5 must be excluded from adjacent archive links'
   );
   const esShareText = envEs.sandbox.FootyUI.buildShareText(modalOpts);
   assert.ok(
@@ -503,7 +521,7 @@ function runMoreOrLessEnv({
   assert.ok(esShareText.includes('#c='), 'Spanish shareText must include encoded challenge link');
 
   console.log(
-    '✓ 2. More or Less give-up flow, back-in-time empty links, and Spanish /es/ share URL'
+    "✓ 2. More or Less give-up flow, back-in-time Today's Puzzle + adjacent links, and Spanish /es/ share URL"
   );
 }
 

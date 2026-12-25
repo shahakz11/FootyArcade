@@ -762,9 +762,12 @@ FootyUI.bootGamePermalink(
                   { round: lossRound, score, total: totalRounds }
                 );
 
-      const backInTimeLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+      const backInTimeLinks = FootyUI.buildBackInTimeLinks(
+        GAME_ID,
+        maxBackDays,
+        storage,
+        puzzleNum
+      );
 
       modal.show({
         ...shareOpts,

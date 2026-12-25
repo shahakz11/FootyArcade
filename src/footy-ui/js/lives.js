@@ -5,6 +5,7 @@ import { activeWrongGuessesInstances, canAppealGuessWithVar, runtimeState } from
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
+import { GAMES_REGISTRY, getGamePuzzleNum } from './registry.js';
 
 // ────────────────────────────────────────────────────────
 // 2. FootyLives — Life counter with animation
@@ -579,18 +580,89 @@ export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
   } catch (_) {}
 }
 
+function readStoredPuzzleStatus(storage, targetPuzzleNum, isArchive) {
+  if (!storage || !(targetPuzzleNum > 0)) return 'unplayed';
+  try {
+    if (typeof storage.getPuzzleResult === 'function') {
+      const res = storage.getPuzzleResult(targetPuzzleNum, isArchive);
+      if (res) {
+        if (res.won || res.outcome === 'win') return 'won';
+        if (res.outcome === 'partial') return 'partial';
+        return 'loss';
+      }
+    }
+    if (typeof storage.getInProgress === 'function') {
+      if (storage.getInProgress(targetPuzzleNum, isArchive)) return 'in_progress';
+    }
+  } catch (_) {}
+  return 'unplayed';
+}
+
 export function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum) {
   maxDays = maxDays || 7;
   const isEs = isSpanishLocale();
+  const lang = isEs ? 'es' : 'en';
+  const pathname = (typeof window !== 'undefined' && window.location?.pathname) || '';
+  const archiveMatch = pathname.match(/_(d|p)(\d+)\.html$/i);
+  const isArchive = Boolean(
+    archiveMatch || (typeof window !== 'undefined' && window.IS_BACK_IN_TIME)
+  );
   const resolvedPuzzleNum =
     typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
       ? currentPuzzleNum
       : getActiveGameMetadata().puzzleNum;
+  const activeDayOffset =
+    archiveMatch && archiveMatch[1].toLowerCase() === 'd'
+      ? parseInt(archiveMatch[2], 10)
+      : typeof window !== 'undefined' &&
+          typeof window.DAY_OFFSET === 'number' &&
+          window.DAY_OFFSET > 0
+        ? window.DAY_OFFSET
+        : 0;
+
+  let todayPuzzleNum = resolvedPuzzleNum;
+  if (isArchive) {
+    if (resolvedPuzzleNum > 0 && activeDayOffset > 0) {
+      todayPuzzleNum = resolvedPuzzleNum + activeDayOffset;
+    } else {
+      const regGame = GAMES_REGISTRY.find((g) => g.id === gameId);
+      const regPuzzleNum = regGame ? getGamePuzzleNum(regGame) : 0;
+      if (regPuzzleNum > resolvedPuzzleNum) {
+        todayPuzzleNum = regPuzzleNum;
+      } else if (resolvedPuzzleNum > 0) {
+        todayPuzzleNum = resolvedPuzzleNum + 1;
+      }
+    }
+  }
+
   const links = [];
+  if (isArchive) {
+    let todayStatus = 'unplayed';
+    try {
+      if (typeof storage?.getTodayStatus === 'function') {
+        todayStatus = storage.getTodayStatus()?.status || 'unplayed';
+      } else {
+        todayStatus = readStoredPuzzleStatus(storage, todayPuzzleNum, false);
+      }
+    } catch (_) {}
+    links.push({
+      label: isEs ? 'Puzzle de Hoy' : "Today's Puzzle",
+      href: `${gameId}.html`,
+      gameId,
+      daysAgo: 0,
+      isToday: true,
+      status: todayStatus,
+    });
+  }
+
   for (let d = 1; d <= maxDays; d++) {
-    const isDay = !(resolvedPuzzleNum > 0);
-    const targetPuzzleNum = resolvedPuzzleNum - d;
+    const isDay = !(todayPuzzleNum > 0);
+    const targetPuzzleNum = todayPuzzleNum - d;
     if (!isDay && targetPuzzleNum < 1) break;
+    if (isArchive) {
+      if (!isDay && resolvedPuzzleNum > 0 && targetPuzzleNum === resolvedPuzzleNum) continue;
+      if (isDay && activeDayOffset > 0 && d === activeDayOffset) continue;
+    }
     links.push({
       label: isDay
         ? d === 1
@@ -600,15 +672,12 @@ export function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum)
           : isEs
             ? `Hace ${d} días`
             : `${d} days ago`
-        : _tKey(
-            'puzzle_pill',
-            `Puzzle #${targetPuzzleNum}`,
-            { num: targetPuzzleNum },
-            isEs ? 'es' : 'en'
-          ),
+        : _tKey('puzzle_pill', `Puzzle #${targetPuzzleNum}`, { num: targetPuzzleNum }, lang),
       href: `${gameId}_${isDay ? 'd' + d : 'p' + targetPuzzleNum}.html`,
       gameId,
       daysAgo: d,
+      ...(isDay ? {} : { puzzleNum: targetPuzzleNum }),
+      status: isDay ? 'unplayed' : readStoredPuzzleStatus(storage, targetPuzzleNum, true),
     });
   }
   return links;

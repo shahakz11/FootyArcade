@@ -1870,9 +1870,7 @@ FootyUI.bootGamePermalink(
       storage.recordResult(puzzleNum, isFullWin, finalScore, totalSteps, isBackInTime, outcome);
 
       const stats = storage.getStats();
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
       // Populate best streak
       const bestEl = document.getElementById('modal-best');
