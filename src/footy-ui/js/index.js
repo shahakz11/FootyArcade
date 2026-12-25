@@ -199,7 +199,7 @@ function autoInitHowToPlay() {
   if (
     m &&
     !hasSignal(
-      /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
+      /[?&](?:oc=|oc_rematch=1(?:&|$)|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
       /[#&]oc=/,
       /^fa_oc_scope_/
     ) &&
@@ -212,7 +212,11 @@ function autoInitHowToPlay() {
 
 function autoInitChallenge() {
   if (
-    hasSignal(/[?&](?:oc=|c=|mode=open-challenge)/, /[#&](?:oc|c)=/, /^fa_(?:oc_scope|challenge)_/)
+    hasSignal(
+      /[?&](?:oc=|c=|oc_rematch=1(?:&|$)|mode=open-challenge)/,
+      /[#&](?:oc|c)=/,
+      /^fa_(?:oc_scope|challenge)_/
+    )
   ) {
     _runLazy(loadChallenge, (m) => {
       m.initChallenge();
@@ -344,7 +348,7 @@ bootstrapFootyRuntime(
     ],
     [
       loadChallenge,
-      'getChallengeModeMeta,formatChallengeStats,sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderInvalidChallengeBanner,renderChallengeBanner,initChallenge,normalizeOpenChallengeId,getOpenChallengeParticipantId,buildOpenChallengeUrl,rankOpenChallengeEntries,createOpenChallenge,fetchOpenChallenge,submitOpenChallengeEntry,hasSubmittedOpenChallenge,getOpenChallengeSyncState,retryPendingOpenChallengeSync,getOpenChallengeSyncCopy,getActiveOpenChallenge,renderOpenChallengeBanner,openOpenChallengeModal,closeOpenChallengeModal,initOpenChallenge',
+      'getChallengeModeMeta,formatChallengeStats,sanitizeChallengeName,getChallengeName,setChallengeName,encodeChallengePayload,decodeChallengePayload,compareChallengeResults,getActiveChallenge,syncChallengePuzzleNum,dismissChallengeBanner,renderInvalidChallengeBanner,renderChallengeBanner,initChallenge,normalizeOpenChallengeId,getOpenChallengeParticipantId,buildOpenChallengeUrl,rankOpenChallengeEntries,createOpenChallenge,fetchOpenChallenge,submitOpenChallengeEntry,hasSubmittedOpenChallenge,getOpenChallengeSyncState,retryPendingOpenChallengeSync,getOpenChallengeSyncCopy,getActiveOpenChallenge,renderOpenChallengeBanner,resolveOpenChallengeRematchTarget,openOpenChallengeModal,closeOpenChallengeModal,initOpenChallenge',
     ],
   ],
   () => {

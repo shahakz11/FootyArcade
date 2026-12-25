@@ -122,6 +122,7 @@ import {
   getActiveOpenChallenge,
   copyTextToClipboard,
   renderOpenChallengeBanner,
+  resolveOpenChallengeRematchTarget,
   closeOpenChallengeModal,
   openOpenChallengeModal,
   initOpenChallenge,
@@ -166,7 +167,7 @@ function initFootyUIRuntime(global) {
     if (
       htpModal &&
       !hasSignal(
-        /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
+        /[?&](?:oc=|oc_rematch=1(?:&|$)|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
         /[#&]oc=/,
         /^fa_oc_scope_/
       ) &&
@@ -178,7 +179,7 @@ function initFootyUIRuntime(global) {
   function autoInitChallenge() {
     if (
       hasSignal(
-        /[?&](?:oc=|c=|mode=open-challenge)/,
+        /[?&](?:oc=|c=|oc_rematch=1(?:&|$)|mode=open-challenge)/,
         /[#&](?:oc|c)=/,
         /^fa_(?:oc_scope|challenge)_/
       )
@@ -209,6 +210,7 @@ function initFootyUIRuntime(global) {
     getOpenChallengeCopyToast,
     getActiveOpenChallenge,
     renderOpenChallengeBanner,
+    resolveOpenChallengeRematchTarget,
     openOpenChallengeModal,
     closeOpenChallengeModal,
     initOpenChallenge,
@@ -327,6 +329,7 @@ function initFootyUIRuntime(global) {
       getOpenChallengeSyncCopy,
       getActiveOpenChallenge,
       renderOpenChallengeBanner,
+      resolveOpenChallengeRematchTarget,
       openOpenChallengeModal,
       closeOpenChallengeModal,
       initOpenChallenge,

@@ -13,12 +13,12 @@
 
   const CATEGORIES = [
     'all',
+    'open_challenge',
+    'two_player',
     'transfers',
     'connections',
     'records',
     'logic',
-    'two_player',
-    'open_challenge',
   ];
 
   // ── Fallback game list (matches games.json) ──────────────────
@@ -1833,7 +1833,14 @@
     }
 
     const storageMap = new Map();
-    const filterState = { category: 'all', unplayedOnly: false };
+    let initialCategory = 'all';
+    try {
+      const catParam = new URLSearchParams(global.location?.search || '').get('cat');
+      if (catParam && CATEGORIES.includes(catParam)) {
+        initialCategory = catParam;
+      }
+    } catch (_) {}
+    const filterState = { category: initialCategory, unplayedOnly: false };
     let currentGames = FALLBACK_GAMES.map((g) => localizeGame(g, lang));
     let renderedSignature = getCatalogSignature(currentGames);
     let lastRenderedDate = getUtcTodayStr();
