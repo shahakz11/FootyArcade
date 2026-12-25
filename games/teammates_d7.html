@@ -56,14 +56,14 @@ content="Play our daily 10-round football teammate portrait quiz. Identify 10 ca
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=67" />
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=67" />
+<link rel="stylesheet" href="../games/tailwind.min.css?v=68" />
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=68" />
 <link rel="modulepreload" href="../games/chunks/chunk-5OL4MLL5.js"/>
 <link rel="modulepreload" href="../games/chunks/chunk-JTY2ON6H.js"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=67"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=67" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=68"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=68" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=67"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=68"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -634,7 +634,7 @@ Teammates League Editions
 
 <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
 <div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
-<button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Close how to play modal">
+<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Close how to play modal">
 <span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
 </button>
 <h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">HOW TO PLAY</h2>
@@ -894,9 +894,9 @@ CLOSE
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../games/footy-i18n.en.min.js?v=67"></script>
-<script type="module" src="../games/footy-ui.min.js?v=67"></script>
-<script defer src="../games/footy-permalink.min.js?v=67"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=68"></script>
+<script type="module" src="../games/footy-ui.min.js?v=68"></script>
+<script defer src="../games/footy-permalink.min.js?v=68"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 2, "main_player": {"player_id": 326330, "name": "Frenkie de Jong", "nationality": "Netherlands", "position": "Midfield", "peak_value_eur": 90000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/326330-1746041680.jpg?lm=1"}, "teammates": [{"player_id": 937958, "name": "Lamine Yamal", "nationality": "Spain", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/937958-1773173768.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 99, "flag": "🇪🇸"}, {"player_id": 646740, "name": "Gavi", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 90000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/646740-1682685701.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 132, "flag": "🇪🇸"}, {"player_id": 69751, "name": "Jordi Alba", "nationality": "Spain", "position": "Defender", "peak_value_eur": 70000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/69751-1740774854.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 90, "flag": "🇪🇸"}, {"player_id": 341429, "name": "Davinson Sánchez", "nationality": "Colombia", "position": "Defender", "peak_value_eur": 60000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/341429-1779992459.png?lm=1", "shared_clubs": ["Ajax"], "matches_together": 8, "flag": "🇨🇴"}, {"player_id": 37666, "name": "Arturo Vidal", "nationality": "Chile", "position": "Midfield", "peak_value_eur": 45000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/37666-1686843752.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 34, "flag": "🇨🇱"}, {"player_id": 724520, "name": "Abde Ezzalzouli", "nationality": "Morocco", "position": "Attack", "peak_value_eur": 40000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/724520-1758782814.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 12, "flag": "🇲🇦"}, {"player_id": 636695, "name": "Marc Casadó", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 30000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/636695-1729771427.jpg?lm=1", "shared_clubs": ["Barcelona"], "matches_together": 44, "flag": "🇪🇸"}, {"player_id": 418543, "name": "Perr Schuurs", "nationality": "Netherlands", "position": "Defender", "peak_value_eur": 25000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/418543-1694614988.jpg?lm=1", "shared_clubs": ["Ajax"], "matches_together": 1, "flag": "🇳🇱"}, {"player_id": 206746, "name": "Kenny Tete", "nationality": "Netherlands", "position": "Defender", "peak_value_eur": 15000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/206746-1746645948.jpg?lm=1", "shared_clubs": ["Ajax"], "matches_together": 6, "flag": "🇳🇱"}, {"player_id": 362667, "name": "Mateo Cassierra", "nationality": "Colombia", "position": "Attack", "peak_value_eur": 11000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/362667-1756747129.png?lm=1", "shared_clubs": ["Ajax"], "matches_together": 7, "flag": "🇨🇴"}]};
@@ -917,7 +917,7 @@ CLOSE
         
     </script>
 
-<script defer src="../games/footy-engine-kit.min.js?v=67"></script>
-<script defer src="../games/engines/teammates.min.js?v=67"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=68"></script>
+<script defer src="../games/engines/teammates.min.js?v=68"></script>
 </body>
 </html>

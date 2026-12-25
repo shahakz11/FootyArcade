@@ -182,7 +182,7 @@ class TestAsyncGoogleFonts(unittest.TestCase):
         min_css = (ROOT_DIR / "games" / "footy-ui.min.css").read_text(encoding="utf-8")
         tailwind_min_css = (ROOT_DIR / "games" / "tailwind.min.css").read_text(encoding="utf-8")
 
-        for family in ("Anton Fallback", "Space Grotesk Fallback", "Archivo Narrow Fallback"):
+        for family in ("Barlow Condensed Fallback", "Plus Jakarta Sans Fallback"):
             self.assertIn(family, source_css, f"Missing @font-face '{family}' in source CSS")
             self.assertIn(family, min_css, f"Missing @font-face '{family}' in footy-ui.min.css")
             self.assertIn(

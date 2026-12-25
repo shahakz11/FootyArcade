@@ -52,15 +52,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=67"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=67"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=68"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=68"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-5OL4MLL5.js"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-JTY2ON6H.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=67" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=68" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=67"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=68"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/world-cup/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=67",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=b01710f6e5ea",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/world-cup/this_and_that",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=68",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=3b4a64213dbd",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 192, 132, 252;
@@ -231,7 +231,7 @@
           "name": "¿Cuántos retos internacionales tiene Esto y Aquello del Mundial?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "El paquete mundialista cuenta con 70 intersecciones verificadas —entre ellas Jugó en el Chelsea × Representó a Argentina a nivel internacional (9 respuestas) y Jugó en el Liverpool × Representó a Alemania a nivel internacional (9 respuestas)— sobre selecciones y campeones."
+            "text": "El paquete mundialista cuenta con 70 intersecciones verificadas —entre ellas Jugó en el Manchester City × Representó a Alemania a nivel internacional (10 respuestas) y Jugó en el Chelsea × Representó a Argentina a nivel internacional (9 respuestas)— sobre selecciones y campeones."
           }
         },
         {
@@ -471,6 +471,12 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                             </thead>
                             <tbody class="divide-y divide-white/5">
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Manchester City</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Representó a Alemania a nivel internacional</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">10</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Leroy Sané, İlkay Gündoğan, Jérôme Boateng, Felix Nmecha, Lukas Nmecha, Loris Karius, Stefan Ortega, Michael Tarnat, Dietmar Hamann, Uwe Rösler</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Chelsea</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Representó a Argentina a nivel internacional</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">9</td>
@@ -483,22 +489,28 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                                 <td class="py-2 pr-3 text-on-surface-variant">Florian Wirtz, Karl-Heinz Riedle, Emre Can, Loris Karius, Samed Yesil, Stephen Sama, Markus Babbel, Christopher Buchtmann, Dietmar Hamann</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Manchester City</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Representó a Alemania a nivel internacional</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">9</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Leroy Sané, İlkay Gündoğan, Jérôme Boateng, Lukas Nmecha, Loris Karius, Stefan Ortega, Michael Tarnat, Dietmar Hamann, Uwe Rösler</td>
-                            </tr>
-                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Leicester City</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Representó a Francia a nivel internacional</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">9</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">N&#x27;Golo Kanté, Wesley Fofana, Boubakary Soumaré, Odsonne Édouard, Anthony Knockaert, Yann Kermorgant, Luigi Glombard, Nicolas Priet, Lilian Nalis</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Bayer Leverkusen</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Representó a Brasil a nivel internacional</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">9</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Emerson, Lúcio, Zé Roberto, Cris, Wendell, Paulinho, Renato Augusto, Arthur, André Ramalho</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Monaco</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Representó a Argentina a nivel internacional</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">9</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Javier Saviola, Lucas Ocampos, Guido Carrillo, Sergio Almirón, Sergio Romero, Alejandro Alonso, Hugo Ibarra, Lucas Bernardi, Leandro Cufré</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Juventus</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Representó a España a nivel internacional</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">9</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Álvaro Morata, Dean Huijsen, Fernando Llorente, Iago Falque, Pol Lirola, Pedro Díaz, Pol García, Jesus Garcia Tena, Nico Hidalgo</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Leeds United</td>
@@ -547,18 +559,6 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                                 <td class="py-2 pr-3 text-on-surface-variant">Representó a Alemania a nivel internacional</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">8</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Lothar Matthäus, Andreas Brehme, Matthias Sammer, Karl-Heinz Rummenigge, Jürgen Klinsmann, Yann Bisseck, Robin Gosens, Lukas Podolski</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Bayer Leverkusen</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Representó a Brasil a nivel internacional</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">8</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Lúcio, Zé Roberto, Emerson, Wendell, Paulinho, Arthur, André Ramalho, Cris</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Juventus</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Representó a España a nivel internacional</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">8</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Álvaro Morata, Dean Huijsen, Fernando Llorente, Pol Lirola, Pedro Díaz, Pol García, Jesus Garcia Tena, Nico Hidalgo</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Liverpool</td>
@@ -705,6 +705,12 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                                 <td class="py-2 pr-3 text-on-surface-variant">Jorginho, Riccardo Calafiori, Emiliano Viviano, Vito Mannone, Arturo Lupoli</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Benfica</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Representó a Uruguay a nivel internacional</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Cristian Rodríguez, Darwin Núñez, Maximiliano Pereira, Jonathan Rodríguez, Jonathan Urretaviscaya</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Manchester United</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Representó a Uruguay a nivel internacional</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">5</td>
@@ -752,12 +758,6 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Raphinha, Lucas Perri, Adryan, Roque Júnior</td>
                             </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jugó en el Benfica</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Representó a Uruguay a nivel internacional</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Cristian Rodríguez, Darwin Núñez, Jonathan Rodríguez, Jonathan Urretaviscaya</td>
-                            </tr>
                             </tbody>
                         </table>
                     </div>
@@ -767,10 +767,10 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                         Intersecciones Verificadas de Copa del Mundo
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Cruce más amplio del Mundial: «Jugó en el Chelsea» + «Representó a Argentina a nivel internacional» suma 9 futbolistas válidos (ej. Enzo Fernández, Gonzalo Higuaín).</li>
+                        <li class="leading-relaxed">Cruce más amplio del Mundial: «Jugó en el Manchester City» + «Representó a Alemania a nivel internacional» suma 10 futbolistas válidos (ej. Leroy Sané, İlkay Gündoğan).</li>
                         <li class="leading-relaxed">Intersección más exigente en Mundial: «Jugó en el Bayern Munich» + «Representó a Inglaterra a nivel internacional» admite 4 respuestas verificadas (Harry Kane, Eric Dier).</li>
                         <li class="leading-relaxed">Criterios más repetidos en Mundial: «Representó a Alemania a nivel internacional» (10 tableros) y «Representó a Brasil a nivel internacional» (7).</li>
-                        <li class="leading-relaxed">Cobertura del Mundial: 70 cuadrículas verificadas que enlazan 466 futbolistas distintos.</li>
+                        <li class="leading-relaxed">Cobertura del Mundial: 70 cuadrículas verificadas que enlazan 474 futbolistas distintos.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -852,7 +852,7 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
                             <span>¿Cuántos retos internacionales tiene Esto y Aquello del Mundial?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">El paquete mundialista cuenta con 70 intersecciones verificadas —entre ellas Jugó en el Chelsea × Representó a Argentina a nivel internacional (9 respuestas) y Jugó en el Liverpool × Representó a Alemania a nivel internacional (9 respuestas)— sobre selecciones y campeones.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">El paquete mundialista cuenta con 70 intersecciones verificadas —entre ellas Jugó en el Manchester City × Representó a Alemania a nivel internacional (10 respuestas) y Jugó en el Chelsea × Representó a Argentina a nivel internacional (9 respuestas)— sobre selecciones y campeones.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1233,7 +1233,7 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
 
 <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
 <div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
-<button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
+<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
 <span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
 </button>
 <h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">CÓMO JUGAR</h2>
@@ -1308,10 +1308,10 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
 </div>
 </div>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=67"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=67"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=67"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=67"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=68"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=68"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=68"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=68"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Datos actualizados a junio de 2026.";
@@ -1321,7 +1321,7 @@ Revisa todos los jugadores elegibles y sus registros de carrera verificados arri
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../../games/footy-engine-kit.min.js?v=67"></script>
-<script defer src="../../../../games/engines/this_and_that.min.js?v=67"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=68"></script>
+<script defer src="../../../../games/engines/this_and_that.min.js?v=68"></script>
 </body>
 </html>

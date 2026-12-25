@@ -564,12 +564,12 @@ FootyUI.bootGamePermalink(
       card.className =
         'bg-surface-container border border-white/10 rounded-xl p-3.5 sm:p-4 flex items-center justify-between transition-all duration-300';
       card.innerHTML = `
-        <div class="flex items-center gap-3">
-            <div id="card-badge-${i}" class="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center font-mono text-xs font-bold text-on-surface-variant">
+        <div class="flex items-center gap-3 min-w-0">
+            <div id="card-badge-${i}" class="w-8 h-8 shrink-0 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center font-mono text-xs font-bold text-on-surface-variant">
                 #${i + 1}
             </div>
-            <div>
-                <div id="card-name-${i}" class="font-headline text-base sm:text-lg text-on-surface-variant uppercase italic tracking-wide">
+            <div class="min-w-0">
+                <div id="card-name-${i}" class="font-headline text-base sm:text-lg text-on-surface-variant uppercase italic tracking-wide break-words">
                     ${typeof FootyI18n !== 'undefined' ? FootyI18n.t('this_and_that_locked_player', 'Locked Player') : 'Locked Player'}
                 </div>
                 <div id="card-meta-${i}" class="text-[11px] font-mono text-on-surface-variant hidden">
@@ -577,11 +577,11 @@ FootyUI.bootGamePermalink(
                 </div>
             </div>
         </div>
-        <div class="flex items-center gap-2">
-            <button id="hint-btn-${i}" onclick="window.revealCardHint(${i})" class="text-accent hover:bg-accent/10 p-1.5 rounded-lg transition-colors cursor-pointer" title="${hintTitle}" aria-label="${hintAria}">
+        <div class="flex items-center gap-2 shrink-0">
+            <button id="hint-btn-${i}" onclick="window.revealCardHint(${i})" class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-accent hover:bg-accent/10 p-2 rounded-lg transition-colors cursor-pointer" title="${hintTitle}" aria-label="${hintAria}">
                 <span class="material-symbols-outlined text-lg" aria-hidden="true">lightbulb</span>
             </button>
-            <button id="reveal-btn-${i}" onclick="window.revealPlayerCardManual(${i})" class="text-accent hover:text-error hover:bg-error/10 p-1.5 rounded-lg transition-colors cursor-pointer" title="${revealTitle}" aria-label="${revealAria}">
+            <button id="reveal-btn-${i}" onclick="window.revealPlayerCardManual(${i})" class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-accent hover:text-error hover:bg-error/10 p-2 rounded-lg transition-colors cursor-pointer" title="${revealTitle}" aria-label="${revealAria}">
                 <span class="material-symbols-outlined text-lg" aria-hidden="true">visibility</span>
             </button>
             <div id="card-status-${i}">
