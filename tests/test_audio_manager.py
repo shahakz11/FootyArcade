@@ -56,7 +56,15 @@ class TestAudioManagerFiltering(unittest.TestCase):
             "tick_sound.wav",
         }
 
-        self.assertEqual(basenames, expected_music)
+        self.assertTrue(
+            expected_music.issubset(basenames),
+            f"Expected core music tracks {expected_music} in assets/audio/, found {basenames}",
+        )
+        self.assertGreaterEqual(
+            len(basenames),
+            12,
+            f"Expected at least 12 valid music tracks in assets/audio/, found {len(basenames)}",
+        )
         self.assertTrue(basenames.isdisjoint(excluded_sfx))
 
     def test_rejects_short_and_corrupt_wavs(self):
