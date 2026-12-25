@@ -1000,16 +1000,16 @@
                     <span data-quiz-status>Question 1 of 15</span>
                     <span data-quiz-score class="text-accent font-bold">Score: 0/15</span>
                 </div>
-                <h3 data-quiz-prompt class="font-title text-lg sm:text-xl font-bold text-on-background leading-snug">Who won the 2025/26 La Liga Pichichi Trophy with 25 goals?</h3>
+                <h3 data-quiz-prompt tabindex="-1" class="font-title text-lg sm:text-xl font-bold text-on-background leading-snug rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Who won the 2025/26 La Liga Pichichi Trophy with 25 goals?</h3>
                 <div data-quiz-options class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
-                <div data-quiz-feedback class="hidden rounded-xl p-3 text-sm leading-relaxed border"></div>
+                <div data-quiz-feedback role="status" aria-live="polite" aria-atomic="true" class="sr-only"></div>
                 <div class="flex justify-end">
                     <button type="button" data-quiz-next class="hidden px-5 py-2.5 rounded-xl bg-accent text-black font-headline text-lg italic uppercase tracking-wide hover:brightness-110 transition-all">Next Question</button>
                 </div>
             </div>
 
             <div data-quiz-summary class="hidden text-center py-6 space-y-4">
-                <div class="font-mono text-xs uppercase tracking-widest text-accent">Quiz Complete!</div>
+                <h3 data-quiz-summary-heading tabindex="-1" class="inline-block font-mono text-xs uppercase tracking-widest text-accent rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Quiz Complete!</h3>
                 <div data-quiz-final-score class="font-headline text-5xl italic text-on-background">0 / 15</div>
                 <p class="text-sm text-on-surface-variant max-w-md mx-auto">Every answer is grounded in verified Transfermarkt and Wikidata records.</p>
                 <button type="button" data-quiz-replay class="px-6 py-2.5 rounded-xl bg-accent text-black font-headline text-lg italic uppercase tracking-wide hover:brightness-110 transition-all">Play Again</button>
