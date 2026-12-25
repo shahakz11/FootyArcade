@@ -201,6 +201,9 @@ export function openSettingsModal(triggerEl, opts = {}) {
 
   const triggerId = triggerEl?.id || '';
   const entry_source =
+    opts?.entrySource ||
+    opts?.entry_source ||
+    triggerEl?._faEntrySourceOverride ||
     {
       'fa-modal-reminder-btn': 'result_modal_reminder_cta',
       'fa-settings-btn': 'header_settings_btn',
