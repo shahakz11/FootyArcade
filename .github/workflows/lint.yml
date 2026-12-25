@@ -145,7 +145,7 @@ jobs:
           echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
 
       - name: Run actionlint
-        run: actionlint .github/workflows/*.yml
+        run: actionlint
 
       - name: Run shell syntax check
         run: |
