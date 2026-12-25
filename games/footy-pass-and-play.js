@@ -3268,6 +3268,7 @@
         series: matchState.series ? { ...matchState.series } : { p1Wins: 0, p2Wins: 0, draws: 0 },
         roundNumber: matchState.roundNumber || 1,
         livesPerPlayer: matchState.livesPerPlayer,
+        shotClockSeconds: matchState.shotClockSeconds || 0,
         puzzleLabel: matchState.puzzleLabel,
         packSlug: matchState.packSlug || '',
         leagueName,

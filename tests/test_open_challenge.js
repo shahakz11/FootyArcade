@@ -4585,6 +4585,170 @@ function createClientEnv({
     }
   });
 
+  await test('Open Challenge dashboard BEST TIME excludes losses/surrenders and falls back cleanly', () => {
+    const mixedEnv = createClientEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      localStore: { fa_oc_participant_id: 'p_loss' },
+    });
+    mixedEnv.FootyUI.openOpenChallengeModal({
+      mode: 'dashboard',
+      skipAutoRetry: true,
+      challenge: {
+        id: 'oc_bt_dash1',
+        gameId: 'top_transfers',
+        puzzleNum: 88,
+        creatorName: 'Diego',
+        creatorParticipantId: 'p_win',
+        entries: [
+          {
+            participantId: 'p_win',
+            playerName: 'Diego',
+            score: 10,
+            maxScore: 10,
+            lives: 4,
+            outcome: 'win',
+            solveTimeSec: 65,
+          },
+          {
+            participantId: 'p_loss',
+            playerName: 'Alex',
+            score: 2,
+            maxScore: 10,
+            lives: 0,
+            outcome: 'loss',
+            solveTimeSec: 12,
+          },
+        ],
+      },
+    });
+    const mixedHtml = mixedEnv.document.getElementById('fa-oc-card').innerHTML;
+    assert.ok(
+      mixedHtml.includes('>1:05<'),
+      `Dashboard BEST TIME must show fastest winning run (1:05), got: ${mixedHtml.slice(0, 600)}`
+    );
+    assert.ok(
+      !mixedHtml.includes('fa-oc-stat-val">0:12<'),
+      'Dashboard BEST TIME must not use faster surrender/loss time (0:12)'
+    );
+
+    const lossOnlyEnv = createClientEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      localStore: { fa_oc_participant_id: 'p_loss' },
+    });
+    lossOnlyEnv.FootyUI.openOpenChallengeModal({
+      mode: 'dashboard',
+      skipAutoRetry: true,
+      challenge: {
+        id: 'oc_bt_dash2',
+        gameId: 'top_transfers',
+        puzzleNum: 88,
+        creatorName: 'Alex',
+        creatorParticipantId: 'p_loss',
+        entries: [
+          {
+            participantId: 'p_loss',
+            playerName: 'Alex',
+            score: 2,
+            maxScore: 10,
+            lives: 0,
+            outcome: 'loss',
+            solveTimeSec: 12,
+          },
+          {
+            participantId: 'p_part',
+            playerName: 'Sam',
+            score: 7,
+            maxScore: 10,
+            lives: 0,
+            outcome: 'partial',
+            solveTimeSec: 30,
+          },
+        ],
+      },
+    });
+    const lossHtml = lossOnlyEnv.document.getElementById('fa-oc-card').innerHTML;
+    assert.ok(
+      lossHtml.includes('>—<'),
+      'Dashboard BEST TIME must fall back to — when no winning timed entry exists'
+    );
+  });
+
+  await test('Open Challenge WhatsApp invite omits #0 when puzzleNum is 0 or missing and retains #N when > 0 (EN & ES)', () => {
+    for (const lang of ['en', 'es']) {
+      const openedUrls = [];
+      const env = createClientEnv({
+        url:
+          lang === 'es'
+            ? 'https://playmaker.best/es/games/linem_up.html'
+            : 'https://playmaker.best/games/linem_up.html',
+        localStore: { fa_oc_participant_id: 'p_host' },
+      });
+      env.window.open = (u) => {
+        openedUrls.push(String(u));
+      };
+
+      // puzzleNum === 0 -> must NOT contain #0
+      env.FootyUI.openOpenChallengeModal({
+        mode: 'dashboard',
+        skipAutoRetry: true,
+        challenge: {
+          id: 'oc_wa_zero',
+          gameId: 'linem_up',
+          puzzleNum: 0,
+          leagueSlug: 'premier-league',
+          creatorName: 'Host',
+          creatorParticipantId: 'p_host',
+          entries: [],
+        },
+      });
+      env.document.getElementById('fa-oc-wa-btn').onclick();
+      const decodedZero = decodeURIComponent(openedUrls[openedUrls.length - 1]);
+      assert.ok(
+        !decodedZero.includes('#0'),
+        `WhatsApp copy (${lang}) must omit #0 when puzzleNum is 0: ${decodedZero}`
+      );
+
+      // puzzleNum missing -> must NOT contain #undefined or #0
+      env.FootyUI.openOpenChallengeModal({
+        mode: 'dashboard',
+        skipAutoRetry: true,
+        challenge: {
+          id: 'oc_wa_missing',
+          gameId: 'linem_up',
+          creatorName: 'Host',
+          creatorParticipantId: 'p_host',
+          entries: [],
+        },
+      });
+      env.document.getElementById('fa-oc-wa-btn').onclick();
+      const decodedMissing = decodeURIComponent(openedUrls[openedUrls.length - 1]);
+      assert.ok(
+        !decodedMissing.includes('#0') && !decodedMissing.includes('#undefined'),
+        `WhatsApp copy (${lang}) must omit #N when puzzleNum is missing: ${decodedMissing}`
+      );
+
+      // puzzleNum > 0 -> must retain #42
+      env.FootyUI.openOpenChallengeModal({
+        mode: 'dashboard',
+        skipAutoRetry: true,
+        challenge: {
+          id: 'oc_wa_pos',
+          gameId: 'linem_up',
+          puzzleNum: 42,
+          creatorName: 'Host',
+          creatorParticipantId: 'p_host',
+          entries: [],
+        },
+      });
+      env.document.getElementById('fa-oc-wa-btn').onclick();
+      const decodedPos = decodeURIComponent(openedUrls[openedUrls.length - 1]);
+      assert.ok(
+        decodedPos.includes('#42'),
+        `WhatsApp copy (${lang}) must retain #42 when puzzleNum > 0: ${decodedPos}`
+      );
+    }
+  });
+
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);
 })().catch((err) => {
   console.error(err);

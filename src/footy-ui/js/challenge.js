@@ -1753,6 +1753,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
   const winCount = ranked.filter((r) => _ocOutcomeRank(r) === 2).length;
   const solvedPct = totalPlayers > 0 ? Math.round((winCount / totalPlayers) * 100) : 0;
   const timed = ranked
+    .filter((r) => _ocOutcomeRank(r) === 2)
     .map((r) => Number(r.solveTimeSec))
     .filter((t) => Number.isFinite(t) && t > 0);
   const bestTimeStr = timed.length ? formatSolveTime(Math.min(...timed)) : '—';
@@ -2018,11 +2019,16 @@ function _renderDashboardView(card, challenge, opts = {}) {
     waBtn.onclick = () => {
       _ocTrackShare(challenge, 'oc_dashboard', 'whatsapp', 'whatsapp', shareUrl);
       const gameName = getGameDisplayName ? getGameDisplayName(challenge.gameId) : challenge.gameId;
+      const numVal = Number(challenge.puzzleNum);
+      const hasValidNum = Number.isInteger(numVal) && numVal > 0;
+      const gameLabel = hasValidNum ? `${gameName} #${numVal}` : gameName;
       const msg = _ocT(
-        'oc_share_wa_text',
-        `⚽ Join my Playmaker Open Challenge (${gameName} #${challenge.puzzleNum})! Play the exact same puzzle and see where you rank: ${shareUrl}`,
-        `⚽ ¡Únete a mi Reto Abierto de Playmaker (${gameName} #${challenge.puzzleNum})! Juega el mismo reto y mira tu puesto: ${shareUrl}`,
-        { game: gameName, num: challenge.puzzleNum, url: shareUrl }
+        hasValidNum ? 'oc_share_wa_text' : 'oc_share_wa_text_no_num',
+        `⚽ Join my Playmaker Open Challenge (${gameLabel})! Play the exact same puzzle and see where you rank: ${shareUrl}`,
+        `⚽ ¡Únete a mi Reto Abierto de Playmaker (${gameLabel})! Juega el mismo reto y mira tu puesto: ${shareUrl}`,
+        hasValidNum
+          ? { game: gameName, num: numVal, url: shareUrl }
+          : { game: gameName, url: shareUrl }
       );
       window.open?.(
         `https://wa.me/?text=${encodeURIComponent(msg)}`,
