@@ -8,6 +8,8 @@
 - **Acerca de y Metodología (ES):** https://playmaker.best/es/about.html
 - **Contact & Support (EN):** https://playmaker.best/contact.html
 - **Contacto y Soporte (ES):** https://playmaker.best/es/contact.html
+- **Press & Partner Hub (EN):** https://playmaker.best/marketing.html
+- **Centro de Prensa y Alianzas (ES):** https://playmaker.best/es/marketing.html
 - **Report a Bug / Data Error (EN):** https://playmaker.best/report-bug.html
 - **Reportar Error / Datos (ES):** https://playmaker.best/es/report-bug.html
 - **Privacy Policy (EN / ES):** https://playmaker.best/privacy.html | https://playmaker.best/es/privacy.html

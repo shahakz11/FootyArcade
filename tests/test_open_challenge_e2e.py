@@ -1583,7 +1583,7 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                         "id": challenge_id,
                         "createdAt": "2026-12-23T10:00:00Z",
                         "gameId": "played_with",
-                        "puzzleNum": 100,
+                        "puzzleNum": 0,
                         "leagueSlug": "",
                         "creatorName": "AlexHost",
                         "creatorParticipantId": "p_host_1",
@@ -1966,6 +1966,174 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
                 self.assertEqual(created_events[-1]["params"].get("entry_source"), "end_modal")
                 self.assertEqual(created_events[-1]["params"].get("challenge_id"), "oc_mock0001")
                 self.assert_no_page_errors(guard, context=f"end_modal_create_{lang}")
+
+    def test_scope_mismatch_banner_en_and_es_blocks_binding_and_redirects(self) -> None:
+        """Stale ?oc= for a different puzzleNum renders EN/ES mismatch banner and does not bind."""
+        import re
+        from pathlib import Path
+
+        html_src = Path("games/played_with.html").read_text(encoding="utf-8")
+        m = re.search(r"PUZZLE_NUMBER\s*=\s*(\d+)", html_src)
+        current_num = int(m.group(1)) if m else 89
+        stale_num = max(1, current_num - 1)
+        cases = [
+            ("en", "/games/played_with.html", "open puzzle", "not this puzzle"),
+            ("es", "/es/games/played_with.html", "ir al reto", "no para este reto"),
+        ]
+        for lang, route_path, expected_cta, expected_copy in cases:
+            with self.subTest(lang=lang):
+                backend = _MockOpenChallengeBackend()
+                backend.seed_room(
+                    {
+                        "id": "oc_stale88",
+                        "createdAt": "2026-12-23T10:00:00Z",
+                        "gameId": "played_with",
+                        "puzzleNum": stale_num,
+                        "leagueSlug": "",
+                        "matchId": "",
+                        "creatorName": "Alex",
+                        "creatorParticipantId": "p_alex88",
+                        "puzzleUrl": f"https://playmaker.best/games/played_with_p{stale_num}.html",
+                        "lang": lang,
+                        "entries": [],
+                    }
+                )
+                page, guard = self._open_oc_page(backend=backend)
+                page.goto(
+                    f"{self.url_for(route_path)}?oc=oc_stale88", wait_until="domcontentloaded"
+                )
+
+                banner = page.locator("#fa-challenge-banner.fa-challenge-banner--mismatch")
+                banner.wait_for(state="visible", timeout=5000)
+                self.assertIn(expected_copy, banner.inner_text().lower())
+
+                go_btn = page.locator("#fa-oc-mismatch-go-btn")
+                go_btn.wait_for(state="visible", timeout=5000)
+                self.assertIn(expected_cta, go_btn.inner_text().lower())
+                target_url = go_btn.get_attribute("data-target-url") or ""
+                self.assertIn(f"played_with_p{stale_num}.html?oc=oc_stale88", target_url)
+
+                # Join modal must NOT open and activeOpenChallenge must remain null
+                self.assertEqual(page.locator("#fa-oc-join-form").count(), 0)
+                active_oc = page.evaluate(
+                    "(n) => window.FootyUI?.getActiveOpenChallenge?.('played_with', n, '')",
+                    current_num,
+                )
+                self.assertIsNone(active_oc)
+                self.assert_no_page_errors(guard, context=f"scope_mismatch_{lang}")
+
+    def test_restored_modal_syncs_h2h_and_open_challenge_cards_after_lazy_load(self) -> None:
+        """Restored result modals sync #fa-modal-h2h and #fa-modal-open-challenge once challenge.js loads."""
+        import base64
+        import re
+        from pathlib import Path
+
+        html_src = Path("games/played_with.html").read_text(encoding="utf-8")
+        m = re.search(r"PUZZLE_NUMBER\s*=\s*(\d+)", html_src)
+        current_num = int(m.group(1)) if m else 89
+
+        seed_played_today = f"""
+            const d = new Date();
+            const todayKey = `${{d.getUTCFullYear()}}-${{String(d.getUTCMonth()+1).padStart(2,'0')}}-${{String(d.getUTCDate()).padStart(2,'0')}}`;
+            localStorage.setItem('footy_v2_played_with', JSON.stringify({{
+                played: 1,
+                won: 1,
+                streak: 1,
+                bestStreak: 1,
+                lastPlayedDate: todayKey,
+                lastPuzzleNum: {current_num},
+                history: {{
+                    '{current_num}': {{ date: todayKey, won: true, score: 5, maxScore: 5, lives: 5, outcome: 'win' }}
+                }}
+            }}));
+        """
+
+        # Case A: Friend H2H (#c=...) renders #fa-modal-h2h automatically in restored result modal
+        payload_json = json.dumps(
+            {
+                "v": 2,
+                "s": 4,
+                "m": 5,
+                "l": 3,
+                "o": "p",
+                "n": "Alex",
+                "g": "played_with",
+                "p": current_num,
+            },
+            separators=(",", ":"),
+        )
+        encoded_c = base64.urlsafe_b64encode(payload_json.encode()).decode().rstrip("=")
+        page, guard = self._open_oc_page(extra_init_script=seed_played_today)
+        page.goto(
+            f"{self.url_for('/games/played_with.html')}#c={encoded_c}",
+            wait_until="domcontentloaded",
+        )
+        h2h_card = page.locator("#fa-modal-h2h")
+        h2h_card.wait_for(state="visible", timeout=5000)
+        self.assertIn("alex", h2h_card.inner_text().lower())
+        self.assert_no_page_errors(guard, context="restored_modal_h2h_sync")
+
+        # Case B: Open Challenge (?oc=...) renders active rank card in restored result modal
+        backend = _MockOpenChallengeBackend()
+        backend.seed_room(
+            {
+                "id": "oc_sync89",
+                "createdAt": "2026-12-24T10:00:00Z",
+                "gameId": "played_with",
+                "puzzleNum": current_num,
+                "leagueSlug": "",
+                "matchId": "",
+                "creatorName": "Maya",
+                "creatorParticipantId": "p_maya89",
+                "puzzleUrl": f"https://playmaker.best/games/played_with_p{current_num}.html",
+                "lang": "en",
+                "entries": [
+                    {
+                        "participantId": "p_maya89",
+                        "playerName": "Maya",
+                        "score": 4,
+                        "maxScore": 5,
+                        "lives": 3,
+                        "outcome": "partial",
+                        "submittedAt": "2026-12-24T10:01:00Z",
+                    },
+                    {
+                        "participantId": "p_returner89",
+                        "playerName": "Sam",
+                        "score": 5,
+                        "maxScore": 5,
+                        "lives": 5,
+                        "outcome": "win",
+                        "submittedAt": "2026-12-24T10:02:00Z",
+                    },
+                ],
+            }
+        )
+        extra_oc_seed = (
+            seed_played_today
+            + """
+            localStorage.setItem('fa_oc_participant_id', 'p_returner89');
+            localStorage.setItem('fa_oc_joined_oc_sync89', JSON.stringify({
+                participantId: 'p_returner89',
+                playerName: 'Sam',
+                submitted: true,
+                syncStatus: 'synced'
+            }));
+        """
+        )
+        page2, guard2 = self._open_oc_page(backend=backend, extra_init_script=extra_oc_seed)
+        page2.goto(
+            f"{self.url_for('/games/played_with.html')}?oc=oc_sync89",
+            wait_until="domcontentloaded",
+        )
+        # Close auto-opened OC dashboard so restored #result-modal underneath is inspected
+        page2.locator("#fa-oc-close-btn").wait_for(state="visible", timeout=5000)
+        page2.locator("#fa-oc-close-btn").click()
+        oc_card = page2.locator("#fa-modal-open-challenge.is-active")
+        oc_card.wait_for(state="visible", timeout=5000)
+        self.assertIn("rank #1 of 2", oc_card.inner_text().lower())
+        self.assertEqual(page2.locator("#fa-open-challenge-create-btn").count(), 0)
+        self.assert_no_page_errors(guard2, context="restored_modal_oc_sync")
 
 
 if __name__ == "__main__":
