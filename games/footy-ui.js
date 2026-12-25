@@ -9271,6 +9271,21 @@
   const DAILY_LEADERBOARD_NICKNAME_KEY = 'fa_daily_lb_nickname';
 
   // Keep in sync with OPEN_CHALLENGE_GAME_RULES in google-apps-script.js
+  const DAILY_LEADERBOARD_GAME_RULES = {
+    top_transfers: { maxScore: 10 },
+    transfer_destination: { maxScore: 10 },
+    top_scorers: { maxScore: 10 },
+    club_connect: { maxScore: 5, lowerIsBetter: true },
+    player_chain: { maxScore: 8 },
+    played_with: { maxScore: 5 },
+    passport_fc: { maxScore: 6 },
+    this_and_that: { maxScore: 12 },
+    anyone_but: { maxScore: 60 },
+    linem_up: { maxScore: 11 },
+    teammates: { maxScore: 10 },
+    more_or_less: { maxScore: 10 },
+  };
+
   const DAILY_LEADERBOARD_GAME_MAX_SCORES = {
     top_transfers: 10,
     transfer_destination: 10,
@@ -9396,24 +9411,53 @@
     return clean;
   }
 
-  function normalizeDailyGameScore(gameId, rawScore) {
+  function normalizeDailyGameScore(gameId, rawScore, maxScoreOrOpts, explicitWon) {
     const key = String(gameId || '')
       .trim()
       .toLowerCase();
-    const maxScore = DAILY_LEADERBOARD_GAME_MAX_SCORES[key];
-    if (!maxScore || maxScore <= 0) return null;
+    const rule = DAILY_LEADERBOARD_GAME_RULES[key];
+    if (!rule || !rule.maxScore || rule.maxScore <= 0) return null;
+
+    let rawMax;
+    let rawWon;
+    if (maxScoreOrOpts && typeof maxScoreOrOpts === 'object') {
+      rawMax = maxScoreOrOpts.maxScore;
+      rawWon = maxScoreOrOpts.won;
+    } else {
+      rawMax = maxScoreOrOpts;
+      rawWon = explicitWon;
+    }
+
+    let effectiveMax = rule.maxScore;
+    if (rawMax !== undefined && rawMax !== null && rawMax !== '') {
+      const parsedMax = Number(rawMax);
+      if (!Number.isFinite(parsedMax) || parsedMax < 1 || parsedMax > rule.maxScore) return null;
+      effectiveMax = parsedMax;
+    }
+
     const numScore = Number(rawScore);
     if (!Number.isFinite(numScore)) return null;
-    const clampedRaw = Math.max(0, Math.min(maxScore, numScore));
-    return Math.max(0, Math.min(100, Math.round((clampedRaw / maxScore) * 100)));
+
+    if (rule.lowerIsBetter) {
+      if (rawWon === false) return 0;
+      if (rawWon === undefined && numScore <= 0) return 0;
+      const clampedScore = Math.max(1, Math.min(effectiveMax, numScore));
+      return Math.max(
+        0,
+        Math.min(100, Math.round(((effectiveMax - clampedScore + 1) / effectiveMax) * 100))
+      );
+    }
+
+    const clampedScore = Math.max(0, Math.min(effectiveMax, numScore));
+    return Math.max(0, Math.min(100, Math.round((clampedScore / effectiveMax) * 100)));
   }
 
   function collectTodayDailyLeaderboardEntries() {
     const entries = [];
     for (let i = 0; i < GAMES_REGISTRY.length; i++) {
       const gameId = GAMES_REGISTRY[i].id;
-      const maxScore = DAILY_LEADERBOARD_GAME_MAX_SCORES[gameId];
-      if (!maxScore) continue;
+      const rule = DAILY_LEADERBOARD_GAME_RULES[gameId];
+      if (!rule || !rule.maxScore) continue;
       try {
         const StorageCtor = typeof window !== 'undefined' && window.FootyUI?.FootyStorage;
         if (!StorageCtor) continue;
@@ -9422,12 +9466,29 @@
         if (!res) continue;
         const rawScore = Number(res.score);
         if (!Number.isFinite(rawScore)) continue;
-        const clampedScore = Math.max(0, Math.min(maxScore, rawScore));
+        const parsedMax = Number(res.maxScore);
+        const effectiveMax =
+          Number.isFinite(parsedMax) && parsedMax >= 1 && parsedMax <= rule.maxScore
+            ? parsedMax
+            : rule.maxScore;
+        const clampedScore = Math.max(0, Math.min(effectiveMax, rawScore));
+        const won =
+          typeof res.won === 'boolean'
+            ? res.won
+            : res.outcome !== undefined
+              ? res.outcome === 'win'
+              : undefined;
+        const normalizedPoints = normalizeDailyGameScore(gameId, clampedScore, {
+          maxScore: effectiveMax,
+          won,
+        });
+        if (normalizedPoints === null) continue;
         entries.push({
           gameId,
           score: clampedScore,
-          maxScore,
-          normalizedPoints: normalizeDailyGameScore(gameId, clampedScore),
+          maxScore: effectiveMax,
+          ...(typeof won === 'boolean' ? { won } : {}),
+          normalizedPoints,
         });
       } catch (_) {}
     }
@@ -9482,10 +9543,19 @@
       url:
         opts.url || (typeof window !== 'undefined' && window.location ? window.location.href : ''),
       updateNicknameOnly,
-      entries: entries.map((e) => ({
-        gameId: e.gameId,
-        score: e.score,
-      })),
+      entries: entries.map((e) => {
+        const item = {
+          gameId: e.gameId,
+          score: e.score,
+        };
+        if (e.maxScore !== undefined && e.maxScore !== null) {
+          item.maxScore = e.maxScore;
+        }
+        if (typeof e.won === 'boolean') {
+          item.won = e.won;
+        }
+        return item;
+      }),
     };
 
     const fetchFn = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
@@ -10329,12 +10399,23 @@
         opts.score !== undefined &&
         !localEntries.some((item) => item.gameId === opts.gameId)
       ) {
-        const norm = normalizeDailyGameScore(opts.gameId, opts.score);
+        const rule = DAILY_LEADERBOARD_GAME_RULES[opts.gameId];
+        const parsedMax = Number(opts.maxScore);
+        const effectiveMax =
+          rule && Number.isFinite(parsedMax) && parsedMax >= 1 && parsedMax <= rule.maxScore
+            ? parsedMax
+            : rule?.maxScore;
+        const won = typeof opts.won === 'boolean' ? opts.won : undefined;
+        const norm = normalizeDailyGameScore(opts.gameId, opts.score, {
+          maxScore: effectiveMax,
+          won,
+        });
         if (norm !== null) {
           localEntries.push({
             gameId: opts.gameId,
             score: Number(opts.score),
-            maxScore: DAILY_LEADERBOARD_GAME_MAX_SCORES[opts.gameId],
+            maxScore: effectiveMax,
+            ...(typeof won === 'boolean' ? { won } : {}),
             normalizedPoints: norm,
           });
         }
@@ -19991,6 +20072,8 @@
               lang,
               gameId: activeGameId,
               score: opts.score,
+              maxScore: opts.maxScore,
+              won: Boolean(opts.won || outcome === 'win'),
               isRestore,
             });
           }
