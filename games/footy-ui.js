@@ -818,6 +818,47 @@
       });
   }
 
+  const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const shiftUtcDateStr = (dateStr, deltaDays) => {
+    const m = typeof dateStr === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+    return m
+      ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) + deltaDays * 86400000)
+          .toISOString()
+          .slice(0, 10)
+      : null;
+  };
+
+  function collectPlayedDatesFromRecord(data, dateSet) {
+    if (!data || typeof data !== 'object') return;
+    if (typeof data.lastPlayedDate === 'string' && UTC_DATE_RE.test(data.lastPlayedDate)) {
+      dateSet.add(data.lastPlayedDate);
+    }
+    if (data.history && typeof data.history === 'object') {
+      for (const k of Object.keys(data.history)) {
+        if (k.startsWith('bit_')) continue;
+        const d = data.history[k]?.date;
+        if (typeof d === 'string' && UTC_DATE_RE.test(d)) dateSet.add(d);
+      }
+    }
+  }
+
+  function computeArcadeStreakFromRecords(records, referenceDate) {
+    const dates = new Set();
+    for (const data of records) collectPlayedDatesFromRecord(data, dates);
+    const today =
+      typeof referenceDate === 'string' && UTC_DATE_RE.test(referenceDate)
+        ? referenceDate
+        : todayStr();
+    const yesterday = shiftUtcDateStr(today, -1);
+    let cursor = dates.has(today) ? today : dates.has(yesterday) ? yesterday : null;
+    let streak = 0;
+    while (cursor && dates.has(cursor)) {
+      streak++;
+      cursor = shiftUtcDateStr(cursor, -1);
+    }
+    return streak;
+  }
+
   // ── Module: src/footy-ui/js/normalization.js ──
   // Accent-insensitive text normalization and entity matching helpers
 
@@ -6223,11 +6264,12 @@
 
       const sourceChanged =
         explicitUrlSource && prevStoredSource && explicitUrlSource !== prevStoredSource;
-      const syncUtm = (raw, key) => {
+      const syncUtm = (k, raw = g(k)) => {
         const val = trimLow(raw);
+        const sk = `fa_${k}`;
         return val || sourceChanged
-          ? (writeAttributionStorage(key, val), val)
-          : readAttributionStorage(key);
+          ? (writeAttributionStorage(sk, val), val)
+          : readAttributionStorage(sk);
       };
 
       const resolvedMedium =
@@ -6236,10 +6278,10 @@
 
       return {
         urlSource,
-        utmMedium: syncUtm(resolvedMedium, 'fa_utm_medium'),
-        utmCampaign: syncUtm(g('utm_campaign'), 'fa_utm_campaign'),
-        utmContent: syncUtm(g('utm_content'), 'fa_utm_content'),
-        utmTerm: syncUtm(g('utm_term'), 'fa_utm_term'),
+        utmMedium: syncUtm('utm_medium', resolvedMedium),
+        utmCampaign: syncUtm('utm_campaign'),
+        utmContent: syncUtm('utm_content'),
+        utmTerm: syncUtm('utm_term'),
       };
     } catch (_) {
       return emptyAttr();
@@ -6277,17 +6319,14 @@
     return id;
   }
 
-  function getVisitorId() {
-    return getOrCreateStorageId(
+  const getVisitorId = () =>
+    getOrCreateStorageId(
       typeof localStorage !== 'undefined' ? localStorage : null,
       'footy_visitor_id',
       'v_'
     );
-  }
 
-  function getSessionId() {
-    return getOrCreateStorageId(getSessionStorage(), 'footy_session_id', 's_');
-  }
+  const getSessionId = () => getOrCreateStorageId(getSessionStorage(), 'footy_session_id', 's_');
 
   // ── Feedback System ──────────────────────────────────────
   const ROUTE_PREFIX_RE =
@@ -6469,6 +6508,7 @@
     )
   );
   const PRE_CONSENT_QUEUE_MAX = 20;
+  const PRE_CONSENT_QUEUE_KEY = 'fa_pre_consent_queue';
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
     'page_view,game_start,game_end,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'.split(
       ','
@@ -6496,23 +6536,53 @@
   let pendingBatchUseBeacon = false;
   let hasBoundAnalyticsFlushListeners = false;
   let replayingOffline = false;
+  let replayingPriorPreConsent = false;
+  let preConsentHydrated = false;
 
-  function getUtf8ByteLength(str) {
-    if (typeof str !== 'string') return 0;
-    let bytes = 0;
-    for (let i = 0; i < str.length; i++) {
-      const code = str.charCodeAt(i);
-      bytes +=
-        code < 0x80
-          ? 1
-          : code < 0x800
-            ? 2
-            : code >= 0xd800 && code <= 0xdbff && i + 1 < str.length
-              ? (i++, 4)
-              : 3;
-    }
-    return bytes;
+  const clearPreConsentStorage = () => withSession((s) => s.removeItem(PRE_CONSENT_QUEUE_KEY));
+
+  const persistPreConsentQueue = () =>
+    preConsentQueue.length
+      ? withSession((s) =>
+          s.setItem(
+            PRE_CONSENT_QUEUE_KEY,
+            JSON.stringify(preConsentQueue.map((q) => [q.eventName, q.params, q.timestamp]))
+          )
+        )
+      : clearPreConsentStorage();
+
+  function hydratePreConsentQueue() {
+    if (preConsentHydrated) return;
+    preConsentHydrated = true;
+    const raw = withSession((s) => s.getItem(PRE_CONSENT_QUEUE_KEY));
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return;
+      const loaded = [];
+      for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
+        const [ev, p, ts] = Array.isArray(it) ? it : [];
+        if (typeof ev === 'string' && ev) {
+          loaded.push({
+            eventName: ev,
+            params: p && typeof p === 'object' ? { ...p } : {},
+            timestamp: typeof ts === 'string' ? ts : new Date().toISOString(),
+            fromPriorPage: true,
+          });
+        }
+      }
+      if (loaded.length) preConsentQueue.unshift(...loaded);
+    } catch (_) {}
   }
+
+  const getUtf8ByteLength = (s) => {
+    if (typeof s !== 'string') return 0;
+    try {
+      return encodeURIComponent(s).replace(/%../g, 'x').length;
+    } catch (_) {
+      return s.length * 3;
+    }
+  };
 
   const batchBytes = (events) => getUtf8ByteLength(serializeBatchEnvelope(events));
 
@@ -6585,22 +6655,19 @@
       return 0;
     }
 
-    const pending = outboundBatchQueue.splice(0, outboundBatchQueue.length);
+    const pending = outboundBatchQueue.splice(0);
     let sentChunks = 0,
       chunk = [];
+    const send = (c) => (dispatchBatchPayload(serializeBatchEnvelope(c), useBeacon), sentChunks++);
     for (const item of pending) {
       if (chunk.length && overBatchCap([...chunk, item])) {
-        dispatchBatchPayload(serializeBatchEnvelope(chunk), useBeacon);
-        sentChunks++;
+        send(chunk);
         chunk = [item];
       } else {
         chunk.push(item);
       }
     }
-    if (chunk.length) {
-      dispatchBatchPayload(serializeBatchEnvelope(chunk), useBeacon);
-      sentChunks++;
-    }
+    if (chunk.length) send(chunk);
     return sentChunks;
   }
 
@@ -6722,15 +6789,25 @@
   function clearPreConsentEvents() {
     preConsentQueue.length = 0;
     hasQueuedPageView = hasQueuedGameStart = false;
+    preConsentHydrated = true;
+    clearPreConsentStorage();
   }
 
   function flushPreConsentEvents() {
-    if (FootyConsent.getConsent() !== 'granted' || !preConsentQueue.length) return;
-    const queued = preConsentQueue.splice(0, preConsentQueue.length);
+    if (FootyConsent.getConsent() !== 'granted') return;
+    hydratePreConsentQueue();
+    clearPreConsentStorage();
+    if (!preConsentQueue.length) return;
+    const queued = preConsentQueue.splice(0);
     hasQueuedPageView = hasQueuedGameStart = false;
     withBatchHold(() => {
       for (const item of queued) {
-        trackEvent(item.eventName, item.params, item.timestamp);
+        replayingPriorPreConsent = Boolean(item.fromPriorPage);
+        try {
+          trackEvent(item.eventName, item.params, item.timestamp);
+        } finally {
+          replayingPriorPreConsent = false;
+        }
       }
     });
   }
@@ -6744,11 +6821,12 @@
     );
   }
 
-  function detachGameStartListeners() {
+  const toggleStartListeners = (method) => {
     const doc = D();
-    doc?.removeEventListener?.('click', detectGameStart, true);
-    doc?.removeEventListener?.('keydown', detectGameStart, true);
-  }
+    doc?.[method]?.('click', detectGameStart, true);
+    doc?.[method]?.('keydown', detectGameStart, true);
+  };
+  const detachGameStartListeners = () => toggleStartListeners('removeEventListener');
 
   function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     if (SOLO_GAMEPLAY_EVENTS.has(eventName) && isPassAndPlayActive()) {
@@ -6761,7 +6839,11 @@
     }
     const consent = FootyConsent.getConsent();
     if (consent !== 'granted') {
-      if (consent === null) {
+      if (consent === 'denied') {
+        preConsentHydrated = true;
+        clearPreConsentStorage();
+      } else if (consent === null) {
+        hydratePreConsentQueue();
         const isPageView = eventName === 'page_view';
         const isStart = eventName === 'game_start';
         if (isPageView && (hasQueuedPageView || runtimeState.hasTrackedPageView)) return;
@@ -6772,11 +6854,18 @@
           if (i < 0) return;
           preConsentQueue.splice(i, 1);
         }
+        const qp = { ...params },
+          qm = getActiveGameMetadata();
+        qp.gameId ||= qp.game_id || qm.gameId;
+        qp.puzzleNum ??= qp.puzzle_num ?? qm.puzzleNum;
+        qp.puzzleId ??= qp.contentPuzzleId ?? qm.puzzleId;
+        qp.isBackInTime ??= qm.isBackInTime;
         preConsentQueue.push({
           eventName,
-          params: { ...params },
+          params: qp,
           timestamp: queuedTimestamp || new Date().toISOString(),
         });
+        persistPreConsentQueue();
         if (isPageView) hasQueuedPageView = true;
         if (isStart) hasQueuedGameStart = true;
       }
@@ -6791,10 +6880,16 @@
     }
 
     if (eventName === 'game_start') {
-      if (runtimeState.hasTrackedGameStart) return;
-      runtimeState.hasTrackedGameStart = true;
-      detachGameStartListeners();
-    } else if (GAME_START_TRIGGER_EVENTS.has(eventName) && !runtimeState.hasTrackedGameStart) {
+      if (!replayingPriorPreConsent) {
+        if (runtimeState.hasTrackedGameStart) return;
+        runtimeState.hasTrackedGameStart = true;
+        detachGameStartListeners();
+      }
+    } else if (
+      !replayingPriorPreConsent &&
+      GAME_START_TRIGGER_EVENTS.has(eventName) &&
+      !runtimeState.hasTrackedGameStart
+    ) {
       const startParams = {};
       for (const k of 'gameId,puzzleNum,puzzleId,contentPuzzleId,locale,isBackInTime,league_id,is_replay'.split(
         ','
@@ -6820,19 +6915,20 @@
     const hintText = params.hintText ?? params.hint_text;
 
     let extraDetails = params.extraDetails || '';
-    const addDetail = (k, v) => {
+    const path = getPathname();
+    for (const [k, v] of [
+      ['guide', meta.gameId === 'guides' && resolveGuideSlug(path)],
+      ['archive_date', meta.gameId === 'answers' && resolveArchiveDateSlug(path)],
+      ['source', urlSource],
+      ['method', params.method],
+      ['hintType', hintType],
+      ['hintText', hintText],
+      ['duplicate', isDuplicate === true && 'true'],
+    ]) {
       if (v && !extraDetails.includes(`${k}:`)) {
         extraDetails = extraDetails ? `${extraDetails} | ${k}: ${v}` : `${k}: ${v}`;
       }
-    };
-    const path = getPathname();
-    if (meta.gameId === 'guides') addDetail('guide', resolveGuideSlug(path));
-    if (meta.gameId === 'answers') addDetail('archive_date', resolveArchiveDateSlug(path));
-    addDetail('source', urlSource);
-    addDetail('method', params.method);
-    addDetail('hintType', hintType);
-    addDetail('hintText', hintText);
-    if (isDuplicate === true) addDetail('duplicate', 'true');
+    }
 
     const puzzleNum = params.puzzleNum ?? params.puzzle_num ?? meta.puzzleNum;
     const puzzleId = params.puzzleId ?? params.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
@@ -6884,7 +6980,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -6937,30 +7033,23 @@
 
   // Auto game start detection
   function detectGameStart(e) {
-    if (isPassAndPlayActive()) return;
-    if (runtimeState.hasTrackedGameStart) {
-      detachGameStartListeners();
-      return;
-    }
-    if (runtimeState.hasRestoredCompletedPuzzle) return;
-    if (!e || !e.target || typeof e.target.closest !== 'function') return;
-
+    if (isPassAndPlayActive() || runtimeState.hasRestoredCompletedPuzzle) return;
+    if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
     const sel =
-      e.type === 'keydown' ? '#guess-input' : e.type === 'click' ? 'button[onclick*="reveal"]' : '';
-    if (!sel || isInteractiveControlDisabled(e.target.closest(sel))) return;
-    const consent = FootyConsent.getConsent();
-    if (consent === 'denied' || (consent === null && hasQueuedGameStart)) return;
-
+      e?.type === 'keydown' ? '#guess-input' : e?.type === 'click' ? '#btn-more, #btn-less' : '';
+    if (
+      !sel ||
+      typeof e.target?.closest !== 'function' ||
+      isInteractiveControlDisabled(e.target.closest(sel))
+    )
+      return;
+    const c = FootyConsent.getConsent();
+    if (c === 'denied' || (c === null && hasQueuedGameStart)) return;
     trackEvent('game_start');
-    if (runtimeState.hasTrackedGameStart) {
-      detachGameStartListeners();
-    }
+    if (runtimeState.hasTrackedGameStart) detachGameStartListeners();
   }
 
-  function bindGameStartListeners() {
-    document.addEventListener('click', detectGameStart, true);
-    document.addEventListener('keydown', detectGameStart, true);
-  }
+  const bindGameStartListeners = () => toggleStartListeners('addEventListener');
 
   // ── Language Switcher & Delegated CTA Tracking ───────────
   let hasBoundDelegatedAnalyticsTracking = false;
@@ -7148,12 +7237,10 @@
             const exploreTarget =
               lg ||
               (gs
-                ? gs === 'juegos-wordle-futbol'
-                  ? 'football-wordle-games'
-                  : gs === 'como-jugar'
-                    ? 'how-to-play'
-                    : gs
-                : rt === 'leagues' || rt === 'trivia' || rt === 'answers'
+                ? { 'juegos-wordle-futbol': 'football-wordle-games', 'como-jugar': 'how-to-play' }[
+                    gs
+                  ] || gs
+                : /^(?:leagues|trivia|answers)$/.test(rt)
                   ? rt
                   : '');
             if (exploreTarget) {
@@ -7259,9 +7346,11 @@
         if (event && typeof event === 'object') event.__faArchiveTracked = true;
 
         const dir = HEADER_PREV_RE.test(navControl.id) ? 'prev' : 'next';
+        const daysAgo = resolveHeaderArchiveDaysAgo(navControl, dir);
+        if (daysAgo <= 0) return;
         trackEvent('archive_replay_click', {
           game_id: gId,
-          days_ago: resolveHeaderArchiveDaysAgo(navControl, dir),
+          days_ago: daysAgo,
           extraDetails: `surface: header_nav | direction: ${dir}`,
         });
       },
@@ -10386,57 +10475,12 @@
   // ────────────────────────────────────────────────────────
   const CLUE_STATS_GAMES = new Set(['club_connect', 'played_with']);
   const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']);
-  const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   let statsCountdownInterval = null;
   let statsBenchmarkSeq = 0;
   let activeStatsGameId = null;
   let lobbyModalState = null;
 
   const statsT = uiT;
-
-  function shiftUtcDateStr(dateStr, deltaDays) {
-    const parts = String(dateStr || '')
-      .split('-')
-      .map(Number);
-    if (parts.length !== 3 || parts.some(isNaN)) return null;
-    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + deltaDays));
-    return d.toISOString().slice(0, 10);
-  }
-
-  function collectPlayedDatesFromRecord(data, dateSet) {
-    if (!data || typeof data !== 'object') return;
-    if (typeof data.lastPlayedDate === 'string' && UTC_DATE_RE.test(data.lastPlayedDate)) {
-      dateSet.add(data.lastPlayedDate);
-    }
-    if (data.history && typeof data.history === 'object') {
-      for (const k of Object.keys(data.history)) {
-        if (k.startsWith('bit_')) continue;
-        const d = data.history[k]?.date;
-        if (typeof d === 'string' && UTC_DATE_RE.test(d)) dateSet.add(d);
-      }
-    }
-  }
-
-  function computeArcadeStreakFromRecords(records, referenceDate) {
-    const dates = new Set();
-    for (const data of records) {
-      collectPlayedDatesFromRecord(data, dates);
-    }
-    const today =
-      typeof referenceDate === 'string' && UTC_DATE_RE.test(referenceDate)
-        ? referenceDate
-        : todayStr();
-    const yesterday = shiftUtcDateStr(today, -1);
-    let cursor = dates.has(today) ? today : dates.has(yesterday) ? yesterday : null;
-    if (!cursor) return 0;
-
-    let streak = 0;
-    while (cursor && dates.has(cursor)) {
-      streak++;
-      cursor = shiftUtcDateStr(cursor, -1);
-    }
-    return streak;
-  }
 
   function classifyStatsBucket(gameId, entry) {
     if (!entry || typeof entry !== 'object') return null;
@@ -18650,6 +18694,7 @@
         const leagueSlug = activeLeague?.slug || '';
         let totalPlayed = 0;
         let activeCounted = false;
+        const dailyRecords = [];
         const sumPlayed = (ids, dailyOnly) => {
           const collectStatus = dailyOnly !== Boolean(leagueSlug);
           for (const id of ids) {
@@ -18669,6 +18714,7 @@
               } else {
                 st = new FootyStorage(id, dailyOnly ? { dailyOnly: true } : undefined).getStats();
               }
+              if (dailyOnly && st) dailyRecords.push(st);
               totalPlayed += Number(st?.played) || 0;
               if (isActive) activeCounted = true;
             } catch (_) {}
@@ -18691,7 +18737,10 @@
             false
           );
         }
-        if (!activeCounted && storageStats) totalPlayed += Number(storageStats.played) || 0;
+        if (!activeCounted && storageStats) {
+          totalPlayed += Number(storageStats.played) || 0;
+          dailyRecords.push(storageStats);
+        }
         let dailyCompleted;
         try {
           dailySnapshot = FootyDailyProgress.getSnapshot(snapshotOpts());
@@ -18705,6 +18754,75 @@
               ? storageStats.streak
               : 0;
         const isReturningPlayer = totalPlayed > 1;
+        const today = todayStr();
+        const arcadeStreak = computeArcadeStreakFromRecords(dailyRecords, today);
+        const playedDates = new Set();
+        for (const rec of dailyRecords) collectPlayedDatesFromRecord(rec, playedDates);
+        let earliestPriorDate = null;
+        let latestPriorDate = null;
+        for (const d of playedDates) {
+          if (d < today) {
+            if (!earliestPriorDate || d < earliestPriorDate) earliestPriorDate = d;
+            if (!latestPriorDate || d > latestPriorDate) latestPriorDate = d;
+          }
+        }
+        const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+        const readLocal = (k) => {
+          try {
+            const v = localStorage.getItem(k);
+            return typeof v === 'string' && ISO_DATE_RE.test(v) ? v : null;
+          } catch (_) {
+            return null;
+          }
+        };
+        const isLeagueReplay = Boolean(leagueApi?.isReplayMode?.(activeGameId));
+        const canPersistLocal = !isLeagueReplay && FootyConsent.getConsent() === 'granted';
+        const writeLocal = (k, v) => {
+          if (!canPersistLocal) return;
+          try {
+            localStorage.setItem(k, v);
+          } catch (_) {}
+        };
+        let firstVisitDate = readLocal('footy_v2_first_visit_date');
+        if (!firstVisitDate) {
+          firstVisitDate = earliestPriorDate || today;
+          writeLocal('footy_v2_first_visit_date', firstVisitDate);
+        }
+        const storedLastVisit = readLocal('footy_v2_last_visit_date');
+        let priorVisitDate = null;
+        try {
+          const cachedPrior = sessionStorage.getItem('fa_session_prior_visit_date') || '';
+          const sepIdx = cachedPrior.indexOf('|');
+          if (sepIdx > 0 && cachedPrior.slice(0, sepIdx) === today) {
+            const candidate = cachedPrior.slice(sepIdx + 1);
+            if (ISO_DATE_RE.test(candidate)) priorVisitDate = candidate;
+          }
+        } catch (_) {}
+        if (!priorVisitDate) {
+          priorVisitDate = storedLastVisit || latestPriorDate || today;
+          if (!isLeagueReplay) {
+            try {
+              sessionStorage.setItem('fa_session_prior_visit_date', `${today}|${priorVisitDate}`);
+            } catch (_) {}
+          }
+        }
+        writeLocal('footy_v2_last_visit_date', today);
+        const daysSinceLastVisit = Math.max(0, utcDayDiff(priorVisitDate, today) ?? 0);
+        const isReturningDay = Boolean(
+          (utcDayDiff(firstVisitDate, today) ?? 0) > 0 || daysSinceLastVisit > 0
+        );
+        let sessionGamesCompleted = 1;
+        try {
+          const prevCount = parseInt(
+            sessionStorage.getItem('fa_session_games_completed') || '0',
+            10
+          );
+          const baseCount = Number.isFinite(prevCount) && prevCount > 0 ? prevCount : 0;
+          sessionGamesCompleted = isLeagueReplay ? baseCount || 1 : baseCount + 1;
+          if (!isLeagueReplay) {
+            sessionStorage.setItem('fa_session_games_completed', String(sessionGamesCompleted));
+          }
+        } catch (_) {}
         trackEvent('game_end', {
           won: opts.won,
           outcome,
@@ -18715,6 +18833,11 @@
           streak: streakValue,
           daily_completed: dailyCompleted,
           is_returning_player: isReturningPlayer,
+          first_visit_date: firstVisitDate,
+          days_since_last_visit: daysSinceLastVisit,
+          is_returning_day: isReturningDay,
+          arcade_streak: arcadeStreak,
+          session_games_completed: sessionGamesCompleted,
           solve_time_sec: resolvedSolveTimeSec ?? undefined,
           extraDetails: opts.title,
           ..._extractModalRarityFields(opts),

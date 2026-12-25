@@ -10,7 +10,11 @@ import {
   todayStr,
   ICON_CLOSE,
 } from './core.js';
-import { fetchDailyBenchmark, renderCommunityBenchmarkHtml } from './lazy-utils.js';
+import {
+  fetchDailyBenchmark,
+  renderCommunityBenchmarkHtml,
+  computeArcadeStreakFromRecords,
+} from './lazy-utils.js';
 
 const _STATS_ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
 import { runtimeState } from './state.js';
@@ -25,57 +29,12 @@ import { FootyDailyProgress } from './daily-progress.js';
 // ────────────────────────────────────────────────────────
 const CLUE_STATS_GAMES = new Set(['club_connect', 'played_with']);
 const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']);
-const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 let statsCountdownInterval = null;
 let statsBenchmarkSeq = 0;
 let activeStatsGameId = null;
 let lobbyModalState = null;
 
 const statsT = uiT;
-
-function shiftUtcDateStr(dateStr, deltaDays) {
-  const parts = String(dateStr || '')
-    .split('-')
-    .map(Number);
-  if (parts.length !== 3 || parts.some(isNaN)) return null;
-  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + deltaDays));
-  return d.toISOString().slice(0, 10);
-}
-
-function collectPlayedDatesFromRecord(data, dateSet) {
-  if (!data || typeof data !== 'object') return;
-  if (typeof data.lastPlayedDate === 'string' && UTC_DATE_RE.test(data.lastPlayedDate)) {
-    dateSet.add(data.lastPlayedDate);
-  }
-  if (data.history && typeof data.history === 'object') {
-    for (const k of Object.keys(data.history)) {
-      if (k.startsWith('bit_')) continue;
-      const d = data.history[k]?.date;
-      if (typeof d === 'string' && UTC_DATE_RE.test(d)) dateSet.add(d);
-    }
-  }
-}
-
-function computeArcadeStreakFromRecords(records, referenceDate) {
-  const dates = new Set();
-  for (const data of records) {
-    collectPlayedDatesFromRecord(data, dates);
-  }
-  const today =
-    typeof referenceDate === 'string' && UTC_DATE_RE.test(referenceDate)
-      ? referenceDate
-      : todayStr();
-  const yesterday = shiftUtcDateStr(today, -1);
-  let cursor = dates.has(today) ? today : dates.has(yesterday) ? yesterday : null;
-  if (!cursor) return 0;
-
-  let streak = 0;
-  while (cursor && dates.has(cursor)) {
-    streak++;
-    cursor = shiftUtcDateStr(cursor, -1);
-  }
-  return streak;
-}
 
 function classifyStatsBucket(gameId, entry) {
   if (!entry || typeof entry !== 'object') return null;

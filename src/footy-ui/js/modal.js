@@ -12,11 +12,14 @@ import {
   remapEmojiGrid,
   formatSolveTime,
   playSfx,
+  todayStr,
 } from './core.js';
 import {
   fetchGiphyGif,
   fetchDailyBenchmark,
   renderCommunityBenchmarkHtml,
+  collectPlayedDatesFromRecord,
+  computeArcadeStreakFromRecords,
   ICON_DOWNLOAD,
   ICON_LEADERBOARD,
   ICON_ROTATE_RIGHT,
@@ -50,7 +53,8 @@ const ICON_SPORTS_SOCCER =
 import { runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { GAMES_REGISTRY } from './registry.js';
-import { FootyStorage } from './storage.js';
+import { FootyStorage, utcDayDiff } from './storage.js';
+import { FootyConsent } from './consent.js';
 import { getActiveGameMetadata, detachGameStartListeners, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
 
@@ -325,6 +329,7 @@ export function FootyModal(cfg, facade) {
       const leagueSlug = activeLeague?.slug || '';
       let totalPlayed = 0;
       let activeCounted = false;
+      const dailyRecords = [];
       const sumPlayed = (ids, dailyOnly) => {
         const collectStatus = dailyOnly !== Boolean(leagueSlug);
         for (const id of ids) {
@@ -344,6 +349,7 @@ export function FootyModal(cfg, facade) {
             } else {
               st = new FootyStorage(id, dailyOnly ? { dailyOnly: true } : undefined).getStats();
             }
+            if (dailyOnly && st) dailyRecords.push(st);
             totalPlayed += Number(st?.played) || 0;
             if (isActive) activeCounted = true;
           } catch (_) {}
@@ -366,7 +372,10 @@ export function FootyModal(cfg, facade) {
           false
         );
       }
-      if (!activeCounted && storageStats) totalPlayed += Number(storageStats.played) || 0;
+      if (!activeCounted && storageStats) {
+        totalPlayed += Number(storageStats.played) || 0;
+        dailyRecords.push(storageStats);
+      }
       let dailyCompleted;
       try {
         dailySnapshot = FootyDailyProgress.getSnapshot(snapshotOpts());
@@ -379,6 +388,72 @@ export function FootyModal(cfg, facade) {
             ? storageStats.streak
             : 0;
       const isReturningPlayer = totalPlayed > 1;
+      const today = todayStr();
+      const arcadeStreak = computeArcadeStreakFromRecords(dailyRecords, today);
+      const playedDates = new Set();
+      for (const rec of dailyRecords) collectPlayedDatesFromRecord(rec, playedDates);
+      let earliestPriorDate = null;
+      let latestPriorDate = null;
+      for (const d of playedDates) {
+        if (d < today) {
+          if (!earliestPriorDate || d < earliestPriorDate) earliestPriorDate = d;
+          if (!latestPriorDate || d > latestPriorDate) latestPriorDate = d;
+        }
+      }
+      const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+      const readLocal = (k) => {
+        try {
+          const v = localStorage.getItem(k);
+          return typeof v === 'string' && ISO_DATE_RE.test(v) ? v : null;
+        } catch (_) {
+          return null;
+        }
+      };
+      const isLeagueReplay = Boolean(leagueApi?.isReplayMode?.(activeGameId));
+      const canPersistLocal = !isLeagueReplay && FootyConsent.getConsent() === 'granted';
+      const writeLocal = (k, v) => {
+        if (!canPersistLocal) return;
+        try {
+          localStorage.setItem(k, v);
+        } catch (_) {}
+      };
+      let firstVisitDate = readLocal('footy_v2_first_visit_date');
+      if (!firstVisitDate) {
+        firstVisitDate = earliestPriorDate || today;
+        writeLocal('footy_v2_first_visit_date', firstVisitDate);
+      }
+      const storedLastVisit = readLocal('footy_v2_last_visit_date');
+      let priorVisitDate = null;
+      try {
+        const cachedPrior = sessionStorage.getItem('fa_session_prior_visit_date') || '';
+        const sepIdx = cachedPrior.indexOf('|');
+        if (sepIdx > 0 && cachedPrior.slice(0, sepIdx) === today) {
+          const candidate = cachedPrior.slice(sepIdx + 1);
+          if (ISO_DATE_RE.test(candidate)) priorVisitDate = candidate;
+        }
+      } catch (_) {}
+      if (!priorVisitDate) {
+        priorVisitDate = storedLastVisit || latestPriorDate || today;
+        if (!isLeagueReplay) {
+          try {
+            sessionStorage.setItem('fa_session_prior_visit_date', `${today}|${priorVisitDate}`);
+          } catch (_) {}
+        }
+      }
+      writeLocal('footy_v2_last_visit_date', today);
+      const daysSinceLastVisit = Math.max(0, utcDayDiff(priorVisitDate, today) ?? 0);
+      const isReturningDay = Boolean(
+        (utcDayDiff(firstVisitDate, today) ?? 0) > 0 || daysSinceLastVisit > 0
+      );
+      let sessionGamesCompleted = 1;
+      try {
+        const prevCount = parseInt(sessionStorage.getItem('fa_session_games_completed') || '0', 10);
+        const baseCount = Number.isFinite(prevCount) && prevCount > 0 ? prevCount : 0;
+        sessionGamesCompleted = isLeagueReplay ? baseCount || 1 : baseCount + 1;
+        if (!isLeagueReplay) {
+          sessionStorage.setItem('fa_session_games_completed', String(sessionGamesCompleted));
+        }
+      } catch (_) {}
       trackEvent('game_end', {
         won: opts.won,
         outcome,
@@ -389,6 +464,11 @@ export function FootyModal(cfg, facade) {
         streak: streakValue,
         daily_completed: dailyCompleted,
         is_returning_player: isReturningPlayer,
+        first_visit_date: firstVisitDate,
+        days_since_last_visit: daysSinceLastVisit,
+        is_returning_day: isReturningDay,
+        arcade_streak: arcadeStreak,
+        session_games_completed: sessionGamesCompleted,
         solve_time_sec: resolvedSolveTimeSec ?? undefined,
         extraDetails: opts.title,
         ..._extractModalRarityFields(opts),
