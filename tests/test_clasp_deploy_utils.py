@@ -1382,6 +1382,265 @@ class TestClaspDeployUtils(unittest.TestCase):
             ],
         )
 
+    def test_find_last_successful_deploy_sha_reports_lookup_statuses(self):
+        marker_step = deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP
+
+        # Empty repo -> not_found
+        self.assertEqual(
+            clasp_deploy_utils._find_last_successful_deploy_sha(repo=""),
+            (None, "not_found"),
+        )
+
+        # Runs API HTTP/network error -> api_error
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                return_value=_FakeResponse(503, "unavailable"),
+            ),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(
+                clasp_deploy_utils._find_last_successful_deploy_sha(
+                    repo="shahakz11/FootyArcade",
+                    job_name=deploy_gas.DEPLOY_JOB_NAME,
+                ),
+                (None, "api_error"),
+            )
+
+        # Jobs API error -> api_error
+        def fake_jobs_error(req, timeout=15):
+            if "/jobs" in req.full_url:
+                raise urllib.error.URLError("timeout")
+            return _FakeResponse(
+                200,
+                json.dumps(
+                    {
+                        "workflow_runs": [
+                            {"id": 2001, "event": "push", "conclusion": "failure", "head_sha": "a1"}
+                        ]
+                    }
+                ),
+            )
+
+        with (
+            mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen", side_effect=fake_jobs_error
+            ),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(
+                clasp_deploy_utils._find_last_successful_deploy_sha(
+                    repo="shahakz11/FootyArcade",
+                    job_name=deploy_gas.DEPLOY_JOB_NAME,
+                ),
+                (None, "api_error"),
+            )
+
+        # Empty workflow_runs -> not_found
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen([], {}),
+        ):
+            self.assertEqual(
+                clasp_deploy_utils._find_last_successful_deploy_sha(
+                    repo="shahakz11/FootyArcade",
+                    job_name=deploy_gas.DEPLOY_JOB_NAME,
+                ),
+                (None, "not_found"),
+            )
+
+        # Lookback exhausted after MAX_WORKFLOW_RUNS_TO_INSPECT failed runs -> lookback_exhausted
+        exhausted_runs = [
+            {"id": 3000 - i, "event": "push", "conclusion": "failure", "head_sha": f"sha_{i}"}
+            for i in range(12)
+        ]
+        exhausted_jobs = {
+            3000 - i: [
+                {
+                    "name": deploy_gas.DEPLOY_JOB_NAME,
+                    "conclusion": "success" if i == 11 else "failure",
+                }
+            ]
+            for i in range(12)
+        }
+        recorded_urls: list[str] = []
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(exhausted_runs, exhausted_jobs, recorded_urls),
+        ):
+            self.assertEqual(
+                clasp_deploy_utils._find_last_successful_deploy_sha(
+                    repo="shahakz11/FootyArcade",
+                    job_name=deploy_gas.DEPLOY_JOB_NAME,
+                ),
+                (None, "lookback_exhausted"),
+            )
+        self.assertEqual(
+            len([u for u in recorded_urls if "/jobs" in u]),
+            clasp_deploy_utils.MAX_WORKFLOW_RUNS_TO_INSPECT,
+        )
+
+        # Fewer than 10 runs with blocked skip and no prior valid deploy -> blocked_without_watermark
+        blocked_runs = [
+            {"id": 4002, "event": "push", "conclusion": "success", "head_sha": "sha_b2"},
+            {"id": 4001, "event": "push", "conclusion": "success", "head_sha": "sha_b1"},
+        ]
+        blocked_jobs = {
+            run["id"]: [
+                {
+                    "name": clasp_deploy_utils.DETECT_CHANGES_JOB_NAME,
+                    "conclusion": "success",
+                    "steps": [{"name": marker_step, "conclusion": "success"}],
+                },
+                {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"},
+            ]
+            for run in blocked_runs
+        }
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(blocked_runs, blocked_jobs),
+        ):
+            self.assertEqual(
+                clasp_deploy_utils._find_last_successful_deploy_sha(
+                    repo="shahakz11/FootyArcade",
+                    job_name=deploy_gas_outreach.DEPLOY_JOB_NAME,
+                    blocked_skip_step_name=marker_step,
+                ),
+                (None, "blocked_without_watermark"),
+            )
+
+    def test_fail_closed_when_lookback_exhausted_or_blocked_without_watermark(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            sha_initial, sha_backend, sha_outreach, sha_frontend = _init_combined_repo(tmpdir)
+            marker_step = deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP
+
+            # 10 consecutive failed backend runs -> resolve_push_base_sha & detect_target_changes fail closed
+            failed_runs = [
+                {"id": 5000 - i, "event": "push", "conclusion": "failure", "head_sha": sha_outreach}
+                for i in range(clasp_deploy_utils.MAX_WORKFLOW_RUNS_TO_INSPECT)
+            ]
+            failed_jobs = {
+                run["id"]: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "failure"}]
+                for run in failed_runs
+            }
+            for event_name, auto_detect in (
+                ("push", ""),
+                ("schedule", ""),
+                ("workflow_dispatch", "true"),
+            ):
+                with (
+                    mock.patch(
+                        "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                        side_effect=_make_actions_api_urlopen(failed_runs, failed_jobs),
+                    ),
+                    redirect_stdout(io.StringIO()),
+                ):
+                    should_deploy, changed, source = clasp_deploy_utils.detect_target_changes(
+                        event_name=event_name,
+                        watched_paths=deploy_gas.GAS_WATCHED_PATHS,
+                        current_sha=sha_frontend,
+                        before_sha=sha_outreach,
+                        dispatch_flag="false",
+                        auto_detect_gas=auto_detect,
+                        repo="shahakz11/FootyArcade",
+                        token="ghs_test",
+                        repo_dir=tmpdir,
+                        job_name=deploy_gas.DEPLOY_JOB_NAME,
+                    )
+                self.assertTrue(should_deploy, msg=f"Expected fail-closed for {event_name}")
+                self.assertEqual(changed, [])
+                self.assertEqual(source, "watermark_lookback_exhausted")
+
+            # Fewer than 10 runs with blocked skip and no prior deploy -> fail closed
+            blocked_runs = [
+                {"id": 5102, "event": "push", "conclusion": "success", "head_sha": sha_outreach},
+                {"id": 5101, "event": "push", "conclusion": "success", "head_sha": sha_backend},
+            ]
+            blocked_jobs = {
+                run["id"]: [
+                    {
+                        "name": clasp_deploy_utils.DETECT_CHANGES_JOB_NAME,
+                        "conclusion": "success",
+                        "steps": [{"name": marker_step, "conclusion": "success"}],
+                    },
+                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"},
+                ]
+                for run in blocked_runs
+            }
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                    side_effect=_make_actions_api_urlopen(blocked_runs, blocked_jobs),
+                ),
+                redirect_stdout(io.StringIO()),
+            ):
+                base_sha, base_source = clasp_deploy_utils.resolve_push_base_sha(
+                    current_sha=sha_frontend,
+                    before_sha=sha_outreach,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    repo_dir=tmpdir,
+                    job_name=deploy_gas_outreach.DEPLOY_JOB_NAME,
+                    blocked_skip_step_name=marker_step,
+                )
+            self.assertIsNone(base_sha)
+            self.assertEqual(base_source, "watermark_lookback_exhausted")
+
+            # not_found (0 runs) still falls back to event_before
+            with mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen([], {}),
+            ):
+                should_nf, changed_nf, source_nf = clasp_deploy_utils.detect_target_changes(
+                    event_name="push",
+                    watched_paths=deploy_gas_outreach.OUTREACH_WATCHED_PATHS,
+                    current_sha=sha_frontend,
+                    before_sha=sha_outreach,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    repo_dir=tmpdir,
+                    job_name=deploy_gas_outreach.DEPLOY_JOB_NAME,
+                    blocked_skip_step_name=marker_step,
+                )
+            self.assertFalse(should_nf)
+            self.assertEqual(changed_nf, [])
+            self.assertEqual(source_nf, "event_before")
+
+            # Recovery once a deploy succeeds -> normal diffing resumes
+            recovered_runs = [
+                {"id": 5200, "event": "push", "conclusion": "success", "head_sha": sha_outreach},
+                *blocked_runs,
+            ]
+            recovered_jobs = {
+                5200: [
+                    {
+                        "name": clasp_deploy_utils.DETECT_CHANGES_JOB_NAME,
+                        "conclusion": "success",
+                        "steps": [{"name": marker_step, "conclusion": "skipped"}],
+                    },
+                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"},
+                ],
+                **blocked_jobs,
+            }
+            with mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(recovered_runs, recovered_jobs),
+            ):
+                should_rec, changed_rec, source_rec = clasp_deploy_utils.detect_target_changes(
+                    event_name="push",
+                    watched_paths=deploy_gas_outreach.OUTREACH_WATCHED_PATHS,
+                    current_sha=sha_frontend,
+                    before_sha=sha_outreach,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    repo_dir=tmpdir,
+                    job_name=deploy_gas_outreach.DEPLOY_JOB_NAME,
+                    blocked_skip_step_name=marker_step,
+                )
+            self.assertFalse(should_rec)
+            self.assertEqual(changed_rec, [])
+            self.assertEqual(source_rec, "last_successful_deploy")
+
 
 if __name__ == "__main__":
     unittest.main()
