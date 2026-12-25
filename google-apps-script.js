@@ -107,6 +107,7 @@ const DAILY_LEADERBOARD_HEADERS = [
 const PRIVATE_LEAGUES_SHEET_NAME = 'Private_Leagues';
 const PRIVATE_LEAGUE_MEMBERS_SHEET_NAME = 'Private_League_Members';
 const PRIVATE_LEAGUE_CACHE_PREFIX = 'priv_league_v1_';
+const PRIVATE_LEAGUE_CACHE_WARM_KEY = 'priv_league_cache_warm_v1';
 const PRIVATE_LEAGUE_CACHE_TTL_SECONDS = 60;
 const PRIVATE_LEAGUE_MAX_MEMBERS = 50;
 const PRIVATE_LEAGUE_MAX_PER_PARTICIPANT = 10;
@@ -9600,7 +9601,12 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     getDailyLeaderboardCacheKey_('daily', todayUtc),
     getDailyLeaderboardCacheKey_('weekly', todayUtc),
   ]);
-  invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc);
+  invalidatePrivateLeagueCachesForParticipant_(
+    participantId,
+    todayUtc,
+    doc,
+    persistedSpreadsheetId
+  );
 
   return jsonResponse_({
     status: 'success',
@@ -10087,17 +10093,40 @@ function invalidatePrivateLeagueCache_(leagueCode, todayUtc) {
   ]);
 }
 
-function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc) {
+function invalidatePrivateLeagueCachesForParticipant_(
+  participantId,
+  todayUtc,
+  existingDoc,
+  spreadsheetId
+) {
   if (!participantId) return;
+  if (!safeCacheGetJson_(PRIVATE_LEAGUE_CACHE_WARM_KEY)) return;
   try {
-    const doc = getActiveSpreadsheetAndPersistId_();
-    const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
-    if (!membersSheet || membersSheet.getLastRow() < 2) return;
-    const data = membersSheet.getDataRange().getValues();
+    let memberRows = null;
+    const activeSpreadsheetId = spreadsheetId || getPersistedSpreadsheetId_();
+    if (!existingDoc && activeSpreadsheetId && hasSheetsValuesMethod_('get')) {
+      try {
+        const resp = Sheets.Spreadsheets.Values.get(
+          activeSpreadsheetId,
+          "'" + PRIVATE_LEAGUE_MEMBERS_SHEET_NAME + "'!A2:E"
+        );
+        memberRows = resp && Array.isArray(resp.values) ? resp.values : [];
+      } catch (_) {
+        memberRows = null;
+      }
+    }
+    if (memberRows === null) {
+      const doc = existingDoc || getActiveSpreadsheetAndPersistId_();
+      const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+      if (!membersSheet || membersSheet.getLastRow() < 2) return;
+      const data = membersSheet.getDataRange().getValues();
+      memberRows = data.slice(1);
+    }
     const keys = [];
     const seen = new Set();
-    for (let i = 1; i < data.length; i++) {
-      const row = data[i];
+    for (let i = 0; i < memberRows.length; i++) {
+      const row = memberRows[i];
+      if (!Array.isArray(row)) continue;
       const pid = String(unquoteSheetCell_(row[1]) || '').trim();
       const status = String(unquoteSheetCell_(row[4]) || '')
         .trim()
@@ -10629,6 +10658,7 @@ function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, t
       });
     }
     safeCachePutJson_(cacheKey, snapshot, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
+    safeCachePutJson_(PRIVATE_LEAGUE_CACHE_WARM_KEY, true, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
   }
 
   const entries = [];
