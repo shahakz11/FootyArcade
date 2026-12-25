@@ -61,10 +61,10 @@ export function canAppealGuessWithVar(input) {
 export function resetVarState(s) {
   varState.checkedPlayers.clear();
   for (const p of s?.checkedPlayers || []) varState.checkedPlayers.add(p);
-  const n = (v, d) => (typeof v === 'number' ? v : d);
-  varState.tokens = n(s?.tokens, 1);
-  varState.successfulUses = n(s?.successfulUses, 0);
-  varState.maxSuccess = n(s?.maxSuccess, 3);
+  const f = (v, d) => (typeof v === 'number' ? v : d);
+  varState.tokens = f(s?.tokens, 1);
+  varState.successfulUses = f(s?.successfulUses, 0);
+  varState.maxSuccess = f(s?.maxSuccess, 3);
   activeWrongGuessesInstances.forEach((i) => i?.refreshVarButtons?.());
   return varState;
 }
