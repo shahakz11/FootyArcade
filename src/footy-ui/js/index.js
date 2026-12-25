@@ -309,7 +309,10 @@ bootstrapFootyRuntime(
         id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats'
           ? loadStats
           : loadFeedback,
-        (m, b, o) => (m.openStatsModal ? m.openStatsModal('lobby', b, o) : m.openFeedback(b, o))
+        (m, b, o) =>
+          m.openStatsModal
+            ? m.openStatsModal('lobby', b, { ...b.dataset, ...o })
+            : m.openFeedback(b, o)
       )(el);
     });
   },

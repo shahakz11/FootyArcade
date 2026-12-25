@@ -22,12 +22,18 @@ import {
   isStreakRiskDismissedToday,
   dismissStreakRiskBanner,
 } from './arcade-streak.js';
+import { getTrophyShelfData, getMilestoneIconSvg, shareMilestoneCard } from './milestones.js';
 
 export {
   computeArcadeStreakMetrics,
   isStreakRiskDismissedToday,
   dismissStreakRiskBanner,
 } from './arcade-streak.js';
+export {
+  ensureMilestonesBackfilled,
+  getTrophyShelfData,
+  shareMilestoneCard,
+} from './milestones.js';
 import { formatLocalUtcResetTime } from './reminders.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
@@ -442,9 +448,66 @@ function renderLobbyDetailHtml(lobbyData, selectedGameId, isEs) {
   );
 }
 
-function openLobbyStatsModal(triggerEl, opts) {
+function renderTrophyShelfHtml(shelf, isEs) {
+  const unlockedLabel = statsT('m_un', isEs ? 'DESBLOQUEADO' : 'UNLOCKED');
+  const shareLabel = statsT('share', isEs ? 'Compartir' : 'Share');
+  const shareAriaPrefix = statsT('m_sb', isEs ? 'Compartir Logro' : 'Share Badge');
+
+  const cardsHtml = shelf.shelfCards
+    .map((badge) => {
+      const iconHtml = getMilestoneIconSvg(badge.icon, 22);
+      const accentCls = badge.accent === 'amber' ? ' is-amber' : ' is-green';
+      if (badge.unlocked) {
+        const subText =
+          badge.category === 'sweep' || badge.category === 'explorer'
+            ? badge.criteria
+            : badge.earnedLabel;
+        return (
+          `<article class="fa-trophy-card is-unlocked${accentCls}" data-badge-id="${escapeStatsHtml(badge.id)}">` +
+          `<div class="fa-trophy-card-top">` +
+          `<div class="fa-trophy-emblem${accentCls}">${iconHtml}</div>` +
+          `<div class="fa-trophy-copy">` +
+          `<h3 class="font-headline fa-trophy-title">${escapeStatsHtml(badge.title)}</h3>` +
+          `<p class="fa-trophy-sub">${escapeStatsHtml(subText)}</p>` +
+          `</div></div>` +
+          `<div class="fa-trophy-card-foot">` +
+          `<span class="fa-trophy-status${accentCls}">${escapeStatsHtml(unlockedLabel)}</span>` +
+          `<button type="button" class="fa-trophy-share-btn" data-share-badge="${escapeStatsHtml(badge.id)}" aria-label="${escapeStatsHtml(`${shareAriaPrefix}: ${badge.title}`)}">${escapeStatsHtml(shareLabel)}</button>` +
+          `</div></article>`
+        );
+      }
+      return (
+        `<article class="fa-trophy-card is-locked" data-badge-id="${escapeStatsHtml(badge.id)}">` +
+        `<div class="fa-trophy-card-top">` +
+        `<div class="fa-trophy-emblem is-locked">${iconHtml}</div>` +
+        `<div class="fa-trophy-copy">` +
+        `<h3 class="font-headline fa-trophy-title">${escapeStatsHtml(badge.title)}</h3>` +
+        `<p class="fa-trophy-progress-text">${escapeStatsHtml(badge.progressLabel)}</p>` +
+        `</div></div>` +
+        `<div class="fa-trophy-card-foot is-progress">` +
+        `<div class="fa-trophy-progress-track" role="progressbar" aria-label="${escapeStatsHtml(badge.title)}" aria-valuemin="0" aria-valuemax="${badge.target}" aria-valuenow="${badge.current}">` +
+        `<div class="fa-trophy-progress-fill" style="width: ${badge.percent}%;"></div>` +
+        `</div></div></article>`
+      );
+    })
+    .join('');
+
+  return `<div class="fa-trophy-grid" id="stats-trophy-grid">${cardsHtml}</div>`;
+}
+
+function openLobbyStatsModal(triggerEl, opts = {}) {
   const isEs = isSpanishLocale();
   const lobbyData = computeLobbyStatsData();
+  const trophyData = getTrophyShelfData({ lang: isEs ? 'es' : 'en' });
+  const chipVal = document.querySelector?.('#fa-hub-badges-chip .fa-badges-chip-count');
+  if (chipVal) {
+    chipVal.textContent = statsT(
+      'm_ch',
+      isEs ? `${trophyData.unlockedCount} Logros` : `${trophyData.unlockedCount} Badges`,
+      { count: trophyData.unlockedCount }
+    );
+  }
+  const initialView = opts?.view === 'trophies' ? 'trophies' : 'overview';
   const defaultSelectedId =
     lobbyData.totalPlayed > 0
       ? (lobbyData.games.find((g) => g.data.played > 0) || lobbyData.games[0]).id
@@ -452,6 +515,8 @@ function openLobbyStatsModal(triggerEl, opts) {
 
   lobbyModalState = {
     lobbyData,
+    trophyData,
+    activeView: initialView,
     selectedGameId: defaultSelectedId,
     isDrillDown: false,
     isEs,
@@ -580,17 +645,37 @@ function openLobbyStatsModal(triggerEl, opts) {
   const initialDetailNameAttr = initialDetailHtml.includes('id="stats-lobby-detail-title"')
     ? 'aria-labelledby="stats-lobby-detail-title"'
     : `aria-label="${escapeStatsHtml(detailFallbackLabel)}"`;
+  const overviewTabLabel = statsT('m_ov', isEs ? 'Resumen' : 'Overview');
+  const trophyTabLabel = statsT('m_tr', isEs ? 'Vitrina' : 'Trophy Shelf');
+  const tabsAria = statsT('stats_title', isEs ? 'Estadísticas' : 'Statistics');
+  const badgesCountLabel = statsT(
+    'm_ct',
+    { unlocked: trophyData.unlockedCount, total: trophyData.totalCount },
+    isEs
+      ? `${trophyData.unlockedCount} / ${trophyData.totalCount} Logros Desbloqueados`
+      : `${trophyData.unlockedCount} / ${trophyData.totalCount} Badges Unlocked`
+  );
+  const isTrophyInitial = initialView === 'trophies';
+  const trophyShelfHtml = renderTrophyShelfHtml(trophyData, isEs);
+
   modal.innerHTML =
-    `<section class="fa-modal-card fa-stats-card fa-stats-card--lobby${emptyCardCls}" data-stats-game="lobby">` +
+    `<section class="fa-modal-card fa-stats-card fa-stats-card--lobby${emptyCardCls}${isTrophyInitial ? ' is-trophy-view' : ''}" data-stats-game="lobby" data-lobby-view="${initialView}">` +
     `<div class="fa-stats-header fa-lobby-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(title)}</h2>` +
     `<p class="fa-stats-subtitle">${escapeStatsHtml(subtitle)}</p></div>` +
-    `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div>` +
+    `<div class="fa-lobby-header-controls">` +
+    `<div class="fa-lobby-view-tabs" role="tablist" aria-label="${escapeStatsHtml(tabsAria)}">` +
+    `<button id="stats-tab-overview" type="button" role="tab" aria-selected="${isTrophyInitial ? 'false' : 'true'}" aria-controls="stats-lobby-body" class="fa-lobby-view-tab${isTrophyInitial ? '' : ' is-active'}" data-lobby-tab="overview">${escapeStatsHtml(overviewTabLabel)}</button>` +
+    `<button id="stats-tab-trophies" type="button" role="tab" aria-selected="${isTrophyInitial ? 'true' : 'false'}" aria-controls="stats-trophy-shelf" class="fa-lobby-view-tab${isTrophyInitial ? ' is-active' : ''}" data-lobby-tab="trophies">${escapeStatsHtml(trophyTabLabel)}</button>` +
+    `</div>` +
+    `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div></div>` +
     riskBannerHtml +
-    `<div class="fa-stats-strip fa-lobby-stats-strip fa-lobby-stats-strip--5" role="group" aria-label="${escapeStatsHtml(title)}">${summaryHtml}</div>` +
-    `<div class="fa-lobby-stats-body" id="stats-lobby-body">` +
+    `<div class="fa-stats-strip fa-lobby-stats-strip fa-lobby-stats-strip--5" role="group" aria-label="${escapeStatsHtml(title)}">${summaryHtml}` +
+    `<div class="fa-lobby-badges-summary-row"><span id="stats-badges-count-pill" class="fa-lobby-badges-count-pill">${escapeStatsHtml(badgesCountLabel)}</span></div></div>` +
+    `<div class="fa-lobby-stats-body${isTrophyInitial ? ' hidden' : ''}" id="stats-lobby-body" role="tabpanel" aria-labelledby="stats-tab-overview">` +
     `<div class="fa-lobby-stats-list" id="stats-lobby-list" role="region" aria-label="${escapeStatsHtml(subtitle)}">${rowsHtml}</div>` +
     `<div class="fa-lobby-stats-detail" id="stats-lobby-detail" role="region" ${initialDetailNameAttr}>${initialDetailHtml}</div>` +
     `</div>` +
+    `<div class="fa-trophy-shelf${isTrophyInitial ? '' : ' hidden'}" id="stats-trophy-shelf" role="tabpanel" aria-labelledby="stats-tab-trophies">${trophyShelfHtml}</div>` +
     `<footer class="fa-stats-footer fa-lobby-stats-footer" id="stats-modal-footer">` +
     `<div class="fa-lobby-countdown-wrap"><span class="fa-lobby-countdown-dot" aria-hidden="true"></span>` +
     `<span class="fa-lobby-countdown-text">${escapeStatsHtml(nextPuzzleLabel)} <strong class="fa-lobby-countdown-val" id="stats-countdown-timer">${countdownInitial}</strong></span></div>` +
@@ -703,9 +788,74 @@ function openLobbyStatsModal(triggerEl, opts) {
     });
   });
 
+  const setLobbyView = (nextView) => {
+    if (!lobbyModalState) return;
+    const view = nextView === 'trophies' ? 'trophies' : 'overview';
+    lobbyModalState.activeView = view;
+    const card = modal.querySelector('.fa-stats-card--lobby');
+    card?.setAttribute?.('data-lobby-view', view);
+    card?.classList?.toggle?.('is-trophy-view', view === 'trophies');
+    const overviewBtn = modal.querySelector('#stats-tab-overview');
+    const trophyBtn = modal.querySelector('#stats-tab-trophies');
+    overviewBtn?.classList?.toggle?.('is-active', view === 'overview');
+    overviewBtn?.setAttribute?.('aria-selected', view === 'overview' ? 'true' : 'false');
+    trophyBtn?.classList?.toggle?.('is-active', view === 'trophies');
+    trophyBtn?.setAttribute?.('aria-selected', view === 'trophies' ? 'true' : 'false');
+    const overviewPanel = $id('stats-lobby-body') || modal.querySelector?.('#stats-lobby-body');
+    const trophyPanel = $id('stats-trophy-shelf') || modal.querySelector?.('#stats-trophy-shelf');
+    overviewPanel?.classList?.toggle?.('hidden', view !== 'overview');
+    trophyPanel?.classList?.toggle?.('hidden', view !== 'trophies');
+    trackEvent('stats_modal_view_switch', { game_id: 'lobby', target: view });
+  };
+
+  const tabOverviewBtn = modal.querySelector('#stats-tab-overview');
+  const tabTrophiesBtn = modal.querySelector('#stats-tab-trophies');
+  tabOverviewBtn?.addEventListener('click', () => setLobbyView('overview'));
+  tabTrophiesBtn?.addEventListener('click', () => setLobbyView('trophies'));
+  const tablistEl = modal.querySelector('.fa-lobby-view-tabs');
+  tablistEl?.addEventListener?.('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault?.();
+      const targetView = lobbyModalState?.activeView === 'trophies' ? 'overview' : 'trophies';
+      setLobbyView(targetView);
+      (targetView === 'trophies' ? tabTrophiesBtn : tabOverviewBtn)?.focus?.();
+    }
+  });
+
+  const trophyShelfEl = $id('stats-trophy-shelf') || modal.querySelector?.('#stats-trophy-shelf');
+  trophyShelfEl?.addEventListener?.('click', (e) => {
+    const shareBtn = e?.target?.closest?.('button[data-share-badge]');
+    if (!shareBtn || shareBtn.disabled) return;
+    const badgeId = shareBtn.getAttribute('data-share-badge');
+    if (!badgeId) return;
+    const prevText = shareBtn.textContent;
+    shareBtn.disabled = true;
+    shareBtn.textContent = statsT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
+    Promise.resolve(
+      shareMilestoneCard(badgeId, { lang: isEs ? 'es' : 'en', shareSurface: 'trophy_shelf' })
+    )
+      .then((res) => {
+        if (res && res.method !== 'error' && res.method !== 'cancelled') {
+          shareBtn.textContent = statsT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+          setTimeout(() => {
+            shareBtn.textContent = prevText;
+            shareBtn.disabled = false;
+          }, 1400);
+        } else {
+          shareBtn.textContent = prevText;
+          shareBtn.disabled = false;
+        }
+      })
+      .catch(() => {
+        shareBtn.textContent = prevText;
+        shareBtn.disabled = false;
+      });
+  });
+
   // Expose lightweight hooks on modal for keyboard/unit-test drill-down verification
   modal._faLobbySelectGame = selectGame;
   modal._faLobbyReturnToOverview = returnToOverview;
+  modal._faLobbySetView = setLobbyView;
 
   stopStatsCountdown();
   statsCountdownInterval = setInterval(() => {
