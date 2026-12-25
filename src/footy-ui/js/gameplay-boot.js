@@ -29,7 +29,7 @@ export function createAutoInitHowToPlay(
     if (
       m &&
       !hasSignal(
-        /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
+        /[?&](?:oc(?:_rematch=1\b|=)|mode=(?:open-challenge|pass-and-play\b))/,
         /[#&]oc=/,
         /^fa_oc_scope_/,
         globalObj,
@@ -45,7 +45,7 @@ export function createAutoInitHowToPlay(
 export function createAutoInitChallenge(onInit, globalObj, fallbackSignal) {
   return () =>
     hasSignal(
-      /[?&](?:oc=|c=|mode=open-challenge)/,
+      /[?&](?:oc(?:_rematch=1\b|=)|c=|mode=open-challenge)/,
       /[#&](?:oc|c)=/,
       /^fa_(?:oc_scope|challenge)_/,
       globalObj,

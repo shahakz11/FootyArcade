@@ -706,12 +706,14 @@ export function initBypassAndLandmarks() {
   const doc = typeof document !== 'undefined' && document.body ? document : null;
   if (!doc) return { skipLink: null, main: null, nav: null };
 
-  const isEs = isSpanishLocale();
   const skipLabel = uiT(
     'skip_to_main',
-    isEs ? 'Saltar al contenido principal' : 'Skip to main content'
+    isSpanishLocale() ? 'Saltar al contenido principal' : 'Skip to main content'
   );
-  const navLabel = uiT('nav_primary_aria', isEs ? 'Navegación principal' : 'Primary navigation');
+  const navLabel = uiT(
+    'nav_primary_aria',
+    isSpanishLocale() ? 'Navegación principal' : 'Primary navigation'
+  );
   const ensureTab = (el) => {
     if (!el.hasAttribute?.('tabindex') && el.getAttribute?.('tabindex') == null)
       el.setAttribute?.('tabindex', '-1');

@@ -649,22 +649,17 @@ export function formatFee(val, transferType) {
 
 export function renderOutcomeBadge(status, opts = {}) {
   const key = typeof status === 'string' ? trimLowOverride(status) : '';
-  const cfg = {
-    solved: [
-      'check_circle',
-      () => _tKey('outcome_solved', isSpanishLocale() ? 'Resuelto' : 'Solved'),
-    ],
-    missed: ['cancel', () => _tKey('outcome_missed', isSpanishLocale() ? 'Fallado' : 'Missed')],
-    revealed: [
-      'visibility',
-      () => _tKey('outcome_revealed', isSpanishLocale() ? 'Revelado' : 'Revealed'),
-    ],
-  }[key];
-  if (!cfg) return '';
+  const icon = { solved: 'check_circle', missed: 'cancel', revealed: 'visibility' }[key];
+  if (!icon) return '';
   const p = 'fa-outcome-badge';
-  const label = cfg[1]();
+  const label =
+    key === 'solved'
+      ? _tKey('outcome_solved', isSpanishLocale() ? 'Resuelto' : 'Solved')
+      : key === 'missed'
+        ? _tKey('outcome_missed', isSpanishLocale() ? 'Fallado' : 'Missed')
+        : _tKey('outcome_revealed', isSpanishLocale() ? 'Revelado' : 'Revealed');
   const extra = opts.className ? ` ${String(opts.className).trim()}` : '';
-  return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${cfg[0]}</span><span class="${p}__label">${label}</span></span>`;
+  return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${icon}</span><span class="${p}__label">${label}</span></span>`;
 }
 
 const COMPETITION_LABELS = {

@@ -23,8 +23,8 @@ const PRECACHE_ASSETS = [
   './games/fonts/material-symbols-outlined.woff2?v=72',
   './games/footy-shell.min.js?v=72',
   './games/footy-ui.min.js?v=72',
-  './games/chunks/chunk-2J2YS4ZO.js',
-  './games/chunks/chunk-7ZOSNCIC.js',
+  './games/chunks/chunk-FHFKFNO3.js',
+  './games/chunks/chunk-TXF65NHU.js',
   './games/footy-lobby.min.js?v=72',
   './games/footy-sfx.min.js?v=72',
 ];
