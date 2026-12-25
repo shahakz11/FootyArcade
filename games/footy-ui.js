@@ -1215,7 +1215,7 @@
       'beerschot|beerschot v a|beerschot va|g beerschot|germ beerschot|kfco beerschot|vac beerschot;' +
       'birmingham|birmingham city;bologna|bologna fc 1909;' +
       'borussia dortmund|b dortmund|bor dortmund|dortmund;' +
-      'borussia monchengladbach|borussia m gladbach|m gladbach;' +
+      'borussia monchengladbach|borussia m gladbach|m gladbach;bournemouth|afc bournemouth;' +
       'brighton and hove albion|brighton|brighton hove albion;' +
       'c rizespor|caykur rizespor|caykur rizespor kulubu|rizespor;cardiff city|cardiff;' +
       'celta vigo|celta|celta de vigo|real celta de vigo s a d;cercle brugge;' +
@@ -1225,16 +1225,17 @@
       'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
       'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
       'dnipro dnipropetrovsk 2020|dnipro dnipropetrovsk;dundee united|dundee utd;' +
-      'dynamo moscow|dinamo moskva;eintracht frankfurt|e frankfurt|frankfurt;' +
-      'elversberg|sv 07 elversberg;' +
+      'dynamo moscow|dinamo moskva;ec vitoria|vitoria;' +
+      'eintracht frankfurt|e frankfurt|frankfurt;elversberg|sv 07 elversberg;' +
       'espanyol|espanyol barcelona|rcd espanyol|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
       'everton|everton fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
       'feyenoord rotterdam|feyenoord;fulham|fulham fc;' +
       'g bordeaux|fc girondins de bordeaux|girondins bordeaux|girondins de bordeaux;' +
       'galatasaray|galatasaray sk;genoa|genoa cfc;gz r and f|guangzhou r and f;' +
-      'hacken|bk hacken;hajduk split|hnk hajduk split;hamburger|hamburg;hannover 96|hannover;' +
-      'hertha berlin|hertha bsc;hull city|hull;indep santa fe|independiente santa fe;' +
-      'ingolstadt 04|ingolstadt;inter miami|inter miami cf;' +
+      'hacken|bk hacken;hajduk split|hnk hajduk split;hamburger|hamburg|hamburger sv;' +
+      'hannover 96|hannover;hertha berlin|hertha bsc;hull city|hull;' +
+      'indep santa fe|independiente santa fe;ingolstadt 04|ingolstadt;' +
+      'inter miami|inter miami cf;' +
       'inter milan|fc internazionale|fc internazionale milano|inter|internazionale;' +
       'ipswich town|ipswich;juventus|juve|juve e|juventus fc;krc genk|genk;lask|lask linz;' +
       'leeds united|leeds;leicester city|leicester|leicester sa;lens|racing club de lens;' +
@@ -1248,8 +1249,8 @@
       'molde|molde fk;new york city;new york red bulls;newcastle united|newcastle;' +
       'norwich city|norwich;nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
       'olympiacos|olympiakos|olympiakos syndesmos filathlon peiraios;orlando|orlando city;' +
-      'paderborn 07|paderborn;paris saint germain|paris sg|psg;pescara|delfino pescara 1936;' +
-      'peterborough|peterborough united;pisa|pisa sporting;' +
+      'paderborn 07|paderborn|sc paderborn;paris saint germain|paris sg|psg;' +
+      'pescara|delfino pescara 1936;peterborough|peterborough united;pisa|pisa sporting;' +
       'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
       'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg|strasbourg alsace;' +
       'racing club;racing santander|real racing club de santander;' +
@@ -5566,8 +5567,9 @@
         ? (activeLeague.gameId === gameId && activeLeague.storageGameId) ||
           `${gameId}_league_${slug}`
         : gameId);
-    const isLeagueScoped = Boolean(scopedGameId && String(scopedGameId).includes('_league_'));
-    const isPersistentPack = Boolean(opts?.persistentPack ?? isLeagueScoped);
+    const isPersistentPack = Boolean(
+      opts?.persistentPack ?? String(scopedGameId || '').includes('_league_')
+    );
     const KEY = `footy_v2_${scopedGameId}`;
     const INPROGRESS_KEY = `${KEY}_inprogress`;
     const IP_BIT_KEY = `${INPROGRESS_KEY}_bit`;
@@ -5581,11 +5583,12 @@
       const today = todayStr();
       if (isPersistentPack) return today;
       const explicit = typeof explicitDate === 'string' ? explicitDate : explicitDate?.puzzleDate;
-      if (typeof explicit === 'string' && parseUtcDate(explicit) !== null) return explicit;
-      const win = typeof window !== 'undefined' ? window : null;
+      if (parseUtcDate(explicit) !== null) return explicit;
       const winDate =
-        (win && typeof win.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
-        (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
+        (typeof window !== 'undefined' &&
+          typeof window.PUZZLE_DATE === 'string' &&
+          window.PUZZLE_DATE) ||
+        (typeof PUZZLE_DATE === 'string' && PUZZLE_DATE);
       const derived = getGamePuzzleDate(gameId, puzzleNum, explicitDate);
       if (!derived) return today;
       if (winDate && derived === winDate) return derived;
@@ -5733,13 +5736,14 @@
     };
 
     let lastMapWriteTs = 0;
+    const mapKey = (archiveMode) => (archiveMode ? IP_BIT_KEY : INPROGRESS_KEY);
 
     function loadInProgressMap(archiveMode) {
-      const p = readCached(archiveMode ? IP_BIT_KEY : INPROGRESS_KEY)?.d;
+      const p = readCached(mapKey(archiveMode))?.d;
       if (!isPlainObj(p)) return {};
       if (!archiveMode && p.puzzleNum != null && p.state) {
         return {
-          [String(p.puzzleNum)]: {
+          [p.puzzleNum]: {
             puzzleNum: Number(p.puzzleNum),
             date: p.date || todayStr(),
             updatedAt: Date.parse(p.date) || 0,
@@ -5752,7 +5756,7 @@
 
     function saveInProgressMap(map, archiveMode) {
       const nonEmpty = map && Object.keys(map).length ? map : null;
-      writeCached(archiveMode ? IP_BIT_KEY : INPROGRESS_KEY, nonEmpty, nonEmpty);
+      writeCached(mapKey(archiveMode), nonEmpty, nonEmpty);
     }
 
     function pruneInProgressMap(map, archiveMode) {
@@ -5761,7 +5765,7 @@
       return Object.fromEntries(
         Object.entries(map || {})
           .filter(([, e]) => {
-            if (!e || typeof e !== 'object' || !e.state) return false;
+            if (!isPlainObj(e) || !e.state) return false;
             if (!archiveMode) return true;
             const d = utcDayDiff(e.date, today);
             return d !== null && d <= 14;
@@ -5777,9 +5781,8 @@
       if (archiveMode || isPersistentPack) {
         if (puzzleNum == null) return;
         const map = loadInProgressMap(archiveMode);
-        const key = String(puzzleNum);
-        if (Object.prototype.hasOwnProperty.call(map, key)) {
-          delete map[key];
+        if (Object.hasOwn(map, puzzleNum)) {
+          delete map[puzzleNum];
           saveInProgressMap(map, archiveMode);
         }
         return;
@@ -5806,7 +5809,7 @@
           const map = loadInProgressMap(archiveMode);
           const nowTs = Math.max(Date.now(), lastMapWriteTs + 1);
           lastMapWriteTs = nowTs;
-          map[String(puzzleNum)] = {
+          map[puzzleNum] = {
             puzzleNum: Number(puzzleNum),
             date: todayStr(),
             updatedAt: nowTs,
@@ -5816,8 +5819,11 @@
         } catch (_) {}
         return;
       }
-      const puzzleDate = resolvePuzzleDate(puzzleNum);
-      writeRawInProgress({ puzzleNum: Number(puzzleNum), date: puzzleDate, state: payloadState });
+      writeRawInProgress({
+        puzzleNum: Number(puzzleNum),
+        date: resolvePuzzleDate(puzzleNum),
+        state: payloadState,
+      });
     };
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
@@ -5827,13 +5833,12 @@
       if (archiveMode || isPersistentPack) {
         if (puzzleNum == null) return null;
         const map = loadInProgressMap(archiveMode);
-        const key = String(puzzleNum);
-        const entry = map[key];
-        if (!entry || typeof entry !== 'object') return null;
+        const entry = map[puzzleNum];
+        if (!isPlainObj(entry)) return null;
         if (archiveMode) {
           const daysOld = utcDayDiff(entry.date, todayStr());
           if (daysOld === null || daysOld > 14) {
-            delete map[key];
+            delete map[puzzleNum];
             saveInProgressMap(map, true);
             return null;
           }
@@ -5842,9 +5847,8 @@
       }
       const data = loadInProgressData();
       if (!data) return null;
-      const expectedDate = resolvePuzzleDate(puzzleNum);
       if (
-        (data.date !== expectedDate && data.date !== todayStr()) ||
+        (data.date !== resolvePuzzleDate(puzzleNum) && data.date !== todayStr()) ||
         Number(data.puzzleNum) !== Number(puzzleNum)
       ) {
         // Stale or different day / different puzzle -> clean up to prevent spoilers
