@@ -63,18 +63,20 @@ const EXPECTED_SHELL_JS_MODULES = [
 
 const EXPECTED_CRITICAL_CSS_PARTIALS = [
   'tokens-and-base.css',
-  'dropdown.css',
-  'gameplay.css',
   'lobby-and-bars.css',
-  'notifications.css',
-  'consent.css',
   'feedback-and-focus.css',
   'accessibility-and-reflow.css',
-  'daily-progress.css',
   'theme-overrides.css',
 ];
 
 const EXPECTED_DEFERRED_CSS_PARTIALS = [
+  'deferred-tokens.css',
+  'dropdown.css',
+  'gameplay.css',
+  'notifications.css',
+  'consent.css',
+  'below-the-fold-reflow.css',
+  'daily-progress.css',
   'modals.css',
   'lobby-secondary.css',
   'notifications-modal.css',
