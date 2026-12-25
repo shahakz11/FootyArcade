@@ -304,7 +304,7 @@ bootstrapFootyRuntime(
         id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats'
           ? loadStats
           : loadFeedback,
-        (m) => (m.openStatsModal ? m.openStatsModal('lobby', el) : m.openFeedback(el))
+        (m) => (m.openStatsModal ? m.openStatsModal('lobby', el, el.dataset) : m.openFeedback(el))
       );
     });
   },
@@ -336,6 +336,7 @@ bootstrapFootyRuntime(
     );
     mountSettingsTrigger();
     if (_isOnline()) import('./header-overflow.js').then((m) => m._mo(), _noop);
+    import('./delegated-analytics.js').then((m) => m.initDelegatedAnalyticsTracking(), _noop);
     scheduleModalPrefetch();
     if (daily) {
       autoInitChallenge();
