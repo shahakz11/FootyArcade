@@ -1511,6 +1511,7 @@ footer {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    min-width: 44px;
     min-height: 44px;
     box-sizing: border-box;
   }
@@ -1519,11 +1520,11 @@ footer {
   }
   #cards-grid .card-hint-btn {
     min-height: 44px;
-    padding: 6px 4px;
-    flex-direction: column;
-    gap: 2px;
-    font-size: 9px;
-    line-height: 1.1;
+    padding: 6px 10px;
+    flex-direction: row;
+    gap: 4px;
+    font-size: 11px;
+    line-height: 1.2;
   }
 }
 .fa-outcome-badge {
