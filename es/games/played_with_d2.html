@@ -56,14 +56,14 @@ content="Adivina el futbolista misterioso con 5 compañeros ordenados por partid
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=72"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=72" />
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=73"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=73" />
 <link rel="modulepreload" href="../../games/chunks/chunk-OCZADWND.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-PFYV3RLZ.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=72"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=72" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=73"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=73" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=72"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=73"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -852,9 +852,9 @@ Ediciones por Liga · Jugó Con
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=72"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=72"></script>
-<script defer src="../../games/footy-permalink.min.js?v=72"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=73"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=73"></script>
+<script defer src="../../games/footy-permalink.min.js?v=73"></script>
 
 <script id="daily-game-data">
         const DAILY_PLAYEDWITH_GAME = {"mystery_player": "Douglas Luiz", "mystery_id": 447661, "mystery_nationality": "Brazil", "mystery_position": "Midfield", "mystery_peak_value": 70000000, "total_steps": 5, "steps": [{"step_number": 1, "clue_tier": "20th Most Frequent", "teammate_name": "Youri Tielemans", "teammate_id": 249565, "teammate_nationality": "Belgium", "shared_clubs": ["Aston Villa"], "appearances_together": 44}, {"step_number": 2, "clue_tier": "10th Most Frequent", "teammate_name": "Emiliano Buendía", "teammate_id": 321247, "teammate_nationality": "Argentina", "shared_clubs": ["Aston Villa"], "appearances_together": 89}, {"step_number": 3, "clue_tier": "5th Most Frequent", "teammate_name": "Tyrone Mings", "teammate_id": 253677, "teammate_nationality": "England", "shared_clubs": ["Aston Villa"], "appearances_together": 138}, {"step_number": 4, "clue_tier": "2nd Most Frequent", "teammate_name": "Ezri Konsa", "teammate_id": 413403, "teammate_nationality": "England", "shared_clubs": ["Aston Villa"], "appearances_together": 173}, {"step_number": 5, "clue_tier": "Most Frequent", "teammate_name": "John McGinn", "teammate_id": 193116, "teammate_nationality": "Scotland", "shared_clubs": ["Aston Villa"], "appearances_together": 173}]};
@@ -877,7 +877,7 @@ Ediciones por Liga · Jugó Con
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=72"></script>
-<script defer src="../../games/engines/played_with.min.js?v=72"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=73"></script>
+<script defer src="../../games/engines/played_with.min.js?v=73"></script>
 </body>
 </html>
