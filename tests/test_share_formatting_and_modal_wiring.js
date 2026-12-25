@@ -901,12 +901,23 @@ async function runAsyncModalTests() {
       'linem_up League Mode URL must preserve league and match params'
     );
 
-    // buildBackInTimeLinks emits _p{puzzleNum - d}.html
-    const bitLinks = FootyUIPerm.buildBackInTimeLinks('top_transfers', 3, null, 97);
+    // buildBackInTimeLinks emits _p{puzzleNum - d}.html on daily paths and Today's Puzzle + adjacent pills on archive paths
+    const dailyEnvPerm = createMockWindow({
+      lang: 'en',
+      url: 'https://playmaker.best/games/top_transfers.html',
+    });
+    const { FootyUI: FootyUIDaily } = loadFootyEnv(dailyEnvPerm.mockWin);
+    const bitLinks = FootyUIDaily.buildBackInTimeLinks('top_transfers', 3, null, 97);
     assert.strictEqual(bitLinks.length, 3);
     assert.strictEqual(bitLinks[0].href, 'top_transfers_p96.html');
     assert.strictEqual(bitLinks[1].href, 'top_transfers_p95.html');
     assert.strictEqual(bitLinks[2].href, 'top_transfers_p94.html');
+
+    const archBitLinks = FootyUIPerm.buildBackInTimeLinks('top_transfers', 3, null, 97);
+    assert.strictEqual(archBitLinks.length, 4);
+    assert.strictEqual(archBitLinks[0].href, 'top_transfers.html');
+    assert.strictEqual(archBitLinks[0].isToday, true);
+    assert.ok(!archBitLinks.some((l) => l.href === 'top_transfers_p97.html'));
 
     // Same-day _p{todayNum}.html (EN & ES) classifies as live (isBackInTime === false)
     const todayUtc = new Date().toISOString().slice(0, 10);
@@ -2143,6 +2154,138 @@ async function runAsyncModalTests() {
       'ES share text must include cumulative series tally'
     );
     console.log('  ✓ Verified Pass & Play tie-breaker and series share text in EN and ES');
+  }
+
+  // Archive pill badges, Today's Puzzle pill, legacy storage safety, and Puzzle #1 edge case
+  {
+    for (const lang of ['en', 'es']) {
+      const basePath =
+        lang === 'es'
+          ? 'https://playmaker.best/es/games/top_transfers_d1.html'
+          : 'https://playmaker.best/games/top_transfers_d1.html';
+      const env = createMockWindow({ lang, url: basePath });
+      const { FootyUI } = loadFootyEnv(env.mockWin);
+
+      // Puzzle #1 on daily path returns empty array
+      const dailyEnv = createMockWindow({
+        lang,
+        url:
+          lang === 'es'
+            ? 'https://playmaker.best/es/games/top_transfers.html'
+            : 'https://playmaker.best/games/top_transfers.html',
+      });
+      const { FootyUI: dailyUI } = loadFootyEnv(dailyEnv.mockWin);
+      assert.strictEqual(
+        Array.from(dailyUI.buildBackInTimeLinks('top_transfers', 7, null, 1)).length,
+        0,
+        `${lang}: Puzzle #1 on daily path must return empty backInTimeLinks`
+      );
+
+      // Missing/legacy storage safely falls back to unplayed
+      const legacyLinks = dailyUI.buildBackInTimeLinks('top_transfers', 3, {}, 10);
+      assert.strictEqual(legacyLinks.length, 3);
+      assert.ok(
+        legacyLinks.every((l) => l.status === 'unplayed'),
+        `${lang}: Legacy storage without getPuzzleResult/getInProgress must default to unplayed`
+      );
+
+      // Archive path (_d1.html, puzzleNum = 20 -> today is 21):
+      // Seed statuses: today(21)=unplayed, p20=active(excluded), p19=won, p18=partial, p17=loss, p16=in_progress, p15=unplayed
+      const storage = new FootyUI.FootyStorage('top_transfers');
+      storage.recordResult(19, true, 10, 10, true, 'win');
+      storage.recordResult(18, false, 6, 10, true, 'partial');
+      storage.recordResult(17, false, 2, 10, true, 'loss');
+      storage.saveInProgress(16, { foundIndices: [0] }, true);
+
+      const archLinks = FootyUI.buildBackInTimeLinks('top_transfers', 7, storage, 20);
+      assert.strictEqual(
+        archLinks[0].href,
+        'top_transfers.html',
+        `${lang}: Archive mode must prepend Today's Puzzle pill`
+      );
+      assert.strictEqual(
+        archLinks[0].label,
+        lang === 'es' ? 'Puzzle de Hoy' : "Today's Puzzle",
+        `${lang}: Today's Puzzle pill label must be localized`
+      );
+      assert.strictEqual(archLinks[0].isToday, true);
+      assert.strictEqual(archLinks[0].status, 'unplayed');
+      assert.ok(
+        !archLinks.some((l) => l.href === 'top_transfers_p20.html'),
+        `${lang}: Active archive puzzle #20 must be excluded`
+      );
+
+      const byHref = Object.fromEntries(archLinks.map((l) => [l.href, l]));
+      assert.strictEqual(byHref['top_transfers_p19.html'].status, 'won');
+      assert.strictEqual(byHref['top_transfers_p18.html'].status, 'partial');
+      assert.strictEqual(byHref['top_transfers_p17.html'].status, 'loss');
+      assert.strictEqual(byHref['top_transfers_p16.html'].status, 'in_progress');
+      assert.strictEqual(byHref['top_transfers_p15.html'].status, 'unplayed');
+
+      // Render into FootyModal and verify EN/ES badge spans & data attributes
+      const bitWrapper = createMockElement('bit-wrapper', 'div');
+      bitWrapper.classList.add('hidden');
+      const bitContainer = createMockElement('bit-links', 'div');
+      bitWrapper.appendChild(bitContainer);
+      env.registerEl(bitWrapper);
+      env.registerEl(bitContainer);
+
+      const modal = new FootyUI.FootyModal({
+        modalId: 'result-modal',
+        backInTimeContainerId: 'bit-links',
+      });
+      modal.show({
+        gameId: 'top_transfers',
+        won: true,
+        outcome: 'win',
+        score: 10,
+        maxScore: 10,
+        isRestore: true,
+        backInTimeLinks: archLinks,
+      });
+
+      assert.ok(
+        !bitWrapper.classList.contains('hidden'),
+        `${lang}: #bit-wrapper must unhide when archive backInTimeLinks are present`
+      );
+      const rendered = bitContainer.children;
+      assert.strictEqual(rendered.length, archLinks.length);
+      assert.strictEqual(rendered[0].getAttribute('data-bit-today'), 'true');
+      assert.ok(rendered[0].className.includes('fa-bit-link--today'));
+
+      const renderedByHref = Object.fromEntries(rendered.map((el) => [el.href, el]));
+      assert.strictEqual(
+        renderedByHref['top_transfers_p19.html'].getAttribute('data-bit-status'),
+        'won'
+      );
+      assert.ok(
+        renderedByHref['top_transfers_p19.html'].innerHTML.includes(
+          lang === 'es' ? 'Resuelto' : 'Solved'
+        )
+      );
+      assert.ok(
+        renderedByHref['top_transfers_p18.html'].innerHTML.includes(
+          lang === 'es' ? 'Parcial' : 'Partial'
+        )
+      );
+      assert.ok(
+        renderedByHref['top_transfers_p17.html'].innerHTML.includes(
+          lang === 'es' ? 'Fallado' : 'Missed'
+        )
+      );
+      assert.ok(
+        renderedByHref['top_transfers_p16.html'].innerHTML.includes(
+          lang === 'es' ? 'En curso' : 'In progress'
+        )
+      );
+      assert.ok(
+        !renderedByHref['top_transfers_p15.html'].innerHTML.includes('fa-bit-status'),
+        `${lang}: Unplayed archive pill should not render a status badge span`
+      );
+    }
+    console.log(
+      "  ✓ Verified archive pill status badges, Today's Puzzle pill, legacy storage safety, and Puzzle #1 edge case in EN/ES"
+    );
   }
 }
 
