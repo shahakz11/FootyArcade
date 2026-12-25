@@ -3574,22 +3574,78 @@ function validateOutreachSendPreflight_(options) {
 }
 
 /**
+ * Coalesces a list of single-row { col, value } updates into minimal contiguous
+ * 1xN SpreadsheetApp setValues() calls, sorted ascending by 1-based column index.
+ * Returns the number of setValues() RPCs issued.
+ */
+function writeRowCellsBatched_(sheet, rowIndex, cellUpdates) {
+  if (!sheet || !Array.isArray(cellUpdates) || cellUpdates.length === 0) {
+    return 0;
+  }
+
+  const dedupedByCol = Object.create(null);
+  const cols = [];
+  for (let i = 0; i < cellUpdates.length; i++) {
+    const entry = cellUpdates[i];
+    if (!entry || typeof entry.col !== 'number' || !Number.isFinite(entry.col)) continue;
+    const col = Math.floor(entry.col);
+    if (col < 1) continue;
+    if (!(col in dedupedByCol)) {
+      cols.push(col);
+    }
+    dedupedByCol[col] = entry.value;
+  }
+
+  if (cols.length === 0) {
+    return 0;
+  }
+
+  cols.sort((a, b) => a - b);
+
+  let rpcCount = 0;
+  let runStartCol = cols[0];
+  let runValues = [dedupedByCol[runStartCol]];
+
+  for (let i = 1; i < cols.length; i++) {
+    const col = cols[i];
+    if (col === runStartCol + runValues.length) {
+      runValues.push(dedupedByCol[col]);
+    } else {
+      sheet.getRange(rowIndex, runStartCol, 1, runValues.length).setValues([runValues]);
+      rpcCount++;
+      runStartCol = col;
+      runValues = [dedupedByCol[col]];
+    }
+  }
+
+  sheet.getRange(rowIndex, runStartCol, 1, runValues.length).setValues([runValues]);
+  rpcCount++;
+  return rpcCount;
+}
+
+/**
  * Dispatches a single READY initial outreach row with duplicate suppression, blank-field guard,
- * mid-loop quota check, compliant email send, 6-column writeback, immediate flush, and error logging.
+ * in-memory quota check, compliant email send, coalesced contiguous-range writeback, immediate
+ * flush on successful sends, and error logging.
  */
 function dispatchInitialOutreachRow_(sheet, rowItem, context) {
   const normalizedRecipient = rowItem.recipient.toLowerCase();
+  let remainingQuota =
+    typeof context.remainingQuota === 'number' && Number.isFinite(context.remainingQuota)
+      ? context.remainingQuota
+      : MailApp.getRemainingDailyQuota();
 
   if (context.suppressedRecipients.has(normalizedRecipient)) {
     const matchInfo = context.suppressedRecipients.get(normalizedRecipient);
     const dedupeNote = `Skipped duplicate recipient: already marked ${matchInfo.status} in ${matchInfo.tab}`;
-    sheet.getRange(rowItem.rowIndex, 1).setValue('SKIP');
-    sheet.getRange(rowItem.rowIndex, 10).setValue(sanitizeCellValue(dedupeNote));
-    safeSpreadsheetFlush();
+    writeRowCellsBatched_(sheet, rowItem.rowIndex, [
+      { col: 1, value: 'SKIP' },
+      { col: 10, value: sanitizeCellValue(dedupeNote) },
+    ]);
     if (typeof context.formatDuplicateLog === 'function') {
       Logger.log(context.formatDuplicateLog(rowItem, dedupeNote));
     }
-    return { status: 'skipped' };
+    return { status: 'skipped', remainingQuota };
   }
 
   if (!rowItem.subject || !rowItem.body) {
@@ -3599,18 +3655,16 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
         : !rowItem.subject
           ? 'subject'
           : 'body';
-    sheet.getRange(rowItem.rowIndex, 1).setValue('ERROR');
-    sheet
-      .getRange(rowItem.rowIndex, 10)
-      .setValue(sanitizeCellValue(`Blocked send: blank email ${missingFields}`));
-    safeSpreadsheetFlush();
+    writeRowCellsBatched_(sheet, rowItem.rowIndex, [
+      { col: 1, value: 'ERROR' },
+      { col: 10, value: sanitizeCellValue(`Blocked send: blank email ${missingFields}`) },
+    ]);
     if (typeof context.formatBlankLog === 'function') {
       Logger.log(context.formatBlankLog(rowItem, missingFields));
     }
-    return { status: 'error' };
+    return { status: 'error', remainingQuota };
   }
 
-  const remainingQuota = MailApp.getRemainingDailyQuota();
   if (remainingQuota <= context.quotaReserve) {
     return { status: 'quota_reserve', remainingQuota };
   }
@@ -3630,6 +3684,7 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
       { name: context.complianceConfig.senderName, replyTo: context.complianceConfig.replyTo }
     );
     emailSent = true;
+    remainingQuota = Math.max(0, remainingQuota - 1);
     context.suppressedRecipients.set(normalizedRecipient, {
       status: 'SENT',
       tab: context.suppressionTabLabel,
@@ -3638,20 +3693,21 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
     const sentAtMs = Date.now();
     const nextActionDate = computeNextActionDateIso(sentAtMs, FOLLOWUP_DELAY_DAYS);
     followUpCols = followUpCols || resolveFollowUpColumns_(sheet, { ensure: true });
-    sheet.getRange(rowItem.rowIndex, 1).setValue('SENT');
-    sheet.getRange(rowItem.rowIndex, 9).setValue(new Date(sentAtMs).toISOString());
-    sheet.getRange(rowItem.rowIndex, 10).setValue(context.successNote);
+    const cellUpdates = [
+      { col: 1, value: 'SENT' },
+      { col: 9, value: new Date(sentAtMs).toISOString() },
+      { col: 10, value: context.successNote },
+    ];
     if (followUpCols.threadIdCol) {
-      sheet
-        .getRange(rowItem.rowIndex, followUpCols.threadIdCol)
-        .setValue(sanitizeCellValue(threadId));
+      cellUpdates.push({ col: followUpCols.threadIdCol, value: sanitizeCellValue(threadId) });
     }
     if (followUpCols.followupStageCol) {
-      sheet.getRange(rowItem.rowIndex, followUpCols.followupStageCol).setValue(1);
+      cellUpdates.push({ col: followUpCols.followupStageCol, value: 1 });
     }
     if (followUpCols.nextActionDateCol) {
-      sheet.getRange(rowItem.rowIndex, followUpCols.nextActionDateCol).setValue(nextActionDate);
+      cellUpdates.push({ col: followUpCols.nextActionDateCol, value: nextActionDate });
     }
+    writeRowCellsBatched_(sheet, rowItem.rowIndex, cellUpdates);
     safeSpreadsheetFlush();
     if (typeof context.formatSuccessLog === 'function') {
       Logger.log(context.formatSuccessLog(rowItem));
@@ -3664,9 +3720,10 @@ function dispatchInitialOutreachRow_(sheet, rowItem, context) {
       );
       return { status: 'sent', remainingQuota, followUpCols };
     }
-    sheet.getRange(rowItem.rowIndex, 1).setValue('ERROR');
-    sheet.getRange(rowItem.rowIndex, 10).setValue(sanitizeCellValue(err.message || String(err)));
-    safeSpreadsheetFlush();
+    writeRowCellsBatched_(sheet, rowItem.rowIndex, [
+      { col: 1, value: 'ERROR' },
+      { col: 10, value: sanitizeCellValue(err.message || String(err)) },
+    ]);
     if (typeof context.formatErrorLog === 'function') {
       Logger.log(context.formatErrorLog(rowItem, err));
     }
@@ -3769,6 +3826,7 @@ function batchSendActiveTabOutreach(targetTabName) {
       let skippedCount = 0;
       let errorCount = 0;
       let stoppedReason = 'completed';
+      let hasPendingFlush = false;
 
       for (let i = 1; i < data.length; i++) {
         const row = data[i];
@@ -3800,6 +3858,7 @@ function batchSendActiveTabOutreach(targetTabName) {
             isSpanish: isSpanishTab,
             complianceConfig,
             quotaReserve,
+            remainingQuota,
             suppressedRecipients,
             followUpCols,
             successNote: 'Successfully dispatched via Gmail',
@@ -3813,12 +3872,17 @@ function batchSendActiveTabOutreach(targetTabName) {
           }
         );
 
+        if (typeof dispatchResult.remainingQuota === 'number') {
+          remainingQuota = dispatchResult.remainingQuota;
+        }
         if (dispatchResult.status === 'skipped') {
           skippedCount++;
+          hasPendingFlush = true;
           continue;
         }
         if (dispatchResult.status === 'error') {
           errorCount++;
+          hasPendingFlush = true;
           continue;
         }
         if (dispatchResult.status === 'quota_reserve') {
@@ -3828,10 +3892,13 @@ function batchSendActiveTabOutreach(targetTabName) {
 
         followUpCols = dispatchResult.followUpCols;
         sentCount++;
+        hasPendingFlush = false;
         paceOutreachSend_(startTimeMs);
       }
 
-      remainingQuota = MailApp.getRemainingDailyQuota();
+      if (hasPendingFlush) {
+        safeSpreadsheetFlush();
+      }
       const resumeInfo = scheduleResumeTrigger(tabName, stoppedReason);
       const resumeScheduled = Boolean(resumeInfo && resumeInfo.scheduled);
 
@@ -4494,12 +4561,16 @@ function scanRepliesAndOptOuts(startTimeMs) {
   }
 
   withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'reply and opt-out scan', () => {
+    let anyTabModified = false;
+
     tabs.forEach((tabName) => {
       const sheet = ss.getSheetByName(tabName);
       if (!sheet) return;
 
       const data = sheet.getDataRange().getValues();
       if (data.length <= 1) return;
+
+      let tabModified = false;
 
       for (let r = 1; r < data.length; r++) {
         const email = String(data[r][3] || '')
@@ -4508,7 +4579,6 @@ function scanRepliesAndOptOuts(startTimeMs) {
         if (!email || !senderOutcomes[email]) continue;
 
         const outcome = senderOutcomes[email];
-        const rowIndex = r + 1;
         const currentStatus = String(data[r][0] || '')
           .trim()
           .toUpperCase();
@@ -4519,28 +4589,41 @@ function scanRepliesAndOptOuts(startTimeMs) {
             (OUTREACH_UNSUBSCRIBABLE_STATUSES.indexOf(currentStatus) !== -1 ||
               outcome.fromOutreachThread);
           if (canUnsubscribe) {
-            sheet.getRange(rowIndex, 1).setValue('UNSUBSCRIBED');
             data[r][0] = 'UNSUBSCRIBED';
-            sheet
-              .getRange(rowIndex, 10)
-              .setValue(sanitizeCellValue('UNSUBSCRIBED: ' + outcome.snippet));
+            data[r][9] = sanitizeCellValue('UNSUBSCRIBED: ' + outcome.snippet);
+            tabModified = true;
             totalUnsubscribed++;
             Logger.log('Marked UNSUBSCRIBED in ' + tabName + ' for: ' + email);
           }
         } else if (outcome.classification === 'REPLIED') {
           // Restrict REPLIED transitions strictly to SENT or FALLBACK_SENT rows
           if (REPLY_ELIGIBLE_STATUSES.indexOf(currentStatus) !== -1) {
-            sheet.getRange(rowIndex, 1).setValue('REPLIED');
             data[r][0] = 'REPLIED';
-            sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue('REPLIED: ' + outcome.snippet));
+            data[r][9] = sanitizeCellValue('REPLIED: ' + outcome.snippet);
+            tabModified = true;
             totalReplied++;
             Logger.log('Marked REPLIED in ' + tabName + ' for: ' + email);
           }
         }
       }
+
+      if (tabModified) {
+        const dataRowCount = data.length - 1;
+        const statusCol = new Array(dataRowCount);
+        const notesCol = new Array(dataRowCount);
+        for (let r = 1; r < data.length; r++) {
+          statusCol[r - 1] = [data[r][0] !== undefined ? data[r][0] : ''];
+          notesCol[r - 1] = [data[r][9] !== undefined ? data[r][9] : ''];
+        }
+        sheet.getRange(2, 1, dataRowCount, 1).setValues(statusCol);
+        sheet.getRange(2, 10, dataRowCount, 1).setValues(notesCol);
+        anyTabModified = true;
+      }
     });
 
-    safeSpreadsheetFlush();
+    if (anyTabModified || Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+      safeSpreadsheetFlush();
+    }
   });
 
   Logger.log(
@@ -4672,6 +4755,8 @@ function detectAndMarkBounces(startTimeMs) {
   }
 
   withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'bounce detection', () => {
+    let anyTabModified = false;
+
     tabs.forEach((tabName) => {
       const sheet = ss.getSheetByName(tabName);
       if (!sheet) return;
@@ -4689,6 +4774,9 @@ function detectAndMarkBounces(startTimeMs) {
         if (!emailToRows[email]) emailToRows[email] = [];
         emailToRows[email].push(r + 1);
       }
+
+      let col1Modified = false;
+      let col10Modified = false;
 
       parsedMessages.forEach(({ bouncedEmails, severity, failureReason }) => {
         if (!bouncedEmails) return;
@@ -4713,29 +4801,49 @@ function detectAndMarkBounces(startTimeMs) {
                 const updatedNote = sanitizeCellValue(
                   existingNote ? existingNote + ' | ' + softNote : softNote
                 );
-                sheet.getRange(rowIndex, 10).setValue(updatedNote);
                 data[rowIndex - 1][9] = updatedNote;
+                col10Modified = true;
                 totalSoftBounces++;
                 Logger.log('Logged 4xx soft bounce in ' + tabName + ' for: ' + targetEmail);
               }
               continue;
             }
 
-            sheet.getRange(rowIndex, 1).setValue('BOUNCED');
             data[rowIndex - 1][0] = 'BOUNCED';
             const hardNote = sanitizeCellValue(
               'BOUNCED: ' + failureReason + ' (Use Fallback Channel)'
             );
-            sheet.getRange(rowIndex, 10).setValue(hardNote);
             data[rowIndex - 1][9] = hardNote;
+            col1Modified = true;
+            col10Modified = true;
             totalBouncedFound++;
             Logger.log('Marked BOUNCED in ' + tabName + ' for: ' + targetEmail);
           }
         });
       });
+
+      const dataRowCount = data.length - 1;
+      if (col1Modified) {
+        const statusCol = new Array(dataRowCount);
+        for (let r = 1; r < data.length; r++) {
+          statusCol[r - 1] = [data[r][0] !== undefined ? data[r][0] : ''];
+        }
+        sheet.getRange(2, 1, dataRowCount, 1).setValues(statusCol);
+        anyTabModified = true;
+      }
+      if (col10Modified) {
+        const notesCol = new Array(dataRowCount);
+        for (let r = 1; r < data.length; r++) {
+          notesCol[r - 1] = [data[r][9] !== undefined ? data[r][9] : ''];
+        }
+        sheet.getRange(2, 10, dataRowCount, 1).setValues(notesCol);
+        anyTabModified = true;
+      }
     });
 
-    safeSpreadsheetFlush();
+    if (anyTabModified || Date.now() - effectiveStartTimeMs >= MAX_EXECUTION_MS) {
+      safeSpreadsheetFlush();
+    }
   });
 
   Logger.log(
@@ -5300,6 +5408,7 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride) {
       if (!preflight.ok) return preflight.result;
 
       const { complianceConfig, quotaReserve } = preflight;
+      let { remainingQuota } = preflight;
       const enShare = getConfiguredShareFraction(PER_TAB_SHARE_PROPERTY, DEFAULT_PER_TAB_SHARE_PCT);
       const suppressedRecipients = buildSuppressedRecipientsMap(ss);
 
@@ -5337,6 +5446,7 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride) {
       let errorCount = 0;
       let stoppedReason = 'completed';
       let turnIndex = 0;
+      let hasPendingFlush = false;
 
       while (totalSent < dailyCap) {
         const enHasMore = enQueue.cursor < enQueue.rows.length;
@@ -5368,6 +5478,7 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride) {
           isSpanish: chosen.tabName === OUTREACH_TAB_ES,
           complianceConfig,
           quotaReserve,
+          remainingQuota,
           suppressedRecipients,
           followUpCols: chosen.followUpCols,
           successNote: 'Successfully dispatched via daily auto-send',
@@ -5378,12 +5489,17 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride) {
             `Daily auto-send error for ${rowItem.recipient}: ${err}`,
         });
 
+        if (typeof dispatchResult.remainingQuota === 'number') {
+          remainingQuota = dispatchResult.remainingQuota;
+        }
         if (dispatchResult.status === 'skipped') {
           skippedCount++;
+          hasPendingFlush = true;
           continue;
         }
         if (dispatchResult.status === 'error') {
           errorCount++;
+          hasPendingFlush = true;
           continue;
         }
         if (dispatchResult.status === 'quota_reserve') {
@@ -5394,11 +5510,16 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride) {
         chosen.followUpCols = dispatchResult.followUpCols;
         chosen.sent++;
         totalSent++;
+        hasPendingFlush = false;
         if (totalSent >= dailyCap) {
           stoppedReason = 'daily_cap';
           break;
         }
         paceOutreachSend_(startedAt);
+      }
+
+      if (hasPendingFlush) {
+        safeSpreadsheetFlush();
       }
 
       return {
@@ -5408,7 +5529,7 @@ function sendDailyBilingualBatch(startTimeMs, maxSendsOverride) {
         skipped: skippedCount,
         errors: errorCount,
         stoppedReason,
-        remainingQuota: MailApp.getRemainingDailyQuota(),
+        remainingQuota,
       };
     }
   );
@@ -6751,14 +6872,19 @@ function resetErrorsToReady() {
   let resetCount = 0;
   const lastRow = sheet.getLastRow();
   if (lastRow > 1) {
-    for (let r = 2; r <= lastRow; r++) {
-      const current = String(sheet.getRange(r, 1).getValue() || '')
+    const statusRange = sheet.getRange(2, 1, lastRow - 1, 1);
+    const statusValues = statusRange.getValues();
+    for (let i = 0; i < statusValues.length; i++) {
+      const current = String(statusValues[i][0] || '')
         .trim()
         .toUpperCase();
       if (current === 'ERROR') {
-        sheet.getRange(r, 1).setValue('READY');
+        statusValues[i][0] = 'READY';
         resetCount++;
       }
+    }
+    if (resetCount > 0) {
+      statusRange.setValues(statusValues);
     }
   }
 

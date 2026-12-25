@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=75"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=75"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=76"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=76"/>
 <link rel="modulepreload" href="../games/chunks/chunk-OCZADWND.js"/>
 <link rel="modulepreload" href="../games/chunks/chunk-PFYV3RLZ.js"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=75" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=76" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=75"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=76"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -860,9 +860,9 @@ Passport FC League Editions
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../games/footy-i18n.en.min.js?v=75"></script>
-<script type="module" src="../games/footy-ui.min.js?v=75"></script>
-<script defer src="../games/footy-permalink.min.js?v=75"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=76"></script>
+<script type="module" src="../games/footy-ui.min.js?v=76"></script>
+<script defer src="../games/footy-permalink.min.js?v=76"></script>
 
 <script id="daily-game-data">
         const DAILY_PASSPORT_GAME = {"club": "PSV Eindhoven", "total_steps": 4, "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Belgium", "pool_size": 22, "sample_players": ["Dries Mertens", "Johan Bakayoko", "Thorgan Hazard"], "valid_players": ["Dries Mertens", "Johan Bakayoko", "Thorgan Hazard", "Maxime Lestienne", "Yorbe Vertessen", "Matteo Dams", "Zakaria Bakkali", "Noah Fernandez", "Ruud Boffin", "Timothy Derijck", "Stijn Wuytens", "Maxime Delanghe", "Dante Rigo", "Funso Ojo", "Bram Castro", "Kjell Peersman", "Yves Lenaerts", "Nicolas Verkooijen", "Jordy Bawuah", "Davy Oyen", "Tom Van Mol", "Marc Degryse"], "valid_player_ids": [56416, 565424, 102226, 96454, 409517, 654918, 203378, 1095107, 31336, 31131, 60971, 409490, 314974, 60951, 13283, 654919, 4384, "custom:player:nicolas-verkooijen-belgium-midfield", "custom:player:jordy-bawuah-belgium-midfield", 9983, 4466, 101751], "rarity_weights": "8776655555555444455555"}, {"step_number": 2, "difficulty": "Medium", "nationality": "Curacao", "pool_size": 6, "sample_players": ["Jürgen Locadia", "Armando Obispo", "Joshua Brenet"], "valid_players": ["Jürgen Locadia", "Armando Obispo", "Joshua Brenet", "Eloy Room", "Shurandy Sambo", "Gianluca Maria"], "valid_player_ids": [166240, 339337, 207006, 79294, 412937, "custom:player:gianluca-maria-curacao-attack"], "rarity_weights": "766652"}, {"step_number": 3, "difficulty": "Hard", "nationality": "Iceland", "pool_size": 2, "sample_players": ["Eiður Guðjohnsen", "Albert Gudmundsson"], "valid_players": ["Eiður Guðjohnsen", "Albert Gudmundsson"], "valid_player_ids": [3176, 305947], "rarity_weights": "98"}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Japan", "pool_size": 1, "sample_players": ["Ritsu Doan"], "valid_players": ["Ritsu Doan"], "valid_player_ids": [358504], "rarity_weights": "8"}]};
@@ -883,7 +883,7 @@ Passport FC League Editions
         
         
     </script>
-<script defer src="../games/footy-engine-kit.min.js?v=75"></script>
-<script defer src="../games/engines/passport_fc.min.js?v=75"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=76"></script>
+<script defer src="../games/engines/passport_fc.min.js?v=76"></script>
 </body>
 </html>
