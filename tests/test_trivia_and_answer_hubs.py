@@ -140,7 +140,7 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         answers_html = (REPO_ROOT / "answers/index.html").read_text(encoding="utf-8")
         m = re.search(r"Yesterday's Answers \((\d{4}-\d{2}-\d{2})\)", answers_html)
         if m:
-            return datetime.strptime(m.group(1), "%Y-%m-%d").date() + timedelta(days=1)
+            return date.fromisoformat(m.group(1)) + timedelta(days=1)
         return datetime.today().date()
 
     def test_answer_hubs_cover_all_10_modes_and_7_day_archive_links(self):
