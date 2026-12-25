@@ -24,8 +24,8 @@
   "bundles": {
     "games/footy-ui.min.js": "b87528cdd3ac13a5",
     "games/footy-shell.min.js": "a2a3809878c22c18",
-    "games/footy-ui.min.css": "7b7e3aabc64ae58b",
-    "games/footy-ui-deferred.min.css": "063cc2f38c5864dc",
+    "games/footy-ui.min.css": "aaa518d33c378b37",
+    "games/footy-ui-deferred.min.css": "aae744eef7be489b",
     "games/footy-i18n.en.min.js": "80dc66b655e84642",
     "games/footy-i18n.es.min.js": "0102c397a5b902e1",
     "games/footy-lobby.min.js": "277e6eacf081e99a",
@@ -38,5 +38,5 @@
     "games/footy-pass-and-play.min.js": "8e5df08797ed7f85",
     "games/footy-sfx.min.js": "3ba5652ccb196435"
   },
-  "runtimeFingerprint": "734d2e47b3deeef1"
+  "runtimeFingerprint": "0a6c89642182af66"
 }
