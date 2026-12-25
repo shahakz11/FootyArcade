@@ -271,7 +271,7 @@ class TestBrollQualityGating(unittest.TestCase):
         self.assertEqual(sorted(os.path.basename(c) for c in stdlib_preferred), preferred_hd_names)
 
         # Enforce minimum preferred HD (720x1280+) count and >=50% HD pool coverage
-        min_preferred_hd_count = 8
+        min_preferred_hd_count = 20
         min_preferred_hd_ratio = 0.50
         hd_ratio = len(preferred_hd_names) / len(committed)
         self.assertGreaterEqual(
