@@ -817,6 +817,21 @@ class TestWorkflowWiring(unittest.TestCase):
         save_step = content[content.index("- name: Save Automation State") :]
         self.assertIn("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", save_step)
 
+        # Slot deduplication guard after Restore Automation State and slot recording after publisher
+        restore_state_idx = content.index("- name: Restore Automation State")
+        slot_guard_idx = content.index("- name: Check Publishing Slot Ledger")
+        restore_creds_idx = content.index("- name: Restore API Secrets & Credentials")
+        publisher_idx = content.index("- name: Run Shorts & Reels Publisher")
+        record_slot_idx = content.index("- name: Record Completed Publishing Slot")
+        save_state_idx = content.index("- name: Save Automation State")
+        self.assertLess(restore_state_idx, slot_guard_idx)
+        self.assertLess(slot_guard_idx, restore_creds_idx)
+        self.assertLess(publisher_idx, record_slot_idx)
+        self.assertLess(record_slot_idx, save_state_idx)
+        self.assertIn("scripts/ci_state_sync.py check-slot", content)
+        self.assertIn("scripts/ci_state_sync.py record-slot", content)
+        self.assertIn("steps.slot-guard.outputs.skip != 'true'", content)
+
     def test_auto_reply_workflow_has_state_sync(self):
         wf_path = os.path.join(BASE_DIR, ".github", "workflows", "auto_reply_comments.yml")
         with open(wf_path, encoding="utf-8") as f:
@@ -1002,6 +1017,230 @@ class TestRestoreSocialCredentialsRouting(unittest.TestCase):
         )
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("YOUTUBE_TOKEN_JSON_ES", proc.stderr)
+
+
+class TestShortsSlotLedgerDeduplication(unittest.TestCase):
+    """Verifies shorts_slot_ledger.json allowlist, deterministic merge, skip guard, and force bypass."""
+
+    def test_slot_ledger_allowlisted_and_persisted_across_ci_runs(self):
+        self.assertIn("shorts_slot_ledger.json", state_sync.ALLOWED_STATE_FILES)
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bare_dir, clone1 = _init_bare_and_clone(tmpdir, "slot_run1")
+            priv1 = os.path.join(clone1, "private")
+            os.makedirs(priv1, exist_ok=True)
+            gh_out1 = os.path.join(tmpdir, "out1.txt")
+            summary1 = os.path.join(tmpdir, "summary1.md")
+
+            # First run: slot not yet completed -> skip=false
+            res1 = state_sync.check_slot_ledger(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-25",
+                force=False,
+                private_dir=priv1,
+                github_output=gh_out1,
+                step_summary=summary1,
+            )
+            self.assertFalse(res1["skip"])
+            self.assertEqual(res1["utc_date"], "2026-12-25")
+            with open(gh_out1, encoding="utf-8") as f:
+                self.assertIn("skip=false", f.read())
+
+            # Record completion and persist to automation-state branch
+            entry = state_sync.record_slot_completion(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-25",
+                run_id="987654",
+                event_name="workflow_dispatch",
+                private_dir=priv1,
+            )
+            self.assertEqual(entry["status"], "completed")
+            self.assertTrue(
+                state_sync.save_state(
+                    repo_dir=clone1,
+                    private_dir=priv1,
+                    workflow="daily_shorts_reels",
+                    base_backoff=0,
+                )
+            )
+
+            # Second fresh CI run restores shorts_slot_ledger.json and skips duplicate slot
+            clone2 = os.path.join(tmpdir, "slot_run2")
+            _git(["clone", bare_dir, clone2], cwd=tmpdir)
+            priv2 = os.path.join(clone2, "private")
+            restored = state_sync.restore_state(repo_dir=clone2, private_dir=priv2)
+            self.assertIn("shorts_slot_ledger.json", restored)
+
+            gh_out2 = os.path.join(tmpdir, "out2.txt")
+            summary2 = os.path.join(tmpdir, "summary2.md")
+            res2 = state_sync.check_slot_ledger(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-25",
+                force=False,
+                private_dir=priv2,
+                github_output=gh_out2,
+                step_summary=summary2,
+            )
+            self.assertTrue(res2["skip"])
+            with open(gh_out2, encoding="utf-8") as f:
+                self.assertIn("skip=true", f.read())
+            with open(summary2, encoding="utf-8") as f:
+                summary_text = f.read()
+            self.assertIn("Publishing Slot Deduplication", summary_text)
+            self.assertIn("(2026-12-25, career_flight, en)", summary_text)
+            self.assertIn("force: true", summary_text)
+
+            # Different language on same day & mode does NOT skip
+            res_es = state_sync.check_slot_ledger(
+                mode="career_flight",
+                lang="es",
+                utc_date="2026-12-25",
+                force=False,
+                private_dir=priv2,
+            )
+            self.assertFalse(res_es["skip"])
+
+            # force=true explicitly bypasses the slot ledger check
+            gh_out_force = os.path.join(tmpdir, "out_force.txt")
+            res_force = state_sync.check_slot_ledger(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-25",
+                force="true",
+                private_dir=priv2,
+                github_output=gh_out_force,
+            )
+            self.assertFalse(res_force["skip"])
+            self.assertTrue(res_force["already_completed"])
+            with open(gh_out_force, encoding="utf-8") as f:
+                self.assertIn("skip=false", f.read())
+
+            # dry_run=true also bypasses skip without blocking preview renders
+            res_dry = state_sync.check_slot_ledger(
+                mode="career_flight",
+                lang="en",
+                utc_date="2026-12-25",
+                force="false",
+                dry_run="true",
+                private_dir=priv2,
+            )
+            self.assertFalse(res_dry["skip"])
+
+    def test_concurrent_slot_ledger_merge_is_deterministic_and_preserves_both_slots(self):
+        remote_obj = {
+            "2026-12-25|career_flight|en": {
+                "utc_date": "2026-12-25",
+                "mode": "career_flight",
+                "lang": "en",
+                "status": "completed",
+                "completed_at": "2026-12-25T07:05:00Z",
+                "run_id": "1001",
+            },
+            "2026-12-25|played_with|en": {
+                "utc_date": "2026-12-25",
+                "mode": "played_with",
+                "lang": "en",
+                "status": "completed",
+                "completed_at": "2026-12-25T14:04:00Z",
+                "run_id": "1002",
+            },
+        }
+        local_obj = {
+            "2026-12-25|career_flight|en": {
+                "utc_date": "2026-12-25",
+                "mode": "career_flight",
+                "lang": "en",
+                "status": "completed",
+                "completed_at": "2026-12-25T07:08:00Z",
+                "run_id": "1003",
+            },
+            "2026-12-25|played_with|es": {
+                "utc_date": "2026-12-25",
+                "mode": "played_with",
+                "lang": "es",
+                "status": "completed",
+                "completed_at": "2026-12-25T18:35:00Z",
+                "run_id": "1004",
+            },
+        }
+        remote_bytes = json.dumps(remote_obj).encode("utf-8")
+        local_bytes = json.dumps(local_obj).encode("utf-8")
+
+        merged_rl = state_sync._merge_json_state(
+            "shorts_slot_ledger.json", remote_bytes, local_bytes
+        )
+        merged_lr = state_sync._merge_json_state(
+            "shorts_slot_ledger.json", local_bytes, remote_bytes
+        )
+        # Merge must be commutative and byte-for-byte deterministic
+        self.assertEqual(merged_rl, merged_lr)
+
+        parsed = json.loads(merged_rl.decode("utf-8"))
+        self.assertEqual(
+            list(parsed.keys()),
+            [
+                "2026-12-25|career_flight|en",
+                "2026-12-25|played_with|en",
+                "2026-12-25|played_with|es",
+            ],
+        )
+        self.assertEqual(
+            parsed["2026-12-25|career_flight|en"]["completed_at"], "2026-12-25T07:08:00Z"
+        )
+        self.assertEqual(parsed["2026-12-25|played_with|en"]["run_id"], "1002")
+        self.assertEqual(parsed["2026-12-25|played_with|es"]["run_id"], "1004")
+
+    def test_cli_check_slot_and_record_slot_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            priv_dir = os.path.join(tmpdir, "private")
+            gh_out = os.path.join(tmpdir, "gh_out.txt")
+            summary = os.path.join(tmpdir, "summary.md")
+
+            rc = state_sync.main(
+                [
+                    "record-slot",
+                    "--mode",
+                    "linem_up",
+                    "--lang",
+                    "es",
+                    "--utc-date",
+                    "2026-12-25",
+                    "--run-id",
+                    "555",
+                    "--event-name",
+                    "workflow_dispatch",
+                    "--private-dir",
+                    priv_dir,
+                ]
+            )
+            self.assertEqual(rc, 0)
+
+            rc2 = state_sync.main(
+                [
+                    "check-slot",
+                    "--mode",
+                    "linem_up",
+                    "--lang",
+                    "es",
+                    "--utc-date",
+                    "2026-12-25",
+                    "--force",
+                    "false",
+                    "--private-dir",
+                    priv_dir,
+                    "--github-output",
+                    gh_out,
+                    "--step-summary",
+                    summary,
+                ]
+            )
+            self.assertEqual(rc2, 0)
+            with open(gh_out, encoding="utf-8") as f:
+                self.assertIn("skip=true", f.read())
+            with open(summary, encoding="utf-8") as f:
+                self.assertIn("2026-12-25, linem_up, es", f.read())
 
 
 if __name__ == "__main__":

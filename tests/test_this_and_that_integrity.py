@@ -759,6 +759,152 @@ class TestThisAndThatIntegrity(unittest.TestCase):
                 f"Expected 1 zero-club honours ERROR for Ghost Legend, got: {verifier.issues}",
             )
 
+    def test_pre_2012_legends_and_club_catalog_parity_in_league_membership_index(self):
+        """data/league_membership_index.json has 100% club/player catalog parity and includes pre-2012 legends."""
+        from build_this_and_that_datasets import LEAGUE_MEMBERSHIP_INDEX_PATH
+
+        with open(LEAGUE_MEMBERSHIP_INDEX_PATH, encoding="utf-8") as f:
+            comps = json.load(f)["competitions"]
+        with open(os.path.join(PROJECT_ROOT, "all_clubs.json"), encoding="utf-8") as f:
+            all_clubs = json.load(f)
+
+        numeric_club_ids = {
+            c["club_id"]
+            for c in all_clubs
+            if isinstance(c.get("club_id"), int) and not isinstance(c.get("club_id"), bool)
+        }
+        numeric_player_ids = {
+            int(p["player_id"])
+            for p in self.all_players
+            if (isinstance(p.get("player_id"), int) and not isinstance(p.get("player_id"), bool))
+            or (isinstance(p.get("player_id"), str) and p["player_id"].isdigit())
+        }
+
+        for comp_id, info in comps.items():
+            missing_clubs = [cid for cid in info["club_ids"] if cid not in numeric_club_ids]
+            self.assertEqual(
+                missing_clubs,
+                [],
+                f"{comp_id} has club_id(s) missing from all_clubs.json: {missing_clubs}",
+            )
+            missing_players = [pid for pid in info["player_ids"] if pid not in numeric_player_ids]
+            self.assertEqual(
+                missing_players,
+                [],
+                f"{comp_id} has player_id(s) missing from all_players.json: {missing_players[:10]}",
+            )
+
+        expected_legends = {
+            3207: ("Thierry Henry", {"GB1", "ES1", "FR1", "IT1", "MLS1"}),
+            3139: ("David Beckham", {"GB1", "ES1", "IT1", "FR1", "MLS1"}),
+            3455: ("Zlatan Ibrahimovic", {"ES1", "GB1", "IT1", "FR1", "MLS1"}),
+            18922: ("Karim Benzema", {"FR1", "ES1", "SA1"}),
+            3373: ("Ronaldinho", {"FR1", "ES1", "IT1"}),
+            3140: ("Ronaldo", {"ES1", "IT1"}),
+        }
+        for pid, (name, expected_comps) in expected_legends.items():
+            for comp_id in expected_comps:
+                self.assertIn(
+                    pid,
+                    comps[comp_id]["player_ids"],
+                    f"{name} (pid={pid}) must be present in {comp_id}",
+                )
+
+    def test_build_league_membership_index_relegated_club_and_homonym_guards(self):
+        """build_league_membership_index unions pre-2012 legends while blocking relegated clubs, youth teams, and bare homonyms."""
+        import tempfile
+
+        from scripts.build_league_membership_index import build_league_membership_index
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dc_dir = os.path.join(tmpdir, "dc")
+            salimt_dir = os.path.join(tmpdir, "salimt")
+            os.makedirs(os.path.join(salimt_dir, "transfer_history"), exist_ok=True)
+            os.makedirs(dc_dir, exist_ok=True)
+            os.makedirs(os.path.join(tmpdir, "data"), exist_ok=True)
+
+            with open(os.path.join(tmpdir, "all_players.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    [
+                        {"player_id": 3111, "Name": "Zinedine Zidane"},
+                        {"player_id": 999001, "Name": "Lower Div Player"},
+                        {"player_id": 999002, "Name": "Serie B Juve Player"},
+                        {"player_id": 999003, "Name": "Youth Homonym Player"},
+                    ],
+                    f,
+                )
+            with open(os.path.join(tmpdir, "all_clubs.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    [
+                        {"club_id": 11, "name": "Arsenal", "market_value": 100},
+                        {"club_id": 40, "name": "G. Bordeaux", "market_value": 100},
+                        {"club_id": 418, "name": "Real Madrid", "market_value": 100},
+                        {"club_id": 506, "name": "Juventus", "market_value": 100},
+                        {"club_id": 23826, "name": "Leipzig", "market_value": 100},
+                    ],
+                    f,
+                )
+            with open(os.path.join(tmpdir, "historical_careers.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "Youth Homonym Player": {
+                            "player_id": 999003,
+                            "clubs": ["Arsenal U21", "Real Madrid Castilla", "Real", "Al-Ahli"],
+                        }
+                    },
+                    f,
+                )
+            with open(
+                os.path.join(tmpdir, "data", "player_career_stats_summary.json"),
+                "w",
+                encoding="utf-8",
+            ) as f:
+                json.dump({"version": 1, "profiles": {}}, f)
+
+            with open(os.path.join(dc_dir, "clubs.csv"), "w", encoding="utf-8", newline="") as f:
+                f.write("club_id,name,domestic_competition_id\n")
+                f.write("11,Arsenal,GB1\n")
+                f.write("40,G. Bordeaux,FR1\n")
+                f.write("418,Real Madrid,ES1\n")
+                f.write("506,Juventus,IT1\n")
+                f.write("23826,RB Leipzig,L1\n")
+
+            with open(
+                os.path.join(dc_dir, "appearances.csv"), "w", encoding="utf-8", newline=""
+            ) as f:
+                f.write("competition_id,player_id,player_club_id\n")
+
+            with open(
+                os.path.join(dc_dir, "transfers.csv"), "w", encoding="utf-8", newline=""
+            ) as f:
+                f.write("player_id,transfer_date,transfer_season,from_club_id,to_club_id\n")
+                # RB Leipzig in 09/10 (lower division) -> must NOT grant L1 credit
+                f.write("999001,2009-07-01,09/10,1,23826\n")
+                # Juventus in 06/07 (Serie B) -> must NOT grant IT1 credit
+                f.write("999002,2006-07-01,06/07,1,506\n")
+
+            with open(
+                os.path.join(salimt_dir, "transfer_history", "transfer_history.csv"),
+                "w",
+                encoding="utf-8",
+                newline="",
+            ) as f:
+                f.write("player_id,season_name,transfer_date,from_team_id,to_team_id\n")
+                f.write("3111,96/97,1996-07-01,40,506\n")
+                f.write("3111,01/02,2001-07-01,506,418\n")
+
+            idx = build_league_membership_index(
+                root_dir=tmpdir, dc_path=dc_dir, salimt_path=salimt_dir
+            )
+            comps = idx["competitions"]
+            self.assertIn(3111, comps["FR1"]["player_ids"])
+            self.assertIn(3111, comps["IT1"]["player_ids"])
+            self.assertIn(3111, comps["ES1"]["player_ids"])
+            self.assertNotIn(999001, comps["L1"]["player_ids"])
+            self.assertNotIn(999002, comps["IT1"]["player_ids"])
+            self.assertNotIn(999003, comps["GB1"]["player_ids"])
+            self.assertNotIn(999003, comps["ES1"]["player_ids"])
+
 
 if __name__ == "__main__":
     unittest.main()

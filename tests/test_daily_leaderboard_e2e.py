@@ -342,8 +342,9 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                 # Initial load fails -> localized offline error + Retry button
                 status_el = page.locator("#fa-lb-preview-status")
                 status_el.wait_for(state="visible", timeout=10000)
-                self.assertIn(case["error_text"], status_el.inner_text())
                 retry_btn = section.locator('[data-lb-action="retry"]')
+                retry_btn.wait_for(state="visible", timeout=10000)
+                self.assertIn(case["error_text"], status_el.inner_text())
                 self.assertEqual(retry_btn.inner_text().strip(), case["retry_label"])
 
                 # Click Retry -> hydrates Daily top 5 + personal bar
