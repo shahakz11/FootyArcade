@@ -50,7 +50,6 @@ const OUTREACH_REFERRALS_SHEET_NAME = 'Outreach_Referrals';
 const OUTREACH_ROLLUP_SHEET_NAME = 'Outreach_Attribution_Rollup';
 const OUTREACH_ATTRIBUTION_CACHE_KEY = 'outreach_attribution_rollup_v1';
 const OUTREACH_ATTRIBUTION_CACHE_TTL_SECONDS = 300; // 5 minutes
-const OUTREACH_UTM_MEDIUM = 'outreach_email';
 const OUTREACH_UTM_MEDIUMS = {
   outreach_email: true,
   outreach_social_dm: true,
@@ -124,6 +123,7 @@ const OPEN_CHALLENGE_HEADERS = [
   'Creator Participant ID',
   'Puzzle URL',
   'Lang',
+  'Match ID',
 ];
 const OPEN_CHALLENGE_ENTRIES_HEADERS = [
   'Challenge ID',
@@ -6239,21 +6239,6 @@ function isProductionOutreachPayload_(payload) {
 }
 
 /**
- * Converts a cell value (possibly a Date object from Sheets) into a YYYY-MM-DD UTC string.
- */
-function toUtcDateCellString_(val) {
-  if (val instanceof Date && !isNaN(val.getTime())) {
-    return val.toISOString().slice(0, 10);
-  }
-  const str = String(val || '').trim();
-  if (ISO_UTC_DATE_RE.test(str)) return str;
-  if (str.length >= 10 && ISO_UTC_DATE_RE.test(str.slice(0, 10))) {
-    return str.slice(0, 10);
-  }
-  return str;
-}
-
-/**
  * Converts a cell value (possibly a Date object from Sheets) into an ISO-8601 timestamp string.
  */
 function toIsoTimestampCellString_(val) {
@@ -7597,6 +7582,14 @@ function sanitizeOpenChallengeParticipantId_(raw) {
   return cleaned;
 }
 
+function sanitizeOpenChallengeMatchId_(raw) {
+  if (raw === undefined || raw === null) return '';
+  return String(raw)
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 64);
+}
+
 function generateOpenChallengeId_() {
   const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
   let suffix = '';
@@ -7786,6 +7779,7 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId) {
     creatorParticipantId: sanitizeOpenChallengeParticipantId_(unquoteSheetCell_(row[6])),
     puzzleUrl: unquoteSheetCell_(row[7]),
     lang: unquoteSheetCell_(row[8]) === 'es' ? 'es' : 'en',
+    matchId: row.length > 9 ? sanitizeOpenChallengeMatchId_(unquoteSheetCell_(row[9])) : '',
     entries: [],
   };
 }
@@ -7884,7 +7878,7 @@ function readOpenChallengeFromSheetsV4_(spreadsheetId, challengeId) {
 
     const groupedEntryRanges = groupContiguousRowNumbers_(entryRowNums);
     const fetchRanges = [
-      OPEN_CHALLENGES_SHEET_NAME + '!A' + challengeRowNum + ':I' + challengeRowNum,
+      OPEN_CHALLENGES_SHEET_NAME + '!A' + challengeRowNum + ':J' + challengeRowNum,
     ];
     for (let k = 0; k < groupedEntryRanges.length; k++) {
       const seg = groupedEntryRanges[k];
@@ -8179,6 +8173,7 @@ function sanitizeOpenChallengeForResponse_(challenge, callerParticipantId) {
     creatorName: challenge.creatorName,
     puzzleUrl: challenge.puzzleUrl,
     lang: challenge.lang,
+    matchId: challenge.matchId || '',
     isCreator: Boolean(callerPid && creatorPid && callerPid === creatorPid),
     entries: sanitizedEntries,
   };
@@ -8239,6 +8234,7 @@ function handleCreateOpenChallenge_(payload) {
     .toLowerCase()
     .replace(/[^a-z0-9_-]/g, '')
     .slice(0, 40);
+  const matchId = sanitizeOpenChallengeMatchId_(payload.matchId);
   const lang =
     String(payload.lang || '')
       .trim()
@@ -8286,6 +8282,7 @@ function handleCreateOpenChallenge_(payload) {
     creatorParticipantId,
     puzzleUrl,
     lang,
+    matchId,
   ]);
   let initialEntryRow = initialEntry
     ? sanitizeRow([
@@ -8348,6 +8345,7 @@ function handleCreateOpenChallenge_(payload) {
         creatorParticipantId,
         puzzleUrl,
         lang,
+        matchId,
       ]);
       if (initialEntry) {
         initialEntryRow = sanitizeRow([
@@ -8396,6 +8394,7 @@ function handleCreateOpenChallenge_(payload) {
       creatorParticipantId: creatorParticipantId,
       puzzleUrl: puzzleUrl,
       lang: lang,
+      matchId: matchId,
       entries: entries,
     };
     const cacheKey = OPEN_CHALLENGE_CACHE_PREFIX + challenge.id;
@@ -8427,6 +8426,29 @@ function handleSubmitOpenChallengeEntry_(payload) {
   if (!participantId) {
     return jsonResponse_({ status: 'error', message: 'Invalid participantId' });
   }
+  const hasSuppliedPuzzleNum =
+    payload.puzzleNum !== undefined &&
+    payload.puzzleNum !== null &&
+    String(payload.puzzleNum).trim() !== '';
+  const suppliedPuzzleNum = hasSuppliedPuzzleNum ? Number(payload.puzzleNum) : null;
+  if (
+    hasSuppliedPuzzleNum &&
+    (!Number.isInteger(suppliedPuzzleNum) || suppliedPuzzleNum < 0 || suppliedPuzzleNum > 100000)
+  ) {
+    return jsonResponse_({ status: 'error', message: 'Invalid puzzleNum' });
+  }
+  const hasSuppliedLeagueSlug = payload.leagueSlug !== undefined && payload.leagueSlug !== null;
+  const suppliedLeagueSlug = hasSuppliedLeagueSlug
+    ? String(payload.leagueSlug)
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '')
+        .slice(0, 40)
+    : '';
+  const hasSuppliedMatchIdField = payload.matchId !== undefined && payload.matchId !== null;
+  const suppliedMatchId = hasSuppliedMatchIdField
+    ? sanitizeOpenChallengeMatchId_(payload.matchId)
+    : '';
 
   const rl = checkOpenChallengeRateLimit_('submit_open_challenge_entry', participantId);
   if (!rl.allowed) {
@@ -8484,6 +8506,24 @@ function handleSubmitOpenChallengeEntry_(payload) {
     }
     if (suppliedGameId && suppliedGameId !== challenge.gameId) {
       return jsonResponse_({ status: 'error', message: 'Game ID mismatch for challenge' });
+    }
+    const storedPuzzleNum = Number(challenge.puzzleNum) || 0;
+    if (hasSuppliedPuzzleNum && storedPuzzleNum > 0 && suppliedPuzzleNum !== storedPuzzleNum) {
+      return jsonResponse_({ status: 'error', message: 'Puzzle number mismatch for challenge' });
+    }
+    const storedLeagueSlug = String(challenge.leagueSlug || '')
+      .trim()
+      .toLowerCase();
+    if (hasSuppliedLeagueSlug && suppliedLeagueSlug !== storedLeagueSlug) {
+      return jsonResponse_({ status: 'error', message: 'League mismatch for challenge' });
+    }
+    const storedMatchId = sanitizeOpenChallengeMatchId_(challenge.matchId);
+    if (storedMatchId) {
+      if (hasSuppliedMatchIdField && suppliedMatchId !== storedMatchId) {
+        return jsonResponse_({ status: 'error', message: 'Match ID mismatch for challenge' });
+      }
+    } else if (suppliedMatchId && !(challenge.gameId === 'linem_up' && storedLeagueSlug)) {
+      return jsonResponse_({ status: 'error', message: 'Match ID mismatch for challenge' });
     }
 
     const entry =

@@ -2355,7 +2355,7 @@ function createClientEnv({
       'Open_Challenge_Entries!A2:A',
     ]);
     assert.deepStrictEqual(gas.metrics.sheetsBatchGetRanges[1], [
-      'Open_Challenges!A2:I2',
+      'Open_Challenges!A2:J2',
       'Open_Challenge_Entries!A2:K2',
       'Open_Challenge_Entries!A4:K5',
     ]);
@@ -5053,6 +5053,310 @@ function createClientEnv({
       env.FootyUI.hasSubmittedOpenChallenge('oc_sanit01'),
       true,
       'hasSubmittedOpenChallenge must detect entry.isMe'
+    );
+  });
+
+  await test('GAS: Match ID column persists on create, parses legacy 9-col rows safely, and submit rejects mismatched scope', () => {
+    const gas = createGasSandbox({ enableSheetsV4: true });
+
+    // 1. Create linem_up league Open Challenge with matchId
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Luka',
+      participantId: 'p_luka_10',
+      gameId: 'linem_up',
+      puzzleNum: 4,
+      leagueSlug: 'champions-league',
+      matchId: 'ucl_2025_final',
+      lang: 'en',
+      puzzleUrl:
+        'https://playmaker.best/games/linem_up.html?league=champions-league&match=ucl_2025_final',
+    });
+    assert.strictEqual(created.status, 'success');
+    assert.strictEqual(created.challenge.matchId, 'ucl_2025_final');
+
+    // Verify cold Sheets V4 read returns matchId via A:J
+    gas.cacheStore.delete('open_challenge_v1_' + created.challenge.id);
+    const fetched = gas.get({ action: 'get_open_challenge', id: created.challenge.id });
+    assert.strictEqual(fetched.status, 'success');
+    assert.strictEqual(fetched.challenge.matchId, 'ucl_2025_final');
+
+    // 2. Reject mismatched puzzleNum, leagueSlug, and matchId without appending a row
+    const entriesBefore = gas.sheets.get('Open_Challenge_Entries')?._rows.length || 0;
+    const badPuzzle = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: created.challenge.id,
+      participantId: 'p_friend_1',
+      playerName: 'Friend1',
+      gameId: 'linem_up',
+      puzzleNum: 9,
+      leagueSlug: 'champions-league',
+      matchId: 'ucl_2025_final',
+      score: 11,
+      maxScore: 11,
+      lives: 5,
+      outcome: 'win',
+    });
+    assert.strictEqual(badPuzzle.status, 'error');
+    assert.match(badPuzzle.message, /puzzle number mismatch/i);
+
+    const badLeague = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: created.challenge.id,
+      participantId: 'p_friend_1',
+      playerName: 'Friend1',
+      gameId: 'linem_up',
+      puzzleNum: 4,
+      leagueSlug: 'premier-league',
+      matchId: 'ucl_2025_final',
+      score: 11,
+      maxScore: 11,
+      lives: 5,
+      outcome: 'win',
+    });
+    assert.strictEqual(badLeague.status, 'error');
+    assert.match(badLeague.message, /league mismatch/i);
+
+    const badMatch = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: created.challenge.id,
+      participantId: 'p_friend_1',
+      playerName: 'Friend1',
+      gameId: 'linem_up',
+      puzzleNum: 4,
+      leagueSlug: 'champions-league',
+      matchId: 'ucl_2024_semi',
+      score: 11,
+      maxScore: 11,
+      lives: 5,
+      outcome: 'win',
+    });
+    assert.strictEqual(badMatch.status, 'error');
+    assert.match(badMatch.message, /match id mismatch/i);
+
+    const entriesAfterRejects = gas.sheets.get('Open_Challenge_Entries')?._rows.length || 0;
+    assert.strictEqual(
+      entriesAfterRejects,
+      entriesBefore,
+      'Rejected submissions must not append rows'
+    );
+
+    // 3. Matching scope succeeds
+    const goodSubmit = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: created.challenge.id,
+      participantId: 'p_friend_1',
+      playerName: 'Friend1',
+      gameId: 'linem_up',
+      puzzleNum: 4,
+      leagueSlug: 'champions-league',
+      matchId: 'ucl_2025_final',
+      score: 11,
+      maxScore: 11,
+      lives: 4,
+      outcome: 'win',
+    });
+    assert.strictEqual(goodSubmit.status, 'success');
+    assert.strictEqual(goodSubmit.challenge.entries.length, 1);
+
+    // 4. Backward compatibility: legacy 9-column row parses with matchId === ''
+    const challengesSheet = gas.sheets.get('Open_Challenges');
+    challengesSheet._rows.push([
+      'oc_legacy99',
+      '2026-12-01T00:00:00Z',
+      'top_transfers',
+      50,
+      '',
+      'LegacyHost',
+      'p_legacy1',
+      'https://playmaker.best/games/top_transfers_p50.html',
+      'en',
+    ]);
+    const legacyFetched = gas.get({ action: 'get_open_challenge', id: 'oc_legacy99' });
+    assert.strictEqual(legacyFetched.status, 'success');
+    assert.strictEqual(legacyFetched.challenge.matchId, '');
+    assert.strictEqual(legacyFetched.challenge.puzzleNum, 50);
+  });
+
+  await test('Client: initOpenChallenge rejects mismatched scope with EN/ES banner + redirect CTA and leaves puzzle unbound', async () => {
+    for (const lang of ['en', 'es']) {
+      const isEs = lang === 'es';
+      const staleRoom = {
+        id: 'oc_stale88',
+        gameId: 'played_with',
+        puzzleNum: 88,
+        leagueSlug: '',
+        matchId: '',
+        creatorName: 'Alex',
+        creatorParticipantId: 'p_alex',
+        lang,
+        entries: [],
+      };
+      const env = createClientEnv({
+        url: `https://playmaker.best/${isEs ? 'es/' : ''}games/played_with_p89.html?oc=oc_stale88`,
+        lang,
+        fetchImpl: (url) => {
+          if (String(url).includes('action=get_open_challenge')) {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve({ status: 'success', challenge: staleRoom }),
+            });
+          }
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        },
+      });
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+
+      assert.strictEqual(
+        env.FootyUI.getActiveOpenChallenge('played_with', 89, ''),
+        null,
+        `Mismatched challenge must not bind activeOpenChallenge (${lang})`
+      );
+      const banner = env.document.getElementById('fa-challenge-banner');
+      assert.ok(banner, `Mismatch banner must render (${lang})`);
+      assert.ok(
+        banner.classList.contains('fa-challenge-banner--mismatch'),
+        `Mismatch banner must have mismatch class (${lang})`
+      );
+      const goBtn = banner.querySelector('#fa-oc-mismatch-go-btn');
+      assert.ok(goBtn, `Mismatch banner must include redirect CTA button (${lang})`);
+      const targetUrl = goBtn.getAttribute('data-target-url');
+      assert.strictEqual(
+        targetUrl,
+        `https://playmaker.best/${isEs ? 'es/' : ''}games/played_with_p88.html?oc=oc_stale88`
+      );
+      goBtn.onclick();
+      assert.strictEqual(env.window.location.href, targetUrl);
+    }
+  });
+
+  await test('Client: submitOpenChallengeEntry includes full scope, buildShareUrl strips oc, and Refresh retries pending_sync first', async () => {
+    const callOrder = [];
+    let submitPayload = null;
+    const room = {
+      id: 'oc_ref9001',
+      gameId: 'linem_up',
+      puzzleNum: 3,
+      leagueSlug: 'champions-league',
+      matchId: 'ucl_2025_qf1',
+      creatorName: 'Host',
+      creatorParticipantId: 'p_host99',
+      lang: 'en',
+      entries: [
+        {
+          participantId: 'p_host99',
+          playerName: 'Host',
+          score: 11,
+          maxScore: 11,
+          lives: 5,
+          outcome: 'win',
+          submittedAt: '2026-12-24T10:00:00Z',
+        },
+      ],
+    };
+    const syncedRoom = Object.assign({}, room, {
+      entries: [
+        ...room.entries,
+        {
+          participantId: 'p_player_refresh',
+          playerName: 'Sam',
+          score: 10,
+          maxScore: 11,
+          lives: 3,
+          outcome: 'partial',
+          submittedAt: '2026-12-24T10:05:00Z',
+        },
+      ],
+    });
+    let failFirstSubmit = true;
+    const env = createClientEnv({
+      url: 'https://playmaker.best/games/linem_up.html?league=champions-league&match=ucl_2025_qf1&oc=oc_ref9001',
+      lang: 'en',
+      puzzleNum: 3,
+      leagueSlug: 'champions-league',
+      localStore: {
+        fa_oc_participant_id: 'p_player_refresh',
+        fa_challenge_name: 'Sam',
+      },
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST') {
+          const body = JSON.parse(opts.body);
+          if (body.type === 'submit_open_challenge_entry') {
+            callOrder.push('POST_submit');
+            submitPayload = body;
+            if (failFirstSubmit) {
+              failFirstSubmit = false;
+              return Promise.resolve({
+                ok: true,
+                json: () =>
+                  Promise.resolve({ status: 'error', message: 'Server busy, please retry' }),
+              });
+            }
+            return Promise.resolve({
+              ok: true,
+              json: () =>
+                Promise.resolve({ status: 'success', duplicate: false, challenge: syncedRoom }),
+            });
+          }
+        }
+        if (String(url).includes('action=get_open_challenge')) {
+          callOrder.push('GET_fetch');
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                status: 'success',
+                challenge: failFirstSubmit ? room : syncedRoom,
+              }),
+          });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      },
+    });
+    env.window.PUZZLE_NUMBER = 3;
+    env.window.FootyLeagueMode = {
+      active: { gameId: 'linem_up', slug: 'champions-league', matchId: 'ucl_2025_qf1', index: 2 },
+    };
+
+    // Regular share URL strips stale oc parameter
+    const cleanShare = env.FootyUI.buildShareUrl(
+      'https://playmaker.best/games/played_with_p89.html?oc=oc_ref9001&utm_source=old#oc=oc_ref9001',
+      'copy',
+      'played_with',
+      89
+    );
+    assert.ok(!cleanShare.includes('oc='), `buildShareUrl must strip oc param, got: ${cleanShare}`);
+
+    // Initial submit fails transiently -> queues pending_sync with full scope payload
+    const firstSubmit = await env.FootyUI.submitOpenChallengeEntry('oc_ref9001', {
+      score: 10,
+      maxScore: 11,
+      lives: 3,
+      outcome: 'partial',
+    });
+    assert.strictEqual(firstSubmit.status, 'pending_sync');
+    assert.strictEqual(submitPayload.gameId, 'linem_up');
+    assert.strictEqual(submitPayload.puzzleNum, 3);
+    assert.strictEqual(submitPayload.leagueSlug, 'champions-league');
+    assert.strictEqual(submitPayload.matchId, 'ucl_2025_qf1');
+
+    // Open dashboard with skipAutoRetry, then click Refresh -> must retry POST before GET
+    callOrder.length = 0;
+    env.FootyUI.openOpenChallengeModal({
+      mode: 'dashboard',
+      challenge: room,
+      skipAutoRetry: true,
+    });
+    const refreshBtn = env.document.getElementById('fa-oc-refresh-btn');
+    assert.ok(refreshBtn, 'Dashboard refresh button must exist');
+    await refreshBtn.onclick();
+    assert.strictEqual(callOrder[0], 'POST_submit', 'Refresh must retry pending_sync POST first');
+    assert.strictEqual(callOrder[1], 'GET_fetch', 'Refresh must fetch standings after retry');
+    assert.strictEqual(
+      env.FootyUI.getOpenChallengeSyncState('oc_ref9001').status,
+      'synced',
+      'Sync state must be synced after Refresh retry'
     );
   });
 
