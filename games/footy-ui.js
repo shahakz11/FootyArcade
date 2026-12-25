@@ -459,15 +459,7 @@
   }
 
   // ── Module: src/footy-ui/js/header-overflow.js ──
-  function toggleHeaderOverflowMenu(btn, header, controls) {
-    if (!btn || !header || !controls) return;
-    if (typeof btn._faToggleOverflow === 'function') {
-      btn._faToggleOverflow();
-      return;
-    }
-
-    const isEs = isSpanishLocale();
-    const moreLabel = isEs ? 'Más opciones' : 'More options';
+  function ensureHeaderOverflowMenu(controls, moreLabel) {
     let menu = $id('fa-header-overflow-menu');
     if (!menu) {
       menu = $el('div');
@@ -477,6 +469,19 @@
       menu.setAttribute('aria-label', moreLabel);
       controls.appendChild(menu);
     }
+    return menu;
+  }
+
+  function toggleHeaderOverflowMenu(btn, header, controls) {
+    if (!btn || !header || !controls) return;
+    if (typeof btn._faToggleOverflow === 'function') {
+      btn._faToggleOverflow();
+      return;
+    }
+
+    const isEs = isSpanishLocale();
+    const moreLabel = isEs ? 'Más opciones' : 'More options';
+    const menu = ensureHeaderOverflowMenu(controls, moreLabel);
 
     let isOpen = false;
     const close = (restoreFocus) => {
@@ -602,6 +607,14 @@
       }
     });
 
+    menu.addEventListener('focusout', (e) => {
+      if (!isOpen) return;
+      const next = e?.relatedTarget;
+      if (!next || (!menu.contains?.(next) && next !== btn && !btn.contains?.(next))) {
+        close(false);
+      }
+    });
+
     document.addEventListener?.('click', (e) => {
       if (!isOpen) return;
       const t = e?.target;
@@ -708,8 +721,9 @@
     );
     btn.setAttribute('aria-haspopup', 'menu');
     btn.setAttribute('aria-expanded', 'false');
-    btn.setAttribute('aria-controls', 'fa-header-overflow-menu');
     controls.appendChild(btn);
+    ensureHeaderOverflowMenu(controls, moreLabel);
+    btn.setAttribute('aria-controls', 'fa-header-overflow-menu');
   }
 
   const _mo = mountHeaderOverflowMenu;
