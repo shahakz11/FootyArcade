@@ -740,7 +740,8 @@ export function openStatsModal(explicitGameId, triggerEl) {
   }
 
   lobbyModalState = null;
-  const data = computeGameStatsData(gameId);
+  const { todayStatus, stats } = new FootyStorage(gameId).getLobbyState();
+  const data = buildGameStatsData(gameId, stats, todayStatus);
   const regEntry = GAMES_REGISTRY.find((g) => g.id === gameId);
   const isEs = isSpanishLocale();
   const gameTitle = regEntry
@@ -870,7 +871,7 @@ export function openStatsModal(explicitGameId, triggerEl) {
     if (todayPuzzleNum > 0) {
       const benchResult =
         data.todayResult || new FootyStorage(gameId).getPuzzleResult(todayPuzzleNum, false);
-      fetchDailyBenchmark(gameId, todayPuzzleNum).then((bench) => {
+      fetchDailyBenchmark(gameId, todayPuzzleNum, { surface: 'stats_modal' }).then((bench) => {
         if (benchReqSeq !== statsBenchmarkSeq || !bench) return;
         const benchEl =
           $id('stats-community-benchmark') || modal.querySelector?.('#stats-community-benchmark');
@@ -884,6 +885,14 @@ export function openStatsModal(explicitGameId, triggerEl) {
         if (!html) return;
         benchEl.innerHTML = html;
         benchEl.classList?.remove('hidden');
+        trackEvent('community_benchmark_render', {
+          gameId,
+          puzzleNum: todayPuzzleNum,
+          surface: 'stats_modal',
+          reason: bench.ready ? 'ready' : 'low_sample',
+          method: bench._fromCache ? 'cache_hit' : 'network',
+          locale: isEs ? 'es' : 'en',
+        });
 
         if (bench.ready && data.totalDistributed > 0 && Number(bench.maxScore) > 0) {
           const legendEl =

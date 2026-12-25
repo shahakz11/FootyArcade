@@ -4836,6 +4836,162 @@ function createClientEnv({
     }
   });
 
+  await test('Client UI: Next Puzzle Rematch CTA resolves unplayed/league/fallback targets, tracks analytics, and ?oc_rematch=1 auto-opens Create modal', async () => {
+    // 1. resolveOpenChallengeRematchTarget: daily unplayed target
+    const env = createClientEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html',
+      lang: 'en',
+    });
+    const challengeApi = await env.FootyUI._loadChallenge();
+    const dailyTarget = challengeApi.resolveOpenChallengeRematchTarget(
+      { id: 'oc_rematch1', gameId: 'top_transfers', puzzleNum: 97 },
+      { lang: 'en' }
+    );
+    assert.strictEqual(dailyTarget.type, 'game');
+    assert.ok(dailyTarget.gameId && dailyTarget.gameId !== 'top_transfers');
+    assert.ok(
+      dailyTarget.url.includes('oc_rematch=1'),
+      `Daily rematch URL must include oc_rematch=1, got ${dailyTarget.url}`
+    );
+
+    // 2. League pack rematch preserves league slug & appends oc_rematch=1
+    const leagueEnv = createClientEnv({
+      url: 'https://playmaker.best/games/top_transfers.html?league=premier-league&p=3',
+      lang: 'en',
+    });
+    leagueEnv.window.FootyLeagueMode = {
+      active: { slug: 'premier-league', hubUrl: '/leagues/premier-league/' },
+      LEAGUE_MODES: { 'premier-league': ['top_transfers', 'club_connect'] },
+    };
+    const leagueChallengeApi = await leagueEnv.FootyUI._loadChallenge();
+    const leagueTarget = leagueChallengeApi.resolveOpenChallengeRematchTarget(
+      {
+        id: 'oc_rematch2',
+        gameId: 'top_transfers',
+        leagueSlug: 'premier-league',
+        puzzleNum: 3,
+      },
+      { lang: 'en' }
+    );
+    assert.strictEqual(leagueTarget.type, 'game');
+    assert.strictEqual(leagueTarget.league, 'premier-league');
+    assert.ok(leagueTarget.url.includes('league=premier-league'));
+    assert.ok(leagueTarget.url.includes('oc_rematch=1'));
+
+    // 3. All games completed fallback -> EN /?cat=open_challenge and ES /es/?cat=open_challenge
+    const allWonStatus = Object.fromEntries(
+      env.FootyUI.GAMES_REGISTRY.map((g) => [g.id, { status: 'won', score: 10, maxScore: 10 }])
+    );
+    const enFallback = challengeApi.resolveOpenChallengeRematchTarget(
+      { id: 'oc_rematch3', gameId: 'top_transfers', puzzleNum: 97 },
+      { lang: 'en', snapshotOpts: { statusByGameId: allWonStatus } }
+    );
+    assert.strictEqual(enFallback.type, 'lobby');
+    assert.strictEqual(enFallback.url, '/?cat=open_challenge');
+
+    const esFallback = challengeApi.resolveOpenChallengeRematchTarget(
+      { id: 'oc_rematch4', gameId: 'top_transfers', puzzleNum: 97 },
+      { lang: 'es', snapshotOpts: { statusByGameId: allWonStatus } }
+    );
+    assert.strictEqual(esFallback.type, 'lobby');
+    assert.strictEqual(esFallback.url, '/es/?cat=open_challenge');
+
+    // 4. Dashboard renders #fa-oc-rematch-btn ONLY when myEntry exists, and click emits open_challenge_rematch_clicked
+    const gas = createGasSandbox();
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'RematchHost',
+      participantId: 'p_rematch_host',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      initialEntry: { score: 9, maxScore: 10, lives: 4, outcome: 'partial', solveTimeSec: 55 },
+    });
+    const ocId = created.challenge.id;
+    const gtagEvents = [];
+
+    const dashEnv = createClientEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      localStore: {
+        fa_oc_participant_id: 'p_rematch_host',
+        fa_oc_player_name: 'RematchHost',
+        playmaker_cookie_consent: 'granted',
+      },
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST') {
+          const parsed = JSON.parse(opts.body);
+          if (parsed.type === 'event' || parsed.type === 'analytics_batch') {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve({ status: 'success' }),
+            });
+          }
+          const res = gas.post(parsed);
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        }
+        const u = new URL(url);
+        const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+      },
+    });
+    dashEnv.window.gtag = (cmd, name, params) => {
+      if (cmd === 'event') gtagEvents.push({ name, params });
+    };
+    await new Promise((r) => setImmediate(r));
+
+    const rematchBtn = dashEnv.document.getElementById('fa-oc-rematch-btn');
+    assert.ok(rematchBtn, '#fa-oc-rematch-btn must render when current player has submitted');
+    rematchBtn.onclick();
+    const rematchEv = gtagEvents.find((e) => e.name === 'open_challenge_rematch_clicked');
+    assert.ok(rematchEv, 'Clicking #fa-oc-rematch-btn must emit open_challenge_rematch_clicked');
+    assert.strictEqual(rematchEv.params.challenge_id, ocId);
+    assert.strictEqual(rematchEv.params.from_game, 'top_transfers');
+    assert.strictEqual(rematchEv.params.locale, 'en');
+
+    // Unsubmitted viewer should NOT see #fa-oc-rematch-btn on dashboard
+    const viewerEnv = createClientEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      localStore: { fa_oc_participant_id: 'p_unsubmitted_viewer' },
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST') {
+          const res = gas.post(JSON.parse(opts.body));
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        }
+        const u = new URL(url);
+        const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    const viewerFetched = gas.get({
+      action: 'get_open_challenge',
+      id: ocId,
+      participantId: 'p_unsubmitted_viewer',
+    });
+    viewerEnv.FootyUI.openOpenChallengeModal({
+      mode: 'dashboard',
+      challenge: viewerFetched.challenge,
+    });
+    assert.strictEqual(
+      Boolean(viewerEnv.document.getElementById('fa-oc-rematch-btn')),
+      false,
+      'Unsubmitted viewer must not see #fa-oc-rematch-btn'
+    );
+
+    // 5. ?oc_rematch=1 auto-opens Create modal with saved display name prefilled
+    const rematchAutoEnv = createClientEnv({
+      url: 'https://playmaker.best/games/club_connect.html?oc_rematch=1',
+      localStore: { fa_challenge_name: 'RematchHost' },
+    });
+    await new Promise((r) => setImmediate(r));
+    const createForm = rematchAutoEnv.document.getElementById('fa-oc-create-form');
+    const createCard = rematchAutoEnv.document.getElementById('fa-oc-card');
+    assert.ok(createForm, '?oc_rematch=1 must auto-open Create Open Challenge modal');
+    assert.ok(
+      createCard.innerHTML.includes('value="RematchHost"'),
+      '?oc_rematch=1 Create modal must prefill saved display name'
+    );
+  });
+
   await test('Open Challenge dashboard BEST TIME excludes losses/surrenders and falls back cleanly', () => {
     const mixedEnv = createClientEnv({
       url: 'https://playmaker.best/games/top_transfers.html',
