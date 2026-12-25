@@ -457,14 +457,16 @@
                     <p id="fa-lb-subtitle" class="fa-lb-subtitle">Combined normalized score across all 12 daily games (1,200 pts max)</p>
                 </div>
                 <div class="fa-lb-tabs" role="tablist" aria-label="Leaderboard timeframe">
-                    <button id="fa-lb-tab-daily" type="button" class="fa-lb-tab is-active" role="tab" aria-selected="true" data-lb-period="daily">Daily</button>
-                    <button id="fa-lb-tab-weekly" type="button" class="fa-lb-tab" role="tab" aria-selected="false" data-lb-period="weekly">Weekly</button>
+                    <button id="fa-lb-tab-daily" type="button" class="fa-lb-tab is-active" role="tab" aria-selected="true" aria-controls="fa-lb-preview-panel" tabindex="0" data-lb-period="daily">Daily</button>
+                    <button id="fa-lb-tab-weekly" type="button" class="fa-lb-tab" role="tab" aria-selected="false" aria-controls="fa-lb-preview-panel" tabindex="-1" data-lb-period="weekly">Weekly</button>
                 </div>
             </div>
-            <div id="fa-lb-preview-status" class="fa-lb-status">
-                <p class="fa-lb-status-text">Loading standings...</p>
+            <div id="fa-lb-preview-panel" role="tabpanel" aria-labelledby="fa-lb-tab-daily">
+                <div id="fa-lb-preview-status" class="fa-lb-status">
+                    <p class="fa-lb-status-text">Loading standings...</p>
+                </div>
+                <div id="fa-lb-preview-table-wrap" class="fa-lb-table-wrap hidden"></div>
             </div>
-            <div id="fa-lb-preview-table-wrap" class="fa-lb-table-wrap hidden"></div>
             <div id="fa-lb-personal-bar" class="fa-lb-personal-bar"></div>
             <p class="mt-3 text-xs text-on-surface-variant leading-relaxed">
                 Compete on Playmaker's zero-sign-up <strong>Global Daily &amp; Weekly Leaderboard</strong> with 12-mode normalized scoring up to 1,200 points per day, and compare every completed puzzle against <strong>Daily Community Benchmarks</strong>—including community win rate, average score, and your <strong>Top X%</strong> percentile rank.

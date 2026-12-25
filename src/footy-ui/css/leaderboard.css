@@ -466,6 +466,12 @@
 .fa-lb-nick-feedback.is-error {
   color: var(--fa-badge-missed-text, #fca5a5);
 }
+.fa-lb-modal-tabpanel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
 .fa-lb-modal-body {
   flex: 1 1 auto;
   min-height: 160px;
@@ -584,8 +590,10 @@
 [data-theme='light'] .fa-lb-personal-rank,
 [data-theme='light'] .fa-lb-personal-points,
 [data-theme='light'] .fa-lb-link-btn--accent,
-[data-theme='light'] .fa-lb-jump-btn,
 [data-theme='light'] .fa-modal-lb-title,
 [data-theme='light'] .fa-modal-lb-link {
   color: #15803d;
+}
+[data-theme='light'] .fa-lb-jump-btn {
+  color: #166534;
 }
