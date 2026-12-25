@@ -15768,15 +15768,40 @@
 
   function dismissChallengeBanner() {
     const b = $id('fa-challenge-banner');
-    const wasInvalidBanner = Boolean(
-      b && !b.classList?.contains('hidden') && b.classList?.contains('fa-challenge-banner--invalid')
+    const isVisible = Boolean(b && !b.classList?.contains('hidden'));
+    const wasOpenBanner = Boolean(isVisible && b.classList?.contains('fa-challenge-banner--open'));
+    const wasMismatchBanner = Boolean(
+      isVisible && b.classList?.contains('fa-challenge-banner--mismatch')
     );
+    const wasInvalidBanner = Boolean(
+      isVisible && !wasMismatchBanner && b.classList?.contains('fa-challenge-banner--invalid')
+    );
+    const bannerChallengeId =
+      b?.getAttribute?.('data-challenge-id') ||
+      (wasOpenBanner ? runtimeState.activeOpenChallenge?.id : '') ||
+      '';
     if (b) {
-      if (wasInvalidBanner) b.classList?.remove('fa-challenge-banner--invalid');
+      if (wasInvalidBanner || wasMismatchBanner) {
+        b.classList?.remove('fa-challenge-banner--invalid');
+      }
+      if (wasOpenBanner) b.classList?.remove('fa-challenge-banner--open');
+      if (wasMismatchBanner) b.classList?.remove('fa-challenge-banner--mismatch');
+      b.removeAttribute?.('data-challenge-id');
       _removeChallengeBanner(b);
     }
-    const active = runtimeState.activeChallenge;
     const meta = getActiveGameMetadata();
+    if (wasOpenBanner || wasMismatchBanner) {
+      trackEvent('challenge_banner_dismissed', {
+        gameId: meta.gameId,
+        puzzleNum: meta.puzzleNum,
+        ...(bannerChallengeId ? { challenge_id: bannerChallengeId } : {}),
+        extraDetails: wasMismatchBanner
+          ? `invalid: true | mismatch: true${bannerChallengeId ? ` | challenge_id: ${bannerChallengeId}` : ''}`
+          : `link_type: open_challenge${bannerChallengeId ? ` | challenge_id: ${bannerChallengeId}` : ''}`,
+      });
+      return;
+    }
+    const active = runtimeState.activeChallenge;
     if (!active) {
       if (wasInvalidBanner) {
         trackEvent('challenge_banner_dismissed', {
@@ -15852,8 +15877,13 @@
       banner.id = 'fa-challenge-banner';
       mount.anchorParent.insertBefore(banner, mount.anchorBefore || null);
     }
-    banner.classList?.remove('hidden', 'fa-challenge-banner--open');
+    banner.classList?.remove(
+      'hidden',
+      'fa-challenge-banner--open',
+      'fa-challenge-banner--mismatch'
+    );
     banner.classList?.add('fa-challenge-banner--invalid');
+    banner.removeAttribute?.('data-challenge-id');
     banner.setAttribute?.('role', 'status');
     banner.setAttribute?.('aria-live', 'polite');
     banner.setAttribute?.('aria-label', bannerLabel);
@@ -15931,7 +15961,13 @@
       banner.id = 'fa-challenge-banner';
       mount.anchorParent.insertBefore(banner, mount.anchorBefore || null);
     }
-    banner.classList?.remove('hidden', 'fa-challenge-banner--invalid', 'fa-challenge-banner--open');
+    banner.classList?.remove(
+      'hidden',
+      'fa-challenge-banner--invalid',
+      'fa-challenge-banner--open',
+      'fa-challenge-banner--mismatch'
+    );
+    banner.removeAttribute?.('data-challenge-id');
     banner.setAttribute?.('role', 'region');
     banner.removeAttribute?.('aria-live');
     banner.setAttribute?.('aria-label', bannerLabel);
@@ -16956,6 +16992,7 @@
       'fa-challenge-banner--mismatch'
     );
     banner.classList?.add('fa-challenge-banner--open');
+    banner.setAttribute?.('data-challenge-id', challenge.id);
     banner.setAttribute?.('role', 'region');
     banner.setAttribute?.('aria-label', _ocT('oc_title', 'Open Challenge', 'Reto Abierto'));
     banner.innerHTML =
@@ -16985,9 +17022,7 @@
     }
     const dismissBtn = _ocQ(banner, 'fa-challenge-dismiss-btn');
     if (dismissBtn) {
-      dismissBtn.onclick = () => {
-        _removeChallengeBanner(banner);
-      };
+      dismissBtn.onclick = dismissChallengeBanner;
     }
     const lobbyBtn = $id('fa-oc-lobby-btn');
     if (lobbyBtn) {
@@ -17574,6 +17609,13 @@
           shareDrawer.classList?.add?.('hidden');
           shareDrawer.setAttribute?.('hidden', '');
         }
+        trackEvent('open_challenge_share_drawer_toggled', {
+          gameId: challenge.gameId,
+          puzzleNum: challenge.puzzleNum,
+          challenge_id: challenge.id,
+          share_surface: 'oc_dashboard',
+          value: nextExpanded ? 'open' : 'close',
+        });
       };
     }
 
@@ -17937,6 +17979,7 @@
     }
     banner.classList?.remove('hidden', 'fa-challenge-banner--open');
     banner.classList?.add('fa-challenge-banner--invalid', 'fa-challenge-banner--mismatch');
+    banner.setAttribute?.('data-challenge-id', challenge.id);
     banner.setAttribute?.('role', 'status');
     banner.setAttribute?.('aria-live', 'polite');
     banner.setAttribute?.('aria-label', bannerLabel);
@@ -17954,15 +17997,23 @@
     if (goBtn) {
       goBtn.onclick = () => {
         if (targetUrl && typeof window !== 'undefined' && window.location) {
+          const meta = getActiveGameMetadata();
+          trackEvent('open_challenge_mismatch_redirect', {
+            gameId: meta.gameId,
+            puzzleNum: meta.puzzleNum,
+            challenge_id: challenge.id,
+            from_game: meta.gameId,
+            to_game: challenge.gameId,
+            useBeacon: true,
+            extraDetails: `challenge_id: ${challenge.id} | from_game: ${meta.gameId} | to_game: ${challenge.gameId}`,
+          });
           window.location.href = targetUrl;
         }
       };
     }
     const dismissBtn = _ocQ(banner, 'fa-challenge-dismiss-btn');
     if (dismissBtn) {
-      dismissBtn.onclick = () => {
-        _removeChallengeBanner(banner);
-      };
+      dismissBtn.onclick = dismissChallengeBanner;
     }
     return banner;
   }
@@ -17987,6 +18038,7 @@
         trackEvent('challenge_link_invalid', {
           gameId: meta.gameId,
           puzzleNum: meta.puzzleNum,
+          reason: 'malformed_id',
           extraDetails: 'reason: malformed_id | link_type: open_challenge',
         });
         renderInvalidChallengeBanner();
@@ -17997,6 +18049,7 @@
           gameId: meta.gameId,
           puzzleNum: meta.puzzleNum,
           challenge_id: id,
+          reason,
           extraDetails: `challenge_id: ${id} | reason: ${reason} | link_type: open_challenge`,
         });
         const banner = renderInvalidChallengeBanner();
@@ -18048,6 +18101,7 @@
           gameId: meta.gameId,
           puzzleNum: meta.puzzleNum,
           challenge_id: challenge.id,
+          reason: scopeCheck.reason,
           extraDetails: `challenge_id: ${challenge.id} | reason: ${scopeCheck.reason} | link_type: open_challenge`,
         });
         renderOpenChallengeMismatchBanner(challenge);
@@ -22534,6 +22588,9 @@
     }
 
     const baseTrack = { gameId, puzzleNum, puzzleId, guess: opts.guess };
+    if (payload.step_number !== undefined) {
+      baseTrack.step = payload.step_number;
+    }
     let hasTrackedVarDecision = false;
     trackEvent('var_appeal', {
       ...baseTrack,

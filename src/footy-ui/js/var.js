@@ -447,6 +447,9 @@ export function startVarReview(opts) {
   }
 
   const baseTrack = { gameId, puzzleNum, puzzleId, guess: opts.guess };
+  if (payload.step_number !== undefined) {
+    baseTrack.step = payload.step_number;
+  }
   let hasTrackedVarDecision = false;
   trackEvent('var_appeal', {
     ...baseTrack,
