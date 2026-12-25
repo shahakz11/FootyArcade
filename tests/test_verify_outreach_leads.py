@@ -218,6 +218,58 @@ class TestVerifyOutreachLeadsOffline(unittest.TestCase):
             {"argentina": 1, "mexico": 1, "colombia": 1, "peru": 1, "chile": 1},
         )
 
+    def test_needs_fallback_allows_empty_recipient_email_with_valid_fallback_url(self):
+        fallback_only = _make_valid_row(
+            "Culture Football Weekly",
+            "",
+            fallback_url="https://culturefootball.example/contact/",
+        )
+        fallback_only["Status"] = "NEEDS_FALLBACK"
+        valid_es = _make_valid_row("Medio Valido", "hola@mediovalido.example", is_spanish=True)
+
+        ok_report = verifier.validate_offline_rows([fallback_only], [valid_es], min_en=1, min_es=1)
+        self.assertTrue(
+            ok_report.ok,
+            f"Expected NEEDS_FALLBACK row with empty email and valid fallback URL to pass, got: {ok_report.errors}",
+        )
+
+        # Missing fallback URL on NEEDS_FALLBACK must still fail
+        missing_fb = _make_valid_row("No Fallback Co", "", fallback_url="contact form only")
+        missing_fb["Status"] = "NEEDS_FALLBACK"
+        bad_fb_report = verifier.validate_offline_rows([missing_fb], [valid_es], min_en=1, min_es=1)
+        self.assertFalse(bad_fb_report.ok)
+        self.assertIn("at least one http:// or https:// URL", "\n".join(bad_fb_report.errors))
+
+        # READY with empty Recipient Email must still fail
+        ready_empty = _make_valid_row(
+            "Ready Empty Co", "", fallback_url="https://readyempty.example/contact/"
+        )
+        bad_ready_report = verifier.validate_offline_rows(
+            [ready_empty], [valid_es], min_en=1, min_es=1
+        )
+        self.assertFalse(bad_ready_report.ok)
+        self.assertIn("empty required field 'Recipient Email'", "\n".join(bad_ready_report.errors))
+
+        # Live checks skip MX and contact-email mismatch for NEEDS_FALLBACK with empty email
+        def fake_resolve_mx(_domain: str, timeout: int = 8):
+            return "ok", ["aspmx.l.google.com"]
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
+            if url == "https://culturefootball.example/contact/":
+                return 200, url, "<form><input type='email'></form>", None, {}
+            if url == "https://goalhub.example/contact":
+                return 200, url, "<p>hola@mediovalido.example</p>", None, {}
+            return 200, url, "<html>OK</html>", None, {}
+
+        with (
+            mock.patch.object(verifier, "resolve_mx_records", side_effect=fake_resolve_mx),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks([fallback_only], [valid_es], ok_report, max_workers=2)
+
+        self.assertTrue(ok_report.ok, f"Live checks failed for NEEDS_FALLBACK: {ok_report.errors}")
+        self.assertNotIn("Culture Football Weekly", "\n".join(ok_report.warnings))
+
 
 class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
     def test_doh_mx_handles_ok_nxdomain_null_mx_and_dig_fallback(self):

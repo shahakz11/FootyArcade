@@ -1732,34 +1732,32 @@ FootyUI.bootGamePermalink(
         return true;
       };
 
-      if (
-        typeof varLifecycle !== 'undefined' &&
-        varLifecycle &&
-        typeof varLifecycle.guardApproval === 'function'
-      ) {
-        return varLifecycle.guardApproval({
-          isGameOver: () => typeof gameOver !== 'undefined' && Boolean(gameOver),
-          expectedStep,
-          getCurrentStep: () => activeStepIndex,
-          res,
-          onApprove: applyApproval,
-        });
-      }
-      if (typeof gameOver !== 'undefined' && gameOver) return false;
-      if (expectedStep !== undefined && expectedStep !== activeStepIndex) return false;
-      return applyApproval();
+      const guardStepApproval = () =>
+        typeof varLifecycle !== 'undefined' && varLifecycle?.guardApproval
+          ? varLifecycle.guardApproval({
+              isGameOver: () => typeof gameOver !== 'undefined' && !!gameOver,
+              expectedStep,
+              getCurrentStep: () => activeStepIndex,
+              res,
+              onApprove: applyApproval,
+            })
+          : (typeof gameOver !== 'undefined' && gameOver) ||
+              (expectedStep !== undefined && expectedStep !== activeStepIndex)
+            ? false
+            : applyApproval();
+      return guardStepApproval();
+    }
+
+    function isStepSkipBlocked(pnpActive) {
+      return (
+        gameOver ||
+        (!pnpActive && livesCtrl && (livesCtrl.isDead?.() || livesCtrl.hasPendingDead?.()))
+      );
     }
 
     function skipCurrentStep() {
       const pnpActive = FootyEngineKit.isPassAndPlayActive();
-      if (
-        gameOver ||
-        (!pnpActive &&
-          livesCtrl &&
-          ((typeof livesCtrl.isDead === 'function' ? livesCtrl.isDead() : livesCtrl.get() <= 0) ||
-            (typeof livesCtrl.hasPendingDead === 'function' && livesCtrl.hasPendingDead())))
-      )
-        return;
+      if (isStepSkipBlocked(pnpActive)) return;
 
       const currStep = activeGameData.steps[activeStepIndex];
       FootyUI.trackSkip({

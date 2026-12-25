@@ -12993,6 +12993,26 @@
     };
   }
 
+  function _isOpenChallengeCreator(challenge, participantId) {
+    if (!challenge || typeof challenge !== 'object') return false;
+    if (typeof challenge.isCreator === 'boolean') return challenge.isCreator;
+    return Boolean(participantId && challenge.creatorParticipantId === participantId);
+  }
+
+  function _isOpenChallengeEntryMe(entry, participantId) {
+    if (!entry || typeof entry !== 'object') return false;
+    if (typeof entry.isMe === 'boolean') return entry.isMe;
+    return Boolean(participantId && entry.participantId === participantId);
+  }
+
+  function _isOpenChallengeEntryHost(entry, challenge) {
+    if (!entry || typeof entry !== 'object') return false;
+    if (typeof entry.isHost === 'boolean') return entry.isHost;
+    return Boolean(
+      challenge?.creatorParticipantId && entry.participantId === challenge.creatorParticipantId
+    );
+  }
+
   async function fetchOpenChallenge(challengeId) {
     const id = normalizeOpenChallengeId(challengeId);
     if (!id) return { status: 'error', message: 'Invalid challenge ID' };
@@ -13001,8 +13021,10 @@
     if (typeof fetch === 'function' && apiUrl && !apiUrl.includes('XXXX')) {
       try {
         const sep = apiUrl.includes('?') ? '&' : '?';
+        const participantId = getOpenChallengeParticipantId();
+        const pidParam = participantId ? `&participantId=${encodeURIComponent(participantId)}` : '';
         const res = await fetch(
-          `${apiUrl}${sep}action=get_open_challenge&id=${encodeURIComponent(id)}`
+          `${apiUrl}${sep}action=get_open_challenge&id=${encodeURIComponent(id)}${pidParam}`
         );
         if (res?.ok) {
           const data = await res.json();
@@ -13111,7 +13133,7 @@
     const cached = _getCachedOc(id);
     return Boolean(
       Array.isArray(cached?.entries) &&
-      cached.entries.some((e) => e.participantId === participantId)
+      cached.entries.some((e) => _isOpenChallengeEntryMe(e, participantId))
     );
   }
 
@@ -13147,7 +13169,7 @@
     const isPendingSync = joined?.syncStatus === 'pending_sync';
     const cachedBefore = _getCachedOc(id);
     const existingCachedEntry = Array.isArray(cachedBefore?.entries)
-      ? cachedBefore.entries.find((e) => e.participantId === participantId) || null
+      ? cachedBefore.entries.find((e) => _isOpenChallengeEntryMe(e, participantId)) || null
       : null;
     if (!isPendingSync && cachedBefore && (joined?.submitted || existingCachedEntry)) {
       runtimeState.activeOpenChallenge = cachedBefore;
@@ -13214,7 +13236,7 @@
       _writeJoinedOpenChallenge(id, {
         participantId,
         playerName,
-        isCreator: Boolean(joined?.isCreator || challenge.creatorParticipantId === participantId),
+        isCreator: Boolean(joined?.isCreator || _isOpenChallengeCreator(challenge, participantId)),
         submitted: true,
         syncStatus: 'synced',
         syncErrorCode: '',
@@ -13252,7 +13274,7 @@
         participantId,
         playerName,
         isCreator: Boolean(
-          joined?.isCreator || cachedBefore?.creatorParticipantId === participantId
+          joined?.isCreator || _isOpenChallengeCreator(cachedBefore, participantId)
         ),
         submitted: false,
         syncStatus: 'terminal_error',
@@ -13284,7 +13306,7 @@
     _writeJoinedOpenChallenge(id, {
       participantId,
       playerName,
-      isCreator: Boolean(joined?.isCreator || cachedBefore?.creatorParticipantId === participantId),
+      isCreator: Boolean(joined?.isCreator || _isOpenChallengeCreator(cachedBefore, participantId)),
       submitted: false,
       syncStatus: 'pending_sync',
       syncErrorCode: failure.errorCode,
@@ -13780,7 +13802,7 @@
         _writeJoinedOpenChallenge(challenge.id, {
           participantId,
           playerName: cleaned,
-          isCreator: challenge.creatorParticipantId === participantId,
+          isCreator: _isOpenChallengeCreator(challenge, participantId),
           submitted: false,
           joinedAt: new Date().toISOString(),
         });
@@ -13855,7 +13877,7 @@
     const ranked = rankOpenChallengeEntries(challenge.entries || [], challenge.gameId);
     const myParticipantId = getOpenChallengeParticipantId();
     const joined = _readJoinedOpenChallenge(challenge.id);
-    const myEntry = ranked.find((r) => r.participantId === myParticipantId);
+    const myEntry = ranked.find((r) => _isOpenChallengeEntryMe(r, myParticipantId));
 
     const totalPlayers = ranked.length;
     const winCount = ranked.filter((r) => _ocOutcomeRank(r) === 2).length;
@@ -13916,10 +13938,8 @@
       const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
       const rowsHtml = ranked
         .map((row) => {
-          const isMe = row.participantId === myParticipantId;
-          const isHost = Boolean(
-            challenge.creatorParticipantId && row.participantId === challenge.creatorParticipantId
-          );
+          const isMe = _isOpenChallengeEntryMe(row, myParticipantId);
+          const isHost = _isOpenChallengeEntryHost(row, challenge);
           const fmt = formatChallengeStats({
             gameId: challenge.gameId,
             score: num(row.score),
@@ -13938,7 +13958,7 @@
               ? `<span class="fa-oc-substat">💎 ${Math.round(Number(row.rarityScore))}</span>`
               : '';
           return (
-            `<tr class="fa-oc-row${isMe ? ' is-current-player' : ''}" data-participant-id="${escapeStatsHtml(row.participantId || '')}">` +
+            `<tr class="fa-oc-row${isMe ? ' is-current-player' : ''}">` +
             `<td class="fa-oc-cell-rank">${medal}</td>` +
             `<td class="fa-oc-cell-player">` +
             `<span class="fa-oc-player-name">${escapeStatsHtml(row.playerName)}</span>` +
@@ -14499,7 +14519,7 @@
         syncState?.status !== 'terminal_error' &&
         (joined?.submitted ||
           (Array.isArray(challenge.entries) &&
-            challenge.entries.some((e) => e.participantId === participantId)))
+            challenge.entries.some((e) => _isOpenChallengeEntryMe(e, participantId))))
       );
 
       trackEvent('open_challenge_opened', {
@@ -16590,7 +16610,9 @@
         isCurrentPlayer:
           typeof row.isCurrentPlayer === 'boolean'
             ? row.isCurrentPlayer
-            : Boolean(myPid && row.participantId === myPid),
+            : typeof row.isMe === 'boolean'
+              ? row.isMe
+              : Boolean(myPid && row.participantId === myPid),
         isHost:
           typeof row.isHost === 'boolean'
             ? row.isHost
@@ -19732,7 +19754,9 @@
               challenge.gameId || activeGameId
             );
             const myPid = challengeApi.getOpenChallengeParticipantId();
-            const myRow = ranked.find((r) => r.participantId === myPid);
+            const myRow = ranked.find((r) =>
+              typeof r.isMe === 'boolean' ? r.isMe : r.participantId === myPid
+            );
             const total = ranked.length;
             const syncState = challengeApi.getOpenChallengeSyncState?.(challenge.id);
             const isPending =

@@ -547,10 +547,14 @@ def validate_offline_rows(
             row_label = f"{lang} row {idx} ({company or 'unnamed'})"
 
             status = (row.get("Status") or "").strip()
-            if status != "READY":
-                report.errors.append(f"{row_label}: Status must be READY, got {status!r}")
+            if status not in ("READY", "NEEDS_FALLBACK"):
+                report.errors.append(
+                    f"{row_label}: Status must be READY or NEEDS_FALLBACK, got {status!r}"
+                )
 
             for col in REQUIRED_COLUMNS:
+                if col == "Recipient Email" and status == "NEEDS_FALLBACK":
+                    continue
                 if not (row.get(col) or "").strip():
                     report.errors.append(f"{row_label}: empty required field {col!r}")
 
