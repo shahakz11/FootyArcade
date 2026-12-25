@@ -5595,6 +5595,265 @@ function createClientEnv({
     );
   });
 
+  await test('Client UI: structured reason on challenge_link_invalid, banner dismiss, mismatch redirect, and share drawer toggle events', async () => {
+    const webhookEvents = [];
+    const gtagEvents = [];
+    const beaconFlags = [];
+
+    const makeTelemetryEnv = ({ url, fetchImpl }) => {
+      const env = createClientEnv({
+        url,
+        localStore: { playmaker_cookie_consent: 'granted' },
+        fetchImpl: (fetchUrl, opts) => {
+          if (opts && opts.method === 'POST') {
+            const parsed = JSON.parse(opts.body);
+            if (parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+              for (const ev of parsed.events) {
+                webhookEvents.push(ev);
+                beaconFlags.push({ eventName: ev.eventName, keepalive: Boolean(opts.keepalive) });
+              }
+              return Promise.resolve({
+                ok: true,
+                json: () => Promise.resolve({ status: 'success' }),
+              });
+            }
+            if (parsed.type === 'event') {
+              webhookEvents.push(parsed);
+              beaconFlags.push({ eventName: parsed.eventName, keepalive: Boolean(opts.keepalive) });
+              return Promise.resolve({
+                ok: true,
+                json: () => Promise.resolve({ status: 'success' }),
+              });
+            }
+          }
+          return fetchImpl
+            ? fetchImpl(fetchUrl, opts)
+            : Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        },
+      });
+      env.window.gtag = (cmd, name, params) => {
+        if (cmd === 'event') gtagEvents.push({ name, params });
+      };
+      return env;
+    };
+
+    // 1. malformed_id -> top-level reason + legacy extraDetails
+    const malformedEnv = makeTelemetryEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html?oc=bad!',
+    });
+    await malformedEnv.FootyUI.initOpenChallenge();
+    await new Promise((r) => setImmediate(r));
+    const malformedEv = webhookEvents.find(
+      (e) => e.eventName === 'challenge_link_invalid' && e.reason === 'malformed_id'
+    );
+    assert.ok(malformedEv, 'challenge_link_invalid must include top-level reason: malformed_id');
+    assert.ok(malformedEv.extraDetails.includes('reason: malformed_id'));
+    assert.ok(
+      gtagEvents.some(
+        (e) => e.name === 'challenge_link_invalid' && e.params.reason === 'malformed_id'
+      ),
+      'GA4 challenge_link_invalid must receive reason: malformed_id'
+    );
+
+    // 2. not_found -> top-level reason + legacy extraDetails
+    makeTelemetryEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html?oc=oc_missing42',
+      fetchImpl: () =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ status: 'not_found' }),
+        }),
+    });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    const notFoundEv = webhookEvents.find(
+      (e) =>
+        e.eventName === 'challenge_link_invalid' &&
+        e.challenge_id === 'oc_missing42' &&
+        e.reason === 'not_found'
+    );
+    assert.ok(notFoundEv, 'challenge_link_invalid must include top-level reason: not_found');
+    assert.ok(notFoundEv.extraDetails.includes('reason: not_found'));
+
+    // 3. network_error -> top-level reason + legacy extraDetails
+    makeTelemetryEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html?oc=oc_neterr42',
+      fetchImpl: () => Promise.reject(new Error('offline')),
+    });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    const netErrEv = webhookEvents.find(
+      (e) =>
+        e.eventName === 'challenge_link_invalid' &&
+        e.challenge_id === 'oc_neterr42' &&
+        e.reason === 'network_error'
+    );
+    assert.ok(netErrEv, 'challenge_link_invalid must include top-level reason: network_error');
+    assert.ok(netErrEv.extraDetails.includes('reason: network_error'));
+
+    // 4. Scope mismatch -> top-level reason, mismatch CTA redirect with beacon, and mismatch banner dismiss (no duplicate)
+    const mismatchRoom = {
+      id: 'oc_mism77',
+      gameId: 'top_scorers',
+      puzzleNum: 88,
+      creatorName: 'Rival',
+      creatorParticipantId: 'p_rival77',
+      lang: 'en',
+      entries: [],
+    };
+    const mismatchEnv = makeTelemetryEnv({
+      url: 'https://playmaker.best/games/played_with_p89.html?oc=oc_mism77',
+      fetchImpl: (fetchUrl) => {
+        if (String(fetchUrl).includes('action=get_open_challenge')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ status: 'success', challenge: mismatchRoom }),
+          });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+
+    const mismatchInvalidEv = webhookEvents.find(
+      (e) =>
+        e.eventName === 'challenge_link_invalid' &&
+        e.challenge_id === 'oc_mism77' &&
+        e.reason === 'game_mismatch'
+    );
+    assert.ok(
+      mismatchInvalidEv,
+      'challenge_link_invalid must include top-level reason from scopeCheck.reason'
+    );
+    assert.ok(mismatchInvalidEv.extraDetails.includes('reason: game_mismatch'));
+
+    // Click #fa-oc-mismatch-go-btn -> emits beacon event with challenge_id, from_game, to_game
+    const mismatchBanner = mismatchEnv.document.getElementById('fa-challenge-banner');
+    assert.ok(mismatchBanner, 'Mismatch banner must render');
+    const goBtn = mismatchBanner.querySelector('#fa-oc-mismatch-go-btn');
+    assert.ok(goBtn, '#fa-oc-mismatch-go-btn must exist');
+    goBtn.onclick();
+
+    const redirectEv = webhookEvents.find(
+      (e) => e.eventName === 'open_challenge_mismatch_redirect' && e.challenge_id === 'oc_mism77'
+    );
+    assert.ok(redirectEv, 'Clicking #fa-oc-mismatch-go-btn must emit redirect event');
+    assert.strictEqual(redirectEv.from_game, 'played_with');
+    assert.strictEqual(redirectEv.to_game, 'top_scorers');
+    assert.ok(
+      gtagEvents.some(
+        (e) =>
+          e.name === 'open_challenge_mismatch_redirect' &&
+          e.params.challenge_id === 'oc_mism77' &&
+          e.params.from_game === 'played_with' &&
+          e.params.to_game === 'top_scorers' &&
+          e.params.transport_type === 'beacon'
+      ),
+      'Mismatch redirect must use beacon transport in GA4'
+    );
+    assert.ok(
+      beaconFlags.some(
+        (b) => b.eventName === 'open_challenge_mismatch_redirect' && b.keepalive === true
+      ),
+      'Mismatch redirect must send with keepalive/beacon'
+    );
+
+    // Dismiss mismatch banner -> emits challenge_banner_dismissed once (no duplicates on repeat)
+    const mismatchDismissCountBefore = webhookEvents.filter(
+      (e) => e.eventName === 'challenge_banner_dismissed' && e.challenge_id === 'oc_mism77'
+    ).length;
+    const mismatchDismissBtn = mismatchBanner.querySelector('#fa-challenge-dismiss-btn');
+    assert.ok(mismatchDismissBtn, 'Mismatch banner dismiss button must exist');
+    mismatchDismissBtn.onclick();
+    mismatchEnv.FootyUI.dismissChallengeBanner();
+    const mismatchDismissEvents = webhookEvents.filter(
+      (e) => e.eventName === 'challenge_banner_dismissed' && e.challenge_id === 'oc_mism77'
+    );
+    assert.strictEqual(
+      mismatchDismissEvents.length - mismatchDismissCountBefore,
+      1,
+      'Dismissing mismatch banner must emit challenge_banner_dismissed exactly once'
+    );
+    assert.strictEqual(mismatchDismissEvents[0].gameId, 'played_with');
+    assert.strictEqual(mismatchDismissEvents[0].puzzleNum, 89);
+
+    // 5. Active Open Challenge banner dismiss + dashboard share drawer toggle open/close
+    const activeRoom = {
+      id: 'oc_active55',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      creatorName: 'HostFive',
+      creatorParticipantId: 'p_host55',
+      lang: 'en',
+      entries: [
+        {
+          participantId: 'p_host55',
+          playerName: 'HostFive',
+          score: 8,
+          maxScore: 10,
+          lives: 3,
+          outcome: 'partial',
+          submittedAt: '2026-12-24T12:00:00Z',
+        },
+      ],
+    };
+    const activeEnv = makeTelemetryEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html?oc=oc_active55',
+      fetchImpl: (fetchUrl) => {
+        if (String(fetchUrl).includes('action=get_open_challenge')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ status: 'success', challenge: activeRoom }),
+          });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+
+    const openBanner = activeEnv.document.getElementById('fa-challenge-banner');
+    assert.ok(
+      openBanner && openBanner.classList.contains('fa-challenge-banner--open'),
+      'Open Challenge banner must render with fa-challenge-banner--open'
+    );
+    const openDismissBtn = openBanner.querySelector('#fa-challenge-dismiss-btn');
+    assert.ok(openDismissBtn, 'Open Challenge banner dismiss button must exist');
+    openDismissBtn.onclick();
+    activeEnv.FootyUI.dismissChallengeBanner();
+    const openDismissEvents = webhookEvents.filter(
+      (e) => e.eventName === 'challenge_banner_dismissed' && e.challenge_id === 'oc_active55'
+    );
+    assert.strictEqual(
+      openDismissEvents.length,
+      1,
+      'Dismissing Open Challenge banner must emit challenge_banner_dismissed exactly once'
+    );
+    assert.strictEqual(openDismissEvents[0].gameId, 'top_transfers');
+    assert.strictEqual(openDismissEvents[0].puzzleNum, 97);
+
+    // Open dashboard and toggle share drawer open -> close
+    activeEnv.FootyUI.openOpenChallengeModal({
+      mode: 'dashboard',
+      challenge: activeRoom,
+    });
+    const shareToggleBtn = activeEnv.document.getElementById('fa-oc-share-toggle-btn');
+    assert.ok(shareToggleBtn, '#fa-oc-share-toggle-btn must exist on dashboard');
+    shareToggleBtn.onclick();
+    shareToggleBtn.onclick();
+
+    const toggleEvents = webhookEvents.filter(
+      (e) =>
+        e.eventName === 'open_challenge_share_drawer_toggled' && e.challenge_id === 'oc_active55'
+    );
+    assert.strictEqual(toggleEvents.length, 2, 'Share drawer toggle must emit on open and close');
+    assert.strictEqual(toggleEvents[0].share_surface, 'oc_dashboard');
+    assert.strictEqual(toggleEvents[0].value, 'open');
+    assert.strictEqual(toggleEvents[1].share_surface, 'oc_dashboard');
+    assert.strictEqual(toggleEvents[1].value, 'close');
+  });
+
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);
 })().catch((err) => {
   console.error(err);
