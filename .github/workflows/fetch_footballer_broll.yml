@@ -130,7 +130,7 @@ jobs:
             --limit "$LIMIT_VAL"
             --max-per-player "$MAX_PER_VAL"
             --max-duration "$MAX_DUR_VAL"
-            --sources pexels,pixabay,wikimedia,ytdlp,procedural
+            --sources 'pexels,pixabay,wikimedia,ytdlp,procedural'
             --json-summary /tmp/footballer_broll_summary.json
           )
 
@@ -162,7 +162,7 @@ jobs:
           AUDIO_CMD=(
             python3 scripts/fetch_audio.py
             --limit 4
-            --sources pixabay,wikimedia,procedural
+            --sources 'pixabay,wikimedia,procedural'
             --json-summary /tmp/audio_refresh_summary.json
           )
           if [ "$INPUT_DRY_RUN" = "true" ]; then
