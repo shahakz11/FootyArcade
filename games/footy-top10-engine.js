@@ -306,9 +306,7 @@
 
       // Show result modal
       const stats = storage.getStats();
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
       const total = items.length;
       const isPartial =
         result.outcome === 'partial' || (!result.won && result.score > 0 && result.score < total);
@@ -1065,9 +1063,7 @@
 
       $('modal-best').textContent = stats.bestStreak;
 
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
+      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
       const copy = config.getEndModalCopy({ isFullWin, isPartial, score, total });
 
