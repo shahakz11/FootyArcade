@@ -1,4 +1,5 @@
 // PWA Service Worker registration & install prompt UI
+import '../css/pwa.css';
 import { $id, $el, uiT, faIconSvg, getDisplayMode, ICON_CLOSE } from './core.js';
 
 const ICON_ADD_BOX = 'M4 4h16v16H4zm8 4v8m-4-4h8';
@@ -16,27 +17,6 @@ import { consumeBufferedInstallPrompt } from './pwa-prompt-buffer.js';
 let deferredInstallPrompt = null;
 let lastInstallMethod = '';
 let listenersWin = null;
-let pendingBannerCleanup = null;
-
-const DEFERRED_CSS_FALLBACK_MS = 1500;
-
-function cancelPendingBannerRender() {
-  if (pendingBannerCleanup) {
-    const cleanup = pendingBannerCleanup;
-    pendingBannerCleanup = null;
-    cleanup();
-  }
-}
-
-function getPendingDeferredStylesheet() {
-  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') {
-    return null;
-  }
-  const link = document.querySelector('link[rel="stylesheet"][href*="footy-ui-deferred.min.css"]');
-  if (!link) return null;
-  const media = String(link.media || link.getAttribute?.('media') || '').toLowerCase();
-  return media === 'print' ? link : null;
-}
 
 function isAppInstalled() {
   return getDisplayMode() === 'standalone';
@@ -93,7 +73,6 @@ function getPWAFallbackTargets(excludeEl) {
 }
 
 function removePWABanner(force) {
-  cancelPendingBannerRender();
   const el = $id('fa-pwa-banner-wrap');
   if (el) {
     preserveFocusOnRemoval(el, () => el.remove(), {
@@ -222,29 +201,7 @@ function mountPWABanner() {
 }
 
 export function renderPWABanner() {
-  if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
-    return;
-  }
-  const deferredLink = getPendingDeferredStylesheet();
-  if (!deferredLink) {
-    mountPWABanner();
-    return;
-  }
-  if (pendingBannerCleanup) return;
-  let settled = false;
-  const finish = () => {
-    if (settled) return;
-    settled = true;
-    cancelPendingBannerRender();
-    mountPWABanner();
-  };
-  const timerId = setTimeout(finish, DEFERRED_CSS_FALLBACK_MS);
-  deferredLink.addEventListener?.('load', finish, { once: true });
-  pendingBannerCleanup = () => {
-    settled = true;
-    if (typeof clearTimeout === 'function') clearTimeout(timerId);
-    deferredLink.removeEventListener?.('load', finish);
-  };
+  mountPWABanner();
 }
 
 export function initPWAInstall(skipSwReg) {
