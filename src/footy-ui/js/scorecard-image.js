@@ -1836,6 +1836,338 @@ export function renderOpenChallengeScorecardCanvas(data, canvasFactory) {
   return canvas;
 }
 
+export function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
+  const { opts, isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
+  const isLight = palette.theme === 'light';
+  const isWeekly = opts.period === 'weekly';
+  const maxGames =
+    Number.isFinite(Number(opts.maxGames)) && Number(opts.maxGames) > 0
+      ? Math.round(Number(opts.maxGames))
+      : isWeekly
+        ? 84
+        : 12;
+
+  const fmtPts = (n) => {
+    const v = Math.max(0, Math.round(Number(n) || 0));
+    try {
+      return v.toLocaleString(isEs ? 'es-ES' : 'en-US');
+    } catch (_) {
+      return String(v);
+    }
+  };
+
+  const normalizeEntry = (row, fallbackRank) => {
+    const rank =
+      Number.isInteger(Number(row?.rank)) && Number(row.rank) > 0 ? Number(row.rank) : fallbackRank;
+    const gamesCompleted = Math.max(0, Math.round(Number(row?.gamesCompleted) || 0));
+    const totalPoints = Math.max(0, Math.round(Number(row?.totalPoints) || 0));
+    return {
+      rank,
+      nickname: cleanName(
+        row?.nickname || row?.playerName || row?.name,
+        isEs ? 'Jugador' : 'Player'
+      ),
+      gamesCompleted,
+      totalPoints,
+      isMe: Boolean(row?.isMe || row?.isCurrentPlayer),
+    };
+  };
+
+  const rawEntries = Array.isArray(opts.entries) ? opts.entries : [];
+  const normalized = rawEntries.map((r, i) => normalizeEntry(r, i + 1));
+  const topRows = normalized.slice(0, 5);
+
+  const meRow =
+    opts.me && typeof opts.me === 'object'
+      ? { ...normalizeEntry(opts.me, normalized.length + 1), isMe: true }
+      : normalized.find((r) => r.isMe) || null;
+
+  let pinnedRow = null;
+  if (meRow && meRow.rank > 5 && !topRows.some((r) => r.isMe)) {
+    pinnedRow = meRow;
+  }
+
+  const totalPlayers = Number.isFinite(Number(opts.totalPlayers))
+    ? Math.max(0, Math.round(Number(opts.totalPlayers)))
+    : normalized.length;
+
+  drawPitchBackground(ctx, palette);
+  drawBrandHeader(
+    ctx,
+    palette,
+    isWeekly
+      ? isEs
+        ? 'CLASIFICACIÓN SEMANAL'
+        : 'WEEKLY LEADERBOARD'
+      : isEs
+        ? 'CLASIFICACIÓN DIARIA'
+        : 'DAILY LEADERBOARD'
+  );
+
+  let cursorY = 176;
+  const dateLabel = String(opts.utcDate || '').trim();
+  const subParts = [];
+  if (isWeekly) {
+    subParts.push(isEs ? 'ACUMULADO 7 DÍAS' : 'ROLLING 7-DAY STANDINGS');
+  } else if (dateLabel) {
+    subParts.push(dateLabel);
+  } else {
+    subParts.push(isEs ? 'CLASIFICACIÓN GLOBAL' : 'GLOBAL STANDINGS');
+  }
+  if (totalPlayers > 0) {
+    subParts.push(isEs ? `${fmtPts(totalPlayers)} JUGADORES` : `${fmtPts(totalPlayers)} PLAYERS`);
+  }
+
+  cursorY = drawScorecardHeader(ctx, palette, {
+    gameName: isWeekly
+      ? isEs
+        ? 'TOP SEMANAL GLOBAL'
+        : 'GLOBAL WEEKLY TOP'
+      : isEs
+        ? 'TOP DIARIO GLOBAL'
+        : 'GLOBAL DAILY TOP',
+    isEs,
+    y: cursorY,
+    size: 54,
+    step: 60,
+    sub: subParts.join(' · '),
+    subFont: `700 21px ${FONT_MONO}`,
+    subMaxW: 860,
+    subY: 12,
+    subStep: 40,
+  });
+
+  // Personal Summary Strip (Rank, Total Points, Games Completed)
+  const stripX = 96;
+  const stripW = CARD_SIZE - 192;
+  const metricGap = 18;
+  const metricW = Math.floor((stripW - metricGap * 2) / 3);
+  const metricH = 82;
+  const metrics = meRow
+    ? [
+        { val: `#${meRow.rank}`, lbl: isEs ? 'TU PUESTO' : 'YOUR RANK', accent: true },
+        { val: `${fmtPts(meRow.totalPoints)} pts`, lbl: isEs ? 'PUNTOS' : 'TOTAL POINTS' },
+        {
+          val: `${meRow.gamesCompleted}/${maxGames}`,
+          lbl: isEs ? 'JUEGOS' : 'GAMES PLAYED',
+        },
+      ]
+    : [
+        { val: String(totalPlayers), lbl: isEs ? 'JUGADORES' : 'PLAYERS' },
+        {
+          val: isWeekly ? (isEs ? '7 DÍAS' : '7 DAYS') : '24H',
+          lbl: isEs ? 'PERIODO' : 'PERIOD',
+        },
+        { val: String(maxGames), lbl: isEs ? 'JUEGOS MÁX.' : 'MAX GAMES' },
+      ];
+
+  metrics.forEach((m, i) => {
+    const mx = stripX + i * (metricW + metricGap);
+    ctx.save();
+    drawBox(
+      ctx,
+      mx,
+      cursorY,
+      metricW,
+      metricH,
+      18,
+      m.accent ? palette.accentBg : palette.panelBg,
+      m.accent ? palette.accent : palette.panelBorder,
+      m.accent ? 2.5 : 2
+    );
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 30px ${FONT_MONO}`;
+    ctx.fillStyle = m.accent ? palette.accent : palette.textPrimary;
+    ctx.fillText(fitText(ctx, m.val, metricW - 22), mx + metricW / 2, cursorY + 32);
+
+    ctx.font = `700 15px ${FONT_MONO}`;
+    ctx.fillStyle = palette.textMuted;
+    ctx.fillText(fitText(ctx, m.lbl, metricW - 20), mx + metricW / 2, cursorY + 62);
+    ctx.restore();
+  });
+  cursorY += metricH + 22;
+
+  const medalColors = {
+    1: {
+      bg: isLight ? 'rgba(245, 158, 11, 0.18)' : 'rgba(245, 158, 11, 0.22)',
+      border: '#f59e0b',
+      text: isLight ? '#b45309' : '#fcd34d',
+    },
+    2: {
+      bg: isLight ? 'rgba(100, 116, 139, 0.16)' : 'rgba(148, 163, 184, 0.2)',
+      border: '#94a3b8',
+      text: isLight ? '#334155' : '#e2e8f0',
+    },
+    3: {
+      bg: isLight ? 'rgba(217, 119, 6, 0.16)' : 'rgba(217, 119, 6, 0.22)',
+      border: '#d97706',
+      text: isLight ? '#92400e' : '#fdba74',
+    },
+  };
+
+  const drawRow = (row, y) => {
+    const rowH = 64;
+    const isMe = row.isMe;
+    ctx.save();
+    drawBox(
+      ctx,
+      stripX,
+      y,
+      stripW,
+      rowH,
+      18,
+      isMe ? palette.accentBg : palette.panelBg,
+      isMe ? palette.accent : palette.panelBorder,
+      isMe ? 3 : 2
+    );
+
+    const rankStr = `#${row.rank}`;
+    const medal = medalColors[row.rank] || {
+      bg: palette.cardBg,
+      border: palette.panelBorder,
+      text: palette.textSecondary,
+    };
+    const rankPillW = rankStr.length > 3 ? 90 : rankStr.length > 2 ? 78 : 66;
+    drawPill(ctx, {
+      text: rankStr,
+      font: `800 22px ${FONT_MONO}`,
+      x: stripX + 14,
+      y: y + 12,
+      w: rankPillW,
+      h: 40,
+      r: 12,
+      fill: medal.bg,
+      stroke: medal.border,
+      color: medal.text,
+    });
+
+    // Right side: Total Points pill + Games Completed
+    const ptsBadgeW = 166;
+    const ptsBadgeX = stripX + stripW - 14 - ptsBadgeW;
+    drawPill(ctx, {
+      text: `${fmtPts(row.totalPoints)} pts`,
+      maxTextW: ptsBadgeW - 16,
+      font: `800 21px ${FONT_MONO}`,
+      x: ptsBadgeX,
+      y: y + 12,
+      w: ptsBadgeW,
+      h: 40,
+      r: 12,
+      fill: isMe ? palette.accentBg : palette.cardBg,
+      stroke: isMe ? palette.accent : palette.panelBorder,
+      color: isMe ? palette.accent : palette.textPrimary,
+    });
+
+    const gamesX = ptsBadgeX - 18;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 20px ${FONT_MONO}`;
+    ctx.fillStyle = palette.textSecondary;
+    ctx.fillText(`${row.gamesCompleted}/${maxGames}`, gamesX, y + 33);
+
+    // Player nickname + YOU / TÚ badge
+    const nameX = stripX + 26 + rankPillW;
+    const badgeLabel = isMe ? (isEs ? 'TÚ' : 'YOU') : '';
+    const badgeReserve = badgeLabel ? 78 : 0;
+    const maxNameW = Math.max(120, gamesX - 96 - nameX - badgeReserve);
+
+    ctx.textAlign = 'left';
+    ctx.font = `800 28px ${FONT_DISPLAY}`;
+    ctx.fillStyle = palette.textPrimary;
+    const fittedName = fitText(ctx, row.nickname, maxNameW);
+    ctx.fillText(fittedName, nameX, y + 33);
+
+    if (badgeLabel) {
+      const measuredNameW =
+        typeof ctx.measureText === 'function'
+          ? Math.min(maxNameW, Math.ceil(ctx.measureText(fittedName).width))
+          : Math.min(maxNameW, fittedName.length * 14);
+      drawPill(ctx, {
+        text: badgeLabel,
+        font: `800 15px ${FONT_MONO}`,
+        minW: 54,
+        padX: 22,
+        fallbackW: 68,
+        x: nameX + measuredNameW + 12,
+        y: y + 18,
+        h: 28,
+        fill: palette.accent,
+        stroke: '',
+        lw: 1.5,
+        color: palette.accentText,
+      });
+    }
+
+    ctx.restore();
+  };
+
+  if (topRows.length === 0) {
+    const emptyH = 320;
+    ctx.save();
+    drawBox(ctx, stripX, cursorY, stripW, emptyH, 28, palette.panelBg, palette.panelBorder);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 34px ${FONT_DISPLAY}`;
+    ctx.fillStyle = palette.textPrimary;
+    ctx.fillText(
+      fitText(
+        ctx,
+        isEs ? 'CLASIFICACIÓN GLOBAL PLAYMAKER' : 'PLAYMAKER GLOBAL STANDINGS',
+        stripW - 64
+      ),
+      CARD_SIZE / 2,
+      cursorY + 135
+    );
+    ctx.font = `600 23px ${FONT_BODY}`;
+    ctx.fillStyle = palette.textSecondary;
+    ctx.fillText(
+      fitText(
+        ctx,
+        isEs
+          ? 'Juega los 12 retos diarios y sube al podio mundial'
+          : 'Play all 12 daily football games to climb the global board',
+        stripW - 80
+      ),
+      CARD_SIZE / 2,
+      cursorY + 190
+    );
+    ctx.restore();
+  } else {
+    const rowGap = 10;
+    const rowH = 64;
+    topRows.forEach((row, idx) => {
+      drawRow(row, cursorY + idx * (rowH + rowGap));
+    });
+    cursorY += topRows.length * (rowH + rowGap);
+
+    if (pinnedRow) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `800 20px ${FONT_MONO}`;
+      ctx.fillStyle = palette.textMuted;
+      ctx.fillText('•  •  •', CARD_SIZE / 2, cursorY + 8);
+      ctx.restore();
+      cursorY += 22;
+      drawRow(pinnedRow, cursorY);
+    }
+  }
+
+  const footerPrompt = meRow
+    ? isEs
+      ? `Puesto #${meRow.rank} · ¿Puedes superarme?`
+      : `Rank #${meRow.rank} · Can you beat my rank?`
+    : isEs
+      ? 'Clasificación Global · ¿Llegas al Top 5?'
+      : 'Global Leaderboard · Crack the Top 5?';
+
+  drawFooter(ctx, palette, footerPrompt);
+
+  return canvas;
+}
+
 export function buildH2HScorecardPayload({
   opts = {},
   meta = {},
@@ -2643,6 +2975,10 @@ export function renderAndShareOpenChallengeScorecard(data, opts) {
   return renderAndShareScorecard(renderOpenChallengeScorecardCanvas, data, opts);
 }
 
+export function renderAndShareGlobalLeaderboardScorecard(data, opts) {
+  return renderAndShareScorecard(renderGlobalLeaderboardScorecardCanvas, data, opts);
+}
+
 if (typeof globalThis !== 'undefined') {
   globalThis.FootyScorecardImage = {
     getScorecardPalette,
@@ -2653,6 +2989,7 @@ if (typeof globalThis !== 'undefined') {
     renderPassAndPlayScorecardCanvas,
     renderH2HScorecardCanvas,
     renderOpenChallengeScorecardCanvas,
+    renderGlobalLeaderboardScorecardCanvas,
     renderMilestoneCardCanvas,
     buildGameScorecardPayload,
     buildH2HScorecardPayload,
@@ -2668,6 +3005,7 @@ if (typeof globalThis !== 'undefined') {
     renderAndSharePassAndPlayScorecard,
     renderAndShareH2HScorecard,
     renderAndShareOpenChallengeScorecard,
+    renderAndShareGlobalLeaderboardScorecard,
     renderAndShareMilestoneCard,
   };
 }

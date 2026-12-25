@@ -65,7 +65,7 @@ bootstrapFootyRuntime(
     [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
     [
       loadLeaderboard,
-      'getLeaderboardApiUrl,sanitizeLeaderboardNickname,getLeaderboardParticipantId,getDailyLeaderboardNickname,setDailyLeaderboardNickname,normalizeDailyGameScore,collectTodayDailyLeaderboardEntries,fetchDailyLeaderboard,submitDailyLeaderboardScores,syncOptedInDailyScores,openDailyLeaderboardModal,closeDailyLeaderboardModal,initLobbyLeaderboard,renderPostGameLeaderboardCard,_resetDailyLeaderboardStateForTest',
+      'getLeaderboardApiUrl,sanitizeLeaderboardNickname,getLeaderboardParticipantId,getDailyLeaderboardNickname,setDailyLeaderboardNickname,normalizeDailyGameScore,collectTodayDailyLeaderboardEntries,fetchDailyLeaderboard,submitDailyLeaderboardScores,syncOptedInDailyScores,buildGlobalLeaderboardUrl,buildGlobalLeaderboardShareText,buildGlobalLeaderboardInviteText,buildGlobalLeaderboardScorecardPayload,shareGlobalLeaderboardRankText,shareGlobalLeaderboardRankWhatsApp,shareGlobalLeaderboardRankImage,inviteFriendsToLeaderboard,openDailyLeaderboardModal,closeDailyLeaderboardModal,initLobbyLeaderboard,renderPostGameLeaderboardCard,_resetDailyLeaderboardStateForTest',
     ],
   ],
   () => {

@@ -13,23 +13,20 @@ const cache = new Map();
 
 const runStreakHook = (fn) => {
   const st = runtimeState._st;
-  if (st?.h) return fn(st.h);
-  st?.l?.()
-    .then(() => st.h && fn(st.h))
-    .catch(() => {});
+  if (st?.h) return fn(st.h, st.m);
+  st?.l?.().then(
+    () => st.h && fn(st.h, st.m),
+    () => {}
+  );
   return null;
 };
 
 const clearStorageCache = () => cache.clear();
 
-if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-  window.addEventListener('storage', (e) => {
-    if (!e || e.key === null || e.key === undefined) {
-      cache.clear();
-    } else {
-      cache.delete(e.key);
-    }
-  });
+if (typeof window !== 'undefined') {
+  window.addEventListener?.('storage', (e) =>
+    e?.key == null ? cache.clear() : cache.delete(e.key)
+  );
 }
 const cloneMain = (d) => ({ ...d, history: { ...d.history } });
 const readCached = (key, parse) => {
@@ -488,18 +485,18 @@ export function FootyStorage(gameId, opts) {
     };
     d.history[histKey] = isPlainObj(extra) ? { ...extra, ...base } : base;
     save(d);
-    if (archiveMode && !isPersistentPack) {
-      arcadeStreakUpdate = runStreakHook((m) =>
-        m.y(gameId, puzzleNum, today, extra) ? m.r(today) : null
-      );
-    }
     const result = withActiveStreak(d);
+    if (!isPersistentPack) {
+      if (archiveMode) {
+        arcadeStreakUpdate = runStreakHook((m) =>
+          m.y(gameId, puzzleNum, today, extra) ? m.r(today) : null
+        );
+      } else {
+        const u = runStreakHook((_, m) => m?.e?.(recordDate));
+        if (u?.length) result.newlyUnlockedMilestones = u;
+      }
+    }
     if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
-    const u =
-      !archiveMode &&
-      !isPersistentPack &&
-      runStreakHook(() => runtimeState._st?.m?.e?.(recordDate));
-    if (u?.length) result.newlyUnlockedMilestones = u;
     return result;
   };
 

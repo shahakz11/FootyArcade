@@ -1064,3 +1064,11 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
 .fa-oc-active-hint[hidden] {
   display: none;
 }
+.fa-oc-rematch-btn {
+  width: 100%;
+  min-height: 44px;
+}
+.fa-oc-rematch-btn:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+}
