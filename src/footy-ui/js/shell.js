@@ -109,5 +109,6 @@ bootstrapFootyRuntime(
     mountSettingsTrigger();
     autoInitSuggestions();
     trackEvent('page_view');
+    import('./delegated-analytics.js').then((m) => m.initDelegatedAnalyticsTracking(), _noop);
   }
 );
