@@ -3803,6 +3803,7 @@
       );
     if (shareChannel) payload.shareChannel = shareChannel;
     if (shareSurface) payload.share_surface = shareSurface;
+    if (params.slot_picks !== undefined) payload.slot_picks = params.slot_picks;
     for (const k of EXTRA_EVENT_KEYS) {
       if (params[k] !== undefined) payload[k] = params[k];
     }
@@ -3883,8 +3884,7 @@
   }
 
   const OVERFLOW_ID = 'fa-header-overflow-menu';
-  const hasParentId = (el, id) =>
-    findAncestor(el?.parentElement || el?.parentNode, (p) => p.id === id);
+  const hasParentId = (el, id) => findAncestor(el, (p) => p.id === id);
 
   function handleLanguageSwitcherClick(linkEl, event) {
     if (!linkEl || linkEl._faSkipLangSwitchTrack || event?.__faLangSwitchTracked) return;
@@ -3896,7 +3896,7 @@
       locale: sourceLocale,
       source_locale: sourceLocale,
       target_locale: targetLocale,
-      ...(hasParentId(linkEl, OVERFLOW_ID) ? { entry_source: 'mobile_overflow_menu' } : {}),
+      entry_source: hasParentId(linkEl, OVERFLOW_ID) ? 'mobile_overflow_menu' : undefined,
       extraDetails: `from: ${sourceLocale} | to: ${targetLocale}`,
     });
   }
@@ -4169,17 +4169,17 @@
         if (tagOf(d) !== 'DETAILS' || d.open !== true || hasCssClass(d, 'fa-faq')) return;
         const meta = getActiveGameMetadata();
         const gId = meta.gameId;
-        const emitSpoiler = (target, surface, extra) =>
+        const emitSpoiler = (target, surface, key, val) =>
           trackEvent('spoiler_reveal', {
             from_game: gId,
             target,
             method: 'details_toggle',
             extraDetails: `surface: ${surface}`,
-            ...extra,
+            [key]: val,
           });
         if (gId === 'leagues' && dataAttr(d, 'quiz-crawlable') === 'true') {
           const lg = meta.league_id || normalizeLeagueId(getPathname().match(LEAGUE_PATH_RE)?.[1]);
-          return lg && emitSpoiler(lg, `league_quiz | league: ${lg}`, { league_id: lg });
+          return lg && emitSpoiler(lg, `league_quiz | league: ${lg}`, 'league_id', lg);
         }
         const cls =
           gId === 'answers' && hasCssClass(d, 'fa-adetails')
@@ -4191,9 +4191,12 @@
         for (const a of card?.querySelectorAll?.('a[href]') || []) {
           const mode = matchDailyGame(getControlTargetHref(a));
           if (mode) {
-            return emitSpoiler(mode, gId === 'answers' ? getAnswersSurface() : 'trivia_hub', {
-              to_game: mode,
-            });
+            return emitSpoiler(
+              mode,
+              gId === 'answers' ? getAnswersSurface() : 'trivia_hub',
+              'to_game',
+              mode
+            );
           }
         }
       },

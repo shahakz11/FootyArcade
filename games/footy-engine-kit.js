@@ -447,23 +447,56 @@
     return result;
   }
 
+  function lookupLiveSlotRate(rates, playerName, normalize) {
+    if (!rates || typeof rates !== 'object' || !playerName) return null;
+    if (Object.prototype.hasOwnProperty.call(rates, playerName)) {
+      const exact = Number(rates[playerName]);
+      if (Number.isFinite(exact)) return clampWeight(exact);
+    }
+    const targetNorm = normalize(playerName);
+    if (!targetNorm) return null;
+    const keys = Object.keys(rates);
+    for (let i = 0; i < keys.length; i++) {
+      if (normalize(keys[i]) === targetNorm) {
+        const matched = Number(rates[keys[i]]);
+        if (Number.isFinite(matched)) return clampWeight(matched);
+      }
+    }
+    return null;
+  }
+
   function computeRaritySummary(picks, totalSlots, opts) {
     const items = isArr(picks) ? picks : [];
     const defaultBuckets = opts && isArr(opts.buckets) ? opts.buckets : undefined;
+    const liveSlotPicks =
+      opts && opts.liveSlotPicks && typeof opts.liveSlotPicks === 'object'
+        ? opts.liveSlotPicks
+        : null;
+    const liveSampleCount =
+      opts && Number.isFinite(Number(opts.liveSampleCount))
+        ? Math.max(0, Math.round(Number(opts.liveSampleCount)))
+        : 0;
+    const normalize = resolveNormalizer(opts && opts.normFn);
 
     let solvedCount = 0;
     let weightSum = 0;
     let rarestPick = null;
+    let liveSlotsUsed = 0;
     const pickBreakdown = [];
 
-    for (const item of items) {
+    for (let idx = 0; idx < items.length; idx++) {
+      const item = items[idx];
       if (!item) continue;
+      const slotKey =
+        item.slotKey !== undefined && item.slotKey !== null ? String(item.slotKey) : String(idx);
       const isSolved = Boolean(item.name) && item.solved !== false;
+      const staticMostPopular = item.staticMostPopular || item.mostPopular || null;
+      const staticRarestPossible = item.staticRarestPossible || item.rarestPossible || null;
       const benchmarks =
-        item.mostPopular || item.rarestPossible
+        staticMostPopular || staticRarestPossible
           ? {
-              mostPopular: item.mostPopular || null,
-              rarestPossible: item.rarestPossible || null,
+              mostPopular: staticMostPopular,
+              rarestPossible: staticRarestPossible,
             }
           : getSlotRarityBenchmarks(
               item.candidates,
@@ -471,24 +504,96 @@
               item.buckets || defaultBuckets
             );
 
+      const liveSlot =
+        liveSlotPicks && Object.prototype.hasOwnProperty.call(liveSlotPicks, slotKey)
+          ? liveSlotPicks[slotKey]
+          : null;
+      const liveTotal =
+        liveSlot && Number.isFinite(Number(liveSlot.total)) ? Number(liveSlot.total) : 0;
+      const hasLiveSlot = Boolean(
+        liveSlot && liveTotal > 0 && liveSlot.rates && typeof liveSlot.rates === 'object'
+      );
+      if (hasLiveSlot) liveSlotsUsed++;
+
+      const staticWeight = isSolved
+        ? clampWeight(
+            item.staticWeight !== undefined && item.staticWeight !== null
+              ? item.staticWeight
+              : item.weight
+          )
+        : null;
+
       let w = null;
       if (isSolved) {
         solvedCount++;
-        w = clampWeight(item.weight);
+        if (hasLiveSlot) {
+          const matchedRate = lookupLiveSlotRate(liveSlot.rates, item.name, normalize);
+          w =
+            matchedRate !== null
+              ? matchedRate
+              : clampWeight(Math.max(1, Math.round(100 / Math.max(liveTotal, 1))));
+        } else {
+          w = staticWeight;
+        }
         weightSum += w;
         if (!rarestPick || w < rarestPick.weight) {
           rarestPick = { name: item.name, weight: w };
         }
       }
 
-      if (isSolved || item.label || benchmarks) {
+      let resolvedMostPopular = benchmarks ? benchmarks.mostPopular : null;
+      let resolvedRarestPossible = benchmarks ? benchmarks.rarestPossible : null;
+      if (hasLiveSlot) {
+        if (liveSlot.top && liveSlot.top.name) {
+          resolvedMostPopular = {
+            name: String(liveSlot.top.name),
+            weight: clampWeight(Number(liveSlot.top.pct)),
+          };
+        }
+        const floorPct = clampWeight(Math.max(1, Math.round(100 / Math.max(liveTotal, 1))));
+        let liveMinPick = null;
+        for (const [candName, candPct] of Object.entries(liveSlot.rates)) {
+          const pct = clampWeight(Number(candPct));
+          if (!liveMinPick || pct < liveMinPick.weight) {
+            liveMinPick = { name: candName, weight: pct };
+          }
+        }
+        if (resolvedRarestPossible && resolvedRarestPossible.name) {
+          const rarestLiveRate = lookupLiveSlotRate(
+            liveSlot.rates,
+            resolvedRarestPossible.name,
+            normalize
+          );
+          if (rarestLiveRate === null) {
+            resolvedRarestPossible = {
+              name: resolvedRarestPossible.name,
+              weight: Math.min(clampWeight(resolvedRarestPossible.weight), floorPct),
+            };
+          } else if (liveMinPick && liveMinPick.weight < rarestLiveRate) {
+            resolvedRarestPossible = liveMinPick;
+          } else {
+            resolvedRarestPossible = {
+              name: resolvedRarestPossible.name,
+              weight: rarestLiveRate,
+            };
+          }
+        } else if (liveMinPick) {
+          resolvedRarestPossible = liveMinPick;
+        }
+      }
+
+      if (isSolved || item.label || benchmarks || hasLiveSlot) {
         pickBreakdown.push({
+          slotKey,
           name: isSolved ? item.name : null,
           weight: w,
+          staticWeight,
           label: item.label || '',
           solved: isSolved,
-          mostPopular: benchmarks ? benchmarks.mostPopular : null,
-          rarestPossible: benchmarks ? benchmarks.rarestPossible : null,
+          mostPopular: resolvedMostPopular,
+          rarestPossible: resolvedRarestPossible,
+          staticMostPopular: benchmarks ? benchmarks.mostPopular : null,
+          staticRarestPossible: benchmarks ? benchmarks.rarestPossible : null,
         });
       }
     }
@@ -512,6 +617,7 @@
               ? ['crowd_fav', 'Crowd Favorite']
               : ['household', 'Household Name'];
     const rarityTierKey = `rarity_tier_${tierSlug}`;
+    const isLiveRarity = liveSlotsUsed > 0;
 
     return {
       rarityScore,
@@ -519,16 +625,48 @@
       rarityTier: loc(rarityTierKey, fallbackTier),
       rarestPick,
       pickBreakdown,
+      totalSlots: total,
+      instantWin: isInstantWin,
+      isLiveRarity,
+      liveSampleCount: isLiveRarity ? liveSampleCount : 0,
     };
   }
 
   /**
    * Build badge tone class, tooltip title, and localized screen-reader text.
    * Dynamic i18n keys: rarity_badge_popular_sr, rarity_badge_rarest_sr,
-   * rarity_badge_missed_sr, rarity_badge_pick_sr.
+   * rarity_badge_missed_sr, rarity_badge_pick_sr, rarity_badge_pick_live_sr,
+   * rarity_badge_popular_live_sr, rarity_badge_rarest_live_sr.
    */
-  function getRarityBadgeMeta(weight, variant) {
+  function getRarityBadgeMeta(weight, variant, isLive) {
     const isEs = isEsLocale();
+    if (isLive && variant !== 'missed') {
+      const cfg =
+        variant === 'popular'
+          ? [
+              'popular',
+              isEs ? `Más popular hoy (${weight}%)` : `Most popular today (${weight}%)`,
+              `Most popular pick today, ${weight}% of players`,
+            ]
+          : variant === 'rarest'
+            ? [
+                'rarest',
+                isEs ? `Más raro posible (${weight}%)` : `Rarest possible (${weight}%)`,
+                `Rarest pick, ${weight}% of players`,
+              ]
+            : [
+                'pick',
+                isEs
+                  ? `Elegido por el ${weight}% hoy (menor es más raro)`
+                  : `Picked by ${weight}% today (lower is rarer)`,
+                `Picked by ${weight}% of players today, lower is rarer`,
+              ];
+      return {
+        toneClass: `fa-pick-rarity-badge--${cfg[0]}`,
+        title: cfg[1],
+        srText: loc(`rarity_badge_${cfg[0]}_live_sr`, cfg[2], { weight }),
+      };
+    }
     const rs = `rarity score ${weight}`;
     const cfg =
       variant === 'popular'
@@ -565,24 +703,26 @@
 
   function resolveBadgeProps(weight, opts) {
     const variant = opts?.variant || 'pick';
+    const isLive = Boolean(opts?.isLive);
     const w = variant === 'missed' ? Math.round(Number(weight) || 100) : clampWeight(weight);
-    const meta = getRarityBadgeMeta(w, variant);
+    const meta = getRarityBadgeMeta(w, variant, isLive);
     const cls = `fa-pick-rarity-badge ${meta.toneClass}${opts?.compact ? ' fa-pick-rarity-badge--compact' : ''}`;
-    return { w, meta, cls, pfx: opts?.prefix ? `${opts.prefix} ` : '' };
+    const suffix = isLive && variant !== 'missed' ? '%' : '';
+    return { w, suffix, meta, cls, pfx: opts?.prefix ? `${opts.prefix} ` : '' };
   }
 
   function renderRarityBadgeHtml(weight, opts) {
-    const { w, meta, cls, pfx } = resolveBadgeProps(weight, opts);
-    return `<span class="${cls}" title="${escapeHtml(meta.title)}"><span class="fa-sr-only">${escapeHtml(meta.srText)}</span><span aria-hidden="true">${escapeHtml(pfx)}${w}</span></span>`;
+    const { w, suffix, meta, cls, pfx } = resolveBadgeProps(weight, opts);
+    return `<span class="${cls}" title="${escapeHtml(meta.title)}"><span class="fa-sr-only">${escapeHtml(meta.srText)}</span><span aria-hidden="true">${escapeHtml(pfx)}${w}${suffix}</span></span>`;
   }
 
   function createRarityBadge(weight, opts) {
     if (!hasDom()) return null;
-    const { w, meta, cls, pfx } = resolveBadgeProps(weight, opts);
+    const { w, suffix, meta, cls, pfx } = resolveBadgeProps(weight, opts);
     const span = mk('span', cls);
     span.title = meta.title;
     mk('span', 'fa-sr-only', meta.srText, span);
-    mk('span', '', `${pfx}${w}`, span).setAttribute('aria-hidden', 'true');
+    mk('span', '', `${pfx}${w}${suffix}`, span).setAttribute('aria-hidden', 'true');
     return span;
   }
 
@@ -635,13 +775,24 @@
 
   function renderModalRarityRow(rarityRow, opts) {
     if (!rarityRow || !opts || typeof document === 'undefined') return;
+    const isLive = Boolean(opts.isLiveRarity);
+    const liveCount = Number.isFinite(Number(opts.liveSampleCount))
+      ? Math.max(0, Math.round(Number(opts.liveSampleCount)))
+      : 0;
+    const pctSuffix = isLive ? '%' : '';
     const tierText = opts.rarityTier || (opts.rarityTierKey ? loc(opts.rarityTierKey, '') : '');
     const tierIcon =
       { un: '🦄', de: '💎', cu: '🎯', cr: '⭐', ho: '🏟️' }[
         (opts.rarityTierKey || '').slice(12, 14)
       ] || '💎';
 
-    rarityRow.title = loc('rarity_tooltip', 'Lower is rarer (1–99 per pick, +100 per missed slot)');
+    rarityRow.title = isLive
+      ? loc(
+          'rarity_tooltip_live',
+          'Lower is rarer (1%–99% of today’s players per pick, +100 per missed slot)'
+        )
+      : loc('rarity_tooltip', 'Lower is rarer (1–99 per pick, +100 per missed slot)');
+    rarityRow.setAttribute?.('data-rarity-source', isLive ? 'live' : 'estimated');
     rarityRow.textContent = '';
 
     const topLine = mk('div', 'flex items-center justify-between gap-2 flex-wrap', null, rarityRow);
@@ -654,7 +805,7 @@
     );
     mk(
       'span',
-      'font-headline text-xl sm:text-2xl text-accent leading-none',
+      'font-headline text-xl sm:text-2xl text-accent leading-none tabular-nums',
       `${Math.round(opts.rarityScore)}`,
       labelWrap,
       'modal-rarity-score'
@@ -669,6 +820,32 @@
       );
     }
 
+    const statusLine = mk(
+      'div',
+      `fa-rarity-status ${isLive ? 'fa-rarity-status--live' : 'fa-rarity-status--estimated'}`,
+      null,
+      rarityRow,
+      'modal-rarity-status'
+    );
+    if (isLive) {
+      const dot = mk('span', 'fa-rarity-live-dot', '', statusLine);
+      dot.setAttribute?.('aria-hidden', 'true');
+      const liveText =
+        liveCount > 0
+          ? loc('rarity_status_live', 'Live community picks · {count} players', {
+              count: liveCount,
+            })
+          : loc('rarity_status_live_generic', 'Live community picks');
+      mk('span', '', liveText, statusLine);
+    } else {
+      mk(
+        'span',
+        '',
+        loc('rarity_status_estimated', 'Estimated · Live picks unlock at 20 plays'),
+        statusLine
+      );
+    }
+
     if (opts.rarestPick && opts.rarestPick.name) {
       const pickLine = mk(
         'div',
@@ -680,8 +857,8 @@
       mk('span', '', `${loc('rarity_rarest_pick', 'Rarest Pick')}:`, pickLine);
       mk(
         'span',
-        'text-white font-semibold',
-        `${opts.rarestPick.name} (${opts.rarestPick.weight})`,
+        'text-white font-semibold tabular-nums',
+        `${opts.rarestPick.name} (${opts.rarestPick.weight}${pctSuffix})`,
         pickLine
       );
     }
@@ -743,6 +920,7 @@
         const pickBadge = createRarityBadge(hasW ? entry.weight : 100, {
           variant: hasW ? 'pick' : 'missed',
           compact: true,
+          isLive,
         });
         if (pickBadge) pickCell.appendChild(pickBadge);
 
@@ -750,8 +928,8 @@
           const td = mk('td', 'fa-rarity-benchmark-cell', null, row);
           mk(
             'span',
-            `fa-rarity-benchmark-weight ${wCls}`,
-            item ? String(clampWeight(item.weight)) : '—',
+            `fa-rarity-benchmark-weight tabular-nums ${wCls}`,
+            item ? `${clampWeight(item.weight)}${pctSuffix}` : '—',
             td
           );
           if (item && item.name) mk('span', 'fa-rarity-benchmark-name', item.name, td);
