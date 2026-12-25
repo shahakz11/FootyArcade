@@ -1,12 +1,27 @@
 // Persistent localStorage state, streaks, and archive in-progress tracking
 import { todayStr } from './core.js';
+import { runtimeState } from './state.js';
 import { getGamePuzzleDate, getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 
 // ────────────────────────────────────────────────────────
 // 5. FootyStorage — Namespaced localStorage per game
 // ────────────────────────────────────────────────────────
+const ARCADE_STREAK_STORAGE_KEY = 'footy_v2_arcade_streak';
+
 let storageScopeResolver = null;
 const cache = new Map();
+
+const runStreakHook = (fn) => {
+  const st = runtimeState._st;
+  if (st?.h) return fn(st.h);
+  st?.l?.()
+    .then(() => st.h && fn(st.h))
+    .catch(() => {});
+  return null;
+};
+
+const clearStorageCache = () => cache.clear();
+
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('storage', (e) => {
     if (!e || e.key === null || e.key === undefined) {
@@ -44,9 +59,22 @@ const utcDayDiff = (fromDateStr, toDateStr) => {
   const toMs = parseUtcDate(toDateStr);
   return fromMs !== null && toMs !== null ? Math.round((toMs - fromMs) / 86400000) : null;
 };
-const getActiveStreak = (data) => {
-  const diff = data?.streak ? utcDayDiff(data.lastPlayedDate, todayStr()) : null;
-  return diff !== null && diff >= 0 && diff <= 1 ? data.streak : 0;
+const shiftUtcDateStr = (dateStr, deltaDays) => {
+  const ms = parseUtcDate(dateStr);
+  return ms === null ? null : new Date(ms + deltaDays * 86400000).toISOString().slice(0, 10);
+};
+const isDateProtected = (d) => {
+  if (!d) return false;
+  const s = readCached(ARCADE_STREAK_STORAGE_KEY)?.d;
+  return Boolean(s && (s.frozenDates?.includes(d) || s.repairedDates?.includes(d)));
+};
+
+const getActiveStreak = (d) => {
+  const t = todayStr();
+  const k = d?.streak ? utcDayDiff(d.lastPlayedDate, t) : null;
+  return k !== null && ((k >= 0 && k <= 1) || (k === 2 && isDateProtected(shiftUtcDateStr(t, -1))))
+    ? d.streak
+    : 0;
 };
 const withActiveStreak = (d) => ({ ...d, streak: getActiveStreak(d) });
 const normSec = (v, min = 0) => {
@@ -423,9 +451,17 @@ export function FootyStorage(gameId, opts) {
     const resolvedOutcome = outcome || (won ? 'win' : 'loss');
     const isPartial = resolvedOutcome === 'partial';
 
+    let arcadeStreakUpdate = null;
+
     if (!archiveMode) {
+      if (!isPersistentPack) {
+        arcadeStreakUpdate = runStreakHook((m) => m.p(recordDate));
+      }
       const dayDiff = utcDayDiff(d.lastPlayedDate, recordDate);
-      const isConsecutiveDay = dayDiff === 1 || (isPersistentPack && dayDiff === 0);
+      const isConsecutiveDay =
+        dayDiff === 1 ||
+        (dayDiff === 2 && !isPersistentPack && isDateProtected(shiftUtcDateStr(recordDate, -1))) ||
+        (isPersistentPack && dayDiff === 0);
       d.played++;
       if (won) d.won++;
       if (dayDiff === null || dayDiff >= 0) {
@@ -452,7 +488,14 @@ export function FootyStorage(gameId, opts) {
     };
     d.history[histKey] = isPlainObj(extra) ? { ...extra, ...base } : base;
     save(d);
-    return withActiveStreak(d);
+    if (archiveMode && !isPersistentPack) {
+      arcadeStreakUpdate = runStreakHook((m) =>
+        m.y(gameId, puzzleNum, today, extra) ? m.r(today) : null
+      );
+    }
+    const result = withActiveStreak(d);
+    if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
+    return result;
   };
 
   /** Get full stats object */
@@ -466,3 +509,12 @@ export function FootyStorage(gameId, opts) {
 }
 
 FootyStorage.setScopeResolver = setStorageScopeResolver;
+
+runtimeState._st = Object.assign(runtimeState._st || {}, {
+  readCached,
+  writeCached,
+  normalizeMain,
+  clearStorageCache,
+  utcDayDiff,
+  shiftUtcDateStr,
+});

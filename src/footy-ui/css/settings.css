@@ -20,7 +20,9 @@
 
 .fa-settings-card {
   width: 100%;
-  max-width: 24rem;
+  max-width: 25rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   border-radius: 1.125rem;
   border: 1px solid var(--fa-border-default);
   background: var(--fa-card-bg);
@@ -272,6 +274,100 @@
   font-size: 0.72rem;
   line-height: 1.35;
   color: var(--fa-text-muted);
+}
+
+/* ── Backup & Restore Section inside #fa-settings-modal ────── */
+.fa-backup-section {
+  margin-top: 0.9rem;
+  padding-top: 0.95rem;
+  border-top: 1px solid var(--fa-border-subtle);
+}
+
+.fa-backup-desc {
+  margin: 0.45rem 0 0.7rem;
+}
+
+.fa-backup-restore-wrap {
+  margin-top: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.fa-backup-textarea {
+  width: 100%;
+  min-height: 3.4rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--fa-border-default);
+  background: var(--fa-surface-input-bg);
+  color: var(--fa-text-strong);
+  font-family: var(--fa-font-mono);
+  font-size: 0.72rem;
+  line-height: 1.35;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.fa-backup-textarea:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline-offset: 2px;
+}
+
+.fa-backup-mode-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  font-size: 0.75rem;
+  color: var(--fa-text-muted);
+}
+
+.fa-backup-mode-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  color: var(--fa-text-strong);
+}
+
+.fa-backup-status {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.65rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.fa-backup-status.hidden {
+  display: none !important;
+}
+
+.fa-backup-status.is-success {
+  background: rgba(var(--fa-correct-rgb), 0.14);
+  border: 1px solid rgba(var(--fa-correct-rgb), 0.45);
+  color: var(--fa-correct-hex);
+}
+
+.fa-backup-status.is-warn {
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+}
+
+.fa-backup-status.is-error {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #f87171;
+}
+
+:root[data-theme='light'] .fa-backup-status.is-warn {
+  color: #92400e;
+}
+
+:root[data-theme='light'] .fa-backup-status.is-error {
+  color: #b91c1c;
 }
 
 :root[data-theme='light'] .fa-reminder-btn--primary {

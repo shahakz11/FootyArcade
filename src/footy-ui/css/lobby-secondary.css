@@ -366,7 +366,7 @@ html[data-theme='dark'] .fa-bit-status--in_progress {
 }
 .fa-card-archive-row {
   border-top: 1px solid var(--fa-border-subtle, rgba(15, 23, 42, 0.08));
-  padding: 8px 16px;
+  padding: 4px 16px;
 }
 .fa-card-archive-link {
   display: flex;

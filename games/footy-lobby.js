@@ -677,25 +677,248 @@
     }
   }
 
-  function calculateArcadeStreak(preloadedStats, referenceDate) {
+  function readArcadeStreakStateLocal() {
+    if (
+      typeof window !== 'undefined' &&
+      window.FootyUI &&
+      typeof window.FootyUI.getArcadeStreakState === 'function'
+    ) {
+      return window.FootyUI.getArcadeStreakState();
+    }
+    try {
+      const raw =
+        typeof localStorage !== 'undefined' && localStorage.getItem('footy_v2_arcade_streak');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function computeLongestRunFromSets(playedSet, frozenSet) {
+    const sorted = Array.from(playedSet).sort();
+    if (!sorted.length) return 0;
+    let best = 1;
+    let run = 1;
+    for (let i = 1; i < sorted.length; i++) {
+      const prevMs = parseUtcDateMs(sorted[i - 1]);
+      const currMs = parseUtcDateMs(sorted[i]);
+      if (prevMs === null || currMs === null) continue;
+      const diff = Math.round((currMs - prevMs) / 86400000);
+      if (diff === 1) {
+        run++;
+      } else if (diff === 2) {
+        const gapDay = shiftUtcDateStr(sorted[i - 1], 1);
+        if (gapDay && frozenSet.has(gapDay)) run++;
+        else run = 1;
+      } else if (diff > 2) {
+        run = 1;
+      }
+      if (run > best) best = run;
+    }
+    return best;
+  }
+
+  const _arcadeStreakSummaryCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+  function calculateArcadeStreakSummary(preloadedStats, referenceDate) {
+    if (
+      _arcadeStreakSummaryCache &&
+      preloadedStats &&
+      typeof preloadedStats === 'object' &&
+      referenceDate === undefined &&
+      _arcadeStreakSummaryCache.has(preloadedStats)
+    ) {
+      return _arcadeStreakSummaryCache.get(preloadedStats);
+    }
     const dates = new Set();
     try {
       forEachStatRecord(preloadedStats, (data) => collectPlayedDatesFromRecord(data, dates));
     } catch (_) {
-      return 0;
+      return { currentArcadeStreak: 0, bestArcadeStreak: 0, freezes: 0, playedToday: false };
     }
+
+    const stored = readArcadeStreakStateLocal();
+    const repairedDates = Array.isArray(stored?.repairedDates)
+      ? stored.repairedDates.filter((d) => typeof d === 'string' && UTC_DATE_RE.test(d))
+      : [];
+    for (const rd of repairedDates) dates.add(rd);
+
+    const frozenSet = new Set(
+      (Array.isArray(stored?.frozenDates) ? stored.frozenDates : []).filter(
+        (d) => typeof d === 'string' && UTC_DATE_RE.test(d) && !dates.has(d)
+      )
+    );
 
     const today = getUtcTodayStr(referenceDate);
     const yesterday = shiftUtcDateStr(today, -1);
-    let cursor = dates.has(today) ? today : dates.has(yesterday) ? yesterday : null;
-    if (!cursor) return 0;
+    const playedToday = dates.has(today);
+    let cursor = playedToday ? today : dates.has(yesterday) ? yesterday : null;
 
     let streak = 0;
-    while (cursor && dates.has(cursor)) {
-      streak++;
-      cursor = shiftUtcDateStr(cursor, -1);
+    while (cursor) {
+      if (dates.has(cursor)) {
+        streak++;
+        cursor = shiftUtcDateStr(cursor, -1);
+      } else if (frozenSet.has(cursor)) {
+        cursor = shiftUtcDateStr(cursor, -1);
+      } else {
+        break;
+      }
     }
-    return streak;
+
+    const longestRun = computeLongestRunFromSets(dates, frozenSet);
+    const storedBest = Math.max(0, Math.floor(Number(stored?.best) || 0));
+    const bestArcadeStreak = Math.max(storedBest, streak, longestRun);
+    const freezes = Math.max(0, Math.min(2, Math.floor(Number(stored?.freezes) || 0)));
+
+    const result = {
+      currentArcadeStreak: streak,
+      bestArcadeStreak,
+      freezes,
+      playedToday,
+    };
+    if (
+      _arcadeStreakSummaryCache &&
+      preloadedStats &&
+      typeof preloadedStats === 'object' &&
+      referenceDate === undefined
+    ) {
+      _arcadeStreakSummaryCache.set(preloadedStats, result);
+    }
+    return result;
+  }
+
+  function calculateArcadeStreak(preloadedStats, referenceDate) {
+    return calculateArcadeStreakSummary(preloadedStats, referenceDate).currentArcadeStreak;
+  }
+
+  function formatLocalResetLabel(isEs) {
+    const helper = ui()?.formatLocalUtcResetTime;
+    if (typeof helper === 'function') {
+      try {
+        const res = helper({ isEs });
+        if (res && typeof res.label === 'string' && res.label) {
+          return res.label;
+        }
+      } catch (_) {}
+    }
+    try {
+      const now = new Date();
+      const nextUtc = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0)
+      );
+      const localTime = new Intl.DateTimeFormat(isEs ? 'es-ES' : 'en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(nextUtc);
+      return isEs ? `00:00 UTC (${localTime} hora local)` : `00:00 UTC (${localTime} local)`;
+    } catch (_) {
+      return '00:00 UTC';
+    }
+  }
+
+  function isStreakRiskDismissedTodayLocal() {
+    const today = getUtcTodayStr();
+    try {
+      if (
+        typeof sessionStorage !== 'undefined' &&
+        sessionStorage.getItem('footy_v2_streak_risk_dismissed') === today
+      ) {
+        return true;
+      }
+      if (
+        typeof localStorage !== 'undefined' &&
+        localStorage.getItem('footy_v2_streak_risk_dismissed') === today
+      ) {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function dismissStreakRiskTodayLocal() {
+    const today = getUtcTodayStr();
+    try {
+      if (typeof sessionStorage !== 'undefined')
+        sessionStorage.setItem('footy_v2_streak_risk_dismissed', today);
+    } catch (_) {}
+    try {
+      if (typeof localStorage !== 'undefined')
+        localStorage.setItem('footy_v2_streak_risk_dismissed', today);
+    } catch (_) {}
+  }
+
+  function renderLobbyStreakRiskBanner(strip, opts) {
+    if (!strip || typeof document === 'undefined') return;
+    const existing = document.getElementById('fa-streak-risk-banner');
+    const { arcadeStreak, completed, freezes, lang } = opts;
+    const isEs = lang === 'es';
+    if (arcadeStreak < 2 || completed > 0 || isStreakRiskDismissedTodayLocal()) {
+      existing?.remove?.();
+      return;
+    }
+    const banner = existing || document.createElement('div');
+    banner.id = 'fa-streak-risk-banner';
+    banner.className = 'fa-streak-risk-banner mb-3';
+    banner.setAttribute('role', 'status');
+
+    const resetLabel = formatLocalResetLabel(isEs);
+    const titleText = tr(
+      'streak_risk_title',
+      isEs
+        ? `¡Tu Racha Jugada de ${arcadeStreak} días está en riesgo!`
+        : `Your ${arcadeStreak}-day Played Streak is at risk!`,
+      { count: arcadeStreak },
+      lang
+    );
+    const descText = tr(
+      'streak_risk_desc',
+      isEs
+        ? `Completa 1 juego hoy antes de ${resetLabel}.`
+        : `Complete 1 game today before ${resetLabel}.`,
+      { resetTime: resetLabel },
+      lang
+    );
+    const freezeText =
+      freezes > 0
+        ? ` · ❄️ ${tr(
+            'streak_risk_freeze_note',
+            isEs
+              ? `${freezes} escudo${freezes > 1 ? 's' : ''} listo${freezes > 1 ? 's' : ''}`
+              : `${freezes} freeze${freezes > 1 ? 's' : ''} ready`,
+            { count: freezes },
+            lang
+          )}`
+        : '';
+    const ctaText = tr('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me', null, lang);
+    const dismissAria = tr(
+      'streak_risk_dismiss_aria',
+      isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert',
+      null,
+      lang
+    );
+
+    banner.innerHTML =
+      `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title">🔥 ${titleText}</strong>` +
+      `<span class="fa-streak-risk-desc">${descText}${freezeText}</span></div>` +
+      `<div class="fa-streak-risk-actions">` +
+      `<button type="button" id="fa-streak-risk-remind-btn" class="fa-streak-risk-cta">${ctaText}</button>` +
+      `<button type="button" id="fa-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${dismissAria}">✕</button>` +
+      `</div>`;
+
+    if (!existing && strip.parentNode) {
+      strip.parentNode.insertBefore(banner, strip);
+    }
+    banner.querySelector('#fa-streak-risk-dismiss-btn')?.addEventListener('click', () => {
+      dismissStreakRiskTodayLocal();
+      banner.remove?.();
+    });
+    const remindBtn = banner.querySelector('#fa-streak-risk-remind-btn');
+    remindBtn?.addEventListener('click', () => {
+      ui()?.openSettingsModal?.(remindBtn);
+    });
   }
 
   function buildDailyScorecardUrl(lang, utmSource) {
@@ -995,10 +1218,15 @@
       context: 'hub',
       lang,
     });
+    const streakSummary = calculateArcadeStreakSummary(cfg.statsByGameId);
     const arcadeStreak =
-      typeof cfg.arcadeStreak === 'number'
-        ? cfg.arcadeStreak
-        : calculateArcadeStreak(cfg.statsByGameId);
+      typeof cfg.arcadeStreak === 'number' ? cfg.arcadeStreak : streakSummary.currentArcadeStreak;
+    renderLobbyStreakRiskBanner(strip, {
+      arcadeStreak,
+      completed: snapshot.completed,
+      freezes: streakSummary.freezes,
+      lang,
+    });
 
     const playedLabel = tr(
       snapshot.allCompleted ? 'daily_progress_completed' : 'daily_progress_played',
@@ -2201,7 +2429,9 @@
       console.error('Stats error:', e);
     }
 
-    const arcadeStreak = calculateArcadeStreak(preloadedStats);
+    const streakSummary = calculateArcadeStreakSummary(preloadedStats);
+    const arcadeStreak = streakSummary.currentArcadeStreak;
+    const bestArcadeStreak = streakSummary.bestArcadeStreak;
     const setVal = (id, val) => {
       const el = document.getElementById(id);
       if (el) el.textContent = val;
@@ -2210,6 +2440,7 @@
     setVal('global-wins', totalWins);
     setVal('global-streak', bestStreak);
     setVal('global-arcade-streak', arcadeStreak);
+    setVal('global-best-arcade-streak', bestArcadeStreak);
   }
 
   function init(config) {
@@ -2240,6 +2471,7 @@
     loadGames,
     calculateGlobalStats,
     calculateArcadeStreak,
+    calculateArcadeStreakSummary,
     buildDailyScorecardUrl,
     buildDailyScorecardText,
     shareDailyScorecard,

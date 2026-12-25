@@ -102,6 +102,7 @@ const loadOnboarding = _once(() =>
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _once(() => import('./modal.js'));
+(runtimeState._st = runtimeState._st || {}).l = loadModal;
 
 function FootyModal(cfg) {
   const c = cfg || {};
