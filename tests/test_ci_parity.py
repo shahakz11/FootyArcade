@@ -2304,12 +2304,68 @@ jobs:
         )
 
         pkg = json.loads(PACKAGE_JSON_PATH.read_text(encoding="utf-8"))
-        lint_js_script = pkg.get("scripts", {}).get("lint:js", "")
+        scripts = pkg.get("scripts", {})
+        lint_js_script = scripts.get("lint:js", "")
         self.assertIn(
             "--max-warnings=0",
             lint_js_script,
             "package.json scripts['lint:js'] must pass --max-warnings=0 to eslint",
         )
+
+        check_hygiene_script = scripts.get("check:hygiene", "")
+        self.assertIn(
+            "actionlint",
+            check_hygiene_script,
+            "package.json scripts['check:hygiene'] must run actionlint",
+        )
+        self.assertIn(
+            "bash -n",
+            check_hygiene_script,
+            "package.json scripts['check:hygiene'] must run bash -n on tracked shell scripts",
+        )
+        hygiene_loop_match = re.search(
+            r"for hook in (?P<hooks>[^;]+);\s*do\s+pre-commit run \"\$hook\" --all-files \|\| exit 1;\s*done",
+            check_hygiene_script,
+        )
+        self.assertIsNotNone(
+            hygiene_loop_match,
+            "package.json scripts['check:hygiene'] must loop over hooks with pre-commit run \"$hook\" --all-files || exit 1",
+        )
+        assert hygiene_loop_match is not None
+        hygiene_hooks_in_pkg = {
+            token for token in hygiene_loop_match.group("hooks").split() if token
+        }
+        self.assertEqual(
+            hygiene_hooks_in_pkg,
+            pre_commit_hooks_in_ci,
+            "package.json scripts['check:hygiene'] pre-commit hooks must match .github/workflows/lint.yml repo-hygiene hooks",
+        )
+
+        check_all_script = scripts.get("check:all", "")
+        self.assertIn(
+            "npm run check:hygiene",
+            check_all_script,
+            "package.json scripts['check:all'] must invoke npm run check:hygiene",
+        )
+
+        hygiene_doc_match = re.search(
+            r"(?m)^\|\s*`npm run check:hygiene`\s*\|[^\n]+$",
+            agents_text,
+        )
+        self.assertIsNotNone(
+            hygiene_doc_match,
+            "AGENTS.md must document npm run check:hygiene in Verification Commands",
+        )
+        assert hygiene_doc_match is not None
+        hygiene_doc_row = hygiene_doc_match.group(0)
+        self.assertIn("actionlint", hygiene_doc_row)
+        self.assertIn("bash -n", hygiene_doc_row)
+        for hook_id in sorted(pre_commit_hooks_in_ci):
+            self.assertIn(
+                hook_id,
+                hygiene_doc_row,
+                f"AGENTS.md npm run check:hygiene row must document pre-commit hook {hook_id!r}",
+            )
 
         eslint_config_text = ESLINT_CONFIG_PATH.read_text(encoding="utf-8")
         self.assertRegex(
@@ -2596,6 +2652,7 @@ jobs:
         }
         seen_names: list[str] = []
         seen_targets: dict[tuple[Path, str | None], str] = {}
+        ci_shard_targets: dict[tuple[str, str], list[tuple[Path, str | None]]] = {}
         overlaps: list[str] = []
         for shard_id, body in zip(shard_ids, shard_bodies):
             name_match = re.search(r"(?m)^\s*name:\s*([A-Za-z0-9_-]+)\s*$", body)
@@ -2633,6 +2690,7 @@ jobs:
                 0,
                 f"Playwright shard {shard_id} must declare at least one test target",
             )
+            ci_shard_targets[(shard_id, shard_name)] = targets
             for target in targets:
                 if target in seen_targets:
                     rel = target[0].relative_to(REPO_ROOT)
@@ -2659,6 +2717,47 @@ jobs:
             [],
             f"Playwright shards have overlapping targets: {overlaps}",
         )
+
+        # Verify AGENTS.md Playwright E2E shard commands match ci.yml targets exactly
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        agents_e2e_block_match = re.search(
+            r"Playwright E2E Tests[\s\S]*?```bash\n(?P<block>[\s\S]*?)```",
+            agents_text,
+        )
+        self.assertIsNotNone(
+            agents_e2e_block_match,
+            "AGENTS.md must contain a bash code block under Playwright E2E Tests",
+        )
+        assert agents_e2e_block_match is not None
+        agents_shard_parts = re.split(
+            r"(?m)^\s*#\s*Shard\s+(\d+)\s+\(([A-Za-z0-9_-]+)[^)]*\)\s*$",
+            agents_e2e_block_match.group("block"),
+        )
+        doc_shard_ids = agents_shard_parts[1::3]
+        doc_shard_names = agents_shard_parts[2::3]
+        doc_shard_bodies = agents_shard_parts[3::3]
+        self.assertEqual(
+            doc_shard_ids,
+            shard_ids,
+            f"AGENTS.md Playwright E2E shard IDs {doc_shard_ids} must match ci.yml {shard_ids}",
+        )
+        self.assertEqual(
+            doc_shard_names,
+            seen_names,
+            f"AGENTS.md Playwright E2E shard names {doc_shard_names} must match ci.yml {seen_names}",
+        )
+        for doc_id, doc_name, doc_body in zip(doc_shard_ids, doc_shard_names, doc_shard_bodies):
+            self.assertIn(
+                "scripts/run_unittest.py --fail-on-skip",
+                doc_body,
+                f"AGENTS.md Shard {doc_id} ({doc_name}) must use scripts/run_unittest.py --fail-on-skip",
+            )
+            doc_targets = _extract_python_test_targets(doc_body)
+            self.assertEqual(
+                doc_targets,
+                ci_shard_targets[(doc_id, doc_name)],
+                f"AGENTS.md Shard {doc_id} ({doc_name}) targets must match .github/workflows/ci.yml",
+            )
 
         # Verify Node setup, targeted pinned axe-core cache/install, and AXE_CORE_PATH are gated on matrix.needs_axe
         self.assertRegex(
