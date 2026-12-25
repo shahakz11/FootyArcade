@@ -1,4 +1,6 @@
 // Shared Runtime Statistics Modal (#stats-btn & #stats-modal)
+import '../css/modals.css';
+import '../css/stats-modal.css';
 import {
   $id,
   $el,
