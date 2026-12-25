@@ -262,5 +262,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-25_linem_up": {
+    "game_id": "linem_up",
+    "date": "2026-12-25",
+    "lang": "en",
+    "posted_at": "2026-12-25T03:12:25.357379+00:00",
+    "publish_id": "v_inbox_file~v2.7723073614962870293",
+    "target_name": "Chelsea FC vs Tottenham Hotspur",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
