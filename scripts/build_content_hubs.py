@@ -6601,17 +6601,11 @@ def render_guides_index(games, lang, date_modified=None):
         f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
         for c in LEAGUE_CONFIGS
     )
-    entity_club_links = "".join(
-        f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
-        f'<span class="font-headline text-lg italic uppercase fa-accent-cyan">{esc(c["name_es"] if is_es else c["name_en"])}</span>'
-        f'<span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a>'
-        for c in build_entity_hubs.CLUB_HUB_CONFIGS
+    entity_club_links = _render_entity_hub_cards(
+        build_entity_hubs.CLUB_HUB_CONFIGS, is_es, "fa-accent-cyan"
     )
-    entity_nation_links = "".join(
-        f'<a href="{n["es_path"] if is_es else n["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
-        f'<span class="font-headline text-lg italic uppercase fa-accent-amber">{esc(n["name_es"] if is_es else n["name_en"])}</span>'
-        f'<span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span></a>'
-        for n in build_entity_hubs.NATION_HUB_CONFIGS
+    entity_nation_links = _render_entity_hub_cards(
+        build_entity_hubs.NATION_HUB_CONFIGS, is_es, "fa-accent-amber"
     )
 
     head_html = render_head(
@@ -6670,7 +6664,7 @@ def render_guides_index(games, lang, date_modified=None):
 
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"HUBS DE CLUBES Y SELECCIONES CAMPEONAS" if is_es else "CURATED CLUB & WORLD CUP NATION HUBS"}</h2>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-3">
                 {entity_club_links}
                 {entity_nation_links}
             </div>
@@ -6678,6 +6672,16 @@ def render_guides_index(games, lang, date_modified=None):
     </main>
 {footer_html}
 """
+
+
+def _render_entity_hub_cards(configs, is_es, accent_class):
+    return "".join(
+        f'<a href="{item["es_path"] if is_es else item["en_path"]}" '
+        f'class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-2 min-w-0 border border-white/10 hover:border-white/25 transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase {accent_class} min-w-0 break-words">{esc(item["name_es"] if is_es else item["name_en"])}</span>'
+        f'<span class="material-symbols-outlined {accent_class} text-[18px] shrink-0" aria-hidden="true">arrow_forward</span></a>'
+        for item in configs
+    )
 
 
 def render_leagues_index(games, records_by_league, lang, date_modified=None):
@@ -6901,17 +6905,11 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
 
     from scripts import build_entity_hubs
 
-    entity_clubs_grid = "".join(
-        f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
-        f'<span class="font-headline text-lg italic uppercase fa-accent-cyan">{esc(c["name_es"] if is_es else c["name_en"])}</span>'
-        f'<span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span></a>'
-        for c in build_entity_hubs.CLUB_HUB_CONFIGS
+    entity_clubs_grid = _render_entity_hub_cards(
+        build_entity_hubs.CLUB_HUB_CONFIGS, is_es, "fa-accent-cyan"
     )
-    entity_nations_grid = "".join(
-        f'<a href="{n["es_path"] if is_es else n["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">'
-        f'<span class="font-headline text-lg italic uppercase fa-accent-amber">{esc(n["name_es"] if is_es else n["name_en"])}</span>'
-        f'<span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span></a>'
-        for n in build_entity_hubs.NATION_HUB_CONFIGS
+    entity_nations_grid = _render_entity_hub_cards(
+        build_entity_hubs.NATION_HUB_CONFIGS, is_es, "fa-accent-amber"
     )
     var_pillar_href = (
         GUIDE_ROUTES["football_trivia_mistakes"]["es_path"]
@@ -6961,14 +6959,14 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
 
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"HUBS DE CLUBES GLOBALES (8)" if is_es else "GLOBAL CLUB TRIVIA HUBS (8)"}</h2>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-3">
                 {entity_clubs_grid}
             </div>
         </section>
 
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"SELECCIONES CAMPEONAS DEL MUNDO (8)" if is_es else "WORLD CUP CHAMPION NATION HUBS (8)"}</h2>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-3">
                 {entity_nations_grid}
             </div>
         </section>
