@@ -788,6 +788,9 @@
   {
     "club_id": 989,
     "name": "Bournemouth",
+    "aliases": [
+      "AFC Bournemouth"
+    ],
     "market_value": 133214000
   },
   {
@@ -1126,6 +1129,9 @@
   {
     "club_id": 238,
     "name": "Lech Poznan",
+    "aliases": [
+      "Lech Poznań"
+    ],
     "market_value": 72792000
   },
   {
@@ -2107,7 +2113,8 @@
     "club_id": 41,
     "name": "Hamburger",
     "aliases": [
-      "Hamburg"
+      "Hamburg",
+      "Hamburger SV"
     ],
     "market_value": 23024000
   },
@@ -2972,6 +2979,9 @@
   {
     "club_id": "custom:club:petrolul-ploiesti",
     "name": "Petrolul Ploiesti",
+    "aliases": [
+      "Petrolul Ploiești"
+    ],
     "market_value": 11475000
   },
   {
@@ -3329,6 +3339,9 @@
   {
     "club_id": "custom:club:huracan",
     "name": "Huracan",
+    "aliases": [
+      "Huracán"
+    ],
     "market_value": 7970100
   },
   {
@@ -3440,6 +3453,9 @@
   {
     "club_id": 4941,
     "name": "Leon",
+    "aliases": [
+      "León"
+    ],
     "market_value": 7337800
   },
   {
@@ -3999,6 +4015,9 @@
   {
     "club_id": "custom:club:banik-ostrava",
     "name": "Banik Ostrava",
+    "aliases": [
+      "Baník Ostrava"
+    ],
     "market_value": 3817700
   },
   {
@@ -4108,6 +4127,9 @@
   {
     "club_id": "custom:club:cukaricki",
     "name": "Cukaricki",
+    "aliases": [
+      "Čukarički"
+    ],
     "market_value": 3264000
   },
   {
@@ -4126,6 +4148,9 @@
   {
     "club_id": 2125,
     "name": "EC Vitória",
+    "aliases": [
+      "Vitória"
+    ],
     "market_value": 3221600
   },
   {
@@ -4169,6 +4194,9 @@
   {
     "club_id": "custom:club:union-magdalena",
     "name": "Union Magdalena",
+    "aliases": [
+      "Unión Magdalena"
+    ],
     "market_value": 3085000
   },
   {
@@ -4520,6 +4548,9 @@
   {
     "club_id": "custom:club:mlada-boleslav",
     "name": "Mlada Boleslav",
+    "aliases": [
+      "Mladá Boleslav"
+    ],
     "market_value": 1995000
   },
   {
@@ -4717,6 +4748,9 @@
   {
     "club_id": "custom:club:genclerbirligi",
     "name": "Genclerbirligi",
+    "aliases": [
+      "Gençlerbirliği"
+    ],
     "market_value": 1587300
   },
   {
@@ -5819,6 +5853,9 @@
   {
     "club_id": 2573,
     "name": "Zeljeznicar",
+    "aliases": [
+      "Željezničar"
+    ],
     "market_value": 425500
   },
   {
@@ -8245,6 +8282,9 @@
   {
     "club_id": "custom:club:farul-constanta",
     "name": "Farul Constanta",
+    "aliases": [
+      "Farul Constanța"
+    ],
     "market_value": 50000
   },
   {
@@ -8408,6 +8448,9 @@
   {
     "club_id": "custom:club:velez-mostar",
     "name": "Velez Mostar",
+    "aliases": [
+      "Velež Mostar"
+    ],
     "market_value": 45000
   },
   {
@@ -8483,6 +8526,9 @@
   {
     "club_id": "custom:club:suduva",
     "name": "Suduva",
+    "aliases": [
+      "Sūduva"
+    ],
     "market_value": 41000
   },
   {
@@ -8576,6 +8622,9 @@
   {
     "club_id": "custom:club:znicz-pruszkow",
     "name": "Znicz Pruszkow",
+    "aliases": [
+      "Znicz Pruszków"
+    ],
     "market_value": 39800
   },
   {
@@ -8779,6 +8828,9 @@
   {
     "club_id": "custom:club:viktoria-zizkov",
     "name": "Viktoria Zizkov",
+    "aliases": [
+      "Viktoria Žižkov"
+    ],
     "market_value": 32000
   },
   {
@@ -9381,6 +9433,9 @@
   {
     "club_id": "custom:club:kosice",
     "name": "Kosice",
+    "aliases": [
+      "Košice"
+    ],
     "market_value": 20000
   },
   {
@@ -9924,6 +9979,9 @@
   {
     "club_id": 6377,
     "name": "Usti nad Labem",
+    "aliases": [
+      "Ústí nad Labem"
+    ],
     "market_value": 12000
   },
   {
@@ -13424,6 +13482,9 @@
   {
     "club_id": "custom:club:academica",
     "name": "Academica",
+    "aliases": [
+      "Académica"
+    ],
     "market_value": 0
   },
   {
@@ -19454,6 +19515,9 @@
   {
     "club_id": "custom:club:america-rj",
     "name": "America-RJ",
+    "aliases": [
+      "América-RJ"
+    ],
     "market_value": 0
   },
   {
@@ -45658,6 +45722,9 @@
   {
     "club_id": "custom:club:ceske-budejovice",
     "name": "Ceske Budejovice",
+    "aliases": [
+      "České Budějovice"
+    ],
     "market_value": 0
   },
   {
@@ -47318,6 +47385,9 @@
   {
     "club_id": "custom:club:chmel-blsany",
     "name": "Chmel Blsany",
+    "aliases": [
+      "Chmel Blšany"
+    ],
     "market_value": 0
   },
   {
@@ -49978,6 +50048,9 @@
   {
     "club_id": "custom:club:concordia-knurow",
     "name": "Concordia Knurow",
+    "aliases": [
+      "Concordia Knurów"
+    ],
     "market_value": 0
   },
   {
@@ -51945,6 +52018,9 @@
   {
     "club_id": "custom:club:csm-resita",
     "name": "CSM Resita",
+    "aliases": [
+      "CSM Reșița"
+    ],
     "market_value": 0
   },
   {
@@ -82175,6 +82251,9 @@
   {
     "club_id": "custom:club:hercules",
     "name": "Hercules",
+    "aliases": [
+      "Hércules"
+    ],
     "market_value": 0
   },
   {
@@ -132737,7 +132816,8 @@
     "name": "Paderborn 07",
     "aliases": [
       "Paderborn",
-      "SC Paderborn 07"
+      "SC Paderborn 07",
+      "SC Paderborn"
     ],
     "market_value": 0
   },
@@ -145773,6 +145853,9 @@
   {
     "club_id": "custom:club:remont-cacak",
     "name": "Remont Cacak",
+    "aliases": [
+      "Remont Čačak"
+    ],
     "market_value": 0
   },
   {
@@ -179246,6 +179329,9 @@
   {
     "club_id": 7918,
     "name": "Trencin",
+    "aliases": [
+      "Trenčín"
+    ],
     "market_value": 0
   },
   {
@@ -192028,11 +192114,6 @@
   {
     "club_id": "custom:club:vitkovice",
     "name": "Vitkovice",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:vitoria",
-    "name": "Vitoria",
     "market_value": 0
   },
   {
