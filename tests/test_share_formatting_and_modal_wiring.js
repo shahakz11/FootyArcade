@@ -481,7 +481,7 @@ for (const lang of ['en', 'es']) {
     `[${lang}] Expected star name in:\n${partialText}`
   );
   assert.ok(
-    partialText.includes(grid),
+    partialText.includes(FootyUI.remapEmojiGrid(grid)),
     `[${lang}] Expected 2x5 customEmojiGrid in:\n${partialText}`
   );
   assert.ok(

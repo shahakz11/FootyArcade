@@ -63,89 +63,90 @@
   border-color: rgba(var(--fa-error-rgb), 0.85);
 }
 
-/* ── Light Mode Tailwind Utility & Header Bridges ────────── */
-:root[data-theme='light'] header {
-  background-color: rgba(255, 255, 255, 0.92) !important;
+/* ── Editorial Light Native Tailwind Utility & Header Bridges ────────── */
+:root:not([data-theme='dark']) header {
+  background-color: rgba(255, 255, 255, 0.94) !important;
   border-bottom-color: var(--fa-border-subtle) !important;
-  box-shadow: 0 2px 14px rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 1px 10px rgba(15, 23, 42, 0.06) !important;
 }
 
-:root[data-theme='light'] header img[src*='playmaker_header_logo'] {
+:root:not([data-theme='dark']) header img[src*='playmaker_header_logo'] {
   filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.25)) brightness(0.28) contrast(1.25);
 }
 
-:root[data-theme='light'] #lang-switcher {
-  background-color: rgba(15, 23, 42, 0.05) !important;
+:root:not([data-theme='dark']) #lang-switcher {
+  background-color: #ffffff !important;
   border-color: var(--fa-border-default) !important;
 }
 
-:root[data-theme='light'] #lang-switcher span {
+:root:not([data-theme='dark']) #lang-switcher span {
   color: var(--fa-lang-inactive-text, #334155);
 }
 
-:root[data-theme='light'] .glass-card {
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid var(--fa-border-subtle);
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+:root:not([data-theme='dark']) .glass-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
 }
 
-:root[data-theme='light'] .glass-card:hover {
-  border-color: var(--fa-correct-hex);
-  box-shadow: 0 10px 24px rgba(var(--fa-correct-rgb), 0.16);
+:root:not([data-theme='dark']) .glass-card:hover {
+  border-color: var(--fa-cta-start);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
 }
 
-:root[data-theme='light'] .glass-card h4:not([class*='fa-accent-']) {
+:root:not([data-theme='dark']) .glass-card h4:not([class*='fa-accent-']) {
   color: var(--fa-text-strong);
 }
 
-:root[data-theme='light']
+:root:not([data-theme='dark'])
   :is(.text-white\/60, .text-white\/70, .text-white\/80, .text-on-surface-variant\/80) {
   color: var(--fa-text-muted);
 }
 
-:root[data-theme='light'] .bg-white\/5 {
-  background-color: rgba(15, 23, 42, 0.05);
+:root:not([data-theme='dark']) .bg-white\/5 {
+  background-color: rgba(15, 23, 42, 0.04);
 }
 
-:root[data-theme='light'] .bg-white\/10 {
+:root:not([data-theme='dark']) .bg-white\/10 {
   background-color: rgba(15, 23, 42, 0.08);
 }
 
-:root[data-theme='light'] :is(.border-white\/5, .border-white\/10) {
-  border-color: rgba(15, 23, 42, 0.14);
+:root:not([data-theme='dark']) :is(.border-white\/5, .border-white\/10) {
+  border-color: #e2e8f0;
 }
 
-:root[data-theme='light'] :is(.bg-black\/30, .bg-black\/40) {
-  background-color: rgba(15, 23, 42, 0.06);
+:root:not([data-theme='dark']) :is(.bg-black\/30, .bg-black\/40) {
+  background-color: rgba(15, 23, 42, 0.05);
 }
 
-:root[data-theme='light']
+:root:not([data-theme='dark'])
   .text-white:not(.bg-accent):not([class*='bg-emerald']):not([class*='bg-green']):not(
     [class*='bg-red']
   ) {
   color: var(--fa-text-primary);
 }
 
-:root[data-theme='light'] .bg-accent.text-black {
+:root:not([data-theme='dark']) .bg-accent.text-black {
   color: var(--fa-accent-btn-text);
 }
 
-:root[data-theme='light'] :is(.text-emerald-300, .text-emerald-400) {
+:root:not([data-theme='dark']) :is(.text-emerald-300, .text-emerald-400) {
   color: var(--fa-correct-hex);
 }
 
-:root[data-theme='light'] :is(.text-rose-300, .text-rose-400) {
+:root:not([data-theme='dark']) :is(.text-rose-300, .text-rose-400) {
   color: var(--fa-error-hex);
 }
 
-:root[data-theme='light'] :is(.text-red-300, .text-red-400) {
+:root:not([data-theme='dark']) :is(.text-red-300, .text-red-400) {
   color: var(--fa-error-hex);
 }
 
-:root[data-theme='light'] :is(.text-amber-300, .text-amber-400, .text-\[\#f59e0b\]) {
+:root:not([data-theme='dark']) :is(.text-amber-300, .text-amber-400, .text-\[\#f59e0b\]) {
   color: var(--fa-partial-text);
 }
 
-:root[data-theme='light'] :is(.text-\[\#00f0ff\], .text-\[\#a855f7\], main [style*='color:#']) {
+:root:not([data-theme='dark'])
+  :is(.text-\[\#00f0ff\], .text-\[\#a855f7\], main [style*='color:#']) {
   color: rgb(var(--fa-accent-rgb)) !important;
 }

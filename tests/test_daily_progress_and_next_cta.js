@@ -685,7 +685,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
   });
   assert.ok(enText.includes('Playmaker Daily Scorecard · 2026-12-19'));
   assert.ok(enText.includes('3/12 Completed'));
-  assert.ok(enText.includes('🟩🟨🟥⬛⬛⬛⬛⬛⬛⬛⬛⬛'), `Unexpected EN emoji grid:\n${enText}`);
+  assert.ok(enText.includes('🟩🟨🟥⬜⬜⬜⬜⬜⬜⬜⬜⬜'), `Unexpected EN emoji grid:\n${enText}`);
   assert.ok(enText.includes('🔥 5-day Arcade Streak'));
   assert.ok(
     enText.includes(
