@@ -230,7 +230,12 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 trigger_and_verify_scorecard_png_download(
                     page,
                     "#modal-image-btn",
+                    confirm_selector="#fa-png-save-btn",
                     context=f"result modal PNG {route}",
+                )
+                self.assertTrue(
+                    page.locator("#fa-png-preview-sheet .fa-png-preview-img").is_visible(),
+                    f"[{route}] Inline PNG preview image should be visible inside #fa-png-preview-sheet",
                 )
 
                 self.assert_no_page_errors(guard, f"result modal PNG {route}")
