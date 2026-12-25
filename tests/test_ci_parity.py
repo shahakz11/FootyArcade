@@ -3386,7 +3386,7 @@ updates:
         self.assertIn("uses: ./.github/actions/sync-automation-pr", step_block)
         for expected_input in (
             "branch: chore/footballer-broll-sync",
-            "add-paths: 'assets/broll/'",
+            "add-paths: 'assets/broll/ assets/audio/'",
             "commit-message: 'chore(broll): add watermark-free 9:16 footballer b-roll clips'",
             "pr-title: 'chore(broll): add watermark-free 9:16 footballer b-roll clips'",
             "pr-body-file: /tmp/footballer_broll_pr_body.md",
