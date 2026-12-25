@@ -306,5 +306,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-25_played_with": {
+    "game_id": "played_with",
+    "date": "2026-12-25",
+    "lang": "en",
+    "posted_at": "2026-12-25T14:12:05.913725+00:00",
+    "publish_id": "v_inbox_file~v2.7723243881555462162",
+    "target_name": "Bart Verbruggen",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
