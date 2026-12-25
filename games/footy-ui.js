@@ -7039,8 +7039,8 @@
           toast(uiT('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!'), 'success');
         }
         trackEvent('milestone_badge_share', {
-          badge_id: resolved.id,
-          category: resolved.category,
+          target: resolved.id,
+          extraDetails: `category: ${resolved.category}`,
           method: result.method,
           share_surface: opts.shareSurface || 'trophy_shelf',
           locale: lang,
@@ -14352,7 +14352,7 @@
       const trophyPanel = $id('stats-trophy-shelf') || modal.querySelector?.('#stats-trophy-shelf');
       overviewPanel?.classList?.toggle?.('hidden', view !== 'overview');
       trophyPanel?.classList?.toggle?.('hidden', view !== 'trophies');
-      trackEvent('stats_modal_view_switch', { game_id: 'lobby', view });
+      trackEvent('stats_modal_view_switch', { game_id: 'lobby', target: view });
     };
 
     const tabOverviewBtn = modal.querySelector('#stats-tab-overview');

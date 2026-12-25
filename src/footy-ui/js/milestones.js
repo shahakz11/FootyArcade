@@ -638,8 +638,8 @@ export async function shareMilestoneCard(badgeOrId, opts = {}) {
         toast(uiT('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!'), 'success');
       }
       trackEvent('milestone_badge_share', {
-        badge_id: resolved.id,
-        category: resolved.category,
+        target: resolved.id,
+        extraDetails: `category: ${resolved.category}`,
         method: result.method,
         share_surface: opts.shareSurface || 'trophy_shelf',
         locale: lang,

@@ -797,7 +797,7 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
     const trophyPanel = $id('stats-trophy-shelf') || modal.querySelector?.('#stats-trophy-shelf');
     overviewPanel?.classList?.toggle?.('hidden', view !== 'overview');
     trophyPanel?.classList?.toggle?.('hidden', view !== 'trophies');
-    trackEvent('stats_modal_view_switch', { game_id: 'lobby', view });
+    trackEvent('stats_modal_view_switch', { game_id: 'lobby', target: view });
   };
 
   const tabOverviewBtn = modal.querySelector('#stats-tab-overview');
