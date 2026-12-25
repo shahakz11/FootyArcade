@@ -279,6 +279,7 @@
       resetFilters: 'Reset filters',
       livesMany: (n) => `${n} lives`,
       livesOne: '1 life',
+      archiveLabel: '7-Day Archive',
     },
     es: {
       fallbackLog: 'Using fallback Spanish games:',
@@ -318,6 +319,7 @@
       resetFilters: 'Restablecer filtros',
       livesMany: (n) => `${n} vidas`,
       livesOne: '1 vida',
+      archiveLabel: 'Archivo 7 días',
     },
   };
 
@@ -1464,6 +1466,34 @@
     return emptyEl;
   }
 
+  function computeArchiveProgress(game, storage, puzzleNum, archiveHistory) {
+    if (!(puzzleNum > 1) || !game?.link) return null;
+    const total = Math.min(7, puzzleNum - 1);
+    let completed = 0;
+    let firstUnplayedDay = 0;
+    const hasHistMap = Boolean(archiveHistory && typeof archiveHistory === 'object');
+    if (hasHistMap || (storage && typeof storage.getPuzzleResult === 'function')) {
+      for (let d = 1; d <= total; d++) {
+        let res = null;
+        if (hasHistMap) {
+          res = archiveHistory[`bit_${puzzleNum - d}`] || null;
+        } else {
+          try {
+            res = storage.getPuzzleResult(puzzleNum - d, true);
+          } catch (_) {}
+        }
+        if (res) {
+          completed += 1;
+        } else if (!firstUnplayedDay) {
+          firstUnplayedDay = d;
+        }
+      }
+    }
+    const daysAgo = firstUnplayedDay || 1;
+    const href = String(game.link).replace(/\.html$/i, `_d${daysAgo}.html`);
+    return { completed, total, daysAgo, href };
+  }
+
   function buildGameCard(game, lang, copy) {
     const hue = resolveAccentHue(game.accentHex || '#39ff14');
     const isComingSoon = game.status === 'coming_soon';
@@ -1551,7 +1581,7 @@
       }
     }
 
-    const card = document.createElement(isComingSoon ? 'div' : 'a');
+    const card = document.createElement('div');
     if (!isComingSoon) {
       card.href = game.link;
       setAttr(card, 'data-game-id', game.id);
@@ -1559,14 +1589,28 @@
       if (game.category) setAttr(card, 'data-category', game.category);
       if (game.supportsPassAndPlay) setAttr(card, 'data-supports-pass-and-play', 'true');
     }
-    card.className = `glass-card rounded-2xl p-6 flex flex-col justify-between min-h-[220px] ${isComingSoon ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer group'} block`;
+    card.className = `glass-card fa-lobby-game-card rounded-2xl flex flex-col justify-between min-h-[220px] ${isComingSoon ? 'opacity-50 cursor-not-allowed' : ''}`;
     if (isComingSoon) card.title = copy.comingSoonTitle;
     card._faBaseHref = game.link;
     card._faBaseCtaText = ctaText;
 
     const metaCueHtml = metaCue ? `<div class="fa-card-format-cue">${metaCue}</div>` : '';
     const ctaCls = `text-xs font-mono uppercase tracking-wider font-bold${ctaColorClass ? ' ' + ctaColorClass : ''}`;
-    card.innerHTML = `<div class="space-y-4"><div class="flex items-center justify-between"><span class="material-symbols-outlined text-4xl p-2 rounded-xl fa-lobby-card-icon fa-accent-badge-${hue}" aria-hidden="true">${game.icon}</span><div class="flex items-center gap-2 flex-wrap justify-end">${pnpBadgeHtml}${newBadgeHtml}${badgeHtml}</div></div><div class="space-y-1"><h4 class="font-headline text-2xl uppercase italic tracking-wide fa-wrap-card-copy fa-accent-${hue} ${isComingSoon ? '' : 'group-hover:transition-colors'}">${game.name}</h4><p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>${metaCueHtml}</div></div><div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4"><div class="flex items-center gap-3"><span class="${ctaCls}" data-card-cta="true"${ctaStyleAttr}>${ctaText}</span>${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}</div><span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span></div>`;
+    const cardBodyHtml = `<div class="space-y-4"><div class="flex items-center justify-between"><span class="material-symbols-outlined text-4xl p-2 rounded-xl fa-lobby-card-icon fa-accent-badge-${hue}" aria-hidden="true">${game.icon}</span><div class="flex items-center gap-2 flex-wrap justify-end">${pnpBadgeHtml}${newBadgeHtml}${badgeHtml}</div></div><div class="space-y-1"><h4 class="font-headline text-2xl uppercase italic tracking-wide fa-wrap-card-copy fa-accent-${hue} ${isComingSoon ? '' : 'group-hover:transition-colors'}">${game.name}</h4><p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>${metaCueHtml}</div></div><div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4"><div class="flex items-center gap-3"><span class="${ctaCls}" data-card-cta="true"${ctaStyleAttr}>${ctaText}</span>${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}</div><span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span></div>`;
+    if (isComingSoon) {
+      card.innerHTML = `<div class="p-6 flex flex-col justify-between flex-1">${cardBodyHtml}</div>`;
+    } else {
+      const archiveInfo = game.archiveInfo || null;
+      const archiveHtml = archiveInfo
+        ? `<div class="fa-card-archive-row"><a href="${archiveInfo.href}" class="fa-card-archive-link" data-archive-game-id="${game.id}" data-days-ago="${archiveInfo.daysAgo}"><span class="fa-card-archive-label"><span class="material-symbols-outlined fa-card-archive-icon" aria-hidden="true">history</span><span>${copy.archiveLabel}</span></span><span class="fa-card-archive-progress${archiveInfo.completed >= archiveInfo.total ? ' is-complete' : ''}" data-archive-progress="true">${archiveInfo.completed}/${archiveInfo.total}</span></a></div>`
+        : '';
+      const primaryCategoryAttr =
+        game.category && CATEGORIES.includes(game.category)
+          ? ` data-category="${game.category}"`
+          : '';
+      const primaryPnpAttr = game.supportsPassAndPlay ? ' data-supports-pass-and-play="true"' : '';
+      card.innerHTML = `<a href="${game.link}" class="fa-card-primary-link cursor-pointer group" data-game-id="${game.id}" data-card-primary="true" data-card-status="${todayStatus.status || 'unplayed'}"${primaryCategoryAttr}${primaryPnpAttr}>${cardBodyHtml}</a>${archiveHtml}`;
+    }
     return card;
   }
 
@@ -1596,6 +1640,13 @@
           (!unplayedOnly || !entry.isCompleted);
       }
 
+      const nextHidden = !isVisible;
+      const primaryLink =
+        !entry.isComingSoon &&
+        (entry.card.querySelector?.('a[data-card-primary]') ||
+          entry.card.querySelector?.('a[data-game-id]') ||
+          null);
+
       if (!entry.isComingSoon) {
         const baseHref = entry.baseHref || entry.card._faBaseHref || entry.game.link;
         const nextHref =
@@ -1607,7 +1658,15 @@
         if (entry.card.href !== nextHref) {
           entry.card.href = nextHref;
         }
-        setAttr(entry.card, 'href', nextHref);
+        if (primaryLink) {
+          if (primaryLink.href !== nextHref) {
+            primaryLink.href = nextHref;
+          }
+          setAttr(primaryLink, 'href', nextHref);
+          if (Boolean(primaryLink.hidden) !== nextHidden) {
+            primaryLink.hidden = nextHidden;
+          }
+        }
         const ctaEl = entry.card.querySelector?.('[data-card-cta]') || null;
         if (ctaEl) {
           const baseCta = entry.baseCtaText || entry.card._faBaseCtaText || copy.playCta;
@@ -1623,7 +1682,6 @@
         }
       }
 
-      const nextHidden = !isVisible;
       if (Boolean(entry.card.hidden) !== nextHidden) {
         entry.card.hidden = nextHidden;
       }
@@ -1634,6 +1692,7 @@
           shownCount += 1;
           playableRank += 1;
           setAttr(entry.card, 'data-sort-rank', String(playableRank));
+          if (primaryLink) setAttr(primaryLink, 'data-sort-rank', String(playableRank));
         }
       }
     });
@@ -1683,9 +1742,11 @@
       const liveGames = rawLiveGames.map((game, originalIndex) => {
         let todayStatus = { status: 'unplayed' };
         let stats = { played: 0, won: 0, streak: 0, bestStreak: 0 };
+        let storage = null;
+        let archiveHistory = null;
         try {
           if (typeof Storage === 'function') {
-            let storage = storageMap.get(game.id);
+            storage = storageMap.get(game.id);
             if (!storage) {
               storage = new Storage(game.id);
               storageMap.set(game.id, storage);
@@ -1694,6 +1755,7 @@
               const state = storage.getLobbyState();
               todayStatus = state.todayStatus || todayStatus;
               stats = state.stats || stats;
+              archiveHistory = state.archiveHistory || null;
             } else {
               todayStatus = storage.getTodayStatus();
               stats = typeof storage.getStats === 'function' ? storage.getStats() : stats;
@@ -1707,6 +1769,7 @@
         const rank = STATUS_PRIORITY[todayStatus.status] || 1;
         const isNew = isNewGameFn(game);
         const puzzleNum = getPuzzleNumFn(game);
+        const archiveInfo = computeArchiveProgress(game, storage, puzzleNum, archiveHistory);
         return {
           ...game,
           todayStatus,
@@ -1714,6 +1777,7 @@
           rank,
           isNew,
           puzzleNum,
+          archiveInfo,
           originalIndex,
         };
       });
@@ -1809,8 +1873,16 @@
 
   function findClickTarget(target, selector, attr) {
     if (!target) return null;
-    if (typeof target.closest === 'function') return target.closest(selector);
-    return target.getAttribute?.(attr) != null ? target : null;
+    if (typeof target.closest === 'function') {
+      const match = target.closest(selector);
+      if (match) return match;
+    }
+    let cur = target;
+    while (cur) {
+      if (cur.getAttribute?.(attr) != null) return cur;
+      cur = cur.parentElement || cur.parentNode || null;
+    }
+    return null;
   }
 
   let cleanupLobbySyncListeners = null;
@@ -1962,11 +2034,26 @@
           grid._faLobbyResetFilters?.();
           return;
         }
+        const archiveLink = findClickTarget(
+          event?.target,
+          'a[data-archive-game-id]',
+          'data-archive-game-id'
+        );
+        if (archiveLink?.getAttribute) {
+          const archiveGameId = archiveLink.getAttribute('data-archive-game-id');
+          if (archiveGameId && typeof FootyUI !== 'undefined') {
+            const daysAgo = parseInt(archiveLink.getAttribute('data-days-ago'), 10) || 1;
+            FootyUI.trackEvent?.('archive_replay_click', {
+              game_id: archiveGameId,
+              days_ago: daysAgo,
+              locale: grid._faLobbyLang || lang,
+              extraDetails: 'surface: lobby_card',
+            });
+          }
+          return;
+        }
         const card = findClickTarget(event?.target, 'a[data-game-id]', 'data-game-id');
-        if (
-          !card?.getAttribute ||
-          (!event?.target?.closest && String(card.tagName || '').toUpperCase() !== 'A')
-        ) {
+        if (!card?.getAttribute) {
           return;
         }
         const toGame = card.getAttribute('data-game-id');
