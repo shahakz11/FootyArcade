@@ -68,6 +68,8 @@ MAX_ASPECT_RATIO = TARGET_ASPECT_RATIO + ASPECT_RATIO_TOLERANCE  # 0.6125
 
 BROLL_CATEGORY_FOOTBALLER = "footballer"
 BROLL_CATEGORY_GENERIC_PITCH = "generic_pitch"
+MIN_HEALTHY_HD_BROLL_POOL = 20
+DEFAULT_PROCEDURAL_SOURCE_QUOTA = 0.50
 
 # Denylist for off-brand sports/venues (beach soccer, sand, table foosball).
 # Uses non-letter boundaries so player names like "Sandro" or "Alessandro" are never matched.
@@ -169,12 +171,61 @@ def classify_broll_clip(path_or_name):
     stem = os.path.splitext(os.path.basename(os.fspath(path_or_name)))[0].lower()
     if stem.startswith("clip_"):
         stem = stem[5:]
-    if stem.startswith(("pexels_", "pixabay_")):
+    if stem.startswith(("pexels_", "pixabay_", "procedural_")):
         return BROLL_CATEGORY_GENERIC_PITCH
     tokens = [tok for tok in re.split(r"[^a-z0-9]+", stem) if tok]
     if any(tok in GENERIC_PITCH_BROLL_TOKENS for tok in tokens):
         return BROLL_CATEGORY_GENERIC_PITCH
     return BROLL_CATEGORY_FOOTBALLER
+
+
+def classify_broll_source(path_or_name):
+    """Classifies a B-roll clip's ingestion source from its filename."""
+    stem = os.path.splitext(os.path.basename(os.fspath(path_or_name)))[0].lower()
+    if stem.startswith("clip_"):
+        stem = stem[5:]
+    if stem.startswith("pexels_"):
+        return "pexels"
+    if stem.startswith("pixabay_"):
+        return "pixabay"
+    if stem.startswith("wikimedia_"):
+        return "wikimedia"
+    if stem.startswith("procedural_"):
+        return "procedural"
+    if classify_broll_clip(path_or_name) == BROLL_CATEGORY_FOOTBALLER:
+        return "footballer"
+    return "generic_stock"
+
+
+def get_broll_pool_health(broll_dir=None, min_hd_clips=MIN_HEALTHY_HD_BROLL_POOL):
+    """
+    Audits the active B-roll pool, returning counts by resolution tier and source.
+    Logs a clear warning when active preferred HD (>=720x1280) clips drop below `min_hd_clips`.
+    """
+    clips = get_all_available_broll(broll_dir=broll_dir)
+    preferred_hd_count = 0
+    by_source = {}
+    for clip in clips:
+        dims = _get_video_dimensions(clip)
+        if _is_preferred_hd_clip(dims):
+            preferred_hd_count += 1
+        src = classify_broll_source(clip)
+        by_source[src] = by_source.get(src, 0) + 1
+
+    healthy = preferred_hd_count >= min_hd_clips
+    if not healthy:
+        print(
+            f"⚠️ [B-Roll Pool Health] Only {preferred_hd_count} preferred HD "
+            f"(>={PREFERRED_BROLL_WIDTH}x{PREFERRED_BROLL_HEIGHT}) clips available "
+            f"(recommended >= {min_hd_clips}). Sources: {by_source}"
+        )
+    return {
+        "total_valid": len(clips),
+        "preferred_hd_count": preferred_hd_count,
+        "min_hd_clips": min_hd_clips,
+        "healthy": healthy,
+        "by_source": by_source,
+    }
 
 
 def validate_broll_dimensions(
@@ -554,17 +605,61 @@ def _resolve_cycle_state(history, available_names):
     return (cycle_number, used, last_selected, last_selected_at)
 
 
-def select_broll_clip(exclude_paths=None, game_id="", record_usage=True):
+def _get_clips_used_on_date(history, available_names, date_prefix):
+    """Returns set of clip basenames already used on `date_prefix` (YYYY-MM-DD)."""
+    used_today = set()
+    for name in available_names:
+        use_count, last_used, entries = _get_clip_record(history, name)
+        if use_count <= 0:
+            continue
+        if isinstance(last_used, str) and last_used.startswith(date_prefix):
+            used_today.add(name)
+            continue
+        for entry in entries:
+            if isinstance(entry, dict) and str(entry.get("date", "")).startswith(date_prefix):
+                used_today.add(name)
+                break
+    return used_today
+
+
+def _ensure_procedural_fallback_clip(broll_dir=None):
+    """Generates a deterministic procedural 9:16 HD pitch clip when the B-roll pool is empty."""
+    target_dir = broll_dir if broll_dir is not None else BROLL_DIR
+    os.makedirs(target_dir, exist_ok=True)
+    fallback_path = os.path.join(target_dir, "clip_procedural_stadium_floodlights.mp4")
+    if os.path.exists(fallback_path) and os.path.getsize(fallback_path) > 100_000:
+        return fallback_path
+    try:
+        from scripts.procedural_broll import generate_procedural_broll_clip
+
+        ok, _meta, _reason = generate_procedural_broll_clip(
+            fallback_path, preset_slug="stadium_floodlights"
+        )
+        if ok:
+            return fallback_path
+    except Exception as exc:
+        print(f"⚠️ Procedural B-roll fallback generation failed: {exc}")
+    return None
+
+
+def select_broll_clip(
+    exclude_paths=None,
+    game_id="",
+    record_usage=True,
+    allow_procedural_fallback=False,
+    max_procedural_quota=DEFAULT_PROCEDURAL_SOURCE_QUOTA,
+):
     """
     Selects a B-roll clip using a full-cycle bag rotation so every available clip is used
     once before any clip repeats within a cycle:
     - Excludes any path/filename in exclude_paths (e.g. clip already used in the same session).
     - Tracks cycle membership in broll_history.json (`_cycle`), resetting only after every
       available clip has been used once in the cycle.
+    - Prevents same-day repeats across all 10 daily slots whenever unused-today clips exist.
     - Avoids back-to-back repeats across cycle boundaries when multiple clips are available.
-    - Prioritizes lowest total use_count within the remaining cycle pool (so newly added clips
-      are introduced once per cycle without repeating consecutively), preferring 720x1280+ HD
-      clips among tied candidates.
+    - Balances per-source quotas (avoiding back-to-back same-source picks and capping procedural
+      share when real footage is available in the same tier).
+    - Logs a pool health warning if preferred HD clips drop below 20.
     - Updates history atomically upon selection unless record_usage=False (e.g. preview/dry-run).
     """
     excluded_abs = set()
@@ -579,8 +674,21 @@ def select_broll_clip(exclude_paths=None, game_id="", record_usage=True):
     all_clips = get_all_available_broll()
 
     if not all_clips:
-        print("⚠️ No clips found in assets/broll/. Using fallback.")
-        return None
+        if allow_procedural_fallback:
+            fallback = _ensure_procedural_fallback_clip()
+            if fallback:
+                all_clips = [fallback]
+        if not all_clips:
+            print("⚠️ No clips found in assets/broll/. Using fallback.")
+            return None
+
+    # Emit pool health warning when active preferred HD clips drop below threshold
+    hd_total = sum(1 for c in all_clips if _is_preferred_hd_clip(_get_video_dimensions(c)))
+    if hd_total < MIN_HEALTHY_HD_BROLL_POOL:
+        print(
+            f"⚠️ [B-Roll Pool Health] Active preferred HD clips ({hd_total}) below "
+            f"recommended threshold ({MIN_HEALTHY_HD_BROLL_POOL})."
+        )
 
     # Filter out excluded clips
     candidates = [
@@ -593,6 +701,7 @@ def select_broll_clip(exclude_paths=None, game_id="", record_usage=True):
 
     history = load_broll_history()
     now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+    today_utc = now_iso[:10]
     available_names = [os.path.basename(c) for c in all_clips]
     cycle_number, cycle_used, last_selected, last_selected_at = _resolve_cycle_state(
         history, available_names
@@ -609,6 +718,13 @@ def select_broll_clip(exclude_paths=None, game_id="", record_usage=True):
     # exclude_paths hides every remaining unused clip, without resetting the global cycle)
     unused_candidates = [c for c in candidates if os.path.basename(c) not in used_set]
     pool = unused_candidates if unused_candidates else candidates
+
+    # Prevent same-day repeats whenever clips unused today remain in the pool
+    used_today = _get_clips_used_on_date(history, available_names, today_utc)
+    if used_today:
+        not_used_today = [c for c in pool if os.path.basename(c) not in used_today]
+        if not_used_today:
+            pool = not_used_today
 
     # Avoid immediate back-to-back repeat across cycle boundaries when alternatives exist
     if last_selected and len(pool) > 1:
@@ -633,6 +749,24 @@ def select_broll_clip(exclude_paths=None, game_id="", record_usage=True):
         candidate_pool = hd_generic_pool
     else:
         candidate_pool = pool
+
+    # Per-source quota & diversity balancing within the chosen resolution/category tier
+    if len(candidate_pool) > 1:
+        # Enforce procedural source quota today when non-procedural clips exist in this tier
+        non_procedural = [c for c in candidate_pool if classify_broll_source(c) != "procedural"]
+        if non_procedural and used_today:
+            proc_used_today = sum(
+                1 for name in used_today if classify_broll_source(name) == "procedural"
+            )
+            if (proc_used_today / max(1, len(used_today))) >= max_procedural_quota:
+                candidate_pool = non_procedural
+
+        # Prefer a different source than the immediately preceding clip when available
+        if last_selected and len(candidate_pool) > 1:
+            last_source = classify_broll_source(last_selected)
+            diff_source = [c for c in candidate_pool if classify_broll_source(c) != last_source]
+            if diff_source:
+                candidate_pool = diff_source
 
     # Score eligible clips: lowest usage count & oldest last_used timestamp
     scored_clips = []
