@@ -2599,6 +2599,78 @@
     setVal('global-best-arcade-streak', bestArcadeStreak);
   }
 
+  function scheduleLobbyLeaderboardHydration(lang) {
+    if (typeof document === 'undefined') return;
+    const section = document.getElementById('fa-daily-leaderboard-section');
+    if (!section) return;
+
+    let hydrated = false;
+    let observer = null;
+
+    const cleanup = () => {
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+      section.removeEventListener?.('click', trigger);
+      section.removeEventListener?.('focusin', trigger);
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('hashchange', onHashChange);
+      }
+    };
+
+    const trigger = () => {
+      if (hydrated) return;
+      hydrated = true;
+      cleanup();
+      ui()?.initLobbyLeaderboard?.({ lang });
+    };
+
+    const onHashChange = () => {
+      if (
+        typeof window !== 'undefined' &&
+        window.location?.hash === '#fa-daily-leaderboard-section'
+      ) {
+        trigger();
+      }
+    };
+
+    const hasLeagueDeepLink =
+      typeof window !== 'undefined' &&
+      typeof window.location?.search === 'string' &&
+      /[?&]league=[^&]+/i.test(window.location.search);
+
+    if (
+      hasLeagueDeepLink ||
+      (typeof window !== 'undefined' && window.location?.hash === '#fa-daily-leaderboard-section')
+    ) {
+      trigger();
+      return;
+    }
+
+    section.addEventListener?.('click', trigger, { passive: true });
+    section.addEventListener?.('focusin', trigger);
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('hashchange', onHashChange);
+    }
+
+    if (typeof IntersectionObserver === 'function') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries && entries.some((entry) => entry && entry.isIntersecting)) {
+            trigger();
+          }
+        },
+        { rootMargin: '250px 0px' }
+      );
+      observer.observe(section);
+    } else if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(trigger, { timeout: 2000 });
+    } else {
+      setTimeout(trigger, 300);
+    }
+  }
+
   function init(config) {
     const opts = config || {};
     const lang = opts.lang === 'es' ? 'es' : 'en';
@@ -2622,7 +2694,7 @@
           ...(opts.revalidateCatalog === true ? { revalidateCatalog: true } : {}),
         })?.statsByGameId
       );
-      ui()?.initLobbyLeaderboard?.({ lang });
+      scheduleLobbyLeaderboardHydration(lang);
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp);
     else startApp();
