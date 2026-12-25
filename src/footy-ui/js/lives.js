@@ -149,10 +149,7 @@ export function createVarLifecycleController(cfg = {}) {
   let suppress = false;
   let lastLc = null;
   let lastEnd = null;
-  const isOver = (o) => {
-    const f = o !== undefined ? o : cfg.isGameOver;
-    return !!(isFn(f) ? f() : f);
-  };
+  const isOver = (o = cfg.isGameOver) => !!(isFn(o) ? o() : o);
   const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
   const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
   const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
@@ -203,10 +200,11 @@ export function createVarLifecycleController(cfg = {}) {
     return { isFinalLife, varAvailable, isDead };
   };
   const guardApproval = ({ isGameOver, expectedStep, getCurrentStep, res, onApprove } = {}) => {
-    if (isOver(isGameOver)) return false;
-    if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep())
-      return false;
-    if (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
+    if (
+      isOver(isGameOver) ||
+      (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep()) ||
+      (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
+    )
       return false;
     const out = isFn(onApprove) ? onApprove(res) : true;
     if (out === false) return false;
@@ -261,17 +259,15 @@ export function FootyWrongGuesses(sectionId, containerId) {
   function findMatchKey(parsed) {
     if (!parsed) return null;
     if (parsed.id !== null && entries.has(parsed.key)) return parsed.key;
-    let hit = null;
-    entries.forEach((e, k) => {
+    for (const [k, e] of entries) {
       if (
         parsed.id !== null && e.id !== null
           ? e.id === parsed.id
           : parsed.norm && e.norm === parsed.norm
-      ) {
-        hit = k;
-      }
-    });
-    return hit;
+      )
+        return k;
+    }
+    return null;
   }
 
   function renderBadgeVarButton(badge, entryKey) {
