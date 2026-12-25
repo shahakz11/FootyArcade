@@ -372,7 +372,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
       ),
       'success'
     );
-    trackEvent('backup_restore', { mode, key_count: res.keyCount, entry_source });
+    trackEvent('backup_restore', { method: mode, value: res.keyCount, entry_source });
   };
 
   backupRestoreBtn?.addEventListener('click', () => {
