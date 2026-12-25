@@ -108,6 +108,8 @@ const PRIVATE_LEAGUES_SHEET_NAME = 'Private_Leagues';
 const PRIVATE_LEAGUE_MEMBERS_SHEET_NAME = 'Private_League_Members';
 const PRIVATE_LEAGUE_CACHE_PREFIX = 'priv_league_v1_';
 const PRIVATE_LEAGUE_CACHE_TTL_SECONDS = 60;
+const PRIVATE_LEAGUE_PARTICIPANT_INDEX_PREFIX = 'priv_league_pids_v1_';
+const PRIVATE_LEAGUE_PARTICIPANT_INDEX_TTL_SECONDS = PRIVATE_LEAGUE_CACHE_TTL_SECONDS * 2;
 const PRIVATE_LEAGUE_MAX_MEMBERS = 50;
 const PRIVATE_LEAGUE_MAX_PER_PARTICIPANT = 10;
 const PRIVATE_LEAGUE_INACTIVE_TTL_DAYS = 90;
@@ -9600,7 +9602,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     getDailyLeaderboardCacheKey_('daily', todayUtc),
     getDailyLeaderboardCacheKey_('weekly', todayUtc),
   ]);
-  invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc);
+  invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc, doc);
 
   return jsonResponse_({
     status: 'success',
@@ -10087,11 +10089,93 @@ function invalidatePrivateLeagueCache_(leagueCode, todayUtc) {
   ]);
 }
 
-function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc) {
+function getPrivateLeagueParticipantIndexCacheKey_(participantId) {
+  return PRIVATE_LEAGUE_PARTICIPANT_INDEX_PREFIX + String(participantId || '').trim();
+}
+
+function indexPrivateLeagueSnapshotMembersInCache_(leagueCode, ranked) {
+  const code = normalizePrivateLeagueCode_(leagueCode);
+  if (!code || !Array.isArray(ranked) || ranked.length === 0) return;
+  try {
+    const cache = getScriptCacheSafe_();
+    if (!cache) return;
+    const pids = [];
+    const seenPids = new Set();
+    for (let i = 0; i < ranked.length; i++) {
+      const pid = String((ranked[i] && ranked[i].participantId) || '').trim();
+      if (pid && !seenPids.has(pid)) {
+        seenPids.add(pid);
+        pids.push(pid);
+      }
+    }
+    if (pids.length === 0) return;
+
+    const indexKeys = pids.map((pid) => getPrivateLeagueParticipantIndexCacheKey_(pid));
+    let existingMap = {};
+    if (typeof cache.getAll === 'function') {
+      try {
+        existingMap = cache.getAll(indexKeys) || {};
+      } catch (_) {
+        existingMap = {};
+      }
+    } else if (typeof cache.get === 'function') {
+      for (let i = 0; i < indexKeys.length; i++) {
+        const raw = cache.get(indexKeys[i]);
+        if (raw) existingMap[indexKeys[i]] = raw;
+      }
+    }
+
+    const updates = {};
+    for (let i = 0; i < indexKeys.length; i++) {
+      const key = indexKeys[i];
+      let codes = [];
+      const raw = existingMap[key];
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            codes = parsed;
+          }
+        } catch (_) {}
+      }
+      if (codes.indexOf(code) === -1) {
+        codes.push(code);
+        if (codes.length > PRIVATE_LEAGUE_MAX_PER_PARTICIPANT) {
+          codes = codes.slice(-PRIVATE_LEAGUE_MAX_PER_PARTICIPANT);
+        }
+      }
+      updates[key] = codes;
+    }
+    safeCachePutAllJson_(updates, PRIVATE_LEAGUE_PARTICIPANT_INDEX_TTL_SECONDS);
+  } catch (_) {}
+}
+
+function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc, existingDoc) {
   if (!participantId) return;
   try {
-    const doc = getActiveSpreadsheetAndPersistId_();
-    const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+    const cachedCodes = safeCacheGetJson_(getPrivateLeagueParticipantIndexCacheKey_(participantId));
+    if (Array.isArray(cachedCodes)) {
+      const keys = [];
+      const seen = new Set();
+      for (let i = 0; i < cachedCodes.length; i++) {
+        const code = normalizePrivateLeagueCode_(cachedCodes[i]);
+        if (code && !seen.has(code)) {
+          seen.add(code);
+          keys.push(getPrivateLeagueCacheKey_(code, 'daily', todayUtc));
+          keys.push(getPrivateLeagueCacheKey_(code, 'weekly', todayUtc));
+        }
+      }
+      if (keys.length > 0) {
+        safeCacheRemoveKeys_(keys);
+      }
+      return;
+    }
+
+    // Avoid opening SpreadsheetApp on the warm Sheets v4 path when no cached
+    // private league snapshot has indexed this participant.
+    if (!existingDoc) return;
+
+    const membersSheet = existingDoc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
     if (!membersSheet || membersSheet.getLastRow() < 2) return;
     const data = membersSheet.getDataRange().getValues();
     const keys = [];
@@ -10629,6 +10713,7 @@ function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, t
       });
     }
     safeCachePutJson_(cacheKey, snapshot, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
+    indexPrivateLeagueSnapshotMembersInCache_(leagueCode, snapshot.ranked);
   }
 
   const entries = [];
