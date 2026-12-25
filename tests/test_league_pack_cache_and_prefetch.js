@@ -287,11 +287,16 @@ async function flushMicrotasks(ticks = 6) {
   process.on('unhandledRejection', onUnhandled);
 
   try {
-    // 1. Cold-start parallel loading (puzzleIndex === 0) against real champions-league/passport_fc
+    // 1. Cold-start manifest-first loading (puzzleIndex === 0) against real champions-league/passport_fc
     {
-      const rtt = 60;
+      const rtt = 30;
       const timings = [];
       const t0 = performance.now();
+      const manifestObj = JSON.parse(REAL_CL_MANIFEST);
+      const expectedChunkVer = manifestObj.chunks?.[0] || manifestObj.version || '';
+      const expectedChunkUrl = expectedChunkVer
+        ? `../games/league-packs/champions-league/passport_fc/c0.json?v=${encodeURIComponent(expectedChunkVer)}`
+        : '../games/league-packs/champions-league/passport_fc/c0.json';
       const { pnp, fetched, getLsWrites, getSsWrites } = createSandbox({
         assetVersion: 'vtest123',
         fetch: (url) => {
@@ -313,45 +318,40 @@ async function flushMicrotasks(ticks = 6) {
         },
       });
 
-      const startAll = performance.now();
       const result = await pnp.loadLeaguePackPuzzle('champions-league', 'passport_fc', 0);
-      const elapsed = performance.now() - startAll;
 
       assert.strictEqual(fetched.length, 2, 'Cold start should issue exactly 2 fetches');
-      assert.ok(
-        fetched.includes(
-          '../games/league-packs/champions-league/passport_fc/index.json?v=vtest123'
-        ),
-        'index.json must include resolveAssetVersionQuery()'
+      assert.strictEqual(
+        fetched[0],
+        '../games/league-packs/champions-league/passport_fc/index.json?v=vtest123',
+        'index.json must be fetched first and include resolveAssetVersionQuery()'
       );
-      assert.ok(
+      assert.strictEqual(
+        fetched[1],
+        expectedChunkUrl,
+        'c0.json must use the manifest chunk hash instead of resolveAssetVersionQuery()'
+      );
+      assert.strictEqual(
         fetched.includes('../games/league-packs/champions-league/passport_fc/c0.json?v=vtest123'),
-        'speculative c0.json must include resolveAssetVersionQuery()'
+        false,
+        'Cold start must never speculatively fetch c0.json with the global asset version'
       );
       assert.strictEqual(result.meta.packSlug, 'champions-league');
       assert.strictEqual(result.meta.packIndex, 0);
       assert.strictEqual(result.meta.puzzleNum, 1);
-
-      const overlapStart = Math.max(timings[0].start, timings[1].start);
-      const overlapEnd = Math.min(timings[0].end, timings[1].end);
-      const overlapRatio = (overlapEnd - overlapStart) / rtt;
       assert.ok(
-        overlapRatio > 0.9,
-        `index.json and c0.json must overlap >90% of RTT, got ${(overlapRatio * 100).toFixed(1)}%`
-      );
-      assert.ok(
-        elapsed < rtt * 1.65,
-        `Parallel cold start should complete near 1 RTT (${rtt}ms), got ${elapsed.toFixed(1)}ms`
+        timings[1].start >= timings[0].end - 1,
+        'c0.json must wait for index.json to resolve before fetching'
       );
       assert.strictEqual(getLsWrites(), 0, 'Pack cache must never write to localStorage');
       assert.strictEqual(getSsWrites(), 0, 'Pack cache must never write to sessionStorage');
     }
 
-    // 2. Speculative parallel loading for puzzleIndex > 0 (default chunk_size=10 and non-default chunk_size=5)
+    // 2. Manifest-first chunk selection for puzzleIndex > 0 (default chunk_size=10 and non-default chunk_size=5)
     {
-      // 2a. Default chunk_size = 10, puzzleIndex = 12 -> speculatively fetches c1.json in parallel with index.json
+      // 2a. Default chunk_size = 10, puzzleIndex = 12 -> fetches index.json then exact c1.json
       const puzzles = makePackPuzzles('pl', 20);
-      const rtt = 40;
+      const rtt = 20;
       const timings = [];
       const t0 = performance.now();
       const { pnp, fetched } = createSandbox({
@@ -378,26 +378,24 @@ async function flushMicrotasks(ticks = 6) {
       assert.strictEqual(
         fetched.length,
         2,
-        'Default chunk_size speculative hit should issue 2 fetches'
+        'Should issue exactly 2 fetches (index.json + c1.json)'
       );
       assert.strictEqual(res.meta.packIndex, 12);
       assert.strictEqual(res.meta.puzzleNum, 13);
-      const overlap =
-        Math.min(timings[0].end, timings[1].end) - Math.max(timings[0].start, timings[1].start);
-      assert.ok(overlap / rtt > 0.9, 'index.json and speculative c1.json must run in parallel');
+      assert.ok(
+        timings[1].start >= timings[0].end - 1,
+        'c1.json must wait for index.json to resolve'
+      );
     }
 
     {
-      // 2b. Non-default chunk_size = 5, puzzleIndex = 12 -> speculative c1.json misses (even 404s), falls back to c2.json
+      // 2b. Non-default chunk_size = 5, puzzleIndex = 12 -> fetches index.json then directly c2.json?v=v5 (no wasted c1.json)
       const puzzles = makePackPuzzles('sa', 15);
       const { pnp, fetched } = createSandbox({
         fetch: async (url) => {
           const file = url.split('?')[0].split('/').pop();
           if (file === 'index.json') {
             return { ok: true, json: async () => ({ count: 15, chunk_size: 5, version: 'v5' }) };
-          }
-          if (file === 'c1.json') {
-            return { ok: false, status: 404 };
           }
           if (file === 'c2.json') {
             return { ok: true, json: async () => ({ puzzles: puzzles.slice(10, 15) }) };
@@ -410,13 +408,14 @@ async function flushMicrotasks(ticks = 6) {
       assert.strictEqual(res.meta.packIndex, 12);
       assert.strictEqual(res.meta.puzzleNum, 13);
       assert.strictEqual(res.puzzleData.answer, 'Player sa 13');
-      assert.ok(
+      assert.strictEqual(
         fetched.some((u) => u.includes('/c1.json')),
-        'Should have speculatively requested c1.json'
+        false,
+        'Must not waste a speculative c1.json fetch when chunk_size=5'
       );
       assert.ok(
         fetched.some((u) => u.includes('/c2.json?v=v5')),
-        'Should have fetched exact c2.json after discovering chunk_size=5'
+        'Should directly fetch exact c2.json after discovering chunk_size=5'
       );
       await flushMicrotasks();
     }
@@ -600,8 +599,8 @@ async function flushMicrotasks(ticks = 6) {
     }
 
     {
-      // 5b. Empty pack throws 'Empty pack' without leaking speculative chunk rejection
-      const { pnp } = createSandbox({
+      // 5b. Empty pack throws 'Empty pack' without requesting any chunk
+      const { pnp, fetched } = createSandbox({
         fetch: async (url) => {
           const file = url.split('?')[0].split('/').pop();
           if (file === 'index.json') {
@@ -613,6 +612,11 @@ async function flushMicrotasks(ticks = 6) {
       await assert.rejects(
         () => pnp.loadLeaguePackPuzzle('bundesliga', 'passport_fc', 0),
         /Empty pack/
+      );
+      assert.strictEqual(
+        fetched.length,
+        1,
+        'Empty pack must not issue any chunk fetch after reading index.json'
       );
       await flushMicrotasks();
     }
