@@ -256,14 +256,15 @@ html[data-theme='light'] .fa-bit-status--in_progress {
 }
 .fa-card-archive-row {
   border-top: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.06));
-  padding: 8px 16px;
+  padding: 2px 16px;
 }
 .fa-card-archive-link {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 8px;
+  min-height: 44px;
+  padding: 6px 8px;
   border-radius: 10px;
   font-family: var(--fa-font-mono);
   font-size: 0.7rem;

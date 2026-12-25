@@ -17781,6 +17781,7 @@
         _mkImageExportOpts(opts, filename, title, customText || buildShareText(opts, shareSource));
       const numSuffix = resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : '';
       const displayPrefs = opts.displayPrefs || getDisplayPrefs();
+      const challengeApi = typeof window !== 'undefined' ? window.FootyUI?._challengeApi : null;
       const h2hPayload =
         !opts.passAndPlay && opts.h2h !== false && renderer.buildH2HScorecardPayload
           ? renderer.buildH2HScorecardPayload({
@@ -17798,7 +17799,7 @@
                 resolvedGameId,
                 opts.h2h?.leagueName || opts.leagueName
               ),
-              challengeApi: typeof window !== 'undefined' ? window.FootyUI?._challengeApi : null,
+              challengeApi,
               defaultPlayerName: getChallengeName(),
               displayPrefs,
             })
@@ -17839,18 +17840,7 @@
         const maxScore = opts.maxScore ?? 10;
         const won = !!opts.won;
         const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
-        const challengeApi = typeof window !== 'undefined' ? window.FootyUI?._challengeApi : null;
-        const regEntry = GAMES_REGISTRY.find((g) => g.id === resolvedGameId);
-        const modeMeta = challengeApi?.getChallengeModeMeta?.(resolvedGameId) || {
-          hasLives:
-            regEntry && Number.isInteger(regEntry.initialLives)
-              ? regEntry.initialLives > 0
-              : resolvedGameId !== 'teammates',
-          lowerIsBetter:
-            typeof regEntry?.lowerIsBetter === 'boolean'
-              ? regEntry.lowerIsBetter
-              : resolvedGameId === 'club_connect',
-        };
+        const modeMeta = challengeApi?.getChallengeModeMeta?.(resolvedGameId);
         const data = renderer.buildGameScorecardPayload({
           opts,
           resolvedGameId,
@@ -17862,8 +17852,8 @@
             ? remapEmojiGrid(opts.customEmojiGrid)
             : buildEmojiGrid(score, maxScore, won, outcome === 'partial'),
           rarityTier: opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : ''),
-          hasLives: modeMeta.hasLives,
-          lowerIsBetter: modeMeta.lowerIsBetter,
+          hasLives: modeMeta?.hasLives,
+          lowerIsBetter: modeMeta?.lowerIsBetter,
           displayPrefs,
         });
         result = await renderer.renderAndShareGameScorecard(

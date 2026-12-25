@@ -213,7 +213,7 @@ def select_audio_track(
 
     # Identify tracks already used today and the most recently selected track
     used_today = set()
-    last_selected = ""
+    last_selected_tracks = []
     last_selected_ts = ""
     for track_path in all_tracks:
         fname = os.path.basename(track_path)
@@ -224,9 +224,13 @@ def select_audio_track(
         ts = str(info.get("last_used") or "")
         if cnt > 0 and ts.startswith(today_utc):
             used_today.add(fname)
-        if cnt > 0 and ts > last_selected_ts:
-            last_selected_ts = ts
-            last_selected = fname
+        if cnt > 0 and ts:
+            if ts > last_selected_ts:
+                last_selected_ts = ts
+                last_selected_tracks = [fname]
+            elif ts == last_selected_ts:
+                last_selected_tracks.append(fname)
+    last_selected = last_selected_tracks[0] if len(last_selected_tracks) == 1 else ""
 
     pool = list(available)
     if used_today:
