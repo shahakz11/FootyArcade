@@ -18,7 +18,7 @@ import re
 import shutil
 import sys
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, UTC
+from datetime import date, datetime, timedelta, UTC
 
 _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
@@ -188,7 +188,7 @@ def infer_build_date_from_live_games(root_dir, games, live_puzzles=None):
         if pnum is None or pnum < 1:
             continue
         try:
-            launch_d = datetime.strptime(launch_str, "%Y-%m-%d").date()
+            launch_d = date.fromisoformat(launch_str)
         except ValueError:
             continue
         inferred = launch_d + timedelta(days=pnum - 1)
@@ -2633,7 +2633,7 @@ def _parse_iso_date(value):
         return value
     if isinstance(value, str) and _DATED_ARCHIVE_DIR_RE.match(value):
         try:
-            return datetime.strptime(value, "%Y-%m-%d").date()
+            return date.fromisoformat(value)
         except ValueError:
             return None
     return None
