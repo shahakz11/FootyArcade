@@ -469,7 +469,7 @@ async function runTests() {
         expectedKey: 'https://playmaker.best/games/more_or_less.html',
       },
       {
-        label: 'games.json SWR',
+        label: 'games.json Network-First',
         url: 'https://playmaker.best/games.json?v=19',
         extra: { mode: 'cors', destination: '' },
         expectedKey: 'https://playmaker.best/games.json',

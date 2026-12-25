@@ -1,0 +1,798 @@
+/**
+ * tests/test_utc_date_rollover_sync.js
+ * Deterministic unit tests for:
+ *  - getGamePuzzleDate() UTC date derivation and explicit / window.PUZZLE_DATE overrides
+ *  - FootyStorage Day D puzzle completion at 00:02 UTC preserving streak & Day D+1 unplayed status
+ *  - getActiveStreak() rejecting negative day diffs (device clock behind UTC)
+ *  - resetPuzzle() decrementing played/won and restoring lastPlayedDate/lastPuzzleNum from history
+ *  - Cross-tab window 'storage' event invalidation of the module-level FootyStorage cache
+ *  - FootyDailyProgress.startUtcCountdown() onRollover callback firing once per UTC date change
+ *  - Open FootyModal refreshing its daily progress bar on 00:00 UTC rollover
+ *  - FootyLobby live refresh on onRollover, pageshow (bfcache), visibilitychange, and storage events
+ */
+
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.resolve(__dirname, '..');
+const I18N_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
+const UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+const LOBBY_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-lobby.js'), 'utf8');
+
+function makeEl(tag = 'DIV', id = '') {
+  const classes = new Set();
+  const attrs = new Map();
+  const listeners = {};
+  const children = [];
+  const el = {
+    tagName: String(tag).toUpperCase(),
+    nodeType: 1,
+    style: { cssText: '', setProperty() {} },
+    dataset: {},
+    children,
+    parentNode: null,
+    parentElement: null,
+    innerHTML: '',
+    textContent: '',
+    href: '',
+    get id() {
+      return attrs.get('id') || '';
+    },
+    set id(v) {
+      attrs.set('id', String(v));
+    },
+    get className() {
+      return Array.from(classes).join(' ');
+    },
+    set className(v) {
+      classes.clear();
+      String(v || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((c) => classes.add(c));
+    },
+    classList: {
+      add: (...c) => c.forEach((x) => classes.add(x)),
+      remove: (...c) => c.forEach((x) => classes.delete(x)),
+      contains: (c) => classes.has(c),
+      toggle: (c, f) => {
+        if (f === undefined) {
+          if (classes.has(c)) classes.delete(c);
+          else classes.add(c);
+        } else if (f) {
+          classes.add(c);
+        } else {
+          classes.delete(c);
+        }
+      },
+    },
+    setAttribute(k, v) {
+      attrs.set(k, String(v));
+      if (k === 'href') this.href = String(v);
+    },
+    getAttribute(k) {
+      if (k === 'href') return this.href || attrs.get('href') || null;
+      return attrs.has(k) ? attrs.get(k) : null;
+    },
+    hasAttribute(k) {
+      return attrs.has(k);
+    },
+    removeAttribute(k) {
+      attrs.delete(k);
+    },
+    appendChild(child) {
+      if (!child) return child;
+      if (child._isFragment) {
+        child.children.forEach((c) => {
+          c.parentNode = el;
+          c.parentElement = el;
+          children.push(c);
+        });
+      } else {
+        child.parentNode = el;
+        child.parentElement = el;
+        children.push(child);
+      }
+      return child;
+    },
+    insertBefore(child, ref) {
+      if (!child) return child;
+      child.parentNode = el;
+      child.parentElement = el;
+      const idx = children.indexOf(ref);
+      if (idx >= 0) children.splice(idx, 0, child);
+      else children.push(child);
+      return child;
+    },
+    querySelector(sel) {
+      if (!sel) return null;
+      if (sel === '.fa-modal-card') return children[0] || null;
+      if (sel.startsWith('#')) {
+        const targetId = sel.slice(1);
+        for (const c of children) {
+          if (c.id === targetId) return c;
+          const nested = c.querySelector?.(sel);
+          if (nested) return nested;
+        }
+        if (el.innerHTML && el.innerHTML.includes(`id="${targetId}"`)) {
+          if (!el._virtualEls) el._virtualEls = {};
+          if (!el._virtualEls[targetId]) el._virtualEls[targetId] = makeEl('SPAN', targetId);
+          return el._virtualEls[targetId];
+        }
+      }
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    addEventListener(type, fn) {
+      if (!listeners[type]) listeners[type] = [];
+      listeners[type].push(fn);
+    },
+    removeEventListener(type, fn) {
+      if (!listeners[type]) return;
+      listeners[type] = listeners[type].filter((h) => h !== fn);
+    },
+    focus() {},
+    closest() {
+      return null;
+    },
+  };
+  if (id) el.id = id;
+  return el;
+}
+
+function createHarness({
+  pathname = '/',
+  nowIso = '2026-12-23T23:55:00.000Z',
+  loadLobby = false,
+  fetchImpl = null,
+} = {}) {
+  let currentNowMs = Date.parse(nowIso);
+  const RealDate = Date;
+  class FakeDate extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) super(currentNowMs);
+      else super(...args);
+    }
+    static now() {
+      return currentNowMs;
+    }
+  }
+
+  const store = new Map();
+  const winListeners = {};
+  const docListeners = {};
+  const intervals = new Map();
+  let nextIntervalId = 1;
+  const elementsById = new Map();
+
+  const registerEl = (tag, id) => {
+    const el = makeEl(tag, id);
+    elementsById.set(id, el);
+    return el;
+  };
+
+  const body = registerEl('body', 'body');
+  const modal = registerEl('div', 'result-modal');
+  const modalCard = makeEl('div', 'modal-card');
+  modalCard.className = 'fa-modal-card';
+  modal.appendChild(modalCard);
+  body.appendChild(modal);
+
+  const grid = registerEl('div', 'games-grid');
+  const strip = registerEl('section', 'fa-daily-progress-strip');
+  const globalPlayed = registerEl('span', 'global-played');
+  const globalWins = registerEl('span', 'global-wins');
+  const globalStreak = registerEl('span', 'global-streak');
+  const globalArcadeStreak = registerEl('span', 'global-arcade-streak');
+
+  const doc = {
+    readyState: 'complete',
+    visibilityState: 'visible',
+    body,
+    documentElement: { lang: 'en', style: { setProperty() {} } },
+    head: makeEl('head'),
+    getElementById: (id) => elementsById.get(id) || null,
+    createElement: (tag) => makeEl(tag),
+    createDocumentFragment: () => ({
+      _isFragment: true,
+      children: [],
+      appendChild(c) {
+        this.children.push(c);
+        return c;
+      },
+    }),
+    querySelector: (sel) => (sel.startsWith('#') ? elementsById.get(sel.slice(1)) || null : null),
+    querySelectorAll: () => [],
+    addEventListener(type, fn) {
+      if (!docListeners[type]) docListeners[type] = [];
+      docListeners[type].push(fn);
+    },
+    removeEventListener(type, fn) {
+      if (!docListeners[type]) return;
+      docListeners[type] = docListeners[type].filter((h) => h !== fn);
+    },
+  };
+
+  const sandbox = {
+    console,
+    Date: FakeDate,
+    Math,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    Map,
+    Set,
+    RegExp,
+    Error,
+    Promise,
+    URL,
+    URLSearchParams,
+    JSON,
+    setTimeout,
+    clearTimeout,
+    setInterval(fn, ms) {
+      const id = nextIntervalId++;
+      intervals.set(id, { fn, ms });
+      return id;
+    },
+    clearInterval(id) {
+      intervals.delete(id);
+    },
+    fetch:
+      fetchImpl ||
+      (() =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve([]),
+        })),
+    navigator: { userAgent: 'node-test' },
+    document: doc,
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+      clear: () => store.clear(),
+    },
+    sessionStorage: {
+      _m: new Map(),
+      getItem(k) {
+        return this._m.has(k) ? this._m.get(k) : null;
+      },
+      setItem(k, v) {
+        this._m.set(k, String(v));
+      },
+      removeItem(k) {
+        this._m.delete(k);
+      },
+    },
+    location: {
+      href: `https://playmaker.best${pathname}`,
+      pathname,
+      hostname: 'playmaker.best',
+      search: '',
+    },
+    addEventListener(type, fn) {
+      if (!winListeners[type]) winListeners[type] = [];
+      winListeners[type].push(fn);
+    },
+    removeEventListener(type, fn) {
+      if (!winListeners[type]) return;
+      winListeners[type] = winListeners[type].filter((h) => h !== fn);
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+
+  vm.createContext(sandbox);
+  vm.runInContext(I18N_CODE, sandbox);
+  vm.runInContext(UI_CODE, sandbox);
+  if (loadLobby) {
+    vm.runInContext(LOBBY_CODE, sandbox);
+  }
+
+  return {
+    sandbox,
+    store,
+    FootyUI: sandbox.window.FootyUI,
+    FootyLobby: sandbox.window.FootyLobby,
+    elements: {
+      grid,
+      strip,
+      modal,
+      modalCard,
+      globalPlayed,
+      globalWins,
+      globalStreak,
+      globalArcadeStreak,
+    },
+    setNowIso(iso) {
+      currentNowMs = Date.parse(iso);
+    },
+    tickIntervals() {
+      for (const entry of Array.from(intervals.values())) {
+        entry.fn();
+      }
+    },
+    intervalCount() {
+      return intervals.size;
+    },
+    dispatchWindowEvent(type, ev = {}) {
+      for (const fn of [...(winListeners[type] || [])]) fn(ev);
+    },
+    dispatchDocEvent(type, ev = {}) {
+      for (const fn of [...(docListeners[type] || [])]) fn(ev);
+    },
+  };
+}
+
+async function run() {
+  console.log('▶ Running UTC Date Rollover & Live Sync Unit Tests...');
+
+  // 1. getGamePuzzleDate() derivation and explicit / window.PUZZLE_DATE overrides
+  {
+    const env = createHarness({ nowIso: '2026-12-24T00:02:00.000Z' });
+    const { getGamePuzzleDate, getGamePuzzleNum, GAMES_REGISTRY } = env.FootyUI;
+
+    assert.strictEqual(
+      getGamePuzzleDate('top_transfers', 1),
+      '2026-07-27',
+      'Puzzle #1 must map to exact launchDate'
+    );
+    assert.strictEqual(
+      getGamePuzzleDate('top_transfers', 150),
+      '2026-12-23',
+      'top_transfers #150 must map to 2026-12-23'
+    );
+    assert.strictEqual(
+      getGamePuzzleDate('top_transfers', 151),
+      '2026-12-24',
+      'top_transfers #151 must map to 2026-12-24'
+    );
+
+    // Round-trip parity with getGamePuzzleNum across all 12 games
+    for (const game of GAMES_REGISTRY) {
+      const pNum = getGamePuzzleNum(game.id, '2026-12-23');
+      assert.ok(pNum >= 1, `${game.id} should have valid puzzleNum on 2026-12-23`);
+      assert.strictEqual(
+        getGamePuzzleDate(game.id, pNum),
+        '2026-12-23',
+        `${game.id} getGamePuzzleDate must invert getGamePuzzleNum`
+      );
+    }
+
+    // Explicit puzzleDate override
+    assert.strictEqual(
+      getGamePuzzleDate('top_transfers', 150, '2026-12-20'),
+      '2026-12-20',
+      'Explicit puzzleDate string override must win'
+    );
+    assert.strictEqual(
+      getGamePuzzleDate('top_transfers', 150, { puzzleDate: '2026-12-21' }),
+      '2026-12-21',
+      'Explicit { puzzleDate } override must win'
+    );
+
+    // window.PUZZLE_DATE override scoped to GAME_ID / PUZZLE_NUMBER
+    env.sandbox.PUZZLE_DATE = '2026-12-22';
+    env.sandbox.GAME_ID = 'top_transfers';
+    env.sandbox.PUZZLE_NUMBER = 150;
+    assert.strictEqual(
+      getGamePuzzleDate('top_transfers', 150),
+      '2026-12-22',
+      'Matching window.PUZZLE_DATE override must apply'
+    );
+    assert.strictEqual(
+      getGamePuzzleDate('top_transfers', 151),
+      '2026-12-24',
+      'Non-matching PUZZLE_NUMBER must ignore window.PUZZLE_DATE'
+    );
+    assert.strictEqual(
+      getGamePuzzleDate('club_connect', 146),
+      '2026-12-23',
+      'Different GAME_ID must ignore window.PUZZLE_DATE'
+    );
+    console.log('✓ 1. getGamePuzzleDate() derives canonical UTC dates and honors scoped overrides');
+  }
+
+  // 2. Day D puzzle finished at 00:02 UTC preserves streak (5 -> 6), keeps Day D+1 unplayed, and Day D+1 win -> 7 without double-counting
+  {
+    const env = createHarness({
+      pathname: '/games/top_transfers.html',
+      nowIso: '2026-12-23T23:55:00.000Z',
+    });
+    const storage = new env.FootyUI.FootyStorage('top_transfers');
+    env.sandbox.localStorage.setItem(
+      'footy_v2_top_transfers',
+      JSON.stringify({
+        played: 5,
+        won: 5,
+        streak: 5,
+        bestStreak: 5,
+        lastPlayedDate: '2026-12-22',
+        lastPuzzleNum: 149,
+        history: {
+          149: { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-22' },
+        },
+      })
+    );
+
+    // Start Day D puzzle #150 at 23:55 UTC
+    storage.saveInProgress(150, { step: 2, lives: 4 }, false);
+    assert.deepStrictEqual(storage.getInProgress(150, false), { step: 2, lives: 4 });
+
+    // Cross 00:00 UTC to Day D+1 (2026-12-24 00:01 UTC)
+    env.setNowIso('2026-12-24T00:01:00.000Z');
+    assert.deepStrictEqual(
+      storage.getInProgress(150, false),
+      { step: 2, lives: 4 },
+      'Day D in-progress state must survive 00:00 UTC for puzzle #150'
+    );
+    assert.strictEqual(
+      storage.hasInProgressToday(),
+      false,
+      'Day D in-progress puzzle must not show as in-progress for Day D+1'
+    );
+
+    // Finish Day D puzzle #150 at 00:02 UTC
+    env.setNowIso('2026-12-24T00:02:00.000Z');
+    const dayDStats = storage.recordResult(150, true, 5, 5, false, 'win');
+    assert.strictEqual(dayDStats.played, 6, 'Day D completion must increment played to 6');
+    assert.strictEqual(dayDStats.won, 6, 'Day D completion must increment won to 6');
+    assert.strictEqual(
+      dayDStats.streak,
+      6,
+      'Day D completion at 00:02 UTC must increment streak 5 -> 6'
+    );
+    assert.strictEqual(dayDStats.bestStreak, 6);
+    assert.strictEqual(
+      dayDStats.lastPlayedDate,
+      '2026-12-23',
+      'lastPlayedDate must be anchored to Day D'
+    );
+    assert.strictEqual(dayDStats.lastPuzzleNum, 150);
+    assert.strictEqual(
+      storage.getPuzzleResult(150, false)?.date,
+      '2026-12-23',
+      'history[150].date must be Day D (2026-12-23)'
+    );
+
+    // Duplicate completion of puzzle #150 after midnight must not double-count
+    const dupDayD = storage.recordResult(150, true, 5, 5, false, 'win');
+    assert.strictEqual(
+      dupDayD.played,
+      6,
+      'Duplicate Day D recordResult must not double-count played'
+    );
+    assert.strictEqual(dupDayD.won, 6, 'Duplicate Day D recordResult must not double-count won');
+
+    // Day D+1 must remain unplayed until puzzle #151 is played
+    assert.strictEqual(storage.hasPlayedToday(), false, 'Day D+1 must remain unplayed');
+    assert.strictEqual(storage.getTodayResult(), null, 'getTodayResult() must be null on Day D+1');
+    assert.strictEqual(
+      storage.getTodayStatus().status,
+      'unplayed',
+      'Day D+1 status must be unplayed'
+    );
+    assert.strictEqual(
+      storage.getPuzzleResult(151, false),
+      null,
+      'Puzzle #151 must not be marked played'
+    );
+    assert.strictEqual(storage.getStreak(), 6, 'Active streak on Day D+1 must remain 6');
+
+    // Play and win Day D+1 puzzle #151 at 00:05 UTC
+    env.setNowIso('2026-12-24T00:05:00.000Z');
+    const dayD1Stats = storage.recordResult(151, true, 5, 5, false, 'win');
+    assert.strictEqual(dayD1Stats.played, 7, 'Day D+1 win must increment played to 7');
+    assert.strictEqual(dayD1Stats.won, 7, 'Day D+1 win must increment won to 7');
+    assert.strictEqual(dayD1Stats.streak, 7, 'Day D+1 win must increment streak 6 -> 7');
+    assert.strictEqual(dayD1Stats.bestStreak, 7);
+    assert.strictEqual(dayD1Stats.lastPlayedDate, '2026-12-24');
+    assert.strictEqual(dayD1Stats.lastPuzzleNum, 151);
+    assert.strictEqual(storage.hasPlayedToday(), true, 'Day D+1 must now be played');
+    assert.strictEqual(storage.getTodayStatus().status, 'won');
+    console.log(
+      '✓ 2. Day D puzzle finished at 00:02 UTC preserves streak (5->6->7), keeps Day D+1 unplayed, and avoids double-counting'
+    );
+  }
+
+  // 3. Skewed device clock (negative utcDayDiff) returns active streak 0
+  {
+    const env = createHarness({ nowIso: '2026-12-23T23:00:00.000Z' });
+    const storage = new env.FootyUI.FootyStorage('top_transfers');
+    env.sandbox.localStorage.setItem(
+      'footy_v2_top_transfers',
+      JSON.stringify({
+        played: 4,
+        won: 4,
+        streak: 4,
+        bestStreak: 4,
+        lastPlayedDate: '2026-12-25',
+        lastPuzzleNum: 152,
+        history: {
+          152: { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-25' },
+        },
+      })
+    );
+    assert.strictEqual(
+      storage.getStreak(),
+      0,
+      'getActiveStreak must return 0 when utcDayDiff(lastPlayedDate, todayStr()) is negative'
+    );
+    assert.strictEqual(storage.getStats().streak, 0);
+    console.log('✓ 3. getActiveStreak() returns 0 for negative day diffs (skewed device clock)');
+  }
+
+  // 4. resetPuzzle() decrements played/won and restores lastPlayedDate & lastPuzzleNum from remaining daily history
+  {
+    const env = createHarness({ nowIso: '2026-12-24T12:00:00.000Z' });
+    const storage = new env.FootyUI.FootyStorage('top_transfers');
+    env.sandbox.localStorage.setItem(
+      'footy_v2_top_transfers',
+      JSON.stringify({
+        played: 3,
+        won: 2,
+        streak: 1,
+        bestStreak: 2,
+        lastPlayedDate: '2026-12-24',
+        lastPuzzleNum: 151,
+        history: {
+          149: { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-22' },
+          150: { won: false, outcome: 'loss', score: 1, maxScore: 5, date: '2026-12-23' },
+          151: { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-24' },
+          bit_10: { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-24' },
+        },
+      })
+    );
+
+    // Resetting archive entry must not decrement daily counters or lastPlayedDate
+    const afterBitReset = storage.resetPuzzle(10, true);
+    assert.strictEqual(afterBitReset.played, 3);
+    assert.strictEqual(afterBitReset.won, 2);
+    assert.strictEqual(afterBitReset.lastPlayedDate, '2026-12-24');
+    assert.strictEqual(afterBitReset.lastPuzzleNum, 151);
+
+    // Resetting daily win #151 decrements played & won and restores #150 (2026-12-23)
+    const afterWinReset = storage.resetPuzzle(151, false);
+    assert.strictEqual(afterWinReset.played, 2, 'played must decrement from 3 to 2');
+    assert.strictEqual(afterWinReset.won, 1, 'won must decrement from 2 to 1');
+    assert.strictEqual(
+      afterWinReset.lastPlayedDate,
+      '2026-12-23',
+      'lastPlayedDate must restore to 2026-12-23'
+    );
+    assert.strictEqual(afterWinReset.lastPuzzleNum, 150, 'lastPuzzleNum must restore to 150');
+
+    // Resetting daily loss #150 decrements played only and restores #149 (2026-12-22)
+    const afterLossReset = storage.resetPuzzle(150, false);
+    assert.strictEqual(afterLossReset.played, 1, 'played must decrement from 2 to 1');
+    assert.strictEqual(afterLossReset.won, 1, 'won must stay 1 when resetting a loss');
+    assert.strictEqual(afterLossReset.lastPlayedDate, '2026-12-22');
+    assert.strictEqual(afterLossReset.lastPuzzleNum, 149);
+
+    // Resetting final daily entry sets lastPlayedDate & lastPuzzleNum to null
+    const afterLastReset = storage.resetPuzzle(149, false);
+    assert.strictEqual(afterLastReset.played, 0);
+    assert.strictEqual(afterLastReset.won, 0);
+    assert.strictEqual(afterLastReset.lastPlayedDate, null);
+    assert.strictEqual(afterLastReset.lastPuzzleNum, null);
+    console.log(
+      '✓ 4. resetPuzzle() decrements played/won and restores prior daily lastPlayedDate & lastPuzzleNum'
+    );
+  }
+
+  // 5. Cross-tab window 'storage' event invalidates FootyStorage module-level cache
+  {
+    const env = createHarness({ nowIso: '2026-12-24T12:00:00.000Z' });
+    const storage = new env.FootyUI.FootyStorage('top_transfers');
+    assert.strictEqual(storage.hasPlayedToday(), false);
+
+    // Simulate another tab writing to localStorage and firing window 'storage'
+    const key = 'footy_v2_top_transfers';
+    env.store.set(
+      key,
+      JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: '2026-12-24',
+        lastPuzzleNum: 151,
+        history: {
+          151: { won: true, outcome: 'win', score: 5, maxScore: 5, date: '2026-12-24' },
+        },
+      })
+    );
+    env.dispatchWindowEvent('storage', { key });
+    assert.strictEqual(
+      storage.hasPlayedToday(),
+      true,
+      'Cross-tab storage event must expose updated state'
+    );
+    assert.strictEqual(storage.getTodayStatus().status, 'won');
+
+    // Simulate another tab clearing localStorage (key: null)
+    env.store.clear();
+    env.dispatchWindowEvent('storage', { key: null });
+    assert.strictEqual(
+      storage.hasPlayedToday(),
+      false,
+      'storage clear event (key: null) must invalidate cache'
+    );
+    console.log(
+      '✓ 5. window storage event invalidates FootyStorage cache for key updates and clear()'
+    );
+  }
+
+  // 6. startUtcCountdown() fires onRollover once when UTC date changes between ticks
+  {
+    const env = createHarness({ nowIso: '2026-12-23T23:59:58.000Z' });
+    const ticks = [];
+    const rollovers = [];
+    const stop = env.FootyUI.FootyDailyProgress.startUtcCountdown(
+      (formatted) => ticks.push(formatted),
+      1000,
+      (nextDate, prevDate) => rollovers.push({ nextDate, prevDate })
+    );
+
+    assert.strictEqual(ticks.length, 1);
+    assert.strictEqual(ticks[0], '00:00:02');
+    assert.strictEqual(rollovers.length, 0);
+
+    // Still on 2026-12-23
+    env.setNowIso('2026-12-23T23:59:59.000Z');
+    env.tickIntervals();
+    assert.strictEqual(rollovers.length, 0, 'Must not fire onRollover before 00:00 UTC');
+
+    // Cross midnight to 2026-12-24
+    env.setNowIso('2026-12-24T00:00:01.000Z');
+    env.tickIntervals();
+    assert.strictEqual(rollovers.length, 1, 'Must fire onRollover once on UTC date change');
+    assert.deepStrictEqual(rollovers[0], { nextDate: '2026-12-24', prevDate: '2026-12-23' });
+
+    // Subsequent ticks on 2026-12-24 must not re-fire onRollover
+    env.setNowIso('2026-12-24T00:00:02.000Z');
+    env.tickIntervals();
+    assert.strictEqual(rollovers.length, 1, 'Must not re-fire onRollover on same UTC date');
+
+    stop();
+    assert.strictEqual(env.intervalCount(), 0);
+    console.log(
+      '✓ 6. FootyDailyProgress.startUtcCountdown() fires onRollover once per UTC rollover'
+    );
+  }
+
+  // 7. Open FootyModal refreshes its daily progress bar on 00:00 UTC rollover
+  {
+    const env = createHarness({
+      pathname: '/games/top_transfers.html',
+      nowIso: '2026-12-23T23:59:58.000Z',
+    });
+    new env.FootyUI.FootyStorage('top_transfers').recordResult(150, true, 5, 5, false, 'win');
+    const modal = new env.FootyUI.FootyModal({ modalId: 'result-modal' });
+    modal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 150,
+      won: true,
+      score: 5,
+      maxScore: 5,
+      streak: 1,
+    });
+
+    const progressEl = env.elements.modalCard.querySelector('#fa-modal-daily-progress');
+    assert.ok(progressEl, 'Daily progress bar must render inside result modal');
+    assert.ok(
+      progressEl.innerHTML.includes('1 / 12'),
+      `Expected 1 / 12 before midnight, got: ${progressEl.innerHTML}`
+    );
+
+    // Cross 00:00 UTC while modal is still open
+    env.setNowIso('2026-12-24T00:00:01.000Z');
+    env.tickIntervals();
+
+    assert.ok(
+      progressEl.innerHTML.includes('0 / 12'),
+      `Expected modal daily progress bar to refresh to 0 / 12 after rollover, got: ${progressEl.innerHTML}`
+    );
+    modal.hide();
+    assert.strictEqual(
+      env.intervalCount(),
+      0,
+      'modal.hide() must clean up refreshed countdown interval'
+    );
+    console.log(
+      '✓ 7. Open FootyModal refreshes daily progress bar at 00:00 UTC without leaking intervals'
+    );
+  }
+
+  // 8. FootyLobby refreshes on onRollover, pageshow (bfcache), visibilitychange, and storage events
+  {
+    let fetchCalls = 0;
+    const sampleGames = JSON.parse(fs.readFileSync(path.join(ROOT, 'games.json'), 'utf8'));
+    const env = createHarness({
+      pathname: '/index.html',
+      nowIso: '2026-12-23T23:59:58.000Z',
+      loadLobby: true,
+      fetchImpl: () => {
+        fetchCalls++;
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(sampleGames),
+        });
+      },
+    });
+
+    // Seed 1 completed game on Day D
+    new env.FootyUI.FootyStorage('top_transfers').recordResult(150, true, 5, 5, false, 'win');
+    const loaded = env.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
+    await loaded.refreshPromise;
+
+    assert.strictEqual(fetchCalls, 1, 'Initial loadGames fetches games.json once');
+    assert.ok(
+      env.elements.strip.innerHTML.includes('1 / 12'),
+      'Lobby strip should show 1 / 12 before midnight'
+    );
+
+    // 8a. Cross-tab storage write updates Lobby strip & global stats immediately
+    new env.FootyUI.FootyStorage('club_connect').recordResult(146, true, 5, 5, false, 'win');
+    env.dispatchWindowEvent('storage', { key: 'footy_v2_club_connect' });
+    assert.ok(
+      env.elements.strip.innerHTML.includes('2 / 12'),
+      'Lobby strip must refresh to 2 / 12 on cross-tab storage event'
+    );
+    assert.strictEqual(env.elements.globalPlayed.textContent, 2);
+
+    // 8b. bfcache pageshow restore picks up new play written while away
+    new env.FootyUI.FootyStorage('top_scorers').recordResult(150, true, 10, 10, false, 'win');
+    env.dispatchWindowEvent('pageshow', { persisted: true });
+    assert.ok(
+      env.elements.strip.innerHTML.includes('3 / 12'),
+      'Lobby strip must refresh to 3 / 12 on pageshow (persisted: true)'
+    );
+    assert.strictEqual(env.elements.globalPlayed.textContent, 3);
+
+    // 8c. visibilitychange hidden -> visible picks up new play
+    env.sandbox.document.visibilityState = 'hidden';
+    env.dispatchDocEvent('visibilitychange');
+    new env.FootyUI.FootyStorage('player_chain').recordResult(104, true, 5, 5, false, 'win');
+    env.sandbox.document.visibilityState = 'visible';
+    env.dispatchDocEvent('visibilitychange');
+    assert.ok(
+      env.elements.strip.innerHTML.includes('4 / 12'),
+      'Lobby strip must refresh to 4 / 12 on visibilitychange return'
+    );
+
+    // 8d. 00:00 UTC rollover triggers onRollover -> re-fetches games.json & resets strip to 0 / 12
+    const fetchesBeforeRollover = fetchCalls;
+    env.setNowIso('2026-12-24T00:00:01.000Z');
+    env.tickIntervals();
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.ok(
+      fetchCalls > fetchesBeforeRollover,
+      '00:00 UTC rollover must trigger fresh games.json fetch'
+    );
+    assert.ok(
+      env.elements.strip.innerHTML.includes('0 / 12'),
+      `Lobby strip must refresh to 0 / 12 after 00:00 UTC rollover, got: ${env.elements.strip.innerHTML}`
+    );
+    console.log(
+      '✓ 8. FootyLobby refreshes strip, cards, stats, and games.json on storage, pageshow, visibilitychange, and 00:00 UTC rollover'
+    );
+  }
+
+  console.log('\n✅ ALL UTC DATE ROLLOVER & LIVE SYNC TESTS PASSED!');
+}
+
+run().catch((err) => {
+  console.error('❌ Test failed:', err);
+  process.exit(1);
+});

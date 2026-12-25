@@ -1511,13 +1511,9 @@ class TestSpanishLocalization(unittest.TestCase):
                 )
             if require_twitter_img:
                 expected_img = (
-                    "https://playmaker.best/assets/social_share.png"
-                    if rel_path == "marketing.html"
-                    else (
-                        "https://playmaker.best/assets/og/default-es.png"
-                        if expected_locale == "es_ES"
-                        else "https://playmaker.best/assets/og/default-en.png"
-                    )
+                    "https://playmaker.best/assets/og/default-es.png"
+                    if expected_locale == "es_ES"
+                    else "https://playmaker.best/assets/og/default-en.png"
                 )
                 self.assertEqual(
                     meta.get("twitter:image"),

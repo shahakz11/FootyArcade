@@ -49,10 +49,32 @@ export const FootyDailyProgress = (() => {
     return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
   }
 
-  function startUtcCountdown(onTick, intervalMs = 1000) {
+  function startUtcCountdown(onTick, intervalMs = 1000, onRollover = null) {
+    let resolvedInterval = 1000;
+    let rolloverCb = null;
+    if (typeof intervalMs === 'function') {
+      rolloverCb = intervalMs;
+    } else if (intervalMs && typeof intervalMs === 'object') {
+      if (typeof intervalMs.intervalMs === 'number') resolvedInterval = intervalMs.intervalMs;
+      if (typeof intervalMs.onRollover === 'function') rolloverCb = intervalMs.onRollover;
+    } else {
+      if (typeof intervalMs === 'number') resolvedInterval = intervalMs;
+      if (typeof onRollover === 'function') rolloverCb = onRollover;
+    }
+
+    let lastDateStr = new Date().toISOString().slice(0, 10);
     onTick?.(formatUtcCountdown());
     if (typeof setInterval !== 'function') return () => {};
-    const timerId = setInterval(() => onTick?.(formatUtcCountdown()), intervalMs);
+    const timerId = setInterval(() => {
+      const now = new Date();
+      const currentDateStr = now.toISOString().slice(0, 10);
+      onTick?.(formatUtcCountdown(now));
+      if (currentDateStr !== lastDateStr) {
+        const prevDateStr = lastDateStr;
+        lastDateStr = currentDateStr;
+        rolloverCb?.(currentDateStr, prevDateStr);
+      }
+    }, resolvedInterval);
     timerId?.unref?.();
     return () => {
       if (typeof clearInterval === 'function') clearInterval(timerId);

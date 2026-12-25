@@ -1091,9 +1091,13 @@
     });
     const timerEl = findEl('fa-hub-reset-timer');
     if (timerEl && progressApi.startUtcCountdown) {
-      stopDailyStripCountdown = progressApi.startUtcCountdown((formatted) => {
-        timerEl.textContent = formatted;
-      });
+      stopDailyStripCountdown = progressApi.startUtcCountdown(
+        (formatted) => {
+          timerEl.textContent = formatted;
+        },
+        1000,
+        typeof cfg.onRollover === 'function' ? cfg.onRollover : null
+      );
     }
 
     const shareBtnEl = findEl('fa-hub-share-scorecard-btn');
@@ -1659,7 +1663,10 @@
     };
   }
 
-  function renderGamesCatalog(games, { lang, grid, copy, storageMap, filterEl, filterState }) {
+  function renderGamesCatalog(
+    games,
+    { lang, grid, copy, storageMap, filterEl, filterState, onRollover }
+  ) {
     const statsByGameId = new Map();
     const statusByGameId = new Map();
     let shownCount;
@@ -1712,7 +1719,13 @@
       });
 
       try {
-        renderDailyProgressStrip({ lang, games: rawLiveGames, statusByGameId, statsByGameId });
+        renderDailyProgressStrip({
+          lang,
+          games: rawLiveGames,
+          statusByGameId,
+          statsByGameId,
+          onRollover,
+        });
       } catch (_) {}
 
       // Sort by daily completion rank first, then boost new games (puzzles #1 to #30) within each rank.
@@ -1800,6 +1813,8 @@
     return target.getAttribute?.(attr) != null ? target : null;
   }
 
+  let cleanupLobbySyncListeners = null;
+
   function loadGames(config) {
     const opts = config || {};
     const lang = opts.lang === 'es' ? 'es' : 'en';
@@ -1810,14 +1825,66 @@
     if (!grid) return null;
     const filterEl = document.getElementById('fa-lobby-filters');
 
+    if (typeof cleanupLobbySyncListeners === 'function') {
+      try {
+        cleanupLobbySyncListeners();
+      } catch (_) {}
+      cleanupLobbySyncListeners = null;
+    }
+
     const storageMap = new Map();
     const filterState = { category: 'all', unplayedOnly: false };
     let currentGames = FALLBACK_GAMES.map((g) => localizeGame(g, lang));
     let renderedSignature = getCatalogSignature(currentGames);
+    let lastRenderedDate = getUtcTodayStr();
+    let pageWasHidden = false;
 
     let catalogState = null;
 
+    const fetchAndRefreshCatalog = () => {
+      if (typeof fetch !== 'function') return Promise.resolve(false);
+      return Promise.resolve()
+        .then(() => fetch(gamesJsonUrl))
+        .then((res) => {
+          if (!res || !res.ok) return null;
+          return res.json();
+        })
+        .then((rawGames) => {
+          if (!Array.isArray(rawGames) || rawGames.length === 0) return false;
+          const fetchedGames = rawGames.map((g) => localizeGame(g, lang));
+          const nextSignature = getCatalogSignature(fetchedGames);
+          if (nextSignature === renderedSignature) {
+            return false;
+          }
+          renderedSignature = nextSignature;
+          currentGames = fetchedGames;
+          const updated = renderCurrent();
+          calculateGlobalStats(updated.statsByGameId);
+          return true;
+        })
+        .catch((e) => {
+          console.log(copy.fallbackLog, e);
+          return false;
+        });
+    };
+
+    const refreshLobbyState = ({ refetchCatalog = false } = {}) => {
+      lastRenderedDate = getUtcTodayStr();
+      storageMap.clear();
+      const updated = renderCurrent();
+      calculateGlobalStats(updated.statsByGameId);
+      if (refetchCatalog) {
+        return fetchAndRefreshCatalog();
+      }
+      return Promise.resolve(true);
+    };
+
+    const handleRollover = () => {
+      refreshLobbyState({ refetchCatalog: true });
+    };
+
     const renderCurrent = () => {
+      lastRenderedDate = getUtcTodayStr();
       const rendered = renderGamesCatalog(currentGames, {
         lang,
         grid,
@@ -1825,6 +1892,7 @@
         storageMap,
         filterEl,
         filterState,
+        onRollover: handleRollover,
       });
       catalogState = rendered.catalogState || null;
       return rendered;
@@ -1918,32 +1986,60 @@
     }
 
     // Non-blocking background revalidation against canonical games.json URL (no ?t= cache-buster)
-    let refreshPromise = Promise.resolve(false);
-    if (typeof fetch === 'function') {
-      refreshPromise = Promise.resolve()
-        .then(() => fetch(gamesJsonUrl))
-        .then((res) => {
-          if (!res || !res.ok) return null;
-          return res.json();
-        })
-        .then((rawGames) => {
-          if (!Array.isArray(rawGames) || rawGames.length === 0) return false;
-          const fetchedGames = rawGames.map((g) => localizeGame(g, lang));
-          const nextSignature = getCatalogSignature(fetchedGames);
-          if (nextSignature === renderedSignature) {
-            return false;
-          }
-          renderedSignature = nextSignature;
-          currentGames = fetchedGames;
-          const updated = renderCurrent();
-          calculateGlobalStats(updated.statsByGameId);
-          return true;
-        })
-        .catch((e) => {
-          console.log(copy.fallbackLog, e);
-          return false;
-        });
+    const refreshPromise = fetchAndRefreshCatalog();
+
+    // Live sync listeners: bfcache/Back navigation (pageshow), tab visibility return, and cross-tab storage writes
+    const cleanups = [];
+    const onPageHide = () => {
+      pageWasHidden = true;
+    };
+    const onPageShow = (event) => {
+      const dateChanged = getUtcTodayStr() !== lastRenderedDate;
+      if (event?.persisted || pageWasHidden || dateChanged) {
+        pageWasHidden = false;
+        refreshLobbyState({ refetchCatalog: dateChanged });
+      }
+    };
+    const onVisibilityChange = () => {
+      if (typeof document === 'undefined') return;
+      if (document.visibilityState === 'hidden') {
+        pageWasHidden = true;
+        return;
+      }
+      if (document.visibilityState === 'visible') {
+        const dateChanged = getUtcTodayStr() !== lastRenderedDate;
+        if (dateChanged || pageWasHidden) {
+          pageWasHidden = false;
+          refreshLobbyState({ refetchCatalog: dateChanged });
+        }
+      }
+    };
+    const onStorage = (event) => {
+      if (!event || event.key === null || String(event.key).startsWith('footy_v2_')) {
+        const dateChanged = getUtcTodayStr() !== lastRenderedDate;
+        refreshLobbyState({ refetchCatalog: dateChanged });
+      }
+    };
+
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('pagehide', onPageHide);
+      window.addEventListener('pageshow', onPageShow);
+      window.addEventListener('storage', onStorage);
+      cleanups.push(() => {
+        window.removeEventListener?.('pagehide', onPageHide);
+        window.removeEventListener?.('pageshow', onPageShow);
+        window.removeEventListener?.('storage', onStorage);
+      });
     }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      cleanups.push(() => {
+        document.removeEventListener?.('visibilitychange', onVisibilityChange);
+      });
+    }
+    cleanupLobbySyncListeners = () => {
+      cleanups.forEach((fn) => fn());
+    };
 
     scheduleDailyOfflinePrefetch(() => currentGames, lang);
 
@@ -1954,6 +2050,7 @@
       filterState,
       statsByGameId: initialRender.statsByGameId,
       refreshPromise,
+      refreshLobbyState,
     };
   }
 
