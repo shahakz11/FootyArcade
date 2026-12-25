@@ -15185,6 +15185,7 @@
     const winCount = ranked.filter((r) => _ocOutcomeRank(r) === 2).length;
     const solvedPct = totalPlayers > 0 ? Math.round((winCount / totalPlayers) * 100) : 0;
     const timed = ranked
+      .filter((r) => _ocOutcomeRank(r) === 2)
       .map((r) => Number(r.solveTimeSec))
       .filter((t) => Number.isFinite(t) && t > 0);
     const bestTimeStr = timed.length ? formatSolveTime(Math.min(...timed)) : '—';
@@ -15450,11 +15451,16 @@
         const gameName = getGameDisplayName
           ? getGameDisplayName(challenge.gameId)
           : challenge.gameId;
+        const numVal = Number(challenge.puzzleNum);
+        const hasValidNum = Number.isInteger(numVal) && numVal > 0;
+        const gameLabel = hasValidNum ? `${gameName} #${numVal}` : gameName;
         const msg = _ocT(
-          'oc_share_wa_text',
-          `⚽ Join my Playmaker Open Challenge (${gameName} #${challenge.puzzleNum})! Play the exact same puzzle and see where you rank: ${shareUrl}`,
-          `⚽ ¡Únete a mi Reto Abierto de Playmaker (${gameName} #${challenge.puzzleNum})! Juega el mismo reto y mira tu puesto: ${shareUrl}`,
-          { game: gameName, num: challenge.puzzleNum, url: shareUrl }
+          hasValidNum ? 'oc_share_wa_text' : 'oc_share_wa_text_no_num',
+          `⚽ Join my Playmaker Open Challenge (${gameLabel})! Play the exact same puzzle and see where you rank: ${shareUrl}`,
+          `⚽ ¡Únete a mi Reto Abierto de Playmaker (${gameLabel})! Juega el mismo reto y mira tu puesto: ${shareUrl}`,
+          hasValidNum
+            ? { game: gameName, num: numVal, url: shareUrl }
+            : { game: gameName, url: shareUrl }
         );
         window.open?.(
           `https://wa.me/?text=${encodeURIComponent(msg)}`,
@@ -16500,23 +16506,40 @@
       cursorY += 80;
     }
 
-    // Stats Row (Score, Lives, optional Streak)
+    // Stats Row (Score/Clues/Result, optional Lives, optional Streak)
     const score = opts.score ?? 0;
     const maxScore = opts.maxScore ?? 10;
     const lives = opts.lives ?? 0;
     const streak = Number(opts.streak) || 0;
-    const stats = [
-      {
-        label: isEs ? 'PUNTOS' : 'SCORE',
-        value: `${score}/${maxScore}`,
-        color: palette.accent,
-      },
-      {
+    const hasLives =
+      typeof opts.hasLives === 'boolean' ? opts.hasLives : opts.gameId !== 'teammates';
+    const lowerIsBetter =
+      typeof opts.lowerIsBetter === 'boolean' ? opts.lowerIsBetter : opts.gameId === 'club_connect';
+    const primaryStat = lowerIsBetter
+      ? outcome === 'loss'
+        ? {
+            label: isEs ? 'RESULTADO' : 'RESULT',
+            value: isEs ? 'FALLADO' : 'MISSED',
+            color: palette.tileLoss,
+          }
+        : {
+            label: isEs ? 'PISTAS' : 'CLUES',
+            value: `${score}/${maxScore}`,
+            color: palette.accent,
+          }
+      : {
+          label: isEs ? 'PUNTOS' : 'SCORE',
+          value: `${score}/${maxScore}`,
+          color: palette.accent,
+        };
+    const stats = [primaryStat];
+    if (hasLives) {
+      stats.push({
         label: isEs ? 'VIDAS' : 'LIVES',
         value: `${lives}`,
         color: palette.textPrimary,
-      },
-    ];
+      });
+    }
     if (streak > 0) {
       stats.push({
         label: isEs ? 'RACHA' : 'STREAK',
@@ -16861,12 +16884,24 @@
     leagueName = '',
     isEs = false,
   } = {}) {
-    const customLabel = String(puzzleLabel || '').trim();
+    const cleanLeague = String(leagueName || '').trim();
+    let customLabel = String(puzzleLabel || '').trim();
+    if (customLabel && cleanLeague) {
+      const escapedLeague = cleanLeague.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const stripped = customLabel
+        .replace(new RegExp(`^${escapedLeague}\\s*[·•|\\-–—:]\\s*`, 'i'), '')
+        .trim();
+      if (stripped) {
+        customLabel = stripped;
+      } else if (customLabel.toLowerCase() === cleanLeague.toLowerCase()) {
+        customLabel = '';
+      }
+    }
     if (customLabel) return customLabel;
 
     const num = Number(puzzleNum);
     const hasValidNum = Number.isInteger(num) && num > 0;
-    const hasLeague = Boolean(String(leagueName || '').trim());
+    const hasLeague = Boolean(cleanLeague);
 
     if (hasLeague) {
       if (hasValidNum) {
@@ -16930,14 +16965,23 @@
       });
     }
 
-    // Game Title + Puzzle Label
+    // Game Title + Puzzle Label (+ optional Shot Clock metadata)
+    const shotClockSeconds = Number(opts.shotClockSeconds) || 0;
+    const puzzleSub = formatPuzzleLabel(opts, isEs);
+    const shotClockLabel =
+      shotClockSeconds > 0
+        ? isEs
+          ? `Reloj ${shotClockSeconds}s`
+          : `Shot Clock ${shotClockSeconds}s`
+        : '';
+    const headerSub = shotClockLabel ? `${puzzleSub} · ${shotClockLabel}` : puzzleSub;
     cursorY = drawScorecardHeader(ctx, palette, {
       gameName: opts.gameName,
       isEs,
       y: cursorY,
       size: 62,
       step: 72,
-      sub: formatPuzzleLabel(opts, isEs),
+      sub: headerSub,
       subFont: `700 24px ${FONT_MONO}`,
       subY: 14,
       subStep: 52,
@@ -17389,6 +17433,15 @@
       formatTimeSec(opts.bestTimeSec) ||
       (() => {
         const times = rawEntries
+          .filter((r) => {
+            const o =
+              r?.outcome === 'win' || r?.outcome === 'partial' || r?.outcome === 'loss'
+                ? r.outcome
+                : r?.won
+                  ? 'win'
+                  : 'loss';
+            return o === 'win';
+          })
           .map((r) => Number(r?.solveTimeSec))
           .filter((t) => Number.isFinite(t) && t > 0);
         return times.length ? formatTimeSec(Math.min(...times)) : '—';
@@ -17926,6 +17979,7 @@
     const winCount = mappedRows.filter((r) => r.outcome === 'win').length;
     const solvedPct = totalPlayers > 0 ? Math.round((winCount / totalPlayers) * 100) : 0;
     const timed = mappedRows
+      .filter((r) => r.outcome === 'win')
       .map((r) => Number(r.solveTimeSec))
       .filter((t) => Number.isFinite(t) && t > 0);
     const bestTimeSec = timed.length ? Math.min(...timed) : 0;
@@ -17972,6 +18026,8 @@
     leagueName = '',
     emojiGrid = '',
     rarityTier = '',
+    hasLives,
+    lowerIsBetter,
     displayPrefs = null,
   }) {
     const isEs = lang === 'es';
@@ -17981,6 +18037,18 @@
     const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
     const isPartial = outcome === 'partial';
     const lives = opts.lives ?? 0;
+    const resolvedHasLives =
+      typeof hasLives === 'boolean'
+        ? hasLives
+        : typeof opts.hasLives === 'boolean'
+          ? opts.hasLives
+          : resolvedGameId !== 'teammates';
+    const resolvedLowerIsBetter =
+      typeof lowerIsBetter === 'boolean'
+        ? lowerIsBetter
+        : typeof opts.lowerIsBetter === 'boolean'
+          ? opts.lowerIsBetter
+          : resolvedGameId === 'club_connect';
 
     const isRarityMode = ['passport_fc', 'this_and_that', 'anyone_but', 'player_chain'].includes(
       resolvedGameId
@@ -18033,6 +18101,8 @@
       score,
       maxScore,
       lives,
+      hasLives: resolvedHasLives,
+      lowerIsBetter: resolvedLowerIsBetter,
       won,
       isPartial,
       outcome,
@@ -18411,6 +18481,13 @@
         ? `⚽ Playmaker Pasar y Jugar: ${fallbackGameName}${puzzleSuffix}`
         : `⚽ Playmaker Pass & Play: ${fallbackGameName}${puzzleSuffix}`;
       const puzzleLine = pnp.puzzleLabel ? `🎯 ${pnp.puzzleLabel}` : '';
+      const shotClockSeconds = Number(pnp.shotClockSeconds) || 0;
+      const shotClockLine =
+        shotClockSeconds > 0
+          ? isEs
+            ? `⏱️ Reloj de turno: ${shotClockSeconds}s`
+            : `⏱️ Shot clock: ${shotClockSeconds}s`
+          : '';
       const outcomeLine = isDraw
         ? isEs
           ? '🤝 ¡Empate en duelo local 2J!'
@@ -18446,6 +18523,7 @@
       return [
         titleLine,
         puzzleLine,
+        shotClockLine,
         outcomeLine,
         tiebreakerLine,
         p1Line,
@@ -18998,6 +19076,7 @@
         _mkImageExportOpts(opts, filename, title, customText || buildShareText(opts, shareSource));
       const numSuffix = resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : '';
       const displayPrefs = opts.displayPrefs || getDisplayPrefs();
+      const challengeApi = typeof window !== 'undefined' ? window.FootyUI?._challengeApi : null;
       const h2hPayload =
         !opts.passAndPlay && opts.h2h !== false && renderer.buildH2HScorecardPayload
           ? renderer.buildH2HScorecardPayload({
@@ -19015,7 +19094,7 @@
                 resolvedGameId,
                 opts.h2h?.leagueName || opts.leagueName
               ),
-              challengeApi: typeof window !== 'undefined' ? window.FootyUI?._challengeApi : null,
+              challengeApi,
               defaultPlayerName: getChallengeName(),
               displayPrefs,
             })
@@ -19036,6 +19115,7 @@
             tiebreaker: pnp.tiebreaker || 'none',
             series: pnp.series || null,
             roundNumber: pnp.roundNumber || 1,
+            shotClockSeconds: Number(pnp.shotClockSeconds) || 0,
             lang,
             displayPrefs,
           },
@@ -19055,6 +19135,7 @@
         const maxScore = opts.maxScore ?? 10;
         const won = !!opts.won;
         const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
+        const modeMeta = challengeApi?.getChallengeModeMeta?.(resolvedGameId);
         const data = renderer.buildGameScorecardPayload({
           opts,
           resolvedGameId,
@@ -19066,6 +19147,8 @@
             ? remapEmojiGrid(opts.customEmojiGrid)
             : buildEmojiGrid(score, maxScore, won, outcome === 'partial'),
           rarityTier: opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : ''),
+          hasLives: modeMeta?.hasLives,
+          lowerIsBetter: modeMeta?.lowerIsBetter,
           displayPrefs,
         });
         result = await renderer.renderAndShareGameScorecard(

@@ -18,15 +18,15 @@ const PRECACHE_ASSETS = [
   './es/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=68',
-  './games/footy-ui.min.css?v=68',
-  './games/fonts/material-symbols-outlined.woff2?v=68',
-  './games/footy-shell.min.js?v=68',
-  './games/footy-ui.min.js?v=68',
+  './games/tailwind.min.css?v=69',
+  './games/footy-ui.min.css?v=69',
+  './games/fonts/material-symbols-outlined.woff2?v=69',
+  './games/footy-shell.min.js?v=69',
+  './games/footy-ui.min.js?v=69',
   './games/chunks/chunk-IHNJEM6H.js',
   './games/chunks/chunk-JTY2ON6H.js',
-  './games/footy-lobby.min.js?v=68',
-  './games/footy-sfx.min.js?v=68',
+  './games/footy-lobby.min.js?v=69',
+  './games/footy-sfx.min.js?v=69',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set(['./games.json', './offline.html', './es/offline.html']);
 
