@@ -189,6 +189,7 @@ def _get_existing_badge_filenames() -> frozenset[str]:
 from scripts.player_catalog_cache import (
     build_verifier_player_indexes,
     evict_json_cache_path,
+    load_cached_career_club_index,
     load_cached_derived_stat_view,
     load_cached_player_resolver,
     load_cached_shard_player_ids,
@@ -1419,12 +1420,8 @@ def _get_anyone_but_career_db():
 
 
 def _get_anyone_but_entity_clubs_map():
-    """Lazily load entity_clubs from .player_career_db.pkl for ID-keyed career checks."""
-    cache_path = os.path.join(PROJECT_ROOT, ".player_career_db.pkl")
-    if os.path.exists(cache_path):
-        _, _, _, _, entity_clubs = load_career_db_cached(cache_path)
-        return entity_clubs
-    return {}
+    """Lazily load entity_clubs from the shared three-source career club index."""
+    return load_cached_career_club_index(PROJECT_ROOT)["entity_to_clubs"]
 
 
 def _get_anyone_but_pid_clubs(pid_key, ref_data):
@@ -3018,6 +3015,68 @@ class PuzzleVerifier:
                     "honours_registry.json",
                 )
 
+        # 1d. Tier-1 career completeness check: every verified player in
+        # data/player_career_stats_summary.json with senior clubs must have a
+        # non-empty senior club set in the shared three-source career club index.
+        explicit_stats_path = getattr(self, "_stats_summary_path", None)
+        stats_summary_path = explicit_stats_path or os.path.join(
+            PROJECT_ROOT, "data", "player_career_stats_summary.json"
+        )
+        if (explicit_stats_path or len(self.all_players) >= 1000) and os.path.exists(
+            stats_summary_path
+        ):
+            try:
+                from build_player_chain_datasets import clean_club_name as _clean_senior_club
+
+                stats_payload = load_json_cached(stats_summary_path)
+                profiles = (
+                    stats_payload.get("profiles", {}) if isinstance(stats_payload, dict) else {}
+                )
+                canon_nats_stats = get_canonical_nationalities(root_dir=PROJECT_ROOT)
+                if isinstance(profiles, dict):
+                    for pid_str, prof in profiles.items():
+                        if not isinstance(prof, dict):
+                            continue
+                        raw_clubs = (prof.get("club") or {}).get("clubs") or []
+                        if not raw_clubs:
+                            continue
+                        expected_senior = [
+                            c_clean
+                            for raw_c in raw_clubs
+                            if isinstance(raw_c, str)
+                            and raw_c.strip()
+                            and not YOUTH_CLUB_NAME_RE.search(raw_c.strip())
+                            for c_clean in (_clean_senior_club(raw_c.strip()),)
+                            if c_clean and (c_clean == "Monaco" or c_clean not in canon_nats_stats)
+                        ]
+                        if not expected_senior:
+                            continue
+                        norm_pid = normalize_entity_id(prof.get("player_id", pid_str))
+                        if norm_pid is None:
+                            continue
+                        pid_key = str(norm_pid)
+                        if not clubs_by_pid.get(pid_key):
+                            pname = str(prof.get("name") or pid_key).strip()
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"data/player_career_stats_summary.json: verified player "
+                                f"'{pname}' (player_id={pid_key}) has empty senior club set "
+                                f"in shared career club index",
+                                "player",
+                                pname,
+                            )
+            except Exception as exc:
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"Failed to audit data/player_career_stats_summary.json career completeness: {exc}",
+                    "player",
+                    "player_career_stats_summary.json",
+                )
+
         # 2. Audit all_clubs.json
         seen_club_ids = {}
         seen_club_norms = {}
@@ -4203,36 +4262,14 @@ class PuzzleVerifier:
 
     def _get_entity_senior_clubs_map(self):
         """
-        Returns a mapping {str(entity_id): set[str]} of senior clubs (excluding non-Monaco
-        country tokens) built from .player_career_db.pkl and historical_careers.json.
+        Returns a read-only mapping {str(entity_id): frozenset[str]} of senior clubs
+        (excluding non-Monaco country tokens) built from the shared three-source
+        career club loader (.player_career_db.pkl, historical_careers.json, and
+        data/player_career_stats_summary.json).
         """
         if hasattr(self, "_entity_senior_clubs_cache"):
             return self._entity_senior_clubs_cache
-        canon_nats = get_canonical_nationalities(root_dir=PROJECT_ROOT)
-        clubs_by_pid = {}
-        _c2e, _ename, eclubs = self._get_career_db_entities()
-        if eclubs:
-            for eid, clubs in eclubs.items():
-                senior = {c for c in clubs if c and (c == "Monaco" or c not in canon_nats)}
-                if senior:
-                    clubs_by_pid[str(eid)] = senior
-        hist_path = os.path.join(PROJECT_ROOT, "historical_careers.json")
-        if os.path.exists(hist_path):
-            hist_data = load_json_cached(hist_path)
-            if isinstance(hist_data, dict):
-                for _lname, info in hist_data.items():
-                    if not isinstance(info, dict):
-                        continue
-                    pid = info.get("player_id")
-                    if pid is None:
-                        continue
-                    senior = {
-                        c
-                        for c in (info.get("clubs") or [])
-                        if c and (c == "Monaco" or c not in canon_nats)
-                    }
-                    if senior:
-                        clubs_by_pid.setdefault(str(pid), set()).update(senior)
+        clubs_by_pid = load_cached_career_club_index(PROJECT_ROOT)["entity_to_clubs"]
         self._entity_senior_clubs_cache = clubs_by_pid
         return clubs_by_pid
 
@@ -5784,7 +5821,8 @@ class PuzzleVerifier:
                         h_club = m_a_club.group(1).strip()
                     if h_pids and h_club:
                         c2e, ename, _eclubs = self._get_career_db_entities()
-                        club_eids = c2e.get(h_club, set())
+                        shared_c2e = load_cached_career_club_index(PROJECT_ROOT)["club_to_entities"]
+                        club_eids = set(c2e.get(h_club, ())) | set(shared_c2e.get(h_club, ()))
                         if club_eids:
                             ap_by_id = {
                                 str(p.get("player_id")): p
