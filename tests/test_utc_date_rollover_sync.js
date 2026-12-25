@@ -872,7 +872,9 @@ async function run() {
       await new Promise((r) => setTimeout(r, 10));
       assert.strictEqual(swMessages.length, 1, 'Same-day click when ready must not re-post');
 
-      // Rollover to Day D+1 (2026-12-24) -> pill resets to Save Offline and click caches Day D+1
+      // Rollover to Day D+1 (2026-12-24) -> pill resets to Save Offline and manual click caches Day D+1
+      // Enable saveData so handleRollover()'s auto-prefetch does not race the manual click assertions.
+      offlineEnv.sandbox.navigator.connection = { saveData: true };
       autoReply = false;
       offlineEnv.setNowIso('2026-12-24T00:00:01.000Z');
       offlineEnv.tickIntervals();
@@ -979,6 +981,157 @@ async function run() {
     }
     console.log(
       '✓ 8. FootyLobby refreshes strip, cards, stats, offline pack state, and games.json on storage, pageshow, visibilitychange, and 00:00 UTC rollover'
+    );
+  }
+
+  // ── 9. Offline pack lifecycle across UTC midnight rollover + telemetry ───────
+  {
+    const trackedEvents = [];
+    const swMessages = [];
+    const swMessageListeners = [];
+    const mockWorker = {
+      state: 'activated',
+      postMessage(msg) {
+        swMessages.push(msg);
+      },
+    };
+
+    const env = createHarness({
+      pathname: '/',
+      nowIso: '2026-12-23T23:59:58.000Z',
+      loadLobby: true,
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => [],
+      }),
+    });
+
+    // Wire FootyUI.trackEvent spy and mock navigator.serviceWorker + saveData to control manual vs auto
+    env.FootyUI.trackEvent = (name, params) => trackedEvents.push({ name, params });
+    env.sandbox.navigator = {
+      serviceWorker: {
+        controller: mockWorker,
+        ready: Promise.resolve({ active: mockWorker }),
+        addEventListener(type, fn) {
+          if (type === 'message') swMessageListeners.push(fn);
+        },
+      },
+      connection: { saveData: true },
+    };
+    env.sandbox.window.navigator = env.sandbox.navigator;
+
+    // Make virtual #fa-hub-offline-pill clickable in makeEl
+    const origQuerySelector = env.elements.strip.querySelector.bind(env.elements.strip);
+    let lastPillEl = null;
+    env.elements.strip.querySelector = (sel) => {
+      const el = origQuerySelector(sel);
+      if (sel === '#fa-hub-offline-pill' && el) {
+        lastPillEl = el;
+        if (!el._faClickBound) {
+          el._faClickBound = true;
+          const origAdd = el.addEventListener.bind(el);
+          const clickHandlers = [];
+          el.addEventListener = (t, fn) => {
+            if (t === 'click') clickHandlers.push(fn);
+            origAdd(t, fn);
+          };
+          el.click = () => clickHandlers.forEach((fn) => fn({ target: el }));
+        }
+      }
+      return el;
+    };
+
+    const loaded = env.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
+    await loaded.refreshPromise;
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.strictEqual(
+      swMessageListeners.length,
+      1,
+      'scheduleDailyOfflinePrefetch must register exactly 1 SW message listener'
+    );
+    assert.ok(lastPillEl, '#fa-hub-offline-pill must be rendered');
+
+    // Day 1 manual save click -> Saving... -> DAILY_PACK_STATUS -> Offline Ready
+    lastPillEl.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.strictEqual(swMessages.length, 1);
+    assert.strictEqual(swMessages[0].type, 'CACHE_DAILY_PACK');
+    assert.strictEqual(swMessages[0].dateKey, '2026-12-23');
+    assert.strictEqual(trackedEvents.filter((e) => e.name === 'offline_pack_save_click').length, 1);
+
+    swMessageListeners.forEach((fn) =>
+      fn({
+        data: {
+          type: 'DAILY_PACK_STATUS',
+          cachedCount: swMessages[0].urls.length,
+          totalCount: swMessages[0].urls.length,
+          ready: true,
+          dateKey: '2026-12-23',
+        },
+      })
+    );
+    const day1Ready = trackedEvents.filter((e) => e.name === 'offline_pack_ready');
+    assert.strictEqual(day1Ready.length, 1);
+    assert.strictEqual(day1Ready[0].params.ready, true);
+    assert.strictEqual(day1Ready[0].params.cached_count, swMessages[0].urls.length);
+    assert.strictEqual(day1Ready[0].params.total_count, swMessages[0].urls.length);
+    assert.strictEqual(day1Ready[0].params.date_key, '2026-12-23');
+    assert.strictEqual(day1Ready[0].params.trigger_source, 'manual');
+
+    // Simulate UTC midnight rollover to 2026-12-24
+    env.elements.strip._virtualEls = {};
+    env.setNowIso('2026-12-24T00:00:02.000Z');
+    env.tickIntervals();
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.strictEqual(
+      swMessageListeners.length,
+      1,
+      'handleRollover must NOT register duplicate SW message listeners'
+    );
+    assert.ok(
+      env.elements.strip.innerHTML.includes('data-offline-state="save"'),
+      'After UTC rollover, offline pill must reset to Save Offline'
+    );
+
+    // Click #fa-hub-offline-pill after rollover -> must NOT silently no-op
+    lastPillEl.click();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.strictEqual(
+      swMessages.length,
+      2,
+      'Manual click after UTC rollover must post CACHE_DAILY_PACK for the new date'
+    );
+    assert.strictEqual(swMessages[1].dateKey, '2026-12-24');
+    assert.strictEqual(
+      trackedEvents.filter((e) => e.name === 'offline_pack_save_click').length,
+      2,
+      'Manual click after rollover must emit offline_pack_save_click'
+    );
+
+    // Deliver DAILY_PACK_STATUS for 2026-12-24
+    swMessageListeners.forEach((fn) =>
+      fn({
+        data: {
+          type: 'DAILY_PACK_STATUS',
+          cachedCount: swMessages[1].urls.length,
+          totalCount: swMessages[1].urls.length,
+          ready: true,
+          dateKey: '2026-12-24',
+        },
+      })
+    );
+    const day2Ready = trackedEvents.filter(
+      (e) => e.name === 'offline_pack_ready' && e.params.date_key === '2026-12-24'
+    );
+    assert.strictEqual(day2Ready.length, 1);
+    assert.strictEqual(day2Ready[0].params.ready, true);
+    assert.strictEqual(day2Ready[0].params.trigger_source, 'manual');
+
+    console.log(
+      '✓ 9. Offline pack rollover resets state, keeps SW listener idempotent, enables post-rollover click, and emits offline_pack_save_click + offline_pack_ready'
     );
   }
 
