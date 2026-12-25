@@ -107,6 +107,7 @@ const DAILY_LEADERBOARD_HEADERS = [
 const PRIVATE_LEAGUES_SHEET_NAME = 'Private_Leagues';
 const PRIVATE_LEAGUE_MEMBERS_SHEET_NAME = 'Private_League_Members';
 const PRIVATE_LEAGUE_CACHE_PREFIX = 'priv_league_v1_';
+const PRIVATE_LEAGUE_ANY_CACHED_KEY = 'priv_league_any_cached_v1';
 const PRIVATE_LEAGUE_CACHE_TTL_SECONDS = 60;
 const PRIVATE_LEAGUE_MAX_MEMBERS = 50;
 const PRIVATE_LEAGUE_MAX_PER_PARTICIPANT = 10;
@@ -9600,7 +9601,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     getDailyLeaderboardCacheKey_('daily', todayUtc),
     getDailyLeaderboardCacheKey_('weekly', todayUtc),
   ]);
-  invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc);
+  invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc, doc);
 
   return jsonResponse_({
     status: 'success',
@@ -10087,11 +10088,12 @@ function invalidatePrivateLeagueCache_(leagueCode, todayUtc) {
   ]);
 }
 
-function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc) {
+function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc, doc) {
   if (!participantId) return;
+  if (!safeCacheGetJson_(PRIVATE_LEAGUE_ANY_CACHED_KEY)) return;
   try {
-    const doc = getActiveSpreadsheetAndPersistId_();
-    const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+    const activeDoc = doc || getActiveSpreadsheetAndPersistId_();
+    const membersSheet = activeDoc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
     if (!membersSheet || membersSheet.getLastRow() < 2) return;
     const data = membersSheet.getDataRange().getValues();
     const keys = [];
@@ -10629,6 +10631,7 @@ function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, t
       });
     }
     safeCachePutJson_(cacheKey, snapshot, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
+    safeCachePutJson_(PRIVATE_LEAGUE_ANY_CACHED_KEY, true, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
   }
 
   const entries = [];
