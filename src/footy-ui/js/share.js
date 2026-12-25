@@ -132,7 +132,7 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
     }
 
     const sp = targetUrl.searchParams;
-    'utm_source,utm_medium,utm_campaign,utm_content,utm_term,ref,source,c'
+    'utm_source,utm_medium,utm_campaign,utm_content,utm_term,ref,source,c,oc'
       .split(',')
       .forEach((k) => sp.delete(k));
     if (isPassAndPlayMode) {
@@ -145,8 +145,9 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
     }
     if (encodedChallenge) {
       targetUrl.hash = `c=${encodedChallenge}`;
-    } else if (new URLSearchParams(targetUrl.hash.slice(1)).has('c')) {
-      targetUrl.hash = '';
+    } else {
+      const hp = new URLSearchParams(targetUrl.hash.slice(1));
+      if (hp.has('c') || hp.has('oc')) targetUrl.hash = '';
     }
     return targetUrl.toString();
   } catch (e) {
@@ -802,66 +803,49 @@ export function share(opts) {
   _performClipboardShare(opts, fallbackSource, resolvedGameId, resolvedPuzzleNum);
 }
 
-/**
- * Opens WhatsApp with pre-filled share card text.
- */
-let _lastWaTime = 0;
-export function shareWhatsApp(opts) {
+const _lastSocialTime = {};
+function _openSocialShare(opts, source, urlBase, toastKey, enToast, esToast) {
   const now = Date.now();
-  if (now - _lastWaTime < 600) return;
-  _lastWaTime = now;
+  if (now - (_lastSocialTime[source] || 0) < 600) return;
+  _lastSocialTime[source] = now;
 
   opts = opts || runtimeState.lastEndGameOpts || {};
   const meta = getActiveGameMetadata();
-  const shareSource = 'whatsapp';
   const resolvedGameId = opts.gameId || meta.gameId;
   const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
-  const text = buildShareText(opts, shareSource);
-  const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
-  _trackShareEvent('whatsapp', shareSource, shareUrl, resolvedGameId, opts);
-  window.open(
-    'https://api.whatsapp.com/send?text=' + encodeURIComponent(text),
-    '_blank',
-    'noopener,noreferrer'
-  );
+  const text = buildShareText(opts, source);
+  const shareUrl = _buildShareUrlForOpts(opts, source, resolvedGameId, resolvedPuzzleNum);
+  _trackShareEvent(source, source, shareUrl, resolvedGameId, opts);
+  window.open(urlBase + encodeURIComponent(text), '_blank', 'noopener,noreferrer');
   const isEs = isSpanishLocale();
-  toast(
-    _tKey(
-      'whatsapp_opened_toast',
-      isEs ? 'Abriendo WhatsApp…' : 'Opening WhatsApp…',
-      {},
-      isEs ? 'es' : 'en'
-    ),
-    'success'
+  toast(_tKey(toastKey, isEs ? esToast : enToast, {}, isEs ? 'es' : 'en'), 'success');
+}
+
+/**
+ * Opens WhatsApp with pre-filled share card text.
+ */
+export function shareWhatsApp(opts) {
+  _openSocialShare(
+    opts,
+    'whatsapp',
+    'https://api.whatsapp.com/send?text=',
+    'whatsapp_opened_toast',
+    'Opening WhatsApp…',
+    'Abriendo WhatsApp…'
   );
 }
 
 /**
  * Opens X (Twitter) intent composer with pre-filled share card text.
  */
-let _lastXTime = 0;
 export function shareX(opts) {
-  const now = Date.now();
-  if (now - _lastXTime < 600) return;
-  _lastXTime = now;
-
-  opts = opts || runtimeState.lastEndGameOpts || {};
-  const meta = getActiveGameMetadata();
-  const shareSource = 'x_twitter';
-  const resolvedGameId = opts.gameId || meta.gameId;
-  const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
-  const text = buildShareText(opts, shareSource);
-  const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
-  _trackShareEvent('x_twitter', shareSource, shareUrl, resolvedGameId, opts);
-  window.open(
-    'https://x.com/intent/tweet?text=' + encodeURIComponent(text),
-    '_blank',
-    'noopener,noreferrer'
-  );
-  const isEs = isSpanishLocale();
-  toast(
-    _tKey('x_opened_toast', isEs ? 'Abriendo X…' : 'Opening X…', {}, isEs ? 'es' : 'en'),
-    'success'
+  _openSocialShare(
+    opts,
+    'x_twitter',
+    'https://x.com/intent/tweet?text=',
+    'x_opened_toast',
+    'Opening X…',
+    'Abriendo X…'
   );
 }
 
@@ -898,12 +882,6 @@ function _resolveImageLeagueName(resolvedGameId, explicitLeagueName) {
     : '';
 }
 
-function _buildImageFileSuffix(resolvedPuzzleNum) {
-  return Number.isInteger(Number(resolvedPuzzleNum)) && Number(resolvedPuzzleNum) > 0
-    ? `-${resolvedPuzzleNum}`
-    : `-${new Date().toISOString().slice(0, 10)}`;
-}
-
 function _finalizeImageExport(result, lang, trackFn) {
   const isEs = lang === 'es';
   if (result.method === 'web_share_image' || result.method === 'cancelled') {
@@ -933,138 +911,30 @@ function _resolveRenderer(opts) {
   return typeof opts.loadRenderer === 'function' ? opts.loadRenderer() : _loadScorecardImage();
 }
 
-function _mkImageExportOpts(opts, filename, title, text) {
-  return {
-    filename,
-    title,
-    text,
-    canvasFactory: opts.canvasFactory,
-    navigatorObj: opts.navigatorObj,
-    FileCtor: opts.FileCtor,
-    downloadImpl: opts.downloadImpl,
-  };
-}
-
-function _buildScorecardRenderSpec(opts, renderer, meta, resolvedGameId, resolvedPuzzleNum, lang) {
-  const isEs = lang === 'es';
+function _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, lang) {
   const shareSource = opts.source || opts.shareSource || 'image';
   const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
-  const safeId = String(resolvedGameId).replace(/[^a-z0-9_-]/gi, '') || 'game';
-  const suffix = _buildImageFileSuffix(resolvedPuzzleNum);
-  const numSuffix = resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : '';
-  const displayPrefs = opts.displayPrefs || getDisplayPrefs();
-  const mkOpts = (filename, title, customText) =>
-    _mkImageExportOpts(opts, filename, title, customText || buildShareText(opts, shareSource));
-
-  const h2hPayload =
-    !opts.passAndPlay && opts.h2h !== false && renderer.buildH2HScorecardPayload
-      ? renderer.buildH2HScorecardPayload({
-          opts,
-          meta,
-          resolvedGameId,
-          resolvedPuzzleNum,
-          lang,
-          gameName: _resolveImageGameName(
-            resolvedGameId,
-            opts.h2h?.gameName || opts.gameName,
-            lang
-          ),
-          leagueName: _resolveImageLeagueName(
-            resolvedGameId,
-            opts.h2h?.leagueName || opts.leagueName
-          ),
-          challengeApi: typeof window !== 'undefined' ? window.FootyUI?._challengeApi : null,
-          defaultPlayerName: getChallengeName(),
-          displayPrefs,
-        })
-      : null;
-
-  if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
-    const gameName = _resolveImageGameName(resolvedGameId, opts.gameName, lang);
-    const pnp = opts.passAndPlay;
-    return {
-      shareUrl,
-      renderCanvas: () =>
-        renderer.renderPassAndPlayScorecardCanvas(
-          {
-            ...pnp,
-            gameId: resolvedGameId,
-            gameName,
-            puzzleNum: resolvedPuzzleNum,
-            puzzleLabel: pnp.puzzleLabel || '',
-            leagueName: pnp.leagueName || opts.leagueName || '',
-            tiebreaker: pnp.tiebreaker || 'none',
-            series: pnp.series || null,
-            roundNumber: pnp.roundNumber || 1,
-            lang,
-            displayPrefs,
-          },
-          opts.canvasFactory
-        ),
-      renderAndShare: () =>
-        renderer.renderAndSharePassAndPlayScorecard(
-          {
-            ...pnp,
-            gameId: resolvedGameId,
-            gameName,
-            puzzleNum: resolvedPuzzleNum,
-            puzzleLabel: pnp.puzzleLabel || '',
-            leagueName: pnp.leagueName || opts.leagueName || '',
-            tiebreaker: pnp.tiebreaker || 'none',
-            series: pnp.series || null,
-            roundNumber: pnp.roundNumber || 1,
-            lang,
-            displayPrefs,
-          },
-          mkOpts(`playmaker-2p-${safeId}${suffix}.png`, `Playmaker 2P · ${gameName}${numSuffix}`)
-        ),
-      exportOpts: mkOpts(
-        `playmaker-2p-${safeId}${suffix}.png`,
-        `Playmaker 2P · ${gameName}${numSuffix}`
-      ),
-    };
-  }
-
-  if (h2hPayload) {
-    const exportOpts = mkOpts(
-      `playmaker-h2h-${safeId}${suffix}.png`,
-      `Playmaker H2H · ${h2hPayload.gameName}${numSuffix}`,
-      renderer.buildH2HShareText?.(h2hPayload, shareUrl, isEs)
-    );
-    return {
-      shareUrl,
-      renderCanvas: () => renderer.renderH2HScorecardCanvas(h2hPayload, opts.canvasFactory),
-      renderAndShare: () => renderer.renderAndShareH2HScorecard(h2hPayload, exportOpts),
-      exportOpts,
-    };
-  }
-
   const score = opts.score ?? 0;
   const maxScore = opts.maxScore ?? 10;
   const won = !!opts.won;
   const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
-  const data = renderer.buildGameScorecardPayload({
+  return {
     opts,
+    meta,
     resolvedGameId,
     resolvedPuzzleNum,
     lang,
-    gameName: _resolveImageGameName(resolvedGameId, opts.gameName, lang),
-    leagueName: _resolveImageLeagueName(resolvedGameId, opts.leagueName),
+    shareUrl,
+    shareText: buildShareText(opts, shareSource),
+    displayPrefs: opts.displayPrefs || getDisplayPrefs(),
+    resolveGameName: _resolveImageGameName,
+    resolveLeagueName: _resolveImageLeagueName,
+    challengeApi: typeof window !== 'undefined' ? window.FootyUI?._challengeApi : null,
+    defaultPlayerName: getChallengeName(),
     emojiGrid: opts.customEmojiGrid
       ? remapEmojiGrid(opts.customEmojiGrid)
       : buildEmojiGrid(score, maxScore, won, outcome === 'partial'),
     rarityTier: opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : ''),
-    displayPrefs,
-  });
-  const exportOpts = mkOpts(
-    `playmaker-${safeId}${suffix}.png`,
-    `Playmaker · ${data.gameName}${numSuffix}`
-  );
-  return {
-    shareUrl,
-    renderCanvas: () => renderer.renderGameScorecardCanvas(data, opts.canvasFactory),
-    renderAndShare: () => renderer.renderAndShareGameScorecard(data, exportOpts),
-    exportOpts,
   };
 }
 
@@ -1077,43 +947,15 @@ export async function renderScorecardPreview(opts) {
   const meta = getActiveGameMetadata();
   const resolvedGameId = opts.gameId || meta.gameId || 'playmaker';
   const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
-  const isEs = isSpanishLocale();
-  const lang = isEs ? 'es' : 'en';
+  const lang = isSpanishLocale() ? 'es' : 'en';
   const renderer = await _resolveRenderer(opts);
-  const spec = _buildScorecardRenderSpec(
-    opts,
-    renderer,
-    meta,
-    resolvedGameId,
-    resolvedPuzzleNum,
-    lang
-  );
+  const ctx = _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, lang);
   const track = (m, extra) =>
-    _trackShareEvent(m, 'image', spec.shareUrl, resolvedGameId, opts, extra);
-  const canvas = spec.renderCanvas();
-  const dataUrl = typeof canvas?.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
-  const blob = await renderer.canvasToPngBlob(canvas);
-
-  const exportWith = async (forceDownload) => {
-    try {
-      const res = await renderer.exportScorecardBlob(blob, {
-        ...spec.exportOpts,
-        ...(forceDownload ? { navigatorObj: {} } : {}),
-      });
-      return _finalizeImageExport(res, lang, track);
-    } catch (err) {
-      return _handleImageExportError(err, lang, track);
-    }
-  };
-
-  return {
-    dataUrl,
-    blob,
-    filename: spec.exportOpts.filename,
-    title: spec.exportOpts.title,
-    savePng: () => exportWith(true),
-    sharePng: () => exportWith(false),
-  };
+    _trackShareEvent(m, 'image', ctx.shareUrl, resolvedGameId, opts, extra);
+  return renderer.createScorecardPreview(ctx, {
+    onExport: (res) => _finalizeImageExport(res, lang, track),
+    onError: (err) => _handleImageExportError(err, lang, track),
+  });
 }
 
 /**
@@ -1125,23 +967,14 @@ export async function shareImage(opts) {
   const meta = getActiveGameMetadata();
   const resolvedGameId = opts.gameId || meta.gameId || 'playmaker';
   const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
-  const shareSource = opts.source || opts.shareSource || 'image';
-  const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
-  const isEs = isSpanishLocale();
-  const lang = isEs ? 'es' : 'en';
-  const track = (m, extra) => _trackShareEvent(m, 'image', shareUrl, resolvedGameId, opts, extra);
+  const lang = isSpanishLocale() ? 'es' : 'en';
+  const ctx = _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, lang);
+  const track = (m, extra) =>
+    _trackShareEvent(m, 'image', ctx.shareUrl, resolvedGameId, opts, extra);
 
   try {
     const renderer = await _resolveRenderer(opts);
-    const spec = _buildScorecardRenderSpec(
-      opts,
-      renderer,
-      meta,
-      resolvedGameId,
-      resolvedPuzzleNum,
-      lang
-    );
-    const result = await spec.renderAndShare();
+    const result = await renderer.buildScorecardRenderSpec(ctx).renderAndShare();
     return _finalizeImageExport(result, lang, track);
   } catch (err) {
     return _handleImageExportError(err, lang, track);
@@ -1169,8 +1002,6 @@ export async function shareOpenChallengeImage(opts = {}) {
       resolvedGameId,
       resolvedPuzzleNum
     );
-  const safeId = String(resolvedGameId).replace(/[^a-z0-9_-]/gi, '') || 'game';
-  const filename = `playmaker-oc-${safeId}${_buildImageFileSuffix(resolvedPuzzleNum)}.png`;
   const trackOc = (method, extra = {}) => {
     const chId = challenge.id || '';
     trackEvent('open_challenge_shared', {
@@ -1188,7 +1019,7 @@ export async function shareOpenChallengeImage(opts = {}) {
 
   try {
     const renderer = await _resolveRenderer(opts);
-    const built = renderer.buildOpenChallengeScorecardPayload({
+    const result = await renderer.executeOpenChallengeImageShare({
       opts,
       challenge,
       resolvedGameId,
@@ -1200,10 +1031,6 @@ export async function shareOpenChallengeImage(opts = {}) {
       challengeApi,
       displayPrefs: opts.displayPrefs || getDisplayPrefs(),
     });
-    const result = await renderer.renderAndShareOpenChallengeScorecard(
-      built.payload,
-      _mkImageExportOpts(opts, filename, built.title, built.text)
-    );
     return _finalizeImageExport(result, lang, trackOc);
   } catch (err) {
     return _handleImageExportError(err, lang, trackOc);
