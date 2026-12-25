@@ -435,6 +435,161 @@ class TestResponsiveReflow(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_hub_index_entity_grid_reflow_classes(self):
+        tailwind_css = read_file("games/tailwind.min.css")
+        self.assertIn(
+            r"min-\[360px\]\:grid-cols-2",
+            tailwind_css,
+            "games/tailwind.min.css missing compiled min-[360px]:grid-cols-2 utility",
+        )
+
+        expected_grid_counts = {
+            "leagues/index.html": 2,
+            "es/ligas/index.html": 2,
+            "guides/index.html": 1,
+            "es/guias/index.html": 1,
+        }
+        card_pattern = re.compile(
+            r'<a href="/(?:clubs|es/clubes|nations|es/selecciones)/[^"]+" '
+            r'class="([^"]+)">'
+            r'<span class="([^"]+)">[^<]+</span>'
+            r'<span class="([^"]+)" aria-hidden="true">arrow_forward</span></a>'
+        )
+        for rel, expected_count in expected_grid_counts.items():
+            html = read_file(rel)
+            self.assertNotIn(
+                'class="grid grid-cols-2 sm:grid-cols-4 gap-3"',
+                html,
+                f"{rel} still uses 2-column grid below 360px",
+            )
+            self.assertEqual(
+                html.count("grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-3"),
+                expected_count,
+                f"{rel} missing expected responsive entity hub grid wrapper count",
+            )
+            matches = card_pattern.findall(html)
+            self.assertGreaterEqual(
+                len(matches),
+                16,
+                f"{rel} expected at least 16 club/nation hub cards, found {len(matches)}",
+            )
+            for anchor_cls, label_cls, icon_cls in matches:
+                self.assertIn("min-w-0", anchor_cls, f"{rel} entity card anchor missing min-w-0")
+                self.assertIn("gap-2", anchor_cls, f"{rel} entity card anchor missing gap-2")
+                self.assertIn("min-w-0", label_cls, f"{rel} entity card label missing min-w-0")
+                self.assertIn(
+                    "break-words", label_cls, f"{rel} entity card label missing break-words"
+                )
+                self.assertNotIn(
+                    "truncate",
+                    label_cls,
+                    f"{rel} entity card label must not truncate club/nation names",
+                )
+                self.assertIn(
+                    "shrink-0", icon_cls, f"{rel} entity card arrow icon missing shrink-0"
+                )
+
+    @unittest.skipUnless(HAS_PLAYWRIGHT, "playwright is not installed")
+    def test_320px_reflow_on_hub_index_pages(self):
+        server = _ThreadedHTTPServer(("127.0.0.1", 0), _QuietHandler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-gpu"])
+                try:
+                    routes = (
+                        "/leagues/",
+                        "/es/ligas/",
+                        "/guides/",
+                        "/es/guias/",
+                    )
+                    from tests._playwright_e2e_helpers import (
+                        install_external_route_blocker,
+                        open_guarded_page,
+                    )
+
+                    for route in routes:
+                        for theme in ("light", "dark"):
+                            ctx = browser.new_context(
+                                viewport={"width": 320, "height": 568},
+                                service_workers="block",
+                            )
+                            try:
+                                install_external_route_blocker(ctx)
+                                ctx.add_init_script(
+                                    f"""
+                                    localStorage.setItem('playmaker_cookie_consent', 'accepted');
+                                    localStorage.setItem(
+                                        'footy_v2_display_prefs',
+                                        JSON.stringify({{theme: '{theme}', contrast: 'default'}})
+                                    );
+                                    """
+                                )
+                                page, guard = open_guarded_page(ctx)
+                                page.goto(
+                                    f"http://127.0.0.1:{port}{route}", wait_until="networkidle"
+                                )
+                                page.wait_for_selector('a[href*="/clubs/"], a[href*="/es/clubes/"]')
+
+                                metrics = page.evaluate(
+                                    """() => {
+                                        const links = Array.from(
+                                            document.querySelectorAll(
+                                                'a[href*="/clubs/"], a[href*="/es/clubes/"], a[href*="/nations/"], a[href*="/es/selecciones/"]'
+                                            )
+                                        );
+                                        let maxRight = 0;
+                                        let minLeft = Infinity;
+                                        for (const a of links) {
+                                            const r = a.getBoundingClientRect();
+                                            maxRight = Math.max(maxRight, r.right);
+                                            minLeft = Math.min(minLeft, r.left);
+                                            for (const sp of a.querySelectorAll('span')) {
+                                                const sr = sp.getBoundingClientRect();
+                                                maxRight = Math.max(maxRight, sr.right);
+                                                minLeft = Math.min(minLeft, sr.left);
+                                            }
+                                        }
+                                        return {
+                                            scrollWidth: document.documentElement.scrollWidth,
+                                            cardCount: links.length,
+                                            maxRight,
+                                            minLeft,
+                                        };
+                                    }"""
+                                )
+                                guard.assert_no_errors(f"{route} ({theme})")
+                            finally:
+                                ctx.close()
+
+                            self.assertLessEqual(
+                                metrics["scrollWidth"],
+                                320,
+                                f"{route} ({theme}) overflows 320px viewport (scrollWidth={metrics['scrollWidth']})",
+                            )
+                            self.assertGreaterEqual(
+                                metrics["cardCount"],
+                                16,
+                                f"{route} ({theme}) missing entity hub cards",
+                            )
+                            self.assertGreaterEqual(
+                                metrics["minLeft"],
+                                0.0,
+                                f"{route} ({theme}) entity hub card clips left edge (minLeft={metrics['minLeft']})",
+                            )
+                            self.assertLessEqual(
+                                metrics["maxRight"],
+                                320.0,
+                                f"{route} ({theme}) entity hub card overflows 320px right edge (maxRight={metrics['maxRight']})",
+                            )
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
