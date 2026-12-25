@@ -4045,6 +4045,135 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             finally:
                 ctx.close()
 
+    def test_inline_body_links_have_persistent_underlines_static(self):
+        """WCAG 2.2 SC 1.4.1: verify inline body links use underline underline-offset-2 and Tailwind emits the utility."""
+        expected_links = {
+            "marketing.html": [
+                'href="mailto:press@playmaker.best" class="text-accent font-mono underline underline-offset-2"',
+            ],
+            os.path.join("es", "marketing.html"): [
+                'href="mailto:press@playmaker.best" class="text-accent font-mono underline underline-offset-2"',
+            ],
+            "contact.html": [
+                'href="report-bug.html" class="text-accent underline underline-offset-2 font-medium"',
+                'href="report-bug.html" class="text-accent underline underline-offset-2"',
+            ],
+            os.path.join("es", "contact.html"): [
+                'href="report-bug.html" class="text-accent underline underline-offset-2 font-medium"',
+                'href="report-bug.html" class="text-accent underline underline-offset-2"',
+            ],
+        }
+        for rel_path, snippets in expected_links.items():
+            full_path = os.path.join(PROJECT_ROOT, rel_path)
+            with open(full_path, encoding="utf-8") as f:
+                html = f.read()
+            for snippet in snippets:
+                self.assertIn(
+                    snippet,
+                    html,
+                    f"{rel_path} missing persistent underline snippet: {snippet}",
+                )
+
+        with open(os.path.join(PROJECT_ROOT, "tailwind.config.js"), encoding="utf-8") as f:
+            tw_config = f.read()
+        self.assertIn(
+            "'./es/marketing.html'",
+            tw_config,
+            "tailwind.config.js must include './es/marketing.html' in content",
+        )
+
+        with open(os.path.join(PROJECT_ROOT, "games", "tailwind.min.css"), encoding="utf-8") as f:
+            tw_css = f.read()
+        self.assertIn(
+            ".underline{text-decoration-line:underline}",
+            tw_css,
+            "games/tailwind.min.css missing .underline utility",
+        )
+        self.assertIn(
+            ".underline-offset-2{text-underline-offset:2px}",
+            tw_css,
+            "games/tailwind.min.css missing .underline-offset-2 utility",
+        )
+
+    def test_inline_body_links_axe_zero_link_in_text_block_violations(self):
+        """WCAG 2.2 SC 1.4.1: assert zero axe-core link-in-text-block violations on EN/ES marketing and contact pages in Light and Dark themes."""
+        browser, port = self._require_browser()
+        axe_path = self._require_axe_path()
+
+        route_selectors = {
+            "/marketing.html": ['#press-contact p a[href="mailto:press@playmaker.best"]'],
+            "/es/marketing.html": ['#press-contact p a[href="mailto:press@playmaker.best"]'],
+            "/contact.html": ['main p a[href="report-bug.html"]'],
+            "/es/contact.html": ['main p a[href="report-bug.html"]'],
+        }
+
+        for theme in ("light", "dark"):
+            ctx = self._new_context(
+                browser,
+                viewport={"width": 1280, "height": 800},
+                service_workers="block",
+            )
+            try:
+                ctx.add_init_script(
+                    f"""
+                    localStorage.setItem('playmaker_cookie_consent', 'granted');
+                    localStorage.setItem('footy_v2_display_prefs', JSON.stringify({{theme: '{theme}', contrast: 'default'}}));
+                    """
+                )
+                page, guard = self._open_guarded_page(ctx)
+                for route, selectors in route_selectors.items():
+                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                    for sel in selectors:
+                        styles = page.evaluate(
+                            """(selector) => {
+                                const els = Array.from(document.querySelectorAll(selector));
+                                return els.map((el) => {
+                                    const cs = getComputedStyle(el);
+                                    return {
+                                        text: el.textContent.trim(),
+                                        decoration: cs.textDecorationLine,
+                                        offset: cs.textUnderlineOffset,
+                                    };
+                                });
+                            }""",
+                            sel,
+                        )
+                        self.assertGreater(
+                            len(styles),
+                            0,
+                            f"{route} ({theme}): expected inline link(s) matching {sel}",
+                        )
+                        for item in styles:
+                            self.assertIn(
+                                "underline",
+                                item["decoration"],
+                                f"{route} ({theme}) link '{item['text']}' missing persistent underline",
+                            )
+                            self.assertEqual(
+                                item["offset"],
+                                "2px",
+                                f"{route} ({theme}) link '{item['text']}' expected text-underline-offset 2px, got {item['offset']}",
+                            )
+
+                    page.add_script_tag(path=axe_path)
+                    violations = page.evaluate(
+                        """async () => {
+                            const res = await axe.run(document, {
+                                runOnly: { type: 'rule', values: ['link-in-text-block'] }
+                            });
+                            return res.violations;
+                        }"""
+                    )
+                    self.assertEqual(
+                        violations,
+                        [],
+                        f"{route} ({theme}) axe-core link-in-text-block violations: {json.dumps(violations, indent=2)}",
+                    )
+                    guard.assert_no_errors(f"{route} ({theme})")
+                    guard.clear()
+            finally:
+                ctx.close()
+
 
 if __name__ == "__main__":
     unittest.main()
