@@ -1167,16 +1167,23 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Is Returning Day',
     'Arcade Streak',
     'Session Games Completed',
+    'Question Count',
+    'Cached Count',
+    'Total Count',
+    'Ready',
+    'Date Key',
+    'Trigger Source',
+    'Surface',
   ];
   const expectedAll68Headers = [...expectedLegacy58Headers, ...expectedNew10TelemetrySyncHeaders];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v13_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v13_events'
+    'sheet_headers_v15_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v15_events'
   );
 
-  // 4a. Empty sheet -> creates all headers in order and caches under sheet_headers_v13_events
+  // 4a. Empty sheet -> creates all headers in order and caches under sheet_headers_v15_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -1206,9 +1213,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'ensureEventsHeaders on empty sheet must create all 68 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v13_events')),
+    JSON.parse(cacheStore.get('sheet_headers_v15_events')),
     expectedAll68Headers,
-    'ensureEventsHeaders must cache all headers under sheet_headers_v13_events'
+    'ensureEventsHeaders must cache all headers under sheet_headers_v15_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1509,9 +1516,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v13_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v15_events')),
       expectedAll68Headers,
-      'Migrated headers must be cached under sheet_headers_v13_events'
+      'Migrated headers must be cached under sheet_headers_v15_events'
     );
   }
 
@@ -1566,9 +1573,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v13_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v15_events')),
       expectedAll68Headers,
-      'Migrated headers from 39-col sheet must be cached under sheet_headers_v13_events'
+      'Migrated headers from 39-col sheet must be cached under sheet_headers_v15_events'
     );
   }
 
@@ -1619,9 +1626,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v13_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v15_events')),
       expectedAll68Headers,
-      'Migrated headers from 47-col sheet must be cached under sheet_headers_v13_events'
+      'Migrated headers from 47-col sheet must be cached under sheet_headers_v15_events'
     );
   }
 
@@ -1667,7 +1674,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     ]);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v13_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v15_events')),
       expectedAll68Headers
     );
 
@@ -1721,7 +1728,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     ]);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v13_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v15_events')),
       expectedAll68Headers
     );
 
@@ -1831,7 +1838,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     assert.deepStrictEqual(addedCols, expectedNew10TelemetrySyncHeaders);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v13_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v15_events')),
       expectedAll68Headers
     );
 
@@ -2019,9 +2026,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v13_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v15_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v13_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v15_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
@@ -6564,7 +6571,7 @@ async function runSupportFormTests() {
       cacheStore.set('sheet_spreadsheet_id_v1', JSON.stringify({ id: persistedSpreadsheetId }));
     }
     if (Array.isArray(warmCachedHeaders)) {
-      cacheStore.set('sheet_headers_v13_events', JSON.stringify(warmCachedHeaders));
+      cacheStore.set('sheet_headers_v15_events', JSON.stringify(warmCachedHeaders));
     }
     if (Array.isArray(warmFeedbackCachedHeaders)) {
       cacheStore.set('sheet_headers_v1_feedback', JSON.stringify(warmFeedbackCachedHeaders));
@@ -7375,7 +7382,7 @@ async function runSupportFormTests() {
       },
     });
     assert.strictEqual(
-      coldGas.cacheStore.has('sheet_headers_v13_events'),
+      coldGas.cacheStore.has('sheet_headers_v15_events'),
       false,
       'Precondition: Events header cache must start cold'
     );
@@ -7438,12 +7445,12 @@ async function runSupportFormTests() {
       'Cold-cache valid-schema analytics_batch must make 0 LockService.getDocumentLock() calls'
     );
     assert.deepStrictEqual(
-      JSON.parse(coldGas.cacheStore.get('sheet_headers_v13_events')),
+      JSON.parse(coldGas.cacheStore.get('sheet_headers_v15_events')),
       Array.from(warmHeaders),
       'Cold-cache warming must repopulate SHEET_HEADERS_CACHE_KEY_EVENTS'
     );
     assert.strictEqual(
-      coldGas.cacheTtls.get('sheet_headers_v13_events'),
+      coldGas.cacheTtls.get('sheet_headers_v15_events'),
       21600,
       'Cold-cache warming must cache Events headers for 21600s'
     );
@@ -8513,7 +8520,7 @@ async function runSupportFormTests() {
         '\nthis.ensureEventsHeaders = ensureEventsHeaders; this.buildEventsRow = buildEventsRow; this.SHEET_HEADERS_CACHE_KEY_EVENTS = SHEET_HEADERS_CACHE_KEY_EVENTS;',
       gasCtx
     );
-    assert.strictEqual(gasCtx.SHEET_HEADERS_CACHE_KEY_EVENTS, 'sheet_headers_v13_events');
+    assert.strictEqual(gasCtx.SHEET_HEADERS_CACHE_KEY_EVENTS, 'sheet_headers_v15_events');
 
     const emptySheet = {
       getLastColumn: () => 0,
@@ -8532,7 +8539,7 @@ async function runSupportFormTests() {
     };
     const fullHeaders = Array.from(gasCtx.ensureEventsHeaders(emptySheet));
     assert.ok(fullHeaders.includes('Shot Clock Seconds'));
-    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Session Games Completed');
+    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Surface');
     gasCache.clear();
     const shotClockIdx = fullHeaders.indexOf('Shot Clock Seconds');
     const legacy68Headers = fullHeaders.slice(0, shotClockIdx);
@@ -8568,8 +8575,15 @@ async function runSupportFormTests() {
         'Is Returning Day',
         'Arcade Streak',
         'Session Games Completed',
+        'Question Count',
+        'Cached Count',
+        'Total Count',
+        'Ready',
+        'Date Key',
+        'Trigger Source',
+        'Surface',
       ],
-      'ensureEventsHeaders must append Shot Clock Seconds and the 5 retention columns to a 68-col sheet'
+      'ensureEventsHeaders must append Shot Clock Seconds, retention, and quiz/offline columns to a 68-col sheet'
     );
     assert.ok(migrated69.includes('Shot Clock Seconds'));
 
@@ -9040,6 +9054,431 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 33 Passed: Retention fields (Day-0 vs returning day), cross-page preConsentQueue sessionStorage persistence, and GAS retention column mapping'
+    );
+  }
+
+  // ── Test 34: League quiz lifecycle (start/complete/replay), league spoiler_reveal, and GAS v14 columns ──
+  {
+    const LEAGUE_QUIZ_CODE = fs.readFileSync(
+      path.join(__dirname, '..', 'games', 'league-quiz.js'),
+      'utf8'
+    );
+
+    // 34a. Delegated spoiler_reveal on <details data-quiz-crawlable="true"> across EN & ES league hubs
+    for (const tc of [
+      {
+        url: 'https://playmaker.best/leagues/premier-league/',
+        expectedLeague: 'premier-league',
+      },
+      {
+        url: 'https://playmaker.best/es/ligas/la-liga/',
+        expectedLeague: 'la-liga',
+      },
+      {
+        url: 'https://playmaker.best/es/ligas/mundial/',
+        expectedLeague: 'world-cup',
+      },
+    ]) {
+      const env = createRuntimeEnv({ url: tc.url, consent: 'granted' });
+      const mkDetails = ({ attrs = {}, className = '', open = false } = {}) => ({
+        tagName: 'DETAILS',
+        nodeType: 1,
+        open,
+        className,
+        classList: { contains: (c) => className.split(/\s+/).includes(c) },
+        getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+        hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrs, k),
+        dataset: {},
+        parentElement: null,
+        parentNode: null,
+      });
+      const crawlDetails = mkDetails({
+        attrs: { 'data-quiz-crawlable': 'true' },
+        open: true,
+      });
+      env.fetchCalls.length = 0;
+      env.doc.body.dispatchEvent('toggle', { target: crawlDetails });
+      const reveals = env.fetchCalls.filter((c) => c.body && c.body.eventName === 'spoiler_reveal');
+      assert.strictEqual(
+        reveals.length,
+        1,
+        `Opening crawlable quiz details on ${tc.url} must emit 1 spoiler_reveal`
+      );
+      assert.strictEqual(reveals[0].body.from_game, 'leagues');
+      assert.strictEqual(reveals[0].body.league_id, tc.expectedLeague);
+      assert.strictEqual(reveals[0].body.method, 'details_toggle');
+      assert.ok(
+        reveals[0].body.extraDetails.includes('surface: league_quiz'),
+        `League spoiler_reveal extraDetails must include surface: league_quiz, got: ${reveals[0].body.extraDetails}`
+      );
+
+      // Closing, FAQ details, or non-crawlable details must emit nothing
+      env.fetchCalls.length = 0;
+      crawlDetails.open = false;
+      env.doc.body.dispatchEvent('toggle', { target: crawlDetails });
+      const plainDetails = mkDetails({ open: true });
+      env.doc.body.dispatchEvent('toggle', { target: plainDetails });
+      const faqDetails = mkDetails({
+        className: 'fa-faq',
+        attrs: { 'data-quiz-crawlable': 'true' },
+        open: true,
+      });
+      env.doc.body.dispatchEvent('toggle', { target: faqDetails });
+      assert.strictEqual(
+        env.fetchCalls.length,
+        0,
+        `Closing or non-crawlable/FAQ details on ${tc.url} must emit nothing`
+      );
+    }
+
+    // 34b. Interactive league-quiz.js lifecycle on EN and ES hubs (bounded to start/complete/replay)
+    for (const tc of [
+      {
+        url: 'https://playmaker.best/leagues/premier-league/',
+        lang: 'en',
+        league: 'Premier League',
+        expectedLeagueId: 'premier-league',
+      },
+      {
+        url: 'https://playmaker.best/es/ligas/la-liga/',
+        lang: 'es',
+        league: 'La Liga',
+        expectedLeagueId: 'la-liga',
+      },
+    ]) {
+      const makeQuizEl = (tag = 'DIV') => {
+        const classes = new Set();
+        const listeners = {};
+        const children = [];
+        return {
+          tagName: tag.toUpperCase(),
+          className: '',
+          textContent: '',
+          disabled: false,
+          dataset: {},
+          children,
+          classList: {
+            add: (...cs) => cs.forEach((c) => classes.add(c)),
+            remove: (...cs) => cs.forEach((c) => classes.delete(c)),
+            contains: (c) => classes.has(c),
+          },
+          set innerHTML(v) {
+            if (v === '') children.length = 0;
+          },
+          appendChild(c) {
+            children.push(c);
+            return c;
+          },
+          querySelectorAll(sel) {
+            if (sel === 'button') return children.filter((c) => c.tagName === 'BUTTON');
+            return [];
+          },
+          addEventListener(type, fn) {
+            if (!listeners[type]) listeners[type] = [];
+            listeners[type].push(fn);
+          },
+          click() {
+            if (this.disabled) return;
+            (listeners.click || []).forEach((fn) => fn({ target: this }));
+          },
+        };
+      };
+
+      const statusEl = makeQuizEl('SPAN');
+      const scoreEl = makeQuizEl('SPAN');
+      const promptEl = makeQuizEl('H3');
+      const optionsEl = makeQuizEl('DIV');
+      const feedbackEl = makeQuizEl('DIV');
+      const nextBtn = makeQuizEl('BUTTON');
+      const stageEl = makeQuizEl('DIV');
+      const summaryEl = makeQuizEl('DIV');
+      const finalScoreEl = makeQuizEl('DIV');
+      const replayBtn = makeQuizEl('BUTTON');
+      const rootEl = {
+        querySelector(sel) {
+          return (
+            {
+              '[data-quiz-status]': statusEl,
+              '[data-quiz-score]': scoreEl,
+              '[data-quiz-prompt]': promptEl,
+              '[data-quiz-options]': optionsEl,
+              '[data-quiz-feedback]': feedbackEl,
+              '[data-quiz-next]': nextBtn,
+              '[data-quiz-stage]': stageEl,
+              '[data-quiz-summary]': summaryEl,
+              '[data-quiz-final-score]': finalScoreEl,
+              '[data-quiz-replay]': replayBtn,
+            }[sel] || null
+          );
+        },
+      };
+      const payload = {
+        lang: tc.lang,
+        league: tc.league,
+        questions: [
+          {
+            id: `${tc.expectedLeagueId}-q1`,
+            prompt: 'Q1',
+            options: ['A', 'B'],
+            correctIndex: 0,
+            explanation: 'E1',
+          },
+          {
+            id: `${tc.expectedLeagueId}-q2`,
+            prompt: 'Q2',
+            options: ['C', 'D'],
+            correctIndex: 1,
+            explanation: 'E2',
+          },
+        ],
+      };
+      const dataEl = { textContent: JSON.stringify(payload) };
+
+      const tracked = [];
+      const u = new URL(tc.url);
+      const quizSandbox = {
+        window: {
+          location: { pathname: u.pathname, href: tc.url },
+          FootyUI: {
+            getActiveGameMetadata: () => ({
+              gameId: 'leagues',
+              league_id: tc.expectedLeagueId,
+              locale: tc.lang,
+            }),
+            trackEvent: (name, params) => tracked.push({ name, params }),
+          },
+        },
+        document: {
+          getElementById(id) {
+            if (id === 'fa-league-quiz') return rootEl;
+            if (id === 'fa-league-quiz-data') return dataEl;
+            return null;
+          },
+          createElement: (tag) => makeQuizEl(tag),
+        },
+      };
+      quizSandbox.globalThis = quizSandbox;
+      vm.runInNewContext(LEAGUE_QUIZ_CODE, quizSandbox);
+
+      // Answer Q1 (correct) -> league_quiz_start fires once
+      optionsEl.children[0].click();
+      assert.strictEqual(tracked.length, 1);
+      assert.strictEqual(tracked[0].name, 'league_quiz_start');
+      assert.strictEqual(tracked[0].params.league_id, tc.expectedLeagueId);
+      assert.strictEqual(tracked[0].params.locale, tc.lang);
+      assert.strictEqual(tracked[0].params.question_count, 2);
+
+      // Advance to Q2 and answer (wrong) -> NO second start or per-question event
+      nextBtn.click();
+      optionsEl.children[0].click();
+      assert.strictEqual(tracked.length, 1, 'Must not emit per-question answer events');
+
+      // Finish quiz -> league_quiz_complete fires with score=1, question_count=2
+      nextBtn.click();
+      assert.strictEqual(tracked.length, 2);
+      assert.strictEqual(tracked[1].name, 'league_quiz_complete');
+      assert.strictEqual(tracked[1].params.score, 1);
+      assert.strictEqual(tracked[1].params.maxScore, 2);
+      assert.strictEqual(tracked[1].params.question_count, 2);
+      assert.strictEqual(tracked[1].params.league_id, tc.expectedLeagueId);
+      assert.strictEqual(tracked[1].params.locale, tc.lang);
+
+      // Click replay -> league_quiz_replay fires and resets startTracked
+      replayBtn.click();
+      assert.strictEqual(tracked.length, 3);
+      assert.strictEqual(tracked[2].name, 'league_quiz_replay');
+      assert.strictEqual(tracked[2].params.league_id, tc.expectedLeagueId);
+      assert.strictEqual(tracked[2].params.locale, tc.lang);
+
+      // Answering Q1 on run #2 emits league_quiz_start again
+      optionsEl.children[0].click();
+      assert.strictEqual(tracked.length, 4);
+      assert.strictEqual(tracked[3].name, 'league_quiz_start');
+    }
+
+    // 34c. GAS v14 columns preserve falsy 0 and false values (ready=false, cached_count=0)
+    const v14Cache = new Map();
+    const v14GasCtx = vm.createContext({
+      console,
+      Logger: { log: () => {} },
+      CacheService: {
+        getScriptCache: () => ({
+          get: (k) => (v14Cache.has(k) ? v14Cache.get(k) : null),
+          put: (k, v) => v14Cache.set(k, v),
+        }),
+      },
+    });
+    vm.runInContext(
+      GAS_CODE +
+        '\nthis.ensureEventsHeaders = ensureEventsHeaders; this.buildEventsRow = buildEventsRow;',
+      v14GasCtx
+    );
+    const v14EmptySheet = {
+      getLastColumn: () => 0,
+      appendRow: () => {},
+      getRange: () => ({
+        setFontWeight() {
+          return this;
+        },
+        setBackground() {
+          return this;
+        },
+        setFontColor() {
+          return this;
+        },
+      }),
+    };
+    const v14Headers = Array.from(v14GasCtx.ensureEventsHeaders(v14EmptySheet));
+    const v14Row = v14GasCtx.buildEventsRow(
+      v14Headers,
+      {
+        eventName: 'offline_pack_ready',
+        question_count: 15,
+        cached_count: 0,
+        total_count: 12,
+        ready: false,
+        date_key: '2026-12-26',
+        trigger_source: 'manual',
+      },
+      '2026-12-26T00:00:05.000Z'
+    );
+    assert.strictEqual(v14Row[v14Headers.indexOf('Question Count')], 15);
+    assert.strictEqual(v14Row[v14Headers.indexOf('Cached Count')], 0);
+    assert.strictEqual(v14Row[v14Headers.indexOf('Total Count')], 12);
+    assert.strictEqual(v14Row[v14Headers.indexOf('Ready')], false);
+    assert.strictEqual(v14Row[v14Headers.indexOf('Date Key')], '2026-12-26');
+    assert.strictEqual(v14Row[v14Headers.indexOf('Trigger Source')], 'manual');
+
+    console.log(
+      '  ✓ Test 34 Passed: League quiz lifecycle, league crawlable spoiler_reveal, and GAS v14 event columns verified'
+    );
+  }
+
+  // ── Test 35: Daily leaderboard preConsentQueue protection, beacon CTA, & surface forwarding ──
+  {
+    // 35a. Pre-consent queue saturation (>20 items) preserves daily_leaderboard_* events
+    const satEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      consent: null,
+    });
+    satEnv.FootyUI.trackEvent('daily_leaderboard_modal_open', {
+      entry_source: 'lobby_card',
+      surface: 'full_modal',
+      value: 'daily',
+      locale: 'en',
+    });
+    for (let i = 0; i < 25; i++) {
+      satEnv.FootyUI.trackEvent('stats_modal_game_select', { to_game: `g_${i}` });
+    }
+    satEnv.FootyUI.trackEvent('daily_leaderboard_sync', {
+      entry_source: 'post_game_modal',
+      method: 'manual_submit',
+      daily_completed: 2,
+      locale: 'en',
+    });
+    satEnv.FootyConsent.setConsent('granted');
+
+    const flushedNames = satEnv.fetchCalls.map((c) => c.body?.eventName);
+    assert.ok(
+      flushedNames.includes('daily_leaderboard_modal_open'),
+      'daily_leaderboard_modal_open must survive preConsentQueue saturation'
+    );
+    assert.ok(
+      flushedNames.includes('daily_leaderboard_sync'),
+      'daily_leaderboard_sync must evict unprotected events and survive preConsentQueue saturation'
+    );
+
+    // 35b. daily_leaderboard_cta_click uses beacon transport (NAVIGATION_EVENTS)
+    const beaconCalls = [];
+    const ctaEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      consent: 'granted',
+      sendBeacon: (url, body) => {
+        beaconCalls.push({ url, body: JSON.parse(body) });
+        return true;
+      },
+    });
+    ctaEnv.fetchCalls.length = 0;
+    ctaEnv.gtagCalls.length = 0;
+    ctaEnv.FootyUI.trackEvent('daily_leaderboard_cta_click', {
+      entry_source: 'post_game_modal',
+      surface: 'post_game_modal',
+      locale: 'en',
+    });
+    const beaconEv = beaconCalls.find((b) => b.body?.eventName === 'daily_leaderboard_cta_click');
+    assert.ok(beaconEv, 'daily_leaderboard_cta_click must dispatch via navigator.sendBeacon');
+    assert.strictEqual(beaconEv.body.entry_source, 'post_game_modal');
+    assert.strictEqual(beaconEv.body.surface, 'post_game_modal');
+    const ctaGtag = ctaEnv.gtagCalls.find(
+      (c) => c[0] === 'event' && c[1] === 'daily_leaderboard_cta_click'
+    );
+    assert.ok(ctaGtag, 'daily_leaderboard_cta_click must forward to gtag');
+    assert.strictEqual(ctaGtag[2].transport_type, 'beacon');
+    assert.strictEqual(ctaGtag[2].surface, 'post_game_modal');
+
+    // 35c. surface forwards to webhook, gtag, and GAS buildEventsRow without colliding with Share Surface
+    ctaEnv.FootyUI.trackEvent('community_benchmark_render', {
+      gameId: 'passport_fc',
+      puzzleNum: 105,
+      surface: 'post_game_modal',
+      reason: 'ready',
+      method: 'cache_hit',
+      locale: 'en',
+    });
+    const benchWebhook = ctaEnv.fetchCalls.find(
+      (c) => c.body?.eventName === 'community_benchmark_render'
+    );
+    assert.ok(benchWebhook, 'community_benchmark_render must dispatch to webhook');
+    assert.strictEqual(benchWebhook.body.surface, 'post_game_modal');
+    assert.strictEqual(benchWebhook.body.reason, 'ready');
+    assert.strictEqual(benchWebhook.body.method, 'cache_hit');
+    const benchGtag = ctaEnv.gtagCalls.find(
+      (c) => c[0] === 'event' && c[1] === 'community_benchmark_render'
+    );
+    assert.ok(benchGtag, 'community_benchmark_render must forward to gtag');
+    assert.strictEqual(benchGtag[2].surface, 'post_game_modal');
+    assert.strictEqual(benchGtag[2].reason, 'ready');
+
+    const surfGasCtx = vm.createContext({
+      console,
+      Logger: { log: () => {} },
+      CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) },
+    });
+    vm.runInContext(
+      GAS_CODE +
+        '\nthis.ensureEventsHeaders = ensureEventsHeaders; this.buildEventsRow = buildEventsRow;',
+      surfGasCtx
+    );
+    const surfEmptySheet = {
+      getLastColumn: () => 0,
+      appendRow: () => {},
+      getRange: () => ({
+        setFontWeight() {
+          return this;
+        },
+        setBackground() {
+          return this;
+        },
+        setFontColor() {
+          return this;
+        },
+      }),
+    };
+    const surfHeaders = Array.from(surfGasCtx.ensureEventsHeaders(surfEmptySheet));
+    const surfRow = surfGasCtx.buildEventsRow(
+      surfHeaders,
+      {
+        eventName: 'community_benchmark_render',
+        surface: 'stats_modal',
+        share_surface: 'result_modal_share_btn',
+      },
+      '2026-12-25T12:00:00.000Z'
+    );
+    assert.strictEqual(surfRow[surfHeaders.indexOf('Surface')], 'stats_modal');
+    assert.strictEqual(surfRow[surfHeaders.indexOf('Share Surface')], 'result_modal_share_btn');
+
+    console.log(
+      '  ✓ Test 35 Passed: Daily leaderboard preConsentQueue protection, beacon CTA navigation, and surface EXTRA_EVENT_KEYS + GAS mapping'
     );
   }
 
