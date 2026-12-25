@@ -163,6 +163,15 @@ class TestFootballerSourcingAndDeduplication(unittest.TestCase):
 
 
 class TestWatermarkMetadataPreFiltering(unittest.TestCase):
+    def test_extract_host_strips_only_www_prefix_and_preserves_w_prefixed_domains(self):
+        self.assertEqual(fb._extract_host("https://www.wikimedia.org/a"), "wikimedia.org")
+        self.assertEqual(fb._extract_host("https://wikimedia.org/a"), "wikimedia.org")
+        self.assertEqual(fb._extract_host("https://www.youtube.com/shorts/abc"), "youtube.com")
+        self.assertEqual(fb._extract_host("https://weibo.com/u/12345"), "weibo.com")
+        self.assertEqual(fb._extract_host("https://www2.example.com/clip"), "www2.example.com")
+        self.assertEqual(fb._extract_host("https://WWW.TikTok.com/@user/video/1"), "tiktok.com")
+        self.assertEqual(fb._extract_host(""), "")
+
     def test_accepts_clean_portrait_hd_candidate(self):
         entry = {
             "webpage_url": "https://www.youtube.com/shorts/abc123XYZ",

@@ -1874,7 +1874,16 @@ jobs:
         )
 
         hygiene_block = lint_blocks["repo-hygiene"]
-        self.assertIn("actionlint .github/workflows/*.yml", hygiene_block)
+        self.assertRegex(
+            hygiene_block,
+            r"(?m)^\s*run:\s*actionlint\s*$",
+            "repo-hygiene job must invoke bare `actionlint` so both .yml and .yaml workflows are validated",
+        )
+        self.assertNotIn(
+            "actionlint .github/workflows/*.yml",
+            hygiene_block,
+            "repo-hygiene job must not restrict actionlint to *.yml only",
+        )
         self.assertIn("git ls-files '*.command' '*.sh'", hygiene_block)
         self.assertIn("bash -n", hygiene_block)
         self.assertNotRegex(
@@ -2808,6 +2817,7 @@ jobs:
             ("npm", "/"),
             ("npm", "/video_engine"),
             ("pip", "/"),
+            ("pre-commit", "/"),
         )
 
         entries_by_pair: dict[tuple[str | None, str | None], dict] = {}
@@ -2903,7 +2913,13 @@ jobs:
                 )
 
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
-        for expected in (".github/dependabot.yml", "github-actions", "/video_engine", "pip"):
+        for expected in (
+            ".github/dependabot.yml",
+            "github-actions",
+            "/video_engine",
+            "pip",
+            "pre-commit",
+        ):
             self.assertIn(
                 expected,
                 agents_text,
