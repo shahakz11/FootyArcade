@@ -2927,6 +2927,10 @@ function isValidProspectEmail(rawEmail) {
 function prospectAndAddDomain(rawDomain, isSpanish) {
   const domain = validateAndNormalizeDomain(rawDomain);
 
+  if (KNOWN_PARKED_DOMAINS.indexOf(domain) !== -1) {
+    return { success: false, parked: true, domain: domain };
+  }
+
   const ss = getTargetSpreadsheet();
   const tabName = isSpanish ? OUTREACH_TAB_ES : OUTREACH_TAB_EN;
 
@@ -2978,7 +2982,7 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
   const cleanEmails = [];
   foundEmails.forEach((e) => {
     const em = e.toLowerCase().trim();
-    if (isValidProspectEmail(em) && !cleanEmails.includes(em)) {
+    if (!isBlockedPrimaryEmail(em) && !cleanEmails.includes(em)) {
       cleanEmails.push(em);
     }
   });
@@ -3002,7 +3006,7 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
           const subMatches = subHtml.match(emailRegex) || [];
           subMatches.forEach((e) => {
             const em = e.toLowerCase().trim();
-            if (isValidProspectEmail(em) && !cleanEmails.includes(em)) {
+            if (!isBlockedPrimaryEmail(em) && !cleanEmails.includes(em)) {
               cleanEmails.push(em);
             }
           });
@@ -3068,9 +3072,27 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
       ' — Sin email público detectado. Requiere contacto manual (Fallback Channel)';
 
   return withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'prospect domain write', () => {
-    // Re-check duplicates inside the lock to prevent concurrent duplicate appends
-    if (isDomainDuplicateAcrossTabs(ss, domain)) {
-      return { success: false, duplicate: true, domain: domain };
+    const checkWriteConflicts = () => {
+      // Re-check duplicates inside the lock to prevent concurrent duplicate appends
+      if (isDomainDuplicateAcrossTabs(ss, domain)) {
+        return { success: false, duplicate: true, domain: domain };
+      }
+      if (primaryEmail) {
+        const suppressedRecipients = buildSuppressedRecipientsMap(ss);
+        if (suppressedRecipients.has(primaryEmail)) {
+          return { success: false, suppressed: true, email: primaryEmail, domain: domain };
+        }
+        const existingSnapshot = listExistingDomainsAndEmails(ss);
+        if (existingSnapshot.emails.indexOf(primaryEmail) !== -1) {
+          return { success: false, duplicate: true, email: primaryEmail, domain: domain };
+        }
+      }
+      return null;
+    };
+
+    const conflictBeforeSetup = checkWriteConflicts();
+    if (conflictBeforeSetup) {
+      return conflictBeforeSetup;
     }
 
     let sheet = ss.getSheetByName(tabName);
@@ -3078,8 +3100,9 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
       if (isSpanish) setupSpanishOutreachTab();
       else setupEnglishOutreachTab();
       sheet = ss.getSheetByName(tabName);
-      if (isDomainDuplicateAcrossTabs(ss, domain)) {
-        return { success: false, duplicate: true, domain: domain };
+      const conflictAfterSetup = checkWriteConflicts();
+      if (conflictAfterSetup) {
+        return conflictAfterSetup;
       }
     }
 
@@ -6752,14 +6775,18 @@ function dispatchGetAction(action) {
   }
 
   if (action === 'setup_es') {
-    const res = setupSpanishOutreachTab();
+    const res = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup Spanish outreach tab', () =>
+      setupSpanishOutreachTab()
+    );
     return ContentService.createTextOutput(
       JSON.stringify({ status: 'ok', action: 'setup_es', result: res })
     ).setMimeType(ContentService.MimeType.JSON);
   }
 
   if (action === 'setup_en') {
-    const res = setupEnglishOutreachTab();
+    const res = withOutreachWriteLock_(INGEST_LOCK_WAIT_MS, 'setup English outreach tab', () =>
+      setupEnglishOutreachTab()
+    );
     return ContentService.createTextOutput(
       JSON.stringify({ status: 'ok', action: 'setup_en', result: res })
     ).setMimeType(ContentService.MimeType.JSON);
@@ -6876,7 +6903,7 @@ function extractDomainForAttributionSlug_(email, fallbackUrl) {
     const stripped = urlStr
       .replace(/^https?:\/\//i, '')
       .replace(/^www\./i, '')
-      .split(/[/?#]/)[0]
+      .split(/[\s/?#]/)[0]
       .trim()
       .toLowerCase();
     if (stripped) return stripped;
