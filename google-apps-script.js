@@ -50,7 +50,6 @@ const OUTREACH_REFERRALS_SHEET_NAME = 'Outreach_Referrals';
 const OUTREACH_ROLLUP_SHEET_NAME = 'Outreach_Attribution_Rollup';
 const OUTREACH_ATTRIBUTION_CACHE_KEY = 'outreach_attribution_rollup_v1';
 const OUTREACH_ATTRIBUTION_CACHE_TTL_SECONDS = 300; // 5 minutes
-const OUTREACH_UTM_MEDIUM = 'outreach_email';
 const OUTREACH_UTM_MEDIUMS = {
   outreach_email: true,
   outreach_social_dm: true,
@@ -124,6 +123,7 @@ const OPEN_CHALLENGE_HEADERS = [
   'Creator Participant ID',
   'Puzzle URL',
   'Lang',
+  'Match ID',
 ];
 const OPEN_CHALLENGE_ENTRIES_HEADERS = [
   'Challenge ID',
@@ -5525,47 +5525,47 @@ function parseVarJsonResponse(text) {
 }
 
 /**
+ * Normalizes thousands-separator commas and European decimal commas in fee text.
+ */
+function normalizeFeeCommas_(text) {
+  return String(text || '')
+    .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+    .replace(/(\d),(\d{1,2})(?!\d)/g, '$1.$2');
+}
+
+/**
+ * Scales a regex match ([_, numericText, unitText]) into a positive finite euro amount, or 0.
+ */
+function scaleMatchedFee_(match) {
+  if (!match) return 0;
+  let v = parseFloat(match[1]);
+  if (!Number.isFinite(v) || v <= 0) return 0;
+  const u = (match[2] || '').toLowerCase();
+  if (u.startsWith('b')) v *= 1000000000;
+  else if (u.startsWith('m')) v *= 1000000;
+  else if (u.startsWith('k')) v *= 1000;
+  else if (v < 1000) v *= 1000000;
+  return Number.isFinite(v) && v > 0 ? v : 0;
+}
+
+/**
  * Parses numeric transfer fee from number or string representation with units (e.g. 17500000, "€17.5M", "approx. €60,5M", "35m").
  */
 function parseNumericFee(feeVal, textFallback) {
   if (typeof feeVal === 'number' && Number.isFinite(feeVal) && feeVal > 0) return feeVal;
   if (typeof feeVal === 'string' && feeVal.trim() !== '') {
-    const str = feeVal
-      .trim()
-      .toLowerCase()
-      .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
-      .replace(/(\d),(\d{1,2})(?!\d)/g, '$1.$2');
+    const str = normalizeFeeCommas_(feeVal.trim().toLowerCase());
     const m =
       str.match(/€\s*(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i) ||
       str.match(/(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
-    if (m) {
-      let v = parseFloat(m[1]);
-      if (Number.isFinite(v) && v > 0) {
-        const u = (m[2] || '').toLowerCase();
-        if (u.startsWith('b')) v *= 1000000000;
-        else if (u.startsWith('m')) v *= 1000000;
-        else if (u.startsWith('k')) v *= 1000;
-        else if (v < 1000) v *= 1000000;
-        if (Number.isFinite(v) && v > 0) return v;
-      }
-    }
+    const scaled = scaleMatchedFee_(m);
+    if (scaled > 0) return scaled;
   }
   if (textFallback && typeof textFallback === 'string') {
-    const cleanFallback = textFallback
-      .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
-      .replace(/(\d),(\d{1,2})(?!\d)/g, '$1.$2');
+    const cleanFallback = normalizeFeeCommas_(textFallback);
     const mText = cleanFallback.match(/€\s*(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
-    if (mText) {
-      let vT = parseFloat(mText[1]);
-      if (Number.isFinite(vT) && vT > 0) {
-        const uT = (mText[2] || '').toLowerCase();
-        if (uT.startsWith('b')) vT *= 1000000000;
-        else if (uT.startsWith('m')) vT *= 1000000;
-        else if (uT.startsWith('k')) vT *= 1000;
-        else if (vT < 1000) vT *= 1000000;
-        if (Number.isFinite(vT) && vT > 0) return vT;
-      }
-    }
+    const scaled = scaleMatchedFee_(mText);
+    if (scaled > 0) return scaled;
   }
   return 0;
 }
@@ -5575,24 +5575,11 @@ function parseNumericFee(feeVal, textFallback) {
  */
 function parseCutoffFeeFromContext(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return 0;
-  const cleanCtx = contextStr
-    .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
-    .replace(/(\d),(\d{1,2})(?!\d)/g, '$1.$2');
+  const cleanCtx = normalizeFeeCommas_(contextStr);
   const m = cleanCtx.match(
     /cutoff\s*(?:fee)?\s*(?:is|:)?\s*(?:(?:approx\.?|about|around|circa|ca\.?|~)\s*)?€?\s*(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i
   );
-  if (m) {
-    let v = parseFloat(m[1]);
-    if (Number.isFinite(v) && v > 0) {
-      const u = (m[2] || '').toLowerCase();
-      if (u.startsWith('b')) v *= 1000000000;
-      else if (u.startsWith('m')) v *= 1000000;
-      else if (u.startsWith('k')) v *= 1000;
-      else if (v < 1000) v *= 1000000;
-      if (Number.isFinite(v) && v > 0) return v;
-    }
-  }
-  return 0;
+  return scaleMatchedFee_(m);
 }
 
 /**
@@ -6278,26 +6265,20 @@ function isProductionOutreachPayload_(payload) {
 }
 
 /**
- * Converts a cell value (possibly a Date object from Sheets) into a YYYY-MM-DD UTC string.
- */
-function toUtcDateCellString_(val) {
-  if (val instanceof Date && !isNaN(val.getTime())) {
-    return val.toISOString().slice(0, 10);
-  }
-  const str = String(val || '').trim();
-  if (ISO_UTC_DATE_RE.test(str)) return str;
-  if (str.length >= 10 && ISO_UTC_DATE_RE.test(str.slice(0, 10))) {
-    return str.slice(0, 10);
-  }
-  return str;
-}
-
-/**
- * Converts a cell value (possibly a Date object from Sheets) into an ISO-8601 timestamp string.
+ * Converts a cell value (Date object, numeric Google Sheets serial date, or string)
+ * into an ISO-8601 UTC timestamp string.
  */
 function toIsoTimestampCellString_(val) {
   if (val instanceof Date && !isNaN(val.getTime())) {
     return val.toISOString();
+  }
+  if (typeof val === 'number') {
+    if (!Number.isFinite(val) || val <= 0) return '';
+    const serialDate = new Date(Math.round((val - 25569) * 86400000));
+    if (!isNaN(serialDate.getTime())) {
+      return serialDate.toISOString();
+    }
+    return '';
   }
   const str = String(val || '').trim();
   if (!str) return '';
@@ -6336,6 +6317,27 @@ function ensureOutreachReferralsHeaders_(sheet) {
 }
 
 /**
+ * Maps outreach referral fields into an array matching the live Outreach_Referrals header order.
+ */
+function buildOutreachReferralRow_(headers, fields) {
+  const effectiveHeaders =
+    Array.isArray(headers) && headers.length > 0 ? headers : OUTREACH_REFERRALS_HEADERS;
+  return effectiveHeaders.map((header) => {
+    const h = normalizeHeaderName_(header);
+    if (h === 'utc date' || h === 'utc_date') return fields.utcDate;
+    if (h === 'utm source' || h === 'utm_source') return fields.utmSource;
+    if (h === 'utm medium' || h === 'utm_medium') return fields.utmMedium;
+    if (h === 'utm campaign' || h === 'utm_campaign') return fields.utmCampaign;
+    if (h === 'utm content' || h === 'utm_content') return fields.utmContent;
+    if (h === 'locale') return fields.locale;
+    if (h === 'path') return fields.routePath;
+    if (h === 'landings') return fields.landings;
+    if (h === 'last updated' || h === 'last_updated') return fields.lastUpdated;
+    return '';
+  });
+}
+
+/**
  * Handles type: "outreach_referral" cookieless aggregate counter increments.
  * Stores strictly non-identifying aggregate counters in Outreach_Referrals.
  */
@@ -6368,22 +6370,22 @@ function handleOutreachReferral(payload) {
     .slice(0, 8);
   const locale = rawLocale === 'es' ? 'es' : 'en';
   const routePath = normalizeOutreachPath_(payload.path);
-  const newRow = sanitizeRow([
-    utcDate,
-    utmSource,
-    utmMedium,
-    utmCampaign,
-    utmContent,
-    locale,
-    routePath,
-    1,
-    nowIso,
-  ]);
+  const referralFields = {
+    utcDate: utcDate,
+    utmSource: utmSource,
+    utmMedium: utmMedium,
+    utmCampaign: utmCampaign,
+    utmContent: utmContent,
+    locale: locale,
+    routePath: routePath,
+    landings: 1,
+    lastUpdated: nowIso,
+  };
 
   const fastResult = tryAppendRowsViaSheetsV4_(
     OUTREACH_REFERRALS_SHEET_NAME,
     OUTREACH_REFERRALS_SHEET_HEADER_CONFIG_,
-    () => [newRow],
+    (headers) => [sanitizeRow(buildOutreachReferralRow_(headers, referralFields))],
     'outreach referral append'
   );
   if (fastResult.ok) {
@@ -6401,8 +6403,8 @@ function handleOutreachReferral(payload) {
     if (!sheet) {
       sheet = doc.insertSheet(OUTREACH_REFERRALS_SHEET_NAME);
     }
-    ensureOutreachReferralsHeaders_(sheet);
-    sheet.appendRow(newRow);
+    const headers = ensureOutreachReferralsHeaders_(sheet);
+    sheet.appendRow(sanitizeRow(buildOutreachReferralRow_(headers, referralFields)));
 
     return jsonResponse_({ status: 'success', landings: 1 });
   } finally {
@@ -6534,6 +6536,8 @@ function readProjectedEventsColumns_(eventsSheet, spreadsheetId, lastRow, colInd
       const batch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
         ranges: ranges,
         majorDimension: 'COLUMNS',
+        valueRenderOption: 'UNFORMATTED_VALUE',
+        dateTimeRenderOption: 'SERIAL_NUMBER',
       });
       if (
         batch &&
@@ -7636,6 +7640,14 @@ function sanitizeOpenChallengeParticipantId_(raw) {
   return cleaned;
 }
 
+function sanitizeOpenChallengeMatchId_(raw) {
+  if (raw === undefined || raw === null) return '';
+  return String(raw)
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 64);
+}
+
 function generateOpenChallengeId_() {
   const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
   let suffix = '';
@@ -7825,6 +7837,7 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId) {
     creatorParticipantId: sanitizeOpenChallengeParticipantId_(unquoteSheetCell_(row[6])),
     puzzleUrl: unquoteSheetCell_(row[7]),
     lang: unquoteSheetCell_(row[8]) === 'es' ? 'es' : 'en',
+    matchId: row.length > 9 ? sanitizeOpenChallengeMatchId_(unquoteSheetCell_(row[9])) : '',
     entries: [],
   };
 }
@@ -7923,7 +7936,7 @@ function readOpenChallengeFromSheetsV4_(spreadsheetId, challengeId) {
 
     const groupedEntryRanges = groupContiguousRowNumbers_(entryRowNums);
     const fetchRanges = [
-      OPEN_CHALLENGES_SHEET_NAME + '!A' + challengeRowNum + ':I' + challengeRowNum,
+      OPEN_CHALLENGES_SHEET_NAME + '!A' + challengeRowNum + ':J' + challengeRowNum,
     ];
     for (let k = 0; k < groupedEntryRanges.length; k++) {
       const seg = groupedEntryRanges[k];
@@ -8216,6 +8229,7 @@ function handleCreateOpenChallenge_(payload) {
     .toLowerCase()
     .replace(/[^a-z0-9_-]/g, '')
     .slice(0, 40);
+  const matchId = sanitizeOpenChallengeMatchId_(payload.matchId);
   const lang =
     String(payload.lang || '')
       .trim()
@@ -8251,33 +8265,37 @@ function handleCreateOpenChallenge_(payload) {
   }
 
   const createdAt = new Date().toISOString();
+  const buildOpenChallengeRows = (id) => ({
+    challengeRow: sanitizeRow([
+      id,
+      createdAt,
+      gameId,
+      puzzleNum,
+      leagueSlug,
+      creatorName,
+      creatorParticipantId,
+      puzzleUrl,
+      lang,
+      matchId,
+    ]),
+    initialEntryRow: initialEntry
+      ? sanitizeRow([
+          id,
+          initialEntry.participantId,
+          initialEntry.playerName,
+          initialEntry.score,
+          initialEntry.maxScore,
+          initialEntry.lives,
+          initialEntry.attempts !== null ? initialEntry.attempts : '',
+          initialEntry.outcome,
+          initialEntry.solveTimeSec !== null ? initialEntry.solveTimeSec : '',
+          initialEntry.rarityScore !== null ? initialEntry.rarityScore : '',
+          initialEntry.submittedAt,
+        ])
+      : null,
+  });
   let challengeId = generateOpenChallengeId_();
-  let challengeRow = sanitizeRow([
-    challengeId,
-    createdAt,
-    gameId,
-    puzzleNum,
-    leagueSlug,
-    creatorName,
-    creatorParticipantId,
-    puzzleUrl,
-    lang,
-  ]);
-  let initialEntryRow = initialEntry
-    ? sanitizeRow([
-        challengeId,
-        initialEntry.participantId,
-        initialEntry.playerName,
-        initialEntry.score,
-        initialEntry.maxScore,
-        initialEntry.lives,
-        initialEntry.attempts !== null ? initialEntry.attempts : '',
-        initialEntry.outcome,
-        initialEntry.solveTimeSec !== null ? initialEntry.solveTimeSec : '',
-        initialEntry.rarityScore !== null ? initialEntry.rarityScore : '',
-        initialEntry.submittedAt,
-      ])
-    : null;
+  let { challengeRow, initialEntryRow } = buildOpenChallengeRows(challengeId);
 
   const persistedSpreadsheetId = getPersistedSpreadsheetId_();
   const canUseV4Create = Boolean(
@@ -8314,32 +8332,7 @@ function handleCreateOpenChallenge_(payload) {
           message: 'Failed to generate unique challenge ID, please retry',
         });
       }
-      challengeRow = sanitizeRow([
-        challengeId,
-        createdAt,
-        gameId,
-        puzzleNum,
-        leagueSlug,
-        creatorName,
-        creatorParticipantId,
-        puzzleUrl,
-        lang,
-      ]);
-      if (initialEntry) {
-        initialEntryRow = sanitizeRow([
-          challengeId,
-          initialEntry.participantId,
-          initialEntry.playerName,
-          initialEntry.score,
-          initialEntry.maxScore,
-          initialEntry.lives,
-          initialEntry.attempts !== null ? initialEntry.attempts : '',
-          initialEntry.outcome,
-          initialEntry.solveTimeSec !== null ? initialEntry.solveTimeSec : '',
-          initialEntry.rarityScore !== null ? initialEntry.rarityScore : '',
-          initialEntry.submittedAt,
-        ]);
-      }
+      ({ challengeRow, initialEntryRow } = buildOpenChallengeRows(challengeId));
     }
 
     doc = appendOpenChallengeRow_(
@@ -8372,6 +8365,7 @@ function handleCreateOpenChallenge_(payload) {
       creatorParticipantId: creatorParticipantId,
       puzzleUrl: puzzleUrl,
       lang: lang,
+      matchId: matchId,
       entries: entries,
     };
   } finally {
@@ -8396,6 +8390,29 @@ function handleSubmitOpenChallengeEntry_(payload) {
   if (suppliedGameId && !getOpenChallengeGameRules_(suppliedGameId)) {
     return jsonResponse_({ status: 'error', message: 'Invalid gameId' });
   }
+  const hasSuppliedPuzzleNum =
+    payload.puzzleNum !== undefined &&
+    payload.puzzleNum !== null &&
+    String(payload.puzzleNum).trim() !== '';
+  const suppliedPuzzleNum = hasSuppliedPuzzleNum ? Number(payload.puzzleNum) : null;
+  if (
+    hasSuppliedPuzzleNum &&
+    (!Number.isInteger(suppliedPuzzleNum) || suppliedPuzzleNum < 0 || suppliedPuzzleNum > 100000)
+  ) {
+    return jsonResponse_({ status: 'error', message: 'Invalid puzzleNum' });
+  }
+  const hasSuppliedLeagueSlug = payload.leagueSlug !== undefined && payload.leagueSlug !== null;
+  const suppliedLeagueSlug = hasSuppliedLeagueSlug
+    ? String(payload.leagueSlug)
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '')
+        .slice(0, 40)
+    : '';
+  const hasSuppliedMatchIdField = payload.matchId !== undefined && payload.matchId !== null;
+  const suppliedMatchId = hasSuppliedMatchIdField
+    ? sanitizeOpenChallengeMatchId_(payload.matchId)
+    : '';
 
   const rl = checkOpenChallengeRateLimit_(
     'submit_open_challenge_entry',
@@ -8455,6 +8472,24 @@ function handleSubmitOpenChallengeEntry_(payload) {
     }
     if (suppliedGameId && suppliedGameId !== challenge.gameId) {
       return jsonResponse_({ status: 'error', message: 'Game ID mismatch for challenge' });
+    }
+    const storedPuzzleNum = Number(challenge.puzzleNum) || 0;
+    if (hasSuppliedPuzzleNum && storedPuzzleNum > 0 && suppliedPuzzleNum !== storedPuzzleNum) {
+      return jsonResponse_({ status: 'error', message: 'Puzzle number mismatch for challenge' });
+    }
+    const storedLeagueSlug = String(challenge.leagueSlug || '')
+      .trim()
+      .toLowerCase();
+    if (hasSuppliedLeagueSlug && suppliedLeagueSlug !== storedLeagueSlug) {
+      return jsonResponse_({ status: 'error', message: 'League mismatch for challenge' });
+    }
+    const storedMatchId = sanitizeOpenChallengeMatchId_(challenge.matchId);
+    if (storedMatchId) {
+      if (hasSuppliedMatchIdField && suppliedMatchId !== storedMatchId) {
+        return jsonResponse_({ status: 'error', message: 'Match ID mismatch for challenge' });
+      }
+    } else if (suppliedMatchId && !(challenge.gameId === 'linem_up' && storedLeagueSlug)) {
+      return jsonResponse_({ status: 'error', message: 'Match ID mismatch for challenge' });
     }
 
     const entry =
