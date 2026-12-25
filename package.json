@@ -20,7 +20,8 @@
     "lint": "npm run lint:js && ruff check .",
     "format:check": "prettier --check .",
     "typecheck": "npm --prefix video_engine run typecheck",
-    "check:all": "ruff check . && ruff format --check . && npm run lint:js && npm run format:check && npm run typecheck"
+    "check:hygiene": "actionlint && git ls-files '*.command' '*.sh' | while IFS= read -r f; do bash -n \"$f\" || exit 1; done && pre-commit run shellcheck --all-files && pre-commit run lint-composite-actions --all-files",
+    "check:all": "ruff check . && ruff format --check . && npm run lint:js && npm run format:check && npm run typecheck && npm run check:hygiene"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
