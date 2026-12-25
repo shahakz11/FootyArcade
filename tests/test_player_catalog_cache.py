@@ -737,7 +737,7 @@ class TestPlayerCatalogCache(unittest.TestCase):
                 )
                 self.assertEqual(e2c_1["103"], frozenset({"arsenal", "canonical custom"}))
                 self.assertEqual(e2c_1["104"], frozenset({"arsenal", "inter"}))
-                self.assertEqual(e2c_1["105"], frozenset({"chelsea", "fc bayern munchen"}))
+                self.assertEqual(e2c_1["105"], frozenset({"chelsea", "bayern munich"}))
                 self.assertIsInstance(e2c_1["101"], frozenset)
                 with self.assertRaises(TypeError):
                     e2c_1["999"] = frozenset({"test"})
@@ -1117,6 +1117,221 @@ class TestPlayerCatalogCache(unittest.TestCase):
 
         self.assertEqual(idx["raw_nationalities"], frozenset({"Türkiye", "Brazil"}))
         self.assertIsInstance(idx["raw_nationalities"], frozenset)
+
+    def test_shared_career_club_index_merges_three_sources_and_invalidates(self):
+        """load_cached_career_club_index merges 3 sources by canonical player_id, returns read-only views, and invalidates on any source change."""
+        fake_db_v1 = (
+            {"Player A": {"Arsenal"}},
+            {"Player A": {"id": 201, "nationality": "England"}},
+            {"Arsenal": {201}},
+            {201: "Player A"},
+            {201: {"Arsenal"}},
+        )
+        fake_db_v2 = (
+            {"Player A": {"Arsenal", "Chelsea"}},
+            {"Player A": {"id": 201, "nationality": "England"}},
+            {"Arsenal": {201}, "Chelsea": {201}},
+            {201: "Player A"},
+            {201: {"Arsenal", "Chelsea"}},
+        )
+        hist_v1 = {
+            "Legend One": {
+                "player_id": "custom:player:legend-one",
+                "clubs": ["Real Madrid"],
+            }
+        }
+        hist_v2 = {
+            "Legend One": {
+                "player_id": "custom:player:legend-one",
+                "clubs": ["Real Madrid", "Juventus"],
+            }
+        }
+        stats_v1 = {
+            "profiles": {
+                "202": {"player_id": 202, "club": {"clubs": ["Custom Alias FC", "Sampdoria"]}},
+            }
+        }
+        stats_v2 = {
+            "profiles": {
+                "202": {"player_id": 202, "club": {"clubs": ["Custom Alias FC", "Roma"]}},
+            }
+        }
+        cfg_v1 = {
+            "version": 1,
+            "clubs": {
+                "groups": [
+                    {"display_name": "Canonical Custom", "aliases": ["Custom Alias FC"]},
+                ],
+                "hidden_standalone": [],
+            },
+            "players": {"groups": [], "hidden": []},
+        }
+        cfg_v2 = {
+            "version": 1,
+            "clubs": {
+                "groups": [
+                    {"display_name": "Renamed Custom", "aliases": ["Custom Alias FC"]},
+                ],
+                "hidden_standalone": [],
+            },
+            "players": {"groups": [], "hidden": []},
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            pkl_path = os.path.join(tmp_dir, ".player_career_db.pkl")
+            hist_path = os.path.join(tmp_dir, "historical_careers.json")
+            stats_path = os.path.join(tmp_dir, "data", "player_career_stats_summary.json")
+            cfg_path = os.path.join(tmp_dir, "data", "aliases_config.json")
+
+            with open(pkl_path, "wb") as f:
+                pickle.dump(fake_db_v1, f)
+            _write_json(hist_path, hist_v1)
+            _write_json(stats_path, stats_v1)
+            _write_json(cfg_path, cfg_v1)
+
+            idx_1 = player_catalog_cache.load_cached_career_club_index(tmp_dir)
+            idx_2 = player_catalog_cache.load_cached_career_club_index(tmp_dir)
+            self.assertIs(idx_1, idx_2)
+
+            self.assertEqual(idx_1["entity_to_clubs"]["201"], frozenset({"Arsenal"}))
+            self.assertEqual(
+                idx_1["entity_to_clubs"]["custom:player:legend-one"],
+                frozenset({"Real Madrid"}),
+            )
+            self.assertEqual(
+                idx_1["entity_to_clubs"]["202"],
+                frozenset({"Canonical Custom", "Sampdoria"}),
+            )
+            self.assertIn(202, idx_1["club_to_entities"]["Sampdoria"])
+
+            # Verify read-only immutability
+            with self.assertRaises(TypeError):
+                idx_1["entity_to_clubs"]["999"] = frozenset({"Test"})
+            with self.assertRaises(TypeError):
+                idx_1["club_to_entities"]["Test"] = frozenset({"999"})
+
+            # Verify load_merged_career_db_cached caches and merges stats summary into 5-tuple
+            merged_1 = player_catalog_cache.load_merged_career_db_cached(tmp_dir, pkl_path)
+            merged_2 = player_catalog_cache.load_merged_career_db_cached(tmp_dir, pkl_path)
+            self.assertIs(merged_1, merged_2)
+            self.assertIn(202, merged_1[2]["Sampdoria"])
+            self.assertIn("Sampdoria", merged_1[4][202])
+
+            # 1) Modifying historical_careers.json invalidates cache
+            _write_json(hist_path, hist_v2)
+            st = os.stat(hist_path)
+            os.utime(hist_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+            idx_3 = player_catalog_cache.load_cached_career_club_index(tmp_dir)
+            self.assertIsNot(idx_1, idx_3)
+            self.assertIn("Juventus", idx_3["entity_to_clubs"]["custom:player:legend-one"])
+
+            # 2) Modifying player_career_stats_summary.json invalidates cache
+            _write_json(stats_path, stats_v2)
+            st = os.stat(stats_path)
+            os.utime(stats_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+            idx_4 = player_catalog_cache.load_cached_career_club_index(tmp_dir)
+            self.assertIn("Roma", idx_4["entity_to_clubs"]["202"])
+            self.assertNotIn("Sampdoria", idx_4["entity_to_clubs"]["202"])
+
+            # 3) Modifying aliases_config.json invalidates cache
+            _write_json(cfg_path, cfg_v2)
+            st = os.stat(cfg_path)
+            os.utime(cfg_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+            idx_5 = player_catalog_cache.load_cached_career_club_index(tmp_dir)
+            self.assertIn("Renamed Custom", idx_5["entity_to_clubs"]["202"])
+            self.assertNotIn("Canonical Custom", idx_5["entity_to_clubs"]["202"])
+
+            # 4) Modifying .player_career_db.pkl invalidates cache
+            with open(pkl_path, "wb") as f:
+                pickle.dump(fake_db_v2, f)
+            st = os.stat(pkl_path)
+            os.utime(pkl_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+            idx_6 = player_catalog_cache.load_cached_career_club_index(tmp_dir)
+            self.assertIn("Chelsea", idx_6["entity_to_clubs"]["201"])
+
+    def test_shared_career_club_index_filters_youth_reserve_and_preserves_senior_clubs(self):
+        """Stats-summary ingestion filters youth/reserve/non-club labels while preserving valid senior clubs."""
+        stats = {
+            "profiles": {
+                "5962": {
+                    "player_id": 5962,
+                    "club": {
+                        "clubs": [
+                            "AS Bari U19",
+                            "Real Madrid Castilla",
+                            "AC Milan Primavera",
+                            "FC Barcelona B",
+                            "Ajax II",
+                            "Unattached",
+                            "Retired",
+                            "AS Roma",
+                            "Real Madrid",
+                            "UC Sampdoria",
+                            "VfB Stuttgart",
+                            "Club Brugge",
+                            "RB Leipzig",
+                            "Athletic Club",
+                            "Dinamo Zagreb",
+                        ]
+                    },
+                }
+            }
+        }
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            _write_json(os.path.join(tmp_dir, "data", "player_career_stats_summary.json"), stats)
+            idx = player_catalog_cache.load_cached_career_club_index(tmp_dir)
+            clubs = idx["entity_to_clubs"]["5962"]
+            for expected in (
+                "Roma",
+                "Real Madrid",
+                "Sampdoria",
+                "Stuttgart",
+                "Club Brugge",
+                "RB Leipzig",
+                "Athletic Club",
+                "Dinamo Zagreb",
+            ):
+                self.assertIn(expected, clubs)
+            for forbidden in (
+                "AS Bari U19",
+                "Real Madrid Castilla",
+                "AC Milan Primavera",
+                "FC Barcelona B",
+                "Ajax II",
+                "Unattached",
+                "Retired",
+            ):
+                self.assertNotIn(forbidden, clubs)
+
+    def test_shared_career_club_index_disambiguates_river_plate_montevideo_homonyms(self):
+        """Uruguayan homonym clubs like CA River Plate Montevideo never collapse into River Plate or Liverpool Montevideo."""
+        stats = {
+            "profiles": {
+                "57834": {
+                    "player_id": 57834,
+                    "club": {
+                        "clubs": [
+                            "Defensor Sporting",
+                            "SL Benfica",
+                            "FC Porto",
+                            "CA Peñarol",
+                            "CA River Plate Montevideo",
+                            "Montevideo Wanderers",
+                            "Racing Club de Montevideo",
+                        ]
+                    },
+                }
+            }
+        }
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            _write_json(os.path.join(tmp_dir, "data", "player_career_stats_summary.json"), stats)
+            idx = player_catalog_cache.load_cached_career_club_index(tmp_dir)
+            clubs = idx["entity_to_clubs"]["57834"]
+            self.assertIn("River Plate Montevideo", clubs)
+            self.assertIn("Montevideo Wanderers", clubs)
+            self.assertIn("Racing de Montevideo", clubs)
+            self.assertNotIn("River Plate", clubs)
+            self.assertNotIn("Liverpool Montevideo", clubs)
 
 
 if __name__ == "__main__":

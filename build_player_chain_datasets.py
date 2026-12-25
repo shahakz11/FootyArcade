@@ -9,6 +9,7 @@ list of all valid players who satisfy all cumulative constraints.
 
 import os
 import re
+import sys
 import json
 import csv
 import hashlib
@@ -16,6 +17,11 @@ import argparse
 import tempfile
 from collections import defaultdict
 from datetime import datetime
+
+try:
+    csv.field_size_limit(sys.maxsize)
+except OverflowError:
+    csv.field_size_limit(2**31 - 1)
 
 try:
     import pandas as pd
@@ -53,6 +59,11 @@ from scripts.nationality_utils import (
     is_known_nationality,
     normalize_nationality,
 )
+from scripts.player_catalog_cache import (
+    load_cached_career_club_index,
+    load_career_db_cached,
+    merge_career_db_with_shared_club_index,
+)
 from scripts.player_scores_utils import (
     CLUB_PREFIX_PATTERN as PREFIX_PATTERN,  # noqa: F401
     CLUB_SUFFIX_PATTERN as SUFFIX_PATTERN,  # noqa: F401
@@ -64,7 +75,7 @@ from scripts.transfermarkt_club_aliases import (
 )
 
 YOUTH_PATTERNS = re.compile(
-    r"(?i)U\d+|Sub-\d+|Sub\s+\d+|Youth|Yth|Academy|Junioren|Jugend|Under-|Sub\s+1|Sub\s+2|Castilla|(?<!Willem )\bII\b|\bB\b|\bCJ\b"
+    r"(?i)U\d+|Sub-\d+|Sub\s+\d+|Youth|Yth|Academy|Junioren|Jugend|Under-|Sub\s+1|Sub\s+2|Castilla|(?<!Willem )\bII\s*$|\bB\s*$|\bCJ\b"
 )
 
 ALIASES = PLAYER_CHAIN_CLUB_ALIASES
@@ -72,6 +83,8 @@ ALIASES = PLAYER_CHAIN_CLUB_ALIASES
 NON_CLUBS = {
     "retired",
     "without club",
+    "unattached",
+    "free agent",
     "career break",
     "unknown",
     "unknown club",
@@ -185,6 +198,16 @@ DISAMBIGUATED_CLUBS = {
     # Torque (Uruguay)
     "Montevideo City Torque": "Montevideo City Torque",
     "Club Atlético Torque": "Montevideo City Torque",
+    # River Plate (Uruguay / Paraguay) & other Montevideo homonyms
+    "River Plate Montevideo": "River Plate Montevideo",
+    "CA River Plate Montevideo": "River Plate Montevideo",
+    "Club Atlético River Plate Montevideo": "River Plate Montevideo",
+    "River Plate (Montevideo)": "River Plate Montevideo",
+    "River Plate Asunción": "River Plate Asunción",
+    "Montevideo Wanderers": "Montevideo Wanderers",
+    "Montevideo Wanderers FC": "Montevideo Wanderers",
+    "Racing de Montevideo": "Racing de Montevideo",
+    "Racing Club de Montevideo": "Racing de Montevideo",
     # National-name SC clubs (preserve SC so strip_club_affixes never collapses them to country tokens)
     "Kuwait SC": "Kuwait SC",
     "Qatar SC": "Qatar SC",
@@ -244,7 +267,7 @@ def clean_club_name(val):
 
     val_lower = val.lower()
     if (
-        "montevideo" in val_lower
+        ("liverpool" in val_lower and "montevideo" in val_lower)
         or "liverpool futbol club" in val_lower
         or "liverpool fútbol club" in val_lower
         or "liverpool fc (uru)" in val_lower
@@ -959,14 +982,11 @@ def build_player_career_database(cache_path=None):
                 )
         else:
             try:
-                import pickle
-
-                with open(cache_path, "rb") as f:
-                    data = pickle.load(f)
-                    print(
-                        f"[build_player_career_database] ⚡ Loaded career database from disk cache ({cache_path})"
-                    )
-                    return data
+                data = load_career_db_cached(cache_path)
+                print(
+                    f"[build_player_career_database] ⚡ Loaded career database from disk cache ({cache_path})"
+                )
+                return merge_career_db_with_shared_club_index(data, base_dir=cache_base_dir)
             except Exception as e:
                 print(f"[build_player_career_database] Note: Cache load error, rebuilding: {e}")
 
@@ -2279,16 +2299,21 @@ def refresh_existing_player_chain_metadata(out_file="daily_player_chain_games.cs
 
 
 def _build_verified_pid_clubs_index(entity_clubs, base_dir=None):
-    """Build normalized str(player_id) -> set[club_name] across career DB, historical_careers, and stats summary."""
+    """Build normalized str(player_id) -> set[club_name] using the shared three-source career club loader."""
     root = base_dir or os.path.dirname(os.path.abspath(__file__))
     pid_clubs = defaultdict(set)
 
-    def _add_clubs(pid_val, clubs_iter):
-        npid = normalize_entity_id(pid_val)
+    shared_idx = load_cached_career_club_index(root)
+    for pkey, clubs in shared_idx["entity_to_clubs"].items():
+        if clubs:
+            pid_clubs[pkey].update(clubs)
+
+    for eid, clubs in (entity_clubs or {}).items():
+        npid = normalize_entity_id(eid)
         if npid is None:
-            return
+            continue
         pkey = str(npid)
-        for c in clubs_iter or ():
+        for c in clubs or ():
             if not c:
                 continue
             pid_clubs[pkey].add(c)
@@ -2296,35 +2321,135 @@ def _build_verified_pid_clubs_index(entity_clubs, base_dir=None):
             if cleaned:
                 pid_clubs[pkey].add(cleaned)
 
-    for eid, clubs in (entity_clubs or {}).items():
-        _add_clubs(eid, clubs)
-
-    hist_path = os.path.join(root, "historical_careers.json")
-    if os.path.exists(hist_path):
-        try:
-            with open(hist_path, encoding="utf-8") as f:
-                hist_data = json.load(f)
-            for hdata in hist_data.values():
-                if isinstance(hdata, dict) and hdata.get("player_id") is not None:
-                    _add_clubs(hdata["player_id"], hdata.get("clubs"))
-        except Exception:
-            pass
-
-    stats_path = os.path.join(root, "data", "player_career_stats_summary.json")
-    if os.path.exists(stats_path):
-        try:
-            with open(stats_path, encoding="utf-8") as f:
-                profiles = json.load(f).get("profiles", {})
-            if isinstance(profiles, dict):
-                for pid_str, prof in profiles.items():
-                    if isinstance(prof, dict):
-                        sclubs = (prof.get("club") or {}).get("clubs") or []
-                        if sclubs:
-                            _add_clubs(prof.get("player_id", pid_str), sclubs)
-        except Exception:
-            pass
-
     return pid_clubs
+
+
+def refresh_existing_player_chain_pools(out_file="daily_player_chain_games.csv", base_dir=None):
+    """
+    Refresh valid_players and valid_player_ids for all existing steps in daily_player_chain_games.csv
+    offline using the shared three-source career club index, without altering historical puzzle
+    schedules, targets, or step prompts.
+    """
+    root = base_dir or os.path.dirname(os.path.abspath(__file__))
+    pkl_path = os.path.join(root, ".player_career_db.pkl")
+    career_db = merge_career_db_with_shared_club_index(
+        load_career_db_cached(pkl_path), base_dir=root
+    )
+    _p_clubs, player_metadata, club_to_entities, entity_name, _entity_clubs = career_db
+
+    fixed_entity_name, _ap_by_exact, _ap_by_norm_nat, _ap_by_norm = (
+        _build_canonical_entity_name_map(entity_name, player_metadata=player_metadata)
+    )
+    ap_valid_ids, ap_nat_by_id = _load_all_players_nationality_map()
+    canonical_countries = get_canonical_nationalities(root_dir=root)
+    resolver = get_canonical_player_resolver(root_dir=root)
+
+    with open(out_file, encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames
+        rows = list(reader)
+
+    rows_by_day = defaultdict(list)
+    for row in rows:
+        rows_by_day[int(row["game_day"])].append(row)
+
+    updated_steps = 0
+    total_added = 0
+
+    for day in sorted(rows_by_day.keys()):
+        drows = sorted(rows_by_day[day], key=lambda r: int(r["step_number"]))
+        prev_entries = None
+
+        for r in drows:
+            active_clubs = json.loads(r.get("active_clubs") or "[]")
+            norm_active_clubs = [_normalize_step_country_token(c) for c in active_clubs]
+            country_constraints = [
+                c for c in norm_active_clubs if c in canonical_countries and c != "Monaco"
+            ]
+            club_constraints = [
+                clean_club_name(c) or c
+                for c in norm_active_clubs
+                if not (c in canonical_countries and c != "Monaco")
+            ]
+
+            orig_valid = json.loads(r["valid_players"])
+            orig_valid_ids = json.loads(r.get("valid_player_ids") or "[]")
+            has_aligned = isinstance(orig_valid_ids, list) and len(orig_valid_ids) == len(
+                orig_valid
+            )
+
+            # Start with existing aligned entries
+            entries_by_pid = {}
+            if has_aligned:
+                for name, raw_pid in zip(orig_valid, orig_valid_ids):
+                    npid = normalize_entity_id(raw_pid)
+                    if npid is not None:
+                        entries_by_pid[str(npid)] = (name, npid)
+
+            # Intersect club_to_entities across all active_clubs (clubs + country constraints)
+            lookup_keys = club_constraints + country_constraints
+            if lookup_keys:
+                matched_eids = club_to_entities.get(lookup_keys[0], set()).copy()
+                for key_c in lookup_keys[1:]:
+                    matched_eids &= club_to_entities.get(key_c, set())
+                    if not matched_eids:
+                        break
+            else:
+                matched_eids = set()
+
+            for eid in matched_eids:
+                neid = normalize_entity_id(eid)
+                if neid is None:
+                    continue
+                pid_key = str(neid)
+                if pid_key in entries_by_pid:
+                    continue
+                if ap_valid_ids and pid_key not in ap_valid_ids:
+                    continue
+                if country_constraints and pid_key in ap_nat_by_id:
+                    if not all(
+                        is_entity_allowed_for_country(
+                            pid_key, ct, canonical_nationality=ap_nat_by_id[pid_key]
+                        )
+                        for ct in country_constraints
+                    ):
+                        continue
+                disp = fixed_entity_name.get(eid) or fixed_entity_name.get(neid)
+                if not disp:
+                    disp = resolver.resolve_name(player_id=neid)
+                if not disp:
+                    continue
+                entries_by_pid[pid_key] = (disp, neid)
+
+            # Enforce strict subset monotonicity relative to previous step
+            if prev_entries is not None:
+                entries_by_pid = {k: v for k, v in entries_by_pid.items() if k in prev_entries}
+
+            sorted_pairs = sorted(entries_by_pid.values(), key=lambda pair: (pair[0], str(pair[1])))
+            new_valid = [pair[0] for pair in sorted_pairs]
+            new_valid_ids = [pair[1] for pair in sorted_pairs]
+            prev_entries = set(entries_by_pid.keys())
+
+            if new_valid != orig_valid or new_valid_ids != orig_valid_ids:
+                updated_steps += 1
+                total_added += len(new_valid) - len(orig_valid)
+                r["valid_players"] = json.dumps(new_valid, ensure_ascii=False)
+                r["valid_player_ids"] = json.dumps(new_valid_ids, ensure_ascii=False)
+
+    out_rows = []
+    for day in sorted(rows_by_day.keys()):
+        out_rows.extend(sorted(rows_by_day[day], key=lambda r: int(r["step_number"])))
+
+    with open(out_file, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(out_rows)
+
+    print(
+        f"Refreshed {updated_steps} step rows in {out_file} "
+        f"(delta {total_added:+d} valid player entries) using shared three-source career club index."
+    )
+    return updated_steps, total_added
 
 
 def _rebuild_chain_for_target_entity(
@@ -2833,6 +2958,11 @@ def main():
         help="Rebuild .player_career_db.pkl metadata from canonicalized all_players.json and refresh daily_player_chain_games.csv",
     )
     parser.add_argument(
+        "--refresh-pools",
+        action="store_true",
+        help="Refresh valid_players/valid_player_ids in daily_player_chain_games.csv offline using the shared three-source career club index",
+    )
+    parser.add_argument(
         "--canonicalize-existing",
         action="store_true",
         help="Canonicalize target_player and enforce monotonic fixed-spelling valid_players in daily_player_chain_games.csv",
@@ -2847,6 +2977,10 @@ def main():
         help="Preserve existing Days 1..N verbatim (default: 180)",
     )
     args = parser.parse_args()
+
+    if args.refresh_pools:
+        refresh_existing_player_chain_pools("daily_player_chain_games.csv")
+        return
 
     if args.canonicalize_existing:
         canonicalize_existing_puzzles("daily_player_chain_games.csv", preserve_max_day=11)

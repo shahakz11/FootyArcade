@@ -58,11 +58,20 @@ function createMockSheet(initialRows = []) {
   };
 }
 
-function loadGasSandbox({ geminiKey = '', adminToken = '', sheets = {}, urlFetchHandler = null }) {
+function loadGasSandbox({
+  geminiKey = '',
+  adminToken = '',
+  sheets = {},
+  urlFetchHandler = null,
+  lockService = null,
+  sheetsApi = null,
+  spreadsheetId = '',
+}) {
   const gasCode = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
   const urlFetchCalls = [];
 
   const mockSpreadsheet = {
+    getId: () => spreadsheetId || 'mock-spreadsheet-id',
     getSheetByName: (name) => sheets[name] || null,
     insertSheet: (name) => {
       sheets[name] = createMockSheet([]);
@@ -71,6 +80,11 @@ function loadGasSandbox({ geminiKey = '', adminToken = '', sheets = {}, urlFetch
   };
 
   const cacheStore = new Map();
+  const scriptProps = {};
+  if (geminiKey) scriptProps.GEMINI_API_KEY = geminiKey;
+  if (adminToken) scriptProps.ADMIN_API_TOKEN = adminToken;
+  if (spreadsheetId) scriptProps.SHEET_SPREADSHEET_ID = spreadsheetId;
+
   const sandbox = {
     console: { log: () => {}, warn: () => {}, error: () => {} },
     Logger: { log: () => {} },
@@ -100,7 +114,7 @@ function loadGasSandbox({ geminiKey = '', adminToken = '', sheets = {}, urlFetch
         },
       }),
     },
-    LockService: {
+    LockService: lockService || {
       getScriptLock: () => ({
         tryLock: () => true,
         releaseLock: () => {},
@@ -112,17 +126,12 @@ function loadGasSandbox({ geminiKey = '', adminToken = '', sheets = {}, urlFetch
     },
     PropertiesService: {
       getScriptProperties: () => ({
-        getProperty: (key) => {
-          if (key === 'GEMINI_API_KEY') return geminiKey;
-          if (key === 'ADMIN_API_TOKEN') return adminToken;
-          return '';
+        getProperty: (key) =>
+          Object.prototype.hasOwnProperty.call(scriptProps, key) ? scriptProps[key] : '',
+        setProperty: (key, val) => {
+          scriptProps[key] = String(val);
         },
-        getProperties: () => {
-          const out = {};
-          if (geminiKey) out.GEMINI_API_KEY = geminiKey;
-          if (adminToken) out.ADMIN_API_TOKEN = adminToken;
-          return out;
-        },
+        getProperties: () => ({ ...scriptProps }),
       }),
     },
     SpreadsheetApp: {
@@ -165,10 +174,13 @@ function loadGasSandbox({ geminiKey = '', adminToken = '', sheets = {}, urlFetch
       createHtmlOutput: (html) => ({ html }),
     },
   };
+  if (sheetsApi) {
+    sandbox.Sheets = sheetsApi;
+  }
 
   vm.createContext(sandbox);
   vm.runInContext(gasCode, sandbox, { filename: 'google-apps-script.js' });
-  return { sandbox, sheets, urlFetchCalls };
+  return { sandbox, sheets, urlFetchCalls, cacheStore };
 }
 
 function runTests() {
@@ -582,6 +594,535 @@ function runTests() {
     );
     console.log(
       '  ✓ Bare limit: 0 429 skips affected model without setting key-wide grounding cooldown'
+    );
+  }
+
+  // 6. Lock timeout during override staging returns accepted verdict without caching ruling; retry stages and caches
+  {
+    const sheets = {};
+    let allowLock = false;
+    const { sandbox, urlFetchCalls, cacheStore } = loadGasSandbox({
+      geminiKey: 'test-gemini-lock-key',
+      sheets,
+      lockService: {
+        getDocumentLock: () => ({
+          tryLock: () => allowLock,
+          releaseLock: () => {},
+        }),
+        getScriptLock: () => ({
+          tryLock: () => true,
+          releaseLock: () => {},
+        }),
+      },
+      urlFetchHandler: () => ({
+        getResponseCode: () => 200,
+        getContentText: () =>
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        accepted: true,
+                        reason: 'Verified transfer record.',
+                        stat: '€100.0M Transfer',
+                        fee_amount: 100000000,
+                        year: '2019',
+                        from_club: 'Chelsea',
+                        to_club: 'Real Madrid',
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+      }),
+    });
+
+    const reqBody = JSON.stringify({
+      type: 'var_check',
+      gameId: 'top_transfers',
+      puzzleNum: 12,
+      theme: 'Real Madrid',
+      guess: 'Eden Hazard',
+      context: 'Club mode. Cutoff: €30M',
+    });
+
+    const firstRes = JSON.parse(sandbox.doPost({ postData: { contents: reqBody } }).getContent());
+    assert.strictEqual(
+      firstRes.accepted,
+      true,
+      'User still receives accepted verdict on lock timeout'
+    );
+    assert.strictEqual(firstRes.isError, false);
+    assert.strictEqual(urlFetchCalls.length, 1);
+    assert.strictEqual(
+      sheets['Puzzle Overrides'],
+      undefined,
+      'Override must not be staged when lock times out'
+    );
+    const rulingKeysAfterTimeout = [...cacheStore.keys()].filter((k) =>
+      k.startsWith('var_ruling_')
+    );
+    assert.strictEqual(
+      rulingKeysAfterTimeout.length,
+      0,
+      'Lock timeout must NOT write the 6-hour VAR ruling cache'
+    );
+
+    // Retry once lock is available -> bypasses cache, stages override, and caches ruling
+    allowLock = true;
+    const secondRes = JSON.parse(sandbox.doPost({ postData: { contents: reqBody } }).getContent());
+    assert.strictEqual(secondRes.accepted, true);
+    assert.strictEqual(secondRes.isError, false);
+    assert.strictEqual(
+      urlFetchCalls.length,
+      2,
+      'Second appeal after lock timeout must re-run VAR and retry staging'
+    );
+    assert(sheets['Puzzle Overrides'], 'Retry must create/stage Puzzle Overrides');
+    assert.strictEqual(sheets['Puzzle Overrides']._rows.length, 2);
+    const rulingKeysAfterSuccess = [...cacheStore.keys()].filter((k) =>
+      k.startsWith('var_ruling_')
+    );
+    assert.strictEqual(
+      rulingKeysAfterSuccess.length,
+      1,
+      'Successful staging must populate the 6-hour VAR ruling cache'
+    );
+
+    // Third identical appeal hits ruling cache without calling Gemini again
+    const thirdRes = JSON.parse(sandbox.doPost({ postData: { contents: reqBody } }).getContent());
+    assert.strictEqual(thirdRes.accepted, true);
+    assert.strictEqual(
+      urlFetchCalls.length,
+      2,
+      'Third appeal after clean staging must hit the 6-hour ruling cache'
+    );
+    console.log(
+      '  ✓ Lock timeout skips ruling cache so next appeal retries staging and then caches cleanly'
+    );
+  }
+
+  // 7. Sheets staging error returns accepted verdict without caching ruling; recovery retries staging and caches
+  {
+    let failOverridesAppend = true;
+    const failingOvSheet = createMockSheet([
+      [
+        'Timestamp',
+        'Game ID',
+        'Puzzle Number',
+        'Player Name',
+        'Stat',
+        'Fee Amount',
+        'Year',
+        'From Club',
+        'To Club',
+        'Goals',
+        'Reason',
+        'Status',
+        'Puzzle ID',
+        'Table Number',
+        'Table Numbers',
+        'Nationality',
+        'Club',
+        'Appearances',
+        'Step Number',
+        'Player ID',
+        'Applied Date',
+      ],
+    ]);
+    const origAppendRow = failingOvSheet.appendRow;
+    failingOvSheet.appendRow = (row) => {
+      if (failOverridesAppend) {
+        throw new Error('Simulated Sheets append failure');
+      }
+      return origAppendRow(row);
+    };
+    const sheets = { 'Puzzle Overrides': failingOvSheet };
+
+    const { sandbox, urlFetchCalls, cacheStore } = loadGasSandbox({
+      geminiKey: 'test-gemini-sheet-err-key',
+      sheets,
+      urlFetchHandler: () => ({
+        getResponseCode: () => 200,
+        getContentText: () =>
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        accepted: true,
+                        reason: 'Verified transfer record.',
+                        stat: '€100.0M Transfer',
+                        fee_amount: 100000000,
+                        year: '2019',
+                        from_club: 'Chelsea',
+                        to_club: 'Real Madrid',
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+      }),
+    });
+
+    const reqBody = JSON.stringify({
+      type: 'var_check',
+      gameId: 'top_transfers',
+      puzzleNum: 13,
+      theme: 'Real Madrid',
+      guess: 'Eden Hazard',
+      context: 'Club mode. Cutoff: €30M',
+    });
+
+    const firstRes = JSON.parse(sandbox.doPost({ postData: { contents: reqBody } }).getContent());
+    assert.strictEqual(
+      firstRes.accepted,
+      true,
+      'User still receives accepted verdict when Sheets staging throws'
+    );
+    assert.strictEqual(firstRes.isError, false);
+    assert.strictEqual(failingOvSheet._rows.length, 1);
+    assert.strictEqual(
+      [...cacheStore.keys()].filter((k) => k.startsWith('var_ruling_')).length,
+      0,
+      'Sheets staging failure must NOT write the 6-hour VAR ruling cache'
+    );
+
+    failOverridesAppend = false;
+    const secondRes = JSON.parse(sandbox.doPost({ postData: { contents: reqBody } }).getContent());
+    assert.strictEqual(secondRes.accepted, true);
+    assert.strictEqual(urlFetchCalls.length, 2, 'Retry after Sheets failure must not hit cache');
+    assert.strictEqual(failingOvSheet._rows.length, 2, 'Retry must stage the override row');
+    assert.strictEqual(
+      [...cacheStore.keys()].filter((k) => k.startsWith('var_ruling_')).length,
+      1,
+      'Successful retry must populate the 6-hour ruling cache'
+    );
+    console.log(
+      '  ✓ Sheets staging failure skips ruling cache so next appeal retries staging and then caches'
+    );
+  }
+
+  // 8. Sheets v4 fast-path staging and deduplication both populate the 6-hour ruling cache
+  {
+    const ovHeaders = [
+      'Timestamp',
+      'Game ID',
+      'Puzzle Number',
+      'Player Name',
+      'Stat',
+      'Fee Amount',
+      'Year',
+      'From Club',
+      'To Club',
+      'Goals',
+      'Reason',
+      'Status',
+      'Puzzle ID',
+      'Table Number',
+      'Table Numbers',
+      'Nationality',
+      'Club',
+      'Appearances',
+      'Step Number',
+      'Player ID',
+      'Applied Date',
+    ];
+    const v4OverrideRows = [ovHeaders];
+    const v4AppendCalls = [];
+    const sheetsApi = {
+      Spreadsheets: {
+        Values: {
+          get: (_sid, range) => {
+            if (range.includes('Puzzle Overrides')) {
+              return { values: v4OverrideRows.map((r) => [...r]) };
+            }
+            return { values: [] };
+          },
+          append: (resource, _sid, range) => {
+            v4AppendCalls.push({ range, rows: resource.values });
+            if (range.includes('Puzzle Overrides')) {
+              for (const r of resource.values) v4OverrideRows.push([...r]);
+            }
+            return {};
+          },
+        },
+      },
+    };
+    const { sandbox, urlFetchCalls, cacheStore } = loadGasSandbox({
+      geminiKey: 'test-gemini-v4-key',
+      spreadsheetId: 'sheet-v4-test-id',
+      sheetsApi,
+      urlFetchHandler: () => ({
+        getResponseCode: () => 200,
+        getContentText: () =>
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        accepted: true,
+                        reason: 'Verified transfer record.',
+                        stat: '€100.0M Transfer',
+                        fee_amount: 100000000,
+                        year: '2019',
+                        from_club: 'Chelsea',
+                        to_club: 'Real Madrid',
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+      }),
+    });
+
+    // First appeal stages via Sheets v4 and caches ruling
+    const req1 = JSON.stringify({
+      type: 'var_check',
+      gameId: 'top_transfers',
+      puzzleNum: 14,
+      theme: 'Real Madrid',
+      guess: 'Eden Hazard',
+      context: 'Club mode. Cutoff: €30M',
+    });
+    const r1 = JSON.parse(sandbox.doPost({ postData: { contents: req1 } }).getContent());
+    assert.strictEqual(r1.accepted, true);
+    assert.strictEqual(v4OverrideRows.length, 2, 'Sheets v4 fast path must append override row');
+    assert.strictEqual(
+      [...cacheStore.keys()].filter((k) => k.startsWith('var_ruling_')).length,
+      1,
+      'Sheets v4 staged ruling must be cached'
+    );
+
+    // Second appeal with different context misses ruling cache, hits dedup (alreadySaved), and still caches its ruling
+    const req2 = JSON.stringify({
+      type: 'var_check',
+      gameId: 'top_transfers',
+      puzzleNum: 14,
+      theme: 'Real Madrid',
+      guess: 'Eden Hazard',
+      context: 'Club mode. Cutoff: €30.0M',
+    });
+    const r2 = JSON.parse(sandbox.doPost({ postData: { contents: req2 } }).getContent());
+    assert.strictEqual(r2.accepted, true);
+    assert.strictEqual(
+      v4OverrideRows.length,
+      2,
+      'Deduplicated appeal must not append duplicate row'
+    );
+    assert.strictEqual(
+      [...cacheStore.keys()].filter((k) => k.startsWith('var_ruling_')).length,
+      2,
+      'Deduplicated accepted ruling must also be cached for its rulingCacheKey'
+    );
+
+    // Third appeal repeating req2 hits ruling cache without calling Gemini
+    const callsBeforeRepeat = urlFetchCalls.length;
+    const r3 = JSON.parse(sandbox.doPost({ postData: { contents: req2 } }).getContent());
+    assert.strictEqual(r3.accepted, true);
+    assert.strictEqual(
+      urlFetchCalls.length,
+      callsBeforeRepeat,
+      'Repeat of deduplicated appeal must hit ruling cache'
+    );
+    console.log(
+      '  ✓ Sheets v4 fast-path staging and deduplication paths both populate the ruling cache'
+    );
+  }
+
+  // 9. parseNumericFee normalizes small numeric fees (< 1000) with and without textFallback
+  {
+    const { sandbox } = loadGasSandbox({ geminiKey: 'test-gemini-fee-key' });
+    assert.strictEqual(
+      sandbox.parseNumericFee(35, '€35M'),
+      35000000,
+      'Numeric 35 with "€35M" must resolve to 35000000'
+    );
+    assert.strictEqual(
+      sandbox.parseNumericFee(35, ''),
+      35000000,
+      'Numeric 35 without fallback must scale to 35000000'
+    );
+    assert.strictEqual(
+      sandbox.parseNumericFee(17.5),
+      17500000,
+      'Numeric 17.5 without fallback must scale to 17500000'
+    );
+    assert.strictEqual(
+      sandbox.parseNumericFee(500, '€500k'),
+      500000,
+      'Numeric 500 with "€500k" must resolve to 500000, not 500000000'
+    );
+    assert.strictEqual(
+      sandbox.parseNumericFee(500, '500k transfer'),
+      500000,
+      'Numeric 500 with "500k transfer" must resolve to 500000'
+    );
+    assert.strictEqual(
+      sandbox.parseNumericFee(1.2, '€1.2B'),
+      1200000000,
+      'Numeric 1.2 with "€1.2B" must resolve to 1200000000'
+    );
+    assert.strictEqual(
+      sandbox.parseNumericFee(17500000, ''),
+      17500000,
+      'Numeric fee >= 1000 must be returned verbatim'
+    );
+
+    // End-to-end top_transfers check: numeric 35 with stat "€35M" passes €30M cutoff,
+    // while numeric 500 with stat "€500k" is rejected as below €30M cutoff.
+    const { sandbox: feeSandbox } = loadGasSandbox({
+      geminiKey: 'test-gemini-fee-e2e-key',
+      urlFetchHandler: (_url, opts) => {
+        const isSmallFee = opts.payload.includes('Small Fee Player');
+        return {
+          getResponseCode: () => 200,
+          getContentText: () =>
+            JSON.stringify({
+              candidates: [
+                {
+                  content: {
+                    parts: [
+                      {
+                        text: JSON.stringify(
+                          isSmallFee
+                            ? {
+                                accepted: true,
+                                reason: 'Signed for €500k.',
+                                stat: '€500k',
+                                fee_amount: 500,
+                                year: '2020',
+                                from_club: 'Club A',
+                                to_club: 'Real Madrid',
+                              }
+                            : {
+                                accepted: true,
+                                reason: 'Signed for €35M.',
+                                stat: '€35M',
+                                fee_amount: 35,
+                                year: '2020',
+                                from_club: 'Club A',
+                                to_club: 'Real Madrid',
+                              }
+                        ),
+                      },
+                    ],
+                  },
+                },
+              ],
+            }),
+        };
+      },
+    });
+
+    const passRes = JSON.parse(
+      feeSandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'var_check',
+              gameId: 'top_transfers',
+              puzzleNum: 15,
+              theme: 'Real Madrid',
+              guess: 'Big Fee Player',
+              context: 'Club mode. Cutoff: €30M',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(passRes.accepted, true);
+    assert.strictEqual(passRes.fee_amount, 35000000);
+
+    const rejectRes = JSON.parse(
+      feeSandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'var_check',
+              gameId: 'top_transfers',
+              puzzleNum: 15,
+              theme: 'Real Madrid',
+              guess: 'Small Fee Player',
+              context: 'Club mode. Cutoff: €30M',
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(
+      rejectRes.accepted,
+      false,
+      'Numeric fee 500 with stat "€500k" must resolve to €0.5M and fail €30M cutoff'
+    );
+    assert.strictEqual(rejectRes.fee_amount, 500000);
+    console.log(
+      '  ✓ parseNumericFee scales small numeric fees consistently with textFallback units'
+    );
+  }
+
+  // 10. Fallback context parsers preserve Bosnia and Herzegovina, Trinidad and Tobago, Active Clubs:, and Jeremiah St. Juste
+  {
+    const { sandbox } = loadGasSandbox({ geminiKey: 'test-gemini-parser-key' });
+    assert.deepStrictEqual(
+      Array.from(
+        sandbox.parsePlayerChainClubsFromContext_(
+          'Player Chain Step 2. Constraint: Must have played for Bosnia and Herzegovina & AS Roma.'
+        )
+      ),
+      ['Bosnia and Herzegovina', 'AS Roma'],
+      'parsePlayerChainClubsFromContext_ must not split Bosnia and Herzegovina on "and"'
+    );
+    assert.deepStrictEqual(
+      Array.from(
+        sandbox.parsePlayerChainClubsFromContext_(
+          'Player Chain Step 2. Active Clubs: Bosnia and Herzegovina, AS Roma.'
+        )
+      ),
+      ['Bosnia and Herzegovina', 'AS Roma'],
+      'parsePlayerChainClubsFromContext_ must accept Active Clubs: phrasing'
+    );
+    assert.deepStrictEqual(
+      Array.from(
+        sandbox.parsePlayerChainClubsFromContext_(
+          'Player Chain Step 2. Constraint: Must have played for Trinidad and Tobago and Manchester United.'
+        )
+      ),
+      ['Trinidad and Tobago', 'Manchester United'],
+      'parsePlayerChainClubsFromContext_ must not split Trinidad and Tobago on "and"'
+    );
+    assert.deepStrictEqual(
+      Array.from(
+        sandbox.parseClubConnectPlayersFromContext_(
+          'Revealed hint players (2/5): Jeremiah St. Juste, Andrea Pinamonti. Verify whether ALL 5 puzzle players signed for or played senior football for "Sporting CP".'
+        )
+      ),
+      ['Jeremiah St. Juste', 'Andrea Pinamonti'],
+      'parseClubConnectPlayersFromContext_ must not truncate Jeremiah St. Juste at "St."'
+    );
+    assert.deepStrictEqual(
+      Array.from(
+        sandbox.parseClubConnectPlayersFromContext_(
+          'Revealed hint players (1/5): Jeremiah St. Juste.'
+        )
+      ),
+      ['Jeremiah St. Juste'],
+      'parseClubConnectPlayersFromContext_ must preserve single dotted player name'
+    );
+    console.log(
+      '  ✓ Fallback context parsers preserve compound "and" entities, Active Clubs:, and dotted names'
     );
   }
 

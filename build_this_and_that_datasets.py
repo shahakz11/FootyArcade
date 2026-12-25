@@ -43,8 +43,8 @@ from scripts.kaggle_cache import resolve_kaggle_dataset_dir
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_catalog_cache import (
     load_canonical_player_indexes,
-    load_career_db_cached,
     load_json_cached,
+    load_merged_career_db_cached,
 )
 
 KNOWN_MANUAL_ALIASES = {
@@ -68,13 +68,21 @@ CYCLE_LENGTH = 360
 MIN_ANSWERS = 4
 MAX_ANSWERS = 9
 TROPHY_CLUB_MAX_ANSWERS = 10
+CLUB_NATION_MAX_ANSWERS = 10
+CLUB_CLUB_MAX_ANSWERS = 11
 STAR_MV = 30_000_000  # At least 1 player must exceed this in every puzzle
 RANDOM_SEED = 42
 
 
 def max_answers_for_category(category=""):
     """Return the maximum allowed answer pool size for a This & That category."""
-    return TROPHY_CLUB_MAX_ANSWERS if category == "trophy_club" else MAX_ANSWERS
+    if category == "trophy_club":
+        return TROPHY_CLUB_MAX_ANSWERS
+    if category == "club_nation":
+        return CLUB_NATION_MAX_ANSWERS
+    if category == "club_club":
+        return CLUB_CLUB_MAX_ANSWERS
+    return MAX_ANSWERS
 
 
 # Career DB key aliases for canonical all_clubs.json names whose .player_career_db.pkl
@@ -494,7 +502,7 @@ def _best_dc_path():
 def load_career_db():
     cache = os.path.join(ROOT_DIR, ".player_career_db.pkl")
     if os.path.exists(cache):
-        return load_career_db_cached(cache)
+        return load_merged_career_db_cached(base_dir=ROOT_DIR, pkl_path=cache)
     raise FileNotFoundError(
         ".player_career_db.pkl not found. Run build_player_chain_datasets.py first."
     )
@@ -1373,9 +1381,10 @@ def refresh_existing_metadata(csv_path=OUTPUT_CSV):
     print(f"✅ Refreshed {updated} metadata/nationality entries in {csv_path}")
 
 
-def refresh_existing_pools(csv_path=OUTPUT_CSV):
+def refresh_existing_pools(csv_path=OUTPUT_CSV, preserve_prompts=False):
     """Recompute answer pools for all existing scenarios in daily_this_and_that_games.csv
-    without changing game_day ordering or scenario pairs."""
+    without changing game_day ordering or scenario pairs (preserving all prompts verbatim
+    when preserve_prompts=True)."""
     if not os.path.exists(csv_path):
         raise FileNotFoundError(f"{csv_path} not found")
     engine = ThisAndThatEngine()
@@ -1431,7 +1440,9 @@ def refresh_existing_pools(csv_path=OUTPUT_CSV):
             continue
 
         max_answers = max_answers_for_category((row.get("category") or "").strip())
-        if not (MIN_ANSWERS <= len(sorted_names) <= max_answers) or max(pool.values()) < STAR_MV:
+        if not preserve_prompts and (
+            not (MIN_ANSWERS <= len(sorted_names) <= max_answers) or max(pool.values()) < STAR_MV
+        ):
             if replacement_pool is None:
                 cands = engine.generate_all_candidates()
                 cands.sort(key=lambda c: (-c.get("score", 0), c["statement_a"], c["statement_b"]))
@@ -1765,6 +1776,11 @@ def main():
         help="Recompute answer pools for all existing scenarios in daily_this_and_that_games.csv",
     )
     parser.add_argument(
+        "--preserve-prompts",
+        action="store_true",
+        help="With --refresh-pools, keep all existing prompts verbatim without replacing scenarios",
+    )
+    parser.add_argument(
         "--backfill-fixture-clubs",
         action="store_true",
         help="Backfill missing fixtures_calendar.json clubs into unscheduled future rows of daily_this_and_that_games.csv",
@@ -1796,7 +1812,7 @@ def main():
         return
 
     if args.refresh_pools:
-        refresh_existing_pools(OUTPUT_CSV)
+        refresh_existing_pools(OUTPUT_CSV, preserve_prompts=args.preserve_prompts)
         return
 
     if args.backfill_fixture_clubs:
