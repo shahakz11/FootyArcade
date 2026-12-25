@@ -208,3 +208,8 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+:root[data-theme='light'] .htp-c-h .htp-l,
+:root[data-theme='light'] .htp-c-h .htp-m {
+  color: var(--fa-positive-text, #065f46);
+}
