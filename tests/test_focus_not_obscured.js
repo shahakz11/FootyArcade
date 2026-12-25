@@ -18,7 +18,9 @@ console.log('=== Testing Focus Not Obscured (WCAG 2.2 SC 2.4.11) ===');
 const css =
   fs.readFileSync(path.join(__dirname, '../games/footy-ui.css'), 'utf8') +
   '\n' +
-  fs.readFileSync(path.join(__dirname, '../games/footy-ui-deferred.css'), 'utf8');
+  fs.readFileSync(path.join(__dirname, '../games/footy-ui-deferred.css'), 'utf8') +
+  '\n' +
+  fs.readFileSync(path.join(__dirname, '../src/footy-ui/css/pwa.css'), 'utf8');
 
 assert(css.includes('--fa-header-height: 64px;'), 'CSS must define --fa-header-height: 64px');
 assert(css.includes('--fa-consent-height: 0px;'), 'CSS must define --fa-consent-height: 0px');

@@ -397,17 +397,24 @@ async function run() {
       `games/footy-ui.min.css grew beyond 34437 B baseline: ${critBytes} B`
     );
     const defCss = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui-deferred.css'), 'utf8');
+    const modalProgressCss = fs.readFileSync(
+      path.join(ROOT, 'src', 'footy-ui', 'css', 'modal-daily-progress.css'),
+      'utf8'
+    );
     for (const token of [
       '.glass-card:active',
       'scale(0.985)',
       'fa-seg-reveal',
       'fa-card-reveal-in',
-      '#modal-copy-btn.is-copied',
-      '#modal-x-btn',
-      '.fa-png-preview-sheet',
       'prefers-reduced-motion: reduce',
     ]) {
       assert.ok(defCss.includes(token), `Deferred CSS missing expected token: ${token}`);
+    }
+    for (const token of ['#modal-copy-btn.is-copied', '#modal-x-btn', '.fa-png-preview-sheet']) {
+      assert.ok(
+        modalProgressCss.includes(token),
+        `Lazy modal-daily-progress.css missing expected token: ${token}`
+      );
     }
   }
 

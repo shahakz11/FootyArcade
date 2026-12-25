@@ -437,18 +437,21 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-CYWDDURN.js',
-    'chunk-JRCXBQ5F.js',
+    'chunk-6Z7X5KMN.js',
+    'chunk-D5AEM6ST.js',
+    'chunk-NB2FRNLO.js',
     'chunk-OS7GAGEE.js',
-    'chunk-WK5ZHEX6.js',
-    'chunk-YPSD6VVC.js',
-    'header-overflow-SVOEFY47.js',
-    'modal-P4FB5REI.js',
-    'onboarding-GSAFHAEP.js',
-    'settings-Z3FIEHFA.js',
-    'share-QH37XSPA.js',
-    'stats-DD7VYC7A.js',
-    'var-VIL6V7Y4.js',
+    'chunk-RELGVBTA.js',
+    'chunk-RXTKVVNV.js',
+    'chunk-W6CXWXHT.js',
+    'chunk-WVVQ2XLL.js',
+    'header-overflow-JDA46MX2.js',
+    'modal-HJJVFEMQ.js',
+    'onboarding-NAT3IONQ.js',
+    'settings-JXRAMWGR.js',
+    'share-QLPVRH65.js',
+    'stats-4UHCGR3F.js',
+    'var-Z6LOYWDG.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -1852,13 +1855,26 @@
     let firstUnplayedDay = 0;
     const hasHistMap = Boolean(archiveHistory && typeof archiveHistory === 'object');
     if (hasHistMap || (storage && typeof storage.getPuzzleResult === 'function')) {
+      const uiApi = ui();
+      const todayIso = uiApi?.todayStr?.() || new Date().toISOString().slice(0, 10);
+      const dateTarget = game.launchDate ? game : game.id;
       for (let d = 1; d <= total; d++) {
+        const pNum = puzzleNum - d;
         let res = null;
         if (hasHistMap) {
-          res = archiveHistory[`bit_${puzzleNum - d}`] || null;
+          res = archiveHistory[`bit_${pNum}`] || null;
+          if (!res) {
+            const liveRes = archiveHistory[String(pNum)] || null;
+            if (liveRes && typeof liveRes === 'object' && typeof liveRes.date === 'string') {
+              const expectedDate = uiApi?.getGamePuzzleDate?.(dateTarget, pNum);
+              if (liveRes.date === expectedDate || liveRes.date === todayIso) {
+                res = liveRes;
+              }
+            }
+          }
         } else {
           try {
-            res = storage.getPuzzleResult(puzzleNum - d, true);
+            res = storage.getPuzzleResult(pNum, true) || storage.getPuzzleResult(pNum, false);
           } catch (_) {}
         }
         if (res) {
