@@ -128,12 +128,23 @@ function buildGameStatsData(gameId, stats, todayStatus) {
   });
 
   const today = todayStr();
+  const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
+    (typeof window !== 'undefined' && window.location?.pathname) || ''
+  );
+  const activeMeta = !isArchivePath ? getActiveGameMetadata?.() : null;
+  const activePuzzleKey =
+    activeMeta?.gameId === gameId && Number(activeMeta.puzzleNum) > 0
+      ? String(Number(activeMeta.puzzleNum))
+      : '';
   const history = stats.history || {};
   const lk =
     stats.lastPlayedDate === today && stats.lastPuzzleNum !== null
       ? String(stats.lastPuzzleNum)
       : '';
-  let todayResult = lk && !lk.startsWith('bit_') && history[lk] ? history[lk] : null;
+  let todayResult =
+    (lk && !lk.startsWith('bit_') && history[lk]) ||
+    (activePuzzleKey && !activePuzzleKey.startsWith('bit_') && history[activePuzzleKey]) ||
+    null;
   let totalDistributed = 0;
   let bestTimeSec = null;
   let totalTimeSec = 0;

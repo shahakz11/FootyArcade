@@ -613,23 +613,39 @@ export function renderGameScorecardCanvas(data, canvasFactory) {
     cursorY += 80;
   }
 
-  // Stats Row (Score, Lives, optional Streak)
+  // Stats Row (Score/Clues/Result, optional Lives, optional Streak)
   const score = opts.score ?? 0;
   const maxScore = opts.maxScore ?? 10;
   const lives = opts.lives ?? 0;
   const streak = Number(opts.streak) || 0;
-  const stats = [
-    {
-      label: isEs ? 'PUNTOS' : 'SCORE',
-      value: `${score}/${maxScore}`,
-      color: palette.accent,
-    },
-    {
+  const hasLives = typeof opts.hasLives === 'boolean' ? opts.hasLives : opts.gameId !== 'teammates';
+  const lowerIsBetter =
+    typeof opts.lowerIsBetter === 'boolean' ? opts.lowerIsBetter : opts.gameId === 'club_connect';
+  const primaryStat = lowerIsBetter
+    ? outcome === 'loss'
+      ? {
+          label: isEs ? 'RESULTADO' : 'RESULT',
+          value: isEs ? 'FALLADO' : 'MISSED',
+          color: palette.tileLoss,
+        }
+      : {
+          label: isEs ? 'PISTAS' : 'CLUES',
+          value: `${score}/${maxScore}`,
+          color: palette.accent,
+        }
+    : {
+        label: isEs ? 'PUNTOS' : 'SCORE',
+        value: `${score}/${maxScore}`,
+        color: palette.accent,
+      };
+  const stats = [primaryStat];
+  if (hasLives) {
+    stats.push({
       label: isEs ? 'VIDAS' : 'LIVES',
       value: `${lives}`,
       color: palette.textPrimary,
-    },
-  ];
+    });
+  }
   if (streak > 0) {
     stats.push({
       label: isEs ? 'RACHA' : 'STREAK',
@@ -970,12 +986,24 @@ export function resolveScorecardPuzzleLabel({
   leagueName = '',
   isEs = false,
 } = {}) {
-  const customLabel = String(puzzleLabel || '').trim();
+  const cleanLeague = String(leagueName || '').trim();
+  let customLabel = String(puzzleLabel || '').trim();
+  if (customLabel && cleanLeague) {
+    const escapedLeague = cleanLeague.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const stripped = customLabel
+      .replace(new RegExp(`^${escapedLeague}\\s*[·•|\\-–—:]\\s*`, 'i'), '')
+      .trim();
+    if (stripped) {
+      customLabel = stripped;
+    } else if (customLabel.toLowerCase() === cleanLeague.toLowerCase()) {
+      customLabel = '';
+    }
+  }
   if (customLabel) return customLabel;
 
   const num = Number(puzzleNum);
   const hasValidNum = Number.isInteger(num) && num > 0;
-  const hasLeague = Boolean(String(leagueName || '').trim());
+  const hasLeague = Boolean(cleanLeague);
 
   if (hasLeague) {
     if (hasValidNum) {
@@ -1039,14 +1067,23 @@ export function renderPassAndPlayScorecardCanvas(data, canvasFactory) {
     });
   }
 
-  // Game Title + Puzzle Label
+  // Game Title + Puzzle Label (+ optional Shot Clock metadata)
+  const shotClockSeconds = Number(opts.shotClockSeconds) || 0;
+  const puzzleSub = formatPuzzleLabel(opts, isEs);
+  const shotClockLabel =
+    shotClockSeconds > 0
+      ? isEs
+        ? `Reloj ${shotClockSeconds}s`
+        : `Shot Clock ${shotClockSeconds}s`
+      : '';
+  const headerSub = shotClockLabel ? `${puzzleSub} · ${shotClockLabel}` : puzzleSub;
   cursorY = drawScorecardHeader(ctx, palette, {
     gameName: opts.gameName,
     isEs,
     y: cursorY,
     size: 62,
     step: 72,
-    sub: formatPuzzleLabel(opts, isEs),
+    sub: headerSub,
     subFont: `700 24px ${FONT_MONO}`,
     subY: 14,
     subStep: 52,
@@ -1491,6 +1528,15 @@ export function renderOpenChallengeScorecardCanvas(data, canvasFactory) {
     formatTimeSec(opts.bestTimeSec) ||
     (() => {
       const times = rawEntries
+        .filter((r) => {
+          const o =
+            r?.outcome === 'win' || r?.outcome === 'partial' || r?.outcome === 'loss'
+              ? r.outcome
+              : r?.won
+                ? 'win'
+                : 'loss';
+          return o === 'win';
+        })
         .map((r) => Number(r?.solveTimeSec))
         .filter((t) => Number.isFinite(t) && t > 0);
       return times.length ? formatTimeSec(Math.min(...times)) : '—';
@@ -2028,6 +2074,7 @@ export function buildOpenChallengeScorecardPayload({
   const winCount = mappedRows.filter((r) => r.outcome === 'win').length;
   const solvedPct = totalPlayers > 0 ? Math.round((winCount / totalPlayers) * 100) : 0;
   const timed = mappedRows
+    .filter((r) => r.outcome === 'win')
     .map((r) => Number(r.solveTimeSec))
     .filter((t) => Number.isFinite(t) && t > 0);
   const bestTimeSec = timed.length ? Math.min(...timed) : 0;
@@ -2074,6 +2121,8 @@ export function buildGameScorecardPayload({
   leagueName = '',
   emojiGrid = '',
   rarityTier = '',
+  hasLives,
+  lowerIsBetter,
   displayPrefs = null,
 }) {
   const isEs = lang === 'es';
@@ -2083,6 +2132,18 @@ export function buildGameScorecardPayload({
   const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
   const isPartial = outcome === 'partial';
   const lives = opts.lives ?? 0;
+  const resolvedHasLives =
+    typeof hasLives === 'boolean'
+      ? hasLives
+      : typeof opts.hasLives === 'boolean'
+        ? opts.hasLives
+        : resolvedGameId !== 'teammates';
+  const resolvedLowerIsBetter =
+    typeof lowerIsBetter === 'boolean'
+      ? lowerIsBetter
+      : typeof opts.lowerIsBetter === 'boolean'
+        ? opts.lowerIsBetter
+        : resolvedGameId === 'club_connect';
 
   const isRarityMode = ['passport_fc', 'this_and_that', 'anyone_but', 'player_chain'].includes(
     resolvedGameId
@@ -2130,6 +2191,8 @@ export function buildGameScorecardPayload({
     score,
     maxScore,
     lives,
+    hasLives: resolvedHasLives,
+    lowerIsBetter: resolvedLowerIsBetter,
     won,
     isPartial,
     outcome,

@@ -39,6 +39,113 @@
   letter-spacing: 0.05em;
 }
 
+/* ── Lobby Streak Milestone Tiers (3/7/14/30 Days) & 12/12 Daily Sweep ── */
+.fa-daily-strip-streak--milestone {
+  gap: 0.25rem;
+  animation: fa-lobby-milestone-pulse 1.2s ease-in-out 2;
+}
+.fa-daily-strip-streak-icon {
+  font-size: 13px !important;
+  line-height: 1 !important;
+}
+.fa-daily-strip-streak.fa-streak-tier-3 {
+  background: rgba(5, 150, 105, 0.2);
+  border-color: rgba(5, 150, 105, 0.65);
+  color: #a7f3d0;
+}
+.fa-daily-strip-streak.fa-streak-tier-7 {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.68);
+  color: #fde68a;
+}
+.fa-daily-strip-streak.fa-streak-tier-14 {
+  background: linear-gradient(90deg, rgba(5, 150, 105, 0.25) 0%, rgba(245, 158, 11, 0.28) 100%);
+  border-color: rgba(245, 158, 11, 0.78);
+  color: #fef3c7;
+}
+.fa-daily-strip-streak.fa-streak-tier-30 {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.32) 0%, rgba(5, 150, 105, 0.3) 100%);
+  border-color: #f59e0b;
+  color: #fef9c3;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.28);
+}
+.fa-daily-strip.is-daily-sweep {
+  border-color: rgba(245, 158, 11, 0.68);
+  background: linear-gradient(
+    135deg,
+    rgba(5, 150, 105, 0.22) 0%,
+    rgba(20, 28, 30, 0.96) 55%,
+    rgba(245, 158, 11, 0.16) 100%
+  );
+  box-shadow:
+    0 12px 30px -14px rgba(0, 0, 0, 0.75),
+    0 0 22px rgba(245, 158, 11, 0.14);
+}
+.fa-daily-sweep-banner {
+  border-color: rgba(245, 158, 11, 0.72);
+  background: linear-gradient(90deg, rgba(5, 150, 105, 0.26) 0%, rgba(245, 158, 11, 0.24) 100%);
+  color: #fef3c7;
+  animation: fa-lobby-milestone-pulse 1.4s ease-in-out 2;
+}
+.fa-daily-sweep-badge-icon {
+  font-size: 17px !important;
+  line-height: 1 !important;
+  color: #f59e0b;
+}
+@keyframes fa-lobby-milestone-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 rgba(245, 158, 11, 0);
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.3);
+  }
+}
+:root[data-theme='light'] .fa-daily-strip-streak.fa-streak-tier-3 {
+  background: #ecfdf5;
+  border-color: rgba(5, 150, 105, 0.55);
+  color: #065f46;
+}
+:root[data-theme='light'] .fa-daily-strip-streak.fa-streak-tier-7 {
+  background: #fef3c7;
+  border-color: rgba(217, 119, 6, 0.6);
+  color: #78350f;
+}
+:root[data-theme='light'] .fa-daily-strip-streak.fa-streak-tier-14,
+:root[data-theme='light'] .fa-daily-strip-streak.fa-streak-tier-30 {
+  background: linear-gradient(90deg, #d1fae5 0%, #fde68a 100%);
+  border-color: #d97706;
+  color: #451a03;
+}
+:root[data-theme='light'] .fa-daily-strip.is-daily-sweep {
+  border-color: #d97706;
+  background: linear-gradient(
+    90deg,
+    rgba(209, 250, 229, 0.78) 0%,
+    rgba(255, 255, 255, 0.98) 52%,
+    rgba(254, 243, 199, 0.82) 100%
+  );
+  box-shadow: 0 8px 22px -8px rgba(123, 89, 0, 0.2);
+}
+:root[data-theme='light'] .fa-daily-sweep-banner {
+  border-color: #d97706;
+  background: linear-gradient(90deg, rgba(159, 244, 204, 0.45) 0%, rgba(255, 222, 164, 0.75) 100%);
+  color: #451a03;
+}
+:root[data-theme='light'] .fa-daily-sweep-badge-icon {
+  color: #7b5900;
+}
+:root[data-contrast='high'] .fa-daily-strip-streak--milestone,
+:root[data-contrast='high'] .fa-daily-sweep-banner {
+  border-width: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fa-daily-strip-streak--milestone,
+  .fa-daily-sweep-banner {
+    animation: none !important;
+  }
+}
+
 .fa-offline-pill {
   display: inline-flex;
   align-items: center;
@@ -259,7 +366,7 @@ html[data-theme='dark'] .fa-bit-status--in_progress {
 }
 .fa-card-archive-row {
   border-top: 1px solid var(--fa-border-subtle, rgba(15, 23, 42, 0.08));
-  padding: 4px 16px;
+  padding: 8px 16px;
 }
 .fa-card-archive-link {
   display: flex;
@@ -267,7 +374,7 @@ html[data-theme='dark'] .fa-bit-status--in_progress {
   justify-content: space-between;
   gap: 8px;
   min-height: 44px;
-  padding: 4px 8px;
+  padding: 8px;
   border-radius: 10px;
   font-family: var(--fa-font-mono);
   font-size: 0.7rem;
