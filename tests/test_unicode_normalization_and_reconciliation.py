@@ -406,5 +406,63 @@ class TestDailyCsvEntityAudit(unittest.TestCase):
         self.assertNotIn("Sebastian Coates", data["answer_names"])
 
 
+class TestNormalizePlayerNameMemoization(unittest.TestCase):
+    def test_memoized_normalize_player_name_cases_and_cache_hits(self):
+        class _NamedObj:
+            def __str__(self):
+                return "Ángel Di María"
+
+        cases = [
+            ("Harry Kane", "harry kane"),
+            ("Pierre-Emerick Aubameyang", "pierre emerick aubameyang"),
+            ("This & That", "this and that"),
+            ("Ángel Di María", "angel di maria"),
+            ("Łukasz Piszczek", "lukasz piszczek"),
+            ("Martin Ødegaard", "martin odegaard"),
+            ("Pascal Groß", "pascal gross"),
+            ("\ufeff\u200bLuka\u200f Modrić\u202a\u202e", "luka modric"),
+            ("", ""),
+            (None, ""),
+            (0, ""),
+            (False, ""),
+            (12345, "12345"),
+            (_NamedObj(), "angel di maria"),
+        ]
+
+        normalize_player_name.cache_clear()
+        for raw, expected in cases:
+            self.assertEqual(normalize_player_name(raw), expected)
+
+        after_first = normalize_player_name.cache_info()
+        # _NamedObj() converts to "Ángel Di María" which already populated the cache above
+        self.assertGreaterEqual(after_first.hits, 1)
+        self.assertEqual(after_first.misses, 9)
+
+        for raw, expected in cases:
+            self.assertEqual(normalize_player_name(raw), expected)
+
+        after_second = normalize_player_name.cache_info()
+        self.assertEqual(after_second.misses, after_first.misses)
+        # 10 truthy inputs hit cache on the second pass
+        self.assertEqual(after_second.hits, after_first.hits + 10)
+
+    def test_build_compact_player_chain_step_normalizes_no_id_player_once(self):
+        from unittest import mock
+
+        with mock.patch.object(
+            fetch_daily,
+            "normalize_player_name",
+            wraps=fetch_daily.normalize_player_name,
+        ) as spy:
+            compact_fields, _, _, _ = fetch_daily.build_compact_player_chain_step(
+                ["Ángel Di María", "Harry Kane"],
+                [None, 132098],
+            )
+
+        self.assertEqual(spy.call_count, 2)
+        self.assertEqual(compact_fields["valid_names_no_id"], ["Ángel Di María"])
+        self.assertEqual(compact_fields["valid_id_deltas"], [132098])
+
+
 if __name__ == "__main__":
     unittest.main()
