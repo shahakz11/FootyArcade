@@ -13,12 +13,12 @@
 
   const CATEGORIES = [
     'all',
+    'open_challenge',
+    'two_player',
     'transfers',
     'connections',
     'records',
     'logic',
-    'two_player',
-    'open_challenge',
   ];
 
   // ── Fallback game list (matches games.json) ──────────────────
@@ -435,6 +435,22 @@
     }
   }
 
+  // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
+  const DAILY_PACK_LAZY_CHUNKS = [
+    'chunk-4H7VQTX3.js',
+    'chunk-4RLTBSS6.js',
+    'chunk-OS7GAGEE.js',
+    'chunk-V5FIKPHF.js',
+    'header-overflow-PAIGUUJ3.js',
+    'modal-KPNGYLTE.js',
+    'onboarding-L5E3GNQR.js',
+    'settings-KLOHWBPE.js',
+    'share-RWSFYS2C.js',
+    'stats-XGQTGISX.js',
+    'var-CULFRCCL.js',
+  ];
+  // END GENERATED: DAILY_PACK_LAZY_CHUNKS
+
   function buildDailyPackUrls(games, lang) {
     const l = lang === 'es' ? 'es' : 'en';
     const v = resolveAssetVersion();
@@ -457,6 +473,7 @@
       'catalog/players/_seed.json',
       'catalog/clubs/_seed.json',
     ].forEach((p) => add(`/games/${p}${q}`));
+    DAILY_PACK_LAZY_CHUNKS.forEach((chunk) => add(`/games/chunks/${chunk}`));
     add('/assets/playmaker_header_logo.png');
     return urls;
   }
@@ -2209,7 +2226,14 @@
     }
 
     const storageMap = new Map();
-    const filterState = { category: 'all', unplayedOnly: false };
+    let initialCategory = 'all';
+    try {
+      const catParam = new URLSearchParams(global.location?.search || '').get('cat');
+      if (catParam && CATEGORIES.includes(catParam)) {
+        initialCategory = catParam;
+      }
+    } catch (_) {}
+    const filterState = { category: initialCategory, unplayedOnly: false };
     let currentGames = FALLBACK_GAMES.map((g) => localizeGame(g, lang));
     let renderedSignature = getCatalogSignature(currentGames);
     let lastRenderedDate = getUtcTodayStr();
@@ -2517,6 +2541,7 @@
     shareDailyScorecardImage,
     renderDailyProgressStrip,
     buildDailyPackUrls,
+    DAILY_PACK_LAZY_CHUNKS,
     shouldAutoPrefetchDailyPack,
     getCatalogSignature,
     withPassAndPlayMode,

@@ -976,6 +976,7 @@ async function runShareAttributionTests() {
     'Ready',
     'Date Key',
     'Trigger Source',
+    'Surface',
     'Slot Picks',
   ]);
 
