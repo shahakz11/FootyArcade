@@ -50,6 +50,11 @@ except ImportError:
     from i18n_es import NATIONALITIES_ES
 
 try:
+    from scripts.nationality_utils import get_nation_from_demonym
+except ImportError:
+    from nationality_utils import get_nation_from_demonym
+
+try:
     from scripts.schedule_resolver import resolve_chrono_puzzle_id
 except ImportError:
     from schedule_resolver import resolve_chrono_puzzle_id
@@ -1042,7 +1047,11 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
         or "this and that" in norm_text
         or "esto y aquello" in norm_text
         or "nombra un jugador de " in norm_text
+        or "nombra un jugador que " in norm_text
         or "name one player for " in norm_text
+        or "name one player who " in norm_text
+        or norm_text.startswith("who ")
+        or norm_text.startswith("quien ")
         or (tt_name_es and tt_name_es in norm_text)
     ):
         for pool in all_pools:
@@ -1401,9 +1410,12 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
         club = m_country.group(2).strip()
         norm_nat = normalize_text(nat)
         candidate_nats = {norm_nat} | _NATIONALITY_ES_TO_EN_NORM.get(norm_nat, set())
+        demonym_nation = get_nation_from_demonym(nat)
+        if demonym_nation:
+            candidate_nats.add(normalize_text(demonym_nation))
         norm_club = normalize_text(club)
         passport_pools = [p for p in all_pools if p.get("type") == "passport_fc"]
-        # First pass: exact normalized nationality (EN or localized ES) and exact normalized club
+        # First pass: exact normalized nationality (EN, demonym, or localized ES) and exact normalized club
         for pool in passport_pools:
             p_club = normalize_text(pool.get("entity_1", ""))
             p_nat = normalize_text(pool.get("entity_2", ""))
@@ -1416,7 +1428,7 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
                 and norm_club == p_club
             ):
                 return pool["players"]
-        # Second pass: exact normalized nationality (EN or localized ES) and substring club fallback
+        # Second pass: exact normalized nationality (EN, demonym, or localized ES) and substring club fallback
         for pool in passport_pools:
             p_club = normalize_text(pool.get("entity_1", ""))
             p_nat = normalize_text(pool.get("entity_2", ""))
@@ -1427,6 +1439,36 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
                 and norm_club
                 and p_club
                 and (norm_club in p_club or p_club in norm_club)
+            ):
+                return pool["players"]
+        # Third pass: nationality-formatted Player Chain captions/titles when no Passport FC pool matches
+        player_chain_pools = [p for p in all_pools if p.get("type") == "player_chain"]
+        for pool in player_chain_pools:
+            p_e1 = normalize_text(pool.get("entity_1", ""))
+            p_e2 = normalize_text(pool.get("entity_2", ""))
+            if (
+                norm_nat
+                and norm_club
+                and p_e1
+                and p_e2
+                and (
+                    (p_e2 in candidate_nats and norm_club == p_e1)
+                    or (p_e1 in candidate_nats and norm_club == p_e2)
+                )
+            ):
+                return pool["players"]
+        for pool in player_chain_pools:
+            p_e1 = normalize_text(pool.get("entity_1", ""))
+            p_e2 = normalize_text(pool.get("entity_2", ""))
+            if (
+                norm_nat
+                and norm_club
+                and p_e1
+                and p_e2
+                and (
+                    (p_e2 in candidate_nats and (norm_club in p_e1 or p_e1 in norm_club))
+                    or (p_e1 in candidate_nats and (norm_club in p_e2 or p_e2 in norm_club))
+                )
             ):
                 return pool["players"]
 

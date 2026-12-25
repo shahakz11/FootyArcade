@@ -1721,7 +1721,16 @@ class TestSpanishFiveModeCronParityAndLocalization(unittest.IsolatedAsyncioTestC
             yt_desc = mock_yt.call_args.kwargs.get("description") or mock_yt.call_args.args[2]
             ig_caption = mock_ig.call_args.kwargs.get("caption") or mock_ig.call_args.args[1]
 
-            for text in (yt_title, yt_desc, ig_caption):
+            self.assertIn(expected_a_es.lower(), yt_title.lower())
+            self.assertIn(expected_b_es.lower(), yt_title.lower())
+            self.assertTrue(yt_title.startswith(("Nombra UN jugador que ", "¿Quién ")), yt_title)
+            self.assertLessEqual(len(yt_title), 100, yt_title)
+            if raw_a_en.lower() != expected_a_es.lower():
+                self.assertNotIn(raw_a_en.lower(), yt_title.lower())
+            if raw_b_en.lower() != expected_b_es.lower():
+                self.assertNotIn(raw_b_en.lower(), yt_title.lower())
+
+            for text in (yt_desc, ig_caption):
                 self.assertIn(expected_a_es, text)
                 self.assertIn(expected_b_es, text)
                 if raw_a_en != expected_a_es:

@@ -426,8 +426,10 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
                 return f"WHO AM I? #{display_day}"
             steps = p_data.get("steps", [])
             if len(steps) >= 5:
-                s4 = steps[3]["teammate_name"].split()[-1]
-                s5 = steps[4]["teammate_name"].split()[-1]
+                from scripts.video_copy_i18n import extract_player_surname
+
+                s4 = extract_player_surname(steps[3]["teammate_name"])
+                s5 = extract_player_surname(steps[4]["teammate_name"])
                 return f"{s4} & {s5}"
             return "WHO AM I?"
         except Exception:
@@ -1128,6 +1130,8 @@ async def process_all_games(
                         game_id="this_and_that",
                         lang=norm_lang,
                     )
+                    from scripts.video_copy_i18n import format_this_and_that_youtube_title
+
                     if norm_lang == "es":
                         stmt_a_es = (
                             str(row["statement_a_es"]).strip()
@@ -1139,8 +1143,8 @@ async def process_all_games(
                             if "statement_b_es" in row and pd.notna(row["statement_b_es"])
                             else ""
                         ) or str(row["statement_b"]).strip()
-                        custom_yt_title = (
-                            f"Nombra UN jugador de {stmt_a_es} y {stmt_b_es} ⚽️ #Shorts"
+                        custom_yt_title = format_this_and_that_youtube_title(
+                            stmt_a_es, stmt_b_es, lang="es"
                         )
                         custom_yt_desc = (
                             f"⚡ ESTO Y AQUELLO #{chrono_pnum}: {stmt_a_es} y {stmt_b_es}\n\n"
@@ -1165,7 +1169,9 @@ async def process_all_games(
                             f"#futbol #fútbol #quizdefutbol #triviafutbol #playmaker #laliga #championsleague"
                         )
                     else:
-                        custom_yt_title = f"Name ONE player for {row['statement_a']} & {row['statement_b']} ⚽️ #Shorts"
+                        custom_yt_title = format_this_and_that_youtube_title(
+                            str(row["statement_a"]), str(row["statement_b"]), lang="en"
+                        )
                         custom_yt_desc = (
                             f"⚡ THIS & THAT #{chrono_pnum}: {row['statement_a']} & {row['statement_b']}\n\n"
                             f"Can you name the players who match BOTH? Drop your names in the comments 👇\n\n"
