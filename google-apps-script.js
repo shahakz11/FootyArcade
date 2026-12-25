@@ -37,7 +37,7 @@ const OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 const OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 const APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
-const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v12_events';
+const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v13_events';
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
@@ -827,6 +827,13 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.challengerSolveTimeSec
           : '';
     }
+    if (h === 'first visit date' || h === 'first_visit_date') {
+      return payload.first_visit_date !== undefined && payload.first_visit_date !== null
+        ? payload.first_visit_date
+        : payload.firstVisitDate !== undefined && payload.firstVisitDate !== null
+          ? payload.firstVisitDate
+          : '';
+    }
     if (h.includes('time') || h.includes('date')) return timestamp;
     if (h.includes('event')) return payload.eventName || '';
     if (h === 'from game' || h === 'from_game') {
@@ -840,6 +847,14 @@ function buildEventsRow(headers, payload, timestamp) {
         ? payload.cached_game_count
         : payload.cachedGameCount !== undefined && payload.cachedGameCount !== null
           ? payload.cachedGameCount
+          : '';
+    }
+    if (h === 'session games completed' || h === 'session_games_completed') {
+      return payload.session_games_completed !== undefined &&
+        payload.session_games_completed !== null
+        ? payload.session_games_completed
+        : payload.sessionGamesCompleted !== undefined && payload.sessionGamesCompleted !== null
+          ? payload.sessionGamesCompleted
           : '';
     }
     if (h.includes('game')) return payload.gameId || '';
@@ -961,6 +976,27 @@ function buildEventsRow(headers, payload, timestamp) {
       return payload.is_returning_player !== undefined && payload.is_returning_player !== null
         ? payload.is_returning_player
         : '';
+    }
+    if (h === 'days since last visit' || h === 'days_since_last_visit') {
+      return payload.days_since_last_visit !== undefined && payload.days_since_last_visit !== null
+        ? payload.days_since_last_visit
+        : payload.daysSinceLastVisit !== undefined && payload.daysSinceLastVisit !== null
+          ? payload.daysSinceLastVisit
+          : '';
+    }
+    if (h === 'is returning day' || h === 'is_returning_day') {
+      return payload.is_returning_day !== undefined && payload.is_returning_day !== null
+        ? payload.is_returning_day
+        : payload.isReturningDay !== undefined && payload.isReturningDay !== null
+          ? payload.isReturningDay
+          : '';
+    }
+    if (h === 'arcade streak' || h === 'arcade_streak') {
+      return payload.arcade_streak !== undefined && payload.arcade_streak !== null
+        ? payload.arcade_streak
+        : payload.arcadeStreak !== undefined && payload.arcadeStreak !== null
+          ? payload.arcadeStreak
+          : '';
     }
     if (h === 'challenge result' || h === 'challenge_result') {
       return payload.challenge_result !== undefined && payload.challenge_result !== null
@@ -1318,6 +1354,11 @@ function ensureEventsHeaders(sheet) {
       'Challenge ID',
       'Entry Source',
       'Shot Clock Seconds',
+      'First Visit Date',
+      'Days Since Last Visit',
+      'Is Returning Day',
+      'Arcade Streak',
+      'Session Games Completed',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1342,7 +1383,11 @@ function ensureEventsHeaders(sheet) {
         excludeExact: ['target status', 'target_status', 'target locale', 'target_locale'],
       },
       { name: 'Visitor ID', includes: ['visitor'] },
-      { name: 'Session ID', includes: ['session'] },
+      {
+        name: 'Session ID',
+        includes: ['session'],
+        excludeExact: ['session games completed', 'session_games_completed'],
+      },
       {
         name: 'URL Source',
         includes: ['source', 'traffic', 'referrer'],
@@ -1400,6 +1445,14 @@ function ensureEventsHeaders(sheet) {
       { name: 'Challenge ID', exact: ['challenge id', 'challenge_id'] },
       { name: 'Entry Source', exact: ['entry source', 'entry_source'] },
       { name: 'Shot Clock Seconds', exact: ['shot clock seconds', 'shot_clock_seconds'] },
+      { name: 'First Visit Date', exact: ['first visit date', 'first_visit_date'] },
+      { name: 'Days Since Last Visit', exact: ['days since last visit', 'days_since_last_visit'] },
+      { name: 'Is Returning Day', exact: ['is returning day', 'is_returning_day'] },
+      { name: 'Arcade Streak', exact: ['arcade streak', 'arcade_streak'] },
+      {
+        name: 'Session Games Completed',
+        exact: ['session games completed', 'session_games_completed'],
+      },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
