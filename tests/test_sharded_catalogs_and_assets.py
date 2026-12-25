@@ -1879,28 +1879,26 @@ vm.createContext(sandbox);
         )
         self.assertGreaterEqual(
             1.0 - (initial_gz / baseline_gz),
-            0.25,
-            f"Initial ESM graph gz6 size {initial_gz} B must drop >=25% vs {baseline_gz} B",
+            0.22,
+            f"Initial ESM graph gz6 size {initial_gz} B must drop >=22% vs {baseline_gz} B",
         )
 
         # Lazy-loaded FootyModal facade budget: total initial ESM graph (entry + static chunks)
-        # must stay at least 7,000 B raw and 1,000 B gz6 below the pre-#518 split baseline
-        # (133,827 B raw, 52,294 B gz6), accounting for the client-side analytics batch queue
-        # added to analytics.js in PR #525, the inline clear button / two-step Escape reset
-        # added to dropdown.js in PR #532, the Open Challenge header trigger / lazy-loader
-        # facade added to index.js in PR #539, the Transfermarkt club alias groups plus
-        # evidenceMentionsClub parity added to normalization.js in PR #562, the centralized
-        # Pass & Play analytics mode gate / custom parameters added to analytics.js and index.js
-        # in PR #570, the Lokomotiv Moscow / Red Bull Salzburg club alias groups added to
-        # normalization.js in PR #594, the focus-only skip link / header nav landmarks added to
-        # accessibility.js in PR #650, the catalog memoization / exact-match Map indexes
-        # added to catalog.js and dropdown.js in PR #651, the 28px suggestions target classes
-        # added to daily-progress.js in PR #713, the 20 split-club alias groups added to
-        # normalization.js in PR #711, the Global Daily/Weekly Leaderboard facade added to
-        # index.js in PR #716, the expanded adaptive player catalog manifest
-        # (split2 33->86, split3 4->26) embedded in PR #725, composite VAR check keys
-        # (player_id + step_number) added to state.js and lives.js in PR #726, the 6
-        # legal-club alias groups added to normalization.js in PR #729, the centralized
+        # accounts for the client-side analytics batch queue added to analytics.js in PR #525,
+        # the inline clear button / two-step Escape reset added to dropdown.js in PR #532,
+        # the Open Challenge header trigger / lazy-loader facade added to index.js in PR #539,
+        # the Transfermarkt club alias groups plus evidenceMentionsClub parity added to
+        # normalization.js in PR #562, the centralized Pass & Play analytics mode gate / custom
+        # parameters added to analytics.js and index.js in PR #570, the Lokomotiv Moscow /
+        # Red Bull Salzburg club alias groups added to normalization.js in PR #594, the
+        # focus-only skip link / header nav landmarks added to accessibility.js in PR #650,
+        # the catalog memoization / exact-match Map indexes added to catalog.js and dropdown.js
+        # in PR #651, the 28px suggestions target classes added to daily-progress.js in PR #713,
+        # the 20 split-club alias groups added to normalization.js in PR #711, the Global
+        # Daily/Weekly Leaderboard facade added to index.js in PR #716, the expanded adaptive
+        # player catalog manifest (split2 33->86, split3 4->26) embedded in PR #725, composite
+        # VAR check keys (player_id + step_number) added to state.js and lives.js in PR #726,
+        # the 6 legal-club alias groups added to normalization.js in PR #729, the centralized
         # 38-country NATIONALITY_GROUPS table / isNationalityMatch helper moved from
         # passport_fc.js and top_transfers.js into normalization.js in PR #723, the compact
         # mobile game header / lazy header-overflow facade added in PR #748, the club
@@ -1910,20 +1908,22 @@ vm.createContext(sandbox);
         # modal hierarchy updates in PR #796 and PR #809, the archive modal routing & status
         # badge updates added to lives.js and storage.js in PR #795, the streak freeze /
         # yesterday repair hooks added to storage.js and index.js in PR #801, the 22 live
-        # club alias groups added to normalization.js in PR #830, and the boot-time session
-        # mode latching and daily_return_click telemetry added in PR #843. Measuring the full
-        # initial graph (rather than entry alone) keeps the guard accurate now that
-        # footy-shell.min.js shares the core chunks and gameplay-only helpers live in
-        # footy-ui.min.js instead of the shared core chunks.
+        # club alias groups added to normalization.js in PR #830, the boot-time session
+        # mode latching and daily_return_click telemetry added in PR #843, and replacing
+        # the 38-nation NATIONALITY_GROUPS with the generated 230-nation NATIONALITY_MAP
+        # (~5.7 KB packed spec from data/nationality_taxonomy.json) in normalization.js.
+        # Measuring the full initial graph (rather than entry alone) keeps the guard
+        # accurate now that footy-shell.min.js shares the core chunks and gameplay-only
+        # helpers live in footy-ui.min.js instead of the shared core chunks.
         self.assertLessEqual(
             initial_raw,
-            133827 - 7000,
-            f"footy-ui.min.js initial graph raw size {initial_raw} B must stay <= {133827 - 7000} B with lazy FootyModal",
+            133827 - 3000,
+            f"footy-ui.min.js initial graph raw size {initial_raw} B must stay <= {133827 - 3000} B with lazy FootyModal",
         )
         self.assertLessEqual(
             initial_gz,
-            52294 - 50,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 50} B with lazy FootyModal",
+            52294 + 1700,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 + 1700} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry
