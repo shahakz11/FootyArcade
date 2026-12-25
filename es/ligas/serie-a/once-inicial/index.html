@@ -60,7 +60,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=71"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/serie-a/linem_up",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=71",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=ebfe5fb7b547",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/serie-a/linem_up",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=71",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=22e46543ee7d",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 163, 230, 53;
@@ -210,7 +210,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-linem_up-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-24"
+      "dateModified": "2026-12-25"
     },
     {
       "@type": "BreadcrumbList",
@@ -276,7 +276,7 @@
           "name": "¿Cuántos clásicos italianos incluye Once Inicial de la Serie A?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "El archivo del Calcio reúne 30 encuentros verificados —como Inter Milan vs Roma (5–2, 2026) y Roma vs Juventus FC (3–3)— extraídos de actas oficiales de Transfermarkt."
+            "text": "El archivo del Calcio reúne 30 encuentros verificados —como Inter vs Roma (5–2, 2026) y Roma vs Juventus (3–3)— extraídos de actas oficiales de Transfermarkt."
           }
         },
         {
@@ -543,7 +543,7 @@ ATLÉTICO DE MADRID
                     Serie A Once Inicial: Archivo y Estrategia
                 </h2>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    El Calcio presenta <strong>30 partidos históricos</strong> en <strong>Once Inicial de la Serie A</strong> con datos de Transfermarkt. <strong>Ciro Immobile</strong> sostiene la cumbre del Capocannoniere con <strong>36 goles</strong> (Lazio, 2019/20), <strong>Cristiano Ronaldo</strong> lidera los fichajes en <strong>€117M</strong> (Juventus) y el archivo guarda <strong>30 partidos italianos</strong> como Inter Milan vs Roma (5–2, 2026).
+                    El Calcio presenta <strong>30 partidos históricos</strong> en <strong>Once Inicial de la Serie A</strong> con datos de Transfermarkt. <strong>Ciro Immobile</strong> sostiene la cumbre del Capocannoniere con <strong>36 goles</strong> (Lazio, 2019/20), <strong>Cristiano Ronaldo</strong> lidera los fichajes en <strong>€117M</strong> (Juventus) y el archivo guarda <strong>30 partidos italianos</strong> como Inter vs Roma (5–2, 2026).
                 </p>
                 <div class="space-y-2.5 pt-1">
                     <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">
@@ -562,13 +562,13 @@ ATLÉTICO DE MADRID
                             <tbody class="divide-y divide-white/5">
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2026-04-05</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Inter Milan vs Roma</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inter vs Roma</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">5–2</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3-5-2 flat vs 3-4-2-1</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2026-03-01</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Roma vs Juventus FC</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Roma vs Juventus</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3–3</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3-5-2 flat vs 3-4-2-1</td>
                             </tr>
@@ -580,31 +580,31 @@ ATLÉTICO DE MADRID
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2025-12-06</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Inter Milan vs Como 1907</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inter vs Como 1907</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4–0</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3-5-2 flat vs 4-2-3-1</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2025-11-23</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Inter Milan vs AC Milan</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inter vs AC Milan</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">0–1</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3-5-2 flat vs 3-5-2 flat</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2025-10-25</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">SSC Napoli vs Inter Milan</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Napoli vs Inter</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3–1</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4-1-4-1 vs 3-5-2 flat</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2025-09-28</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">AC Milan vs SSC Napoli</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">AC Milan vs Napoli</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">2–1</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3-5-2 flat vs 4-1-4-1</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2025-09-13</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Juventus FC vs Inter Milan</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Juventus vs Inter</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4–3</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3-5-2 flat vs 3-5-2 flat</td>
                             </tr>
@@ -617,11 +617,11 @@ ATLÉTICO DE MADRID
                         Clásicos Tácticos Verificados de la Serie A
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Partido con más goles en Serie A: Inter Milan vs Juventus FC (4–4, 2024-10-27) sumó 8 tantos en el acta oficial.</li>
-                        <li class="leading-relaxed">Diferencia más amplia registrada: Lazio vs Inter Milan (0–6, 2024-12-16) marcó una brecha de 6 goles en el marcador.</li>
-                        <li class="leading-relaxed">Recorrido temporal en Serie A: desde Juventus FC vs SSC Napoli (4–3, 2019-08-31) hasta Inter Milan vs Roma (5–2, 2026-04-05) dentro de 30 choques.</li>
+                        <li class="leading-relaxed">Partido con más goles en Serie A: Inter vs Juventus (4–4, 2024-10-27) sumó 8 tantos en el acta oficial.</li>
+                        <li class="leading-relaxed">Diferencia más amplia registrada: Lazio vs Inter (0–6, 2024-12-16) marcó una brecha de 6 goles en el marcador.</li>
+                        <li class="leading-relaxed">Recorrido temporal en Serie A: desde Juventus vs Napoli (4–3, 2019-08-31) hasta Inter vs Roma (5–2, 2026-04-05) dentro de 30 choques.</li>
                         <li class="leading-relaxed">Esquemas dominantes en Serie A: 3-5-2 flat (29 onces) y 4-2-3-1 (15) marcan la pizarra táctica.</li>
-                        <li class="leading-relaxed">Equipos más frecuentes en Serie A: Inter Milan (22 partidos) y AC Milan (10) encabezan el archivo.</li>
+                        <li class="leading-relaxed">Equipos más frecuentes en Serie A: Inter (22 partidos) y AC Milan (10) encabezan el archivo.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -703,7 +703,7 @@ ATLÉTICO DE MADRID
                             <span>¿Cuántos clásicos italianos incluye Once Inicial de la Serie A?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">El archivo del Calcio reúne 30 encuentros verificados —como Inter Milan vs Roma (5–2, 2026) y Roma vs Juventus FC (3–3)— extraídos de actas oficiales de Transfermarkt.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">El archivo del Calcio reúne 30 encuentros verificados —como Inter vs Roma (5–2, 2026) y Roma vs Juventus (3–3)— extraídos de actas oficiales de Transfermarkt.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1084,7 +1084,7 @@ ATLÉTICO DE MADRID
 
 <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
 <div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
-<button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
+<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
 <span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
 </button>
 <h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">CÓMO JUGAR</h2>

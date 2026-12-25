@@ -72,7 +72,7 @@ content="teammates, football trivia, soccer quiz, guess the footballer, daily fo
         }
 
         .portrait-frame {
-            background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.16), rgba(19, 19, 19, 0.95) 75%);
+            background: radial-gradient(circle at 50% 35%, rgba(var(--fa-accent-rgb, 6, 95, 70), 0.12), rgba(var(--fa-surface-container-rgb, 241, 245, 249), 0.95) 75%);
         }
     </style>
 
@@ -158,7 +158,7 @@ content="teammates, football trivia, soccer quiz, guess the footballer, daily fo
       },
       "image": "https://playmaker.best/assets/og/game-teammates-en.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-24"
+      "dateModified": "2026-12-25"
     },
     {
       "@type": "BreadcrumbList",
@@ -328,9 +328,9 @@ class="flex items-center gap-2 px-4 py-2.5 bg-white/[0.03] border border-white/1
 </div>
 
 <section id="main-player-header"
-class="bg-surface/80 border border-accent/25 rounded-2xl p-2.5 sm:p-5 shadow-2xl space-y-2 sm:space-y-4">
-<div class="flex items-center gap-3 sm:gap-4">
-<div class="relative shrink-0 w-11 h-11 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl overflow-hidden border border-accent/40 bg-background flex items-center justify-center">
+class="bg-surface/80 border border-accent/25 rounded-2xl p-2 sm:p-5 shadow-2xl space-y-1.5 sm:space-y-4">
+<div class="flex items-center gap-2.5 sm:gap-4">
+<div class="relative shrink-0 w-10 h-10 sm:w-20 sm:h-20 rounded-xl sm:rounded-2xl overflow-hidden border border-accent/40 bg-background flex items-center justify-center">
 <img loading="eager" id="main-player-img" src="" alt="Featured player portrait" width="80" height="80"
 class="w-full h-full object-cover object-top" />
 <div id="main-player-img-fallback"
@@ -343,7 +343,7 @@ class="hidden w-full h-full flex items-center justify-center bg-surface-containe
 TODAY'S STAR
 </div>
 <h3 id="main-player-name"
-class="font-headline text-xl sm:text-3xl text-white uppercase italic tracking-wide truncate">
+class="font-headline text-lg sm:text-3xl leading-tight text-white uppercase italic tracking-wide truncate">
 ...
 </h3>
 <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 mt-0.5 sm:mt-1">
@@ -356,7 +356,7 @@ Peak: €0M
 </div>
 </div>
 
-<div class="space-y-1.5 sm:space-y-2 pt-1 border-t border-white/5">
+<div class="space-y-1 sm:space-y-2 pt-1 border-t border-white/5">
 <div class="flex items-center justify-between text-xs font-mono">
 <span id="round-counter-label" class="text-accent font-bold uppercase tracking-wider">
 Round <span id="current-round-num">1</span>/10
@@ -375,7 +375,7 @@ aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" aria-label="10-round prog
 </section>
 
 <section id="active-round-card"
-class="bg-surface-container border border-white/10 rounded-2xl p-3 sm:p-6 shadow-2xl space-y-2.5 sm:space-y-5 relative z-30">
+class="bg-surface-container border border-white/10 rounded-2xl p-2.5 sm:p-6 shadow-2xl space-y-2 sm:space-y-5 relative z-30">
 <div class="flex items-center justify-between gap-2">
 <span id="round-tier-badge"
 class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-accent/10 border border-accent/30 text-accent font-mono text-[11px] sm:text-xs uppercase font-bold tracking-wider">
@@ -387,14 +387,14 @@ Peak: €0M
 </span>
 </div>
 
-<div class="flex flex-col items-center text-center space-y-1.5 sm:space-y-3">
+<div class="flex flex-row sm:flex-col items-center justify-center text-left sm:text-center gap-3 sm:gap-0 sm:space-y-3">
 <div
-class="portrait-frame w-24 h-28 sm:w-44 sm:h-52 rounded-2xl overflow-hidden border-2 border-accent/30 shadow-2xl flex items-center justify-center relative">
+class="portrait-frame w-16 h-20 sm:w-44 sm:h-52 rounded-xl sm:rounded-2xl overflow-hidden border-2 border-accent/30 shadow-2xl flex items-center justify-center relative shrink-0">
 <img loading="eager" id="teammate-img" src="" alt="Mystery teammate portrait" width="176" height="208"
 class="w-full h-full object-cover object-top" />
 <div id="teammate-img-fallback"
 class="hidden w-full h-full flex flex-col items-center justify-center gap-1 sm:gap-2 text-on-surface-variant p-2 sm:p-4">
-<span class="material-symbols-outlined text-3xl sm:text-5xl text-accent/70" aria-hidden="true">person_search</span>
+<span class="material-symbols-outlined text-2xl sm:text-5xl text-accent/70" aria-hidden="true">person_search</span>
 <span class="text-[10px] sm:text-[11px] font-mono uppercase tracking-wider">Portrait Unavailable</span>
 </div>
 </div>
@@ -510,7 +510,7 @@ SUMMARY
                     Serie A Teammates: Verified Records &amp; Tactics
                 </h2>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    Italian football's <strong>Serie A Teammates</strong> archive assembles <strong>80 10-teammate squad ladders</strong> sourced from Transfermarkt. Capocannoniere record-holder <strong>Ciro Immobile</strong> netted <strong>36 goals</strong> (Lazio, 2019/20), <strong>Cristiano Ronaldo</strong> leads Italian fees at <strong>€117M</strong> (Juventus), alongside <strong>30 Calcio fixtures</strong> such as Inter Milan vs Roma (5–2, 2026).
+                    Italian football's <strong>Serie A Teammates</strong> archive assembles <strong>80 10-teammate squad ladders</strong> sourced from Transfermarkt. Capocannoniere record-holder <strong>Ciro Immobile</strong> netted <strong>36 goals</strong> (Lazio, 2019/20), <strong>Cristiano Ronaldo</strong> leads Italian fees at <strong>€117M</strong> (Juventus), alongside <strong>30 Calcio fixtures</strong> such as Inter vs Roma (5–2, 2026).
                 </p>
                 <div class="space-y-2.5 pt-1">
                     <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">
@@ -927,7 +927,7 @@ SUMMARY
 
 <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
 <div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
-<button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Close how to play modal">
+<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Close how to play modal">
 <span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
 </button>
 <h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">HOW TO PLAY</h2>

@@ -166,7 +166,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-player_chain-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-24"
+      "dateModified": "2026-12-25"
     },
     {
       "@type": "BreadcrumbList",
@@ -297,19 +297,19 @@
 </div>
 </header>
 
-<main class="pt-20 sm:pt-24 px-3.5 sm:px-4 max-w-2xl mx-auto space-y-3 sm:space-y-4">
+<main class="pt-20 sm:pt-24 px-3.5 sm:px-4 max-w-2xl mx-auto space-y-2 sm:space-y-4">
 
 <section class="fa-game-header-title flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-<div class="text-center sm:text-left">
-<h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow leading-none"><span>MUNDIAL</span> <span class="fa-h1-mod">· Cadena de Jugadores</span></h1>
-<p class="text-[10px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80 mt-0.5">Wordle Diario de Fútbol por Clubes</p>
+<div class="text-left">
+<h1 class="font-headline text-xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow leading-none"><span>MUNDIAL</span> <span class="fa-h1-mod">· Cadena de Jugadores</span></h1>
+<p class="sr-only sm:not-sr-only text-[10px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80 mt-0.5">Wordle Diario de Fútbol por Clubes</p>
 </div>
-<div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+<div class="flex items-center gap-1 sm:gap-2 shrink-0">
 <a id="nav-back-btn" aria-disabled="true" tabindex="-1" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2 sm:px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 hidden" title="Jugar puzzle anterior (modo retro)">
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Ant.</span>
 </a>
-<span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-2.5 sm:px-3 py-1 rounded-lg cursor-help text-on-background" title="Número de puzzle diario. ¡Usa las flechas para jugar retos anteriores!">PUZZLE #0</span>
+<span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-2.5 sm:px-3 py-1 rounded-lg cursor-help text-on-background whitespace-nowrap" title="Número de puzzle diario. ¡Usa las flechas para jugar retos anteriores!">PUZZLE #0</span>
 <a id="nav-front-btn" aria-disabled="true" tabindex="-1" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2 sm:px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 hidden" title="Jugar puzzle más reciente / de hoy">
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Sig.</span>
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
@@ -340,14 +340,14 @@ Paso: <span id="progress-step">1</span>/<span id="total-steps">4</span>
 </div>
 </section>
 
-<section id="mystery-player-card" class="text-center space-y-2 bg-surface/60 border border-accent/25 rounded-2xl p-3.5 sm:p-4 relative overflow-hidden shadow-2xl">
+<section id="mystery-player-card" class="text-center space-y-1.5 sm:space-y-2 bg-surface/60 border border-accent/25 rounded-2xl p-2.5 sm:p-4 relative overflow-hidden shadow-2xl">
 <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-accent/10 rounded-full blur-3xl pointer-events-none"></div>
-<div class="relative z-10 flex flex-col items-center gap-1.5 sm:gap-2">
-<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/10 border border-accent/30 text-accent font-mono text-[11px] uppercase font-bold tracking-widest shadow-lg">
+<div class="relative z-10 flex flex-col items-center gap-1 sm:gap-2">
+<div class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-accent/10 border border-accent/30 text-accent font-mono text-[10px] sm:text-[11px] uppercase font-bold tracking-widest shadow-lg">
 <span class="material-symbols-outlined text-sm" aria-hidden="true">star</span>
 <span>Jugador Misterioso del Día</span>
 </div>
-<h2 id="player-name-display" class="font-headline text-3xl sm:text-4xl text-on-background uppercase italic tracking-wide leading-tight">
+<h2 id="player-name-display" class="font-headline text-2xl sm:text-4xl text-on-background uppercase italic tracking-wide leading-tight">
 ??? ??????
 </h2>
 
@@ -376,14 +376,14 @@ Paso: <span id="progress-step">1</span>/<span id="total-steps">4</span>
 </span>
 </div>
 </div>
-<div class="mt-1 pt-1.5 border-t border-white/5 text-[11px] sm:text-xs text-on-surface-variant/80 flex items-center gap-1.5 justify-center">
+<div class="hidden sm:flex mt-1 pt-1.5 border-t border-white/5 text-[11px] sm:text-xs text-on-surface-variant/80 items-center gap-1.5 justify-center">
 <span class="material-symbols-outlined text-amber-400 text-sm star-anim" aria-hidden="true">stars</span>
 <span><strong class="text-amber-400 font-bold uppercase tracking-wider">Victoria Directa:</strong> ¡Adivina al jugador misterioso en <em>cualquier</em> paso para ganar directamente!</span>
 </div>
 </div>
 </section>
 
-<section id="fa-guess-panel" class="bg-surface-container border border-white/10 rounded-2xl p-3.5 sm:p-4 shadow-2xl relative z-30 space-y-2.5">
+<section id="fa-guess-panel" class="bg-surface-container border border-white/10 rounded-2xl p-2.5 sm:p-4 shadow-2xl relative z-30 space-y-2 sm:space-y-2.5">
 <div>
 <label id="active-step-label" for="guess-input" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant mb-1">
 PASO 1 — NOMBRA A UN JUGADOR QUE HAYA JUGADO EN:
@@ -579,7 +579,7 @@ Roberto Baggio
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Georginio Rutter</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Francia · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France → Rennes → Brighton &amp; Hove Albion → Leeds United</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France → Rennes → Brighton → Leeds United</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lucas Paquetá</td>
@@ -603,7 +603,7 @@ Roberto Baggio
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Aymeric Laporte</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">España · Defensa</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Athletic → Basconia → Spain → Manchester City</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Athletic Club → Basconia → Spain → Manchester City</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Darwin Núñez</td>
@@ -615,7 +615,7 @@ Roberto Baggio
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Randal Kolo Muani</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Francia · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain → Juventus → France → Tottenham Hotspur</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain → Juventus → France → Tottenham</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Rodrigo De Paul</td>
@@ -771,7 +771,7 @@ Roberto Baggio
 
 <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
 <div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
-<button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
+<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
 <span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
 </button>
 <h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">CÓMO JUGAR</h2>

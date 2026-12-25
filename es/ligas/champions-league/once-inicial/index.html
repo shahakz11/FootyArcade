@@ -60,7 +60,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=71"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/champions-league/linem_up",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=71",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=9391b50c2734",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/champions-league/linem_up",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=71",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=5be88486d95e",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 163, 230, 53;
@@ -210,7 +210,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-linem_up-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-24"
+      "dateModified": "2026-12-25"
     },
     {
       "@type": "BreadcrumbList",
@@ -276,7 +276,7 @@
           "name": "¿Qué tamaño tiene el archivo de Once Inicial de la Champions League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Es la colección táctica más extensa de Playmaker con 133 clásicos europeos verificados, incluidos Atlético de Madrid vs Arsenal FC (1–1, 2026) y Paris Saint-Germain vs Bayern Munich (5–4)."
+            "text": "Es la colección táctica más extensa de Playmaker con 133 clásicos europeos verificados, incluidos Atletico Madrid vs Arsenal (1–1, 2026) y Paris Saint-Germain vs Bayern Munich (5–4)."
           }
         },
         {
@@ -543,7 +543,7 @@ ATLÉTICO DE MADRID
                     Champions League Once Inicial: Archivo y Estrategia
                 </h2>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    A nivel continental, <strong>Once Inicial de la Champions League</strong> ofrece <strong>133 partidos históricos</strong> respaldados por Transfermarkt. El registro europeo destaca a <strong>Cristiano Ronaldo</strong> (<strong>17 goles</strong> en 2013/14), el traspaso de <strong>Ousmane Dembélé</strong> (€148M, Barcelona) y <strong>133 noches europeas</strong> como Atlético de Madrid vs Arsenal FC (1–1, 2026).
+                    A nivel continental, <strong>Once Inicial de la Champions League</strong> ofrece <strong>133 partidos históricos</strong> respaldados por Transfermarkt. El registro europeo destaca a <strong>Cristiano Ronaldo</strong> (<strong>17 goles</strong> en 2013/14), el traspaso de <strong>Ousmane Dembélé</strong> (€148M, Barcelona) y <strong>133 noches europeas</strong> como Atletico Madrid vs Arsenal (1–1, 2026).
                 </p>
                 <div class="space-y-2.5 pt-1">
                     <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">
@@ -562,7 +562,7 @@ ATLÉTICO DE MADRID
                             <tbody class="divide-y divide-white/5">
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2026-04-29</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Atlético de Madrid vs Arsenal FC</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Atletico Madrid vs Arsenal</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">1–1</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4-4-2 vs 4-3-3 Attacking</td>
                             </tr>
@@ -580,19 +580,19 @@ ATLÉTICO DE MADRID
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2026-04-14</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Liverpool FC vs Paris Saint-Germain</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Liverpool vs Paris Saint-Germain</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">0–2</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4-2-3-1 vs 4-3-3 Attacking</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2026-03-18</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">FC Barcelona vs Newcastle United</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Barcelona vs Newcastle United</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">7–2</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4-2-3-1 vs 4-3-3 Attacking</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2026-03-18</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Liverpool FC vs Galatasaray</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Liverpool vs Galatasaray</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4–0</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4-4-2 Diamond vs 4-2-3-1</td>
                             </tr>
@@ -604,7 +604,7 @@ ATLÉTICO DE MADRID
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2026-03-11</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain vs Chelsea FC</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain vs Chelsea</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">5–2</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4-3-3 Attacking vs 4-2-3-1</td>
                             </tr>
@@ -617,9 +617,9 @@ ATLÉTICO DE MADRID
                         Noches Europeas Verificadas en Once Inicial
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Partido con más goles en Champions League: FC Barcelona vs Bayern Munich (2–8, 2020-08-14) sumó 10 tantos en el acta oficial.</li>
+                        <li class="leading-relaxed">Partido con más goles en Champions League: Barcelona vs Bayern Munich (2–8, 2020-08-14) sumó 10 tantos en el acta oficial.</li>
                         <li class="leading-relaxed">Diferencia más amplia registrada: Manchester City vs RB Leipzig (7–0, 2023-03-14) marcó una brecha de 7 goles en el marcador.</li>
-                        <li class="leading-relaxed">Recorrido temporal en Champions League: desde Real Madrid vs Bayern Munich (1–0, 2014-04-23) hasta Atlético de Madrid vs Arsenal FC (1–1, 2026-04-29) dentro de 133 choques.</li>
+                        <li class="leading-relaxed">Recorrido temporal en Champions League: desde Real Madrid vs Bayern Munich (1–0, 2014-04-23) hasta Atletico Madrid vs Arsenal (1–1, 2026-04-29) dentro de 133 choques.</li>
                         <li class="leading-relaxed">Esquemas dominantes en Champions League: 4-3-3 Attacking (95 onces) y 4-2-3-1 (61) marcan la pizarra táctica.</li>
                         <li class="leading-relaxed">Equipos más frecuentes en Champions League: Real Madrid (41 partidos) y Paris Saint-Germain (32) encabezan el archivo.</li>
                     </ul>
@@ -703,7 +703,7 @@ ATLÉTICO DE MADRID
                             <span>¿Qué tamaño tiene el archivo de Once Inicial de la Champions League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Es la colección táctica más extensa de Playmaker con 133 clásicos europeos verificados, incluidos Atlético de Madrid vs Arsenal FC (1–1, 2026) y Paris Saint-Germain vs Bayern Munich (5–4).</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Es la colección táctica más extensa de Playmaker con 133 clásicos europeos verificados, incluidos Atletico Madrid vs Arsenal (1–1, 2026) y Paris Saint-Germain vs Bayern Munich (5–4).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1084,7 +1084,7 @@ ATLÉTICO DE MADRID
 
 <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
 <div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
-<button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
+<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
 <span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
 </button>
 <h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">CÓMO JUGAR</h2>

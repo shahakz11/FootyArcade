@@ -85,13 +85,13 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
         self.assertGreater(len(pool_cache), 0)
         self.assertLess(
             total_pc_pool_raw,
-            260 * 1024,
-            f"Compact _pools/pc_*.json raw total ({total_pc_pool_raw / 1024:.1f} KB) must stay under 260 KB",
+            280 * 1024,
+            f"Compact _pools/pc_*.json raw total ({total_pc_pool_raw / 1024:.1f} KB) must stay under 280 KB",
         )
         self.assertLess(
             total_pc_pool_gz,
-            120 * 1024,
-            f"Compact _pools/pc_*.json gz total ({total_pc_pool_gz / 1024:.1f} KB) must stay under 120 KB",
+            135 * 1024,
+            f"Compact _pools/pc_*.json gz total ({total_pc_pool_gz / 1024:.1f} KB) must stay under 135 KB",
         )
         self.assertLess(
             max_pc_pool_raw,

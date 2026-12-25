@@ -60,7 +60,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=71"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/premier-league/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=71",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=072d45efcb99",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/premier-league/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=71",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=5baab7df6db0",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -166,7 +166,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-player_chain-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-24"
+      "dateModified": "2026-12-25"
     },
     {
       "@type": "BreadcrumbList",
@@ -232,7 +232,7 @@
           "name": "¿Cuántas cadenas de trayectoria incluye Cadena de Jugadores de la Premier League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "El paquete inglés ofrece 45 cadenas verificadas —entre ellas Gylfi Sigurdsson (4 clubes, Tottenham Hotspur → Swansea City → Reading → Everton) y Brennan Johnson (4 clubes)— con historiales de Transfermarkt."
+            "text": "El paquete inglés ofrece 45 cadenas verificadas —entre ellas Gylfi Sigurdsson (4 clubes, Tottenham → Swansea City → Reading → Everton) y Marc Guéhi (4 clubes)— con historiales de Transfermarkt."
           }
         },
         {
@@ -297,19 +297,19 @@
 </div>
 </header>
 
-<main class="pt-20 sm:pt-24 px-3.5 sm:px-4 max-w-2xl mx-auto space-y-3 sm:space-y-4">
+<main class="pt-20 sm:pt-24 px-3.5 sm:px-4 max-w-2xl mx-auto space-y-2 sm:space-y-4">
 
 <section class="fa-game-header-title flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-<div class="text-center sm:text-left">
-<h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow leading-none"><span>PREMIER LEAGUE</span> <span class="fa-h1-mod">· Cadena de Jugadores</span></h1>
-<p class="text-[10px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80 mt-0.5">Wordle Diario de Fútbol por Clubes</p>
+<div class="text-left">
+<h1 class="font-headline text-xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow leading-none"><span>PREMIER LEAGUE</span> <span class="fa-h1-mod">· Cadena de Jugadores</span></h1>
+<p class="sr-only sm:not-sr-only text-[10px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80 mt-0.5">Wordle Diario de Fútbol por Clubes</p>
 </div>
-<div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+<div class="flex items-center gap-1 sm:gap-2 shrink-0">
 <a id="nav-back-btn" aria-disabled="true" tabindex="-1" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2 sm:px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 hidden" title="Jugar puzzle anterior (modo retro)">
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Ant.</span>
 </a>
-<span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-2.5 sm:px-3 py-1 rounded-lg cursor-help text-on-background" title="Número de puzzle diario. ¡Usa las flechas para jugar retos anteriores!">PUZZLE #0</span>
+<span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-2.5 sm:px-3 py-1 rounded-lg cursor-help text-on-background whitespace-nowrap" title="Número de puzzle diario. ¡Usa las flechas para jugar retos anteriores!">PUZZLE #0</span>
 <a id="nav-front-btn" aria-disabled="true" tabindex="-1" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2 sm:px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 hidden" title="Jugar puzzle más reciente / de hoy">
 <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Sig.</span>
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
@@ -340,14 +340,14 @@ Paso: <span id="progress-step">1</span>/<span id="total-steps">4</span>
 </div>
 </section>
 
-<section id="mystery-player-card" class="text-center space-y-2 bg-surface/60 border border-accent/25 rounded-2xl p-3.5 sm:p-4 relative overflow-hidden shadow-2xl">
+<section id="mystery-player-card" class="text-center space-y-1.5 sm:space-y-2 bg-surface/60 border border-accent/25 rounded-2xl p-2.5 sm:p-4 relative overflow-hidden shadow-2xl">
 <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-accent/10 rounded-full blur-3xl pointer-events-none"></div>
-<div class="relative z-10 flex flex-col items-center gap-1.5 sm:gap-2">
-<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/10 border border-accent/30 text-accent font-mono text-[11px] uppercase font-bold tracking-widest shadow-lg">
+<div class="relative z-10 flex flex-col items-center gap-1 sm:gap-2">
+<div class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-accent/10 border border-accent/30 text-accent font-mono text-[10px] sm:text-[11px] uppercase font-bold tracking-widest shadow-lg">
 <span class="material-symbols-outlined text-sm" aria-hidden="true">star</span>
 <span>Jugador Misterioso del Día</span>
 </div>
-<h2 id="player-name-display" class="font-headline text-3xl sm:text-4xl text-on-background uppercase italic tracking-wide leading-tight">
+<h2 id="player-name-display" class="font-headline text-2xl sm:text-4xl text-on-background uppercase italic tracking-wide leading-tight">
 ??? ??????
 </h2>
 
@@ -376,14 +376,14 @@ Paso: <span id="progress-step">1</span>/<span id="total-steps">4</span>
 </span>
 </div>
 </div>
-<div class="mt-1 pt-1.5 border-t border-white/5 text-[11px] sm:text-xs text-on-surface-variant/80 flex items-center gap-1.5 justify-center">
+<div class="hidden sm:flex mt-1 pt-1.5 border-t border-white/5 text-[11px] sm:text-xs text-on-surface-variant/80 items-center gap-1.5 justify-center">
 <span class="material-symbols-outlined text-amber-400 text-sm star-anim" aria-hidden="true">stars</span>
 <span><strong class="text-amber-400 font-bold uppercase tracking-wider">Victoria Directa:</strong> ¡Adivina al jugador misterioso en <em>cualquier</em> paso para ganar directamente!</span>
 </div>
 </div>
 </section>
 
-<section id="fa-guess-panel" class="bg-surface-container border border-white/10 rounded-2xl p-3.5 sm:p-4 shadow-2xl relative z-30 space-y-2.5">
+<section id="fa-guess-panel" class="bg-surface-container border border-white/10 rounded-2xl p-2.5 sm:p-4 shadow-2xl relative z-30 space-y-2 sm:space-y-2.5">
 <div>
 <label id="active-step-label" for="guess-input" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant mb-1">
 PASO 1 — NOMBRA A UN JUGADOR QUE HAYA JUGADO EN:
@@ -498,7 +498,7 @@ Roberto Baggio
                     Premier League Cadena de Jugadores: Archivo y Estrategia
                 </h2>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    El archivo inglés de <strong>Cadena de Jugadores</strong> reúne <strong>45 cadenas de trayectoria</strong> de Transfermarkt (junio 2026). En la Premier League, <strong>Erling Haaland</strong> firma el tope de <strong>36 goles</strong> (Manchester City, 2022/23), <strong>Alexander Isak</strong> marca €145M (Liverpool, 2025) y el catálogo suma <strong>96 clásicos</strong> como Manchester City vs Arsenal FC (2–1, 2026).
+                    El archivo inglés de <strong>Cadena de Jugadores</strong> reúne <strong>45 cadenas de trayectoria</strong> de Transfermarkt (junio 2026). En la Premier League, <strong>Erling Haaland</strong> firma el tope de <strong>36 goles</strong> (Manchester City, 2022/23), <strong>Alexander Isak</strong> marca €145M (Liverpool, 2025) y el catálogo suma <strong>96 clásicos</strong> como Manchester City vs Arsenal (2–1, 2026).
                 </p>
                 <div class="space-y-2.5 pt-1">
                     <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">
@@ -519,25 +519,7 @@ Roberto Baggio
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Gylfi Sigurdsson</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Islandia · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Tottenham Hotspur → Swansea City → Reading → Everton</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Brennan Johnson</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Gales · Delantero</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Crystal Palace → Forest → Nott&#x27;m Forest → Tottenham Hotspur</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Oleksandr Zinchenko</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Ucrania · Defensa</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Manchester City → Forest → Nott&#x27;m Forest → Arsenal</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Anthony Elanga</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Suecia · Delantero</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Manchester United → Forest → Nott&#x27;m Forest → Newcastle United</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Tottenham → Swansea City → Reading → Everton</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Marc Guéhi</td>
@@ -549,7 +531,7 @@ Roberto Baggio
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Wilson Palacios</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Honduras · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Birmingham → Wigan → Stoke City → Tottenham Hotspur</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Birmingham → Wigan → Stoke City → Tottenham</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Michael Owen</td>
@@ -570,12 +552,6 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Liverpool → Southampton → England → Arsenal</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Douglas Luiz</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brasil · Centrocampista</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Manchester City → Forest → Nott&#x27;m Forest → Brazil</td>
-                            </tr>
-                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Liam Delap</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
@@ -588,16 +564,28 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Newcastle United → West Brom → England → Leicester City</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Oleksandr Zinchenko</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Ucrania · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Nottingham Forest → Manchester City → Arsenal → Ukraine</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ben White</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Defensa</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Arsenal → Brighton &amp; Hove Albion → England → Leeds United</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Arsenal → Brighton → England → Leeds United</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Conor Gallagher</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Chelsea → West Brom → England → Tottenham Hotspur</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Chelsea → West Brom → England → Tottenham</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Anthony Elanga</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Suecia · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Nottingham Forest → Newcastle United → Manchester United → Sweden</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kurt Zouma</td>
@@ -621,7 +609,7 @@ Roberto Baggio
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Omari Hutchinson</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Chelsea → England → Forest → Ipswich</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Chelsea → England → Nottingham Forest → Ipswich Town</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Craig Bellamy</td>
@@ -647,6 +635,18 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Chelsea → France → Saint-Étienne → Leicester City</td>
                             </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Georginio Rutter</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France → Rennes → Brighton → Leeds United</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">John Stones</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Manchester City → Everton → England → Barnsley</td>
+                            </tr>
                             </tbody>
                         </table>
                     </div>
@@ -656,7 +656,7 @@ Roberto Baggio
                         Datos Verificados de Cadenas en Premier League
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Ruta destacada de la Premier League: Gylfi Sigurdsson encadena 4 etapas (Tottenham Hotspur → Swansea City → Reading → Everton).</li>
+                        <li class="leading-relaxed">Ruta destacada de la Premier League: Gylfi Sigurdsson encadena 4 etapas (Tottenham → Swansea City → Reading → Everton).</li>
                         <li class="leading-relaxed">Clubes nodo más frecuentes en Premier League: England (19), Chelsea (16), Manchester City (9) conectan la mayor parte de los puentes.</li>
                         <li class="leading-relaxed">Nacionalidades líderes entre objetivos de la Premier League: England (21), France (3), Algeria (2).</li>
                         <li class="leading-relaxed">Profundidad de la Premier League: 45 futbolistas misteriosos verificados con rutas de clubes oficiales.</li>
@@ -741,7 +741,7 @@ Roberto Baggio
                             <span>¿Cuántas cadenas de trayectoria incluye Cadena de Jugadores de la Premier League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">El paquete inglés ofrece 45 cadenas verificadas —entre ellas Gylfi Sigurdsson (4 clubes, Tottenham Hotspur → Swansea City → Reading → Everton) y Brennan Johnson (4 clubes)— con historiales de Transfermarkt.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">El paquete inglés ofrece 45 cadenas verificadas —entre ellas Gylfi Sigurdsson (4 clubes, Tottenham → Swansea City → Reading → Everton) y Marc Guéhi (4 clubes)— con historiales de Transfermarkt.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -771,7 +771,7 @@ Roberto Baggio
 
 <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
 <div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
-<button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
+<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
 <span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
 </button>
 <h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">CÓMO JUGAR</h2>

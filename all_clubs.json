@@ -4136,7 +4136,9 @@
     "club_id": 33714,
     "name": "Tianjin Tianhai",
     "aliases": [
-      "TJ Quanjian"
+      "TJ Quanjian",
+      "TJ Tianhai",
+      "Tianjin Quanjian"
     ],
     "market_value": 3050000
   },
@@ -4457,11 +4459,6 @@
       "América (MG)"
     ],
     "market_value": 2005200
-  },
-  {
-    "club_id": "custom:club:tj-tianhai",
-    "name": "TJ Tianhai",
-    "market_value": 2000000
   },
   {
     "club_id": "custom:club:mlada-boleslav",
@@ -176096,11 +176093,6 @@
   {
     "club_id": "custom:club:tianjin-jmt",
     "name": "Tianjin JMT",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:tianjin-quanjian",
-    "name": "Tianjin Quanjian",
     "market_value": 0
   },
   {

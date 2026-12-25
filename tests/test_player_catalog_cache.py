@@ -1288,7 +1288,7 @@ class TestPlayerCatalogCache(unittest.TestCase):
                 "Stuttgart",
                 "Club Brugge",
                 "RB Leipzig",
-                "Athletic Bilbao",
+                "Athletic Club",
                 "Dinamo Zagreb",
             ):
                 self.assertIn(expected, clubs)
