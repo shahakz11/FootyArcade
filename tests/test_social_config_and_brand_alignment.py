@@ -363,8 +363,10 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
 
         self.assertIn('lang="en"', en_html)
         self.assertIn('lang="es"', es_html)
-        self.assertIn('content="noindex, follow"', en_html)
-        self.assertIn('content="noindex, follow"', es_html)
+        self.assertIn('content="index, follow"', en_html)
+        self.assertIn('content="index, follow"', es_html)
+        self.assertNotIn('content="noindex, follow"', en_html)
+        self.assertNotIn('content="noindex, follow"', es_html)
         self.assertIn('property="og:locale" content="en_US"', en_html)
         self.assertIn('property="og:locale" content="es_ES"', es_html)
         self.assertIn('hreflang="es" href="https://playmaker.best/es/marketing.html"', en_html)
@@ -390,21 +392,32 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
         en_html = (REPO_ROOT / "marketing.html").read_text(encoding="utf-8")
         es_html = (REPO_ROOT / "es/marketing.html").read_text(encoding="utf-8")
 
-        # No stale 6 League Hubs or every-board Pass & Play claims
+        # No stale 6 League Hubs, 54-page claims, or every-board Pass & Play claims
         for stale in (
             "6 LEAGUE HUBS",
             "6 League Hubs",
             "6 Dedicated Hubs",
             "6 dedicated League Hubs",
+            "54 canonical pages",
+            "54 pages",
         ):
-            self.assertNotIn(stale, en_html, f"Stale hub count {stale!r} in marketing.html")
+            self.assertNotIn(stale, en_html, f"Stale hub/page claim {stale!r} in marketing.html")
         for stale in (
             "6 HUBS DE LIGA",
             "6 Hubs de Liga",
             "6 Hubs Dedicados",
             "6 Hubs de Liga dedicados",
+            "54 páginas canónicas",
+            "54 páginas",
+            "Open Challenge",
+            "Pass &amp; Play",
+            "Pass & Play",
+            "banner_ad_16_9.png",
+            "social_card_1_1.png",
         ):
-            self.assertNotIn(stale, es_html, f"Stale hub count {stale!r} in es/marketing.html")
+            self.assertNotIn(
+                stale, es_html, f"Stale/unlocalized claim {stale!r} in es/marketing.html"
+            )
         self.assertNotIn(
             "every board supports zero-sign-up Open Challenge links, 2-Player Pass", en_html
         )
@@ -412,27 +425,47 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             "cada tablero incluye enlaces Open Challenge sin registro, duelos locales", es_html
         )
 
-        # Accurate 7 League Hubs (54 pages), FIFA World Cup / Mundial, 10 of 12 Pass & Play, 2P guide links
+        # Accurate 7 League Hubs (98 bilingual = 49 EN + 49 ES), FIFA World Cup / Mundial, 10 of 12 Pass & Play, 2P guide links, backlink snippets, press contact, and current product hooks
         for token in (
             "7 LEAGUE HUBS",
             "FIFA World Cup",
-            "54 canonical pages",
+            "98 bilingual",
+            "49 English and 49 Spanish",
             f"{pnp_count} of {total_modes}",
             'href="guides/2-player-football-trivia/"',
+            'href="play/online-challenge/"',
+            "press@playmaker.best",
+            'id="backlink-snippets"',
+            "Global Daily &amp; Weekly Leaderboard",
+            "Daily Community Benchmarks",
+            "7-Day Archive",
+            "June 2026",
         ):
             self.assertIn(token, en_html, f"Missing {token!r} in marketing.html")
 
         for token in (
             "7 HUBS DE LIGA",
             "Mundial",
-            "54 páginas canónicas",
+            "98 páginas canónicas bilingües",
+            "49 páginas en inglés y 49 en español",
             f"{pnp_count} de {total_modes}",
             'href="guias/trivia-futbol-2-jugadores/"',
+            'href="jugar/reto-online/"',
+            "press@playmaker.best",
+            'id="backlink-snippets"',
+            "Reto Abierto",
+            "Pasar y Jugar",
+            "Clasificación Global Diaria y Semanal",
+            "Referencias Diarias de la Comunidad",
+            "Archivo de 7 Días",
+            "junio de 2026",
         ):
             self.assertIn(token, es_html, f"Missing {token!r} in es/marketing.html")
 
-        # Localized EN & ES gameplay screenshots and downloadable Canvas 2D PNG scorecards
+        # Localized EN & ES gameplay screenshots, banners, and downloadable Canvas 2D PNG scorecards
         en_assets = (
+            "assets/marketing/banner_ad_16_9.png",
+            "assets/marketing/social_card_1_1.png",
             "assets/marketing/gameplay_lobby.png",
             "assets/marketing/gameplay_linem_up.png",
             "assets/marketing/gameplay_top_transfers.png",
@@ -440,6 +473,8 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             "assets/marketing/scorecard_open_challenge_en.png",
         )
         es_assets = (
+            "assets/marketing/banner_ad_16_9_es.png",
+            "assets/marketing/social_card_1_1_es.png",
             "assets/marketing/gameplay_lobby_es.png",
             "assets/marketing/gameplay_linem_up_es.png",
             "assets/marketing/gameplay_top_transfers_es.png",

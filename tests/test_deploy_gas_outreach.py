@@ -689,6 +689,209 @@ class TestDetectOutreachChanges(unittest.TestCase):
             deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP,
         )
 
+    def test_eleven_blocked_pushes_fail_closed_and_keep_deploy_gas_outreach_true(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=tmpdir, text=True).strip()
+
+            git("init")
+            git("config", "user.email", "test@example.com")
+            git("config", "user.name", "Test")
+
+            os.makedirs(os.path.join(tmpdir, "gas_outreach"), exist_ok=True)
+            for rel, body in (
+                ("index.html", "v0"),
+                ("gas_outreach/Code.js", "v0"),
+                (".clasp.json", '{"scriptId":"1"}'),
+            ):
+                with open(os.path.join(tmpdir, rel), "w", encoding="utf-8") as fh:
+                    fh.write(body)
+            git("add", ".")
+            git("commit", "-m", "initial")
+            sha_initial = git("rev-parse", "HEAD")
+
+            # Push 1 modifies gas_outreach/Code.js; pushes 2..11 modify only index.html
+            push_shas: list[str] = []
+            with open(os.path.join(tmpdir, "gas_outreach/Code.js"), "w", encoding="utf-8") as fh:
+                fh.write("v1-pending-outreach")
+            git("add", "gas_outreach/Code.js")
+            git("commit", "-m", "push 1 outreach change")
+            push_shas.append(git("rev-parse", "HEAD"))
+
+            for idx in range(2, 12):
+                with open(os.path.join(tmpdir, "index.html"), "w", encoding="utf-8") as fh:
+                    fh.write(f"v{idx}")
+                git("add", "index.html")
+                git("commit", "-m", f"push {idx} frontend only")
+                push_shas.append(git("rev-parse", "HEAD"))
+
+            marker_step = deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP
+            # Runs for pushes 10..1 all had missing-secrets blocked skips; run 900 was prior deploy at sha_initial
+            runs = [
+                {
+                    "id": 900 + idx,
+                    "event": "push",
+                    "conclusion": "success",
+                    "head_sha": push_shas[idx - 1],
+                }
+                for idx in range(10, 0, -1)
+            ] + [
+                {
+                    "id": 900,
+                    "event": "push",
+                    "conclusion": "success",
+                    "head_sha": sha_initial,
+                }
+            ]
+            jobs_by_run = {
+                900 + idx: [
+                    {
+                        "name": "Detect Apps Script Changes & Validate GAS Config",
+                        "conclusion": "success",
+                        "steps": [{"name": marker_step, "conclusion": "success"}],
+                    },
+                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"},
+                ]
+                for idx in range(1, 11)
+            }
+            jobs_by_run[900] = [
+                {
+                    "name": "Detect Apps Script Changes & Validate GAS Config",
+                    "conclusion": "success",
+                    "steps": [{"name": marker_step, "conclusion": "skipped"}],
+                },
+                {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"},
+            ]
+
+            # Push 11 modifies only index.html (before_sha=push_10, current_sha=push_11)
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                    side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+                ),
+                redirect_stdout(io.StringIO()),
+            ):
+                should_deploy, changed, source = deploy_gas_outreach.detect_outreach_changes(
+                    event_name="push",
+                    current_sha=push_shas[10],
+                    before_sha=push_shas[9],
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    current_run_id="911",
+                    repo_dir=tmpdir,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, [])
+            self.assertEqual(source, "watermark_lookback_exhausted")
+
+            # Also verify CLI writes deploy_gas_outreach=true to GITHUB_OUTPUT
+            gh_out = os.path.join(tmpdir, "github_output.txt")
+            env = {
+                "EVENT_NAME": "push",
+                "BEFORE_SHA": push_shas[9],
+                "CURRENT_SHA": push_shas[10],
+                "DISPATCH_DEPLOY_GAS_OUTREACH": "",
+                "DISPATCH_AUTO_DETECT_GAS": "",
+                "GITHUB_REPOSITORY": "shahakz11/FootyArcade",
+                "GITHUB_TOKEN": "ghs_test",
+                "GITHUB_REF_NAME": "main",
+                "GITHUB_RUN_ID": "911",
+                "GITHUB_OUTPUT": gh_out,
+            }
+            buf = io.StringIO()
+            with (
+                mock.patch.dict(os.environ, env, clear=False),
+                mock.patch(
+                    "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                    side_effect=_make_actions_api_urlopen(runs, jobs_by_run),
+                ),
+                redirect_stdout(buf),
+            ):
+                rc = deploy_gas_outreach.run_detect_changes_cli(repo_dir=tmpdir)
+            self.assertEqual(rc, 0)
+            with open(gh_out, encoding="utf-8") as fh:
+                self.assertEqual(fh.read().strip(), "deploy_gas_outreach=true")
+            self.assertIn("source=watermark_lookback_exhausted", buf.getvalue())
+
+    def test_fewer_than_ten_blocked_runs_without_prior_deploy_fails_closed_then_recovers(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _, sha_backend_gas, sha_outreach, sha_frontend = self._init_repo_with_history(tmpdir)
+            marker_step = deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP
+
+            # Only 2 completed runs exist, both blocked due to missing secrets, no prior valid deploy
+            blocked_runs = [
+                {"id": 952, "event": "push", "conclusion": "success", "head_sha": sha_outreach},
+                {"id": 951, "event": "push", "conclusion": "success", "head_sha": sha_backend_gas},
+            ]
+            blocked_jobs = {
+                run["id"]: [
+                    {
+                        "name": "Detect Apps Script Changes & Validate GAS Config",
+                        "conclusion": "success",
+                        "steps": [{"name": marker_step, "conclusion": "success"}],
+                    },
+                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"},
+                ]
+                for run in blocked_runs
+            }
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                    side_effect=_make_actions_api_urlopen(blocked_runs, blocked_jobs),
+                ),
+                redirect_stdout(io.StringIO()),
+            ):
+                should_deploy, changed, source = deploy_gas_outreach.detect_outreach_changes(
+                    event_name="push",
+                    current_sha=sha_frontend,
+                    before_sha=sha_outreach,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    current_run_id="953",
+                    repo_dir=tmpdir,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, [])
+            self.assertEqual(source, "watermark_lookback_exhausted")
+
+            # Once secrets are configured and deploy_gas_outreach succeeds on sha_outreach,
+            # subsequent frontend-only push returns to normal diffing (deploy_gas_outreach=false).
+            recovered_runs = [
+                {"id": 953, "event": "push", "conclusion": "success", "head_sha": sha_outreach},
+                *blocked_runs,
+            ]
+            recovered_jobs = {
+                953: [
+                    {
+                        "name": "Detect Apps Script Changes & Validate GAS Config",
+                        "conclusion": "success",
+                        "steps": [{"name": marker_step, "conclusion": "skipped"}],
+                    },
+                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"},
+                ],
+                **blocked_jobs,
+            }
+            with mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(recovered_runs, recovered_jobs),
+            ):
+                should_rec, changed_rec, source_rec = deploy_gas_outreach.detect_outreach_changes(
+                    event_name="push",
+                    current_sha=sha_frontend,
+                    before_sha=sha_outreach,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    current_run_id="954",
+                    repo_dir=tmpdir,
+                )
+            self.assertFalse(should_rec)
+            self.assertEqual(changed_rec, [])
+            self.assertEqual(source_rec, "last_successful_deploy")
+
 
 class TestOutreachWorkflowAndRunbookContract(unittest.TestCase):
     @classmethod

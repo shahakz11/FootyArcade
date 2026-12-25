@@ -44,7 +44,7 @@ import concurrent.futures
 import urllib.request
 import urllib.error
 from contextlib import nullcontext
-from datetime import datetime, timedelta, UTC
+from datetime import date, datetime, timedelta, UTC
 from email.utils import parsedate_to_datetime
 
 # Increase CSV field size limit
@@ -536,7 +536,7 @@ def calculate_puzzle_num(
     elif isinstance(base_date, datetime):
         base_dt = base_date.date()
     elif isinstance(base_date, str):
-        base_dt = datetime.strptime(base_date, "%Y-%m-%d").date()
+        base_dt = date.fromisoformat(base_date)
     else:
         base_dt = base_date
 
