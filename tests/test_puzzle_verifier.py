@@ -8058,7 +8058,9 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             with open(pc_csv, encoding="utf-8") as f:
                 rows_after_pool = list(csv.DictReader(f))
             for step_idx in (0, 1, 2):
-                self.assertIn(joe_cole["Name"], json.loads(rows_after_pool[step_idx]["valid_players"]))
+                self.assertIn(
+                    joe_cole["Name"], json.loads(rows_after_pool[step_idx]["valid_players"])
+                )
                 self.assertIn(
                     joe_cole["player_id"], json.loads(rows_after_pool[step_idx]["valid_player_ids"])
                 )
@@ -8116,9 +8118,13 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 with open(pc_csv, encoding="utf-8") as f:
                     rows_after_add = list(csv.DictReader(f))
                 self.assertIn(joe_cole["Name"], json.loads(rows_after_add[0]["valid_players"]))
-                self.assertIn(joe_cole["player_id"], json.loads(rows_after_add[0]["valid_player_ids"]))
+                self.assertIn(
+                    joe_cole["player_id"], json.loads(rows_after_add[0]["valid_player_ids"])
+                )
                 self.assertIn(joe_cole["Name"], json.loads(rows_after_add[1]["valid_players"]))
-                self.assertIn(joe_cole["player_id"], json.loads(rows_after_add[1]["valid_player_ids"]))
+                self.assertIn(
+                    joe_cole["player_id"], json.loads(rows_after_add[1]["valid_player_ids"])
+                )
                 self.assertNotIn(joe_cole["Name"], json.loads(rows_after_add[2]["valid_players"]))
 
                 # 3) Full-list removal on Step 2 does NOT remove that player from Step 1
@@ -8242,7 +8248,9 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
 
             with (
                 patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
-                patch("scripts.verify_daily_puzzles.load_this_and_that", side_effect=_fake_load_tat),
+                patch(
+                    "scripts.verify_daily_puzzles.load_this_and_that", side_effect=_fake_load_tat
+                ),
             ):
                 # 1) Replace edit: drop base_five[4] (Ronaldinho), replace with Thierry Henry
                 ok_rep, msg_rep = apply_approved_review_to_csv(
