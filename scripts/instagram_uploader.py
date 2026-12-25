@@ -625,7 +625,7 @@ def process_queue(force_all=False):
 
         sched_str = item.get("scheduled_utc")
         try:
-            sched_dt = datetime.datetime.fromisoformat(sched_str.replace("Z", "+00:00"))
+            sched_dt = datetime.datetime.fromisoformat(sched_str)
         except Exception:
             sched_dt = now_utc
 

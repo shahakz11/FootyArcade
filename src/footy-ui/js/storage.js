@@ -6,7 +6,7 @@ import { getGamePuzzleDate, getGamePuzzleNum, resolveIsBackInTime } from './regi
 // ────────────────────────────────────────────────────────
 // 5. FootyStorage — Namespaced localStorage per game
 // ────────────────────────────────────────────────────────
-export const ARCADE_STREAK_STORAGE_KEY = 'footy_v2_arcade_streak';
+const ARCADE_STREAK_STORAGE_KEY = 'footy_v2_arcade_streak';
 
 let storageScopeResolver = null;
 const cache = new Map();
@@ -20,9 +20,7 @@ const runStreakHook = (fn) => {
   return null;
 };
 
-export function clearStorageCache() {
-  cache.clear();
-}
+const clearStorageCache = () => cache.clear();
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('storage', (e) => {
@@ -34,7 +32,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   });
 }
 const cloneMain = (d) => ({ ...d, history: { ...d.history } });
-export const readCached = (key, parse) => {
+const readCached = (key, parse) => {
   try {
     const r = localStorage.getItem(key);
     if (r) {
@@ -56,12 +54,12 @@ const parseUtcDate = (s) => {
   const m = typeof s === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
 };
-export const utcDayDiff = (fromDateStr, toDateStr) => {
+const utcDayDiff = (fromDateStr, toDateStr) => {
   const fromMs = parseUtcDate(fromDateStr);
   const toMs = parseUtcDate(toDateStr);
   return fromMs !== null && toMs !== null ? Math.round((toMs - fromMs) / 86400000) : null;
 };
-export const shiftUtcDateStr = (dateStr, deltaDays) => {
+const shiftUtcDateStr = (dateStr, deltaDays) => {
   const ms = parseUtcDate(dateStr);
   return ms === null ? null : new Date(ms + deltaDays * 86400000).toISOString().slice(0, 10);
 };
@@ -83,7 +81,7 @@ const normSec = (v, min = 0) => {
   const r = Math.round(Number(v));
   return Number.isFinite(r) && r >= min ? Math.min(3600, r) : null;
 };
-export const writeCached = (key, data, cachedData) => {
+const writeCached = (key, data, cachedData) => {
   cache.delete(key);
   try {
     const s = data ? JSON.stringify(data) : null;
@@ -95,7 +93,7 @@ export const writeCached = (key, data, cachedData) => {
     }
   } catch (_) {}
 };
-export const normalizeMain = (p = {}) => ({
+const normalizeMain = (p = {}) => ({
   played: p.played || 0,
   won: p.won || 0,
   streak: p.streak || 0,

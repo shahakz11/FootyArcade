@@ -2277,15 +2277,15 @@ jobs:
         self.assertIn("ldd", playwright_action_text)
         self.assertIn("python3 -m playwright install-deps chromium", playwright_action_text)
 
-        # Split matrix include entries by "- shard:" and verify 4 shards with zero target overlap
+        # Split matrix include entries by "- shard:" and verify 5 shards with zero target overlap
         shard_sections = re.split(r"(?m)^\s*-\s+shard:\s*(\d+)\s*$", shard_block)
         # re.split with one capture group yields [prefix, id1, body1, id2, body2, ...]
         shard_ids = shard_sections[1::2]
         shard_bodies = shard_sections[2::2]
         self.assertEqual(
             shard_ids,
-            ["1", "2", "3", "4"],
-            f"Expected 4 Playwright E2E shards (1, 2, 3, 4), got {shard_ids}",
+            ["1", "2", "3", "4", "5"],
+            f"Expected 5 Playwright E2E shards (1, 2, 3, 4, 5), got {shard_ids}",
         )
 
         # Trim the last shard body before steps: so we only inspect matrix target declarations
@@ -2297,6 +2297,14 @@ jobs:
             "contrast-a11y-2": "true",
             "gameplay-e2e": "false",
             "focus-layout-e2e": "true",
+            "visual-rubric-e2e": "false",
+        }
+        expected_upload_visual = {
+            "contrast-a11y-1": "false",
+            "contrast-a11y-2": "false",
+            "gameplay-e2e": "false",
+            "focus-layout-e2e": "false",
+            "visual-rubric-e2e": "true",
         }
         seen_names: list[str] = []
         seen_targets: dict[tuple[Path, str | None], str] = {}
@@ -2320,6 +2328,17 @@ jobs:
                 f"Unexpected needs_axe value for shard {shard_id} ({shard_name})",
             )
 
+            upload_match = re.search(r"(?m)^\s*upload_visual_artifacts:\s*(true|false)\s*$", body)
+            self.assertIsNotNone(
+                upload_match,
+                f"Playwright shard {shard_id} ({shard_name}) must declare boolean upload_visual_artifacts",
+            )
+            self.assertEqual(
+                upload_match.group(1),
+                expected_upload_visual.get(shard_name),
+                f"Unexpected upload_visual_artifacts value for shard {shard_id} ({shard_name})",
+            )
+
             targets = _extract_python_test_targets(body)
             self.assertGreater(
                 len(targets),
@@ -2338,7 +2357,13 @@ jobs:
 
         self.assertEqual(
             seen_names,
-            ["contrast-a11y-1", "contrast-a11y-2", "gameplay-e2e", "focus-layout-e2e"],
+            [
+                "contrast-a11y-1",
+                "contrast-a11y-2",
+                "gameplay-e2e",
+                "focus-layout-e2e",
+                "visual-rubric-e2e",
+            ],
             f"Unexpected Playwright E2E shard names: {seen_names}",
         )
         self.assertEqual(
@@ -2362,6 +2387,21 @@ jobs:
             steps_block,
             r"(?m)^\s+AXE_CORE_PATH:",
             "AXE_CORE_PATH must not be set unconditionally in step env",
+        )
+        self.assertIn(
+            "if: ${{ always() && matrix.upload_visual_artifacts }}",
+            steps_block,
+            "Visual rubric artifact upload must run with always() && matrix.upload_visual_artifacts",
+        )
+        self.assertIn(
+            "uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+            steps_block,
+            "Visual rubric artifact upload must use the pinned actions/upload-artifact SHA",
+        )
+        self.assertIn(
+            "retention-days: 14",
+            steps_block,
+            "Visual rubric artifact upload must set retention-days: 14",
         )
 
         # Verify lightweight aggregator job preserves the required Playwright E2E Tests check name

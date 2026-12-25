@@ -15,6 +15,8 @@
     hasRestoredCompletedPuzzle: false,
     activeChallenge: null,
     activeOpenChallenge: null,
+    challengeInitPromise: null,
+    refreshModalChallengeCards: null,
     entryScriptUrl: '',
     delegatedTriggers: false,
   };
@@ -1797,9 +1799,7 @@
     return null;
   };
 
-  function clearStorageCache() {
-    cache.clear();
-  }
+  const clearStorageCache = () => cache.clear();
 
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('storage', (e) => {

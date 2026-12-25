@@ -1753,19 +1753,21 @@ vm.createContext(sandbox);
         # mobile game header / lazy header-overflow facade added in PR #748, the club
         # alias groups added to normalization.js in PR #751, and the UTC puzzle date anchoring,
         # storage cache invalidation, and midnight rollover sync added to registry.js,
-        # storage.js, and daily-progress.js in PR #794. Measuring the full initial graph
+        # storage.js, and daily-progress.js in PR #794, the Open Challenge modal refresh sync
+        # added to index.js in PR #796, and the streak freeze / yesterday repair hooks added to
+        # storage.js and index.js in PR #801. Measuring the full initial graph
         # (rather than entry alone) keeps the guard accurate now that footy-shell.min.js shares
         # the core chunks and gameplay-only helpers live in footy-ui.min.js instead of the
         # shared core chunks.
         self.assertLessEqual(
             initial_raw,
-            133827 - 8000,
-            f"footy-ui.min.js initial graph raw size {initial_raw} B must stay <= {133827 - 8000} B with lazy FootyModal",
+            133827 - 7000,
+            f"footy-ui.min.js initial graph raw size {initial_raw} B must stay <= {133827 - 7000} B with lazy FootyModal",
         )
         self.assertLessEqual(
             initial_gz,
-            52294 - 1000,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 1000} B with lazy FootyModal",
+            52294 - 500,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 500} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry

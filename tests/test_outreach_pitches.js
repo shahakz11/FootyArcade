@@ -436,14 +436,34 @@ function run() {
       );
       if (categoryKey === 'creator') {
         assert.ok(
-          pitch.body.includes('Open Challenge'),
-          `${tag}: creator pitch must highlight Open Challenge`
+          pitch.body.includes(isSpanish ? 'Reto Abierto' : 'Open Challenge'),
+          `${tag}: creator pitch must highlight ${isSpanish ? 'Reto Abierto' : 'Open Challenge'}`
         );
         assert.ok(
-          /Pass & Play/i.test(pitch.body),
-          `${tag}: creator pitch must highlight 2-Player Pass & Play`
+          isSpanish ? /Pasar y Jugar/i.test(pitch.body) : /Pass & Play/i.test(pitch.body),
+          `${tag}: creator pitch must highlight ${isSpanish ? 'Pasar y Jugar' : '2-Player Pass & Play'}`
         );
       }
+      assert.ok(
+        pitch.body.includes(
+          isSpanish ? 'Clasificación Global Diaria y Semanal' : 'Global Daily & Weekly Leaderboard'
+        ),
+        `${tag}: dynamic pitch must highlight Global Daily & Weekly Leaderboard`
+      );
+      assert.ok(
+        pitch.body.includes(
+          isSpanish ? 'Referencias Diarias de la Comunidad' : 'Daily Community Benchmarks'
+        ),
+        `${tag}: dynamic pitch must highlight Daily Community Benchmarks`
+      );
+      assert.ok(
+        pitch.body.includes(isSpanish ? 'Archivo de 7 Días' : '7-Day Archive'),
+        `${tag}: dynamic pitch must highlight 7-Day Archive`
+      );
+      assert.ok(
+        pitch.body.includes(isSpanish ? 'junio de 2026' : 'June 2026'),
+        `${tag}: dynamic pitch must highlight June 2026 Transfermarkt freshness`
+      );
     }
   }
   console.log(
