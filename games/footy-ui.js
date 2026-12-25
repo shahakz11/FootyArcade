@@ -607,8 +607,65 @@
     open();
   }
 
+  function syncMobilePuzzleBadge() {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const badge = $id('puzzle-badge');
+    if (!badge || badge._faBadgeSyncAttached) return;
+    badge._faBadgeSyncAttached = true;
+
+    const mql =
+      typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 429px)') : null;
+    let applying = false;
+    let fullLabel = '';
+
+    const apply = () => {
+      if (applying) return;
+      const raw = (badge.textContent || '').trim();
+      const match = raw.match(/#(\d+)/);
+      if (!match) return;
+
+      const num = match[1];
+      const isEs = isSpanishLocale();
+      const isCompactNow = /^#\d+(?:\s*↺)?$/i.test(raw);
+      if (!isCompactNow) {
+        fullLabel = raw;
+      }
+
+      const fullSource = fullLabel || raw;
+      const isPast = /\b(?:PAST|ANTERIOR)\b/i.test(fullSource) || /—|↺/.test(fullSource);
+      const ariaLabel = isEs
+        ? `Reto #${num}${isPast ? ' — Anterior' : ''}`
+        : `Puzzle #${num}${isPast ? ' — Past' : ''}`;
+      badge.setAttribute?.('aria-label', ariaLabel);
+
+      const isNarrow = !!mql?.matches;
+      const nextText = isNarrow ? (isPast ? `#${num} ↺` : `#${num}`) : fullLabel || raw;
+
+      if (nextText && badge.textContent !== nextText) {
+        applying = true;
+        badge.textContent = nextText;
+        applying = false;
+      }
+    };
+
+    apply();
+
+    if (typeof MutationObserver === 'function') {
+      const observer = new MutationObserver(() => apply());
+      observer.observe(badge, { childList: true, characterData: true, subtree: true });
+    }
+    if (mql) {
+      if (typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', apply);
+      } else if (typeof mql.addListener === 'function') {
+        mql.addListener(apply);
+      }
+    }
+  }
+
   function mountHeaderOverflowMenu() {
     if (typeof document === 'undefined') return;
+    syncMobilePuzzleBadge();
     const noteBar = $id('game-note-bar');
     if (noteBar?.querySelector && !noteBar.querySelector('.fa-note-toggle')) {
       const t = $el('button');
