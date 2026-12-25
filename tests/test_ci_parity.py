@@ -21,10 +21,12 @@ from unittest import mock
 
 from scripts.run_unittest import (
     DEFAULT_MAX_JOBS,
+    discover_target_test_ids,
     get_default_jobs,
     normalize_target,
     parse_args as parse_unittest_args,
     parse_positive_int,
+    plan_sharded_work_units,
     resolve_jobs,
     run_targets,
     should_fail_on_skip,
@@ -4729,6 +4731,182 @@ class TestB(unittest.TestCase):
 
             self.assertEqual(proc.returncode, 128 + int(signal.SIGTERM))
             self.assertIn("interrupted by SIGTERM", stderr)
+
+    def test_shard_discovery_and_balanced_distribution(self):
+        parsed = parse_unittest_args(["--shard-tests", "--fail-on-skip", "tests/a.py"])
+        self.assertTrue(parsed.shard_tests)
+        self.assertTrue(parsed.fail_on_skip)
+
+        # verify_puzzle_integrity stage must enable --shard-tests alongside --fail-on-skip
+        vpi_checks = STAGES["verify_puzzle_integrity"]
+        self.assertEqual(len(vpi_checks), 1)
+        self.assertIn("--fail-on-skip", vpi_checks[0].args)
+        self.assertIn("--shard-tests", vpi_checks[0].args)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            large_a_methods = "\n".join(f"    def test_a_{i:02d}(self): pass" for i in range(12))
+            large_b_methods = "\n".join(f"    def test_b_{i:02d}(self): pass" for i in range(10))
+            (tmp_path / "tmp_shard_large.py").write_text(
+                f"import unittest\n"
+                f"class TestLargeA(unittest.TestCase):\n{large_a_methods}\n"
+                f"class TestLargeB(unittest.TestCase):\n{large_b_methods}\n",
+                encoding="utf-8",
+            )
+            small_methods = "\n".join(f"    def test_s_{i:02d}(self): pass" for i in range(4))
+            (tmp_path / "tmp_shard_small.py").write_text(
+                f"import unittest\nclass TestSmall(unittest.TestCase):\n{small_methods}\n",
+                encoding="utf-8",
+            )
+
+            existing_pypath = os.environ.get("PYTHONPATH", "")
+            new_pypath = f"{tmp}{os.pathsep}{existing_pypath}" if existing_pypath else tmp
+            with mock.patch.dict(os.environ, {"PYTHONPATH": new_pypath}):
+                try:
+                    baseline_large = discover_target_test_ids("tmp_shard_large")
+                    baseline_small = discover_target_test_ids("tmp_shard_small")
+                    self.assertIsNotNone(baseline_large)
+                    self.assertIsNotNone(baseline_small)
+                    assert baseline_large is not None and baseline_small is not None
+                    self.assertEqual(len(baseline_large), 22)
+                    self.assertEqual(len(baseline_small), 4)
+
+                    work_units, expected_total = plan_sharded_work_units(
+                        ["tmp_shard_large", "tmp_shard_small"],
+                        jobs=4,
+                    )
+                finally:
+                    sys.modules.pop("tmp_shard_large", None)
+                    sys.modules.pop("tmp_shard_small", None)
+
+            self.assertEqual(expected_total, 26)
+            self.assertGreaterEqual(len(work_units), 4)
+
+            small_units = [u for u in work_units if u.label == "tmp_shard_small"]
+            self.assertEqual(len(small_units), 1)
+            self.assertFalse(small_units[0].is_sharded)
+            self.assertEqual(small_units[0].targets, ("tmp_shard_small",))
+
+            sharded_units = [u for u in work_units if u.is_sharded]
+            self.assertGreaterEqual(len(sharded_units), 3)
+            collected_ids: list[str] = []
+            for unit in sharded_units:
+                # Each method shard stays within a single TestCase class
+                owning_classes = {tid.rsplit(".", 1)[0] for tid in unit.targets}
+                self.assertEqual(len(owning_classes), 1, f"Mixed classes in shard: {unit.label}")
+                collected_ids.extend(unit.targets)
+
+            self.assertEqual(len(collected_ids), len(baseline_large))
+            self.assertEqual(set(collected_ids), set(baseline_large))
+
+    def test_sharded_parallel_execution_runs_all_tests_across_workers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            out_dir = tmp_path / "runs"
+            out_dir.mkdir()
+            methods = "\n".join(
+                f"    def test_item_{i:02d}(self):\n"
+                f"        pathlib.Path({str(out_dir)!r}, 'item_{i:02d}.pid').write_text("
+                f"str(os.getpid()), encoding='utf-8')\n"
+                for i in range(8)
+            )
+            (tmp_path / "tmp_sharded_exec.py").write_text(
+                f"import os, pathlib, unittest\n"
+                f"class TestShardedExec(unittest.TestCase):\n{methods}\n",
+                encoding="utf-8",
+            )
+
+            buf = io.StringIO()
+            existing_pypath = os.environ.get("PYTHONPATH", "")
+            new_pypath = f"{tmp}{os.pathsep}{existing_pypath}" if existing_pypath else tmp
+            with mock.patch.dict(os.environ, {"PYTHONPATH": new_pypath}):
+                try:
+                    rc = run_targets(
+                        ["tmp_sharded_exec"],
+                        fail_on_skip=True,
+                        stream=buf,
+                        jobs=4,
+                        register_signal_handlers=False,
+                        shard_tests=True,
+                    )
+                finally:
+                    sys.modules.pop("tmp_sharded_exec", None)
+
+            output = buf.getvalue()
+            self.assertEqual(rc, 0, f"Expected sharded run to pass, got:\n{output}")
+            self.assertIn("8/8 tests executed", output)
+            pid_files = sorted(out_dir.glob("*.pid"))
+            self.assertEqual(len(pid_files), 8)
+            distinct_pids = {p.read_text(encoding="utf-8") for p in pid_files}
+            self.assertGreaterEqual(
+                len(distinct_pids),
+                2,
+                f"Expected multiple isolated worker PIDs, got {distinct_pids}",
+            )
+
+    def test_sharded_zero_skip_propagation_and_single_shard_failure_reporting(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ok_methods = "\n".join(f"    def test_ok_{i:02d}(self): pass" for i in range(6))
+            (tmp_path / "tmp_shard_skip.py").write_text(
+                f"import unittest\n"
+                f"class TestShardSkip(unittest.TestCase):\n{ok_methods}\n"
+                f"    def test_zzz_skip(self): self.skipTest('sharded skip')\n",
+                encoding="utf-8",
+            )
+            (tmp_path / "tmp_shard_fail.py").write_text(
+                f"import unittest\n"
+                f"class TestShardFail(unittest.TestCase):\n{ok_methods}\n"
+                f"    def test_zzz_fail(self): self.fail('intentional shard failure')\n",
+                encoding="utf-8",
+            )
+
+            existing_pypath = os.environ.get("PYTHONPATH", "")
+            new_pypath = f"{tmp}{os.pathsep}{existing_pypath}" if existing_pypath else tmp
+            with mock.patch.dict(os.environ, {"PYTHONPATH": new_pypath}):
+                try:
+                    buf_skip_fail = io.StringIO()
+                    rc_skip_fail = run_targets(
+                        ["tmp_shard_skip"],
+                        fail_on_skip=True,
+                        stream=buf_skip_fail,
+                        jobs=3,
+                        register_signal_handlers=False,
+                        shard_tests=True,
+                    )
+                    self.assertEqual(rc_skip_fail, 1)
+                    self.assertIn("unexpectedly skipped", buf_skip_fail.getvalue())
+                    self.assertIn("Failed targets:", buf_skip_fail.getvalue())
+                    self.assertIn("tmp_shard_skip::TestShardSkip", buf_skip_fail.getvalue())
+
+                    buf_skip_allow = io.StringIO()
+                    rc_skip_allow = run_targets(
+                        ["tmp_shard_skip"],
+                        fail_on_skip=False,
+                        stream=buf_skip_allow,
+                        jobs=3,
+                        register_signal_handlers=False,
+                        shard_tests=True,
+                    )
+                    self.assertEqual(rc_skip_allow, 0, buf_skip_allow.getvalue())
+                    self.assertIn("7/7 tests executed", buf_skip_allow.getvalue())
+
+                    buf_fail = io.StringIO()
+                    rc_fail = run_targets(
+                        ["tmp_shard_fail"],
+                        fail_on_skip=True,
+                        stream=buf_fail,
+                        jobs=3,
+                        register_signal_handlers=False,
+                        shard_tests=True,
+                    )
+                    self.assertEqual(rc_fail, 1)
+                    self.assertIn("intentional shard failure", buf_fail.getvalue())
+                    self.assertIn("Failed targets:", buf_fail.getvalue())
+                    self.assertIn("tmp_shard_fail::TestShardFail", buf_fail.getvalue())
+                finally:
+                    sys.modules.pop("tmp_shard_skip", None)
+                    sys.modules.pop("tmp_shard_fail", None)
 
 
 if __name__ == "__main__":
