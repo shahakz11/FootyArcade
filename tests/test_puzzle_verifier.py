@@ -56,9 +56,34 @@ ALL_TEN_MODES = [
 ]
 
 
-class TestPuzzleVerifier(unittest.TestCase):
+class _SharedReadOnlyCatalogMixin:
+    """Class-scoped read-only catalog & verifier fixtures shared per worker process.
+
+    Keeps mutating tests, fix_mode=True tests, and os.chdir(tmpdir) tests isolated
+    on fresh per-test PuzzleVerifier instances while letting strictly read-only
+    tests reuse warmed read-only catalog views and a resettable verifier.
+    """
+
+    _shared_readonly_verifier = None
+
     @classmethod
     def setUpClass(cls):
+        super().setUpClass()
+        from scripts.player_catalog_cache import (
+            load_json_cached,
+            load_raw_all_players,
+        )
+
+        # Warm stat-keyed read-only catalog caches once per worker/class.
+        # .player_career_db.pkl (23.58 MiB) remains lazily cached on first use via
+        # load_career_db_cached so shards without career DB tests skip pickle load.
+        clubs_path = os.path.join(PROJECT_ROOT, "all_clubs.json")
+        players_path = os.path.join(PROJECT_ROOT, "all_players.json")
+        if os.path.exists(clubs_path):
+            load_json_cached(clubs_path)
+        if os.path.exists(players_path):
+            load_raw_all_players(players_path)
+
         real_load = load_master_entities
 
         def _cached_or_root_master_entities():
@@ -77,7 +102,33 @@ class TestPuzzleVerifier(unittest.TestCase):
         )
         patcher.start()
         cls.addClassCleanup(patcher.stop)
+        cls._shared_readonly_verifier = None
 
+    @classmethod
+    def tearDownClass(cls):
+        cls._shared_readonly_verifier = None
+        super().tearDownClass()
+
+    @classmethod
+    def _get_readonly_verifier(cls):
+        """Return a class-scoped read-only PuzzleVerifier with per-test collector state reset."""
+        v = cls._shared_readonly_verifier
+        if v is None:
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            cls._shared_readonly_verifier = v
+        v.issues = []
+        v.fixes = []
+        v.ai_checks = []
+        v.skipped_league_checks = []
+        v._override_ledger_path = None
+        v._override_ledger_index = None
+        v._seen_anyone_but_nat_goals = {}
+        v._cross_csv_transfer_clubs_checked = False
+        v._all_transfer_csv_days_checked = False
+        return v
+
+
+class TestPuzzleVerifier(_SharedReadOnlyCatalogMixin, unittest.TestCase):
     def test_normalize_str(self):
         self.assertEqual(normalize_str("Lionel Messi"), "lionel messi")
         self.assertEqual(normalize_str("  Éder Militão "), "eder militao")
@@ -754,7 +805,7 @@ class TestPuzzleVerifier(unittest.TestCase):
             ],
         }
         with patch("scripts.verify_daily_puzzles.load_anyone_but", return_value=(bad_puzzle, {})):
-            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v = self._get_readonly_verifier()
             v.audit_anyone_but(999)
             messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
             self.assertTrue(
@@ -786,7 +837,7 @@ class TestPuzzleVerifier(unittest.TestCase):
             ],
         }
         with patch("scripts.verify_daily_puzzles.load_anyone_but", return_value=(bad_day73, {})):
-            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v = self._get_readonly_verifier()
             v.audit_anyone_but(999)
             messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
             self.assertTrue(
@@ -819,7 +870,7 @@ class TestPuzzleVerifier(unittest.TestCase):
             ],
         }
         with patch("scripts.verify_daily_puzzles.load_anyone_but", return_value=(bad_day12, {})):
-            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v = self._get_readonly_verifier()
             v.audit_anyone_but(999)
             messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
             self.assertTrue(
@@ -832,7 +883,7 @@ class TestPuzzleVerifier(unittest.TestCase):
         with open(os.path.join(PROJECT_ROOT, "games.json"), encoding="utf-8") as f:
             games = {g["id"]: g for g in json.load(f)}
         cycle_days = int(games["anyone_but"]["cycleDays"])
-        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        v = self._get_readonly_verifier()
         for gday in range(1, cycle_days + 1):
             v.audit_anyone_but(gday)
         errors = [i for i in v.issues if i["severity"] == "ERROR"]
@@ -3883,7 +3934,7 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertIn("Single-model AI check unconfirmed", warnings[0]["message"])
 
 
-class TestCanonicalPlayerParityGates(unittest.TestCase):
+class TestCanonicalPlayerParityGates(_SharedReadOnlyCatalogMixin, unittest.TestCase):
     """Synthetic drift tests verifying blocking Tier-1 player_id -> Name parity gates."""
 
     def test_audit_supporting_datasets_flags_historical_careers_key_name_mismatch(self):
@@ -3982,7 +4033,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 }
             ],
         }
-        verifier = PuzzleVerifier()
+        verifier = self._get_readonly_verifier()
         with patch(
             "scripts.verify_daily_puzzles.load_anyone_but", return_value=(fake_game, "synthetic")
         ):
@@ -4023,7 +4074,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             with open(os.path.join(pack_dir, "c0.json"), "w", encoding="utf-8") as f:
                 json.dump(pack_payload, f)
 
-            verifier = PuzzleVerifier()
+            verifier = self._get_readonly_verifier()
             verifier.audit_league_packs(root_dir=tmpdir)
 
             errors = [
@@ -4038,7 +4089,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
 
     def test_audit_teammates_summary_and_metadata_include_all_teammates(self):
         """audit_teammates must include all 10 teammate names, shared clubs, and matches_together in summary_str and metadata."""
-        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        v = self._get_readonly_verifier()
         question, summary_str, meta = v.audit_teammates(1)
         self.assertIsNotNone(question)
         self.assertEqual(meta.get("type"), "teammates")
@@ -4058,7 +4109,7 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
 
     def test_audit_more_or_less_summary_and_metadata_include_chain_stats(self):
         """audit_more_or_less must include each chain node's player name, stat_key, and stat_value in summary_str and metadata."""
-        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        v = self._get_readonly_verifier()
         question, summary_str, meta = v.audit_more_or_less(1)
         self.assertIsNotNone(question)
         self.assertEqual(meta.get("type"), "more_or_less")
