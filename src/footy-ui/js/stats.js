@@ -816,11 +816,13 @@ export function openStatsModal(explicitGameId, triggerEl) {
         const benchEl =
           $id('stats-community-benchmark') || modal.querySelector?.('#stats-community-benchmark');
         if (!benchEl) return;
+        const benchResult =
+          data.todayResult || new FootyStorage(gameId).getPuzzleResult(todayPuzzleNum, false);
         const html = renderCommunityBenchmarkHtml(bench, {
           gameId,
           puzzleNum: todayPuzzleNum,
-          score: data.todayResult?.score,
-          maxScore: data.todayResult?.maxScore,
+          score: benchResult?.score,
+          maxScore: benchResult?.maxScore,
         });
         if (!html) return;
         benchEl.innerHTML = html;
