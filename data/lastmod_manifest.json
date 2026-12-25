@@ -605,6 +605,10 @@
       "sha256": "06c309f44fce843fcb809e0a84c5fcb1ef0ed3881dccd52ba5e693d0ae9479a4",
       "lastmod": "2026-12-24"
     },
+    "es/marketing.html": {
+      "lastmod": "2026-12-24",
+      "sha256": "8b5386ecad98654f0dd2d2ab98d0455e17ef4ba7c8118ea771f96f15ac26c859"
+    },
     "es/privacy.html": {
       "sha256": "b9551a5c66feaa2e711d841acb95351e2bdcdc1a491d46a83d6d0bb3e510fc9d",
       "lastmod": "2026-12-24"
@@ -1128,6 +1132,10 @@
     "leagues/world-cup/transfer-destination/index.html": {
       "sha256": "523422b75e07c94b9432216ac588e11596381c692fd41c67ec2f2a5b332c141b",
       "lastmod": "2026-12-24"
+    },
+    "marketing.html": {
+      "lastmod": "2026-12-24",
+      "sha256": "d15a4a31dc79e479001665a7c60c5a819fef432725ed72c5270772b3276c7ba2"
     },
     "nations/argentina/index.html": {
       "sha256": "47bcfcd4e08f15a3fbb458b7cf18caa21114b2671aff8222716a61fa35dca3d1",
