@@ -458,9 +458,13 @@ async function runTests() {
     '✓ Test 4 passed: All 10 game templates expose <label for="guess-input">, preserve focus outlines, and check hasFetchError()'
   );
 
-  // ── Test 5: footy-ui.css & footy-ui-deferred.css focus-visible & active dropdown row styles ──
+  // ── Test 5: footy-ui.css, footy-ui-deferred.css & feedback-modal.css focus-visible styles ──
   const css = fs.readFileSync(path.join(rootDir, 'games', 'footy-ui.css'), 'utf8');
   const deferredCss = fs.readFileSync(path.join(rootDir, 'games', 'footy-ui-deferred.css'), 'utf8');
+  const feedbackModalCss = fs.readFileSync(
+    path.join(rootDir, 'src', 'footy-ui', 'css', 'feedback-modal.css'),
+    'utf8'
+  );
   assert(
     css.includes('#guess-input:focus-visible'),
     'footy-ui.css must style #guess-input:focus-visible'
@@ -473,22 +477,22 @@ async function runTests() {
     deferredCss.includes('.fa-dropdown-retry-btn:focus-visible'),
     'footy-ui-deferred.css must style .fa-dropdown-retry-btn:focus-visible'
   );
-  const feedbackBaseBlock = deferredCss.match(/\.fa-feedback-input\s*\{[^}]*\}/);
+  const feedbackBaseBlock = feedbackModalCss.match(/\.fa-feedback-input\s*\{[^}]*\}/);
   assert(
     feedbackBaseBlock && !/transition\s*:\s*all\b/.test(feedbackBaseBlock[0]),
     '.fa-feedback-input must not use transition: all (which delays outline/box-shadow)'
   );
-  const feedbackFocusMatch = deferredCss.match(/\.fa-feedback-input:focus\s*\{[^}]*\}/);
+  const feedbackFocusMatch = feedbackModalCss.match(/\.fa-feedback-input:focus\s*\{[^}]*\}/);
   assert(
     feedbackFocusMatch && !feedbackFocusMatch[0].includes('outline: none'),
     '.fa-feedback-input:focus must not suppress outline'
   );
-  const feedbackFocusVisibleMatch = deferredCss.match(
+  const feedbackFocusVisibleMatch = feedbackModalCss.match(
     /\.fa-feedback-input:focus-visible\s*\{[^}]*\}/
   );
   assert(
     feedbackFocusVisibleMatch,
-    'footy-ui-deferred.css must define a .fa-feedback-input:focus-visible rule block'
+    'feedback-modal.css must define a .fa-feedback-input:focus-visible rule block'
   );
   assert(
     feedbackFocusVisibleMatch.index > feedbackFocusMatch.index,

@@ -14,13 +14,26 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 
 const ROOT = path.resolve(__dirname, '..');
+const CHUNKS_DIR = path.join(ROOT, 'games', 'chunks');
+const HEADER_OVERFLOW_CHUNK = fs
+  .readdirSync(CHUNKS_DIR)
+  .find((f) => /^header-overflow-[A-Z0-9]+\.js$/.test(f));
+
+assert(
+  HEADER_OVERFLOW_CHUNK,
+  'games/chunks/ must contain a built header-overflow-*.js lazy ESM chunk'
+);
 
 console.log('=== Testing Header Overflow Menu & Note Toggle Accessibility ===');
 
 // ── 1. CSS Contract Checks (SC 1.4.11) ────────────────────────────────────
-for (const relPath of ['src/footy-ui/css/modals.css', 'games/footy-ui-deferred.css']) {
+for (const relPath of [
+  'src/footy-ui/css/header-overflow.css',
+  path.join('games', 'chunks', HEADER_OVERFLOW_CHUNK),
+]) {
   const css = fs.readFileSync(path.join(ROOT, relPath), 'utf8');
   const toggleRuleMatch = css.match(
     /#game-note-bar\.fa-note-collapsible\s+\.fa-note-toggle\s*\{([^}]+)\}/
@@ -271,7 +284,7 @@ function createDomHarness({ lang = 'en' } = {}) {
 }
 
 async function runRuntimeTests() {
-  const modUrl = new URL('../src/footy-ui/js/header-overflow.js', `file://${__filename}`);
+  const modUrl = pathToFileURL(path.join(CHUNKS_DIR, HEADER_OVERFLOW_CHUNK));
   const { mountHeaderOverflowMenu, toggleHeaderOverflowMenu } = await import(modUrl.href);
 
   // ── Test 2: Pre-mounted hidden menu before aria-controls is set ─────────

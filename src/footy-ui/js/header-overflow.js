@@ -1,3 +1,4 @@
+import '../css/header-overflow.css';
 import { $id, $el, isSpanishLocale, _tKey, createHeaderIconBtn } from './core.js';
 
 function ensureHeaderOverflowMenu(controls, moreLabel) {
