@@ -7,6 +7,7 @@ scripts/verify_daily_puzzles.py, and dataset integrity acceptance criteria.
 """
 
 import csv
+import glob
 import json
 import os
 import sys
@@ -213,13 +214,21 @@ class TestNationalityTaxonomy(unittest.TestCase):
                 self.assertNotIn("Cote d'Ivoire", r[col])
                 self.assertNotIn("Bosnia-Herzegovina", r[col])
 
-        serie_a_path = os.path.join(
-            ROOT_DIR, "games", "league-packs", "serie-a", "player_chain", "c0.json"
+        serie_a_chunks = sorted(
+            glob.glob(
+                os.path.join(
+                    ROOT_DIR, "games", "league-packs", "serie-a", "player_chain", "c*.json"
+                )
+            )
         )
-        with open(serie_a_path, encoding="utf-8") as f:
-            raw = f.read()
-        self.assertNotIn("Bosnia-Herzegovina", raw)
-        self.assertIn("Bosnia and Herzegovina", raw)
+        self.assertTrue(serie_a_chunks, "Expected Serie A player_chain pack chunks")
+        combined_raw = []
+        for chunk_path in serie_a_chunks:
+            with open(chunk_path, encoding="utf-8") as f:
+                chunk_raw = f.read()
+            self.assertNotIn("Bosnia-Herzegovina", chunk_raw)
+            combined_raw.append(chunk_raw)
+        self.assertIn("Bosnia and Herzegovina", "\n".join(combined_raw))
 
     def test_verify_nationality_taxonomy_catches_injected_step_and_league_pack_labels(self):
         import shutil

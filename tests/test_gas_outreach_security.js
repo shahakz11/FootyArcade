@@ -123,6 +123,7 @@ function loadOutreachSandbox({
   dateNow = null,
   initialTriggers = [],
   scriptAppThrows = false,
+  flushHandler = null,
 } = {}) {
   const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
   const fetchedUrls = [];
@@ -323,6 +324,9 @@ function loadOutreachSandbox({
       openById: () => mockSpreadsheet,
       flush: () => {
         flushEvents.push({ sentSoFar: sentEmails.length });
+        if (typeof flushHandler === 'function') {
+          flushHandler({ sentSoFar: sentEmails.length });
+        }
       },
       getUi: () => {
         if (!uiAvailable) {
@@ -3425,6 +3429,231 @@ function runTests() {
 
     console.log(
       '  ✓ runDailyOutreachPipeline() enforces monitor-first ordering, kill-switch, rolling email-only circuit breaker, shared time budget, bilingual rotation, quota reserve, and single daily trigger ownership'
+    );
+  }
+
+  // 28. dispatchInitialOutreachRow_ preserves sent status and suppressedRecipients on post-send Sheets writeback/flush failure
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+      'Thread ID',
+      'Follow-Up Stage',
+      'Next Action Date',
+    ];
+
+    // 28a: setValue throws on col 9 after send succeeds -> row NOT overwritten to ERROR, duplicate row skipped via suppressedRecipients
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        headers,
+        [
+          'READY',
+          'First Co',
+          'Media',
+          'dup-write-fail@example.com',
+          '',
+          '',
+          'Subj 1',
+          'Body 1',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'READY',
+          'Dup Co',
+          'Media',
+          'DUP-WRITE-FAIL@EXAMPLE.COM',
+          '',
+          '',
+          'Subj 2',
+          'Body 2',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'READY',
+          'Next Co',
+          'Media',
+          'next-ok@example.com',
+          '',
+          '',
+          'Subj 3',
+          'Body 3',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+
+      const origGetRange = enSheet.getRange;
+      enSheet.getRange = (r, c, nr = 1, nc = 1) => {
+        const range = origGetRange(r, c, nr, nc);
+        if (r === 2 && c === 9) {
+          return Object.assign({}, range, {
+            setValue: () => {
+              throw new Error('Sheets API transient write error on col 9');
+            },
+          });
+        }
+        return range;
+      };
+
+      const { sandbox, sentEmails, logMessages } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets: { 'Outreach - English': enSheet },
+        activeSheetName: 'Outreach - English',
+      });
+
+      const res = sandbox.batchSendActiveTabOutreach('Outreach - English');
+      assert.strictEqual(res.sent, 2, 'Both row 2 and row 4 must count as sent');
+      assert.strictEqual(
+        res.skipped,
+        1,
+        'Duplicate row 3 must be skipped via suppressedRecipients'
+      );
+      assert.strictEqual(res.errors, 0, 'Post-send writeback failure must not be counted as error');
+      assert.strictEqual(
+        sentEmails.length,
+        2,
+        'Duplicate recipient must NOT be emailed a second time'
+      );
+      assert.notStrictEqual(
+        enSheet._rows[1][0],
+        'ERROR',
+        'Sent row must never be overwritten to ERROR on post-send writeback failure'
+      );
+      assert.strictEqual(enSheet._rows[1][0], 'SENT');
+      assert.strictEqual(enSheet._rows[2][0], 'SKIP');
+      assert.strictEqual(enSheet._rows[3][0], 'SENT');
+      assert.ok(
+        logMessages.some((m) => m.includes('Post-send sheet writeback failed')),
+        'Post-send writeback error must be logged'
+      );
+    }
+
+    // 28b: SpreadsheetApp.flush throws after send succeeds in sendDailyBilingualBatch -> returns sent, no ERROR, suppressedRecipients populated
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        headers,
+        [
+          'READY',
+          'Flush Fail Co',
+          'Media',
+          'flush-fail@example.com',
+          '',
+          '',
+          'Subj F',
+          'Body F',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+        [
+          'READY',
+          'Flush Fail Dup',
+          'Media',
+          'flush-fail@example.com',
+          '',
+          '',
+          'Subj F2',
+          'Body F2',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+
+      let flushThrows = true;
+      const { sandbox, sentEmails } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [headers]),
+        },
+        flushHandler: () => {
+          if (flushThrows) {
+            flushThrows = false;
+            throw new Error('SpreadsheetApp.flush transient timeout');
+          }
+        },
+      });
+
+      const res = sandbox.sendDailyBilingualBatch();
+      assert.strictEqual(res.sent, 1, 'First send must still return sent outcome on flush error');
+      assert.strictEqual(res.skipped, 1, 'Duplicate row must be skipped via suppressedRecipients');
+      assert.strictEqual(res.errors, 0);
+      assert.strictEqual(sentEmails.length, 1);
+      assert.strictEqual(
+        enSheet._rows[1][0],
+        'SENT',
+        'Row must remain SENT and never be overwritten to ERROR'
+      );
+      assert.strictEqual(enSheet._rows[2][0], 'SKIP');
+    }
+
+    // 28c: Pre-send Gmail failure (emailSent === false) still marks row ERROR and does not suppress recipient
+    {
+      const enSheet = createMockSheet('Outreach - English', [
+        headers,
+        [
+          'READY',
+          'Gmail Fail Co',
+          'Media',
+          'gmail-fail@example.com',
+          '',
+          '',
+          'Subj G',
+          'Body G',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ],
+      ]);
+
+      const { sandbox, sentEmails } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets: { 'Outreach - English': enSheet },
+        activeSheetName: 'Outreach - English',
+        gmailSendHandler: () => {
+          throw new Error('Gmail quota or SMTP rejection before send');
+        },
+      });
+
+      const res = sandbox.batchSendActiveTabOutreach('Outreach - English');
+      assert.strictEqual(res.sent, 0);
+      assert.strictEqual(res.errors, 1);
+      assert.strictEqual(sentEmails.length, 0);
+      assert.strictEqual(
+        enSheet._rows[1][0],
+        'ERROR',
+        'Pre-send Gmail failure must still mark row ERROR'
+      );
+    }
+
+    console.log(
+      '  ✓ dispatchInitialOutreachRow_ preserves sent outcome and suppressedRecipients when post-send Sheets writeback or flush fails'
     );
   }
 

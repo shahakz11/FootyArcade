@@ -56,7 +56,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=62"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/ligue-1/transfer_destination",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=62",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=7feb95d7e9d4",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/ligue-1/transfer_destination",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=62",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=28608f7ebbec",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 57,255,20; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(57,255,20,0.2); }
@@ -236,7 +236,7 @@
           "name": "What helps solve tough Ligue 1 transfer chains within 5 Lives?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Spot Monaco, Lyon, and Lille breakout export windows first: reading Jordan Veretout (Fiorentina → Roma (€17.5M, 2020)) alongside PSG, Lyon, Marseille, Monaco, and Lille narrows the era fast before spending a hint on Ismaïla Sarr."
+            "text": "Spot Monaco, Lyon, and Lille breakout export windows first: reading Jordan Veretout (Fiorentina → Roma (€17.5M, 2020)) alongside PSG, Lyon, Marseille, Monaco, and Lille narrows the era fast before spending a hint on Serhou Guirassy."
           }
         },
         {
@@ -441,10 +441,28 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2 pr-3 text-on-surface-variant">Fiorentina → Roma (€17.5M, 2020)</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Serhou Guirassy</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Guinea · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">VfB Stuttgart → Borussia Dortmund (€18.0M, 2024)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Nayef Aguerd</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Morocco · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Stade Rennais → West Ham United (€35.0M, 2022)</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ismaïla Sarr</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Senegal · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Stade Rennais → Watford (€30.0M, 2019)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Benjamin Mendy</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">3</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">AS Monaco → Manchester City (€57.5M, 2017)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Nemanja Matić</td>
@@ -453,22 +471,10 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2 pr-3 text-on-surface-variant">Chelsea → Manchester United (€44.7M, 2017)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Serhou Guirassy</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Guinea · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">VfB Stuttgart → Borussia Dortmund (€18.0M, 2024)</td>
-                            </tr>
-                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lucas Digne</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">France · Defender</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Everton → Aston Villa (€30.0M, 2022)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Nayef Aguerd</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Morocco · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Stade Rennais → West Ham United (€35.0M, 2022)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Breel Embolo</td>
@@ -487,12 +493,6 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2 pr-3 text-on-surface-variant">Portugal · Midfield</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Benfica → Bayern Munich (€35.0M, 2016)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Benjamin Mendy</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">AS Monaco → Manchester City (€57.5M, 2017)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Tiemoué Bakayoko</td>
@@ -519,6 +519,12 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2 pr-3 text-on-surface-variant">Montpellier HSC → Lens (€30.0M, 2023)</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Blaise Matuidi</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">3</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain → Juventus (€25.0M, 2017)</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jeff Reine-Adélaïde</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">France · Midfield</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
@@ -529,12 +535,6 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2 pr-3 text-on-surface-variant">Ivory Coast · Defender</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain → Tottenham (€25.0M, 2017)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Pierre-Emerick Aubameyang</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Gabon · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">5</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Borussia Dortmund → Arsenal (€63.8M, 2018)</td>
                             </tr>
                             </tbody>
                         </table>
@@ -643,7 +643,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                             <span>What helps solve tough Ligue 1 transfer chains within 5 Lives?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Spot Monaco, Lyon, and Lille breakout export windows first: reading Jordan Veretout (Fiorentina → Roma (€17.5M, 2020)) alongside PSG, Lyon, Marseille, Monaco, and Lille narrows the era fast before spending a hint on Ismaïla Sarr.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Spot Monaco, Lyon, and Lille breakout export windows first: reading Jordan Veretout (Fiorentina → Roma (€17.5M, 2020)) alongside PSG, Lyon, Marseille, Monaco, and Lille narrows the era fast before spending a hint on Serhou Guirassy.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">

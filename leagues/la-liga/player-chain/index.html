@@ -60,7 +60,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=62"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/la-liga/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=62",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=dde8a3a04713",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/la-liga/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=62",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=73ae52b57c4b",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -241,7 +241,7 @@
           "name": "Why are Sevilla, Valencia, and Villarreal pivotal clubs in Spanish chains?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Dozens of Iberian and South American stars pass through Andalusia or Valencia before joining Madrid, Barcelona, or England, giving you safe bridge guesses on paths like Mariano Díaz (Real Madrid → Lyon → Alavés → Sevilla)."
+            "text": "Dozens of Iberian and South American stars pass through Andalusia or Valencia before joining Madrid, Barcelona, or England, giving you safe bridge guesses on paths like Carlos Bacca (Sevilla → Villarreal → Granada → AC Milan)."
           }
         },
         {
@@ -249,7 +249,7 @@
           "name": "How does the instant-win rule work in La Liga Player Chain?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "You never have to wait for the final club—as soon as the revealed badges plus nationality and position point to a target like David Villa (Spain · Attack), enter them directly."
+            "text": "You never have to wait for the final club—as soon as the revealed badges plus nationality and position point to a target like Javi Martínez (Spain · Midfield), enter them directly."
           }
         },
         {
@@ -537,6 +537,12 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Barcelona → France → Atletico Madrid → Real Sociedad</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Carlos Bacca</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Colombia · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Sevilla → Villarreal → Granada → AC Milan</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mariano Díaz</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Dominican Republic · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
@@ -567,6 +573,12 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Atletico Madrid → Argentina → Udinese → Valencia</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Álvaro Carreras</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Real Madrid → Granada → Spain → Manchester United</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jules Koundé</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">France · Defender</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
@@ -577,12 +589,6 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Portugal · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Barcelona → Sporting CP → Portugal → Real Madrid</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Carlos Bacca</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Colombia · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Sevilla → Villarreal → Granada → AC Milan</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Thomas Partey</td>
@@ -607,6 +613,18 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Spain → Villarreal → Real Betis → Newcastle United</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ander Herrera</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Spain → Athletic → Real Zaragoza → Manchester United</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jasper Cillessen</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Netherlands · Goalkeeper</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Netherlands → Ajax → Barcelona → Las Palmas</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Samu Aghehowa</td>
@@ -638,24 +656,6 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Spain → Eibar → Albacete → Huesca</td>
                             </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Pau López</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Goalkeeper</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain → Real Betis → Espanyol → Roma</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Joaquín</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Valencia → Spain → Málaga → Fiorentina</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">David Villa</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Barcelona → Spain → Vissel Kobe → Valencia</td>
-                            </tr>
                             </tbody>
                         </table>
                     </div>
@@ -666,8 +666,8 @@ Roberto Baggio
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
                         <li class="leading-relaxed">Featured La Liga trail: Clément Lenglet spans 4 verified stops (Barcelona → France → Atletico Madrid → Sevilla).</li>
-                        <li class="leading-relaxed">Most frequent hub clubs in La Liga: Barcelona (15), Real Madrid (14), Spain (13) link the highest share of bridge turns.</li>
-                        <li class="leading-relaxed">Top target nationalities in La Liga: Spain (15), Portugal (5), France (4).</li>
+                        <li class="leading-relaxed">Most frequent hub clubs in La Liga: Spain (16), Barcelona (14), Real Madrid (13) link the highest share of bridge turns.</li>
+                        <li class="leading-relaxed">Top target nationalities in La Liga: Spain (18), Portugal (5), Brazil (3).</li>
                         <li class="leading-relaxed">La Liga chain depth: 45 verified mystery players with official Transfermarkt club paths.</li>
                     </ul>
                 </div>
@@ -757,14 +757,14 @@ Roberto Baggio
                             <span>Why are Sevilla, Valencia, and Villarreal pivotal clubs in Spanish chains?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Dozens of Iberian and South American stars pass through Andalusia or Valencia before joining Madrid, Barcelona, or England, giving you safe bridge guesses on paths like Mariano Díaz (Real Madrid → Lyon → Alavés → Sevilla).</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Dozens of Iberian and South American stars pass through Andalusia or Valencia before joining Madrid, Barcelona, or England, giving you safe bridge guesses on paths like Carlos Bacca (Sevilla → Villarreal → Granada → AC Milan).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>How does the instant-win rule work in La Liga Player Chain?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">You never have to wait for the final club—as soon as the revealed badges plus nationality and position point to a target like David Villa (Spain · Attack), enter them directly.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">You never have to wait for the final club—as soon as the revealed badges plus nationality and position point to a target like Javi Martínez (Spain · Midfield), enter them directly.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">

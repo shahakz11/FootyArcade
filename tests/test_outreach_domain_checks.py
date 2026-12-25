@@ -97,11 +97,17 @@ class TestQueryDohMxRecords(unittest.TestCase):
 
 
 class TestQueryDigMxRecordsAndFallback(unittest.TestCase):
-    def test_dig_ok_null_mx_and_no_mx(self):
+    def test_dig_ok_null_mx_no_mx_and_nxdomain(self):
         dig_ok = subprocess.CompletedProcess(
-            args=["dig", "+short", "MX", "example.com"],
+            args=["dig", "+noall", "+comments", "+answer", "MX", "example.com"],
             returncode=0,
-            stdout="10 Mail.Example.COM.\n20 backup.example.com.\n",
+            stdout=(
+                ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 12345\n"
+                ";; flags: qr rd ra; QUERY: 1, ANSWER: 3, AUTHORITY: 0, ADDITIONAL: 1\n"
+                "example.com.\t300\tIN\tCNAME\talias.example.com.\n"
+                "example.com.\t300\tIN\tMX\t10 Mail.Example.COM.\n"
+                "example.com.\t300\tIN\tMX\t20 backup.example.com.\n"
+            ),
             stderr="",
         )
         with mock.patch("subprocess.run", return_value=dig_ok) as m:
@@ -109,40 +115,83 @@ class TestQueryDigMxRecordsAndFallback(unittest.TestCase):
                 odc.query_dig_mx_records("example.com", timeout=5),
                 ("ok", ["mail.example.com", "backup.example.com"]),
             )
+            self.assertEqual(
+                m.call_args.args[0],
+                ["dig", "+noall", "+comments", "+answer", "MX", "example.com"],
+            )
             self.assertEqual(m.call_args.kwargs["timeout"], 5)
 
-        dig_null = subprocess.CompletedProcess(
-            args=["dig", "+short", "MX", "nullmx.example"],
+        dig_nxdomain = subprocess.CompletedProcess(
+            args=["dig", "+noall", "+comments", "+answer", "MX", "missing.invalid"],
             returncode=0,
-            stdout="0 .\n",
+            stdout=(
+                ";; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 23456\n"
+                ";; flags: qr rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 1\n"
+            ),
+            stderr="",
+        )
+        with mock.patch("subprocess.run", return_value=dig_nxdomain):
+            self.assertEqual(odc.query_dig_mx_records("missing.invalid"), ("nxdomain", []))
+
+        dig_null = subprocess.CompletedProcess(
+            args=["dig", "+noall", "+comments", "+answer", "MX", "nullmx.example"],
+            returncode=0,
+            stdout=(
+                ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 34567\n"
+                "nullmx.example.\t300\tIN\tMX\t0 .\n"
+            ),
             stderr="",
         )
         with mock.patch("subprocess.run", return_value=dig_null):
             self.assertEqual(odc.query_dig_mx_records("nullmx.example"), ("null_mx", []))
 
-        dig_empty = subprocess.CompletedProcess(
-            args=["dig", "+short", "MX", "nomx.example"],
+        dig_no_mx = subprocess.CompletedProcess(
+            args=["dig", "+noall", "+comments", "+answer", "MX", "nomx.example"],
             returncode=0,
-            stdout="",
+            stdout=(
+                ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 45678\n"
+                ";; flags: qr rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 1\n"
+            ),
             stderr="",
         )
-        with mock.patch("subprocess.run", return_value=dig_empty):
+        with mock.patch("subprocess.run", return_value=dig_no_mx):
             self.assertEqual(odc.query_dig_mx_records("nomx.example"), ("no_mx", []))
 
-    def test_dig_error_on_nonzero_comment_output_or_missing_binary(self):
+    def test_dig_error_on_nonzero_servfail_timeout_or_missing_binary(self):
         dig_nonzero = subprocess.CompletedProcess(
-            args=["dig", "+short", "MX", "err.example"], returncode=9, stdout="", stderr="timeout"
+            args=["dig", "+noall", "+comments", "+answer", "MX", "err.example"],
+            returncode=9,
+            stdout="",
+            stderr="timeout",
         )
         with mock.patch("subprocess.run", return_value=dig_nonzero):
             self.assertEqual(odc.query_dig_mx_records("err.example"), ("error", []))
 
+        dig_servfail = subprocess.CompletedProcess(
+            args=["dig", "+noall", "+comments", "+answer", "MX", "servfail.example"],
+            returncode=0,
+            stdout=";; ->>HEADER<<- opcode: QUERY, status: SERVFAIL, id: 56789\n",
+            stderr="",
+        )
+        with mock.patch("subprocess.run", return_value=dig_servfail):
+            self.assertEqual(odc.query_dig_mx_records("servfail.example"), ("error", []))
+
         dig_comment = subprocess.CompletedProcess(
-            args=["dig", "+short", "MX", "err.example"],
+            args=["dig", "+noall", "+comments", "+answer", "MX", "err.example"],
             returncode=0,
             stdout=";; connection timed out; no servers could be reached\n",
             stderr="",
         )
         with mock.patch("subprocess.run", return_value=dig_comment):
+            self.assertEqual(odc.query_dig_mx_records("err.example"), ("error", []))
+
+        dig_empty = subprocess.CompletedProcess(
+            args=["dig", "+noall", "+comments", "+answer", "MX", "err.example"],
+            returncode=0,
+            stdout="",
+            stderr="",
+        )
+        with mock.patch("subprocess.run", return_value=dig_empty):
             self.assertEqual(odc.query_dig_mx_records("err.example"), ("error", []))
 
         with mock.patch("subprocess.run", side_effect=FileNotFoundError("dig not found")):
