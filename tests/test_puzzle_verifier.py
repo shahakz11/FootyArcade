@@ -8887,7 +8887,9 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
 
         verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
         with (
-            patch("scripts.verify_daily_puzzles.load_linem_up", return_value=(fake_game, "synthetic")),
+            patch(
+                "scripts.verify_daily_puzzles.load_linem_up", return_value=(fake_game, "synthetic")
+            ),
             patch.object(verifier, "_load_peak_market_values", return_value={"28003": 180000000.0}),
         ):
             verifier.audit_linem_up(184)
@@ -8912,7 +8914,10 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
             f"Expected non-numeric market_value error, got: {mv_errors}",
         )
         self.assertTrue(
-            any("market_value is null despite verified peak_market_value=180000000.0" in m for m in mv_errors),
+            any(
+                "market_value is null despite verified peak_market_value=180000000.0" in m
+                for m in mv_errors
+            ),
             f"Expected null-with-verified-peak error, got: {mv_errors}",
         )
         # Unverified null (entry #5, Phil Harres without peak entry) must NOT trigger an error
@@ -8921,7 +8926,9 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
             f"Unverified null market_value should be allowed, got: {mv_errors}",
         )
 
-    def test_world_cup_linem_up_rejects_null_with_verified_peak_and_keeps_unverified_null_valid(self):
+    def test_world_cup_linem_up_rejects_null_with_verified_peak_and_keeps_unverified_null_valid(
+        self,
+    ):
         """_audit_world_cup_linem_up_matches must reject null when peak_mv_map has a peak, while allowing unprofiled null."""
         matches = [
             {
@@ -8966,7 +8973,11 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
             and "market_value" in i["message"]
         ]
         self.assertTrue(
-            any("28003" in m and "market_value is null despite verified peak_market_value=180000000.0" in m for m in mv_errors),
+            any(
+                "28003" in m
+                and "market_value is null despite verified peak_market_value=180000000.0" in m
+                for m in mv_errors
+            ),
             f"Expected null-with-verified-peak error for 28003, got: {mv_errors}",
         )
         self.assertFalse(
