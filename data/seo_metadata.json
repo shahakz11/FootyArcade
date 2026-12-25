@@ -660,21 +660,21 @@
       "twitter_image_alt": "Playmaker - Guess the Football Player by Teammates (Played With)"
     },
     "es": {
-      "title": "Adivina el Jugador por Compañeros - Jugó Con | Playmaker",
-      "description": "Adivina el Jugador misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis Jugó Con en Playmaker.",
+      "title": "Jugó Con: Adivina el Futbolista por Compañeros Gratis | Playmaker",
+      "description": "Adivina el futbolista misterioso con 5 compañeros ordenados por partidos juntos. Juega gratis cada día a Jugó Con en tu navegador, sin registro.",
       "keywords": "jugó con, adivina el jugador, adivina el futbolista, compañeros de fútbol, trivia de fútbol, quiz diario fútbol, playmaker",
-      "og_title": "Adivina el Jugador por Compañeros - Jugó Con | Playmaker",
-      "og_description": "Adivina el Jugador misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis Jugó Con en Playmaker.",
+      "og_title": "Jugó Con: Adivina el Futbolista por Compañeros Gratis | Playmaker",
+      "og_description": "Adivina el futbolista misterioso con 5 compañeros ordenados por partidos juntos. Juega gratis cada día a Jugó Con en tu navegador, sin registro.",
       "og_url": "https://playmaker.best/es/games/played_with.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Adivina el Jugador por Compañeros (Jugó Con)",
-      "twitter_title": "Adivina el Jugador por Compañeros - Jugó Con | Playmaker",
-      "twitter_description": "Adivina el Jugador misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis Jugó Con en Playmaker.",
+      "og_image_alt": "Playmaker - Jugó Con (Adivina el Futbolista por Compañeros)",
+      "twitter_title": "Jugó Con: Adivina el Futbolista por Compañeros Gratis | Playmaker",
+      "twitter_description": "Adivina el futbolista misterioso con 5 compañeros ordenados por partidos juntos. Juega gratis cada día a Jugó Con en tu navegador, sin registro.",
       "twitter_image": "https://playmaker.best/assets/og/game-played_with-es.png",
       "jsonld": {
-        "video_game_name": "Adivina el Jugador por Compañeros - Jugó Con",
-        "video_game_description": "Adivina el Jugador misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis Jugó Con en Playmaker.",
+        "video_game_name": "Jugó Con: Adivina el Futbolista por Compañeros Gratis",
+        "video_game_description": "Adivina el futbolista misterioso con 5 compañeros ordenados por partidos juntos. Juega gratis cada día a Jugó Con en tu navegador, sin registro.",
         "genre": [
           "Trivia",
           "Deportes"
@@ -714,7 +714,7 @@
         ]
       },
       "og_image": "https://playmaker.best/assets/og/game-played_with-es.png",
-      "twitter_image_alt": "Playmaker - Adivina el Jugador por Compañeros (Jugó Con)"
+      "twitter_image_alt": "Playmaker - Jugó Con (Adivina el Futbolista por Compañeros)"
     }
   },
   "passport_fc": {

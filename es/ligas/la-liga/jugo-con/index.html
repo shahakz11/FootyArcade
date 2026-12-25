@@ -62,7 +62,7 @@ content="jugó con, adivina el jugador, adivina el futbolista, compañeros de f�
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=63"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/la-liga/played_with",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=63",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=fd317af92139",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/la-liga/played_with",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=63",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=0d8149638475",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 249, 115, 22;
@@ -230,7 +230,7 @@ content="jugó con, adivina el jugador, adivina el futbolista, compañeros de f�
           "name": "¿Cómo se ordenan las 5 pistas en Jugó Con de LaLiga?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "En los 70 tableros de la Primera División española —como João Félix (Stefan Savic, Ángel Correa, Jan Oblak) y Kepa Arrizabalaga (Antonio Rüdiger, Mateo Kovacic, César Azpilicueta)— las pistas suben del 20.º socio más habitual hasta el #1."
+            "text": "En los 70 tableros de la Primera División española —como João Félix (Stefan Savic, Ángel Correa, Jan Oblak) y Roberto Soldado (Rui Silva, Víctor Ruiz, Antonio Puertas)— las pistas suben del 20.º socio más habitual hasta el #1."
           }
         },
         {
@@ -246,7 +246,7 @@ content="jugó con, adivina el jugador, adivina el futbolista, compañeros de f�
           "name": "¿Qué táctica funciona mejor en Jugó Con de LaLiga con 5 Vidas?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Relaciona las cláusulas de rescisión con las plantillas del Clásico; cruzar a Joan García (Spain · Goalkeeper) o Marcos Alonso (€45.0M) con los clubes compartidos destapa al protagonista pronto."
+            "text": "Relaciona las cláusulas de rescisión con las plantillas del Clásico; cruzar a Kepa Arrizabalaga (Spain · Goalkeeper) o Joan García (€45.0M) con los clubes compartidos destapa al protagonista pronto."
           }
         },
         {
@@ -493,6 +493,12 @@ Por favor selecciona un futbolista de la lista desplegable.
                                 <td class="py-2 pr-3 text-on-surface-variant">Stefan Savic, Ángel Correa, Jan Oblak</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Roberto Soldado</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€30.0M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Rui Silva, Víctor Ruiz, Antonio Puertas</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kepa Arrizabalaga</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Spain · Goalkeeper</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€60.0M</td>
@@ -527,12 +533,6 @@ Por favor selecciona un futbolista de la lista desplegable.
                                 <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€30.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Rodrigo, Hugo Mallo, Dani Parejo</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Roberto Soldado</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">€30.0M</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Rui Silva, Víctor Ruiz, Antonio Puertas</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lamine Yamal</td>
@@ -698,7 +698,7 @@ Por favor selecciona un futbolista de la lista desplegable.
                             <span>¿Cómo se ordenan las 5 pistas en Jugó Con de LaLiga?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">En los 70 tableros de la Primera División española —como João Félix (Stefan Savic, Ángel Correa, Jan Oblak) y Kepa Arrizabalaga (Antonio Rüdiger, Mateo Kovacic, César Azpilicueta)— las pistas suben del 20.º socio más habitual hasta el #1.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">En los 70 tableros de la Primera División española —como João Félix (Stefan Savic, Ángel Correa, Jan Oblak) y Roberto Soldado (Rui Silva, Víctor Ruiz, Antonio Puertas)— las pistas suben del 20.º socio más habitual hasta el #1.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -712,7 +712,7 @@ Por favor selecciona un futbolista de la lista desplegable.
                             <span>¿Qué táctica funciona mejor en Jugó Con de LaLiga con 5 Vidas?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Relaciona las cláusulas de rescisión con las plantillas del Clásico; cruzar a Joan García (Spain · Goalkeeper) o Marcos Alonso (€45.0M) con los clubes compartidos destapa al protagonista pronto.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Relaciona las cláusulas de rescisión con las plantillas del Clásico; cruzar a Kepa Arrizabalaga (Spain · Goalkeeper) o Joan García (€45.0M) con los clubes compartidos destapa al protagonista pronto.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">

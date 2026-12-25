@@ -470,8 +470,8 @@ async function runTests() {
     'footy-ui.css must style .fa-feedback-input:focus-visible'
   );
   assert(
-    css.includes('.fa-dropdown-retry-btn:focus-visible'),
-    'footy-ui.css must style .fa-dropdown-retry-btn:focus-visible'
+    deferredCss.includes('.fa-dropdown-retry-btn:focus-visible'),
+    'footy-ui-deferred.css must style .fa-dropdown-retry-btn:focus-visible'
   );
   const feedbackBaseBlock = deferredCss.match(/\.fa-feedback-input\s*\{[^}]*\}/);
   assert(
@@ -512,7 +512,7 @@ async function runTests() {
       `footy-ui.css must include ${tag}.fa-feedback-input:focus-visible to outrank @tailwindcss/forms [type="email"]:focus`
     );
   }
-  const activeRowBlock = css.match(/\.fa-dropdown-row\.fa-active\s*\{[^}]*\}/);
+  const activeRowBlock = deferredCss.match(/\.fa-dropdown-row\.fa-active\s*\{[^}]*\}/);
   assert(
     activeRowBlock && activeRowBlock[0].includes('border-left'),
     '.fa-dropdown-row.fa-active must define a left accent border'
