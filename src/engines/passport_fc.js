@@ -1238,9 +1238,7 @@ FootyUI.bootGamePermalink(
       const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
       const stats = storage.getStats();
       const customEmojiGrid = generateEmojiGrid(isFullWin, score, total);
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
       const hasI18n = typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function';
       const club = activeGameData.club;
       const livesLeft = livesCtrl ? livesCtrl.get() : 0;
@@ -1346,7 +1344,7 @@ FootyUI.bootGamePermalink(
     function endGame(won, reason = null) {
       if (typeof varLifecycle !== 'undefined' && varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
-      wrongGuesses?.refreshVarButtons?.();
+      if (typeof wrongGuesses !== 'undefined') wrongGuesses?.refreshVarButtons?.();
       document.getElementById('fa-guess-panel').classList.add('hidden');
       const addLifeBtn = document.getElementById('add-life-btn');
       if (addLifeBtn) addLifeBtn.classList.add('hidden');

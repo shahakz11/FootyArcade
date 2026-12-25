@@ -915,9 +915,7 @@ FootyUI.bootGamePermalink(
       const stats = storage.recordResult(puzzleNum, won, score, total, isBackInTime, outcome);
       document.getElementById('modal-best').textContent = stats.bestStreak;
 
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
+      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
       const modalTitle = won
         ? FootyI18n.t('td_career_solved_title', 'CAREER SOLVED!')

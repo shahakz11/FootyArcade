@@ -5,6 +5,10 @@ import { activeWrongGuessesInstances, canAppealGuessWithVar, runtimeState } from
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
+import { getGamePuzzleNum } from './registry.js';
+
+const isFn = (v) => typeof v === 'function';
+const getWin = () => (typeof window !== 'undefined' ? window : null);
 
 // ────────────────────────────────────────────────────────
 // 2. FootyLives — Life counter with animation
@@ -20,112 +24,113 @@ import { getActiveGameMetadata, trackEvent } from './analytics.js';
 export function FootyLives(cfg, onDeadCb) {
   const options =
     typeof cfg === 'number'
-      ? { initial: cfg, counterId: 'lives-counter', heartId: 'fa-heart-icon', onDead: onDeadCb }
+      ? { initial: cfg, heartId: 'fa-heart-icon', onDead: onDeadCb }
       : cfg || {};
   const initialLives = options.initial ?? 5;
   let lives = initialLives;
   let pendingDead = false;
   const counterEl = $id(options.counterId || 'lives-counter');
-  const heartEl = options.heartId ? $id(options.heartId) : null;
-  const addBtn = options.addBtnId ? $id(options.addBtnId) : null;
+  const heartEl = options.heartId && $id(options.heartId);
+  const addBtn = options.addBtnId && $id(options.addBtnId);
   const maxForAdd = options.maxLivesForAdd ?? initialLives;
 
   const isOver = () => !!options.isGameOver?.();
+  const isDead = () => lives <= 0;
 
   function syncAddBtn() {
     if (!addBtn?.classList) return;
-    addBtn.classList.toggle('hidden', isOver() || lives <= 0 || lives >= maxForAdd);
-  }
-
-  function announceLivesCount(count) {
-    const isEs = isSpanishLocale();
-    const msg =
-      count <= 0
-        ? _tKey('a11y_lives_none', isEs ? 'No quedan vidas' : 'No lives remaining')
-        : count === 1
-          ? _tKey('a11y_lives_remaining_one', isEs ? 'Queda 1 vida' : '1 life remaining')
-          : _tKey(
-              'a11y_lives_remaining_many',
-              isEs ? `Quedan ${count} vidas` : `${count} lives remaining`,
-              { count }
-            );
-    FootyAnnouncer.announce(msg, 'polite');
+    addBtn.classList.toggle('hidden', isOver() || isDead() || lives >= maxForAdd);
   }
 
   function update(prevLives, updateOpts) {
-    const deferDead = Boolean(updateOpts?.deferDead);
+    const deferDead = !!updateOpts?.deferDead;
     if (lives > 0) pendingDead = false;
 
     if (counterEl) counterEl.textContent = lives;
 
     // Pulse animation on the heart
     const target = heartEl || counterEl?.closest('[data-fa-heart]');
-    if (target) {
-      target.classList.remove('fa-heart-pulse');
+    const cl = target?.classList;
+    if (cl) {
+      cl.remove('fa-heart-pulse');
       // Force reflow to restart animation
       void target.offsetWidth;
-      target.classList.add('fa-heart-pulse');
+      cl.add('fa-heart-pulse');
     }
 
-    if (updateOpts?.announce && lives !== prevLives) announceLivesCount(lives);
+    if (updateOpts?.announce && lives !== prevLives) {
+      const isEs = isSpanishLocale();
+      FootyAnnouncer.announce(
+        lives <= 0
+          ? _tKey('a11y_lives_none', isEs ? 'No quedan vidas' : 'No lives remaining')
+          : lives === 1
+            ? _tKey('a11y_lives_remaining_one', isEs ? 'Queda 1 vida' : '1 life remaining')
+            : _tKey(
+                'a11y_lives_remaining_many',
+                isEs ? `Quedan ${lives} vidas` : `${lives} lives remaining`,
+                { count: lives }
+              ),
+        'polite'
+      );
+    }
 
     options.onChange?.(lives);
     if (lives <= 0) {
-      if (deferDead) {
-        pendingDead = true;
-      } else {
-        pendingDead = false;
-        options.onDead?.();
-      }
+      pendingDead = deferDead;
+      if (!deferDead) options.onDead?.();
     }
     syncAddBtn();
   }
 
-  this.get = () => lives;
-  this.set = (n, opts) => {
-    const prev = lives;
-    lives = n;
-    update(prev, { announce: !opts?.silent, deferDead: Boolean(opts?.deferDead) });
-  };
-  this.add = (n = 1, reason = 'bonus', opts = {}) => {
-    const before = lives;
-    lives += n;
-    // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
-    update(before, { announce: false });
-    if (!opts?.silent && n > 0) playSfx('bonus');
-    trackEvent('extra_life', {
-      lives,
-      extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
-    });
-    if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-      const toastMsg = _tKey(
-        'toast_life_added',
-        isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
-      );
-      toast(toastMsg, 'success');
-    }
-  };
-  this.lose = (n = 1, opts) => {
+  const lose = (n = 1, opts) => {
     const prev = lives;
     lives = Math.max(0, lives - n);
     if (lives < prev) playSfx('wrong');
-    update(prev, { announce: true, deferDead: Boolean(opts?.deferDead) });
+    update(prev, { announce: true, deferDead: !!opts?.deferDead });
   };
-  this.loseLife = this.lose;
-  this.isDead = () => lives <= 0;
-  this.hasPendingDead = () => pendingDead && lives <= 0;
-  this.cancelPendingDead = () => {
-    pendingDead = false;
-  };
-  this.confirmDead = () => {
-    if (!pendingDead || lives > 0) return false;
-    pendingDead = false;
-    options.onDead?.();
-    syncAddBtn();
-    return true;
-  };
-  this.syncAddBtn = syncAddBtn;
-  this.isGameOver = isOver;
+  Object.assign(this, {
+    lose,
+    loseLife: lose,
+    add: (n = 1, reason = 'bonus', opts = {}) => {
+      const before = lives;
+      const silent = !!opts?.silent;
+      lives += n;
+      // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
+      update(before, { announce: false });
+      if (!silent && n > 0) playSfx('bonus');
+      trackEvent('extra_life', {
+        lives,
+        extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
+      });
+      if (!silent && reason !== 'var' && reason !== 'var_overrule') {
+        const toastMsg = _tKey(
+          'toast_life_added',
+          isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
+        );
+        toast(toastMsg, 'success');
+      }
+    },
+    get: () => lives,
+    set: (n, opts) => {
+      const prev = lives;
+      lives = n;
+      update(prev, { announce: !opts?.silent, deferDead: !!opts?.deferDead });
+    },
+    isDead,
+    hasPendingDead: () => pendingDead && isDead(),
+    cancelPendingDead: () => {
+      pendingDead = false;
+    },
+    confirmDead: () => {
+      if (!pendingDead || lives > 0) return false;
+      pendingDead = false;
+      options.onDead?.();
+      syncAddBtn();
+      return true;
+    },
+    syncAddBtn,
+    isGameOver: isOver,
+  });
 
   runtimeState.activeLivesController = this;
 
@@ -141,7 +146,6 @@ export function FootyLives(cfg, onDeadCb) {
 }
 
 export function createVarLifecycleController(cfg = {}) {
-  const isFn = (v) => typeof v === 'function';
   const toMs = (v, fb) => (typeof v === 'number' && v >= 0 ? v : fb);
   const defMs = toMs(cfg.defaultDelayMs, 5800);
   let timer = null;
@@ -156,10 +160,7 @@ export function createVarLifecycleController(cfg = {}) {
   const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
   const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
   const clearTimer = () => {
-    if (timer) {
-      clearTimeout(timer);
-      timer = null;
-    }
+    if (timer) timer = clearTimeout(timer) || null;
   };
   const clearPendingLoss = () => {
     clearTimer();
@@ -181,7 +182,7 @@ export function createVarLifecycleController(cfg = {}) {
           schedulePendingLoss(1000, ov);
           return;
         }
-        if (typeof lc?.confirmDead === 'function' && lc.hasPendingDead?.()) {
+        if (isFn(lc?.confirmDead) && lc.hasPendingDead?.()) {
           lc.confirmDead();
           return;
         }
@@ -209,10 +210,11 @@ export function createVarLifecycleController(cfg = {}) {
     return { isFinalLife, varAvailable, isDead };
   };
   const guardApproval = ({ isGameOver, expectedStep, getCurrentStep, res, onApprove } = {}) => {
-    if (isOver(isGameOver)) return false;
-    if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep())
-      return false;
-    if (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
+    if (
+      isOver(isGameOver) ||
+      (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep()) ||
+      (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
+    )
       return false;
     const out = isFn(onApprove) ? onApprove(res) : true;
     if (out === false) return false;
@@ -252,65 +254,51 @@ export function FootyWrongGuesses(sectionId, containerId, opts) {
   const entries = new Map();
   const varAppeals = new Map();
   const badgeElements = new Map();
-  const checkOver = (v) => Boolean(typeof v === 'function' ? v() : v);
-  const isOverFor = (appealOpts) =>
-    checkOver(opts?.isGameOver) ||
-    checkOver(appealOpts?.isGameOver) ||
-    Boolean((appealOpts?.livesCtrl || runtimeState.activeLivesController)?.isGameOver?.());
+  const maps = [entries, varAppeals, badgeElements];
+  const isOver = (a) =>
+    [opts, a, a?.livesCtrl || runtimeState.activeLivesController].some((x) =>
+      isFn(x?.isGameOver) ? x.isGameOver() : x?.isGameOver
+    );
 
   function parseEntry(item) {
     if (!item) return null;
-    if (typeof item === 'object') {
-      const label = String(item.Name || item.name || item.player_name || '').trim();
-      const rawId = item.player_id ?? item.id;
-      const id = (rawId != null && String(rawId).trim()) || null;
-      const norm = label ? normalizeStr(label) : '';
-      if (!norm && !id) return null;
-      return { id, label: label || id, norm, key: id ? `id:${id}` : norm };
-    }
-    const label = String(item).trim();
-    const norm = normalizeStr(label);
-    if (!norm) return null;
-    return { id: null, label, norm, key: norm };
+    const obj = typeof item === 'object';
+    const label = String(obj ? item.Name || item.name || item.player_name || '' : item).trim();
+    const rawId = obj ? (item.player_id ?? item.id) : null;
+    const id = (rawId != null && String(rawId).trim()) || null;
+    const norm = label ? normalizeStr(label) : '';
+    return norm || id ? { id, label: label || id, norm, key: id ? `id:${id}` : norm } : null;
   }
 
-  function findMatchKey(parsed) {
-    if (!parsed) return null;
-    if (parsed.id !== null && entries.has(parsed.key)) return parsed.key;
-    let fallbackKey = null;
-    entries.forEach((entry, k) => {
-      if (parsed.id !== null && entry.id !== null) {
-        if (entry.id === parsed.id) {
-          fallbackKey = k;
-        }
-      } else if (parsed.norm && entry.norm === parsed.norm) {
-        fallbackKey = k;
-      }
-    });
-    return fallbackKey;
+  function findMatchKey(p) {
+    if (!p) return null;
+    if (p.id && entries.has(p.key)) return p.key;
+    for (const [k, e] of entries) {
+      if (p.id && e.id ? e.id === p.id : p.norm && e.norm === p.norm) return k;
+    }
+    return null;
   }
 
   function renderBadgeVarButton(badge, entryKey) {
     if (!badge) return;
-    const existingBtn = badge.querySelector?.('.fa-wrong-var-btn') || null;
+    const existingBtn = badge.querySelector?.('.fa-wrong-var-btn');
     const appealOpts = varAppeals.get(entryKey);
     const entry = entries.get(entryKey);
     const eligible =
-      !isOverFor(appealOpts) &&
       !!appealOpts &&
+      !isOver(appealOpts) &&
       canAppealGuessWithVar({
         ...appealOpts,
         guess: appealOpts.guess || entry?.norm || entryKey,
         player_id: normOverridePid(appealOpts.player_id) ?? entry?.id,
       });
 
+    const cl = badge.classList;
     if (!eligible) {
       existingBtn?.remove?.();
-      badge.classList?.remove('has-var-action');
-      return;
+      return cl?.remove('has-var-action');
     }
-
-    badge.classList?.add('has-var-action');
+    cl?.add('has-var-action');
     if (existingBtn) return;
 
     const btn = $el('button');
@@ -327,97 +315,83 @@ export function FootyWrongGuesses(sectionId, containerId, opts) {
         FootyDialog.close(el);
         el.remove();
       });
-      const latestOpts = varAppeals.get(entryKey) || appealOpts;
-      if (latestOpts) window.FootyUI?.startVarReview?.(latestOpts);
+      getWin()?.FootyUI?.startVarReview?.(varAppeals.get(entryKey) || appealOpts);
     });
     badge.appendChild?.(btn);
   }
 
-  this.has = (item) => findMatchKey(parseEntry(item)) !== null;
-
-  this.getAll = () =>
-    Array.from(entries.values(), (e) =>
-      e.id !== null ? { name: e.label, player_id: e.id } : e.norm
-    );
-  this.getGuesses = this.getAll;
-
-  this.setVarAppeal = (item, appealOpts) => {
-    const key = item && appealOpts && findMatchKey(parseEntry(item));
-    if (!key) return;
-    varAppeals.set(key, appealOpts);
-    renderBadgeVarButton(badgeElements.get(key), key);
-  };
-
-  this.refreshVarButtons = () => {
-    badgeElements.forEach(renderBadgeVarButton);
-  };
-
-  this.restore = (list) => {
-    if (Array.isArray(list)) list.forEach((item) => item && this.add(item));
-  };
-
-  this.add = (item, appealOpts) => {
-    const parsed = parseEntry(item);
-    if (!parsed) return;
-    const existingKey = findMatchKey(parsed);
-    if (existingKey !== null) {
-      if (appealOpts) {
-        this.setVarAppeal(item, appealOpts);
-      }
-      return;
-    }
-    entries.set(parsed.key, parsed);
-    if (appealOpts) {
-      varAppeals.set(parsed.key, appealOpts);
-    }
-
-    section?.classList.remove('hidden');
-    const badge = $el('span');
-    badge.className = 'fa-wrong-badge';
-    const metaTarget = badge.dataset || badge;
-    metaTarget[badge.dataset ? 'guessNorm' : '_guessNorm'] = parsed.norm;
-    metaTarget[badge.dataset ? 'guessKey' : '_guessKey'] = parsed.key;
-
-    if (typeof badge.appendChild === 'function') {
-      const nameSpan = $el('span');
-      nameSpan.className = 'fa-wrong-badge-name';
-      nameSpan.textContent = parsed.label;
-      badge.appendChild(nameSpan);
-    } else {
-      badge.textContent = parsed.label;
-    }
-
-    badgeElements.set(parsed.key, badge);
-    renderBadgeVarButton(badge, parsed.key);
-    container?.appendChild(badge);
-  };
-
-  this.delete = (item) => {
-    const parsed = parseEntry(item);
-    if (!parsed) return;
-    const key = findMatchKey(parsed);
+  const getAll = () =>
+    Array.from(entries.values(), (e) => (e.id ? { name: e.label, player_id: e.id } : e.norm));
+  const del = (item) => {
+    const key = findMatchKey(parseEntry(item));
     if (!key) return;
     const removed = entries.get(key);
-    entries.delete(key);
-    varAppeals.delete(key);
-    badgeElements.delete(key);
+    maps.forEach((m) => m.delete(key));
 
     container?.querySelectorAll('.fa-wrong-badge').forEach((b) => {
       const bk = b.dataset?.guessKey || b._guessKey;
-      const bn = b.dataset?.guessNorm || b._guessNorm || normalizeStr(b.textContent);
-      if (bk ? bk === key : removed && bn === removed.norm) b.remove();
+      if (
+        bk
+          ? bk === key
+          : (b.dataset?.guessNorm || b._guessNorm || normalizeStr(b.textContent)) === removed.norm
+      )
+        b.remove();
     });
     if (!entries.size) section?.classList.add('hidden');
   };
-  this.remove = this.delete;
+  Object.assign(this, {
+    getAll,
+    getGuesses: getAll,
+    setVarAppeal: (item, appealOpts) => {
+      const key = item && appealOpts && findMatchKey(parseEntry(item));
+      if (!key) return;
+      varAppeals.set(key, appealOpts);
+      renderBadgeVarButton(badgeElements.get(key), key);
+    },
+    refreshVarButtons: () => badgeElements.forEach(renderBadgeVarButton),
+    has: (item) => !!findMatchKey(parseEntry(item)),
+    restore: (list) => {
+      if (Array.isArray(list)) list.forEach((item) => item && this.add(item));
+    },
+    add: (item, appealOpts) => {
+      const parsed = parseEntry(item);
+      if (!parsed) return;
+      if (findMatchKey(parsed)) {
+        if (appealOpts) this.setVarAppeal(item, appealOpts);
+        return;
+      }
+      entries.set(parsed.key, parsed);
+      if (appealOpts) varAppeals.set(parsed.key, appealOpts);
 
-  this.clear = () => {
-    entries.clear();
-    varAppeals.clear();
-    badgeElements.clear();
-    if (container) container.innerHTML = '';
-    section?.classList.add('hidden');
-  };
+      section?.classList.remove('hidden');
+      const badge = $el('span');
+      badge.className = 'fa-wrong-badge';
+      const meta = badge.dataset || badge;
+      const pre = badge.dataset ? '' : '_';
+      meta[pre + 'guessNorm'] = parsed.norm;
+      meta[pre + 'guessKey'] = parsed.key;
+
+      if (isFn(badge.appendChild)) {
+        const nameSpan = $el('span');
+        nameSpan.className = 'fa-wrong-badge-name';
+        nameSpan.textContent = parsed.label;
+        badge.appendChild(nameSpan);
+      } else {
+        badge.textContent = parsed.label;
+      }
+
+      badgeElements.set(parsed.key, badge);
+      renderBadgeVarButton(badge, parsed.key);
+      container?.appendChild(badge);
+    },
+    delete: del,
+    remove: del,
+    clear: () => {
+      maps.forEach((m) => m.clear());
+      if (container) container.innerHTML = '';
+      section?.classList.add('hidden');
+    },
+  });
 
   activeWrongGuessesInstances.add(this);
 }
@@ -448,7 +422,7 @@ export function resolveOverridePlayerId(ov, list, opts) {
     }
     return id;
   };
-  const cat = opts?.catalog || (typeof window !== 'undefined' && window.FootyUI?.FootyCatalog);
+  const cat = opts?.catalog || getWin()?.FootyUI?.FootyCatalog;
   return (
     scan(list) ??
     (nat ? scan(cat?.getLoadedItems?.('players')) : null) ??
@@ -478,7 +452,7 @@ const trimLowOverride = (v) =>
 
 function sanitizeOverrideText(value, maxLen = 300) {
   if (value == null) return '';
-  let str = String(value)
+  const str = String(value)
     .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
     .replace(/<[^>]*>|[<>]/g, '')
     .replace(/[\r\n\t]+/g, ' ')
@@ -486,17 +460,15 @@ function sanitizeOverrideText(value, maxLen = 300) {
     .replace(/[\u0000-\u001F\u007F]/g, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
-  if (maxLen > 0 && str.length > maxLen) {
-    str = str.slice(0, maxLen).trim();
-  }
-  return str;
+  return maxLen > 0 && str.length > maxLen ? str.slice(0, maxLen).trim() : str;
 }
+
+const toInt = (v) => parseInt(v, 10) || 0;
 
 function sanitizeOverrideRecord(ov) {
   if (!ov || typeof ov !== 'object') return null;
   const t = sanitizeOverrideText;
-  const toInt = (v) => parseInt(v, 10) || 0;
-  const nonEmpty = (v) => v != null && String(v).trim() !== '';
+  const nonEmpty = (v) => !!(v != null && String(v).trim());
   const sanitized = {
     gameId: t(ov.gameId, 64),
     puzzleNum: toInt(ov.puzzleNum),
@@ -516,10 +488,10 @@ function sanitizeOverrideRecord(ov) {
     sanitized.table_number = toInt(ov.table_number);
   }
   let rawTables = ov.table_numbers;
-  if (typeof rawTables === 'string' && rawTables.trim()) {
+  const rt = typeof rawTables === 'string' && rawTables.trim();
+  if (rt) {
     try {
-      const s = rawTables.trim();
-      rawTables = s.startsWith('[') ? JSON.parse(s) : s.split(',');
+      rawTables = rt[0] === '[' ? JSON.parse(rt) : rt.split(',');
     } catch (_) {
       rawTables = null;
     }
@@ -539,7 +511,7 @@ function sanitizeOverrideList(list, puzzleKey) {
 export function resolveOverrideSteps(steps, ov, opts) {
   if (!Array.isArray(steps) || !ov || typeof ov !== 'object') return [];
   const num =
-    parseInt(ov.step_number, 10) ||
+    toInt(ov.step_number) ||
     +(`${ov.reason || ''} ${ov.stat || ''}`.match(/step\s*(\d+)/i)?.[1] || 0);
   if (num > 0) {
     const step = steps.find((s) => +s.step_number === num) || steps[num - 1];
@@ -552,13 +524,15 @@ export function resolveOverrideSteps(steps, ov, opts) {
 export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
   const pk = normOverridePid(puzzleIdOrNum);
   if (!gameId || !pk || !FEEDBACK_WEBHOOK_URL) return;
-  const ck = `fa_overrides_${gameId}_${pk}`,
-    tk = `fa_overrides_time_${gameId}_${pk}`,
+  const suf = `${gameId}_${pk}`,
+    ck = `fa_overrides_${suf}`,
+    tk = `fa_overrides_time_${suf}`,
     now = Date.now(),
+    ls = localStorage,
     apply = (list) => list.length && onApply?.(list);
   try {
-    const c = localStorage.getItem(ck),
-      ct = +localStorage.getItem(tk) || 0;
+    const c = ls.getItem(ck),
+      ct = +ls.getItem(tk) || 0;
     if (c && ct > 0 && now - ct < 9e5) {
       const p = JSON.parse(c);
       if (Array.isArray(p)) {
@@ -570,16 +544,17 @@ export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
     }
   } catch (_) {}
   try {
-    const enc = encodeURIComponent(pk);
+    const enc = encodeURIComponent,
+      epk = enc(pk);
     const res = await fetch(
-      `${FEEDBACK_WEBHOOK_URL}?action=get_overrides&gameId=${encodeURIComponent(gameId)}&puzzleId=${enc}&puzzleNum=${enc}`
+      `${FEEDBACK_WEBHOOK_URL}?action=get_overrides&gameId=${enc(gameId)}&puzzleId=${epk}&puzzleNum=${epk}`
     );
     const data = res.ok && (await res.json());
     if (data?.status === 'success' && Array.isArray(data.overrides)) {
       const list = sanitizeOverrideList(data.overrides, pk);
       try {
-        localStorage.setItem(ck, JSON.stringify(list));
-        localStorage.setItem(tk, String(now));
+        ls.setItem(ck, JSON.stringify(list));
+        ls.setItem(tk, String(now));
       } catch (_) {}
       apply(list);
     }
@@ -589,15 +564,55 @@ export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
 export function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum) {
   maxDays = maxDays || 7;
   const isEs = isSpanishLocale();
-  const resolvedPuzzleNum =
+  const win = getWin();
+  const m = (win?.location?.pathname || '').match(/_(?:(d)|p)(\d+)\.html$/i);
+  const isArchive = !!(m || win?.IS_BACK_IN_TIME);
+  const curNum =
     typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
       ? currentPuzzleNum
       : getActiveGameMetadata().puzzleNum;
+  const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
+  const readStatus = (n, arch, today) => {
+    try {
+      const s = today && storage?.getTodayStatus?.()?.status;
+      if (s) return s;
+      if (n > 0) {
+        const r = storage?.getPuzzleResult?.(n, arch);
+        if (r) {
+          return r.won || r.outcome === 'win'
+            ? 'won'
+            : r.outcome === 'partial'
+              ? 'partial'
+              : 'loss';
+        }
+        if (storage?.getInProgress?.(n, arch)) return 'in_progress';
+      }
+    } catch (_) {}
+    return 'unplayed';
+  };
+  const todayNum = !isArchive
+    ? curNum
+    : curNum > 0 && activeDay > 0
+      ? curNum + activeDay
+      : Math.max(getGamePuzzleNum(gameId), curNum > 0 ? curNum + 1 : 0);
+  const isDay = !(todayNum > 0);
   const links = [];
+
+  if (isArchive) {
+    links.push({
+      label: isEs ? 'Puzzle de Hoy' : "Today's Puzzle",
+      href: `${gameId}.html`,
+      gameId,
+      daysAgo: 0,
+      isToday: true,
+      status: readStatus(todayNum, false, true),
+    });
+  }
+
   for (let d = 1; d <= maxDays; d++) {
-    const isDay = !(resolvedPuzzleNum > 0);
-    const targetPuzzleNum = resolvedPuzzleNum - d;
-    if (!isDay && targetPuzzleNum < 1) break;
+    const pNum = todayNum - d;
+    if (!isDay && pNum < 1) break;
+    if (isArchive && (isDay ? d === activeDay : pNum === curNum)) continue;
     links.push({
       label: isDay
         ? d === 1
@@ -607,15 +622,12 @@ export function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum)
           : isEs
             ? `Hace ${d} días`
             : `${d} days ago`
-        : _tKey(
-            'puzzle_pill',
-            `Puzzle #${targetPuzzleNum}`,
-            { num: targetPuzzleNum },
-            isEs ? 'es' : 'en'
-          ),
-      href: `${gameId}_${isDay ? 'd' + d : 'p' + targetPuzzleNum}.html`,
+        : _tKey('puzzle_pill', `Puzzle #${pNum}`, { num: pNum }, isEs ? 'es' : 'en'),
+      href: `${gameId}_${isDay ? 'd' + d : 'p' + pNum}.html`,
       gameId,
       daysAgo: d,
+      ...(isDay ? null : { puzzleNum: pNum }),
+      status: readStatus(pNum, true),
     });
   }
   return links;
@@ -625,41 +637,39 @@ export function formatFee(val, transferType) {
   const es = isSpanishLocale();
   const fee = parseFloat(val);
   const t = trimLowOverride(transferType);
+  const loan = es ? 'Cesión' : 'Loan';
   if (fee > 0) {
     const f =
-      fee >= 1e6
-        ? `€${(fee / 1e6).toFixed(1)}M`
-        : fee >= 1e3
-          ? `€${(fee / 1e3).toFixed(0)}K`
-          : `€${fee}`;
-    return t === 'loan' ? `${f} (${es ? 'Cesión' : 'Loan'})` : f;
+      '€' +
+      (fee >= 1e6 ? (fee / 1e6).toFixed(1) + 'M' : fee >= 1e3 ? (fee / 1e3).toFixed(0) + 'K' : fee);
+    return t === 'loan' ? `${f} (${loan})` : f;
   }
-  if (t === 'loan') return es ? 'Cesión' : 'Loan';
+  if (t === 'loan') return loan;
   if (t === 'return from loan' || t === 'loan return') return es ? 'Fin de Cesión' : 'Loan Return';
   if (t === 'transfer' || t === 'free' || t === 'free transfer')
     return es ? 'Traspaso Libre' : 'Free Transfer';
   return t === 'draft' ? 'Draft' : es ? 'Libre / Cesión' : 'Free / Loan';
 }
 
-export function renderOutcomeBadge(status, opts) {
-  const key = typeof status === 'string' ? status.trim().toLowerCase() : '';
+export function renderOutcomeBadge(status, opts = {}) {
+  const key = typeof status === 'string' ? trimLowOverride(status) : '';
   const cfg = {
     solved: ['check_circle', 'Solved', 'Resuelto'],
     missed: ['cancel', 'Missed', 'Fallado'],
     revealed: ['visibility', 'Revealed', 'Revelado'],
   }[key];
   if (!cfg) return '';
-  const o = opts || {};
+  const p = 'fa-outcome-badge';
   const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
   const cls = [
-    'fa-outcome-badge',
-    `fa-outcome-badge--${key}`,
-    o.compact && 'fa-outcome-badge--compact',
-    o.className && String(o.className).trim(),
+    p,
+    `${p}--${key}`,
+    opts.compact && `${p}--compact`,
+    opts.className && String(opts.className).trim(),
   ]
     .filter(Boolean)
     .join(' ');
-  return `<span class="${cls}" data-outcome="${key}"><span class="material-symbols-outlined fa-outcome-badge__icon" aria-hidden="true">${cfg[0]}</span><span class="fa-outcome-badge__label">${label}</span></span>`;
+  return `<span class="${cls}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${cfg[0]}</span><span class="${p}__label">${label}</span></span>`;
 }
 
 const COMPETITION_LABELS = {
@@ -667,9 +677,6 @@ const COMPETITION_LABELS = {
   laliga: 'LaLiga',
   'fa-cup': 'FA Cup',
 };
-
-const EN_SHORT_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
-const ES_SHORT_MONTHS = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 
 export function formatCompetition(slug) {
   const raw = trimLowOverride(slug);
@@ -686,21 +693,23 @@ export function formatMatchDate(isoDate, lang) {
   const raw = String(isoDate ?? '').trim();
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
   if (!m) return raw;
-  const [y, mo, d] = [+m[1], +m[2], +m[3]];
+  const [, y, mo, d] = m.map(Number);
   const u = new Date(Date.UTC(y, mo - 1, d));
   if (u.getUTCFullYear() !== y || u.getUTCMonth() !== mo - 1 || u.getUTCDate() !== d) return raw;
-  const isEs =
-    typeof lang === 'string' && lang.trim()
-      ? lang.trim().toLowerCase().startsWith('es')
-      : isSpanishLocale();
-  return isEs ? `${d} ${ES_SHORT_MONTHS[mo - 1]} ${y}` : `${EN_SHORT_MONTHS[mo - 1]} ${d}, ${y}`;
+  const l = typeof lang === 'string' ? trimLowOverride(lang) : '';
+  const isEs = l ? l.startsWith('es') : isSpanishLocale();
+  const mName = (
+    isEs
+      ? 'ene feb mar abr may jun jul ago sep oct nov dic'
+      : 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'
+  ).split(' ')[mo - 1];
+  return isEs ? `${d} ${mName} ${y}` : `${mName} ${d}, ${y}`;
 }
 
 export function initGameNote(note, opts) {
-  if (!note) return false;
-  const bar = $id(opts?.barId || 'game-note-bar');
-  const text = $id(opts?.textId || 'game-note-text');
-  if (!bar || !text) return false;
+  const bar = note && $id(opts?.barId || 'game-note-bar');
+  const text = bar && $id(opts?.textId || 'game-note-text');
+  if (!text) return false;
   text.textContent = note;
   bar.classList.remove('hidden');
   bar.classList.add?.('fa-note-collapsible');
@@ -717,17 +726,17 @@ export function shakeElement(elOrId, durationMs = 400) {
 const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback|open-challenge)|stats)-modal$/;
 
 export function createSolveTimer(opts = {}) {
-  const asFn = (v) => (typeof v === 'function' ? v : null);
-  const maxSec = opts.maxSec > 0 && Number.isFinite(opts.maxSec) ? Math.round(opts.maxSec) : 3600;
+  const isFin = Number.isFinite;
+  const maxSec = opts.maxSec > 0 && isFin(opts.maxSec) ? Math.round(opts.maxSec) : 3600;
   const maxMs = maxSec * 1000;
-  const now = asFn(opts.now) || Date.now;
+  const now = isFn(opts.now) ? opts.now : Date.now;
   const doc = typeof document !== 'undefined' ? document : null;
-  const win = typeof window !== 'undefined' ? window : null;
+  const win = getWin();
   const isPaused = () =>
-    Boolean(doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || '')));
+    !!(doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || '')));
   const listen = (el, on, name, fn, cap) =>
     el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
-  let onPauseSave = asFn(opts.onPauseSave);
+  let onPauseSave = isFn(opts.onPauseSave) ? opts.onPauseSave : null;
   let accumMs = 0;
   let startedAt = null;
   let started = false;
@@ -735,8 +744,8 @@ export function createSolveTimer(opts = {}) {
   let finalSec = null;
   let bound = false;
 
-  const curMs = () =>
-    Math.min(maxMs, accumMs + (startedAt !== null ? Math.max(0, now() - startedAt) : 0));
+  const clamp = (ms) => Math.min(maxMs, ms);
+  const curMs = () => clamp(accumMs + (startedAt !== null ? Math.max(0, now() - startedAt) : 0));
   const flush = () => {
     if (startedAt !== null) {
       accumMs = curMs();
@@ -748,7 +757,7 @@ export function createSolveTimer(opts = {}) {
     else if (startedAt === null) startedAt = now();
   };
   const bindFirst = (on) =>
-    ['focusin', 'pointerdown', 'keydown'].forEach((ev) => listen(doc, on, ev, onFirst, true));
+    'focusin pointerdown keydown'.split(' ').forEach((ev) => listen(doc, on, ev, onFirst, true));
   const start = () => {
     if (stopped) return false;
     if (!started) {
@@ -785,7 +794,7 @@ export function createSolveTimer(opts = {}) {
     listen(win, on, 'pagehide', onHide);
   };
   if (opts.autoBind !== false && doc?.addEventListener) toggle(true);
-  const toSec = (ms) => Math.min(maxSec, Math.round(ms / 1000));
+  const toSec = (ms) => Math.round(clamp(ms) / 1000);
   const end = () => {
     flush();
     stopped = true;
@@ -796,9 +805,8 @@ export function createSolveTimer(opts = {}) {
     pause: flush,
     resume: sync,
     restore: (sec) => {
-      const n = Math.round(Number(sec));
-      if (!stopped && Number.isFinite(n) && n > 0)
-        accumMs = Math.max(accumMs, Math.min(maxMs, n * 1000));
+      const n = Math.round(+sec);
+      if (!stopped && isFin(n) && n > 0) accumMs = Math.max(accumMs, clamp(n * 1000));
     },
     stop: () =>
       stopped
@@ -809,7 +817,7 @@ export function createSolveTimer(opts = {}) {
     isStarted: () => started,
     isRunning: () => started && !stopped && startedAt !== null,
     setPauseSave: (cb) => {
-      onPauseSave = asFn(cb);
+      onPauseSave = isFn(cb) ? cb : null;
     },
     destroy: end,
   };

@@ -1525,9 +1525,7 @@ FootyUI.bootGamePermalink(
       const currentStats = stats || storage.getStats();
       document.getElementById('modal-best').textContent = currentStats.bestStreak || 0;
 
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
+      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
       const isEs = FootyUI.isSpanishLocale();
 
       let modalTitle = won ? 'MASTERMIND' : isPartial ? 'SOLID EFFORT!' : 'GAME OVER';
