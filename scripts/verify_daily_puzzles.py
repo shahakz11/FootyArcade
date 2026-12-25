@@ -10046,9 +10046,7 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
                                 synced_ids = parsed_ids
                         except Exception:
                             synced_ids = []
-                    _sync_this_and_that_answer_details(
-                        r, fieldnames, new_list, new_ids=synced_ids
-                    )
+                    _sync_this_and_that_answer_details(r, fieldnames, new_list, new_ids=synced_ids)
                 if gid == "player_chain" and field == "valid_players":
                     cur_step = _parse_positive_int(r.get("step_number"))
                     existing_norms = {normalize_str(str(entry)) for entry in existing_list}
@@ -10072,9 +10070,7 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
                                     earlier_existing = []
                             except Exception:
                                 earlier_existing = []
-                            earlier_new = _dedupe_canonical_names(
-                                earlier_existing + added_players
-                            )
+                            earlier_new = _dedupe_canonical_names(earlier_existing + added_players)
                             if earlier_new != earlier_existing:
                                 earlier_r[field] = json.dumps(earlier_new, ensure_ascii=False)
                                 if id_col:
