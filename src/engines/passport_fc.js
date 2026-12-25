@@ -1285,6 +1285,7 @@ FootyUI.bootGamePermalink(
         typeof FootyEngineKit !== 'undefined' &&
         typeof FootyEngineKit.computeRaritySummary === 'function';
       const rarityPicks = [];
+      const slotPicks = {};
       if (hasEngineKit) {
         const raritySteps = activeGameData.steps || [];
         raritySteps.forEach((st, idx) => {
@@ -1292,6 +1293,9 @@ FootyUI.bootGamePermalink(
           const stepFlag = getFlag(st.nationality);
           const stepLabel = `${stepFlag} ${localizeNationality(st.nationality)}`;
           const isStepSolved = Boolean(rec && rec.won && rec.guessed);
+          if (isStepSolved) {
+            slotPicks[String(idx)] = rec.guessed;
+          }
           const w = isStepSolved
             ? FootyEngineKit.lookupPlayerRarityWeight(
                 rec.guessed,
@@ -1301,6 +1305,7 @@ FootyUI.bootGamePermalink(
               )
             : null;
           rarityPicks.push({
+            slotKey: String(idx),
             name: isStepSolved ? rec.guessed : null,
             weight: w,
             label: stepLabel,
@@ -1337,6 +1342,7 @@ FootyUI.bootGamePermalink(
         targetType: 'club',
         customEmojiGrid: customEmojiGrid,
         backInTimeLinks: bitLinks,
+        slotPicks,
         ...rarity,
       });
     }
