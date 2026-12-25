@@ -458,11 +458,11 @@ function sanitizeOverrideRecord(ov) {
     step_number: toInt(ov.step_number),
     player_id: nonEmpty(ov.player_id) ? t(ov.player_id, 64) : null,
   };
-  for (const spec of 'player_name:150,stat:120,year:32,from_club:120,to_club:120,club:120,appearances:32,nationality:80,reason:400'.split(
+  for (const spec of 'player_name:150,stat,year:32,from_club,to_club,club,appearances:32,nationality:80,reason:400'.split(
     ','
   )) {
     const [k, len] = spec.split(':');
-    sanitized[k] = t(ov[k], +len);
+    sanitized[k] = t(ov[k], +len || 120);
   }
   if (ov.table_number !== undefined) {
     sanitized.table_number = toInt(ov.table_number);
@@ -490,15 +490,22 @@ function sanitizeOverrideList(list, puzzleKey) {
 
 export function resolveOverrideSteps(steps, ov, opts) {
   if (!isArr(steps) || !isLivesObj(ov)) return [];
+  const nat = opts?.matchNationality && trimLowOverride(ov.nationality);
   const num =
     toInt(ov.step_number) ||
     +(`${ov.reason || ''} ${ov.stat || ''}`.match(/step\s*(\d+)/i)?.[1] || 0);
-  if (num > 0) {
-    const step = steps.find((s) => +s.step_number === num) || steps[num - 1];
-    return step ? [step] : [];
-  }
-  const nat = opts?.matchNationality && trimLowOverride(ov.nationality);
-  return nat ? steps.filter((s) => s.nationality && trimLowOverride(s.nationality) === nat) : [];
+  const list =
+    num > 0
+      ? [steps.find((s) => +s.step_number === num) || steps[num - 1]].filter(Boolean)
+      : nat
+        ? steps
+        : [];
+  return nat
+    ? list.filter((s) => {
+        const sn = trimLowOverride(s.nationality);
+        return sn === nat || (num > 0 && !sn);
+      })
+    : list;
 }
 
 export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
@@ -676,8 +683,7 @@ export function formatMatchDate(isoDate, lang) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
   if (!m) return raw;
   const [, y, mo, d] = m.map(Number);
-  const u = new Date(Date.UTC(y, mo - 1, d));
-  if (u.getUTCFullYear() !== y || u.getUTCMonth() !== mo - 1 || u.getUTCDate() !== d) return raw;
+  if (new Date(Date.UTC(y, mo - 1, d)).toISOString().slice(0, 10) !== raw) return raw;
   const l = typeof lang === 'string' ? trimLowOverride(lang) : '';
   const isEs = l ? l.startsWith('es') : isSpanishLocale();
   const mName = (

@@ -44,7 +44,10 @@ class TestHintAndLifeToasts(unittest.TestCase):
         with open(self.js_path, encoding="utf-8") as f:
             js = f.read()
 
-        self.assertIn("this.add = (n = 1, reason = 'bonus', opts = {}) =>", js)
+        self.assertRegex(
+            js,
+            r"(?:this\.add\s*=|add:)\s*\(n = 1, reason = 'bonus', opts = \{\}\) =>",
+        )
         self.assertIn("toast_life_added", js)
         self.assertRegex(
             js,

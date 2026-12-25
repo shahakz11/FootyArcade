@@ -37,12 +37,14 @@ class TestThisAndThatFrontend(unittest.TestCase):
 
     def test_footy_lives_and_wrong_guesses_aliases(self):
         """Verify footy-ui.js defines loseLife alias on FootyLives and getGuesses on FootyWrongGuesses."""
-        self.assertIn(
-            "this.loseLife = this.lose;", self.footy_ui_js, "FootyLives must alias loseLife to lose"
-        )
-        self.assertIn(
-            "this.getGuesses = this.getAll;",
+        self.assertRegex(
             self.footy_ui_js,
+            r"(?:this\.loseLife\s*=\s*this\.lose;|loseLife:\s*lose\b)",
+            "FootyLives must alias loseLife to lose",
+        )
+        self.assertRegex(
+            self.footy_ui_js,
+            r"(?:this\.getGuesses\s*=\s*this\.getAll;|getGuesses:\s*getAll\b)",
             "FootyWrongGuesses must alias getGuesses to getAll",
         )
 
