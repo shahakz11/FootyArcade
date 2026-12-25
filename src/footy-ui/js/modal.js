@@ -137,6 +137,8 @@ export function FootyModal(cfg, facade) {
   let hasTrackedChallengeEnd = false;
   let stopDailyCountdown = null;
   let benchmarkSeq = 0;
+  let challengeRenderSeq = 0;
+  let currentRefreshCallback = null;
   let confettiTimer = null;
   let countUpRaf = null;
 
@@ -334,6 +336,14 @@ export function FootyModal(cfg, facade) {
 
   this.hide = () => {
     benchmarkSeq += 1;
+    challengeRenderSeq += 1;
+    if (
+      currentRefreshCallback &&
+      runtimeState.refreshModalChallengeCards === currentRefreshCallback
+    ) {
+      runtimeState.refreshModalChallengeCards = null;
+    }
+    currentRefreshCallback = null;
     clearDailyCountdown();
     clearCelebrationEffects();
     modal?.classList.add('hidden');
@@ -1277,11 +1287,18 @@ export function FootyModal(cfg, facade) {
       } catch (_) {}
     };
 
+    const myChallengeSeq = ++challengeRenderSeq;
+    let ocSubmittedForId = '';
+    const isChallengeRenderCurrent = () =>
+      myChallengeSeq === challengeRenderSeq && !modal?.classList?.contains('hidden');
+
     if (window.FootyUI?._challengeApi) {
       renderH2HComparison(window.FootyUI._challengeApi);
     } else if (runtimeState.activeChallenge) {
       window.FootyUI?._loadChallenge?.()
-        .then(renderH2HComparison)
+        .then((api) => {
+          if (api && isChallengeRenderCurrent()) renderH2HComparison(api);
+        })
         .catch(() => {});
     } else {
       const h2hEl = $id('fa-modal-h2h');
@@ -1505,7 +1522,12 @@ export function FootyModal(cfg, facade) {
         if (activeOc) {
           drawActiveCard(activeOc);
           const alreadySubmitted = Boolean(challengeApi.hasSubmittedOpenChallenge?.(activeOc.id));
-          if (opts.score !== undefined && !(isRestore && alreadySubmitted)) {
+          if (
+            opts.score !== undefined &&
+            ocSubmittedForId !== activeOc.id &&
+            !(isRestore && alreadySubmitted)
+          ) {
+            ocSubmittedForId = activeOc.id;
             const entryPayload = {
               score: opts.score,
               maxScore: opts.maxScore ?? 10,
@@ -1586,14 +1608,32 @@ export function FootyModal(cfg, facade) {
       } catch (_) {}
     };
 
+    const syncChallengeCards = (challengeApi) => {
+      if (!challengeApi || !isChallengeRenderCurrent()) return;
+      renderH2HComparison(challengeApi);
+      renderOpenChallengeCard(challengeApi);
+    };
+    currentRefreshCallback = syncChallengeCards;
+    runtimeState.refreshModalChallengeCards = syncChallengeCards;
+
     if (window.FootyUI?._challengeApi) {
       renderOpenChallengeCard(window.FootyUI._challengeApi);
     } else if (runtimeState.activeOpenChallenge) {
       window.FootyUI?._loadChallenge?.()
-        .then(renderOpenChallengeCard)
+        .then((api) => {
+          if (api && isChallengeRenderCurrent()) renderOpenChallengeCard(api);
+        })
         .catch(() => {});
     } else {
       renderOpenChallengeCard(null);
+    }
+
+    if (runtimeState.challengeInitPromise) {
+      Promise.resolve(runtimeState.challengeInitPromise)
+        .then((api) => {
+          if (api) syncChallengeCards(api);
+        })
+        .catch(() => {});
     }
 
     // Global Daily Leaderboard post-game opt-in prompt / auto-sync (daily games only)

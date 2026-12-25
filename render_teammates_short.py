@@ -317,7 +317,7 @@ def load_teammates_puzzle(
             dt = (
                 date_str
                 if isinstance(date_str, datetime.date)
-                else datetime.datetime.strptime(date_str, "%Y-%m-%d").date()
+                else datetime.date.fromisoformat(date_str)
             )
         except Exception as e:
             raise ValueError(f"Invalid date format '{date_str}', expected YYYY-MM-DD: {e}")

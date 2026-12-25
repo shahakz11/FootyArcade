@@ -22,7 +22,7 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 try:
     from PIL import Image as _PILImage
@@ -770,7 +770,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         )
         # Verify pre-cutoff retired dates match the 2 RE2 regex rules
         if retained_dated_dirs:
-            earliest_retained = datetime.strptime(retained_dated_dirs[0], "%Y-%m-%d").date()
+            earliest_retained = date.fromisoformat(retained_dated_dirs[0])
             expired_sample = (earliest_retained - timedelta(days=1)).isoformat()
             for sample_d in (expired_sample, "2025-12-31", "2024-06-15"):
                 self.assertIsNotNone(
@@ -984,6 +984,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/about.html",
             "https://playmaker.best/contact.html",
             "https://playmaker.best/es/contact.html",
+            "https://playmaker.best/marketing.html",
+            "https://playmaker.best/es/marketing.html",
             "https://playmaker.best/report-bug.html",
             "https://playmaker.best/es/report-bug.html",
             "https://playmaker.best/privacy.html",
@@ -1135,7 +1137,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
     def test_generate_sitemap_xml_discovers_90_day_retained_archives_with_immutable_lastmod(self):
         """Verify generate_sitemap_xml publishes retained dated archives within 90 days, skips expired ones, and leaks zero _d1-_d7 files."""
-        base_dt = datetime.strptime("2027-03-15", "%Y-%m-%d").date()
+        base_dt = date.fromisoformat("2027-03-15")
         retained_offsets = (1, 3, 7, 15, 30, 60, 90)
         expired_offsets = (91, 120)
         retained_dates = [(base_dt - timedelta(days=d)).isoformat() for d in retained_offsets]
@@ -1178,9 +1180,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 .getroot()
                 .findall("sm:url", ns)
             )
-            self.assertEqual(len(core_nodes), 334)
+            self.assertEqual(len(core_nodes), 336)
             self.assertEqual(len(archive_nodes), 2 * len(retained_dates))
-            self.assertEqual(len(url_nodes), 334 + 2 * len(retained_dates))
+            self.assertEqual(len(url_nodes), 336 + 2 * len(retained_dates))
 
             by_loc = {}
             for node in url_nodes:
@@ -1457,7 +1459,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 334 + 2 * len(dated_dirs)
+        expected_canonical_count = 336 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_nodes),
             expected_canonical_count,
@@ -1699,15 +1701,26 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 )
 
     def test_spanish_homepage_has_no_english_marketing_link(self):
-        """Verify neither index.html nor es/index.html links to noindex marketing.html."""
-        for rel_path in ("index.html", os.path.join("es", "index.html")):
-            with open(os.path.join(self.root_dir, rel_path), encoding="utf-8") as f:
-                page_html = f.read()
-            self.assertNotIn(
-                "marketing.html",
-                page_html,
-                f"{rel_path} must not link to noindex marketing.html",
-            )
+        """Verify index.html links to marketing.html and es/index.html links to localized es/marketing.html (not ../marketing.html)."""
+        with open(os.path.join(self.root_dir, "index.html"), encoding="utf-8") as f:
+            en_html = f.read()
+        self.assertIn(
+            'href="marketing.html"',
+            en_html,
+            "index.html should link to indexable marketing.html in footer",
+        )
+        with open(os.path.join(self.root_dir, "es", "index.html"), encoding="utf-8") as f:
+            es_html = f.read()
+        self.assertIn(
+            'href="marketing.html"',
+            es_html,
+            "es/index.html should link to localized es/marketing.html in footer",
+        )
+        self.assertNotIn(
+            'href="../marketing.html"',
+            es_html,
+            "es/index.html must not link to English ../marketing.html",
+        )
 
     @staticmethod
     def _parse_png_ihdr(raw_bytes: bytes):
@@ -1885,8 +1898,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                         html_files.append(p)
         return sorted(set(html_files))
 
-    def test_sitemap_is_100_percent_bilingual_and_excludes_marketing(self):
-        """Verify every sitemap URL declares en, es, and x-default alternates, and marketing.html is noindex."""
+    def test_sitemap_is_100_percent_bilingual_and_includes_press_hub(self):
+        """Verify every sitemap URL declares en, es, and x-default alternates, and bilingual press hubs are indexable and included."""
         ns = {
             "sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
             "xhtml": "http://www.w3.org/1999/xhtml",
@@ -1899,7 +1912,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(url_nodes), 334 + 2 * len(dated_dirs))
+        self.assertEqual(len(url_nodes), 336 + 2 * len(dated_dirs))
 
         locs = []
         for node in url_nodes:
@@ -1916,20 +1929,26 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 f"Sitemap URL {loc} must have en, es, and x-default alternates, got {sorted(alts.keys())}",
             )
 
-        self.assertNotIn(
+        self.assertIn(
             "https://playmaker.best/marketing.html",
             locs,
-            "English-only marketing.html must be excluded from bilingual sitemap.xml",
+            "Indexable English marketing.html must be included in bilingual sitemap-core.xml",
+        )
+        self.assertIn(
+            "https://playmaker.best/es/marketing.html",
+            locs,
+            "Indexable Spanish es/marketing.html must be included in bilingual sitemap-core.xml",
         )
 
-        marketing_path = os.path.join(self.root_dir, "marketing.html")
-        with open(marketing_path, encoding="utf-8") as f:
-            marketing_html = f.read()
-        self.assertRegex(
-            marketing_html,
-            r'<meta\s+name="robots"\s+content="noindex,\s*follow"\s*/?>',
-            'marketing.html must declare <meta name="robots" content="noindex, follow"/>',
-        )
+        for rel_path in ("marketing.html", os.path.join("es", "marketing.html")):
+            marketing_path = os.path.join(self.root_dir, rel_path)
+            with open(marketing_path, encoding="utf-8") as f:
+                marketing_html = f.read()
+            self.assertRegex(
+                marketing_html,
+                r'<meta\s+name="robots"\s+content="index,\s*follow"\s*/?>',
+                f'{rel_path} must declare <meta name="robots" content="index, follow"/>',
+            )
 
     def test_all_public_images_declare_integer_dimensions(self):
         """Verify every <img> tag across all allowlisted public HTML files declares integer width and height."""
@@ -2321,13 +2340,13 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         routes = manifest.get("routes", {})
         self.assertEqual(
             len(routes),
-            306,
-            f"Expected exactly 306 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
+            308,
+            f"Expected exactly 308 non-daily routes in data/lastmod_manifest.json, got {len(routes)}",
         )
         self.assertEqual(
             set(routes.keys()),
             set(jsonld_graph.NON_DAILY_MANIFEST_ROUTES),
-            "NON_DAILY_MANIFEST_ROUTES must match all 306 routes in data/lastmod_manifest.json",
+            "NON_DAILY_MANIFEST_ROUTES must match all 308 routes in data/lastmod_manifest.json",
         )
         for rel_route in jsonld_graph.NON_DAILY_MANIFEST_ROUTES:
             self.assertIn(rel_route, routes, f"Manifest missing non-daily route: {rel_route}")
@@ -2386,9 +2405,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
                 for n in future_nodes
             }
-            self.assertEqual(len(future_locs), 348)
+            self.assertEqual(len(future_locs), 350)
 
-            future_base_dt = datetime.strptime(future_date, "%Y-%m-%d").date()
+            future_base_dt = date.fromisoformat(future_date)
             future_dated_urls = {}
             for d in range(1, 8):
                 d_str = (future_base_dt - timedelta(days=d)).isoformat()
@@ -2637,7 +2656,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             and os.path.isfile(os.path.join(self.root_dir, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(self.root_dir, "es", "respuestas", d, "index.html"))
         ]
-        expected_canonical_count = 334 + 2 * len(dated_dirs)
+        expected_canonical_count = 336 + 2 * len(dated_dirs)
         self.assertEqual(
             len(locs),
             expected_canonical_count,

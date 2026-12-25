@@ -401,8 +401,13 @@ function initFootyUIRuntime(global) {
       initDisplaySettings();
       mountHeaderOverflowMenu();
       if (daily) {
-        initOpenChallenge();
         initChallenge();
+        runtimeState.challengeInitPromise = Promise.resolve(initOpenChallenge())
+          .then(() => {
+            runtimeState.refreshModalChallengeCards?.(_challengeApi);
+            return _challengeApi;
+          })
+          .catch(() => _challengeApi);
         autoInitSuggestions();
       }
     },
