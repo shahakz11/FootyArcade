@@ -709,8 +709,9 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
 
         # Separate size budget check for footy-engine-kit.min.js (kept outside the 4-bundle core budget;
-        # raised from 5.2 KB to 5.5 KB after PR #531 added Pass & Play hint/reveal helpers, and to
-        # 5.8 KB when loadPassAndPlay/bindPassAndPlay bootstrap was centralized from 5 engines)
+        # raised from 5.2 KB to 5.5 KB after PR #531 added Pass & Play hint/reveal helpers, to
+        # 5.8 KB when loadPassAndPlay/bindPassAndPlay bootstrap was centralized from 5 engines, and to
+        # 7.0 KB after PR #862 added live per-slot pick rarity recomputation and UI status rendering)
         kit_src_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.js")
         kit_min_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.min.js")
         self.assertTrue(os.path.isfile(kit_src_path), "Missing games/footy-engine-kit.js")
@@ -728,7 +729,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
         self.assertLess(
             kit_gz_kb,
-            5.8,
+            7.0,
             f"footy-engine-kit.min.js gz6 size too large: {kit_gz_kb:.2f} KB",
         )
 

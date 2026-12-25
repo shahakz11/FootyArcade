@@ -1499,17 +1499,20 @@ FootyUI.bootGamePermalink(
         return {};
       }
       const picks = [];
+      const solvedNames = [];
       const names = (puzzleData && puzzleData.answer_names) || validAnswerNames || [];
       const weightStr = puzzleData && puzzleData.rarity_weights;
       const buckets = puzzleData && puzzleData.rarity_buckets;
       names.forEach((name, idx) => {
         const slotKey = getAnswerSlotKey(idx);
         if (guessedPlayers.has(slotKey) || guessedPlayers.has(norm(name))) {
+          if (name) solvedNames.push(name);
           const w =
             typeof FootyEngineKit.getRarityWeightAtIndex === 'function'
               ? FootyEngineKit.getRarityWeightAtIndex(idx, weightStr, buckets)
               : FootyEngineKit.lookupPlayerRarityWeight(name, names, weightStr, buckets, norm);
           picks.push({
+            slotKey: '0',
             name,
             weight: w,
             candidates: names,
@@ -1518,7 +1521,11 @@ FootyUI.bootGamePermalink(
           });
         }
       });
-      return FootyEngineKit.computeRaritySummary(picks, totalAnswers || names.length, { buckets });
+      const slotPicks = solvedNames.length > 0 ? { 0: solvedNames } : {};
+      return {
+        ...FootyEngineKit.computeRaritySummary(picks, totalAnswers || names.length, { buckets }),
+        slotPicks,
+      };
     }
 
     function showResultModal(won, outcome, isPartial, isSurrender, stats, isRestore = false) {
