@@ -1,4 +1,13 @@
 {
+  "2026-12-25|career_flight|en": {
+    "completed_at": "2026-12-25T14:38:01Z",
+    "event_name": "schedule",
+    "lang": "en",
+    "mode": "career_flight",
+    "run_id": "51800287163",
+    "status": "completed",
+    "utc_date": "2026-12-25"
+  },
   "2026-12-25|played_with|en": {
     "completed_at": "2026-12-25T14:12:06Z",
     "event_name": "workflow_dispatch",
