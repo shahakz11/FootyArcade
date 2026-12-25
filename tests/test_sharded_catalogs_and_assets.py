@@ -699,6 +699,14 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "#stats-modal{",
             "#fa-settings-modal{",
             "#fa-challenge-banner{",
+            ".fa-dropdown-listbox{",
+            ".fa-dropdown-row{",
+            "#fa-toast-container{",
+            ".fa-consent-banner{",
+            ".fa-wrong-badge{",
+            ".fa-daily-strip{",
+            ".fa-footer-links{",
+            ".fa-faq-item[open]{",
         ):
             self.assertNotIn(
                 deferred_selector,
