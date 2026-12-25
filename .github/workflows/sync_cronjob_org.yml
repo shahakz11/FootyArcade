@@ -144,6 +144,76 @@ jobs:
             [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "schedule" ]
           }
 
+          run_cli_logged() {
+            local log_file="$1"
+            shift
+            local rc=0
+            if python3 scripts/setup_cronjob_org.py "$@" >"$log_file" 2>&1; then
+              rc=0
+            else
+              rc=$?
+            fi
+            cat "$log_file"
+            return "$rc"
+          }
+
+          report_auth_error_and_exit() {
+            local auth_error_msg="$1"
+            local verified_label="$2"
+            echo "::error::${auth_error_msg}" >&2
+            write_summary \
+              "Failed: CRONJOB_API_KEY rejected (HTTP 401/403)" \
+              "$verified_label" \
+              "Rotate or verify \`CRONJOB_API_KEY\` in **Settings -> Secrets and variables -> Actions**, then re-run this workflow."
+            exit 1
+          }
+
+          run_sync_and_fail_on_error() {
+            local log_file="$1"
+            local auth_error_msg="$2"
+            local fail_error_prefix="$3"
+            local fail_outcome="$4"
+            local fail_remediation="$5"
+            shift 5
+            local sync_rc=0
+            if run_cli_logged "$log_file" "$@"; then
+              sync_rc=0
+            else
+              sync_rc=$?
+            fi
+            if [ "$sync_rc" -ne 0 ]; then
+              if is_auth_error "$log_file"; then
+                report_auth_error_and_exit "$auth_error_msg" "0 (not verified)"
+              fi
+              echo "::error::${fail_error_prefix} (exit code ${sync_rc})." >&2
+              write_summary "$fail_outcome" "0 (not verified)" "$fail_remediation"
+              exit 1
+            fi
+          }
+
+          run_check_and_fail_on_error() {
+            local log_file="$1"
+            local auth_error_msg="$2"
+            local fail_error_msg="$3"
+            local fail_outcome="$4"
+            local fail_remediation="$5"
+            local check_rc=0
+            if run_cli_logged "$log_file" --check; then
+              check_rc=0
+            else
+              check_rc=$?
+            fi
+            VERIFIED_JOBS="$(extract_verified_count "$log_file")"
+            if [ "$check_rc" -ne 0 ]; then
+              if is_auth_error "$log_file"; then
+                report_auth_error_and_exit "$auth_error_msg" "$VERIFIED_JOBS"
+              fi
+              echo "::error::${fail_error_msg}" >&2
+              write_summary "$fail_outcome" "$VERIFIED_JOBS" "$fail_remediation"
+              exit 1
+            fi
+          }
+
           if [ "$MODE" != "check" ] && [ "$MODE" != "sync" ] && [ "$MODE" != "auto-remediate" ]; then
             echo "::error::Unsupported action '${MODE}'. Expected 'check' or 'sync'." >&2
             write_summary \
@@ -193,58 +263,24 @@ jobs:
           fi
 
           if [ "$MODE" = "sync" ]; then
-            SYNC_LOG="${TMP_DIR}/sync.log"
             SYNC_ARGS=(--sync)
             if [ "${INPUT_FORCE:-false}" = "true" ]; then
               SYNC_ARGS+=(--force)
             fi
-            if python3 scripts/setup_cronjob_org.py "${SYNC_ARGS[@]}" >"$SYNC_LOG" 2>&1; then
-              sync_rc=0
-            else
-              sync_rc=$?
-            fi
-            cat "$SYNC_LOG"
-            if [ "$sync_rc" -ne 0 ]; then
-              if is_auth_error "$SYNC_LOG"; then
-                echo "::error::CRONJOB_API_KEY was rejected by cron-job.org (HTTP 401/403). Verify or rotate the CRONJOB_API_KEY repository secret." >&2
-                write_summary \
-                  "Failed: CRONJOB_API_KEY rejected (HTTP 401/403)" \
-                  "0 (not verified)" \
-                  "Rotate or verify \`CRONJOB_API_KEY\` in **Settings -> Secrets and variables -> Actions**, then re-run this workflow."
-              else
-                echo "::error::cron-job.org sync failed (exit code ${sync_rc})." >&2
-                write_summary \
-                  "Failed: sync error" \
-                  "0 (not verified)" \
-                  "Inspect the sync output above and verify \`CRONJOB_API_KEY\` and \`GITHUB_CRON_TOKEN\` secrets."
-              fi
-              exit 1
-            fi
+            run_sync_and_fail_on_error \
+              "${TMP_DIR}/sync.log" \
+              "CRONJOB_API_KEY was rejected by cron-job.org (HTTP 401/403). Verify or rotate the CRONJOB_API_KEY repository secret." \
+              "cron-job.org sync failed" \
+              "Failed: sync error" \
+              "Inspect the sync output above and verify \`CRONJOB_API_KEY\` and \`GITHUB_CRON_TOKEN\` secrets." \
+              "${SYNC_ARGS[@]}"
 
-            VERIFY_LOG="${TMP_DIR}/verify.log"
-            if python3 scripts/setup_cronjob_org.py --check >"$VERIFY_LOG" 2>&1; then
-              verify_rc=0
-            else
-              verify_rc=$?
-            fi
-            cat "$VERIFY_LOG"
-            VERIFIED_JOBS="$(extract_verified_count "$VERIFY_LOG")"
-            if [ "$verify_rc" -ne 0 ]; then
-              if is_auth_error "$VERIFY_LOG"; then
-                echo "::error::CRONJOB_API_KEY was rejected during post-sync verification (HTTP 401/403)." >&2
-                write_summary \
-                  "Failed: CRONJOB_API_KEY rejected (HTTP 401/403)" \
-                  "$VERIFIED_JOBS" \
-                  "Rotate or verify \`CRONJOB_API_KEY\` in **Settings -> Secrets and variables -> Actions**, then re-run this workflow."
-              else
-                echo "::error::Post-sync verification check failed." >&2
-                write_summary \
-                  "Failed: verification failed after sync" \
-                  "$VERIFIED_JOBS" \
-                  "Inspect the verification output above and re-run with \`workflow_dispatch\` (\`action: sync\`)."
-              fi
-              exit 1
-            fi
+            run_check_and_fail_on_error \
+              "${TMP_DIR}/verify.log" \
+              "CRONJOB_API_KEY was rejected during post-sync verification (HTTP 401/403)." \
+              "Post-sync verification check failed." \
+              "Failed: verification failed after sync" \
+              "Inspect the verification output above and re-run with \`workflow_dispatch\` (\`action: sync\`)."
 
             write_summary "Synced and verified" "$VERIFIED_JOBS" ""
             exit 0
@@ -252,25 +288,16 @@ jobs:
 
           if [ "$MODE" = "auto-remediate" ]; then
             CHECK_LOG="${TMP_DIR}/check.log"
-            if python3 scripts/setup_cronjob_org.py --check >"$CHECK_LOG" 2>&1; then
-              check_rc=0
-            else
-              check_rc=$?
-            fi
-            cat "$CHECK_LOG"
-            if [ "$check_rc" -eq 0 ]; then
+            if run_cli_logged "$CHECK_LOG" --check; then
               VERIFIED_JOBS="$(extract_verified_count "$CHECK_LOG")"
               write_summary "In sync (no drift detected)" "$VERIFIED_JOBS" ""
               exit 0
             fi
 
             if is_auth_error "$CHECK_LOG"; then
-              echo "::error::CRONJOB_API_KEY was rejected by cron-job.org (HTTP 401/403). Verify or rotate the CRONJOB_API_KEY repository secret." >&2
-              write_summary \
-                "Failed: CRONJOB_API_KEY rejected (HTTP 401/403)" \
-                "0" \
-                "Rotate or verify \`CRONJOB_API_KEY\` in **Settings -> Secrets and variables -> Actions**, then re-run this workflow."
-              exit 1
+              report_auth_error_and_exit \
+                "CRONJOB_API_KEY was rejected by cron-job.org (HTTP 401/403). Verify or rotate the CRONJOB_API_KEY repository secret." \
+                "0"
             fi
 
             if [ -z "${GITHUB_CRON_TOKEN:-}" ]; then
@@ -282,75 +309,31 @@ jobs:
               exit 1
             fi
 
-            SYNC_LOG="${TMP_DIR}/sync.log"
-            if python3 scripts/setup_cronjob_org.py --sync >"$SYNC_LOG" 2>&1; then
-              sync_rc=0
-            else
-              sync_rc=$?
-            fi
-            cat "$SYNC_LOG"
-            if [ "$sync_rc" -ne 0 ]; then
-              if is_auth_error "$SYNC_LOG"; then
-                echo "::error::CRONJOB_API_KEY was rejected during auto-remediation sync (HTTP 401/403)." >&2
-                write_summary \
-                  "Failed: CRONJOB_API_KEY rejected (HTTP 401/403)" \
-                  "0 (not verified)" \
-                  "Rotate or verify \`CRONJOB_API_KEY\` in **Settings -> Secrets and variables -> Actions**, then re-run this workflow."
-              else
-                echo "::error::Auto-remediation sync failed (exit code ${sync_rc})." >&2
-                write_summary \
-                  "Failed: auto-remediation sync error" \
-                  "0 (not verified)" \
-                  "Inspect the sync output above and verify \`CRONJOB_API_KEY\` and \`GITHUB_CRON_TOKEN\` secrets."
-              fi
-              exit 1
-            fi
+            run_sync_and_fail_on_error \
+              "${TMP_DIR}/sync.log" \
+              "CRONJOB_API_KEY was rejected during auto-remediation sync (HTTP 401/403)." \
+              "Auto-remediation sync failed" \
+              "Failed: auto-remediation sync error" \
+              "Inspect the sync output above and verify \`CRONJOB_API_KEY\` and \`GITHUB_CRON_TOKEN\` secrets." \
+              --sync
 
-            VERIFY_LOG="${TMP_DIR}/verify.log"
-            if python3 scripts/setup_cronjob_org.py --check >"$VERIFY_LOG" 2>&1; then
-              verify_rc=0
-            else
-              verify_rc=$?
-            fi
-            cat "$VERIFY_LOG"
-            VERIFIED_JOBS="$(extract_verified_count "$VERIFY_LOG")"
-            if [ "$verify_rc" -ne 0 ]; then
-              echo "::error::Post-remediation verification check failed." >&2
-              write_summary \
-                "Failed: drift remains after auto-remediation" \
-                "$VERIFIED_JOBS" \
-                "Inspect the verification output above and check cron-job.org job configuration and secrets."
-              exit 1
-            fi
+            run_check_and_fail_on_error \
+              "${TMP_DIR}/verify.log" \
+              "CRONJOB_API_KEY was rejected during post-remediation verification (HTTP 401/403)." \
+              "Post-remediation verification check failed." \
+              "Failed: drift remains after auto-remediation" \
+              "Inspect the verification output above and check cron-job.org job configuration and secrets."
 
             write_summary "Drift detected and auto-remediated" "$VERIFIED_JOBS" ""
             exit 0
           fi
 
           # Check-only mode (workflow_dispatch with action: check)
-          CHECK_LOG="${TMP_DIR}/check.log"
-          if python3 scripts/setup_cronjob_org.py --check >"$CHECK_LOG" 2>&1; then
-            check_rc=0
-          else
-            check_rc=$?
-          fi
-          cat "$CHECK_LOG"
-          VERIFIED_JOBS="$(extract_verified_count "$CHECK_LOG")"
-          if [ "$check_rc" -ne 0 ]; then
-            if is_auth_error "$CHECK_LOG"; then
-              echo "::error::CRONJOB_API_KEY was rejected by cron-job.org (HTTP 401/403). Verify or rotate the CRONJOB_API_KEY repository secret." >&2
-              write_summary \
-                "Failed: CRONJOB_API_KEY rejected (HTTP 401/403)" \
-                "$VERIFIED_JOBS" \
-                "Rotate or verify \`CRONJOB_API_KEY\` in **Settings -> Secrets and variables -> Actions**, then re-run this workflow."
-            else
-              echo "::error::cron-job.org drift check failed. Re-run with action 'sync' to remediate." >&2
-              write_summary \
-                "Failed: schedule drift detected (check-only)" \
-                "$VERIFIED_JOBS" \
-                "Run **Sync & Verify cron-job.org Schedules** via \`workflow_dispatch\` with \`action: sync\` to create or repair drifted jobs."
-            fi
-            exit 1
-          fi
+          run_check_and_fail_on_error \
+            "${TMP_DIR}/check.log" \
+            "CRONJOB_API_KEY was rejected by cron-job.org (HTTP 401/403). Verify or rotate the CRONJOB_API_KEY repository secret." \
+            "cron-job.org drift check failed. Re-run with action 'sync' to remediate." \
+            "Failed: schedule drift detected (check-only)" \
+            "Run **Sync & Verify cron-job.org Schedules** via \`workflow_dispatch\` with \`action: sync\` to create or repair drifted jobs."
 
           write_summary "Verified in sync (check-only)" "$VERIFIED_JOBS" ""

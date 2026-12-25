@@ -48,15 +48,15 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=62"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=62"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-CQ4OVYU3.js"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=62" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=64"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=64"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-C3GP7UGQ.js"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-P7EGXWOU.js"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=64" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=62"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=64"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/la-liga/transfer_destination",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=62",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=934f553ed37e",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/la-liga/transfer_destination",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=64",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=302f103871c9",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 57,255,20; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(57,255,20,0.2); }
@@ -220,7 +220,7 @@
           "name": "How many La Liga Transfer Destination paths can I play here?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "This Spain's Primera División collection packs 80 career timelines—featuring Geoffrey Kondogbia (AS Monaco → Inter (€36.0M, 2015)), Kévin Gameiro (Sevilla → Atletico Madrid (€32.0M, 2016)), and David Villa (Valencia → Barcelona (€40.0M, 2010))—playable directly in any mobile or desktop browser at no cost."
+            "text": "This Spain's Primera División collection packs 80 career timelines—featuring David Villa (Valencia → Barcelona (€40.0M, 2010)), Geoffrey Kondogbia (AS Monaco → Inter (€36.0M, 2015)), and Kévin Gameiro (Sevilla → Atletico Madrid (€32.0M, 2016))—playable directly in any mobile or desktop browser at no cost."
           }
         },
         {
@@ -417,6 +417,12 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                             </thead>
                             <tbody class="divide-y divide-white/5">
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">David Villa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Valencia → Barcelona (€40.0M, 2010)</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Geoffrey Kondogbia</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Central African Republic · Midfield</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">6</td>
@@ -429,12 +435,6 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2 pr-3 text-on-surface-variant">Sevilla → Atletico Madrid (€32.0M, 2016)</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">David Villa</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Valencia → Barcelona (€40.0M, 2010)</td>
-                            </tr>
-                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Júlio Baptista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Brazil · Midfield</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
@@ -445,6 +445,12 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2 pr-3 text-on-surface-variant">France · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Atletico Madrid → Barcelona (€120.0M, 2019)</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Vitolo</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">2</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Sevilla → Atletico Madrid (€35.6M, 2017)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mario Hermoso</td>
@@ -475,12 +481,6 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                                 <td class="py-2 pr-3 text-on-surface-variant">Netherlands · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">PSV Eindhoven → Manchester United (€34.0M, 2015)</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Vitolo</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">2</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Sevilla → Atletico Madrid (€35.6M, 2017)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jules Koundé</td>
@@ -629,7 +629,7 @@ autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inp
                             <span>How many La Liga Transfer Destination paths can I play here?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">This Spain&#x27;s Primera División collection packs 80 career timelines—featuring Geoffrey Kondogbia (AS Monaco → Inter (€36.0M, 2015)), Kévin Gameiro (Sevilla → Atletico Madrid (€32.0M, 2016)), and David Villa (Valencia → Barcelona (€40.0M, 2010))—playable directly in any mobile or desktop browser at no cost.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">This Spain&#x27;s Primera División collection packs 80 career timelines—featuring David Villa (Valencia → Barcelona (€40.0M, 2010)), Geoffrey Kondogbia (AS Monaco → Inter (€36.0M, 2015)), and Kévin Gameiro (Sevilla → Atletico Madrid (€32.0M, 2016))—playable directly in any mobile or desktop browser at no cost.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1081,10 +1081,10 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=62"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=62"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=62"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=62"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=64"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=64"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=64"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=64"></script>
 <script id="daily-game-data">
         const GAME_NOTE = "Transfer data updated to June 2026. Covers verified paid permanent senior transfers (excludes loans and free transfers).";
         const PUZZLE_NUMBER    = 0;
@@ -1093,7 +1093,7 @@ CLOSE
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../../games/footy-engine-kit.min.js?v=62"></script>
-<script defer src="../../../games/engines/transfer_destination.min.js?v=62"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=64"></script>
+<script defer src="../../../games/engines/transfer_destination.min.js?v=64"></script>
 </body>
 </html>

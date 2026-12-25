@@ -52,15 +52,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=62"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=62"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-CQ4OVYU3.js"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=62" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=64"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=64"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-C3GP7UGQ.js"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-P7EGXWOU.js"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=64" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=62"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=64"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/serie-a/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=62",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=dbaace414465",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/serie-a/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=64",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=974badd8d263",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -241,7 +241,7 @@
           "name": "Why do Serie A chains feature so many domestic club hops?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Italian football's loan and co-ownership heritage moves stars rapidly across Udinese, Fiorentina, Roma, Inter, Milan, and Juventus, creating rich chains like Amauri (Juventus → Parma → Fiorentina → Chievo Verona)."
+            "text": "Italian football's loan and co-ownership heritage moves stars rapidly across Udinese, Fiorentina, Roma, Inter, Milan, and Juventus, creating rich chains like Alessandro Matri (Juventus → AC Milan → Brescia → Lazio)."
           }
         },
         {
@@ -249,7 +249,7 @@
           "name": "How do you pick safe bridge players on early Serie A steps?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Think of veteran Italian internationals and South American Calcio stalwarts who represented four or more Serie A clubs—they unlock clues for targets like Clarence Seedorf (Netherlands · Midfield)."
+            "text": "Think of veteran Italian internationals and South American Calcio stalwarts who represented four or more Serie A clubs—they unlock clues for targets like Ronaldo (Brazil · Attack)."
           }
         },
         {
@@ -537,6 +537,12 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Juventus → Bologna → Fiorentina → Crotone</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Alessandro Matri</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Juventus → AC Milan → Brescia → Lazio</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Amauri</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Italy · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
@@ -547,6 +553,12 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Sweden · Midfield</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Juventus → Parma → Atalanta → Tottenham Hotspur</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Roberto Baggio</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Juventus → Vicenza → Brescia → Inter</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Andrea Pirlo</td>
@@ -567,10 +579,22 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Juventus → Atalanta → Genoa → Argentina</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Gianluca Scamacca</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Sassuolo → Cremonese → Italy → Genoa</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Edin Dzeko</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Bosnia and Herzegovina · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Inter → Roma → Fiorentina → Bosnia and Herzegovina</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mattia Caldara</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Juventus → Spezia Calcio → Italy → AC Milan</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Nicolò Barella</td>
@@ -603,12 +627,6 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Juventus → Palermo → Roma → Argentina</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Alessandro Matri</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Juventus → AC Milan → Brescia → Lazio</td>
-                            </tr>
-                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Massimo Donati</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Italy · Midfield</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
@@ -638,24 +656,6 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Real Madrid → Inter → Barcelona → AC Milan</td>
                             </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Bremer</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brazil · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Juventus → Atlético-MG → Torino</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Patrik Schick</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Czech Republic · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Bayer Leverkusen → Roma → Sampdoria</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Clarence Seedorf</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Netherlands · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">AC Milan → Ajax → Netherlands → Sampdoria</td>
-                            </tr>
                             </tbody>
                         </table>
                     </div>
@@ -666,8 +666,8 @@ Roberto Baggio
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
                         <li class="leading-relaxed">Featured Serie A trail: Leonardo Bonucci spans 4 verified stops (Juventus → AC Milan → Genoa → Inter).</li>
-                        <li class="leading-relaxed">Most frequent hub clubs in Serie A: Juventus (23), Inter (15), AC Milan (13) link the highest share of bridge turns.</li>
-                        <li class="leading-relaxed">Top target nationalities in Serie A: Italy (21), Argentina (5), Bosnia and Herzegovina (2).</li>
+                        <li class="leading-relaxed">Most frequent hub clubs in Serie A: Juventus (23), AC Milan (14), Inter (14) link the highest share of bridge turns.</li>
+                        <li class="leading-relaxed">Top target nationalities in Serie A: Italy (22), Argentina (5), Bosnia and Herzegovina (2).</li>
                         <li class="leading-relaxed">Serie A chain depth: 45 verified mystery players with official Transfermarkt club paths.</li>
                     </ul>
                 </div>
@@ -757,14 +757,14 @@ Roberto Baggio
                             <span>Why do Serie A chains feature so many domestic club hops?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Italian football&#x27;s loan and co-ownership heritage moves stars rapidly across Udinese, Fiorentina, Roma, Inter, Milan, and Juventus, creating rich chains like Amauri (Juventus → Parma → Fiorentina → Chievo Verona).</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Italian football&#x27;s loan and co-ownership heritage moves stars rapidly across Udinese, Fiorentina, Roma, Inter, Milan, and Juventus, creating rich chains like Alessandro Matri (Juventus → AC Milan → Brescia → Lazio).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>How do you pick safe bridge players on early Serie A steps?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Think of veteran Italian internationals and South American Calcio stalwarts who represented four or more Serie A clubs—they unlock clues for targets like Clarence Seedorf (Netherlands · Midfield).</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Think of veteran Italian internationals and South American Calcio stalwarts who represented four or more Serie A clubs—they unlock clues for targets like Ronaldo (Brazil · Attack).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1206,10 +1206,10 @@ CLOSE
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=62"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=62"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=62"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=62"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=64"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=64"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=64"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=64"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Transfer and career data updated to June 2026.";
@@ -1228,7 +1228,7 @@ CLOSE
         
         
     </script>
-<script defer src="../../../games/footy-engine-kit.min.js?v=62"></script>
-<script defer src="../../../games/engines/player_chain.min.js?v=62"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=64"></script>
+<script defer src="../../../games/engines/player_chain.min.js?v=64"></script>
 </body>
 </html>
