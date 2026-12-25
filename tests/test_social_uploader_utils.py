@@ -21,7 +21,14 @@ from zoneinfo import ZoneInfo
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
 
-from scripts import instagram_uploader, social_uploader_utils, tiktok_uploader
+from scripts import (
+    instagram_uploader,
+    schedule_resolver,
+    send_stitch_loop_streams,
+    social_uploader_utils,
+    sync_fixtures_calendar,
+    tiktok_uploader,
+)
 from scripts.social_uploader_utils import (
     GAME_DEDUP_PATTERNS,
     PLAYMAKER_TZ,
@@ -154,8 +161,10 @@ class TestSocialUploaderUtils(unittest.TestCase):
         self.assertEqual(to_playmaker_date_str("2026-09-20T22:15:00Z"), "2026-09-20")
         self.assertEqual(to_playmaker_date_str("2026-09-20T22:15:00+0000"), "2026-09-20")
         self.assertEqual(to_playmaker_date_str("2026-09-20T22:15:00+00:00"), "2026-09-20")
-        # Non-UTC offset converts back to UTC date
+        # Non-UTC offset converts back to UTC date (colon and compact formats)
         self.assertEqual(to_playmaker_date_str("2026-09-21T01:15:00+03:00"), "2026-09-20")
+        self.assertEqual(to_playmaker_date_str("2026-09-21T01:15:00+0200"), "2026-09-20")
+        self.assertEqual(to_playmaker_date_str("2026-09-20T22:15:00+0200"), "2026-09-20")
         # Naive timestamp treated as UTC
         self.assertEqual(to_playmaker_date_str("2026-09-20T22:15:00"), "2026-09-20")
 
@@ -600,6 +609,97 @@ class TestMatchdayMetadataDecoration(unittest.TestCase):
             )
             self.assertNotIn(hook_en, decorated["ig_caption"])
             self.assertNotIn(hook_en, decorated["tt_caption"])
+
+    def test_get_operational_date_overrides_and_schedule_resolver_to_date(self):
+        self.assertEqual(get_operational_date("2026-09-20"), datetime.date(2026, 9, 20))
+        self.assertEqual(
+            get_operational_date(datetime.date(2026, 9, 20)), datetime.date(2026, 9, 20)
+        )
+        self.assertEqual(
+            get_operational_date(datetime.datetime(2026, 9, 20, 12, 0, tzinfo=datetime.UTC)),
+            datetime.date(2026, 9, 20),
+        )
+        with self.assertRaises(ValueError):
+            get_operational_date("not-a-date")
+
+        self.assertEqual(schedule_resolver._to_date("2026-09-20"), datetime.date(2026, 9, 20))
+        self.assertEqual(schedule_resolver._to_date(" 2026-09-20 "), datetime.date(2026, 9, 20))
+        self.assertEqual(
+            schedule_resolver._to_date(datetime.date(2026, 9, 20)), datetime.date(2026, 9, 20)
+        )
+        self.assertEqual(
+            schedule_resolver._to_date(datetime.datetime(2026, 9, 20, 8, 30, tzinfo=datetime.UTC)),
+            datetime.date(2026, 9, 20),
+        )
+        with self.assertRaises(ValueError):
+            schedule_resolver._to_date("invalid-date")
+        with self.assertRaises(TypeError):
+            schedule_resolver._to_date(12345)
+
+    def test_parse_iso_utc_helpers_handle_z_compact_offset_naive_and_malformed(self):
+        expected_utc = datetime.datetime(2026, 9, 20, 22, 15, 0, tzinfo=datetime.UTC)
+        for name, parser in (
+            ("send_stitch_loop_streams", send_stitch_loop_streams._parse_iso_utc),
+            ("sync_fixtures_calendar", sync_fixtures_calendar._parse_iso_utc),
+        ):
+            with self.subTest(parser=name):
+                self.assertEqual(parser("2026-09-20T22:15:00Z"), expected_utc)
+                self.assertEqual(parser("  2026-09-20T22:15:00Z  "), expected_utc)
+                self.assertEqual(parser("2026-09-21T00:15:00+0200"), expected_utc)
+                self.assertEqual(parser("2026-09-21T00:15:00+02:00"), expected_utc)
+                self.assertEqual(parser("2026-09-20T22:15:00"), expected_utc)
+                self.assertIsNone(parser("not-a-timestamp"))
+                self.assertIsNone(parser(""))
+                self.assertIsNone(parser("   "))
+                self.assertIsNone(parser(None))
+
+    def test_instagram_queue_parses_z_compact_offset_and_malformed_timestamps(self):
+        queue_items = [
+            {
+                "status": "pending",
+                "scheduled_utc": "2020-01-01T00:00:00Z",
+                "game_id": "top_transfers",
+                "date_str": "2026-09-20",
+                "video_path": "a.mp4",
+            },
+            {
+                "status": "pending",
+                "scheduled_utc": "2020-01-01T02:00:00+0200",
+                "game_id": "club_connect",
+                "date_str": "2026-09-20",
+                "video_path": "b.mp4",
+            },
+            {
+                "status": "pending",
+                "scheduled_utc": "malformed-timestamp",
+                "game_id": "passport_fc",
+                "date_str": "2026-09-20",
+                "video_path": "c.mp4",
+            },
+            {
+                "status": "pending",
+                "scheduled_utc": "2099-01-01T00:00:00Z",
+                "game_id": "top_scorers",
+                "date_str": "2026-09-20",
+                "video_path": "d.mp4",
+            },
+        ]
+        saved_queues = []
+
+        with (
+            patch.object(instagram_uploader, "_load_queue", return_value=queue_items),
+            patch.object(instagram_uploader, "_save_queue", side_effect=saved_queues.append),
+            patch.object(instagram_uploader, "is_already_posted", return_value=(True, "existing")),
+            patch.object(instagram_uploader, "log_message"),
+        ):
+            results = instagram_uploader.process_queue()
+
+        self.assertEqual(
+            [r["game_id"] for r in results],
+            ["top_transfers", "club_connect", "passport_fc"],
+        )
+        self.assertEqual(len(saved_queues), 1)
+        self.assertEqual([item["game_id"] for item in saved_queues[0]], ["top_scorers"])
 
 
 if __name__ == "__main__":
