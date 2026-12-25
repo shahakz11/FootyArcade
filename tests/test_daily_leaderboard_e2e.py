@@ -20,8 +20,10 @@ Apps Script leaderboard responses:
 from __future__ import annotations
 
 import json
+import os
 import time
 import unittest
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -728,6 +730,325 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
             "Background sync must not shift #fa-modal-daily-lb height after modal opens",
         )
         self.assert_no_page_errors(fresh_guard, context="inline modal fresh opted-in sync")
+
+    @staticmethod
+    def _relative_luminance(rgb: tuple[int, int, int]) -> float:
+        def _chan(c: int) -> float:
+            s = c / 255.0
+            return s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4
+
+        r, g, b = rgb
+        return 0.2126 * _chan(r) + 0.7152 * _chan(g) + 0.0722 * _chan(b)
+
+    @classmethod
+    def _contrast_ratio(cls, fg: tuple[int, int, int], bg: tuple[int, int, int]) -> float:
+        l1 = cls._relative_luminance(fg)
+        l2 = cls._relative_luminance(bg)
+        hi, lo = max(l1, l2), min(l1, l2)
+        return (hi + 0.05) / (lo + 0.05)
+
+    def test_modal_accessibility_contrast_scroll_region_and_table_semantics(self) -> None:
+        """Modal scroll region, Jump to Me light contrast, table scope, Escape close, and optional axe audit."""
+        axe_path_env = os.environ.get("AXE_CORE_PATH", "")
+        axe_path = (
+            Path(axe_path_env)
+            if axe_path_env
+            else (
+                Path(__file__).resolve().parent.parent / "node_modules" / "axe-core" / "axe.min.js"
+            )
+        )
+        axe_src = axe_path.read_text(encoding="utf-8") if axe_path.is_file() else ""
+
+        matrix = [
+            ("light", {"width": 1280, "height": 800}),
+            ("light", {"width": 390, "height": 844}),
+            ("dark", {"width": 1280, "height": 800}),
+            ("dark", {"width": 390, "height": 844}),
+        ]
+
+        for theme, viewport in matrix:
+            with self.subTest(theme=theme, viewport=viewport):
+                backend = _MockLeaderboardBackend()
+                page, guard = self._open_page_with_backend(
+                    backend,
+                    viewport=viewport,
+                    extra_init_script=f"localStorage.setItem('footy_theme', {theme!r});",
+                )
+                page.goto(self.url_for("/"), wait_until="domcontentloaded")
+                page.evaluate(
+                    "(t) => document.documentElement.setAttribute('data-theme', t)", theme
+                )
+                page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+
+                page.locator('#fa-lb-personal-bar [data-lb-action="open-modal"]').click()
+                modal = page.locator("#fa-daily-leaderboard-modal")
+                modal.wait_for(state="visible", timeout=5000)
+                page.locator("#fa-lb-jump-me-btn").wait_for(state="visible", timeout=5000)
+
+                # 1. Scrollable region attributes & keyboard scrolling
+                body_info = page.evaluate(
+                    """() => {
+                        const el = document.getElementById('fa-lb-modal-body');
+                        return {
+                            hasClass: el?.classList.contains('fa-scroll-region') || false,
+                            tabIndex: el?.getAttribute('tabindex'),
+                            role: el?.getAttribute('role'),
+                            ariaLabel: el?.getAttribute('aria-label'),
+                            scrollHeight: el?.scrollHeight || 0,
+                            clientHeight: el?.clientHeight || 0,
+                        };
+                    }"""
+                )
+                self.assertTrue(body_info["hasClass"])
+                self.assertEqual(body_info["tabIndex"], "0")
+                self.assertEqual(body_info["role"], "region")
+                self.assertEqual(body_info["ariaLabel"], "Leaderboard standings")
+                self.assertGreater(body_info["scrollHeight"], body_info["clientHeight"])
+
+                page.locator("#fa-lb-modal-body").focus()
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"), "fa-lb-modal-body"
+                )
+                page.keyboard.press("PageDown")
+                page.wait_for_function(
+                    "() => document.getElementById('fa-lb-modal-body').scrollTop > 0",
+                    timeout=3000,
+                )
+
+                # 2. Modal table aria-labelledby & th[scope="col"]
+                table_info = page.evaluate(
+                    """() => {
+                        const table = document.querySelector('#fa-lb-modal-body table');
+                        const ths = Array.from(table?.querySelectorAll('thead th') || []);
+                        return {
+                            labelledBy: table?.getAttribute('aria-labelledby'),
+                            thCount: ths.length,
+                            scopes: ths.map((th) => th.getAttribute('scope')),
+                        };
+                    }"""
+                )
+                self.assertEqual(table_info["labelledBy"], "fa-lb-modal-heading")
+                self.assertEqual(table_info["thCount"], 4)
+                self.assertEqual(table_info["scopes"], ["col", "col", "col", "col"])
+
+                # 3. Editorial Light Jump to Me contrast >= 4.5:1
+                if theme == "light":
+                    colors = page.evaluate(
+                        """() => {
+                            const btn = document.getElementById('fa-lb-jump-me-btn');
+                            const panel = document.querySelector('.fa-lb-modal-panel');
+                            const parse = (str) => (str.match(/[\\d.]+/g) || []).map(Number);
+                            return {
+                                fg: parse(getComputedStyle(btn).color),
+                                bg: parse(getComputedStyle(btn).backgroundColor),
+                                panelBg: parse(getComputedStyle(panel).backgroundColor),
+                            };
+                        }"""
+                    )
+                    fg = (int(colors["fg"][0]), int(colors["fg"][1]), int(colors["fg"][2]))
+                    bg_r, bg_g, bg_b = colors["bg"][0], colors["bg"][1], colors["bg"][2]
+                    alpha = colors["bg"][3] if len(colors["bg"]) > 3 else 1.0
+                    p_r, p_g, p_b = colors["panelBg"][0], colors["panelBg"][1], colors["panelBg"][2]
+                    eff_bg = (
+                        round(bg_r * alpha + p_r * (1 - alpha)),
+                        round(bg_g * alpha + p_g * (1 - alpha)),
+                        round(bg_b * alpha + p_b * (1 - alpha)),
+                    )
+                    ratio = self._contrast_ratio(fg, eff_bg)
+                    self.assertGreaterEqual(
+                        ratio,
+                        4.5,
+                        f"Expected Jump to Me light contrast >= 4.5, got {ratio:.2f} (fg={fg}, bg={eff_bg})",
+                    )
+
+                # 4. Live axe-core audit when axe-core bundle is available
+                if axe_src:
+                    page.add_script_tag(content=axe_src)
+                    violations = page.evaluate(
+                        """async () => {
+                            const res = await axe.run('#fa-daily-leaderboard-modal', {
+                                runOnly: { type: 'rule', values: ['scrollable-region-focusable', 'color-contrast'] }
+                            });
+                            return res.violations;
+                        }"""
+                    )
+                    self.assertEqual(
+                        violations,
+                        [],
+                        f"axe-core violations in {theme} {viewport}: {violations}",
+                    )
+
+                # 5. FootyDialog Escape dismissal preserved
+                page.keyboard.press("Escape")
+                modal.wait_for(state="hidden", timeout=5000)
+
+                self.assert_no_page_errors(guard, context=f"modal a11y {theme} {viewport}")
+
+    def test_keyboard_tablist_navigation_en_and_es(self) -> None:
+        """ArrowRight, ArrowLeft, Home, and End switch tabs, roving tabindex, and tabpanel aria-labelledby."""
+        cases = [
+            {
+                "route": "/",
+                "tablist_label": "Leaderboard timeframe",
+                "region_label": "Leaderboard standings",
+            },
+            {
+                "route": "/es/",
+                "tablist_label": "Periodo de clasificación",
+                "region_label": "Tabla de clasificación",
+            },
+        ]
+
+        for case in cases:
+            with self.subTest(route=case["route"]):
+                backend = _MockLeaderboardBackend()
+                page, guard = self._open_page_with_backend(backend)
+                page.goto(self.url_for(case["route"]), wait_until="domcontentloaded")
+                page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+
+                # Lobby keyboard navigation
+                page.locator("#fa-lb-tab-daily").focus()
+                page.keyboard.press("ArrowRight")
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"), "fa-lb-tab-weekly"
+                )
+                self.assertEqual(
+                    page.locator("#fa-lb-tab-weekly").get_attribute("aria-selected"), "true"
+                )
+                self.assertEqual(page.locator("#fa-lb-tab-weekly").get_attribute("tabindex"), "0")
+                self.assertEqual(page.locator("#fa-lb-tab-daily").get_attribute("tabindex"), "-1")
+                self.assertEqual(
+                    page.locator("#fa-lb-preview-panel").get_attribute("aria-labelledby"),
+                    "fa-lb-tab-weekly",
+                )
+
+                page.keyboard.press("Home")
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"), "fa-lb-tab-daily"
+                )
+                self.assertEqual(
+                    page.locator("#fa-lb-preview-panel").get_attribute("aria-labelledby"),
+                    "fa-lb-tab-daily",
+                )
+
+                page.keyboard.press("End")
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"), "fa-lb-tab-weekly"
+                )
+
+                page.keyboard.press("ArrowLeft")
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"), "fa-lb-tab-daily"
+                )
+
+                # Modal keyboard navigation + localized aria-labels
+                page.locator('#fa-lb-personal-bar [data-lb-action="open-modal"]').click()
+                modal = page.locator("#fa-daily-leaderboard-modal")
+                modal.wait_for(state="visible", timeout=5000)
+
+                self.assertEqual(
+                    modal.locator('[role="tablist"]').get_attribute("aria-label"),
+                    case["tablist_label"],
+                )
+                self.assertEqual(
+                    page.locator("#fa-lb-modal-body").get_attribute("aria-label"),
+                    case["region_label"],
+                )
+
+                page.locator("#fa-lb-modal-tab-daily").focus()
+                page.keyboard.press("ArrowRight")
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"), "fa-lb-modal-tab-weekly"
+                )
+                self.assertEqual(
+                    page.locator("#fa-lb-modal-tab-weekly").get_attribute("aria-selected"), "true"
+                )
+                self.assertEqual(
+                    page.locator("#fa-lb-modal-tab-weekly").get_attribute("tabindex"), "0"
+                )
+                self.assertEqual(
+                    page.locator("#fa-lb-modal-tab-daily").get_attribute("tabindex"), "-1"
+                )
+                self.assertEqual(
+                    page.locator("#fa-lb-modal-tabpanel").get_attribute("aria-labelledby"),
+                    "fa-lb-modal-tab-weekly",
+                )
+
+                page.keyboard.press("ArrowLeft")
+                self.assertEqual(
+                    page.evaluate("() => document.activeElement?.id"), "fa-lb-modal-tab-daily"
+                )
+                self.assertEqual(
+                    page.locator("#fa-lb-modal-tabpanel").get_attribute("aria-labelledby"),
+                    "fa-lb-modal-tab-daily",
+                )
+
+                self.assert_no_page_errors(guard, context=f"tablist keyboard {case['route']}")
+
+    def test_invalid_nickname_aria_attributes_modal_and_post_game(self) -> None:
+        """1-character nickname sets aria-invalid & aria-describedby in modal and post-game card and clears on edit."""
+        # 1. Full modal nickname validation
+        backend = _MockLeaderboardBackend()
+        page, guard = self._open_page_with_backend(backend)
+        page.goto(self.url_for("/"), wait_until="domcontentloaded")
+        page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+
+        page.locator('#fa-lb-personal-bar [data-lb-action="edit-nickname"]').click()
+        modal = page.locator("#fa-daily-leaderboard-modal")
+        modal.wait_for(state="visible", timeout=5000)
+
+        nick_input = page.locator("#fa-lb-nickname-input")
+        nick_input.fill("a")
+        page.locator("#fa-lb-nickname-submit").click()
+
+        fb = page.locator("#fa-lb-nickname-feedback")
+        fb.wait_for(state="visible", timeout=5000)
+        self.assertEqual(nick_input.get_attribute("aria-invalid"), "true")
+        self.assertEqual(nick_input.get_attribute("aria-describedby"), "fa-lb-nickname-feedback")
+        self.assertEqual(page.evaluate("() => document.activeElement?.id"), "fa-lb-nickname-input")
+
+        # Editing clears invalid state
+        nick_input.fill("ValidNick")
+        self.assertIsNone(nick_input.get_attribute("aria-invalid"))
+        self.assertIsNone(nick_input.get_attribute("aria-describedby"))
+
+        # Reopening after an invalid submit also clears invalid state
+        nick_input.fill("a")
+        page.locator("#fa-lb-nickname-submit").click()
+        self.assertEqual(nick_input.get_attribute("aria-invalid"), "true")
+        page.locator("#fa-lb-modal-close").click()
+        modal.wait_for(state="hidden", timeout=5000)
+        page.locator('#fa-lb-personal-bar [data-lb-action="edit-nickname"]').click()
+        modal.wait_for(state="visible", timeout=5000)
+        self.assertIsNone(nick_input.get_attribute("aria-invalid"))
+        self.assertIsNone(nick_input.get_attribute("aria-describedby"))
+        self.assert_no_page_errors(guard, context="modal nickname aria-invalid")
+
+        # 2. Post-game card nickname validation
+        backend2 = _MockLeaderboardBackend()
+        page2, guard2 = self._open_page_with_backend(backend2)
+        page2.goto(self.url_for("/games/top_transfers.html"), wait_until="domcontentloaded")
+        page2.wait_for_function(
+            "() => Boolean(window.FootyUI && window.FootyUI.FootyModal)", timeout=10000
+        )
+        self._show_result_modal(page2, score=8, max_score=10)
+
+        card = page2.locator("#fa-modal-daily-lb")
+        pg_input = card.locator(".fa-lb-nick-input")
+        pg_input.fill("x")
+        card.locator('button[type="submit"]').click()
+
+        pg_fb = card.locator(".fa-lb-nick-feedback")
+        pg_fb.wait_for(state="visible", timeout=5000)
+        fb_id = pg_fb.get_attribute("id")
+        self.assertTrue(fb_id)
+        self.assertEqual(pg_input.get_attribute("aria-invalid"), "true")
+        self.assertEqual(pg_input.get_attribute("aria-describedby"), fb_id)
+
+        pg_input.fill("PitchPro")
+        self.assertIsNone(pg_input.get_attribute("aria-invalid"))
+        self.assertIsNone(pg_input.get_attribute("aria-describedby"))
+        self.assert_no_page_errors(guard2, context="post-game nickname aria-invalid")
 
 
 if __name__ == "__main__":

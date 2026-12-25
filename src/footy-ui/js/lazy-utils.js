@@ -386,12 +386,19 @@ export function renderPostGameLeaderboardFormView(container, lang) {
     null,
     resolvedLang
   );
+  const feedbackId = container.id ? `${container.id}-feedback` : 'fa-modal-lb-feedback';
   container.className = 'fa-modal-lb-card';
-  container.innerHTML = `<div class="fa-modal-lb-header"><span class="fa-modal-lb-title">${escapeStatsHtml(title)}</span><p class="fa-modal-lb-hint">${escapeStatsHtml(hint)}</p></div><form class="fa-modal-lb-form" novalidate><input type="text" class="fa-lb-nick-input" maxlength="16" placeholder="${escapeStatsHtml(placeholder)}" aria-label="${escapeStatsHtml(placeholder)}" autocomplete="nickname" /><button type="submit" class="fa-lb-cta-btn fa-lb-cta-btn--sm">${escapeStatsHtml(btnLabel)}</button></form><p class="fa-lb-nick-feedback hidden" role="status"></p>`;
+  container.innerHTML = `<div class="fa-modal-lb-header"><span class="fa-modal-lb-title">${escapeStatsHtml(title)}</span><p class="fa-modal-lb-hint">${escapeStatsHtml(hint)}</p></div><form class="fa-modal-lb-form" novalidate><input type="text" class="fa-lb-nick-input" maxlength="16" placeholder="${escapeStatsHtml(placeholder)}" aria-label="${escapeStatsHtml(placeholder)}" autocomplete="nickname" /><button type="submit" class="fa-lb-cta-btn fa-lb-cta-btn--sm">${escapeStatsHtml(btnLabel)}</button></form><p id="${escapeStatsHtml(feedbackId)}" class="fa-lb-nick-feedback hidden" role="status"></p>`;
+  const form = container.querySelector('.fa-modal-lb-form');
+  const input = container.querySelector('.fa-lb-nick-input');
+  const btn = container.querySelector('button[type="submit"]');
+  const fb = container.querySelector('.fa-lb-nick-feedback');
+  if (fb && !fb.id) fb.id = feedbackId;
   return {
-    form: container.querySelector('.fa-modal-lb-form'),
-    input: container.querySelector('.fa-lb-nick-input'),
-    btn: container.querySelector('button[type="submit"]'),
-    fb: container.querySelector('.fa-lb-nick-feedback'),
+    form,
+    input,
+    btn,
+    fb,
+    feedbackId: fb?.id || feedbackId,
   };
 }

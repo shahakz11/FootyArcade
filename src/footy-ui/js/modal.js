@@ -117,7 +117,7 @@ function isCleanSheetWin(opts, isWin) {
   return false;
 }
 import { runtimeState } from './state.js';
-import { FootyAnnouncer, FootyDialog } from './accessibility.js';
+import { FootyAnnouncer, FootyDialog, setFieldInvalid } from './accessibility.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { FootyStorage } from './storage.js';
 import {
@@ -1994,7 +1994,13 @@ export function FootyModal(cfg, facade) {
                 ).catch(() => {});
               }
             } else {
-              const { form, input, btn, fb } = renderPostGameLeaderboardFormView(lbEl, lbLang);
+              const { form, input, btn, fb, feedbackId } = renderPostGameLeaderboardFormView(
+                lbEl,
+                lbLang
+              );
+              input?.addEventListener('input', () => {
+                setFieldInvalid(input, feedbackId, false);
+              });
               let submitting = false;
               form?.addEventListener('submit', (e) => {
                 e.preventDefault();
@@ -2019,10 +2025,12 @@ export function FootyModal(cfg, facade) {
                     fb.classList.remove('hidden', 'is-ok');
                     fb.classList.add('is-error');
                   }
+                  setFieldInvalid(input, feedbackId, true);
                   input?.focus?.();
                   return;
                 }
 
+                setFieldInvalid(input, feedbackId, false);
                 submitting = true;
                 const origBtnText = btn?.textContent || '';
                 if (btn) {
@@ -2053,13 +2061,14 @@ export function FootyModal(cfg, facade) {
                     fb.classList.remove('hidden', 'is-ok');
                     fb.classList.add('is-error');
                   }
+                  setFieldInvalid(input, feedbackId, true);
                 };
 
                 Promise.resolve(
                   window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
                     ...lbOpts,
                     submitNickname: clean,
-                    _submitUi: { btn, fb, origBtnText },
+                    _submitUi: { btn, fb, input, feedbackId, origBtnText },
                   })
                 )
                   .then((res) => {

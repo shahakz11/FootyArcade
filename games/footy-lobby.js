@@ -437,17 +437,17 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-4T7EYBE4.js',
     'chunk-AZH2X2RR.js',
     'chunk-EVMPRHGM.js',
     'chunk-OS7GAGEE.js',
+    'chunk-YB4QVVFT.js',
     'header-overflow-QPFK7EXR.js',
-    'modal-7QJQTW5O.js',
+    'modal-7JZGZ3IJ.js',
     'onboarding-NRYZZM4O.js',
     'settings-LTOXCWPZ.js',
     'share-P2GPNUG4.js',
-    'stats-JDPJEZWF.js',
-    'var-RBDY5HT2.js',
+    'stats-6EJ3WXK6.js',
+    'var-UKPYOR33.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -2212,6 +2212,7 @@
     const opts = config || {};
     const lang = opts.lang === 'es' ? 'es' : 'en';
     const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'es' ? '../games.json' : 'games.json');
+    const revalidateCatalog = opts.revalidateCatalog === true;
     const copy = LOCALE_STRINGS[lang] || LOCALE_STRINGS.en;
 
     const grid = document.getElementById('games-grid');
@@ -2407,8 +2408,9 @@
       });
     }
 
-    // Non-blocking background revalidation against canonical games.json URL (no ?t= cache-buster)
-    const refreshPromise = fetchAndRefreshCatalog();
+    // Default homepage boots render from build-synced inline FALLBACK_GAMES without fetching games.json.
+    // Callers can opt into background revalidation against canonical games.json via { revalidateCatalog: true }.
+    const refreshPromise = revalidateCatalog ? fetchAndRefreshCatalog() : Promise.resolve(false);
 
     // Live sync listeners: bfcache/Back navigation (pageshow), tab visibility return, and cross-tab storage writes
     const cleanups = [];
@@ -2522,7 +2524,13 @@
     let accentApplied = applyAccent();
     const startApp = () => {
       if (!accentApplied) accentApplied = applyAccent();
-      calculateGlobalStats(loadGames({ lang, gamesJsonUrl })?.statsByGameId);
+      calculateGlobalStats(
+        loadGames({
+          lang,
+          gamesJsonUrl,
+          ...(opts.revalidateCatalog === true ? { revalidateCatalog: true } : {}),
+        })?.statsByGameId
+      );
       ui()?.initLobbyLeaderboard?.({ lang });
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp);
