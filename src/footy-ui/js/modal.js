@@ -27,6 +27,11 @@ import {
   ICON_ROTATE_RIGHT,
   ICON_WARNING,
   ICON_ARROW_BACK,
+  sanitizeLeaderboardNickname,
+  getDailyLeaderboardNickname,
+  trLeaderboard,
+  renderPostGameLeaderboardSyncedView,
+  renderPostGameLeaderboardFormView,
 } from './lazy-utils.js';
 
 function _extractModalRarityFields(opts) {
@@ -1968,14 +1973,104 @@ export function FootyModal(cfg, facade) {
           const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
           if (isOnline) {
             lbEl.classList?.remove?.('hidden');
-            window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
-              lang,
+            const lbLang = lang === 'es' || lang === 'en' ? lang : isEs ? 'es' : 'en';
+            const lbOpts = {
+              lang: lbLang,
               gameId: activeGameId,
               score: opts.score,
               maxScore: opts.maxScore,
               won: Boolean(opts.won || outcome === 'win'),
               isRestore,
-            });
+            };
+            const savedNick = getDailyLeaderboardNickname();
+            if (savedNick) {
+              renderPostGameLeaderboardSyncedView(lbEl, savedNick, lbLang);
+              if (!isRestore) {
+                Promise.resolve(
+                  window.FootyUI?.syncOptedInDailyScores?.({
+                    lang: lbLang,
+                    entrySource: 'post_game_modal',
+                  })
+                ).catch(() => {});
+              }
+            } else {
+              const { form, input, btn, fb } = renderPostGameLeaderboardFormView(lbEl, lbLang);
+              let submitting = false;
+              form?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                if (submitting) return;
+                const clean = sanitizeLeaderboardNickname(input?.value || '');
+                if (clean.length < 2) {
+                  trackEvent('daily_leaderboard_error', {
+                    entry_source: 'post_game_modal',
+                    surface: 'post_game_modal',
+                    method: 'manual_submit',
+                    reason: 'invalid_nickname',
+                    locale: lbLang,
+                  });
+                  if (fb) {
+                    fb.textContent = trLeaderboard(
+                      'lb_nickname_invalid',
+                      'Enter a nickname (2–16 characters).',
+                      'Introduce un apodo (2–16 caracteres).',
+                      null,
+                      lbLang
+                    );
+                    fb.classList.remove('hidden', 'is-ok');
+                    fb.classList.add('is-error');
+                  }
+                  input?.focus?.();
+                  return;
+                }
+
+                submitting = true;
+                const origBtnText = btn?.textContent || '';
+                if (btn) {
+                  btn.disabled = true;
+                  btn.textContent = trLeaderboard(
+                    'lb_saving',
+                    'Syncing...',
+                    'Sincronizando...',
+                    null,
+                    lbLang
+                  );
+                }
+                if (fb) fb.classList.add('hidden');
+
+                const showLoadFailure = () => {
+                  if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = origBtnText;
+                  }
+                  if (fb) {
+                    fb.textContent = trLeaderboard(
+                      'lb_offline_error',
+                      'Could not load global standings right now.',
+                      'No se pudo cargar la clasificación global ahora mismo.',
+                      null,
+                      lbLang
+                    );
+                    fb.classList.remove('hidden', 'is-ok');
+                    fb.classList.add('is-error');
+                  }
+                };
+
+                Promise.resolve(
+                  window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
+                    ...lbOpts,
+                    submitNickname: clean,
+                    _submitUi: { btn, fb, origBtnText },
+                  })
+                )
+                  .then((res) => {
+                    if (res === undefined) showLoadFailure();
+                  })
+                  .catch(showLoadFailure)
+                  .finally(() => {
+                    submitting = false;
+                  });
+              });
+            }
           } else {
             lbEl.classList?.add?.('hidden');
             lbEl.innerHTML = '';

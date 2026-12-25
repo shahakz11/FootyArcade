@@ -330,6 +330,13 @@ function createMiniDom(lang = 'en') {
       this.children.push(child);
       return child;
     }
+    insertBefore(child, ref) {
+      child.parentNode = this;
+      const idx = ref ? this.children.indexOf(ref) : -1;
+      if (idx >= 0) this.children.splice(idx, 0, child);
+      else this.children.push(child);
+      return child;
+    }
     remove() {
       if (this.parentNode && Array.isArray(this.parentNode.children)) {
         this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
@@ -2016,6 +2023,115 @@ async function run() {
       0,
       'Active FootyPassAndPlay.isActive() must suppress post-game leaderboard card even when opts.isPassAndPlay is unset'
     );
+  });
+
+  await test('Client: showResultModal renders post-game leaderboard card inline without calling renderPostGameLeaderboardCard on open or sync on restore', () => {
+    const FOOTY_UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+    const { ctx, document, localStorage, elMap } = createMiniDom('en');
+    ctx.location.hostname = 'playmaker.best';
+    ctx.location.pathname = '/games/passport_fc.html';
+    ctx.location.href = 'https://playmaker.best/games/passport_fc.html';
+    ctx.PUZZLE_NUMBER = 100;
+    ctx.fetch = () => Promise.resolve({ ok: true, json: async () => ({}) });
+    const modalEl = document.createElement('div');
+    modalEl.id = 'result-modal';
+    modalEl.classList.add('hidden');
+    elMap['result-modal'] = modalEl;
+    const panel = document.createElement('div');
+    panel.className = 'fa-modal-card';
+    ['modal-icon', 'modal-title', 'modal-message', 'modal-score', 'modal-streak'].forEach((id) => {
+      const child = document.createElement('div');
+      child.id = id;
+      elMap[id] = child;
+      panel.appendChild(child);
+    });
+    modalEl.appendChild(panel);
+    document.body.appendChild(modalEl);
+
+    vm.runInContext(FOOTY_UI_CODE, ctx, { filename: 'games/footy-ui.js' });
+
+    let renderCalls = 0;
+    let syncCalls = 0;
+    ctx.FootyUI.renderPostGameLeaderboardCard = () => {
+      renderCalls += 1;
+      return Promise.resolve({ status: 'success' });
+    };
+    ctx.FootyUI.syncOptedInDailyScores = () => {
+      syncCalls += 1;
+      return Promise.resolve({ status: 'success' });
+    };
+
+    const modal = new ctx.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+
+    // 1. Non-opted-in open renders inline form synchronously without calling renderPostGameLeaderboardCard
+    modal.show({
+      gameId: 'passport_fc',
+      puzzleNum: 100,
+      won: true,
+      score: 5,
+      maxScore: 6,
+      streak: 2,
+      isRestore: false,
+    });
+    const lbEl = modalEl.querySelector('#fa-modal-daily-lb');
+    assert.ok(lbEl, 'Expected #fa-modal-daily-lb to be rendered synchronously');
+    assert.strictEqual(lbEl.className, 'fa-modal-lb-card');
+    assert.ok(lbEl.innerHTML.includes('JOIN DAILY LEADERBOARD'));
+    assert.strictEqual(
+      renderCalls,
+      0,
+      'Non-opted-in open must not invoke renderPostGameLeaderboardCard'
+    );
+    assert.strictEqual(syncCalls, 0, 'Non-opted-in open must not invoke syncOptedInDailyScores');
+
+    // 2. Opted-in restore renders .is-synced banner synchronously with zero leaderboard proxy calls
+    localStorage.setItem('fa_daily_lb_nickname', 'PitchGeneral');
+    modal.show({
+      gameId: 'passport_fc',
+      puzzleNum: 100,
+      won: true,
+      score: 5,
+      maxScore: 6,
+      streak: 2,
+      isRestore: true,
+    });
+    assert.strictEqual(lbEl.className, 'fa-modal-lb-card is-synced');
+    assert.ok(lbEl.innerHTML.includes('Synced to Daily Leaderboard as PitchGeneral'));
+    assert.strictEqual(
+      renderCalls,
+      0,
+      'Restored opted-in open must not invoke renderPostGameLeaderboardCard'
+    );
+    assert.strictEqual(
+      syncCalls,
+      0,
+      'Restored opted-in open must not invoke syncOptedInDailyScores'
+    );
+
+    // 3. Opted-in fresh completion renders .is-synced banner synchronously and triggers syncOptedInDailyScores
+    modal.show({
+      gameId: 'passport_fc',
+      puzzleNum: 100,
+      won: true,
+      score: 5,
+      maxScore: 6,
+      streak: 2,
+      isRestore: false,
+    });
+    assert.strictEqual(lbEl.className, 'fa-modal-lb-card is-synced');
+    assert.strictEqual(
+      renderCalls,
+      0,
+      'Fresh opted-in open must not invoke renderPostGameLeaderboardCard'
+    );
+    assert.strictEqual(syncCalls, 1, 'Fresh opted-in open must invoke syncOptedInDailyScores once');
   });
 
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);

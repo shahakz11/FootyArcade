@@ -20,6 +20,7 @@ Apps Script leaderboard responses:
 from __future__ import annotations
 
 import json
+import time
 import unittest
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -273,12 +274,14 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
         return page, guard
 
     @staticmethod
-    def _show_result_modal(page: Page, *, score: int = 8, max_score: int = 10) -> None:
+    def _show_result_modal(
+        page: Page, *, score: int = 8, max_score: int = 10, is_restore: bool = False
+    ) -> None:
         page.evaluate(
-            """({ score, maxScore }) => {
+            """({ score, maxScore, isRestore }) => {
                 const meta = window.FootyUI.getActiveGameMetadata();
                 const modal = new window.FootyUI.FootyModal({});
-                modal.show({
+                return modal.show({
                     gameId: meta.gameId || 'top_transfers',
                     puzzleNum: meta.puzzleNum || 100,
                     won: true,
@@ -290,9 +293,10 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                     solveTimeSec: 42,
                     streak: 1,
                     skipConfetti: true,
+                    isRestore,
                 });
             }""",
-            {"score": score, "maxScore": max_score},
+            {"score": score, "maxScore": max_score, "isRestore": is_restore},
         )
         page.locator("#result-modal").wait_for(state="visible", timeout=5000)
 
@@ -566,6 +570,163 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                     page.evaluate("() => localStorage.getItem('fa_daily_lb_nickname')")
                 )
                 self.assert_no_page_errors(guard, context=f"full-modal HTTP 500 ({case['lang']})")
+
+    def test_modal_inline_leaderboard_skips_chunk_on_non_opted_in_and_restore(self) -> None:
+        """Non-opted-in and restored modal opens render inline with zero leaderboard-*.js requests."""
+        # 1. Non-opted-in player: inline form renders immediately with zero leaderboard chunk fetch
+        backend = _MockLeaderboardBackend()
+        page, guard = self._open_page_with_backend(backend)
+        lb_chunk_urls: list[str] = []
+        page.on(
+            "request",
+            lambda req: (
+                lb_chunk_urls.append(req.url) if "/games/chunks/leaderboard-" in req.url else None
+            ),
+        )
+
+        page.goto(self.url_for("/games/passport_fc.html"), wait_until="domcontentloaded")
+        page.wait_for_function(
+            "() => Boolean(window.FootyUI && window.FootyUI.FootyModal)", timeout=10000
+        )
+
+        self._show_result_modal(page, score=5, max_score=6, is_restore=False)
+        card = page.locator("#fa-modal-daily-lb")
+        card.wait_for(state="visible", timeout=5000)
+        self.assertTrue(card.locator(".fa-modal-lb-form").is_visible())
+        page.wait_for_timeout(200)
+        self.assertEqual(
+            lb_chunk_urls,
+            [],
+            f"Expected zero leaderboard-*.js requests on non-opted-in modal open; got {lb_chunk_urls}",
+        )
+
+        # Invalid (< 2 chars) nickname validates inline and still loads zero leaderboard chunks
+        card.locator(".fa-lb-nick-input").fill("A")
+        card.locator('button[type="submit"]').click()
+        card.locator(".fa-lb-nick-feedback.is-error").wait_for(state="visible", timeout=3000)
+        self.assertEqual(
+            lb_chunk_urls,
+            [],
+            f"Expected zero leaderboard-*.js requests on invalid nickname submit; got {lb_chunk_urls}",
+        )
+
+        # Valid nickname submit loads leaderboard-*.js on demand, persists nickname, and transitions to .is-synced
+        card.locator(".fa-lb-nick-input").fill("PitchGeneral")
+        card.locator('button[type="submit"]').click()
+        page.locator("#fa-modal-daily-lb.is-synced").wait_for(state="visible", timeout=5000)
+        self.assertGreaterEqual(len(lb_chunk_urls), 1)
+        self.assertEqual(
+            page.evaluate("() => localStorage.getItem('fa_daily_lb_nickname')"),
+            "PitchGeneral",
+        )
+        post_reqs = [r for r in backend.requests if r["method"] == "POST"]
+        self.assertEqual(len(post_reqs), 1)
+        self.assert_no_page_errors(guard, context="inline modal non-opted-in flow")
+
+        # 2. Opted-in player with isRestore=true: renders .is-synced inline with zero leaderboard chunk requests
+        restore_backend = _MockLeaderboardBackend()
+        restore_page, restore_guard = self._open_page_with_backend(
+            restore_backend,
+            extra_init_script="localStorage.setItem('fa_daily_lb_nickname', 'PitchGeneral');",
+        )
+        restore_lb_chunks: list[str] = []
+        restore_page.on(
+            "request",
+            lambda req: (
+                restore_lb_chunks.append(req.url)
+                if "/games/chunks/leaderboard-" in req.url
+                else None
+            ),
+        )
+
+        restore_page.goto(self.url_for("/games/passport_fc.html"), wait_until="domcontentloaded")
+        restore_page.wait_for_function(
+            "() => Boolean(window.FootyUI && window.FootyUI.FootyModal)", timeout=10000
+        )
+        self._show_result_modal(restore_page, score=5, max_score=6, is_restore=True)
+        restore_card = restore_page.locator("#fa-modal-daily-lb.is-synced")
+        restore_card.wait_for(state="visible", timeout=5000)
+        self.assertIn("Synced to Daily Leaderboard as PitchGeneral", restore_card.inner_text())
+        restore_page.wait_for_timeout(300)
+        self.assertEqual(
+            restore_lb_chunks,
+            [],
+            f"Expected zero leaderboard-*.js requests on isRestore=true modal open; got {restore_lb_chunks}",
+        )
+        self.assertEqual(
+            [r for r in restore_backend.requests if r["method"] == "POST"],
+            [],
+            "Expected zero duplicate sync POST requests on isRestore=true modal open",
+        )
+        self.assert_no_page_errors(restore_guard, context="inline modal restore flow")
+
+        # 3. Opted-in player with isRestore=false: renders .is-synced immediately with zero height shift while syncing in background
+        fresh_backend = _MockLeaderboardBackend()
+        fresh_page, fresh_guard = self._open_page_with_backend(
+            fresh_backend,
+            extra_init_script="localStorage.setItem('fa_daily_lb_nickname', 'PitchGeneral');",
+        )
+        fresh_page.goto(self.url_for("/games/passport_fc.html"), wait_until="domcontentloaded")
+        fresh_page.wait_for_function(
+            "() => Boolean(window.FootyUI && window.FootyUI.FootyModal && window.FootyUI.FootyStorage)",
+            timeout=10000,
+        )
+
+        initial_metrics = fresh_page.evaluate(
+            """async () => {
+                const today = window.FootyUI.todayStr();
+                const puzzleNum = window.FootyUI.getGamePuzzleNum('passport_fc') || 100;
+                new window.FootyUI.FootyStorage('passport_fc').recordResult(
+                    puzzleNum,
+                    true,
+                    5,
+                    6,
+                    false,
+                    'win',
+                    { puzzleDate: today }
+                );
+                const modal = new window.FootyUI.FootyModal({});
+                await modal.show({
+                    gameId: 'passport_fc',
+                    puzzleNum,
+                    won: true,
+                    outcome: 'win',
+                    score: 5,
+                    maxScore: 6,
+                    lives: 3,
+                    initialLives: 5,
+                    solveTimeSec: 42,
+                    streak: 1,
+                    skipConfetti: true,
+                    isRestore: false,
+                });
+                const el = document.getElementById('fa-modal-daily-lb');
+                return {
+                    isSynced: Boolean(el && el.classList.contains('is-synced')),
+                    height: el ? el.offsetHeight : 0,
+                };
+            }"""
+        )
+        self.assertTrue(initial_metrics["isSynced"])
+        self.assertGreater(initial_metrics["height"], 0)
+
+        # Wait for background sync POST to complete
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            if any(r["method"] == "POST" for r in fresh_backend.requests):
+                break
+            fresh_page.wait_for_timeout(50)
+        self.assertEqual(len([r for r in fresh_backend.requests if r["method"] == "POST"]), 1)
+
+        final_height = fresh_page.evaluate(
+            "() => document.getElementById('fa-modal-daily-lb').offsetHeight"
+        )
+        self.assertEqual(
+            final_height,
+            initial_metrics["height"],
+            "Background sync must not shift #fa-modal-daily-lb height after modal opens",
+        )
+        self.assert_no_page_errors(fresh_guard, context="inline modal fresh opted-in sync")
 
 
 if __name__ == "__main__":
