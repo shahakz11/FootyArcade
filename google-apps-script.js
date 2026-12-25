@@ -103,7 +103,7 @@ const OPEN_CHALLENGE_GAME_RULES = {
   top_transfers: { maxScore: 10, maxLives: 5 },
   transfer_destination: { maxScore: 10, maxLives: 5 },
   top_scorers: { maxScore: 10, maxLives: 6 },
-  club_connect: { maxScore: 5, maxLives: 3 },
+  club_connect: { maxScore: 5, maxLives: 3, lowerIsBetter: true },
   player_chain: { maxScore: 8, maxLives: 5 },
   played_with: { maxScore: 5, maxLives: 5 },
   passport_fc: { maxScore: 6, maxLives: 5 },
@@ -3514,7 +3514,7 @@ function handleVarCheck(payload) {
           400
         );
         varResult.stat = sanitizeVarText(parsed.stat || '', 120);
-        varResult.fee_amount = parseNumericFee(parsed.fee_amount, '');
+        varResult.fee_amount = parseNumericFee(parsed.fee_amount, parsed.stat || '');
         varResult.year = sanitizeVarText(parsed.year ? parsed.year.toString() : '', 32);
         varResult.from_club = sanitizeVarText(parsed.from_club || '', 120);
         varResult.to_club = sanitizeVarText(parsed.to_club || '', 120);
@@ -3915,6 +3915,7 @@ function handleVarCheck(payload) {
 
   // Log to "VAR Reviews" tab in Google Sheet
   const sheetsStartMs = Date.now();
+  let overrideStagingOk = true;
   try {
     const sensitiveSecrets = [geminiApiKey];
     const safeErrorDetails = redactSensitiveText(errorDetails, sensitiveSecrets);
@@ -4109,6 +4110,7 @@ function handleVarCheck(payload) {
     const resolvedPlayerId = sanitizeVarText(String(rawPlayerId), 64);
 
     if (varResult.accepted && !varResult.isError) {
+      overrideStagingOk = false;
       let overrideLock = null;
       let acquiredOverrideLock = false;
       let stagedNewOverride = false;
@@ -4279,6 +4281,7 @@ function handleVarCheck(payload) {
                   );
                 }
                 stagedOverrideFast = true;
+                overrideStagingOk = true;
               }
             } catch (ovSheetsApiErr) {
               console.warn(
@@ -4358,6 +4361,7 @@ function handleVarCheck(payload) {
                 OVERRIDE_KEYS_CACHE_TTL_SECONDS
               );
             }
+            overrideStagingOk = true;
           }
         }
       } catch (ovErr) {
@@ -4379,6 +4383,9 @@ function handleVarCheck(payload) {
     }
   } catch (sheetErr) {
     // Non-blocking if sheet logging fails
+    if (varResult.accepted && !varResult.isError) {
+      overrideStagingOk = false;
+    }
     console.error('Sheet logging error:', sheetErr);
   }
   const sheetsElapsedMs = Date.now() - sheetsStartMs;
@@ -4420,7 +4427,7 @@ function handleVarCheck(payload) {
     isError: varResult.isError === true,
   };
 
-  if (rulingCacheKey && !responsePayload.isError) {
+  if (rulingCacheKey && !responsePayload.isError && overrideStagingOk) {
     safeCachePutJson_(rulingCacheKey, responsePayload, VAR_RULING_CACHE_TTL_SECONDS);
   }
 
@@ -5552,7 +5559,23 @@ function scaleMatchedFee_(match) {
  * Parses numeric transfer fee from number or string representation with units (e.g. 17500000, "€17.5M", "approx. €60,5M", "35m").
  */
 function parseNumericFee(feeVal, textFallback) {
-  if (typeof feeVal === 'number' && Number.isFinite(feeVal) && feeVal > 0) return feeVal;
+  const parseTextFallbackFee = (allowUnitWithoutEuro) => {
+    if (!textFallback || typeof textFallback !== 'string') return 0;
+    const cleanFallback = normalizeFeeCommas_(textFallback);
+    const mText =
+      cleanFallback.match(/€\s*(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i) ||
+      (allowUnitWithoutEuro
+        ? cleanFallback.match(/(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)\b/i)
+        : null);
+    return scaleMatchedFee_(mText);
+  };
+
+  if (typeof feeVal === 'number' && Number.isFinite(feeVal) && feeVal > 0) {
+    if (feeVal >= 1000) return feeVal;
+    const fallbackFee = parseTextFallbackFee(true);
+    if (fallbackFee > 0) return fallbackFee;
+    return feeVal * 1000000;
+  }
   if (typeof feeVal === 'string' && feeVal.trim() !== '') {
     const str = normalizeFeeCommas_(feeVal.trim().toLowerCase());
     const m =
@@ -5561,13 +5584,7 @@ function parseNumericFee(feeVal, textFallback) {
     const scaled = scaleMatchedFee_(m);
     if (scaled > 0) return scaled;
   }
-  if (textFallback && typeof textFallback === 'string') {
-    const cleanFallback = normalizeFeeCommas_(textFallback);
-    const mText = cleanFallback.match(/€\s*(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
-    const scaled = scaleMatchedFee_(mText);
-    if (scaled > 0) return scaled;
-  }
-  return 0;
+  return parseTextFallbackFee(false);
 }
 
 /**
@@ -5642,37 +5659,92 @@ function sanitizeVarStringArray_(arr, maxItems, maxItemLen) {
  */
 function parsePlayerChainClubsFromContext_(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return [];
-  const clubsMatch = contextStr.match(/played\s+for\s+(.+?)\.?$/i);
+  const clubsMatch = contextStr.match(/(?:played\s+for|active\s+clubs\s*:)\s*(.+?)\.?$/i);
   if (!clubsMatch || !clubsMatch[1]) return [];
   const rawList = clubsMatch[1].trim();
   if (!rawList) return [];
   const protectedAmpersandClubs = [
     {
-      re: /Brighton\s*&\s*Hove\s+Albion/gi,
+      re: /Brighton\s*(?:&|\band\b)\s*Hove\s+Albion/gi,
       token: '__AMP_BRIGHTON_HOVE_ALBION__',
       value: 'Brighton & Hove Albion',
     },
-    { re: /Brighton\s*&\s*Hove/gi, token: '__AMP_BRIGHTON_HOVE__', value: 'Brighton & Hove' },
     {
-      re: /Rushden\s*&\s*Diamonds/gi,
+      re: /Brighton\s*(?:&|\band\b)\s*Hove/gi,
+      token: '__AMP_BRIGHTON_HOVE__',
+      value: 'Brighton & Hove',
+    },
+    {
+      re: /Rushden\s*(?:&|\band\b)\s*Diamonds/gi,
       token: '__AMP_RUSHDEN_DIAMONDS__',
       value: 'Rushden & Diamonds',
     },
-    { re: /Tooting\s*&\s*Mitcham/gi, token: '__AMP_TOOTING_MITCHAM__', value: 'Tooting & Mitcham' },
-    { re: /Dagenham\s*&\s*Redbridge/gi, token: '__AMP_DAG_RED__', value: 'Dagenham & Redbridge' },
-    { re: /Dag\s*&\s*Red/gi, token: '__AMP_DAG_RED_SHORT__', value: 'Dag & Red' },
-    { re: /Hayes\s*&\s*Yeading/gi, token: '__AMP_HAYES_YEADING__', value: 'Hayes & Yeading' },
     {
-      re: /Havant\s*&\s*Water(?:looville)?/gi,
+      re: /Tooting\s*(?:&|\band\b)\s*Mitcham/gi,
+      token: '__AMP_TOOTING_MITCHAM__',
+      value: 'Tooting & Mitcham',
+    },
+    {
+      re: /Dagenham\s*(?:&|\band\b)\s*Redbridge/gi,
+      token: '__AMP_DAG_RED__',
+      value: 'Dagenham & Redbridge',
+    },
+    { re: /Dag\s*(?:&|\band\b)\s*Red/gi, token: '__AMP_DAG_RED_SHORT__', value: 'Dag & Red' },
+    {
+      re: /Hayes\s*(?:&|\band\b)\s*Yeading/gi,
+      token: '__AMP_HAYES_YEADING__',
+      value: 'Hayes & Yeading',
+    },
+    {
+      re: /Havant\s*(?:&|\band\b)\s*Water(?:looville)?/gi,
       token: '__AMP_HAVANT_WATER__',
       value: 'Havant & Waterlooville',
     },
     {
-      re: /Hampton\s*&\s*Rich(?:mond)?/gi,
+      re: /Hampton\s*(?:&|\band\b)\s*Rich(?:mond)?/gi,
       token: '__AMP_HAMPTON_RICH__',
       value: 'Hampton & Richmond',
     },
-    { re: /Bowers\s*&\s*Pitsea/gi, token: '__AMP_BOWERS_PITSEA__', value: 'Bowers & Pitsea' },
+    {
+      re: /Bowers\s*(?:&|\band\b)\s*Pitsea/gi,
+      token: '__AMP_BOWERS_PITSEA__',
+      value: 'Bowers & Pitsea',
+    },
+    {
+      re: /Bosnia\s*(?:&|\band\b)\s*Herzegovina/gi,
+      token: '__AND_BOSNIA_HERZEGOVINA__',
+      value: 'Bosnia and Herzegovina',
+    },
+    {
+      re: /Trinidad\s*(?:&|\band\b)\s*Tobago/gi,
+      token: '__AND_TRINIDAD_TOBAGO__',
+      value: 'Trinidad and Tobago',
+    },
+    {
+      re: /Antigua\s*(?:&|\band\b)\s*Barbuda/gi,
+      token: '__AND_ANTIGUA_BARBUDA__',
+      value: 'Antigua and Barbuda',
+    },
+    {
+      re: /(?:Saint|St\.?)\s+Kitts\s*(?:&|\band\b)\s*Nevis/gi,
+      token: '__AND_SAINT_KITTS_NEVIS__',
+      value: 'Saint Kitts and Nevis',
+    },
+    {
+      re: /(?:Saint|St\.?)\s+Vincent\s*(?:&|\band\b)\s*the\s+Grenadines/gi,
+      token: '__AND_SAINT_VINCENT_GRENADINES__',
+      value: 'Saint Vincent and the Grenadines',
+    },
+    {
+      re: /S[aã]o\s+Tom[eé]\s*(?:&|\band\b)\s*Pr[ií]ncipe/gi,
+      token: '__AND_SAO_TOME_PRINCIPE__',
+      value: 'São Tomé and Príncipe',
+    },
+    {
+      re: /Turks\s*(?:&|\band\b)\s*Caicos(?:\s+Islands)?/gi,
+      token: '__AND_TURKS_CAICOS__',
+      value: 'Turks and Caicos Islands',
+    },
   ];
   let masked = rawList;
   for (let i = 0; i < protectedAmpersandClubs.length; i++) {
@@ -5702,7 +5774,9 @@ function parsePlayerChainClubsFromContext_(contextStr) {
  */
 function parseClubConnectPlayersFromContext_(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return [];
-  const m = contextStr.match(/hint\s+players\s*\([^)]*\)\s*:\s*([^.]+)\./i);
+  const m = contextStr.match(
+    /hint\s+players\s*\([^)]*\)\s*:\s*(.+?)(?:(?<!\b(?:St|Atl|Apol|Bor|Din|Vit|Indep|Ph|Germ|Recr|[A-Za-z0-9]))\.(?=\s|$)|$)/i
+  );
   if (!m || !m[1]) return [];
   return m[1]
     .split(',')
@@ -8659,26 +8733,87 @@ function isValidDailyLeaderboardParticipantId_(raw) {
   return /^[a-zA-Z0-9_-]{6,64}$/.test(trimmed);
 }
 
-function normalizeDailyLeaderboardPoints_(gameId, rawScore) {
+function normalizeDailyLeaderboardPoints_(gameId, rawScore, rawMaxScore, rawWon) {
   const rules = getOpenChallengeGameRules_(gameId);
   if (!rules || !rules.maxScore || rules.maxScore <= 0) {
     return { valid: false, reason: 'Invalid gameId' };
   }
+  let effectiveMax = rules.maxScore;
+  if (rawMaxScore !== undefined && rawMaxScore !== null && rawMaxScore !== '') {
+    const numMax = Number(rawMaxScore);
+    if (!Number.isFinite(numMax) || numMax < 1 || numMax > rules.maxScore) {
+      return { valid: false, reason: 'Max score out of bounds for ' + gameId };
+    }
+    effectiveMax = numMax;
+  }
   const numScore = Number(rawScore);
-  if (!Number.isFinite(numScore) || numScore < 0 || numScore > rules.maxScore) {
+  if (!Number.isFinite(numScore) || numScore < 0 || numScore > effectiveMax) {
     return { valid: false, reason: 'Score out of bounds for ' + gameId };
   }
-  const normalized = Math.max(0, Math.min(100, Math.round((numScore / rules.maxScore) * 100)));
+  let normalized;
+  if (rules.lowerIsBetter) {
+    if (rawWon === false || (rawWon === undefined && numScore <= 0)) {
+      normalized = 0;
+    } else {
+      const clampedScore = Math.max(1, Math.min(effectiveMax, numScore));
+      normalized = Math.max(
+        0,
+        Math.min(100, Math.round(((effectiveMax - clampedScore + 1) / effectiveMax) * 100))
+      );
+    }
+  } else {
+    normalized = Math.max(0, Math.min(100, Math.round((numScore / effectiveMax) * 100)));
+  }
   return {
     valid: true,
     rawScore: numScore,
-    maxScore: rules.maxScore,
+    maxScore: effectiveMax,
     normalizedPoints: normalized,
   };
 }
 
 function getDailyLeaderboardCacheKey_(period, utcDate) {
   return DAILY_LEADERBOARD_CACHE_PREFIX + period + '_' + utcDate;
+}
+
+function getDailyLeaderboardIndexCacheKey_(period, utcDate, version, bucket) {
+  return (
+    DAILY_LEADERBOARD_CACHE_PREFIX + 'idx_' + period + '_' + utcDate + '_' + version + '_' + bucket
+  );
+}
+
+function hashDailyLeaderboardBucket_(participantId, numBuckets) {
+  if (numBuckets <= 1) return 0;
+  let hash = 2166136261;
+  const s = String(participantId || '');
+  for (let i = 0; i < s.length; i++) {
+    hash ^= s.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % numBuckets;
+}
+
+function formatSheetPlainTextDate_(utcDate) {
+  const s = String(utcDate || '').trim();
+  if (!s) return '';
+  return s.charAt(0) === "'" ? s : "'" + s;
+}
+
+function getSpreadsheetTimeZoneSafe_(doc) {
+  try {
+    const activeDoc = doc || getActiveSpreadsheetAndPersistId_();
+    if (activeDoc && typeof activeDoc.getSpreadsheetTimeZone === 'function') {
+      const tz = activeDoc.getSpreadsheetTimeZone();
+      if (tz) return tz;
+    }
+  } catch (_) {}
+  try {
+    if (typeof Session !== 'undefined' && typeof Session.getScriptTimeZone === 'function') {
+      const tz = Session.getScriptTimeZone();
+      if (tz) return tz;
+    }
+  } catch (_) {}
+  return 'UTC';
 }
 
 function ensureDailyLeaderboardSheet_(doc) {
@@ -8750,7 +8885,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
         .trim()
         .toLowerCase();
       if (seenGames.has(gameId)) continue;
-      const check = normalizeDailyLeaderboardPoints_(gameId, item.score);
+      const check = normalizeDailyLeaderboardPoints_(gameId, item.score, item.maxScore, item.won);
       if (!check.valid) {
         return jsonResponse_({ status: 'error', message: check.reason });
       }
@@ -8766,7 +8901,12 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     const gameId = String(payload.gameId || '')
       .trim()
       .toLowerCase();
-    const check = normalizeDailyLeaderboardPoints_(gameId, payload.score);
+    const check = normalizeDailyLeaderboardPoints_(
+      gameId,
+      payload.score,
+      payload.maxScore,
+      payload.won
+    );
     if (!check.valid) {
       return jsonResponse_({ status: 'error', message: check.reason });
     }
@@ -8788,9 +8928,12 @@ function handleSubmitDailyLeaderboardScore_(payload) {
   }
 
   const updatedAt = now.toISOString();
+  const plainTodayUtc = formatSheetPlainTextDate_(todayUtc);
+  const sanitizedNickname = sanitizeCellValue(nickname);
   let upsertedCount = 0;
   try {
     const doc = getActiveSpreadsheetAndPersistId_();
+    const sheetTz = getSpreadsheetTimeZoneSafe_(doc);
     const sheet = ensureDailyLeaderboardSheet_(doc);
     const lastRow = sheet.getLastRow();
     const existingRows =
@@ -8802,7 +8945,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     const nicknameRowsToUpdate = [];
     for (let i = 0; i < existingRows.length; i++) {
       const row = existingRows[i];
-      const rowDate = normalizeSheetDateString_(unquoteSheetCell_(row[0]));
+      const rowDate = normalizeSheetDateString_(row[0], sheetTz);
       const rowPid = String(unquoteSheetCell_(row[1]) || '').trim();
       const rowGame = String(unquoteSheetCell_(row[3]) || '')
         .trim()
@@ -8824,7 +8967,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
       const entry = normalizedEntries[j];
       const key = todayUtc + '|' + participantId + '|' + entry.gameId;
       const newRow = sanitizeRow([
-        todayUtc,
+        plainTodayUtc,
         participantId,
         nickname,
         entry.gameId,
@@ -8835,41 +8978,78 @@ function handleSubmitDailyLeaderboardScore_(payload) {
       ]);
       if (existingIndexByKey.has(key)) {
         const idx = existingIndexByKey.get(key);
-        const prevPts = Number(existingRows[idx][6]) || 0;
-        if (entry.normalizedPoints >= prevPts) {
+        const prevRow = existingRows[idx];
+        const prevPts = Number(prevRow[6]) || 0;
+        const prevNickname = String(unquoteSheetCell_(prevRow[2]) || '').trim();
+        const prevUpdatedAt = prevRow[7] || updatedAt;
+        if (entry.normalizedPoints > prevPts) {
           existingRows[idx] = newRow;
-        } else {
+          updatedIndices.add(idx);
+        } else if (prevNickname !== nickname) {
           existingRows[idx] = sanitizeRow([
-            todayUtc,
+            plainTodayUtc,
             participantId,
             nickname,
             entry.gameId,
-            Number(existingRows[idx][4]) || 0,
-            entry.maxScore,
+            Number(prevRow[4]) || 0,
+            Number(prevRow[5]) || entry.maxScore,
             prevPts,
-            updatedAt,
+            prevUpdatedAt,
           ]);
+          updatedIndices.add(idx);
         }
-        updatedIndices.add(idx);
       } else {
         rowsToAppend.push(newRow);
       }
       upsertedCount += 1;
     }
 
+    const nicknameOnlyIndices = [];
     for (let k = 0; k < nicknameRowsToUpdate.length; k++) {
       const idx = nicknameRowsToUpdate[k];
       if (!updatedIndices.has(idx)) {
-        existingRows[idx][2] = sanitizeRow([nickname])[0];
-        updatedIndices.add(idx);
+        existingRows[idx][2] = sanitizedNickname;
+        nicknameOnlyIndices.push(idx);
       }
     }
 
-    updatedIndices.forEach((idx) => {
-      sheet
-        .getRange(idx + 2, 1, 1, DAILY_LEADERBOARD_HEADERS.length)
-        .setValues([existingRows[idx]]);
-    });
+    // Batch contiguous full-row updates to avoid N+1 setValues calls under DocumentLock
+    const sortedUpdated = Array.from(updatedIndices).sort((a, b) => a - b);
+    let runStart = 0;
+    while (runStart < sortedUpdated.length) {
+      let runEnd = runStart;
+      while (
+        runEnd + 1 < sortedUpdated.length &&
+        sortedUpdated[runEnd + 1] === sortedUpdated[runEnd] + 1
+      ) {
+        runEnd += 1;
+      }
+      const firstIdx = sortedUpdated[runStart];
+      const count = runEnd - runStart + 1;
+      const batchRows = [];
+      for (let r = firstIdx; r < firstIdx + count; r++) {
+        batchRows.push(existingRows[r]);
+      }
+      sheet.getRange(firstIdx + 2, 1, count, DAILY_LEADERBOARD_HEADERS.length).setValues(batchRows);
+      runStart = runEnd + 1;
+    }
+
+    // Batch all historical nickname-only updates into a single column-3 range write
+    if (nicknameOnlyIndices.length === 1) {
+      sheet.getRange(nicknameOnlyIndices[0] + 2, 3, 1, 1).setValues([[sanitizedNickname]]);
+    } else if (nicknameOnlyIndices.length > 1) {
+      let minNickIdx = nicknameOnlyIndices[0];
+      let maxNickIdx = nicknameOnlyIndices[0];
+      for (let k = 1; k < nicknameOnlyIndices.length; k++) {
+        if (nicknameOnlyIndices[k] < minNickIdx) minNickIdx = nicknameOnlyIndices[k];
+        if (nicknameOnlyIndices[k] > maxNickIdx) maxNickIdx = nicknameOnlyIndices[k];
+      }
+      const colValues = [];
+      for (let r = minNickIdx; r <= maxNickIdx; r++) {
+        colValues.push([sanitizeCellValue(existingRows[r][2])]);
+      }
+      sheet.getRange(minNickIdx + 2, 3, colValues.length, 1).setValues(colValues);
+    }
 
     if (rowsToAppend.length > 0) {
       const appendStart = Math.max(2, sheet.getLastRow() + 1);
@@ -8895,11 +9075,18 @@ function handleSubmitDailyLeaderboardScore_(payload) {
   });
 }
 
-function normalizeSheetDateString_(raw) {
+function normalizeSheetDateString_(raw, timeZone) {
   if (raw instanceof Date && !isNaN(raw.getTime())) {
+    if (typeof Utilities !== 'undefined' && typeof Utilities.formatDate === 'function') {
+      const tz = timeZone || getSpreadsheetTimeZoneSafe_();
+      try {
+        return Utilities.formatDate(raw, tz, 'yyyy-MM-dd');
+      } catch (_) {}
+    }
     return formatDailyLeaderboardUtcDate_(raw);
   }
-  const s = String(raw || '').trim();
+  const s = unquoteSheetCell_(raw).trim();
+  if (!s) return '';
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
   const parsed = Date.parse(s);
   if (Number.isFinite(parsed)) {
@@ -8910,6 +9097,7 @@ function normalizeSheetDateString_(raw) {
 
 function buildDailyLeaderboardSnapshot_(period, todayUtc) {
   const doc = getActiveSpreadsheetAndPersistId_();
+  const sheetTz = getSpreadsheetTimeZoneSafe_(doc);
   const sheet = doc.getSheetByName(DAILY_LEADERBOARD_SHEET_NAME);
   const windowDates =
     period === 'weekly'
@@ -8921,7 +9109,7 @@ function buildDailyLeaderboardSnapshot_(period, todayUtc) {
     const data = sheet.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
       const row = data[i];
-      const rowDate = normalizeSheetDateString_(unquoteSheetCell_(row[0]));
+      const rowDate = normalizeSheetDateString_(row[0], sheetTz);
       if (!rowDate || !windowDates.has(rowDate)) continue;
       const pid = String(unquoteSheetCell_(row[1]) || '').trim();
       if (!pid) continue;
@@ -9008,6 +9196,61 @@ function buildDailyLeaderboardSnapshot_(period, todayUtc) {
   };
 }
 
+function cacheDailyLeaderboardSnapshot_(period, todayUtc, snapshot) {
+  const topRanked = snapshot.ranked.slice(0, DAILY_LEADERBOARD_MAX_RANKED);
+  const tail = snapshot.ranked.slice(DAILY_LEADERBOARD_MAX_RANKED);
+  const indexVersion = Date.now().toString(36);
+  let indexBuckets = 0;
+
+  if (tail.length > 0) {
+    // Estimate compact index size (~48 bytes per tail entry) and shard below CACHE_MAX_BYTES
+    const singleMap = {};
+    for (let i = 0; i < tail.length; i++) {
+      const r = tail[i];
+      singleMap[r.participantId] = [r.rank, r.nickname, r.totalPoints, r.gamesCompleted];
+    }
+    const singleKey = getDailyLeaderboardIndexCacheKey_(period, todayUtc, indexVersion, 0);
+    if (safeCachePutJson_(singleKey, singleMap, DAILY_LEADERBOARD_CACHE_TTL_SECONDS)) {
+      indexBuckets = 1;
+    } else {
+      const estBytes = getUtf8ByteLength_(JSON.stringify(singleMap));
+      const numBuckets = Math.min(16, Math.max(2, Math.ceil(estBytes / (CACHE_MAX_BYTES * 0.7))));
+      const buckets = [];
+      for (let b = 0; b < numBuckets; b++) buckets.push({});
+      for (let i = 0; i < tail.length; i++) {
+        const r = tail[i];
+        const b = hashDailyLeaderboardBucket_(r.participantId, numBuckets);
+        buckets[b][r.participantId] = [r.rank, r.nickname, r.totalPoints, r.gamesCompleted];
+      }
+      let allWritten = true;
+      for (let b = 0; b < numBuckets; b++) {
+        const bKey = getDailyLeaderboardIndexCacheKey_(period, todayUtc, indexVersion, b);
+        if (!safeCachePutJson_(bKey, buckets[b], DAILY_LEADERBOARD_CACHE_TTL_SECONDS)) {
+          allWritten = false;
+        }
+      }
+      if (allWritten) {
+        indexBuckets = numBuckets;
+      }
+    }
+  }
+
+  const cachedPayload = {
+    period: snapshot.period,
+    utcDate: snapshot.utcDate,
+    maxPoints: snapshot.maxPoints,
+    maxGames: snapshot.maxGames,
+    totalPlayers: snapshot.totalPlayers,
+    updatedAt: snapshot.updatedAt,
+    topEntries: topRanked,
+    indexVersion: indexVersion,
+    indexBuckets: indexBuckets,
+  };
+  const cacheKey = getDailyLeaderboardCacheKey_(period, todayUtc);
+  safeCachePutJson_(cacheKey, cachedPayload, DAILY_LEADERBOARD_CACHE_TTL_SECONDS);
+  return cachedPayload;
+}
+
 function handleGetDailyLeaderboard_(params) {
   const rawPeriod =
     params && params.period !== undefined && params.period !== null
@@ -9028,18 +9271,19 @@ function handleGetDailyLeaderboard_(params) {
 
   const todayUtc = formatDailyLeaderboardUtcDate_(new Date());
   const cacheKey = getDailyLeaderboardCacheKey_(period, todayUtc);
-  let snapshot = safeCacheGetJson_(cacheKey);
+  let cachedSnapshot = safeCacheGetJson_(cacheKey);
+  let fullSnapshot = null;
   let fromCache = true;
-  if (!snapshot || !Array.isArray(snapshot.ranked)) {
+  if (!cachedSnapshot || !Array.isArray(cachedSnapshot.topEntries)) {
     fromCache = false;
-    snapshot = buildDailyLeaderboardSnapshot_(period, todayUtc);
-    safeCachePutJson_(cacheKey, snapshot, DAILY_LEADERBOARD_CACHE_TTL_SECONDS);
+    fullSnapshot = buildDailyLeaderboardSnapshot_(period, todayUtc);
+    cachedSnapshot = cacheDailyLeaderboardSnapshot_(period, todayUtc, fullSnapshot);
   }
 
   const topEntries = [];
   let me = null;
-  for (let i = 0; i < snapshot.ranked.length; i++) {
-    const row = snapshot.ranked[i];
+  for (let i = 0; i < cachedSnapshot.topEntries.length; i++) {
+    const row = cachedSnapshot.topEntries[i];
     const isMe = Boolean(participantId && row.participantId === participantId);
     if (isMe) {
       me = {
@@ -9049,25 +9293,79 @@ function handleGetDailyLeaderboard_(params) {
         gamesCompleted: row.gamesCompleted,
       };
     }
-    if (i < DAILY_LEADERBOARD_MAX_RANKED) {
-      topEntries.push({
-        rank: row.rank,
-        nickname: row.nickname,
-        totalPoints: row.totalPoints,
-        gamesCompleted: row.gamesCompleted,
-        isMe: isMe,
-      });
+    topEntries.push({
+      rank: row.rank,
+      nickname: row.nickname,
+      totalPoints: row.totalPoints,
+      gamesCompleted: row.gamesCompleted,
+      isMe: isMe,
+    });
+  }
+
+  if (participantId && !me && cachedSnapshot.totalPlayers > DAILY_LEADERBOARD_MAX_RANKED) {
+    if (fullSnapshot && Array.isArray(fullSnapshot.ranked)) {
+      for (let i = DAILY_LEADERBOARD_MAX_RANKED; i < fullSnapshot.ranked.length; i++) {
+        const row = fullSnapshot.ranked[i];
+        if (row.participantId === participantId) {
+          me = {
+            rank: row.rank,
+            nickname: row.nickname,
+            totalPoints: row.totalPoints,
+            gamesCompleted: row.gamesCompleted,
+          };
+          break;
+        }
+      }
+    } else {
+      let resolvedFromIndex = false;
+      if (cachedSnapshot.indexBuckets > 0 && cachedSnapshot.indexVersion) {
+        const bucket = hashDailyLeaderboardBucket_(participantId, cachedSnapshot.indexBuckets);
+        const idxKey = getDailyLeaderboardIndexCacheKey_(
+          period,
+          todayUtc,
+          cachedSnapshot.indexVersion,
+          bucket
+        );
+        const idxObj = safeCacheGetJson_(idxKey);
+        if (idxObj && typeof idxObj === 'object') {
+          resolvedFromIndex = true;
+          const tuple = idxObj[participantId];
+          if (Array.isArray(tuple) && tuple.length >= 4) {
+            me = {
+              rank: tuple[0],
+              nickname: tuple[1],
+              totalPoints: tuple[2],
+              gamesCompleted: tuple[3],
+            };
+          }
+        }
+      }
+      if (!resolvedFromIndex) {
+        const fallbackSnapshot = buildDailyLeaderboardSnapshot_(period, todayUtc);
+        for (let i = 0; i < fallbackSnapshot.ranked.length; i++) {
+          const row = fallbackSnapshot.ranked[i];
+          if (row.participantId === participantId) {
+            me = {
+              rank: row.rank,
+              nickname: row.nickname,
+              totalPoints: row.totalPoints,
+              gamesCompleted: row.gamesCompleted,
+            };
+            break;
+          }
+        }
+      }
     }
   }
 
   return jsonResponse_({
     status: 'success',
-    period: snapshot.period,
-    utcDate: snapshot.utcDate,
-    maxPoints: snapshot.maxPoints,
-    maxGames: snapshot.maxGames,
-    totalPlayers: snapshot.totalPlayers,
-    updatedAt: snapshot.updatedAt,
+    period: cachedSnapshot.period,
+    utcDate: cachedSnapshot.utcDate,
+    maxPoints: cachedSnapshot.maxPoints,
+    maxGames: cachedSnapshot.maxGames,
+    totalPlayers: cachedSnapshot.totalPlayers,
+    updatedAt: cachedSnapshot.updatedAt,
     cached: fromCache,
     entries: topEntries,
     me: me,
@@ -9098,6 +9396,7 @@ function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
       new Date(nowMs - DAILY_LEADERBOARD_TTL_DAYS * 86400 * 1000)
     );
     const doc = getActiveSpreadsheetAndPersistId_();
+    const sheetTz = getSpreadsheetTimeZoneSafe_(doc);
     const sheet = doc.getSheetByName(DAILY_LEADERBOARD_SHEET_NAME);
 
     let prunedEntries = 0;
@@ -9108,7 +9407,7 @@ function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
       const keptRows = [];
       for (let i = 1; i < data.length; i++) {
         const row = data[i];
-        const rowDate = normalizeSheetDateString_(unquoteSheetCell_(row[0]));
+        const rowDate = normalizeSheetDateString_(row[0], sheetTz);
         if (rowDate && rowDate < cutoffDate) {
           prunedEntries += 1;
         } else {

@@ -931,22 +931,22 @@ class TestVarOverrideCsvApplierSync(unittest.TestCase):
             apply_approved_override_to_csv,
         )
 
-        # 1) Reject 10th answer at apply time (puzzle #7 already has 9 answers)
+        # 1) Reject over-cap answer at apply time (puzzle #93 already has 10 answers, matching its category cap)
         def _case_reject_10th(csv_path):
             with open(csv_path, "rb") as f:
                 before_bytes = f.read()
             ok, msg = apply_approved_override_to_csv(
                 {
                     "gameId": "this_and_that",
-                    "puzzleId": "7",
+                    "puzzleId": "93",
                     "player_name": "Casemiro",
                     "player_id": "16306",
                     "rowIndex": 21,
                 },
                 recompile=False,
             )
-            self.assertFalse(ok, "10th answer must be rejected at apply time")
-            self.assertIn("[4, 9]", msg)
+            self.assertFalse(ok, "Over-cap answer must be rejected at apply time")
+            self.assertIn("[4, 10]", msg)
             with open(csv_path, "rb") as f:
                 self.assertEqual(f.read(), before_bytes, "CSV must remain untouched on fast fail")
 
