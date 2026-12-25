@@ -450,7 +450,7 @@
     'settings-6SUBUZT7.js',
     'share-RWSFYS2C.js',
     'stats-2Q3HKUAW.js',
-    'var-TFKIQFYA.js',
+    'var-LUX6LNQY.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
