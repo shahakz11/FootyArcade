@@ -1716,13 +1716,26 @@
     let firstUnplayedDay = 0;
     const hasHistMap = Boolean(archiveHistory && typeof archiveHistory === 'object');
     if (hasHistMap || (storage && typeof storage.getPuzzleResult === 'function')) {
+      const uiApi = ui();
+      const todayIso = uiApi?.todayStr?.() || new Date().toISOString().slice(0, 10);
+      const dateTarget = game.launchDate ? game : game.id;
       for (let d = 1; d <= total; d++) {
+        const pNum = puzzleNum - d;
         let res = null;
         if (hasHistMap) {
-          res = archiveHistory[`bit_${puzzleNum - d}`] || null;
+          res = archiveHistory[`bit_${pNum}`] || null;
+          if (!res) {
+            const liveRes = archiveHistory[String(pNum)] || null;
+            if (liveRes && typeof liveRes === 'object' && typeof liveRes.date === 'string') {
+              const expectedDate = uiApi?.getGamePuzzleDate?.(dateTarget, pNum);
+              if (liveRes.date === expectedDate || liveRes.date === todayIso) {
+                res = liveRes;
+              }
+            }
+          }
         } else {
           try {
-            res = storage.getPuzzleResult(puzzleNum - d, true);
+            res = storage.getPuzzleResult(pNum, true) || storage.getPuzzleResult(pNum, false);
           } catch (_) {}
         }
         if (res) {

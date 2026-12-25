@@ -1,6 +1,6 @@
 // Persistent localStorage state, streaks, and archive in-progress tracking
 import { todayStr } from './core.js';
-import { runtimeState } from './state.js';
+import { runtimeState, getLatchedBootIsBackInTime } from './state.js';
 import { getGamePuzzleDate, getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 
 // ────────────────────────────────────────────────────────
@@ -157,7 +157,16 @@ export function FootyStorage(gameId, opts) {
   function resolveArchiveMode(puzzleNum, isBackInTime) {
     if (!isBackInTime) return false;
     const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
-    if (/_p\d+\.html$/.test(p)) return resolveIsBackInTime(p, gameId, puzzleNum);
+    const pm = p.match(/_p(\d+)\.html$/);
+    if (pm) {
+      const permNum = +pm[1];
+      const n = Number(puzzleNum);
+      if (!Number.isFinite(n) || n <= 0 || n === permNum) {
+        const latched = getLatchedBootIsBackInTime(p);
+        if (latched !== null) return latched;
+      }
+      return resolveIsBackInTime(p, gameId, puzzleNum);
+    }
     if (/_d\d+\.html$/.test(p)) return true;
     const n = Number(puzzleNum);
     return !Number.isFinite(n) || n <= 0 || n !== getGamePuzzleNum(gameId);
@@ -237,7 +246,7 @@ export function FootyStorage(gameId, opts) {
     const res = loadRef().d.history[getHistKey(puzzleNum, archiveMode)] || null;
     // Strict date verification: match the puzzle's canonical UTC release date (or today for legacy/unregistered fixtures)
     if (res && !archiveMode && !isPersistentPack) {
-      const expectedDate = resolvePuzzleDate(puzzleNum);
+      const expectedDate = getGamePuzzleDate(gameId, puzzleNum) || resolvePuzzleDate(puzzleNum);
       if (res.date !== expectedDate && res.date !== todayStr()) {
         return null;
       }

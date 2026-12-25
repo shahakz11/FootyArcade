@@ -13,7 +13,22 @@ export const runtimeState = {
   refreshModalChallengeCards: null,
   entryScriptUrl: '',
   delegatedTriggers: false,
+  bootIsBackInTime: null,
+  bootIsBackInTimePath: '',
 };
+
+export function setBootIsBackInTime(val, path) {
+  const p = path ?? (typeof window !== 'undefined' && window.location?.pathname) ?? '';
+  runtimeState.bootIsBackInTime = typeof val === 'boolean' ? val : null;
+  runtimeState.bootIsBackInTimePath = typeof val === 'boolean' ? p : '';
+}
+
+export function getLatchedBootIsBackInTime(path) {
+  const p = path ?? (typeof window !== 'undefined' && window.location?.pathname) ?? '';
+  return runtimeState.bootIsBackInTime !== null && runtimeState.bootIsBackInTimePath === p
+    ? runtimeState.bootIsBackInTime
+    : null;
+}
 
 // ── VAR System State (shared between core wrong-guess badges & lazy VAR modal) ──
 export const varState = {

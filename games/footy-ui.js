@@ -19,7 +19,22 @@
     refreshModalChallengeCards: null,
     entryScriptUrl: '',
     delegatedTriggers: false,
+    bootIsBackInTime: null,
+    bootIsBackInTimePath: '',
   };
+
+  function setBootIsBackInTime(val, path) {
+    const p = path ?? (typeof window !== 'undefined' && window.location?.pathname) ?? '';
+    runtimeState.bootIsBackInTime = typeof val === 'boolean' ? val : null;
+    runtimeState.bootIsBackInTimePath = typeof val === 'boolean' ? p : '';
+  }
+
+  function getLatchedBootIsBackInTime(path) {
+    const p = path ?? (typeof window !== 'undefined' && window.location?.pathname) ?? '';
+    return runtimeState.bootIsBackInTime !== null && runtimeState.bootIsBackInTimePath === p
+      ? runtimeState.bootIsBackInTime
+      : null;
+  }
 
   // ── VAR System State (shared between core wrong-guess badges & lazy VAR modal) ──
   const varState = {
@@ -5159,7 +5174,8 @@
         const s = today && storage?.getTodayStatus?.()?.status;
         if (s) return s;
         if (n > 0) {
-          const r = storage?.getPuzzleResult?.(n, arch);
+          const r =
+            storage?.getPuzzleResult?.(n, arch) || (arch && storage?.getPuzzleResult?.(n, false));
           if (r) {
             return r.won || r.outcome === 'win'
               ? 'won'
@@ -5567,7 +5583,16 @@
     function resolveArchiveMode(puzzleNum, isBackInTime) {
       if (!isBackInTime) return false;
       const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
-      if (/_p\d+\.html$/.test(p)) return resolveIsBackInTime(p, gameId, puzzleNum);
+      const pm = p.match(/_p(\d+)\.html$/);
+      if (pm) {
+        const permNum = +pm[1];
+        const n = Number(puzzleNum);
+        if (!Number.isFinite(n) || n <= 0 || n === permNum) {
+          const latched = getLatchedBootIsBackInTime(p);
+          if (latched !== null) return latched;
+        }
+        return resolveIsBackInTime(p, gameId, puzzleNum);
+      }
       if (/_d\d+\.html$/.test(p)) return true;
       const n = Number(puzzleNum);
       return !Number.isFinite(n) || n <= 0 || n !== getGamePuzzleNum(gameId);
@@ -5647,7 +5672,7 @@
       const res = loadRef().d.history[getHistKey(puzzleNum, archiveMode)] || null;
       // Strict date verification: match the puzzle's canonical UTC release date (or today for legacy/unregistered fixtures)
       if (res && !archiveMode && !isPersistentPack) {
-        const expectedDate = resolvePuzzleDate(puzzleNum);
+        const expectedDate = getGamePuzzleDate(gameId, puzzleNum) || resolvePuzzleDate(puzzleNum);
         if (res.date !== expectedDate && res.date !== todayStr()) {
           return null;
         }
@@ -6896,9 +6921,14 @@
     puzzleId ||= puzzleNum;
     const al = win?.FootyLeagueMode?.active;
     const hasAl = !!(al?.slug && (!al.gameId || al.gameId === gameId));
+    let isBackInTime = getLatchedBootIsBackInTime(path);
+    if (isBackInTime === null) {
+      isBackInTime = resolveIsBackInTime(path, gameId, puzzleNum);
+      setBootIsBackInTime(isBackInTime, path);
+    }
     return {
       gameId,
-      isBackInTime: resolveIsBackInTime(path, gameId, puzzleNum),
+      isBackInTime,
       locale,
       puzzleNum,
       puzzleId,
@@ -6930,7 +6960,7 @@
   const isPassAndPlayActive = () => safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
   const NAVIGATION_EVENTS = new Set(
     csv(
-      'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click,pass_and_play_switch_game'
+      'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,daily_return_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click,pass_and_play_switch_game'
     )
   );
   const PRE_CONSENT_QUEUE_MAX = 20;
@@ -22751,11 +22781,18 @@
             a.setAttribute?.('data-bit-status', status);
             if (isToday) a.setAttribute?.('data-bit-today', 'true');
             a.addEventListener?.('click', () => {
-              trackEvent('archive_replay_click', {
-                game_id: archiveGameId,
-                days_ago: daysAgo,
-                extraDetails: 'surface: end_modal',
-              });
+              if (isToday) {
+                trackEvent('daily_return_click', {
+                  game_id: archiveGameId,
+                  extraDetails: 'surface: end_modal',
+                });
+              } else {
+                trackEvent('archive_replay_click', {
+                  game_id: archiveGameId,
+                  days_ago: daysAgo,
+                  extraDetails: 'surface: end_modal',
+                });
+              }
             });
             container.appendChild(a);
           });
@@ -22897,6 +22934,7 @@
         toast,
         notifyLoadError,
         getActiveGameMetadata,
+        setBootIsBackInTime,
         flushAnalyticsBatch,
         trackEvent,
         getVisitorId,
