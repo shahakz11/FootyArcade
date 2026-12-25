@@ -1067,11 +1067,8 @@ def _parse_iso_utc(timestamp_str):
     """Parse an ISO-8601 UTC timestamp string into a timezone-aware datetime, or None."""
     if not isinstance(timestamp_str, str) or not timestamp_str.strip():
         return None
-    raw = timestamp_str.strip()
-    if raw.endswith("Z"):
-        raw = raw[:-1] + "+00:00"
     try:
-        dt = datetime.datetime.fromisoformat(raw)
+        dt = datetime.datetime.fromisoformat(timestamp_str.strip())
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=datetime.UTC)
         return dt.astimezone(datetime.UTC)

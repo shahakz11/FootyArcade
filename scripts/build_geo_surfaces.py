@@ -18,7 +18,7 @@ import json
 import os
 import re
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
@@ -387,7 +387,7 @@ def _resolve_dated_archive_dates(root_dir=None, build_date=None):
     if build_date is not None:
         base_str = resolve_date_modified(build_date)
         try:
-            base_dt = datetime.strptime(base_str, "%Y-%m-%d").date()
+            base_dt = date.fromisoformat(base_str)
         except ValueError:
             base_dt = datetime.now(UTC).date()
         cutoff_dt = base_dt - timedelta(days=DATED_ARCHIVE_RETENTION_DAYS)
@@ -395,7 +395,7 @@ def _resolve_dated_archive_dates(root_dir=None, build_date=None):
         retained = set(active_window)
         for entry in disk_dates:
             try:
-                entry_dt = datetime.strptime(entry, "%Y-%m-%d").date()
+                entry_dt = date.fromisoformat(entry)
             except ValueError:
                 continue
             if cutoff_dt <= entry_dt < base_dt:
