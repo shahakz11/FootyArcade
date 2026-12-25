@@ -57,7 +57,7 @@ itsdangerous==2.2.0
     # via flask
 jinja2==3.1.6
     # via flask
-kagglehub==1.0.3
+kagglehub==1.0.4
     # via -r requirements.in
 kagglesdk==0.1.40
     # via kagglehub
