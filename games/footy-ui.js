@@ -1160,7 +1160,8 @@
       'ac milan|milan;acf fiorentina|fiorentina;aek athens|pae aek;' +
       'afc ajax|ajax|ajax amsterdam;akhmat grozny|rfk akhmat grozny;' +
       'al ahli doha|al ahli sc doha;al ahli saudi|al ahli saudi fc;al hilal|al hilal saudi;' +
-      'al ittihad|al ittihad jeddah;alaves|deportivo alaves;apol limassol|apollon limassol;' +
+      'al ittihad|al ittihad club|al ittihad jeddah;alaves|deportivo alaves;' +
+      'apol limassol|apollon limassol;' +
       'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
       'arsenal|arsenal fc;as monaco|association sportive de monaco|monaco;' +
       'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
@@ -1212,7 +1213,7 @@
       'paderborn 07|paderborn;paris saint germain|paris sg|psg;pescara|delfino pescara 1936;' +
       'peterborough|peterborough united;pisa|pisa sporting;' +
       'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
-      'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg;' +
+      'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg|strasbourg alsace;' +
       'racing club;racing santander|real racing club de santander;' +
       'rb leipzig|leipzig|rasenballsport leipzig;' +
       'real betis|betis|real betis balompie|real betis balompie s a d;' +
@@ -1227,7 +1228,8 @@
       'sporting cp|sporting|sporting lisbon;ss lazio|lazio|societa sportiva lazio s p a;' +
       'ssc napoli|napoli;stade brestois 29|stade brestois;stade reims|stade de reims;' +
       'stade rennais|rennes|stade rennais fc;stoke city|stoke;swansea city|swansea;' +
-      'tianjin tianhai|tj quanjian;tottenham hotspur|spurs|tottenham;' +
+      'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;' +
+      'tottenham hotspur|spurs|tottenham;' +
       'tsg hoffenheim|1899 hoffenheim|hoffenheim|tsg 1899 hoffenheim;' +
       'u catolica|universidad catolica;union sg|union saint gilloise;' +
       'valencia|valencia cf|valencia s a d;vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;' +

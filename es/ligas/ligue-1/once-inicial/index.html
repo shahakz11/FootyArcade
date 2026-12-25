@@ -60,7 +60,7 @@
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=71"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/ligue-1/linem_up",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=71",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=1952ce444e2a",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/ligue-1/linem_up",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=71",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=10574f1a1178",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 163, 230, 53;
@@ -210,7 +210,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-linem_up-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-24"
+      "dateModified": "2026-12-25"
     },
     {
       "@type": "BreadcrumbList",
@@ -276,7 +276,7 @@
           "name": "¿Cuántos clásicos franceses reúne Once Inicial de la Ligue 1?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "El paquete francés archiva 26 partidos verificados —como Paris Saint-Germain vs FC Nantes (3–0, 2026) y Paris Saint-Germain vs AS Monaco (1–3)— con alineaciones oficiales de Transfermarkt."
+            "text": "El paquete francés archiva 26 partidos verificados —como Paris Saint-Germain vs Nantes (3–0, 2026) y Paris Saint-Germain vs AS Monaco (1–3)— con alineaciones oficiales de Transfermarkt."
           }
         },
         {
@@ -543,7 +543,7 @@ ATLÉTICO DE MADRID
                     Ligue 1 Once Inicial: Archivo y Estrategia
                 </h2>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    Desde Francia llegan <strong>26 partidos históricos</strong> en <strong>Once Inicial de la Ligue 1</strong> con archivo de Transfermarkt. <strong>Zlatan Ibrahimović</strong> marca <strong>38 goles</strong> (Paris Saint-Germain, 2015/16), <strong>Neymar</strong> lidera el mercado en <strong>€222M</strong> (Paris Saint-Germain, 2017) y hay <strong>26 clásicos galos</strong> como Paris Saint-Germain vs FC Nantes (3–0, 2026).
+                    Desde Francia llegan <strong>26 partidos históricos</strong> en <strong>Once Inicial de la Ligue 1</strong> con archivo de Transfermarkt. <strong>Zlatan Ibrahimović</strong> marca <strong>38 goles</strong> (Paris Saint-Germain, 2015/16), <strong>Neymar</strong> lidera el mercado en <strong>€222M</strong> (Paris Saint-Germain, 2017) y hay <strong>26 clásicos galos</strong> como Paris Saint-Germain vs Nantes (3–0, 2026).
                 </p>
                 <div class="space-y-2.5 pt-1">
                     <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">
@@ -562,7 +562,7 @@ ATLÉTICO DE MADRID
                             <tbody class="divide-y divide-white/5">
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2026-04-22</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain vs FC Nantes</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain vs Nantes</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3–0</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4-3-3 Attacking vs 5-3-2</td>
                             </tr>
@@ -574,19 +574,19 @@ ATLÉTICO DE MADRID
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2026-02-13</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Stade Rennais FC vs Paris Saint-Germain</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Rennes vs Paris Saint-Germain</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3–1</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4-2-3-1 vs 4-3-3 Attacking</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2026-02-08</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain vs Olympique Marseille</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain vs Marseille</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">5–0</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4-3-3 Attacking vs 5-4-1</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2026-01-16</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain vs LOSC Lille</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain vs Lille</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">3–0</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4-3-3 Attacking vs 4-3-3 Attacking</td>
                             </tr>
@@ -598,7 +598,7 @@ ATLÉTICO DE MADRID
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">2025-11-09</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Olympique Lyon vs Paris Saint-Germain</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Lyon vs Paris Saint-Germain</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">2–3</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4-2-3-1 vs 4-3-3 Attacking</td>
                             </tr>
@@ -617,11 +617,11 @@ ATLÉTICO DE MADRID
                         Alineaciones Destacadas del Fútbol Francés
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Partido con más goles en Ligue 1: LOSC Lille vs Paris Saint-Germain (1–7, 2022-08-21) sumó 8 tantos en el acta oficial.</li>
+                        <li class="leading-relaxed">Partido con más goles en Ligue 1: Lille vs Paris Saint-Germain (1–7, 2022-08-21) sumó 8 tantos en el acta oficial.</li>
                         <li class="leading-relaxed">Diferencia más amplia registrada: Paris Saint-Germain vs Montpellier HSC (6–0, 2024-08-23) marcó una brecha de 6 goles en el marcador.</li>
-                        <li class="leading-relaxed">Recorrido temporal en Ligue 1: desde Paris Saint-Germain vs Olympique Lyon (2–1, 2021-09-19) hasta Paris Saint-Germain vs FC Nantes (3–0, 2026-04-22) dentro de 26 choques.</li>
+                        <li class="leading-relaxed">Recorrido temporal en Ligue 1: desde Paris Saint-Germain vs Lyon (2–1, 2021-09-19) hasta Paris Saint-Germain vs Nantes (3–0, 2026-04-22) dentro de 26 choques.</li>
                         <li class="leading-relaxed">Esquemas dominantes en Ligue 1: 4-3-3 Attacking (23 onces) y 4-2-3-1 (9) marcan la pizarra táctica.</li>
-                        <li class="leading-relaxed">Equipos más frecuentes en Ligue 1: Paris Saint-Germain (26 partidos) y Olympique Lyon (5) encabezan el archivo.</li>
+                        <li class="leading-relaxed">Equipos más frecuentes en Ligue 1: Paris Saint-Germain (26 partidos) y Lyon (5) encabezan el archivo.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -703,7 +703,7 @@ ATLÉTICO DE MADRID
                             <span>¿Cuántos clásicos franceses reúne Once Inicial de la Ligue 1?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">El paquete francés archiva 26 partidos verificados —como Paris Saint-Germain vs FC Nantes (3–0, 2026) y Paris Saint-Germain vs AS Monaco (1–3)— con alineaciones oficiales de Transfermarkt.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">El paquete francés archiva 26 partidos verificados —como Paris Saint-Germain vs Nantes (3–0, 2026) y Paris Saint-Germain vs AS Monaco (1–3)— con alineaciones oficiales de Transfermarkt.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1084,7 +1084,7 @@ ATLÉTICO DE MADRID
 
 <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
 <div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
-<button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
+<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
 <span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
 </button>
 <h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">CÓMO JUGAR</h2>

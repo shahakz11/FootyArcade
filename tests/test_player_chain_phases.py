@@ -130,6 +130,134 @@ class TestPlayerChainPhases(unittest.TestCase):
             except Exception as e:
                 self.fail(f"Corrupt JSON in Day {day} Step {step}: {e}")
 
+    def test_zero_duplicate_canonical_clubs_and_non_canonical_tokens(self):
+        """Every Player Chain puzzle must use canonical clubs from data/aliases_config.json with no repeated canonical club."""
+        from build_player_chain_datasets import clean_club_name
+        from scripts.alias_utils import (
+            build_normalized_club_alias_map,
+            get_club_alias_map,
+            load_aliases_config,
+            normalize_search_text,
+        )
+        from scripts.nationality_utils import get_canonical_nationalities
+
+        alias_map = get_club_alias_map(load_aliases_config())
+        norm_map = build_normalized_club_alias_map(alias_map)
+        canonical_countries = get_canonical_nationalities()
+
+        for day, g in self.df.groupby("game_day"):
+            rows = g.sort_values("step_number").to_dict("records")
+            seen_canons = set()
+            for r in rows:
+                club = str(r["club"]).strip()
+                if club in canonical_countries and club != "Monaco":
+                    continue
+                canon = (
+                    alias_map.get(club)
+                    or norm_map.get(normalize_search_text(club))
+                    or clean_club_name(club)
+                    or club
+                )
+                self.assertEqual(
+                    club,
+                    canon,
+                    f"Day {day} Step {r['step_number']} uses non-canonical club '{club}' (expected '{canon}')",
+                )
+                self.assertNotIn(
+                    canon,
+                    seen_canons,
+                    f"Day {day} Step {r['step_number']} repeats canonical club '{canon}'",
+                )
+                seen_canons.add(canon)
+
+    def test_affix_collision_guards_and_clean_club_name_aliases_parity(self):
+        """clean_club_name() must protect affix-collision clubs and match data/aliases_config.json."""
+        from build_player_chain_datasets import clean_club_name
+        from scripts.alias_utils import load_aliases_config
+
+        # Affix-collision & homonym guards
+        self.assertEqual(clean_club_name("Atlético CP"), "Atlético CP")
+        self.assertEqual(clean_club_name("Atletico CP"), "Atlético CP")
+        self.assertEqual(clean_club_name("FSV Frankfurt"), "FSV Frankfurt")
+        self.assertEqual(clean_club_name("1. FSV Frankfurt"), "FSV Frankfurt")
+        self.assertEqual(clean_club_name("Liverpool Montevideo"), "Liverpool Montevideo")
+        self.assertEqual(clean_club_name("Barcelona Guayaquil"), "Barcelona Guayaquil")
+
+        # Full parity with data/aliases_config.json
+        cfg = load_aliases_config()
+        for group in cfg["clubs"]["groups"]:
+            dn = group["display_name"].strip()
+            self.assertEqual(clean_club_name(dn), dn)
+            for alias in group.get("aliases", []):
+                a = alias.strip()
+                if a:
+                    self.assertEqual(
+                        clean_club_name(a),
+                        dn,
+                        f"clean_club_name({a!r}) should resolve to {dn!r}",
+                    )
+
+    def test_verifier_rejects_duplicate_canonical_clubs_and_non_canonical_tokens(self):
+        """audit_player_chain() and audit_league_packs() must reject duplicate canonical club steps like Forest + Nott'm Forest."""
+        import tempfile
+        from unittest.mock import patch
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        synthetic_puzzle = {
+            "target_player": "Brennan Johnson",
+            "target_player_id": 470607,
+            "target_nationality": "Wales",
+            "target_position": "Attack",
+            "total_steps": 2,
+            "steps": [
+                {
+                    "step_number": 1,
+                    "club": "Forest",
+                    "active_clubs": ["Forest"],
+                    "valid_players": ["Brennan Johnson"],
+                    "valid_player_ids": [470607],
+                },
+                {
+                    "step_number": 2,
+                    "club": "Nott'm Forest",
+                    "active_clubs": ["Forest", "Nott'm Forest"],
+                    "valid_players": ["Brennan Johnson"],
+                    "valid_player_ids": [470607],
+                },
+            ],
+        }
+
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True, strict_league_data=False)
+        with patch(
+            "scripts.verify_daily_puzzles.load_player_chain", return_value=(synthetic_puzzle, "")
+        ):
+            verifier.audit_player_chain(999)
+        pc_msgs = [i["detail"] for i in verifier.issues if i["game_id"] == "player_chain"]
+        self.assertTrue(
+            any("repeats canonical club 'Nottingham Forest'" in m for m in pc_msgs),
+            f"Expected duplicate canonical club error in audit_player_chain, got: {pc_msgs}",
+        )
+        self.assertTrue(
+            any("non-canonical club 'Forest'" in m for m in pc_msgs),
+            f"Expected non-canonical club error in audit_player_chain, got: {pc_msgs}",
+        )
+
+        # Also verify audit_league_packs rejects duplicate canonical clubs in player_chain packs
+        with tempfile.TemporaryDirectory() as tmpdir:
+            pack_dir = os.path.join(
+                tmpdir, "games", "league-packs", "premier-league", "player_chain"
+            )
+            os.makedirs(pack_dir, exist_ok=True)
+            with open(os.path.join(pack_dir, "c0.json"), "w", encoding="utf-8") as f:
+                json.dump({"puzzles": [{"id": "p1", "data": synthetic_puzzle}]}, f)
+            lp_verifier = PuzzleVerifier(fix_mode=False, dry_run=True, strict_league_data=False)
+            lp_verifier.audit_league_packs(root_dir=tmpdir)
+            lp_msgs = [i["detail"] for i in lp_verifier.issues if i["game_id"] == "league_packs"]
+            self.assertTrue(
+                any("duplicate canonical club 'Nottingham Forest'" in m for m in lp_msgs),
+                f"Expected duplicate canonical club error in audit_league_packs, got: {lp_msgs}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

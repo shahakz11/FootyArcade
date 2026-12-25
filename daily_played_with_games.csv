@@ -884,11 +884,11 @@ game_day,mystery_player,mystery_id,mystery_nationality,mystery_position,mystery_
 177,Diogo Jota,340950,Portugal,Attack,60000000,3,5,5th Most Frequent,Virgil van Dijk,139208,Netherlands,Defender,"[""Liverpool""]",126
 177,Diogo Jota,340950,Portugal,Attack,60000000,4,5,2nd Most Frequent,Alisson,105470,Brazil,Goalkeeper,"[""Liverpool""]",148
 177,Diogo Jota,340950,Portugal,Attack,60000000,5,5,Most Frequent,Mohamed Salah,148455,Egypt,Attack,"[""Liverpool""]",153
-178,Valentín Barco,849410,Argentina,Midfield,40000000,1,5,20th Most Frequent,Kendry Páez,1052439,Ecuador,Midfield,"[""Strasbourg Alsace""]",14
-178,Valentín Barco,849410,Argentina,Midfield,40000000,2,5,10th Most Frequent,Mamadou Sarr,910905,Senegal,Defender,"[""Strasbourg Alsace""]",27
-178,Valentín Barco,849410,Argentina,Midfield,40000000,3,5,5th Most Frequent,Andrew Omobamidele,621993,Ireland,Defender,"[""Strasbourg Alsace""]",29
-178,Valentín Barco,849410,Argentina,Midfield,40000000,4,5,2nd Most Frequent,Abdoul Ouattara,991487,Ivory Coast,Defender,"[""Strasbourg Alsace""]",35
-178,Valentín Barco,849410,Argentina,Midfield,40000000,5,5,Most Frequent,Diego Moreira,655006,Belgium,Midfield,"[""Strasbourg Alsace""]",36
+178,Valentín Barco,849410,Argentina,Midfield,40000000,1,5,20th Most Frequent,Kendry Páez,1052439,Ecuador,Midfield,"[""R. Strasbourg""]",14
+178,Valentín Barco,849410,Argentina,Midfield,40000000,2,5,10th Most Frequent,Mamadou Sarr,910905,Senegal,Defender,"[""R. Strasbourg""]",27
+178,Valentín Barco,849410,Argentina,Midfield,40000000,3,5,5th Most Frequent,Andrew Omobamidele,621993,Ireland,Defender,"[""R. Strasbourg""]",29
+178,Valentín Barco,849410,Argentina,Midfield,40000000,4,5,2nd Most Frequent,Abdoul Ouattara,991487,Ivory Coast,Defender,"[""R. Strasbourg""]",35
+178,Valentín Barco,849410,Argentina,Midfield,40000000,5,5,Most Frequent,Diego Moreira,655006,Belgium,Midfield,"[""R. Strasbourg""]",36
 179,Karim Adeyemi,496094,Germany,Attack,60000000,1,5,20th Most Frequent,Carney Chukwuemeka,659459,Austria,Midfield,"[""Borussia Dortmund""]",48
 179,Karim Adeyemi,496094,Germany,Attack,60000000,2,5,10th Most Frequent,Serhou Guirassy,270541,Guinea,Attack,"[""Borussia Dortmund""]",75
 179,Karim Adeyemi,496094,Germany,Attack,60000000,3,5,5th Most Frequent,Emre Can,119296,Germany,Defender,"[""Borussia Dortmund""]",102

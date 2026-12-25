@@ -31,10 +31,13 @@ except ImportError:
     pd = None
 
 from scripts.alias_utils import (
+    build_normalized_club_alias_map,
     filter_and_canonicalize_players,
     get_canonical_player_resolver,
+    get_club_alias_map,
     load_aliases_config,
     normalize_nfd_text as normalize_str,
+    normalize_search_text,
     normalize_text,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix_df
@@ -429,13 +432,37 @@ RECENT_SEASONS = (2024, 2025)
 RECENT_SEASON_MIN_QUOTA = 20  # minimum matches per recent season (2024/25 and 2025/26)
 
 
+_LINEM_UP_CLUB_ALIAS_CACHE: dict[str, object] = {
+    "cfg_id": None,
+    "alias_map": {},
+    "norm_alias_map": {},
+}
+
+
 def _normalize_linem_up_club_name(club_name: str) -> str:
-    """Normalize raw Transfermarkt legal club names before persisting Lin'em Up match records."""
+    """Normalize raw Transfermarkt legal club names via data/aliases_config.json before persisting Lin'em Up match records."""
     raw = str(club_name or "").strip()
     if not raw:
         return ""
+    cfg = load_aliases_config()
+    cfg_id = id(cfg)
+    if _LINEM_UP_CLUB_ALIAS_CACHE["cfg_id"] != cfg_id:
+        alias_map = get_club_alias_map(cfg)
+        _LINEM_UP_CLUB_ALIAS_CACHE["cfg_id"] = cfg_id
+        _LINEM_UP_CLUB_ALIAS_CACHE["alias_map"] = alias_map
+        _LINEM_UP_CLUB_ALIAS_CACHE["norm_alias_map"] = build_normalized_club_alias_map(alias_map)
+    alias_map = _LINEM_UP_CLUB_ALIAS_CACHE["alias_map"]
+    norm_alias_map = _LINEM_UP_CLUB_ALIAS_CACHE["norm_alias_map"]
+    if raw in alias_map:
+        return alias_map[raw]
+    norm = normalize_search_text(raw)
+    if norm and norm in norm_alias_map:
+        return norm_alias_map[norm]
     if raw in TRANSFERMARKT_COMMON_CLUB_ALIASES:
-        return TRANSFERMARKT_COMMON_CLUB_ALIASES[raw]
+        aliased = TRANSFERMARKT_COMMON_CLUB_ALIASES[raw]
+        return (
+            alias_map.get(aliased) or norm_alias_map.get(normalize_search_text(aliased)) or aliased
+        )
     return raw
 
 
@@ -894,6 +921,14 @@ def canonicalize_existing_puzzles(
         with open(json_path, encoding="utf-8") as f:
             records = json.load(f)
         for rec in records:
+            h_club = _normalize_linem_up_club_name(rec.get("home_club_name", ""))
+            a_club = _normalize_linem_up_club_name(rec.get("away_club_name", ""))
+            if h_club and h_club != rec.get("home_club_name"):
+                rec["home_club_name"] = h_club
+            if a_club and a_club != rec.get("away_club_name"):
+                rec["away_club_name"] = a_club
+            if h_club and a_club:
+                rec["clash_name"] = f"{h_club} vs {a_club}"
             for side_key, hidden_key in (
                 ("home_lineup", "home_hidden_players"),
                 ("away_lineup", "away_hidden_players"),
@@ -913,6 +948,14 @@ def canonicalize_existing_puzzles(
             fieldnames = reader.fieldnames
             rows = list(reader)
         for row in rows:
+            h_club = _normalize_linem_up_club_name(row.get("home_club_name", ""))
+            a_club = _normalize_linem_up_club_name(row.get("away_club_name", ""))
+            if h_club and h_club != row.get("home_club_name"):
+                row["home_club_name"] = h_club
+            if a_club and a_club != row.get("away_club_name"):
+                row["away_club_name"] = a_club
+            if h_club and a_club:
+                row["clash_name"] = f"{h_club} vs {a_club}"
             for side_key, hidden_key in (
                 ("home_lineup", "home_hidden_players"),
                 ("away_lineup", "away_hidden_players"),

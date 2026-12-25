@@ -1672,6 +1672,65 @@ class TestAliasPortal(unittest.TestCase):
         ]
         self.assertEqual(leftover_tmps, [])
 
+    def test_clean_club_name_aliases_config_parity_and_affix_collision_guards(self):
+        from build_player_chain_datasets import clean_club_name
+
+        # Affix-collision & homonym protection
+        self.assertEqual(clean_club_name("Atlético CP"), "Atlético CP")
+        self.assertEqual(clean_club_name("Atletico CP"), "Atlético CP")
+        self.assertEqual(clean_club_name("Atlético Clube de Portugal"), "Atlético CP")
+        self.assertEqual(clean_club_name("FSV Frankfurt"), "FSV Frankfurt")
+        self.assertEqual(clean_club_name("1. FSV Frankfurt"), "FSV Frankfurt")
+        self.assertEqual(clean_club_name("Liverpool Montevideo"), "Liverpool Montevideo")
+        self.assertEqual(clean_club_name("Barcelona Guayaquil"), "Barcelona Guayaquil")
+
+        # Exact parity between clean_club_name() and data/aliases_config.json
+        cfg = load_aliases_config()
+        for group in cfg["clubs"]["groups"]:
+            dn = group["display_name"].strip()
+            self.assertEqual(clean_club_name(dn), dn)
+            for alias in group.get("aliases", []):
+                a = alias.strip()
+                if a:
+                    self.assertEqual(
+                        clean_club_name(a),
+                        dn,
+                        f"clean_club_name({a!r}) != {dn!r}",
+                    )
+
+    def test_verifier_rejects_duplicate_canonical_club_steps_and_non_canonical_clubs(self):
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        synthetic = {
+            "target_player": "Brennan Johnson",
+            "target_player_id": 470607,
+            "target_nationality": "Wales",
+            "target_position": "Attack",
+            "total_steps": 2,
+            "steps": [
+                {
+                    "step_number": 1,
+                    "club": "Forest",
+                    "active_clubs": ["Forest"],
+                    "valid_players": ["Brennan Johnson"],
+                    "valid_player_ids": [470607],
+                },
+                {
+                    "step_number": 2,
+                    "club": "Nott'm Forest",
+                    "active_clubs": ["Forest", "Nott'm Forest"],
+                    "valid_players": ["Brennan Johnson"],
+                    "valid_player_ids": [470607],
+                },
+            ],
+        }
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True, strict_league_data=False)
+        with patch("scripts.verify_daily_puzzles.load_player_chain", return_value=(synthetic, "")):
+            verifier.audit_player_chain(999)
+        msgs = [i["detail"] for i in verifier.issues if i["game_id"] == "player_chain"]
+        self.assertTrue(any("repeats canonical club 'Nottingham Forest'" in m for m in msgs))
+        self.assertTrue(any("non-canonical club 'Forest'" in m for m in msgs))
+
 
 if __name__ == "__main__":
     unittest.main()

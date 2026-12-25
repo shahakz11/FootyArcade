@@ -648,11 +648,11 @@ class TestTopScorersCsvAndVerifier(unittest.TestCase):
 
         cleaner = build_transfer_club_cleaner()
         self.assertEqual(cleaner('Футбольный клуб "Локомотив" Москва'), "Lokomotiv Moscow")
-        self.assertEqual(cleaner("Fußballclub Red Bull Salzburg"), "Red Bull Salzburg")
+        self.assertEqual(cleaner("Fußballclub Red Bull Salzburg"), "Salzburg")
         self.assertEqual(cleaner("Società Sportiva Lazio S.p.A."), "Lazio")
         self.assertEqual(cleaner("Associazione Sportiva Roma"), "Roma")
         self.assertEqual(cleaner("Olympiakos Syndesmos Filathlon Peiraios"), "Olympiacos")
-        self.assertEqual(cleaner("AO Zenit Sankt-Peterburg"), "Zenit Saint Petersburg")
+        self.assertEqual(cleaner("AO Zenit Sankt-Peterburg"), "Zenit S-Pb")
         self.assertEqual(cleaner("A.G.S Asteras Tripolis"), "Asteras Tripolis")
         self.assertEqual(cleaner("APS Atromitos Athinon"), "Atromitos")
         self.assertEqual(cleaner("PFK CSKA Moskva"), "CSKA Moscow")

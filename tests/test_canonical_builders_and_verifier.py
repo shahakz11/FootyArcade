@@ -244,7 +244,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         csv_path = os.path.join(PROJECT_ROOT, "daily_player_chain_games.csv")
         with open(csv_path, encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
-        self.assertEqual(len(rows), 1428)
+        self.assertEqual(len(rows), 1427)
         by_day = {}
         for r in rows:
             by_day.setdefault(int(r["game_day"]), []).append(r)
@@ -499,7 +499,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         # Real .player_career_db.pkl must have 0 homonym-merged p_clubs keys and intact Monaco roster
         with open(os.path.join(PROJECT_ROOT, ".player_career_db.pkl"), "rb") as f:
             real_p_clubs, _meta, real_c2e, real_ename, real_eclubs = pickle.load(f)
-        self.assertGreaterEqual(len(real_c2e.get("Monaco", set())), 200)
+        self.assertGreaterEqual(len(real_c2e.get("AS Monaco", set())), 200)
         name_to_eids = {}
         for eid, nm in real_ename.items():
             name_to_eids.setdefault(nm, []).append(eid)
@@ -684,7 +684,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         self.assertEqual(
             psu.clean_club_name("Olympiakos Syndesmos Filathlon Peiraios"), "Olympiacos"
         )
-        self.assertEqual(psu.clean_club_name("AO Zenit Sankt-Peterburg"), "Zenit Saint Petersburg")
+        self.assertEqual(psu.clean_club_name("AO Zenit Sankt-Peterburg"), "Zenit S-Pb")
         self.assertEqual(psu.clean_club_name("A.G.S Asteras Tripolis"), "Asteras Tripolis")
         self.assertEqual(psu.clean_club_name("APS Atromitos Athinon"), "Atromitos")
         self.assertEqual(psu.clean_club_name("PFK CSKA Moskva"), "CSKA Moscow")
@@ -773,7 +773,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         self.assertEqual(tca.PLAYER_CHAIN_CLUB_ALIASES["Racing"], "Racing Santander")
         self.assertEqual(tca.TRANSFER_DATASET_DEFAULT_ALIASES["Racing"], "Racing Santander")
         self.assertEqual(tca.PLAYER_CHAIN_CLUB_ALIASES["Racing Santander"], "Racing Santander")
-        self.assertEqual(tca.PLAYER_CHAIN_CLUB_ALIASES["Shakhtar D."], "Shakhtar Donetsk")
+        self.assertEqual(tca.PLAYER_CHAIN_CLUB_ALIASES["Shakhtar D."], "Shakhtar D.")
         self.assertNotIn("Shakhtar D.", tca.TRANSFER_DATASET_DEFAULT_ALIASES)
         self.assertEqual(tca.TRANSFER_DATASET_DEFAULT_ALIASES["Associazione Sportiva Roma"], "Roma")
         self.assertEqual(tca.PLAYER_CHAIN_CLUB_ALIASES["Associazione Sportiva Roma"], "Roma")
@@ -803,7 +803,19 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         self.assertEqual(bpc.clean_club_name("Everton de Viña del Mar"), "Everton de Viña")
         self.assertEqual(bpc.clean_club_name("FC Internazionale Milano"), "Inter")
         self.assertEqual(bpc.clean_club_name("AS Roma"), "Roma")
-        self.assertEqual(bpc.clean_club_name("Shakhtar D."), "Shakhtar Donetsk")
+        self.assertEqual(bpc.clean_club_name("Shakhtar D."), "Shakhtar D.")
+        self.assertEqual(bpc.clean_club_name("Shakhtar Donetsk"), "Shakhtar D.")
+        self.assertEqual(bpc.clean_club_name("Atlético CP"), "Atlético CP")
+        self.assertEqual(bpc.clean_club_name("Atletico CP"), "Atlético CP")
+        self.assertEqual(bpc.clean_club_name("FSV Frankfurt"), "FSV Frankfurt")
+        self.assertEqual(bpc.clean_club_name("1. FSV Frankfurt"), "FSV Frankfurt")
+        self.assertEqual(bpc.clean_club_name("Forest"), "Nottingham Forest")
+        self.assertEqual(bpc.clean_club_name("Nott'm Forest"), "Nottingham Forest")
+        self.assertEqual(bpc.clean_club_name("E. Frankfurt"), "Eintracht Frankfurt")
+        self.assertEqual(bpc.clean_club_name("Frankfurt"), "Eintracht Frankfurt")
+        self.assertEqual(bpc.clean_club_name("Fenerbahce"), "Fenerbahçe")
+        self.assertEqual(bpc.clean_club_name("Strasbourg Alsace"), "R. Strasbourg")
+        self.assertEqual(bpc.clean_club_name("RB Leipzig"), "RB Leipzig")
         self.assertEqual(bpc.clean_club_name("FC Al Wakrah SC."), "Al-Wakrah")
         self.assertEqual(bpc.clean_club_name(None), "")
 
