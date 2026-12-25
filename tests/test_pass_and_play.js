@@ -4960,6 +4960,117 @@ async function runTests() {
     );
   }
 
+  // 26. Pass & Play buildShareOptions forwards shotClockSeconds and buildShareText renders it (EN & ES)
+  {
+    const { pnp } = createTestEnv({ lang: 'en', gameId: 'top_transfers' });
+    const adapter = {
+      gameId: 'top_transfers',
+      accentColor: '#00f0ff',
+      defaultLives: 5,
+      anchorSelector: '#fa-guess-panel',
+      getPuzzleNum: () => 51,
+      resetBoardForMatch: () => {},
+      exitToSolo: () => {},
+    };
+    pnp.startMatch(adapter, {
+      p1Name: 'Lamine',
+      p2Name: 'Pedri',
+      livesPerPlayer: 5,
+      shotClockSeconds: 30,
+    });
+    const optsWithClock = pnp.buildShareOptions({
+      winnerIndex: 0,
+      isDraw: false,
+      tiebreaker: 'none',
+    });
+    assert.strictEqual(
+      optsWithClock.passAndPlay.shotClockSeconds,
+      30,
+      'buildShareOptions must forward active shotClockSeconds (30)'
+    );
+
+    pnp.startMatch(adapter, {
+      p1Name: 'Lamine',
+      p2Name: 'Pedri',
+      livesPerPlayer: 5,
+      shotClockSeconds: 0,
+    });
+    const optsNoClock = pnp.buildShareOptions({
+      winnerIndex: 0,
+      isDraw: false,
+      tiebreaker: 'none',
+    });
+    assert.strictEqual(
+      optsNoClock.passAndPlay.shotClockSeconds,
+      0,
+      'buildShareOptions must forward shotClockSeconds: 0 when off'
+    );
+
+    const uiSrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+    const runShareText = (lang, shareOpts) => {
+      const sb = {
+        window: {
+          location: {
+            hostname: 'playmaker.best',
+            pathname: lang === 'es' ? '/es/games/top_transfers.html' : '/games/top_transfers.html',
+            search: '',
+            href:
+              lang === 'es'
+                ? 'https://playmaker.best/es/games/top_transfers.html'
+                : 'https://playmaker.best/games/top_transfers.html',
+          },
+          GAME_ID: 'top_transfers',
+          PUZZLE_NUMBER: 51,
+        },
+        document: {
+          readyState: 'loading',
+          documentElement: { lang },
+          head: createFakeElement('head'),
+          body: createFakeElement('body'),
+          createElement: (tag) => createFakeElement(tag),
+          getElementById: () => null,
+          querySelector: () => null,
+          querySelectorAll: () => [],
+          addEventListener: () => {},
+        },
+        localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+        sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+        navigator: { userAgent: 'node' },
+        URL,
+        URLSearchParams,
+        console,
+        setTimeout: () => 0,
+        clearTimeout: () => {},
+      };
+      sb.globalThis = sb;
+      vm.runInNewContext(uiSrc, sb);
+      const buildShareText =
+        sb.window.FootyUI?.buildShareText || sb.window.FootyShare?.buildShareText;
+      return buildShareText(shareOpts);
+    };
+
+    const enWithClock = runShareText('en', optsWithClock);
+    assert.ok(
+      enWithClock.includes('⏱️ Shot clock: 30s'),
+      `EN Pass & Play share text must include shot clock: ${enWithClock}`
+    );
+    const esWithClock = runShareText('es', optsWithClock);
+    assert.ok(
+      esWithClock.includes('⏱️ Reloj de turno: 30s'),
+      `ES Pass & Play share text must include shot clock: ${esWithClock}`
+    );
+    const enNoClock = runShareText('en', optsNoClock);
+    assert.ok(
+      !enNoClock.includes('Shot clock') && !enNoClock.includes('⏱️'),
+      `EN Pass & Play share text must omit shot clock when 0: ${enNoClock}`
+    );
+    const esNoClock = runShareText('es', optsNoClock);
+    assert.ok(
+      !esNoClock.includes('Reloj de turno') && !esNoClock.includes('⏱️'),
+      `ES Pass & Play share text must omit shot clock when 0: ${esNoClock}`
+    );
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 
