@@ -3119,7 +3119,7 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
     footer_html = render_footer(
         lang,
         asset_prefix,
-        extra_scripts=["games/footy-league-mode.min.js", "games/league-quiz.js"],
+        extra_scripts=["games/footy-league-hub.min.js", "games/league-quiz.js"],
     )
 
     return f"""{head_html}
