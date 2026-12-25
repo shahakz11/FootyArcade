@@ -218,11 +218,20 @@ function autoInitChallenge() {
       /^fa_(?:oc_scope|challenge)_/
     )
   ) {
-    _runLazy(loadChallenge, (m) => {
-      m.initChallenge();
-      m.initOpenChallenge();
-    });
+    const initPromise = loadChallenge()
+      .then((m) =>
+        Promise.resolve(m.initChallenge())
+          .then(() => m.initOpenChallenge())
+          .then(() => {
+            runtimeState.refreshModalChallengeCards?.(m);
+            return m;
+          })
+      )
+      .catch(() => null);
+    runtimeState.challengeInitPromise = initPromise;
+    return initPromise;
   }
+  return null;
 }
 
 function mountOpenChallengeTrigger(showLobbyBtn, gameId) {

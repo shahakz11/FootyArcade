@@ -6451,7 +6451,10 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 recompile=False,
             )
             self.assertFalse(ok_low)
-            self.assertIn("outside allowed [4, 9] range", msg_low)
+            from build_this_and_that_datasets import max_answers_for_category
+
+            expected_club_club_max = max_answers_for_category("club_club")
+            self.assertIn(f"outside allowed [4, {expected_club_club_max}] range", msg_low)
             with open(tmp_csv, encoding="utf-8") as f:
                 rows_after_low = list(csv.DictReader(f))
             self.assertEqual(len(json.loads(rows_after_low[1]["answer_names"])), 2)
@@ -6800,6 +6803,68 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 any("coverage window mismatch" in msg for msg in errors),
                 f"Expected coverage window mismatch error, got: {errors}",
             )
+
+    def test_audit_master_entities_fails_when_stats_summary_player_has_empty_senior_clubs(self):
+        """audit_master_entities fails Tier 1 when a verified senior player in player_career_stats_summary.json has empty senior clubs."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            hr_path = os.path.join(tmpdir, "honours_registry.json")
+            stats_path = os.path.join(tmpdir, "player_career_stats_summary.json")
+            with open(hr_path, "w", encoding="utf-8") as f:
+                json.dump({"schema_version": 1, "honours": []}, f)
+            with open(stats_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "profiles": {
+                            "5962": {
+                                "player_id": 5962,
+                                "name": "Antonio Cassano",
+                                "club": {"clubs": ["Real Madrid", "AC Milan", "UC Sampdoria"]},
+                            }
+                        }
+                    },
+                    f,
+                )
+
+            verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier.all_players = [
+                {
+                    "player_id": 5962,
+                    "Name": "Antonio Cassano",
+                    "Nationality": "Italy",
+                    "Position": "Attack",
+                    "MarketValue": 25000000,
+                }
+            ]
+            verifier.all_clubs = []
+            verifier._honours_registry_path = hr_path
+            verifier._stats_summary_path = stats_path
+
+            with patch.object(verifier, "_get_entity_senior_clubs_map", return_value={}):
+                verifier.audit_master_entities()
+            errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any("Antonio Cassano" in msg and "empty senior club set" in msg for msg in errors),
+                f"Expected empty senior club set error for Antonio Cassano, got: {errors}",
+            )
+
+            # Passes once the shared loader provides senior clubs for the player
+            verifier_ok = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier_ok.all_players = verifier.all_players
+            verifier_ok.all_clubs = []
+            verifier_ok._honours_registry_path = hr_path
+            verifier_ok._stats_summary_path = stats_path
+            with patch.object(
+                verifier_ok,
+                "_get_entity_senior_clubs_map",
+                return_value={"5962": frozenset({"Real Madrid", "AC Milan", "Sampdoria"})},
+            ):
+                verifier_ok.audit_master_entities()
+            ok_errors = [
+                i["message"]
+                for i in verifier_ok.issues
+                if i["severity"] == "ERROR" and "empty senior club set" in i["message"]
+            ]
+            self.assertEqual(ok_errors, [])
 
     def test_audit_supporting_datasets_catches_historical_careers_nationality_contradiction(self):
         """audit_supporting_datasets fails when historical_careers.json and all_players.json disagree on nationality."""
@@ -7833,6 +7898,381 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 ),
                 err_msgs,
             )
+
+    def test_top_transfers_tied_cutoff_override_survives_and_protected_cutoff_rejects_cleanly(self):
+        from fetch_daily import load_top_transfers
+        from scripts.verify_daily_puzzles import (
+            GAME_CSV_SCHEMAS,
+            apply_approved_override_to_csv,
+        )
+
+        tmpdir = tempfile.mkdtemp(prefix="test_tt_tied_cutoff_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        ledger_path = os.path.join(tmpdir, "approved_override_ledger.json")
+        tt_csv = os.path.join(tmpdir, "daily_transfer_games.csv")
+
+        with open("daily_transfer_games.csv", encoding="utf-8") as src:
+            reader = csv.DictReader(src)
+            tt_fields = list(reader.fieldnames or [])
+            tt_day1 = [r for r in reader if r.get("game_day") == "1"]
+        self.assertEqual(len(tt_day1), 10)
+        cutoff_fee = min(float(r["transfer_fee"]) for r in tt_day1)
+
+        with open(tt_csv, "w", encoding="utf-8", newline="") as dst:
+            w = csv.DictWriter(dst, fieldnames=tt_fields)
+            w.writeheader()
+            w.writerows(tt_day1)
+
+        patched_schemas = dict(GAME_CSV_SCHEMAS)
+        patched_schemas["top_transfers"] = {"csv_resolver": lambda _p: tt_csv}
+
+        def _read_rows(path):
+            with open(path, encoding="utf-8") as f:
+                return list(csv.DictReader(f))
+
+        def _read_bytes(path):
+            with open(path, "rb") as f:
+                return f.read()
+
+        def _load_tt_tmp(puzzle_num, **kwargs):
+            with patch(
+                "fetch_daily._get_csv_row_index",
+                side_effect=lambda _p: {"rows_by_day": {1: _read_rows(tt_csv)}},
+            ):
+                return load_top_transfers(puzzle_num, **kwargs)
+
+        with (
+            patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+            patch("scripts.verify_daily_puzzles.load_top_transfers", side_effect=_load_tt_tmp),
+            patch.object(PuzzleVerifier, "audit_cross_csv_transfer_club_names", return_value=0),
+        ):
+            # 1) Tied at 10th-place cutoff against a non-override row: must survive and commit
+            ok1, msg1 = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_transfers",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Kylian Mbappé",
+                    "player_id": "342229",
+                    "fee_amount": cutoff_fee,
+                    "from_club": "PSG",
+                    "year": "2023",
+                },
+                recompile=False,
+                ledger_path=ledger_path,
+            )
+            self.assertTrue(ok1, msg1)
+            updated_rows = _read_rows(tt_csv)
+            self.assertEqual(len(updated_rows), 10)
+            self.assertTrue(
+                any(r["player_id"] == "342229" for r in updated_rows),
+                f"Expected tied-at-cutoff override 342229 in trimmed rows: {updated_rows}",
+            )
+            with open(ledger_path, encoding="utf-8") as lf:
+                ledger_after_1 = json.load(lf)
+            self.assertEqual(len(ledger_after_1["entries"]), 1)
+
+            # 2) Second tied-at-cutoff override when the tied 10th slot is already a protected override:
+            #    must reject cleanly without mutating CSV or writing a bogus ledger entry
+            csv_bytes_before = _read_bytes(tt_csv)
+            ledger_bytes_before = _read_bytes(ledger_path)
+            ok2, msg2 = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_transfers",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Erling Haaland",
+                    "player_id": "418560",
+                    "fee_amount": cutoff_fee,
+                    "from_club": "Borussia Dortmund",
+                    "year": "2023",
+                },
+                recompile=False,
+                ledger_path=ledger_path,
+            )
+            self.assertFalse(ok2, f"Expected rejection when tied cutoff slot is protected: {msg2}")
+            self.assertIn("did not survive", msg2)
+            self.assertEqual(_read_bytes(tt_csv), csv_bytes_before)
+            self.assertEqual(_read_bytes(ledger_path), ledger_bytes_before)
+
+    def test_top_scorers_tied_cutoff_override_survives_and_protected_cutoff_rejects_cleanly(self):
+        from fetch_daily import load_top_scorers
+        from scripts.verify_daily_puzzles import (
+            GAME_CSV_SCHEMAS,
+            apply_approved_override_to_csv,
+        )
+
+        tmpdir = tempfile.mkdtemp(prefix="test_ts_tied_cutoff_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        ledger_path = os.path.join(tmpdir, "approved_override_ledger.json")
+        ts_csv = os.path.join(tmpdir, "daily_scorers_games.csv")
+
+        with open("daily_scorers_games.csv", encoding="utf-8") as src:
+            reader = csv.DictReader(src)
+            ts_fields = list(reader.fieldnames or [])
+            ts_day1 = [dict(r) for r in reader if r.get("game_day") == "1"]
+        self.assertEqual(len(ts_day1), 10)
+        # Ensure a single non-override row holds the 10th-place cutoff so the second tied
+        # override tests rejection when all tied cutoff slots are already protected overrides.
+        ts_day1.sort(key=lambda r: int(r["goals"]), reverse=True)
+        cutoff_goals = int(ts_day1[-1]["goals"])
+        for row in ts_day1[:-1]:
+            if int(row["goals"]) <= cutoff_goals:
+                row["goals"] = str(cutoff_goals + 1)
+
+        with open(ts_csv, "w", encoding="utf-8", newline="") as dst:
+            w = csv.DictWriter(dst, fieldnames=ts_fields)
+            w.writeheader()
+            w.writerows(ts_day1)
+
+        patched_schemas = dict(GAME_CSV_SCHEMAS)
+        patched_schemas["top_scorers"] = {"csv_resolver": lambda _p: ts_csv}
+
+        def _read_rows(path):
+            with open(path, encoding="utf-8") as f:
+                return list(csv.DictReader(f))
+
+        def _read_bytes(path):
+            with open(path, "rb") as f:
+                return f.read()
+
+        def _load_ts_tmp(puzzle_num, **kwargs):
+            with patch(
+                "fetch_daily._get_csv_row_index",
+                side_effect=lambda _p: {"rows_by_day": {1: _read_rows(ts_csv)}},
+            ):
+                return load_top_scorers(puzzle_num, **kwargs)
+
+        with (
+            patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+            patch("scripts.verify_daily_puzzles.load_top_scorers", side_effect=_load_ts_tmp),
+        ):
+            # 1) Tied at 10th-place cutoff against a non-override row: must survive and commit
+            ok1, msg1 = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_scorers",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Kylian Mbappé",
+                    "player_id": "342229",
+                    "goals": cutoff_goals,
+                    "appearances": 25,
+                    "club": "Paris Saint-Germain",
+                    "nationality": "France",
+                },
+                recompile=False,
+                ledger_path=ledger_path,
+            )
+            self.assertTrue(ok1, msg1)
+            updated_rows = _read_rows(ts_csv)
+            self.assertEqual(len(updated_rows), 10)
+            self.assertTrue(
+                any(r["player_id"] == "342229" for r in updated_rows),
+                f"Expected tied-at-cutoff scorer 342229 in trimmed rows: {updated_rows}",
+            )
+            with open(ledger_path, encoding="utf-8") as lf:
+                ledger_after_1 = json.load(lf)
+            self.assertEqual(len(ledger_after_1["entries"]), 1)
+
+            # 2) Second tied-at-cutoff override when the tied 10th slot is already a protected override:
+            #    must reject cleanly without mutating CSV or writing a bogus ledger entry
+            csv_bytes_before = _read_bytes(ts_csv)
+            ledger_bytes_before = _read_bytes(ledger_path)
+            ok2, msg2 = apply_approved_override_to_csv(
+                {
+                    "gameId": "top_scorers",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Erling Haaland",
+                    "player_id": "418560",
+                    "goals": cutoff_goals,
+                    "appearances": 25,
+                    "club": "Manchester City",
+                    "nationality": "Norway",
+                },
+                recompile=False,
+                ledger_path=ledger_path,
+            )
+            self.assertFalse(ok2, f"Expected rejection when tied cutoff slot is protected: {msg2}")
+            self.assertIn("did not survive", msg2)
+            self.assertEqual(_read_bytes(ts_csv), csv_bytes_before)
+            self.assertEqual(_read_bytes(ledger_path), ledger_bytes_before)
+
+    def test_this_and_that_distinct_id_homonym_override_passes_revalidation(self):
+        from fetch_daily import load_this_and_that
+        from scripts.verify_daily_puzzles import (
+            GAME_CSV_SCHEMAS,
+            apply_approved_override_to_csv,
+        )
+
+        tmpdir = tempfile.mkdtemp(prefix="test_tat_homonym_override_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        ledger_path = os.path.join(tmpdir, "approved_override_ledger.json")
+        tat_csv = os.path.join(tmpdir, "daily_this_and_that_games.csv")
+
+        with open("daily_this_and_that_games.csv", encoding="utf-8") as src:
+            tat_fields = list(csv.DictReader(src).fieldnames or [])
+
+        seed_players = [
+            ("Danilo", 145707, "Brazil", "Defender", 80000000),
+            ("Kylian Mbappé", 342229, "France", "Attack", 180000000),
+            ("Erling Haaland", 418560, "Norway", "Attack", 200000000),
+            ("Harry Kane", 132098, "England", "Attack", 100000000),
+        ]
+        # Align market values with all_players.json so metadata checks stay strictly accurate
+        with open("all_players.json", encoding="utf-8") as pf:
+            by_id = {str(p.get("player_id")): p for p in json.load(pf) if isinstance(p, dict)}
+        from scripts.enrich_player_market_values import to_macro_pos as _to_macro_pos
+
+        answer_names = []
+        valid_player_ids = []
+        answer_details = []
+        for pname, pid, fallback_nat, fallback_pos, fallback_mv in seed_players:
+            rec = by_id.get(str(pid), {})
+            answer_names.append(rec.get("Name") or pname)
+            valid_player_ids.append(pid)
+            raw_pos = str(rec.get("Position") or fallback_pos).strip()
+            macro_pos = _to_macro_pos(raw_pos)
+            answer_details.append(
+                {
+                    "name": rec.get("Name") or pname,
+                    "player_id": pid,
+                    "nationality": rec.get("Nationality") or fallback_nat,
+                    "position": macro_pos if macro_pos and macro_pos != "Player" else raw_pos,
+                    "market_value": int(rec.get("MarketValue") or fallback_mv),
+                    "detail_a": "Played in Europe",
+                    "detail_b": "Scored in a domestic league",
+                    "detail_a_es": "Jugó en Europa",
+                    "detail_b_es": "Marcó en una liga nacional",
+                }
+            )
+
+        with open(tat_csv, "w", encoding="utf-8", newline="") as dst:
+            w = csv.DictWriter(dst, fieldnames=tat_fields)
+            w.writeheader()
+            w.writerow(
+                {
+                    "game_day": "1",
+                    "category": "club_club",
+                    "statement_a": "Played in Europe",
+                    "statement_b": "Scored in a domestic league",
+                    "statement_a_es": "Jugó en Europa",
+                    "statement_b_es": "Marcó en una liga nacional",
+                    "total_answers": str(len(answer_names)),
+                    "answer_names": json.dumps(answer_names, ensure_ascii=False),
+                    "valid_player_ids": json.dumps(valid_player_ids, ensure_ascii=False),
+                    "answer_details": json.dumps(answer_details, ensure_ascii=False),
+                }
+            )
+
+        patched_schemas = dict(GAME_CSV_SCHEMAS)
+        patched_schemas["this_and_that"] = {"csv_resolver": lambda _p: tat_csv}
+
+        def _load_tat_tmp(puzzle_num, **kwargs):
+            def _read_tat(_p):
+                with open(tat_csv, encoding="utf-8") as f:
+                    return {"rows_by_day": {1: list(csv.DictReader(f))}}
+
+            with patch("fetch_daily._get_csv_row_index", side_effect=_read_tat):
+                return load_this_and_that(puzzle_num, **kwargs)
+
+        with (
+            patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+            patch("scripts.verify_daily_puzzles.load_this_and_that", side_effect=_load_tat_tmp),
+        ):
+            ok, msg = apply_approved_override_to_csv(
+                {
+                    "gameId": "this_and_that",
+                    "puzzleNum": 1,
+                    "puzzleId": "1",
+                    "player_name": "Danilo",
+                    "player_id": "808509",
+                },
+                recompile=False,
+                ledger_path=ledger_path,
+            )
+
+        self.assertTrue(ok, f"Distinct-ID homonym override should pass re-validation: {msg}")
+        with open(tat_csv, encoding="utf-8") as f:
+            row = next(csv.DictReader(f))
+        self.assertEqual(json.loads(row["answer_names"]).count("Danilo"), 2)
+        self.assertEqual(
+            json.loads(row["valid_player_ids"]), [145707, 342229, 418560, 132098, 808509]
+        )
+        with open(ledger_path, encoding="utf-8") as lf:
+            ledger = json.load(lf)
+        self.assertEqual(len(ledger["entries"]), 1)
+        self.assertEqual(ledger["entries"][0]["player_id"], "808509")
+
+    def test_audit_this_and_that_id_aware_duplicate_detection(self):
+        base_data = {
+            "category": "club_club",
+            "statement_a": "Played in Europe",
+            "statement_b": "Scored in a domestic league",
+            "statement_a_es": "Jugó en Europa",
+            "statement_b_es": "Marcó en una liga nacional",
+            "answer_details": [],
+        }
+
+        def _audit(answers, valid_ids):
+            payload = dict(base_data, answer_names=answers, valid_player_ids=valid_ids)
+            v = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+            with patch(
+                "scripts.verify_daily_puzzles.load_this_and_that",
+                return_value=(payload, 1),
+            ):
+                v.audit_this_and_that(1)
+            return [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+
+        # 1) Distinct valid catalog IDs sharing a normalized name -> allowed
+        errs_ok = _audit(
+            ["Danilo", "Danilo", "Kylian Mbappé", "Erling Haaland"],
+            [145707, 808509, 342229, 418560],
+        )
+        self.assertFalse(
+            any("Duplicate" in m for m in errs_ok),
+            f"Distinct-ID homonyms should not trigger duplicate errors: {errs_ok}",
+        )
+
+        # 2) Identical player_id repeated (same name) -> ERROR
+        errs_same_id = _audit(
+            ["Danilo", "Danilo", "Kylian Mbappé", "Erling Haaland"],
+            [145707, 145707, 342229, 418560],
+        )
+        self.assertTrue(
+            any("Duplicate player_id '145707'" in m for m in errs_same_id),
+            errs_same_id,
+        )
+
+        # 3) Identical player_id repeated (different display name) -> ERROR
+        errs_same_id_diff_name = _audit(
+            ["Danilo", "Danilo Luiz", "Kylian Mbappé", "Erling Haaland"],
+            [145707, 145707, 342229, 418560],
+        )
+        self.assertTrue(
+            any("Duplicate player_id '145707'" in m for m in errs_same_id_diff_name),
+            errs_same_id_diff_name,
+        )
+
+        # 4) Duplicate normalized name with missing/None player_id -> ERROR
+        errs_missing_id = _audit(
+            ["Danilo", "Danilo", "Kylian Mbappé", "Erling Haaland"],
+            [145707, None, 342229, 418560],
+        )
+        self.assertTrue(
+            any("Duplicate answer 'Danilo'" in m for m in errs_missing_id),
+            errs_missing_id,
+        )
+
+        # 5) Duplicate normalized name with unknown catalog player_id -> ERROR
+        errs_unknown_id = _audit(
+            ["Danilo", "Danilo", "Kylian Mbappé", "Erling Haaland"],
+            [145707, 999999999, 342229, 418560],
+        )
+        self.assertTrue(
+            any("Duplicate answer 'Danilo'" in m for m in errs_unknown_id),
+            errs_unknown_id,
+        )
 
 
 if __name__ == "__main__":

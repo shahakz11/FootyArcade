@@ -41,13 +41,15 @@ async function test(name, fn) {
 }
 
 // ── 1. GAS Sandbox Helper ────────────────────────────────────────────────
-function createGasSandbox() {
+function createGasSandbox(opts = {}) {
   const sheets = new Map();
   const cacheStore = new Map();
   const cacheTtls = new Map();
   const scriptProps = new Map([['ADMIN_API_TOKEN', 'secret_admin_token_123']]);
   const triggers = [];
   const sheetReadCounts = new Map();
+  const sheetWriteCounts = new Map();
+  const timeZone = opts.timeZone || 'UTC';
 
   function makeSheet(name) {
     const rows = [];
@@ -80,6 +82,7 @@ function createGasSandbox() {
             return out;
           },
           setValues: (vals) => {
+            sheetWriteCounts.set(name, (sheetWriteCounts.get(name) || 0) + 1);
             for (let r = 0; r < vals.length; r++) {
               const rowIdx = startRow - 1 + r;
               while (rows.length <= rowIdx) rows.push([]);
@@ -106,12 +109,30 @@ function createGasSandbox() {
 
   const doc = {
     getId: () => 'sheet_lb_test_123',
+    getSpreadsheetTimeZone: () => timeZone,
     getSheetByName: (name) => sheets.get(name) || null,
     insertSheet: (name) => {
       const s = makeSheet(name);
       sheets.set(name, s);
       return s;
     },
+  };
+
+  const formatDateInTz = (date, tz, pattern) => {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz || 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const map = {};
+    parts.forEach((p) => {
+      map[p.type] = p.value;
+    });
+    if (pattern === 'yyyy-MM-dd') {
+      return `${map.year}-${map.month}-${map.day}`;
+    }
+    return `${map.year}-${map.month}-${map.day}`;
   };
 
   const cache = {
@@ -164,6 +185,15 @@ function createGasSandbox() {
         },
       }),
     },
+    Utilities: {
+      formatDate: formatDateInTz,
+      newBlob: (str) => ({
+        getBytes: () => Array.from(Buffer.from(String(str || ''), 'utf8')),
+      }),
+    },
+    Session: {
+      getScriptTimeZone: () => timeZone,
+    },
     ScriptApp: {
       getProjectTriggers: () => triggers.map((fn) => ({ getHandlerFunction: () => fn })),
       newTrigger: (fn) => ({
@@ -206,7 +236,17 @@ function createGasSandbox() {
     return JSON.parse(out.getContent());
   };
 
-  return { ctx, post, get, sheets, cacheStore, cacheTtls, sheetReadCounts, triggers };
+  return {
+    ctx,
+    post,
+    get,
+    sheets,
+    cacheStore,
+    cacheTtls,
+    sheetReadCounts,
+    sheetWriteCounts,
+    triggers,
+  };
 }
 
 // ── 2. Minimal DOM Sandbox Helper ────────────────────────────────────────
@@ -452,7 +492,7 @@ async function run() {
       { gameId: 'top_transfers', score: 10 },
       { gameId: 'transfer_destination', score: 10 },
       { gameId: 'top_scorers', score: 10 },
-      { gameId: 'club_connect', score: 5 },
+      { gameId: 'club_connect', score: 1, maxScore: 5, won: true },
       { gameId: 'player_chain', score: 8 },
       { gameId: 'played_with', score: 5 },
       { gameId: 'passport_fc', score: 6 },
@@ -540,7 +580,9 @@ async function run() {
       participantId: 'p_cache12345',
       nickname: 'CacheStar',
       gameId: 'club_connect',
-      score: 4,
+      score: 2,
+      maxScore: 5,
+      won: true,
     });
     sheetReadCounts.clear();
 
@@ -1202,6 +1244,399 @@ async function run() {
       !unrankedBarHtml.includes('data-lb-action="share-png"'),
       'Unranked visitor must not see Share PNG CTA'
     );
+  });
+
+  await test('Scoring: club_connect lowerIsBetter (1-clue win=100, 5-clue win=20, 5-clue loss=0) on client & server', async () => {
+    const { ctx: gasCtx, post } = createGasSandbox();
+    const { ctx: domCtx, localStorage } = createMiniDom('en');
+    const ui = domCtx.FootyUI;
+
+    // Direct normalization parity on client & server
+    assert.strictEqual(
+      ui.normalizeDailyGameScore('club_connect', 1, { maxScore: 5, won: true }),
+      100
+    );
+    assert.strictEqual(
+      ui.normalizeDailyGameScore('club_connect', 5, { maxScore: 5, won: true }),
+      20
+    );
+    assert.strictEqual(
+      ui.normalizeDailyGameScore('club_connect', 5, { maxScore: 5, won: false }),
+      0
+    );
+
+    assert.strictEqual(
+      gasCtx.normalizeDailyLeaderboardPoints_('club_connect', 1, 5, true).normalizedPoints,
+      100
+    );
+    assert.strictEqual(
+      gasCtx.normalizeDailyLeaderboardPoints_('club_connect', 5, 5, true).normalizedPoints,
+      20
+    );
+    assert.strictEqual(
+      gasCtx.normalizeDailyLeaderboardPoints_('club_connect', 5, 5, false).normalizedPoints,
+      0
+    );
+
+    // Server submit verifies 1-clue win=100, 5-clue win=20, 5-clue loss=0
+    const rWin1 = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_cc_win1_001',
+      nickname: 'ClueOne',
+      gameId: 'club_connect',
+      score: 1,
+      maxScore: 5,
+      won: true,
+    });
+    assert.strictEqual(rWin1.status, 'success');
+    assert.strictEqual(rWin1.entries[0].normalizedPoints, 100);
+
+    const rWin5 = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_cc_win5_001',
+      nickname: 'ClueFive',
+      gameId: 'club_connect',
+      score: 5,
+      maxScore: 5,
+      won: true,
+    });
+    assert.strictEqual(rWin5.status, 'success');
+    assert.strictEqual(rWin5.entries[0].normalizedPoints, 20);
+
+    const rLoss5 = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_cc_loss_001',
+      nickname: 'ClueLoss',
+      gameId: 'club_connect',
+      score: 5,
+      maxScore: 5,
+      won: false,
+    });
+    assert.strictEqual(rLoss5.status, 'success');
+    assert.strictEqual(rLoss5.entries[0].normalizedPoints, 0);
+
+    // Client collectTodayDailyLeaderboardEntries + submitDailyLeaderboardScores sends { gameId, score, maxScore, won }
+    const today = new Date().toISOString().slice(0, 10);
+    localStorage.setItem(
+      'footy_v2_club_connect',
+      JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        maxStreak: 1,
+        lastPlayedDate: today,
+        lastPuzzleNum: 42,
+        history: { 42: { date: today, won: true, outcome: 'win', score: 1, maxScore: 5 } },
+      })
+    );
+    const collected = ui.collectTodayDailyLeaderboardEntries();
+    const ccEntry = collected.find((e) => e.gameId === 'club_connect');
+    assert.ok(ccEntry);
+    assert.strictEqual(ccEntry.score, 1);
+    assert.strictEqual(ccEntry.maxScore, 5);
+    assert.strictEqual(ccEntry.won, true);
+    assert.strictEqual(ccEntry.normalizedPoints, 100);
+
+    let capturedBody = null;
+    await ui.submitDailyLeaderboardScores({
+      nickname: 'ClueSender',
+      entries: collected,
+      fetchImpl: async (_url, init) => {
+        capturedBody = JSON.parse(init.body);
+        return { ok: true, json: async () => ({ status: 'success', nickname: 'ClueSender' }) };
+      },
+    });
+    assert.ok(capturedBody);
+    assert.deepStrictEqual(capturedBody.entries[0], {
+      gameId: 'club_connect',
+      score: 1,
+      maxScore: 5,
+      won: true,
+    });
+  });
+
+  await test('Scoring: variable-length daily games score 100 on perfect wins and server rejects invalid maxScore/score', () => {
+    const { ctx: gasCtx, post } = createGasSandbox();
+    const { ctx: domCtx } = createMiniDom('en');
+    const ui = domCtx.FootyUI;
+
+    const variablePerfects = [
+      { gameId: 'linem_up', score: 6, maxScore: 6, won: true },
+      { gameId: 'passport_fc', score: 4, maxScore: 4, won: true },
+      { gameId: 'player_chain', score: 4, maxScore: 4, won: true },
+      { gameId: 'transfer_destination', score: 3, maxScore: 3, won: true },
+      { gameId: 'this_and_that', score: 4, maxScore: 4, won: true },
+      { gameId: 'anyone_but', score: 20, maxScore: 20, won: true },
+    ];
+    for (const item of variablePerfects) {
+      assert.strictEqual(
+        ui.normalizeDailyGameScore(item.gameId, item.score, {
+          maxScore: item.maxScore,
+          won: item.won,
+        }),
+        100,
+        `Client expected 100 for ${item.gameId}`
+      );
+      const serverCheck = gasCtx.normalizeDailyLeaderboardPoints_(
+        item.gameId,
+        item.score,
+        item.maxScore,
+        item.won
+      );
+      assert.strictEqual(serverCheck.valid, true, `Server valid for ${item.gameId}`);
+      assert.strictEqual(
+        serverCheck.normalizedPoints,
+        100,
+        `Server expected 100 for ${item.gameId}`
+      );
+    }
+
+    // Strict server bounds validation: maxScore <= 0, maxScore > ceiling, score > maxScore
+    const zeroMax = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_bounds_001',
+      nickname: 'BoundsCheck',
+      gameId: 'linem_up',
+      score: 0,
+      maxScore: 0,
+    });
+    assert.strictEqual(zeroMax.status, 'error');
+
+    const overMax = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_bounds_001',
+      nickname: 'BoundsCheck',
+      gameId: 'linem_up',
+      score: 12,
+      maxScore: 12,
+    });
+    assert.strictEqual(overMax.status, 'error');
+
+    const scoreAboveMax = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_bounds_001',
+      nickname: 'BoundsCheck',
+      gameId: 'linem_up',
+      score: 7,
+      maxScore: 6,
+    });
+    assert.strictEqual(scoreAboveMax.status, 'error');
+  });
+
+  await test('GAS: normalizeSheetDateString_ preserves 2026-12-24 in UTC+2, UTC, and UTC-5 and writes plain text dates', () => {
+    // Midnight 2026-12-24 in UTC+2 (Asia/Jerusalem) is 2026-12-23T22:00:00Z
+    const utcPlus2 = createGasSandbox({ timeZone: 'Asia/Jerusalem' });
+    const midnightUtcPlus2 = new Date('2026-12-23T22:00:00.000Z');
+    assert.strictEqual(utcPlus2.ctx.normalizeSheetDateString_(midnightUtcPlus2), '2026-12-24');
+
+    // Midnight 2026-12-24 in UTC is 2026-12-24T00:00:00Z
+    const utcZero = createGasSandbox({ timeZone: 'UTC' });
+    const midnightUtc = new Date('2026-12-24T00:00:00.000Z');
+    assert.strictEqual(utcZero.ctx.normalizeSheetDateString_(midnightUtc), '2026-12-24');
+
+    // Midnight 2026-12-24 in UTC-5 (America/New_York) is 2026-12-24T05:00:00Z
+    const utcMinus5 = createGasSandbox({ timeZone: 'America/New_York' });
+    const midnightUtcMinus5 = new Date('2026-12-24T05:00:00.000Z');
+    assert.strictEqual(utcMinus5.ctx.normalizeSheetDateString_(midnightUtcMinus5), '2026-12-24');
+
+    // End-to-end: submitted row stores explicit plain text ('YYYY-MM-DD) in column A
+    const sub = utcPlus2.post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_tz_test_01',
+      nickname: 'TzPlayer',
+      gameId: 'top_transfers',
+      score: 10,
+      maxScore: 10,
+      won: true,
+    });
+    assert.strictEqual(sub.status, 'success');
+    const sheet = utcPlus2.sheets.get('Daily_Leaderboard_Entries');
+    assert.strictEqual(sheet._rows[1][0].startsWith("'"), true);
+    assert.strictEqual(sheet._rows[1][0].slice(1), sub.utcDate);
+
+    // Legacy Date cell in UTC+2 spreadsheet still matches today in buildDailyLeaderboardSnapshot_
+    const todayParts = sub.utcDate.split('-').map(Number);
+    const legacyUtcPlus2Midnight = new Date(
+      Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2], 0, 0, 0) - 2 * 3600 * 1000
+    );
+    sheet._rows[1][0] = legacyUtcPlus2Midnight;
+    const snap = utcPlus2.ctx.buildDailyLeaderboardSnapshot_('daily', sub.utcDate);
+    assert.strictEqual(snap.totalPlayers, 1);
+    assert.strictEqual(snap.ranked[0].nickname, 'TzPlayer');
+  });
+
+  await test('GAS: batches nickname updates across 20 historical rows and preserves updatedAt on unchanged scores', () => {
+    const { ctx, post, sheetWriteCounts } = createGasSandbox();
+    const sheet = ctx.ensureDailyLeaderboardSheet_(ctx.SpreadsheetApp.getActiveSpreadsheet());
+    const nowMs = Date.now();
+    const todayUtc = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs));
+    const earlierTs = new Date(nowMs - 3600 * 1000).toISOString();
+
+    // Seed 20 historical rows for p_batch_nick interleaved with other players' rows
+    const seedRows = [];
+    for (let i = 0; i < 20; i++) {
+      const dayStr = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs - ((i % 6) + 1) * 86400000));
+      const histTs = new Date(nowMs - (i + 2) * 3600 * 1000).toISOString();
+      seedRows.push([
+        "'" + dayStr,
+        'p_batch_nick',
+        'OldNick',
+        i % 2 === 0 ? 'top_transfers' : 'top_scorers',
+        8,
+        10,
+        80,
+        histTs,
+      ]);
+      seedRows.push([
+        "'" + dayStr,
+        `p_other_${String(i).padStart(3, '0')}`,
+        `Other${i}`,
+        'top_transfers',
+        7,
+        10,
+        70,
+        histTs,
+      ]);
+    }
+    // Add one today row for p_batch_nick with earlierTs
+    seedRows.push([
+      "'" + todayUtc,
+      'p_batch_nick',
+      'OldNick',
+      'top_transfers',
+      8,
+      10,
+      80,
+      earlierTs,
+    ]);
+    sheet.getRange(2, 1, seedRows.length, 8).setValues(seedRows);
+
+    // 1. Re-sync unchanged score with same nickname -> preserves updatedAt and performs 0 sheet writes
+    sheetWriteCounts.clear();
+    const resUnchanged = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_batch_nick',
+      nickname: 'OldNick',
+      gameId: 'top_transfers',
+      score: 8,
+      maxScore: 10,
+      won: true,
+    });
+    assert.strictEqual(resUnchanged.status, 'success');
+    assert.strictEqual(sheet._rows[sheet._rows.length - 1][7], earlierTs);
+    assert.strictEqual(sheetWriteCounts.get('Daily_Leaderboard_Entries') || 0, 0);
+
+    // 2. Re-sync lower score -> preserves updatedAt and best score
+    sheetWriteCounts.clear();
+    const resLower = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_batch_nick',
+      nickname: 'OldNick',
+      gameId: 'top_transfers',
+      score: 5,
+      maxScore: 10,
+      won: true,
+    });
+    assert.strictEqual(resLower.status, 'success');
+    assert.strictEqual(sheet._rows[sheet._rows.length - 1][6], 80);
+    assert.strictEqual(sheet._rows[sheet._rows.length - 1][7], earlierTs);
+
+    // 3. Update nickname across all 20 historical rows + today row -> batched writes (<= 2 calls), updatedAt preserved
+    sheetWriteCounts.clear();
+    const resNick = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_batch_nick',
+      nickname: 'NewBatchedNick',
+      gameId: 'top_transfers',
+      score: 8,
+      maxScore: 10,
+      won: true,
+    });
+    assert.strictEqual(resNick.status, 'success');
+    const writeCalls = sheetWriteCounts.get('Daily_Leaderboard_Entries') || 0;
+    assert.ok(
+      writeCalls >= 1 && writeCalls <= 2,
+      `Expected batched writes (<=2), got ${writeCalls}`
+    );
+    // Verify all 21 rows of p_batch_nick have NewBatchedNick and preserved updatedAt
+    let nickCount = 0;
+    for (let r = 1; r < sheet._rows.length; r++) {
+      if (sheet._rows[r][1] === 'p_batch_nick') {
+        assert.strictEqual(sheet._rows[r][2], 'NewBatchedNick');
+        nickCount += 1;
+      }
+    }
+    assert.strictEqual(nickCount, 21);
+    assert.strictEqual(sheet._rows[sheet._rows.length - 1][7], earlierTs);
+  });
+
+  await test('GAS: caches 1,000-player leaderboard under CACHE_MAX_BYTES and resolves player #850 on cache hit', () => {
+    const { ctx, get, cacheStore, sheetReadCounts } = createGasSandbox();
+    const todayUtc = ctx.formatDailyLeaderboardUtcDate_(new Date());
+    const sheet = ctx.ensureDailyLeaderboardSheet_(ctx.SpreadsheetApp.getActiveSpreadsheet());
+    const baseMs = Date.now() - 1000000;
+    const rows = [];
+    for (let i = 1; i <= 1000; i++) {
+      // Strictly unique ordering: descending points, then ascending timestamp
+      const pts = Math.max(1, 100 - Math.floor((i - 1) / 10));
+      rows.push([
+        "'" + todayUtc,
+        `p_player_${String(i).padStart(4, '0')}`,
+        `Player${i}`,
+        'anyone_but',
+        pts,
+        100,
+        pts,
+        new Date(baseMs + i * 100).toISOString(),
+      ]);
+    }
+    sheet.getRange(2, 1, rows.length, 8).setValues(rows);
+    sheetReadCounts.clear();
+
+    const r1 = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_player_0850',
+    });
+    assert.strictEqual(r1.status, 'success');
+    assert.strictEqual(r1.cached, false);
+    assert.strictEqual(r1.totalPlayers, 1000);
+    assert.strictEqual(r1.entries.length, 50);
+    assert.ok(r1.me, 'Expected `me` for player #850');
+    assert.strictEqual(r1.me.nickname, 'Player850');
+    assert.strictEqual(r1.me.rank, 841); // tied group 841..850 all have 16 pts
+
+    // Verify every cache entry stays strictly under CACHE_MAX_BYTES (95 KB)
+    const lbKeys = Array.from(cacheStore.keys()).filter((k) => k.startsWith('daily_lb_v1_'));
+    assert.ok(lbKeys.length >= 2, 'Expected primary cache key + secondary index key');
+    for (const k of lbKeys) {
+      const byteLen = Buffer.byteLength(cacheStore.get(k), 'utf8');
+      assert.ok(byteLen <= 95 * 1024, `Cache key ${k} exceeded CACHE_MAX_BYTES: ${byteLen} bytes`);
+    }
+
+    // Second request hits cache with 0 additional sheet reads and resolves `me`
+    const readsAfterFirst = sheetReadCounts.get('Daily_Leaderboard_Entries') || 0;
+    const r2 = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_player_0850',
+    });
+    assert.strictEqual(r2.status, 'success');
+    assert.strictEqual(r2.cached, true);
+    assert.strictEqual(r2.entries.length, 50);
+    assert.strictEqual(r2.totalPlayers, 1000);
+    assert.deepStrictEqual(r2.me, r1.me);
+    assert.strictEqual(sheetReadCounts.get('Daily_Leaderboard_Entries') || 0, readsAfterFirst);
   });
 
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);

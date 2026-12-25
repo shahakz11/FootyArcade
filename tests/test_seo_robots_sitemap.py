@@ -22,7 +22,7 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 try:
     from PIL import Image as _PILImage
@@ -770,7 +770,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         )
         # Verify pre-cutoff retired dates match the 2 RE2 regex rules
         if retained_dated_dirs:
-            earliest_retained = datetime.strptime(retained_dated_dirs[0], "%Y-%m-%d").date()
+            earliest_retained = date.fromisoformat(retained_dated_dirs[0])
             expired_sample = (earliest_retained - timedelta(days=1)).isoformat()
             for sample_d in (expired_sample, "2025-12-31", "2024-06-15"):
                 self.assertIsNotNone(
@@ -1137,7 +1137,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
     def test_generate_sitemap_xml_discovers_90_day_retained_archives_with_immutable_lastmod(self):
         """Verify generate_sitemap_xml publishes retained dated archives within 90 days, skips expired ones, and leaks zero _d1-_d7 files."""
-        base_dt = datetime.strptime("2027-03-15", "%Y-%m-%d").date()
+        base_dt = date.fromisoformat("2027-03-15")
         retained_offsets = (1, 3, 7, 15, 30, 60, 90)
         expired_offsets = (91, 120)
         retained_dates = [(base_dt - timedelta(days=d)).isoformat() for d in retained_offsets]
@@ -2407,7 +2407,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             }
             self.assertEqual(len(future_locs), 350)
 
-            future_base_dt = datetime.strptime(future_date, "%Y-%m-%d").date()
+            future_base_dt = date.fromisoformat(future_date)
             future_dated_urls = {}
             for d in range(1, 8):
                 d_str = (future_base_dt - timedelta(days=d)).isoformat()
