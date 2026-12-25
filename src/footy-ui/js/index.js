@@ -14,10 +14,6 @@
 import {
   $id,
   _once,
-  isSpanishLocale,
-  _tKey,
-  createHeaderIconBtn,
-  ICON_EMOJI_EVENTS,
   mountStatsTrigger as _mountStatsTrigger,
   mountSettingsTrigger as _mountSettingsTrigger,
   formatSolveTime,
@@ -76,6 +72,11 @@ import {
 import { initGameSuggestions } from './daily-progress.js';
 import { initPwaBoot } from './pwa-prompt-buffer.js';
 import { bootstrapFootyRuntime } from './runtime-bootstrap.js';
+import {
+  createAutoInitHowToPlay,
+  createAutoInitChallenge,
+  mountOpenChallengeTrigger,
+} from './gameplay-boot.js';
 
 if (import.meta.url) {
   runtimeState.entryScriptUrl = import.meta.url;
@@ -183,72 +184,22 @@ function shouldAutoOpenHowToPlayLight(id) {
   }
 }
 
-function hasSignal(searchRe, hashRe, prefixRe) {
-  try {
-    const { hash = '', search = '' } = window.location || {};
-    if (searchRe.test(search) || hashRe.test(hash)) return true;
-    for (let i = 0; i < sessionStorage.length; i++) {
-      if (prefixRe.test(sessionStorage.key(i))) return true;
-    }
-  } catch (_) {}
-  return false;
-}
-
-function autoInitHowToPlay() {
-  const m = $id('how-to-play-modal');
-  if (
-    m &&
-    !hasSignal(
-      /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
-      /[#&]oc=/,
-      /^fa_oc_scope_/
-    ) &&
-    shouldAutoOpenHowToPlayLight(resolveGameIdLight())
-  ) {
+const autoInitHowToPlay = createAutoInitHowToPlay({
+  resolveGameId: resolveGameIdLight,
+  shouldAutoOpen: shouldAutoOpenHowToPlayLight,
+  onAutoOpen: (m) => {
     if (m.dataset?.htp) m._faScheduleAutoOpen?.();
     else _runLazy(loadOnboarding, (o) => o.initHowToPlay());
-  }
-}
+  },
+});
 
-function autoInitChallenge() {
-  if (
-    hasSignal(/[?&](?:oc=|c=|mode=open-challenge)/, /[#&](?:oc|c)=/, /^fa_(?:oc_scope|challenge)_/)
-  ) {
+const autoInitChallenge = createAutoInitChallenge({
+  onInit: () =>
     _runLazy(loadChallenge, (m) => {
       m.initChallenge();
       m.initOpenChallenge();
-    });
-  }
-}
-
-function mountOpenChallengeTrigger(showLobbyBtn, gameId) {
-  if (!gameId) return;
-  const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
-  const onClick = (b) => {
-    const s = b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn';
-    return _openLazy(loadChallenge, (m) =>
-      m.openOpenChallengeModal({ triggerEl: b, shareSurface: s, entrySource: s })
-    );
-  };
-  for (const [anchor, id, cls, aria] of [
-    [
-      document.querySelector?.('header') && $id('how-to-play-btn'),
-      'fa-open-challenge-btn',
-      'fa-header-oc-btn',
-      _tKey('oc_btn_aria', label),
-    ],
-    [showLobbyBtn && ($id('pnp-trigger-btn') || $id('give-up-btn')), 'fa-oc-lobby-btn'],
-  ]) {
-    const p = anchor?.parentNode;
-    if (!p || $id(id)) continue;
-    const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, onClick);
-    if (!cls) {
-      b.className = `fa-filter-chip ${id}`;
-      b.innerHTML += `<span>${label}</span>`;
-    }
-    p.insertBefore(b, anchor.nextSibling || null);
-  }
-}
+    }),
+});
 
 const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => _openLazy(loadSettings, (m) => m.openSettingsModal(b)));
@@ -391,7 +342,9 @@ bootstrapFootyRuntime(
         _openLazy(loadStats, (m) => m.openStatsModal(statsGameId, b))
       );
     }
-    mountOpenChallengeTrigger(daily, gameId);
+    mountOpenChallengeTrigger(daily, gameId, (opts) =>
+      _openLazy(loadChallenge, (m) => m.openOpenChallengeModal(opts))
+    );
     mountSettingsTrigger();
     if (_isOnline()) {
       import('./header-overflow.js').then((m) => m._mo(), _noop);
