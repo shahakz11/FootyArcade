@@ -32,7 +32,7 @@ import math
 import html as html_lib
 import argparse
 import random as rand_mod
-from datetime import datetime, timedelta, UTC
+from datetime import date, datetime, timedelta, UTC
 from functools import lru_cache
 from scripts.alias_utils import (
     build_normalized_club_alias_map,
@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "65"
+ASSET_VERSION = "66"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 
@@ -4387,7 +4387,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     ]
 
     try:
-        base_dt = datetime.strptime(daily_lastmod, "%Y-%m-%d").date()
+        base_dt = date.fromisoformat(daily_lastmod)
     except ValueError:
         base_dt = datetime.now(UTC).date()
     from scripts.build_trivia_and_answers import DATED_ARCHIVE_RETENTION_DAYS
@@ -4401,7 +4401,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
             if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", entry):
                 continue
             try:
-                entry_dt = datetime.strptime(entry, "%Y-%m-%d").date()
+                entry_dt = date.fromisoformat(entry)
             except ValueError:
                 continue
             if not (cutoff_dt <= entry_dt < base_dt):
@@ -4952,9 +4952,7 @@ def export_published_puzzle_archive(
 
     launch_date_str = game_cfg.get("launchDate", "")
     launch_dt = (
-        datetime.strptime(launch_date_str, "%Y-%m-%d").date()
-        if launch_date_str
-        else SHARED_DEFAULT_LAUNCH_DATE
+        date.fromisoformat(launch_date_str) if launch_date_str else SHARED_DEFAULT_LAUNCH_DATE
     )
     cycle_days = game_cfg.get("cycleDays", TOTAL_DAYS)
     ledger = schedule_ledger if schedule_ledger is not None else load_schedule_ledger()
@@ -5019,7 +5017,7 @@ def puzzle_for_offset(
     elif isinstance(base_date, datetime):
         base_dt = base_date.date()
     elif isinstance(base_date, str):
-        base_dt = datetime.strptime(base_date, "%Y-%m-%d").date()
+        base_dt = date.fromisoformat(base_date)
     else:
         base_dt = base_date
 
