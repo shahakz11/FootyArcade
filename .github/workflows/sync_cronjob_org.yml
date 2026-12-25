@@ -229,7 +229,7 @@ jobs:
             else
               NATIVE_NOTE="Native GitHub Actions scheduling in \`daily_shorts_reels.yml\` is **active** for all 10 bilingual publishing slots while \`CRONJOB_API_KEY\` is unconfigured."
             fi
-            if is_automated_event; then
+            if is_automated_event && [ "${DISABLE_NATIVE_SHORTS_SCHEDULE:-false}" != "true" ]; then
               echo "::warning::CRONJOB_API_KEY secret is not configured; skipping automated cron-job.org ${MODE} on ${EVENT_NAME}. Native shorts schedule: ${NATIVE_SHORTS_SCHEDULE_STATUS}."
               write_summary \
                 "Skipped: unprovisioned secrets (CRONJOB_API_KEY missing)" \
@@ -245,8 +245,10 @@ jobs:
             exit 1
           fi
 
-          if [ "$MODE" = "sync" ] && [ -z "${GITHUB_CRON_TOKEN:-}" ]; then
-            if [ "$EVENT_NAME" = "push" ]; then
+          if [ -z "${GITHUB_CRON_TOKEN:-}" ] && {
+            [ "$MODE" = "sync" ] || { [ "$MODE" = "auto-remediate" ] && [ "${DISABLE_NATIVE_SHORTS_SCHEDULE:-false}" = "true" ]; }
+          }; then
+            if [ "$EVENT_NAME" = "push" ] && [ "${DISABLE_NATIVE_SHORTS_SCHEDULE:-false}" != "true" ]; then
               echo "::warning::GITHUB_CRON_TOKEN secret is not configured; skipping automated cron-job.org sync on push."
               write_summary \
                 "Skipped: unprovisioned secrets (GITHUB_CRON_TOKEN missing)" \

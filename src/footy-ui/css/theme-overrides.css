@@ -142,6 +142,11 @@
   color: var(--fa-error-hex);
 }
 
+:root:not([data-theme='dark'])
+  :is(.text-error, .text-error\/80, .text-error\/85, .text-error\/90, .hover\:text-error:hover) {
+  color: var(--fa-error-hex);
+}
+
 :root:not([data-theme='dark']) :is(.text-amber-300, .text-amber-400, .text-\[\#f59e0b\]) {
   color: var(--fa-partial-text);
 }
