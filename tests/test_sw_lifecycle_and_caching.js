@@ -791,6 +791,7 @@ async function runTests() {
       '/games/engines/club_connect.min.js?v=41',
       '/games/footy-engine-kit.min.js?v=41',
       '/games/catalog/players/_seed.json?v=41',
+      '/games/chunks/modal-IKRWIHBK.js',
       'https://evil.example/steal.js',
     ];
     const res = await harness.dispatchMessage({
@@ -802,8 +803,8 @@ async function runTests() {
     assert.strictEqual(res.replies.length, 1, 'CACHE_DAILY_PACK must reply with DAILY_PACK_STATUS');
     assert.deepStrictEqual(JSON.parse(JSON.stringify(res.replies[0])), {
       type: 'DAILY_PACK_STATUS',
-      cachedCount: 6,
-      totalCount: 6,
+      cachedCount: 7,
+      totalCount: 7,
       ready: true,
       dateKey: '2026-12-24',
     });
@@ -825,6 +826,30 @@ async function runTests() {
     assert.ok(
       cacheMap.has('https://playmaker.best/games/catalog/players/_seed.json?v=41'),
       'Versioned catalog seed JSON must be stored under exact query key'
+    );
+    assert.ok(
+      cacheMap.has('https://playmaker.best/games/chunks/modal-IKRWIHBK.js'),
+      'Immutable lazy chunk must be stored under bare URL key without ?v='
+    );
+
+    // Repeat CACHE_DAILY_PACK for already-cached immutable /games/chunks/*.js must skip network fetch
+    const fetchedBeforeRepeat = fetchedUrls.length;
+    const repeatRes = await harness.dispatchMessage({
+      type: 'CACHE_DAILY_PACK',
+      urls: ['/games/chunks/modal-IKRWIHBK.js', '/games/engines/top_transfers.min.js?v=41'],
+      dateKey: '2026-12-25',
+    });
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(repeatRes.replies[0])), {
+      type: 'DAILY_PACK_STATUS',
+      cachedCount: 2,
+      totalCount: 2,
+      ready: true,
+      dateKey: '2026-12-25',
+    });
+    assert.strictEqual(
+      fetchedUrls.length,
+      fetchedBeforeRepeat,
+      'Already-cached immutable /games/chunks/*.js and ?v= assets must not trigger redundant network fetches'
     );
 
     // Partial failure must not block caching remaining assets and reports ready: false

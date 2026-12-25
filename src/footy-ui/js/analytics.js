@@ -1,6 +1,6 @@
 // Attribution, visitor/session tracking, analytics events, puzzle overrides, and language switcher
 import { $id, FEEDBACK_WEBHOOK_URL, isSpanishLocale, getDisplayMode } from './core.js';
-import { runtimeState, getLatchedBootIsBackInTime, setBootIsBackInTime } from './state.js';
+import { runtimeState, getBootBit, setBootIsBackInTime } from './state.js';
 import { GAMES_REGISTRY, resolveIsBackInTime } from './registry.js';
 import { FootyConsent } from './consent.js';
 
@@ -303,11 +303,8 @@ export function getActiveGameMetadata() {
   puzzleId ||= puzzleNum;
   const al = win?.FootyLeagueMode?.active;
   const hasAl = !!(al?.slug && (!al.gameId || al.gameId === gameId));
-  let isBackInTime = getLatchedBootIsBackInTime(path);
-  if (isBackInTime === null) {
-    isBackInTime = resolveIsBackInTime(path, gameId, puzzleNum);
-    setBootIsBackInTime(isBackInTime, path);
-  }
+  const isBackInTime =
+    getBootBit(path) ?? setBootIsBackInTime(resolveIsBackInTime(path, gameId, puzzleNum), path);
   return {
     gameId,
     isBackInTime,

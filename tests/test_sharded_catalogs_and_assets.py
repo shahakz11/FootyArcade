@@ -406,6 +406,76 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertIn("url.pathname.includes('/games/chunks/') && url.pathname.endsWith('.js')", sw)
         self.assertIn("!isCatalogShard && !isVersionedAsset && !isImmutableChunk", sw)
 
+        # Daily pack lazy chunk parity: games/footy-lobby.js DAILY_PACK_LAZY_CHUNKS must stay
+        # synced with the core offline lazy chunks and transitive non-precached static deps.
+        expected_core_prefixes = (
+            "modal",
+            "onboarding",
+            "settings",
+            "share",
+            "stats",
+            "var",
+            "header-overflow",
+        )
+        for prefix in expected_core_prefixes:
+            self.assertIn(
+                prefix,
+                fetch_daily.OFFLINE_ESSENTIAL_CHUNK_PREFIXES,
+                f"Expected {prefix} in fetch_daily.OFFLINE_ESSENTIAL_CHUNK_PREFIXES",
+            )
+
+        expected_daily_pack_lazy_chunks = fetch_daily.get_daily_pack_lazy_chunks(ROOT_DIR)
+        lobby_js_path = os.path.join(ROOT_DIR, "games", "footy-lobby.js")
+        with open(lobby_js_path, encoding="utf-8") as lobby_f:
+            lobby_js = lobby_f.read()
+        daily_pack_chunks_match = re.search(
+            r"const\s+DAILY_PACK_LAZY_CHUNKS\s*=\s*\[(.*?)\];", lobby_js, re.DOTALL
+        )
+        self.assertIsNotNone(
+            daily_pack_chunks_match,
+            "DAILY_PACK_LAZY_CHUNKS not found in games/footy-lobby.js",
+        )
+        lobby_daily_pack_chunks = re.findall(r"'([^']+)'", daily_pack_chunks_match.group(1))
+        self.assertEqual(
+            lobby_daily_pack_chunks,
+            expected_daily_pack_lazy_chunks,
+            "games/footy-lobby.js DAILY_PACK_LAZY_CHUNKS drifted from built games/chunks/ graph; run `npm run build:runtime`",
+        )
+        for prefix in expected_core_prefixes:
+            self.assertTrue(
+                any(chunk.startswith(f"{prefix}-") for chunk in lobby_daily_pack_chunks),
+                f"Expected core offline lazy chunk {prefix}-*.js in DAILY_PACK_LAZY_CHUNKS",
+            )
+        for chunk_name in lobby_daily_pack_chunks:
+            self.assertIn(
+                chunk_name,
+                all_disk_chunks,
+                f"DAILY_PACK_LAZY_CHUNKS entry missing on disk: games/chunks/{chunk_name}",
+            )
+            self.assertNotIn(
+                chunk_name,
+                precache_ui_chunks,
+                f"Precached static chunk {chunk_name} must not be duplicated in DAILY_PACK_LAZY_CHUNKS",
+            )
+        for network_only_prefix in (
+            "challenge",
+            "leaderboard",
+            "feedback",
+            "pwa",
+            "scorecard-image",
+        ):
+            self.assertFalse(
+                any(
+                    chunk.startswith(f"{network_only_prefix}-") for chunk in lobby_daily_pack_chunks
+                ),
+                f"Network-only/optional chunk {network_only_prefix}-*.js must not be in DAILY_PACK_LAZY_CHUNKS",
+            )
+        self.assertIn(
+            "DAILY_PACK_LAZY_CHUNKS.forEach((chunk) => add(`/games/chunks/${chunk}`));",
+            lobby_js,
+            "buildDailyPackUrls() must append bare /games/chunks/<filename> without ?v=",
+        )
+
         # scripts/build_content_hubs.py must share fetch_daily.ASSET_VERSION
         from scripts import build_content_hubs
 
@@ -1756,11 +1826,12 @@ vm.createContext(sandbox);
         # storage.js, and daily-progress.js in PR #794, the Open Challenge scope & post-game
         # modal hierarchy updates in PR #796 and PR #809, the archive modal routing & status
         # badge updates added to lives.js and storage.js in PR #795, the streak freeze /
-        # yesterday repair hooks added to storage.js and index.js in PR #801, and the 22 live
-        # club alias groups added to normalization.js in PR #830. Measuring the full initial graph
-        # (rather than entry alone) keeps the guard accurate now that footy-shell.min.js shares
-        # the core chunks and gameplay-only helpers live in footy-ui.min.js instead of the
-        # shared core chunks.
+        # yesterday repair hooks added to storage.js and index.js in PR #801, the 22 live
+        # club alias groups added to normalization.js in PR #830, and the boot-time session
+        # mode latching and daily_return_click telemetry added in PR #843. Measuring the full
+        # initial graph (rather than entry alone) keeps the guard accurate now that
+        # footy-shell.min.js shares the core chunks and gameplay-only helpers live in
+        # footy-ui.min.js instead of the shared core chunks.
         self.assertLessEqual(
             initial_raw,
             133827 - 7000,
@@ -1768,8 +1839,8 @@ vm.createContext(sandbox);
         )
         self.assertLessEqual(
             initial_gz,
-            52294 - 200,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 200} B with lazy FootyModal",
+            52294 - 50,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 50} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry

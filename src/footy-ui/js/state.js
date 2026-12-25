@@ -13,22 +13,20 @@ export const runtimeState = {
   refreshModalChallengeCards: null,
   entryScriptUrl: '',
   delegatedTriggers: false,
-  bootIsBackInTime: null,
-  bootIsBackInTimePath: '',
 };
 
+let bootBitVal = null;
+let bootBitPath = '';
+const _bp = (p) => p ?? (typeof window < 'u' && window.location?.pathname) ?? '';
+
 export function setBootIsBackInTime(val, path) {
-  const p = path ?? (typeof window !== 'undefined' && window.location?.pathname) ?? '';
-  runtimeState.bootIsBackInTime = typeof val === 'boolean' ? val : null;
-  runtimeState.bootIsBackInTimePath = typeof val === 'boolean' ? p : '';
+  const ok = typeof val === 'boolean';
+  bootBitPath = ok ? _bp(path) : '';
+  return (bootBitVal = ok ? val : null);
 }
 
-export function getLatchedBootIsBackInTime(path) {
-  const p = path ?? (typeof window !== 'undefined' && window.location?.pathname) ?? '';
-  return runtimeState.bootIsBackInTime !== null && runtimeState.bootIsBackInTimePath === p
-    ? runtimeState.bootIsBackInTime
-    : null;
-}
+export const getBootBit = (path) =>
+  bootBitVal !== null && bootBitPath === _bp(path) ? bootBitVal : null;
 
 // ── VAR System State (shared between core wrong-guess badges & lazy VAR modal) ──
 export const varState = {
@@ -60,18 +58,13 @@ export function canAppealGuessWithVar(input) {
   );
 }
 
-export function resetVarState(snapshot) {
+export function resetVarState(s) {
   varState.checkedPlayers.clear();
-  if (snapshot && snapshot.checkedPlayers) {
-    for (const p of snapshot.checkedPlayers) {
-      varState.checkedPlayers.add(p);
-    }
-  }
-  varState.tokens = snapshot && typeof snapshot.tokens === 'number' ? snapshot.tokens : 1;
-  varState.successfulUses =
-    snapshot && typeof snapshot.successfulUses === 'number' ? snapshot.successfulUses : 0;
-  varState.maxSuccess =
-    snapshot && typeof snapshot.maxSuccess === 'number' ? snapshot.maxSuccess : 3;
-  activeWrongGuessesInstances.forEach((inst) => inst?.refreshVarButtons?.());
+  for (const p of s?.checkedPlayers || []) varState.checkedPlayers.add(p);
+  const n = (v, d) => (typeof v === 'number' ? v : d);
+  varState.tokens = n(s?.tokens, 1);
+  varState.successfulUses = n(s?.successfulUses, 0);
+  varState.maxSuccess = n(s?.maxSuccess, 3);
+  activeWrongGuessesInstances.forEach((i) => i?.refreshVarButtons?.());
   return varState;
 }

@@ -563,8 +563,8 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
       const s = today && storage?.getTodayStatus?.()?.status;
       if (s) return s;
       if (n > 0) {
-        const r =
-          storage?.getPuzzleResult?.(n, arch) || (arch && storage?.getPuzzleResult?.(n, false));
+        const gp = (a) => storage?.getPuzzleResult?.(n, a);
+        const r = gp(arch) || (arch && gp(false));
         if (r) {
           return r.won || r.outcome === 'win'
             ? 'won'
