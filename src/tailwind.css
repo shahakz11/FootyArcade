@@ -20,6 +20,7 @@ div:has(> #guess-input),
   }
 
   .fa-title-stepper-row h1 {
+    position: relative;
     flex: 1 1 0%;
     text-align: left;
     font-size: 1.2rem;
@@ -29,6 +30,11 @@ div:has(> #guess-input),
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .fa-h1-mod {
+    top: 0;
+    left: 0;
   }
 
   .fa-title-stepper-row #puzzle-badge {
