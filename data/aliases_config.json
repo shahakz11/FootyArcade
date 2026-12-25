@@ -735,7 +735,8 @@
       {
         "display_name": "Hamburger",
         "aliases": [
-          "Hamburg"
+          "Hamburg",
+          "Hamburger SV"
         ],
         "hidden": false
       },
@@ -921,7 +922,8 @@
       {
         "display_name": "Paderborn 07",
         "aliases": [
-          "Paderborn"
+          "Paderborn",
+          "SC Paderborn"
         ],
         "hidden": false
       },
@@ -985,6 +987,202 @@
         "display_name": "GZ R&F",
         "aliases": [
           "Guangzhou R&F"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Bournemouth",
+        "aliases": [
+          "AFC Bournemouth"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "EC Vitória",
+        "aliases": [
+          "Vitória"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Academica",
+        "aliases": [
+          "Académica"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "America-RJ",
+        "aliases": [
+          "América-RJ"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Banik Ostrava",
+        "aliases": [
+          "Baník Ostrava"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "CSM Resita",
+        "aliases": [
+          "CSM Reșița"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Chmel Blsany",
+        "aliases": [
+          "Chmel Blšany"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Concordia Knurow",
+        "aliases": [
+          "Concordia Knurów"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Farul Constanta",
+        "aliases": [
+          "Farul Constanța"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Genclerbirligi",
+        "aliases": [
+          "Gençlerbirliği"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Huracan",
+        "aliases": [
+          "Huracán"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Hercules",
+        "aliases": [
+          "Hércules"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Kosice",
+        "aliases": [
+          "Košice"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Lech Poznan",
+        "aliases": [
+          "Lech Poznań"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Leon",
+        "aliases": [
+          "León"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Mlada Boleslav",
+        "aliases": [
+          "Mladá Boleslav"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Petrolul Ploiesti",
+        "aliases": [
+          "Petrolul Ploiești"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Remont Cacak",
+        "aliases": [
+          "Remont Čačak"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Suduva",
+        "aliases": [
+          "Sūduva"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Trencin",
+        "aliases": [
+          "Trenčín"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Union Magdalena",
+        "aliases": [
+          "Unión Magdalena"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Velez Mostar",
+        "aliases": [
+          "Velež Mostar"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Viktoria Zizkov",
+        "aliases": [
+          "Viktoria Žižkov"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Znicz Pruszkow",
+        "aliases": [
+          "Znicz Pruszków"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Usti nad Labem",
+        "aliases": [
+          "Ústí nad Labem"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Ceske Budejovice",
+        "aliases": [
+          "České Budějovice"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Cukaricki",
+        "aliases": [
+          "Čukarički"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Zeljeznicar",
+        "aliases": [
+          "Željezničar"
         ],
         "hidden": false
       }
