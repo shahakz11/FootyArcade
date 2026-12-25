@@ -409,7 +409,7 @@ class TestVerifierPlayerIdEnforcement(unittest.TestCase):
             )
             self.assertNotIn("Portugal", new_eclubs[18537])
             self.assertIn("Brazil", new_eclubs[18537])
-            self.assertIn("Monaco", new_eclubs[18537])
+            self.assertIn("AS Monaco", new_eclubs[18537])
             self.assertIn("Serbia", new_eclubs[40995])
 
             fp1 = bpcd._read_career_db_fingerprint(pkl_path)

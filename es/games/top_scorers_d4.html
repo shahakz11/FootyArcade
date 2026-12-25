@@ -48,13 +48,13 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=71"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=71"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-I7I2O3M3.js"/>
-<link rel="modulepreload" href="../../games/chunks/chunk-TUX6SEZR.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=71" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=72"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=72"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-OCZADWND.js"/>
+<link rel="modulepreload" href="../../games/chunks/chunk-PFYV3RLZ.js"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=72" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=71"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=72"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -766,11 +766,11 @@ Ediciones por Liga · Máximos Goleadores
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=71"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=71"></script>
-<script defer src="../../games/footy-permalink.min.js?v=71"></script>
-<script defer src="../../games/footy-engine-kit.min.js?v=71"></script>
-<script defer src="../../games/footy-top10-engine.min.js?v=71"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=72"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=72"></script>
+<script defer src="../../games/footy-permalink.min.js?v=72"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=72"></script>
+<script defer src="../../games/footy-top10-engine.min.js?v=72"></script>
 <script id="daily-game-data">
         const DAILY_SCORERS_GAME = {"name": "Serie A 2023/24", "scorers": [{"player_id": 406625, "player_name": "Lautaro Martínez", "club_name": "Inter", "goals": 24, "appearances": 33, "nationality": "Argentina"}, {"player_id": 357498, "player_name": "Dušan Vlahović", "club_name": "Juventus", "goals": 16, "appearances": 33, "nationality": "Serbia"}, {"player_id": 401923, "player_name": "Victor Osimhen", "club_name": "Napoli", "goals": 15, "appearances": 25, "nationality": "Nigeria"}, {"player_id": 82442, "player_name": "Olivier Giroud", "club_name": "AC Milan", "goals": 15, "appearances": 35, "nationality": "France"}, {"player_id": 305947, "player_name": "Albert Gudmundsson", "club_name": "Genoa CFC", "goals": 14, "appearances": 35, "nationality": "Iceland"}, {"player_id": 206050, "player_name": "Paulo Dybala", "club_name": "Roma", "goals": 13, "appearances": 28, "nationality": "Argentina"}, {"player_id": 96341, "player_name": "Romelu Lukaku", "club_name": "Roma", "goals": 13, "appearances": 32, "nationality": "Belgium"}, {"player_id": 126414, "player_name": "Hakan Çalhanoğlu", "club_name": "Inter", "goals": 13, "appearances": 32, "nationality": "Turkey"}, {"player_id": 318528, "player_name": "Marcus Thuram", "club_name": "Inter", "goals": 13, "appearances": 35, "nationality": "France"}, {"player_id": 73794, "player_name": "Duván Zapata", "club_name": "Torino", "goals": 13, "appearances": 37, "nationality": "Colombia"}]};
         const GAME_NOTE = "Datos de goles actualizados a junio de 2026 (ligas europeas, torneos UEFA y rankings de clubes 2012/13–2025/26).";
@@ -782,6 +782,6 @@ Ediciones por Liga · Máximos Goleadores
         const DAY_OFFSET       = 4;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/engines/top_scorers.min.js?v=71"></script>
+<script defer src="../../games/engines/top_scorers.min.js?v=72"></script>
 </body>
 </html>
