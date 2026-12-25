@@ -9882,6 +9882,487 @@
     }
   }
 
+  let _lbScorecardPromise = null;
+
+  function _resolveLbScorecardImageUrl() {
+    if (typeof window !== 'undefined' && window.location?.pathname) {
+      const p = String(window.location.pathname);
+      if (p.startsWith('/es/')) return '../games/footy-scorecard-image.min.js';
+    }
+    return '/games/footy-scorecard-image.min.js';
+  }
+
+  function _loadLbScorecardImage(customLoader) {
+    if (typeof customLoader === 'function') return Promise.resolve(customLoader());
+    if (typeof globalThis !== 'undefined' && globalThis.FootyScorecardImage) {
+      return Promise.resolve(globalThis.FootyScorecardImage);
+    }
+    const url = _resolveLbScorecardImageUrl();
+    return (_lbScorecardPromise ??= import(url).catch((err) => {
+      _lbScorecardPromise = null;
+      throw err;
+    }));
+  }
+
+  async function _copyTextFallback(text, navObj) {
+    const nav = navObj || (typeof navigator !== 'undefined' ? navigator : null);
+    try {
+      if (nav?.clipboard?.writeText) {
+        await nav.clipboard.writeText(text);
+        return true;
+      }
+    } catch (_) {}
+    try {
+      if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute?.('readonly', '');
+        if (ta.style) {
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+        }
+        document.body?.appendChild?.(ta);
+        ta.select?.();
+        const ok = Boolean(document.execCommand?.('copy'));
+        ta.remove?.();
+        return ok;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function buildGlobalLeaderboardUrl(lang, utmSource = 'share', period = 'daily') {
+    const resolvedLang = _getLang(lang);
+    const safePeriod = period === 'weekly' ? 'weekly' : 'daily';
+    const safeSource = String(utmSource || 'share')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '');
+    const base = resolvedLang === 'es' ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+    const campaign =
+      safeSource === 'invite' ? 'global_leaderboard_invite' : `global_leaderboard_${safePeriod}`;
+    return `${base}?utm_source=${encodeURIComponent(safeSource || 'share')}&utm_medium=social_share&utm_campaign=${encodeURIComponent(campaign)}#fa-daily-leaderboard-section`;
+  }
+
+  function buildGlobalLeaderboardShareText(snapshot, opts = {}) {
+    const lang = _getLang(opts.lang);
+    const isEs = lang === 'es';
+    const period = opts.period === 'weekly' || snapshot?.period === 'weekly' ? 'weekly' : 'daily';
+    const isWeekly = period === 'weekly';
+    const maxGames = snapshot?.maxGames || (isWeekly ? 84 : 12);
+    const me = opts.me || snapshot?.me;
+    const utmSource = opts.utmSource || 'share';
+    const url = opts.url || buildGlobalLeaderboardUrl(lang, utmSource, period);
+
+    if (!me) {
+      return buildGlobalLeaderboardInviteText({ lang, period, url });
+    }
+
+    const pts = _fmtNum(me.totalPoints, lang);
+    const games = `${me.gamesCompleted}/${maxGames}`;
+    const periodLabel = isWeekly
+      ? isEs
+        ? 'Clasificación Semanal'
+        : 'Weekly Leaderboard'
+      : isEs
+        ? 'Clasificación Diaria'
+        : 'Daily Leaderboard';
+    const headline = isEs ? `🏆 Playmaker · ${periodLabel}` : `🏆 Playmaker · ${periodLabel}`;
+    const statsLine = isEs
+      ? `Puesto #${me.rank} · ${pts} pts (${games} juegos)`
+      : `Ranked #${me.rank} · ${pts} pts (${games} games)`;
+    const ctaLine = isEs ? '¿Puedes superar mi puesto global?' : 'Can you beat my global rank?';
+    return `${headline}\n${statsLine}\n${ctaLine}\n🔗 ${url}`;
+  }
+
+  function buildGlobalLeaderboardInviteText(opts = {}) {
+    const lang = _getLang(opts.lang);
+    const isEs = lang === 'es';
+    const period = opts.period === 'weekly' ? 'weekly' : 'daily';
+    const url = opts.url || buildGlobalLeaderboardUrl(lang, 'invite', period);
+    return isEs
+      ? `⚽ ¡Compite conmigo en los 12 juegos diarios de fútbol de Playmaker y sube a la Clasificación Global!\n🔗 ${url}`
+      : `⚽ Play all 12 daily football trivia games on Playmaker and climb the Global Leaderboard!\n🔗 ${url}`;
+  }
+
+  function buildGlobalLeaderboardScorecardPayload(snapshot, opts = {}) {
+    const lang = _getLang(opts.lang);
+    const period = opts.period === 'weekly' || snapshot?.period === 'weekly' ? 'weekly' : 'daily';
+    const isWeekly = period === 'weekly';
+    const maxGames = snapshot?.maxGames || (isWeekly ? 84 : 12);
+    const entries = Array.isArray(snapshot?.entries) ? snapshot.entries.slice(0, 5) : [];
+    const me = opts.me || snapshot?.me || null;
+    const utcDate = snapshot?.utcDate || opts.utcDate || todayStr();
+
+    return {
+      period,
+      utcDate,
+      maxGames,
+      totalPlayers:
+        typeof snapshot?.totalPlayers === 'number' ? snapshot.totalPlayers : entries.length,
+      entries: entries.map((r, i) => ({
+        rank: Number(r.rank) || i + 1,
+        nickname: r.nickname || '',
+        gamesCompleted: Number(r.gamesCompleted) || 0,
+        totalPoints: Number(r.totalPoints) || 0,
+        isMe: Boolean(r.isMe),
+      })),
+      me: me
+        ? {
+            rank: Number(me.rank) || 1,
+            nickname: me.nickname || '',
+            gamesCompleted: Number(me.gamesCompleted) || 0,
+            totalPoints: Number(me.totalPoints) || 0,
+            isMe: true,
+          }
+        : null,
+      lang,
+      displayPrefs: opts.displayPrefs || getDisplayPrefs(),
+    };
+  }
+
+  async function shareGlobalLeaderboardRankText(opts = {}) {
+    const lang = _getLang(opts.lang);
+    const isEs = lang === 'es';
+    const period = opts.period || _state.period;
+    const snapshot = opts.snapshot || _state.snapshots[period];
+    const shareSurface = opts.shareSurface || 'lb_card';
+    const url = opts.url || buildGlobalLeaderboardUrl(lang, 'copy', period);
+    const text = buildGlobalLeaderboardShareText(snapshot, {
+      lang,
+      period,
+      url,
+      utmSource: 'copy',
+    });
+    const title = isEs ? 'Playmaker · Clasificación Global' : 'Playmaker · Global Leaderboard';
+    const nav = opts.navigatorObj || (typeof navigator !== 'undefined' ? navigator : null);
+
+    let method;
+    if (typeof nav?.share === 'function') {
+      try {
+        await nav.share({ title, text, url });
+        method = 'web_share';
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          trackEvent('daily_leaderboard_shared', {
+            locale: lang,
+            value: period,
+            share_channel: 'text',
+            share_surface: shareSurface,
+            method: 'native_share_cancelled',
+            extraDetails: `period: ${period} | share_channel: text | share_surface: ${shareSurface}`,
+          });
+          return { method: 'cancelled', text };
+        }
+        const copied = await _copyTextFallback(text, nav);
+        method = copied ? 'clipboard' : 'failed';
+      }
+    } else {
+      const copied = await _copyTextFallback(text, nav);
+      method = copied ? 'clipboard' : 'failed';
+    }
+
+    if (method === 'clipboard') {
+      toast(
+        _t(
+          'lb_share_copied',
+          'Rank copied! Share it with friends.',
+          '¡Puesto copiado! Compártelo con tus amigos.',
+          null,
+          lang
+        ),
+        'success'
+      );
+    } else if (method === 'failed') {
+      toast(
+        _t(
+          'lb_share_error',
+          'Could not copy right now. Please try again.',
+          'No se pudo copiar ahora mismo. Inténtalo de nuevo.',
+          null,
+          lang
+        ),
+        'error'
+      );
+    }
+
+    trackEvent('daily_leaderboard_shared', {
+      locale: lang,
+      value: period,
+      share_channel: 'text',
+      share_surface: shareSurface,
+      method,
+      shareUrl: url,
+      extraDetails: `period: ${period} | share_channel: text | share_surface: ${shareSurface}`,
+    });
+
+    return { method, text, url };
+  }
+
+  function shareGlobalLeaderboardRankWhatsApp(opts = {}) {
+    const lang = _getLang(opts.lang);
+    const period = opts.period || _state.period;
+    const snapshot = opts.snapshot || _state.snapshots[period];
+    const shareSurface = opts.shareSurface || 'lb_card';
+    const url = opts.url || buildGlobalLeaderboardUrl(lang, 'whatsapp', period);
+    const text = buildGlobalLeaderboardShareText(snapshot, {
+      lang,
+      period,
+      url,
+      utmSource: 'whatsapp',
+    });
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+
+    trackEvent('daily_leaderboard_shared', {
+      locale: lang,
+      value: period,
+      share_channel: 'whatsapp',
+      share_surface: shareSurface,
+      method: 'whatsapp',
+      shareUrl: url,
+      extraDetails: `period: ${period} | share_channel: whatsapp | share_surface: ${shareSurface}`,
+    });
+
+    const openFn = opts.openImpl || (typeof window !== 'undefined' ? window.open : null);
+    openFn?.(waUrl, '_blank', 'noopener,noreferrer');
+    return { method: 'whatsapp', text, url, waUrl };
+  }
+
+  async function shareGlobalLeaderboardRankImage(opts = {}) {
+    const lang = _getLang(opts.lang);
+    const isEs = lang === 'es';
+    const period = opts.period || _state.period;
+    const snapshot = opts.snapshot || _state.snapshots[period];
+    const shareSurface = opts.shareSurface || 'lb_card';
+    const url = opts.url || buildGlobalLeaderboardUrl(lang, 'image', period);
+    const payload = buildGlobalLeaderboardScorecardPayload(snapshot, {
+      lang,
+      period,
+      displayPrefs: opts.displayPrefs,
+    });
+    const dateTag = payload.utcDate || todayStr();
+    const filename = `playmaker-leaderboard-${period}-${dateTag}.png`;
+    const title = isEs
+      ? `Playmaker · Clasificación ${period === 'weekly' ? 'Semanal' : 'Diaria'}`
+      : `Playmaker · ${period === 'weekly' ? 'Weekly' : 'Daily'} Leaderboard`;
+    const text = buildGlobalLeaderboardShareText(snapshot, {
+      lang,
+      period,
+      url,
+      utmSource: 'image',
+    });
+
+    const trackImg = (method, extra = {}) => {
+      trackEvent('daily_leaderboard_shared', {
+        locale: lang,
+        value: period,
+        share_channel: 'image',
+        share_surface: shareSurface,
+        method,
+        shareUrl: url,
+        extraDetails: `period: ${period} | share_channel: image | share_surface: ${shareSurface}`,
+        ...extra,
+      });
+    };
+    const errToast = () =>
+      toast(
+        _t(
+          'lb_png_error',
+          'Could not create PNG card right now.',
+          'No se pudo crear la tarjeta PNG ahora mismo.',
+          null,
+          lang
+        ),
+        'error'
+      );
+
+    try {
+      const renderer = await _loadLbScorecardImage(opts.loadRenderer);
+      const result = await renderer.renderAndShareGlobalLeaderboardScorecard(payload, {
+        filename,
+        title,
+        text,
+        canvasFactory: opts.canvasFactory,
+        navigatorObj: opts.navigatorObj,
+        FileCtor: opts.FileCtor,
+        downloadImpl: opts.downloadImpl,
+      });
+
+      if (result.method === 'web_share_image' || result.method === 'cancelled') {
+        trackImg(result.method === 'cancelled' ? 'native_share_cancelled' : result.method);
+      } else if (result.downloaded === false) {
+        errToast();
+        trackImg('image_download_failed', { outcome_reason: 'download_unavailable' });
+      } else {
+        toast(
+          _t('lb_png_saved', 'Rank PNG saved!', '¡Tarjeta PNG guardada!', null, lang),
+          'success'
+        );
+        trackImg('image_download');
+      }
+      return result;
+    } catch (err) {
+      const outcome_reason =
+        String(err?.name || 'unknown_error')
+          .replace(/[^a-zA-Z0-9_-]/g, '_')
+          .slice(0, 48) || 'unknown_error';
+      errToast();
+      trackImg('image_error', { outcome_reason });
+      return { method: 'error', error: err };
+    }
+  }
+
+  async function inviteFriendsToLeaderboard(opts = {}) {
+    const lang = _getLang(opts.lang);
+    const isEs = lang === 'es';
+    const period = opts.period || _state.period;
+    const shareSurface = opts.shareSurface || 'lb_card';
+    const url = opts.url || buildGlobalLeaderboardUrl(lang, 'invite', period);
+    const text = buildGlobalLeaderboardInviteText({ lang, period, url });
+    const title = isEs
+      ? 'Playmaker · Juegos Diarios de Fútbol'
+      : 'Playmaker · Daily Football Games';
+    const nav = opts.navigatorObj || (typeof navigator !== 'undefined' ? navigator : null);
+
+    let method;
+    if (typeof nav?.share === 'function') {
+      try {
+        await nav.share({ title, text, url });
+        method = 'web_share';
+      } catch (err) {
+        if (err?.name === 'AbortError') {
+          trackEvent('daily_leaderboard_invite_clicked', {
+            locale: lang,
+            value: period,
+            share_channel: 'invite',
+            share_surface: shareSurface,
+            method: 'native_share_cancelled',
+            extraDetails: `period: ${period} | share_channel: invite | share_surface: ${shareSurface}`,
+          });
+          return { method: 'cancelled', text, url };
+        }
+        const copied = await _copyTextFallback(text, nav);
+        method = copied ? 'clipboard' : 'failed';
+      }
+    } else {
+      const copied = await _copyTextFallback(text, nav);
+      method = copied ? 'clipboard' : 'failed';
+    }
+
+    if (method === 'clipboard') {
+      toast(
+        _t(
+          'lb_invite_copied',
+          'Invite link copied! Send it to friends.',
+          '¡Enlace de invitación copiado! Compártelo con tus amigos.',
+          null,
+          lang
+        ),
+        'success'
+      );
+    } else if (method === 'failed') {
+      toast(
+        _t(
+          'lb_share_error',
+          'Could not copy right now. Please try again.',
+          'No se pudo copiar ahora mismo. Inténtalo de nuevo.',
+          null,
+          lang
+        ),
+        'error'
+      );
+    }
+
+    trackEvent('daily_leaderboard_invite_clicked', {
+      locale: lang,
+      value: period,
+      share_channel: 'invite',
+      share_surface: shareSurface,
+      method,
+      shareUrl: url,
+      extraDetails: `period: ${period} | share_channel: invite | share_surface: ${shareSurface}`,
+    });
+
+    return { method, text, url };
+  }
+
+  function _renderShareControlsHtml(snapshot, lang, surface) {
+    const shareRankLabel = _t('lb_share_rank', 'Share My Rank', 'Compartir Puesto', null, lang);
+    const shareRankAria = _t(
+      'lb_share_rank_aria',
+      'Share or copy your leaderboard rank',
+      'Compartir o copiar tu puesto en la clasificación',
+      null,
+      lang
+    );
+    const waAria = _t(
+      'lb_share_wa_aria',
+      'Share your rank on WhatsApp',
+      'Compartir tu puesto por WhatsApp',
+      null,
+      lang
+    );
+    const pngLabel = _t('lb_share_png', 'PNG Card', 'Tarjeta PNG', null, lang);
+    const pngAria = _t(
+      'lb_share_png_aria',
+      'Download or share 1080x1080 rank PNG card',
+      'Descargar o compartir tarjeta PNG 1080x1080 de tu puesto',
+      null,
+      lang
+    );
+    const inviteLabel = _t('lb_invite_friends', 'Invite Friends', 'Invitar Amigos', null, lang);
+    const inviteAria = _t(
+      'lb_invite_friends_aria',
+      'Copy or share Playmaker invite link for friends',
+      'Copiar o compartir enlace de invitación a Playmaker',
+      null,
+      lang
+    );
+
+    const rankBtns = snapshot?.me
+      ? `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--accent" data-lb-action="share-text" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(shareRankAria)}">${escapeStatsHtml(shareRankLabel)}</button>` +
+        `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--wa" data-lb-action="share-wa" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(waAria)}">WhatsApp</button>` +
+        `<button type="button" class="fa-lb-share-btn" data-lb-action="share-png" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(pngAria)}">${escapeStatsHtml(pngLabel)}</button>`
+      : '';
+
+    const inviteBtn = `<button type="button" class="fa-lb-share-btn fa-lb-share-btn--invite" data-lb-action="invite-friends" data-lb-surface="${escapeStatsHtml(surface)}" aria-label="${escapeStatsHtml(inviteAria)}">${escapeStatsHtml(inviteLabel)}</button>`;
+
+    return `<div class="fa-lb-share-bar" role="group" aria-label="${escapeStatsHtml(_t('lb_share_group_aria', 'Share and invite actions', 'Acciones de compartir e invitar', null, lang))}">${rankBtns}${inviteBtn}</div>`;
+  }
+
+  function _handleShareActionClick(action, target, opts = {}) {
+    const surface = target?.getAttribute?.('data-lb-surface') || opts.shareSurface || 'lb_card';
+    const lang = _getLang(opts.lang);
+    if (action === 'share-text') {
+      shareGlobalLeaderboardRankText({ ...opts, lang, shareSurface: surface });
+      return true;
+    }
+    if (action === 'share-wa') {
+      shareGlobalLeaderboardRankWhatsApp({ ...opts, lang, shareSurface: surface });
+      return true;
+    }
+    if (action === 'share-png') {
+      if (target?.disabled) return true;
+      const origText = target?.textContent || '';
+      if (target) {
+        target.disabled = true;
+        target.textContent = _t('lb_png_creating', 'Creating...', 'Creando...', null, lang);
+      }
+      shareGlobalLeaderboardRankImage({ ...opts, lang, shareSurface: surface }).finally(() => {
+        if (target) {
+          target.disabled = false;
+          target.textContent = origText;
+        }
+      });
+      return true;
+    }
+    if (action === 'invite-friends') {
+      inviteFriendsToLeaderboard({ ...opts, lang, shareSurface: surface });
+      return true;
+    }
+    return false;
+  }
+
   function getLeaderboardApiUrl() {
     if (typeof window !== 'undefined') {
       if (
@@ -10426,8 +10907,11 @@
       }
 
       personalBar.innerHTML =
+        `<div class="fa-lb-personal-top">` +
         `<div class="fa-lb-personal-info">${infoHtml}</div>` +
-        `<div class="fa-lb-personal-actions">${secondaryActionHtml}<button type="button" class="fa-lb-cta-btn" data-lb-action="open-modal">${escapeStatsHtml(viewFullLabel)}</button></div>`;
+        `<div class="fa-lb-personal-actions">${secondaryActionHtml}<button type="button" class="fa-lb-cta-btn" data-lb-action="open-modal">${escapeStatsHtml(viewFullLabel)}</button></div>` +
+        `</div>` +
+        _renderShareControlsHtml(snapshot, lang, 'lb_card');
     }
   }
 
@@ -10509,13 +10993,17 @@
         }
         return;
       }
-      if (target.getAttribute?.('data-lb-action') === 'retry') {
+      const action = target.getAttribute?.('data-lb-action');
+      if (action === 'retry') {
         trackEvent('daily_leaderboard_retry', {
           surface: 'full_modal',
           value: _state.period,
           locale: _getLang(),
         });
         _loadPeriod(_state.period, { surface: 'full_modal' });
+        return;
+      }
+      if (action && _handleShareActionClick(action, target, { shareSurface: 'lb_modal' })) {
         return;
       }
       if (target.id === 'fa-lb-jump-me-btn') {
@@ -10808,6 +11296,7 @@
     }
 
     if (footerEl) {
+      footerEl.classList.remove('hidden');
       if (snapshot?.me) {
         const me = snapshot.me;
         const youLabel = _t(
@@ -10831,11 +11320,18 @@
           { pts: _fmtNum(me.totalPoints, lang) },
           lang
         );
-        footerEl.classList.remove('hidden');
-        footerEl.innerHTML = `<div class="fa-lb-personal-info"><span class="fa-lb-personal-rank">#${me.rank}</span><span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span><span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span><span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span></div>`;
+        footerEl.innerHTML =
+          `<div class="fa-lb-personal-info"><span class="fa-lb-personal-rank">#${me.rank}</span><span class="fa-lb-personal-name">${escapeStatsHtml(youLabel)}</span><span class="fa-lb-personal-games">${escapeStatsHtml(gamesLabel)}</span><span class="fa-lb-personal-points">${escapeStatsHtml(ptsLabel)}</span></div>` +
+          _renderShareControlsHtml(snapshot, lang, 'lb_modal');
       } else {
-        footerEl.classList.add('hidden');
-        footerEl.innerHTML = '';
+        const inviteHint = _t(
+          'lb_modal_invite_hint',
+          'Challenge friends to climb the global board.',
+          'Invita a tus amigos a subir en la clasificación global.',
+          null,
+          lang
+        );
+        footerEl.innerHTML = `<div class="fa-lb-modal-invite-row"><span class="fa-lb-personal-hint">${escapeStatsHtml(inviteHint)}</span>${_renderShareControlsHtml(snapshot, lang, 'lb_modal')}</div>`;
       }
     }
   }
@@ -10964,6 +11460,8 @@
             entrySource: 'lobby_edit_nickname',
             ...opts,
           });
+        } else if (action) {
+          _handleShareActionClick(action, target, { ...opts, shareSurface: 'lb_card' });
         }
       });
     }
@@ -11871,7 +12369,8 @@
     }
 
     lobbyModalState = null;
-    const data = computeGameStatsData(gameId);
+    const { todayStatus, stats } = new FootyStorage(gameId).getLobbyState();
+    const data = buildGameStatsData(gameId, stats, todayStatus);
     const regEntry = GAMES_REGISTRY.find((g) => g.id === gameId);
     const isEs = isSpanishLocale();
     const gameTitle = regEntry
@@ -15581,6 +16080,37 @@
     const playCtaHtml = needsPlayCta
       ? `<button id="fa-oc-play-now-btn" type="button" class="fa-oc-primary-btn fa-oc-play-cta">${escapeStatsHtml(joined?.playerName ? playLabel : _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar'))}</button>`
       : '';
+    const rematchTarget = myEntry ? resolveOpenChallengeRematchTarget(challenge, { lang }) : null;
+    let rematchCtaHtml = '';
+    if (rematchTarget) {
+      const rematchLabel =
+        rematchTarget.type === 'game'
+          ? _ocT(
+              'oc_rematch_next_cta',
+              `Next Puzzle Rematch: ${rematchTarget.title}`,
+              `Revancha Siguiente Reto: ${rematchTarget.title}`,
+              { game: rematchTarget.title }
+            )
+          : _ocT(
+              'oc_rematch_all_done_cta',
+              'All Done! Browse Open Challenges',
+              '¡Todo Completado! Ver Retos Abiertos'
+            );
+      const rematchAria =
+        rematchTarget.type === 'game'
+          ? _ocT(
+              'oc_rematch_next_aria',
+              `Start an Open Challenge rematch on ${rematchTarget.title}`,
+              `Iniciar una revancha de Reto Abierto en ${rematchTarget.title}`,
+              { game: rematchTarget.title }
+            )
+          : _ocT(
+              'oc_rematch_all_done_aria',
+              'All daily games completed. Return to lobby Open Challenges',
+              'Todos los juegos diarios completados. Volver a Retos Abiertos en el lobby'
+            );
+      rematchCtaHtml = `<button id="fa-oc-rematch-btn" type="button" class="fa-oc-primary-btn fa-oc-rematch-btn" data-rematch-type="${escapeStatsHtml(rematchTarget.type)}" data-rematch-url="${escapeStatsHtml(rematchTarget.url)}" aria-label="${escapeStatsHtml(rematchAria)}">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${escapeStatsHtml(rematchLabel)}</span></button>`;
+    }
     const shareExpanded =
       typeof opts.shareExpanded === 'boolean'
         ? opts.shareExpanded
@@ -15617,7 +16147,7 @@
         boardHtml,
       {
         headerActionsHtml: refreshHeaderBtnHtml,
-        footerHtml: playCtaHtml + shareDrawerHtml,
+        footerHtml: playCtaHtml + rematchCtaHtml + shareDrawerHtml,
       }
     );
 
@@ -15825,6 +16355,67 @@
         }
       };
     }
+
+    const rematchBtn = _ocQ(card, 'fa-oc-rematch-btn');
+    if (rematchBtn && rematchTarget) {
+      rematchBtn.onclick = () => {
+        trackEvent('open_challenge_rematch_clicked', {
+          gameId: challenge.gameId,
+          puzzleNum: challenge.puzzleNum,
+          challenge_id: challenge.id,
+          from_game: challenge.gameId,
+          to_game: rematchTarget.gameId,
+          locale: lang,
+          useBeacon: true,
+          extraDetails: `challenge_id: ${challenge.id} | from_game: ${challenge.gameId} | to_game: ${rematchTarget.gameId} | target_type: ${rematchTarget.type}`,
+        });
+        if (typeof opts.onNavigate === 'function') {
+          opts.onNavigate(rematchTarget.url, rematchTarget);
+        } else if (typeof window !== 'undefined' && window.location) {
+          if (typeof window.location.assign === 'function') {
+            window.location.assign(rematchTarget.url);
+          } else {
+            window.location.href = rematchTarget.url;
+          }
+        }
+      };
+    }
+  }
+
+  function resolveOpenChallengeRematchTarget(challenge, opts = {}) {
+    const lang =
+      opts.lang === 'es' || opts.lang === 'en' ? opts.lang : isSpanishLocale() ? 'es' : 'en';
+    const excludeGameId =
+      opts.excludeGameId !== undefined ? opts.excludeGameId : challenge?.gameId || '';
+    const snap = FootyDailyProgress.getSnapshot({
+      context: 'game',
+      lang,
+      excludeGameId,
+      ...(opts.snapshotOpts || {}),
+    });
+    if (snap?.nextGame?.url) {
+      const baseUrl = snap.nextGame.url;
+      const sep = baseUrl.includes('?') ? '&' : '?';
+      return {
+        type: 'game',
+        game: snap.nextGame,
+        gameId: snap.nextGame.id || '',
+        title: snap.nextGame.title || snap.nextGame.id || '',
+        url: `${baseUrl}${sep}oc_rematch=1`,
+        locale: lang,
+        league: snap.league || '',
+      };
+    }
+    const lobbyBase = lang === 'es' ? '/es/' : '/';
+    return {
+      type: 'lobby',
+      game: null,
+      gameId: 'lobby',
+      title: '',
+      url: `${lobbyBase}?cat=open_challenge`,
+      locale: lang,
+      league: snap?.league || '',
+    };
   }
 
   function openOpenChallengeModal(opts = {}) {
@@ -16095,7 +16686,9 @@
     }
 
     let existing = getActiveOpenChallenge(meta.gameId, meta.puzzleNum, meta.leagueSlug);
-    const wantsOc = /[?&]mode=open-challenge(?:&|$)/.test(window.location.search || '');
+    const searchStr = window.location.search || '';
+    const wantsOc = /[?&]mode=open-challenge(?:&|$)/.test(searchStr);
+    const wantsRematch = /[?&]oc_rematch=1(?:&|$)/.test(searchStr);
     if (existing) {
       if (getOpenChallengeSyncState(existing.id)?.status === 'pending_sync') {
         const retryRes = await retryPendingOpenChallengeSync(existing.id, {
@@ -16109,7 +16702,12 @@
       }
       renderOpenChallengeBanner(existing);
     }
-    if (wantsOc) {
+    if (wantsRematch) {
+      openOpenChallengeModal({ mode: 'create', entrySource: 'oc_rematch' });
+      _focusOpenChallengeView(
+        getChallengeName() ? '#fa-oc-submit-create-btn' : '#fa-oc-name-input'
+      );
+    } else if (wantsOc) {
       openOpenChallengeModal(
         existing
           ? { mode: 'dashboard', challenge: existing, shareSurface: 'lobby_deeplink' }
@@ -17980,6 +18578,340 @@
     return canvas;
   }
 
+  function renderGlobalLeaderboardScorecardCanvas(data, canvasFactory) {
+    const { opts, isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
+    const isLight = palette.theme === 'light';
+    const isWeekly = opts.period === 'weekly';
+    const maxGames =
+      Number.isFinite(Number(opts.maxGames)) && Number(opts.maxGames) > 0
+        ? Math.round(Number(opts.maxGames))
+        : isWeekly
+          ? 84
+          : 12;
+
+    const fmtPts = (n) => {
+      const v = Math.max(0, Math.round(Number(n) || 0));
+      try {
+        return v.toLocaleString(isEs ? 'es-ES' : 'en-US');
+      } catch (_) {
+        return String(v);
+      }
+    };
+
+    const normalizeEntry = (row, fallbackRank) => {
+      const rank =
+        Number.isInteger(Number(row?.rank)) && Number(row.rank) > 0
+          ? Number(row.rank)
+          : fallbackRank;
+      const gamesCompleted = Math.max(0, Math.round(Number(row?.gamesCompleted) || 0));
+      const totalPoints = Math.max(0, Math.round(Number(row?.totalPoints) || 0));
+      return {
+        rank,
+        nickname: cleanName(
+          row?.nickname || row?.playerName || row?.name,
+          isEs ? 'Jugador' : 'Player'
+        ),
+        gamesCompleted,
+        totalPoints,
+        isMe: Boolean(row?.isMe || row?.isCurrentPlayer),
+      };
+    };
+
+    const rawEntries = Array.isArray(opts.entries) ? opts.entries : [];
+    const normalized = rawEntries.map((r, i) => normalizeEntry(r, i + 1));
+    const topRows = normalized.slice(0, 5);
+
+    const meRow =
+      opts.me && typeof opts.me === 'object'
+        ? { ...normalizeEntry(opts.me, normalized.length + 1), isMe: true }
+        : normalized.find((r) => r.isMe) || null;
+
+    let pinnedRow = null;
+    if (meRow && meRow.rank > 5 && !topRows.some((r) => r.isMe)) {
+      pinnedRow = meRow;
+    }
+
+    const totalPlayers = Number.isFinite(Number(opts.totalPlayers))
+      ? Math.max(0, Math.round(Number(opts.totalPlayers)))
+      : normalized.length;
+
+    drawPitchBackground(ctx, palette);
+    drawBrandHeader(
+      ctx,
+      palette,
+      isWeekly
+        ? isEs
+          ? 'CLASIFICACIÓN SEMANAL'
+          : 'WEEKLY LEADERBOARD'
+        : isEs
+          ? 'CLASIFICACIÓN DIARIA'
+          : 'DAILY LEADERBOARD'
+    );
+
+    let cursorY = 176;
+    const dateLabel = String(opts.utcDate || '').trim();
+    const subParts = [];
+    if (isWeekly) {
+      subParts.push(isEs ? 'ACUMULADO 7 DÍAS' : 'ROLLING 7-DAY STANDINGS');
+    } else if (dateLabel) {
+      subParts.push(dateLabel);
+    } else {
+      subParts.push(isEs ? 'CLASIFICACIÓN GLOBAL' : 'GLOBAL STANDINGS');
+    }
+    if (totalPlayers > 0) {
+      subParts.push(isEs ? `${fmtPts(totalPlayers)} JUGADORES` : `${fmtPts(totalPlayers)} PLAYERS`);
+    }
+
+    cursorY = drawScorecardHeader(ctx, palette, {
+      gameName: isWeekly
+        ? isEs
+          ? 'TOP SEMANAL GLOBAL'
+          : 'GLOBAL WEEKLY TOP'
+        : isEs
+          ? 'TOP DIARIO GLOBAL'
+          : 'GLOBAL DAILY TOP',
+      isEs,
+      y: cursorY,
+      size: 54,
+      step: 60,
+      sub: subParts.join(' · '),
+      subFont: `700 21px ${FONT_MONO}`,
+      subMaxW: 860,
+      subY: 12,
+      subStep: 40,
+    });
+
+    // Personal Summary Strip (Rank, Total Points, Games Completed)
+    const stripX = 96;
+    const stripW = CARD_SIZE - 192;
+    const metricGap = 18;
+    const metricW = Math.floor((stripW - metricGap * 2) / 3);
+    const metricH = 82;
+    const metrics = meRow
+      ? [
+          { val: `#${meRow.rank}`, lbl: isEs ? 'TU PUESTO' : 'YOUR RANK', accent: true },
+          { val: `${fmtPts(meRow.totalPoints)} pts`, lbl: isEs ? 'PUNTOS' : 'TOTAL POINTS' },
+          {
+            val: `${meRow.gamesCompleted}/${maxGames}`,
+            lbl: isEs ? 'JUEGOS' : 'GAMES PLAYED',
+          },
+        ]
+      : [
+          { val: String(totalPlayers), lbl: isEs ? 'JUGADORES' : 'PLAYERS' },
+          {
+            val: isWeekly ? (isEs ? '7 DÍAS' : '7 DAYS') : '24H',
+            lbl: isEs ? 'PERIODO' : 'PERIOD',
+          },
+          { val: String(maxGames), lbl: isEs ? 'JUEGOS MÁX.' : 'MAX GAMES' },
+        ];
+
+    metrics.forEach((m, i) => {
+      const mx = stripX + i * (metricW + metricGap);
+      ctx.save();
+      drawBox(
+        ctx,
+        mx,
+        cursorY,
+        metricW,
+        metricH,
+        18,
+        m.accent ? palette.accentBg : palette.panelBg,
+        m.accent ? palette.accent : palette.panelBorder,
+        m.accent ? 2.5 : 2
+      );
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `800 30px ${FONT_MONO}`;
+      ctx.fillStyle = m.accent ? palette.accent : palette.textPrimary;
+      ctx.fillText(fitText(ctx, m.val, metricW - 22), mx + metricW / 2, cursorY + 32);
+
+      ctx.font = `700 15px ${FONT_MONO}`;
+      ctx.fillStyle = palette.textMuted;
+      ctx.fillText(fitText(ctx, m.lbl, metricW - 20), mx + metricW / 2, cursorY + 62);
+      ctx.restore();
+    });
+    cursorY += metricH + 22;
+
+    const medalColors = {
+      1: {
+        bg: isLight ? 'rgba(245, 158, 11, 0.18)' : 'rgba(245, 158, 11, 0.22)',
+        border: '#f59e0b',
+        text: isLight ? '#b45309' : '#fcd34d',
+      },
+      2: {
+        bg: isLight ? 'rgba(100, 116, 139, 0.16)' : 'rgba(148, 163, 184, 0.2)',
+        border: '#94a3b8',
+        text: isLight ? '#334155' : '#e2e8f0',
+      },
+      3: {
+        bg: isLight ? 'rgba(217, 119, 6, 0.16)' : 'rgba(217, 119, 6, 0.22)',
+        border: '#d97706',
+        text: isLight ? '#92400e' : '#fdba74',
+      },
+    };
+
+    const drawRow = (row, y) => {
+      const rowH = 64;
+      const isMe = row.isMe;
+      ctx.save();
+      drawBox(
+        ctx,
+        stripX,
+        y,
+        stripW,
+        rowH,
+        18,
+        isMe ? palette.accentBg : palette.panelBg,
+        isMe ? palette.accent : palette.panelBorder,
+        isMe ? 3 : 2
+      );
+
+      const rankStr = `#${row.rank}`;
+      const medal = medalColors[row.rank] || {
+        bg: palette.cardBg,
+        border: palette.panelBorder,
+        text: palette.textSecondary,
+      };
+      const rankPillW = rankStr.length > 3 ? 90 : rankStr.length > 2 ? 78 : 66;
+      drawPill(ctx, {
+        text: rankStr,
+        font: `800 22px ${FONT_MONO}`,
+        x: stripX + 14,
+        y: y + 12,
+        w: rankPillW,
+        h: 40,
+        r: 12,
+        fill: medal.bg,
+        stroke: medal.border,
+        color: medal.text,
+      });
+
+      // Right side: Total Points pill + Games Completed
+      const ptsBadgeW = 166;
+      const ptsBadgeX = stripX + stripW - 14 - ptsBadgeW;
+      drawPill(ctx, {
+        text: `${fmtPts(row.totalPoints)} pts`,
+        maxTextW: ptsBadgeW - 16,
+        font: `800 21px ${FONT_MONO}`,
+        x: ptsBadgeX,
+        y: y + 12,
+        w: ptsBadgeW,
+        h: 40,
+        r: 12,
+        fill: isMe ? palette.accentBg : palette.cardBg,
+        stroke: isMe ? palette.accent : palette.panelBorder,
+        color: isMe ? palette.accent : palette.textPrimary,
+      });
+
+      const gamesX = ptsBadgeX - 18;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 20px ${FONT_MONO}`;
+      ctx.fillStyle = palette.textSecondary;
+      ctx.fillText(`${row.gamesCompleted}/${maxGames}`, gamesX, y + 33);
+
+      // Player nickname + YOU / TÚ badge
+      const nameX = stripX + 26 + rankPillW;
+      const badgeLabel = isMe ? (isEs ? 'TÚ' : 'YOU') : '';
+      const badgeReserve = badgeLabel ? 78 : 0;
+      const maxNameW = Math.max(120, gamesX - 96 - nameX - badgeReserve);
+
+      ctx.textAlign = 'left';
+      ctx.font = `800 28px ${FONT_DISPLAY}`;
+      ctx.fillStyle = palette.textPrimary;
+      const fittedName = fitText(ctx, row.nickname, maxNameW);
+      ctx.fillText(fittedName, nameX, y + 33);
+
+      if (badgeLabel) {
+        const measuredNameW =
+          typeof ctx.measureText === 'function'
+            ? Math.min(maxNameW, Math.ceil(ctx.measureText(fittedName).width))
+            : Math.min(maxNameW, fittedName.length * 14);
+        drawPill(ctx, {
+          text: badgeLabel,
+          font: `800 15px ${FONT_MONO}`,
+          minW: 54,
+          padX: 22,
+          fallbackW: 68,
+          x: nameX + measuredNameW + 12,
+          y: y + 18,
+          h: 28,
+          fill: palette.accent,
+          stroke: '',
+          lw: 1.5,
+          color: palette.accentText,
+        });
+      }
+
+      ctx.restore();
+    };
+
+    if (topRows.length === 0) {
+      const emptyH = 320;
+      ctx.save();
+      drawBox(ctx, stripX, cursorY, stripW, emptyH, 28, palette.panelBg, palette.panelBorder);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `800 34px ${FONT_DISPLAY}`;
+      ctx.fillStyle = palette.textPrimary;
+      ctx.fillText(
+        fitText(
+          ctx,
+          isEs ? 'CLASIFICACIÓN GLOBAL PLAYMAKER' : 'PLAYMAKER GLOBAL STANDINGS',
+          stripW - 64
+        ),
+        CARD_SIZE / 2,
+        cursorY + 135
+      );
+      ctx.font = `600 23px ${FONT_BODY}`;
+      ctx.fillStyle = palette.textSecondary;
+      ctx.fillText(
+        fitText(
+          ctx,
+          isEs
+            ? 'Juega los 12 retos diarios y sube al podio mundial'
+            : 'Play all 12 daily football games to climb the global board',
+          stripW - 80
+        ),
+        CARD_SIZE / 2,
+        cursorY + 190
+      );
+      ctx.restore();
+    } else {
+      const rowGap = 10;
+      const rowH = 64;
+      topRows.forEach((row, idx) => {
+        drawRow(row, cursorY + idx * (rowH + rowGap));
+      });
+      cursorY += topRows.length * (rowH + rowGap);
+
+      if (pinnedRow) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `800 20px ${FONT_MONO}`;
+        ctx.fillStyle = palette.textMuted;
+        ctx.fillText('•  •  •', CARD_SIZE / 2, cursorY + 8);
+        ctx.restore();
+        cursorY += 22;
+        drawRow(pinnedRow, cursorY);
+      }
+    }
+
+    const footerPrompt = meRow
+      ? isEs
+        ? `Puesto #${meRow.rank} · ¿Puedes superarme?`
+        : `Rank #${meRow.rank} · Can you beat my rank?`
+      : isEs
+        ? 'Clasificación Global · ¿Llegas al Top 5?'
+        : 'Global Leaderboard · Crack the Top 5?';
+
+    drawFooter(ctx, palette, footerPrompt);
+
+    return canvas;
+  }
+
   function buildH2HScorecardPayload({
     opts = {},
     meta = {},
@@ -18563,6 +19495,10 @@
     return renderAndShareScorecard(renderOpenChallengeScorecardCanvas, data, opts);
   }
 
+  function renderAndShareGlobalLeaderboardScorecard(data, opts) {
+    return renderAndShareScorecard(renderGlobalLeaderboardScorecardCanvas, data, opts);
+  }
+
   if (typeof globalThis !== 'undefined') {
     globalThis.FootyScorecardImage = {
       getScorecardPalette,
@@ -18573,6 +19509,7 @@
       renderPassAndPlayScorecardCanvas,
       renderH2HScorecardCanvas,
       renderOpenChallengeScorecardCanvas,
+      renderGlobalLeaderboardScorecardCanvas,
       buildGameScorecardPayload,
       buildH2HScorecardPayload,
       buildH2HShareText,
@@ -18587,6 +19524,7 @@
       renderAndSharePassAndPlayScorecard,
       renderAndShareH2HScorecard,
       renderAndShareOpenChallengeScorecard,
+      renderAndShareGlobalLeaderboardScorecard,
     };
   }
 
@@ -23194,9 +24132,7 @@
       initAnalyticsAndConsent();
       if (
         !FootyConsent.getConsent() &&
-        /utm_medium=(?:outreach_email|outreach_social_dm|outreach_web_form)(?:&|$)/i.test(
-          global.location?.search || ''
-        )
+        /utm_medium=outreach_(?:email|social_dm|web_form)\b/i.test(global.location?.search || '')
       ) {
         onOutreach?.();
       }
@@ -23252,7 +24188,7 @@
       if (
         m &&
         !hasSignal(
-          /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
+          /[?&](?:oc(?:_rematch=1\b|=)|mode=(?:open-challenge|pass-and-play\b))/,
           /[#&]oc=/,
           /^fa_oc_scope_/,
           globalObj,
@@ -23268,7 +24204,7 @@
   function createAutoInitChallenge(onInit, globalObj, fallbackSignal) {
     return () =>
       hasSignal(
-        /[?&](?:oc=|c=|mode=open-challenge)/,
+        /[?&](?:oc(?:_rematch=1\b|=)|c=|mode=open-challenge)/,
         /[#&](?:oc|c)=/,
         /^fa_(?:oc_scope|challenge)_/,
         globalObj,
@@ -23352,6 +24288,7 @@
       getOpenChallengeCopyToast,
       getActiveOpenChallenge,
       renderOpenChallengeBanner,
+      resolveOpenChallengeRematchTarget,
       openOpenChallengeModal,
       closeOpenChallengeModal,
       initOpenChallenge,
