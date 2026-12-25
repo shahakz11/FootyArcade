@@ -679,7 +679,7 @@ def score_football_relevance(
     visible_html = SCRIPT_STYLE_RE.sub(" ", str(html or ""))
     meta_matches = META_DESC_RE.findall(visible_html)
     meta_text = " ".join(m[0] or m[1] for m in meta_matches)
-    body_text = html_module.unescape(TAG_RE.sub(" ", visible_html))[:8000]
+    body_text = " ".join(html_module.unescape(TAG_RE.sub(" ", visible_html)).split())[:8000]
 
     domain_lower = str(domain or "").lower()
     title_lower = str(title or "").lower()
@@ -848,6 +848,7 @@ def parse_itunes_podcast_payload(
     rss_fetcher: Callable[[str], str | None] | None = None,
     max_rss_fetches: int = 8,
     dedupe_domains: Iterable[str] | None = None,
+    fetched_feed_urls: dict[str, str | None] | set[str] | None = None,
 ) -> list[dict[str, str]]:
     """Extracts candidate football domains from an Apple iTunes Search API JSON response."""
     results = payload.get("results") if isinstance(payload, dict) else None
@@ -855,6 +856,9 @@ def parse_itunes_podcast_payload(
         return []
 
     known = _normalize_dedupe_domains(dedupe_domains, normalize_domain)
+    feed_cache: dict[str, str | None] | set[str] = (
+        fetched_feed_urls if fetched_feed_urls is not None else {}
+    )
     candidates: list[dict[str, str]] = []
     seen: set[str] = set()
     rss_fetches_done = 0
@@ -879,11 +883,19 @@ def parse_itunes_podcast_payload(
             continue
 
         # Never treat feedUrl hosts as prospect websites; resolve publisher website from RSS <link>
-        if not domain and feed_url and rss_fetcher and rss_fetches_done < max_rss_fetches:
-            rss_fetches_done += 1
-            rss_xml = rss_fetcher(feed_url)
-            if rss_xml:
-                domain = extract_website_domain_from_rss(rss_xml, normalize_domain)
+        if not domain and feed_url and rss_fetcher:
+            if feed_url in feed_cache:
+                if isinstance(feed_cache, dict):
+                    domain = feed_cache[feed_url]
+            elif rss_fetches_done < max_rss_fetches:
+                rss_fetches_done += 1
+                rss_xml = rss_fetcher(feed_url)
+                if rss_xml:
+                    domain = extract_website_domain_from_rss(rss_xml, normalize_domain)
+                if isinstance(feed_cache, dict):
+                    feed_cache[feed_url] = domain
+                else:
+                    feed_cache.add(feed_url)
 
         if domain and domain not in seen and domain not in known:
             seen.add(domain)
@@ -1121,6 +1133,7 @@ def discover_itunes_podcast_domains(
 
     discovered: list[dict[str, str]] = []
     seen: set[str] = set()
+    fetched_feed_urls: dict[str, str | None] = {}
     per_country_counts: dict[str, int] = {c: 0 for c in storefronts}
     per_country_cap = max(2, math.ceil(limit / len(storefronts)))
 
@@ -1222,6 +1235,7 @@ def discover_itunes_podcast_domains(
                 rss_fetcher=rss_fetcher,
                 max_rss_fetches=5,
                 dedupe_domains=known | seen,
+                fetched_feed_urls=fetched_feed_urls,
             )
             for item in parsed:
                 if item["domain"] not in seen and item["domain"] not in known:
@@ -1287,6 +1301,7 @@ def discover_wikidata_football_domains(
     http_get: Callable[..., str | None] = _http_get_text,
     dedupe_domains: Iterable[str] | None = None,
     rotation_week: int | None = None,
+    time_budget_seconds: float | None = None,
 ) -> list[dict[str, str]]:
     """Queries Wikidata SPARQL for association football websites/publications in EN or ES."""
     if limit <= 0:
@@ -1298,6 +1313,11 @@ def discover_wikidata_football_domains(
     week = _current_rotation_week() if rotation_week is None else int(rotation_week)
     offset = (week % WIKIDATA_MAX_ROTATION_PAGES) * page_size
     known = _normalize_dedupe_domains(dedupe_domains, normalize_domain)
+    deadline: float | None = (
+        time.monotonic() + max(0.0, float(time_budget_seconds))
+        if time_budget_seconds is not None
+        else None
+    )
 
     headers = {
         "Accept": "application/sparql-results+json",
@@ -1305,6 +1325,12 @@ def discover_wikidata_football_domains(
     }
 
     def _query_page(page_offset: int) -> dict[str, Any] | None:
+        effective_timeout = timeout
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return None
+            effective_timeout = max(1, min(timeout, int(math.ceil(remaining))))
         sparql = (
             "SELECT DISTINCT ?item ?itemLabel ?website WHERE { "
             "  ?item wdt:P921 wd:Q2736 ; "
@@ -1317,7 +1343,7 @@ def discover_wikidata_football_domains(
         raw = http_get(
             f"{WIKIDATA_SPARQL_URL}?{query}",
             headers=headers,
-            timeout=timeout,
+            timeout=effective_timeout,
         )
         if not raw:
             return None
@@ -1434,6 +1460,7 @@ def discover_outbound_links(
     max_per_seed: int = 5,
     rotation_week: int | None = None,
     dedupe_domains: Iterable[str] | None = None,
+    time_budget_seconds: float | None = None,
 ) -> list[dict[str, str]]:
     """Crawls bounded outbound links from verified lead homepages using SSRF-safe fetch_url."""
     if limit <= 0:
@@ -1443,6 +1470,11 @@ def discover_outbound_links(
     known = _normalize_dedupe_domains(dedupe_domains, normalize_domain)
     discovered: list[dict[str, str]] = []
     seen: set[str] = set()
+    deadline: float | None = (
+        time.monotonic() + max(0.0, float(time_budget_seconds))
+        if time_budget_seconds is not None
+        else None
+    )
 
     selected_seeds = select_rotated_seeds(
         seed_domains,
@@ -1454,6 +1486,8 @@ def discover_outbound_links(
 
     for seed in selected_seeds:
         if len(discovered) >= limit:
+            break
+        if deadline is not None and time.monotonic() >= deadline:
             break
         html, _ = fetch_url_fn(f"https://{seed}")
         if not html:
@@ -1636,6 +1670,8 @@ def discover_candidate_domains(
     quota_targets: dict[str, Any] | None = None,
     quota_summary_out: dict[str, Any] | None = None,
     rotation_week: int | None = None,
+    time_budget_seconds: float | None = None,
+    deadline: float | None = None,
 ) -> list[dict[str, str]]:
     """Aggregates, tags, deduplicates, and quota-allocates candidate domains from free sources."""
     if max_candidates <= 0:
@@ -1658,6 +1694,20 @@ def discover_candidate_domains(
     seen: set[str] = set()
     known_domains = _normalize_dedupe_domains(dedupe_domains, normalize_domain)
 
+    effective_deadline: float | None = deadline
+    if time_budget_seconds is not None:
+        budget_deadline = time.monotonic() + max(0.0, float(time_budget_seconds))
+        effective_deadline = (
+            min(effective_deadline, budget_deadline)
+            if effective_deadline is not None
+            else budget_deadline
+        )
+
+    def _remaining_seconds() -> float | None:
+        if effective_deadline is None:
+            return None
+        return effective_deadline - time.monotonic()
+
     def _extend_pool(items: list[dict[str, str]]) -> None:
         for item in items:
             dom = item.get("domain", "")
@@ -1677,39 +1727,59 @@ def discover_candidate_domains(
 
     per_source_limit = max(12, max_candidates)
     for source in sources:
+        remaining = _remaining_seconds()
+        if remaining is not None and remaining <= 0:
+            break
         if source == "itunes":
+            itunes_kwargs: dict[str, Any] = {
+                "fetch_url_fn": fetch_url_fn,
+                "limit": per_source_limit,
+                "http_get": http_get,
+                "dedupe_domains": known_domains,
+                "rotation_week": rotation_week,
+            }
+            if remaining is not None:
+                itunes_kwargs["time_budget_seconds"] = min(
+                    DEFAULT_ITUNES_TIME_BUDGET_SECONDS, remaining
+                )
             _extend_pool(
                 discover_itunes_podcast_domains(
                     lang_key,
                     normalize_domain,
-                    fetch_url_fn=fetch_url_fn,
-                    limit=per_source_limit,
-                    http_get=http_get,
-                    dedupe_domains=known_domains,
-                    rotation_week=rotation_week,
+                    **itunes_kwargs,
                 )
             )
         elif source == "wikidata":
+            wikidata_kwargs: dict[str, Any] = {
+                "limit": per_source_limit,
+                "http_get": http_get,
+                "dedupe_domains": known_domains,
+                "rotation_week": rotation_week,
+            }
+            if remaining is not None:
+                wikidata_kwargs["time_budget_seconds"] = remaining
             _extend_pool(
                 discover_wikidata_football_domains(
                     lang_key,
                     normalize_domain,
-                    limit=per_source_limit,
-                    http_get=http_get,
-                    dedupe_domains=known_domains,
-                    rotation_week=rotation_week,
+                    **wikidata_kwargs,
                 )
             )
         elif source == "outbound" and verified_seed_domains:
+            outbound_kwargs: dict[str, Any] = {
+                "limit": max(10, max_candidates // 2),
+                "dedupe_domains": known_domains,
+                "rotation_week": rotation_week,
+            }
+            if remaining is not None:
+                outbound_kwargs["time_budget_seconds"] = remaining
             _extend_pool(
                 discover_outbound_links(
                     verified_seed_domains,
                     lang_key,
                     normalize_domain,
                     fetch_url_fn,
-                    limit=max(10, max_candidates // 2),
-                    dedupe_domains=known_domains,
-                    rotation_week=rotation_week,
+                    **outbound_kwargs,
                 )
             )
         elif source == "curated":
