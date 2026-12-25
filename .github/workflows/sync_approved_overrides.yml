@@ -12,6 +12,8 @@ on:
       - main
     paths:
       - 'daily_*_games.csv'
+      - 'data/approved_override_ledger.json'
+      - 'data/player_career_stats_summary.json'
 
 permissions:
   contents: read
@@ -65,7 +67,7 @@ jobs:
       - name: Check for tracked daily CSV or override ledger changes
         id: changes
         run: |
-          CHANGED="$(git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json)"
+          CHANGED="$(git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json)"
           if [ -n "$CHANGED" ]; then
             echo "has_changes=true" >> "$GITHUB_OUTPUT"
             echo "Detected daily CSV or override ledger updates:"
@@ -176,7 +178,7 @@ jobs:
         uses: ./.github/actions/sync-automation-pr
         with:
           branch: chore/sync-approved-overrides
-          add-paths: 'daily_*_games.csv data/approved_override_ledger.json'
+          add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json'
           commit-message: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews into daily CSVs'
           pr-title: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews'
           pr-body-file: /tmp/override_pr_body.md

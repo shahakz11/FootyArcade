@@ -7840,11 +7840,19 @@ def _batch_update_pool_csv(
 
 
 def update_player_chain_pools(updates, csv_path="daily_player_chain_games.csv", catalog=None):
+    expanded_updates = []
+    for item in updates or []:
+        puzzle_num, step_num, new_players = item
+        if not new_players:
+            continue
+        step_int = int(step_num)
+        for target_step in range(1, step_int + 1):
+            expanded_updates.append((puzzle_num, target_step, new_players))
     return _batch_update_pool_csv(
         csv_path,
         "step_number",
         "valid_players",
-        updates,
+        expanded_updates,
         count_col=None,
         id_col="valid_player_ids",
         catalog=catalog,
@@ -8403,14 +8411,14 @@ def execute_tier2_tasks(
             _log_overflow_warning(gid, p_num, f"Step {s_num}", res)
             _log_single_model_warning(gid, p_num, f"Step {s_num}", res)
             if approved_additions:
-                for add_p in approved_additions:
-                    verifier.log_fix(
-                        gid,
-                        p_num,
-                        "expand_pool",
-                        f"Added verified teammate '{add_p}' to Step {s_num}",
-                    )
                 if not dry_run and fix_mode:
+                    for add_p in approved_additions:
+                        verifier.log_fix(
+                            gid,
+                            p_num,
+                            "expand_pool",
+                            f"Added verified teammate '{add_p}' to Step {s_num}",
+                        )
                     pending_player_chain_updates.append((p_num, s_num, approved_additions))
 
         elif kind == "passport_fc_step":
@@ -8433,14 +8441,14 @@ def execute_tier2_tasks(
             _log_overflow_warning(gid, p_num, f"Step {s_num}", res)
             _log_single_model_warning(gid, p_num, f"Step {s_num}", res)
             if approved_additions:
-                for add_p in approved_additions:
-                    verifier.log_fix(
-                        gid,
-                        p_num,
-                        "expand_pool",
-                        f"Added verified player '{add_p}' to Step {s_num}",
-                    )
                 if not dry_run and fix_mode:
+                    for add_p in approved_additions:
+                        verifier.log_fix(
+                            gid,
+                            p_num,
+                            "expand_pool",
+                            f"Added verified player '{add_p}' to Step {s_num}",
+                        )
                     pending_passport_fc_updates.append((p_num, s_num, approved_additions))
 
         elif kind == "anyone_but_table":
@@ -8472,14 +8480,14 @@ def execute_tier2_tasks(
             _log_overflow_warning(gid, p_num, f"Table {t_num}", res)
             _log_single_model_warning(gid, p_num, f"Table {t_num}", res)
             if approved_additions:
-                for add_p in approved_additions:
-                    verifier.log_fix(
-                        gid,
-                        p_num,
-                        "expand_pool",
-                        f"Added verified player '{add_p}' to Table {t_num}",
-                    )
                 if not dry_run and fix_mode:
+                    for add_p in approved_additions:
+                        verifier.log_fix(
+                            gid,
+                            p_num,
+                            "expand_pool",
+                            f"Added verified player '{add_p}' to Table {t_num}",
+                        )
                     pending_anyone_but_updates.append((p_num, t_num, approved_additions))
 
         elif kind == "this_and_that_pool":
@@ -8495,14 +8503,14 @@ def execute_tier2_tasks(
             _log_overflow_warning(gid, p_num, "This & That pool", res)
             _log_single_model_warning(gid, p_num, "This & That pool", res)
             if approved_additions:
-                for canonical_name in approved_additions:
-                    verifier.log_fix(
-                        gid,
-                        p_num,
-                        "expand_pool",
-                        f"Added verified player '{canonical_name}' to This & That pool",
-                    )
                 if not dry_run and fix_mode:
+                    for canonical_name in approved_additions:
+                        verifier.log_fix(
+                            gid,
+                            p_num,
+                            "expand_pool",
+                            f"Added verified player '{canonical_name}' to This & That pool",
+                        )
                     pending_this_and_that_updates.append((p_num, approved_additions))
 
         else:
@@ -8922,6 +8930,74 @@ def _sync_pool_player_ids(
             pid = _resolve_catalog_player_id(name)
         synced_ids.append(pid)
     row[id_col] = json.dumps(synced_ids, ensure_ascii=False)
+
+
+def _sync_this_and_that_answer_details(
+    row, fieldnames, new_names, new_ids=None, catalog_lookup=None
+):
+    """Keeps This & That answer_details 1:1 aligned with answer_names and valid_player_ids."""
+    if "answer_details" not in fieldnames:
+        return
+    try:
+        existing_details = json.loads(row.get("answer_details", "[]") or "[]")
+        if not isinstance(existing_details, list):
+            existing_details = []
+    except Exception:
+        existing_details = []
+
+    existing_by_id = {}
+    existing_by_name = {}
+    for detail in existing_details:
+        if not isinstance(detail, dict):
+            continue
+        d_pid = normalize_entity_id(detail.get("player_id"))
+        if d_pid is not None:
+            existing_by_id.setdefault(str(d_pid), detail)
+        d_name_norm = normalize_str(str(detail.get("name") or ""))
+        if d_name_norm:
+            existing_by_name.setdefault(d_name_norm, detail)
+
+    lookup = catalog_lookup if catalog_lookup is not None else build_player_catalog_lookup(None)
+    synced_details = []
+    for idx, raw_name in enumerate(new_names):
+        name = str(raw_name)
+        name_norm = normalize_str(name)
+        raw_pid = new_ids[idx] if (new_ids and idx < len(new_ids)) else None
+        norm_pid = normalize_entity_id(raw_pid)
+
+        matched = None
+        if norm_pid is not None:
+            matched = existing_by_id.get(str(norm_pid))
+        if matched is None and name_norm:
+            matched = existing_by_name.get(name_norm)
+
+        if matched is not None:
+            detail = dict(matched)
+            detail["name"] = name
+            if raw_pid not in (None, "") and detail.get("player_id") in (None, ""):
+                detail["player_id"] = raw_pid
+            synced_details.append(detail)
+            continue
+
+        rec = lookup.get(name_norm) if isinstance(lookup, dict) and name_norm else None
+        p_entry = rec if isinstance(rec, dict) else {}
+        raw_nat = str(p_entry.get("Nationality") or "").strip()
+        detail = {
+            "name": name,
+            "nationality": normalize_nationality(raw_nat) if raw_nat else "",
+            "position": p_entry.get("Position", ""),
+            "market_value": p_entry.get("MarketValue", 0),
+            "detail_a": row.get("statement_a", ""),
+            "detail_b": row.get("statement_b", ""),
+            "detail_a_es": row.get("statement_a_es", ""),
+            "detail_b_es": row.get("statement_b_es", ""),
+        }
+        resolved_pid = raw_pid if raw_pid not in (None, "") else p_entry.get("player_id")
+        if resolved_pid not in (None, ""):
+            detail["player_id"] = resolved_pid
+        synced_details.append(detail)
+
+    row["answer_details"] = json.dumps(synced_details, ensure_ascii=False)
 
 
 def _dedupe_pool_entries_with_ids(row, fieldnames, id_col, existing_names, add_name, add_pid):
@@ -9986,12 +10062,67 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
                         break
                     continue
 
+                if gid == "this_and_that" and field == "answer_names" and len(new_list) > 9:
+                    return (
+                        False,
+                        f"Pool for [{gid} #{pnum}] {field} exceeds maximum size (9) "
+                        f"({len(new_list)} entries)",
+                    )
+
                 r[field] = json.dumps(new_list, ensure_ascii=False)
                 if count_col and count_col in fieldnames:
                     r[count_col] = str(len(new_list))
                 id_col = _POOL_FIELD_TO_ID_COL.get((gid, field))
                 if id_col:
                     _sync_pool_player_ids(r, fieldnames, id_col, existing_list, new_list)
+                if gid == "this_and_that" and field == "answer_names":
+                    synced_ids = []
+                    if id_col and id_col in fieldnames:
+                        try:
+                            parsed_ids = json.loads(r.get(id_col, "[]") or "[]")
+                            if isinstance(parsed_ids, list):
+                                synced_ids = parsed_ids
+                        except Exception:
+                            synced_ids = []
+                    _sync_this_and_that_answer_details(
+                        r, fieldnames, new_list, new_ids=synced_ids
+                    )
+                if gid == "player_chain" and field == "valid_players":
+                    cur_step = _parse_positive_int(r.get("step_number"))
+                    existing_norms = {normalize_str(str(entry)) for entry in existing_list}
+                    added_players = [
+                        p for p in new_list if normalize_str(str(p)) not in existing_norms
+                    ]
+                    if cur_step is not None and cur_step >= 2 and added_players:
+                        for earlier_r in rows:
+                            try:
+                                earlier_day = int(earlier_r.get("game_day", 0))
+                            except (TypeError, ValueError):
+                                continue
+                            if earlier_day != pnum:
+                                continue
+                            earlier_step = _parse_positive_int(earlier_r.get("step_number"))
+                            if earlier_step is None or earlier_step >= cur_step:
+                                continue
+                            try:
+                                earlier_existing = json.loads(earlier_r.get(field, "[]"))
+                                if not isinstance(earlier_existing, list):
+                                    earlier_existing = []
+                            except Exception:
+                                earlier_existing = []
+                            earlier_new = _dedupe_canonical_names(
+                                earlier_existing + added_players
+                            )
+                            if earlier_new != earlier_existing:
+                                earlier_r[field] = json.dumps(earlier_new, ensure_ascii=False)
+                                if id_col:
+                                    _sync_pool_player_ids(
+                                        earlier_r,
+                                        fieldnames,
+                                        id_col,
+                                        earlier_existing,
+                                        earlier_new,
+                                    )
                 updated = True
                 if step_filter is None and table_filter is None and not curr:
                     break
