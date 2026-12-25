@@ -44,6 +44,7 @@ from scripts.render_helpers import (
     DEFAULT_LOUDNORM_FILTER,
     FFMPEG_EXE,
 )
+from scripts.social_uploader_utils import normalize_lang as _normalize_lang
 
 VIDEO_ENGINE_DIR = WORKSPACE_ROOT / "video_engine"
 DATA_DIR = WORKSPACE_ROOT / "data"
@@ -264,10 +265,6 @@ def verify_payload_schema(payload: dict[str, Any]) -> None:
         decision = r.get("decision")
         if not left or not right or not decision:
             raise ValueError(f"Round {i} missing required card or decision structure")
-
-
-def _normalize_lang(lang: str | None = "en") -> str:
-    return "es" if str(lang or "").strip().lower() == "es" else "en"
 
 
 def get_or_extract_payload(

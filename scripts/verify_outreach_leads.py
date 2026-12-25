@@ -144,8 +144,28 @@ CONTACT_PATH_SEGMENTS = frozenset(
         "contacto",
         "contact-us",
         "contactus",
+        "contactanos",
+        "contactenos",
+        "about",
+        "about-us",
+        "aboutus",
+        "acerca",
+        "acerca-de",
+        "quienes-somos",
+        "nosotros",
+        "sobre-nosotros",
+        "equipo",
+        "redaccion",
+        "editorial",
+        "team",
+        "staff",
+        "press",
+        "prensa",
+        "advertise",
+        "publicidad",
     }
 )
+_LOCALE_ROOT_REGEX = re.compile(r"^[a-z]{2}(?:-[a-z0-9]{2,4})?$")
 
 HTML_EMAIL_LOCAL_REGEX = re.compile(r"[a-zA-Z0-9_.+-]+$")
 HTML_EMAIL_DOMAIN_REGEX = re.compile(r"[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+")
@@ -153,6 +173,14 @@ MAILTO_REGEX = re.compile(r"mailto:([^\"'?\s<>]+)", re.IGNORECASE)
 SCRIPT_STYLE_BLOCK_REGEX = re.compile(
     r"<(script|style)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL
 )
+_STRUCTURED_SCRIPT_REGEX = re.compile(
+    r"<script\b([^>]*)>(.*?)</script\s*>", re.IGNORECASE | re.DOTALL
+)
+_JSON_LD_ATTR_REGEX = re.compile(r"""\btype\s*=\s*["']application/ld\+json["']""", re.IGNORECASE)
+_NEXT_DATA_ATTR_REGEX = re.compile(r"""\bid\s*=\s*["']__NEXT_DATA__["']""", re.IGNORECASE)
+_CFEMAIL_REGEX = re.compile(r"""data-cfemail\s*=\s*["']?([0-9a-fA-F]+)["']?""", re.IGNORECASE)
+_TITLE_OR_H1_REGEX = re.compile(r"<(title|h1)\b[^>]*>(.*?)</\1\s*>", re.IGNORECASE | re.DOTALL)
+_HTML_TAG_REGEX = re.compile(r"<[^>]+>")
 JSON_UNICODE_ESCAPE_REGEX = re.compile(r"\\u([0-9a-fA-F]{4})")
 BLOCKED_EMAIL_DOMAIN_SUFFIXES = (
     "sentry.io",
@@ -170,12 +198,37 @@ SOCIAL_PLATFORM_DOMAINS = (
     "spotify.com",
     "soundcloud.com",
     "substack.com",
+    "podcasts.apple.com",
+    "tiktok.com",
 )
 WAF_CHALLENGE_MARKERS = (
     "cloudflare",
     "cf-ray",
     "akamai",
     "client challenge",
+)
+WAF_HEADER_NAMES = frozenset(
+    {
+        "cf-ray",
+        "cf-mitigated",
+        "x-varnish",
+        "x-sucuri-id",
+    }
+)
+WAF_SERVER_HEADER_MARKERS = (
+    "cloudflare",
+    "akamai",
+    "varnish",
+    "sucuri",
+    "imperva",
+    "incapsula",
+    "ddos-guard",
+)
+GENERIC_SOFT_404_HEADING_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("error 404", re.compile(r"\berror\s+404\b")),
+    ("page not found", re.compile(r"\bpage\s+not\s+found\b")),
+    ("pagina no encontrada", re.compile(r"\bpagina\s+no\s+encontrada\b")),
+    ("404", re.compile(r"\b404\b")),
 )
 SPOTIFY_DOMAINS = ("spotify.com",)
 X_TWITTER_DOMAINS = ("x.com", "twitter.com")
@@ -258,6 +311,12 @@ _FOOTBALL_TERM_RE = re.compile(r"\b(football|soccer|futbol|footy)\b")
 _TRIVIA_TERM_RE = re.compile(
     r"\b(trivia|quiz|grid|daily\s+football\s+game|juegos\s+diarios\s+de\s+futbol|juegos\s+de\s+futbol)\b"
 )
+_TRIVIA_DOMAIN_SIGNAL_RE = re.compile(
+    r"(football|soccer|futbol|footy|trivia|quiz|kwizz|grid|game|juego|play)"
+)
+_LIVE_TRIVIA_GAME_TERM_RE = re.compile(
+    r"\b(trivia|quiz|quizzes|grid|game|games|juego|juegos|puzzle|puzzles)\b"
+)
 _EN_US_NA_SIGNAL_RE = re.compile(
     r"(\(\s*us\b|\(\s*usa\b|\(\s*canada\b|\bnorth\s+america\b|\bmls\b|\busmnt\b|\bnwsl\b|"
     r"\busl\b|\bamerican\s+soccer\b|\bus\s+soccer\b|\bcanadian\s+soccer\b|\bworld\s+cup\s+2026\b|"
@@ -293,9 +352,47 @@ def is_football_trivia_directory(row: dict[str, str]) -> bool:
     company_and_cat = _ascii_lower(f"{row.get('Target Company', '')} {row.get('Category', '')}")
     if "podcast" in company_and_cat:
         return False
-    return bool(
-        _FOOTBALL_TERM_RE.search(company_and_cat) and _TRIVIA_TERM_RE.search(company_and_cat)
-    )
+    if not (_FOOTBALL_TERM_RE.search(company_and_cat) and _TRIVIA_TERM_RE.search(company_and_cat)):
+        return False
+
+    raw_email = (row.get("Recipient Email") or "").strip()
+    raw_fallback = (row.get("Fallback URL / Handle") or "").strip()
+
+    # When neither email nor fallback URL is provided (e.g. minimal unit-test dict),
+    # require Target Company itself to look like a relevant domain name.
+    if not raw_email and not raw_fallback:
+        company_norm = _ascii_lower(row.get("Target Company") or "").strip()
+        return "." in company_norm and bool(_TRIVIA_DOMAIN_SIGNAL_RE.search(company_norm))
+
+    candidates: list[str] = []
+    if "@" in raw_email:
+        email_domain = _normalize_host(raw_email.rsplit("@", 1)[1])
+        if (
+            email_domain
+            and email_domain not in PUBLIC_WEBMAIL_DOMAINS
+            and not _host_matches_domains(email_domain, SOCIAL_PLATFORM_DOMAINS)
+        ):
+            candidates.append(email_domain)
+
+    for fb_url in extract_http_urls(raw_fallback):
+        parsed = urllib.parse.urlparse(fb_url)
+        fb_host = _normalize_host(parsed.hostname or "")
+        if fb_host and not _host_matches_domains(fb_host, SOCIAL_PLATFORM_DOMAINS):
+            candidates.append(f"{fb_host}{parsed.path}")
+
+    if not candidates:
+        return False
+    return any(_TRIVIA_DOMAIN_SIGNAL_RE.search(_ascii_lower(cand)) for cand in candidates)
+
+
+def has_football_trivia_page_signals(html: str) -> bool:
+    """Returns True when fetched HTML contains both football and trivia/game terms."""
+    if not html:
+        return False
+    cleaned = SCRIPT_STYLE_BLOCK_REGEX.sub(" ", html)
+    cleaned = _HTML_TAG_REGEX.sub(" ", cleaned)
+    text = _ascii_lower(html_module.unescape(cleaned))
+    return bool(_FOOTBALL_TERM_RE.search(text) and _LIVE_TRIVIA_GAME_TERM_RE.search(text))
 
 
 def is_en_us_na_lead(row: dict[str, str]) -> bool:
@@ -597,6 +694,27 @@ def _is_blocked_email_domain(domain: str) -> bool:
     )
 
 
+def _extract_lower_headers(obj: Any) -> dict[str, str]:
+    raw_headers = getattr(obj, "headers", None)
+    if raw_headers is None or not hasattr(raw_headers, "items"):
+        return {}
+    result: dict[str, str] = {}
+    try:
+        items = raw_headers.items()
+    except Exception:
+        return {}
+    for key, val in items:
+        k = str(key).strip().lower()
+        v = str(val).strip()
+        if not k:
+            continue
+        if k in result and v:
+            result[k] = f"{result[k]}, {v}"
+        else:
+            result[k] = v
+    return result
+
+
 def fetch_http_status(
     url: str,
     timeout: int = 10,
@@ -604,8 +722,8 @@ def fetch_http_status(
     *,
     retries: int = 2,
     backoff_seconds: float = 0.5,
-) -> tuple[int | None, str, str, str | None]:
-    """Returns (status_code, final_url, body_snippet, error_message)."""
+) -> tuple[int | None, str, str, str | None, dict[str, str]]:
+    """Returns (status_code, final_url, body_snippet, error_message, lowercased_headers)."""
     req = urllib.request.Request(
         url,
         headers={
@@ -619,10 +737,12 @@ def fetch_http_status(
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 status = getattr(resp, "status", None) or resp.getcode()
                 final_url = resp.geturl()
+                headers = _extract_lower_headers(resp)
                 body = resp.read(max_bytes).decode("utf-8", errors="ignore")
-                return status, final_url, body, None
+                return status, final_url, body, None, headers
         except urllib.error.HTTPError as exc:
             final_url = getattr(exc, "url", url) or url
+            headers = _extract_lower_headers(exc)
             should_retry = 500 <= exc.code < 600 and attempt < max_attempts - 1
             body = ""
             try:
@@ -643,7 +763,7 @@ def fetch_http_status(
             if should_retry:
                 time.sleep(backoff_seconds * (2**attempt))
                 continue
-            return exc.code, final_url, body, f"HTTP {exc.code}"
+            return exc.code, final_url, body, f"HTTP {exc.code}", headers
         except Exception as exc:
             is_timeout = (
                 isinstance(exc, TimeoutError)
@@ -653,14 +773,21 @@ def fetch_http_status(
             if is_timeout and attempt < max_attempts - 1:
                 time.sleep(backoff_seconds * (2**attempt))
                 continue
-            return None, url, "", f"{type(exc).__name__}: {exc}"
-    return None, url, "", "HTTP request failed"
+            return None, url, "", f"{type(exc).__name__}: {exc}", {}
+    return None, url, "", "HTTP request failed", {}
 
 
 def is_contact_redirect_to_homepage(original_url: str, final_url: str) -> bool:
-    orig_path = urllib.parse.urlparse(original_url).path.strip("/").lower()
-    final_path = urllib.parse.urlparse(final_url).path.strip("/").lower()
-    return orig_path in CONTACT_PATH_SEGMENTS and final_path == ""
+    orig_path = _ascii_lower(urllib.parse.unquote(urllib.parse.urlparse(original_url).path)).strip(
+        "/"
+    )
+    final_path = _ascii_lower(urllib.parse.unquote(urllib.parse.urlparse(final_url).path)).strip(
+        "/"
+    )
+    orig_segments = [seg for seg in orig_path.split("/") if seg]
+    if not orig_segments or orig_segments[-1] not in CONTACT_PATH_SEGMENTS:
+        return False
+    return final_path == "" or bool(_LOCALE_ROOT_REGEX.match(final_path))
 
 
 def is_spotify_creators_soft_404(original_url: str, final_url: str, body: str) -> bool:
@@ -719,7 +846,7 @@ def is_social_or_platform_url(url: str) -> bool:
 
 
 def detect_soft_404(url: str, body: str, *, final_url: str = "") -> str | None:
-    """Detects HTTP 200 soft-404 pages on Spotify and X/Twitter fallback URLs."""
+    """Detects HTTP 200 soft-404 pages on Spotify, X/Twitter, and generic HTML headings."""
     if not body:
         return None
     hosts = [
@@ -735,23 +862,117 @@ def detect_soft_404(url: str, body: str, *, final_url: str = "") -> str | None:
         for marker in X_TWITTER_SOFT_404_MARKERS:
             if marker in normalized_body:
                 return marker
+    for _tag, raw_heading in _TITLE_OR_H1_REGEX.findall(body):
+        heading_text = _ascii_lower(html_module.unescape(_HTML_TAG_REGEX.sub(" ", raw_heading)))
+        heading_text = " ".join(heading_text.split())
+        if not heading_text:
+            continue
+        for label, pattern in GENERIC_SOFT_404_HEADING_PATTERNS:
+            if pattern.search(heading_text):
+                return label
     return None
 
 
-def is_waf_challenge(status_code: int | None, body: str = "") -> bool:
+def is_waf_challenge(
+    status_code: int | None,
+    body: str = "",
+    headers: dict[str, str] | None = None,
+) -> bool:
     """Distinguishes known WAF/bot-protection challenges (HTTP 403/406/429/503)."""
-    if status_code == 403:
+    if status_code not in (403, 406, 429, 503):
+        return False
+    lower_body = (body or "").lower()
+    if any(marker in lower_body for marker in WAF_CHALLENGE_MARKERS):
         return True
-    lower = (body or "").lower()
-    return status_code in (406, 429, 503) and any(
-        marker in lower for marker in WAF_CHALLENGE_MARKERS
-    )
+    if headers:
+        lower_headers = {str(k).strip().lower(): str(v).strip().lower() for k, v in headers.items()}
+        if any(name in lower_headers for name in WAF_HEADER_NAMES):
+            return True
+        if any(k == "x-akamai" or k.startswith("x-akamai-") for k in lower_headers):
+            return True
+        server_val = lower_headers.get("server", "")
+        if server_val and any(marker in server_val for marker in WAF_SERVER_HEADER_MARKERS):
+            return True
+    return False
+
+
+def _decode_cfemail(hex_str: str) -> str | None:
+    if not hex_str or len(hex_str) < 4 or len(hex_str) % 2 != 0:
+        return None
+    try:
+        key = int(hex_str[:2], 16)
+        decoded_bytes = bytes(int(hex_str[i : i + 2], 16) ^ key for i in range(2, len(hex_str), 2))
+        return decoded_bytes.decode("utf-8", errors="ignore").strip()
+    except (ValueError, OverflowError):
+        return None
+
+
+def _collect_emails_from_text(text: str, candidates: set[str]) -> None:
+    if "@" not in text:
+        return
+    for raw in MAILTO_REGEX.findall(text):
+        decoded = urllib.parse.unquote(raw).strip()
+        for part in decoded.split(","):
+            candidates.add(part.strip().rstrip(".,;:!?)").lower())
+
+    # Scan bounded windows centered on each '@' to guarantee O(n) performance without slicing neighbors.
+    idx = 0
+    text_len = len(text)
+    while True:
+        at_pos = text.find("@", idx)
+        if at_pos == -1:
+            break
+        left_start = max(0, at_pos - 64)
+        local_match = HTML_EMAIL_LOCAL_REGEX.search(text[left_start:at_pos])
+        domain_match = HTML_EMAIL_DOMAIN_REGEX.match(text[at_pos + 1 : min(text_len, at_pos + 255)])
+        if local_match and domain_match:
+            raw_email = f"{local_match.group(0)}@{domain_match.group(0)}"
+            candidates.add(raw_email.strip().rstrip(".,;:!?)").lower())
+        idx = at_pos + 1
+
+
+def _extract_structured_script_emails(html: str, candidates: set[str]) -> None:
+    for attrs, content in _STRUCTURED_SCRIPT_REGEX.findall(html):
+        if not (_JSON_LD_ATTR_REGEX.search(attrs) or _NEXT_DATA_ATTR_REGEX.search(attrs)):
+            continue
+        raw_json = (content or "").strip()
+        if not raw_json:
+            continue
+        try:
+            payload = json.loads(raw_json)
+        except (json.JSONDecodeError, ValueError, TypeError):
+            continue
+        stack: list[Any] = [payload]
+        while stack:
+            item = stack.pop()
+            if isinstance(item, str):
+                if "@" in item or "mailto:" in item.lower():
+                    normalized = html_module.unescape(item)
+                    normalized = MAILTO_REGEX.sub(
+                        lambda m: f"mailto:{urllib.parse.unquote(m.group(1))}", normalized
+                    )
+                    _collect_emails_from_text(normalized, candidates)
+            elif isinstance(item, dict):
+                stack.extend(item.values())
+            elif isinstance(item, list):
+                stack.extend(item)
 
 
 def extract_emails_from_html(html: str) -> set[str]:
-    """Extracts published mailto: and visible email addresses from HTML content."""
+    """Extracts published mailto:, Cloudflare-obfuscated, structured JSON, and visible emails."""
     if not html:
         return set()
+
+    candidates: set[str] = set()
+
+    # Decode Cloudflare data-cfemail XOR attributes before stripping tags.
+    for encoded in _CFEMAIL_REGEX.findall(html):
+        decoded = _decode_cfemail(encoded)
+        if decoded:
+            _collect_emails_from_text(decoded, candidates)
+
+    # Extract emails from JSON-LD and Next.js __NEXT_DATA__ blocks before stripping other scripts.
+    _extract_structured_script_emails(html, candidates)
 
     # Strip <script>/<style> blocks, decode JSON \uXXXX escapes, unescape HTML entities,
     # and decode URL-encoded mailto: links before checking for '@'.
@@ -761,31 +982,7 @@ def extract_emails_from_html(html: str) -> set[str]:
     cleaned_html = MAILTO_REGEX.sub(
         lambda m: f"mailto:{urllib.parse.unquote(m.group(1))}", cleaned_html
     )
-    if "@" not in cleaned_html:
-        return set()
-
-    candidates: set[str] = set()
-    for raw in MAILTO_REGEX.findall(cleaned_html):
-        decoded = urllib.parse.unquote(raw).strip()
-        for part in decoded.split(","):
-            candidates.add(part.strip().rstrip(".,;:!?)").lower())
-
-    # Scan bounded windows centered on each '@' to guarantee O(n) performance without slicing neighbors.
-    idx = 0
-    html_len = len(cleaned_html)
-    while True:
-        at_pos = cleaned_html.find("@", idx)
-        if at_pos == -1:
-            break
-        left_start = max(0, at_pos - 64)
-        local_match = HTML_EMAIL_LOCAL_REGEX.search(cleaned_html[left_start:at_pos])
-        domain_match = HTML_EMAIL_DOMAIN_REGEX.match(
-            cleaned_html[at_pos + 1 : min(html_len, at_pos + 255)]
-        )
-        if local_match and domain_match:
-            raw_email = f"{local_match.group(0)}@{domain_match.group(0)}"
-            candidates.add(raw_email.strip().rstrip(".,;:!?)").lower())
-        idx = at_pos + 1
+    _collect_emails_from_text(cleaned_html, candidates)
 
     valid: set[str] = set()
     for email in candidates:
@@ -816,19 +1013,31 @@ def run_live_checks(
         (f"ES row {i} ({r.get('Target Company', '')})", r) for i, r in enumerate(es_rows, 1)
     ]
 
-    # 1. Collect unique email domains, fallback URLs, and playmaker.best URLs
+    # 1. Collect unique email domains, fallback URLs, playmaker.best URLs, and trivia-directory leads
     domain_to_rows: dict[str, list[str]] = {}
     fallback_to_entries: dict[str, list[tuple[str, str]]] = {}
     playmaker_urls: dict[str, list[str]] = {}
+    trivia_directory_targets: list[tuple[str, str | None, list[str]]] = []
 
     for label, row in all_rows:
         email = (row.get("Recipient Email") or "").strip().lower()
+        email_domain: str | None = None
         if "@" in email:
-            domain = email.rsplit("@", 1)[1]
-            domain_to_rows.setdefault(domain, []).append(label)
+            email_domain = email.rsplit("@", 1)[1]
+            domain_to_rows.setdefault(email_domain, []).append(label)
 
-        for fb_url in extract_http_urls(row.get("Fallback URL / Handle") or ""):
+        row_fb_urls = extract_http_urls(row.get("Fallback URL / Handle") or "")
+        for fb_url in row_fb_urls:
             fallback_to_entries.setdefault(fb_url, []).append((label, email))
+
+        if is_football_trivia_directory(row):
+            non_webmail_domain = (
+                email_domain
+                if email_domain and email_domain not in PUBLIC_WEBMAIL_DOMAINS
+                else None
+            )
+            non_social_fbs = [u for u in row_fb_urls if not is_social_or_platform_url(u)]
+            trivia_directory_targets.append((label, non_webmail_domain, non_social_fbs))
 
         for raw_pm in PLAYMAKER_URL_REGEX.findall(row.get("Email Body") or ""):
             clean_pm = raw_pm.rstrip(".,;:!?")
@@ -836,9 +1045,10 @@ def run_live_checks(
             playmaker_urls.setdefault(base_pm, []).append(label)
 
     # 2. Check MX records + email domain HTTP/TLS/redirect health & parking signatures
-    def _check_domain(domain: str) -> tuple[str, list[str], list[str]]:
+    def _check_domain(domain: str) -> tuple[str, list[str], list[str], str]:
         errs: list[str] = []
         warns: list[str] = []
+        ok_body = ""
         status, exchanges = resolve_mx_records(domain, timeout=timeout)
         if status == "nxdomain":
             errs.append(f"MX NXDOMAIN for {domain}")
@@ -854,12 +1064,12 @@ def run_live_checks(
                 errs.append(f"Suspect registrar/parking/forwarding MX {suspect!r} for {domain}")
 
         if domain not in PUBLIC_WEBMAIL_DOMAINS:
-            https_status, https_final, body, https_err = fetch_http_status(
+            https_status, https_final, body, https_err, headers = fetch_http_status(
                 f"https://{domain}", timeout=timeout
             )
             http_status, final_url, fetch_err = https_status, https_final, https_err
             if https_status is None:
-                http_status, final_url, body, http_err = fetch_http_status(
+                http_status, final_url, body, http_err, headers = fetch_http_status(
                     f"http://{domain}", timeout=timeout
                 )
                 if http_status is None:
@@ -871,7 +1081,7 @@ def run_live_checks(
                     fetch_err = http_err
 
             if http_status is not None:
-                if is_waf_challenge(http_status, body):
+                if is_waf_challenge(http_status, body, headers):
                     warns.append(
                         f"[LIVE DOMAIN WAF] Email domain {domain} returned WAF/bot-protection HTTP {http_status}"
                     )
@@ -883,15 +1093,19 @@ def run_live_checks(
                         f"[LIVE DOMAIN REDIRECT] Email domain {domain} redirected cross-domain to {final_url}"
                     )
 
-            if body:
-                parked_sig = is_parked_html(body)
-                if parked_sig:
-                    errs.append(f"Parked page signature {parked_sig!r} on domain {domain}")
-        return domain, errs, warns
+            parked_sig = is_parked_html(body) if body else None
+            if parked_sig:
+                errs.append(f"Parked page signature {parked_sig!r} on domain {domain}")
+            elif http_status == 200 and body:
+                ok_body = body
+        return domain, errs, warns, ok_body
 
+    domain_ok_bodies: dict[str, str] = {}
     report.mx_checked = len(domain_to_rows)
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        for domain, errs, warns in pool.map(_check_domain, sorted(domain_to_rows)):
+        for domain, errs, warns, ok_body in pool.map(_check_domain, sorted(domain_to_rows)):
+            if ok_body:
+                domain_ok_bodies[domain] = ok_body
             rows_str = ", ".join(domain_to_rows[domain][:3])
             for err in errs:
                 report.errors.append(f"[LIVE MX/WEB] {err} (used by {rows_str})")
@@ -899,13 +1113,16 @@ def run_live_checks(
                 report.warnings.append(f"{warn} (used by {rows_str})")
 
     # 3. Check fallback URLs + extract published contact-page emails
-    def _check_fallback(url: str) -> tuple[str, list[str], list[str]]:
+    def _check_fallback(url: str) -> tuple[str, list[str], list[str], str]:
         errs: list[str] = []
         warns: list[str] = []
-        status, final_url, body, err_msg = fetch_http_status(url, timeout=timeout, max_bytes=524288)
+        ok_body = ""
+        status, final_url, body, err_msg, headers = fetch_http_status(
+            url, timeout=timeout, max_bytes=524288
+        )
         if status is None:
             errs.append(f"Fallback URL unreachable ({err_msg}): {url}")
-        elif is_waf_challenge(status, body):
+        elif is_waf_challenge(status, body, headers):
             warns.append(
                 f"[LIVE FALLBACK WAF] Fallback URL returned WAF/bot-protection HTTP {status}: {url}"
             )
@@ -918,35 +1135,44 @@ def run_live_checks(
                 f"Fallback URL is a broken Spotify for Creators soft-404 marketing page: {url} -> {final_url}"
             )
         else:
+            parked_sig = is_parked_html(body) if body else None
             soft_404_marker = (
                 detect_soft_404(url, body, final_url=final_url) if status == 200 else None
             )
-            if soft_404_marker:
+            if parked_sig:
+                errs.append(f"Fallback URL shows parked page signature {parked_sig!r}: {url}")
+            elif soft_404_marker:
                 errs.append(f"Fallback URL returned HTTP 200 soft-404 ({soft_404_marker!r}): {url}")
-            elif (
-                not is_bare_homepage_url(url)
-                and not is_social_or_platform_url(url)
-                and not is_social_or_platform_url(final_url)
-            ):
-                published_emails = extract_emails_from_html(body)
-                for label, expected_email in fallback_to_entries[url]:
-                    if expected_email and expected_email not in published_emails:
-                        if published_emails:
-                            sample = ", ".join(sorted(published_emails)[:5])
-                            warns.append(
-                                f"[LIVE FALLBACK EMAIL] {label}: Recipient Email {expected_email!r} "
-                                f"not found on contact page {url} (published: {sample})"
-                            )
-                        else:
-                            warns.append(
-                                f"[LIVE FALLBACK EMAIL] {label}: Recipient Email {expected_email!r} "
-                                f"not found on contact page {url} (no emails extracted; may be JS-rendered)"
-                            )
-        return url, errs, warns
+            else:
+                if status == 200 and body:
+                    ok_body = body
+                if (
+                    not is_bare_homepage_url(url)
+                    and not is_social_or_platform_url(url)
+                    and not is_social_or_platform_url(final_url)
+                ):
+                    published_emails = extract_emails_from_html(body)
+                    for label, expected_email in fallback_to_entries[url]:
+                        if expected_email and expected_email not in published_emails:
+                            if published_emails:
+                                sample = ", ".join(sorted(published_emails)[:5])
+                                warns.append(
+                                    f"[LIVE FALLBACK EMAIL] {label}: Recipient Email {expected_email!r} "
+                                    f"not found on contact page {url} (published: {sample})"
+                                )
+                            else:
+                                warns.append(
+                                    f"[LIVE FALLBACK EMAIL] {label}: Recipient Email {expected_email!r} "
+                                    f"not found on contact page {url} (no emails extracted; may be JS-rendered)"
+                                )
+        return url, errs, warns, ok_body
 
+    fallback_ok_bodies: dict[str, str] = {}
     report.fallback_urls_checked = len(fallback_to_entries)
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        for url, errs, warns in pool.map(_check_fallback, sorted(fallback_to_entries)):
+        for url, errs, warns, ok_body in pool.map(_check_fallback, sorted(fallback_to_entries)):
+            if ok_body:
+                fallback_ok_bodies[url] = ok_body
             rows_str = ", ".join(label for label, _ in fallback_to_entries[url][:3])
             for err in errs:
                 report.errors.append(f"[LIVE FALLBACK] {err} (used by {rows_str})")
@@ -956,10 +1182,22 @@ def run_live_checks(
                 else:
                     report.warnings.append(f"{warn} (used by {rows_str})")
 
+    for label, email_domain, non_social_fbs in trivia_directory_targets:
+        fetched_bodies: list[str] = []
+        for fb_url in non_social_fbs:
+            if fb_url in fallback_ok_bodies:
+                fetched_bodies.append(fallback_ok_bodies[fb_url])
+        if email_domain and email_domain in domain_ok_bodies:
+            fetched_bodies.append(domain_ok_bodies[email_domain])
+        if fetched_bodies and not any(has_football_trivia_page_signals(b) for b in fetched_bodies):
+            report.warnings.append(
+                f"[LIVE TRIVIA RELEVANCE] {label}: fetched page content lacks football and trivia/game terms"
+            )
+
     # 4. Check playmaker.best URLs return HTTP 200
     def _check_playmaker(url: str) -> tuple[str, list[str]]:
         errs: list[str] = []
-        status, _final, _body, err_msg = fetch_http_status(url, timeout=timeout)
+        status, _final, _body, err_msg, _headers = fetch_http_status(url, timeout=timeout)
         if status != 200:
             detail = err_msg or f"HTTP {status}"
             errs.append(f"playmaker.best URL did not return HTTP 200 ({detail}): {url}")

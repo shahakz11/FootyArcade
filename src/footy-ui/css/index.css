@@ -7,12 +7,7 @@
  */
 
 @import './tokens-and-base.css';
-@import './dropdown.css';
-@import './gameplay.css';
 @import './lobby-and-bars.css';
-@import './notifications.css';
-@import './consent.css';
 @import './feedback-and-focus.css';
 @import './accessibility-and-reflow.css';
-@import './daily-progress.css';
 @import './theme-overrides.css';
