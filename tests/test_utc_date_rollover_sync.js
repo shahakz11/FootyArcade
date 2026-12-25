@@ -789,6 +789,54 @@ async function run() {
     );
   }
 
+  // 9. Stats modal (computeGameStatsData) resolves active daily puzzle after 00:00 UTC rollover while Lobby stays unplayed for Day D+1
+  {
+    const env = createHarness({ nowIso: '2026-12-25T00:02:00.000Z' });
+    env.sandbox.window.location = {
+      pathname: '/games/top_transfers.html',
+      search: '',
+      href: 'https://playmaker.best/games/top_transfers.html',
+    };
+    env.sandbox.window.GAME_ID = 'top_transfers';
+    env.sandbox.window.PUZZLE_NUMBER = 151; // canonical UTC date: 2026-12-24
+
+    // Before playing #151 on Day D+1 (2026-12-25), stats modal sees unplayed
+    const beforeData = env.FootyUI.computeGameStatsData('top_transfers');
+    assert.strictEqual(
+      beforeData.hasPlayedToday,
+      false,
+      'Unplayed active daily puzzle #151 must report hasPlayedToday === false'
+    );
+    assert.strictEqual(beforeData.todayResult, null);
+
+    // Record Day D puzzle #151 at 00:02 UTC on Day D+1
+    const storage = new env.FootyUI.FootyStorage('top_transfers');
+    storage.recordResult(151, true, 8, 10, false, 'win', { solveTimeSec: 65 });
+
+    // On the daily game page for #151, computeGameStatsData must resolve #151 as played
+    const afterData = env.FootyUI.computeGameStatsData('top_transfers');
+    assert.strictEqual(
+      afterData.hasPlayedToday,
+      true,
+      'Active daily puzzle #151 played after midnight must report hasPlayedToday === true on its game page'
+    );
+    assert.strictEqual(afterData.todayResult?.score, 8);
+    assert.strictEqual(afterData.todayResult?.maxScore, 10);
+
+    // Meanwhile, Lobby stats (dailyOnly) must still treat Day D+1 (2026-12-25) as unplayed
+    const lobbyData = env.FootyUI.computeLobbyStatsData();
+    const ttLobby = lobbyData.games.find((g) => g.id === 'top_transfers');
+    assert.strictEqual(
+      ttLobby.status,
+      'unplayed',
+      'Lobby must still treat Day D+1 as unplayed after finishing Day D puzzle #151 at 00:02 UTC'
+    );
+    assert.strictEqual(ttLobby.data.hasPlayedToday, false);
+    console.log(
+      '✓ 9. computeGameStatsData resolves active daily puzzle after 00:00 UTC rollover while Lobby stays unplayed for Day D+1'
+    );
+  }
+
   console.log('\n✅ ALL UTC DATE ROLLOVER & LIVE SYNC TESTS PASSED!');
 }
 

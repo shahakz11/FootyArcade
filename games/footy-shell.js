@@ -6465,7 +6465,23 @@
     return entry.won ? '100%' : 'missed';
   }
 
-  function buildGameStatsData(gameId, stats, todayStatus) {
+  function resolveActiveDailyPuzzleNum(gameId, storageOpts) {
+    if (storageOpts?.dailyOnly) return 0;
+    const activeLeague =
+      typeof window !== 'undefined' && window.FootyLeagueMode?.active?.gameId === gameId
+        ? window.FootyLeagueMode.active
+        : null;
+    if (activeLeague) return 0;
+    const pathname = (typeof window !== 'undefined' && window.location?.pathname) || '';
+    if (/_(?:p|d)\d+\.html$/i.test(pathname)) return 0;
+    const meta = getActiveGameMetadata();
+    if (meta && meta.gameId === gameId && Number(meta.puzzleNum) > 0) {
+      return Math.floor(Number(meta.puzzleNum));
+    }
+    return 0;
+  }
+
+  function buildGameStatsData(gameId, stats, todayStatus, activePuzzleNum = 0) {
     const played = Number(stats.played) || 0;
     const won = Number(stats.won) || 0;
     const winPct = played > 0 ? Math.round((won / played) * 100) : 0;
@@ -6487,13 +6503,17 @@
       counts[b.key] = 0;
     });
 
-    const today = todayStr();
+    const today = (activePuzzleNum > 0 && getGamePuzzleDate(gameId, activePuzzleNum)) || todayStr();
     const history = stats.history || {};
+    const activeKey = activePuzzleNum > 0 ? String(activePuzzleNum) : '';
     const lk =
       stats.lastPlayedDate === today && stats.lastPuzzleNum !== null
         ? String(stats.lastPuzzleNum)
         : '';
-    let todayResult = lk && !lk.startsWith('bit_') && history[lk] ? history[lk] : null;
+    let todayResult =
+      (activeKey && !activeKey.startsWith('bit_') && history[activeKey]) ||
+      (lk && !lk.startsWith('bit_') && history[lk]) ||
+      null;
     let totalDistributed = 0;
     let bestTimeSec = null;
     let totalTimeSec = 0;
@@ -6560,7 +6580,8 @@
 
   function computeGameStatsData(gameId, storageOpts) {
     const { todayStatus, stats } = new FootyStorage(gameId, storageOpts).getLobbyState();
-    return buildGameStatsData(gameId, stats, todayStatus);
+    const activePuzzleNum = resolveActiveDailyPuzzleNum(gameId, storageOpts);
+    return buildGameStatsData(gameId, stats, todayStatus, activePuzzleNum);
   }
 
   function computeLobbyStatsData(referenceDate) {
@@ -7172,9 +7193,10 @@
       (typeof window !== 'undefined' && window.location?.pathname) || ''
     );
     if (!activeLeague && !isArchivePath) {
+      const activeMetaNum = Number(getActiveGameMetadata()?.puzzleNum) || 0;
       const todayPuzzleNum =
+        activeMetaNum ||
         (data.hasPlayedToday && Number(data.lastPuzzleNum) > 0 ? Number(data.lastPuzzleNum) : 0) ||
-        Number(getActiveGameMetadata()?.puzzleNum) ||
         getGamePuzzleNum(gameId);
       if (todayPuzzleNum > 0) {
         fetchDailyBenchmark(gameId, todayPuzzleNum).then((bench) => {
