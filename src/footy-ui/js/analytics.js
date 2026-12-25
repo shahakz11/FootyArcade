@@ -367,7 +367,7 @@ let replayingOffline = false;
 let replayingPriorPreConsent = false;
 let preConsentHydrated = false;
 
-const isArr = Array.isArray;
+const isAArr = Array.isArray;
 const nowIso = () => new Date().toISOString();
 const persistPreConsentQueue = () =>
   setSess(PRE_CONSENT_QUEUE_KEY, preConsentQueue.length ? JSON.stringify(preConsentQueue) : '');
@@ -379,9 +379,9 @@ function hydratePreConsentQueue() {
   if (raw) {
     safeTry(() => {
       const parsed = JSON.parse(raw);
-      if (isArr(parsed)) {
+      if (isAArr(parsed)) {
         for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
-          if (isArr(it) && isAStr(it[0]) && it[0]) {
+          if (isAArr(it) && isAStr(it[0]) && it[0]) {
             preConsentQueue.push([
               it[0],
               isAObj(it[1]) ? it[1] : {},
@@ -548,7 +548,7 @@ export function replayOfflineTelemetryQueue() {
     const raw = localStorage.getItem(qKey);
     if (raw) return (localStorage.removeItem(qKey), JSON.parse(raw));
   });
-  if (!isArr(items)) return 0;
+  if (!isAArr(items)) return 0;
   const now = Date.now(),
     n0 = (v) => (typeof v === 'number' ? v : 0),
     valid = items

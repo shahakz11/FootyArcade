@@ -56,6 +56,13 @@
       ],
       vibrate: [45, 50, 45],
     },
+    shareCopy: {
+      notes: [
+        { freq: 659.25, dur: 0.055, delay: 0, type: 'sine', gain: 0.09 },
+        { freq: 880, dur: 0.09, delay: 0.045, type: 'sine', gain: 0.1 },
+      ],
+      vibrate: [10],
+    },
     streak: {
       notes: [
         { freq: 587.33, dur: 0.08, delay: 0, type: 'triangle', gain: 0.11 },
