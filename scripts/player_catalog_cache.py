@@ -23,11 +23,15 @@ Exposes:
   - load_cached_verifier_player_indexes(path=None, builder=None)
   - load_cached_player_resolver(path=None, alias_config=None, root_dir=None)
   - load_cached_shard_player_ids(shard_dir=None)
+  - load_cached_career_club_index(base_dir=None)
+  - load_merged_career_db_cached(base_dir=None, pkl_path=None)
+  - merge_career_db_with_shared_club_index(career_db, base_dir=None)
   - load_cached_passport_career_club_index(base_dir=None, builder=None)
   - get_player_catalog_cache_key(path=None, alias_config=None, root_dir=None)
   - clear_player_catalog_cache()
 """
 
+import gc
 import json
 import os
 import pickle
@@ -40,6 +44,7 @@ try:
         canonicalize_club_key,
         canonicalize_country,
         filter_and_canonicalize_players,
+        get_club_alias_map,
         get_config_path,
         load_aliases_config,
         make_custom_player_id,
@@ -53,6 +58,7 @@ except ImportError:
         canonicalize_club_key,
         canonicalize_country,
         filter_and_canonicalize_players,
+        get_club_alias_map,
         get_config_path,
         load_aliases_config,
         make_custom_player_id,
@@ -62,9 +68,9 @@ except ImportError:
     )
 
 try:
-    from scripts.nationality_utils import normalize_nationality
+    from scripts.nationality_utils import get_canonical_nationalities, normalize_nationality
 except ImportError:
-    from nationality_utils import normalize_nationality
+    from nationality_utils import get_canonical_nationalities, normalize_nationality
 
 
 def _canonical_path(path):
@@ -91,6 +97,8 @@ _TRAILING_WORD_ALL_RE = re.compile(r"\s+all$", re.IGNORECASE)
 #   _DERIVED_STAT_CACHE: view_name -> {(abs_path, mtime_ns, size): derived_value}
 #   _PLAYER_RESOLVER_CACHE: (abs_path, mtime_ns, size, alias_config_key, abs_root_dir) -> CanonicalPlayerResolver
 #   _SHARD_PLAYER_IDS_CACHE: (abs_shard_dir, sorted_file_stat_signature) -> frozenset of player_id strings
+#   _CAREER_CLUB_INDEX_CACHE: (abs_base_dir, pkl_stat, hist_stat, stats_stat, alias_config_key) -> MappingProxyType of read-only three-source club indexes
+#   _MERGED_CAREER_DB_CACHE: (abs_base_dir, pkl_stat, hist_stat, stats_stat, all_players_stat, alias_config_key) -> merged 5-tuple
 #   _PASSPORT_CAREER_CLUB_INDEX_CACHE: (abs_base_dir, pkl_stat, hist_stat, stats_stat, alias_config_key) -> (entity_to_clubs, club_alias_norm)
 _RAW_CACHE = {}
 _CANONICAL_CACHE = {}
@@ -101,6 +109,8 @@ _JSON_CACHE = {}
 _DERIVED_STAT_CACHE = {}
 _PLAYER_RESOLVER_CACHE = {}
 _SHARD_PLAYER_IDS_CACHE = {}
+_CAREER_CLUB_INDEX_CACHE = {}
+_MERGED_CAREER_DB_CACHE = {}
 _PASSPORT_CAREER_CLUB_INDEX_CACHE = {}
 
 
@@ -225,6 +235,22 @@ def evict_json_cache_path(path):
     _evict_stale_path_entries(_PLAYER_RESOLVER_CACHE, abs_path, None)
     for view_cache in _DERIVED_STAT_CACHE.values():
         _evict_stale_path_entries(view_cache, abs_path, None)
+    stale_career_club_keys = [
+        k
+        for k in _CAREER_CLUB_INDEX_CACHE
+        if _passport_career_index_key_references_path(k, abs_path)
+    ]
+    for k in stale_career_club_keys:
+        del _CAREER_CLUB_INDEX_CACHE[k]
+    stale_merged_db_keys = [
+        k
+        for k in _MERGED_CAREER_DB_CACHE
+        if k[0] == abs_path
+        or any(fk[0] == abs_path or (fk[0] == "missing" and fk[1] == abs_path) for fk in k[1:5])
+        or (len(k[5]) >= 2 and k[5][0] in ("file", "missing") and k[5][1] == abs_path)
+    ]
+    for k in stale_merged_db_keys:
+        del _MERGED_CAREER_DB_CACHE[k]
     stale_passport_keys = [
         k
         for k in _PASSPORT_CAREER_CLUB_INDEX_CACHE
@@ -734,6 +760,341 @@ def load_cached_shard_player_ids(shard_dir=None):
     return result
 
 
+def _build_three_source_career_club_index(abs_base_dir):
+    """
+    Build a read-only three-source senior career club index by merging:
+      1. `.player_career_db.pkl` (`entity_clubs`)
+      2. `historical_careers.json` (`clubs` by canonical `player_id`)
+      3. `data/player_career_stats_summary.json` (`profiles[pid].club.clubs` by canonical `player_id`)
+
+    Joins strictly by canonical `player_id` via `normalize_entity_id` (never fuzzy name matching),
+    filters youth/reserve/non-club labels via `YOUTH_CLUB_NAME_RE` and `clean_club_name`, and
+    excludes non-Monaco country tokens.
+    """
+    from build_player_chain_datasets import clean_club_name
+
+    try:
+        from scripts.player_scores_utils import YOUTH_CLUB_NAME_RE
+    except ImportError:
+        from player_scores_utils import YOUTH_CLUB_NAME_RE
+
+    tax_path = os.path.join(abs_base_dir, "data", "nationality_taxonomy.json")
+    canon_nats = (
+        get_canonical_nationalities(root_dir=abs_base_dir)
+        if os.path.exists(tax_path)
+        else get_canonical_nationalities()
+    )
+    cfg = load_aliases_config(abs_base_dir)
+    club_alias_map = get_club_alias_map(cfg)
+
+    clean_cache = {}
+    clean_cache_get = clean_cache.get
+
+    def _clean_senior_club(raw_club):
+        cached = clean_cache_get(raw_club)
+        if cached is not None:
+            return cached
+        if not isinstance(raw_club, str):
+            return ""
+        raw_str = raw_club.strip()
+        if not raw_str or YOUTH_CLUB_NAME_RE.search(raw_str):
+            clean_cache[raw_club] = ""
+            return ""
+        cleaned = clean_club_name(raw_str)
+        if not cleaned:
+            clean_cache[raw_club] = ""
+            return ""
+        aliased = club_alias_map.get(cleaned) or club_alias_map.get(raw_str)
+        if aliased:
+            aliased_clean = clean_club_name(aliased)
+            if aliased_clean:
+                cleaned = aliased_clean
+        if cleaned != "Monaco" and cleaned in canon_nats:
+            clean_cache[raw_club] = ""
+            return ""
+        clean_cache[raw_club] = cleaned
+        return cleaned
+
+    entity_to_clubs_mut = {}
+    club_to_entities_mut = {}
+    entity_names_mut = {}
+
+    def _record_raw_clubs(raw_pid, clubs_iter, *, raw_name=None):
+        """Record already-canonical clubs from .player_career_db.pkl (excluding non-Monaco country tokens)."""
+        if type(raw_pid) is int:
+            if raw_pid <= 0:
+                return
+            neid = raw_pid
+            pid_key = str(raw_pid)
+        else:
+            neid = normalize_entity_id(raw_pid)
+            if neid is None or (isinstance(neid, int) and neid <= 0):
+                return
+            pid_key = str(neid)
+        if raw_name and pid_key not in entity_names_mut:
+            entity_names_mut[pid_key] = str(raw_name).strip()
+        if not clubs_iter:
+            return
+        bucket = entity_to_clubs_mut.get(pid_key)
+        for club in clubs_iter:
+            if not isinstance(club, str) or not club:
+                continue
+            if club != "Monaco" and club in canon_nats:
+                continue
+            if bucket is None:
+                bucket = set()
+                entity_to_clubs_mut[pid_key] = bucket
+            bucket.add(club)
+            club_bucket = club_to_entities_mut.get(club)
+            if club_bucket is None:
+                club_to_entities_mut[club] = {neid}
+            else:
+                club_bucket.add(neid)
+
+    def _record_cleaned_clubs(raw_pid, clubs_iter, *, raw_name=None):
+        """Record clubs after YOUTH_CLUB_NAME_RE + clean_club_name + alias filtering."""
+        if type(raw_pid) is int:
+            if raw_pid <= 0:
+                return
+            neid = raw_pid
+            pid_key = str(raw_pid)
+        else:
+            neid = normalize_entity_id(raw_pid)
+            if neid is None or (isinstance(neid, int) and neid <= 0):
+                return
+            pid_key = str(neid)
+        if raw_name and pid_key not in entity_names_mut:
+            entity_names_mut[pid_key] = str(raw_name).strip()
+        if not clubs_iter:
+            return
+        bucket = entity_to_clubs_mut.get(pid_key)
+        for raw_club in clubs_iter:
+            cleaned = clean_cache_get(raw_club)
+            if cleaned is None:
+                cleaned = _clean_senior_club(raw_club)
+            if not cleaned:
+                continue
+            if bucket is None:
+                bucket = set()
+                entity_to_clubs_mut[pid_key] = bucket
+            bucket.add(cleaned)
+            club_bucket = club_to_entities_mut.get(cleaned)
+            if club_bucket is None:
+                club_to_entities_mut[cleaned] = {neid}
+            else:
+                club_bucket.add(neid)
+
+    gc_was_enabled = gc.isenabled()
+    if gc_was_enabled:
+        gc.disable()
+    try:
+        # 1. `.player_career_db.pkl` (already canonicalized during DB build; keep verbatim)
+        pkl_path = os.path.join(abs_base_dir, ".player_career_db.pkl")
+        if os.path.exists(pkl_path):
+            career_db = load_career_db_cached(pkl_path)
+            if isinstance(career_db, tuple) and len(career_db) >= 5:
+                pkl_entity_name = career_db[3] or {}
+                pkl_entity_clubs = career_db[4] or {}
+                for eid, clubs in pkl_entity_clubs.items():
+                    if not clubs:
+                        continue
+                    _record_raw_clubs(
+                        eid,
+                        clubs,
+                        raw_name=pkl_entity_name.get(eid),
+                    )
+
+        # 2. `historical_careers.json`
+        hist_path = os.path.join(abs_base_dir, "historical_careers.json")
+        if os.path.exists(hist_path):
+            hist_careers = load_json_cached(hist_path)
+            if isinstance(hist_careers, dict):
+                for h_name, data in hist_careers.items():
+                    if not isinstance(data, dict):
+                        continue
+                    clubs = data.get("clubs")
+                    if not clubs:
+                        continue
+                    _record_cleaned_clubs(
+                        data.get("player_id"),
+                        clubs,
+                        raw_name=h_name,
+                    )
+
+        # 3. `data/player_career_stats_summary.json` (filter youth/reserve/non-club labels)
+        stats_path = os.path.join(abs_base_dir, "data", "player_career_stats_summary.json")
+        if os.path.exists(stats_path):
+            stats_data = load_json_cached(stats_path)
+            profiles = stats_data.get("profiles", {}) if isinstance(stats_data, dict) else {}
+            if isinstance(profiles, dict):
+                for pid_str, prof in profiles.items():
+                    if not isinstance(prof, dict):
+                        continue
+                    clubs = (prof.get("club") or {}).get("clubs")
+                    if not clubs:
+                        continue
+                    _record_cleaned_clubs(
+                        prof.get("player_id", pid_str),
+                        clubs,
+                        raw_name=prof.get("name"),
+                    )
+    finally:
+        if gc_was_enabled:
+            gc.enable()
+
+    entity_to_clubs_ro = MappingProxyType({k: frozenset(v) for k, v in entity_to_clubs_mut.items()})
+    club_to_entities_ro = MappingProxyType(
+        {k: frozenset(v) for k, v in club_to_entities_mut.items()}
+    )
+    entity_names_ro = MappingProxyType(entity_names_mut)
+    return MappingProxyType(
+        {
+            "entity_to_clubs": entity_to_clubs_ro,
+            "club_to_entities": club_to_entities_ro,
+            "entity_names": entity_names_ro,
+        }
+    )
+
+
+def merge_career_db_with_shared_club_index(career_db, base_dir=None):
+    """
+    Return a fresh `(p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs)`
+    5-tuple enriched with the shared three-source career club index from
+    `load_cached_career_club_index(base_dir)` without mutating cached inputs.
+    """
+    abs_base_dir = _canonical_path(base_dir) if base_dir is not None else _DEFAULT_ROOT_DIR
+    raw_p_clubs, raw_player_metadata, raw_c2e, raw_ename, raw_eclubs = career_db
+    shared_idx = load_cached_career_club_index(abs_base_dir)
+
+    merged_c2e = {k: set(v) for k, v in (raw_c2e or {}).items()}
+    merged_ename = dict(raw_ename or {})
+    merged_eclubs = {k: set(v) for k, v in (raw_eclubs or {}).items()}
+    merged_pclubs = {k: set(v) for k, v in (raw_p_clubs or {}).items()}
+
+    pid_to_nat = {}
+    all_players_path = os.path.join(abs_base_dir, "all_players.json")
+    if os.path.exists(all_players_path):
+        try:
+            pid_to_nat = load_cached_verifier_player_indexes(all_players_path)["pid_to_nationality"]
+        except Exception:
+            pid_to_nat = {}
+
+    for club, eids in shared_idx["club_to_entities"].items():
+        bucket = merged_c2e.get(club)
+        if bucket is None:
+            merged_c2e[club] = set(eids)
+        else:
+            bucket.update(eids)
+
+    entity_names = shared_idx["entity_names"]
+    for pid_key, clubs in shared_idx["entity_to_clubs"].items():
+        neid = normalize_entity_id(pid_key)
+        if neid is None:
+            continue
+        ebucket = merged_eclubs.get(neid)
+        if ebucket is None:
+            ebucket = set(clubs)
+            merged_eclubs[neid] = ebucket
+        else:
+            ebucket.update(clubs)
+        nat = pid_to_nat.get(pid_key)
+        if nat:
+            ebucket.add(nat)
+            nbucket = merged_c2e.get(nat)
+            if nbucket is None:
+                merged_c2e[nat] = {neid}
+            else:
+                nbucket.add(neid)
+        if neid not in merged_ename:
+            nm = entity_names.get(pid_key, "")
+            if nm:
+                merged_ename[neid] = nm
+        pname = merged_ename.get(neid)
+        if pname:
+            prev = merged_pclubs.get(pname)
+            if prev is None or len(ebucket) > len(prev):
+                merged_pclubs[pname] = set(ebucket)
+
+    return (
+        merged_pclubs,
+        raw_player_metadata,
+        merged_c2e,
+        merged_ename,
+        merged_eclubs,
+    )
+
+
+def load_merged_career_db_cached(base_dir=None, pkl_path=None):
+    """
+    Loads `.player_career_db.pkl` via `load_career_db_cached` and returns a cached
+    5-tuple enriched with the shared three-source career club index from
+    `load_cached_career_club_index(base_dir)`.
+    """
+    abs_base_dir = _canonical_path(base_dir) if base_dir is not None else _DEFAULT_ROOT_DIR
+    abs_pkl_path = (
+        _canonical_path(pkl_path)
+        if pkl_path is not None
+        else _canonical_path(os.path.join(abs_base_dir, ".player_career_db.pkl"))
+    )
+    hist_path = _canonical_path(os.path.join(abs_base_dir, "historical_careers.json"))
+    stats_path = _canonical_path(
+        os.path.join(abs_base_dir, "data", "player_career_stats_summary.json")
+    )
+    all_players_path = _canonical_path(os.path.join(abs_base_dir, "all_players.json"))
+    key = (
+        abs_base_dir,
+        _file_stat_key(abs_pkl_path),
+        _optional_file_stat_key(hist_path),
+        _optional_file_stat_key(stats_path),
+        _optional_file_stat_key(all_players_path),
+        _alias_config_key(root_dir=abs_base_dir),
+    )
+    cached = _MERGED_CAREER_DB_CACHE.get(key, _MISSING)
+    if cached is not _MISSING:
+        return cached
+
+    career_db = load_career_db_cached(abs_pkl_path)
+    value = merge_career_db_with_shared_club_index(career_db, base_dir=abs_base_dir)
+    _evict_stale_path_entries(_MERGED_CAREER_DB_CACHE, abs_base_dir, key)
+    _MERGED_CAREER_DB_CACHE[key] = value
+    return value
+
+
+def load_cached_career_club_index(base_dir=None):
+    """
+    Caches the shared read-only three-source senior career club index merging
+    `.player_career_db.pkl`, `historical_careers.json`, and
+    `data/player_career_stats_summary.json` keyed strictly by canonical `player_id`.
+
+    Cache key: `(abs_base_dir, pkl_stat, hist_stat, stats_stat, alias_config_key)`.
+    Returns an immutable `MappingProxyType` with keys:
+      - `entity_to_clubs`: `MappingProxyType[str, frozenset[str]]`
+      - `club_to_entities`: `MappingProxyType[str, frozenset[int | str]]`
+      - `entity_names`: `MappingProxyType[str, str]`
+    """
+    abs_base_dir = _canonical_path(base_dir) if base_dir is not None else _DEFAULT_ROOT_DIR
+    pkl_path = _canonical_path(os.path.join(abs_base_dir, ".player_career_db.pkl"))
+    hist_path = _canonical_path(os.path.join(abs_base_dir, "historical_careers.json"))
+    stats_path = _canonical_path(
+        os.path.join(abs_base_dir, "data", "player_career_stats_summary.json")
+    )
+    key = (
+        abs_base_dir,
+        _optional_file_stat_key(pkl_path),
+        _optional_file_stat_key(hist_path),
+        _optional_file_stat_key(stats_path),
+        _alias_config_key(root_dir=abs_base_dir),
+    )
+    cached = _CAREER_CLUB_INDEX_CACHE.get(key, _MISSING)
+    if cached is not _MISSING:
+        return cached
+
+    value = _build_three_source_career_club_index(abs_base_dir)
+    _evict_stale_path_entries(_CAREER_CLUB_INDEX_CACHE, abs_base_dir, key)
+    _CAREER_CLUB_INDEX_CACHE[key] = value
+    return value
+
+
 def load_cached_passport_career_club_index(base_dir=None, builder=None):
     """
     Caches the derived read-only Passport FC career club index
@@ -781,4 +1142,6 @@ def clear_player_catalog_cache():
     _DERIVED_STAT_CACHE.clear()
     _PLAYER_RESOLVER_CACHE.clear()
     _SHARD_PLAYER_IDS_CACHE.clear()
+    _CAREER_CLUB_INDEX_CACHE.clear()
+    _MERGED_CAREER_DB_CACHE.clear()
     _PASSPORT_CAREER_CLUB_INDEX_CACHE.clear()
