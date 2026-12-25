@@ -243,7 +243,6 @@ footer {
   #cards-grid .card-hint-btn {
     min-height: 44px;
     padding: 6px 10px;
-    flex-direction: row;
     gap: 4px;
     font-size: 11px;
     line-height: 1.2;

@@ -30,7 +30,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=72) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=73) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -1521,7 +1521,6 @@ footer {
   #cards-grid .card-hint-btn {
     min-height: 44px;
     padding: 6px 10px;
-    flex-direction: row;
     gap: 4px;
     font-size: 11px;
     line-height: 1.2;
