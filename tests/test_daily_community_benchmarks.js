@@ -39,9 +39,16 @@ const ALL_12_MODES = [
 function createMockSheet(name, initialRows = []) {
   const rows = initialRows.map((r) => r.slice());
   let readCount = 0;
+  let getDataRangeCalls = 0;
+  let cellsRead = 0;
+  const getRangeReadCalls = [];
   return {
     name,
+    getName: () => name,
     getReadCount: () => readCount,
+    getDataRangeCalls: () => getDataRangeCalls,
+    getRangeReadCalls: () => getRangeReadCalls.slice(),
+    getCellsRead: () => cellsRead,
     getRows: () => rows.map((r) => r.slice()),
     clearContents() {
       rows.length = 0;
@@ -50,6 +57,10 @@ function createMockSheet(name, initialRows = []) {
       return {
         getValues() {
           readCount += 1;
+          getDataRangeCalls += 1;
+          for (let r = 0; r < rows.length; r++) {
+            cellsRead += rows[r] ? rows[r].length : 0;
+          }
           return rows.map((r) => r.slice());
         },
       };
@@ -57,13 +68,45 @@ function createMockSheet(name, initialRows = []) {
     getLastRow() {
       return rows.length;
     },
+    getLastColumn() {
+      let maxCol = 0;
+      for (let r = 0; r < rows.length; r++) {
+        if (rows[r] && rows[r].length > maxCol) {
+          maxCol = rows[r].length;
+        }
+      }
+      return maxCol;
+    },
     getRange(startRow, startCol, numRows, numCols) {
+      const effectiveRows = numRows === undefined ? 1 : numRows;
+      const effectiveCols = numCols === undefined ? 1 : numCols;
       return {
+        getValues() {
+          readCount += 1;
+          getRangeReadCalls.push({
+            row: startRow,
+            col: startCol,
+            numRows: effectiveRows,
+            numCols: effectiveCols,
+          });
+          const out = [];
+          for (let r = 0; r < effectiveRows; r++) {
+            const srcRow = rows[startRow - 1 + r] || [];
+            const rowOut = [];
+            for (let c = 0; c < effectiveCols; c++) {
+              const val = srcRow[startCol - 1 + c];
+              rowOut.push(val !== undefined ? val : '');
+            }
+            cellsRead += effectiveCols;
+            out.push(rowOut);
+          }
+          return out;
+        },
         setValues(vals) {
-          for (let r = 0; r < numRows; r++) {
+          for (let r = 0; r < effectiveRows; r++) {
             const idx = startRow - 1 + r;
             if (!rows[idx]) rows[idx] = [];
-            for (let c = 0; c < numCols; c++) {
+            for (let c = 0; c < effectiveCols; c++) {
               rows[idx][startCol - 1 + c] = vals[r][c];
             }
           }
@@ -82,16 +125,83 @@ function createMockSheet(name, initialRows = []) {
   };
 }
 
-function createGasHarness(eventsRows = []) {
+function a1LettersToColIndex(letters) {
+  let num = 0;
+  for (let i = 0; i < letters.length; i++) {
+    num = num * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return num - 1;
+}
+
+function makeMockSheetsV4(eventsRows, { failBatchGet = false, onBatchGet = null } = {}) {
+  const batchGetCalls = [];
+  const getCalls = [];
+  let batchGetCellsRead = 0;
+  const api = {
+    Spreadsheets: {
+      Values: {
+        get: (spreadsheetId, range) => {
+          getCalls.push({ spreadsheetId, range });
+          if (range === "'Events'!1:1") {
+            return { range, values: [eventsRows[0] ? eventsRows[0].slice() : []] };
+          }
+          return { range, values: [] };
+        },
+        batchGet: (spreadsheetId, opts) => {
+          batchGetCalls.push({ spreadsheetId, opts });
+          if (failBatchGet) {
+            throw new Error('Simulated Sheets v4 batchGet transient error');
+          }
+          if (typeof onBatchGet === 'function') {
+            return onBatchGet(spreadsheetId, opts);
+          }
+          const valueRanges = (opts.ranges || []).map((range) => {
+            const match = range.match(/!([A-Z]+)2:[A-Z]+$/);
+            assert.ok(match, `Unexpected A1 range format: ${range}`);
+            const colIdx = a1LettersToColIndex(match[1]);
+            const col = [];
+            for (let r = 1; r < eventsRows.length; r++) {
+              col.push(eventsRows[r][colIdx] !== undefined ? eventsRows[r][colIdx] : '');
+            }
+            batchGetCellsRead += col.length;
+            return { range, majorDimension: 'COLUMNS', values: [col] };
+          });
+          return { spreadsheetId, valueRanges };
+        },
+      },
+    },
+  };
+  return {
+    api,
+    batchGetCalls,
+    getCalls,
+    getBatchGetCellsRead: () => batchGetCellsRead,
+  };
+}
+
+function createGasHarness(eventsRows = [], opts = {}) {
+  const {
+    sheetsApi = null,
+    enablePutAll = true,
+    initialCache = null,
+    spreadsheetId = 'sheet-123',
+  } = opts;
   const sheets = new Map();
   if (eventsRows.length > 0) {
     sheets.set('Events', createMockSheet('Events', eventsRows));
   }
   const cacheStore = new Map();
+  if (initialCache && typeof initialCache === 'object') {
+    for (const [k, v] of Object.entries(initialCache)) {
+      cacheStore.set(k, { val: String(v), ttl: 300 });
+    }
+  }
+  const cachePutCalls = [];
+  const cachePutAllCalls = [];
   const triggers = [];
 
   const doc = {
-    getId: () => 'sheet-123',
+    getId: () => spreadsheetId,
     getSheetByName: (name) => sheets.get(name) || null,
     insertSheet: (name) => {
       const sh = createMockSheet(name, []);
@@ -99,6 +209,25 @@ function createGasHarness(eventsRows = []) {
       return sh;
     },
   };
+
+  const scriptCache = {
+    get: (k) => (cacheStore.has(k) ? cacheStore.get(k).val : null),
+    put: (k, v, ttl) => {
+      cachePutCalls.push({ key: k, bytes: Buffer.byteLength(String(v), 'utf8'), ttl });
+      cacheStore.set(k, { val: String(v), ttl });
+    },
+    remove: (k) => cacheStore.delete(k),
+    removeAll: (ks) => ks.forEach((k) => cacheStore.delete(k)),
+  };
+  if (enablePutAll) {
+    scriptCache.putAll = (entries, ttl) => {
+      const keys = Object.keys(entries);
+      cachePutAllCalls.push({ keys, ttl });
+      for (const k of keys) {
+        cacheStore.set(k, { val: String(entries[k]), ttl });
+      }
+    };
+  }
 
   const sandbox = {
     console,
@@ -141,14 +270,7 @@ function createGasHarness(eventsRows = []) {
       openById: () => doc,
     },
     CacheService: {
-      getScriptCache: () => ({
-        get: (k) => (cacheStore.has(k) ? cacheStore.get(k).val : null),
-        put: (k, v, ttl) => {
-          cacheStore.set(k, { val: String(v), ttl });
-        },
-        remove: (k) => cacheStore.delete(k),
-        removeAll: (ks) => ks.forEach((k) => cacheStore.delete(k)),
-      }),
+      getScriptCache: () => scriptCache,
     },
     PropertiesService: {
       getScriptProperties: () => ({
@@ -193,10 +315,13 @@ function createGasHarness(eventsRows = []) {
       }),
     },
   };
+  if (sheetsApi) {
+    sandbox.Sheets = sheetsApi;
+  }
 
   vm.createContext(sandbox);
   vm.runInContext(GAS_CODE, sandbox, { filename: 'google-apps-script.js' });
-  return { sandbox, sheets, cacheStore, triggers };
+  return { sandbox, sheets, cacheStore, cachePutCalls, cachePutAllCalls, triggers };
 }
 
 // ── 2. Browser Harness for FootyModal & FootyStats ───────────────────────────
@@ -1311,6 +1436,491 @@ async function runTests() {
   console.log(
     '✓ 5. Community benchmark render/fetch-error telemetry & Back-in-Time suppression passed'
   );
+
+  // ── Test 6: 70-column projected reads via Sheets v4 batchGet & getRange fallback (zero getDataRange) ──
+  {
+    const probe = createGasHarness();
+    const fullHeaders = probe.sandbox.getEventsSheetHeaderConfig_().defaultHeaders;
+    assert.ok(fullHeaders.length >= 70, `Expected >= 70 Events columns, got ${fullHeaders.length}`);
+
+    const colIdx = (name) => {
+      const idx = fullHeaders.indexOf(name);
+      assert.ok(idx >= 0, `Expected header "${name}" in Events defaultHeaders`);
+      return idx;
+    };
+    const iTs = colIdx('Timestamp');
+    const iEvent = colIdx('Event Name');
+    const iGame = colIdx('Game ID');
+    const iPuzzle = colIdx('Puzzle Number');
+    const iScore = colIdx('Score');
+    const iMaxScore = colIdx('Max Score');
+    const iWon = colIdx('Won');
+    const iOutcome = colIdx('Outcome');
+    const iSolveTime = colIdx('Solve Time Sec');
+    const iBackInTime = colIdx('Is Back In Time');
+    const iReplay = colIdx('Is Replay');
+    const iLeague = colIdx('League ID');
+    const iExtraDetails = colIdx('Extra Details');
+    const iUrl = colIdx('URL');
+
+    const make70ColRow = ({
+      event = 'game_end',
+      game = 'passport_fc',
+      puzzle = 200,
+      score = 6,
+      maxScore = 6,
+      won = true,
+      outcome = 'win',
+      solveTime = 42,
+      backInTime = false,
+      replay = false,
+      league = '',
+    }) => {
+      const row = new Array(fullHeaders.length).fill('');
+      row[iTs] = '2026-12-25T10:00:00.000Z';
+      row[iEvent] = event;
+      row[iGame] = game;
+      row[iPuzzle] = puzzle;
+      row[iScore] = score;
+      row[iMaxScore] = maxScore;
+      row[iWon] = won;
+      row[iOutcome] = outcome;
+      row[iSolveTime] = solveTime;
+      row[iBackInTime] = backInTime;
+      row[iReplay] = replay;
+      row[iLeague] = league;
+      row[iExtraDetails] = '{"verbose":"payload_that_must_not_be_transferred"}';
+      row[iUrl] = 'https://playmaker.best/games/passport_fc.html?utm_source=test';
+      return row;
+    };
+
+    const eventsRows = [fullHeaders.slice()];
+    for (let i = 0; i < 22; i++) {
+      eventsRows.push(
+        make70ColRow({
+          game: 'passport_fc',
+          puzzle: 200,
+          score: i < 15 ? 6 : 3,
+          won: i < 15,
+          outcome: i < 15 ? 'win' : 'partial',
+          solveTime: 40 + i,
+        })
+      );
+    }
+    // Excluded rows
+    eventsRows.push(make70ColRow({ game: 'passport_fc', puzzle: 200, backInTime: true }));
+    eventsRows.push(make70ColRow({ game: 'passport_fc', puzzle: 200, replay: true }));
+    eventsRows.push(make70ColRow({ game: 'passport_fc', puzzle: 200, league: 'la_liga' }));
+    eventsRows.push(make70ColRow({ event: 'guess', game: 'passport_fc', puzzle: 200, score: 1 }));
+
+    const numDataRows = eventsRows.length - 1;
+
+    // 6a. Sheets v4 batchGet with cached headers
+    const mockV4 = makeMockSheetsV4(eventsRows);
+    const v4H = createGasHarness(eventsRows, {
+      sheetsApi: mockV4.api,
+      initialCache: { sheet_headers_v15_events: JSON.stringify(fullHeaders) },
+      spreadsheetId: 'sheet-v4-bench',
+    });
+    const v4Res = v4H.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(v4Res.puzzleCount, 1);
+    assert.strictEqual(v4Res.skippedRows, 0);
+    assert.strictEqual(
+      v4H.sheets.get('Events').getDataRangeCalls(),
+      0,
+      'computeDailyBenchmarkRollup_ must NEVER call Events.getDataRange() in v4 mode'
+    );
+    assert.strictEqual(
+      v4H.sheets.get('Events').getCellsRead(),
+      0,
+      'SpreadsheetApp Events reads must be 0 when headers are cached and v4 batchGet succeeds'
+    );
+    assert.strictEqual(mockV4.batchGetCalls.length, 1, 'Must issue exactly 1 Sheets v4 batchGet');
+    assert.strictEqual(mockV4.batchGetCalls[0].opts.majorDimension, 'COLUMNS');
+    assert.strictEqual(
+      mockV4.batchGetCalls[0].opts.ranges.length,
+      11,
+      'Must request only the 11 required benchmark columns from the 70-column Events sheet'
+    );
+    assert.strictEqual(
+      mockV4.getBatchGetCellsRead(),
+      11 * numDataRows,
+      'Must transfer exactly 11 * numDataRows cells instead of 70 * numDataRows'
+    );
+
+    // 6b. SpreadsheetApp column-scoped getRange fallback (no Sheets v4)
+    const fbH = createGasHarness(eventsRows, {
+      initialCache: { sheet_headers_v15_events: JSON.stringify(fullHeaders) },
+    });
+    const fbRes = fbH.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(fbRes.puzzleCount, v4Res.puzzleCount);
+    assert.strictEqual(fbRes.skippedRows, v4Res.skippedRows);
+    assert.strictEqual(
+      fbH.sheets.get('Events').getDataRangeCalls(),
+      0,
+      'Fallback must NEVER call Events.getDataRange()'
+    );
+    assert.strictEqual(
+      fbH.sheets.get('Events').getRangeReadCalls().length,
+      11,
+      'Fallback must issue exactly 11 column-scoped getRange calls'
+    );
+    for (const call of fbH.sheets.get('Events').getRangeReadCalls()) {
+      assert.strictEqual(call.row, 2);
+      assert.strictEqual(call.numRows, numDataRows);
+      assert.strictEqual(call.numCols, 1);
+    }
+
+    // Verify exact parity between v4 and fallback Daily_Puzzle_Benchmarks rows & API responses
+    const v4BenchRows = v4H.sheets
+      .get('Daily_Puzzle_Benchmarks')
+      .getRows()
+      .map((r) => r.slice(0, -1)); // exclude updatedAt timestamp
+    const fbBenchRows = fbH.sheets
+      .get('Daily_Puzzle_Benchmarks')
+      .getRows()
+      .map((r) => r.slice(0, -1));
+    assert.deepStrictEqual(v4BenchRows, fbBenchRows);
+
+    const v4Api = JSON.parse(
+      v4H.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '200' },
+        })
+        .getContent()
+    );
+    const fbApi = JSON.parse(
+      fbH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '200' },
+        })
+        .getContent()
+    );
+    delete v4Api.updatedAt;
+    delete fbApi.updatedAt;
+    assert.deepStrictEqual(v4Api, fbApi);
+    assert.strictEqual(v4Api.ready, true);
+    assert.strictEqual(v4Api.sampleCount, 22);
+    assert.strictEqual(v4Api.winCount, 15);
+    assert.strictEqual(v4Api.partialCount, 7);
+
+    // 6c. Transient batchGet error falls back to column-scoped getRange (still 0 getDataRange)
+    const errV4 = makeMockSheetsV4(eventsRows, { failBatchGet: true });
+    const errH = createGasHarness(eventsRows, {
+      sheetsApi: errV4.api,
+      initialCache: { sheet_headers_v15_events: JSON.stringify(fullHeaders) },
+    });
+    const errRes = errH.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(errRes.puzzleCount, 1);
+    assert.strictEqual(errV4.batchGetCalls.length, 1);
+    assert.strictEqual(errH.sheets.get('Events').getDataRangeCalls(), 0);
+    assert.strictEqual(errH.sheets.get('Events').getRangeReadCalls().length, 11);
+
+    // 6d. Ragged trailing-empty columns from Sheets v4 batchGet
+    const raggedV4 = makeMockSheetsV4(eventsRows, {
+      onBatchGet: (sid, opts) => {
+        const valueRanges = opts.ranges.map((range) => {
+          const match = range.match(/!([A-Z]+)2:[A-Z]+$/);
+          const colI = a1LettersToColIndex(match[1]);
+          const col = [];
+          for (let r = 1; r < eventsRows.length; r++) {
+            col.push(eventsRows[r][colI] !== undefined ? eventsRows[r][colI] : '');
+          }
+          // Trim trailing empty cells like Sheets v4 API does
+          while (col.length > 0 && col[col.length - 1] === '') {
+            col.pop();
+          }
+          return { range, majorDimension: 'COLUMNS', values: col.length > 0 ? [col] : [] };
+        });
+        return { spreadsheetId: sid, valueRanges };
+      },
+    });
+    const raggedH = createGasHarness(eventsRows, {
+      sheetsApi: raggedV4.api,
+      initialCache: { sheet_headers_v15_events: JSON.stringify(fullHeaders) },
+    });
+    const raggedRes = raggedH.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(raggedRes.puzzleCount, 1);
+    const raggedApi = JSON.parse(
+      raggedH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '200' },
+        })
+        .getContent()
+    );
+    delete raggedApi.updatedAt;
+    assert.deepStrictEqual(raggedApi, v4Api);
+  }
+  console.log(
+    '✓ 6. 70-column projected reads (Sheets v4 batchGet + getRange fallback + ragged columns, 0 getDataRange) passed'
+  );
+
+  // ── Test 7: Bounded recent-window batched cache writes (putAll) & historical cache-miss fallback ──
+  {
+    const probe = createGasHarness();
+    const fullHeaders = probe.sandbox.getEventsSheetHeaderConfig_().defaultHeaders;
+    const iEvent = fullHeaders.indexOf('Event Name');
+    const iGame = fullHeaders.indexOf('Game ID');
+    const iPuzzle = fullHeaders.indexOf('Puzzle Number');
+    const iScore = fullHeaders.indexOf('Score');
+    const iMaxScore = fullHeaders.indexOf('Max Score');
+    const iWon = fullHeaders.indexOf('Won');
+    const iOutcome = fullHeaders.indexOf('Outcome');
+    const iSolveTime = fullHeaders.indexOf('Solve Time Sec');
+
+    // 12 modes x 10 historical puzzles = 120 puzzles total
+    const eventsRows = [fullHeaders.slice()];
+    for (const mode of ALL_12_MODES) {
+      for (let p = 1; p <= 10; p++) {
+        // Give puzzle #1 and #10 enough samples (>= 20) to verify ready: true on both historical & recent
+        const plays = p === 1 || p === 10 ? 20 : 2;
+        for (let k = 0; k < plays; k++) {
+          const row = new Array(fullHeaders.length).fill('');
+          row[iEvent] = 'game_end';
+          row[iGame] = mode;
+          row[iPuzzle] = p;
+          row[iScore] = 4;
+          row[iMaxScore] = 6;
+          row[iWon] = true;
+          row[iOutcome] = 'win';
+          row[iSolveTime] = 55;
+          eventsRows.push(row);
+        }
+      }
+    }
+
+    const mockV4 = makeMockSheetsV4(eventsRows);
+    const h = createGasHarness(eventsRows, {
+      sheetsApi: mockV4.api,
+      initialCache: { sheet_headers_v15_events: JSON.stringify(fullHeaders) },
+    });
+    const res = h.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(res.puzzleCount, 120, 'Should aggregate all 120 historical puzzles');
+    assert.strictEqual(
+      h.sheets.get('Daily_Puzzle_Benchmarks').getRows().length,
+      121,
+      'Header + 120 historical puzzle rows in Daily_Puzzle_Benchmarks'
+    );
+
+    const benchPutCalls = h.cachePutCalls.filter((c) => c.key.startsWith('daily_benchmark_v1_'));
+    assert.strictEqual(
+      benchPutCalls.length,
+      0,
+      'runDailyBenchmarkRollup must not call sequential cache.put when cache.putAll is available'
+    );
+    assert.strictEqual(
+      h.cachePutAllCalls.length,
+      1,
+      'runDailyBenchmarkRollup must warm all 24 recent keys in exactly 1 cache.putAll call'
+    );
+    assert.strictEqual(
+      h.cachePutAllCalls[0].keys.length,
+      24,
+      'Bounded recent window must warm 12 games x 2 latest puzzles = 24 keys'
+    );
+    assert.strictEqual(h.cachePutAllCalls[0].ttl, 300);
+
+    // Verify only puzzles #9 and #10 are warm per game, and #1..#8 are NOT pre-warmed
+    for (const mode of ALL_12_MODES) {
+      assert.ok(h.cacheStore.has(`daily_benchmark_v1_${mode}_10`), `Latest puzzle #10 cached`);
+      assert.ok(h.cacheStore.has(`daily_benchmark_v1_${mode}_9`), `Previous puzzle #9 cached`);
+      assert.ok(
+        !h.cacheStore.has(`daily_benchmark_v1_${mode}_8`),
+        `Older puzzle #8 not pre-warmed`
+      );
+      assert.ok(!h.cacheStore.has(`daily_benchmark_v1_${mode}_1`), `Historical #1 not pre-warmed`);
+    }
+
+    const benchSheet = h.sheets.get('Daily_Puzzle_Benchmarks');
+    const readsBeforeRecent = benchSheet.getReadCount();
+    const recentRes = JSON.parse(
+      h.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '10' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(recentRes.ready, true);
+    assert.strictEqual(recentRes.sampleCount, 20);
+    assert.strictEqual(
+      benchSheet.getReadCount(),
+      readsBeforeRecent,
+      'Recent puzzle #10 must be served directly from ScriptCache with 0 sheet reads'
+    );
+
+    // Historical puzzle #1 misses ScriptCache, reads Daily_Puzzle_Benchmarks once, and backfills cache
+    const histRes = JSON.parse(
+      h.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '1' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(histRes.ready, true);
+    assert.strictEqual(histRes.sampleCount, 20);
+    assert.strictEqual(
+      benchSheet.getReadCount(),
+      readsBeforeRecent + 1,
+      'Historical puzzle #1 cache miss must read Daily_Puzzle_Benchmarks once'
+    );
+    assert.ok(
+      h.cacheStore.has('daily_benchmark_v1_passport_fc_1'),
+      'Historical puzzle #1 must backfill ScriptCache after sheet read'
+    );
+
+    // Verify safeCachePutAllJson_ enforces CACHE_MAX_BYTES, chunking, and cache.put fallback
+    const oversizedVal = { blob: 'x'.repeat(100 * 1024) };
+    const writtenCount = h.sandbox.safeCachePutAllJson_(
+      {
+        test_ok_1: { a: 1 },
+        test_too_big: oversizedVal,
+        test_ok_2: { b: 2 },
+        test_ok_3: { c: 3 },
+      },
+      300,
+      2
+    );
+    assert.strictEqual(writtenCount, 3, 'Should write 3 valid entries and skip oversized entry');
+    assert.ok(!h.cacheStore.has('test_too_big'), 'Oversized entry (>95KB) must be skipped');
+    assert.ok(h.cacheStore.has('test_ok_1') && h.cacheStore.has('test_ok_3'));
+    assert.strictEqual(
+      h.cachePutAllCalls.length,
+      3,
+      'With maxEntriesPerBatch=2, 3 valid entries should split into 2 putAll calls (+1 prior)'
+    );
+
+    // Fallback when cache.putAll is unavailable
+    const noPutAllH = createGasHarness(eventsRows, {
+      sheetsApi: makeMockSheetsV4(eventsRows).api,
+      enablePutAll: false,
+      initialCache: { sheet_headers_v15_events: JSON.stringify(fullHeaders) },
+    });
+    noPutAllH.sandbox.runDailyBenchmarkRollup();
+    const fallbackBenchPuts = noPutAllH.cachePutCalls.filter((c) =>
+      c.key.startsWith('daily_benchmark_v1_')
+    );
+    assert.strictEqual(
+      fallbackBenchPuts.length,
+      24,
+      'When cache.putAll is unavailable, fallback must write only the 24 recent keys via cache.put'
+    );
+  }
+  console.log(
+    '✓ 7. Bounded recent-window batched cache writes (putAll + CACHE_MAX_BYTES + put fallback + historical miss) passed'
+  );
+
+  // ── Test 8: Before-and-after benchmark harness (cells transferred & cache write RPCs) ──
+  {
+    const probe = createGasHarness();
+    const fullHeaders = probe.sandbox.getEventsSheetHeaderConfig_().defaultHeaders;
+    const totalCols = fullHeaders.length;
+    const iEvent = fullHeaders.indexOf('Event Name');
+    const iGame = fullHeaders.indexOf('Game ID');
+    const iPuzzle = fullHeaders.indexOf('Puzzle Number');
+    const iScore = fullHeaders.indexOf('Score');
+    const iMaxScore = fullHeaders.indexOf('Max Score');
+    const iWon = fullHeaders.indexOf('Won');
+    const iOutcome = fullHeaders.indexOf('Outcome');
+    const iSolveTime = fullHeaders.indexOf('Solve Time Sec');
+
+    // Simulate 12 games x 10 historical puzzles x 5 events/puzzle = 600 event rows across 70 columns
+    const eventsRows = [fullHeaders.slice()];
+    for (const mode of ALL_12_MODES) {
+      for (let p = 1; p <= 10; p++) {
+        for (let k = 0; k < 5; k++) {
+          const row = new Array(totalCols).fill('');
+          row[iEvent] = 'game_end';
+          row[iGame] = mode;
+          row[iPuzzle] = p;
+          row[iScore] = 5;
+          row[iMaxScore] = 6;
+          row[iWon] = true;
+          row[iOutcome] = 'win';
+          row[iSolveTime] = 48;
+          eventsRows.push(row);
+        }
+      }
+    }
+    const numDataRows = eventsRows.length - 1;
+    const totalPuzzles = ALL_12_MODES.length * 10; // 120
+
+    // Baseline ("before"): full getDataRange() across all 70 columns + O(P) sequential cache.put
+    const baselineCellsRead = eventsRows.length * totalCols;
+    const baselineCacheRpcs = totalPuzzles;
+
+    // Optimized ("after"): projected 11-column batchGet + 1 batched putAll for recent window
+    const mockV4 = makeMockSheetsV4(eventsRows);
+    const optH = createGasHarness(eventsRows, {
+      sheetsApi: mockV4.api,
+      initialCache: { sheet_headers_v15_events: JSON.stringify(fullHeaders) },
+    });
+    const optRes = optH.sandbox.runDailyBenchmarkRollup();
+    const optimizedCellsRead =
+      mockV4.getBatchGetCellsRead() + optH.sheets.get('Events').getCellsRead();
+    const optimizedCacheRpcs =
+      optH.cachePutAllCalls.length +
+      optH.cachePutCalls.filter((c) => c.key.startsWith('daily_benchmark_v1_')).length;
+
+    const cellReductionPct = ((baselineCellsRead - optimizedCellsRead) / baselineCellsRead) * 100;
+    const rpcReductionPct = ((baselineCacheRpcs - optimizedCacheRpcs) / baselineCacheRpcs) * 100;
+
+    // Verify identical Daily_Puzzle_Benchmarks rows and get_daily_benchmarks responses vs fallback
+    const refH = createGasHarness(eventsRows, {
+      enablePutAll: false,
+      initialCache: { sheet_headers_v15_events: JSON.stringify(fullHeaders) },
+    });
+    refH.sandbox.runDailyBenchmarkRollup();
+    const optBenchRows = optH.sheets
+      .get('Daily_Puzzle_Benchmarks')
+      .getRows()
+      .map((r) => r.slice(0, -1));
+    const refBenchRows = refH.sheets
+      .get('Daily_Puzzle_Benchmarks')
+      .getRows()
+      .map((r) => r.slice(0, -1));
+    assert.deepStrictEqual(
+      optBenchRows,
+      refBenchRows,
+      'Optimized projected rollup must produce identical Daily_Puzzle_Benchmarks rows'
+    );
+    const optSampleApi = JSON.parse(
+      optH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '10' },
+        })
+        .getContent()
+    );
+    const refSampleApi = JSON.parse(
+      refH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '10' },
+        })
+        .getContent()
+    );
+    delete optSampleApi.updatedAt;
+    delete refSampleApi.updatedAt;
+    assert.deepStrictEqual(
+      optSampleApi,
+      refSampleApi,
+      'Optimized rollup must produce identical get_daily_benchmarks API responses'
+    );
+
+    assert.strictEqual(optRes.puzzleCount, totalPuzzles);
+    assert.strictEqual(optimizedCellsRead, 11 * numDataRows);
+    assert.ok(
+      cellReductionPct >= 84.0,
+      `Expected >= 84.0% cell reduction (70 -> 11 cols), got ${cellReductionPct.toFixed(1)}%`
+    );
+    assert.strictEqual(optimizedCacheRpcs, 1, 'Expected exactly 1 batched cache write RPC');
+    assert.ok(
+      rpcReductionPct >= 99.0,
+      `Expected >= 99.0% cache RPC reduction (120 -> 1), got ${rpcReductionPct.toFixed(1)}%`
+    );
+
+    console.log(
+      `✓ 8. Before/after benchmark: cells ${baselineCellsRead} -> ${optimizedCellsRead} (-${cellReductionPct.toFixed(1)}%), cache RPCs ${baselineCacheRpcs} -> ${optimizedCacheRpcs} (-${rpcReductionPct.toFixed(1)}%)`
+    );
+  }
   console.log('✅ All Daily Community Benchmarks tests passed!');
 }
 
