@@ -2659,6 +2659,7 @@ export function FootyModal(cfg, facade) {
                 from_game: activeGameId || 'unknown',
                 daily_completed: snapshot.completed,
                 locale: snapshot.locale,
+                entry_source: 'result_modal_reminder_cta',
               });
               window.FootyUI?.openSettingsModal?.(reminderBtn);
             });

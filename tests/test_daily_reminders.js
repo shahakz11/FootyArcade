@@ -868,6 +868,14 @@ test('tracks entry_source for header vs result modal CTA, reminder_cta_click, an
   assert.strictEqual(events[ctaIdx].from_game, 'top_transfers');
   assert.strictEqual(typeof events[ctaIdx].daily_completed, 'number');
   assert.strictEqual(events[ctaIdx].locale, 'en');
+  assert.strictEqual(
+    events[ctaIdx].entry_source,
+    'result_modal_reminder_cta',
+    'reminder_cta_click must include entry_source: result_modal_reminder_cta to join with settings_modal_open'
+  );
+  const gtagReminderCta = h.gtagCalls.filter((c) => c.eventName === 'reminder_cta_click');
+  assert.strictEqual(gtagReminderCta.length, 1);
+  assert.strictEqual(gtagReminderCta[0].params.entry_source, 'result_modal_reminder_cta');
 
   const timeChanges = events.filter((e) => e.eventName === 'daily_reminder_time_change');
   assert.strictEqual(timeChanges.length, 2, 'Only committed changes must emit time_change');
