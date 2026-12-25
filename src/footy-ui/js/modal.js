@@ -19,6 +19,9 @@ import {
   fetchGiphyGif,
   fetchDailyBenchmark,
   renderCommunityBenchmarkHtml,
+  collectPlayedDatesFromRecord,
+  computeArcadeStreakFromRecords,
+  computeUtcDayDiff,
   ICON_DOWNLOAD,
   ICON_LEADERBOARD,
   ICON_ROTATE_RIGHT,
@@ -112,6 +115,7 @@ import { runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { FootyStorage } from './storage.js';
+import { FootyConsent } from './consent.js';
 import { getActiveGameMetadata, detachGameStartListeners, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
 
@@ -493,6 +497,7 @@ export function FootyModal(cfg, facade) {
       const leagueSlug = activeLeague?.slug || '';
       let totalPlayed = 0;
       let activeCounted = false;
+      const dailyRecords = [];
       const sumPlayed = (ids, dailyOnly) => {
         const collectStatus = dailyOnly !== Boolean(leagueSlug);
         for (const id of ids) {
@@ -512,6 +517,7 @@ export function FootyModal(cfg, facade) {
             } else {
               st = new FootyStorage(id, dailyOnly ? { dailyOnly: true } : undefined).getStats();
             }
+            if (dailyOnly && st) dailyRecords.push(st);
             totalPlayed += Number(st?.played) || 0;
             if (isActive) activeCounted = true;
           } catch (_) {}
@@ -534,7 +540,10 @@ export function FootyModal(cfg, facade) {
           false
         );
       }
-      if (!activeCounted && storageStats) totalPlayed += Number(storageStats.played) || 0;
+      if (!activeCounted && storageStats) {
+        totalPlayed += Number(storageStats.played) || 0;
+        dailyRecords.push(storageStats);
+      }
       let dailyCompleted;
       try {
         dailySnapshot = FootyDailyProgress.getSnapshot(snapshotOpts());
@@ -568,6 +577,72 @@ export function FootyModal(cfg, facade) {
         }
       }
       const isReturningPlayer = totalPlayed > 1;
+      const today = todayStr();
+      const arcadeStreak = computeArcadeStreakFromRecords(dailyRecords, today);
+      const playedDates = new Set();
+      for (const rec of dailyRecords) collectPlayedDatesFromRecord(rec, playedDates);
+      let earliestPriorDate = null;
+      let latestPriorDate = null;
+      for (const d of playedDates) {
+        if (d < today) {
+          if (!earliestPriorDate || d < earliestPriorDate) earliestPriorDate = d;
+          if (!latestPriorDate || d > latestPriorDate) latestPriorDate = d;
+        }
+      }
+      const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+      const readLocal = (k) => {
+        try {
+          const v = localStorage.getItem(k);
+          return typeof v === 'string' && ISO_DATE_RE.test(v) ? v : null;
+        } catch (_) {
+          return null;
+        }
+      };
+      const isLeagueReplay = Boolean(leagueApi?.isReplayMode?.(activeGameId));
+      const canPersistLocal = !isLeagueReplay && FootyConsent.getConsent() === 'granted';
+      const writeLocal = (k, v) => {
+        if (!canPersistLocal) return;
+        try {
+          localStorage.setItem(k, v);
+        } catch (_) {}
+      };
+      let firstVisitDate = readLocal('footy_v2_first_visit_date');
+      if (!firstVisitDate) {
+        firstVisitDate = earliestPriorDate || today;
+        writeLocal('footy_v2_first_visit_date', firstVisitDate);
+      }
+      const storedLastVisit = readLocal('footy_v2_last_visit_date');
+      let priorVisitDate = null;
+      try {
+        const cachedPrior = sessionStorage.getItem('fa_session_prior_visit_date') || '';
+        const sepIdx = cachedPrior.indexOf('|');
+        if (sepIdx > 0 && cachedPrior.slice(0, sepIdx) === today) {
+          const candidate = cachedPrior.slice(sepIdx + 1);
+          if (ISO_DATE_RE.test(candidate)) priorVisitDate = candidate;
+        }
+      } catch (_) {}
+      if (!priorVisitDate) {
+        priorVisitDate = storedLastVisit || latestPriorDate || today;
+        if (!isLeagueReplay) {
+          try {
+            sessionStorage.setItem('fa_session_prior_visit_date', `${today}|${priorVisitDate}`);
+          } catch (_) {}
+        }
+      }
+      writeLocal('footy_v2_last_visit_date', today);
+      const daysSinceLastVisit = Math.max(0, computeUtcDayDiff(priorVisitDate, today) ?? 0);
+      const isReturningDay = Boolean(
+        (computeUtcDayDiff(firstVisitDate, today) ?? 0) > 0 || daysSinceLastVisit > 0
+      );
+      let sessionGamesCompleted = 1;
+      try {
+        const prevCount = parseInt(sessionStorage.getItem('fa_session_games_completed') || '0', 10);
+        const baseCount = Number.isFinite(prevCount) && prevCount > 0 ? prevCount : 0;
+        sessionGamesCompleted = isLeagueReplay ? baseCount || 1 : baseCount + 1;
+        if (!isLeagueReplay) {
+          sessionStorage.setItem('fa_session_games_completed', String(sessionGamesCompleted));
+        }
+      } catch (_) {}
       trackEvent('game_end', {
         won: opts.won,
         outcome,
@@ -578,6 +653,11 @@ export function FootyModal(cfg, facade) {
         streak: resolvedStreak,
         daily_completed: dailyCompleted,
         is_returning_player: isReturningPlayer,
+        first_visit_date: firstVisitDate,
+        days_since_last_visit: daysSinceLastVisit,
+        is_returning_day: isReturningDay,
+        arcade_streak: arcadeStreak,
+        session_games_completed: sessionGamesCompleted,
         solve_time_sec: resolvedSolveTimeSec ?? undefined,
         extraDetails: opts.title,
         ..._extractModalRarityFields(opts),
@@ -1033,30 +1113,44 @@ export function FootyModal(cfg, facade) {
           : '';
       const pngBadgeLabel = isEs ? 'TARJETA PNG' : 'PNG CARD';
       const pngReadyLabel = isEs ? 'LISTA' : 'READY';
+      const pngOpenAria = uiT(
+        'png_preview_open_aria',
+        isEs ? 'Abrir vista previa de tarjeta PNG' : 'Open PNG scorecard preview'
+      );
       const scoreBadge =
         opts.score !== undefined && opts.maxScore !== undefined
           ? `${opts.score}/${opts.maxScore}`
           : 'PNG';
-      emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><div class="whitespace-pre-line font-medium">${emojiGrid}</div><span class="fa-png-ready-badge" aria-hidden="true"><span class="fa-png-mini-card"><span class="fa-png-mini-bar"></span><span class="fa-png-mini-score">${escapeStatsHtml(scoreBadge)}</span><span class="fa-png-mini-line"></span></span><span class="fa-png-ready-text"><span class="fa-png-ready-title">${escapeStatsHtml(pngBadgeLabel)}</span><span class="fa-png-ready-sub">${escapeStatsHtml(pngReadyLabel)}</span></span></span></div>`;
+      emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><div class="whitespace-pre-line font-medium">${emojiGrid}</div><button type="button" class="fa-png-ready-badge" aria-label="${escapeStatsHtml(pngOpenAria)}"><span class="fa-png-mini-card" aria-hidden="true"><span class="fa-png-mini-bar"></span><span class="fa-png-mini-score">${escapeStatsHtml(scoreBadge)}</span><span class="fa-png-mini-line"></span></span><span class="fa-png-ready-text"><span class="fa-png-ready-title">${escapeStatsHtml(pngBadgeLabel)}</span><span class="fa-png-ready-sub">${escapeStatsHtml(pngReadyLabel)}</span></span></button></div>`;
       emojiPreviewEl.title = isEs ? 'Clic para compartir resultado' : 'Click to share result';
       emojiPreviewEl.onclick = () =>
         window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_emoji_preview' });
     }
 
-    // Share Action Row: 2x2 grid (SHARE | IMAGE / COPY | WHATSAPP) positioned directly below #modal-emoji-preview and above #bit-wrapper
+    // Hide any stale inline PNG preview sheet on modal show
+    const stalePngSheet = $id('fa-png-preview-sheet');
+    if (stalePngSheet) stalePngSheet.classList?.add?.('hidden');
+
+    // Share Action Row: 2x2 grid (SHARE | COPY / WHATSAPP | POST ON X) + full-width IMAGE preview button
     const shareBtn = $id('modal-share-btn');
-    let imageBtn = $id('modal-image-btn');
     let copyBtn = $id('modal-copy-btn');
     let waBtn = $id('modal-whatsapp-btn');
+    let xBtn = $id('modal-x-btn');
+    let imageBtn = $id('modal-image-btn');
     const shareActionRow = shareBtn?.parentElement;
 
     if (shareActionRow) {
       const shareLabel = uiT('share', isEs ? 'COMPARTIR' : 'SHARE').toUpperCase();
       const imageLabel = uiT('img_btn', isEs ? 'IMAGEN' : 'IMAGE').toUpperCase();
       const copyLabel = uiT('copy_btn', isEs ? 'COPIAR' : 'COPY');
+      const xLabel = uiT('x_btn', isEs ? 'PUBLICAR EN X' : 'POST ON X').toUpperCase();
+      const xAria = uiT('x_btn_aria', isEs ? 'Publicar resultado en X' : 'Post result on X');
       const imageIconPath = 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3';
+      const xIconSvg =
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
       const imageHtml = `${faIconSvg(imageIconPath, 15)} <span>${imageLabel}</span>`;
       const copyHtml = `${faIconSvg('M9 9h13v13H9zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1', 15)} <span>${copyLabel}</span>`;
+      const xHtml = `${xIconSvg} <span>${escapeStatsHtml(xLabel)}</span>`;
       const btnBase =
         'py-2.5 px-3 font-headline text-xs uppercase rounded-xl active:scale-95 transition-all flex items-center justify-center gap-1.5';
 
@@ -1073,24 +1167,17 @@ export function FootyModal(cfg, facade) {
         return b;
       };
 
-      if (!imageBtn) {
-        imageBtn = makeActionBtn(
-          'modal-image-btn',
-          'bg-[#1c2026] border border-accent/50 text-white hover:bg-[#252a32]',
-          shareBtn
-        );
-      }
-      imageBtn.innerHTML = imageHtml;
-      imageBtn.disabled = false;
-
       if (!copyBtn) {
         copyBtn = makeActionBtn(
           'modal-copy-btn',
           'bg-[#1c2026] border border-white/10 text-white hover:bg-[#252a32]',
-          imageBtn
+          shareBtn
         );
       }
+      copyBtn.classList?.remove?.('is-copied');
+      copyBtn.removeAttribute?.('data-copied');
       copyBtn.innerHTML = copyHtml;
+      copyBtn._faDefaultHtml = copyHtml;
 
       if (!waBtn) {
         waBtn = makeActionBtn(
@@ -1100,6 +1187,26 @@ export function FootyModal(cfg, facade) {
         );
         waBtn.innerHTML = `${faIconSvg(ICON_CHAT, 15)} <span>WHATSAPP</span>`;
       }
+
+      if (!xBtn) {
+        xBtn = makeActionBtn(
+          'modal-x-btn',
+          'bg-[#16191c] border border-white/20 text-white hover:bg-[#23272c]',
+          waBtn
+        );
+      }
+      xBtn.innerHTML = xHtml;
+      xBtn.setAttribute?.('aria-label', xAria);
+
+      if (!imageBtn) {
+        imageBtn = makeActionBtn(
+          'modal-image-btn',
+          'bg-[#1c2026] border border-accent/50 text-white hover:bg-[#252a32]',
+          xBtn
+        );
+      }
+      imageBtn.innerHTML = imageHtml;
+      imageBtn.disabled = false;
 
       // Keep #modal-close-btn2 cleanly separated below #bit-wrapper so share actions stay a 3-button row
       const closeBtn2 = $id('modal-close-btn2');
@@ -1734,11 +1841,148 @@ export function FootyModal(cfg, facade) {
       if (btn)
         btn.onclick = (e) => {
           e.preventDefault();
-          fn();
+          fn(e);
         };
     };
+
+    const openPngPreviewSheet = (triggerEl) => {
+      if (!modalCard || typeof document.createElement !== 'function') {
+        window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' });
+        return;
+      }
+
+      const previewTitle = uiT('png_preview_title', isEs ? 'TU TARJETA' : 'YOUR SHARE CARD');
+      const loadingLabel = uiT(
+        'png_preview_loading',
+        isEs ? 'Generando tarjeta PNG…' : 'Rendering PNG scorecard…'
+      );
+      const saveLabel = uiT('png_save_btn', isEs ? 'GUARDAR PNG' : 'SAVE PNG');
+      const shareImgLabel = uiT('png_share_btn', isEs ? 'COMPARTIR IMAGEN' : 'SHARE IMAGE');
+      const closeAria = uiT(
+        'png_preview_close',
+        isEs ? 'Cerrar vista previa PNG' : 'Close PNG preview'
+      );
+      const errLabel = uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.');
+
+      let sheet = $id('fa-png-preview-sheet');
+      if (sheet && !sheet.classList?.contains?.('hidden') && triggerEl === imageBtn) {
+        sheet.classList?.add?.('hidden');
+        triggerEl?.focus?.();
+        return;
+      }
+
+      if (!sheet) {
+        sheet = ensureBox(
+          'fa-png-preview-sheet',
+          'fa-png-preview-sheet',
+          inCard(shareActionRow) ? shareActionRow : null
+        );
+      }
+      if (modalCard.insertBefore && inCard(emojiPreviewEl)) {
+        modalCard.insertBefore(sheet, emojiPreviewEl.nextSibling || null);
+      }
+
+      sheet.classList?.remove?.('hidden');
+      sheet.setAttribute?.('role', 'region');
+      sheet.setAttribute?.('aria-label', previewTitle);
+      sheet.setAttribute?.('aria-busy', 'true');
+      sheet.innerHTML =
+        `<div class="fa-png-preview-head">` +
+        `<h3 class="fa-png-preview-title">${escapeStatsHtml(previewTitle)}</h3>` +
+        `<button id="fa-png-close-btn" type="button" class="fa-png-preview-close" aria-label="${escapeStatsHtml(closeAria)}"><span aria-hidden="true">×</span></button>` +
+        `</div>` +
+        `<div class="fa-png-preview-body">` +
+        `<div id="fa-png-preview-stage" class="fa-png-preview-stage"><div class="fa-png-preview-loading">${escapeStatsHtml(loadingLabel)}</div></div>` +
+        `<div class="fa-png-preview-actions">` +
+        `<button id="fa-png-save-btn" type="button" class="fa-png-preview-btn fa-png-preview-btn--save" disabled>${escapeStatsHtml(saveLabel)}</button>` +
+        `<button id="fa-png-share-btn" type="button" class="fa-png-preview-btn fa-png-preview-btn--share" disabled>${escapeStatsHtml(shareImgLabel)}</button>` +
+        `</div>` +
+        `</div>`;
+
+      const closeBtn = qId(sheet, 'fa-png-close-btn');
+      if (closeBtn) {
+        closeBtn.onclick = (e) => {
+          e?.preventDefault?.();
+          sheet.classList?.add?.('hidden');
+          triggerEl?.focus?.();
+        };
+      }
+
+      if (typeof window.FootyUI?.renderScorecardPreview !== 'function') {
+        sheet.setAttribute?.('aria-busy', 'false');
+        window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' });
+        return;
+      }
+
+      Promise.resolve(
+        window.FootyUI.renderScorecardPreview({ ...opts, shareSurface: 'result_modal_image_btn' })
+      )
+        .then((preview) => {
+          sheet.setAttribute?.('aria-busy', 'false');
+          const stage = qId(sheet, 'fa-png-preview-stage');
+          const saveBtn = qId(sheet, 'fa-png-save-btn');
+          const shareImgBtn = qId(sheet, 'fa-png-share-btn');
+          if (!preview || !preview.dataUrl) {
+            if (stage) {
+              stage.innerHTML = `<div class="fa-png-preview-loading">${escapeStatsHtml(errLabel)}</div>`;
+            }
+            return;
+          }
+          if (stage) {
+            const imgAlt = preview.title || previewTitle;
+            stage.innerHTML = `<img class="fa-png-preview-img" src="${preview.dataUrl}" alt="${escapeStatsHtml(imgAlt)}" />`;
+          }
+          if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.onclick = (e) => {
+              e?.preventDefault?.();
+              if (saveBtn.disabled) return;
+              saveBtn.disabled = true;
+              Promise.resolve(preview.savePng())
+                .catch(() => {})
+                .finally(() => {
+                  saveBtn.disabled = false;
+                });
+            };
+          }
+          if (shareImgBtn) {
+            shareImgBtn.disabled = false;
+            shareImgBtn.onclick = (e) => {
+              e?.preventDefault?.();
+              if (shareImgBtn.disabled) return;
+              shareImgBtn.disabled = true;
+              Promise.resolve(preview.sharePng())
+                .catch(() => {})
+                .finally(() => {
+                  shareImgBtn.disabled = false;
+                });
+            };
+          }
+        })
+        .catch(() => {
+          sheet.setAttribute?.('aria-busy', 'false');
+          const stage = qId(sheet, 'fa-png-preview-stage');
+          if (stage) {
+            stage.innerHTML = `<div class="fa-png-preview-loading">${escapeStatsHtml(errLabel)}</div>`;
+          }
+          window.FootyUI?.toast?.(errLabel, 'error');
+        });
+    };
+
+    const pngReadyBadgeBtn = emojiPreviewEl?.querySelector?.('.fa-png-ready-badge');
+    if (pngReadyBadgeBtn) {
+      pngReadyBadgeBtn.onclick = (e) => {
+        e?.preventDefault?.();
+        e?.stopPropagation?.();
+        openPngPreviewSheet(pngReadyBadgeBtn);
+      };
+    }
+
     bindShare(waBtn, () =>
       window.FootyUI?.shareWhatsApp?.({ ...opts, shareSurface: 'result_modal_whatsapp_btn' })
+    );
+    bindShare(xBtn, () =>
+      window.FootyUI?.shareX?.({ ...opts, shareSurface: 'result_modal_x_btn' })
     );
     bindShare(copyBtn, () =>
       window.FootyUI?.share?.({
@@ -1747,38 +1991,7 @@ export function FootyModal(cfg, facade) {
         shareSurface: 'result_modal_copy_btn',
       })
     );
-    bindShare(imageBtn, () => {
-      if (imageBtn.disabled) return;
-      const defaultHtml = imageBtn.innerHTML;
-      const generatingLabel = uiT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
-      const savedLabel = isEs ? '¡LISTO!' : 'SAVED!';
-      const imageIconPath = 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3';
-      imageBtn.disabled = true;
-      imageBtn.innerHTML = `${faIconSvg(imageIconPath, 15)} <span>${generatingLabel}</span>`;
-      Promise.resolve(
-        window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' })
-      )
-        .then((res) => {
-          if (
-            res &&
-            (res.method === 'web_share_image' ||
-              (res.method === 'image_download' && res.downloaded !== false))
-          ) {
-            imageBtn.innerHTML = `${faIconSvg(imageIconPath, 15)} <span>${savedLabel}</span>`;
-            setTimeout(() => {
-              imageBtn.innerHTML = defaultHtml;
-              imageBtn.disabled = false;
-            }, 1400);
-          } else {
-            imageBtn.innerHTML = defaultHtml;
-            imageBtn.disabled = false;
-          }
-        })
-        .catch(() => {
-          imageBtn.innerHTML = defaultHtml;
-          imageBtn.disabled = false;
-        });
-    });
+    bindShare(imageBtn, () => openPngPreviewSheet(imageBtn));
     bindShare(shareBtn, () =>
       window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_share_btn' })
     );

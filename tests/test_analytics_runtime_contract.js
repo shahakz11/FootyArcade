@@ -76,17 +76,19 @@ function createRuntimeEnv({
   referrer = '',
   onLine = true,
   initialLocalStorage = {},
+  sharedLocalStorage = null,
+  sharedSessionStorage = null,
   rawBatch = false,
   extraElements = {},
 } = {}) {
   const parsedUrl = new URL(url);
   const isEs = parsedUrl.pathname === '/es' || parsedUrl.pathname.startsWith('/es/');
 
-  const localStorageStore = { ...initialLocalStorage };
+  const localStorageStore = sharedLocalStorage || { ...initialLocalStorage };
   if (consent) {
     localStorageStore.playmaker_cookie_consent = consent;
   }
-  const sessionStorageStore = {};
+  const sessionStorageStore = sharedSessionStorage || {};
 
   const fetchCalls = [];
   const rawFetchCalls = [];
@@ -678,15 +680,30 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
       closest: (sel) => (sel === '#guess-input' ? { id: 'guess-input', disabled } : null),
     },
   });
-  const makeRevealButtonClick = (disabled = false) => ({
+  const makeMoreOrLessButtonClick = (disabled = false, id = 'btn-more') => ({
+    type: 'click',
+    target: {
+      closest: (sel) =>
+        sel === '#btn-more, #btn-less'
+          ? {
+              id,
+              tagName: 'BUTTON',
+              disabled,
+              hasAttribute: (attr) => attr === 'disabled' && disabled,
+              getAttribute: () => null,
+            }
+          : null,
+    },
+  });
+  const makeLegacyRevealButtonClick = () => ({
     type: 'click',
     target: {
       closest: (sel) =>
         sel === 'button[onclick*="reveal"]'
           ? {
               tagName: 'BUTTON',
-              disabled,
-              hasAttribute: (attr) => attr === 'disabled' && disabled,
+              disabled: false,
+              hasAttribute: () => false,
               getAttribute: () => null,
             }
           : null,
@@ -746,7 +763,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
 
     // Subsequent interactions and explicit trackEvent('game_start') must NOT emit a second game_start
     env.doc.dispatchDocumentEvent('keydown', makeGuessInputKeydown(false));
-    env.doc.dispatchDocumentEvent('click', makeRevealButtonClick(false));
+    env.doc.dispatchDocumentEvent('click', makeMoreOrLessButtonClick(false));
     env.FootyUI.trackEvent('game_start');
     env.FootyUI.trackGuess({ guess: 'Pedri', isCorrect: true });
     assert.strictEqual(
@@ -763,7 +780,8 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     grantedEnv.fetchCalls.length = 0;
     grantedEnv.gtagCalls.length = 0;
     grantedEnv.doc.dispatchDocumentEvent('click', makeGuessPanelEmptyClick());
-    grantedEnv.doc.dispatchDocumentEvent('click', makeRevealButtonClick(true));
+    grantedEnv.doc.dispatchDocumentEvent('click', makeLegacyRevealButtonClick());
+    grantedEnv.doc.dispatchDocumentEvent('click', makeMoreOrLessButtonClick(true));
     grantedEnv.doc.dispatchDocumentEvent('keydown', makeGuessInputKeydown(true));
     assert.strictEqual(
       grantedEnv.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
@@ -792,19 +810,21 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 3b. Enabled button[onclick*="reveal"] click before consent queues 1 game_start and flushes on grant;
-  //     when consent is denied, reveal click does not queue anything.
+  // 3b. Enabled #btn-more / #btn-less click before consent queues 1 game_start and flushes on grant;
+  //     legacy button[onclick*="reveal"] never triggers game_start; when consent is denied, click does not queue anything.
   {
     const env = createRuntimeEnv({
-      url: 'https://playmaker.best/games/club_connect.html',
+      url: 'https://playmaker.best/games/more_or_less.html',
       consent: null,
     });
 
-    env.doc.dispatchDocumentEvent('click', makeRevealButtonClick(false));
+    env.doc.dispatchDocumentEvent('click', makeLegacyRevealButtonClick());
+    env.doc.dispatchDocumentEvent('click', makeMoreOrLessButtonClick(false, 'btn-more'));
+    env.doc.dispatchDocumentEvent('click', makeMoreOrLessButtonClick(false, 'btn-less'));
     assert.strictEqual(
       env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
       0,
-      'Enabled reveal click before consent must not emit game_start immediately'
+      'Enabled #btn-more click before consent must not emit game_start immediately'
     );
     assert.ok(
       (env.docListeners.click || []).length > 0,
@@ -815,36 +835,36 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     assert.strictEqual(
       env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
       1,
-      'Queued reveal click game_start must flush once on grant'
+      'Queued #btn-more game_start must flush once on grant'
     );
     assert.strictEqual(
       (env.docListeners.click || []).length,
       0,
-      'click listener must detach after reveal game_start flushes'
+      'click listener must detach after #btn-more game_start flushes'
     );
 
     // Denied consent must not queue game_start, keeping listeners attached for later grant
     const deniedEnv = createRuntimeEnv({
-      url: 'https://playmaker.best/games/club_connect.html',
+      url: 'https://playmaker.best/games/more_or_less.html',
       consent: 'denied',
     });
-    deniedEnv.doc.dispatchDocumentEvent('click', makeRevealButtonClick(false));
+    deniedEnv.doc.dispatchDocumentEvent('click', makeMoreOrLessButtonClick(false, 'btn-less'));
     deniedEnv.FootyUI.FootyConsent.setConsent('granted');
     assert.strictEqual(
       deniedEnv.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
       0,
       'Reveal click while consent is denied must not queue game_start'
     );
-    deniedEnv.doc.dispatchDocumentEvent('click', makeRevealButtonClick(false));
+    deniedEnv.doc.dispatchDocumentEvent('click', makeMoreOrLessButtonClick(false, 'btn-less'));
     assert.strictEqual(
       deniedEnv.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
       1,
-      'Enabled reveal click after consent is granted must emit 1 game_start'
+      'Enabled #btn-less click after consent is granted must emit 1 game_start'
     );
     assert.strictEqual(
       (deniedEnv.docListeners.click || []).length,
       0,
-      'click listener must detach after post-grant reveal game_start'
+      'click listener must detach after post-grant #btn-less game_start'
     );
   }
 
@@ -865,7 +885,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
 
     env.doc.dispatchDocumentEvent('click', makeGuessPanelEmptyClick());
     env.doc.dispatchDocumentEvent('keydown', makeGuessInputKeydown(false));
-    env.doc.dispatchDocumentEvent('click', makeRevealButtonClick(false));
+    env.doc.dispatchDocumentEvent('click', makeMoreOrLessButtonClick(false));
 
     assert.strictEqual(
       env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
@@ -1142,16 +1162,21 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Challenge ID',
     'Entry Source',
     'Shot Clock Seconds',
+    'First Visit Date',
+    'Days Since Last Visit',
+    'Is Returning Day',
+    'Arcade Streak',
+    'Session Games Completed',
   ];
   const expectedAll68Headers = [...expectedLegacy58Headers, ...expectedNew10TelemetrySyncHeaders];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v12_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v12_events'
+    'sheet_headers_v13_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v13_events'
   );
 
-  // 4a. Empty sheet -> creates all headers in order and caches under sheet_headers_v12_events
+  // 4a. Empty sheet -> creates all headers in order and caches under sheet_headers_v13_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -1181,9 +1206,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'ensureEventsHeaders on empty sheet must create all 68 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v12_events')),
+    JSON.parse(cacheStore.get('sheet_headers_v13_events')),
     expectedAll68Headers,
-    'ensureEventsHeaders must cache all headers under sheet_headers_v12_events'
+    'ensureEventsHeaders must cache all headers under sheet_headers_v13_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1484,9 +1509,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v12_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v13_events')),
       expectedAll68Headers,
-      'Migrated headers must be cached under sheet_headers_v12_events'
+      'Migrated headers must be cached under sheet_headers_v13_events'
     );
   }
 
@@ -1541,9 +1566,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v12_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v13_events')),
       expectedAll68Headers,
-      'Migrated headers from 39-col sheet must be cached under sheet_headers_v12_events'
+      'Migrated headers from 39-col sheet must be cached under sheet_headers_v13_events'
     );
   }
 
@@ -1594,9 +1619,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v12_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v13_events')),
       expectedAll68Headers,
-      'Migrated headers from 47-col sheet must be cached under sheet_headers_v12_events'
+      'Migrated headers from 47-col sheet must be cached under sheet_headers_v13_events'
     );
   }
 
@@ -1642,7 +1667,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     ]);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v12_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v13_events')),
       expectedAll68Headers
     );
 
@@ -1696,7 +1721,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     ]);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v12_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v13_events')),
       expectedAll68Headers
     );
 
@@ -1806,7 +1831,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     assert.deepStrictEqual(addedCols, expectedNew10TelemetrySyncHeaders);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v12_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v13_events')),
       expectedAll68Headers
     );
 
@@ -1994,9 +2019,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v12_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v13_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v12_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v13_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
@@ -3676,6 +3701,20 @@ async function runSupportFormTests() {
       doc.body.dispatchEvent('click', { target: childIcon });
 
       const wh = fetchCalls.filter((c) => c.body && c.body.eventName === 'archive_replay_click');
+      const gt = gtagCalls.filter((a) => a[0] === 'event' && a[1] === 'archive_replay_click');
+      if (scenario.expectedDays === 0) {
+        assert.strictEqual(
+          wh.length,
+          0,
+          `${scenario.label} returning to today (days_ago=0) must emit 0 archive_replay_click webhook events`
+        );
+        assert.strictEqual(
+          gt.length,
+          0,
+          `${scenario.label} returning to today (days_ago=0) must emit 0 archive_replay_click gtag events`
+        );
+        continue;
+      }
       assert.strictEqual(wh.length, 1, `${scenario.label} must emit exactly 1 webhook event`);
       assert.strictEqual(wh[0].body.gameId, scenario.expectedGame);
       assert.strictEqual(wh[0].body.days_ago, scenario.expectedDays);
@@ -3694,7 +3733,6 @@ async function runSupportFormTests() {
         `${scenario.label} webhook fetch must use keepalive: true`
       );
 
-      const gt = gtagCalls.filter((a) => a[0] === 'event' && a[1] === 'archive_replay_click');
       assert.strictEqual(gt.length, 1, `${scenario.label} must bridge to gtag`);
       assert.strictEqual(gt[0][2].game_id, scenario.expectedGame);
       assert.strictEqual(gt[0][2].days_ago, scenario.expectedDays);
@@ -3769,6 +3807,14 @@ async function runSupportFormTests() {
       order.push('button_navigation');
 
       const wh = fetchCalls.filter((c) => c.body && c.body.eventName === 'archive_replay_click');
+      if (scenario.expectedDays === 0) {
+        assert.strictEqual(
+          wh.length,
+          0,
+          `${scenario.label} returning to today (days_ago=0) must emit 0 archive_replay_click events`
+        );
+        continue;
+      }
       assert.strictEqual(wh.length, 1, `${scenario.label} must emit 1 archive_replay_click`);
       assert.deepStrictEqual(
         order,
@@ -6518,7 +6564,7 @@ async function runSupportFormTests() {
       cacheStore.set('sheet_spreadsheet_id_v1', JSON.stringify({ id: persistedSpreadsheetId }));
     }
     if (Array.isArray(warmCachedHeaders)) {
-      cacheStore.set('sheet_headers_v12_events', JSON.stringify(warmCachedHeaders));
+      cacheStore.set('sheet_headers_v13_events', JSON.stringify(warmCachedHeaders));
     }
     if (Array.isArray(warmFeedbackCachedHeaders)) {
       cacheStore.set('sheet_headers_v1_feedback', JSON.stringify(warmFeedbackCachedHeaders));
@@ -7329,7 +7375,7 @@ async function runSupportFormTests() {
       },
     });
     assert.strictEqual(
-      coldGas.cacheStore.has('sheet_headers_v12_events'),
+      coldGas.cacheStore.has('sheet_headers_v13_events'),
       false,
       'Precondition: Events header cache must start cold'
     );
@@ -7392,12 +7438,12 @@ async function runSupportFormTests() {
       'Cold-cache valid-schema analytics_batch must make 0 LockService.getDocumentLock() calls'
     );
     assert.deepStrictEqual(
-      JSON.parse(coldGas.cacheStore.get('sheet_headers_v12_events')),
+      JSON.parse(coldGas.cacheStore.get('sheet_headers_v13_events')),
       Array.from(warmHeaders),
       'Cold-cache warming must repopulate SHEET_HEADERS_CACHE_KEY_EVENTS'
     );
     assert.strictEqual(
-      coldGas.cacheTtls.get('sheet_headers_v12_events'),
+      coldGas.cacheTtls.get('sheet_headers_v13_events'),
       21600,
       'Cold-cache warming must cache Events headers for 21600s'
     );
@@ -7907,14 +7953,14 @@ async function runSupportFormTests() {
           ? { disabled: false, hasAttribute: () => false, getAttribute: () => null }
           : null,
     };
-    const revealBtnTarget = {
+    const moreOrLessBtnTarget = {
       closest: (sel) =>
-        sel === 'button[onclick*="reveal"]'
+        sel === '#btn-more, #btn-less'
           ? { disabled: false, hasAttribute: () => false, getAttribute: () => null }
           : null,
     };
     env.doc.dispatchDocumentEvent('keydown', { type: 'keydown', target: guessInputTarget });
-    env.doc.dispatchDocumentEvent('click', { type: 'click', target: revealBtnTarget });
+    env.doc.dispatchDocumentEvent('click', { type: 'click', target: moreOrLessBtnTarget });
 
     // All 7 solo gameplay events must be dropped without synthesizing game_start
     env.FootyUI.trackEvent('game_start', { gameId: 'this_and_that' });
@@ -8467,7 +8513,7 @@ async function runSupportFormTests() {
         '\nthis.ensureEventsHeaders = ensureEventsHeaders; this.buildEventsRow = buildEventsRow; this.SHEET_HEADERS_CACHE_KEY_EVENTS = SHEET_HEADERS_CACHE_KEY_EVENTS;',
       gasCtx
     );
-    assert.strictEqual(gasCtx.SHEET_HEADERS_CACHE_KEY_EVENTS, 'sheet_headers_v12_events');
+    assert.strictEqual(gasCtx.SHEET_HEADERS_CACHE_KEY_EVENTS, 'sheet_headers_v13_events');
 
     const emptySheet = {
       getLastColumn: () => 0,
@@ -8485,9 +8531,11 @@ async function runSupportFormTests() {
       }),
     };
     const fullHeaders = Array.from(gasCtx.ensureEventsHeaders(emptySheet));
-    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Shot Clock Seconds');
+    assert.ok(fullHeaders.includes('Shot Clock Seconds'));
+    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Session Games Completed');
     gasCache.clear();
-    const legacy68Headers = fullHeaders.slice(0, -1);
+    const shotClockIdx = fullHeaders.indexOf('Shot Clock Seconds');
+    const legacy68Headers = fullHeaders.slice(0, shotClockIdx);
     const appendedCols = [];
     const mock68Sheet = {
       getLastColumn: () => legacy68Headers.length + appendedCols.length,
@@ -8513,10 +8561,17 @@ async function runSupportFormTests() {
     const migrated69 = gasCtx.ensureEventsHeaders(mock68Sheet);
     assert.deepStrictEqual(
       appendedCols,
-      ['Shot Clock Seconds'],
-      'ensureEventsHeaders must append only Shot Clock Seconds to a 68-col sheet'
+      [
+        'Shot Clock Seconds',
+        'First Visit Date',
+        'Days Since Last Visit',
+        'Is Returning Day',
+        'Arcade Streak',
+        'Session Games Completed',
+      ],
+      'ensureEventsHeaders must append Shot Clock Seconds and the 5 retention columns to a 68-col sheet'
     );
-    assert.strictEqual(migrated69[migrated69.length - 1], 'Shot Clock Seconds');
+    assert.ok(migrated69.includes('Shot Clock Seconds'));
 
     const rowZero = gasCtx.buildEventsRow(
       migrated69,
@@ -8724,6 +8779,267 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 32 Passed: All 12 EN (#explore-leagues) and 12 ES (#explora-ligas) lobby explore cards emit beacon-backed content_cta_click without duplicating #games-grid'
+    );
+  }
+
+  // ── Test 33: Client retention telemetry (Day-0 vs returning day), cross-page preConsentQueue sessionStorage persistence, and GAS retention column mapping ──
+  {
+    const mkMoreOrLessClick = (id = 'btn-more') => ({
+      type: 'click',
+      target: {
+        closest: (sel) =>
+          sel === '#btn-more, #btn-less'
+            ? {
+                id,
+                tagName: 'BUTTON',
+                disabled: false,
+                hasAttribute: () => false,
+                getAttribute: () => null,
+              }
+            : null,
+      },
+    });
+    const mkGuessKeydown = () => ({
+      type: 'keydown',
+      key: 'a',
+      target: {
+        closest: (sel) => (sel === '#guess-input' ? { id: 'guess-input', disabled: false } : null),
+      },
+    });
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const shiftDate = (days) =>
+      new Date(Date.parse(`${todayIso}T00:00:00.000Z`) + days * 86400000)
+        .toISOString()
+        .slice(0, 10);
+
+    // 33a. Day-0 visitor finishes 2 games in one browser session -> is_returning_day: false, days_since_last_visit: 0, session_games_completed: 2
+    const day0LS = {};
+    const day0SS = {};
+    const g1Env = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      consent: 'granted',
+      sharedLocalStorage: day0LS,
+      sharedSessionStorage: day0SS,
+    });
+    new g1Env.FootyUI.FootyStorage('top_transfers').recordResult(100, true, 10, 10, false, 'win');
+    g1Env.fetchCalls.length = 0;
+    g1Env.gtagCalls.length = 0;
+    new g1Env.FootyUI.FootyModal({ modalId: 'result-modal' }).show({
+      gameId: 'top_transfers',
+      won: true,
+      outcome: 'win',
+      score: 10,
+      maxScore: 10,
+      lives: 3,
+      title: 'COMPLETED!',
+    });
+    const g1End = g1Env.fetchCalls.find((c) => c.body && c.body.eventName === 'game_end');
+    assert.ok(g1End, 'Day-0 Game 1 must emit game_end');
+    assert.strictEqual(g1End.body.first_visit_date, todayIso);
+    assert.strictEqual(g1End.body.days_since_last_visit, 0);
+    assert.strictEqual(g1End.body.is_returning_day, false);
+    assert.strictEqual(g1End.body.session_games_completed, 1);
+    assert.strictEqual(g1End.body.arcade_streak, 1);
+
+    // Navigate to Game 2 on the same Day 0
+    const g2Env = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: 'granted',
+      sharedLocalStorage: day0LS,
+      sharedSessionStorage: day0SS,
+    });
+    new g2Env.FootyUI.FootyStorage('linem_up').recordResult(42, true, 6, 6, false, 'win');
+    g2Env.fetchCalls.length = 0;
+    g2Env.gtagCalls.length = 0;
+    new g2Env.FootyUI.FootyModal({ modalId: 'result-modal' }).show({
+      gameId: 'linem_up',
+      won: true,
+      outcome: 'win',
+      score: 6,
+      maxScore: 6,
+      lives: 3,
+      title: 'COMPLETED!',
+    });
+    const g2End = g2Env.fetchCalls.find((c) => c.body && c.body.eventName === 'game_end');
+    const g2Gtag = g2Env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'game_end');
+    assert.ok(g2End, 'Day-0 Game 2 must emit game_end');
+    assert.strictEqual(g2End.body.first_visit_date, todayIso);
+    assert.strictEqual(g2End.body.days_since_last_visit, 0);
+    assert.strictEqual(g2End.body.is_returning_day, false);
+    assert.strictEqual(g2End.body.session_games_completed, 2);
+    assert.strictEqual(g2End.body.arcade_streak, 1);
+    assert.ok(g2Gtag, 'Day-0 Game 2 must forward game_end to gtag');
+    assert.strictEqual(g2Gtag[2].is_returning_day, false);
+    assert.strictEqual(g2Gtag[2].days_since_last_visit, 0);
+    assert.strictEqual(g2Gtag[2].session_games_completed, 2);
+    assert.strictEqual(g2Gtag[2].first_visit_date, todayIso);
+    assert.strictEqual(g2Gtag[2].arcade_streak, 1);
+
+    // 33b. Returning player on a later UTC date emits is_returning_day: true, positive days_since_last_visit, and current arcade_streak
+    const firstDate = shiftDate(-5);
+    const yesterday = shiftDate(-1);
+    const retLS = {
+      footy_v2_first_visit_date: firstDate,
+      footy_v2_last_visit_date: yesterday,
+      footy_v2_top_transfers: JSON.stringify({
+        played: 2,
+        won: 2,
+        streak: 2,
+        bestStreak: 2,
+        lastPlayedDate: yesterday,
+        lastPuzzleNum: 99,
+        history: {
+          98: { date: shiftDate(-2), won: true, outcome: 'win', score: 10, maxScore: 10 },
+          99: { date: yesterday, won: true, outcome: 'win', score: 10, maxScore: 10 },
+        },
+      }),
+    };
+    const retEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: 'granted',
+      sharedLocalStorage: retLS,
+    });
+    new retEnv.FootyUI.FootyStorage('linem_up').recordResult(42, true, 6, 6, false, 'win');
+    retEnv.fetchCalls.length = 0;
+    new retEnv.FootyUI.FootyModal({ modalId: 'result-modal' }).show({
+      gameId: 'linem_up',
+      won: true,
+      outcome: 'win',
+      score: 6,
+      maxScore: 6,
+      lives: 3,
+      title: 'COMPLETED!',
+    });
+    const retEnd = retEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'game_end');
+    assert.ok(retEnd, 'Returning player must emit game_end');
+    assert.strictEqual(retEnd.body.first_visit_date, firstDate);
+    assert.strictEqual(retEnd.body.days_since_last_visit, 1);
+    assert.strictEqual(retEnd.body.is_returning_day, true);
+    assert.strictEqual(retEnd.body.arcade_streak, 3);
+    assert.strictEqual(retEnd.body.session_games_completed, 1);
+    assert.strictEqual(retLS.footy_v2_last_visit_date, todayIso);
+
+    // 33c. Pre-consent events queued on Game 1 survive navigation to Game 2 via sessionStorage and flush on consent grant
+    const navLS = {};
+    const navSS = {};
+    const preGame1 = createRuntimeEnv({
+      url: 'https://playmaker.best/games/more_or_less.html',
+      consent: null,
+      sharedLocalStorage: navLS,
+      sharedSessionStorage: navSS,
+    });
+    preGame1.doc.dispatchDocumentEvent('click', mkMoreOrLessClick('btn-more'));
+    preGame1.FootyUI.trackEvent('game_end', {
+      gameId: 'more_or_less',
+      won: true,
+      outcome: 'win',
+      score: 5,
+      maxScore: 5,
+    });
+    assert.strictEqual(
+      preGame1.fetchCalls.length,
+      0,
+      'Pre-consent events must not send before grant'
+    );
+    assert.ok(navSS.fa_pre_consent_queue, 'Pre-consent queue must persist in sessionStorage');
+
+    const preGame2 = createRuntimeEnv({
+      url: 'https://playmaker.best/games/linem_up.html',
+      consent: null,
+      sharedLocalStorage: navLS,
+      sharedSessionStorage: navSS,
+    });
+    preGame2.doc.dispatchDocumentEvent('keydown', mkGuessKeydown());
+    preGame2.FootyUI.FootyConsent.setConsent('granted');
+    const flushedNames = preGame2.fetchCalls.map((c) => `${c.body.gameId}:${c.body.eventName}`);
+    assert.ok(
+      flushedNames.includes('more_or_less:game_start'),
+      `Game 1 game_start must survive navigation and flush, got: ${JSON.stringify(flushedNames)}`
+    );
+    assert.ok(
+      flushedNames.includes('more_or_less:game_end'),
+      `Game 1 game_end must survive navigation and flush, got: ${JSON.stringify(flushedNames)}`
+    );
+    assert.ok(
+      flushedNames.includes('linem_up:game_start'),
+      `Game 2 game_start must also flush, got: ${JSON.stringify(flushedNames)}`
+    );
+    assert.strictEqual(
+      navSS.fa_pre_consent_queue,
+      undefined,
+      'sessionStorage pre-consent queue must clear immediately after consent grant flush'
+    );
+
+    // 33d. Consent denial immediately clears persisted sessionStorage pre-consent queue
+    const denySS = {};
+    const denyGame1 = createRuntimeEnv({
+      url: 'https://playmaker.best/games/more_or_less.html',
+      consent: null,
+      sharedSessionStorage: denySS,
+    });
+    denyGame1.doc.dispatchDocumentEvent('click', mkMoreOrLessClick('btn-less'));
+    assert.ok(denySS.fa_pre_consent_queue);
+    denyGame1.FootyUI.FootyConsent.setConsent('denied');
+    assert.strictEqual(
+      denySS.fa_pre_consent_queue,
+      undefined,
+      'sessionStorage pre-consent queue must clear immediately on consent denial'
+    );
+
+    // 33e. GAS buildEventsRow maps all 5 retention fields without colliding with Timestamp, Game ID, or Session ID
+    const retGasCtx = vm.createContext({
+      console,
+      Logger: { log: () => {} },
+      CacheService: {
+        getScriptCache: () => ({ get: () => null, put: () => {} }),
+      },
+    });
+    vm.runInContext(
+      GAS_CODE +
+        '\nthis.ensureEventsHeaders = ensureEventsHeaders; this.buildEventsRow = buildEventsRow;',
+      retGasCtx
+    );
+    const retEmptySheet = {
+      getLastColumn: () => 0,
+      appendRow: () => {},
+      getRange: () => ({
+        setFontWeight() {
+          return this;
+        },
+        setBackground() {
+          return this;
+        },
+        setFontColor() {
+          return this;
+        },
+      }),
+    };
+    const retHeaders = Array.from(retGasCtx.ensureEventsHeaders(retEmptySheet));
+    const retRow = retGasCtx.buildEventsRow(
+      retHeaders,
+      {
+        eventName: 'game_end',
+        gameId: 'linem_up',
+        sessionId: 's_abc123',
+        first_visit_date: '2026-12-19',
+        days_since_last_visit: 5,
+        is_returning_day: true,
+        arcade_streak: 4,
+        session_games_completed: 2,
+      },
+      '2026-12-24T12:00:00.000Z'
+    );
+    assert.strictEqual(retRow[retHeaders.indexOf('Timestamp')], '2026-12-24T12:00:00.000Z');
+    assert.strictEqual(retRow[retHeaders.indexOf('Game ID')], 'linem_up');
+    assert.strictEqual(retRow[retHeaders.indexOf('Session ID')], 's_abc123');
+    assert.strictEqual(retRow[retHeaders.indexOf('First Visit Date')], '2026-12-19');
+    assert.strictEqual(retRow[retHeaders.indexOf('Days Since Last Visit')], 5);
+    assert.strictEqual(retRow[retHeaders.indexOf('Is Returning Day')], true);
+    assert.strictEqual(retRow[retHeaders.indexOf('Arcade Streak')], 4);
+    assert.strictEqual(retRow[retHeaders.indexOf('Session Games Completed')], 2);
+
+    console.log(
+      '  ✓ Test 33 Passed: Retention fields (Day-0 vs returning day), cross-page preConsentQueue sessionStorage persistence, and GAS retention column mapping'
     );
   }
 

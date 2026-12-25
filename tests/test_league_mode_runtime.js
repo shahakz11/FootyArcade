@@ -5082,6 +5082,17 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       };
 
       const search = replay ? `${spec.search}&replay=1` : spec.search;
+      const sessionStore = {};
+      const sessionStorage = {
+        getItem: (k) =>
+          Object.prototype.hasOwnProperty.call(sessionStore, k) ? sessionStore[k] : null,
+        setItem: (k, v) => {
+          sessionStore[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete sessionStore[k];
+        },
+      };
       const sandbox = {
         console: { log() {}, warn() {}, error() {} },
         setTimeout: () => 0,
@@ -5093,7 +5104,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         decodeURIComponent,
         document: doc,
         localStorage,
-        sessionStorage: localStorage,
+        sessionStorage,
         navigator: { language: 'en-US', userAgent: 'node-test' },
         location: {
           pathname: `/games/${spec.gameId}.html`,

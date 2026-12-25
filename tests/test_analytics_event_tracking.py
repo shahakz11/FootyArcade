@@ -339,6 +339,11 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Challenge ID",
             "Entry Source",
             "Shot Clock Seconds",
+            "First Visit Date",
+            "Days Since Last Visit",
+            "Is Returning Day",
+            "Arcade Streak",
+            "Session Games Completed",
         ]
 
         gas_rel = "google-apps-script.js"
@@ -352,7 +357,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
-        self.assertIn("sheet_headers_v12_events", gas_content)
+        self.assertIn("sheet_headers_v13_events", gas_content)
         self.assertIn("payload.display_mode", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
@@ -375,6 +380,11 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "payload.days_ago",
             "payload.streak",
             "payload.is_returning_player",
+            "payload.first_visit_date",
+            "payload.days_since_last_visit",
+            "payload.is_returning_day",
+            "payload.arcade_streak",
+            "payload.session_games_completed",
             "payload.share_surface",
             "payload.source_locale",
             "payload.target_locale",
@@ -1468,6 +1478,55 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 payload_block,
                 f"{rel_path} game_end payload missing is_returning_player",
             )
+            for key in (
+                "first_visit_date:",
+                "days_since_last_visit:",
+                "is_returning_day:",
+                "arcade_streak:",
+                "session_games_completed:",
+            ):
+                self.assertIn(
+                    key,
+                    payload_block,
+                    f"{rel_path} game_end payload missing {key}",
+                )
+            for storage_key in (
+                "footy_v2_first_visit_date",
+                "footy_v2_last_visit_date",
+                "fa_session_games_completed",
+            ):
+                self.assertIn(
+                    storage_key,
+                    pre_block,
+                    f"{rel_path} game_end block missing retention storage key {storage_key}",
+                )
+
+    def test_more_or_less_game_start_preconsent_session_storage_and_archive_day0_guard(self):
+        """Verify detectGameStart uses #btn-more/#btn-less, preConsentQueue persists in sessionStorage, and days_ago<=0 skips archive_replay_click."""
+        for rel_path in ("src/footy-ui/js/analytics.js", "games/footy-ui.js"):
+            with open(os.path.join(REPO_ROOT, rel_path), encoding="utf-8") as f:
+                content = f.read()
+
+            self.assertIn(
+                "#btn-more, #btn-less",
+                content,
+                f"{rel_path} detectGameStart must trigger on #btn-more, #btn-less clicks",
+            )
+            self.assertNotIn(
+                'button[onclick*="reveal"]',
+                content,
+                f'{rel_path} must remove dead button[onclick*="reveal"] selector',
+            )
+            self.assertIn(
+                "fa_pre_consent_queue",
+                content,
+                f"{rel_path} must persist preConsentQueue in sessionStorage",
+            )
+            self.assertRegex(
+                content,
+                r"if\s*\(\s*daysAgo\s*<=\s*0\s*\)\s*return;",
+                f"{rel_path} must skip archive_replay_click when resolveHeaderArchiveDaysAgo returns 0",
+            )
 
     def test_var_decision_logged_after_on_var_accepted(self):
         """Verify var.js holds side-effect events during opts.onVarAccepted, emits var_decision before flushing them, and emits var_error on technical errors."""
@@ -1789,7 +1848,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             ),
             "games/simulated_lobby.js": (
                 "function share() {\n"
-                "  FootyUI.trackEvent?.('daily_scorecard_share', { arcade_streak: 3 });\n"
+                "  FootyUI.trackEvent?.('daily_scorecard_share', { unmapped_optional_metric: 3 });\n"
                 "}\n"
             ),
         }
@@ -1807,12 +1866,12 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Parity check must flag simulated emitter key missing from google-apps-script.js",
         )
         self.assertIn(
-            "arcade_streak",
+            "unmapped_optional_metric",
             sim_missing_analytics,
             "Parity check must flag optional-chained stripped key missing from analytics.js",
         )
         self.assertIn(
-            "arcade_streak",
+            "unmapped_optional_metric",
             sim_missing_gas,
             "Parity check must flag optional-chained stripped key missing from google-apps-script.js",
         )
