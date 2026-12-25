@@ -36,6 +36,7 @@ if _ROOT_DIR not in sys.path:
 import fetch_daily
 import more_or_less_generator
 from scripts.alias_utils import get_canonical_player_resolver
+from scripts.player_catalog_cache import load_cached_player_resolver
 
 WORLD_CUP_CHAMPION_NATIONS: tuple[str, ...] = (
     "Brazil",
@@ -1499,7 +1500,7 @@ def _load_player_chain_packs(
             day = int(row.get("game_day", 0) or 0)
             by_day[day].append(row)
 
-    all_puzzles: list[tuple[int, dict, list[str]]] = []
+    candidates: list[tuple[int, str, str, list[str], list[dict]]] = []
     seen_sigs: set[tuple] = set()
     for day in sorted(by_day.keys()):
         rows = sorted(by_day[day], key=lambda x: int(x.get("step_number", 1) or 1))
@@ -1514,7 +1515,20 @@ def _load_player_chain_packs(
         if sig in seen_sigs:
             continue
         seen_sigs.add(sig)
+        target_nationality = (first.get("target_nationality") or "").strip()
+        candidates.append(
+            (day, target_player, target_nationality, [c for c in step_clubs if c], rows)
+        )
 
+    materialized_by_day: dict[int, dict] = {}
+
+    def _materialize_game_data(
+        day: int, target_player: str, target_nationality: str, rows: list[dict]
+    ) -> dict:
+        cached = materialized_by_day.get(day)
+        if cached is not None:
+            return cached
+        first = rows[0]
         steps = []
         for r in rows:
             raw_vp = json.loads(r.get("valid_players", "[]"))
@@ -1533,17 +1547,16 @@ def _load_player_chain_packs(
             if valid_player_ids:
                 step_obj["valid_player_ids"] = valid_player_ids
             steps.append(step_obj)
-        if not steps:
-            continue
         game_data = {
             "target_player": target_player,
             "target_player_id": fetch_daily.normalize_entity_id(first.get("target_player_id")),
-            "target_nationality": (first.get("target_nationality") or "").strip(),
+            "target_nationality": target_nationality,
             "target_position": (first.get("target_position") or "").strip(),
             "total_steps": int(first.get("total_steps", len(steps)) or len(steps)),
             "steps": steps,
         }
-        all_puzzles.append((day, game_data, [c for c in step_clubs if c]))
+        materialized_by_day[day] = game_data
+        return game_data
 
     champ_set = set(WORLD_CUP_CHAMPION_NATIONS)
     qualifier_set = set(WORLD_CUP_QUALIFIER_NATIONS)
@@ -1552,15 +1565,18 @@ def _load_player_chain_packs(
         slug = cfg["slug"]
         if cfg.get("hub_type") == "international":
             champ_pool = sorted(
-                ((0, day, g) for day, g, _ in all_puzzles if g["target_nationality"] in champ_set),
+                (
+                    (0, day, tp, tnat, rows)
+                    for day, tp, tnat, _, rows in candidates
+                    if tnat in champ_set
+                ),
                 key=lambda t: t[1],
             )
             non_champ_pool = sorted(
                 (
-                    (1, day, g)
-                    for day, g, _ in all_puzzles
-                    if g["target_nationality"] in qualifier_set
-                    and g["target_nationality"] not in champ_set
+                    (1, day, tp, tnat, rows)
+                    for day, tp, tnat, _, rows in candidates
+                    if tnat in qualifier_set and tnat not in champ_set
                 ),
                 key=lambda t: t[1],
             )
@@ -1585,19 +1601,19 @@ def _load_player_chain_packs(
                 cfg.get("transfer_clubs", []), alias_map
             )
             scored = []
-            for day, g, clubs in all_puzzles:
+            for day, tp, tnat, clubs, rows in candidates:
                 hits = sum(1 for c in clubs if _club_matches(c, matcher, alias_map))
                 if hits > 0:
-                    scored.append((-hits, day, g))
+                    scored.append((-hits, day, tp, tnat, rows))
             scored.sort(key=lambda t: (t[0], t[1]))
             selected = scored[:max_per_league] if max_per_league > 0 else scored
         results[slug] = [
             {
-                "id": f"{_slugify(g['target_player'])}-{idx}",
+                "id": f"{_slugify(tp)}-{idx}",
                 "puzzle_num": idx,
-                "data": g,
+                "data": _materialize_game_data(day, tp, tnat, rows),
             }
-            for idx, (_, _, g) in enumerate(selected, start=1)
+            for idx, (_, day, tp, tnat, rows) in enumerate(selected, start=1)
         ]
     return results
 
@@ -2165,40 +2181,87 @@ def _externalize_player_chain_puzzles(
     puzzles: list[dict],
     pools_by_id: dict[str, tuple[str, bytes]],
     name_pools_by_id: dict[str, tuple[str, bytes]] | None = None,
+    *,
+    compact_step_cache: dict[object, tuple[str, str, bytes, str | None, str | None, bytes | None]]
+    | None = None,
 ) -> tuple[list[dict], dict[str, str], list[str | None]]:
     """Replace step-0 valid_players with shared compact _pools/ references without mutating input dicts."""
     transformed: list[dict] = []
     used_pools: dict[str, str] = {}
     puzzle_pools: list[str | None] = []
+    step_cache = compact_step_cache if compact_step_cache is not None else {}
 
     for entry in puzzles:
         data = entry.get("data") if isinstance(entry, dict) else None
         steps = data.get("steps") if isinstance(data, dict) else None
         if isinstance(steps, list) and steps and isinstance(steps[0].get("valid_players"), list):
-            step0_vp = steps[0]["valid_players"]
-            step0_vp_ids = steps[0].get("valid_player_ids")
-            if isinstance(step0_vp_ids, list) and len(step0_vp_ids) == len(step0_vp):
-                compact_fields, name_pool_id, name_pool_hash, name_pool_bytes = (
-                    fetch_daily.build_compact_player_chain_step(
-                        step0_vp,
-                        step0_vp_ids,
-                        rarity_weights=steps[0].get("rarity_weights"),
-                        rarity_buckets=data.get("rarity_buckets"),
+            obj_key = ("obj", id(data))
+            cached_step = step_cache.get(obj_key)
+            if cached_step is None:
+                step0_vp = steps[0]["valid_players"]
+                step0_vp_ids = steps[0].get("valid_player_ids")
+                content_key: object | None = None
+                if isinstance(step0_vp_ids, list) and len(step0_vp_ids) == len(step0_vp):
+                    raw_buckets = data.get("rarity_buckets")
+                    buckets_key = (
+                        tuple(raw_buckets) if isinstance(raw_buckets, list) else raw_buckets
                     )
-                )
-                if name_pools_by_id is not None and name_pool_id not in name_pools_by_id:
-                    name_pools_by_id[name_pool_id] = (name_pool_hash, name_pool_bytes)
-                pool_payload: object = compact_fields
-            elif isinstance(step0_vp_ids, list):
-                pool_payload = {
-                    "valid_players": step0_vp,
-                    "valid_player_ids": step0_vp_ids,
-                }
-            else:
-                pool_payload = step0_vp
-            pool_bytes = _serialize_compact_json(pool_payload)
-            pool_hash = _short_sha256(pool_bytes)
-            pool_id = f"pc_{pool_hash}"
+                    content_key = (
+                        "compact",
+                        tuple(step0_vp),
+                        tuple(step0_vp_ids),
+                        steps[0].get("rarity_weights"),
+                        buckets_key,
+                    )
+                    cached_step = step_cache.get(content_key)
+
+                if cached_step is None:
+                    name_pool_id: str | None = None
+                    name_pool_hash: str | None = None
+                    name_pool_bytes: bytes | None = None
+                    if isinstance(step0_vp_ids, list) and len(step0_vp_ids) == len(step0_vp):
+                        compact_fields, name_pool_id, name_pool_hash, name_pool_bytes = (
+                            fetch_daily.build_compact_player_chain_step(
+                                step0_vp,
+                                step0_vp_ids,
+                                rarity_weights=steps[0].get("rarity_weights"),
+                                rarity_buckets=data.get("rarity_buckets"),
+                            )
+                        )
+                        pool_payload: object = compact_fields
+                    elif isinstance(step0_vp_ids, list):
+                        pool_payload = {
+                            "valid_players": step0_vp,
+                            "valid_player_ids": step0_vp_ids,
+                        }
+                    else:
+                        pool_payload = step0_vp
+                    pool_bytes = _serialize_compact_json(pool_payload)
+                    pool_hash = _short_sha256(pool_bytes)
+                    pool_id = f"pc_{pool_hash}"
+                    cached_step = (
+                        pool_id,
+                        pool_hash,
+                        pool_bytes,
+                        name_pool_id,
+                        name_pool_hash,
+                        name_pool_bytes,
+                    )
+                    if content_key is not None:
+                        step_cache[content_key] = cached_step
+                step_cache[obj_key] = cached_step
+
+            pool_id, pool_hash, pool_bytes, name_pool_id, name_pool_hash, name_pool_bytes = (
+                cached_step
+            )
+            if (
+                name_pools_by_id is not None
+                and name_pool_id is not None
+                and name_pool_hash is not None
+                and name_pool_bytes is not None
+                and name_pool_id not in name_pools_by_id
+            ):
+                name_pools_by_id[name_pool_id] = (name_pool_hash, name_pool_bytes)
             if pool_id not in pools_by_id:
                 pools_by_id[pool_id] = (pool_hash, pool_bytes)
             used_pools[pool_id] = pool_hash
@@ -2234,7 +2297,12 @@ def build_all_league_pack_files(
     """
     from scripts import build_content_hubs
 
-    resolver = get_canonical_player_resolver(root_dir=root_dir)
+    players_path = os.path.join(root_dir, "all_players.json")
+    resolver = (
+        load_cached_player_resolver(path=players_path, root_dir=root_dir)
+        if os.path.exists(players_path)
+        else get_canonical_player_resolver(root_dir=root_dir)
+    )
     club_index = fetch_daily._get_club_catalog_index()
     league_configs = build_content_hubs.LEAGUE_CONFIGS
     alias_map = _build_expanded_alias_map(root_dir)
@@ -2270,6 +2338,10 @@ def build_all_league_pack_files(
     files: dict[str, bytes] = {}
     pools_by_id: dict[str, tuple[str, bytes]] = {}
     name_pools_by_id: dict[str, tuple[str, bytes]] = {}
+    canonicalized_data_ids: set[tuple[str, int]] = set()
+    compact_step_cache: dict[
+        object, tuple[str, str, bytes, str | None, str | None, bytes | None]
+    ] = {}
 
     for cfg in league_configs:
         slug = cfg["slug"]
@@ -2306,14 +2378,22 @@ def build_all_league_pack_files(
 
         for game_id, raw_puzzles in mode_map.items():
             for entry in raw_puzzles:
-                if isinstance(entry, dict) and isinstance(entry.get("data"), dict):
-                    _canonicalize_pack_puzzle_data(game_id, entry["data"], resolver)
+                if isinstance(entry, dict):
+                    pdata = entry.get("data")
+                    if isinstance(pdata, dict):
+                        canon_key = (game_id, id(pdata))
+                        if canon_key not in canonicalized_data_ids:
+                            _canonicalize_pack_puzzle_data(game_id, pdata, resolver)
+                            canonicalized_data_ids.add(canon_key)
 
             used_pools: dict[str, str] = {}
             puzzle_pools: list[str | None] = []
             if game_id == "player_chain":
                 puzzles, used_pools, puzzle_pools = _externalize_player_chain_puzzles(
-                    raw_puzzles, pools_by_id, name_pools_by_id=name_pools_by_id
+                    raw_puzzles,
+                    pools_by_id,
+                    name_pools_by_id=name_pools_by_id,
+                    compact_step_cache=compact_step_cache,
                 )
             else:
                 puzzles = raw_puzzles
