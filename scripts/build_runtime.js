@@ -279,6 +279,7 @@ const SUPPLEMENTAL_CLUB_ALIAS_GROUPS = [
   ['barcelona sc', 'barcelona sporting club', 'barcelona guayaquil'],
   ['real madrid'],
   ['atletico madrid', 'atletico', 'atletico de madrid'],
+  ['atletico madrid b', 'atl madrileno', 'atletico madrileno'],
   ['athletic bilbao', 'athletic', 'athletic club'],
   ['sevilla', 'sevilla fc'],
   ['real betis', 'betis'],
@@ -387,6 +388,8 @@ function buildClubAliasSpecFromConfig(rootDir = ROOT) {
     ['inter miami', 'inter milan'],
     ['liverpool', 'liverpool montevideo'],
     ['club brugge', 'cercle brugge'],
+    ['atletico madrid', 'atletico madrid b'],
+    ['dinamo zagreb', 'dynamo moscow'],
   ];
   for (const [a, b] of mustDiffer) {
     if (termToGroupIdx.get(a) !== undefined && termToGroupIdx.get(a) === termToGroupIdx.get(b)) {
