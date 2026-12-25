@@ -25,5 +25,14 @@
     "run_id": "51796363041",
     "status": "completed",
     "utc_date": "2026-12-25"
+  },
+  "2026-12-25|this_and_that|en": {
+    "completed_at": "2026-12-25T23:02:24Z",
+    "event_name": "workflow_dispatch",
+    "lang": "en",
+    "mode": "this_and_that",
+    "run_id": "51861208570",
+    "status": "completed",
+    "utc_date": "2026-12-25"
   }
 }
