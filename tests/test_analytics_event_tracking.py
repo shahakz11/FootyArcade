@@ -344,6 +344,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Is Returning Day",
             "Arcade Streak",
             "Session Games Completed",
+            "Slot Picks",
         ]
 
         gas_rel = "google-apps-script.js"
@@ -357,7 +358,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
-        self.assertIn("sheet_headers_v15_events", gas_content)
+        self.assertIn("sheet_headers_v16_events", gas_content)
         self.assertIn("payload.display_mode", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
