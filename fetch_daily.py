@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "64"
+ASSET_VERSION = "65"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 
@@ -4476,6 +4476,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         ("about.html", "es/about.html", "0.8"),
         ("contact.html", "es/contact.html", "0.8"),
         ("report-bug.html", "es/report-bug.html", "0.8"),
+        ("marketing.html", "es/marketing.html", "0.7"),
     ]
     for en_file, es_file, priority in trust_pairs:
         en_url = f"{site_url}/{en_file}"

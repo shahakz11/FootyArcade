@@ -1586,87 +1586,107 @@ export function FootyModal(cfg, facade) {
             );
           }
         } else {
-          const snapshot = dailySnapshot || FootyDailyProgress.getSnapshot(snapshotOpts());
+          const renderDailyProgressSection = (initialSnap) => {
+            if (typeof stopDailyCountdown === 'function') {
+              try {
+                stopDailyCountdown();
+              } catch (_) {}
+              stopDailyCountdown = null;
+            }
+            const snapshot = initialSnap || FootyDailyProgress.getSnapshot(snapshotOpts());
 
-          const playedLabel = snapshot.allCompleted
-            ? uiT(
-                'daily_progress_completed',
-                { completed: snapshot.completed, total: snapshot.total },
-                `${snapshot.completed} / ${snapshot.total} COMPLETED`
-              )
-            : uiT(
-                'daily_progress_played',
-                { completed: snapshot.completed, total: snapshot.total },
-                `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
+            const playedLabel = snapshot.allCompleted
+              ? uiT(
+                  'daily_progress_completed',
+                  { completed: snapshot.completed, total: snapshot.total },
+                  `${snapshot.completed} / ${snapshot.total} COMPLETED`
+                )
+              : uiT(
+                  'daily_progress_played',
+                  { completed: snapshot.completed, total: snapshot.total },
+                  `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
+                );
+            const resetLabel = uiT('daily_reset_in', 'NEXT RESET IN');
+            const reminderLabel = uiT(
+              'rem_cta',
+              isEs ? 'Recordatorio Diario' : 'Set Daily Reminder'
+            );
+            const initialCountdown = FootyDailyProgress.formatUtcCountdown();
+
+            progressEl.innerHTML = renderBar(
+              playedLabel,
+              `<span class="fa-modal-reset-group">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span>` +
+                `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button></span>`,
+              playedLabel,
+              snapshot.total,
+              snapshot.completed,
+              snapshot.percent
+            );
+
+            const timerEl = qId(progressEl, 'fa-modal-reset-timer');
+            if (timerEl) {
+              stopDailyCountdown = FootyDailyProgress.startUtcCountdown(
+                (formatted) => {
+                  timerEl.textContent = formatted;
+                },
+                1000,
+                () => {
+                  statusByGameId.clear();
+                  renderDailyProgressSection(null);
+                }
               );
-          const resetLabel = uiT('daily_reset_in', 'NEXT RESET IN');
-          const reminderLabel = uiT('rem_cta', isEs ? 'Recordatorio Diario' : 'Set Daily Reminder');
-          const initialCountdown = FootyDailyProgress.formatUtcCountdown();
+            }
 
-          progressEl.innerHTML = renderBar(
-            playedLabel,
-            `<span class="fa-modal-reset-group">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span>` +
-              `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button></span>`,
-            playedLabel,
-            snapshot.total,
-            snapshot.completed,
-            snapshot.percent
-          );
-
-          const timerEl = qId(progressEl, 'fa-modal-reset-timer');
-          if (timerEl) {
-            stopDailyCountdown = FootyDailyProgress.startUtcCountdown((formatted) => {
-              timerEl.textContent = formatted;
-            });
-          }
-
-          const reminderBtn = qId(progressEl, 'fa-modal-reminder-btn');
-          reminderBtn?.addEventListener?.('click', () => {
-            trackEvent('reminder_cta_click', {
-              from_game: activeGameId || 'unknown',
-              daily_completed: snapshot.completed,
-              locale: snapshot.locale,
-            });
-            window.FootyUI?.openSettingsModal?.(reminderBtn);
-          });
-
-          const bindDailyCta = (id, ev, to) =>
-            qId(ctaWrap, id)?.addEventListener?.('click', () =>
-              trackEvent(ev, {
+            const reminderBtn = qId(progressEl, 'fa-modal-reminder-btn');
+            reminderBtn?.addEventListener?.('click', () => {
+              trackEvent('reminder_cta_click', {
                 from_game: activeGameId || 'unknown',
-                to_game: to,
                 daily_completed: snapshot.completed,
                 locale: snapshot.locale,
-              })
-            );
+              });
+              window.FootyUI?.openSettingsModal?.(reminderBtn);
+            });
 
-          if (!snapshot.allCompleted && snapshot.nextGame) {
-            const nextGame = snapshot.nextGame;
-            const playNextText = uiT(
-              'play_next_game',
-              { game: nextGame.title },
-              `PLAY NEXT: ${nextGame.title}`
-            );
-            const leftText = formatLeft(snapshot.remaining);
+            const bindDailyCta = (id, ev, to) =>
+              qId(ctaWrap, id)?.addEventListener?.('click', () =>
+                trackEvent(ev, {
+                  from_game: activeGameId || 'unknown',
+                  to_game: to,
+                  daily_completed: snapshot.completed,
+                  locale: snapshot.locale,
+                })
+              );
 
-            ctaWrap.innerHTML = renderCta(
-              'fa-modal-next-game-cta',
-              nextGame.url,
-              `data-game-id="${nextGame.id}"`,
-              playNextText,
-              leftText
-            );
-            bindDailyCta('fa-modal-next-game-cta', 'next_game_cta_click', nextGame.id);
-          } else {
-            const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
-            const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
-            ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
-            bindDailyCta(
-              'fa-modal-all-done-cta',
-              'all_done_hub_cta_click',
-              snapshot.league ? 'leagues' : 'lobby'
-            );
-          }
+            if (!snapshot.allCompleted && snapshot.nextGame) {
+              const nextGame = snapshot.nextGame;
+              const playNextText = uiT(
+                'play_next_game',
+                { game: nextGame.title },
+                `PLAY NEXT: ${nextGame.title}`
+              );
+              const leftText = formatLeft(snapshot.remaining);
+
+              ctaWrap.innerHTML = renderCta(
+                'fa-modal-next-game-cta',
+                nextGame.url,
+                `data-game-id="${nextGame.id}"`,
+                playNextText,
+                leftText
+              );
+              bindDailyCta('fa-modal-next-game-cta', 'next_game_cta_click', nextGame.id);
+            } else {
+              const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
+              const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
+              ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
+              bindDailyCta(
+                'fa-modal-all-done-cta',
+                'all_done_hub_cta_click',
+                snapshot.league ? 'leagues' : 'lobby'
+              );
+            }
+          };
+
+          renderDailyProgressSection(dailySnapshot);
         }
       }
     } catch (_) {}
