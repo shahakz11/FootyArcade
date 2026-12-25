@@ -295,5 +295,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-25_passport_fc_es": {
+    "game_id": "passport_fc",
+    "date": "2026-12-25",
+    "lang": "es",
+    "posted_at": "2026-12-25T07:57:13.857993+00:00",
+    "publish_id": "v_inbox_file~v2.7723146895815903284",
+    "target_name": "Fenerbah\u00e7e & Serbia",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }

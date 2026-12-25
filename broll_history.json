@@ -93,10 +93,11 @@
       "clip_hd_goalkeeper.mp4",
       "clip_hd_warmup_drill.mp4",
       "clip_hd_match_view.mp4",
-      "clip_hd_ball_skills.mp4"
+      "clip_hd_ball_skills.mp4",
+      "clip_wikimedia_fc_salzburg_vs_borussia_dortmund_el_achtelfinale.mp4"
     ],
-    "last_selected": "clip_hd_ball_skills.mp4",
-    "last_selected_at": "2026-12-24T17:06:17.024006+00:00"
+    "last_selected": "clip_wikimedia_fc_salzburg_vs_borussia_dortmund_el_achtelfinale.mp4",
+    "last_selected_at": "2026-12-25T07:56:05.669657+00:00"
   },
   "clip_hd_goalkeeper.mp4": {
     "use_count": 1,
@@ -139,6 +140,17 @@
       {
         "date": "2026-12-24T17:06:17.024006+00:00",
         "game": "player_chain"
+      }
+    ]
+  },
+  "clip_wikimedia_fc_salzburg_vs_borussia_dortmund_el_achtelfinale.mp4": {
+    "use_count": 1,
+    "last_used": "2026-12-25T07:56:05.669657+00:00",
+    "last_game": "passport_fc",
+    "history": [
+      {
+        "date": "2026-12-25T07:56:05.669657+00:00",
+        "game": "passport_fc"
       }
     ]
   }
