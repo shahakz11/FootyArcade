@@ -357,7 +357,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
-        self.assertIn("sheet_headers_v14_events", gas_content)
+        self.assertIn("sheet_headers_v15_events", gas_content)
         self.assertIn("payload.display_mode", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
