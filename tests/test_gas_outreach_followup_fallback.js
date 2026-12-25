@@ -172,6 +172,8 @@ function loadSandbox({
   scriptProperties = {},
   threadsById = {},
   includeBatchFetch = true,
+  gmailBatchFetchHandler = null,
+  getThreadByIdHandler = null,
   activeUserEmail = 'ops@playmaker.best',
   scriptTimeZone = 'Asia/Jerusalem',
   includeUtilitiesFormatDate = true,
@@ -186,6 +188,7 @@ function loadSandbox({
   const draftSends = [];
   const sentEmails = [];
   const gmailBatchFetchCalls = [];
+  const threadLookupIds = [];
   const sleepCalls = [];
   const uiAlerts = [];
   const menuItems = [];
@@ -338,6 +341,10 @@ function loadSandbox({
           },
         }),
         getThreadById: (id) => {
+          threadLookupIds.push(id);
+          if (typeof getThreadByIdHandler === 'function') {
+            return getThreadByIdHandler(id, threadsById);
+          }
           const entry = threadsById[id];
           if (entry instanceof Error) throw entry;
           return entry || null;
@@ -347,6 +354,9 @@ function loadSandbox({
         ? {
             getMessagesForThreads: (chunk) => {
               gmailBatchFetchCalls.push({ count: chunk.length });
+              if (typeof gmailBatchFetchHandler === 'function') {
+                return gmailBatchFetchHandler(chunk);
+              }
               return chunk.map((t) =>
                 Array.isArray(t && t._messages)
                   ? t._messages
@@ -415,6 +425,7 @@ function loadSandbox({
     draftSends,
     sentEmails,
     gmailBatchFetchCalls,
+    threadLookupIds,
     sleepCalls,
     uiAlerts,
     menuItems,
@@ -1901,6 +1912,201 @@ function runTests() {
 
     console.log(
       '  ✓ sendDueFollowUps batch-fetches thread messages (20 due rows), preserves row-order guards, and keeps threadHasExternalOrBounceMessage compatible'
+    );
+  }
+
+  // 9. sendDueFollowUps bounds thread resolution/prefetching to remaining maxSends windows and survives batch-fetch errors
+  {
+    const baseMs = Date.parse('2026-12-22T12:00:00.000Z');
+
+    // 9a: Large 60-row backlog with maxSends = 5 (and 1 replied thread in window 1) resolves only bounded windows [5, 1]
+    {
+      const enRows = [FULL_HEADERS];
+      const threadsById = {};
+      for (let i = 0; i < 60; i++) {
+        const tid = `thr_backlog_${i}`;
+        enRows.push([
+          'SENT',
+          `BacklogCo ${i}`,
+          'Media',
+          `backlog${i}@example.com`,
+          'Web',
+          `https://backlog${i}.example`,
+          `Pitch ${i}`,
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          tid,
+          1,
+          '2026-12-20',
+        ]);
+        const msgs = [createMockMessage('ops@playmaker.best', 'Initial outreach')];
+        if (i === 2) {
+          msgs.push(createMockMessage('backlog2@example.com', 'Already replied!'));
+        }
+        threadsById[tid] = createMockThread(tid, msgs, { firstMessageSubject: `Pitch ${i}` });
+      }
+
+      // Simulate 10s per getThreadById: prefetching all 60 would burn 600s > 270s (0 sends),
+      // whereas bounded windows resolve only 6 threads (60s) and send all 5 follow-ups!
+      let fakeNow = baseMs;
+      const enSheet = createMockSheet('Outreach - English', enRows);
+      const { sandbox, sentEmails, gmailBatchFetchCalls, threadLookupIds } = loadSandbox({
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [FULL_HEADERS]),
+        },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true', OUTREACH_DAILY_SEND_CAP: '5' },
+        threadsById,
+        dateNow: () => fakeNow,
+        getThreadByIdHandler: (id, map) => {
+          fakeNow += 10000;
+          return map[id] || null;
+        },
+      });
+
+      const res = sandbox.sendDueFollowUps({ maxSends: 5, startTimeMs: baseMs });
+      assert.strictEqual(res.sent, 5, 'Must send all 5 follow-ups within time budget');
+      assert.strictEqual(res.skipped, 1, 'Replied thread at index 2 must be skipped');
+      assert.strictEqual(res.stoppedReason, 'daily_cap');
+      assert.strictEqual(sentEmails.length, 5);
+      assert.strictEqual(
+        threadLookupIds.length,
+        6,
+        'Must resolve only 5 (window 1) + 1 (window 2) threads instead of all 60'
+      );
+      assert.deepStrictEqual(
+        gmailBatchFetchCalls.map((c) => c.count),
+        [5, 1],
+        'Batch fetches must be bounded to remainingSends per window ([5, 1])'
+      );
+    }
+
+    // 9b: Large backlog hitting MAX_EXECUTION_MS during window stops cleanly with time_limit without prefetching all rows
+    {
+      const enRows = [FULL_HEADERS];
+      const threadsById = {};
+      for (let i = 0; i < 60; i++) {
+        const tid = `thr_tl_${i}`;
+        enRows.push([
+          'SENT',
+          `TimeCo ${i}`,
+          'Media',
+          `time${i}@example.com`,
+          'Web',
+          `https://time${i}.example`,
+          `Pitch ${i}`,
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          tid,
+          1,
+          '2026-12-20',
+        ]);
+        threadsById[tid] = createMockThread(
+          tid,
+          [createMockMessage('ops@playmaker.best', 'Initial outreach')],
+          { firstMessageSubject: `Pitch ${i}` }
+        );
+      }
+
+      let fakeNow = baseMs;
+      const enSheet = createMockSheet('Outreach - English', enRows);
+      const { sandbox, threadLookupIds } = loadSandbox({
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [FULL_HEADERS]),
+        },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true', OUTREACH_DAILY_SEND_CAP: '20' },
+        threadsById,
+        dateNow: () => fakeNow,
+        getThreadByIdHandler: (id, map) => {
+          fakeNow += 100000;
+          return map[id] || null;
+        },
+      });
+
+      const res = sandbox.sendDueFollowUps({ maxSends: 20, startTimeMs: baseMs });
+      assert.strictEqual(res.stoppedReason, 'time_limit');
+      assert.ok(
+        threadLookupIds.length <= 3,
+        `Expected at most 3 lookups before hitting 270s MAX_EXECUTION_MS, got ${threadLookupIds.length}`
+      );
+    }
+
+    // 9c: sendDueFollowUps completes via per-thread fallback when GmailApp.getMessagesForThreads throws
+    {
+      const thrOk = createMockThread(
+        'thr_err_ok',
+        [createMockMessage('ops@playmaker.best', 'Initial outreach')],
+        { firstMessageSubject: 'Ok follow-up' }
+      );
+      const thrReplied = createMockThread(
+        'thr_err_rep',
+        [
+          createMockMessage('ops@playmaker.best', 'Initial outreach'),
+          createMockMessage('replied@err.example', 'Thanks!'),
+        ],
+        { firstMessageSubject: 'Replied follow-up' }
+      );
+      const enSheet = createMockSheet('Outreach - English', [
+        FULL_HEADERS,
+        [
+          'SENT',
+          'OkCo',
+          'Media',
+          'ok@err.example',
+          'Web',
+          'https://ok.example',
+          'Ok follow-up',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_err_ok',
+          1,
+          '2026-12-20',
+        ],
+        [
+          'SENT',
+          'RepliedCo',
+          'Media',
+          'replied@err.example',
+          'Web',
+          'https://rep.example',
+          'Replied follow-up',
+          'Body',
+          '2026-12-10T09:00:00.000Z',
+          '',
+          'thr_err_rep',
+          1,
+          '2026-12-20',
+        ],
+      ]);
+
+      const { sandbox, sentEmails } = loadSandbox({
+        sheets: {
+          'Outreach - English': enSheet,
+          'Outreach - Spanish': createMockSheet('Outreach - Spanish', [FULL_HEADERS]),
+        },
+        scriptProperties: { OUTREACH_FOLLOWUP_ENABLED: 'true' },
+        threadsById: { thr_err_ok: thrOk, thr_err_rep: thrReplied },
+        gmailBatchFetchHandler: () => {
+          throw new Error('Transient GmailApp.getMessagesForThreads failure');
+        },
+        dateNow: () => baseMs,
+      });
+
+      const res = sandbox.sendDueFollowUps();
+      assert.strictEqual(res.sent, 1, 'Unaffected follow-up must send via per-thread fallback');
+      assert.strictEqual(res.skipped, 1, 'Replied thread must still be skipped via fallback');
+      assert.strictEqual(sentEmails.length, 1);
+      assert.strictEqual(sentEmails[0].recipient, 'ok@err.example');
+      assert.strictEqual(thrOk._getMessagesCalls, 1);
+      assert.strictEqual(thrReplied._getMessagesCalls, 1);
+    }
+
+    console.log(
+      '  ✓ sendDueFollowUps bounds thread prefetching to remaining maxSends windows and degrades cleanly on batch-fetch errors'
     );
   }
 
