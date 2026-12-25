@@ -19,6 +19,9 @@ import {
   closeStatsModal,
   openStatsModal,
   initStatsModal,
+  ensureMilestonesBackfilled,
+  getTrophyShelfData,
+  shareMilestoneCard,
 } from './stats.js';
 import { closeSettingsModal, openSettingsModal, initDisplaySettings } from './settings.js';
 import {
@@ -75,6 +78,9 @@ function initFootyShellRuntime(global) {
       closeStatsModal,
       computeGameStatsData,
       computeLobbyStatsData,
+      ensureMilestonesBackfilled,
+      getTrophyShelfData,
+      shareMilestoneCard,
       initDisplaySettings,
       openSettingsModal,
       closeSettingsModal,
