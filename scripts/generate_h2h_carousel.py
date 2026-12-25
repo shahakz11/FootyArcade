@@ -48,7 +48,7 @@ def get_daily_h2h_matchup(date_str: str | None = None) -> tuple[str, str]:
     if not date_str:
         dt = get_operational_date()
     else:
-        dt = datetime.datetime.strptime(date_str, "%Y-%m-%d").date()
+        dt = datetime.date.fromisoformat(date_str)
 
     idx = dt.toordinal() % len(CURATED_MATCHUPS)
     return CURATED_MATCHUPS[idx]
