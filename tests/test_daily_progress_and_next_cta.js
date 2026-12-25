@@ -1059,6 +1059,173 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
   console.log(
     '✓ 9. Web Share API, AbortError silence, clipboard fallback + toast, and daily_scorecard_share analytics'
   );
+
+  // ── 10. Archive modal 11/12 routing (no false ALL DONE) & Lobby 7-day archive shortcut ──
+  {
+    const archEnv = createEnv({ url: 'https://playmaker.best/games/top_transfers_d1.html' });
+    const allIds = archEnv.FootyUI.GAMES_REGISTRY.map((g) => g.id);
+    // Complete 11 of 12 daily games, leaving today's top_transfers unplayed
+    for (const id of allIds) {
+      if (id === 'top_transfers') continue;
+      new archEnv.FootyUI.FootyStorage(id).recordResult(1, true, 10, 10, false, 'win');
+    }
+    const modal = new archEnv.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    modal.show({
+      gameId: 'top_transfers',
+      won: true,
+      outcome: 'win',
+      score: 10,
+      maxScore: 10,
+      isRestore: true,
+    });
+    const ctaWrap = archEnv.modalCard.querySelector('#fa-modal-next-game-wrap');
+    assert.ok(ctaWrap, 'Archive modal must render CTA wrapper');
+    assert.ok(
+      ctaWrap.innerHTML.includes('id="fa-modal-next-game-cta"'),
+      'Archive completion at 11/12 must show PLAY NEXT CTA instead of false ALL DONE'
+    );
+    assert.ok(
+      ctaWrap.innerHTML.includes('data-game-id="top_transfers"') &&
+        ctaWrap.innerHTML.includes('href="top_transfers.html"'),
+      "Archive completion at 11/12 must route directly to today's unplayed top_transfers puzzle"
+    );
+    assert.ok(
+      !ctaWrap.innerHTML.includes('fa-modal-all-done-cta'),
+      'ALL DONE CTA must NOT render when remaining daily games > 0'
+    );
+
+    // Complete the 12th daily game -> ALL DONE now renders
+    new archEnv.FootyUI.FootyStorage('top_transfers').recordResult(1, true, 10, 10, false, 'win');
+    modal.show({
+      gameId: 'top_transfers',
+      won: true,
+      outcome: 'win',
+      score: 10,
+      maxScore: 10,
+      isRestore: true,
+    });
+    assert.ok(
+      ctaWrap.innerHTML.includes('id="fa-modal-all-done-cta"'),
+      'ALL DONE CTA must render once all 12 daily games are completed'
+    );
+    modal.hide();
+
+    // Lobby 7-day archive shortcut, X/7 badge, Puzzle #1 omission, and archive_replay_click
+    for (const lang of ['en', 'es']) {
+      const lobbyEnv = createEnv({
+        url: lang === 'es' ? 'https://playmaker.best/es/' : 'https://playmaker.best/',
+        includeLobby: true,
+      });
+      let activeGrid = createDomElement('DIV', 'games-grid');
+      const origGetById = lobbyEnv.doc.getElementById;
+      lobbyEnv.doc.getElementById = (id) => (id === 'games-grid' ? activeGrid : origGetById(id));
+      const tracked = [];
+      lobbyEnv.FootyUI.trackEvent = (name, params) => tracked.push({ name, params });
+
+      // Seed 2 archive results on top_transfers (d1 and d2) so shortcut points to d3 and shows 2/7
+      const regTt = lobbyEnv.FootyUI.GAMES_REGISTRY.find((g) => g.id === 'top_transfers');
+      const ttPuzzleNum = lobbyEnv.FootyUI.getGamePuzzleNum(regTt);
+      const ttStore = new lobbyEnv.FootyUI.FootyStorage('top_transfers');
+      ttStore.recordResult(ttPuzzleNum - 1, true, 10, 10, true, 'win');
+      ttStore.recordResult(ttPuzzleNum - 2, false, 6, 10, true, 'partial');
+
+      lobbyEnv.FootyLobby.loadGames({ lang });
+      const ttCard = activeGrid.children.find(
+        (c) => c.getAttribute('data-game-id') === 'top_transfers'
+      );
+      assert.ok(ttCard, `${lang}: top_transfers card must render`);
+      assert.strictEqual(
+        ttCard.tagName,
+        'DIV',
+        `${lang}: Lobby card wrapper must be a non-anchor DIV so primary and archive links are valid siblings`
+      );
+      assert.ok(
+        ttCard.innerHTML.includes('data-card-primary="true"') &&
+          ttCard.innerHTML.includes('data-archive-game-id="top_transfers"'),
+        `${lang}: Lobby card must render sibling primary and archive links`
+      );
+      assert.ok(
+        ttCard.innerHTML.includes('href="games/top_transfers_d3.html"') &&
+          ttCard.innerHTML.includes('>2/7<'),
+        `${lang}: Archive link must point to first unplayed day (d3) with 2/7 progress badge`
+      );
+      assert.ok(
+        ttCard.innerHTML.includes(lang === 'es' ? 'Archivo 7 días' : '7-Day Archive') &&
+          ttCard.innerHTML.includes('>history<'),
+        `${lang}: Archive shortcut must include localized label and history icon`
+      );
+
+      // Click archive link -> emits archive_replay_click with surface: lobby_card
+      const gridClickHandlers = [];
+      const clickGrid = createDomElement('DIV', 'games-grid');
+      clickGrid.addEventListener = (type, fn) => {
+        if (type === 'click') gridClickHandlers.push(fn);
+      };
+      activeGrid = clickGrid;
+      lobbyEnv.FootyLobby.loadGames({ lang });
+      assert.strictEqual(gridClickHandlers.length, 1, `${lang}: grid click handler must bind`);
+      const fakeArchiveTarget = createDomElement('A', '');
+      fakeArchiveTarget.setAttribute('data-archive-game-id', 'top_transfers');
+      fakeArchiveTarget.setAttribute('data-days-ago', '3');
+      fakeArchiveTarget.closest = (sel) =>
+        sel === 'a[data-archive-game-id]' ? fakeArchiveTarget : null;
+      gridClickHandlers[0]({ target: fakeArchiveTarget, preventDefault: () => {} });
+      const archClickEv = tracked.find((e) => e.name === 'archive_replay_click');
+      assert.ok(archClickEv, `${lang}: Clicking Lobby archive link must emit archive_replay_click`);
+      assert.strictEqual(archClickEv.params.game_id, 'top_transfers');
+      assert.strictEqual(archClickEv.params.days_ago, 3);
+      assert.strictEqual(archClickEv.params.locale, lang);
+      assert.strictEqual(archClickEv.params.extraDetails, 'surface: lobby_card');
+
+      // Puzzle #1 edge case: card omits archive link when puzzleNum === 1
+      const p1Grid = createDomElement('DIV', 'games-grid');
+      activeGrid = p1Grid;
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const p1Fetch = () =>
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve([
+              {
+                id: 'brand_new_mode',
+                name: 'Brand New',
+                name_es: 'Nuevo Modo',
+                description: 'Day 1 game',
+                description_es: 'Juego día 1',
+                link: 'games/brand_new_mode.html',
+                link_es: 'es/games/brand_new_mode.html',
+                icon: 'sports_soccer',
+                accentHex: '#39ff14',
+                launchDate: todayIso,
+                cycleDays: 365,
+              },
+            ]),
+        });
+      lobbyEnv.window.fetch = p1Fetch;
+      lobbyEnv.sandbox.fetch = p1Fetch;
+      const p1Res = lobbyEnv.FootyLobby.loadGames({ lang });
+      if (p1Res && p1Res.refreshPromise) await p1Res.refreshPromise;
+      const p1Card = p1Grid.children.find(
+        (c) => c.getAttribute('data-game-id') === 'brand_new_mode'
+      );
+      assert.ok(p1Card, `${lang}: Puzzle #1 card must render`);
+      assert.ok(
+        !p1Card.innerHTML.includes('data-archive-game-id'),
+        `${lang}: Puzzle #1 Lobby card must omit 7-day archive shortcut`
+      );
+    }
+  }
+
+  console.log(
+    '✓ 10. Archive modal 11/12 routing (no false ALL DONE) and Lobby 7-day archive shortcuts verified'
+  );
   console.log('\n✅ All Daily Progress & Next-Game CTA tests passed!');
 })().catch((err) => {
   console.error('❌ Async daily scorecard test failed:', err);
