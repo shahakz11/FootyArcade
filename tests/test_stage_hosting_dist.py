@@ -448,6 +448,7 @@ class TestStageHostingDist(unittest.TestCase):
         """Staging dist/games.json strips build-only SEO fields, preserves runtime keys, and minifies."""
         expected_runtime_keys = {
             "id",
+            "category",
             "name",
             "name_es",
             "description",
@@ -456,6 +457,7 @@ class TestStageHostingDist(unittest.TestCase):
             "link_es",
             "icon",
             "accentHex",
+            "initialLives",
             "launchDate",
             "cycleDays",
         }
@@ -492,9 +494,9 @@ class TestStageHostingDist(unittest.TestCase):
                 [g["id"] for g in staged_games],
                 [g["id"] for g in source_games],
             )
-            self.assertLessEqual(len(staged_bytes), 6200)
+            self.assertLessEqual(len(staged_bytes), 7000)
             self.assertLessEqual(len(staged_bytes), MAX_STAGED_GAMES_JSON_BYTES)
-            self.assertLessEqual(len(staged_gzip_bytes), 2200)
+            self.assertLessEqual(len(staged_gzip_bytes), 2500)
 
             for src_entry, staged_entry in zip(source_games, staged_games):
                 staged_keys = set(staged_entry.keys())
@@ -507,6 +509,9 @@ class TestStageHostingDist(unittest.TestCase):
                 for key in expected_runtime_keys:
                     self.assertIn(key, staged_entry)
                     self.assertEqual(staged_entry[key], src_entry[key])
+                for optional_key in ("livesLabel", "livesLabel_es"):
+                    if optional_key in src_entry:
+                        self.assertEqual(staged_entry.get(optional_key), src_entry[optional_key])
 
     def test_stage_games_json_is_idempotent(self):
         """Re-running stage_hosting_dist() on already-staged output produces byte-identical games.json."""
