@@ -87,8 +87,17 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         self.assertIsNotNone(match, ":root block must exist in games/footy-ui.css")
         self.assertRegex(
             match.group(1),
+            r"color-scheme\s*:\s*light\s*;",
+            ":root must declare `color-scheme: light;` for the default Editorial Sports light theme",
+        )
+        dark_match = re.search(r":root\[data-theme=['\"]?dark['\"]?\]\s*\{([^}]+)\}", self.css)
+        self.assertIsNotNone(
+            dark_match, ":root[data-theme='dark'] block must exist in games/footy-ui.css"
+        )
+        self.assertRegex(
+            dark_match.group(1),
             r"color-scheme\s*:\s*dark\s*;",
-            ":root must declare `color-scheme: dark;`",
+            ":root[data-theme='dark'] must declare `color-scheme: dark;`",
         )
 
     def test_shared_focus_visible_two_color_ring_and_guardrails(self):
@@ -102,7 +111,7 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         )
         body = rule_match.group(1)
         self.assertIn(
-            "outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));",
+            "outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));",
             body,
             "Shared :focus-visible rule must set 2px solid accent outline",
         )
@@ -113,8 +122,8 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         )
         self.assertRegex(
             body,
-            r"box-shadow\s*:\s*0\s+0\s+0\s+2px\s+#0b0d0e\s*;",
-            "Shared :focus-visible rule must set dark #0b0d0e inner separation halo",
+            r"box-shadow\s*:\s*0\s+0\s+0\s+2px\s+var\(--fa-focus-ring-inner\)\s*;",
+            "Shared :focus-visible rule must set theme-aware var(--fa-focus-ring-inner) inner separation halo",
         )
 
         # Guardrail: no rule in games/footy-ui.css may suppress focus outlines (Failure F78)
@@ -216,14 +225,14 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
                     page.goto(f"http://127.0.0.1:{port}{route}", wait_until="domcontentloaded")
                     page.wait_for_timeout(400)
 
-                    # 1. Verify html computes color-scheme: dark
+                    # 1. Verify html computes color-scheme: light (default Editorial Sports theme)
                     color_scheme = page.evaluate(
                         "() => getComputedStyle(document.documentElement).colorScheme"
                     )
                     self.assertIn(
-                        "dark",
+                        "light",
                         color_scheme,
-                        f"{route}: expected html color-scheme to include 'dark', got {color_scheme!r}",
+                        f"{route}: expected html color-scheme to include 'light', got {color_scheme!r}",
                     )
 
                     # 2. Enter keyboard modality and audit every visible focusable control
@@ -303,7 +312,7 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
                             )
                             continue
 
-                        parent_rgb = (14, 14, 14)  # #0e0e0e canvas fallback
+                        parent_rgb = (248, 250, 252)  # #f8fafc light canvas fallback
                         for bg_str in reversed(ctrl["ancestors"]):
                             rgba = parse_css_rgba(bg_str)
                             if rgba[3] > 0:
@@ -348,7 +357,7 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
                             round(c) for c in parse_css_rgba(tm_input["outlineColor"])[:3]
                         )
                         self.assertGreaterEqual(
-                            contrast_ratio(tm_outline_rgb, (14, 14, 14)),
+                            contrast_ratio(tm_outline_rgb, (248, 250, 252)),
                             3.0,
                             f"games/teammates.html #guess-input outline {tm_outline_rgb} contrast < 3:1",
                         )

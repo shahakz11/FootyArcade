@@ -194,7 +194,7 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
         self.assert_no_page_errors(guard, "solve-time persistence & stats modal")
 
     def test_result_modal_png_scorecard_daily_and_league_routes(self):
-        """Clicking #modal-image-btn lazy-loads scorecard-image chunk and downloads a 1080x1080 PNG across routes."""
+        """Clicking #modal-image-btn lazy-loads scorecard-image chunk, opens inline preview, and #fa-png-save-btn downloads a 1080x1080 PNG."""
         cases = (
             ("daily_route", "/games/played_with.html", 5, 5),
             ("nested_league_route", "/leagues/premier-league/top-transfers/index.html", 8, 10),
@@ -227,9 +227,35 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                     {"score": score, "maxScore": max_score},
                 )
 
+                image_btn = page.locator("#modal-image-btn")
+                image_btn.wait_for(state="visible", timeout=5000)
+                with page.expect_response(
+                    lambda resp: (
+                        "/games/chunks/scorecard-image-" in resp.url and resp.url.endswith(".js")
+                    ),
+                    timeout=10000,
+                ) as resp_info:
+                    image_btn.click()
+                self.assertEqual(
+                    resp_info.value.status,
+                    200,
+                    f"result modal PNG {route}: expected HTTP 200 for {resp_info.value.url}",
+                )
+
+                preview_sheet = page.locator("#fa-png-preview-sheet")
+                preview_sheet.wait_for(state="visible", timeout=10000)
+                preview_img = page.locator("#fa-png-preview-sheet img.fa-png-preview-img")
+                preview_img.wait_for(state="visible", timeout=10000)
+                img_src = preview_img.get_attribute("src") or ""
+                self.assertTrue(
+                    img_src.startswith("data:image/png;base64,"),
+                    f"result modal PNG {route}: expected PNG data URL in .fa-png-preview-img",
+                )
+
                 trigger_and_verify_scorecard_png_download(
                     page,
-                    "#modal-image-btn",
+                    "#fa-png-save-btn",
+                    expect_chunk_load=False,
                     context=f"result modal PNG {route}",
                 )
 
