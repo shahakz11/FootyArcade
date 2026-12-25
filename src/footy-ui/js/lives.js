@@ -107,6 +107,7 @@ export function FootyLives(cfg, onDeadCb) {
   };
   Object.assign(this, {
     get: () => lives,
+    getInitial: () => initialLives,
     set: (n, opts) => {
       const prev = lives;
       lives = n;
