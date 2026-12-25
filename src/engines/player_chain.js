@@ -1804,6 +1804,7 @@ FootyUI.bootGamePermalink(
         return {};
       }
       const picks = [];
+      const slotPicks = {};
       const steps = (activeGameData && activeGameData.steps) || [];
       const buckets = activeGameData && activeGameData.rarity_buckets;
       steps.forEach((st, idx) => {
@@ -1811,10 +1812,14 @@ FootyUI.bootGamePermalink(
         const isSolved = Boolean(
           rec && (rec.status === 'correct' || rec.status === 'instant_win') && rec.guessed
         );
+        if (isSolved) {
+          slotPicks[String(idx)] = rec.guessed;
+        }
         if (isSolved || !isInstantWin) {
           const w = isSolved ? resolveStepPlayerRarityWeight(st, rec, buckets) : null;
           const stBenchmarks = resolveStepBenchmarks(st, buckets);
           picks.push({
+            slotKey: String(idx),
             name: isSolved ? rec.guessed : null,
             weight: w,
             label: st.club || `#${st.step_number}`,
@@ -1827,11 +1832,14 @@ FootyUI.bootGamePermalink(
           });
         }
       });
-      return FootyEngineKit.computeRaritySummary(
-        picks,
-        (activeGameData && activeGameData.total_steps) || steps.length,
-        { instantWin: Boolean(isInstantWin), buckets }
-      );
+      return {
+        ...FootyEngineKit.computeRaritySummary(
+          picks,
+          (activeGameData && activeGameData.total_steps) || steps.length,
+          { instantWin: Boolean(isInstantWin), buckets }
+        ),
+        slotPicks,
+      };
     }
 
     function getCompletedScore() {
@@ -1932,6 +1940,7 @@ FootyUI.bootGamePermalink(
 
       modal.show({
         gameId: GAME_ID,
+        puzzleNum: puzzleNum,
         won: isFullWin,
         outcome: outcome,
         isPartial: isPartial,
