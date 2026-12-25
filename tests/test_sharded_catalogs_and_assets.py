@@ -291,7 +291,6 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertIsNotNone(precache_match, "PRECACHE_ASSETS not found in sw.js")
         precache_entries = re.findall(r"'([^']+)'", precache_match.group(1))
         expected_precache_entries = [
-            "./games.json",
             "./offline.html",
             "./es/offline.html",
             "./manifest.json",
@@ -342,6 +341,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         for removed_entry in (
             "./",
             "./es/",
+            "./games.json",
             "./assets/favicon.png",
             f"./games/footy-ui-deferred.min.css?v={expected_v}",
             f"./games/footy-pass-and-play.min.js?v={expected_v}",
@@ -1670,9 +1670,27 @@ vm.createContext(sandbox);
             + re.escape(str(expected_v))
             + r'"\s*></script>'
         )
-        league_dep_re = re.compile(
-            r'<script\b([^>]*)src="([^"]*footy-league-mode\.min\.js[^"]*)"([^>]*)>'
+        league_hub_dep_re = re.compile(
+            r'<script\b([^>]*)src="([^"]*games/footy-league-hub\.min\.js\?v='
+            + re.escape(str(expected_v))
+            + r')"([^>]*)>'
         )
+        league_hub_paths = {
+            "leagues/premier-league/index.html",
+            "leagues/la-liga/index.html",
+            "leagues/champions-league/index.html",
+            "leagues/serie-a/index.html",
+            "leagues/bundesliga/index.html",
+            "leagues/ligue-1/index.html",
+            "leagues/world-cup/index.html",
+            "es/ligas/premier-league/index.html",
+            "es/ligas/la-liga/index.html",
+            "es/ligas/champions-league/index.html",
+            "es/ligas/serie-a/index.html",
+            "es/ligas/bundesliga/index.html",
+            "es/ligas/ligue-1/index.html",
+            "es/ligas/mundial/index.html",
+        }
         shell_static_chunks = fetch_daily.get_static_footy_shell_chunks(ROOT_DIR)
         self.assertGreaterEqual(
             len(shell_static_chunks),
@@ -1705,17 +1723,29 @@ vm.createContext(sandbox);
                 m_shell,
                 f'Non-game page {rel} must load games/footy-shell.min.js?v={expected_v} with type="module"',
             )
-            for m_dep in league_dep_re.finditer(html):
+            self.assertNotIn(
+                "footy-league-mode.min.js",
+                html,
+                f"Non-game page {rel} must not load full games/footy-league-mode.min.js",
+            )
+            hub_matches = list(league_hub_dep_re.finditer(html))
+            if rel_posix in league_hub_paths:
+                self.assertEqual(
+                    len(hub_matches),
+                    1,
+                    f"{rel}: league hub must load games/footy-league-hub.min.js?v={expected_v} once",
+                )
+            for m_dep in hub_matches:
                 attrs = (m_dep.group(1) or "") + " " + (m_dep.group(3) or "")
                 self.assertRegex(
                     attrs,
                     r"\bdefer\b",
-                    f"{rel}: footy-league-mode.min.js must have defer attribute",
+                    f"{rel}: footy-league-hub.min.js must have defer attribute",
                 )
                 self.assertGreater(
                     m_dep.start(),
                     m_shell.start(),
-                    f"{rel}: footy-league-mode.min.js must appear after footy-shell.min.js",
+                    f"{rel}: footy-league-hub.min.js must appear after footy-shell.min.js",
                 )
             self.assertNotIn(
                 "footy-ui.min.js",

@@ -120,6 +120,12 @@ const STANDALONE_TARGETS = [
   },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
   { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
+  {
+    src: 'games/footy-league-hub.js',
+    out: 'games/footy-league-hub.min.js',
+    js: true,
+    minifyInlineCss: true,
+  },
   { src: 'games/footy-engine-kit.js', out: 'games/footy-engine-kit.min.js', js: true },
   { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
   {
@@ -701,6 +707,99 @@ function compactRegistrySource(rawSource) {
     );
   }
   return out;
+}
+
+function loadFallbackGamesFromCatalog(rootDir = ROOT) {
+  const gamesPath = path.join(rootDir, 'games.json');
+  const gamesList = JSON.parse(fs.readFileSync(gamesPath, 'utf8'));
+  if (!Array.isArray(gamesList) || !gamesList.length) {
+    throw new Error('games.json must be a non-empty array');
+  }
+  const requiredStringKeys = [
+    'id',
+    'category',
+    'name',
+    'name_es',
+    'description',
+    'description_es',
+    'link',
+    'link_es',
+    'icon',
+    'accentHex',
+    'launchDate',
+  ];
+  return gamesList.map((g, idx) => {
+    if (!g || typeof g !== 'object') {
+      throw new Error(`games.json entry at index ${idx} must be an object`);
+    }
+    for (const key of requiredStringKeys) {
+      if (typeof g[key] !== 'string' || !g[key].trim()) {
+        throw new Error(
+          `games.json entry '${g.id || idx}' must define a non-empty string '${key}'`
+        );
+      }
+    }
+    if (!Number.isInteger(g.initialLives) || g.initialLives < 0) {
+      throw new Error(
+        `games.json entry '${g.id}' must define a non-negative integer initialLives value (got ${g.initialLives})`
+      );
+    }
+    if (!Number.isInteger(g.cycleDays) || g.cycleDays <= 0) {
+      throw new Error(
+        `games.json entry '${g.id}' must define a positive integer cycleDays value (got ${g.cycleDays})`
+      );
+    }
+    const entry = {
+      id: g.id,
+      category: g.category,
+      name: g.name,
+      name_es: g.name_es,
+      description: g.description,
+      description_es: g.description_es,
+      link: g.link,
+      link_es: g.link_es,
+      icon: g.icon,
+      accentHex: g.accentHex,
+      initialLives: g.initialLives,
+    };
+    if (typeof g.livesLabel === 'string' && g.livesLabel) {
+      entry.livesLabel = g.livesLabel;
+    }
+    if (typeof g.livesLabel_es === 'string' && g.livesLabel_es) {
+      entry.livesLabel_es = g.livesLabel_es;
+    }
+    entry.launchDate = g.launchDate;
+    entry.cycleDays = g.cycleDays;
+    if (g.supportsPassAndPlay === true) {
+      entry.supportsPassAndPlay = true;
+    }
+    if (typeof g.status === 'string' && g.status) {
+      entry.status = g.status;
+    }
+    if (typeof g.active === 'boolean') {
+      entry.active = g.active;
+    }
+    if (typeof g.isNew === 'boolean') {
+      entry.isNew = g.isNew;
+    }
+    return entry;
+  });
+}
+
+async function syncFallbackGamesInLobbySource(rawSource, fallbackGames) {
+  const match = rawSource.match(/const FALLBACK_GAMES = \[[\s\S]*?\n {2}\];/);
+  if (!match) {
+    throw new Error('Could not locate FALLBACK_GAMES array in games/footy-lobby.js');
+  }
+  if (!Array.isArray(fallbackGames) || !fallbackGames.length) {
+    throw new Error('fallbackGames must be a non-empty array');
+  }
+  const replacement = `const FALLBACK_GAMES = ${JSON.stringify(fallbackGames, null, 2)};`;
+  const updated = rawSource.replace(match[0], replacement);
+  return prettier.format(updated, {
+    ...PRETTIER_CONFIG,
+    parser: 'babel',
+  });
 }
 
 function compactFallbackGamesSource(rawSource) {
@@ -1703,6 +1802,7 @@ const RUNTIME_CACHE_TRACKED_BUNDLES = [
   'games/footy-lobby.min.js',
   'games/footy-permalink.min.js',
   'games/footy-league-mode.min.js',
+  'games/footy-league-hub.min.js',
   'games/footy-engine-kit.min.js',
   'games/footy-top10-engine.min.js',
   'games/footy-scorecard-image.min.js',
@@ -1848,11 +1948,13 @@ async function main() {
   ];
 
   const dailyPackLazyChunks = extractDailyPackLazyChunks(outputs);
+  const fallbackGames = loadFallbackGamesFromCatalog(ROOT);
   const lobbyPath = path.join(ROOT, 'games', 'footy-lobby.js');
   if (fs.existsSync(lobbyPath)) {
     const lobbyExisting = fs.readFileSync(lobbyPath, 'utf8');
+    const lobbyWithFallback = await syncFallbackGamesInLobbySource(lobbyExisting, fallbackGames);
     const lobbySynced = await syncDailyPackLazyChunksInLobbySource(
-      lobbyExisting,
+      lobbyWithFallback,
       dailyPackLazyChunks
     );
     const kb = (Buffer.byteLength(lobbySynced, 'utf8') / 1024).toFixed(1);
@@ -2031,6 +2133,9 @@ module.exports = {
   loadGamesRegistryMetadataMap,
   injectRegistryMetadataIntoSource,
   compactRegistrySource,
+  loadFallbackGamesFromCatalog,
+  syncFallbackGamesInLobbySource,
+  compactFallbackGamesSource,
   loadEsGlossary,
   buildEsGlossaryMapsSource,
   syncEsGlossaryInI18nSource,
