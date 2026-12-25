@@ -284,5 +284,16 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-25_career_flight": {
+    "game_id": "career_flight",
+    "date": "2026-12-25",
+    "lang": "en",
+    "posted_at": "2026-12-25T07:04:34.739899+00:00",
+    "publish_id": "v_inbox_file~v2.7723133867908974610",
+    "target_name": "Lucas Digne",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
