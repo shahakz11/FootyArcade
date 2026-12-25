@@ -5778,9 +5778,13 @@
     more_or_less: 10,
   };
 
+  const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;
+
   const _state = {
     period: 'daily',
     snapshots: { daily: null, weekly: null },
+    fetchedAt: { daily: 0, weekly: 0 },
+    inflight: { daily: null, weekly: null },
     loading: { daily: false, weekly: false },
     errors: { daily: null, weekly: null },
     lobbyBound: false,
@@ -5788,6 +5792,14 @@
     modalFocusNickname: false,
     lastLang: null,
   };
+
+  function _isSnapshotFresh(period) {
+    return Boolean(
+      _state.snapshots[period] &&
+      _state.fetchedAt[period] > 0 &&
+      Date.now() - _state.fetchedAt[period] < DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS
+    );
+  }
 
   function _getLang(explicitLang) {
     if (explicitLang === 'es' || explicitLang === 'en') return explicitLang;
@@ -6012,6 +6024,11 @@
       : collectTodayDailyLeaderboardEntries();
     const updateNicknameOnly = Boolean(opts.updateNicknameOnly || entries.length === 0);
 
+    const includeSnapshotPeriod =
+      opts.includeSnapshotPeriod === 'daily' || opts.includeSnapshotPeriod === 'weekly'
+        ? opts.includeSnapshotPeriod
+        : '';
+
     const payload = {
       type: 'submit_daily_leaderboard_score',
       participantId,
@@ -6020,6 +6037,7 @@
       url:
         opts.url || (typeof window !== 'undefined' && window.location ? window.location.href : ''),
       updateNicknameOnly,
+      ...(includeSnapshotPeriod ? { includeSnapshotPeriod } : {}),
       entries: entries.map((e) => {
         const item = {
           gameId: e.gameId,
@@ -6353,28 +6371,53 @@
 
   async function _loadPeriod(period, opts = {}) {
     const lang = _getLang(opts.lang);
+    const force = Boolean(opts.force);
+
+    if (!force && _isSnapshotFresh(period)) {
+      _renderLobbyCard(lang);
+      _renderFullModalContent(lang);
+      return _state.snapshots[period];
+    }
+
+    if (_state.inflight[period]) {
+      return _state.inflight[period];
+    }
+
     _state.loading[period] = true;
     _state.errors[period] = null;
     _renderLobbyCard(lang);
     _renderFullModalContent(lang);
 
-    const res = await fetchDailyLeaderboard({
-      period,
-      apiUrl: opts.apiUrl,
-      fetchImpl: opts.fetchImpl,
-    });
+    const req = (async () => {
+      try {
+        const res = await fetchDailyLeaderboard({
+          period,
+          apiUrl: opts.apiUrl,
+          fetchImpl: opts.fetchImpl,
+        });
 
-    _state.loading[period] = false;
-    if (res?.status === 'success') {
-      _state.snapshots[period] = res;
-      _state.errors[period] = null;
-    } else {
-      _state.errors[period] = res || { status: 'error' };
-    }
+        _state.loading[period] = false;
+        if (res?.status === 'success') {
+          _state.snapshots[period] = res;
+          _state.fetchedAt[period] = Date.now();
+          _state.errors[period] = null;
+        } else {
+          _state.errors[period] = res || { status: 'error' };
+        }
 
-    _renderLobbyCard(lang);
-    _renderFullModalContent(lang);
-    return res;
+        const activeLang = _getLang(opts.lang);
+        _renderLobbyCard(activeLang);
+        _renderFullModalContent(activeLang);
+        return res;
+      } finally {
+        if (_state.inflight[period] === req) {
+          _state.inflight[period] = null;
+        }
+      }
+    })();
+
+    _state.inflight[period] = req;
+    return req;
   }
 
   function _ensureFullModalEl(lang) {
@@ -6410,14 +6453,14 @@
           _state.period = nextPeriod;
           _renderLobbyCard(_getLang());
           _renderFullModalContent(_getLang());
-          if (!_state.snapshots[nextPeriod]) {
+          if (!_isSnapshotFresh(nextPeriod)) {
             _loadPeriod(nextPeriod);
           }
         }
         return;
       }
       if (target.getAttribute?.('data-lb-action') === 'retry') {
-        _loadPeriod(_state.period);
+        _loadPeriod(_state.period, { force: true });
         return;
       }
       if (target.id === 'fa-lb-jump-me-btn') {
@@ -6470,11 +6513,13 @@
       }
       if (fb) fb.classList.add('hidden');
 
+      const submitPeriod = _state.period;
       const localEntries = collectTodayDailyLeaderboardEntries();
       const res = await submitDailyLeaderboardScores({
         nickname: clean,
         entries: localEntries,
         updateNicknameOnly: localEntries.length === 0,
+        includeSnapshotPeriod: submitPeriod,
       });
 
       if (submitBtn) {
@@ -6499,9 +6544,30 @@
           daily_completed: localEntries.length,
           locale: curLang,
         });
-        _state.snapshots.daily = null;
-        _state.snapshots.weekly = null;
-        await _loadPeriod(_state.period, { lang: curLang });
+        const returnedSnapshot = res.snapshot;
+        const snapshotPeriod =
+          returnedSnapshot?.period === 'weekly' || returnedSnapshot?.period === 'daily'
+            ? returnedSnapshot.period
+            : submitPeriod;
+        const oppositePeriod = snapshotPeriod === 'weekly' ? 'daily' : 'weekly';
+        if (returnedSnapshot?.status === 'success' && Array.isArray(returnedSnapshot.entries)) {
+          _state.snapshots[snapshotPeriod] = returnedSnapshot;
+          _state.fetchedAt[snapshotPeriod] = Date.now();
+          _state.errors[snapshotPeriod] = null;
+          _state.snapshots[oppositePeriod] = null;
+          _state.fetchedAt[oppositePeriod] = 0;
+          _renderLobbyCard(curLang);
+          _renderFullModalContent(curLang);
+          if (_state.period !== snapshotPeriod) {
+            await _loadPeriod(_state.period, { lang: curLang, force: true });
+          }
+        } else {
+          _state.snapshots.daily = null;
+          _state.snapshots.weekly = null;
+          _state.fetchedAt.daily = 0;
+          _state.fetchedAt.weekly = 0;
+          await _loadPeriod(_state.period, { lang: curLang, force: true });
+        }
       } else if (fb) {
         fb.textContent = _formatErrorMessage(res, curLang);
         fb.classList.remove('hidden', 'is-ok');
@@ -6729,8 +6795,13 @@
       },
     });
 
-    if (!_state.snapshots[_state.period] || opts.refresh) {
-      _loadPeriod(_state.period, { lang, apiUrl: opts.apiUrl, fetchImpl: opts.fetchImpl });
+    if (!_isSnapshotFresh(_state.period) || opts.refresh) {
+      _loadPeriod(_state.period, {
+        lang,
+        apiUrl: opts.apiUrl,
+        fetchImpl: opts.fetchImpl,
+        force: Boolean(opts.refresh),
+      });
     }
     return modal;
   }
@@ -6760,7 +6831,7 @@
           if (_state.period !== nextPeriod) {
             _state.period = nextPeriod;
             _renderLobbyCard(_getLang());
-            if (!_state.snapshots[nextPeriod]) {
+            if (!_isSnapshotFresh(nextPeriod)) {
               _loadPeriod(nextPeriod, opts);
             }
           }
@@ -6768,7 +6839,7 @@
         }
         const action = target.getAttribute?.('data-lb-action');
         if (action === 'retry') {
-          _loadPeriod(_state.period, opts);
+          _loadPeriod(_state.period, { ...opts, force: true });
         } else if (action === 'open-modal') {
           openDailyLeaderboardModal({ triggerEl: target, lang: _getLang(), ...opts });
         } else if (action === 'edit-nickname') {
@@ -6929,6 +7000,8 @@
   function _resetDailyLeaderboardStateForTest() {
     _state.period = 'daily';
     _state.snapshots = { daily: null, weekly: null };
+    _state.fetchedAt = { daily: 0, weekly: 0 };
+    _state.inflight = { daily: null, weekly: null };
     _state.loading = { daily: false, weekly: false };
     _state.errors = { daily: null, weekly: null };
     _state.lobbyBound = false;

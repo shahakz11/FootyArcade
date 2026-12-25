@@ -152,6 +152,7 @@ class _MockLeaderboardBackend:
         self.me_weekly: dict[str, Any] | None = None
         self.get_failures_remaining: int = 0
         self.post_status: int = 200
+        self.include_submit_snapshot: bool = True
         self.requests: list[dict[str, Any]] = []
 
     def handle_route(self, route: Route) -> None:
@@ -228,14 +229,35 @@ class _MockLeaderboardBackend:
                     "gamesCompleted": len(entries),
                     "totalPoints": total_pts,
                 }
-                self._fulfill_json(
-                    route,
-                    {
-                        "status": "success",
-                        "nickname": nickname,
-                        "me": self.me_daily,
-                    },
-                )
+                for row in self.daily_entries:
+                    if row.get("isMe"):
+                        row["nickname"] = nickname
+                response_body: dict[str, Any] = {
+                    "status": "success",
+                    "nickname": nickname,
+                    "me": self.me_daily,
+                }
+                snap_period = payload.get("includeSnapshotPeriod")
+                if self.include_submit_snapshot and snap_period in ("daily", "weekly"):
+                    if snap_period == "weekly":
+                        response_body["snapshot"] = {
+                            "status": "success",
+                            "period": "weekly",
+                            "maxGames": 84,
+                            "totalPlayers": len(self.weekly_entries),
+                            "entries": self.weekly_entries,
+                            "me": self.me_weekly,
+                        }
+                    else:
+                        response_body["snapshot"] = {
+                            "status": "success",
+                            "period": "daily",
+                            "maxGames": 12,
+                            "totalPlayers": len(self.daily_entries),
+                            "entries": self.daily_entries,
+                            "me": self.me_daily,
+                        }
+                self._fulfill_json(route, response_body)
                 return
 
         self._fulfill_json(route, {"status": "error", "message": "Unsupported mock request"})
@@ -334,12 +356,13 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                 page.goto(self.url_for(case["route"]), wait_until="domcontentloaded")
                 section = page.locator("#fa-daily-leaderboard-section")
                 section.wait_for(state="visible", timeout=10000)
+                section.scroll_into_view_if_needed()
 
                 # Initial load fails -> localized offline error + Retry button
                 status_el = page.locator("#fa-lb-preview-status")
-                status_el.wait_for(state="visible", timeout=10000)
-                self.assertIn(case["error_text"], status_el.inner_text())
                 retry_btn = section.locator('[data-lb-action="retry"]')
+                retry_btn.wait_for(state="visible", timeout=10000)
+                self.assertIn(case["error_text"], status_el.inner_text())
                 self.assertEqual(retry_btn.inner_text().strip(), case["retry_label"])
 
                 # Click Retry -> hydrates Daily top 5 + personal bar
@@ -398,6 +421,7 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
         page, guard = self._open_page_with_backend(backend)
 
         page.goto(self.url_for("/"), wait_until="domcontentloaded")
+        page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
         page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
 
         # Open full modal from lobby CTA
@@ -548,6 +572,7 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                 )
 
                 page.goto(self.url_for(case["lobby_route"]), wait_until="domcontentloaded")
+                page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
                 page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
 
                 page.locator('#fa-lb-personal-bar [data-lb-action="edit-nickname"]').click()
@@ -566,6 +591,117 @@ class TestDailyLeaderboardE2E(PlaywrightE2ETestCase):
                     page.evaluate("() => localStorage.getItem('fa_daily_lb_nickname')")
                 )
                 self.assert_no_page_errors(guard, context=f"full-modal HTTP 500 ({case['lang']})")
+
+    def test_deferred_boot_above_the_fold_and_hash_hydration_en_and_es(self) -> None:
+        """Initial `/` and `/es/` load fires 0 chunk/API requests; scrolling or hash hydrates once."""
+        for route in ("/", "/es/"):
+            for vp_name, viewport in (
+                ("desktop", {"width": 1280, "height": 800}),
+                ("mobile", {"width": 390, "height": 844}),
+            ):
+                with self.subTest(route=route, viewport=vp_name):
+                    backend = _MockLeaderboardBackend()
+                    page, guard = self._open_page_with_backend(backend, viewport=viewport)
+                    chunk_urls: list[str] = []
+                    page.on(
+                        "request",
+                        lambda req, _urls=chunk_urls: (
+                            _urls.append(req.url)
+                            if "/games/chunks/leaderboard-" in req.url
+                            else None
+                        ),
+                    )
+
+                    page.goto(self.url_for(route), wait_until="networkidle")
+                    page.wait_for_timeout(300)
+
+                    # Zero chunk downloads and zero leaderboard API calls before scrolling
+                    self.assertEqual(len(chunk_urls), 0)
+                    get_reqs = [r for r in backend.requests if r["method"] == "GET"]
+                    self.assertEqual(len(get_reqs), 0)
+
+                    # Scroll section into view -> loads chunk once and hydrates Daily top 5
+                    page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
+                    page.locator("#fa-lb-preview-table-wrap").wait_for(
+                        state="visible", timeout=10000
+                    )
+                    self.assertEqual(len(chunk_urls), 1)
+                    get_reqs = [r for r in backend.requests if r["method"] == "GET"]
+                    self.assertEqual(len(get_reqs), 1)
+                    self.assertEqual(page.locator("#fa-lb-preview-body tr.fa-lb-row").count(), 5)
+                    self.assert_no_page_errors(guard, context=f"deferred {route} {vp_name}")
+
+        # Direct hash navigation hydrates immediately without scrolling
+        for hash_route in ("/#fa-daily-leaderboard-section", "/es/#fa-daily-leaderboard-section"):
+            with self.subTest(hash_route=hash_route):
+                backend = _MockLeaderboardBackend()
+                page, guard = self._open_page_with_backend(
+                    backend, viewport={"width": 1280, "height": 800}
+                )
+                page.goto(self.url_for(hash_route), wait_until="domcontentloaded")
+                page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+                get_reqs = [r for r in backend.requests if r["method"] == "GET"]
+                self.assertEqual(len(get_reqs), 1)
+                self.assert_no_page_errors(guard, context=f"hash {hash_route}")
+
+    def test_ttl_cache_and_1rtt_modal_submit_with_fallback(self) -> None:
+        """Modal reopen & tab switches reuse 60s TTL cache; modal submit updates in 1 RTT or falls back."""
+        backend = _MockLeaderboardBackend()
+        page, guard = self._open_page_with_backend(backend)
+
+        page.goto(self.url_for("/"), wait_until="domcontentloaded")
+        page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
+        page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+        self.assertEqual(len([r for r in backend.requests if r["method"] == "GET"]), 1)
+
+        # Open modal -> reuses cached daily snapshot (0 extra GETs)
+        page.locator('#fa-lb-personal-bar [data-lb-action="open-modal"]').click()
+        modal = page.locator("#fa-daily-leaderboard-modal")
+        modal.wait_for(state="visible", timeout=5000)
+        self.assertEqual(len([r for r in backend.requests if r["method"] == "GET"]), 1)
+
+        # Switch Weekly -> Daily -> Weekly -> 1 Weekly GET total, 0 duplicate GETs
+        page.locator("#fa-lb-modal-tab-weekly").click()
+        page.wait_for_function(
+            "() => document.getElementById('fa-lb-modal-body')?.textContent?.includes('WeeklyKing')",
+            timeout=10000,
+        )
+        page.locator("#fa-lb-modal-tab-daily").click()
+        page.wait_for_function(
+            "() => document.getElementById('fa-lb-modal-body')?.textContent?.includes('TikiTaka99')",
+            timeout=10000,
+        )
+        page.locator("#fa-lb-modal-tab-weekly").click()
+        page.wait_for_function(
+            "() => document.getElementById('fa-lb-modal-body')?.textContent?.includes('WeeklyKing')",
+            timeout=10000,
+        )
+        page.locator("#fa-lb-modal-tab-daily").click()
+        self.assertEqual(len([r for r in backend.requests if r["method"] == "GET"]), 2)
+
+        # Submit nickname with 1-RTT snapshot -> 1 POST with includeSnapshotPeriod, 0 follow-up GETs
+        page.locator("#fa-lb-nickname-input").fill("OneRttAce")
+        page.locator("#fa-lb-nickname-submit").click()
+        page.locator("#fa-lb-nickname-feedback.is-ok").wait_for(state="visible", timeout=5000)
+
+        post_reqs = [r for r in backend.requests if r["method"] == "POST"]
+        get_reqs = [r for r in backend.requests if r["method"] == "GET"]
+        self.assertEqual(len(post_reqs), 1)
+        self.assertEqual(post_reqs[0]["payload"].get("includeSnapshotPeriod"), "daily")
+        self.assertEqual(len(get_reqs), 2)
+        self.assertIn("OneRttAce", page.locator("#fa-lb-personal-bar").inner_text())
+
+        # Submit again with backend omitting snapshot -> 1 POST + 1 fallback GET
+        backend.include_submit_snapshot = False
+        page.locator("#fa-lb-nickname-input").fill("FallbackAce")
+        page.locator("#fa-lb-nickname-submit").click()
+        page.wait_for_function(
+            "() => document.getElementById('fa-lb-personal-bar')?.textContent?.includes('FallbackAce')",
+            timeout=10000,
+        )
+        self.assertEqual(len([r for r in backend.requests if r["method"] == "POST"]), 2)
+        self.assertEqual(len([r for r in backend.requests if r["method"] == "GET"]), 3)
+        self.assert_no_page_errors(guard, context="TTL cache and 1-RTT submit")
 
 
 if __name__ == "__main__":

@@ -9284,13 +9284,39 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     getDailyLeaderboardCacheKey_('weekly', todayUtc),
   ]);
 
-  return jsonResponse_({
+  const rawSnapshotPeriod =
+    payload.includeSnapshotPeriod !== undefined && payload.includeSnapshotPeriod !== null
+      ? String(payload.includeSnapshotPeriod).trim().toLowerCase()
+      : '';
+  const responsePayload = {
     status: 'success',
     utcDate: todayUtc,
     nickname: nickname,
     upserted: upsertedCount,
     entries: normalizedEntries,
-  });
+  };
+  if (rawSnapshotPeriod === 'daily' || rawSnapshotPeriod === 'weekly') {
+    try {
+      const fullSnapshot = buildDailyLeaderboardSnapshot_(rawSnapshotPeriod, todayUtc);
+      const cachedSnapshot = cacheDailyLeaderboardSnapshot_(
+        rawSnapshotPeriod,
+        todayUtc,
+        fullSnapshot
+      );
+      responsePayload.snapshot = formatDailyLeaderboardResponse_(
+        cachedSnapshot,
+        participantId,
+        rawSnapshotPeriod,
+        todayUtc,
+        false,
+        fullSnapshot
+      );
+    } catch (err) {
+      console.error('Daily leaderboard submit snapshot build failed:', err);
+    }
+  }
+
+  return jsonResponse_(responsePayload);
 }
 
 function normalizeSheetDateString_(raw, timeZone) {
@@ -9469,35 +9495,14 @@ function cacheDailyLeaderboardSnapshot_(period, todayUtc, snapshot) {
   return cachedPayload;
 }
 
-function handleGetDailyLeaderboard_(params) {
-  const rawPeriod =
-    params && params.period !== undefined && params.period !== null
-      ? String(params.period).trim().toLowerCase()
-      : 'daily';
-  const period = rawPeriod || 'daily';
-  if (period !== 'daily' && period !== 'weekly') {
-    return jsonResponse_({ status: 'error', message: 'Invalid period (use daily or weekly)' });
-  }
-
-  const participantId =
-    params && params.participantId ? sanitizeOpenChallengeParticipantId_(params.participantId) : '';
-
-  const rl = checkOpenChallengeRateLimit_('get_daily_leaderboard', participantId);
-  if (!rl.allowed) {
-    return buildOpenChallengeRateLimitResponse_(rl);
-  }
-
-  const todayUtc = formatDailyLeaderboardUtcDate_(new Date());
-  const cacheKey = getDailyLeaderboardCacheKey_(period, todayUtc);
-  let cachedSnapshot = safeCacheGetJson_(cacheKey);
-  let fullSnapshot = null;
-  let fromCache = true;
-  if (!cachedSnapshot || !Array.isArray(cachedSnapshot.topEntries)) {
-    fromCache = false;
-    fullSnapshot = buildDailyLeaderboardSnapshot_(period, todayUtc);
-    cachedSnapshot = cacheDailyLeaderboardSnapshot_(period, todayUtc, fullSnapshot);
-  }
-
+function formatDailyLeaderboardResponse_(
+  cachedSnapshot,
+  participantId,
+  period,
+  todayUtc,
+  fromCache,
+  fullSnapshot
+) {
   const topEntries = [];
   let me = null;
   for (let i = 0; i < cachedSnapshot.topEntries.length; i++) {
@@ -9576,7 +9581,7 @@ function handleGetDailyLeaderboard_(params) {
     }
   }
 
-  return jsonResponse_({
+  return {
     status: 'success',
     period: cachedSnapshot.period,
     utcDate: cachedSnapshot.utcDate,
@@ -9587,7 +9592,48 @@ function handleGetDailyLeaderboard_(params) {
     cached: fromCache,
     entries: topEntries,
     me: me,
-  });
+  };
+}
+
+function handleGetDailyLeaderboard_(params) {
+  const rawPeriod =
+    params && params.period !== undefined && params.period !== null
+      ? String(params.period).trim().toLowerCase()
+      : 'daily';
+  const period = rawPeriod || 'daily';
+  if (period !== 'daily' && period !== 'weekly') {
+    return jsonResponse_({ status: 'error', message: 'Invalid period (use daily or weekly)' });
+  }
+
+  const participantId =
+    params && params.participantId ? sanitizeOpenChallengeParticipantId_(params.participantId) : '';
+
+  const rl = checkOpenChallengeRateLimit_('get_daily_leaderboard', participantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
+  const todayUtc = formatDailyLeaderboardUtcDate_(new Date());
+  const cacheKey = getDailyLeaderboardCacheKey_(period, todayUtc);
+  let cachedSnapshot = safeCacheGetJson_(cacheKey);
+  let fullSnapshot = null;
+  let fromCache = true;
+  if (!cachedSnapshot || !Array.isArray(cachedSnapshot.topEntries)) {
+    fromCache = false;
+    fullSnapshot = buildDailyLeaderboardSnapshot_(period, todayUtc);
+    cachedSnapshot = cacheDailyLeaderboardSnapshot_(period, todayUtc, fullSnapshot);
+  }
+
+  return jsonResponse_(
+    formatDailyLeaderboardResponse_(
+      cachedSnapshot,
+      participantId,
+      period,
+      todayUtc,
+      fromCache,
+      fullSnapshot
+    )
+  );
 }
 
 /**
