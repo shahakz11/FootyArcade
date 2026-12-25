@@ -27,10 +27,13 @@ try:
     from scripts.social_uploader_utils import (
         GAME_DEDUP_PATTERNS,
         PLAYMAKER_TZ as PLAYMAKER_TZ,
+        build_ledger_key as _ledger_key,
         load_json_config,
         load_json_file,
         load_matchday_context_for_date,
         log_uploader_message,
+        normalize_lang as _normalize_lang,
+        record_posted_ledger_entry,
         save_json_file,
         to_playmaker_date_str as _to_playmaker_date_str,
     )
@@ -38,10 +41,13 @@ except ImportError:
     from social_uploader_utils import (
         GAME_DEDUP_PATTERNS,
         PLAYMAKER_TZ as PLAYMAKER_TZ,
+        build_ledger_key as _ledger_key,
         load_json_config,
         load_json_file,
         load_matchday_context_for_date,
         log_uploader_message,
+        normalize_lang as _normalize_lang,
+        record_posted_ledger_entry,
         save_json_file,
         to_playmaker_date_str as _to_playmaker_date_str,
     )
@@ -99,17 +105,6 @@ def check_connection(silent=False):
         raise RuntimeError(f"Meta Graph API authentication failed (HTTP {e.code}): {err_msg}")
     except Exception as e:
         raise RuntimeError(f"Could not connect to Instagram: {e}")
-
-
-def _normalize_lang(lang="en"):
-    return "es" if (lang or "en").strip().lower() == "es" else "en"
-
-
-def _ledger_key(date_str, game_id, lang="en"):
-    norm_lang = _normalize_lang(lang)
-    if norm_lang == "en":
-        return f"{date_str}_{game_id}"
-    return f"{date_str}_{game_id}_{norm_lang}"
 
 
 def _detect_instagram_post_lang(caption=""):
@@ -320,18 +315,17 @@ def is_already_posted(game_id, date_str, target_name="", lang="en"):
 
 
 def mark_as_posted(game_id, date_str, permalink, ig_media_id, lang="en"):
-    norm_lang = _normalize_lang(lang)
-    ledger = _load_ledger()
-    key = _ledger_key(date_str, game_id, norm_lang)
-    ledger[key] = {
-        "game_id": game_id,
-        "date": date_str,
-        "lang": norm_lang,
-        "permalink": permalink,
-        "ig_media_id": ig_media_id,
-        "posted_at": datetime.datetime.now(datetime.UTC).isoformat(),
-    }
-    _save_ledger(ledger)
+    record_posted_ledger_entry(
+        _load_ledger,
+        _save_ledger,
+        game_id,
+        date_str,
+        {
+            "permalink": permalink,
+            "ig_media_id": ig_media_id,
+        },
+        lang=lang,
+    )
 
 
 def fetch_trending_audio(audio_type="music", search_query=None):
