@@ -40,6 +40,7 @@ const EXPECTED_JS_MODULES = [
   'var.js',
   'modal.js',
   'runtime-bootstrap.js',
+  'gameplay-boot.js',
   'index-compat.js',
 ];
 
@@ -1128,6 +1129,406 @@ async function verifyFootyUiApiParity() {
     // Reset cached _sfxS handle via onerror for next test case
     appendedScripts[0].onerror();
   }
+
+  // 9. Verify gameplay-boot.js shared helpers (hasSignal + mountOpenChallengeTrigger)
+  //    and end-to-end trigger mounting parity across games/footy-ui.js and games/footy-ui.min.js
+  for (const rel of ['src/footy-ui/js/index.js', 'src/footy-ui/js/index-compat.js']) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(
+      src.includes("from './gameplay-boot.js'"),
+      `${rel} must import shared gameplay bootstrap helpers from ./gameplay-boot.js`
+    );
+    for (const fnName of [
+      'hasSignal',
+      'autoInitHowToPlay',
+      'autoInitChallenge',
+      'mountOpenChallengeTrigger',
+    ]) {
+      assert.strictEqual(
+        new RegExp(`\\bfunction\\s+${fnName}\\s*\\(`).test(src),
+        false,
+        `${rel} must not define a duplicate local ${fnName}()`
+      );
+    }
+  }
+  for (const rel of [
+    'src/footy-ui/js/core.js',
+    'src/footy-ui/js/runtime-bootstrap.js',
+    'src/footy-ui/js/shell.js',
+    'src/footy-ui/js/shell-compat.js',
+  ]) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.strictEqual(
+      src.includes('gameplay-boot.js'),
+      false,
+      `${rel} must not import gameplay-boot.js`
+    );
+  }
+
+  const { hasSignal, mountOpenChallengeTrigger } = await import(
+    pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'gameplay-boot.js')).href
+  );
+
+  // 9a. hasSignal unit checks: URL search, URL hash, standard sessionStorage, and mock fallback
+  const ocSearchRe = /[?&](?:oc=|c=|mode=open-challenge)/;
+  const ocHashRe = /[#&](?:oc|c)=/;
+  const ocPrefixRe = /^fa_(?:oc_scope|challenge)_/;
+
+  assert.strictEqual(
+    hasSignal(ocSearchRe, ocHashRe, ocPrefixRe, { location: { search: '?oc=abc123', hash: '' } }),
+    true,
+    'hasSignal must detect URL search signal'
+  );
+  assert.strictEqual(
+    hasSignal(ocSearchRe, ocHashRe, ocPrefixRe, { location: { search: '', hash: '#c=xyz' } }),
+    true,
+    'hasSignal must detect URL hash signal'
+  );
+  const stdSessionStorage = {
+    length: 2,
+    key: (i) => ['unrelated_key', 'fa_oc_scope_top_transfers'][i] || null,
+  };
+  assert.strictEqual(
+    hasSignal(ocSearchRe, ocHashRe, ocPrefixRe, {
+      location: { search: '', hash: '' },
+      sessionStorage: stdSessionStorage,
+    }),
+    true,
+    'hasSignal must detect sessionStorage key prefix when length/key exist'
+  );
+  const mockNoLengthStorage = { getItem: () => null };
+  let fallbackPrefixSeen = null;
+  assert.strictEqual(
+    hasSignal(
+      ocSearchRe,
+      ocHashRe,
+      ocPrefixRe,
+      { location: { search: '', hash: '' }, sessionStorage: mockNoLengthStorage },
+      (re) => {
+        fallbackPrefixSeen = re;
+        return re.test('fa_challenge_');
+      }
+    ),
+    true,
+    'hasSignal must invoke fallback check when sessionStorage omits length/key'
+  );
+  assert.strictEqual(
+    fallbackPrefixSeen,
+    ocPrefixRe,
+    'hasSignal fallback must receive prefixRe argument'
+  );
+  assert.strictEqual(
+    hasSignal(
+      ocSearchRe,
+      ocHashRe,
+      ocPrefixRe,
+      { location: { search: '', hash: '' }, sessionStorage: mockNoLengthStorage },
+      () => false
+    ),
+    false,
+    'hasSignal must return false when no URL or storage signal matches'
+  );
+
+  // 9b. mountOpenChallengeTrigger direct check: classes, labels, and click payload
+  const makeTestDom = () => {
+    const byId = new Map();
+    const makeNode = (id) => {
+      const listeners = {};
+      const attrs = {};
+      const node = {
+        id: id || '',
+        type: '',
+        className: '',
+        innerHTML: '',
+        parentNode: null,
+        children: [],
+        nextSibling: null,
+        setAttribute(k, v) {
+          attrs[k] = String(v);
+        },
+        getAttribute(k) {
+          return k in attrs ? attrs[k] : null;
+        },
+        addEventListener(ev, fn) {
+          (listeners[ev] ||= []).push(fn);
+        },
+        click() {
+          for (const fn of listeners.click || []) fn({ target: node });
+        },
+        insertBefore(child, ref) {
+          child.parentNode = node;
+          if (child.id) byId.set(child.id, child);
+          const idx = ref ? node.children.indexOf(ref) : -1;
+          if (idx === -1) node.children.push(child);
+          else node.children.splice(idx, 0, child);
+          for (let i = 0; i < node.children.length; i++) {
+            node.children[i].nextSibling = node.children[i + 1] || null;
+          }
+          return child;
+        },
+        appendChild(child) {
+          return node.insertBefore(child, null);
+        },
+        querySelector(sel) {
+          return String(sel).includes('fa-feedback-') ? makeNode('') : null;
+        },
+        querySelectorAll() {
+          return [];
+        },
+        classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+        style: {},
+        dataset: {},
+      };
+      if (id) byId.set(id, node);
+      return node;
+    };
+    const header = makeNode('header-root');
+    const htpBtn = makeNode('how-to-play-btn');
+    header.appendChild(htpBtn);
+    const controls = makeNode('controls-root');
+    const pnpBtn = makeNode('pnp-trigger-btn');
+    controls.appendChild(pnpBtn);
+    const doc = {
+      readyState: 'complete',
+      documentElement: { lang: 'en', style: { setProperty() {} } },
+      head: makeNode('head-root'),
+      body: makeNode('body-root'),
+      scripts: [],
+      currentScript: null,
+      addEventListener() {},
+      removeEventListener() {},
+      querySelector(sel) {
+        return sel === 'header' ? header : null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      getElementById(id) {
+        return byId.get(id) || null;
+      },
+      createElement() {
+        return makeNode('');
+      },
+    };
+    return { doc, byId };
+  };
+
+  const directDom = makeTestDom();
+  globalThis.document = directDom.doc;
+  globalThis.window = {
+    document: directDom.doc,
+    location: { pathname: '/games/top_transfers.html', search: '', hash: '' },
+  };
+  const openedPayloads = [];
+  mountOpenChallengeTrigger(true, 'top_transfers', (opts) => openedPayloads.push(opts));
+  const directHeaderBtn = directDom.byId.get('fa-open-challenge-btn');
+  const directLobbyBtn = directDom.byId.get('fa-oc-lobby-btn');
+  assert.ok(directHeaderBtn, 'mountOpenChallengeTrigger must mount #fa-open-challenge-btn');
+  assert.ok(directLobbyBtn, 'mountOpenChallengeTrigger must mount #fa-oc-lobby-btn');
+  assert.strictEqual(
+    directLobbyBtn.className,
+    'fa-filter-chip fa-oc-lobby-btn',
+    'lobby Open Challenge chip must use fa-filter-chip fa-oc-lobby-btn'
+  );
+  directHeaderBtn.click();
+  directLobbyBtn.click();
+  assert.deepStrictEqual(
+    openedPayloads.map((p) => [p.triggerEl.id, p.shareSurface, p.entrySource]),
+    [
+      ['fa-open-challenge-btn', 'header_btn', 'header_btn'],
+      ['fa-oc-lobby-btn', 'lobby_btn', 'lobby_btn'],
+    ],
+    'mountOpenChallengeTrigger click handlers must pass matching shareSurface and entrySource'
+  );
+
+  // 9c. End-to-end parity across games/footy-ui.js and games/footy-ui.min.js
+  function inspectMountedOpenChallengeCompat() {
+    const { doc, byId } = makeTestDom();
+    const s = {};
+    const st = {
+      getItem: (k) => (k in s ? s[k] : null),
+      setItem: (k, v) => {
+        s[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete s[k];
+      },
+    };
+    const sandbox = {
+      console,
+      setTimeout: () => 0,
+      clearTimeout() {},
+      URL,
+      URLSearchParams,
+      encodeURIComponent,
+      decodeURIComponent,
+      document: doc,
+      localStorage: st,
+      sessionStorage: st,
+      navigator: { language: 'en-US', userAgent: 'node-test' },
+      location: {
+        hostname: 'playmaker.best',
+        pathname: '/games/top_transfers.html',
+        search: '',
+        hash: '',
+        origin: 'https://playmaker.best',
+        href: 'https://playmaker.best/games/top_transfers.html',
+      },
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    sandbox.window = sandbox;
+    sandbox.self = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    const code = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+    vm.runInContext(code, sandbox, { filename: 'games/footy-ui.js' });
+    const snap = (id) => {
+      const el = byId.get(id);
+      return el
+        ? {
+            id: el.id,
+            className: el.className,
+            ariaLabel: el.getAttribute('aria-label'),
+            title: el.getAttribute('title'),
+            innerHTML: el.innerHTML,
+          }
+        : null;
+    };
+    return {
+      headerBtn: snap('fa-open-challenge-btn'),
+      lobbyBtn: snap('fa-oc-lobby-btn'),
+    };
+  }
+
+  function inspectMountedOpenChallengeEsm() {
+    const entryUrl = pathToFileURL(path.join(ROOT, 'games', 'footy-ui.min.js')).href;
+    const runner = `
+      const byId = new Map();
+      const makeNode = (id) => {
+        const attrs = {};
+        const node = {
+          id: id || '',
+          type: '',
+          className: '',
+          innerHTML: '',
+          parentNode: null,
+          children: [],
+          nextSibling: null,
+          setAttribute(k, v) { attrs[k] = String(v); },
+          getAttribute(k) { return k in attrs ? attrs[k] : null; },
+          addEventListener() {},
+          insertBefore(child, ref) {
+            child.parentNode = node;
+            if (child.id) byId.set(child.id, child);
+            const idx = ref ? node.children.indexOf(ref) : -1;
+            if (idx === -1) node.children.push(child);
+            else node.children.splice(idx, 0, child);
+            for (let i = 0; i < node.children.length; i++) {
+              node.children[i].nextSibling = node.children[i + 1] || null;
+            }
+            return child;
+          },
+          appendChild(child) { return node.insertBefore(child, null); },
+          querySelector() { return null; },
+          querySelectorAll() { return []; },
+          classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+          style: {},
+          dataset: {},
+        };
+        if (id) byId.set(id, node);
+        return node;
+      };
+      const header = makeNode('header-root');
+      header.appendChild(makeNode('how-to-play-btn'));
+      const controls = makeNode('controls-root');
+      controls.appendChild(makeNode('pnp-trigger-btn'));
+      const doc = {
+        readyState: 'complete',
+        documentElement: { lang: 'en', style: { setProperty() {} } },
+        head: makeNode('head-root'),
+        body: makeNode('body-root'),
+        scripts: [],
+        currentScript: null,
+        addEventListener() {},
+        removeEventListener() {},
+        querySelector(sel) { return sel === 'header' ? header : null; },
+        querySelectorAll() { return []; },
+        getElementById(id) { return byId.get(id) || null; },
+        createElement() { return makeNode(''); },
+      };
+      const s = {};
+      const st = {
+        getItem: (k) => (k in s ? s[k] : null),
+        setItem: (k, v) => { s[k] = String(v); },
+        removeItem: (k) => { delete s[k]; },
+      };
+      const mockWin = {
+        document: doc,
+        localStorage: st,
+        sessionStorage: st,
+        location: {
+          hostname: 'playmaker.best',
+          pathname: '/games/top_transfers.html',
+          search: '',
+          hash: '',
+          origin: 'https://playmaker.best',
+          href: 'https://playmaker.best/games/top_transfers.html',
+        },
+        matchMedia: () => ({ matches: false, addEventListener() {} }),
+        addEventListener() {},
+        removeEventListener() {},
+      };
+      globalThis.window = mockWin;
+      globalThis.self = mockWin;
+      globalThis.document = doc;
+      globalThis.localStorage = st;
+      globalThis.sessionStorage = st;
+      globalThis.location = mockWin.location;
+      globalThis.matchMedia = mockWin.matchMedia;
+      globalThis.addEventListener = mockWin.addEventListener;
+      globalThis.removeEventListener = mockWin.removeEventListener;
+      Object.defineProperty(globalThis, 'navigator', {
+        value: { language: 'en-US', userAgent: 'node-test' },
+        configurable: true,
+        writable: true,
+      });
+      await import(${JSON.stringify(entryUrl)});
+      const snap = (id) => {
+        const el = byId.get(id);
+        return el
+          ? {
+              id: el.id,
+              className: el.className,
+              ariaLabel: el.getAttribute('aria-label'),
+              title: el.getAttribute('title'),
+              innerHTML: el.innerHTML,
+            }
+          : null;
+      };
+      process.stdout.write(JSON.stringify({
+        headerBtn: snap('fa-open-challenge-btn'),
+        lobbyBtn: snap('fa-oc-lobby-btn'),
+      }));
+    `;
+    const res = spawnSync(process.execPath, ['--input-type=module', '-e', runner], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
+    assert.strictEqual(res.status, 0, `ESM Open Challenge parity check failed:\n${res.stderr}`);
+    return JSON.parse(res.stdout);
+  }
+
+  const compatMounted = inspectMountedOpenChallengeCompat();
+  const esmMounted = inspectMountedOpenChallengeEsm();
+  assert.ok(compatMounted.headerBtn, 'games/footy-ui.js must mount #fa-open-challenge-btn');
+  assert.ok(compatMounted.lobbyBtn, 'games/footy-ui.js must mount #fa-oc-lobby-btn');
+  assert.deepStrictEqual(
+    esmMounted,
+    compatMounted,
+    'games/footy-ui.min.js and games/footy-ui.js must mount identical Open Challenge header and lobby triggers'
+  );
 
   console.log(
     `✓ Modular FootyUI build verified (${EXPECTED_JS_MODULES.length} UI modules, ${EXPECTED_SHELL_JS_MODULES.length} shell modules, ${EXPECTED_CSS_PARTIALS.length - 1} CSS partials, ${devKeys.length} UI / ${shellDevKeys.length} shell API exports).`

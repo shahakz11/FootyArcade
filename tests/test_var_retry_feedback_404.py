@@ -33,8 +33,8 @@ class TestVarRetryFeedback404(unittest.TestCase):
     def test_wrong_guesses_persists_var_appeal_and_renders_inline_button(self):
         content = self._read("games/footy-ui.js")
         self.assertIn("const varAppeals = new Map();", content)
-        self.assertIn("this.setVarAppeal =", content)
-        self.assertIn("this.refreshVarButtons =", content)
+        self.assertRegex(content, r"(?:this\.setVarAppeal\s*=|const setVarAppeal\s*=)")
+        self.assertRegex(content, r"(?:this\.refreshVarButtons\s*=|refreshVarButtons:\s*)")
         self.assertIn("fa-wrong-var-btn", content)
         self.assertIn("registerWrongGuessVarAppeal", content)
         self.assertIn("refreshAllWrongGuessVarButtons()", content)

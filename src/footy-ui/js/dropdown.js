@@ -161,8 +161,8 @@ export function FootyDropdown(cfg) {
   removeAttr(list, 'aria-label');
   list.classList.add('fa-dropdown-shell');
 
-  const findChildById = (parent, id) =>
-    parent?.children ? Array.from(parent.children).find((c) => c && c.id === id) || null : null;
+  const findChildById = (p, id) =>
+    (p?.children && [...p.children].find((c) => c?.id === id)) || null;
   const ensureChild = (id, cls) => {
     let el = findChildById(list, id);
     if (!el) {
@@ -208,12 +208,13 @@ export function FootyDropdown(cfg) {
   const clearBtnLabel = () => _tKey('clear_search_aria', 'Clear search');
   const clearBtnParent = input.parentNode?.appendChild ? input.parentNode : null;
 
+  const isClearable = () =>
+    String(input.value || '').length > 0 && !input.disabled && !input.readOnly;
+
   function syncClearButton() {
     if (!clearBtn) return;
     setAttr(clearBtn, 'aria-label', clearBtnLabel());
-    const hasValue = String(input.value || '').length > 0;
-    const isInteractive = !input.disabled && !input.readOnly;
-    setHidden(clearBtn, !(hasValue && isInteractive));
+    setHidden(clearBtn, !isClearable());
   }
 
   const trimInput = () => String(input.value || '').trim();
@@ -1278,16 +1279,11 @@ export function FootyDropdown(cfg) {
       return searchAndRankPools(pools, q, 2000)[0] || null;
     },
     resolveMatch: async (query, opts) => {
+      lastFetchError = false;
       const q = (query || input.value || '').trim();
-      if (!q) {
-        lastFetchError = false;
-        return null;
-      }
+      if (!q) return null;
       const matchFn = catalogType === 'clubs' ? isClubMatch : isPlayerMatch;
-      if (selectedItem && matchFn(selectedItem, q)) {
-        lastFetchError = false;
-        return selectedItem;
-      }
+      if (selectedItem && matchFn(selectedItem, q)) return selectedItem;
       const local = Array.isArray(cfg.data) ? cfg.data : [];
       const hasCustomLabelFn = typeof cfg.labelFn === 'function';
       const findExact = (arr) =>
@@ -1299,26 +1295,17 @@ export function FootyDropdown(cfg) {
           hasCustomLabelFn ? exactIndexCache : null
         );
       const localExact = findExact(local);
-      if (localExact) {
-        lastFetchError = false;
-        return localExact;
-      }
+      if (localExact) return localExact;
       let remoteSource = null;
       if (catalogType) {
-        const cached = FootyCatalog.getCachedForQuery(catalogType, q);
-        if (cached !== null) {
-          lastFetchError = false;
-          remoteSource = cached;
-        } else {
+        remoteSource = FootyCatalog.getCachedForQuery(catalogType, q);
+        if (remoteSource === null) {
           const res = await FootyCatalog.loadQueryResult(catalogType, q);
-          const failed = !res?.ok;
-          lastFetchError = failed;
-          remoteSource = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
+          lastFetchError = !res?.ok;
+          remoteSource = lastFetchError ? FootyCatalog.getLoadedItems(catalogType) : res.items;
         }
         const remoteExact = findExact(remoteSource);
         if (remoteExact) return remoteExact;
-      } else {
-        lastFetchError = false;
       }
       if (opts?.exactOnly) return null;
       return searchAndRankPools(remoteSource ? [local, remoteSource] : [local], q, 2000)[0] || null;
@@ -1403,12 +1390,7 @@ export function FootyDropdown(cfg) {
 
   input.addEventListener('keydown', (e) => {
     if (isHidden(list)) {
-      if (
-        e.key === 'Escape' &&
-        String(input.value || '').length > 0 &&
-        !input.disabled &&
-        !input.readOnly
-      ) {
+      if (e.key === 'Escape' && isClearable()) {
         e.preventDefault?.();
         clearAndFocus();
       }
@@ -1485,12 +1467,7 @@ export function FootyDropdown(cfg) {
   };
 
   const handleDocumentClick = (e) => {
-    if (
-      !input.contains?.(e.target) &&
-      !list.contains?.(e.target) &&
-      !clearBtn?.contains?.(e.target)
-    )
-      closeList(false);
+    if (![input, list, clearBtn].some((el) => el?.contains?.(e.target))) closeList(false);
   };
   toggleViewportListeners(true);
 
