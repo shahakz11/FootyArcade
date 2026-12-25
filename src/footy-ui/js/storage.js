@@ -419,6 +419,7 @@ export function FootyStorage(gameId, opts) {
     return {
       todayStatus: resolveTodayStatus(entry),
       stats: withActiveStreak(cloneMain(entry.d)),
+      archiveHistory: entry.d.history || {},
     };
   };
 
