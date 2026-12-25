@@ -1881,6 +1881,8 @@
     );
     hideEl(document.getElementById('fa-league-mode-bar'));
     hideEl(document.getElementById('fa-oc-lobby-btn'));
+    hideEl(document.getElementById('give-up-btn'));
+    hideEl(document.getElementById('pnp-trigger-btn'));
     setTriggerActive(true);
   }
 
@@ -2048,11 +2050,23 @@
       hud.id = 'fa-pnp-hud';
       hud.className = 'fa-pnp-hud';
       hud.setAttribute('aria-label', t('badge'));
-      const anchor =
-        document.getElementById('fa-guess-panel') ||
-        document.getElementById('arena-section') ||
-        document.querySelector?.('main');
-      if (anchor && anchor.parentNode) {
+      let anchor = null;
+      if (activeAdapter?.anchorSelector && typeof document.querySelector === 'function') {
+        try {
+          anchor = document.querySelector(activeAdapter.anchorSelector);
+        } catch (_) {
+          anchor = null;
+        }
+      }
+      if (!anchor) {
+        anchor =
+          document.getElementById('fa-guess-panel') ||
+          document.getElementById('arena-section') ||
+          document.querySelector?.('main');
+      }
+      if (anchor && String(anchor.tagName || '').toUpperCase() === 'MAIN') {
+        anchor.insertBefore(hud, anchor.firstChild || anchor.children?.[0] || null);
+      } else if (anchor && anchor.parentNode) {
         anchor.parentNode.insertBefore(hud, anchor);
       } else if (document.body) {
         document.body.appendChild(hud);
