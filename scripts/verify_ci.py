@@ -116,6 +116,7 @@ STAGES: dict[str, tuple[Check, ...]] = {
             args=(
                 "scripts/run_unittest.py",
                 "--fail-on-skip",
+                "--shard-tests",
                 "tests/test_puzzle_verifier.py",
                 "tests/test_this_and_that_integrity.py",
                 "tests/test_league_mode_packs.py",
