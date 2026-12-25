@@ -740,7 +740,8 @@ export function openStatsModal(explicitGameId, triggerEl) {
   }
 
   lobbyModalState = null;
-  const data = computeGameStatsData(gameId);
+  const { todayStatus, stats } = new FootyStorage(gameId).getLobbyState();
+  const data = buildGameStatsData(gameId, stats, todayStatus);
   const regEntry = GAMES_REGISTRY.find((g) => g.id === gameId);
   const isEs = isSpanishLocale();
   const gameTitle = regEntry
