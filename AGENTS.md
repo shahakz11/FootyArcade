@@ -303,7 +303,7 @@ Required GitHub repository settings (personal account, no organization transfer 
 
    ```bash
    python3 scripts/sync_branch_protection.py --validate
-   python3 scripts/run_unittest.py --fail-on-skip tests/test_ci_parity.py
+   python3 scripts/run_unittest.py --fail-on-skip tests/test_sync_branch_protection.py tests/test_ci_parity.py
    ```
 
    Compare against or apply to the live GitHub repository ruleset via `gh api` (repository admin; apply only after any PR introducing new aggregator checks has merged to `main`):
@@ -318,7 +318,7 @@ Required GitHub repository settings (personal account, no organization transfer 
    Automated drift audits and opt-in CI application are handled by `.github/workflows/sync_branch_protection.yml`:
    - **Automated read-only drift audits (`push` on `main` for ruleset/script/aggregator workflow paths & daily `schedule` at `06:30 UTC`)**: Runs `python3 scripts/sync_branch_protection.py --diff` (never auto-applies) and fails with the unified diff and remediation instructions in `$GITHUB_STEP_SUMMARY` whenever live rulesets are missing or drifted.
    - **Opt-in apply via `workflow_dispatch`**: Open **Actions → Sync & Audit Branch Protection Ruleset → Run workflow**, choose `action: diff` (read-only audit, default) or `action: apply` (validates `.github/rulesets/main-branch-protection.json`, applies the ruleset using `ADMIN_RULESET_TOKEN`, and runs a mandatory post-apply `--diff` verification pass).
-   - **Required secret for `action: apply`**: Store `ADMIN_RULESET_TOKEN` in **Settings → Secrets and variables → Actions** — a fine-grained Personal Access Token scoped to this repository with **Administration: Read and write** permission.
+   - **Required secret & token rotation for `action: apply`**: Store `ADMIN_RULESET_TOKEN` in **Settings → Secrets and variables → Actions** — a fine-grained Personal Access Token scoped to this repository with **Administration: Read and write** permission. Rotate the token before expiration by generating a replacement repository-scoped fine-grained PAT with **Administration: Read and write**, updating the `ADMIN_RULESET_TOKEN` secret, revoking the superseded PAT, and verifying via **Actions → Sync & Audit Branch Protection Ruleset → Run workflow** (`action: diff`).
    - **Retiring legacy classic branch protection on `main`**: `scripts/sync_branch_protection.py --diff` inspects `repos/shahakz11/FootyArcade/branches/main` and emits a warning whenever legacy classic branch protection rules remain enabled alongside the active ruleset. Once `Main Branch Protection` is active and `--diff` passes, remove the legacy classic rule in **Settings → Branches → Branch protection rules → `main` → Delete** (or via `gh api -X DELETE repos/shahakz11/FootyArcade/branches/main/protection`), then confirm `gh api repos/shahakz11/FootyArcade/branches/main --jq '.protection'` reports `enabled: false`.
 2. **Settings → General → Pull Requests**: Enable **Allow auto-merge**.
 3. **Settings → Secrets and variables → Actions**: Add `PR_AUTO_UPDATE_TOKEN` — a fine-grained Personal Access Token scoped to this repository with **Contents: Read and write** and **Pull requests: Read and write**. A PAT is required because branch updates made with the default `GITHUB_TOKEN` do not trigger `pull_request` CI workflows (`ci.yml`, `lint.yml`, `deploy.yml`). Also add `ADMIN_RULESET_TOKEN` (**Administration: Read and write**) to enable opt-in `action: apply` runs in `.github/workflows/sync_branch_protection.yml`.
