@@ -210,6 +210,16 @@ function createTestEnv(opts = {}) {
     querySelector: (sel) => {
       if (sel === '#fa-guess-panel') return guessPanel;
       if (sel === 'main') return main;
+      if (sel === 'link[href*="footy-ui.min.css"]') {
+        return (
+          collectMatchingNodes(
+            head,
+            (el) =>
+              el.tagName === 'LINK' &&
+              String(el.getAttribute?.('href') || '').includes('footy-ui.min.css')
+          )[0] || null
+        );
+      }
       if (sel.startsWith('#')) return findById(body, sel.slice(1)) || findById(head, sel.slice(1));
       return null;
     },
@@ -5068,6 +5078,202 @@ async function runTests() {
     assert.ok(
       !esNoClock.includes('Reloj de turno') && !esNoClock.includes('⏱️'),
       `ES Pass & Play share text must omit shot clock when 0: ${esNoClock}`
+    );
+  }
+
+  // Manifest-hashed chunk loading (no speculative asset-versioned chunk fetch)
+  {
+    // A. Versioned stylesheet link (?v=66) + manifest with content-hashed chunks:
+    //    must fetch index.json?v=66 and c0.json?v=<chunkHash>, with zero c0.json?v=66 requests.
+    const env = createTestEnv({
+      pathname: '/games/top_transfers.html',
+      fetch: async (url) => {
+        if (url === '../games/league-packs/champions-league/top_transfers/index.json?v=66') {
+          return {
+            ok: true,
+            json: async () => ({
+              count: 2,
+              chunk_size: 10,
+              version: 'pack_v2',
+              chunks: ['chunkHash9a8b'],
+            }),
+          };
+        }
+        if (
+          url === '../games/league-packs/champions-league/top_transfers/c0.json?v=chunkHash9a8b'
+        ) {
+          return {
+            ok: true,
+            json: async () => ({
+              puzzles: [
+                {
+                  id: 'cl-tt-1',
+                  puzzle_num: 1,
+                  data: { target_club: 'Real Madrid', answers: ['Jude Bellingham'] },
+                },
+              ],
+            }),
+          };
+        }
+        return { ok: false, status: 404 };
+      },
+    });
+    const cssLink = env.document.createElement('link');
+    cssLink.setAttribute('href', '../games/footy-ui.min.css?v=66');
+    env.document.head.appendChild(cssLink);
+
+    const loaded = await env.pnp.loadLeaguePackPuzzle('champions-league', 'top_transfers', 0);
+    assert.strictEqual(loaded.meta.puzzleId, 'cl-tt-1');
+    assert.deepStrictEqual(
+      env.fetchedUrls,
+      [
+        '../games/league-packs/champions-league/top_transfers/index.json?v=66',
+        '../games/league-packs/champions-league/top_transfers/c0.json?v=chunkHash9a8b',
+      ],
+      'loadLeaguePackPuzzle must wait for index.json?v=66 and fetch c0.json?v=<chunkHash> with zero c0.json?v=66 requests'
+    );
+    assert.strictEqual(
+      env.fetchedUrls.some((u) => u.includes('c0.json?v=66')),
+      false,
+      'Must never issue a speculative c0.json?v=66 request'
+    );
+  }
+
+  {
+    // B. Manifest without chunks hashes falls back to m.version or unversioned c{chunkIdx}.json
+    //    and keeps parallel _pools prefetching working.
+    let releaseChunk;
+    const chunkGate = new Promise((resolve) => {
+      releaseChunk = resolve;
+    });
+    let chunkResolved = false;
+    let poolStartedBeforeChunkResolved = false;
+
+    const envVersionFallback = createTestEnv({
+      pathname: '/games/player_chain.html',
+      fetch: async (url) => {
+        if (url === '../games/league-packs/la-liga/player_chain/index.json?v=66') {
+          return {
+            ok: true,
+            json: async () => ({
+              count: 1,
+              chunk_size: 10,
+              version: 'legacy_v3',
+              pools: { pc_ll: 'pool_hash_1' },
+              puzzle_pools: ['pc_ll'],
+            }),
+          };
+        }
+        if (url === '../games/league-packs/la-liga/player_chain/c0.json?v=legacy_v3') {
+          await chunkGate;
+          chunkResolved = true;
+          return {
+            ok: true,
+            json: async () => ({
+              puzzles: [
+                {
+                  id: 'll-pc-1',
+                  puzzle_num: 1,
+                  data: {
+                    target_player: 'Xavi',
+                    steps: [
+                      {
+                        step_number: 1,
+                        club: 'Barcelona',
+                        valid_players_pool: { id: 'pc_ll', v: 'pool_hash_1' },
+                      },
+                    ],
+                  },
+                },
+              ],
+            }),
+          };
+        }
+        if (url === '../games/league-packs/_pools/pc_ll.json?v=pool_hash_1') {
+          if (!chunkResolved) poolStartedBeforeChunkResolved = true;
+          releaseChunk();
+          return {
+            ok: true,
+            json: async () => ({
+              valid_players: ['Xavi'],
+              valid_player_ids: [7607],
+            }),
+          };
+        }
+        return { ok: false, status: 404 };
+      },
+    });
+    const cssLink = envVersionFallback.document.createElement('link');
+    cssLink.setAttribute('href', '../games/footy-ui.min.css?v=66');
+    envVersionFallback.document.head.appendChild(cssLink);
+
+    const loadedVersioned = await envVersionFallback.pnp.loadLeaguePackPuzzle(
+      'la-liga',
+      'player_chain',
+      0
+    );
+    assert.strictEqual(loadedVersioned.meta.puzzleId, 'll-pc-1');
+    assert.strictEqual(
+      poolStartedBeforeChunkResolved,
+      true,
+      '_pools prefetch must still run in parallel with chunk fetch when chunks hashes are omitted'
+    );
+    assert.ok(
+      envVersionFallback.fetchedUrls.includes(
+        '../games/league-packs/la-liga/player_chain/c0.json?v=legacy_v3'
+      ),
+      'Must fall back to m.version when m.chunks is absent'
+    );
+    assert.strictEqual(
+      envVersionFallback.fetchedUrls.some((u) => u.includes('c0.json?v=66')),
+      false,
+      'Must not fetch c0.json?v=66 when falling back to m.version'
+    );
+
+    // Unversioned fallback when neither m.chunks nor m.version is present
+    const envUnversioned = createTestEnv({
+      pathname: '/games/top_transfers.html',
+      fetch: async (url) => {
+        if (url === '../games/league-packs/bundesliga/top_transfers/index.json?v=66') {
+          return {
+            ok: true,
+            json: async () => ({ count: 1, chunk_size: 10 }),
+          };
+        }
+        if (url === '../games/league-packs/bundesliga/top_transfers/c0.json') {
+          return {
+            ok: true,
+            json: async () => ({
+              puzzles: [
+                {
+                  id: 'bl-tt-1',
+                  puzzle_num: 1,
+                  data: { target_club: 'Bayern Munich', answers: ['Harry Kane'] },
+                },
+              ],
+            }),
+          };
+        }
+        return { ok: false, status: 404 };
+      },
+    });
+    const cssLink2 = envUnversioned.document.createElement('link');
+    cssLink2.setAttribute('href', '../games/footy-ui.min.css?v=66');
+    envUnversioned.document.head.appendChild(cssLink2);
+
+    const loadedUnversioned = await envUnversioned.pnp.loadLeaguePackPuzzle(
+      'bundesliga',
+      'top_transfers',
+      0
+    );
+    assert.strictEqual(loadedUnversioned.meta.puzzleId, 'bl-tt-1');
+    assert.deepStrictEqual(
+      envUnversioned.fetchedUrls,
+      [
+        '../games/league-packs/bundesliga/top_transfers/index.json?v=66',
+        '../games/league-packs/bundesliga/top_transfers/c0.json',
+      ],
+      'Must fall back to unversioned c0.json when neither m.chunks nor m.version is present'
     );
   }
 
