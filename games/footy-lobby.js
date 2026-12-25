@@ -442,7 +442,7 @@
     'chunk-BAMYWO64.js',
     'chunk-OS7GAGEE.js',
     'header-overflow-7KFCZBQ5.js',
-    'modal-2H6VIQ3J.js',
+    'modal-TJ4HQ3KK.js',
     'onboarding-UQPXSY3H.js',
     'settings-L74K7ZU7.js',
     'share-6MQJR2LC.js',

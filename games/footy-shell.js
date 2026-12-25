@@ -1918,7 +1918,7 @@
   };
   const isStr = (v) => typeof v === 'string';
   const MS_DAY = 864e5;
-  const isPlainObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+  const isPlainObj = (v) => !!(v && typeof v === 'object' && !Array.isArray(v));
   const isArchiveKey = (k) => k.startsWith('bit_');
   const getHistKey = (n, bit) => (bit ? `bit_${n}` : String(n));
   const parseUtcDate = (s) => {
@@ -1930,6 +1930,10 @@
       fb = parseUtcDate(b);
     return fa !== null && fb !== null ? Math.round((fb - fa) / MS_DAY) : null;
   };
+  const isBitExpired = (date, t = todayStr()) => {
+    const d = utcDayDiff(date, t);
+    return d === null || d > 14;
+  };
   const shiftUtcDateStr = (s, d) => {
     const ms = parseUtcDate(s);
     return ms === null ? null : new Date(ms + d * MS_DAY).toISOString().slice(0, 10);
@@ -1937,7 +1941,7 @@
   const isDateProtected = (d) => {
     if (!d) return false;
     const s = readCached(ARCADE_STREAK_STORAGE_KEY)?.d;
-    return Boolean(s && (s.frozenDates?.includes(d) || s.repairedDates?.includes(d)));
+    return !!(s && (s.frozenDates?.includes(d) || s.repairedDates?.includes(d)));
   };
 
   const getActiveStreak = (d) => {
@@ -1984,7 +1988,7 @@
    * @param {{ dailyOnly?: boolean, persistentPack?: boolean }} [opts]
    */
   function FootyStorage(gameId, opts) {
-    const isDailyOnly = Boolean(opts?.dailyOnly);
+    const isDailyOnly = !!opts?.dailyOnly;
     const lm = !isDailyOnly ? getStorageWin()?.FootyLeagueMode || null : null;
     const activeLeague = lm?.active;
     const slug = activeLeague?.slug;
@@ -1994,8 +1998,9 @@
         ? (activeLeague.gameId === gameId && activeLeague.storageGameId) ||
           `${gameId}_league_${slug}`
         : gameId);
-    const isLeagueScoped = Boolean(scopedGameId && String(scopedGameId).includes('_league_'));
-    const isPersistentPack = Boolean(opts?.persistentPack ?? isLeagueScoped);
+    const isPersistentPack = !!(
+      opts?.persistentPack ?? String(scopedGameId || '').includes('_league_')
+    );
     const KEY = `footy_v2_${scopedGameId}`;
     const INPROGRESS_KEY = `footy_v2_${scopedGameId}_inprogress`;
     const IP_BIT_KEY = `${INPROGRESS_KEY}_bit`;
@@ -2059,9 +2064,9 @@
         d.lastPlayedDate === today && d.lastPuzzleNum !== null ? String(d.lastPuzzleNum) : '';
       entry.td = today;
       return (entry.tr =
-        todayEntry && todayEntry.date === today
+        todayEntry?.date === today
           ? todayEntry
-          : lk && !isArchiveKey(lk) && d.history[lk] && d.history[lk].date === today
+          : lk && !isArchiveKey(lk) && d.history[lk]?.date === today
             ? d.history[lk]
             : Object.entries(d.history).find(
                 ([k, v]) => !isArchiveKey(k) && v?.date === today
@@ -2107,7 +2112,7 @@
 
     /** Returns true if this specific puzzleNum is already in history */
     this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) =>
-      Boolean(this.getPuzzleResult(puzzleNum, isBackInTime));
+      !!this.getPuzzleResult(puzzleNum, isBackInTime);
 
     /** Get stored puzzle result or null */
     this.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
@@ -2192,12 +2197,13 @@
       const ts = (e) => (Number.isFinite(e.updatedAt) ? e.updatedAt : Date.parse(e.date) || 0);
       return Object.fromEntries(
         Object.entries(map || {})
-          .filter(([, e]) => {
-            if (!e || typeof e !== 'object' || !e.state) return false;
-            if (!archiveMode) return true;
-            const d = utcDayDiff(e.date, today);
-            return d !== null && d <= 14;
-          })
+          .filter(
+            ([, e]) =>
+              e &&
+              typeof e === 'object' &&
+              e.state &&
+              (!archiveMode || !isBitExpired(e.date, today))
+          )
           .sort(([, a], [, b]) => ts(b) - ts(a))
           .slice(0, archiveMode ? 10 : 50)
       );
@@ -2267,13 +2273,10 @@
           (map, key) => {
             const entry = map[key];
             if (!entry || typeof entry !== 'object') return null;
-            if (am) {
-              const daysOld = utcDayDiff(entry.date, todayStr());
-              if (daysOld === null || daysOld > 14) {
-                delete map[key];
-                saveInProgressMap(map, true);
-                return null;
-              }
+            if (am && isBitExpired(entry.date)) {
+              delete map[key];
+              saveInProgressMap(map, true);
+              return null;
             }
             return entry.state || null;
           },
@@ -2293,7 +2296,7 @@
     };
 
     /** Returns true if there is an active mid-game in-progress session for today */
-    this.hasInProgressToday = () => !this.hasPlayedToday() && Boolean(getActiveInProgress());
+    this.hasInProgressToday = () => !this.hasPlayedToday() && !!getActiveInProgress();
 
     /** Returns comprehensive today status: 'won' | 'partial' | 'loss' | 'in_progress' | 'unplayed' */
     this.getTodayStatus = () => resolveTodayStatus(loadRef());
