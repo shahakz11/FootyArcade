@@ -68,7 +68,7 @@ export function bootstrapFootyRuntime(
 
   onInit?.();
 
-  global.FootyUI = Object.assign(
+  const ui = (global.FootyUI = Object.assign(
     global.FootyUI || {},
     {
       FootyAnnouncer,
@@ -105,10 +105,10 @@ export function bootstrapFootyRuntime(
       FootyConsent,
     },
     api
-  );
+  ));
 
   if (lazy) {
-    for (const [load, names] of lazy) _bindLazy(global.FootyUI, load, names);
+    for (const [load, names] of lazy) _bindLazy(ui, load, names);
   }
 
   global.FootyConsent = FootyConsent;
