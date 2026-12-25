@@ -30,7 +30,7 @@
 @font-face {
   font-family: "Material Symbols Outlined";
   font-display: block;
-  src: url(./fonts/material-symbols-outlined.woff2?v=76) format("woff2");
+  src: url(./fonts/material-symbols-outlined.woff2?v=77) format("woff2");
 }
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
@@ -133,12 +133,12 @@
     68;
   --fa-error-hex: #b91c1c;
   --fa-error-text: #991b1b;
-  --fa-cta-start: #059669;
-  --fa-cta-end: #047857;
+  --fa-cta-start: #047857;
+  --fa-cta-end: #065f46;
   --fa-cta-rgb:
-    5,
-    150,
-    105;
+    4,
+    120,
+    87;
   --fa-cta-text: #ffffff;
   --fa-input-border-resting: #64748b;
   --fa-text-muted: #475569;
@@ -1835,16 +1835,16 @@ footer {
   color: var(--fa-text-muted);
 }
 :root:not([data-theme=dark]) .bg-white\/5 {
-  background-color: rgba(15, 23, 42, 0.04);
+  background: rgba(15, 23, 42, 0.04);
 }
 :root:not([data-theme=dark]) .bg-white\/10 {
-  background-color: rgba(15, 23, 42, 0.08);
+  background: rgba(15, 23, 42, 0.08);
 }
 :root:not([data-theme=dark]) :is(.border-white\/5, .border-white\/10) {
   border-color: #e2e8f0;
 }
-:root:not([data-theme=dark]) :is(.bg-black\/30, .bg-black\/40) {
-  background-color: rgba(15, 23, 42, 0.05);
+:root:not([data-theme=dark]) :is(.bg-black\/25, .bg-black\/30, .bg-black\/40) {
+  background: rgba(15, 23, 42, 0.05);
 }
 :root:not([data-theme=dark]) .text-white:not(.bg-accent):not([class*=bg-emerald]):not([class*=bg-green]):not([class*=bg-red]) {
   color: var(--fa-text-primary);
