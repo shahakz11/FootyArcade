@@ -4807,6 +4807,159 @@ async function runTests() {
     assert.strictEqual(getLsWrites(), 0, 'Dialog pause handling must never write to localStorage');
   }
 
+  // ── Rematch switching back from a league pack to Current Puzzle ("") ──
+  {
+    const { pnp, sessionStorage, getLsWrites } = createTestEnv();
+    let currentPuzzleNum = 42;
+    const resetCalls = [];
+    const adapter = {
+      gameId: 'top_transfers',
+      initialLives: 3,
+      getPuzzleNum: () => currentPuzzleNum,
+      resetBoardForMatch(newData, meta) {
+        resetCalls.push({ newData, meta });
+        if (meta?.restoreInitial) {
+          currentPuzzleNum = 42;
+        } else if (meta?.puzzleNum != null) {
+          currentPuzzleNum = meta.puzzleNum;
+        }
+      },
+      exitToSolo() {},
+      revealAllRemaining() {},
+    };
+
+    const loaded = {
+      puzzleData: { id: 'cl-0' },
+      meta: {
+        puzzleNum: 1,
+        puzzleId: 'cl-1',
+        packSlug: 'champions-league',
+        packIndex: 0,
+        packCount: 2,
+        label: 'Champions League · #1',
+      },
+    };
+    pnp.startMatch(adapter, {
+      p1Name: 'Alex',
+      p2Name: 'Sam',
+      livesPerPlayer: 3,
+      packSlug: 'champions-league',
+      loadedPuzzle: loaded,
+    });
+    assert.strictEqual(pnp.getState().packSlug, 'champions-league');
+    assert.strictEqual(pnp.getState().puzzleNum, 1);
+
+    pnp.onMatchEnd({ reason: 'manual_end' });
+    await pnp.rematch(null, { packSlug: '' });
+
+    const st = pnp.getState();
+    assert.strictEqual(st.packSlug, '', 'Explicit empty packSlug must clear matchState.packSlug');
+    assert.strictEqual(st.packIndex, 0, 'packIndex must reset to 0');
+    assert.strictEqual(st.packCount, 0, 'packCount must reset to 0');
+    assert.strictEqual(st.puzzleNum, 42, 'puzzleNum must restore to initial daily puzzleNum');
+    const lastReset = resetCalls[resetCalls.length - 1];
+    assert.strictEqual(
+      lastReset.newData,
+      null,
+      'Switching back to Current Puzzle passes null data'
+    );
+    assert.strictEqual(
+      lastReset.meta.restoreInitial,
+      true,
+      'Switching back to Current Puzzle sets meta.restoreInitial = true'
+    );
+    const savedPrefs = JSON.parse(sessionStorage.getItem('fa_pnp_session_prefs_v1') || '{}');
+    assert.strictEqual(savedPrefs.packSlug, '', 'Cleared packSlug must be saved in session prefs');
+    assert.strictEqual(getLsWrites(), 0, 'Rematch pack reset must never write to localStorage');
+  }
+
+  // ── Engine end-state, timer, scoring, and offline prefetch contracts ──
+  {
+    const playerChainSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'engines', 'player_chain.js'),
+      'utf8'
+    );
+    const instantIdx = playerChainSrc.indexOf("status: 'instant_win'");
+    const instantOwnerIdx = playerChainSrc.indexOf('record.pnpOwner = {', instantIdx);
+    const instantCallIdx = playerChainSrc.indexOf('FootyEngineKit.onGuessResult({', instantIdx);
+    assert.ok(
+      instantOwnerIdx > instantIdx && instantOwnerIdx < instantCallIdx,
+      'player_chain.js must assign record.pnpOwner before onGuessResult on instant win'
+    );
+    const correctIdx = playerChainSrc.indexOf("status: 'correct'", instantCallIdx);
+    const correctOwnerIdx = playerChainSrc.indexOf('record.pnpOwner = {', correctIdx);
+    const correctCallIdx = playerChainSrc.indexOf('FootyEngineKit.onGuessResult({', correctIdx);
+    assert.ok(
+      correctOwnerIdx > correctIdx && correctOwnerIdx < correctCallIdx,
+      'player_chain.js must assign record.pnpOwner before onGuessResult on step win'
+    );
+
+    const tdSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'engines', 'transfer_destination.js'),
+      'utf8'
+    );
+    assert.ok(
+      /function revealAllRemaining\(\)\s*\{[\s\S]*?varLifecycle\.clearPendingLoss\(\)[\s\S]*?gameOver\s*=\s*true[\s\S]*?fa-guess-panel[\s\S]*?give-up-btn[\s\S]*?input\.blur\(\)[\s\S]*?revealAllStepsVisual\(\)/.test(
+        tdSrc
+      ),
+      'transfer_destination.js revealAllRemaining must lock board, clear VAR, hide inputs, blur, and reveal steps'
+    );
+
+    const linemUpSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'linem_up.js'), 'utf8');
+    assert.ok(
+      /function revealAllRemaining\(\)\s*\{[\s\S]*?gameOver\s*=\s*true[\s\S]*?fa-guess-panel[\s\S]*?give-up-btn[\s\S]*?input\.blur\(\)[\s\S]*?revealAllUnsolved\(\)/.test(
+        linemUpSrc
+      ),
+      'linem_up.js revealAllRemaining must lock board, hide inputs, blur, and reveal unsolved starters'
+    );
+    assert.ok(
+      linemUpSrc.includes("banner.classList.toggle('hidden', pnpActive)"),
+      'linem_up.js endGame must keep #game-over-banner hidden in Pass & Play mode'
+    );
+
+    const teammatesSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'teammates.js'), 'utf8');
+    assert.ok(
+      /if \(FootyEngineKit\.isPassAndPlayActive\(\)\)\s*\{\s*summaryCard\.classList\.add\('hidden'\);\s*return;\s*\}/.test(
+        teammatesSrc
+      ),
+      'teammates.js renderState must keep #inline-summary-card hidden in Pass & Play mode'
+    );
+
+    const molSrc = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'more_or_less.js'), 'utf8');
+    assert.ok(
+      molSrc.includes('function clearRevealTimer()') &&
+        molSrc.includes('boardExhausted: completedAll') &&
+        /if \(FootyEngineKit\.isPassAndPlayActive\(\)\)\s*\{\s*inlineSummary\.classList\.add\('hidden'\);/.test(
+          molSrc
+        ),
+      'more_or_less.js must track/clear reveal timers, pass boardExhausted, and hide #inline-summary-card in 2P'
+    );
+
+    const passportSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'engines', 'passport_fc.js'),
+      'utf8'
+    );
+    assert.ok(
+      /function resetBoardForMatch[\s\S]*?const giveUpBtn = document\.getElementById\('give-up-btn'\);\s*if \(giveUpBtn\) giveUpBtn\.classList\.remove\('hidden'\);/.test(
+        passportSrc
+      ),
+      'passport_fc.js resetBoardForMatch must restore #give-up-btn visibility'
+    );
+
+    const top10Src = fs.readFileSync(path.join(ROOT, 'games', 'footy-top10-engine.js'), 'utf8');
+    assert.ok(
+      top10Src.includes('points: newlySolvedIndices.length') &&
+        top10Src.includes('slotIds: newlySolvedIndices'),
+      'footy-top10-engine.js must award one point per newly solved slot'
+    );
+
+    const lobbySrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-lobby.js'), 'utf8');
+    assert.ok(
+      /buildDailyPackUrls[\s\S]*?'footy-pass-and-play\.min\.js'/.test(lobbySrc),
+      'footy-lobby.js buildDailyPackUrls must include footy-pass-and-play.min.js'
+    );
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 

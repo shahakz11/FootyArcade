@@ -776,6 +776,7 @@
       }
 
       let found = false;
+      const newlySolvedIndices = [];
       matchedIndices.forEach((idx) => {
         const item = items[idx];
         if (!item) return;
@@ -784,6 +785,7 @@
           guessedPlayers.add(itemKey);
           revealRow(idx, item.player_name, false);
           score++;
+          newlySolvedIndices.push(idx);
           found = true;
         }
       });
@@ -802,8 +804,8 @@
         if (pnpMode) {
           global.FootyEngineKit?.onGuessResult?.({
             isCorrect: true,
-            points: 1,
-            slotIds: matchedIndices,
+            points: newlySolvedIndices.length,
+            slotIds: newlySolvedIndices,
             guessName: matched.Name,
             boardExhausted: guessedPlayers.size >= items.length,
           });

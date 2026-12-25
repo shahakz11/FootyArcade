@@ -50,13 +50,13 @@
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=62"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=62"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-23HMP7GO.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-CQ4OVYU3.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=62" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=64"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=64"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-C3GP7UGQ.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-S6JAGPGJ.js"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=64" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=62"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=64"/>
     </noscript>
     <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
     <style>
@@ -72,34 +72,34 @@
     <!-- PARTIAL:game_header -->
 
     <!-- Main Content -->
-    <main class="pt-24 px-4 max-w-4xl mx-auto space-y-6">
+    <main class="pt-24 px-4 max-w-4xl mx-auto space-y-2.5 sm:space-y-6">
 
         <!-- Game Intro -->
-        <section class="text-center space-y-3">
-            <div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
-                <h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>TOP TRANSFERS</span> <span class="fa-h1-mod">· Daily Football Transfer Quiz</span></h1>
-                <div class="flex items-center gap-1.5 sm:gap-2">
-                    <a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play previous puzzle (back in time)">
+        <section class="text-center space-y-1 sm:space-y-3">
+            <div class="flex flex-row items-center justify-between sm:justify-center gap-1.5 sm:gap-4">
+                <h1 class="font-headline text-lg sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow leading-none text-left sm:text-center min-w-0 pr-1"><span>TOP TRANSFERS</span> <span class="fa-h1-mod">· Daily Football Transfer Quiz</span></h1>
+                <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+                    <a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2 sm:px-2.5 py-1.5 sm:py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play previous puzzle (back in time)">
                         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
-                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold inline">Prev</span>
+                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Prev</span>
                     </a>
-                    <span id="puzzle-badge" class="inline-flex items-center min-h-[36px] font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-2 rounded-lg cursor-help text-on-background" title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #0</span>
-                    <a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play newer/today's puzzle">
-                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold inline">Next</span>
+                    <span id="puzzle-badge" class="inline-flex items-center min-h-[36px] font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg cursor-help text-on-background whitespace-nowrap" title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #0</span>
+                    <a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2 sm:px-2.5 py-1.5 sm:py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play newer/today's puzzle">
+                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Next</span>
                         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
                     </a>
                 </div>
             </div>
-            <p class="text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">Daily Football &amp; Soccer Transfer Quiz</p>
-            <h2 id="game-title" class="font-title text-base sm:text-lg font-bold uppercase tracking-widest text-on-surface-variant">Top Modern Era Signings (2012–Present)</h2>
-            <p class="text-on-surface-variant text-sm max-w-xl mx-auto">
+            <p class="sr-only sm:not-sr-only text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">Daily Football &amp; Soccer Transfer Quiz</p>
+            <h2 id="game-title" class="sr-only sm:not-sr-only font-title text-base sm:text-lg font-bold uppercase tracking-widest text-on-surface-variant">Top Modern Era Signings (2012–Present)</h2>
+            <p class="sr-only sm:not-sr-only text-on-surface-variant text-sm max-w-xl mx-auto">
                 Fill the transfers table below for the given club or nationality. Use the search bar to guess players. Only players from the search dropdown can be guessed. Use the hints (<span class="material-symbols-outlined text-xs inline-block align-middle text-accent" aria-hidden="true">lightbulb</span>) or reveal individual players if you are stuck!
             </p>
         </section>
 
         <!-- Game Note / Disclaimer -->
         <div id="game-note-bar" class="hidden max-w-2xl mx-auto">
-            <div class="flex items-center justify-center gap-2 px-4 py-2 bg-white/[0.04] border border-white/10 rounded-xl text-xs font-mono text-on-surface-variant">
+            <div class="flex items-center justify-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-white/[0.04] border border-white/10 rounded-xl text-xs font-mono text-on-surface-variant">
                 <span class="material-symbols-outlined text-accent shrink-0" style="font-size:16px" aria-hidden="true">info</span>
                 <span id="game-note-text"></span>
             </div>
@@ -107,14 +107,14 @@
 
         <!-- Target Info Panel -->
         <div class="text-center">
-            <div class="space-y-1">
-                <span id="target-label" class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">RECORD SIGNINGS FOR</span>
-                <h3 id="target-name" class="font-headline text-4xl text-correct uppercase italic tracking-wide neon-text-glow">...</h3>
+            <div class="space-y-0.5 sm:space-y-1">
+                <span id="target-label" class="text-[11px] sm:text-xs uppercase font-mono tracking-widest text-on-surface-variant">RECORD SIGNINGS FOR</span>
+                <h3 id="target-name" class="font-headline text-3xl sm:text-4xl text-correct uppercase italic tracking-wide neon-text-glow">...</h3>
             </div>
         </div>
 
         <!-- Lives Bar + Guess Input -->
-        <section class="max-w-md mx-auto space-y-4 relative z-20">
+        <section class="max-w-md mx-auto space-y-2.5 sm:space-y-4 relative z-20">
             <!-- Lives / Controls -->
             <div id="fa-lives-bar">
                 <div class="flex items-center gap-2">
@@ -370,13 +370,13 @@
     <!-- /PARTIAL:result_modal -->
 
     <!-- Shared Playmaker JS library -->
-    <script defer src="../games/footy-i18n.en.min.js?v=62"></script>
-    <script type="module" src="../games/footy-ui.min.js?v=62"></script>
-    <script defer src="../games/footy-permalink.min.js?v=62"></script>
-    <script defer src="../games/footy-engine-kit.min.js?v=62"></script>
-    <script defer src="../games/footy-top10-engine.min.js?v=62"></script>
+    <script defer src="../games/footy-i18n.en.min.js?v=64"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=64"></script>
+    <script defer src="../games/footy-permalink.min.js?v=64"></script>
+    <script defer src="../games/footy-engine-kit.min.js?v=64"></script>
+    <script defer src="../games/footy-top10-engine.min.js?v=64"></script>
 
 <!-- Micro-interaction Script -->
-<script defer src="../games/engines/top_transfers.min.js?v=62"></script>
+<script defer src="../games/engines/top_transfers.min.js?v=64"></script>
 </body>
 </html>

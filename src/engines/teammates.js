@@ -180,6 +180,10 @@ FootyUI.bootGamePermalink(
         rawTeammatesData = newData;
         activeGameData = normalizeGameData(rawTeammatesData);
         if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
+      } else if (meta?.restoreInitial) {
+        rawTeammatesData = initialRawData;
+        activeGameData = normalizeGameData(rawTeammatesData);
+        puzzleNum = initialPuzzleNum;
       }
       currentRoundIdx = 0;
       roundResults = [];
@@ -440,6 +444,10 @@ FootyUI.bootGamePermalink(
 
       if (gameOver || currentRoundIdx >= total) {
         activeCard.classList.add('hidden');
+        if (FootyEngineKit.isPassAndPlayActive()) {
+          summaryCard.classList.add('hidden');
+          return;
+        }
         summaryCard.classList.remove('hidden');
         renderInlineSummary();
         return;

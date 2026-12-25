@@ -390,6 +390,10 @@ FootyUI.bootGamePermalink(
         activeGameData = newData;
         if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
         if (meta?.puzzleId != null) puzzleId = meta.puzzleId;
+      } else if (meta?.restoreInitial) {
+        activeGameData = initialGameData;
+        puzzleNum = initialPuzzleNum;
+        puzzleId = initialPuzzleId;
       }
       activeStepIndex = 0;
       guessedPlayers = [];
@@ -407,6 +411,8 @@ FootyUI.bootGamePermalink(
       if (summarySec) summarySec.classList.add('hidden');
       const gp = document.getElementById('fa-guess-panel');
       if (gp) gp.classList.remove('hidden');
+      const giveUpBtn = document.getElementById('give-up-btn');
+      if (giveUpBtn) giveUpBtn.classList.remove('hidden');
       initUI();
     }
 

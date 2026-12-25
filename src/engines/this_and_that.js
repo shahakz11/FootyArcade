@@ -784,6 +784,10 @@ FootyUI.bootGamePermalink(
         puzzleData = newData;
         if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
         if (meta?.puzzleId != null) puzzleId = meta.puzzleId;
+      } else if (meta?.restoreInitial) {
+        puzzleData = initialPuzzleData;
+        puzzleNum = initialPuzzleNum;
+        puzzleId = initialPuzzleId;
       }
       gameOver = false;
       gameSurrendered = false;

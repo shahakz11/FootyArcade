@@ -417,6 +417,11 @@ FootyUI.bootGamePermalink(
         if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
         if (meta?.puzzleId != null) puzzleId = meta.puzzleId;
         ensurePuzzleClubs(activeGameData);
+      } else if (meta?.restoreInitial) {
+        activeGameData = initialGameData;
+        puzzleNum = initialPuzzleNum;
+        puzzleId = initialPuzzleId;
+        ensurePuzzleClubs(activeGameData);
       }
       activeStep = 0;
       score = 0;
@@ -429,6 +434,8 @@ FootyUI.bootGamePermalink(
       if (livesCtrl) livesCtrl.set(INITIAL_LIVES);
       const gp = document.getElementById('fa-guess-panel');
       if (gp) gp.style.display = '';
+      const giveUpBtn = document.getElementById('give-up-btn');
+      if (giveUpBtn) giveUpBtn.classList.remove('hidden');
       initUI();
       renderTimeline();
       updateStepState();
@@ -445,6 +452,18 @@ FootyUI.bootGamePermalink(
       }
     }
 
+    function revealAllRemaining() {
+      if (varLifecycle) varLifecycle.clearPendingLoss();
+      gameOver = true;
+      const gp = document.getElementById('fa-guess-panel');
+      if (gp) gp.style.display = 'none';
+      const giveUpBtn = document.getElementById('give-up-btn');
+      if (giveUpBtn) giveUpBtn.classList.add('hidden');
+      const input = document.getElementById('guess-input');
+      if (input) input.blur();
+      revealAllStepsVisual();
+    }
+
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: ACCENT_HEX,
@@ -455,7 +474,7 @@ FootyUI.bootGamePermalink(
       resetBoardForMatch,
       exitToSolo,
       tagSlot,
-      revealAllRemaining: revealAllStepsVisual,
+      revealAllRemaining,
     };
 
     function checkAlreadyPlayed() {

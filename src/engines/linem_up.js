@@ -344,6 +344,9 @@ FootyUI.bootGamePermalink(
       if (newData && typeof newData === 'object') {
         puzzleData = newData;
         if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
+      } else if (meta?.restoreInitial) {
+        puzzleData = initialPuzzleData;
+        puzzleNum = initialPuzzleNum;
       }
       foundPlayerIds = new Set();
       wrongGuessesSet = new Set();
@@ -379,6 +382,19 @@ FootyUI.bootGamePermalink(
       }
     }
 
+    function revealAllRemaining() {
+      gameOver = true;
+      const guessPanel = document.getElementById('fa-guess-panel');
+      if (guessPanel) guessPanel.classList.add('hidden');
+      const giveUpBtn = document.getElementById('give-up-btn');
+      if (giveUpBtn) giveUpBtn.classList.add('hidden');
+      const banner = document.getElementById('game-over-banner');
+      if (banner) banner.classList.add('hidden');
+      const input = document.getElementById('guess-input');
+      if (input) input.blur();
+      revealAllUnsolved();
+    }
+
     const pnpAdapter = {
       gameId: GAME_ID,
       accentColor: '#a3e635',
@@ -389,7 +405,7 @@ FootyUI.bootGamePermalink(
       resetBoardForMatch,
       exitToSolo,
       tagSlot,
-      revealAllRemaining: revealAllUnsolved,
+      revealAllRemaining,
     };
 
     function renderMatchHeader() {
@@ -1341,11 +1357,13 @@ FootyUI.bootGamePermalink(
       const isPartial = !isFullWin && score >= Math.ceil(maxScore / 2);
       const finalOutcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
 
-      // Show Game Over Summary Banner
+      const pnpActive = FootyEngineKit.isPassAndPlayActive();
+
+      // Show Game Over Summary Banner (solo only)
       const banner = document.getElementById('game-over-banner');
-      if (banner) banner.classList.remove('hidden');
+      if (banner) banner.classList.toggle('hidden', pnpActive);
       const headline = document.getElementById('game-over-headline');
-      if (headline) {
+      if (!pnpActive && headline) {
         const hasI18n = typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function';
         headline.textContent = isFullWin
           ? hasI18n
@@ -1367,7 +1385,7 @@ FootyUI.bootGamePermalink(
       // Reveal unrevealed answers in red
       revealAllUnsolved();
 
-      if (FootyEngineKit.isPassAndPlayActive()) {
+      if (pnpActive) {
         FootyEngineKit.onMatchEnd({
           reason: isSurrender ? 'give_up' : isFullWin ? 'board_complete' : 'out_of_lives',
         });

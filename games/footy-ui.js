@@ -1571,6 +1571,8 @@
     return Math.floor((targetUtc - launchUtc) / (86400 * 1000));
   }
 
+  const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
   /**
    * Calculates the monotonic chronological puzzle number (1-based) for a given game.
    * Matches the Python schedule_resolver.py arithmetic: (target_date - launch_date).days + 1
@@ -1588,6 +1590,47 @@
     const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
     if (daysDiff === null || daysDiff < 0) return 0;
     return daysDiff + 1;
+  }
+
+  /**
+   * Derives a puzzle's canonical UTC release date (YYYY-MM-DD) from `launchDate + (puzzleNum - 1)` days,
+   * with an optional explicit `puzzleDate` or matching `window.PUZZLE_DATE` override.
+   */
+  function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
+    const explicit = typeof puzzleDate === 'string' ? puzzleDate : puzzleDate?.puzzleDate;
+    if (typeof explicit === 'string' && ISO_DATE_RE.test(explicit)) return explicit;
+
+    const gameId = typeof game === 'string' ? game : game?.id || '';
+    const n = Number(puzzleNum);
+    const hasValidNum = Number.isFinite(n) && n >= 1;
+
+    const win = typeof window !== 'undefined' ? window : null;
+    const winDate =
+      (win && typeof win.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
+      (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
+    if (winDate && ISO_DATE_RE.test(winDate)) {
+      const winGameId = win?.GAME_ID || '';
+      const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
+      const gameMatches = !winGameId || !gameId || winGameId === gameId;
+      const numMatches =
+        !Number.isFinite(winPuzzleNum) ||
+        winPuzzleNum <= 0 ||
+        !hasValidNum ||
+        Math.floor(n) === Math.floor(winPuzzleNum);
+      if (gameMatches && numMatches) return winDate;
+    }
+
+    if (!game || !hasValidNum) return null;
+    let entry = game;
+    if (typeof game === 'string') {
+      entry = GAMES_REGISTRY.find((g) => g.id === game);
+      if (!entry) return null;
+    }
+    const launchStr = entry.launchDate || DEFAULT_LAUNCH_DATE;
+    const parts = String(launchStr).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return null;
+    const utcMs = Date.UTC(parts[0], parts[1] - 1, parts[2] + (Math.floor(n) - 1));
+    return new Date(utcMs).toISOString().slice(0, 10);
   }
 
   /**
@@ -5349,6 +5392,15 @@
   // ────────────────────────────────────────────────────────
   let storageScopeResolver = null;
   const cache = new Map();
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('storage', (e) => {
+      if (!e || e.key === null || e.key === undefined) {
+        cache.clear();
+      } else {
+        cache.delete(e.key);
+      }
+    });
+  }
   const cloneMain = (d) => ({ ...d, history: { ...d.history } });
   const readCached = (key, parse) => {
     try {
@@ -5379,7 +5431,7 @@
   };
   const getActiveStreak = (data) => {
     const diff = data?.streak ? utcDayDiff(data.lastPlayedDate, todayStr()) : null;
-    return diff !== null && diff <= 1 ? data.streak : 0;
+    return diff !== null && diff >= 0 && diff <= 1 ? data.streak : 0;
   };
   const withActiveStreak = (d) => ({ ...d, streak: getActiveStreak(d) });
   const normSec = (v, min = 0) => {
@@ -5438,10 +5490,27 @@
     const loadInProgressData = () => readCached(INPROGRESS_KEY)?.d ?? null;
     const writeRawInProgress = (payload) => writeCached(INPROGRESS_KEY, payload, payload);
 
+    const resolvePuzzleDate = (puzzleNum, explicitDate) => {
+      const today = todayStr();
+      if (isPersistentPack) return today;
+      const explicit = typeof explicitDate === 'string' ? explicitDate : explicitDate?.puzzleDate;
+      if (typeof explicit === 'string' && parseUtcDate(explicit) !== null) return explicit;
+      const win = typeof window !== 'undefined' ? window : null;
+      const winDate =
+        (win && typeof win.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
+        (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
+      const derived = getGamePuzzleDate(gameId, puzzleNum, explicitDate);
+      if (!derived) return today;
+      if (winDate && derived === winDate) return derived;
+      const offset = utcDayDiff(derived, today);
+      return offset !== null && offset >= 0 && offset <= 3 ? derived : today;
+    };
+
     /**
      * Dynamically resolves whether a puzzle interaction should use archive ('bit_') storage
-     * or today's live daily storage. Same-day _p{today} links resolve to daily mode even if
-     * the caller passed isBackInTime=true.
+     * or daily storage. Same-day _p{today} links resolve to daily mode even if the caller
+     * passed isBackInTime=true, while live daily play (isBackInTime=false) stays in daily mode
+     * and anchors its date to the puzzle's canonical UTC release date rather than live todayStr().
      */
     function resolveArchiveMode(puzzleNum, isBackInTime) {
       if (!isBackInTime) return false;
@@ -5455,22 +5524,28 @@
     /** Returns true if the user has already completed today's puzzle */
     this.hasPlayedToday = () => {
       const entry = loadRef();
-      return entry.d.lastPlayedDate === todayStr() || Boolean(resolveTodayResult(entry));
+      if (resolveTodayResult(entry)) return true;
+      return entry.d.lastPlayedDate === todayStr() && Object.keys(entry.d.history).length === 0;
     };
 
     function resolveTodayResult(entry) {
       const today = todayStr();
       if (entry.td === today) return entry.tr;
       const d = entry.d;
+      const todayNum = !isPersistentPack ? getGamePuzzleNum(gameId, today) : 0;
+      const todayKey = todayNum > 0 ? String(todayNum) : '';
+      const todayEntry = todayKey && d.history[todayKey];
       const lk =
         d.lastPlayedDate === today && d.lastPuzzleNum !== null ? String(d.lastPuzzleNum) : '';
       entry.td = today;
       return (entry.tr =
-        lk && !isArchiveKey(lk) && d.history[lk]
-          ? d.history[lk]
-          : Object.entries(d.history).find(
-              ([k, v]) => !isArchiveKey(k) && v?.date === today
-            )?.[1] || null);
+        todayEntry && todayEntry.date === today
+          ? todayEntry
+          : lk && !isArchiveKey(lk) && d.history[lk] && d.history[lk].date === today
+            ? d.history[lk]
+            : Object.entries(d.history).find(
+                ([k, v]) => !isArchiveKey(k) && v?.date === today
+              )?.[1] || null);
     }
 
     function getActiveInProgress() {
@@ -5518,9 +5593,12 @@
     this.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
       const archiveMode = resolveArchiveMode(puzzleNum, isBackInTime);
       const res = loadRef().d.history[getHistKey(puzzleNum, archiveMode)] || null;
-      // Strict date verification: ignore stale results from previous calendar dates or missing dates
-      if (res && !archiveMode && !isPersistentPack && res.date !== todayStr()) {
-        return null;
+      // Strict date verification: match the puzzle's canonical UTC release date (or today for legacy/unregistered fixtures)
+      if (res && !archiveMode && !isPersistentPack) {
+        const expectedDate = resolvePuzzleDate(puzzleNum);
+        if (res.date !== expectedDate && res.date !== todayStr()) {
+          return null;
+        }
       }
       return res ? { ...res } : null;
     };
@@ -5531,10 +5609,35 @@
       const d = load();
       const histKey = getHistKey(puzzleNum, archiveMode);
       if (d.history[histKey]) {
+        const removed = d.history[histKey];
         delete d.history[histKey];
-        if (!archiveMode && String(d.lastPuzzleNum) === String(puzzleNum)) {
-          d.lastPlayedDate = null;
-          d.lastPuzzleNum = null;
+        if (!archiveMode) {
+          d.played = Math.max(0, (d.played || 0) - 1);
+          if (removed?.won) d.won = Math.max(0, (d.won || 0) - 1);
+          if (String(d.lastPuzzleNum) === String(puzzleNum)) {
+            let latestDate = null;
+            let latestNum = null;
+            let latestMs = -Infinity;
+            for (const [k, v] of Object.entries(d.history)) {
+              if (isArchiveKey(k) || !v) continue;
+              const ms = parseUtcDate(v.date);
+              const num = Number(k);
+              if (ms !== null) {
+                if (
+                  ms > latestMs ||
+                  (ms === latestMs &&
+                    Number.isFinite(num) &&
+                    (latestNum === null || num > latestNum))
+                ) {
+                  latestMs = ms;
+                  latestDate = v.date;
+                  latestNum = Number.isFinite(num) ? num : k;
+                }
+              }
+            }
+            d.lastPlayedDate = latestDate;
+            d.lastPuzzleNum = latestNum;
+          }
         }
         save(d);
       } else {
@@ -5627,7 +5730,8 @@
         } catch (_) {}
         return;
       }
-      writeRawInProgress({ puzzleNum: Number(puzzleNum), date: todayStr(), state: payloadState });
+      const puzzleDate = resolvePuzzleDate(puzzleNum);
+      writeRawInProgress({ puzzleNum: Number(puzzleNum), date: puzzleDate, state: payloadState });
     };
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
@@ -5652,7 +5756,11 @@
       }
       const data = loadInProgressData();
       if (!data) return null;
-      if (data.date !== todayStr() || Number(data.puzzleNum) !== Number(puzzleNum)) {
+      const expectedDate = resolvePuzzleDate(puzzleNum);
+      if (
+        (data.date !== expectedDate && data.date !== todayStr()) ||
+        Number(data.puzzleNum) !== Number(puzzleNum)
+      ) {
         // Stale or different day / different puzzle -> clean up to prevent spoilers
         this.clearInProgress();
         return null;
@@ -5692,29 +5800,35 @@
       this.clearInProgress(puzzleNum, archiveMode);
       const d = load();
       const today = todayStr();
+      const recordDate = archiveMode ? today : resolvePuzzleDate(puzzleNum, extra?.puzzleDate);
       const histKey = getHistKey(puzzleNum, archiveMode);
       const existing = d.history[histKey];
-      if (existing && (archiveMode || isPersistentPack || existing.date === today)) {
+      if (
+        existing &&
+        (archiveMode || isPersistentPack || existing.date === recordDate || existing.date === today)
+      ) {
         return withActiveStreak(d);
       }
       const resolvedOutcome = outcome || (won ? 'win' : 'loss');
       const isPartial = resolvedOutcome === 'partial';
 
       if (!archiveMode) {
-        const dayDiff = utcDayDiff(d.lastPlayedDate, today);
+        const dayDiff = utcDayDiff(d.lastPlayedDate, recordDate);
         const isConsecutiveDay = dayDiff === 1 || (isPersistentPack && dayDiff === 0);
         d.played++;
         if (won) d.won++;
-        d.streak = won
-          ? isConsecutiveDay
-            ? d.streak + 1
-            : 1
-          : isPartial && isConsecutiveDay
-            ? d.streak
-            : 0;
-        d.bestStreak = Math.max(d.bestStreak, d.streak);
-        d.lastPlayedDate = today;
-        d.lastPuzzleNum = puzzleNum;
+        if (dayDiff === null || dayDiff >= 0) {
+          d.streak = won
+            ? isConsecutiveDay
+              ? d.streak + 1
+              : 1
+            : isPartial && isConsecutiveDay
+              ? d.streak
+              : 0;
+          d.bestStreak = Math.max(d.bestStreak, d.streak);
+          d.lastPlayedDate = recordDate;
+          d.lastPuzzleNum = puzzleNum;
+        }
       }
       // Always record in history (even back-in-time, separately keyed)
       const base = {
@@ -5722,7 +5836,7 @@
         outcome: resolvedOutcome,
         score,
         maxScore,
-        date: today,
+        date: recordDate,
         ...(solveTimeSec ? { solveTimeSec } : {}),
       };
       d.history[histKey] = isPlainObj(extra) ? { ...extra, ...base } : base;
@@ -8927,10 +9041,32 @@
       return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
     }
 
-    function startUtcCountdown(onTick, intervalMs = 1000) {
+    function startUtcCountdown(onTick, intervalMs = 1000, onRollover = null) {
+      let resolvedInterval = 1000;
+      let rolloverCb = null;
+      if (typeof intervalMs === 'function') {
+        rolloverCb = intervalMs;
+      } else if (intervalMs && typeof intervalMs === 'object') {
+        if (typeof intervalMs.intervalMs === 'number') resolvedInterval = intervalMs.intervalMs;
+        if (typeof intervalMs.onRollover === 'function') rolloverCb = intervalMs.onRollover;
+      } else {
+        if (typeof intervalMs === 'number') resolvedInterval = intervalMs;
+        if (typeof onRollover === 'function') rolloverCb = onRollover;
+      }
+
+      let lastDateStr = new Date().toISOString().slice(0, 10);
       onTick?.(formatUtcCountdown());
       if (typeof setInterval !== 'function') return () => {};
-      const timerId = setInterval(() => onTick?.(formatUtcCountdown()), intervalMs);
+      const timerId = setInterval(() => {
+        const now = new Date();
+        const currentDateStr = now.toISOString().slice(0, 10);
+        onTick?.(formatUtcCountdown(now));
+        if (currentDateStr !== lastDateStr) {
+          const prevDateStr = lastDateStr;
+          lastDateStr = currentDateStr;
+          rolloverCb?.(currentDateStr, prevDateStr);
+        }
+      }, resolvedInterval);
       timerId?.unref?.();
       return () => {
         if (typeof clearInterval === 'function') clearInterval(timerId);
@@ -19800,92 +19936,109 @@
               );
             }
           } else {
-            const snapshot = dailySnapshot || FootyDailyProgress.getSnapshot(snapshotOpts());
+            const renderDailyProgressSection = (initialSnap) => {
+              if (typeof stopDailyCountdown === 'function') {
+                try {
+                  stopDailyCountdown();
+                } catch (_) {}
+                stopDailyCountdown = null;
+              }
+              const snapshot = initialSnap || FootyDailyProgress.getSnapshot(snapshotOpts());
 
-            const playedLabel = snapshot.allCompleted
-              ? uiT(
-                  'daily_progress_completed',
-                  { completed: snapshot.completed, total: snapshot.total },
-                  `${snapshot.completed} / ${snapshot.total} COMPLETED`
-                )
-              : uiT(
-                  'daily_progress_played',
-                  { completed: snapshot.completed, total: snapshot.total },
-                  `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
+              const playedLabel = snapshot.allCompleted
+                ? uiT(
+                    'daily_progress_completed',
+                    { completed: snapshot.completed, total: snapshot.total },
+                    `${snapshot.completed} / ${snapshot.total} COMPLETED`
+                  )
+                : uiT(
+                    'daily_progress_played',
+                    { completed: snapshot.completed, total: snapshot.total },
+                    `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
+                  );
+              const resetLabel = uiT('daily_reset_in', 'NEXT RESET IN');
+              const reminderLabel = uiT(
+                'rem_cta',
+                isEs ? 'Recordatorio Diario' : 'Set Daily Reminder'
+              );
+              const initialCountdown = FootyDailyProgress.formatUtcCountdown();
+
+              progressEl.innerHTML = renderBar(
+                playedLabel,
+                `<span class="fa-modal-reset-group">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span>` +
+                  `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button></span>`,
+                playedLabel,
+                snapshot.total,
+                snapshot.completed,
+                snapshot.percent
+              );
+
+              const timerEl = qId(progressEl, 'fa-modal-reset-timer');
+              if (timerEl) {
+                stopDailyCountdown = FootyDailyProgress.startUtcCountdown(
+                  (formatted) => {
+                    timerEl.textContent = formatted;
+                  },
+                  1000,
+                  () => {
+                    statusByGameId.clear();
+                    renderDailyProgressSection(null);
+                  }
                 );
-            const resetLabel = uiT('daily_reset_in', 'NEXT RESET IN');
-            const reminderLabel = uiT(
-              'rem_cta',
-              isEs ? 'Recordatorio Diario' : 'Set Daily Reminder'
-            );
-            const initialCountdown = FootyDailyProgress.formatUtcCountdown();
+              }
 
-            progressEl.innerHTML = renderBar(
-              playedLabel,
-              `<span class="fa-modal-reset-group">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span>` +
-                `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button></span>`,
-              playedLabel,
-              snapshot.total,
-              snapshot.completed,
-              snapshot.percent
-            );
-
-            const timerEl = qId(progressEl, 'fa-modal-reset-timer');
-            if (timerEl) {
-              stopDailyCountdown = FootyDailyProgress.startUtcCountdown((formatted) => {
-                timerEl.textContent = formatted;
-              });
-            }
-
-            const reminderBtn = qId(progressEl, 'fa-modal-reminder-btn');
-            reminderBtn?.addEventListener?.('click', () => {
-              trackEvent('reminder_cta_click', {
-                from_game: activeGameId || 'unknown',
-                daily_completed: snapshot.completed,
-                locale: snapshot.locale,
-              });
-              window.FootyUI?.openSettingsModal?.(reminderBtn);
-            });
-
-            const bindDailyCta = (id, ev, to) =>
-              qId(ctaWrap, id)?.addEventListener?.('click', () =>
-                trackEvent(ev, {
+              const reminderBtn = qId(progressEl, 'fa-modal-reminder-btn');
+              reminderBtn?.addEventListener?.('click', () => {
+                trackEvent('reminder_cta_click', {
                   from_game: activeGameId || 'unknown',
-                  to_game: to,
                   daily_completed: snapshot.completed,
                   locale: snapshot.locale,
-                })
-              );
+                });
+                window.FootyUI?.openSettingsModal?.(reminderBtn);
+              });
 
-            if (!snapshot.allCompleted && snapshot.nextGame) {
-              const nextGame = snapshot.nextGame;
-              const playNextText = uiT(
-                'play_next_game',
-                { game: nextGame.title },
-                `PLAY NEXT: ${nextGame.title}`
-              );
-              const leftText = formatLeft(snapshot.remaining);
+              const bindDailyCta = (id, ev, to) =>
+                qId(ctaWrap, id)?.addEventListener?.('click', () =>
+                  trackEvent(ev, {
+                    from_game: activeGameId || 'unknown',
+                    to_game: to,
+                    daily_completed: snapshot.completed,
+                    locale: snapshot.locale,
+                  })
+                );
 
-              ctaWrap.innerHTML = renderCta(
-                'fa-modal-next-game-cta',
-                nextGame.url,
-                `data-game-id="${nextGame.id}"`,
-                playNextText,
-                leftText
-              );
-              bindDailyCta('fa-modal-next-game-cta', 'next_game_cta_click', nextGame.id);
-            } else if (snapshot.allCompleted) {
-              const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
-              const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
-              ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
-              bindDailyCta(
-                'fa-modal-all-done-cta',
-                'all_done_hub_cta_click',
-                snapshot.league ? 'leagues' : 'lobby'
-              );
-            } else {
-              ctaWrap.innerHTML = '';
-            }
+              if (!snapshot.allCompleted && snapshot.nextGame) {
+                const nextGame = snapshot.nextGame;
+                const playNextText = uiT(
+                  'play_next_game',
+                  { game: nextGame.title },
+                  `PLAY NEXT: ${nextGame.title}`
+                );
+                const leftText = formatLeft(snapshot.remaining);
+
+                ctaWrap.innerHTML = renderCta(
+                  'fa-modal-next-game-cta',
+                  nextGame.url,
+                  `data-game-id="${nextGame.id}"`,
+                  playNextText,
+                  leftText
+                );
+                bindDailyCta('fa-modal-next-game-cta', 'next_game_cta_click', nextGame.id);
+              } else if (snapshot.allCompleted) {
+                const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
+                const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
+                ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
+                bindDailyCta(
+                  'fa-modal-all-done-cta',
+                  'all_done_hub_cta_click',
+                  snapshot.league ? 'leagues' : 'lobby'
+                );
+              } else {
+                ctaWrap.innerHTML = '';
+              }
+            };
+
+            renderDailyProgressSection(dailySnapshot);
           }
         }
       } catch (_) {}
@@ -20084,6 +20237,7 @@
         FootyDailyProgress,
         isNewGame,
         getGamePuzzleNum,
+        getGamePuzzleDate,
         prefersReducedMotion,
         scrollToElement,
         FootyConsent,

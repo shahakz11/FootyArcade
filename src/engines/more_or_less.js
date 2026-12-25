@@ -156,10 +156,24 @@ FootyUI.bootGamePermalink(
       renderState();
     });
 
+    let revealTimerId = null;
+
+    function clearRevealTimer() {
+      if (revealTimerId !== null) {
+        clearTimeout(revealTimerId);
+        revealTimerId = null;
+      }
+    }
+
     function resetBoardForMatch(newData, meta) {
+      clearRevealTimer();
       if (newData && typeof newData === 'object') {
         rawGameData = newData;
         if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
+        syncChainData();
+      } else if (meta?.restoreInitial) {
+        rawGameData = initialGameData;
+        puzzleNum = initialPuzzleNum;
         syncChainData();
       }
       currentRoundIdx = 0;
@@ -175,6 +189,7 @@ FootyUI.bootGamePermalink(
     }
 
     function exitToSolo() {
+      clearRevealTimer();
       rawGameData = initialGameData;
       puzzleNum = initialPuzzleNum;
       syncChainData();
@@ -185,6 +200,7 @@ FootyUI.bootGamePermalink(
     }
 
     function revealAllRemaining() {
+      clearRevealTimer();
       gameOver = true;
       isRevealing = false;
       pendingFocusButtonId = null;
@@ -404,9 +420,13 @@ FootyUI.bootGamePermalink(
           giveUpBtn.disabled = true;
         }
         if (inlineSummary) {
-          inlineSummary.classList.remove('hidden');
-          document.getElementById('inline-score-display').textContent = `${score}/${totalRounds}`;
-          renderBreakdown('inline-breakdown-list');
+          if (FootyEngineKit.isPassAndPlayActive()) {
+            inlineSummary.classList.add('hidden');
+          } else {
+            inlineSummary.classList.remove('hidden');
+            document.getElementById('inline-score-display').textContent = `${score}/${totalRounds}`;
+            renderBreakdown('inline-breakdown-list');
+          }
         }
         return;
       }
@@ -510,14 +530,42 @@ FootyUI.bootGamePermalink(
       const isMore = challenger.stat_value > anchor.stat_value;
       const isCorrect = (choice === 'more' && isMore) || (choice === 'less' && !isMore);
       const pnpActive = FootyEngineKit.isPassAndPlayActive();
+      const completedAll = currentRoundIdx + 1 >= totalRounds;
+      const activePnpPlayer = pnpActive ? window.FootyPassAndPlay?.getActivePlayer?.() : null;
+      const roundEntry = {
+        round: currentRoundIdx + 1,
+        anchorName: anchor.name,
+        anchorStatKey: anchor.stat_key,
+        anchorVal: anchor.stat_value,
+        challengerName: challenger.name,
+        challengerStatKey: challenger.stat_key,
+        challengerVal: challenger.stat_value,
+        choice,
+        isCorrect,
+        ...(activePnpPlayer
+          ? {
+              pnpOwner: {
+                index: activePnpPlayer.index,
+                name: activePnpPlayer.name,
+                accent: activePnpPlayer.accent,
+              },
+            }
+          : {}),
+      };
+      roundResults.push(roundEntry);
+
       const pnpRes = pnpActive
         ? FootyEngineKit.onGuessResult({
             isCorrect,
             points: isCorrect ? 1 : 0,
             slotIds: isCorrect ? [currentRoundIdx] : [],
             guess: choice,
+            boardExhausted: completedAll,
           })
         : null;
+      if (pnpRes?.owner) {
+        roundEntry.pnpOwner = pnpRes.owner;
+      }
 
       const valEl = document.getElementById('challenger-stat-value');
       valEl.textContent = formatNumber(challenger.stat_value);
@@ -557,19 +605,6 @@ FootyUI.bootGamePermalink(
         if (typeof FootyUI.announce === 'function') FootyUI.announce(msg, { assertive: true });
       }
 
-      roundResults.push({
-        round: currentRoundIdx + 1,
-        anchorName: anchor.name,
-        anchorStatKey: anchor.stat_key,
-        anchorVal: anchor.stat_value,
-        challengerName: challenger.name,
-        challengerStatKey: challenger.stat_key,
-        challengerVal: challenger.stat_value,
-        choice,
-        isCorrect,
-        ...(pnpRes?.owner ? { pnpOwner: pnpRes.owner } : {}),
-      });
-
       if (typeof FootyUI.trackGuess === 'function') {
         FootyUI.trackGuess({
           guess: choice,
@@ -584,12 +619,19 @@ FootyUI.bootGamePermalink(
       }
 
       const outOfLives = pnpActive ? Boolean(pnpRes?.ended) : livesCtrl.get() <= 0;
-      const completedAll = currentRoundIdx + 1 >= totalRounds;
       renderProgressBar();
 
+      if (pnpActive && pnpRes?.ended) {
+        clearRevealTimer();
+        isRevealing = false;
+        return;
+      }
+
+      clearRevealTimer();
       if (outOfLives || completedAll) {
         const delayMs = prefersReducedMotion() ? 150 : 900;
-        setTimeout(() => {
+        revealTimerId = setTimeout(() => {
+          revealTimerId = null;
           isRevealing = false;
           finishGame(!outOfLives, outOfLives ? 'out_of_lives' : null);
         }, delayMs);
@@ -597,7 +639,8 @@ FootyUI.bootGamePermalink(
         currentRoundIdx += 1;
         saveInProgressState();
         const delayMs = prefersReducedMotion() ? 200 : 950;
-        setTimeout(() => {
+        revealTimerId = setTimeout(() => {
+          revealTimerId = null;
           isRevealing = false;
           renderState(true);
         }, delayMs);

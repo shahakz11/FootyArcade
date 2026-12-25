@@ -427,21 +427,34 @@ async function runTests() {
       harness.cachesByName.get(activeCacheName).has('https://playmaker.best/data/transfers.csv')
     );
 
-    // games.json SWR: cold fetch caches under canonical pathname, repeat serves cached + revalidates
+    // games.json Network-First: caches under canonical pathname, repeat online fetch returns fresh payload immediately
     const gamesFirst = await harness.dispatchFetch('https://playmaker.best/games.json?v=19');
     assert.strictEqual(gamesFirst.response.status, 200);
     const gamesFirstBody = gamesFirst.response._body;
     const gamesSecond = await harness.dispatchFetch('https://playmaker.best/games.json?v=20');
-    assert.strictEqual(
+    assert.strictEqual(gamesSecond.response.status, 200);
+    assert.notStrictEqual(
       gamesSecond.response._body,
       gamesFirstBody,
-      'games.json SWR must serve cached response immediately'
+      'games.json Network-First must serve fresh network response immediately when online'
     );
-    assert.notStrictEqual(
+    assert.strictEqual(
       harness.cachesByName.get(activeCacheName).get('https://playmaker.best/games.json')._body,
-      gamesFirstBody,
-      'games.json SWR must update cache in background'
+      gamesSecond.response._body,
+      'games.json Network-First must update canonical cache key with fresh response'
     );
+    const gamesLatestBody = gamesSecond.response._body;
+
+    // Offline fallback for games.json serves the last cached canonical payload
+    online = false;
+    const gamesOffline = await harness.dispatchFetch('https://playmaker.best/games.json?v=21');
+    assert.strictEqual(gamesOffline.response.status, 200);
+    assert.strictEqual(
+      gamesOffline.response._body,
+      gamesLatestBody,
+      'games.json Network-First must fall back to cached canonical payload when offline'
+    );
+    online = true;
 
     // league-pack manifest (/games/league-packs/*/index.json) SWR: cold fetch caches under canonical pathname, repeat serves cached + revalidates
     const lpManifestCanonical =
