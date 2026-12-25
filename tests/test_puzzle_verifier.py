@@ -6451,7 +6451,10 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 recompile=False,
             )
             self.assertFalse(ok_low)
-            self.assertIn("outside allowed [4, 9] range", msg_low)
+            from build_this_and_that_datasets import max_answers_for_category
+
+            expected_club_club_max = max_answers_for_category("club_club")
+            self.assertIn(f"outside allowed [4, {expected_club_club_max}] range", msg_low)
             with open(tmp_csv, encoding="utf-8") as f:
                 rows_after_low = list(csv.DictReader(f))
             self.assertEqual(len(json.loads(rows_after_low[1]["answer_names"])), 2)
@@ -6800,6 +6803,68 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
                 any("coverage window mismatch" in msg for msg in errors),
                 f"Expected coverage window mismatch error, got: {errors}",
             )
+
+    def test_audit_master_entities_fails_when_stats_summary_player_has_empty_senior_clubs(self):
+        """audit_master_entities fails Tier 1 when a verified senior player in player_career_stats_summary.json has empty senior clubs."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            hr_path = os.path.join(tmpdir, "honours_registry.json")
+            stats_path = os.path.join(tmpdir, "player_career_stats_summary.json")
+            with open(hr_path, "w", encoding="utf-8") as f:
+                json.dump({"schema_version": 1, "honours": []}, f)
+            with open(stats_path, "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "profiles": {
+                            "5962": {
+                                "player_id": 5962,
+                                "name": "Antonio Cassano",
+                                "club": {"clubs": ["Real Madrid", "AC Milan", "UC Sampdoria"]},
+                            }
+                        }
+                    },
+                    f,
+                )
+
+            verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier.all_players = [
+                {
+                    "player_id": 5962,
+                    "Name": "Antonio Cassano",
+                    "Nationality": "Italy",
+                    "Position": "Attack",
+                    "MarketValue": 25000000,
+                }
+            ]
+            verifier.all_clubs = []
+            verifier._honours_registry_path = hr_path
+            verifier._stats_summary_path = stats_path
+
+            with patch.object(verifier, "_get_entity_senior_clubs_map", return_value={}):
+                verifier.audit_master_entities()
+            errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any("Antonio Cassano" in msg and "empty senior club set" in msg for msg in errors),
+                f"Expected empty senior club set error for Antonio Cassano, got: {errors}",
+            )
+
+            # Passes once the shared loader provides senior clubs for the player
+            verifier_ok = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier_ok.all_players = verifier.all_players
+            verifier_ok.all_clubs = []
+            verifier_ok._honours_registry_path = hr_path
+            verifier_ok._stats_summary_path = stats_path
+            with patch.object(
+                verifier_ok,
+                "_get_entity_senior_clubs_map",
+                return_value={"5962": frozenset({"Real Madrid", "AC Milan", "Sampdoria"})},
+            ):
+                verifier_ok.audit_master_entities()
+            ok_errors = [
+                i["message"]
+                for i in verifier_ok.issues
+                if i["severity"] == "ERROR" and "empty senior club set" in i["message"]
+            ]
+            self.assertEqual(ok_errors, [])
 
     def test_audit_supporting_datasets_catches_historical_careers_nationality_contradiction(self):
         """audit_supporting_datasets fails when historical_careers.json and all_players.json disagree on nationality."""
