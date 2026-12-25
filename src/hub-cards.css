@@ -42,7 +42,7 @@
 .fa-qbadge-easy {
   background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.09);
   border-color: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.34);
-  color: var(--fa-correct-hex, #39ff14);
+  color: var(--fa-correct-hex, #047857);
 }
 
 .fa-qbadge-medium {
@@ -66,14 +66,14 @@
 }
 
 .fa-qlink:hover {
-  color: var(--fa-correct-hex, #39ff14);
+  color: var(--fa-correct-hex, #047857);
 }
 
 .fa-qlink-acc {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: var(--fa-correct-hex, #39ff14);
+  color: var(--fa-correct-hex, #047857);
 }
 
 .fa-qlink-acc:hover {
@@ -87,7 +87,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-  font-family: var(--fa-font-display, 'Space Grotesk', system-ui, sans-serif);
+  font-family: var(--fa-font-display, 'Plus Jakarta Sans', system-ui, sans-serif);
   font-weight: 700;
   font-size: 1rem;
   line-height: 1.375;
@@ -99,7 +99,7 @@
 }
 
 .fa-chev {
-  color: var(--fa-correct-hex, #39ff14);
+  color: var(--fa-correct-hex, #047857);
   font-size: 20px;
   flex-shrink: 0;
   transition: transform 150ms ease;
@@ -176,7 +176,7 @@ details[open] > summary .fa-chev {
 }
 
 .fa-atitle {
-  font-family: 'Anton', Impact, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
   font-size: 1.5rem;
   line-height: 1.15;
   font-style: italic;
@@ -345,7 +345,7 @@ details[open] > summary .fa-chev {
 }
 
 .fa-dtitle {
-  font-family: var(--fa-font-display, 'Space Grotesk', system-ui, sans-serif);
+  font-family: var(--fa-font-display, 'Plus Jakarta Sans', system-ui, sans-serif);
   font-weight: 700;
   font-size: 0.875rem;
   line-height: 1.25rem;
@@ -368,7 +368,7 @@ details[open] > summary .fa-chev {
 }
 
 .fa-dlink .material-symbols-outlined {
-  color: var(--fa-correct-hex, #39ff14);
+  color: var(--fa-correct-hex, #047857);
   font-size: 18px;
 }
 
@@ -417,7 +417,7 @@ details[open] > summary .fa-chev {
 }
 
 .fa-crumb a:hover {
-  color: var(--fa-correct-hex, #39ff14);
+  color: var(--fa-correct-hex, #047857);
 }
 
 .fa-shd {
@@ -430,7 +430,7 @@ details[open] > summary .fa-chev {
 }
 
 .fa-h2 {
-  font-family: 'Anton', Impact, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
   font-size: 1.5rem;
   line-height: 2rem;
   font-style: italic;
@@ -484,7 +484,7 @@ details[open] > summary .fa-chev {
 .fa-cta-acc {
   background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.15);
   border-color: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.4);
-  color: var(--fa-correct-hex, #39ff14);
+  color: var(--fa-correct-hex, #047857);
 }
 
 .fa-cta-acc:hover {

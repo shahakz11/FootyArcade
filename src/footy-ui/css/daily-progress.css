@@ -165,7 +165,8 @@
 .fa-daily-strip-cta {
   min-height: 44px;
   border-radius: 0.75rem;
-  background: linear-gradient(90deg, var(--fa-cta-start) 0%, var(--fa-cta-end) 100%);
+  background-color: var(--fa-cta-start);
+  background-image: linear-gradient(90deg, var(--fa-cta-start) 0%, var(--fa-cta-end) 100%);
   color: var(--fa-cta-text);
   align-items: center;
   justify-content: space-between;
@@ -283,6 +284,6 @@
   border-color: var(--fa-partial-text);
 }
 
-:root[data-theme='light'] .fa-daily-strip-seg--won {
+:root:not([data-theme='dark']) .fa-daily-strip-seg--won {
   box-shadow: none;
 }

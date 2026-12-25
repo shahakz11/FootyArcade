@@ -722,6 +722,7 @@ FootyUI.bootGamePermalink(
           shared_clubs: teammate.shared_clubs,
           status: 'guessed',
           hintUsed: currentRoundHintRevealed || currentRoundNatHintRevealed,
+          wrongGuessesCount: currentRoundWrongGuesses.length,
         };
         roundResults.push(roundEntry);
         const pnpRes = pnpActive
@@ -827,6 +828,7 @@ FootyUI.bootGamePermalink(
         shared_clubs: teammate.shared_clubs,
         status: 'skipped',
         hintUsed: currentRoundHintRevealed || currentRoundNatHintRevealed,
+        wrongGuessesCount: currentRoundWrongGuesses.length,
       });
 
       FootyUI.trackSkip({
@@ -988,8 +990,16 @@ FootyUI.bootGamePermalink(
 
       const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
+      const hasWrongCounts =
+        roundResults.length > 0 &&
+        roundResults.every((r) => typeof r?.wrongGuessesCount === 'number');
+      const totalWrongGuesses = hasWrongCounts
+        ? roundResults.reduce((acc, r) => acc + r.wrongGuessesCount, 0)
+        : undefined;
+
       modal.show({
         ...shareOpts,
+        ...(totalWrongGuesses !== undefined ? { wrongGuesses: totalWrongGuesses } : {}),
         streak: stats.streak || 0,
         isRestore: Boolean(isRestore),
         title:

@@ -141,7 +141,7 @@ for (const page of trustPages) {
     `${page.rel} must include cookie preferences trigger`
   );
   assert(
-    html.includes(`<html class="dark" lang="${page.lang}">`),
+    html.includes(`<html lang="${page.lang}">`),
     `${page.rel} must declare lang="${page.lang}"`
   );
 }
