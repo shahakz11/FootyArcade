@@ -480,7 +480,7 @@ async function runTests() {
     );
   }
 
-  // 8. sw.js precaches ./games.json and serves Stale-While-Revalidate keyed by canonical pathname
+  // 8. sw.js precaches ./games.json and serves Network-First keyed by canonical pathname with offline fallback
   {
     assert.ok(
       SW_CODE.includes("'./games.json'"),
@@ -498,6 +498,7 @@ async function runTests() {
     });
     const listeners = {};
     let fetchCount = 0;
+    let isOnline = true;
     let waitUntilPromise = null;
 
     const swSandbox = {
@@ -524,6 +525,7 @@ async function runTests() {
       },
       fetch: async () => {
         fetchCount++;
+        if (!isOnline) throw new Error('offline');
         return {
           status: 200,
           _body: 'fresh-catalog',
@@ -560,18 +562,40 @@ async function runTests() {
     const firstResp = await respondedWith;
     assert.strictEqual(
       firstResp._body,
-      'cached-catalog',
-      'SWR must immediately return cached canonical games.json'
+      'fresh-catalog',
+      'Network-First must return fresh games.json immediately when online'
     );
     if (waitUntilPromise) await waitUntilPromise;
-    assert.strictEqual(fetchCount, 1, 'SWR must revalidate games.json in background');
+    assert.strictEqual(fetchCount, 1, 'Network-First must fetch games.json from network');
     assert.strictEqual(
       cacheStore.get('https://playmaker.best/games.json')._body,
       'fresh-catalog',
-      'SWR must update canonical cache key with fresh response'
+      'Network-First must update canonical cache key with fresh response'
+    );
+
+    // Offline fallback returns cached canonical games.json
+    isOnline = false;
+    respondedWith = null;
+    listeners.fetch({
+      request: {
+        method: 'GET',
+        url: 'https://playmaker.best/games.json?t=99999',
+        mode: 'cors',
+        destination: '',
+      },
+      respondWith(p) {
+        respondedWith = p;
+      },
+      waitUntil() {},
+    });
+    const offlineResp = await respondedWith;
+    assert.strictEqual(
+      offlineResp._body,
+      'fresh-catalog',
+      'Network-First must fall back to cached canonical games.json when offline'
     );
     console.log(
-      '✓ 8. sw.js precaches ./games.json and serves Stale-While-Revalidate keyed by canonical pathname'
+      '✓ 8. sw.js precaches ./games.json and serves Network-First keyed by canonical pathname with offline fallback'
     );
   }
 

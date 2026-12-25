@@ -66,27 +66,7 @@ import {
   shakeElement,
   createSolveTimer,
 } from './lives.js';
-import {
-  FootyStorage,
-  ARCADE_STREAK_STORAGE_KEY,
-  STREAK_MILESTONES,
-  getArcadeStreakState,
-  computeArcadeStreakMetrics,
-  recordArcadeDailyPlay,
-  recordYesterdayRepair,
-  isStreakRiskDismissedToday,
-  dismissStreakRiskBanner,
-  clearStorageCache,
-} from './storage.js';
-import {
-  exportBackupPayload,
-  encodeBackupCode,
-  decodeBackupCode,
-  parseAndValidateBackup,
-  restoreBackup,
-  downloadBackupJson,
-  isAllowedBackupKey,
-} from './backup.js';
+import { FootyStorage } from './storage.js';
 import {
   getActiveGameMetadata,
   isPassAndPlayActive,
@@ -125,6 +105,7 @@ const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _once(() => import('./modal.js'));
 const loadLeaderboard = _once(() => import('./leaderboard.js'));
+(runtimeState._st = runtimeState._st || {}).l = loadModal;
 
 function FootyModal(cfg) {
   const safeCfg = cfg && typeof cfg === 'object' ? cfg : {};
@@ -340,22 +321,6 @@ bootstrapFootyRuntime(
     initGameSuggestions,
     renderOutcomeBadge,
     playSfx,
-    ARCADE_STREAK_STORAGE_KEY,
-    STREAK_MILESTONES,
-    getArcadeStreakState,
-    computeArcadeStreakMetrics,
-    recordArcadeDailyPlay,
-    recordYesterdayRepair,
-    isStreakRiskDismissedToday,
-    dismissStreakRiskBanner,
-    clearStorageCache,
-    exportBackupPayload,
-    encodeBackupCode,
-    decodeBackupCode,
-    parseAndValidateBackup,
-    restoreBackup,
-    downloadBackupJson,
-    isAllowedBackupKey,
   },
   [
     [
@@ -372,7 +337,7 @@ bootstrapFootyRuntime(
       loadStats,
       'initStatsModal,openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData',
     ],
-    [loadSettings, 'openSettingsModal,closeSettingsModal,formatLocalUtcResetTime'],
+    [loadSettings, 'openSettingsModal,closeSettingsModal'],
     [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
     [
       loadLeaderboard,

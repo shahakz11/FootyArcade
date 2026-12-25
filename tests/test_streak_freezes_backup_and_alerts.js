@@ -21,10 +21,14 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const i18nCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-i18n.js'), 'utf8');
 const uiCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-ui.js'), 'utf8');
 const lobbyCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-lobby.js'), 'utf8');
-const remindersCode = fs
-  .readFileSync(path.join(ROOT_DIR, 'src/footy-ui/js/reminders.js'), 'utf8')
-  .replace(/^\s*import\s+[\s\S]*?;\s*$/gm, '')
-  .replace(/^\s*export\s+(const|function)\s+/gm, '$1 ');
+const stripMod = (rel) =>
+  fs
+    .readFileSync(path.join(ROOT_DIR, rel), 'utf8')
+    .replace(/^\s*import\s+[\s\S]*?;\s*$/gm, '')
+    .replace(/^\s*export\s+(const|function)\s+/gm, '$1 ');
+const remindersCode = stripMod('src/footy-ui/js/reminders.js');
+const arcadeStreakCode = stripMod('src/footy-ui/js/arcade-streak.js');
+const backupCode = stripMod('src/footy-ui/js/backup.js');
 
 function createHarness(opts = {}) {
   const pathname = opts.pathname || '/games/top_transfers.html';
@@ -326,14 +330,77 @@ function createHarness(opts = {}) {
   if (opts.includeLobby) {
     vm.runInContext(lobbyCode, ctx);
   }
-  const remindersApi = vm.runInContext(
+  const helpersApi = vm.runInContext(
     `(function() {
       const _tKey = (k, fb, params, lang) => (typeof FootyI18n !== 'undefined' && FootyI18n && typeof FootyI18n.tr === 'function' ? FootyI18n.tr(k, fb, params, lang) : fb);
       const isSpanishLocale = () => Boolean(typeof FootyI18n !== 'undefined' && FootyI18n && typeof FootyI18n.isSpanish === 'function' && FootyI18n.isSpanish());
+      const todayStr = () => new Date().toISOString().slice(0, 10);
+      const GAMES_REGISTRY = window.FootyUI.GAMES_REGISTRY || [];
+      const getGamePuzzleNum = (...a) => window.FootyUI.getGamePuzzleNum(...a);
+      const parseUtc = (s) => {
+        const m = typeof s === 'string' && /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(s);
+        return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+      };
+      const normalizeMain = (p = {}) => ({
+        played: p.played || 0,
+        won: p.won || 0,
+        streak: p.streak || 0,
+        bestStreak: p.bestStreak || 0,
+        lastPlayedDate: p.lastPlayedDate || null,
+        lastPuzzleNum: p.lastPuzzleNum ?? null,
+        history: p.history && typeof p.history === 'object' && !Array.isArray(p.history) ? p.history : {},
+      });
+      const runtimeState = {
+        _st: {
+          readCached: (key, parse) => {
+            const r = localStorage.getItem(key);
+            if (!r) return null;
+            const d = JSON.parse(r);
+            return { r, d: parse ? parse(d) : d };
+          },
+          writeCached: (key, data) => {
+            if (data) localStorage.setItem(key, JSON.stringify(data));
+            else localStorage.removeItem(key);
+            window.dispatchEvent?.({ type: 'storage', key });
+          },
+          normalizeMain,
+          clearStorageCache: () => window.dispatchEvent?.({ type: 'storage', key: null }),
+          utcDayDiff: (a, b) => {
+            const am = parseUtc(a);
+            const bm = parseUtc(b);
+            return am !== null && bm !== null ? Math.round((bm - am) / 86400000) : null;
+          },
+          shiftUtcDateStr: (d, n) => {
+            const m = parseUtc(d);
+            return m === null ? null : new Date(m + n * 86400000).toISOString().slice(0, 10);
+          },
+        },
+      };
       const FootyAnnouncer = { announce: () => {} };
       const trackEvent = () => {};
       ${remindersCode}
-      return { buildDailyReminderIcs, buildGoogleCalendarUrl, formatLocalUtcResetTime, resolveLocalTimeZone };
+      ${arcadeStreakCode}
+      ${backupCode}
+      return {
+        buildDailyReminderIcs,
+        buildGoogleCalendarUrl,
+        formatLocalUtcResetTime,
+        resolveLocalTimeZone,
+        getArcadeStreakState,
+        saveArcadeStreakState,
+        computeArcadeStreakMetrics,
+        recordArcadeDailyPlay,
+        recordYesterdayRepair,
+        isStreakRiskDismissedToday,
+        dismissStreakRiskBanner,
+        exportBackupPayload,
+        encodeBackupCode,
+        decodeBackupCode,
+        parseAndValidateBackup,
+        restoreBackup,
+        downloadBackupJson,
+        isAllowedBackupKey,
+      };
     })()`,
     ctx
   );
@@ -343,7 +410,7 @@ function createHarness(opts = {}) {
     document,
     localStore,
     sessionStore,
-    FootyUI: Object.assign({}, windowObj.FootyUI, remindersApi),
+    FootyUI: Object.assign({}, windowObj.FootyUI, helpersApi),
     FootyLobby: windowObj.FootyLobby,
   };
 }

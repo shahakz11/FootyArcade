@@ -48,15 +48,13 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../games/tailwind.min.css?v=63"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=63"/>
-<link rel="modulepreload" href="../games/chunks/chunk-3WZILRAB.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-6TLNJBO2.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-CQ4OVYU3.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-HANTEJKU.js"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=63" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=65"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=65"/>
+<link rel="modulepreload" href="../games/chunks/chunk-C3GP7UGQ.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-EYBIX6F6.js"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=65" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=63"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=65"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -64,7 +62,7 @@
         :root { --fa-accent-rgb: 0,240,255; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(0,240,255,0.2); }
     </style>
 <!-- GEO:JSONLD_START -->
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://playmaker.best/#organization","name":"Playmaker","url":"https://playmaker.best/","description":"Independent free daily football trivia arcade with 12 browser game modes in English and Spanish; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026.","logo":{"@type":"ImageObject","url":"https://playmaker.best/assets/logo.png","width":512,"height":512},"contactPoint":{"@type":"ContactPoint","contactType":"customer support","url":"https://playmaker.best/contact.html","availableLanguage":["English","Spanish"]},"sameAs":["https://www.instagram.com/playmaker.best1","https://www.tiktok.com/@playmaker.best","https://www.youtube.com/@best.playmaker","https://github.com/shahakz11/FootyArcade"]},{"@type":"WebSite","@id":"https://playmaker.best/#website","name":"Playmaker","url":"https://playmaker.best/","inLanguage":"en","publisher":{"@id":"https://playmaker.best/#organization"}},{"@type":"VideoGame","name":"Football Transfer Quiz - Top Transfers","description":"Play our daily football and soccer transfer quiz. Guess the top 10 record signings for a club or nation in this free Wordle-style trivia game.","inLanguage":"en","url":"https://playmaker.best/games/top_transfers.html","image":"https://playmaker.best/assets/social_share.png","datePublished":"2026-07-27","dateModified":"2026-12-24","genre":["Trivia","Sports"],"gamePlatform":"Web","operatingSystem":"Web","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":2},"applicationCategory":"GameApplication","isAccessibleForFree":true,"isPartOf":{"@id":"https://playmaker.best/#website"},"author":{"@id":"https://playmaker.best/#organization"},"publisher":{"@id":"https://playmaker.best/#organization"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://playmaker.best/"},{"@type":"ListItem","position":2,"name":"Top Transfers","item":"https://playmaker.best/games/top_transfers.html"}]},{"@type":"HowTo","name":"How to Play Top Transfers","description":"Step-by-step instructions for playing Top Transfers on Playmaker.","step":[{"@type":"HowToStep","position":1,"name":"Identify the Featured Category","text":"Check the featured football club or nationality for today's top 10 transfer leaderboard."},{"@type":"HowToStep","position":2,"name":"Name Record Signings","text":"Type and select player names from the dropdown to unlock record signings before losing your 5 lives."},{"@type":"HowToStep","position":3,"name":"Use Hints and Complete the Board","text":"Reveal transfer fees or signing years if stuck and fill all 10 slots to protect your daily streak."}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is Top Transfers?","acceptedAnswer":{"@type":"Answer","text":"Top Transfers is a free daily football and soccer transfer quiz by Playmaker where players guess the top 10 all-time record signings for a featured club or nationality."}},{"@type":"Question","name":"How many lives do I get in Top Transfers?","acceptedAnswer":{"@type":"Answer","text":"Players receive 5 lives in Top Transfers. Each incorrect guess deducts 1 life, while correct answers lock onto the leaderboard without penalty."}},{"@type":"Question","name":"Where does Top Transfers get its transfer fee data?","acceptedAnswer":{"@type":"Answer","text":"All transfer fees and non-loan senior signing records are sourced from Transfermarkt and updated to June 2026."}},{"@type":"Question","name":"Can I play Top Transfers in 2-Player Pass & Play mode?","acceptedAnswer":{"@type":"Answer","text":"Yes. Tap Pass & Play in Top Transfers for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard."}}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://playmaker.best/#organization","name":"Playmaker","url":"https://playmaker.best/","description":"Independent free daily football trivia arcade with 12 browser game modes in English and Spanish; fresh daily puzzles reset at 00:00 UTC, grounded in verified Transfermarkt records through June 2026.","logo":{"@type":"ImageObject","url":"https://playmaker.best/assets/logo.png","width":512,"height":512},"contactPoint":{"@type":"ContactPoint","contactType":"customer support","url":"https://playmaker.best/contact.html","availableLanguage":["English","Spanish"]},"sameAs":["https://www.instagram.com/playmaker.best1","https://www.tiktok.com/@playmaker.best","https://www.youtube.com/@best.playmaker","https://github.com/shahakz11/FootyArcade"]},{"@type":"WebSite","@id":"https://playmaker.best/#website","name":"Playmaker","url":"https://playmaker.best/","inLanguage":"en","publisher":{"@id":"https://playmaker.best/#organization"}},{"@type":"VideoGame","name":"Football Transfer Quiz - Top Transfers","description":"Play our daily football and soccer transfer quiz. Guess the top 10 record signings for a club or nation in this free Wordle-style trivia game.","inLanguage":"en","url":"https://playmaker.best/games/top_transfers.html","image":"https://playmaker.best/assets/social_share.png","datePublished":"2026-07-27","dateModified":"2026-12-25","genre":["Trivia","Sports"],"gamePlatform":"Web","operatingSystem":"Web","playMode":["SinglePlayer","MultiPlayer"],"numberOfPlayers":{"@type":"QuantitativeValue","minValue":1,"maxValue":2},"applicationCategory":"GameApplication","isAccessibleForFree":true,"isPartOf":{"@id":"https://playmaker.best/#website"},"author":{"@id":"https://playmaker.best/#organization"},"publisher":{"@id":"https://playmaker.best/#organization"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://playmaker.best/"},{"@type":"ListItem","position":2,"name":"Top Transfers","item":"https://playmaker.best/games/top_transfers.html"}]},{"@type":"HowTo","name":"How to Play Top Transfers","description":"Step-by-step instructions for playing Top Transfers on Playmaker.","step":[{"@type":"HowToStep","position":1,"name":"Identify the Featured Category","text":"Check the featured football club or nationality for today's top 10 transfer leaderboard."},{"@type":"HowToStep","position":2,"name":"Name Record Signings","text":"Type and select player names from the dropdown to unlock record signings before losing your 5 lives."},{"@type":"HowToStep","position":3,"name":"Use Hints and Complete the Board","text":"Reveal transfer fees or signing years if stuck and fill all 10 slots to protect your daily streak."}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is Top Transfers?","acceptedAnswer":{"@type":"Answer","text":"Top Transfers is a free daily football and soccer transfer quiz by Playmaker where players guess the top 10 all-time record signings for a featured club or nationality."}},{"@type":"Question","name":"How many lives do I get in Top Transfers?","acceptedAnswer":{"@type":"Answer","text":"Players receive 5 lives in Top Transfers. Each incorrect guess deducts 1 life, while correct answers lock onto the leaderboard without penalty."}},{"@type":"Question","name":"Where does Top Transfers get its transfer fee data?","acceptedAnswer":{"@type":"Answer","text":"All transfer fees and non-loan senior signing records are sourced from Transfermarkt and updated to June 2026."}},{"@type":"Question","name":"Can I play Top Transfers in 2-Player Pass & Play mode?","acceptedAnswer":{"@type":"Answer","text":"Yes. Tap Pass & Play in Top Transfers for a 2-Player local duel on one device with configurable lives (3, 5, or 7), or share an Open Challenge live leaderboard."}}]}]}</script>
 <!-- GEO:JSONLD_END -->
 </head>
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
@@ -98,45 +96,45 @@
 </div>
 </header>
 
-<main class="pt-24 px-4 max-w-4xl mx-auto space-y-6">
+<main class="pt-24 px-4 max-w-4xl mx-auto space-y-2.5 sm:space-y-6">
 
-<section class="text-center space-y-3">
-<div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
-<h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow"><span>TOP TRANSFERS</span> <span class="fa-h1-mod">· Daily Football Transfer Quiz</span></h1>
-<div class="flex items-center gap-1.5 sm:gap-2">
-<a id="nav-back-btn" href="top_transfers_d6.html" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play previous puzzle (back in time)">
+<section class="text-center space-y-1 sm:space-y-3">
+<div class="flex flex-row items-center justify-between sm:justify-center gap-1.5 sm:gap-4">
+<h1 class="font-headline text-lg sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow leading-none text-left sm:text-center min-w-0 pr-1"><span>TOP TRANSFERS</span> <span class="fa-h1-mod">· Daily Football Transfer Quiz</span></h1>
+<div class="flex items-center gap-1 sm:gap-2 shrink-0">
+<a id="nav-back-btn" href="top_transfers_d6.html" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2 sm:px-2.5 py-1.5 sm:py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play previous puzzle (back in time)">
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg>
-<span class="text-[10px] font-mono uppercase tracking-wider font-bold inline">Prev</span>
+<span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Prev</span>
 </a>
-<span id="puzzle-badge" class="inline-flex items-center min-h-[36px] font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-2 rounded-lg cursor-help text-on-background" title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #0</span>
-<a id="nav-front-btn" href="top_transfers_d4.html" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2.5 py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play newer/today's puzzle">
-<span class="text-[10px] font-mono uppercase tracking-wider font-bold inline">Next</span>
+<span id="puzzle-badge" class="inline-flex items-center min-h-[36px] font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-lg cursor-help text-on-background whitespace-nowrap" title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #0</span>
+<a id="nav-front-btn" href="top_transfers_d4.html" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors inline-flex items-center cursor-pointer gap-1 min-h-[36px] px-2 sm:px-2.5 py-1.5 sm:py-2 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play newer/today's puzzle">
+<span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Next</span>
 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>
 </a>
 </div>
 </div>
-<p class="text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">Daily Football &amp; Soccer Transfer Quiz</p>
-<h2 id="game-title" class="font-title text-base sm:text-lg font-bold uppercase tracking-widest text-on-surface-variant">Top Modern Era Signings (2012–Present)</h2>
-<p class="text-on-surface-variant text-sm max-w-xl mx-auto">
+<p class="sr-only sm:not-sr-only text-[11px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80">Daily Football &amp; Soccer Transfer Quiz</p>
+<h2 id="game-title" class="sr-only sm:not-sr-only font-title text-base sm:text-lg font-bold uppercase tracking-widest text-on-surface-variant">Top Modern Era Signings (2012–Present)</h2>
+<p class="sr-only sm:not-sr-only text-on-surface-variant text-sm max-w-xl mx-auto">
 Fill the transfers table below for the given club or nationality. Use the search bar to guess players. Only players from the search dropdown can be guessed. Use the hints (<span class="material-symbols-outlined text-xs inline-block align-middle text-accent" aria-hidden="true">lightbulb</span>) or reveal individual players if you are stuck!
 </p>
 </section>
 
 <div id="game-note-bar" class="hidden max-w-2xl mx-auto">
-<div class="flex items-center justify-center gap-2 px-4 py-2 bg-white/[0.04] border border-white/10 rounded-xl text-xs font-mono text-on-surface-variant">
+<div class="flex items-center justify-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 bg-white/[0.04] border border-white/10 rounded-xl text-xs font-mono text-on-surface-variant">
 <span class="material-symbols-outlined text-accent shrink-0" style="font-size:16px" aria-hidden="true">info</span>
 <span id="game-note-text"></span>
 </div>
 </div>
 
 <div class="text-center">
-<div class="space-y-1">
-<span id="target-label" class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">RECORD SIGNINGS FOR</span>
-<h3 id="target-name" class="font-headline text-4xl text-correct uppercase italic tracking-wide neon-text-glow">...</h3>
+<div class="space-y-0.5 sm:space-y-1">
+<span id="target-label" class="text-[11px] sm:text-xs uppercase font-mono tracking-widest text-on-surface-variant">RECORD SIGNINGS FOR</span>
+<h3 id="target-name" class="font-headline text-3xl sm:text-4xl text-correct uppercase italic tracking-wide neon-text-glow">...</h3>
 </div>
 </div>
 
-<section class="max-w-md mx-auto space-y-4 relative z-20">
+<section class="max-w-md mx-auto space-y-2.5 sm:space-y-4 relative z-20">
 <div id="fa-lives-bar">
 <div class="flex items-center gap-2">
 <div class="flex items-center gap-1.5 text-error" data-fa-heart>
@@ -772,11 +770,11 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../games/footy-i18n.en.min.js?v=63"></script>
-<script type="module" src="../games/footy-ui.min.js?v=63"></script>
-<script defer src="../games/footy-permalink.min.js?v=63"></script>
-<script defer src="../games/footy-engine-kit.min.js?v=63"></script>
-<script defer src="../games/footy-top10-engine.min.js?v=63"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=65"></script>
+<script type="module" src="../games/footy-ui.min.js?v=65"></script>
+<script defer src="../games/footy-permalink.min.js?v=65"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=65"></script>
+<script defer src="../games/footy-top10-engine.min.js?v=65"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Denmark", "transfers": [{"player_id": 610442, "player_name": "Rasmus Højlund", "nationality": "Denmark", "from_club_name": "Atalanta BC", "to_club_name": "Manchester United", "transfer_fee": "79800000.0", "transfer_date": "2023-08-05"}, {"player_id": 926952, "player_name": "Patrick Dorgu", "nationality": "Denmark", "from_club_name": "Lecce", "to_club_name": "Manchester United", "transfer_fee": "30000000.0", "transfer_date": "2025-02-02"}, {"player_id": 513245, "player_name": "Jesper Lindstrøm", "nationality": "Denmark", "from_club_name": "Eintracht Frankfurt", "to_club_name": "Napoli", "transfer_fee": "30000000.0", "transfer_date": "2023-08-29"}, {"player_id": 260827, "player_name": "Joachim Andersen", "nationality": "Denmark", "from_club_name": "Crystal Palace", "to_club_name": "Fulham", "transfer_fee": "29500000.0", "transfer_date": "2024-08-23"}, {"player_id": 406634, "player_name": "Matt O'Riley", "nationality": "Denmark", "from_club_name": "Celtic", "to_club_name": "Brighton", "transfer_fee": "29500000.0", "transfer_date": "2024-08-26"}, {"player_id": 69633, "player_name": "Christian Eriksen", "nationality": "Denmark", "from_club_name": "Tottenham", "to_club_name": "Inter", "transfer_fee": "27000000.0", "transfer_date": "2020-01-28"}, {"player_id": 99331, "player_name": "Jannik Vestergaard", "nationality": "Denmark", "from_club_name": "Borussia Mönchengladbach", "to_club_name": "Southampton", "transfer_fee": "25000000.0", "transfer_date": "2018-07-13"}, {"player_id": 585323, "player_name": "Filip Jørgensen", "nationality": "Denmark", "from_club_name": "Villarreal", "to_club_name": "Chelsea", "transfer_fee": "24500000.0", "transfer_date": "2024-07-30"}, {"player_id": 807386, "player_name": "Conrad Harder", "nationality": "Denmark", "from_club_name": "Sporting CP", "to_club_name": "Leipzig", "transfer_fee": "24000000.0", "transfer_date": "2025-09-01"}, {"player_id": 400536, "player_name": "Mads Hermansen", "nationality": "Denmark", "from_club_name": "Leicester City", "to_club_name": "West Ham United", "transfer_fee": "20800000.0", "transfer_date": "2025-08-09"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
@@ -787,6 +785,6 @@ CLOSE
         const DAY_OFFSET       = 5;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../games/engines/top_transfers.min.js?v=63"></script>
+<script defer src="../games/engines/top_transfers.min.js?v=65"></script>
 </body>
 </html>

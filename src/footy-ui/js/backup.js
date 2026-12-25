@@ -1,14 +1,15 @@
 // Zero-sign-up client-side Backup & Restore (compact URL-safe base64 code + JSON export/import)
 import { todayStr } from './core.js';
+import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
 import {
-  ARCADE_STREAK_STORAGE_KEY,
   MAX_STREAK_FREEZES,
-  clearStorageCache,
   computeArcadeStreakMetrics,
   readAllDailyGameRecords,
   saveArcadeStreakState,
-} from './storage.js';
+} from './arcade-streak.js';
+
+const _BACKUP_ARCADE_STREAK_KEY = 'footy_v2_arcade_streak';
 
 export const BACKUP_SCHEMA_VERSION = 1;
 export const BACKUP_CODE_PREFIX = 'PM1.';
@@ -18,7 +19,7 @@ export const MAX_BACKUP_KEYS = 100;
 
 const ALLOWED_GAME_IDS = new Set(GAMES_REGISTRY.map((g) => g.id));
 const ALLOWED_STATIC_KEYS = new Set([
-  ARCADE_STREAK_STORAGE_KEY,
+  _BACKUP_ARCADE_STREAK_KEY,
   'footy_v2_display_prefs',
   'footy_v2_reminder_prefs',
 ]);
@@ -399,7 +400,7 @@ export function restoreBackup(rawInput, opts = {}) {
     }
 
     for (const [key, incomingVal] of Object.entries(keys)) {
-      if (key === ARCADE_STREAK_STORAGE_KEY) continue;
+      if (key === _BACKUP_ARCADE_STREAK_KEY) continue;
       let nextVal = incomingVal;
       if (mode === 'merge') {
         let existingVal = null;
@@ -419,15 +420,15 @@ export function restoreBackup(rawInput, opts = {}) {
       restoredKeys.push(key);
     }
 
-    clearStorageCache();
+    runtimeState._st?.clearStorageCache?.();
 
     // Recompute and persist Arcade Streak after game keys are written
     let existingArcade = null;
     try {
-      const rawArcade = localStorage.getItem(ARCADE_STREAK_STORAGE_KEY);
+      const rawArcade = localStorage.getItem(_BACKUP_ARCADE_STREAK_KEY);
       if (rawArcade) existingArcade = JSON.parse(rawArcade);
     } catch (_) {}
-    const incomingArcade = keys[ARCADE_STREAK_STORAGE_KEY] || null;
+    const incomingArcade = keys[_BACKUP_ARCADE_STREAK_KEY] || null;
     if (incomingArcade || restoredKeys.length > 0) {
       const baseArcade =
         mode === 'replace'
@@ -447,12 +448,12 @@ export function restoreBackup(rawInput, opts = {}) {
         best: metrics.bestArcadeStreak,
         lastPlayedDate: metrics.lastPlayedDate || baseArcade.lastPlayedDate,
       });
-      if (incomingArcade && !restoredKeys.includes(ARCADE_STREAK_STORAGE_KEY)) {
-        restoredKeys.push(ARCADE_STREAK_STORAGE_KEY);
+      if (incomingArcade && !restoredKeys.includes(_BACKUP_ARCADE_STREAK_KEY)) {
+        restoredKeys.push(_BACKUP_ARCADE_STREAK_KEY);
       }
     }
 
-    clearStorageCache();
+    runtimeState._st?.clearStorageCache?.();
     return {
       ok: true,
       mode,
@@ -460,7 +461,7 @@ export function restoreBackup(rawInput, opts = {}) {
       keyCount: restoredKeys.length,
     };
   } catch (err) {
-    clearStorageCache();
+    runtimeState._st?.clearStorageCache?.();
     return {
       ok: false,
       code: 'storage_write_failed',

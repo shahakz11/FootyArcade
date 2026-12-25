@@ -3,7 +3,7 @@
 scripts/build_league_membership_index.py — Build ID-keyed league membership index
 =================================================================================
 Generates a compact, versioned `data/league_membership_index.json` mapping
-Transfermarkt `competition_id` values (`SA1`, `MLS1`, `GB1`, `ES1`, `L1`, `IT1`, `FR1`)
+Transfermarkt `competition_id` values (`SA1`, `MLS1`, `GB1`, `ES1`, `L1`, `IT1`, `FR1`, `CL`)
 to verified numeric Transfermarkt `club_id` sets and `player_id` sets using the free
 local Kaggle datasets (`davidcariboo/player-scores` and `xfkzujqjvx97n/football-datasets`).
 
@@ -35,6 +35,7 @@ TARGET_COMPETITIONS: dict[str, str] = {
     "FR1": "Ligue 1",
     "MLS1": "MLS",
     "SA1": "Saudi Pro League",
+    "CL": "UEFA Champions League",
 }
 
 # Verified historical / relegated Transfermarkt club IDs not listed in current-season
@@ -110,7 +111,7 @@ def build_league_membership_index(
         for cid in comp_club_ids[comp]:
             club_to_transfer_comps[cid].add(comp)
 
-    # 2. Davidcariboo appearances.csv -> verified appearance player_ids by competition_id
+    # 2. Davidcariboo appearances.csv -> verified appearance player_ids (and CL club_ids)
     appearances_csv = os.path.join(dc_dir, "appearances.csv")
     if os.path.exists(appearances_csv):
         with open(appearances_csv, encoding="utf-8", newline="") as f:
@@ -121,6 +122,10 @@ def build_league_membership_index(
                     pid = int(pid_raw)
                     if pid in catalog_pids:
                         comp_player_ids[comp].add(pid)
+                if comp == "CL":
+                    cid_raw = (row.get("player_club_id") or row.get("club_id") or "").strip()
+                    if cid_raw.isdigit():
+                        comp_club_ids[comp].add(int(cid_raw))
 
     # 3. Davidcariboo transfers.csv -> verified club_id membership for SA1 & MLS1
     transfers_csv = os.path.join(dc_dir, "transfers.csv")

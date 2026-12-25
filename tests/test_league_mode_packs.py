@@ -1141,6 +1141,175 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                 any("missing from all_players.json catalog" in m for m in pack_msgs), pack_msgs
             )
 
+    def test_champions_league_passport_fc_ships_60_puzzles_across_european_clubs(self):
+        from scripts import build_content_hubs
+
+        manifest, puzzles = self._load_pack_puzzles("champions-league", "passport_fc")
+        self.assertEqual(manifest["count"], build_league_packs.MAX_PASSPORT_FC_PUZZLES_PER_LEAGUE)
+        self.assertEqual(len(puzzles), 60)
+
+        clubs = [entry["data"]["club"] for entry in puzzles]
+        distinct_clubs = set(clubs)
+        self.assertGreaterEqual(
+            len(distinct_clubs),
+            20,
+            f"Expected >= 20 distinct clubs in champions-league/passport_fc, got {len(distinct_clubs)}",
+        )
+        for expected_club in ("Bayern Munich", "Inter", "Milan"):
+            self.assertIn(
+                expected_club,
+                distinct_clubs,
+                f"Expected non-core European club {expected_club!r} in champions-league/passport_fc",
+            )
+
+        cl_cfg = next(
+            cfg for cfg in build_content_hubs.LEAGUE_CONFIGS if cfg["slug"] == "champions-league"
+        )
+        alias_map = build_league_packs._build_expanded_alias_map(str(REPO_ROOT))
+        core_matcher = build_league_packs._build_club_matcher(
+            cl_cfg.get("transfer_clubs", []), alias_map
+        )
+        core_flags = [
+            build_league_packs._club_matches(club, core_matcher, alias_map) for club in clubs
+        ]
+        self.assertTrue(any(core_flags), "Expected core clubs in champions-league/passport_fc")
+        self.assertTrue(
+            any(not flag for flag in core_flags),
+            "Expected non-core clubs in champions-league/passport_fc",
+        )
+        first_non_core = core_flags.index(False)
+        self.assertTrue(
+            all(not flag for flag in core_flags[first_non_core:]),
+            "Core Champions League clubs must remain prioritized before non-core clubs",
+        )
+
+    def test_build_league_club_matchers_reads_membership_index_with_clean_fallback(self):
+        import tempfile
+        from unittest import mock
+
+        from scripts import build_content_hubs
+
+        # 1. Real repository loads domestic clubs from data/league_membership_index.json
+        alias_map = build_league_packs._build_expanded_alias_map(str(REPO_ROOT))
+        with mock.patch.object(
+            build_league_packs,
+            "_build_alias_reverse_index",
+            wraps=build_league_packs._build_alias_reverse_index,
+        ) as mock_rev_idx:
+            matchers = build_league_packs._build_league_club_matchers(
+                str(REPO_ROOT), build_content_hubs.LEAGUE_CONFIGS, alias_map
+            )
+        self.assertEqual(mock_rev_idx.call_count, 1)
+        self.assertTrue(
+            build_league_packs._club_matches("Luton", matchers["premier-league"], alias_map)
+        )
+        self.assertTrue(
+            build_league_packs._club_matches("Real Zaragoza", matchers["la-liga"], alias_map)
+        )
+
+        # 2. Isolated directory with CL + GB1 entries in league_membership_index.json
+        minimal_configs = [
+            {
+                "slug": "premier-league",
+                "scorers_prefix": "Premier League",
+                "linem_up_comp": "premier-league",
+                "transfer_clubs": ["Arsenal"],
+            },
+            {
+                "slug": "champions-league",
+                "scorers_prefix": "Champions League",
+                "linem_up_comp": "champions-league",
+                "transfer_clubs": ["Real Madrid"],
+            },
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            (tmp_path / "data").mkdir(parents=True, exist_ok=True)
+            (tmp_path / "all_clubs.json").write_text(
+                json.dumps(
+                    [
+                        {"club_id": 1031, "name": "Luton"},
+                        {"club_id": 27, "name": "Bayern Munich"},
+                        {"club_id": "custom:club:non-numeric", "name": "Ignored Custom Club"},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            (tmp_path / "data" / "league_membership_index.json").write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "competitions": {
+                            "GB1": {"league_name": "Premier League", "club_ids": [1031]},
+                            "CL": {"league_name": "UEFA Champions League", "club_ids": [27]},
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            isolated_matchers = build_league_packs._build_league_club_matchers(
+                tmpdir, minimal_configs, {}
+            )
+            self.assertIn("luton", isolated_matchers["premier-league"])
+            self.assertIn("arsenal", isolated_matchers["premier-league"])
+            self.assertIn("bayern munich", isolated_matchers["champions-league"])
+            self.assertIn("real madrid", isolated_matchers["champions-league"])
+
+            # 3. Clean fallback when CL key is absent or membership index is missing
+            (tmp_path / "data" / "league_membership_index.json").unlink()
+            fallback_matchers = build_league_packs._build_league_club_matchers(
+                tmpdir, minimal_configs, {}
+            )
+            self.assertIn("arsenal", fallback_matchers["premier-league"])
+            self.assertIn("real madrid", fallback_matchers["champions-league"])
+            self.assertNotIn("bayern munich", fallback_matchers["champions-league"])
+
+    def test_build_league_membership_index_populates_cl_from_appearances(self):
+        import tempfile
+
+        from scripts import build_league_membership_index
+
+        self.assertEqual(
+            build_league_membership_index.TARGET_COMPETITIONS.get("CL"),
+            "UEFA Champions League",
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            dc_dir = tmp_path / "dc"
+            salimt_dir = tmp_path / "salimt"
+            dc_dir.mkdir(parents=True, exist_ok=True)
+            salimt_dir.mkdir(parents=True, exist_ok=True)
+
+            (tmp_path / "all_players.json").write_text(
+                json.dumps([{"player_id": 101}, {"player_id": 202}]),
+                encoding="utf-8",
+            )
+            (dc_dir / "clubs.csv").write_text(
+                "club_id,domestic_competition_id\n11,GB1\n",
+                encoding="utf-8",
+            )
+            (dc_dir / "appearances.csv").write_text(
+                "competition_id,player_id,player_club_id\n"
+                "CL,101,27\n"
+                "CL,202,418\n"
+                "CL,999,5\n"
+                "GB1,101,11\n",
+                encoding="utf-8",
+            )
+
+            index = build_league_membership_index.build_league_membership_index(
+                root_dir=tmpdir,
+                dc_path=str(dc_dir),
+                salimt_path=str(salimt_dir),
+            )
+            cl_entry = index["competitions"]["CL"]
+            self.assertEqual(cl_entry["league_name"], "UEFA Champions League")
+            self.assertEqual(cl_entry["club_ids"], [5, 27, 418])
+            self.assertEqual(cl_entry["player_ids"], [101, 202])
+            self.assertEqual(index["competitions"]["GB1"]["club_ids"], [11])
+            self.assertEqual(index["competitions"]["GB1"]["player_ids"], [101])
+
 
 if __name__ == "__main__":
     unittest.main()

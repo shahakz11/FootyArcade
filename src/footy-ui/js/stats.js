@@ -16,12 +16,18 @@ const _STATS_ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, getGamePuzzleNum } from './registry.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
+import { FootyStorage } from './storage.js';
 import {
-  FootyStorage,
   computeArcadeStreakMetrics,
   isStreakRiskDismissedToday,
   dismissStreakRiskBanner,
-} from './storage.js';
+} from './arcade-streak.js';
+
+export {
+  computeArcadeStreakMetrics,
+  isStreakRiskDismissedToday,
+  dismissStreakRiskBanner,
+} from './arcade-streak.js';
 import { formatLocalUtcResetTime } from './reminders.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';

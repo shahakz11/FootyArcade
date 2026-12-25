@@ -57,10 +57,3 @@
     opacity: 1;
   }
 }
-
-/* ── Mobile responsiveness enhancements ─────────────────── */
-@media (max-width: 640px) {
-  .responsive-hide {
-    display: none !important;
-  }
-}

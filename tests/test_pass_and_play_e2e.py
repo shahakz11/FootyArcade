@@ -1282,6 +1282,110 @@ class TestPassAndPlayE2E(PlaywrightE2ETestCase):
         finally:
             context.close()
 
+    def test_pass_and_play_rematch_current_puzzle_and_end_state_guards(self) -> None:
+        """Rematching back to Current Puzzle clears packSlug, and 2P end-states lock boards & hide solo UI."""
+        context, page, guard = create_isolated_page(
+            self.browser,
+            viewport={"width": 1280, "height": 800},
+        )
+        try:
+            context.add_init_script(COOKIE_CONSENT_INIT_SCRIPT)
+
+            # 1. Switch from Champions League pack back to Current Puzzle ("") in rematch modal
+            page.goto(
+                self.url_for("games/linem_up.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+            page.locator("#fa-pnp-pack-select").select_option("champions-league")
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+            self.assertEqual(
+                page.evaluate("() => window.FootyPassAndPlay.getState().packSlug"),
+                "champions-league",
+            )
+
+            # End match manually -> board locks, guess panel & give-up hidden, solo banner stays hidden
+            page.locator("#fa-pnp-end-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+            expect(page.locator("#fa-guess-panel")).to_be_hidden(timeout=5000)
+            expect(page.locator("#give-up-btn")).to_be_hidden(timeout=5000)
+            expect(page.locator("#game-over-banner")).to_be_hidden(timeout=5000)
+
+            # Select Current Puzzle ("") in rematch modal and click Rematch
+            page.locator("#fa-pnp-result-pack-select").select_option("")
+            page.locator("#fa-pnp-rematch-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=5000)
+            self.assertEqual(
+                page.evaluate("() => window.FootyPassAndPlay.getState().packSlug"),
+                "",
+                "Selecting Current Puzzle on rematch must reset packSlug to empty string",
+            )
+            expect(page.locator("#fa-guess-panel")).to_be_visible(timeout=5000)
+
+            # 2. Transfer Destination: manual end hides #fa-guess-panel
+            page.goto(
+                self.url_for("games/transfer_destination.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+            page.locator("#fa-pnp-end-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+            expect(page.locator("#fa-guess-panel")).to_be_hidden(timeout=5000)
+
+            # 3. Teammates: manual end keeps solo #inline-summary-card hidden
+            page.goto(
+                self.url_for("games/teammates.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+            page.locator("#fa-pnp-end-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+            expect(page.locator("#inline-summary-card")).to_be_hidden(timeout=5000)
+
+            # 4. More or Less: manual end keeps solo #inline-summary-card hidden
+            page.goto(
+                self.url_for("games/more_or_less.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+            page.locator("#fa-pnp-end-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+            expect(page.locator("#inline-summary-card")).to_be_hidden(timeout=5000)
+
+            # 5. Passport FC: rematch removes .hidden from #give-up-btn and exit-to-solo shows it
+            page.goto(
+                self.url_for("games/passport_fc.html?mode=pass-and-play"),
+                wait_until="domcontentloaded",
+            )
+            _assert_setup_visible_and_onboarding_suppressed(page)
+            page.locator("#fa-pnp-start-btn").click()
+            expect(page.locator("#fa-pnp-hud")).to_be_visible(timeout=5000)
+            page.locator("#fa-pnp-end-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_visible(timeout=5000)
+            expect(page.locator("#give-up-btn")).to_have_class(
+                re.compile(r"\bhidden\b"), timeout=5000
+            )
+            page.locator("#fa-pnp-rematch-btn").click()
+            expect(page.locator("#fa-pnp-result-modal")).to_be_hidden(timeout=5000)
+            expect(page.locator("#give-up-btn")).not_to_have_class(
+                re.compile(r"\bhidden\b"), timeout=5000
+            )
+            page.locator("#fa-pnp-exit-btn").click()
+            expect(page.locator("#give-up-btn")).to_be_visible(timeout=5000)
+
+            guard.assert_no_errors(
+                context="pass_and_play rematch current puzzle & end-state guards"
+            )
+        finally:
+            context.close()
+
 
 if __name__ == "__main__":
     unittest.main()

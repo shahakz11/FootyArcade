@@ -40,6 +40,16 @@ export {
   openGoogleCalendarReminder,
 } from './reminders.js';
 
+export {
+  exportBackupPayload,
+  encodeBackupCode,
+  decodeBackupCode,
+  parseAndValidateBackup,
+  restoreBackup,
+  downloadBackupJson,
+  isAllowedBackupKey,
+} from './backup.js';
+
 const ICON_CALENDAR = 'M3 4h18v18H3zm13-2v4M8 2v4M3 10h18';
 const ICON_EXTERNAL_LINK =
   'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6m4-3h6v6m-11 5L21 3';

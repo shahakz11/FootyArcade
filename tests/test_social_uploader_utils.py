@@ -27,6 +27,7 @@ from scripts.social_uploader_utils import (
     PLAYMAKER_TZ,
     append_unique_hashtags,
     apply_matchday_metadata,
+    build_ledger_key,
     fit_youtube_title,
     get_operational_date,
     load_json_config,
@@ -34,6 +35,8 @@ from scripts.social_uploader_utils import (
     load_matchday_context_for_date,
     log_uploader_message,
     merge_unique_tags,
+    normalize_lang,
+    record_posted_ledger_entry,
     save_json_file,
     to_playmaker_date_str,
 )
@@ -280,6 +283,110 @@ class TestSocialUploaderUtils(unittest.TestCase):
                     buf2.getvalue().strip(),
                 )
             )
+
+    def test_normalize_lang(self):
+        self.assertEqual(normalize_lang(), "en")
+        self.assertEqual(normalize_lang("en"), "en")
+        self.assertEqual(normalize_lang("EN"), "en")
+        self.assertEqual(normalize_lang("  en  "), "en")
+        self.assertEqual(normalize_lang("es"), "es")
+        self.assertEqual(normalize_lang("ES"), "es")
+        self.assertEqual(normalize_lang("  Es \n"), "es")
+        self.assertEqual(normalize_lang(""), "en")
+        self.assertEqual(normalize_lang(None), "en")
+        self.assertEqual(normalize_lang("fr"), "en")
+
+    def test_build_ledger_key(self):
+        self.assertEqual(build_ledger_key("2026-10-13", "played_with"), "2026-10-13_played_with")
+        self.assertEqual(
+            build_ledger_key("2026-10-13", "played_with", lang="en"),
+            "2026-10-13_played_with",
+        )
+        self.assertEqual(
+            build_ledger_key("2026-10-13", "played_with", lang="  EN "),
+            "2026-10-13_played_with",
+        )
+        self.assertEqual(
+            build_ledger_key("2026-10-13", "played_with", lang="es"),
+            "2026-10-13_played_with_es",
+        )
+        self.assertEqual(
+            build_ledger_key("2026-10-13", "played_with", lang=" ES "),
+            "2026-10-13_played_with_es",
+        )
+        self.assertEqual(
+            build_ledger_key("2026-10-13", "played_with", lang=None),
+            "2026-10-13_played_with",
+        )
+
+    def test_record_posted_ledger_entry_en_and_es(self):
+        ledger_store = {"2026-10-12_existing": {"game_id": "existing", "date": "2026-10-12"}}
+        saved_snapshots = []
+
+        def _load():
+            return dict(ledger_store)
+
+        def _save(updated):
+            ledger_store.clear()
+            ledger_store.update(updated)
+            saved_snapshots.append(dict(updated))
+
+        fixed_now = datetime.datetime(2026, 10, 13, 18, 30, 0, tzinfo=datetime.UTC)
+
+        class _FakeDateTime(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                if tz is not None:
+                    return fixed_now.astimezone(tz)
+                return fixed_now.replace(tzinfo=None)
+
+        with patch.object(social_uploader_utils.datetime, "datetime", _FakeDateTime):
+            record_posted_ledger_entry(
+                _load,
+                _save,
+                "played_with",
+                "2026-10-13",
+                {"permalink": "https://www.instagram.com/reel/EnPost/", "ig_media_id": "ig_en_1"},
+                lang=" EN ",
+            )
+            record_posted_ledger_entry(
+                _load,
+                _save,
+                "played_with",
+                "2026-10-13",
+                {
+                    "publish_id": "pub_es_1",
+                    "target_name": "¿QUIÉN SOY? #1",
+                    "post_data": {"status": "PUBLISH_COMPLETE"},
+                },
+                lang=" ES ",
+            )
+
+        self.assertEqual(len(saved_snapshots), 2)
+        self.assertIn("2026-10-12_existing", ledger_store)
+        self.assertEqual(
+            ledger_store["2026-10-13_played_with"],
+            {
+                "game_id": "played_with",
+                "date": "2026-10-13",
+                "lang": "en",
+                "permalink": "https://www.instagram.com/reel/EnPost/",
+                "ig_media_id": "ig_en_1",
+                "posted_at": "2026-10-13T18:30:00+00:00",
+            },
+        )
+        self.assertEqual(
+            ledger_store["2026-10-13_played_with_es"],
+            {
+                "game_id": "played_with",
+                "date": "2026-10-13",
+                "lang": "es",
+                "publish_id": "pub_es_1",
+                "target_name": "¿QUIÉN SOY? #1",
+                "post_data": {"status": "PUBLISH_COMPLETE"},
+                "posted_at": "2026-10-13T18:30:00+00:00",
+            },
+        )
 
     def test_uploader_wrappers_respect_module_globals_and_error_messages(self):
         with tempfile.TemporaryDirectory() as tmpdir:
