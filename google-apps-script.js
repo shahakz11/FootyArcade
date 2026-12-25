@@ -37,7 +37,7 @@ const OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 const OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 const APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
-const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v13_events';
+const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v14_events';
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
@@ -834,6 +834,9 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.firstVisitDate
           : '';
     }
+    if (h === 'date key' || h === 'date_key') {
+      return payload.date_key !== undefined && payload.date_key !== null ? payload.date_key : '';
+    }
     if (h.includes('time') || h.includes('date')) return timestamp;
     if (h.includes('event')) return payload.eventName || '';
     if (h === 'from game' || h === 'from_game') {
@@ -1117,6 +1120,29 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.shotClockSeconds
           : '';
     }
+    if (h === 'question count' || h === 'question_count') {
+      return payload.question_count !== undefined && payload.question_count !== null
+        ? payload.question_count
+        : '';
+    }
+    if (h === 'cached count' || h === 'cached_count') {
+      return payload.cached_count !== undefined && payload.cached_count !== null
+        ? payload.cached_count
+        : '';
+    }
+    if (h === 'total count' || h === 'total_count') {
+      return payload.total_count !== undefined && payload.total_count !== null
+        ? payload.total_count
+        : '';
+    }
+    if (h === 'ready') {
+      return payload.ready !== undefined && payload.ready !== null ? payload.ready : '';
+    }
+    if (h === 'trigger source' || h === 'trigger_source') {
+      return payload.trigger_source !== undefined && payload.trigger_source !== null
+        ? payload.trigger_source
+        : '';
+    }
     if (h.includes('detail') || h.includes('extra')) return payload.extraDetails || '';
     if (h.includes('utm medium') || h === 'utm_medium' || h === 'medium') {
       return payload.utmMedium || payload.utm_medium || '';
@@ -1359,6 +1385,12 @@ function ensureEventsHeaders(sheet) {
       'Is Returning Day',
       'Arcade Streak',
       'Session Games Completed',
+      'Question Count',
+      'Cached Count',
+      'Total Count',
+      'Ready',
+      'Date Key',
+      'Trigger Source',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1453,6 +1485,12 @@ function ensureEventsHeaders(sheet) {
         name: 'Session Games Completed',
         exact: ['session games completed', 'session_games_completed'],
       },
+      { name: 'Question Count', exact: ['question count', 'question_count'] },
+      { name: 'Cached Count', exact: ['cached count', 'cached_count'] },
+      { name: 'Total Count', exact: ['total count', 'total_count'] },
+      { name: 'Ready', exact: ['ready'] },
+      { name: 'Date Key', exact: ['date key', 'date_key'] },
+      { name: 'Trigger Source', exact: ['trigger source', 'trigger_source'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {

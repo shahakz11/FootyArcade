@@ -7360,7 +7360,7 @@
     };
 
     const EXTRA_EVENT_KEYS =
-      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds'.split(
+      'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source'.split(
         ','
       );
     if (shareChannel) payload.shareChannel = shareChannel;
@@ -7730,7 +7730,21 @@
       (event) => {
         const d = event?.target;
         if (tagOf(d) !== 'DETAILS' || d.open !== true || hasCssClass(d, 'fa-faq')) return;
-        const gId = getActiveGameMetadata().gameId;
+        const meta = getActiveGameMetadata();
+        const gId = meta.gameId;
+        if (gId === 'leagues' && dataAttr(d, 'quiz-crawlable') === 'true') {
+          const lg = meta.league_id || normalizeLeagueId(getPathname().match(LEAGUE_PATH_RE)?.[1]);
+          if (lg) {
+            return trackEvent('spoiler_reveal', {
+              from_game: 'leagues',
+              league_id: lg,
+              target: lg,
+              method: 'details_toggle',
+              extraDetails: `surface: league_quiz | league: ${lg}`,
+            });
+          }
+          return;
+        }
         const cls =
           gId === 'answers' && hasCssClass(d, 'fa-adetails')
             ? 'fa-acard'

@@ -411,6 +411,7 @@
   let offlinePackState = { status: 'save', dateKey: '', lang: 'en', version: '' };
   let offlinePackTrigger = null;
   let offlineSwListenerBound = false;
+  let offlinePackLastSource = 'auto_prefetch';
 
   function resolveAssetVersion() {
     if (typeof document === 'undefined') return '';
@@ -436,17 +437,17 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-4FOGWZ64.js',
-    'chunk-7EJ6YUXJ.js',
-    'chunk-ENJGG2F7.js',
+    'chunk-36QKDB6X.js',
+    'chunk-3OBN7CM6.js',
+    'chunk-7GQ4IXHV.js',
     'chunk-OS7GAGEE.js',
-    'header-overflow-VNNCDUBA.js',
-    'modal-NTQP3LI7.js',
-    'onboarding-7LB7LA5S.js',
-    'settings-PRVOSIJW.js',
-    'share-O4B37SLR.js',
-    'stats-MAHAZC64.js',
-    'var-35SBEDYL.js',
+    'header-overflow-OOFTQFQ2.js',
+    'modal-IN4D3EZC.js',
+    'onboarding-CJTLCFZR.js',
+    'settings-4XO5OT35.js',
+    'share-AS4F545W.js',
+    'stats-V3GXOEUH.js',
+    'var-YS3CEAZ3.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -532,12 +533,17 @@
         if (m?.type !== 'DAILY_PACK_STATUS') return;
         const today = getUtcTodayStr();
         if (m.dateKey && m.dateKey !== today) return;
+        const ready = Boolean(m.ready);
+        const cachedCount = Number.isFinite(Number(m.cachedCount)) ? Number(m.cachedCount) : 0;
+        const totalCount = Number.isFinite(Number(m.totalCount)) ? Number(m.totalCount) : 0;
+        const dateKey = m.dateKey || today;
+        const triggerSource = offlinePackLastSource === 'manual' ? 'manual' : 'auto_prefetch';
         offlinePackState = {
           ...offlinePackState,
-          status: m.ready ? 'ready' : 'save',
+          status: ready ? 'ready' : 'save',
           dateKey: today,
         };
-        if (m.ready) {
+        if (ready) {
           try {
             global.localStorage?.setItem?.(
               OFFLINE_PACK_KEY,
@@ -546,16 +552,28 @@
           } catch (_) {}
         }
         syncOfflinePillDom(offlinePackState.lang);
+        ui()?.trackEvent?.('offline_pack_ready', {
+          locale: offlinePackState.lang,
+          ready,
+          cached_count: cachedCount,
+          total_count: totalCount,
+          date_key: dateKey,
+          trigger_source: triggerSource,
+          method: triggerSource,
+          extraDetails: 'surface: lobby_offline_pack',
+        });
       });
     }
 
-    const trigger = () => {
+    const trigger = (source = 'auto_prefetch') => {
+      const triggerSource = source === 'manual' ? 'manual' : 'auto_prefetch';
       const today = getUtcTodayStr();
       const urls = buildDailyPackUrls(
         typeof getGames === 'function' ? getGames() : FALLBACK_GAMES,
         l
       );
-      if (!urls.length) return;
+      if (!urls.length) return false;
+      offlinePackLastSource = triggerSource;
       offlinePackState = { status: 'saving', dateKey: today, lang: l, version: v };
       syncOfflinePillDom(l);
       Promise.resolve(sw.ready)
@@ -568,6 +586,7 @@
           offlinePackState.status = 'save';
           syncOfflinePillDom(l);
         });
+      return true;
     };
 
     offlinePackTrigger = trigger;
@@ -580,9 +599,13 @@
           return;
         }
         if (offlinePackState.status !== 'save' || !shouldAutoPrefetchDailyPack()) return;
+        const runAutoPrefetch = () => {
+          if (offlinePackState.status !== 'save' || offlinePackState.dateKey !== d) return;
+          trigger('auto_prefetch');
+        };
         if (typeof global.requestIdleCallback === 'function')
-          global.requestIdleCallback(trigger, { timeout: 1500 });
-        else setTimeout(trigger, 1500);
+          global.requestIdleCallback(runAutoPrefetch, { timeout: 1500 });
+        else setTimeout(runAutoPrefetch, 1500);
       })
       .catch(() => {});
   }
@@ -1348,8 +1371,24 @@
     const findEl = (id) => strip.querySelector?.(`#${id}`) || document.getElementById(id);
     const offlinePillEl = findEl('fa-hub-offline-pill');
     offlinePillEl?.addEventListener?.('click', () => {
-      if (offlinePackState.status === 'ready' || offlinePackState.status === 'saving') return;
-      offlinePackTrigger?.();
+      const today = getUtcTodayStr();
+      if (
+        offlinePackState.status === 'saving' ||
+        (offlinePackState.status === 'ready' &&
+          offlinePackState.dateKey === today &&
+          offlinePackState.lang === lang)
+      ) {
+        return;
+      }
+      if (typeof offlinePackTrigger === 'function' && offlinePackTrigger('manual') !== false) {
+        ui()?.trackEvent?.('offline_pack_save_click', {
+          locale: lang,
+          date_key: today,
+          trigger_source: 'manual',
+          method: 'manual',
+          extraDetails: 'surface: lobby_offline_pill',
+        });
+      }
     });
     const timerEl = findEl('fa-hub-reset-timer');
     if (timerEl && progressApi.startUtcCountdown) {
@@ -2234,7 +2273,14 @@
     };
 
     const handleRollover = () => {
+      offlinePackState = {
+        status: 'save',
+        dateKey: getUtcTodayStr(),
+        lang: lang === 'es' ? 'es' : 'en',
+        version: resolveAssetVersion(),
+      };
       refreshLobbyState({ refetchCatalog: true });
+      scheduleDailyOfflinePrefetch(() => currentGames, lang);
     };
 
     const renderCurrent = () => {
