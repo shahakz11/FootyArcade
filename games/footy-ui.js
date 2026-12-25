@@ -3191,8 +3191,8 @@
     removeAttr(list, 'aria-label');
     list.classList.add('fa-dropdown-shell');
 
-    const findChildById = (parent, id) =>
-      parent?.children ? Array.from(parent.children).find((c) => c && c.id === id) || null : null;
+    const findChildById = (p, id) =>
+      (p?.children && [...p.children].find((c) => c?.id === id)) || null;
     const ensureChild = (id, cls) => {
       let el = findChildById(list, id);
       if (!el) {
@@ -3238,12 +3238,13 @@
     const clearBtnLabel = () => _tKey('clear_search_aria', 'Clear search');
     const clearBtnParent = input.parentNode?.appendChild ? input.parentNode : null;
 
+    const isClearable = () =>
+      String(input.value || '').length > 0 && !input.disabled && !input.readOnly;
+
     function syncClearButton() {
       if (!clearBtn) return;
       setAttr(clearBtn, 'aria-label', clearBtnLabel());
-      const hasValue = String(input.value || '').length > 0;
-      const isInteractive = !input.disabled && !input.readOnly;
-      setHidden(clearBtn, !(hasValue && isInteractive));
+      setHidden(clearBtn, !isClearable());
     }
 
     const trimInput = () => String(input.value || '').trim();
@@ -4318,16 +4319,11 @@
         return searchAndRankPools(pools, q, 2000)[0] || null;
       },
       resolveMatch: async (query, opts) => {
+        lastFetchError = false;
         const q = (query || input.value || '').trim();
-        if (!q) {
-          lastFetchError = false;
-          return null;
-        }
+        if (!q) return null;
         const matchFn = catalogType === 'clubs' ? isClubMatch : isPlayerMatch;
-        if (selectedItem && matchFn(selectedItem, q)) {
-          lastFetchError = false;
-          return selectedItem;
-        }
+        if (selectedItem && matchFn(selectedItem, q)) return selectedItem;
         const local = Array.isArray(cfg.data) ? cfg.data : [];
         const hasCustomLabelFn = typeof cfg.labelFn === 'function';
         const findExact = (arr) =>
@@ -4339,26 +4335,17 @@
             hasCustomLabelFn ? exactIndexCache : null
           );
         const localExact = findExact(local);
-        if (localExact) {
-          lastFetchError = false;
-          return localExact;
-        }
+        if (localExact) return localExact;
         let remoteSource = null;
         if (catalogType) {
-          const cached = FootyCatalog.getCachedForQuery(catalogType, q);
-          if (cached !== null) {
-            lastFetchError = false;
-            remoteSource = cached;
-          } else {
+          remoteSource = FootyCatalog.getCachedForQuery(catalogType, q);
+          if (remoteSource === null) {
             const res = await FootyCatalog.loadQueryResult(catalogType, q);
-            const failed = !res?.ok;
-            lastFetchError = failed;
-            remoteSource = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
+            lastFetchError = !res?.ok;
+            remoteSource = lastFetchError ? FootyCatalog.getLoadedItems(catalogType) : res.items;
           }
           const remoteExact = findExact(remoteSource);
           if (remoteExact) return remoteExact;
-        } else {
-          lastFetchError = false;
         }
         if (opts?.exactOnly) return null;
         return (
@@ -4445,12 +4432,7 @@
 
     input.addEventListener('keydown', (e) => {
       if (isHidden(list)) {
-        if (
-          e.key === 'Escape' &&
-          String(input.value || '').length > 0 &&
-          !input.disabled &&
-          !input.readOnly
-        ) {
+        if (e.key === 'Escape' && isClearable()) {
           e.preventDefault?.();
           clearAndFocus();
         }
@@ -4528,12 +4510,7 @@
     };
 
     const handleDocumentClick = (e) => {
-      if (
-        !input.contains?.(e.target) &&
-        !list.contains?.(e.target) &&
-        !clearBtn?.contains?.(e.target)
-      )
-        closeList(false);
+      if (![input, list, clearBtn].some((el) => el?.contains?.(e.target))) closeList(false);
     };
     toggleViewportListeners(true);
 
@@ -4579,6 +4556,7 @@
   // Animated life counter with ARIA live announcements & synchronous wrong-guess / VAR lifecycle helpers
 
   const isFn = (v) => typeof v === 'function';
+  const isArr = Array.isArray;
 
   // ────────────────────────────────────────────────────────
   // 2. FootyLives — Life counter with animation
@@ -4594,7 +4572,7 @@
   function FootyLives(cfg, onDeadCb) {
     const options =
       typeof cfg === 'number'
-        ? { initial: cfg, counterId: 'lives-counter', heartId: 'fa-heart-icon', onDead: onDeadCb }
+        ? { initial: cfg, heartId: 'fa-heart-icon', onDead: onDeadCb }
         : cfg || {};
     const initialLives = options.initial ?? 5;
     let lives = initialLives;
@@ -4651,32 +4629,32 @@
       syncAddBtn();
     }
 
-    this.lose = (n = 1, opts) => {
+    const lose = (n = 1, opts) => {
       const prev = lives;
       lives = Math.max(0, lives - n);
       if (lives < prev) playSfx('wrong');
       update(prev, { announce: true, deferDead: !!opts?.deferDead });
     };
-    this.loseLife = this.lose;
-    this.add = (n = 1, reason = 'bonus', opts = {}) => {
-      const before = lives;
-      lives += n;
-      // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
-      update(before, { announce: false });
-      if (!opts?.silent && n > 0) playSfx('bonus');
-      trackEvent('extra_life', {
-        lives,
-        extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
-      });
-      if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-        const toastMsg = _tKey(
-          'toast_life_added',
-          isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
-        );
-        toast(toastMsg, 'success');
-      }
-    };
     Object.assign(this, {
+      lose,
+      loseLife: lose,
+      add: (n = 1, reason = 'bonus', opts = {}) => {
+        const before = lives;
+        lives += n;
+        // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
+        update(before, { announce: false });
+        if (!opts?.silent && n > 0) playSfx('bonus');
+        trackEvent('extra_life', {
+          lives,
+          extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
+        });
+        if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
+          toast(
+            _tKey('toast_life_added', isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'),
+            'success'
+          );
+        }
+      },
       get: () => lives,
       getInitial: () => initialLives,
       set: (n, opts) => {
@@ -4726,12 +4704,7 @@
     const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
     const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
     const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
-    const clearTimer = () => {
-      if (timer) {
-        clearTimeout(timer);
-        timer = null;
-      }
-    };
+    const clearTimer = () => (clearTimeout(timer), (timer = null));
     const clearPendingLoss = () => {
       clearTimer();
       getLc()?.cancelPendingDead?.();
@@ -4744,19 +4717,17 @@
           if (isOver(ov.isGameOver)) return;
           const lc = getLc(ov.livesCtrl);
           if (lc?.isDead?.() === false) return;
+          const qs = typeof document !== 'undefined' && document.querySelector;
           if (
-            typeof document !== 'undefined' &&
-            (document.querySelector?.('.fa-var-modal-backdrop') ||
-              document.querySelector?.('.fa-feedback-backdrop[data-var-defer="true"]'))
+            qs &&
+            (document.querySelector('.fa-var-modal-backdrop') ||
+              document.querySelector('.fa-feedback-backdrop[data-var-defer="true"]'))
           ) {
             schedulePendingLoss(1000, ov);
             return;
           }
-          if (isFn(lc?.confirmDead) && lc.hasPendingDead?.()) {
-            lc.confirmDead();
-            return;
-          }
-          getEnd(ov.onEndGame)?.();
+          if (isFn(lc?.confirmDead) && lc.hasPendingDead?.()) lc.confirmDead();
+          else getEnd(ov.onEndGame)?.();
         },
         toMs(ms, defMs)
       );
@@ -4893,11 +4864,10 @@
       badge.appendChild?.(btn);
     }
 
-    this.getAll = () =>
+    const getAll = () =>
       Array.from(entries.values(), (e) =>
         e.id !== null ? { name: e.label, player_id: e.id } : e.norm
       );
-    this.getGuesses = this.getAll;
     const del = (item) => {
       const parsed = parseEntry(item);
       const key = parsed && findMatchKey(parsed);
@@ -4912,24 +4882,27 @@
       });
       if (!entries.size) section?.classList.add('hidden');
     };
-    this.setVarAppeal = (item, appealOpts) => {
+    const setVarAppeal = (item, appealOpts) => {
       const key = item && appealOpts && findMatchKey(parseEntry(item));
       if (!key) return;
       varAppeals.set(key, appealOpts);
       renderBadgeVarButton(badgeElements.get(key), key);
     };
-    this.refreshVarButtons = () => badgeElements.forEach(renderBadgeVarButton);
     Object.assign(this, {
+      getAll,
+      getGuesses: getAll,
+      setVarAppeal,
+      refreshVarButtons: () => badgeElements.forEach(renderBadgeVarButton),
       has: (item) => findMatchKey(parseEntry(item)) !== null,
       restore: (list) => {
-        if (Array.isArray(list)) list.forEach((item) => item && this.add(item));
+        if (isArr(list)) list.forEach((item) => item && this.add(item));
       },
       add: (item, appealOpts) => {
         const parsed = parseEntry(item);
         if (!parsed) return;
         const existingKey = findMatchKey(parsed);
         if (existingKey !== null) {
-          if (appealOpts) this.setVarAppeal(item, appealOpts);
+          if (appealOpts) setVarAppeal(item, appealOpts);
           return;
         }
         entries.set(parsed.key, parsed);
@@ -5003,7 +4976,7 @@
   }
 
   function upsertOverridePlayer(pool, ov, defaults) {
-    if (!Array.isArray(pool) || !ov?.player_name) return false;
+    if (!isArr(pool) || !ov?.player_name) return false;
     const entry = {
       player_id: (ov.player_id ?? '') !== '' ? ov.player_id : null,
       Name: ov.player_name,
@@ -5068,20 +5041,20 @@
         rawTables = null;
       }
     }
-    if (Array.isArray(rawTables)) {
+    if (isArr(rawTables)) {
       sanitized.table_numbers = rawTables.map(toInt).filter((n) => n > 0);
     }
     return sanitized;
   }
 
   function sanitizeOverrideList(list, puzzleKey) {
-    if (!Array.isArray(list)) return [];
+    if (!isArr(list)) return [];
     const out = list.map(sanitizeOverrideRecord).filter(Boolean);
     return puzzleKey ? out.filter((ov) => !ov.puzzleId || ov.puzzleId === puzzleKey) : out;
   }
 
   function resolveOverrideSteps(steps, ov, opts) {
-    if (!Array.isArray(steps) || !ov || typeof ov !== 'object') return [];
+    if (!isArr(steps) || !ov || typeof ov !== 'object') return [];
     const num =
       toInt(ov.step_number) ||
       +(`${ov.reason || ''} ${ov.stat || ''}`.match(/step\s*(\d+)/i)?.[1] || 0);
@@ -5100,13 +5073,14 @@
       ck = `fa_overrides_${suf}`,
       tk = `fa_overrides_time_${suf}`,
       now = Date.now(),
+      ls = localStorage,
       apply = (list) => list.length && onApply?.(list);
     try {
-      const c = localStorage.getItem(ck),
-        ct = +localStorage.getItem(tk) || 0;
+      const c = ls.getItem(ck),
+        ct = +ls.getItem(tk) || 0;
       if (c && ct > 0 && now - ct < 9e5) {
         const p = JSON.parse(c);
-        if (Array.isArray(p)) {
+        if (isArr(p)) {
           try {
             apply(sanitizeOverrideList(p, pk));
           } catch (_) {}
@@ -5115,16 +5089,17 @@
       }
     } catch (_) {}
     try {
-      const enc = encodeURIComponent(pk);
+      const enc = encodeURIComponent,
+        epk = enc(pk);
       const res = await fetch(
-        `${FEEDBACK_WEBHOOK_URL}?action=get_overrides&gameId=${encodeURIComponent(gameId)}&puzzleId=${enc}&puzzleNum=${enc}`
+        `${FEEDBACK_WEBHOOK_URL}?action=get_overrides&gameId=${enc(gameId)}&puzzleId=${epk}&puzzleNum=${epk}`
       );
       const data = res.ok && (await res.json());
-      if (data?.status === 'success' && Array.isArray(data.overrides)) {
+      if (data?.status === 'success' && isArr(data.overrides)) {
         const list = sanitizeOverrideList(data.overrides, pk);
         try {
-          localStorage.setItem(ck, JSON.stringify(list));
-          localStorage.setItem(tk, String(now));
+          ls.setItem(ck, JSON.stringify(list));
+          ls.setItem(tk, String(now));
         } catch (_) {}
         apply(list);
       }
@@ -5236,15 +5211,8 @@
     }[key];
     if (!cfg) return '';
     const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
-    const cls = [
-      'fa-outcome-badge',
-      `fa-outcome-badge--${key}`,
-      opts.compact && 'fa-outcome-badge--compact',
-      opts.className && String(opts.className).trim(),
-    ]
-      .filter(Boolean)
-      .join(' ');
-    return `<span class="${cls}" data-outcome="${key}"><span class="material-symbols-outlined fa-outcome-badge__icon" aria-hidden="true">${cfg[0]}</span><span class="fa-outcome-badge__label">${label}</span></span>`;
+    const extra = opts.className ? ` ${String(opts.className).trim()}` : '';
+    return `<span class="fa-outcome-badge fa-outcome-badge--${key}${opts.compact ? ' fa-outcome-badge--compact' : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined fa-outcome-badge__icon" aria-hidden="true">${cfg[0]}</span><span class="fa-outcome-badge__label">${label}</span></span>`;
   }
 
   const COMPETITION_LABELS = {
@@ -5280,10 +5248,9 @@
   }
 
   function initGameNote(note, opts) {
-    if (!note) return false;
-    const bar = $id(opts?.barId || 'game-note-bar');
-    const text = $id(opts?.textId || 'game-note-text');
-    if (!bar || !text) return false;
+    const bar = note && $id(opts?.barId || 'game-note-bar');
+    const text = bar && $id(opts?.textId || 'game-note-text');
+    if (!text) return false;
     text.textContent = note;
     bar.classList.remove('hidden');
     bar.classList.add?.('fa-note-collapsible');
@@ -11298,12 +11265,9 @@
         (data.hasPlayedToday && Number(data.lastPuzzleNum) > 0 ? Number(data.lastPuzzleNum) : 0) ||
         Number(getActiveGameMetadata()?.puzzleNum) ||
         getGamePuzzleNum(gameId);
-      const activeBenchResult =
-        data.todayResult ||
-        (todayPuzzleNum > 0
-          ? new FootyStorage(gameId).getPuzzleResult?.(todayPuzzleNum, false) || null
-          : null);
       if (todayPuzzleNum > 0) {
+        const benchResult =
+          data.todayResult || new FootyStorage(gameId).getPuzzleResult(todayPuzzleNum, false);
         fetchDailyBenchmark(gameId, todayPuzzleNum).then((bench) => {
           if (benchReqSeq !== statsBenchmarkSeq || !bench) return;
           const benchEl =
@@ -11312,8 +11276,8 @@
           const html = renderCommunityBenchmarkHtml(bench, {
             gameId,
             puzzleNum: todayPuzzleNum,
-            score: activeBenchResult?.score,
-            maxScore: activeBenchResult?.maxScore,
+            score: benchResult?.score,
+            maxScore: benchResult?.maxScore,
           });
           if (!html) return;
           benchEl.innerHTML = html;
@@ -21080,7 +21044,7 @@
 
     onInit?.();
 
-    global.FootyUI = Object.assign(
+    const ui = (global.FootyUI = Object.assign(
       global.FootyUI || {},
       {
         FootyAnnouncer,
@@ -21117,10 +21081,10 @@
         FootyConsent,
       },
       api
-    );
+    ));
 
     if (lazy) {
-      for (const [load, names] of lazy) _bindLazy(global.FootyUI, load, names);
+      for (const [load, names] of lazy) _bindLazy(ui, load, names);
     }
 
     global.FootyConsent = FootyConsent;
@@ -21160,59 +21124,114 @@
     }
   }
 
+  // ── Module: src/footy-ui/js/gameplay-boot.js ──
+  // Shared gameplay-only bootstrap helpers for ESM (index.js) and
+  // compatibility IIFE (index-compat.js) UI entrypoints.
+  // Keep this module excluded from shell.js, shell-compat.js, core.js, and
+  // runtime-bootstrap.js so games/footy-shell.min.js adds 0 bytes.
+
+  function hasSignal(searchRe, hashRe, prefixRe, globalObj = window, fallback) {
+    try {
+      const { hash = '', search = '' } = globalObj.location || {};
+      if (searchRe.test(search) || hashRe.test(hash)) return true;
+      const ss = globalObj.sessionStorage;
+      if (ss?.length >= 0 && ss.key) {
+        for (let i = 0; i < ss.length; i++) if (prefixRe.test(ss.key(i) || '')) return true;
+      } else if (ss && fallback?.(prefixRe)) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function createAutoInitHowToPlay(
+    resolveGameId,
+    shouldAutoOpen,
+    onAutoOpen,
+    globalObj,
+    fallbackSignal
+  ) {
+    return () => {
+      const m = $id('how-to-play-modal');
+      if (
+        m &&
+        !hasSignal(
+          /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
+          /[#&]oc=/,
+          /^fa_oc_scope_/,
+          globalObj,
+          fallbackSignal
+        ) &&
+        shouldAutoOpen(resolveGameId())
+      ) {
+        onAutoOpen(m);
+      }
+    };
+  }
+
+  function createAutoInitChallenge(onInit, globalObj, fallbackSignal) {
+    return () =>
+      hasSignal(
+        /[?&](?:oc=|c=|mode=open-challenge)/,
+        /[#&](?:oc|c)=/,
+        /^fa_(?:oc_scope|challenge)_/,
+        globalObj,
+        fallbackSignal
+      )
+        ? onInit()
+        : null;
+  }
+
+  function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {
+    if (typeof document === 'undefined' || !gameId || gameId === 'lobby') return;
+    const label = _tKey('oc_title', isSpanishLocale() ? 'Reto Abierto' : 'Open Challenge');
+    for (const [anchor, id, cls, aria] of [
+      [
+        document.querySelector?.('header') && $id('how-to-play-btn'),
+        'fa-open-challenge-btn',
+        'fa-header-oc-btn',
+        _tKey('oc_btn_aria', label),
+      ],
+      [showLobbyBtn && ($id('pnp-trigger-btn') || $id('give-up-btn')), 'fa-oc-lobby-btn'],
+    ]) {
+      const p = anchor?.parentNode;
+      if (!p || $id(id)) continue;
+      const s = cls ? 'header_btn' : 'lobby_btn';
+      const b = createHeaderIconBtn(id, cls || '', aria || label, label, ICON_EMOJI_EVENTS, (el) =>
+        onOpen({ triggerEl: el, shareSurface: s, entrySource: s })
+      );
+      if (!cls) {
+        b.className = `fa-filter-chip ${id}`;
+        b.innerHTML += `<span>${label}</span>`;
+      }
+      p.insertBefore(b, anchor.nextSibling || null);
+    }
+  }
+
   // ── Module: src/footy-ui/js/index-compat.js ──
   // Compatibility IIFE entrypoint for games/footy-ui.js.
   // Concatenated after all synchronous modules in FOOTY_UI_JS_MODULES by scripts/build_runtime.js.
 
   function initFootyUIRuntime(global) {
     const _te = (name) => (params) => trackEvent(name, params);
-    function hasSignal(searchRe, hashRe, prefixRe) {
-      try {
-        const { hash = '', search = '' } = global.location || {};
-        if (searchRe.test(search) || hashRe.test(hash)) return true;
-        const ss = global.sessionStorage;
-        if (ss) {
-          if (typeof ss.length === 'number' && typeof ss.key === 'function') {
-            for (let i = 0; i < ss.length; i++) {
-              if (prefixRe.test(ss.key(i) || '')) return true;
-            }
-          } else if (
-            (prefixRe.test('fa_challenge_') && getActiveChallenge()) ||
-            (prefixRe.test('fa_oc_scope_') && getActiveOpenChallenge())
-          ) {
-            return true;
-          }
-        }
-      } catch (_) {}
-      return false;
-    }
-    function autoInitHowToPlay() {
-      const gameId = resolveOnboardingGameId();
-      const htpModal = $id('how-to-play-modal');
-      if (
-        htpModal &&
-        !hasSignal(
-          /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
-          /[#&]oc=/,
-          /^fa_oc_scope_/
-        ) &&
-        shouldAutoOpenHowToPlay(gameId)
-      ) {
-        global.FootyUI?.initHowToPlay?.();
-      }
-    }
-    function autoInitChallenge() {
-      if (
-        hasSignal(
-          /[?&](?:oc=|c=|mode=open-challenge)/,
-          /[#&](?:oc|c)=/,
-          /^fa_(?:oc_scope|challenge)_/
-        )
-      ) {
+    const fallbackSignal = (prefixRe) =>
+      Boolean(
+        (prefixRe.test('fa_challenge_') && getActiveChallenge()) ||
+        (prefixRe.test('fa_oc_scope_') && getActiveOpenChallenge())
+      );
+    const autoInitHowToPlay = createAutoInitHowToPlay(
+      resolveOnboardingGameId,
+      shouldAutoOpenHowToPlay,
+      () => global.FootyUI?.initHowToPlay?.(),
+      global,
+      fallbackSignal
+    );
+    const autoInitChallenge = createAutoInitChallenge(
+      () => {
         global.FootyUI?.initChallenge?.();
         global.FootyUI?.initOpenChallenge?.();
-      }
-    }
+      },
+      global,
+      fallbackSignal
+    );
     const _challengeApi = {
       getChallengeModeMeta,
       formatChallengeStats,
@@ -21385,45 +21404,7 @@
       (daily) => {
         initHowToPlay();
         initStatsModal();
-        if (typeof document !== 'undefined') {
-          const ocGameId = getActiveGameMetadata().gameId;
-          if (ocGameId && ocGameId !== 'lobby') {
-            const ocIsEs = isSpanishLocale();
-            const ocLabel = _tKey('oc_title', ocIsEs ? 'Reto Abierto' : 'Open Challenge');
-            const ocOnClick = (b) => {
-              const src = b.id === 'fa-open-challenge-btn' ? 'header_btn' : 'lobby_btn';
-              return openOpenChallengeModal({
-                triggerEl: b,
-                shareSurface: src,
-                entrySource: src,
-              });
-            };
-            for (const [anchor, id, cls, aria] of [
-              [
-                document.querySelector?.('header') && $id('how-to-play-btn'),
-                'fa-open-challenge-btn',
-                'fa-header-oc-btn',
-                _tKey('oc_btn_aria', ocLabel),
-              ],
-              [daily && ($id('pnp-trigger-btn') || $id('give-up-btn')), 'fa-oc-lobby-btn'],
-            ]) {
-              if (!anchor?.parentNode || $id(id)) continue;
-              const b = createHeaderIconBtn(
-                id,
-                cls || id,
-                aria || ocLabel,
-                ocLabel,
-                ICON_EMOJI_EVENTS,
-                ocOnClick
-              );
-              if (!cls) {
-                b.className = 'fa-filter-chip ' + id;
-                b.innerHTML += '<span>' + ocLabel + '</span>';
-              }
-              anchor.parentNode.insertBefore(b, anchor.nextSibling || null);
-            }
-          }
-        }
+        mountOpenChallengeTrigger(daily, getActiveGameMetadata().gameId, openOpenChallengeModal);
         initDisplaySettings();
         mountHeaderOverflowMenu();
         if (daily) {

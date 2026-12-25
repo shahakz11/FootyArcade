@@ -15,12 +15,12 @@
     "scorecard-image-GGULPLC7.js",
     "settings-JCRS6L3A.js",
     "share-ULFTJCPA.js",
-    "stats-SGHD3LYZ.js",
+    "stats-EQUAOUE4.js",
     "var-GBNDIPM5.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "71ce5accf4da292d",
-    "games/footy-shell.min.js": "5e488da3f252fc01",
+    "games/footy-ui.min.js": "260f32bb20fa0ada",
+    "games/footy-shell.min.js": "454cb57640a30bb8",
     "games/footy-ui.min.css": "9d498b34edd612c1",
     "games/footy-ui-deferred.min.css": "4613d23b4608149d",
     "games/footy-i18n.en.min.js": "cf4dc00a6ecd26d2",
@@ -34,5 +34,5 @@
     "games/footy-pass-and-play.min.js": "8d5a11f3f420f7d1",
     "games/footy-sfx.min.js": "6fadc0b7dce0bf13"
   },
-  "runtimeFingerprint": "2b769911400bc05b"
+  "runtimeFingerprint": "f9b313545b400a6c"
 }
