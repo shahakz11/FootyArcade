@@ -200,11 +200,18 @@ export function fetchGiphyGif(query, callback) {
 }
 
 const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const shiftUtcDateStr = (dateStr, deltaDays) => {
+const parseLazyUtcMs = (dateStr) => {
   const m = typeof dateStr === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
-  return m
-    ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) + deltaDays * 86400000).toISOString().slice(0, 10)
-    : null;
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+};
+export const computeUtcDayDiff = (fromDateStr, toDateStr) => {
+  const fromMs = parseLazyUtcMs(fromDateStr);
+  const toMs = parseLazyUtcMs(toDateStr);
+  return fromMs !== null && toMs !== null ? Math.round((toMs - fromMs) / 86400000) : null;
+};
+const shiftUtcDateStr = (dateStr, deltaDays) => {
+  const ms = parseLazyUtcMs(dateStr);
+  return ms !== null ? new Date(ms + deltaDays * 86400000).toISOString().slice(0, 10) : null;
 };
 
 export function collectPlayedDatesFromRecord(data, dateSet) {

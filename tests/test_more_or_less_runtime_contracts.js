@@ -896,7 +896,7 @@ async function runTests() {
     console.log('  ✓ Loss (0 lives) resets streak and pads unplayed rounds with ⬛');
   }
 
-  // 6. Back-in-Time run keeps #bit-wrapper hidden
+  // 6. Back-in-Time run shows #bit-wrapper with Today's Puzzle and adjacent archive links
   {
     const envBit = createHarness({
       lang: 'en',
@@ -908,10 +908,23 @@ async function runTests() {
     envBit.playRounds(new Set([0]));
     assert.strictEqual(
       envBit.elementsById.get('bit-wrapper').classList.contains('hidden'),
-      true,
-      '#bit-wrapper must stay hidden on Back-in-Time archive runs'
+      false,
+      "#bit-wrapper must be visible on Back-in-Time archive runs with Today's Puzzle + adjacent links"
     );
-    console.log('  ✓ Back-in-Time archive run keeps #bit-wrapper hidden');
+    const bitChildren = envBit.elementsById.get('back-in-time-container').children;
+    assert.ok(bitChildren.length > 0, 'Archive modal must render back-in-time pills');
+    assert.strictEqual(
+      bitChildren[0].href,
+      'more_or_less.html',
+      "First archive modal pill must link to Today's Puzzle"
+    );
+    assert.ok(
+      !bitChildren.some((c) => c.href === 'more_or_less_p41.html'),
+      'Active archive puzzle #41 must be excluded from archive modal pills'
+    );
+    console.log(
+      "  ✓ Back-in-Time archive run shows #bit-wrapper with Today's Puzzle + adjacent pills"
+    );
   }
 
   // 7. Legacy restore without saved outcome falls back to livesLeft <= 0 ? 'loss' : score === totalRounds ? 'win' : 'partial'

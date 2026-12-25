@@ -20,6 +20,7 @@ import {
   renderCommunityBenchmarkHtml,
   collectPlayedDatesFromRecord,
   computeArcadeStreakFromRecords,
+  computeUtcDayDiff,
   ICON_DOWNLOAD,
   ICON_LEADERBOARD,
   ICON_ROTATE_RIGHT,
@@ -53,7 +54,7 @@ const ICON_SPORTS_SOCCER =
 import { runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { GAMES_REGISTRY } from './registry.js';
-import { FootyStorage, utcDayDiff } from './storage.js';
+import { FootyStorage } from './storage.js';
 import { FootyConsent } from './consent.js';
 import { getActiveGameMetadata, detachGameStartListeners, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
@@ -306,7 +307,7 @@ export function FootyModal(cfg, facade) {
     const statusByGameId = new Map();
     let dailySnapshot = null;
     const snapshotOpts = () => ({
-      excludeGameId: activeGameId,
+      ...(isArchivePath ? {} : { excludeGameId: activeGameId }),
       context: 'game',
       lang,
       ...(statusByGameId.size ? { statusByGameId } : {}),
@@ -451,9 +452,9 @@ export function FootyModal(cfg, facade) {
         }
       }
       writeLocal('footy_v2_last_visit_date', today);
-      const daysSinceLastVisit = Math.max(0, utcDayDiff(priorVisitDate, today) ?? 0);
+      const daysSinceLastVisit = Math.max(0, computeUtcDayDiff(priorVisitDate, today) ?? 0);
       const isReturningDay = Boolean(
-        (utcDayDiff(firstVisitDate, today) ?? 0) > 0 || daysSinceLastVisit > 0
+        (computeUtcDayDiff(firstVisitDate, today) ?? 0) > 0 || daysSinceLastVisit > 0
       );
       let sessionGamesCompleted = 1;
       try {
@@ -1904,7 +1905,7 @@ export function FootyModal(cfg, facade) {
                 leftText
               );
               bindDailyCta('fa-modal-next-game-cta', 'next_game_cta_click', nextGame.id);
-            } else {
+            } else if (snapshot.allCompleted) {
               const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
               const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
               ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
@@ -1913,6 +1914,8 @@ export function FootyModal(cfg, facade) {
                 'all_done_hub_cta_click',
                 snapshot.league ? 'leagues' : 'lobby'
               );
+            } else {
+              ctaWrap.innerHTML = '';
             }
           };
 
@@ -1925,12 +1928,24 @@ export function FootyModal(cfg, facade) {
     if (cfg.backInTimeContainerId && opts.backInTimeLinks?.length) {
       const container = $id(cfg.backInTimeContainerId);
       if (container) {
+        const bitBadgeLabels = {
+          won: isEs ? 'Resuelto' : 'Solved',
+          partial: isEs ? 'Parcial' : 'Partial',
+          loss: isEs ? 'Fallado' : 'Missed',
+          in_progress: isEs ? 'En curso' : 'In progress',
+        };
         container.innerHTML = '';
         opts.backInTimeLinks.forEach((link, idx) => {
           const a = $el('a');
+          const status = link.status || 'unplayed';
+          const isToday = Boolean(link.isToday);
+          const badgeText = bitBadgeLabels[status] || '';
           a.href = link.href;
-          a.className = 'fa-bit-link';
-          a.innerHTML = `${faIconSvg(ICON_HISTORY, 14)}${link.label}`;
+          a.className = `fa-bit-link${isToday ? ' fa-bit-link--today' : ''}${badgeText ? ` fa-bit-link--${status}` : ''}`;
+          const badgeHtml = badgeText
+            ? `<span class="fa-bit-status fa-bit-status--${status}">${badgeText}</span>`
+            : '';
+          a.innerHTML = `${faIconSvg(ICON_HISTORY, 14)}<span>${link.label}</span>${badgeHtml}`;
           const archiveGameId = link.gameId || opts.gameId || getActiveGameMetadata().gameId;
           const daysAgo =
             typeof link.daysAgo === 'number' && !isNaN(link.daysAgo)
@@ -1941,6 +1956,8 @@ export function FootyModal(cfg, facade) {
                 })();
           if (archiveGameId) a.setAttribute?.('data-game-id', archiveGameId);
           a.setAttribute?.('data-days-ago', String(daysAgo));
+          a.setAttribute?.('data-bit-status', status);
+          if (isToday) a.setAttribute?.('data-bit-today', 'true');
           a.addEventListener?.('click', () => {
             trackEvent('archive_replay_click', {
               game_id: archiveGameId,

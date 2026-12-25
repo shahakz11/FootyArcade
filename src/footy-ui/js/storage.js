@@ -39,7 +39,7 @@ const parseUtcDate = (s) => {
   const m = typeof s === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
 };
-export const utcDayDiff = (fromDateStr, toDateStr) => {
+const utcDayDiff = (fromDateStr, toDateStr) => {
   const fromMs = parseUtcDate(fromDateStr);
   const toMs = parseUtcDate(toDateStr);
   return fromMs !== null && toMs !== null ? Math.round((toMs - fromMs) / 86400000) : null;
@@ -391,6 +391,7 @@ export function FootyStorage(gameId, opts) {
     return {
       todayStatus: resolveTodayStatus(entry),
       stats: withActiveStreak(cloneMain(entry.d)),
+      archiveHistory: entry.d.history || {},
     };
   };
 

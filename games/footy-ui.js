@@ -821,13 +821,18 @@
   }
 
   const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  const shiftUtcDateStr = (dateStr, deltaDays) => {
+  const parseLazyUtcMs = (dateStr) => {
     const m = typeof dateStr === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
-    return m
-      ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) + deltaDays * 86400000)
-          .toISOString()
-          .slice(0, 10)
-      : null;
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+  };
+  const computeUtcDayDiff = (fromDateStr, toDateStr) => {
+    const fromMs = parseLazyUtcMs(fromDateStr);
+    const toMs = parseLazyUtcMs(toDateStr);
+    return fromMs !== null && toMs !== null ? Math.round((toMs - fromMs) / 86400000) : null;
+  };
+  const shiftUtcDateStr = (dateStr, deltaDays) => {
+    const ms = parseLazyUtcMs(dateStr);
+    return ms !== null ? new Date(ms + deltaDays * 86400000).toISOString().slice(0, 10) : null;
   };
 
   function collectPlayedDatesFromRecord(data, dateSet) {
@@ -4607,6 +4612,8 @@
   // ── Module: src/footy-ui/js/lives.js ──
   // Animated life counter with ARIA live announcements & synchronous wrong-guess / VAR lifecycle helpers
 
+  const isFn = (v) => typeof v === 'function';
+
   // ────────────────────────────────────────────────────────
   // 2. FootyLives — Life counter with animation
   // ────────────────────────────────────────────────────────
@@ -4627,8 +4634,8 @@
     let lives = initialLives;
     let pendingDead = false;
     const counterEl = $id(options.counterId || 'lives-counter');
-    const heartEl = options.heartId ? $id(options.heartId) : null;
-    const addBtn = options.addBtnId ? $id(options.addBtnId) : null;
+    const heartEl = options.heartId && $id(options.heartId);
+    const addBtn = options.addBtnId && $id(options.addBtnId);
     const maxForAdd = options.maxLivesForAdd ?? initialLives;
 
     const isOver = () => !!options.isGameOver?.();
@@ -4654,7 +4661,7 @@
     }
 
     function update(prevLives, updateOpts) {
-      const deferDead = Boolean(updateOpts?.deferDead);
+      const deferDead = !!updateOpts?.deferDead;
       if (lives > 0) pendingDead = false;
 
       if (counterEl) counterEl.textContent = lives;
@@ -4672,22 +4679,19 @@
 
       options.onChange?.(lives);
       if (lives <= 0) {
-        if (deferDead) {
-          pendingDead = true;
-        } else {
-          pendingDead = false;
-          options.onDead?.();
-        }
+        pendingDead = deferDead;
+        if (!deferDead) options.onDead?.();
       }
       syncAddBtn();
     }
 
-    this.get = () => lives;
-    this.set = (n, opts) => {
+    this.lose = (n = 1, opts) => {
       const prev = lives;
-      lives = n;
-      update(prev, { announce: !opts?.silent, deferDead: Boolean(opts?.deferDead) });
+      lives = Math.max(0, lives - n);
+      if (lives < prev) playSfx('wrong');
+      update(prev, { announce: true, deferDead: !!opts?.deferDead });
     };
+    this.loseLife = this.lose;
     this.add = (n = 1, reason = 'bonus', opts = {}) => {
       const before = lives;
       lives += n;
@@ -4706,26 +4710,27 @@
         toast(toastMsg, 'success');
       }
     };
-    this.lose = (n = 1, opts) => {
-      const prev = lives;
-      lives = Math.max(0, lives - n);
-      if (lives < prev) playSfx('wrong');
-      update(prev, { announce: true, deferDead: Boolean(opts?.deferDead) });
-    };
-    this.loseLife = this.lose;
-    this.isDead = () => lives <= 0;
-    this.hasPendingDead = () => pendingDead && lives <= 0;
-    this.cancelPendingDead = () => {
-      pendingDead = false;
-    };
-    this.confirmDead = () => {
-      if (!pendingDead || lives > 0) return false;
-      pendingDead = false;
-      options.onDead?.();
-      syncAddBtn();
-      return true;
-    };
-    this.syncAddBtn = syncAddBtn;
+    Object.assign(this, {
+      get: () => lives,
+      set: (n, opts) => {
+        const prev = lives;
+        lives = n;
+        update(prev, { announce: !opts?.silent, deferDead: !!opts?.deferDead });
+      },
+      isDead: () => lives <= 0,
+      hasPendingDead: () => pendingDead && lives <= 0,
+      cancelPendingDead: () => {
+        pendingDead = false;
+      },
+      confirmDead: () => {
+        if (!pendingDead || lives > 0) return false;
+        pendingDead = false;
+        options.onDead?.();
+        syncAddBtn();
+        return true;
+      },
+      syncAddBtn,
+    });
 
     runtimeState.activeLivesController = this;
 
@@ -4741,7 +4746,6 @@
   }
 
   function createVarLifecycleController(cfg = {}) {
-    const isFn = (v) => typeof v === 'function';
     const toMs = (v, fb) => (typeof v === 'number' && v >= 0 ? v : fb);
     const defMs = toMs(cfg.defaultDelayMs, 5800);
     let timer = null;
@@ -4781,7 +4785,7 @@
             schedulePendingLoss(1000, ov);
             return;
           }
-          if (typeof lc?.confirmDead === 'function' && lc.hasPendingDead?.()) {
+          if (isFn(lc?.confirmDead) && lc.hasPendingDead?.()) {
             lc.confirmDead();
             return;
           }
@@ -4852,37 +4856,32 @@
     const entries = new Map();
     const varAppeals = new Map();
     const badgeElements = new Map();
+    const maps = [entries, varAppeals, badgeElements];
 
     function parseEntry(item) {
       if (!item) return null;
-      if (typeof item === 'object') {
-        const label = String(item.Name || item.name || item.player_name || '').trim();
-        const rawId = item.player_id ?? item.id;
-        const id = (rawId != null && String(rawId).trim()) || null;
-        const norm = label ? normalizeStr(label) : '';
-        if (!norm && !id) return null;
-        return { id, label: label || id, norm, key: id ? `id:${id}` : norm };
-      }
-      const label = String(item).trim();
-      const norm = normalizeStr(label);
-      if (!norm) return null;
-      return { id: null, label, norm, key: norm };
+      const obj = typeof item === 'object';
+      const label = String(obj ? item.Name || item.name || item.player_name || '' : item).trim();
+      const rawId = obj ? (item.player_id ?? item.id) : null;
+      const id = (rawId != null && String(rawId).trim()) || null;
+      const norm = label ? normalizeStr(label) : '';
+      return norm || id ? { id, label: label || id, norm, key: id ? `id:${id}` : norm } : null;
     }
 
     function findMatchKey(parsed) {
       if (!parsed) return null;
       if (parsed.id !== null && entries.has(parsed.key)) return parsed.key;
-      let fallbackKey = null;
-      entries.forEach((entry, k) => {
-        if (parsed.id !== null && entry.id !== null) {
-          if (entry.id === parsed.id) {
-            fallbackKey = k;
-          }
-        } else if (parsed.norm && entry.norm === parsed.norm) {
-          fallbackKey = k;
+      let hit = null;
+      entries.forEach((e, k) => {
+        if (
+          parsed.id !== null && e.id !== null
+            ? e.id === parsed.id
+            : parsed.norm && e.norm === parsed.norm
+        ) {
+          hit = k;
         }
       });
-      return fallbackKey;
+      return hit;
     }
 
     function renderBadgeVarButton(badge, entryKey) {
@@ -4927,74 +4926,17 @@
       badge.appendChild?.(btn);
     }
 
-    this.has = (item) => findMatchKey(parseEntry(item)) !== null;
-
     this.getAll = () =>
       Array.from(entries.values(), (e) =>
         e.id !== null ? { name: e.label, player_id: e.id } : e.norm
       );
     this.getGuesses = this.getAll;
-
-    this.setVarAppeal = (item, appealOpts) => {
-      const key = item && appealOpts && findMatchKey(parseEntry(item));
-      if (!key) return;
-      varAppeals.set(key, appealOpts);
-      renderBadgeVarButton(badgeElements.get(key), key);
-    };
-
-    this.refreshVarButtons = () => {
-      badgeElements.forEach(renderBadgeVarButton);
-    };
-
-    this.restore = (list) => {
-      if (Array.isArray(list)) list.forEach((item) => item && this.add(item));
-    };
-
-    this.add = (item, appealOpts) => {
+    const del = (item) => {
       const parsed = parseEntry(item);
-      if (!parsed) return;
-      const existingKey = findMatchKey(parsed);
-      if (existingKey !== null) {
-        if (appealOpts) {
-          this.setVarAppeal(item, appealOpts);
-        }
-        return;
-      }
-      entries.set(parsed.key, parsed);
-      if (appealOpts) {
-        varAppeals.set(parsed.key, appealOpts);
-      }
-
-      section?.classList.remove('hidden');
-      const badge = $el('span');
-      badge.className = 'fa-wrong-badge';
-      const metaTarget = badge.dataset || badge;
-      metaTarget[badge.dataset ? 'guessNorm' : '_guessNorm'] = parsed.norm;
-      metaTarget[badge.dataset ? 'guessKey' : '_guessKey'] = parsed.key;
-
-      if (typeof badge.appendChild === 'function') {
-        const nameSpan = $el('span');
-        nameSpan.className = 'fa-wrong-badge-name';
-        nameSpan.textContent = parsed.label;
-        badge.appendChild(nameSpan);
-      } else {
-        badge.textContent = parsed.label;
-      }
-
-      badgeElements.set(parsed.key, badge);
-      renderBadgeVarButton(badge, parsed.key);
-      container?.appendChild(badge);
-    };
-
-    this.delete = (item) => {
-      const parsed = parseEntry(item);
-      if (!parsed) return;
-      const key = findMatchKey(parsed);
+      const key = parsed && findMatchKey(parsed);
       if (!key) return;
       const removed = entries.get(key);
-      entries.delete(key);
-      varAppeals.delete(key);
-      badgeElements.delete(key);
+      maps.forEach((m) => m.delete(key));
 
       container?.querySelectorAll('.fa-wrong-badge').forEach((b) => {
         const bk = b.dataset?.guessKey || b._guessKey;
@@ -5003,15 +4945,58 @@
       });
       if (!entries.size) section?.classList.add('hidden');
     };
-    this.remove = this.delete;
-
-    this.clear = () => {
-      entries.clear();
-      varAppeals.clear();
-      badgeElements.clear();
-      if (container) container.innerHTML = '';
-      section?.classList.add('hidden');
+    this.setVarAppeal = (item, appealOpts) => {
+      const key = item && appealOpts && findMatchKey(parseEntry(item));
+      if (!key) return;
+      varAppeals.set(key, appealOpts);
+      renderBadgeVarButton(badgeElements.get(key), key);
     };
+    this.refreshVarButtons = () => badgeElements.forEach(renderBadgeVarButton);
+    Object.assign(this, {
+      has: (item) => findMatchKey(parseEntry(item)) !== null,
+      restore: (list) => {
+        if (Array.isArray(list)) list.forEach((item) => item && this.add(item));
+      },
+      add: (item, appealOpts) => {
+        const parsed = parseEntry(item);
+        if (!parsed) return;
+        const existingKey = findMatchKey(parsed);
+        if (existingKey !== null) {
+          if (appealOpts) this.setVarAppeal(item, appealOpts);
+          return;
+        }
+        entries.set(parsed.key, parsed);
+        if (appealOpts) varAppeals.set(parsed.key, appealOpts);
+
+        section?.classList.remove('hidden');
+        const badge = $el('span');
+        badge.className = 'fa-wrong-badge';
+        const meta = badge.dataset || badge;
+        const pre = badge.dataset ? '' : '_';
+        meta[pre + 'guessNorm'] = parsed.norm;
+        meta[pre + 'guessKey'] = parsed.key;
+
+        if (isFn(badge.appendChild)) {
+          const nameSpan = $el('span');
+          nameSpan.className = 'fa-wrong-badge-name';
+          nameSpan.textContent = parsed.label;
+          badge.appendChild(nameSpan);
+        } else {
+          badge.textContent = parsed.label;
+        }
+
+        badgeElements.set(parsed.key, badge);
+        renderBadgeVarButton(badge, parsed.key);
+        container?.appendChild(badge);
+      },
+      delete: del,
+      remove: del,
+      clear: () => {
+        maps.forEach((m) => m.clear());
+        if (container) container.innerHTML = '';
+        section?.classList.add('hidden');
+      },
+    });
 
     activeWrongGuessesInstances.add(this);
   }
@@ -5072,7 +5057,7 @@
 
   function sanitizeOverrideText(value, maxLen = 300) {
     if (value == null) return '';
-    let str = String(value)
+    const str = String(value)
       .replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '')
       .replace(/<[^>]*>|[<>]/g, '')
       .replace(/[\r\n\t]+/g, ' ')
@@ -5080,16 +5065,14 @@
       .replace(/[\u0000-\u001F\u007F]/g, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
-    if (maxLen > 0 && str.length > maxLen) {
-      str = str.slice(0, maxLen).trim();
-    }
-    return str;
+    return maxLen > 0 && str.length > maxLen ? str.slice(0, maxLen).trim() : str;
   }
+
+  const toInt = (v) => parseInt(v, 10) || 0;
 
   function sanitizeOverrideRecord(ov) {
     if (!ov || typeof ov !== 'object') return null;
     const t = sanitizeOverrideText;
-    const toInt = (v) => parseInt(v, 10) || 0;
     const nonEmpty = (v) => v != null && String(v).trim() !== '';
     const sanitized = {
       gameId: t(ov.gameId, 64),
@@ -5110,10 +5093,10 @@
       sanitized.table_number = toInt(ov.table_number);
     }
     let rawTables = ov.table_numbers;
-    if (typeof rawTables === 'string' && rawTables.trim()) {
+    const rt = typeof rawTables === 'string' && rawTables.trim();
+    if (rt) {
       try {
-        const s = rawTables.trim();
-        rawTables = s.startsWith('[') ? JSON.parse(s) : s.split(',');
+        rawTables = rt[0] === '[' ? JSON.parse(rt) : rt.split(',');
       } catch (_) {
         rawTables = null;
       }
@@ -5133,7 +5116,7 @@
   function resolveOverrideSteps(steps, ov, opts) {
     if (!Array.isArray(steps) || !ov || typeof ov !== 'object') return [];
     const num =
-      parseInt(ov.step_number, 10) ||
+      toInt(ov.step_number) ||
       +(`${ov.reason || ''} ${ov.stat || ''}`.match(/step\s*(\d+)/i)?.[1] || 0);
     if (num > 0) {
       const step = steps.find((s) => +s.step_number === num) || steps[num - 1];
@@ -5146,8 +5129,9 @@
   async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
     const pk = normOverridePid(puzzleIdOrNum);
     if (!gameId || !pk || !FEEDBACK_WEBHOOK_URL) return;
-    const ck = `fa_overrides_${gameId}_${pk}`,
-      tk = `fa_overrides_time_${gameId}_${pk}`,
+    const suf = `${gameId}_${pk}`,
+      ck = `fa_overrides_${suf}`,
+      tk = `fa_overrides_time_${suf}`,
       now = Date.now(),
       apply = (list) => list.length && onApply?.(list);
     try {
@@ -5183,15 +5167,57 @@
   function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum) {
     maxDays = maxDays || 7;
     const isEs = isSpanishLocale();
-    const resolvedPuzzleNum =
+    const win = typeof window !== 'undefined' ? window : null;
+    const m = (win?.location?.pathname || '').match(/_(?:(d)|p)(\d+)\.html$/i);
+    const isArchive = !!(m || win?.IS_BACK_IN_TIME);
+    const curNum =
       typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
         ? currentPuzzleNum
         : getActiveGameMetadata().puzzleNum;
+    const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
+    const readStatus = (n, arch) => {
+      try {
+        if (n > 0) {
+          const r = storage?.getPuzzleResult?.(n, arch);
+          if (r) {
+            return r.won || r.outcome === 'win'
+              ? 'won'
+              : r.outcome === 'partial'
+                ? 'partial'
+                : 'loss';
+          }
+          if (storage?.getInProgress?.(n, arch)) return 'in_progress';
+        }
+      } catch (_) {}
+      return 'unplayed';
+    };
+    const todayNum = !isArchive
+      ? curNum
+      : curNum > 0 && activeDay > 0
+        ? curNum + activeDay
+        : Math.max(getGamePuzzleNum(gameId), curNum > 0 ? curNum + 1 : 0);
+    const isDay = !(todayNum > 0);
     const links = [];
+
+    if (isArchive) {
+      let status = 'unplayed';
+      try {
+        status = storage?.getTodayStatus?.()?.status || readStatus(todayNum, false);
+      } catch (_) {}
+      links.push({
+        label: isEs ? 'Puzzle de Hoy' : "Today's Puzzle",
+        href: `${gameId}.html`,
+        gameId,
+        daysAgo: 0,
+        isToday: true,
+        status,
+      });
+    }
+
     for (let d = 1; d <= maxDays; d++) {
-      const isDay = !(resolvedPuzzleNum > 0);
-      const targetPuzzleNum = resolvedPuzzleNum - d;
-      if (!isDay && targetPuzzleNum < 1) break;
+      const pNum = todayNum - d;
+      if (!isDay && pNum < 1) break;
+      if (isArchive && (isDay ? d === activeDay : pNum === curNum)) continue;
       links.push({
         label: isDay
           ? d === 1
@@ -5201,15 +5227,12 @@
             : isEs
               ? `Hace ${d} días`
               : `${d} days ago`
-          : _tKey(
-              'puzzle_pill',
-              `Puzzle #${targetPuzzleNum}`,
-              { num: targetPuzzleNum },
-              isEs ? 'es' : 'en'
-            ),
-        href: `${gameId}_${isDay ? 'd' + d : 'p' + targetPuzzleNum}.html`,
+          : _tKey('puzzle_pill', `Puzzle #${pNum}`, { num: pNum }, isEs ? 'es' : 'en'),
+        href: `${gameId}_${isDay ? 'd' + d : 'p' + pNum}.html`,
         gameId,
         daysAgo: d,
+        ...(isDay ? null : { puzzleNum: pNum }),
+        status: readStatus(pNum, true),
       });
     }
     return links;
@@ -5219,6 +5242,7 @@
     const es = isSpanishLocale();
     const fee = parseFloat(val);
     const t = trimLowOverride(transferType);
+    const loan = es ? 'Cesión' : 'Loan';
     if (fee > 0) {
       const f =
         fee >= 1e6
@@ -5226,9 +5250,9 @@
           : fee >= 1e3
             ? `€${(fee / 1e3).toFixed(0)}K`
             : `€${fee}`;
-      return t === 'loan' ? `${f} (${es ? 'Cesión' : 'Loan'})` : f;
+      return t === 'loan' ? `${f} (${loan})` : f;
     }
-    if (t === 'loan') return es ? 'Cesión' : 'Loan';
+    if (t === 'loan') return loan;
     if (t === 'return from loan' || t === 'loan return')
       return es ? 'Fin de Cesión' : 'Loan Return';
     if (t === 'transfer' || t === 'free' || t === 'free transfer')
@@ -5236,21 +5260,20 @@
     return t === 'draft' ? 'Draft' : es ? 'Libre / Cesión' : 'Free / Loan';
   }
 
-  function renderOutcomeBadge(status, opts) {
-    const key = typeof status === 'string' ? status.trim().toLowerCase() : '';
+  function renderOutcomeBadge(status, opts = {}) {
+    const key = typeof status === 'string' ? trimLowOverride(status) : '';
     const cfg = {
       solved: ['check_circle', 'Solved', 'Resuelto'],
       missed: ['cancel', 'Missed', 'Fallado'],
       revealed: ['visibility', 'Revealed', 'Revelado'],
     }[key];
     if (!cfg) return '';
-    const o = opts || {};
     const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
     const cls = [
       'fa-outcome-badge',
       `fa-outcome-badge--${key}`,
-      o.compact && 'fa-outcome-badge--compact',
-      o.className && String(o.className).trim(),
+      opts.compact && 'fa-outcome-badge--compact',
+      opts.className && String(opts.className).trim(),
     ]
       .filter(Boolean)
       .join(' ');
@@ -5281,13 +5304,11 @@
     const raw = String(isoDate ?? '').trim();
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
     if (!m) return raw;
-    const [y, mo, d] = [+m[1], +m[2], +m[3]];
+    const [, y, mo, d] = m.map(Number);
     const u = new Date(Date.UTC(y, mo - 1, d));
     if (u.getUTCFullYear() !== y || u.getUTCMonth() !== mo - 1 || u.getUTCDate() !== d) return raw;
-    const isEs =
-      typeof lang === 'string' && lang.trim()
-        ? lang.trim().toLowerCase().startsWith('es')
-        : isSpanishLocale();
+    const l = typeof lang === 'string' ? trimLowOverride(lang) : '';
+    const isEs = l ? l.startsWith('es') : isSpanishLocale();
     return isEs ? `${d} ${ES_SHORT_MONTHS[mo - 1]} ${y}` : `${EN_SHORT_MONTHS[mo - 1]} ${d}, ${y}`;
   }
 
@@ -5312,19 +5333,17 @@
   const PAUSE_DLG_RE = /^(how-to-play|fa-(settings|feedback|open-challenge)|stats)-modal$/;
 
   function createSolveTimer(opts = {}) {
-    const asFn = (v) => (typeof v === 'function' ? v : null);
-    const maxSec = opts.maxSec > 0 && Number.isFinite(opts.maxSec) ? Math.round(opts.maxSec) : 3600;
+    const isFin = Number.isFinite;
+    const maxSec = opts.maxSec > 0 && isFin(opts.maxSec) ? Math.round(opts.maxSec) : 3600;
     const maxMs = maxSec * 1000;
-    const now = asFn(opts.now) || Date.now;
+    const now = isFn(opts.now) ? opts.now : Date.now;
     const doc = typeof document !== 'undefined' ? document : null;
     const win = typeof window !== 'undefined' ? window : null;
     const isPaused = () =>
-      Boolean(
-        doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || ''))
-      );
+      !!(doc?.hidden || FootyDialog.getStack().some((i) => PAUSE_DLG_RE.test(i?.el?.id || '')));
     const listen = (el, on, name, fn, cap) =>
       el?.[on ? 'addEventListener' : 'removeEventListener']?.(name, fn, cap);
-    let onPauseSave = asFn(opts.onPauseSave);
+    let onPauseSave = isFn(opts.onPauseSave) ? opts.onPauseSave : null;
     let accumMs = 0;
     let startedAt = null;
     let started = false;
@@ -5332,8 +5351,8 @@
     let finalSec = null;
     let bound = false;
 
-    const curMs = () =>
-      Math.min(maxMs, accumMs + (startedAt !== null ? Math.max(0, now() - startedAt) : 0));
+    const clamp = (ms) => Math.min(maxMs, ms);
+    const curMs = () => clamp(accumMs + (startedAt !== null ? Math.max(0, now() - startedAt) : 0));
     const flush = () => {
       if (startedAt !== null) {
         accumMs = curMs();
@@ -5394,8 +5413,7 @@
       resume: sync,
       restore: (sec) => {
         const n = Math.round(Number(sec));
-        if (!stopped && Number.isFinite(n) && n > 0)
-          accumMs = Math.max(accumMs, Math.min(maxMs, n * 1000));
+        if (!stopped && isFin(n) && n > 0) accumMs = Math.max(accumMs, clamp(n * 1000));
       },
       stop: () =>
         stopped
@@ -5406,7 +5424,7 @@
       isStarted: () => started,
       isRunning: () => started && !stopped && startedAt !== null,
       setPauseSave: (cb) => {
-        onPauseSave = asFn(cb);
+        onPauseSave = isFn(cb) ? cb : null;
       },
       destroy: end,
     };
@@ -5808,6 +5826,7 @@
       return {
         todayStatus: resolveTodayStatus(entry),
         stats: withActiveStreak(cloneMain(entry.d)),
+        archiveHistory: entry.d.history || {},
       };
     };
 
@@ -6152,23 +6171,36 @@
   // ── Module: src/footy-ui/js/analytics.js ──
   // Attribution, visitor/session tracking, analytics events, puzzle overrides, and language switcher
 
-  const ATTRIBUTION_STORAGE_KEYS =
-    'fa_url_source,fa_utm_medium,fa_utm_campaign,fa_utm_content,fa_utm_term'.split(',');
-
-  const W = () => (typeof window !== 'undefined' ? window : null);
-  const D = () => (typeof document !== 'undefined' ? document : null);
-  const getSessionStorage = () => (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
-
-  const withSession = (fn, fb = '') => {
+  const csv = (s) => s.split(',');
+  const isAnalyticsFn = (v) => typeof v === 'function';
+  const isAStr = (v) => typeof v === 'string';
+  const isAObj = (v) => !!v && typeof v === 'object';
+  const attr = (el, n) => el?.getAttribute?.(n) ?? null;
+  const stripQH = (s) => s.split(/[?#]/)[0];
+  const toSnake = (s) => s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+  const safeTry = (fn, fb) => {
     try {
-      const s = getSessionStorage();
-      return s ? fn(s) : fb;
+      return fn();
     } catch (_) {
       return fb;
     }
   };
-  const readAttributionStorage = (key) => withSession((s) => s.getItem(key) || '');
-  const writeAttributionStorage = (key, value) =>
+  const ATTRIBUTION_STORAGE_KEYS = [
+    'fa_url_source',
+    ...csv('medium,campaign,content,term').map((k) => `fa_utm_${k}`),
+  ];
+
+  const W = () => (typeof window < 'u' ? window : null);
+  const D = () => (typeof document < 'u' ? document : null);
+  const SS = () => (typeof sessionStorage < 'u' ? sessionStorage : null);
+
+  const withSession = (fn, fb = '') =>
+    safeTry(() => {
+      const s = SS();
+      return s ? fn(s) : fb;
+    }, fb);
+  const getSess = (key) => withSession((s) => s.getItem(key) || '');
+  const setSess = (key, value) =>
     withSession((s) => (value ? s.setItem(key, value) : s.removeItem(key)));
   const clearAttributionStorage = () =>
     withSession((s) => ATTRIBUTION_STORAGE_KEYS.forEach((key) => s.removeItem(key)));
@@ -6179,24 +6211,27 @@
     const doc = D(),
       win = W();
     if (!doc?.referrer) return '';
-    const ref = doc.referrer.toLowerCase();
-    const currentHost = (win?.location?.hostname || '').toLowerCase();
-    let refHost = '';
-    try {
-      refHost = new URL(doc.referrer).hostname.toLowerCase();
-      if (refHost === currentHost || PROD_HOST_RE.test(refHost)) return '';
-    } catch (_) {
-      if (currentHost && ref.startsWith(win.location.origin)) return '';
-    }
+    const ref = trimLow(doc.referrer);
+    const currentHost = trimLow(win?.location?.hostname);
+    const refHost = safeTry(() => trimLow(new URL(doc.referrer).hostname), '');
+    if (
+      refHost
+        ? refHost === currentHost || PROD_HOST_RE.test(refHost)
+        : currentHost && ref.startsWith(win.location.origin)
+    )
+      return '';
 
-    for (const entry of 'google:google.|instagram:$,instagr.am|tiktok:$|youtube:$,youtu.be|twitter:$,t.co,x.com|facebook:$,fb.com,fb.me|threads:threads.net|whatsapp:whatsapp,wa.me|reddit:$,redd.it|linkedin:$,lnkd.in|telegram:telegram.org,t.me|discord:$,discord.gg|bing:$|yahoo:yahoo.co|duckduckgo:$|pinterest:$,pin.it'.split(
+    for (const entry of 'google:~.|instagram:$,instagr.am|tiktok:$|youtube:$,youtu.be|twitter:$,t.co,x.com|facebook:$,fb.com,fb.me|threads:~.net|whatsapp:~,wa.me|reddit:$,redd.it|linkedin:$,lnkd.in|telegram:~.org,t.me|discord:$,discord.gg|bing:$|yahoo:~.co|duckduckgo:$|pinterest:$,pin.it'.split(
       '|'
     )) {
       const [src, pats] = entry.split(':');
       if (
-        pats
-          .split(',')
-          .some((p) => ((p = p === '$' ? `${src}.com` : p), refHost.includes(p) || ref.includes(p)))
+        csv(pats).some(
+          (p) => (
+            (p = p === '$' ? `${src}.com` : p.replace('~', src)),
+            refHost.includes(p) || ref.includes(p)
+          )
+        )
       )
         return src;
     }
@@ -6212,16 +6247,13 @@
     utmTerm: '',
   });
 
-  const readRawParam = (key, hashFirst, loc = W()?.location || null) => {
-    try {
+  const readRawParam = (key, hashFirst, loc = W()?.location || null) =>
+    safeTry(() => {
       if (!loc) return null;
       const g = (s) => new URLSearchParams(s || '').get(key);
       const h = (loc.hash || '').replace(/^#/, '');
       return hashFirst ? (g(h) ?? g(loc.search)) : (g(loc.search) ?? g(h));
-    } catch (_) {
-      return null;
-    }
-  };
+    }, null);
 
   const readRawChallengeParam = (loc) => readRawParam('c', true, loc);
 
@@ -6235,59 +6267,55 @@
   function getAttributionContext() {
     const loc = W()?.location;
     if (!loc || FootyConsent.getConsent() === 'denied') return emptyAttr();
-    try {
+    return safeTry(() => {
       const params = new URLSearchParams(loc.search);
       const g = (k) => params.get(k);
       let explicitUrlSource = trimLow(g('utm_source') || g('ref') || g('source') || g('referrer'));
       if (!explicitUrlSource) {
-        const hit = 'gclid:google_ads,fbclid:facebook,ttclid:tiktok,twclid:twitter,msclkid:bing'
-          .split(',')
+        const hit = csv(
+          'gclid:google_ads,fbclid:facebook,ttclid:tiktok,twclid:twitter,msclkid:bing'
+        )
           .map((p) => p.split(':'))
           .find(([k]) => g(k));
         if (hit) explicitUrlSource = hit[1];
       }
 
-      const prevStoredSource = readAttributionStorage('fa_url_source');
+      const prevStoredSource = getSess('fa_url_source');
       const refSource = resolveReferrerSource();
       let urlSource = explicitUrlSource || prevStoredSource || refSource;
       let isChallengeFallback = false;
       if (!urlSource) {
         const rawC = readRawChallengeParam();
         const rawOc = !rawC && readRawOpenChallengeParam();
-        if (rawC && rawC.length % 4 !== 1 && /^[A-Za-z0-9_-]{1,200}$/.test(rawC)) {
-          urlSource = 'challenge_link';
-          isChallengeFallback = true;
-        } else if (rawOc && /^[a-z0-9_-]{6,24}$/i.test(rawOc.trim())) {
-          urlSource = 'open_challenge_link';
-          isChallengeFallback = true;
-        }
+        urlSource =
+          rawC && rawC.length % 4 !== 1 && /^[\w-]{1,200}$/.test(rawC)
+            ? 'challenge_link'
+            : rawOc && /^[\w-]{6,24}$/.test(rawOc.trim())
+              ? 'open_challenge_link'
+              : '';
+        isChallengeFallback = !!urlSource;
       }
-      if (urlSource) writeAttributionStorage('fa_url_source', urlSource);
+      if (urlSource) setSess('fa_url_source', urlSource);
 
       const sourceChanged =
         explicitUrlSource && prevStoredSource && explicitUrlSource !== prevStoredSource;
-      const syncUtm = (k, raw = g(k)) => {
+      const syncUtm = (k, raw = g(`utm_${k}`)) => {
         const val = trimLow(raw);
-        const sk = `fa_${k}`;
-        return val || sourceChanged
-          ? (writeAttributionStorage(sk, val), val)
-          : readAttributionStorage(sk);
+        const sk = `fa_utm_${k}`;
+        return val || sourceChanged ? (setSess(sk, val), val) : getSess(sk);
       };
 
       const resolvedMedium =
-        g('utm_medium') ||
-        (isChallengeFallback && !readAttributionStorage('fa_utm_medium') ? 'social_share' : '');
+        g('utm_medium') || (isChallengeFallback && !getSess('fa_utm_medium') ? 'social_share' : '');
 
       return {
         urlSource,
-        utmMedium: syncUtm('utm_medium', resolvedMedium),
-        utmCampaign: syncUtm('utm_campaign'),
-        utmContent: syncUtm('utm_content'),
-        utmTerm: syncUtm('utm_term'),
+        utmMedium: syncUtm('medium', resolvedMedium),
+        utmCampaign: syncUtm('campaign'),
+        utmContent: syncUtm('content'),
+        utmTerm: syncUtm('term'),
       };
-    } catch (_) {
-      return emptyAttr();
-    }
+    }, emptyAttr());
   }
 
   function captureLandingAttribution() {
@@ -6305,44 +6333,34 @@
   // ── Visitor & Session Identification ─────────────────────
   function getOrCreateStorageId(storage, key, prefix) {
     if (FootyConsent.getConsent() !== 'granted') return null;
-    let id = null;
-    try {
-      id = storage?.getItem(key) || null;
-    } catch (_) {}
+    let id = safeTry(() => storage?.getItem(key), null) || null;
     if (!id) {
       id =
-        typeof crypto !== 'undefined' && crypto.randomUUID
+        typeof crypto < 'u' && crypto.randomUUID
           ? crypto.randomUUID()
-          : prefix + Math.random().toString(36).substring(2, 11) + Date.now().toString(36);
-      try {
-        storage?.setItem(key, id);
-      } catch (_) {}
+          : prefix + Math.random().toString(36).slice(2, 11) + Date.now().toString(36);
+      safeTry(() => storage?.setItem(key, id));
     }
     return id;
   }
 
   const getVisitorId = () =>
-    getOrCreateStorageId(
-      typeof localStorage !== 'undefined' ? localStorage : null,
-      'footy_visitor_id',
-      'v_'
-    );
+    getOrCreateStorageId(typeof localStorage < 'u' ? localStorage : null, 'footy_visitor_id', 'v_');
 
-  const getSessionId = () => getOrCreateStorageId(getSessionStorage(), 'footy_session_id', 's_');
+  const getSessionId = () => getOrCreateStorageId(SS(), 'footy_session_id', 's_');
 
   // ── Feedback System ──────────────────────────────────────
   const ROUTE_PREFIX_RE =
     /^\/(?:(guides|guias)|(leagues|ligas)|(answers|respuestas)|(trivia))(?:\/|$)/;
-  const SIMPLE_STANDALONE_ROUTES = new Set('contact,about,privacy,terms,marketing,404'.split(','));
+  const SIMPLE_STANDALONE_ROUTES = new Set(csv('contact,about,privacy,terms,marketing,404'));
 
   function classifyNonGameRoute(pathname) {
-    let normalized = typeof pathname === 'string' ? trimLow(pathname) : '';
+    let normalized = isAStr(pathname) ? trimLow(pathname) : '';
     if (!normalized) return 'lobby';
-    if (!normalized.startsWith('/')) normalized = '/' + normalized;
-    normalized = normalized.replace(/\/{2,}/g, '/');
-    if (/^\/(?:index\.html|es(?:\/(?:index\.html)?)?)?$/.test(normalized)) return 'lobby';
+    normalized = ('/' + normalized).replace(/\/{2,}/g, '/');
+    if (/^\/(?:(?:es\/)?index\.html|es\/?)?$/.test(normalized)) return 'lobby';
 
-    const stripped = normalized.startsWith('/es/') ? normalized.slice(3) : normalized;
+    const stripped = normalized.replace(/^\/es(?=\/)/, '');
     const pm = stripped.match(ROUTE_PREFIX_RE);
     if (pm) return pm[1] ? 'guides' : pm[2] ? 'leagues' : pm[3] ? 'answers' : 'trivia';
 
@@ -6352,7 +6370,7 @@
 
   const getPathname = () => {
     const p = W()?.location?.pathname;
-    return typeof p === 'string' ? p : '';
+    return isAStr(p) ? p : '';
   };
 
   const ARCHIVE_DATE_RE = /(?:^|\/)(?:es\/respuestas|answers)\/(\d{4}-\d{2}-\d{2})(?:\/|$|[?#])/i;
@@ -6372,7 +6390,7 @@
       .toLowerCase();
 
   const LEAGUE_SLUGS = new Set(
-    'premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup'.split(',')
+    csv('premier-league,la-liga,champions-league,serie-a,bundesliga,ligue-1,world-cup')
   );
   const LEAGUE_PATH_RE =
     /(?:^|\/)(?:es\/ligas|leagues)\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?(?:\/(?:index\.html)?)?(?:[?#].*)?$/i;
@@ -6385,10 +6403,9 @@
 
   const dataAttr = (el, k) =>
     trimLow(
-      el?.getAttribute?.(`data-${k}`) ||
-        el?.dataset?.[k.replace(/-([a-z])/g, (_, c) => c.toUpperCase())]
+      attr(el, `data-${k}`) || el?.dataset?.[k.replace(/-([a-z])/g, (_, c) => c.toUpperCase())]
     );
-  const isKnownGameId = (id) => Boolean(id && GAMES_REGISTRY.some((g) => g.id === id));
+  const isKnownGameId = (id) => !!(id && GAMES_REGISTRY.some((g) => g.id === id));
   const resolveLeagueModeSlug = (s) => {
     const m = ES_MODE_SLUGS[s] || s.replace(/-/g, '_');
     return isKnownGameId(m) ? m : '';
@@ -6404,7 +6421,7 @@
 
   function getActiveGameMetadata() {
     const path = getPathname();
-    const gameIdMatch = path.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_(?:d|p)\d+)?\.html/);
+    const gameIdMatch = path.match(/\/games\/([\w-]+?)(?:_(?:d|p)\d+)?\.html/);
     const locale = isEsPath(path) ? 'es' : 'en';
 
     let gameId = gameIdMatch ? gameIdMatch[1] : '';
@@ -6414,26 +6431,22 @@
       if (!/_(?:p|d)\d+\.html$/i.test(path)) {
         const win = W();
         const search = win?.location?.search || '';
-        if (typeof search === 'string' && search.includes('league=')) {
+        if (isAStr(search) && search.includes('league=')) {
           let sp = null;
-          try {
+          safeTry(() => {
             sp = new URLSearchParams(search);
             leagueId = normalizeLeagueId(sp.get('league'));
-          } catch (_) {}
+          });
           if (leagueId) {
             const lm = win.FootyLeagueMode;
             if (lm?.parseLeagueParams) {
               parsedLeague = lm.parseLeagueParams(search, path, gameId);
               if (!parsedLeague) leagueId = '';
-            } else if (
-              win.FootyUI?.hasPendingLeagueParam &&
-              !win.FootyUI.hasPendingLeagueParam(search, path, gameId)
-            ) {
+            } else if (win.FootyUI?.hasPendingLeagueParam?.(search, path, gameId) === false) {
               leagueId = '';
             }
             if (leagueId && !parsedLeague && sp) {
-              const r = trimLow(sp.get('replay'));
-              parsedLeague = { replay: r === '1' || r === 'true' };
+              parsedLeague = { replay: /^(?:1|true)$/.test(trimLow(sp.get('replay'))) };
             }
           }
         }
@@ -6442,28 +6455,24 @@
       const body = D()?.body || null;
       const bodyMode = dataAttr(body, 'league-mode');
       const bodySlug = normalizeLeagueId(dataAttr(body, 'league-slug'));
-      if (bodySlug && isKnownGameId(bodyMode)) {
-        gameId = bodyMode;
-        leagueId = bodySlug;
-      } else {
-        gameId = classifyNonGameRoute(path);
-        leagueId = bodySlug || normalizeLeagueId(path.match(LEAGUE_PATH_RE)?.[1]);
-      }
+      gameId = bodySlug && isKnownGameId(bodyMode) ? bodyMode : classifyNonGameRoute(path);
+      leagueId = bodySlug || normalizeLeagueId(path.match(LEAGUE_PATH_RE)?.[1]);
     }
 
-    let puzzleNum = +(path.match(/_p(\d+)\.html$/)?.[1] || 0);
-    const numMatch = ($id('puzzle-badge')?.textContent || '').match(/#(\d+)/);
-    if (numMatch) puzzleNum = +numMatch[1];
+    let puzzleNum = +(
+      ($id('puzzle-badge')?.textContent || '').match(/#(\d+)/)?.[1] ||
+      path.match(/_p(\d+)\.html$/)?.[1] ||
+      0
+    );
     let puzzleId = 0;
     const win = W();
     if (win) {
-      puzzleNum =
-        win.PUZZLE_NUMBER ?? (typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : puzzleNum);
-      puzzleId = win.PUZZLE_ID ?? (typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : puzzleId);
+      puzzleNum = win.PUZZLE_NUMBER ?? (typeof PUZZLE_NUMBER < 'u' ? PUZZLE_NUMBER : puzzleNum);
+      puzzleId = win.PUZZLE_ID ?? (typeof PUZZLE_ID < 'u' ? PUZZLE_ID : puzzleId);
     }
     puzzleId ||= puzzleNum;
     const al = win?.FootyLeagueMode?.active;
-    const hasAl = Boolean(al?.slug && (!al.gameId || al.gameId === gameId));
+    const hasAl = !!(al?.slug && (!al.gameId || al.gameId === gameId));
     return {
       gameId,
       isBackInTime: resolveIsBackInTime(path, gameId, puzzleNum),
@@ -6472,16 +6481,14 @@
       puzzleId,
       league_id: leagueId,
       leagueSlug: hasAl ? trimLow(al.slug) : '',
-      is_replay: hasAl ? Boolean(al.isReplay) : Boolean(parsedLeague?.replay),
+      is_replay: hasAl ? !!al.isReplay : !!parsedLeague?.replay,
     };
   }
 
   function getActiveLocale(params = {}) {
-    if (typeof params?.locale === 'string' && trimLow(params.locale)) return trimLow(params.locale);
-    try {
-      const lang = typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.();
-      if (lang) return trimLow(lang);
-    } catch (_) {}
+    if (isAStr(params?.locale) && trimLow(params.locale)) return trimLow(params.locale);
+    const lang = safeTry(() => typeof FootyI18n < 'u' && FootyI18n.getLang?.());
+    if (lang) return trimLow(lang);
     if (isEsPath(getPathname())) return 'es';
     const docLang = trimLow(D()?.documentElement?.lang);
     return docLang ? docLang.slice(0, 2) : 'en';
@@ -6497,23 +6504,17 @@
   ]);
   const SOLO_GAMEPLAY_EVENTS = new Set(['game_start', ...GAME_START_TRIGGER_EVENTS]);
 
-  function isPassAndPlayActive() {
-    try {
-      return Boolean(W()?.FootyPassAndPlay?.isActive?.());
-    } catch (_) {
-      return false;
-    }
-  }
+  const isPassAndPlayActive = () => safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
   const NAVIGATION_EVENTS = new Set(
-    'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click,pass_and_play_switch_game'.split(
-      ','
+    csv(
+      'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click,pass_and_play_switch_game'
     )
   );
   const PRE_CONSENT_QUEUE_MAX = 20;
   const PRE_CONSENT_QUEUE_KEY = 'fa_pre_consent_queue';
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
-    'page_view,game_start,game_end,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'.split(
-      ','
+    csv(
+      'page_view,game_start,game_end,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'
     )
   );
   const isProtectedPreConsent = (e) =>
@@ -6536,64 +6537,48 @@
   let preConsentHydrated = false;
 
   const nowIso = () => new Date().toISOString();
-  const clearPreConsentStorage = () => withSession((s) => s.removeItem(PRE_CONSENT_QUEUE_KEY));
-
   const persistPreConsentQueue = () =>
-    preConsentQueue.length
-      ? withSession((s) =>
-          s.setItem(
-            PRE_CONSENT_QUEUE_KEY,
-            JSON.stringify(preConsentQueue.map((q) => q.slice(0, 3)))
-          )
-        )
-      : clearPreConsentStorage();
+    setSess(
+      PRE_CONSENT_QUEUE_KEY,
+      preConsentQueue.length ? JSON.stringify(preConsentQueue.map((q) => q.slice(0, 3))) : ''
+    );
 
   function hydratePreConsentQueue() {
     if (preConsentHydrated) return;
     preConsentHydrated = true;
-    const raw = withSession((s) => s.getItem(PRE_CONSENT_QUEUE_KEY));
-    if (!raw) return;
-    try {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        preConsentQueue.unshift(
-          ...parsed
-            .slice(0, PRE_CONSENT_QUEUE_MAX)
-            .filter((it) => Array.isArray(it) && typeof it[0] === 'string' && it[0])
-            .map(([ev, p, ts]) => [
-              ev,
-              p && typeof p === 'object' ? { ...p } : {},
-              typeof ts === 'string' ? ts : nowIso(),
-              1,
-            ])
-        );
-      }
-    } catch (_) {}
+    const raw = getSess(PRE_CONSENT_QUEUE_KEY);
+    if (raw) {
+      safeTry(() => {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
+            if (Array.isArray(it) && isAStr(it[0]) && it[0]) {
+              preConsentQueue.push([
+                it[0],
+                isAObj(it[1]) ? it[1] : {},
+                isAStr(it[2]) ? it[2] : nowIso(),
+                1,
+              ]);
+            }
+          }
+        }
+      });
+    }
   }
 
-  const getUtf8ByteLength = (s) => {
-    if (typeof s !== 'string') return 0;
-    try {
-      return encodeURIComponent(s).replace(/%../g, 'x').length;
-    } catch (_) {
-      return s.length * 3;
-    }
+  const batchBytes = (events) => {
+    const s = serializeBatchEnvelope(events);
+    return safeTry(() => encodeURIComponent(s).replace(/%../g, 'x').length, s.length * 3);
   };
-
-  const batchBytes = (events) => getUtf8ByteLength(serializeBatchEnvelope(events));
 
   function canDispatchAnalytics() {
     if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) return false;
     const loc = W()?.location;
-    if (loc) {
-      const { hostname: host, pathname: path } = loc;
-      if (
-        !PROD_HOST_RE.test(host) ||
-        path.includes('/templates/') ||
-        path.endsWith('_template.html')
-      )
-        return false;
-    }
+    if (
+      loc &&
+      (!PROD_HOST_RE.test(loc.hostname) || /\/templates\/|_template\.html$/.test(loc.pathname))
+    )
+      return false;
     return true;
   }
 
@@ -6616,11 +6601,13 @@
   }
 
   function dispatchBatchPayload(serializedPayload, useBeacon) {
-    if (useBeacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
-      try {
-        if (navigator.sendBeacon(FEEDBACK_WEBHOOK_URL, serializedPayload)) return;
-      } catch (_) {}
-    }
+    if (
+      useBeacon &&
+      typeof navigator < 'u' &&
+      navigator.sendBeacon &&
+      safeTry(() => navigator.sendBeacon(FEEDBACK_WEBHOOK_URL, serializedPayload))
+    )
+      return;
     if (typeof fetch !== 'function') return;
     fetch(FEEDBACK_WEBHOOK_URL, {
       method: 'POST',
@@ -6639,7 +6626,7 @@
 
   function flushAnalyticsBatch(options = {}) {
     clearBatchFlushTimer();
-    const useBeacon = Boolean(options?.useBeacon || pendingBatchUseBeacon);
+    const useBeacon = !!(options?.useBeacon || pendingBatchUseBeacon);
     pendingBatchUseBeacon = false;
 
     if (
@@ -6658,23 +6645,23 @@
     for (const item of pending) {
       if (chunk.length && overBatchCap([...chunk, item])) {
         send(chunk);
-        chunk = [item];
-      } else {
-        chunk.push(item);
+        chunk = [];
       }
+      chunk.push(item);
     }
     if (chunk.length) send(chunk);
     return sentChunks;
   }
+
+  const flushWithBeacon = (useBeacon) => flushAnalyticsBatch({ useBeacon });
 
   function withBatchHold(fn, { flushOnExit = true } = {}) {
     batchHoldDepth++;
     try {
       return fn();
     } finally {
-      batchHoldDepth = Math.max(0, batchHoldDepth - 1);
-      if (!batchHoldDepth && flushOnExit && outboundBatchQueue.length) {
-        flushAnalyticsBatch({ useBeacon: pendingBatchUseBeacon });
+      if (!--batchHoldDepth && flushOnExit && outboundBatchQueue.length) {
+        flushWithBeacon(pendingBatchUseBeacon);
       }
     }
   }
@@ -6682,7 +6669,7 @@
   function bindAnalyticsFlushListeners() {
     if (hasBoundAnalyticsFlushListeners) return;
     hasBoundAnalyticsFlushListeners = true;
-    const flush = () => flushAnalyticsBatch({ useBeacon: true });
+    const flush = () => flushWithBeacon(true);
     const doc = D();
     doc?.addEventListener?.('visibilitychange', () => {
       if (doc.visibilityState === 'hidden') flush();
@@ -6693,7 +6680,7 @@
   function enqueueAnalyticsEvent(payload, useBeacon, forceFlush) {
     if (useBeacon) pendingBatchUseBeacon = true;
     if (outboundBatchQueue.length && overBatchCap([...outboundBatchQueue, payload])) {
-      flushAnalyticsBatch({ useBeacon: pendingBatchUseBeacon });
+      flushWithBeacon(pendingBatchUseBeacon);
     }
     outboundBatchQueue.push(payload);
     const limit = batchHoldDepth > 0 ? BATCH_SERVER_MAX_EVENTS : BATCH_MAX_COUNT;
@@ -6702,7 +6689,7 @@
       outboundBatchQueue.length >= limit ||
       batchBytes(outboundBatchQueue) >= BATCH_MAX_BYTES
     ) {
-      flushAnalyticsBatch({ useBeacon: useBeacon || pendingBatchUseBeacon });
+      flushWithBeacon(useBeacon || pendingBatchUseBeacon);
       return;
     }
     if (batchHoldDepth <= 0 && batchFlushTimer === null && typeof setTimeout === 'function') {
@@ -6727,33 +6714,22 @@
   }
 
   function replayOfflineTelemetryQueue() {
-    const c = FootyConsent.getConsent();
-    const qKey = 'playmaker_offline_telemetry_queue';
-    if (c === 'denied') {
-      try {
-        localStorage.removeItem(qKey);
-      } catch (_) {}
-      return 0;
-    }
-    if (c !== 'granted' || (typeof navigator !== 'undefined' && navigator.onLine === false))
-      return 0;
-    let items;
-    try {
+    const c = FootyConsent.getConsent(),
+      qKey = 'playmaker_offline_telemetry_queue';
+    const items = safeTry(() => {
+      if (c === 'denied') return (localStorage.removeItem(qKey), null);
+      if (c !== 'granted' || (typeof navigator < 'u' && navigator.onLine === false)) return null;
       const raw = localStorage.getItem(qKey);
-      if (!raw) return 0;
+      if (!raw) return null;
       localStorage.removeItem(qKey);
-      items = JSON.parse(raw);
-    } catch (_) {
-      return 0;
-    }
+      return JSON.parse(raw);
+    }, null);
     if (!Array.isArray(items)) return 0;
     const now = Date.now(),
+      n0 = (v) => (typeof v === 'number' ? v : 0),
       valid = items
         .filter(
-          (it) =>
-            typeof it?.eventName === 'string' &&
-            it.eventName &&
-            now - Date.parse(it.timestamp) <= 6048e5
+          (it) => isAStr(it?.eventName) && it.eventName && now - Date.parse(it.timestamp) <= 6048e5
         )
         .slice(-20);
     withBatchHold(() => {
@@ -6762,10 +6738,10 @@
       try {
         for (const it of valid) {
           const p = {
-            ...(it.params && typeof it.params === 'object' ? it.params : null),
+            ...(isAObj(it.params) ? it.params : null),
             gameId: it.gameId || 'offline',
-            puzzleNum: typeof it.puzzleNum === 'number' ? it.puzzleNum : 0,
-            puzzleId: typeof it.puzzleId === 'number' ? it.puzzleId : 0,
+            puzzleNum: n0(it.puzzleNum),
+            puzzleId: n0(it.puzzleId),
             isBackInTime: false,
           };
           if (it.url || origin) {
@@ -6786,24 +6762,24 @@
     preConsentQueue.length = 0;
     hasQueuedPageView = hasQueuedGameStart = false;
     preConsentHydrated = true;
-    clearPreConsentStorage();
+    persistPreConsentQueue();
   }
 
   function flushPreConsentEvents() {
     if (FootyConsent.getConsent() !== 'granted') return;
     hydratePreConsentQueue();
-    clearPreConsentStorage();
-    if (!preConsentQueue.length) return;
     const queued = preConsentQueue.splice(0);
+    persistPreConsentQueue();
+    if (!queued.length) return;
     hasQueuedPageView = hasQueuedGameStart = false;
     withBatchHold(() => {
-      for (const [ev, p, ts, prior] of queued) {
-        replayingPriorPreConsent = Boolean(prior);
-        try {
+      try {
+        for (const [ev, p, ts, prior] of queued) {
+          replayingPriorPreConsent = !!prior;
           trackEvent(ev, p, ts);
-        } finally {
-          replayingPriorPreConsent = false;
         }
+      } finally {
+        replayingPriorPreConsent = false;
       }
     });
   }
@@ -6812,8 +6788,8 @@
     return (
       !el ||
       el.disabled === true ||
-      Boolean(el.hasAttribute?.('disabled')) ||
-      el.getAttribute?.('aria-disabled') === 'true'
+      !!el.hasAttribute?.('disabled') ||
+      attr(el, 'aria-disabled') === 'true'
     );
   }
 
@@ -6828,7 +6804,7 @@
     if (SOLO_GAMEPLAY_EVENTS.has(eventName) && isPassAndPlayActive()) {
       return;
     }
-    params = params && typeof params === 'object' ? params : {};
+    params = isAObj(params) ? params : {};
     if (heldEvents) {
       heldEvents.push([eventName, { ...params }, queuedTimestamp]);
       return;
@@ -6836,8 +6812,7 @@
     const consent = FootyConsent.getConsent();
     if (consent !== 'granted') {
       if (consent === 'denied') {
-        preConsentHydrated = true;
-        clearPreConsentStorage();
+        clearPreConsentEvents();
       } else if (consent === null) {
         hydratePreConsentQueue();
         const isPageView = eventName === 'page_view';
@@ -6850,13 +6825,18 @@
           if (i < 0) return;
           preConsentQueue.splice(i, 1);
         }
-        const qp = { ...params },
-          qm = getActiveGameMetadata();
-        qp.gameId ||= qp.game_id || qm.gameId;
-        qp.puzzleNum ??= qp.puzzle_num ?? qm.puzzleNum;
-        qp.puzzleId ??= qp.contentPuzzleId ?? qm.puzzleId;
-        qp.isBackInTime ??= qm.isBackInTime;
-        preConsentQueue.push([eventName, qp, queuedTimestamp || nowIso()]);
+        const qm = getActiveGameMetadata();
+        preConsentQueue.push([
+          eventName,
+          {
+            ...params,
+            gameId: params.gameId || params.game_id || qm.gameId,
+            puzzleNum: params.puzzleNum ?? params.puzzle_num ?? qm.puzzleNum,
+            puzzleId: params.puzzleId ?? params.contentPuzzleId ?? qm.puzzleId,
+            isBackInTime: params.isBackInTime ?? qm.isBackInTime,
+          },
+          queuedTimestamp || nowIso(),
+        ]);
         persistPreConsentQueue();
         if (isPageView) hasQueuedPageView = true;
         if (isStart) hasQueuedGameStart = true;
@@ -6883,8 +6863,8 @@
       !runtimeState.hasTrackedGameStart
     ) {
       const startParams = {};
-      for (const k of 'gameId,puzzleNum,puzzleId,contentPuzzleId,locale,isBackInTime,league_id,is_replay'.split(
-        ','
+      for (const k of csv(
+        'gameId,puzzleNum,puzzleId,contentPuzzleId,locale,isBackInTime,league_id,is_replay'
       )) {
         if (params[k] !== undefined) startParams[k] = params[k];
       }
@@ -6895,7 +6875,8 @@
     const meta = isOff
       ? { gameId: 'offline', puzzleNum: 0, puzzleId: 0, isBackInTime: false }
       : getActiveGameMetadata();
-    const { urlSource, utmMedium, utmCampaign, utmContent, utmTerm } = getAttributionContext();
+    const attrCtx = getAttributionContext();
+    const { urlSource } = attrCtx;
     const shareChannel = params.shareChannel || params.share_channel || '';
     const shareSurface = params.shareSurface || params.share_surface || '';
     const shareUrl = params.shareUrl || params.share_url || '';
@@ -6918,7 +6899,7 @@
       ['duplicate', isDuplicate === true && 'true'],
     ]) {
       if (v && !extraDetails.includes(`${k}:`)) {
-        extraDetails = extraDetails ? `${extraDetails} | ${k}: ${v}` : `${k}: ${v}`;
+        extraDetails += (extraDetails ? ' | ' : '') + `${k}: ${v}`;
       }
     }
 
@@ -6926,12 +6907,12 @@
     const puzzleId = params.puzzleId ?? params.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
 
     let cleanEventUrl = (isOff && params.url) || window.location.href;
-    try {
+    safeTry(() => {
       const u = new URL(cleanEventUrl);
       u.searchParams.delete('c');
       if (u.hash && new URLSearchParams(u.hash.slice(1)).has('c')) u.hash = '';
       cleanEventUrl = u.toString();
-    } catch (_) {}
+    });
 
     const payload = {
       type: 'event',
@@ -6958,17 +6939,13 @@
       isBackInTime: params.isBackInTime ?? meta.isBackInTime,
       extraDetails,
       url: cleanEventUrl,
-      urlSource,
+      ...attrCtx,
       source: urlSource,
       trafficSource: urlSource,
-      utmMedium,
-      utmCampaign,
-      utmContent,
-      utmTerm,
       referrer: D()?.referrer || '',
       method: params.method || '',
       shareUrl,
-      timestamp: queuedTimestamp || new Date().toISOString(),
+      timestamp: queuedTimestamp || nowIso(),
     };
 
     const EXTRA_EVENT_KEYS =
@@ -6988,33 +6965,33 @@
       payload.is_replay = true;
     }
 
-    const useBeacon = Boolean(
-      NAVIGATION_EVENTS.has(eventName) || params.useBeacon || params.keepalive
-    );
+    const useBeacon = !!(NAVIGATION_EVENTS.has(eventName) || params.useBeacon || params.keepalive);
 
     // Bridge to Google Analytics 4 (gtag)
     // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
     // already emits an automatic GA4 page_view on every public page load.
     const gtagFn = W()?.gtag;
-    if (eventName !== 'page_view' && typeof gtagFn === 'function') {
-      try {
+    if (eventName !== 'page_view' && isAnalyticsFn(gtagFn)) {
+      safeTry(() => {
         const gtagParams = {};
-        for (const pair of 'gameId:game_id,puzzleId:puzzle_id,puzzleNum:puzzle_num,won,outcome,locale,display_mode,score,maxScore:max_score,lives,isCorrect:is_correct,isBackInTime:is_back_in_time,trafficSource:traffic_source,method,extraDetails:extra_details,step::0,target::0,isDuplicate:is_duplicate:0,hintType:hint_type:0,hintText:hint_text:0,utmMedium:utm_medium:1,utmCampaign:utm_campaign:1,utmContent:utm_content:1,utmTerm:utm_term:1,shareChannel:share_channel:1,shareUrl:share_url:1'.split(
-          ','
-        )) {
-          const [pk, gk, mode] = pair.split(':');
-          if (!mode || (mode === '1' ? payload[pk] : payload[pk] !== undefined)) {
-            gtagParams[gk || pk] = payload[pk];
+        for (const [keys, mode] of [
+          [
+            csv(
+              'gameId,puzzleId,puzzleNum,won,outcome,locale,display_mode,score,maxScore,lives,isCorrect,isBackInTime,trafficSource,method,extraDetails'
+            ),
+          ],
+          [csv('step,target,isDuplicate,hintType,hintText').concat(EXTRA_EVENT_KEYS), 0],
+          [csv('utmMedium,utmCampaign,utmContent,utmTerm,shareChannel,shareUrl'), 1],
+        ]) {
+          for (const pk of keys) {
+            if (mode === undefined || (mode ? payload[pk] : payload[pk] !== undefined)) {
+              gtagParams[toSnake(pk)] = payload[pk];
+            }
           }
-        }
-        for (const k of EXTRA_EVENT_KEYS) {
-          if (payload[k] !== undefined) gtagParams[k] = payload[k];
         }
         if (useBeacon) gtagParams.transport_type = 'beacon';
         gtagFn('event', eventName, gtagParams);
-      } catch (_) {
-        // Ignore analytics dispatch errors
-      }
+      });
     }
 
     enqueueAnalyticsEvent(payload, useBeacon, eventName === 'game_end' || useBeacon);
@@ -7028,7 +7005,7 @@
       e?.type === 'keydown' ? '#guess-input' : e?.type === 'click' ? '#btn-more, #btn-less' : '';
     if (
       !sel ||
-      typeof e.target?.closest !== 'function' ||
+      !isAnalyticsFn(e.target?.closest) ||
       isInteractiveControlDisabled(e.target.closest(sel))
     )
       return;
@@ -7045,23 +7022,21 @@
 
   function resolveLanguageSwitchTargetLocale(linkEl) {
     if (!linkEl) return '';
-    const g = (n) => linkEl.getAttribute?.(n) ?? null;
-    const exp = (dataAttr(linkEl, 'target-lang') || trimLow(g('hreflang') || g('lang'))).slice(
-      0,
-      2
-    );
-    if (exp === 'en' || exp === 'es') return exp;
-    const m = String(g('onclick') || '').match(/setLang\(\s*['"](en|es)['"]\s*\)/i);
+    const isLang = (v) => v === 'en' || v === 'es';
+    const exp = (
+      dataAttr(linkEl, 'target-lang') || trimLow(attr(linkEl, 'hreflang') || attr(linkEl, 'lang'))
+    ).slice(0, 2);
+    if (isLang(exp)) return exp;
+    const m = (attr(linkEl, 'onclick') || '').match(/setLang\(\s*['"](en|es)['"]\s*\)/i);
     if (m) return m[1].toLowerCase();
-    if (/(?:^|\/)es(?:\/|$)/i.test(String(g('href') || linkEl.href || ''))) return 'es';
+    if (/(?:^|\/)es(?:\/|$)/i.test(attr(linkEl, 'href') || linkEl.href || '')) return 'es';
     const text = trimLow(linkEl.textContent);
-    if (text === 'es' || text === 'en') return text;
-    return getActiveLocale() === 'es' ? 'en' : 'es';
+    return isLang(text) ? text : getActiveLocale() === 'es' ? 'en' : 'es';
   }
 
   function handleLanguageSwitcherClick(linkEl, event) {
     if (!linkEl || event?.__faLangSwitchTracked) return;
-    if (event && typeof event === 'object') event.__faLangSwitchTracked = true;
+    if (isAObj(event)) event.__faLangSwitchTracked = true;
     const sourceLocale = getActiveLocale();
     const targetLocale = resolveLanguageSwitchTargetLocale(linkEl);
     const meta = getActiveGameMetadata();
@@ -7076,21 +7051,19 @@
 
   const HEADER_ARCHIVE_NAV_SELECTOR =
     '#nav-back-btn, #nav-front-btn, #prev-puzzle-btn, #next-puzzle-btn';
-  const HEADER_PREV_RE = /^(?:nav-back|prev-puzzle)-btn$/;
   const HEADER_NAV_RE = /^(?:nav-(?:back|front)|(?:prev|next)-puzzle)-btn$/;
 
   function hasCssClass(el, token) {
     if (el.classList?.contains) return el.classList.contains(token);
-    return typeof el.className === 'string' && el.className.trim().split(/\s+/).includes(token);
+    return isAStr(el.className) && el.className.trim().split(/\s+/).includes(token);
   }
 
   function getControlTargetHref(el) {
     if (!el) return '';
-    const getAttr = (name) => el.getAttribute?.(name) ?? null;
     const raw =
       tagOf(el) === 'A'
-        ? (getAttr('href') ?? el.href)
-        : (getAttr('data-href') ?? el.dataset?.href ?? getAttr('href'));
+        ? (attr(el, 'href') ?? el.href)
+        : (attr(el, 'data-href') ?? el.dataset?.href ?? attr(el, 'href'));
     return String(raw ?? '').trim();
   }
 
@@ -7108,45 +7081,47 @@
   }
 
   function resolveHeaderArchiveDaysAgo(control, direction) {
-    const h = getControlTargetHref(control);
-    const m = h.match(/_d(\d+)\.html(?:[?#].*)?$/i);
+    const h = stripQH(getControlTargetHref(control));
+    const m = h.match(/_d(\d+)\.html$/i);
     if (m) return +m[1];
     if (
       direction === 'next' &&
-      /(?:^|\/)(?:es\/)?(?:games\/)?[\w-]+\.html(?:[?#].*)?$/i.test(h) &&
-      !/_(?:d|p)\d+\.html(?:[?#].*)?$/i.test(h)
+      /(?:^|\/)[\w-]+\.html$/i.test(h) &&
+      !/_(?:d|p)\d+\.html$/i.test(h)
     ) {
       return 0;
     }
     const d = getPathname().match(/_d(\d+)\.html$/i);
-    const o = Number(W()?.DAY_OFFSET);
+    const o = +W()?.DAY_OFFSET;
     const cur = d ? +d[1] : Number.isFinite(o) && o >= 0 ? o : 0;
     return direction === 'prev' ? cur + 1 : Math.max(0, cur - 1);
   }
 
-  function findClosestControl(target, selector) {
-    if (!target) return null;
-    if (typeof target.closest === 'function') return target.closest(selector);
-    return findAncestor(target, (node) => {
-      const tag = tagOf(node);
-      if (selector === HEADER_ARCHIVE_NAV_SELECTOR) {
-        return (tag === 'A' || tag === 'BUTTON') && HEADER_NAV_RE.test(node.id);
-      }
-      if (tag !== 'A') return false;
-      if (selector === 'a[href]') return node.getAttribute?.('href') ?? node.href;
-      if (selector === '#lang-switcher a') {
-        return findAncestor(node.parentElement || node.parentNode, (p) => p.id === 'lang-switcher');
-      }
-      return true;
-    });
-  }
+  const findClosestControl = (target, selector) =>
+    !target
+      ? null
+      : isAnalyticsFn(target.closest)
+        ? target.closest(selector)
+        : findAncestor(target, (node) => {
+            const tag = tagOf(node);
+            return selector === HEADER_ARCHIVE_NAV_SELECTOR
+              ? (tag === 'A' || tag === 'BUTTON') && HEADER_NAV_RE.test(node.id)
+              : tag === 'A' &&
+                  (selector === 'a[href]'
+                    ? (attr(node, 'href') ?? node.href)
+                    : selector !== '#lang-switcher a' ||
+                      findAncestor(
+                        node.parentElement || node.parentNode,
+                        (p) => p.id === 'lang-switcher'
+                      ));
+          });
 
   const SOCIAL_HOST_RE =
     /(?:^|\.)(?:(instagram\.com|instagr\.am)|(tiktok\.com)|(youtube\.com|youtu\.be))$/;
   const GAME_HREF_RE = /(?:^|\/)(?:es\/)?games\/([\w-]+)\.html(?:[?#].*)?$/i;
   const ARCHIVE_HREF_RE = /(?:^|\/)(?:es\/)?games\/([\w-]+)_(d|p)(\d+)\.html(?:[?#].*)?$/i;
   const LOBBY_HREF_RE = /^\/(?:es\/?)?(?:[?#].*)?$/i;
-  const CONTENT_CTA_ROUTES = new Set('guides,trivia,marketing,answers,leagues'.split(','));
+  const CONTENT_CTA_ROUTES = new Set(csv('guides,trivia,marketing,answers,leagues'));
   const tagOf = (el) => String(el?.tagName || '').toUpperCase();
   const getAnswersSurface = () =>
     `answers_${resolveArchiveDateSlug(getPathname()) ? 'archive' : 'hub'}`;
@@ -7162,15 +7137,13 @@
     return null;
   }
 
-  function resolveSocialPlatform(href) {
-    if (!/^https?:\/\//i.test(href)) return '';
-    try {
-      const m = new URL(href).hostname.toLowerCase().match(SOCIAL_HOST_RE);
-      return m ? (m[1] ? 'instagram' : m[2] ? 'tiktok' : 'youtube') : '';
-    } catch (_) {
-      return '';
-    }
-  }
+  const resolveSocialPlatform = (href) =>
+    /^https?:\/\//i.test(href)
+      ? safeTry(() => {
+          const m = trimLow(new URL(href).hostname).match(SOCIAL_HOST_RE);
+          return m ? (m[1] ? 'instagram' : m[2] ? 'tiktok' : 'youtube') : '';
+        }, '')
+      : '';
 
   function initDelegatedAnalyticsTracking() {
     if (hasBoundDelegatedAnalyticsTracking) return;
@@ -7194,8 +7167,8 @@
 
         const meta = getActiveGameMetadata();
         const gId = meta.gameId;
-        const trackFrom = (ev, target, extra, rest) =>
-          trackEvent(ev, { from_game: gId, target, extraDetails: extra, ...rest });
+        const trackFrom = (ev, target, surface, rest) =>
+          trackEvent(ev, { from_game: gId, target, extraDetails: `surface: ${surface}`, ...rest });
         const anchor = findClosestControl(target, 'a[href]');
         if (anchor) {
           if (
@@ -7207,19 +7180,16 @@
           const href = getControlTargetHref(anchor);
           const social = resolveSocialPlatform(href);
           if (social) {
-            return trackFrom(
-              'outbound_social_click',
-              social,
-              `surface: ${gId} | platform: ${social}`,
-              { method: 'outbound_social' }
-            );
+            return trackFrom('outbound_social_click', social, `${gId} | platform: ${social}`, {
+              method: 'outbound_social',
+            });
           }
 
           if (
             gId === 'lobby' &&
             findAncestor(anchor, (n) => /^explor[ae]-l(?:eagues|igas)$/.test(n.id))
           ) {
-            const pn = '/' + href.replace(/^(?:https?:\/\/[^/?#]+)?\/+/i, '').split(/[?#]/)[0];
+            const pn = '/' + stripQH(href).replace(/^(?:https?:\/\/[^/?#]+)?\/+/i, '');
             const lg = normalizeLeagueId(pn.match(LEAGUE_PATH_RE)?.[1]);
             const gs = !lg && resolveGuideSlug(pn);
             const rt = !lg && !gs ? classifyNonGameRoute(pn) : '';
@@ -7233,7 +7203,7 @@
                   ? rt
                   : '');
             if (exploreTarget) {
-              return trackFrom('content_cta_click', exploreTarget, 'surface: lobby_explore', {
+              return trackFrom('content_cta_click', exploreTarget, 'lobby_explore', {
                 method: 'lobby_explore_grid',
                 ...(lg ? { league_id: lg } : {}),
               });
@@ -7244,7 +7214,7 @@
             const surface = getAnswersSurface();
             const m = href.match(ARCHIVE_HREF_RE);
             if (m) {
-              const n = parseInt(m[3], 10);
+              const n = +m[3];
               return trackEvent('archive_replay_click', {
                 game_id: m[1],
                 extraDetails: `surface: ${surface}`,
@@ -7253,27 +7223,26 @@
             }
             const archiveTarget = resolveArchiveDateSlug(href);
             if (archiveTarget) {
-              return trackFrom('content_cta_click', archiveTarget, `surface: ${surface}`, {
+              return trackFrom('content_cta_click', archiveTarget, surface, {
                 method: 'archive_date_nav',
               });
             }
           }
 
           if (gId === 'leagues') {
-            const qm = href.match(
-              /(?:^|\/)(?:es\/)?games\/([\w-]+)\.html\?[^#]*\bleague=([a-z0-9-]+)/i
-            );
+            const gm = href.match(GAME_HREF_RE);
+            const qm = gm && href.split('#')[0].match(/[?&]league=([a-z0-9-]+)/i);
             const cm = !qm && href.match(LEAGUE_PATH_RE);
             if (qm || cm?.[2]) {
               const ag = cm && dataAttr(anchor, 'game-id');
               const toGame = qm
-                ? qm[1]
+                ? gm[1]
                 : isKnownGameId(ag)
                   ? ag
                   : resolveLeagueModeSlug(cm[2].toLowerCase());
               const lg =
                 (qm
-                  ? normalizeLeagueId(qm[2])
+                  ? normalizeLeagueId(qm[1])
                   : normalizeLeagueId(dataAttr(anchor, 'league-slug')) ||
                     normalizeLeagueId(cm[1])) || meta.league_id;
               if (toGame && lg) {
@@ -7290,15 +7259,17 @@
 
           if (
             gId === 'marketing' &&
-            (anchor.hasAttribute?.('download') || anchor.getAttribute?.('download') != null)
+            (anchor.hasAttribute?.('download') || attr(anchor, 'download') != null)
           ) {
-            const asset = href.split(/[?#]/)[0].split('/').pop() || '';
+            const asset = stripQH(href).split('/').pop() || '';
             if (asset) {
               return trackFrom(
                 'press_kit_download',
                 asset,
-                `surface: marketing_press_kit | asset: ${asset}`,
-                { method: 'download' }
+                `marketing_press_kit | asset: ${asset}`,
+                {
+                  method: 'download',
+                }
               );
             }
           }
@@ -7310,9 +7281,7 @@
               findAncestor(anchor, (n) => tagOf(n) === 'MAIN') &&
               !findAncestor(
                 anchor,
-                (n) =>
-                  tagOf(n) === 'NAV' &&
-                  /breadcrumb|ruta/i.test(n.getAttribute?.('aria-label') || '')
+                (n) => tagOf(n) === 'NAV' && /breadcrumb|ruta/i.test(attr(n, 'aria-label') || '')
               )
                 ? 'lobby'
                 : '');
@@ -7320,7 +7289,7 @@
               return trackFrom(
                 'content_cta_click',
                 toGame,
-                `surface: ${gId}_cta${toGame === 'lobby' ? ' | cta: lobby_hero' : ''}`,
+                `${gId}_cta${toGame === 'lobby' ? ' | cta: lobby_hero' : ''}`,
                 { to_game: toGame }
               );
             }
@@ -7332,9 +7301,9 @@
         const navControl = findClosestControl(target, HEADER_ARCHIVE_NAV_SELECTOR);
         if (!navControl || isHeaderArchiveControlInactive(navControl) || event?.__faArchiveTracked)
           return;
-        if (event && typeof event === 'object') event.__faArchiveTracked = true;
+        if (isAObj(event)) event.__faArchiveTracked = true;
 
-        const dir = HEADER_PREV_RE.test(navControl.id) ? 'prev' : 'next';
+        const dir = /back|prev/.test(navControl.id) ? 'prev' : 'next';
         const daysAgo = resolveHeaderArchiveDaysAgo(navControl, dir);
         if (daysAgo <= 0) return;
         trackEvent('archive_replay_click', {
@@ -7378,7 +7347,7 @@
 
   function initLanguageSwitcher(containerId = 'lang-switcher') {
     initDelegatedAnalyticsTracking();
-    if (typeof FootyI18n === 'undefined') return;
+    if (typeof FootyI18n > 'u') return;
     const container = $id(containerId);
     if (container && !container.hasAttribute?.('data-preserve')) {
       const isEs = isSpanishLocale();
@@ -7391,9 +7360,9 @@
         return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${cls}" title="${title}" hreflang="${code}">${label}</a>`;
       };
       container.innerHTML = `${mkLink('en', !isEs, FootyI18n.t('switch_to_en_title', 'Switch to English'))}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, FootyI18n.t('switch_to_es_title', 'Switch to Spanish'))}`;
-      container.querySelectorAll?.('a')?.forEach?.((link) => {
+      for (const link of container.querySelectorAll?.('a') || []) {
         link?.addEventListener?.('click', (event) => handleLanguageSwitcherClick(link, event));
-      });
+      }
     }
   }
 
@@ -18962,7 +18931,7 @@
       const statusByGameId = new Map();
       let dailySnapshot = null;
       const snapshotOpts = () => ({
-        excludeGameId: activeGameId,
+        ...(isArchivePath ? {} : { excludeGameId: activeGameId }),
         context: 'game',
         lang,
         ...(statusByGameId.size ? { statusByGameId } : {}),
@@ -19108,9 +19077,9 @@
           }
         }
         writeLocal('footy_v2_last_visit_date', today);
-        const daysSinceLastVisit = Math.max(0, utcDayDiff(priorVisitDate, today) ?? 0);
+        const daysSinceLastVisit = Math.max(0, computeUtcDayDiff(priorVisitDate, today) ?? 0);
         const isReturningDay = Boolean(
-          (utcDayDiff(firstVisitDate, today) ?? 0) > 0 || daysSinceLastVisit > 0
+          (computeUtcDayDiff(firstVisitDate, today) ?? 0) > 0 || daysSinceLastVisit > 0
         );
         let sessionGamesCompleted = 1;
         try {
@@ -20574,7 +20543,7 @@
                   leftText
                 );
                 bindDailyCta('fa-modal-next-game-cta', 'next_game_cta_click', nextGame.id);
-              } else {
+              } else if (snapshot.allCompleted) {
                 const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
                 const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
                 ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
@@ -20583,6 +20552,8 @@
                   'all_done_hub_cta_click',
                   snapshot.league ? 'leagues' : 'lobby'
                 );
+              } else {
+                ctaWrap.innerHTML = '';
               }
             };
 
@@ -20595,12 +20566,24 @@
       if (cfg.backInTimeContainerId && opts.backInTimeLinks?.length) {
         const container = $id(cfg.backInTimeContainerId);
         if (container) {
+          const bitBadgeLabels = {
+            won: isEs ? 'Resuelto' : 'Solved',
+            partial: isEs ? 'Parcial' : 'Partial',
+            loss: isEs ? 'Fallado' : 'Missed',
+            in_progress: isEs ? 'En curso' : 'In progress',
+          };
           container.innerHTML = '';
           opts.backInTimeLinks.forEach((link, idx) => {
             const a = $el('a');
+            const status = link.status || 'unplayed';
+            const isToday = Boolean(link.isToday);
+            const badgeText = bitBadgeLabels[status] || '';
             a.href = link.href;
-            a.className = 'fa-bit-link';
-            a.innerHTML = `${faIconSvg(ICON_HISTORY, 14)}${link.label}`;
+            a.className = `fa-bit-link${isToday ? ' fa-bit-link--today' : ''}${badgeText ? ` fa-bit-link--${status}` : ''}`;
+            const badgeHtml = badgeText
+              ? `<span class="fa-bit-status fa-bit-status--${status}">${badgeText}</span>`
+              : '';
+            a.innerHTML = `${faIconSvg(ICON_HISTORY, 14)}<span>${link.label}</span>${badgeHtml}`;
             const archiveGameId = link.gameId || opts.gameId || getActiveGameMetadata().gameId;
             const daysAgo =
               typeof link.daysAgo === 'number' && !isNaN(link.daysAgo)
@@ -20611,6 +20594,8 @@
                   })();
             if (archiveGameId) a.setAttribute?.('data-game-id', archiveGameId);
             a.setAttribute?.('data-days-ago', String(daysAgo));
+            a.setAttribute?.('data-bit-status', status);
+            if (isToday) a.setAttribute?.('data-bit-today', 'true');
             a.addEventListener?.('click', () => {
               trackEvent('archive_replay_click', {
                 game_id: archiveGameId,
