@@ -1412,10 +1412,253 @@ function testScopedVarDeduplicationAndFinalLifeDeferral() {
   );
 }
 
+async function testVarAnalyticsStepPropagation() {
+  const code = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-ui.js'), 'utf8');
+
+  async function runVarModalCase({ stepNumber, varResponse, rejectFetch = false }) {
+    const trackedEvents = [];
+    const gtagEvents = [];
+    const makeEl = (tag = 'div') => {
+      const el = {
+        tagName: String(tag).toUpperCase(),
+        id: '',
+        className: '',
+        innerHTML: '',
+        textContent: '',
+        dataset: {},
+        style: { setProperty: () => {}, display: '' },
+        classList: {
+          _set: new Set(),
+          add(...cls) {
+            cls.forEach((c) => this._set.add(c));
+          },
+          remove(...cls) {
+            cls.forEach((c) => this._set.delete(c));
+          },
+          contains(c) {
+            return this._set.has(c);
+          },
+          toggle(c, f) {
+            if (f === undefined) {
+              if (this._set.has(c)) this._set.delete(c);
+              else this._set.add(c);
+            } else if (f) this._set.add(c);
+            else this._set.delete(c);
+          },
+        },
+        children: [],
+        parentNode: null,
+        setAttribute() {},
+        getAttribute() {
+          return '';
+        },
+        removeAttribute() {},
+        addEventListener() {},
+        removeEventListener() {},
+        appendChild(child) {
+          if (child) {
+            child.parentNode = el;
+            el.children.push(child);
+          }
+          return child;
+        },
+        remove() {
+          if (el.parentNode && Array.isArray(el.parentNode.children)) {
+            const idx = el.parentNode.children.indexOf(el);
+            if (idx >= 0) el.parentNode.children.splice(idx, 1);
+          }
+        },
+        querySelector() {
+          return null;
+        },
+        querySelectorAll() {
+          return [];
+        },
+      };
+      return el;
+    };
+
+    const body = makeEl('body');
+    const head = makeEl('head');
+    const timers = createFakeTimers();
+    const sandbox = {
+      console: { log: () => {}, warn: () => {}, error: () => {} },
+      setTimeout: timers.setTimeout,
+      clearTimeout: timers.clearTimeout,
+      setInterval: () => 1,
+      clearInterval: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      URL,
+      URLSearchParams,
+      AbortController,
+      location: {
+        hostname: 'playmaker.best',
+        origin: 'https://playmaker.best',
+        pathname: '/games/passport_fc_p12.html',
+        href: 'https://playmaker.best/games/passport_fc_p12.html',
+        search: '',
+        hash: '',
+      },
+      navigator: { userAgent: 'node-test' },
+      localStorage: {
+        getItem: (k) => (k === 'playmaker_cookie_consent' ? 'granted' : null),
+        setItem: () => {},
+        removeItem: () => {},
+      },
+      sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      document: {
+        readyState: 'loading',
+        referrer: '',
+        documentElement: { lang: 'en', style: { setProperty: () => {} } },
+        body,
+        head,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: (tag) => makeEl(tag),
+      },
+      gtag: (cmd, name, params) => {
+        if (cmd === 'event') gtagEvents.push({ name, params });
+      },
+      fetch: (_url, opts) => {
+        if (!opts || !opts.body) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({}),
+            text: () => Promise.resolve('{}'),
+          });
+        }
+        const parsed = JSON.parse(opts.body);
+        if (parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+          trackedEvents.push(...parsed.events);
+          return Promise.resolve({
+            ok: true,
+            text: () => Promise.resolve(JSON.stringify({ status: 'success' })),
+          });
+        }
+        if (parsed.type === 'event') {
+          trackedEvents.push(parsed);
+          return Promise.resolve({
+            ok: true,
+            text: () => Promise.resolve(JSON.stringify({ status: 'success' })),
+          });
+        }
+        if (parsed.type === 'var_check') {
+          if (rejectFetch) return Promise.reject(new Error('network_failure'));
+          return Promise.resolve({
+            ok: true,
+            text: () => Promise.resolve(JSON.stringify(varResponse)),
+          });
+        }
+        return Promise.resolve({ ok: true, text: () => Promise.resolve('{}') });
+      },
+      window: {},
+    };
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(code, sandbox, { filename: 'games/footy-ui.js' });
+
+    const varOpts = {
+      gameId: 'passport_fc',
+      puzzleNum: 12,
+      puzzleId: 'pf_12',
+      guess: 'Arsenal',
+      theme: 'Step test',
+      context: 'Multi-step check',
+    };
+    if (stepNumber !== '__OMIT__') {
+      varOpts.step_number = stepNumber;
+    }
+    sandbox.window.FootyUI.startVarReview(varOpts);
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    timers.flushAll();
+    await new Promise((r) => setImmediate(r));
+    return { trackedEvents, gtagEvents };
+  }
+
+  // 1. Multi-step game with step_number: 2 -> var_appeal and var_decision inherit step: 2
+  {
+    const { trackedEvents, gtagEvents } = await runVarModalCase({
+      stepNumber: 2,
+      varResponse: { accepted: true, reason: 'Verified' },
+    });
+    const appeal = trackedEvents.find((e) => e.eventName === 'var_appeal');
+    const decision = trackedEvents.find((e) => e.eventName === 'var_decision');
+    assert.ok(appeal, 'var_appeal must fire');
+    assert.ok(decision, 'var_decision must fire');
+    assert.strictEqual(appeal.step, 2, 'var_appeal must include step: 2');
+    assert.strictEqual(decision.step, 2, 'var_decision must include step: 2');
+    assert.ok(
+      gtagEvents.some((e) => e.name === 'var_appeal' && e.params.step === 2),
+      'GA4 var_appeal must include step: 2'
+    );
+    assert.ok(
+      gtagEvents.some((e) => e.name === 'var_decision' && e.params.step === 2),
+      'GA4 var_decision must include step: 2'
+    );
+  }
+
+  // 2. Multi-step game with step_number: 0 and technical error -> var_appeal and var_error inherit step: 0
+  {
+    const { trackedEvents, gtagEvents } = await runVarModalCase({
+      stepNumber: 0,
+      rejectFetch: true,
+    });
+    const appeal = trackedEvents.find((e) => e.eventName === 'var_appeal');
+    const errorEv = trackedEvents.find((e) => e.eventName === 'var_error');
+    assert.ok(appeal, 'var_appeal must fire');
+    assert.ok(errorEv, 'var_error must fire on fetch error');
+    assert.strictEqual(appeal.step, 0, 'var_appeal must preserve step: 0');
+    assert.strictEqual(errorEv.step, 0, 'var_error must inherit step: 0');
+    assert.ok(
+      gtagEvents.some((e) => e.name === 'var_error' && e.params.step === 0),
+      'GA4 var_error must include step: 0'
+    );
+  }
+
+  // 3. Single-step games (null / undefined / empty string) must NOT send step: 0
+  for (const emptyVal of ['__OMIT__', undefined, null, '']) {
+    const { trackedEvents, gtagEvents } = await runVarModalCase({
+      stepNumber: emptyVal,
+      varResponse: { accepted: false, reason: 'Not found' },
+    });
+    const appeal = trackedEvents.find((e) => e.eventName === 'var_appeal');
+    const decision = trackedEvents.find((e) => e.eventName === 'var_decision');
+    assert.ok(appeal && decision, 'var_appeal and var_decision must fire');
+    assert.strictEqual(
+      appeal.step,
+      undefined,
+      `var_appeal must omit step when step_number is ${String(emptyVal)}`
+    );
+    assert.strictEqual(
+      decision.step,
+      undefined,
+      `var_decision must omit step when step_number is ${String(emptyVal)}`
+    );
+    const gtagDecision = gtagEvents.find((e) => e.name === 'var_decision');
+    assert.ok(gtagDecision, 'GA4 var_decision must fire');
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(gtagDecision.params, 'step'),
+      false,
+      `GA4 var_decision must omit step when step_number is ${String(emptyVal)}`
+    );
+  }
+
+  console.log(
+    '  ✓ VAR analytics events (var_appeal, var_decision, var_error) propagate step when present and omit it for single-step games'
+  );
+}
+
 (async () => {
   console.log('=== Testing Centralized VAR Lifecycle & Step Guards ===');
   testCreateVarLifecycleController();
   testScopedVarDeduplicationAndFinalLifeDeferral();
+  await testVarAnalyticsStepPropagation();
   await testTop10ScoringPersistenceI18nAndOverrides();
   testAllEightEnginesStaticAndBehavioralContracts();
   console.log('\n✅ All VAR lifecycle & step guard tests passed!');
