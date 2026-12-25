@@ -1,0 +1,913 @@
+'use strict';
+
+/**
+ * test_streak_freezes_backup_and_alerts.js
+ * Unit tests verifying Playmaker's upgraded client-side streak loop:
+ * 1. Automatic Streak Freezes (earn every 5 days, max 2, auto-consume on utcDayDiff === 2)
+ * 2. Yesterday (_d1) Back-in-Time streak repair before 00:00 UTC (and rejection of _d2+ older dates)
+ * 3. bestArcadeStreak persistence & display across storage, stats modal, and lobby
+ * 4. Zero-sign-up Backup & Restore (PM1. base64url + JSON, merge & replace modes, strict allowlist/size/schema validation)
+ * 5. Timezone-aware .ics / Google Calendar URLs & local reset time formatting
+ * 6. Dismissible streak-at-risk alerts in Stats Modal & Lobby when currentArcadeStreak >= 2 and today is unplayed
+ * 7. Post-game modal Arcade Streak row, freeze/repair status pills, and milestone celebrations (3, 7, 14, 30, 50, 100)
+ */
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+
+const ROOT_DIR = path.resolve(__dirname, '..');
+const i18nCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-i18n.js'), 'utf8');
+const uiCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-ui.js'), 'utf8');
+const lobbyCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-lobby.js'), 'utf8');
+const stripMod = (rel) =>
+  fs
+    .readFileSync(path.join(ROOT_DIR, rel), 'utf8')
+    .replace(/^\s*import\s+[\s\S]*?;\s*$/gm, '')
+    .replace(/^\s*export\s+(const|function)\s+/gm, '$1 ');
+const remindersCode = stripMod('src/footy-ui/js/reminders.js');
+const arcadeStreakCode = stripMod('src/footy-ui/js/arcade-streak.js');
+const backupCode = stripMod('src/footy-ui/js/backup.js');
+
+function createHarness(opts = {}) {
+  const pathname = opts.pathname || '/games/top_transfers.html';
+  const search = opts.search || '';
+  const lang = pathname.startsWith('/es/') ? 'es' : 'en';
+  const localStore = new Map(Object.entries(opts.initialStore || {}));
+  const sessionStore = new Map();
+  const elementsById = new Map();
+
+  function createEl(tagName, id = '') {
+    const classes = new Set();
+    const attrs = new Map();
+    const listeners = new Map();
+    const children = [];
+    const el = {
+      tagName: String(tagName || 'DIV').toUpperCase(),
+      nodeType: 1,
+      style: {},
+      dataset: {},
+      children,
+      parentNode: null,
+      parentElement: null,
+      value: '',
+      _innerHTML: '',
+      _textContent: '',
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        if (v) {
+          attrs.set('id', String(v));
+          elementsById.set(String(v), el);
+        }
+      },
+      get className() {
+        return Array.from(classes).join(' ');
+      },
+      set className(v) {
+        classes.clear();
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classes.add(c));
+      },
+      classList: {
+        add: (...cls) => cls.forEach((c) => classes.add(c)),
+        remove: (...cls) => cls.forEach((c) => classes.delete(c)),
+        contains: (c) => classes.has(c),
+        toggle: (c, force) => {
+          if (force === undefined) {
+            if (classes.has(c)) classes.delete(c);
+            else classes.add(c);
+          } else if (force) {
+            classes.add(c);
+          } else {
+            classes.delete(c);
+          }
+        },
+      },
+      get innerHTML() {
+        return el._innerHTML;
+      },
+      set innerHTML(v) {
+        el._innerHTML = String(v || '');
+        const tagRe = /<([a-z0-9]+)\b[^>]*\bid="([^"]+)"[^>]*>/gi;
+        for (const m of el._innerHTML.matchAll(tagRe)) {
+          const sub = createEl(m[1], m[2]);
+          sub.parentNode = el;
+          sub.parentElement = el;
+        }
+      },
+      get textContent() {
+        return el._textContent;
+      },
+      set textContent(v) {
+        el._textContent = String(v || '');
+      },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+        if (k === 'id') elementsById.set(String(v), el);
+      },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(k);
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
+      appendChild(child) {
+        child.parentNode = el;
+        child.parentElement = el;
+        children.push(child);
+        if (child.id) elementsById.set(child.id, child);
+        return child;
+      },
+      insertBefore(newNode, refNode) {
+        newNode.parentNode = el;
+        newNode.parentElement = el;
+        const idx = refNode ? children.indexOf(refNode) : -1;
+        if (idx >= 0) children.splice(idx, 0, newNode);
+        else children.push(newNode);
+        if (newNode.id) elementsById.set(newNode.id, newNode);
+        return newNode;
+      },
+      remove() {
+        if (!el.parentNode) return;
+        const idx = el.parentNode.children.indexOf(el);
+        if (idx >= 0) el.parentNode.children.splice(idx, 1);
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      removeEventListener() {},
+      dispatchEvent(evt) {
+        (listeners.get(evt.type) || []).forEach((fn) => fn(evt));
+      },
+      click() {
+        el.dispatchEvent({ type: 'click', target: el, preventDefault() {}, stopPropagation() {} });
+      },
+      focus() {},
+      querySelector(sel) {
+        if (sel && sel.startsWith('#')) return elementsById.get(sel.slice(1)) || null;
+        if (sel === '.fa-modal-card' || sel === ':scope > div' || sel === 'div') {
+          return children[0] || elementsById.get('result-modal-card') || null;
+        }
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      contains(target) {
+        if (target === el) return true;
+        return children.some((c) => c === target || (c.contains && c.contains(target)));
+      },
+    };
+    if (id) el.id = id;
+    return el;
+  }
+
+  const head = createEl('head', 'head');
+  const body = createEl('body', 'body');
+  const header = createEl('header', 'site-header');
+  body.appendChild(header);
+
+  // Post-game modal skeleton for modal.js tests
+  const modal = createEl('div', 'result-modal');
+  modal.className = 'hidden';
+  const modalCard = createEl('div', 'result-modal-card');
+  modalCard.className = 'fa-modal-card';
+  const modalTitle = createEl('h2', 'modal-title');
+  const modalSubtitle = createEl('p', 'modal-subtitle');
+  const modalEmoji = createEl('div', 'modal-emoji');
+  const statsBox = createEl('div', 'modal-stats-box');
+  const scoreWrap = createEl('div');
+  const modalScore = createEl('span', 'modal-score');
+  scoreWrap.appendChild(modalScore);
+  const streakWrap = createEl('div');
+  const modalStreak = createEl('span', 'modal-streak');
+  const streakLbl = createEl('div');
+  streakLbl.textContent = 'Streak';
+  streakWrap.appendChild(modalStreak);
+  streakWrap.appendChild(streakLbl);
+  statsBox.appendChild(scoreWrap);
+  statsBox.appendChild(streakWrap);
+  const modalShare = createEl('button', 'modal-share');
+  modalCard.appendChild(modalEmoji);
+  modalCard.appendChild(modalTitle);
+  modalCard.appendChild(modalSubtitle);
+  modalCard.appendChild(statsBox);
+  modalCard.appendChild(modalShare);
+  modal.appendChild(modalCard);
+  body.appendChild(modal);
+
+  // Lobby global stats placeholders
+  const globalPlayed = createEl('span', 'global-played');
+  const globalWins = createEl('span', 'global-wins');
+  const globalArcadeStreak = createEl('span', 'global-arcade-streak');
+  const globalBestArcadeStreak = createEl('span', 'global-best-arcade-streak');
+  const globalStreak = createEl('span', 'global-streak');
+  body.appendChild(globalPlayed);
+  body.appendChild(globalWins);
+  body.appendChild(globalArcadeStreak);
+  body.appendChild(globalBestArcadeStreak);
+  body.appendChild(globalStreak);
+
+  const document = {
+    readyState: 'complete',
+    documentElement: {
+      lang,
+      style: { setProperty() {} },
+      setAttribute() {},
+      getAttribute: () => null,
+      classList: { add() {}, remove() {}, contains: () => true },
+    },
+    head,
+    body,
+    activeElement: null,
+    getElementById: (id) => elementsById.get(id) || null,
+    createElement: (tag) => createEl(tag),
+    querySelector: (sel) => {
+      if (sel === 'header') return header;
+      if (sel && sel.startsWith('#')) return elementsById.get(sel.slice(1)) || null;
+      return null;
+    },
+    querySelectorAll: () => [],
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  const localStorage = {
+    getItem(k) {
+      return localStore.has(k) ? localStore.get(k) : null;
+    },
+    setItem(k, v) {
+      localStore.set(k, String(v));
+    },
+    removeItem(k) {
+      localStore.delete(k);
+    },
+    get length() {
+      return localStore.size;
+    },
+    key(i) {
+      return Array.from(localStore.keys())[i] || null;
+    },
+  };
+
+  const sessionStorage = {
+    getItem(k) {
+      return sessionStore.has(k) ? sessionStore.get(k) : null;
+    },
+    setItem(k, v) {
+      sessionStore.set(k, String(v));
+    },
+    removeItem(k) {
+      sessionStore.delete(k);
+    },
+  };
+
+  const windowObj = {
+    document,
+    localStorage,
+    sessionStorage,
+    location: {
+      pathname,
+      search,
+      href: `https://playmaker.best${pathname}${search}`,
+      origin: 'https://playmaker.best',
+      hostname: 'playmaker.best',
+    },
+    navigator: {
+      language: lang === 'es' ? 'es-ES' : 'en-US',
+      userAgent: 'node-test',
+      clipboard: { writeText: async () => {} },
+    },
+    matchMedia: () => ({ matches: false }),
+    addEventListener() {},
+    removeEventListener() {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    requestAnimationFrame: (cb) => cb(),
+    fetch: () => Promise.resolve({ ok: false, json: async () => ({}) }),
+    TextEncoder,
+    TextDecoder,
+    btoa: (str) => Buffer.from(str, 'binary').toString('base64'),
+    atob: (b64) => Buffer.from(b64, 'base64').toString('binary'),
+    URL,
+    URLSearchParams,
+    Intl,
+    Date,
+    Math,
+    JSON,
+    Set,
+    Map,
+    WeakMap,
+    Array,
+    Object,
+    Number,
+    String,
+    Boolean,
+    RegExp,
+    Error,
+    Promise,
+    Uint8Array,
+    console,
+  };
+  windowObj.window = windowObj;
+  windowObj.self = windowObj;
+  windowObj.globalThis = windowObj;
+
+  const ctx = vm.createContext(windowObj);
+  vm.runInContext(i18nCode, ctx);
+  vm.runInContext(uiCode, ctx);
+  if (opts.includeLobby) {
+    vm.runInContext(lobbyCode, ctx);
+  }
+  const helpersApi = vm.runInContext(
+    `(function() {
+      const _tKey = (k, fb, params, lang) => (typeof FootyI18n !== 'undefined' && FootyI18n && typeof FootyI18n.tr === 'function' ? FootyI18n.tr(k, fb, params, lang) : fb);
+      const isSpanishLocale = () => Boolean(typeof FootyI18n !== 'undefined' && FootyI18n && typeof FootyI18n.isSpanish === 'function' && FootyI18n.isSpanish());
+      const todayStr = () => new Date().toISOString().slice(0, 10);
+      const GAMES_REGISTRY = window.FootyUI.GAMES_REGISTRY || [];
+      const getGamePuzzleNum = (...a) => window.FootyUI.getGamePuzzleNum(...a);
+      const parseUtc = (s) => {
+        const m = typeof s === 'string' && /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(s);
+        return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+      };
+      const normalizeMain = (p = {}) => ({
+        played: p.played || 0,
+        won: p.won || 0,
+        streak: p.streak || 0,
+        bestStreak: p.bestStreak || 0,
+        lastPlayedDate: p.lastPlayedDate || null,
+        lastPuzzleNum: p.lastPuzzleNum ?? null,
+        history: p.history && typeof p.history === 'object' && !Array.isArray(p.history) ? p.history : {},
+      });
+      const runtimeState = {
+        _st: {
+          readCached: (key, parse) => {
+            const r = localStorage.getItem(key);
+            if (!r) return null;
+            const d = JSON.parse(r);
+            return { r, d: parse ? parse(d) : d };
+          },
+          writeCached: (key, data) => {
+            if (data) localStorage.setItem(key, JSON.stringify(data));
+            else localStorage.removeItem(key);
+            window.dispatchEvent?.({ type: 'storage', key });
+          },
+          normalizeMain,
+          clearStorageCache: () => window.dispatchEvent?.({ type: 'storage', key: null }),
+          utcDayDiff: (a, b) => {
+            const am = parseUtc(a);
+            const bm = parseUtc(b);
+            return am !== null && bm !== null ? Math.round((bm - am) / 86400000) : null;
+          },
+          shiftUtcDateStr: (d, n) => {
+            const m = parseUtc(d);
+            return m === null ? null : new Date(m + n * 86400000).toISOString().slice(0, 10);
+          },
+        },
+      };
+      const FootyAnnouncer = { announce: () => {} };
+      const trackEvent = () => {};
+      ${remindersCode}
+      ${arcadeStreakCode}
+      ${backupCode}
+      return {
+        buildDailyReminderIcs,
+        buildGoogleCalendarUrl,
+        formatLocalUtcResetTime,
+        resolveLocalTimeZone,
+        getArcadeStreakState,
+        saveArcadeStreakState,
+        computeArcadeStreakMetrics,
+        recordArcadeDailyPlay,
+        recordYesterdayRepair,
+        isStreakRiskDismissedToday,
+        dismissStreakRiskBanner,
+        exportBackupPayload,
+        encodeBackupCode,
+        decodeBackupCode,
+        parseAndValidateBackup,
+        restoreBackup,
+        downloadBackupJson,
+        isAllowedBackupKey,
+      };
+    })()`,
+    ctx
+  );
+
+  return {
+    window: windowObj,
+    document,
+    localStore,
+    sessionStore,
+    FootyUI: Object.assign({}, windowObj.FootyUI, helpersApi),
+    FootyLobby: windowObj.FootyLobby,
+  };
+}
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed += 1;
+  console.log(`  PASS: ${name}`);
+}
+
+console.log('Running streak freezes, yesterday repair, backup/restore, and alerts unit tests...');
+
+// ────────────────────────────────────────────────────────
+// 1. Streak Freeze earning (every 5 days, max 2) & auto-consumption (utcDayDiff === 2)
+// ────────────────────────────────────────────────────────
+test('earns 1 automatic freeze every 5 consecutive Arcade Streak days up to max 2', () => {
+  const h = createHarness();
+  const { recordArcadeDailyPlay, getArcadeStreakState } = h.FootyUI;
+
+  const dates = [
+    '2026-11-01',
+    '2026-11-02',
+    '2026-11-03',
+    '2026-11-04',
+    '2026-11-05', // day 5 -> freeze #1
+    '2026-11-06',
+    '2026-11-07',
+    '2026-11-08',
+    '2026-11-09',
+    '2026-11-10', // day 10 -> freeze #2
+    '2026-11-11',
+    '2026-11-12',
+    '2026-11-13',
+    '2026-11-14',
+    '2026-11-15', // day 15 -> already at cap 2
+  ];
+
+  let day5Res = null;
+  let day10Res = null;
+  let day15Res = null;
+
+  dates.forEach((d, idx) => {
+    const res = recordArcadeDailyPlay(d);
+    if (idx === 4) day5Res = res;
+    if (idx === 9) day10Res = res;
+    if (idx === 14) day15Res = res;
+  });
+
+  assert.strictEqual(day5Res.current, 5);
+  assert.strictEqual(day5Res.freezeEarned, true, 'Day 5 must earn a freeze');
+  assert.strictEqual(day5Res.freezes, 1);
+
+  assert.strictEqual(day10Res.current, 10);
+  assert.strictEqual(day10Res.freezeEarned, true, 'Day 10 must earn a 2nd freeze');
+  assert.strictEqual(day10Res.freezes, 2);
+
+  assert.strictEqual(day15Res.current, 15);
+  assert.strictEqual(day15Res.freezeEarned, false, 'Freeze cap of 2 must prevent earning a 3rd');
+  assert.strictEqual(day15Res.freezes, 2);
+
+  const state = getArcadeStreakState();
+  assert.strictEqual(state.current, 15);
+  assert.strictEqual(state.best, 15);
+  assert.strictEqual(state.freezes, 2);
+});
+
+test('auto-consumes 1 freeze when utcDayDiff === 2 and resets when utcDayDiff >= 3 while preserving bestArcadeStreak', () => {
+  const h = createHarness();
+  const { recordArcadeDailyPlay, computeArcadeStreakMetrics } = h.FootyUI;
+
+  // Build 5-day streak to earn 1 freeze
+  for (const d of ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05']) {
+    recordArcadeDailyPlay(d);
+  }
+
+  // Skip 2026-11-06, play 2026-11-07 (utcDayDiff === 2)
+  const bridged = recordArcadeDailyPlay('2026-11-07');
+  assert.strictEqual(
+    bridged.freezeUsed,
+    true,
+    'Missing 1 UTC day with a freeze must auto-consume it'
+  );
+  assert.strictEqual(bridged.freezes, 0, 'Freeze count must decrement from 1 to 0');
+  assert.strictEqual(bridged.current, 6, 'Streak must continue to 6');
+  assert.strictEqual(bridged.best, 6);
+  assert.ok(bridged.frozenDates.includes('2026-11-06'), 'Gap date must be recorded in frozenDates');
+
+  // Verify computeArcadeStreakMetrics respects frozenDates
+  const gameRec = {
+    lastPlayedDate: '2026-11-07',
+    history: {
+      1: { date: '2026-11-01', won: true },
+      2: { date: '2026-11-02', won: true },
+      3: { date: '2026-11-03', won: true },
+      4: { date: '2026-11-04', won: true },
+      5: { date: '2026-11-05', won: true },
+      7: { date: '2026-11-07', won: true },
+    },
+  };
+  const metrics = computeArcadeStreakMetrics([gameRec], '2026-11-07');
+  assert.strictEqual(metrics.currentArcadeStreak, 6);
+  assert.strictEqual(metrics.bestArcadeStreak, 6);
+
+  // Skip 2+ days (2026-11-08, 2026-11-09) and play 2026-11-10 -> streak resets to 1, best stays 6
+  const reset = recordArcadeDailyPlay('2026-11-10');
+  assert.strictEqual(reset.freezeUsed, false);
+  assert.strictEqual(reset.current, 1);
+  assert.strictEqual(reset.best, 6, 'bestArcadeStreak must persist after a streak break');
+});
+
+// ────────────────────────────────────────────────────────
+// 2. Yesterday (_d1) Back-in-Time repair vs older (_d2+) archive rejection
+// ────────────────────────────────────────────────────────
+test('repairs yesterday via _d1 Back-in-Time archive before 00:00 UTC and rejects _d2+ older dates', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const shift = (iso, delta) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+  };
+  const d1 = shift(today, -1);
+  const d2 = shift(today, -2);
+  const d3 = shift(today, -3);
+
+  const h = createHarness({ pathname: '/archive/top_transfers_d2.html' });
+  const { recordArcadeDailyPlay, recordYesterdayRepair, computeArcadeStreakMetrics, FootyStorage } =
+    h.FootyUI;
+
+  // Played 2 days ago and 3 days ago, missed yesterday (d1)
+  recordArcadeDailyPlay(d3);
+  recordArcadeDailyPlay(d2);
+
+  h.localStore.set(
+    'footy_v2_top_transfers',
+    JSON.stringify({
+      played: 2,
+      won: 2,
+      streak: 2,
+      bestStreak: 2,
+      lastPlayedDate: d2,
+      lastPuzzleNum: 8,
+      history: {
+        7: { won: true, score: 5, maxScore: 5, date: d3 },
+        8: { won: true, score: 5, maxScore: 5, date: d2 },
+      },
+    })
+  );
+
+  // Playing _d2 archive must NOT repair yesterday or inflate streak
+  const storageD2 = new FootyStorage('top_transfers');
+  storageD2.recordResult(6, true, 5, 5, true, 'win', { puzzleDate: d2 });
+  assert.strictEqual(
+    h.FootyUI.getArcadeStreakState().repairedDates.length,
+    0,
+    '_d2 archive must NOT add repairedDates'
+  );
+
+  // Playing _d1 archive (yesterday) before 00:00 UTC MUST repair yesterday
+  h.window.location.pathname = '/archive/top_transfers_d1.html';
+  const storageD1 = new FootyStorage('top_transfers');
+  storageD1.recordResult(9, true, 5, 5, true, 'win', { puzzleDate: d1 });
+  const afterD1 = h.FootyUI.getArcadeStreakState();
+  assert.ok(
+    afterD1.repairedDates.includes(d1),
+    '_d1 archive must record yesterday in repairedDates'
+  );
+  assert.strictEqual(afterD1.current, 3, 'd3 + d2 + repaired d1 = 3-day streak');
+
+  // Calling recordYesterdayRepair directly is idempotent
+  const repaired = recordYesterdayRepair(today);
+  assert.strictEqual(repaired.repaired, true);
+  assert.strictEqual(repaired.repairedDate, d1);
+
+  // Completing today continues streak to 4
+  const todayRes = recordArcadeDailyPlay(today);
+  assert.strictEqual(todayRes.current, 4);
+  assert.strictEqual(todayRes.best, 4);
+
+  const metrics = computeArcadeStreakMetrics(
+    [JSON.parse(h.localStore.get('footy_v2_top_transfers'))],
+    today
+  );
+  assert.ok(metrics.repairedDates.includes(d1));
+});
+
+// ────────────────────────────────────────────────────────
+// 3. Lobby bestArcadeStreak display & streak-at-risk banner
+// ────────────────────────────────────────────────────────
+test('computes and renders bestArcadeStreak in Lobby and Stats Modal, and shows dismissible streak-at-risk banner', () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const shift = (iso, delta) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+  };
+  const d1 = shift(today, -1);
+  const d2 = shift(today, -2);
+  const d3 = shift(today, -3);
+
+  const h = createHarness({
+    pathname: '/index.html',
+    includeLobby: true,
+    initialStore: {
+      footy_v2_top_transfers: JSON.stringify({
+        played: 3,
+        won: 3,
+        streak: 3,
+        bestStreak: 3,
+        lastPlayedDate: d1,
+        lastPuzzleNum: 10,
+        history: {
+          8: { won: true, score: 5, maxScore: 5, date: d3 },
+          9: { won: true, score: 5, maxScore: 5, date: d2 },
+          10: { won: true, score: 5, maxScore: 5, date: d1 },
+        },
+      }),
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 3,
+        best: 12,
+        freezes: 1,
+        lastPlayedDate: d1,
+        lastEarnedAtStreak: 10,
+        frozenDates: [],
+        repairedDates: [],
+      }),
+    },
+  });
+
+  h.FootyLobby.calculateGlobalStats();
+  assert.strictEqual(h.document.getElementById('global-arcade-streak').textContent, '3');
+  assert.strictEqual(h.document.getElementById('global-best-arcade-streak').textContent, '12');
+
+  const lobbyStats = h.FootyUI.computeLobbyStatsData();
+  assert.strictEqual(lobbyStats.arcadeStreak, 3);
+  assert.strictEqual(lobbyStats.bestArcadeStreak, 12);
+  assert.strictEqual(lobbyStats.streakFreezes, 1);
+  assert.strictEqual(
+    lobbyStats.isStreakAtRisk,
+    true,
+    '3-day streak with 0 games today must be at risk'
+  );
+
+  // Open Stats Modal -> risk banner appears
+  h.FootyUI.openStatsModal('lobby');
+  const statsModal = h.document.getElementById('stats-modal');
+  assert.ok(
+    statsModal.innerHTML.includes('id="stats-streak-risk-banner"'),
+    'Stats modal must render #stats-streak-risk-banner when streak is at risk'
+  );
+  assert.ok(
+    statsModal.innerHTML.includes('id="stats-val-bestarcadestreak"'),
+    'Stats modal must render #stats-val-bestarcadestreak'
+  );
+
+  // Dismiss risk banner -> hidden for today
+  h.FootyUI.dismissStreakRiskBanner();
+  assert.strictEqual(h.FootyUI.isStreakRiskDismissedToday(), true);
+  h.FootyUI.openStatsModal('lobby');
+  assert.strictEqual(
+    h.document.getElementById('stats-modal').innerHTML.includes('id="stats-streak-risk-banner"'),
+    false,
+    'Dismissed streak-at-risk banner must stay hidden for the current UTC day'
+  );
+  h.FootyUI.closeStatsModal();
+});
+
+// ────────────────────────────────────────────────────────
+// 4. Zero-sign-up Backup & Restore (PM1. base64url + JSON, merge & replace, validation)
+// ────────────────────────────────────────────────────────
+test('exports and restores PM1. backup code and JSON in merge and replace modes with strict validation', () => {
+  const h = createHarness({
+    initialStore: {
+      footy_v2_top_transfers: JSON.stringify({
+        played: 2,
+        won: 2,
+        streak: 2,
+        bestStreak: 2,
+        lastPlayedDate: '2026-11-05',
+        lastPuzzleNum: 5,
+        history: {
+          4: { won: true, score: 4, maxScore: 5, date: '2026-11-04' },
+          5: { won: true, score: 5, maxScore: 5, date: '2026-11-05' },
+        },
+      }),
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 5,
+        best: 9,
+        freezes: 1,
+        lastPlayedDate: '2026-11-05',
+        lastEarnedAtStreak: 5,
+        frozenDates: ['2026-11-03'],
+        repairedDates: [],
+      }),
+      unrelated_secret: 'must_not_export',
+    },
+  });
+
+  const payload = h.FootyUI.exportBackupPayload();
+  assert.strictEqual(payload.v, 1);
+  assert.strictEqual(payload.app, 'playmaker');
+  assert.ok(payload.keys.footy_v2_top_transfers, 'Allowed game key must be exported');
+  assert.ok(payload.keys.footy_v2_arcade_streak, 'Arcade streak key must be exported');
+  assert.strictEqual(
+    payload.keys.unrelated_secret,
+    undefined,
+    'Non-footy_v2_* keys must NOT be exported'
+  );
+
+  // Encode -> Decode round-trip
+  const code = h.FootyUI.encodeBackupCode(payload);
+  assert.ok(code.startsWith('PM1.'), 'Compact backup code must start with PM1.');
+  const decoded = JSON.parse(h.FootyUI.decodeBackupCode(code));
+  assert.strictEqual(JSON.stringify(decoded.keys), JSON.stringify(payload.keys));
+
+  // Restore into a second browser with different progress using MERGE mode
+  const h2 = createHarness({
+    initialStore: {
+      footy_v2_top_transfers: JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: '2026-11-06',
+        lastPuzzleNum: 6,
+        history: {
+          6: { won: true, score: 3, maxScore: 5, date: '2026-11-06' },
+        },
+      }),
+      footy_v2_arcade_streak: JSON.stringify({
+        version: 1,
+        current: 1,
+        best: 3,
+        freezes: 0,
+        lastPlayedDate: '2026-11-06',
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: ['2026-11-02'],
+      }),
+    },
+  });
+
+  const mergeRes = h2.FootyUI.restoreBackup(code, { mode: 'merge' });
+  assert.strictEqual(mergeRes.ok, true);
+  assert.strictEqual(mergeRes.mode, 'merge');
+  const mergedTransfers = JSON.parse(h2.localStore.get('footy_v2_top_transfers'));
+  assert.strictEqual(
+    Object.keys(mergedTransfers.history).length,
+    3,
+    'Merge must combine days 4, 5, and 6'
+  );
+  assert.strictEqual(mergedTransfers.lastPlayedDate, '2026-11-06');
+
+  const mergedArcade = JSON.parse(h2.localStore.get('footy_v2_arcade_streak'));
+  assert.strictEqual(mergedArcade.best, 9, 'Merge must keep the higher bestArcadeStreak');
+  assert.strictEqual(mergedArcade.freezes, 1, 'Merge must keep max freezes');
+  assert.ok(mergedArcade.frozenDates.includes('2026-11-03'));
+  assert.ok(mergedArcade.repairedDates.includes('2026-11-02'));
+
+  // REPLACE mode clears existing footy_v2_* keys and writes only backup keys
+  h2.localStore.set('footy_v2_passport_fc', JSON.stringify({ played: 1, won: 1 }));
+  const replaceRes = h2.FootyUI.restoreBackup(JSON.stringify(payload), { mode: 'replace' });
+  assert.strictEqual(replaceRes.ok, true);
+  assert.strictEqual(replaceRes.mode, 'replace');
+  assert.strictEqual(
+    h2.localStore.has('footy_v2_passport_fc'),
+    false,
+    'Replace must remove keys absent from backup'
+  );
+  const replacedTransfers = JSON.parse(h2.localStore.get('footy_v2_top_transfers'));
+  assert.strictEqual(Object.keys(replacedTransfers.history).length, 2);
+
+  // Validation rejects corrupted, wrong schema, oversized, and non-allowlisted payloads
+  assert.strictEqual(h2.FootyUI.parseAndValidateBackup('').ok, false);
+  assert.strictEqual(h2.FootyUI.parseAndValidateBackup('PM1.!!!invalid!!!').ok, false);
+  assert.strictEqual(
+    h2.FootyUI.parseAndValidateBackup(JSON.stringify({ v: 99, app: 'playmaker', keys: {} })).ok,
+    false
+  );
+  assert.strictEqual(
+    h2.FootyUI.parseAndValidateBackup(
+      JSON.stringify({ v: 1, app: 'playmaker', keys: { evil_key: { a: 1 } } })
+    ).ok,
+    false
+  );
+  assert.strictEqual(
+    h2.FootyUI.parseAndValidateBackup(
+      JSON.stringify({ v: 1, app: 'playmaker', keys: { footy_v2_unknown_game: { a: 1 } } })
+    ).ok,
+    false
+  );
+  const oversized = 'PM1.' + 'A'.repeat(720 * 1024);
+  assert.strictEqual(h2.FootyUI.parseAndValidateBackup(oversized).code, 'too_large');
+});
+
+// ────────────────────────────────────────────────────────
+// 5. Timezone-aware reminders & local reset time copy
+// ────────────────────────────────────────────────────────
+test('emits TZID in .ics, ctz in Google Calendar URL, and local reset time next to 00:00 UTC', () => {
+  const h = createHarness();
+  const now = new Date(2026, 11, 22, 12, 0, 0);
+
+  const ics = h.FootyUI.buildDailyReminderIcs({
+    time: '09:00',
+    isEs: false,
+    now,
+    timeZone: 'America/Argentina/Buenos_Aires',
+  });
+  assert.ok(ics.includes('X-WR-TIMEZONE:America/Argentina/Buenos_Aires\r\n'));
+  assert.ok(ics.includes('DTSTART;TZID=America/Argentina/Buenos_Aires:20261223T090000\r\n'));
+  assert.ok(ics.includes('DTEND;TZID=America/Argentina/Buenos_Aires:20261223T091500\r\n'));
+
+  const gcal = new URL(
+    h.FootyUI.buildGoogleCalendarUrl({
+      time: '09:00',
+      isEs: true,
+      now,
+      timeZone: 'America/Argentina/Buenos_Aires',
+    })
+  );
+  assert.strictEqual(gcal.searchParams.get('ctz'), 'America/Argentina/Buenos_Aires');
+
+  const enReset = h.FootyUI.formatLocalUtcResetTime({ isEs: false, timeZone: 'America/New_York' });
+  assert.ok(
+    enReset.label.startsWith('00:00 UTC ('),
+    `Expected local time beside 00:00 UTC, got: ${enReset.label}`
+  );
+  const esReset = h.FootyUI.formatLocalUtcResetTime({ isEs: true, timeZone: 'Europe/Madrid' });
+  assert.ok(
+    esReset.label.includes('hora local'),
+    `Expected Spanish local time copy, got: ${esReset.label}`
+  );
+});
+
+// ────────────────────────────────────────────────────────
+// 6. Post-game modal Arcade Streak row, freeze badges, and milestone celebrations
+// ────────────────────────────────────────────────────────
+test('renders Arcade Streak, freeze badge, and milestone celebrations at 3, 7, 14, 30, 50, 100 days in post-game modal', () => {
+  const h = createHarness();
+  const milestones = [3, 7, 14, 30, 50, 100];
+
+  const modalInst = new h.FootyUI.FootyModal({ gameId: 'top_transfers' });
+  for (const m of milestones) {
+    h.localStore.set(
+      'footy_v2_arcade_streak',
+      JSON.stringify({
+        version: 1,
+        current: m,
+        best: m,
+        freezes: 1,
+        lastPlayedDate: '2026-11-10',
+        lastEarnedAtStreak: m >= 5 ? 5 : 0,
+        frozenDates: [],
+        repairedDates: [],
+      })
+    );
+    modalInst.show({
+      won: true,
+      score: '5/5',
+      streak: 2,
+      arcadeStreak: m,
+      streakFreezes: 1,
+      arcadeStreakMilestone: m,
+      shareText: 'Playmaker test',
+      gameId: 'top_transfers',
+    });
+
+    const row = h.document.getElementById('modal-arcade-streak-row');
+    assert.ok(row, `Milestone ${m} must render #modal-arcade-streak-row`);
+    assert.ok(
+      row.innerHTML.includes(`id="modal-arcade-streak-val" class="font-headline">${m}</strong>`),
+      `Row must show Played Streak ${m}`
+    );
+    assert.ok(row.innerHTML.includes('❄️ 1/2'), 'Row must show active freeze count');
+
+    const banner = h.document.getElementById('modal-streak-milestone');
+    assert.ok(banner, `Milestone ${m} must render #modal-streak-milestone banner`);
+    assert.strictEqual(banner.classList.contains('hidden'), false);
+    assert.ok(banner.innerHTML.includes(String(m)), `Milestone banner must reference ${m} days`);
+  }
+
+  // Non-milestone day (e.g. 4) must hide milestone banner
+  modalInst.show({
+    won: true,
+    score: '5/5',
+    streak: 1,
+    arcadeStreak: 4,
+    streakFreezes: 0,
+    arcadeStreakMilestone: null,
+    shareText: 'Playmaker test',
+    gameId: 'top_transfers',
+  });
+  const hiddenBanner = h.document.getElementById('modal-streak-milestone');
+  assert.ok(
+    !hiddenBanner || hiddenBanner.classList.contains('hidden'),
+    'Non-milestone day must hide milestone celebration banner'
+  );
+});
+
+console.log(`\nAll ${passed} streak freeze, repair, backup, alert, and milestone tests passed!`);

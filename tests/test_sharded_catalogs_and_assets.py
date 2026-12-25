@@ -1755,8 +1755,9 @@ vm.createContext(sandbox);
         # storage cache invalidation, and midnight rollover sync added to registry.js,
         # storage.js, and daily-progress.js in PR #794, the Open Challenge scope & post-game
         # modal hierarchy updates in PR #796 and PR #809, the archive modal routing & status
-        # badge updates added to lives.js and storage.js in PR #795, and the 22 live club alias
-        # groups added to normalization.js in PR #830. Measuring the full initial graph
+        # badge updates added to lives.js and storage.js in PR #795, the streak freeze /
+        # yesterday repair hooks added to storage.js and index.js in PR #801, and the 22 live
+        # club alias groups added to normalization.js in PR #830. Measuring the full initial graph
         # (rather than entry alone) keeps the guard accurate now that footy-shell.min.js shares
         # the core chunks and gameplay-only helpers live in footy-ui.min.js instead of the
         # shared core chunks.
@@ -1767,8 +1768,8 @@ vm.createContext(sandbox);
         )
         self.assertLessEqual(
             initial_gz,
-            52294 - 500,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 500} B with lazy FootyModal",
+            52294 - 200,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 200} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry

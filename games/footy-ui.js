@@ -830,7 +830,7 @@
     const toMs = parseLazyUtcMs(toDateStr);
     return fromMs !== null && toMs !== null ? Math.round((toMs - fromMs) / 86400000) : null;
   };
-  const shiftUtcDateStr = (dateStr, deltaDays) => {
+  const shiftLazyUtcDateStr = (dateStr, deltaDays) => {
     const ms = parseLazyUtcMs(dateStr);
     return ms !== null ? new Date(ms + deltaDays * 86400000).toISOString().slice(0, 10) : null;
   };
@@ -856,12 +856,12 @@
       typeof referenceDate === 'string' && UTC_DATE_RE.test(referenceDate)
         ? referenceDate
         : todayStr();
-    const yesterday = shiftUtcDateStr(today, -1);
+    const yesterday = shiftLazyUtcDateStr(today, -1);
     let cursor = dates.has(today) ? today : dates.has(yesterday) ? yesterday : null;
     let streak = 0;
     while (cursor && dates.has(cursor)) {
       streak++;
-      cursor = shiftUtcDateStr(cursor, -1);
+      cursor = shiftLazyUtcDateStr(cursor, -1);
     }
     return streak;
   }
@@ -5412,8 +5412,22 @@
   // ────────────────────────────────────────────────────────
   // 5. FootyStorage — Namespaced localStorage per game
   // ────────────────────────────────────────────────────────
+  const ARCADE_STREAK_STORAGE_KEY = 'footy_v2_arcade_streak';
+
   let storageScopeResolver = null;
   const cache = new Map();
+
+  const runStreakHook = (fn) => {
+    const st = runtimeState._st;
+    if (st?.h) return fn(st.h);
+    st?.l?.()
+      .then(() => st.h && fn(st.h))
+      .catch(() => {});
+    return null;
+  };
+
+  const clearStorageCache = () => cache.clear();
+
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('storage', (e) => {
       if (!e || e.key === null || e.key === undefined) {
@@ -5451,9 +5465,23 @@
     const toMs = parseUtcDate(toDateStr);
     return fromMs !== null && toMs !== null ? Math.round((toMs - fromMs) / 86400000) : null;
   };
-  const getActiveStreak = (data) => {
-    const diff = data?.streak ? utcDayDiff(data.lastPlayedDate, todayStr()) : null;
-    return diff !== null && diff >= 0 && diff <= 1 ? data.streak : 0;
+  const shiftUtcDateStr = (dateStr, deltaDays) => {
+    const ms = parseUtcDate(dateStr);
+    return ms === null ? null : new Date(ms + deltaDays * 86400000).toISOString().slice(0, 10);
+  };
+  const isDateProtected = (d) => {
+    if (!d) return false;
+    const s = readCached(ARCADE_STREAK_STORAGE_KEY)?.d;
+    return Boolean(s && (s.frozenDates?.includes(d) || s.repairedDates?.includes(d)));
+  };
+
+  const getActiveStreak = (d) => {
+    const t = todayStr();
+    const k = d?.streak ? utcDayDiff(d.lastPlayedDate, t) : null;
+    return k !== null &&
+      ((k >= 0 && k <= 1) || (k === 2 && isDateProtected(shiftUtcDateStr(t, -1))))
+      ? d.streak
+      : 0;
   };
   const withActiveStreak = (d) => ({ ...d, streak: getActiveStreak(d) });
   const normSec = (v, min = 0) => {
@@ -5834,9 +5862,19 @@
       const resolvedOutcome = outcome || (won ? 'win' : 'loss');
       const isPartial = resolvedOutcome === 'partial';
 
+      let arcadeStreakUpdate = null;
+
       if (!archiveMode) {
+        if (!isPersistentPack) {
+          arcadeStreakUpdate = runStreakHook((m) => m.p(recordDate));
+        }
         const dayDiff = utcDayDiff(d.lastPlayedDate, recordDate);
-        const isConsecutiveDay = dayDiff === 1 || (isPersistentPack && dayDiff === 0);
+        const isConsecutiveDay =
+          dayDiff === 1 ||
+          (dayDiff === 2 &&
+            !isPersistentPack &&
+            isDateProtected(shiftUtcDateStr(recordDate, -1))) ||
+          (isPersistentPack && dayDiff === 0);
         d.played++;
         if (won) d.won++;
         if (dayDiff === null || dayDiff >= 0) {
@@ -5863,7 +5901,14 @@
       };
       d.history[histKey] = isPlainObj(extra) ? { ...extra, ...base } : base;
       save(d);
-      return withActiveStreak(d);
+      if (archiveMode && !isPersistentPack) {
+        arcadeStreakUpdate = runStreakHook((m) =>
+          m.y(gameId, puzzleNum, today, extra) ? m.r(today) : null
+        );
+      }
+      const result = withActiveStreak(d);
+      if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
+      return result;
     };
 
     /** Get full stats object */
@@ -5877,6 +5922,407 @@
   }
 
   FootyStorage.setScopeResolver = setStorageScopeResolver;
+
+  runtimeState._st = Object.assign(runtimeState._st || {}, {
+    readCached,
+    writeCached,
+    normalizeMain,
+    clearStorageCache,
+    utcDayDiff,
+    shiftUtcDateStr,
+  });
+
+  // ── Module: src/footy-ui/js/arcade-streak.js ──
+  // Arcade streak metrics, freezes, yesterday repair, and streak-at-risk banner dismissal
+
+  const _ARCADE_KEY = 'footy_v2_arcade_streak';
+  const STREAK_RISK_DISMISSED_KEY = 'footy_v2_streak_risk_dismissed';
+  const MAX_STREAK_FREEZES = 2;
+  const FREEZE_EARN_INTERVAL = 5;
+  const STREAK_MILESTONES = Object.freeze([3, 7, 14, 30, 50, 100]);
+
+  const _st = () => runtimeState._st || {};
+
+  const _STREAK_UTC_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const _STREAK_GAME_IDS = new Set(GAMES_REGISTRY.map((g) => g.id));
+  const _streakIsPlainObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+  const _streakSanitizeDates = (arr) => {
+    if (!Array.isArray(arr)) return [];
+    const u = new Set();
+    for (const d of arr) if (typeof d === 'string' && _STREAK_UTC_RE.test(d)) u.add(d);
+    return Array.from(u).sort().slice(-90);
+  };
+  let _lastArcadeStreakUpdate = null;
+
+  const normalizeArcadeStreakState = (raw) => {
+    const s = _streakIsPlainObj(raw) ? raw : {};
+    const fr = Number(s.freezes);
+    const current = Math.max(0, Math.floor(Number(s.current) || 0));
+    return {
+      version: 1,
+      current,
+      best: Math.max(current, Math.floor(Number(s.best) || 0)),
+      freezes: Number.isFinite(fr) ? Math.max(0, Math.min(MAX_STREAK_FREEZES, Math.floor(fr))) : 0,
+      maxFreezes: MAX_STREAK_FREEZES,
+      lastPlayedDate:
+        typeof s.lastPlayedDate === 'string' && _STREAK_UTC_RE.test(s.lastPlayedDate)
+          ? s.lastPlayedDate
+          : null,
+      lastEarnedAtStreak: Math.max(0, Math.floor(Number(s.lastEarnedAtStreak) || 0)),
+      frozenDates: _streakSanitizeDates(s.frozenDates),
+      repairedDates: _streakSanitizeDates(s.repairedDates),
+    };
+  };
+
+  function getArcadeStreakState() {
+    const c = _st().readCached?.(_ARCADE_KEY, normalizeArcadeStreakState);
+    return c
+      ? { ...c.d, frozenDates: [...c.d.frozenDates], repairedDates: [...c.d.repairedDates] }
+      : normalizeArcadeStreakState(null);
+  }
+
+  function saveArcadeStreakState(state) {
+    const n = normalizeArcadeStreakState(state);
+    _st().writeCached?.(_ARCADE_KEY, n, n);
+    return { ...n, frozenDates: [...n.frozenDates], repairedDates: [...n.repairedDates] };
+  }
+
+  function _collectArcadePlayedDates(data, dateSet) {
+    if (!_streakIsPlainObj(data)) return;
+    if (typeof data.lastPlayedDate === 'string' && _STREAK_UTC_RE.test(data.lastPlayedDate)) {
+      dateSet.add(data.lastPlayedDate);
+    }
+    if (_streakIsPlainObj(data.history)) {
+      for (const k of Object.keys(data.history)) {
+        if (k.startsWith('bit_')) continue;
+        const d = data.history[k]?.date;
+        if (typeof d === 'string' && _STREAK_UTC_RE.test(d)) dateSet.add(d);
+      }
+    }
+  }
+
+  function readAllDailyGameRecords() {
+    const { readCached: rc, normalizeMain: nm } = _st();
+    const records = [];
+    if (typeof localStorage === 'undefined' || !rc) return records;
+    const seen = new Set();
+    for (const id of _STREAK_GAME_IDS) {
+      const key = `footy_v2_${id}`;
+      seen.add(key);
+      const entry = rc(key, nm);
+      if (entry?.d) records.push(entry.d);
+    }
+    try {
+      if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (
+            !key ||
+            seen.has(key) ||
+            !key.startsWith('footy_v2_') ||
+            key === _ARCADE_KEY ||
+            key === STREAK_RISK_DISMISSED_KEY ||
+            key === 'footy_v2_display_prefs' ||
+            key === 'footy_v2_reminder_prefs' ||
+            key.includes('_inprogress') ||
+            key.includes('_league_') ||
+            key.endsWith('_htp_seen')
+          ) {
+            continue;
+          }
+          const entry = rc(key, nm);
+          if (
+            entry?.d &&
+            (entry.d.played > 0 ||
+              entry.d.lastPlayedDate ||
+              Object.keys(entry.d.history).length > 0)
+          ) {
+            records.push(entry.d);
+          }
+        }
+      }
+    } catch (_) {}
+    return records;
+  }
+
+  function computeLongestHistoricalRun(playedSet, frozenSet) {
+    const { utcDayDiff: udiff, shiftUtcDateStr: shift } = _st();
+    const allPlayed = Array.from(playedSet).sort();
+    if (!allPlayed.length) return 0;
+    let best = 1;
+    let run = 1;
+    for (let i = 1; i < allPlayed.length; i++) {
+      const prev = allPlayed[i - 1];
+      const diff = udiff(prev, allPlayed[i]);
+      if (diff === 1) {
+        run++;
+      } else if (diff === 2) {
+        const gapDay = shift(prev, 1);
+        run = gapDay && frozenSet.has(gapDay) ? run + 1 : 1;
+      } else if (diff > 2) {
+        run = 1;
+      }
+      if (run > best) best = run;
+    }
+    return best;
+  }
+
+  function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOverride) {
+    const { utcDayDiff: udiff, shiftUtcDateStr: shift } = _st();
+    const today =
+      typeof referenceDate === 'string' && _STREAK_UTC_RE.test(referenceDate)
+        ? referenceDate
+        : todayStr();
+    const state = arcadeStateOverride
+      ? normalizeArcadeStreakState(arcadeStateOverride)
+      : getArcadeStreakState();
+    const playedSet = new Set();
+    if (Array.isArray(records)) {
+      for (const rec of records) _collectArcadePlayedDates(rec, playedSet);
+    }
+    for (const rd of state.repairedDates) playedSet.add(rd);
+    const frozenSet = new Set(state.frozenDates.filter((d) => !playedSet.has(d)));
+
+    const yesterday = shift(today, -1);
+    const playedToday = playedSet.has(today);
+    let cursor = playedToday ? today : yesterday && playedSet.has(yesterday) ? yesterday : null;
+
+    let currentFromDates = 0;
+    while (cursor) {
+      if (playedSet.has(cursor)) {
+        currentFromDates++;
+        cursor = shift(cursor, -1);
+      } else if (frozenSet.has(cursor)) {
+        cursor = shift(cursor, -1);
+      } else {
+        break;
+      }
+    }
+
+    let currentArcadeStreak = currentFromDates;
+    if (currentArcadeStreak === 0 && state.current > 0 && state.lastPlayedDate) {
+      const diff = udiff(state.lastPlayedDate, today);
+      if (diff === 0 || diff === 1) {
+        currentArcadeStreak = state.current;
+      }
+    }
+
+    const longestRun = computeLongestHistoricalRun(playedSet, frozenSet);
+    const bestArcadeStreak = Math.max(state.best, currentArcadeStreak, longestRun);
+    const sortedPlayed = Array.from(playedSet).sort();
+    const latestPlayed = sortedPlayed.length
+      ? sortedPlayed[sortedPlayed.length - 1]
+      : state.lastPlayedDate;
+
+    return {
+      currentArcadeStreak,
+      bestArcadeStreak,
+      freezes: state.freezes,
+      maxFreezes: MAX_STREAK_FREEZES,
+      frozenDates: Array.from(frozenSet).sort(),
+      repairedDates: [...state.repairedDates],
+      lastPlayedDate: latestPlayed || null,
+      playedToday,
+      isAtRisk: currentArcadeStreak >= 2 && !playedToday,
+    };
+  }
+
+  function maybeAwardFreeze(state) {
+    if (
+      state.current >= FREEZE_EARN_INTERVAL &&
+      state.current % FREEZE_EARN_INTERVAL === 0 &&
+      state.lastEarnedAtStreak !== state.current
+    ) {
+      state.lastEarnedAtStreak = state.current;
+      if (state.freezes < MAX_STREAK_FREEZES) {
+        state.freezes = Math.min(MAX_STREAK_FREEZES, state.freezes + 1);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function recordArcadeDailyPlay(referenceDate) {
+    const { utcDayDiff: udiff, shiftUtcDateStr: shift, readCached: rc } = _st();
+    const today =
+      typeof referenceDate === 'string' && _STREAK_UTC_RE.test(referenceDate)
+        ? referenceDate
+        : todayStr();
+    const yesterday = shift(today, -1);
+    const hasStored = Boolean(rc?.(_ARCADE_KEY, normalizeArcadeStreakState));
+    const state = getArcadeStreakState();
+
+    if (!hasStored) {
+      const prior = computeArcadeStreakMetrics(readAllDailyGameRecords(), yesterday, state);
+      if (prior.currentArcadeStreak > 0) {
+        state.current = prior.currentArcadeStreak;
+        state.best = Math.max(state.best, prior.bestArcadeStreak);
+        state.lastPlayedDate = prior.lastPlayedDate;
+      }
+    }
+
+    const diff = state.lastPlayedDate ? udiff(state.lastPlayedDate, today) : null;
+    if (state.lastPlayedDate === today || (diff !== null && diff < 0)) {
+      const milestone =
+        state.lastPlayedDate === today && STREAK_MILESTONES.includes(state.current)
+          ? state.current
+          : null;
+      return (_lastArcadeStreakUpdate = {
+        ...state,
+        alreadyCounted: true,
+        freezeUsed: false,
+        freezeEarned: false,
+        repaired: false,
+        milestone,
+      });
+    }
+
+    let freezeUsed = false;
+    if (
+      diff === 1 ||
+      (diff === 2 &&
+        yesterday &&
+        (state.repairedDates.includes(yesterday) || state.frozenDates.includes(yesterday)))
+    ) {
+      state.current = Math.max(1, state.current + 1);
+    } else if (diff === 2 && state.freezes > 0 && yesterday) {
+      state.freezes = Math.max(0, state.freezes - 1);
+      state.frozenDates = _streakSanitizeDates([...state.frozenDates, yesterday]);
+      state.current = Math.max(1, state.current + 1);
+      freezeUsed = true;
+    } else {
+      state.current = 1;
+      state.lastEarnedAtStreak = 0;
+    }
+
+    const freezeEarned = maybeAwardFreeze(state);
+    state.lastPlayedDate = today;
+    state.best = Math.max(state.best, state.current);
+    const saved = saveArcadeStreakState(state);
+    return (_lastArcadeStreakUpdate = {
+      ...saved,
+      alreadyCounted: false,
+      freezeUsed,
+      freezeEarned,
+      repaired: false,
+      milestone: STREAK_MILESTONES.includes(saved.current) ? saved.current : null,
+    });
+  }
+
+  function isYesterdayArchivePlay(gameId, puzzleNum, referenceDate, extra) {
+    const { utcDayDiff: udiff } = _st();
+    const today =
+      typeof referenceDate === 'string' && _STREAK_UTC_RE.test(referenceDate)
+        ? referenceDate
+        : todayStr();
+    const pathname = (typeof window !== 'undefined' && window.location?.pathname) || '';
+    if (/_d1\.html$/.test(pathname)) return true;
+    if (/_d([2-9]|\d{2,})\.html$/.test(pathname)) return false;
+    const d =
+      (_streakIsPlainObj(extra) && typeof extra.puzzleDate === 'string' && extra.puzzleDate) ||
+      (typeof window !== 'undefined' &&
+        typeof window.PUZZLE_DATE === 'string' &&
+        window.PUZZLE_DATE);
+    if (d && _STREAK_UTC_RE.test(d)) return udiff(d, today) === 1;
+    const liveNum = getGamePuzzleNum(gameId, today);
+    const n = Number(puzzleNum);
+    return liveNum > 1 && Number.isFinite(n) && n === liveNum - 1;
+  }
+
+  function recordYesterdayRepair(referenceDate) {
+    const { utcDayDiff: udiff, shiftUtcDateStr: shift } = _st();
+    const today =
+      typeof referenceDate === 'string' && _STREAK_UTC_RE.test(referenceDate)
+        ? referenceDate
+        : todayStr();
+    const yesterday = shift(today, -1);
+    if (!yesterday) return null;
+
+    const state = getArcadeStreakState();
+    const alreadyRepaired = state.repairedDates.includes(yesterday);
+    state.repairedDates = _streakSanitizeDates([...state.repairedDates, yesterday]);
+    state.frozenDates = state.frozenDates.filter((d) => d !== yesterday);
+
+    const metrics = computeArcadeStreakMetrics(readAllDailyGameRecords(), today, state);
+    state.current = Math.max(metrics.currentArcadeStreak, state.current > 0 ? state.current : 1);
+    state.best = Math.max(state.best, metrics.bestArcadeStreak, state.current);
+    if (!state.lastPlayedDate || udiff(state.lastPlayedDate, yesterday) > 0) {
+      state.lastPlayedDate = metrics.playedToday ? today : yesterday;
+    }
+
+    let freezeEarned = false;
+    if (!alreadyRepaired) {
+      const step = Math.floor(state.current / FREEZE_EARN_INTERVAL) * FREEZE_EARN_INTERVAL;
+      if (step >= FREEZE_EARN_INTERVAL && step > state.lastEarnedAtStreak) {
+        if (state.freezes < MAX_STREAK_FREEZES) {
+          state.freezes = Math.min(MAX_STREAK_FREEZES, state.freezes + 1);
+          freezeEarned = true;
+        }
+        state.lastEarnedAtStreak = step;
+      }
+    }
+
+    const saved = saveArcadeStreakState(state);
+    return (_lastArcadeStreakUpdate = {
+      ...saved,
+      alreadyCounted: alreadyRepaired,
+      freezeUsed: false,
+      freezeEarned,
+      repaired: true,
+      repairedDate: yesterday,
+      milestone:
+        !alreadyRepaired && STREAK_MILESTONES.includes(saved.current) ? saved.current : null,
+    });
+  }
+
+  function getLastArcadeStreakUpdate() {
+    return _lastArcadeStreakUpdate ? { ..._lastArcadeStreakUpdate } : null;
+  }
+
+  function isStreakRiskDismissedToday(referenceDate) {
+    const today =
+      typeof referenceDate === 'string' && _STREAK_UTC_RE.test(referenceDate)
+        ? referenceDate
+        : todayStr();
+    try {
+      if (
+        typeof sessionStorage !== 'undefined' &&
+        sessionStorage.getItem(STREAK_RISK_DISMISSED_KEY) === today
+      ) {
+        return true;
+      }
+      if (
+        typeof localStorage !== 'undefined' &&
+        localStorage.getItem(STREAK_RISK_DISMISSED_KEY) === today
+      ) {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function dismissStreakRiskBanner(referenceDate) {
+    const today =
+      typeof referenceDate === 'string' && _STREAK_UTC_RE.test(referenceDate)
+        ? referenceDate
+        : todayStr();
+    try {
+      if (typeof sessionStorage !== 'undefined')
+        sessionStorage.setItem(STREAK_RISK_DISMISSED_KEY, today);
+    } catch (_) {}
+    try {
+      if (typeof localStorage !== 'undefined')
+        localStorage.setItem(STREAK_RISK_DISMISSED_KEY, today);
+    } catch (_) {}
+  }
+
+  runtimeState._st = Object.assign(runtimeState._st || {}, {
+    h: {
+      p: recordArcadeDailyPlay,
+      y: isYesterdayArchivePlay,
+      r: recordYesterdayRepair,
+    },
+  });
 
   // ── Module: src/footy-ui/js/consent.js ──
   // GDPR Cookie Consent & Google Consent Mode v2
@@ -10653,13 +11099,21 @@
     });
 
     const winPct = totalPlayed > 0 ? Math.round((totalWon / totalPlayed) * 100) : 0;
-    const arcadeStreak = computeArcadeStreakFromRecords(rawRecords, referenceDate);
+    const streakMetrics = computeArcadeStreakMetrics(rawRecords, referenceDate);
+    const arcadeStreak = streakMetrics.currentArcadeStreak;
+    const bestArcadeStreak = streakMetrics.bestArcadeStreak;
+    const isStreakAtRisk = arcadeStreak >= 2 && playedTodayCount === 0;
 
     return {
       totalPlayed,
       totalWon,
       winPct,
       arcadeStreak,
+      currentArcadeStreak: arcadeStreak,
+      bestArcadeStreak,
+      streakFreezes: streakMetrics.freezes,
+      maxStreakFreezes: streakMetrics.maxFreezes,
+      isStreakAtRisk,
       bestGameStreak,
       playedTodayCount,
       totalGames: games.length,
@@ -10895,8 +11349,19 @@
     const playedLabel = statsT('played', isEs ? 'Jugadas' : 'Played');
     const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
     const streakLabel = statsT('streak', isEs ? 'Racha' : 'Streak');
-    const arcadeStreakLabel = isEs ? 'Racha Arcade' : 'Arcade Streak';
-    const bestGameStreakLabel = isEs ? 'Mejor Racha' : 'Best Game Streak';
+    const arcadeStreakLabel = statsT('played_streak', isEs ? 'Racha Jugada' : 'Played Streak');
+    const bestArcadeStreakLabel = statsT(
+      'best_played_streak',
+      isEs ? 'Mejor Racha Jugada' : 'Best Played Streak'
+    );
+    const bestGameStreakLabel = statsT(
+      'best_win_streak',
+      isEs ? 'Mejor Racha Ganada' : 'Best Win Streak'
+    );
+    const backupBtnLabel = statsT(
+      'stats_backup_btn',
+      isEs ? 'Copia / Restaurar' : 'Backup / Restore'
+    );
     const detailFallbackLabel = statsT(
       'stats_title',
       isEs ? 'Estadísticas del juego' : 'Game statistics'
@@ -10906,17 +11371,67 @@
     const playNowLabel = isEs ? 'Jugar' : 'Play';
     const nextPuzzleLabel = statsT('next_puzzle_in', isEs ? 'Próximo puzzle en' : 'Next puzzle in');
 
+    const freezeBadgeHtml =
+      lobbyData.streakFreezes > 0
+        ? `<span class="fa-stats-freeze-pill" id="stats-val-freezes" title="${escapeStatsHtml(
+            isEs ? 'Escudos de Racha disponibles' : 'Streak Freezes available'
+          )}">❄️ ${lobbyData.streakFreezes}/${lobbyData.maxStreakFreezes}</span>`
+        : '';
+
     const summaryHtml = [
-      ['played', lobbyData.totalPlayed, playedLabel, ''],
-      ['winpct', `${lobbyData.winPct}%`, winPctLabel, ''],
-      ['arcadestreak', lobbyData.arcadeStreak, arcadeStreakLabel, ''],
-      ['bestgamestreak', lobbyData.bestGameStreak, bestGameStreakLabel, ' is-accent'],
+      ['played', lobbyData.totalPlayed, playedLabel, '', ''],
+      ['winpct', `${lobbyData.winPct}%`, winPctLabel, '', ''],
+      ['arcadestreak', lobbyData.arcadeStreak, arcadeStreakLabel, '', freezeBadgeHtml],
+      ['bestarcadestreak', lobbyData.bestArcadeStreak, bestArcadeStreakLabel, ' is-accent', ''],
+      ['bestgamestreak', lobbyData.bestGameStreak, bestGameStreakLabel, ' is-accent', ''],
     ]
       .map(
-        ([k, v, lbl, x]) =>
-          `<div class="fa-stats-metric${x ? ' is-accent-col' : ''}"><span id="stats-val-${k}" class="font-headline fa-stats-metric-val${x}">${v}</span><span class="fa-stats-metric-label">${escapeStatsHtml(lbl)}</span></div>`
+        ([k, v, lbl, x, extra]) =>
+          `<div class="fa-stats-metric${x ? ' is-accent-col' : ''}"><span id="stats-val-${k}" class="font-headline fa-stats-metric-val${x}">${v}</span><span class="fa-stats-metric-label">${escapeStatsHtml(lbl)}</span>${extra}</div>`
       )
       .join('');
+
+    const showRiskBanner = lobbyData.isStreakAtRisk && !isStreakRiskDismissedToday();
+    const resetInfo = showRiskBanner ? formatLocalUtcResetTime({ isEs }) : null;
+    const riskTitle = showRiskBanner
+      ? statsT(
+          'streak_risk_title',
+          { count: lobbyData.arcadeStreak },
+          isEs
+            ? `¡Tu racha de ${lobbyData.arcadeStreak} días está en riesgo!`
+            : `Your ${lobbyData.arcadeStreak}-day Played Streak is at risk!`
+        )
+      : '';
+    const riskDesc = showRiskBanner
+      ? statsT(
+          'streak_risk_desc',
+          { resetTime: resetInfo.label },
+          isEs
+            ? `Completa 1 juego hoy antes de ${resetInfo.label}.`
+            : `Complete 1 game today before ${resetInfo.label}.`
+        )
+      : '';
+    const riskFreezeNote =
+      showRiskBanner && lobbyData.streakFreezes > 0
+        ? ` · ❄️ ${statsT(
+            'streak_risk_freeze_note',
+            { count: lobbyData.streakFreezes },
+            isEs
+              ? `${lobbyData.streakFreezes} escudo${lobbyData.streakFreezes > 1 ? 's' : ''} listo${lobbyData.streakFreezes > 1 ? 's' : ''}`
+              : `${lobbyData.streakFreezes} freeze${lobbyData.streakFreezes > 1 ? 's' : ''} ready`
+          )}`
+        : '';
+    const riskBannerHtml = showRiskBanner
+      ? `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats" role="status">` +
+        `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title">🔥 ${escapeStatsHtml(riskTitle)}</strong>` +
+        `<span class="fa-streak-risk-desc">${escapeStatsHtml(riskDesc + riskFreezeNote)}</span></div>` +
+        `<button type="button" id="stats-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${escapeStatsHtml(
+          statsT(
+            'streak_risk_dismiss_aria',
+            isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert'
+          )
+        )}">${statsSvg(16, 2.2, ICON_CLOSE)}</button></div>`
+      : '';
 
     const rowsHtml = lobbyData.games
       .map((game) => {
@@ -10962,7 +11477,8 @@
       `<div class="fa-stats-header fa-lobby-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(title)}</h2>` +
       `<p class="fa-stats-subtitle">${escapeStatsHtml(subtitle)}</p></div>` +
       `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div>` +
-      `<div class="fa-stats-strip fa-lobby-stats-strip" role="group" aria-label="${escapeStatsHtml(title)}">${summaryHtml}</div>` +
+      riskBannerHtml +
+      `<div class="fa-stats-strip fa-lobby-stats-strip fa-lobby-stats-strip--5" role="group" aria-label="${escapeStatsHtml(title)}">${summaryHtml}</div>` +
       `<div class="fa-lobby-stats-body" id="stats-lobby-body">` +
       `<div class="fa-lobby-stats-list" id="stats-lobby-list" role="region" aria-label="${escapeStatsHtml(subtitle)}">${rowsHtml}</div>` +
       `<div class="fa-lobby-stats-detail" id="stats-lobby-detail" role="region" ${initialDetailNameAttr}>${initialDetailHtml}</div>` +
@@ -10970,8 +11486,10 @@
       `<footer class="fa-stats-footer fa-lobby-stats-footer" id="stats-modal-footer">` +
       `<div class="fa-lobby-countdown-wrap"><span class="fa-lobby-countdown-dot" aria-hidden="true"></span>` +
       `<span class="fa-lobby-countdown-text">${escapeStatsHtml(nextPuzzleLabel)} <strong class="fa-lobby-countdown-val" id="stats-countdown-timer">${countdownInitial}</strong></span></div>` +
+      `<div class="fa-lobby-footer-actions">` +
+      `<button id="stats-lobby-backup-btn" type="button" class="fa-lobby-backup-footer-btn">${escapeStatsHtml(backupBtnLabel)}</button>` +
       `<button id="stats-lobby-close-footer-btn" type="button" class="fa-lobby-close-footer-btn">${escapeStatsHtml(closeText)}</button>` +
-      `</footer></section>`;
+      `</div></footer></section>`;
 
     const selectGame = (gameId) => {
       if (!lobbyModalState) return;
@@ -11044,6 +11562,16 @@
       .querySelector('#stats-lobby-close-footer-btn')
       ?.addEventListener('click', closeStatsModal);
     modal.querySelector('#stats-lobby-back-btn')?.addEventListener('click', returnToOverview);
+    modal.querySelector('#stats-streak-risk-dismiss-btn')?.addEventListener('click', () => {
+      dismissStreakRiskBanner();
+      modal.querySelector('#stats-streak-risk-banner')?.remove?.();
+      $id('fa-streak-risk-banner')?.remove?.();
+    });
+    const backupBtn = modal.querySelector('#stats-lobby-backup-btn');
+    backupBtn?.addEventListener('click', () => {
+      closeStatsModal();
+      window.FootyUI?.openSettingsModal?.(backupBtn, { focusSection: 'backup' });
+    });
 
     const listEl = $id('stats-lobby-list') || modal.querySelector?.('#stats-lobby-list');
     listEl?.addEventListener?.('click', (e) => {
@@ -11405,6 +11933,52 @@
   }
 
   const _p2 = (n) => String(n).padStart(2, '0');
+  const IANA_TZ_RE = /^[A-Za-z0-9_+-]+(?:\/[A-Za-z0-9_+-]+)*$/;
+
+  function resolveLocalTimeZone(explicitTz) {
+    if (typeof explicitTz === 'string') {
+      const t = explicitTz.trim();
+      return t && IANA_TZ_RE.test(t) ? t : '';
+    }
+    try {
+      const tz =
+        typeof Intl !== 'undefined' &&
+        typeof Intl.DateTimeFormat === 'function' &&
+        Intl.DateTimeFormat().resolvedOptions?.().timeZone;
+      return typeof tz === 'string' && IANA_TZ_RE.test(tz.trim()) ? tz.trim() : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function formatLocalUtcResetTime(opts = {}) {
+    const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+    const tz = resolveLocalTimeZone(opts.timeZone);
+    const now =
+      opts.now instanceof Date && !Number.isNaN(opts.now.getTime()) ? opts.now : new Date();
+    const nextUtcMidnight = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0)
+    );
+    let localTime = '';
+    try {
+      if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+        const fmtOpts = { hour: '2-digit', minute: '2-digit' };
+        if (tz) fmtOpts.timeZone = tz;
+        localTime = new Intl.DateTimeFormat(isEs ? 'es-ES' : 'en-US', fmtOpts).format(
+          nextUtcMidnight
+        );
+      }
+    } catch (_) {
+      localTime = `${_p2(nextUtcMidnight.getHours())}:${_p2(nextUtcMidnight.getMinutes())}`;
+    }
+    const label = localTime
+      ? isEs
+        ? `00:00 UTC (${localTime} hora local)`
+        : `00:00 UTC (${localTime} local)`
+      : '00:00 UTC';
+    return { localTime, timeZone: tz, label };
+  }
+
   function _fmtDt(d, utc) {
     const g = (k) => d[`get${utc ? 'UTC' : ''}${k}`]();
     return `${g('FullYear')}${_p2(g('Month') + 1)}${_p2(g('Date'))}T${_p2(g('Hours'))}${_p2(g('Minutes'))}${_p2(g('Seconds'))}${utc ? 'Z' : ''}`;
@@ -11439,31 +12013,48 @@
     const title =
       opts.title ||
       (isEs ? 'Playmaker Trivia Diario de Fútbol' : 'Playmaker Daily Football Trivia');
+    const resetInfo = formatLocalUtcResetTime({
+      isEs,
+      timeZone: opts.timeZone,
+      now: opts.now,
+    });
     const description =
       opts.description ||
       (isEs
-        ? `Juega los 12 retos diarios antes de 00:00 UTC: ${url}`
-        : `Play today's 12 daily games before 00:00 UTC: ${url}`);
-    return { isEs, url, title, description };
+        ? `Juega los 12 retos diarios antes de ${resetInfo.label}: ${url}`
+        : `Play today's 12 daily games before ${resetInfo.label}: ${url}`);
+    return {
+      isEs,
+      url,
+      title,
+      description,
+      timeZone: resetInfo.timeZone,
+      resetLabel: resetInfo.label,
+    };
   }
 
   function buildDailyReminderIcs(opts = {}) {
-    const { isEs, url, title, description } = _resolveReminderCopy(opts, 'ics');
+    const { isEs, url, title, description, timeZone } = _resolveReminderCopy(opts, 'ics');
     const { base, start, end } = _resolveReminderDates(
       opts.time ?? getReminderPrefs().time,
       opts.now
     );
+    const dtStartLine = timeZone
+      ? `DTSTART;TZID=${timeZone}:${_fmtDt(start)}`
+      : `DTSTART:${_fmtDt(start)}`;
+    const dtEndLine = timeZone ? `DTEND;TZID=${timeZone}:${_fmtDt(end)}` : `DTEND:${_fmtDt(end)}`;
     const lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
       'PRODID:-//Playmaker//Daily Football Trivia Reminders//EN',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
+      ...(timeZone ? [`X-WR-TIMEZONE:${timeZone}`] : []),
       'BEGIN:VEVENT',
       `UID:playmaker-daily-reminder-${isEs ? 'es' : 'en'}@playmaker.best`,
       `DTSTAMP:${_fmtDt(base, 1)}`,
-      `DTSTART:${_fmtDt(start)}`,
-      `DTEND:${_fmtDt(end)}`,
+      dtStartLine,
+      dtEndLine,
       'RRULE:FREQ=DAILY',
       `SUMMARY:${escapeIcsText(title)}`,
       `DESCRIPTION:${escapeIcsText(description)}`,
@@ -11480,10 +12071,11 @@
   }
 
   function buildGoogleCalendarUrl(opts = {}) {
-    const { title, description } = _resolveReminderCopy(opts, 'gcal');
+    const { title, description, timeZone } = _resolveReminderCopy(opts, 'gcal');
     const { start, end } = _resolveReminderDates(opts.time ?? getReminderPrefs().time, opts.now);
     const enc = encodeURIComponent;
-    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${enc(title)}&details=${enc(description)}&dates=${enc(`${_fmtDt(start)}/${_fmtDt(end)}`)}&recur=${enc('RRULE:FREQ=DAILY')}`;
+    const ctzParam = timeZone ? `&ctz=${enc(timeZone)}` : '';
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${enc(title)}&details=${enc(description)}&dates=${enc(`${_fmtDt(start)}/${_fmtDt(end)}`)}&recur=${enc('RRULE:FREQ=DAILY')}${ctzParam}`;
   }
 
   function _resolveEntrySource(opts) {
@@ -11554,6 +12146,519 @@
     return gcalUrl;
   }
 
+  // ── Module: src/footy-ui/js/backup.js ──
+  // Zero-sign-up client-side Backup & Restore (compact URL-safe base64 code + JSON export/import)
+
+  const _BACKUP_ARCADE_STREAK_KEY = 'footy_v2_arcade_streak';
+
+  const BACKUP_SCHEMA_VERSION = 1;
+  const BACKUP_CODE_PREFIX = 'PM1.';
+  const MAX_BACKUP_JSON_BYTES = 512 * 1024;
+  const MAX_BACKUP_CODE_CHARS = 700 * 1024;
+  const MAX_BACKUP_KEYS = 100;
+
+  const ALLOWED_GAME_IDS = new Set(GAMES_REGISTRY.map((g) => g.id));
+  const ALLOWED_STATIC_KEYS = new Set([
+    _BACKUP_ARCADE_STREAK_KEY,
+    'footy_v2_display_prefs',
+    'footy_v2_reminder_prefs',
+  ]);
+  const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+  const LEAGUE_KEY_RE = /^footy_v2_([a-z0-9_]+)_league_([a-z0-9_-]{1,32})$/;
+  const BASE64URL_RE = /^[A-Za-z0-9_-]+$/;
+  const BACKUP_UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+  const backupIsPlainObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+
+  function utf8ByteLength(str) {
+    if (typeof TextEncoder === 'function') {
+      return new TextEncoder().encode(str).length;
+    }
+    return unescape(encodeURIComponent(str)).length;
+  }
+
+  function bytesToBase64Url(bytes) {
+    let b64;
+    if (typeof btoa === 'function') {
+      let bin = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+      }
+      b64 = btoa(bin);
+    } else if (typeof globalThis !== 'undefined' && globalThis.Buffer) {
+      b64 = globalThis.Buffer.from(bytes).toString('base64');
+    } else {
+      throw new Error('Base64 encoding unavailable');
+    }
+    return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+
+  function base64UrlToBytes(b64url) {
+    const padded =
+      b64url.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (b64url.length % 4)) % 4);
+    if (typeof atob === 'function') {
+      const bin = atob(padded);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    if (typeof globalThis !== 'undefined' && globalThis.Buffer) {
+      return new Uint8Array(globalThis.Buffer.from(padded, 'base64'));
+    }
+    throw new Error('Base64 decoding unavailable');
+  }
+
+  function isAllowedBackupKey(key) {
+    if (typeof key !== 'string' || !key.startsWith('footy_v2_') || FORBIDDEN_KEYS.has(key)) {
+      return false;
+    }
+    if (ALLOWED_STATIC_KEYS.has(key)) return true;
+    const rawId = key.slice('footy_v2_'.length);
+    if (ALLOWED_GAME_IDS.has(rawId)) return true;
+    const leagueMatch = LEAGUE_KEY_RE.exec(key);
+    if (leagueMatch && ALLOWED_GAME_IDS.has(leagueMatch[1])) return true;
+    return false;
+  }
+
+  function stripUnsafeKeys(obj, depth = 0) {
+    if (depth > 8 || obj === null || obj === undefined) return obj;
+    if (Array.isArray(obj)) return obj.map((item) => stripUnsafeKeys(item, depth + 1));
+    if (typeof obj !== 'object') return obj;
+    const clean = {};
+    for (const k of Object.keys(obj)) {
+      if (FORBIDDEN_KEYS.has(k)) continue;
+      clean[k] = stripUnsafeKeys(obj[k], depth + 1);
+    }
+    return clean;
+  }
+
+  function exportBackupPayload() {
+    const keys = {};
+    if (typeof localStorage !== 'undefined') {
+      const candidates = new Set([...ALLOWED_STATIC_KEYS]);
+      for (const id of ALLOWED_GAME_IDS) candidates.add(`footy_v2_${id}`);
+      try {
+        if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (isAllowedBackupKey(k)) candidates.add(k);
+          }
+        }
+      } catch (_) {}
+
+      for (const key of Array.from(candidates).sort()) {
+        if (!isAllowedBackupKey(key)) continue;
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw);
+          if (backupIsPlainObj(parsed)) {
+            keys[key] = stripUnsafeKeys(parsed);
+          }
+        } catch (_) {}
+      }
+    }
+    return {
+      v: BACKUP_SCHEMA_VERSION,
+      app: 'playmaker',
+      exportedAt: new Date().toISOString(),
+      keys,
+    };
+  }
+
+  function encodeBackupCode(payload) {
+    const data = payload || exportBackupPayload();
+    const json = JSON.stringify(data);
+    if (utf8ByteLength(json) > MAX_BACKUP_JSON_BYTES) {
+      throw new Error('Backup payload exceeds maximum size limit');
+    }
+    const bytes =
+      typeof TextEncoder === 'function'
+        ? new TextEncoder().encode(json)
+        : new Uint8Array(globalThis.Buffer.from(json, 'utf8'));
+    return BACKUP_CODE_PREFIX + bytesToBase64Url(bytes);
+  }
+
+  function decodeBackupCode(code) {
+    const trimmed = typeof code === 'string' ? code.trim() : '';
+    if (!trimmed.startsWith(BACKUP_CODE_PREFIX)) {
+      throw new Error('Invalid backup code prefix');
+    }
+    if (trimmed.length > MAX_BACKUP_CODE_CHARS) {
+      throw new Error('Backup code exceeds maximum size limit');
+    }
+    const body = trimmed.slice(BACKUP_CODE_PREFIX.length);
+    if (!body || !BASE64URL_RE.test(body)) {
+      throw new Error('Invalid base64url characters in backup code');
+    }
+    const bytes = base64UrlToBytes(body);
+    if (bytes.length > MAX_BACKUP_JSON_BYTES) {
+      throw new Error('Decoded backup exceeds maximum size limit');
+    }
+    return typeof TextDecoder === 'function'
+      ? new TextDecoder().decode(bytes)
+      : globalThis.Buffer.from(bytes).toString('utf8');
+  }
+
+  function parseAndValidateBackup(rawInput) {
+    let jsonStr;
+    let parsed;
+
+    if (typeof rawInput === 'string') {
+      const trimmed = rawInput.trim();
+      if (!trimmed) {
+        return { ok: false, code: 'empty', error: 'Backup input is empty.' };
+      }
+      if (trimmed.startsWith(BACKUP_CODE_PREFIX)) {
+        if (trimmed.length > MAX_BACKUP_CODE_CHARS) {
+          return { ok: false, code: 'too_large', error: 'Backup code exceeds maximum size limit.' };
+        }
+        try {
+          jsonStr = decodeBackupCode(trimmed);
+        } catch (_) {
+          return {
+            ok: false,
+            code: 'invalid_code',
+            error: 'Backup code is malformed or corrupted.',
+          };
+        }
+      } else {
+        if (utf8ByteLength(trimmed) > MAX_BACKUP_JSON_BYTES) {
+          return { ok: false, code: 'too_large', error: 'Backup JSON exceeds maximum size limit.' };
+        }
+        jsonStr = trimmed;
+      }
+      try {
+        parsed = JSON.parse(jsonStr);
+      } catch (_) {
+        return { ok: false, code: 'invalid_json', error: 'Backup data is not valid JSON.' };
+      }
+    } else if (backupIsPlainObj(rawInput)) {
+      try {
+        jsonStr = JSON.stringify(rawInput);
+      } catch (_) {
+        return {
+          ok: false,
+          code: 'invalid_json',
+          error: 'Backup payload could not be serialized.',
+        };
+      }
+      if (utf8ByteLength(jsonStr) > MAX_BACKUP_JSON_BYTES) {
+        return {
+          ok: false,
+          code: 'too_large',
+          error: 'Backup payload exceeds maximum size limit.',
+        };
+      }
+      parsed = rawInput;
+    } else {
+      return { ok: false, code: 'invalid_type', error: 'Unsupported backup input format.' };
+    }
+
+    if (!backupIsPlainObj(parsed)) {
+      return { ok: false, code: 'invalid_schema', error: 'Backup root must be a JSON object.' };
+    }
+    if (parsed.v !== BACKUP_SCHEMA_VERSION) {
+      return {
+        ok: false,
+        code: 'unsupported_version',
+        error: 'Unsupported backup schema version.',
+      };
+    }
+    if (parsed.app !== 'playmaker') {
+      return { ok: false, code: 'invalid_app', error: 'Backup payload is not from Playmaker.' };
+    }
+    if (!backupIsPlainObj(parsed.keys)) {
+      return {
+        ok: false,
+        code: 'invalid_keys',
+        error: 'Backup payload is missing a valid keys map.',
+      };
+    }
+
+    const rawKeys = Object.keys(parsed.keys);
+    if (rawKeys.length > MAX_BACKUP_KEYS) {
+      return { ok: false, code: 'too_many_keys', error: 'Backup payload contains too many keys.' };
+    }
+
+    const sanitizedKeys = {};
+    for (const k of rawKeys) {
+      if (!isAllowedBackupKey(k)) {
+        return {
+          ok: false,
+          code: 'disallowed_key',
+          error: `Disallowed storage key in backup: ${k.slice(0, 40)}`,
+        };
+      }
+      const val = parsed.keys[k];
+      if (!backupIsPlainObj(val)) {
+        return {
+          ok: false,
+          code: 'invalid_value',
+          error: `Invalid data structure for key: ${k}`,
+        };
+      }
+      sanitizedKeys[k] = stripUnsafeKeys(val);
+    }
+
+    return {
+      ok: true,
+      payload: {
+        v: BACKUP_SCHEMA_VERSION,
+        app: 'playmaker',
+        exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : null,
+        keys: sanitizedKeys,
+      },
+      keyCount: rawKeys.length,
+    };
+  }
+
+  function mergeGameRecord(existing, incoming) {
+    const ex = backupIsPlainObj(existing) ? existing : {};
+    const inc = backupIsPlainObj(incoming) ? incoming : {};
+    const mergedHistory = { ...(backupIsPlainObj(ex.history) ? ex.history : {}) };
+    const incHistory = backupIsPlainObj(inc.history) ? inc.history : {};
+
+    for (const [hk, entry] of Object.entries(incHistory)) {
+      if (FORBIDDEN_KEYS.has(hk) || !backupIsPlainObj(entry)) continue;
+      const prev = mergedHistory[hk];
+      if (!prev) {
+        mergedHistory[hk] = { ...entry };
+      } else {
+        const prevWon = Boolean(prev.won || prev.outcome === 'win');
+        const incWon = Boolean(entry.won || entry.outcome === 'win');
+        const prevScore = Number(prev.score) || 0;
+        const incScore = Number(entry.score) || 0;
+        if ((incWon && !prevWon) || (incWon === prevWon && incScore > prevScore)) {
+          mergedHistory[hk] = { ...prev, ...entry };
+        }
+      }
+    }
+
+    let dailyPlayed = 0;
+    let dailyWon = 0;
+    let latestDate = null;
+    let latestPuzzleNum = null;
+    const nonArchiveEntries = Object.entries(mergedHistory).filter(([k]) => !k.startsWith('bit_'));
+    for (const [k, entry] of nonArchiveEntries) {
+      dailyPlayed++;
+      if (entry.won || entry.outcome === 'win') dailyWon++;
+      const d =
+        typeof entry.date === 'string' && BACKUP_UTC_DATE_RE.test(entry.date) ? entry.date : null;
+      if (d && (!latestDate || d >= latestDate)) {
+        latestDate = d;
+        const num = Number(k);
+        latestPuzzleNum = Number.isFinite(num) ? num : k;
+      }
+    }
+
+    const exDate =
+      typeof ex.lastPlayedDate === 'string' && BACKUP_UTC_DATE_RE.test(ex.lastPlayedDate)
+        ? ex.lastPlayedDate
+        : null;
+    const incDate =
+      typeof inc.lastPlayedDate === 'string' && BACKUP_UTC_DATE_RE.test(inc.lastPlayedDate)
+        ? inc.lastPlayedDate
+        : null;
+    const resolvedLastDate = [latestDate, exDate, incDate].filter(Boolean).sort().pop() || null;
+    const resolvedLastNum =
+      resolvedLastDate === latestDate && latestPuzzleNum !== null
+        ? latestPuzzleNum
+        : resolvedLastDate === incDate
+          ? (inc.lastPuzzleNum ?? ex.lastPuzzleNum ?? null)
+          : (ex.lastPuzzleNum ?? inc.lastPuzzleNum ?? null);
+
+    return {
+      played: Math.max(dailyPlayed, Number(ex.played) || 0, Number(inc.played) || 0),
+      won: Math.max(dailyWon, Number(ex.won) || 0, Number(inc.won) || 0),
+      streak:
+        resolvedLastDate === incDate
+          ? Math.max(Number(inc.streak) || 0, Number(ex.streak) || 0)
+          : Math.max(Number(ex.streak) || 0, Number(inc.streak) || 0),
+      bestStreak: Math.max(Number(ex.bestStreak) || 0, Number(inc.bestStreak) || 0),
+      lastPlayedDate: resolvedLastDate,
+      lastPuzzleNum: resolvedLastNum,
+      history: mergedHistory,
+    };
+  }
+
+  function mergeArcadeStreakRecord(existing, incoming) {
+    const ex = backupIsPlainObj(existing) ? existing : {};
+    const inc = backupIsPlainObj(incoming) ? incoming : {};
+    const repaired = Array.from(
+      new Set([
+        ...(Array.isArray(ex.repairedDates) ? ex.repairedDates : []),
+        ...(Array.isArray(inc.repairedDates) ? inc.repairedDates : []),
+      ])
+    )
+      .filter((d) => typeof d === 'string' && BACKUP_UTC_DATE_RE.test(d))
+      .sort();
+    const repairedSet = new Set(repaired);
+    const frozen = Array.from(
+      new Set([
+        ...(Array.isArray(ex.frozenDates) ? ex.frozenDates : []),
+        ...(Array.isArray(inc.frozenDates) ? inc.frozenDates : []),
+      ])
+    )
+      .filter((d) => typeof d === 'string' && BACKUP_UTC_DATE_RE.test(d) && !repairedSet.has(d))
+      .sort();
+    const lastPlayedDate =
+      [ex.lastPlayedDate, inc.lastPlayedDate]
+        .filter((d) => typeof d === 'string' && BACKUP_UTC_DATE_RE.test(d))
+        .sort()
+        .pop() || null;
+    return {
+      version: 1,
+      current: Math.max(Number(ex.current) || 0, Number(inc.current) || 0),
+      best: Math.max(Number(ex.best) || 0, Number(inc.best) || 0),
+      freezes: Math.min(
+        MAX_STREAK_FREEZES,
+        Math.max(Number(ex.freezes) || 0, Number(inc.freezes) || 0)
+      ),
+      maxFreezes: MAX_STREAK_FREEZES,
+      lastPlayedDate,
+      lastEarnedAtStreak: Math.max(
+        Number(ex.lastEarnedAtStreak) || 0,
+        Number(inc.lastEarnedAtStreak) || 0
+      ),
+      frozenDates: frozen,
+      repairedDates: repaired,
+    };
+  }
+
+  function restoreBackup(rawInput, opts = {}) {
+    const mode = opts.mode === 'replace' ? 'replace' : 'merge';
+    const validation = parseAndValidateBackup(rawInput);
+    if (!validation.ok) return validation;
+    if (typeof localStorage === 'undefined') {
+      return { ok: false, code: 'storage_unavailable', error: 'Browser storage is unavailable.' };
+    }
+
+    const { keys } = validation.payload;
+    const restoredKeys = [];
+
+    try {
+      if (mode === 'replace') {
+        const toRemove = new Set([...ALLOWED_STATIC_KEYS]);
+        for (const id of ALLOWED_GAME_IDS) toRemove.add(`footy_v2_${id}`);
+        if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (isAllowedBackupKey(k)) toRemove.add(k);
+          }
+        }
+        for (const k of toRemove) {
+          if (!Object.prototype.hasOwnProperty.call(keys, k)) {
+            localStorage.removeItem(k);
+          }
+        }
+      }
+
+      for (const [key, incomingVal] of Object.entries(keys)) {
+        if (key === _BACKUP_ARCADE_STREAK_KEY) continue;
+        let nextVal = incomingVal;
+        if (mode === 'merge') {
+          let existingVal = null;
+          try {
+            const raw = localStorage.getItem(key);
+            if (raw) existingVal = JSON.parse(raw);
+          } catch (_) {}
+          if (existingVal && backupIsPlainObj(existingVal)) {
+            if (key === 'footy_v2_display_prefs' || key === 'footy_v2_reminder_prefs') {
+              nextVal = { ...existingVal, ...incomingVal };
+            } else {
+              nextVal = mergeGameRecord(existingVal, incomingVal);
+            }
+          }
+        }
+        localStorage.setItem(key, JSON.stringify(nextVal));
+        restoredKeys.push(key);
+      }
+
+      runtimeState._st?.clearStorageCache?.();
+
+      // Recompute and persist Arcade Streak after game keys are written
+      let existingArcade = null;
+      try {
+        const rawArcade = localStorage.getItem(_BACKUP_ARCADE_STREAK_KEY);
+        if (rawArcade) existingArcade = JSON.parse(rawArcade);
+      } catch (_) {}
+      const incomingArcade = keys[_BACKUP_ARCADE_STREAK_KEY] || null;
+      if (incomingArcade || restoredKeys.length > 0) {
+        const baseArcade =
+          mode === 'replace'
+            ? incomingArcade || {
+                version: 1,
+                current: 0,
+                best: 0,
+                freezes: 0,
+                frozenDates: [],
+                repairedDates: [],
+              }
+            : mergeArcadeStreakRecord(existingArcade, incomingArcade);
+        const metrics = computeArcadeStreakMetrics(
+          readAllDailyGameRecords(),
+          todayStr(),
+          baseArcade
+        );
+        saveArcadeStreakState({
+          ...baseArcade,
+          current: metrics.currentArcadeStreak,
+          best: metrics.bestArcadeStreak,
+          lastPlayedDate: metrics.lastPlayedDate || baseArcade.lastPlayedDate,
+        });
+        if (incomingArcade && !restoredKeys.includes(_BACKUP_ARCADE_STREAK_KEY)) {
+          restoredKeys.push(_BACKUP_ARCADE_STREAK_KEY);
+        }
+      }
+
+      runtimeState._st?.clearStorageCache?.();
+      return {
+        ok: true,
+        mode,
+        restoredKeys,
+        keyCount: restoredKeys.length,
+      };
+    } catch (err) {
+      runtimeState._st?.clearStorageCache?.();
+      return {
+        ok: false,
+        code: 'storage_write_failed',
+        error: err?.message || 'Failed to write restored data to browser storage.',
+      };
+    }
+  }
+
+  function downloadBackupJson(payload) {
+    const data = payload || exportBackupPayload();
+    const json = JSON.stringify(data, null, 2);
+    const filename = `playmaker-backup-${todayStr()}.json`;
+    if (
+      typeof document !== 'undefined' &&
+      typeof Blob === 'function' &&
+      typeof URL !== 'undefined'
+    ) {
+      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const objectUrl = URL.createObjectURL?.(blob);
+      if (objectUrl) {
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = filename;
+        link.style.display = 'none';
+        document.body?.appendChild?.(link);
+        link.click?.();
+        link.remove?.();
+        if (typeof setTimeout === 'function') {
+          setTimeout(() => URL.revokeObjectURL?.(objectUrl), 1000);
+        } else {
+          URL.revokeObjectURL?.(objectUrl);
+        }
+      }
+    }
+    return { filename, json };
+  }
+
   // ── Module: src/footy-ui/js/settings.js ──
   // Shared Display Settings modal (#fa-settings-modal), header trigger (#fa-settings-btn),
   // and persisted Light Mode / High Contrast Mode preferences.
@@ -11561,6 +12666,10 @@
   const ICON_CALENDAR = 'M3 4h18v18H3zm13-2v4M8 2v4M3 10h18';
   const ICON_EXTERNAL_LINK =
     'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6m4-3h6v6m-11 5L21 3';
+  const _SETTINGS_ICON_COPY = 'M8 8h12v12H8zM4 16V4h12';
+  const _SETTINGS_ICON_DOWNLOAD =
+    'M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2';
+  const _SETTINGS_ICON_UPLOAD = 'M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2';
 
   function _ensureSettingsModal() {
     let modal = $id('fa-settings-modal');
@@ -11583,7 +12692,7 @@
     modal.classList.add('hidden');
   }
 
-  function openSettingsModal(triggerEl) {
+  function openSettingsModal(triggerEl, opts = {}) {
     if (typeof document === 'undefined' || !document.body) return;
     const modal = _ensureSettingsModal();
     const prefs = getDisplayPrefs();
@@ -11591,12 +12700,41 @@
     const isEs = isSpanishLocale();
     const esc = escapeStatsHtml;
     const initialGcalUrl = buildGoogleCalendarUrl({ time: reminderPrefs.time, isEs });
+    const resetInfo = formatLocalUtcResetTime({ isEs });
+    const reminderDesc = _tKey(
+      'rem_desc_local',
+      isEs
+        ? `Elige cuándo recibir aviso antes del reinicio ${resetInfo.label}`
+        : `Choose when to get reminded before the ${resetInfo.label} reset`,
+      { resetTime: resetInfo.label }
+    );
 
     const renderRow = (prefix, toggleId, checked, label, desc) =>
       `<div class="fa-settings-row"><div class="fa-settings-copy">` +
       `<span id="fa-setting-${prefix}-label" class="fa-settings-row-label">${esc(label)}</span>` +
       `<span id="fa-setting-${prefix}-desc" class="fa-settings-row-desc">${esc(desc)}</span>` +
       `</div><button type="button" id="${toggleId}" class="fa-switch" role="switch" aria-checked="${checked ? 'true' : 'false'}" aria-labelledby="fa-setting-${prefix}-label" aria-describedby="fa-setting-${prefix}-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>`;
+
+    const backupTitle = _tKey(
+      'backup_section_title',
+      isEs ? 'COPIA DE SEGURIDAD Y RESTAURACIÓN' : 'BACKUP & RESTORE'
+    );
+    const backupDesc = _tKey(
+      'backup_desc',
+      isEs
+        ? 'Guarda o mueve tu historial y rachas entre dispositivos sin crear cuenta.'
+        : 'Save or move your game history and streaks across devices with no account.'
+    );
+    const copyCodeLbl = _tKey('backup_copy_code', isEs ? 'Copiar Código' : 'Copy Backup Code');
+    const exportJsonLbl = _tKey('backup_export_json', isEs ? 'Exportar JSON' : 'Export JSON');
+    const importFileLbl = _tKey('backup_import_file', isEs ? 'Importar JSON' : 'Import JSON');
+    const pastePlaceholder = _tKey(
+      'backup_paste_placeholder',
+      isEs ? 'Pega aquí tu código PM1... o JSON de copia' : 'Paste PM1... backup code or JSON here'
+    );
+    const mergeModeLbl = _tKey('backup_mode_merge', isEs ? 'Combinar por fecha' : 'Merge by date');
+    const replaceModeLbl = _tKey('backup_mode_replace', isEs ? 'Reemplazar todo' : 'Replace all');
+    const restoreBtnLbl = _tKey('backup_restore_btn', isEs ? 'Restaurar Datos' : 'Restore Data');
 
     modal.innerHTML =
       `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
@@ -11640,13 +12778,32 @@
       `<h3 class="fa-settings-section-title">${esc(_tKey('rem_sub', isEs ? 'RECORDATORIOS DIARIOS' : 'DAILY REMINDERS'))}</h3>` +
       `<div class="fa-settings-row fa-reminder-time-row"><div class="fa-settings-copy">` +
       `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_tKey('rem_lbl', isEs ? 'Hora del Recordatorio Diario' : 'Daily Reminder Time'))}</label>` +
-      `<span id="fa-setting-reminder-desc" class="fa-settings-row-desc">${esc(_tKey('rem_desc', isEs ? 'Elige cuándo recibir aviso antes del reinicio 00:00 UTC' : 'Choose when to get reminded before the 00:00 UTC reset'))}</span>` +
+      `<span id="fa-setting-reminder-desc" class="fa-settings-row-desc">${esc(reminderDesc)}</span>` +
       `</div><input type="time" id="fa-reminder-time-input" class="fa-reminder-time-input" value="${esc(reminderPrefs.time)}" aria-labelledby="fa-setting-reminder-label" aria-describedby="fa-setting-reminder-desc" /></div>` +
       `<div class="fa-reminder-actions">` +
       `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--primary">${faIconSvg(ICON_CALENDAR, 15, 'shrink-0')}<span>${esc(_tKey('rem_ics', isEs ? 'Descargar .ics' : 'Download .ics'))}</span></button>` +
       `<a id="fa-reminder-gcal-btn" href="${esc(initialGcalUrl)}" target="_blank" rel="noopener noreferrer" class="fa-reminder-btn fa-reminder-btn--secondary">${faIconSvg(ICON_EXTERNAL_LINK, 15, 'shrink-0')}<span>Google Calendar</span></a>` +
       `</div><p class="fa-reminder-caption">${esc(_tKey('rem_cap', isEs ? 'Compatible con Apple, Google Calendar y Outlook. Sin cuenta.' : 'Works with Apple Calendar, Google Calendar, and Outlook. No account needed.'))}</p>` +
-      `</div></div>`;
+      `</div><div id="fa-backup-section" class="fa-settings-section fa-backup-section">` +
+      `<h3 class="fa-settings-section-title">${esc(backupTitle)}</h3>` +
+      `<p class="fa-settings-row-desc fa-backup-desc">${esc(backupDesc)}</p>` +
+      `<div class="fa-reminder-actions fa-backup-export-actions">` +
+      `<button type="button" id="fa-backup-copy-btn" class="fa-reminder-btn fa-reminder-btn--primary">${faIconSvg(_SETTINGS_ICON_COPY, 15, 'shrink-0')}<span>${esc(copyCodeLbl)}</span></button>` +
+      `<button type="button" id="fa-backup-export-btn" class="fa-reminder-btn fa-reminder-btn--secondary">${faIconSvg(_SETTINGS_ICON_DOWNLOAD, 15, 'shrink-0')}<span>${esc(exportJsonLbl)}</span></button>` +
+      `</div>` +
+      `<div class="fa-backup-restore-wrap">` +
+      `<textarea id="fa-backup-code-input" class="fa-backup-textarea" rows="2" placeholder="${esc(pastePlaceholder)}" aria-label="${esc(pastePlaceholder)}"></textarea>` +
+      `<div class="fa-backup-mode-row" role="radiogroup" aria-label="${esc(restoreBtnLbl)}">` +
+      `<label class="fa-backup-mode-opt"><input type="radio" name="fa-backup-mode" id="fa-backup-mode-merge" value="merge" checked /><span>${esc(mergeModeLbl)}</span></label>` +
+      `<label class="fa-backup-mode-opt"><input type="radio" name="fa-backup-mode" id="fa-backup-mode-replace" value="replace" /><span>${esc(replaceModeLbl)}</span></label>` +
+      `</div>` +
+      `<div class="fa-reminder-actions fa-backup-restore-actions">` +
+      `<button type="button" id="fa-backup-restore-btn" class="fa-reminder-btn fa-reminder-btn--primary"><span>${esc(restoreBtnLbl)}</span></button>` +
+      `<button type="button" id="fa-backup-import-file-btn" class="fa-reminder-btn fa-reminder-btn--secondary">${faIconSvg(_SETTINGS_ICON_UPLOAD, 15, 'shrink-0')}<span>${esc(importFileLbl)}</span></button>` +
+      `<input type="file" id="fa-backup-file-input" class="fa-sr-only" accept=".json,application/json" />` +
+      `</div>` +
+      `<p id="fa-backup-status" class="fa-backup-status hidden" role="status" aria-live="polite"></p>` +
+      `</div></div></div>`;
 
     modal.querySelector('#fa-settings-close-btn')?.addEventListener('click', closeSettingsModal);
 
@@ -11659,6 +12816,7 @@
       {
         'fa-modal-reminder-btn': 'result_modal_reminder_cta',
         'fa-settings-btn': 'header_settings_btn',
+        'stats-lobby-backup-btn': 'stats_modal_backup_btn',
       }[triggerId] ||
       triggerId ||
       'programmatic';
@@ -11693,6 +12851,171 @@
     gcalBtn?.addEventListener('click', () => {
       const selectedTime = syncReminderTime(false);
       openGoogleCalendarReminder({ time: selectedTime, isEs, skipOpen: true, entry_source });
+    });
+
+    // Backup & Restore handlers
+    const backupCopyBtn = modal.querySelector('#fa-backup-copy-btn');
+    const backupExportBtn = modal.querySelector('#fa-backup-export-btn');
+    const backupInput = modal.querySelector('#fa-backup-code-input');
+    const backupRestoreBtn = modal.querySelector('#fa-backup-restore-btn');
+    const backupImportFileBtn = modal.querySelector('#fa-backup-import-file-btn');
+    const backupFileInput = modal.querySelector('#fa-backup-file-input');
+    const backupReplaceRadio = modal.querySelector('#fa-backup-mode-replace');
+    const backupStatusEl = modal.querySelector('#fa-backup-status');
+    let replaceConfirmed = false;
+
+    const showBackupStatus = (msg, tone = 'success') => {
+      if (!backupStatusEl) return;
+      backupStatusEl.textContent = msg;
+      backupStatusEl.classList.remove('hidden', 'is-error', 'is-success', 'is-warn');
+      backupStatusEl.classList.add(
+        tone === 'error' ? 'is-error' : tone === 'warn' ? 'is-warn' : 'is-success'
+      );
+      FootyAnnouncer.announce(msg, 'polite');
+    };
+
+    backupReplaceRadio?.addEventListener?.('change', () => {
+      replaceConfirmed = false;
+    });
+
+    backupCopyBtn?.addEventListener('click', () => {
+      try {
+        const code = encodeBackupCode(exportBackupPayload());
+        const onCopied = () => {
+          showBackupStatus(
+            _tKey(
+              'backup_copied',
+              isEs ? '¡Código de copia de seguridad copiado!' : 'Backup code copied to clipboard!'
+            ),
+            'success'
+          );
+          trackEvent('backup_export', { method: 'code', entry_source });
+        };
+        if (navigator?.clipboard?.writeText) {
+          navigator.clipboard.writeText(code).then(onCopied, () => {
+            if (backupInput) {
+              backupInput.value = code;
+              backupInput.select?.();
+            }
+            onCopied();
+          });
+        } else {
+          if (backupInput) {
+            backupInput.value = code;
+            backupInput.select?.();
+          }
+          onCopied();
+        }
+      } catch (err) {
+        showBackupStatus(
+          err?.message ||
+            (isEs ? 'Error al generar el código.' : 'Could not generate backup code.'),
+          'error'
+        );
+      }
+    });
+
+    backupExportBtn?.addEventListener('click', () => {
+      try {
+        const { filename } = downloadBackupJson(exportBackupPayload());
+        showBackupStatus(
+          _tKey(
+            'backup_exported_json',
+            isEs ? `Copia descargada (${filename}).` : `Backup downloaded (${filename}).`,
+            { filename }
+          ),
+          'success'
+        );
+        trackEvent('backup_export', { method: 'json', entry_source });
+      } catch (err) {
+        showBackupStatus(
+          err?.message || (isEs ? 'Error al exportar JSON.' : 'Could not export JSON backup.'),
+          'error'
+        );
+      }
+    });
+
+    const runRestoreFromText = (rawText) => {
+      const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
+      if (!String(rawText || '').trim()) {
+        showBackupStatus(
+          _tKey(
+            'backup_error_empty',
+            isEs
+              ? 'Pega un código de copia o selecciona un archivo JSON.'
+              : 'Paste a backup code or import a JSON file first.'
+          ),
+          'error'
+        );
+        return;
+      }
+      if (mode === 'replace' && !replaceConfirmed) {
+        replaceConfirmed = true;
+        showBackupStatus(
+          _tKey(
+            'backup_confirm_replace',
+            isEs
+              ? 'Pulsa "Restaurar Datos" de nuevo para confirmar el reemplazo total.'
+              : 'Click "Restore Data" again to confirm replacing all local data.'
+          ),
+          'warn'
+        );
+        return;
+      }
+      replaceConfirmed = false;
+      const res = restoreBackup(rawText, { mode });
+      if (!res.ok) {
+        showBackupStatus(
+          res.error || (isEs ? 'Copia de seguridad no válida.' : 'Invalid backup payload.'),
+          'error'
+        );
+        return;
+      }
+      if (backupInput) backupInput.value = '';
+      applyDisplayPrefs(getDisplayPrefs());
+      if (typeof window !== 'undefined' && window.FootyLobby) {
+        window.FootyLobby.calculateGlobalStats?.();
+        window.FootyLobby.renderDailyProgressStrip?.({ lang: isEs ? 'es' : 'en' });
+      }
+      showBackupStatus(
+        _tKey(
+          'backup_success',
+          isEs
+            ? `¡Datos restaurados (${res.keyCount} registros)!`
+            : `Data restored (${res.keyCount} records)!`,
+          { count: res.keyCount }
+        ),
+        'success'
+      );
+      trackEvent('backup_restore', { method: mode, value: res.keyCount, entry_source });
+    };
+
+    backupRestoreBtn?.addEventListener('click', () => {
+      runRestoreFromText(backupInput?.value || '');
+    });
+
+    backupImportFileBtn?.addEventListener('click', () => {
+      backupFileInput?.click?.();
+    });
+
+    backupFileInput?.addEventListener('change', () => {
+      const file = backupFileInput.files?.[0];
+      if (!file) return;
+      if (typeof FileReader === 'function') {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const text = String(reader.result || '');
+          if (backupInput) backupInput.value = text;
+          runRestoreFromText(text);
+        };
+        reader.onerror = () => {
+          showBackupStatus(
+            isEs ? 'No se pudo leer el archivo JSON.' : 'Could not read the selected JSON file.',
+            'error'
+          );
+        };
+        reader.readAsText(file);
+      }
     });
 
     const bindToggle = (id, key, onVal, offVal, onMsg, offMsg) => {
@@ -11750,6 +13073,11 @@
       labelledBy: 'fa-settings-modal-title',
       onRequestClose: closeSettingsModal,
     });
+    if (opts?.focusSection === 'backup') {
+      const backupSec = modal.querySelector('#fa-backup-section');
+      backupSec?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
+      modal.querySelector('#fa-backup-copy-btn')?.focus?.();
+    }
     trackEvent('settings_modal_open', { entry_source });
   }
 
@@ -19701,6 +21029,7 @@
           }
         }
       }
+      const statsBox = resolveStatsBox();
       if (streakEl) {
         streakEl.classList?.add?.('tabular-nums');
         if (!suppressMotion && isWin && hasNumericStreak && Number(opts.streak) > 0) {
@@ -19713,6 +21042,13 @@
           });
         } else {
           streakEl.textContent = opts.streak;
+        }
+        const streakLabelEl = streakEl.previousElementSibling;
+        if (
+          streakLabelEl &&
+          /^(streak|racha)$/i.test(String(streakLabelEl.textContent || '').trim())
+        ) {
+          streakLabelEl.textContent = uiT('win_streak', isEs ? 'Racha Ganada' : 'Win Streak');
         }
         // Subtle +1 streak increment pill on fresh win
         let deltaEl = $id('fa-modal-streak-delta');
@@ -19735,6 +21071,117 @@
         runCountUp(countUpTargets, COUNTUP_DURATION_MS);
       }
 
+      // Arcade Streak, Freeze Count, & Milestone Celebration (3, 7, 14, 30, 50, 100 days)
+      if (modalCard) {
+        const lastUpdate = getLastArcadeStreakUpdate();
+        const metrics = computeArcadeStreakMetrics(readAllDailyGameRecords());
+        const curArcade = Number.isFinite(opts.arcadeStreak)
+          ? Number(opts.arcadeStreak)
+          : Math.max(metrics.currentArcadeStreak, lastUpdate?.current || 0);
+        const bestArcade = Math.max(metrics.bestArcadeStreak, curArcade);
+        const freezes = Number.isFinite(opts.streakFreezes)
+          ? Number(opts.streakFreezes)
+          : (lastUpdate?.freezes ?? metrics.freezes);
+        const maxFreezes = metrics.maxFreezes || 2;
+        const milestone =
+          Number.isFinite(opts.arcadeStreakMilestone) &&
+          STREAK_MILESTONES.includes(Number(opts.arcadeStreakMilestone))
+            ? Number(opts.arcadeStreakMilestone)
+            : lastUpdate &&
+                !lastUpdate.alreadyCounted &&
+                STREAK_MILESTONES.includes(lastUpdate.milestone)
+              ? lastUpdate.milestone
+              : STREAK_MILESTONES.includes(curArcade) && lastUpdate?.current === curArcade
+                ? curArcade
+                : null;
+
+        let arcadeRow = $id('modal-arcade-streak-row');
+        if (curArcade > 0 || freezes > 0 || lastUpdate?.repaired || lastUpdate?.freezeUsed) {
+          if (!arcadeRow && typeof document.createElement === 'function') {
+            arcadeRow = $el('div');
+            arcadeRow.id = 'modal-arcade-streak-row';
+            arcadeRow.className = 'fa-modal-arcade-streak';
+            const anchor = statsBox?.parentElement === modalCard ? statsBox.nextSibling : null;
+            if (anchor && modalCard.insertBefore) modalCard.insertBefore(arcadeRow, anchor);
+            else modalCard.appendChild?.(arcadeRow);
+          }
+          if (arcadeRow) {
+            arcadeRow.classList?.remove('hidden');
+            const playedStreakLbl = uiT('played_streak', isEs ? 'Racha Jugada' : 'Played Streak');
+            const bestShortLbl = uiT('best_short', isEs ? 'Mejor' : 'Best');
+            const freezeLbl = uiT('streak_freezes_label', isEs ? 'Escudos' : 'Freezes');
+            const statusTags = [];
+            if (lastUpdate?.freezeUsed) {
+              statusTags.push(
+                `<span class="fa-modal-streak-pill is-freeze">❄️ ${escapeStatsHtml(
+                  uiT('streak_freeze_used', isEs ? 'Escudo aplicado' : 'Freeze applied')
+                )}</span>`
+              );
+            }
+            if (lastUpdate?.freezeEarned) {
+              statusTags.push(
+                `<span class="fa-modal-streak-pill is-earned">✨ ${escapeStatsHtml(
+                  uiT('streak_freeze_earned', isEs ? '+1 Escudo ganado' : '+1 Freeze earned')
+                )}</span>`
+              );
+            }
+            if (lastUpdate?.repaired) {
+              statusTags.push(
+                `<span class="fa-modal-streak-pill is-repaired">🔧 ${escapeStatsHtml(
+                  uiT('streak_repaired_msg', isEs ? 'Ayer reparado' : 'Yesterday repaired')
+                )}</span>`
+              );
+            }
+            arcadeRow.innerHTML =
+              `<div class="fa-modal-arcade-streak-main">` +
+              `<span class="fa-modal-arcade-streak-stat">🔥 <span class="fa-modal-arcade-streak-lbl">${escapeStatsHtml(playedStreakLbl)}</span> <strong id="modal-arcade-streak-val" class="font-headline">${curArcade}</strong> <span class="fa-modal-arcade-streak-best">(${escapeStatsHtml(bestShortLbl)} ${bestArcade})</span></span>` +
+              `<span id="modal-streak-freezes" class="fa-modal-freeze-badge" title="${escapeStatsHtml(freezeLbl)}">❄️ ${freezes}/${maxFreezes} ${escapeStatsHtml(freezeLbl)}</span>` +
+              `</div>` +
+              (statusTags.length
+                ? `<div class="fa-modal-streak-pills">${statusTags.join('')}</div>`
+                : '');
+          }
+        } else if (arcadeRow) {
+          arcadeRow.classList?.add('hidden');
+        }
+
+        let milestoneBox = $id('modal-streak-milestone');
+        if (milestone) {
+          if (!milestoneBox && typeof document.createElement === 'function') {
+            milestoneBox = $el('div');
+            milestoneBox.id = 'modal-streak-milestone';
+            milestoneBox.className = 'fa-modal-streak-milestone';
+            milestoneBox.setAttribute('role', 'status');
+            if (arcadeRow?.parentElement === modalCard && modalCard.insertBefore) {
+              modalCard.insertBefore(milestoneBox, arcadeRow.nextSibling);
+            } else {
+              modalCard.appendChild?.(milestoneBox);
+            }
+          }
+          if (milestoneBox) {
+            milestoneBox.classList?.remove('hidden');
+            const milestoneTitle = uiT(
+              'streak_milestone_title',
+              { count: milestone },
+              isEs ? `¡Hito de ${milestone} días!` : `${milestone}-Day Streak Milestone!`
+            );
+            const milestoneSub = uiT(
+              'streak_milestone_sub',
+              { count: milestone },
+              isEs
+                ? `Has jugado ${milestone} días seguidos en Playmaker.`
+                : `You've played ${milestone} consecutive days on Playmaker.`
+            );
+            milestoneBox.innerHTML =
+              `<span class="fa-modal-milestone-icon" aria-hidden="true">🏆</span>` +
+              `<div class="fa-modal-milestone-copy"><strong>${escapeStatsHtml(milestoneTitle)}</strong><span>${escapeStatsHtml(milestoneSub)}</span></div>`;
+            FootyAnnouncer.announce(`${milestoneTitle} ${milestoneSub}`, 'polite');
+          }
+        } else if (milestoneBox) {
+          milestoneBox.classList?.add('hidden');
+        }
+      }
+
       const toFiniteNum = (v) => {
         if (v === undefined || v === null || v === '') return null;
         const n = Number(v);
@@ -19754,7 +21201,6 @@
       }
 
       let timeWrap = $id('modal-time-wrap');
-      const statsBox = resolveStatsBox();
       if (resolvedSolveTimeSec !== null && statsBox) {
         if (!timeWrap && typeof document.createElement === 'function') {
           timeWrap = $el('div');

@@ -49,7 +49,9 @@ const mountLobbyStatsTrigger = () => {
 
 bootstrapFootyRuntime(
   window,
-  { initDisplaySettings: mountSettingsTrigger },
+  {
+    initDisplaySettings: mountSettingsTrigger,
+  },
   [
     [
       loadFeedback,

@@ -18,23 +18,44 @@ import {
   getReminderPrefs,
   setReminderPrefs,
   normalizeReminderTime,
+  formatLocalUtcResetTime,
   buildGoogleCalendarUrl,
   downloadDailyReminderIcs,
   openGoogleCalendarReminder,
 } from './reminders.js';
+import {
+  exportBackupPayload,
+  encodeBackupCode,
+  restoreBackup,
+  downloadBackupJson,
+} from './backup.js';
 
 export {
   getReminderPrefs,
   setReminderPrefs,
+  formatLocalUtcResetTime,
   buildDailyReminderIcs,
   buildGoogleCalendarUrl,
   downloadDailyReminderIcs,
   openGoogleCalendarReminder,
 } from './reminders.js';
 
+export {
+  exportBackupPayload,
+  encodeBackupCode,
+  decodeBackupCode,
+  parseAndValidateBackup,
+  restoreBackup,
+  downloadBackupJson,
+  isAllowedBackupKey,
+} from './backup.js';
+
 const ICON_CALENDAR = 'M3 4h18v18H3zm13-2v4M8 2v4M3 10h18';
 const ICON_EXTERNAL_LINK =
   'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6m4-3h6v6m-11 5L21 3';
+const _SETTINGS_ICON_COPY = 'M8 8h12v12H8zM4 16V4h12';
+const _SETTINGS_ICON_DOWNLOAD = 'M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2';
+const _SETTINGS_ICON_UPLOAD = 'M12 15V3m0 0-4 4m4-4 4 4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2';
 
 function _ensureSettingsModal() {
   let modal = $id('fa-settings-modal');
@@ -57,7 +78,7 @@ export function closeSettingsModal() {
   modal.classList.add('hidden');
 }
 
-export function openSettingsModal(triggerEl) {
+export function openSettingsModal(triggerEl, opts = {}) {
   if (typeof document === 'undefined' || !document.body) return;
   const modal = _ensureSettingsModal();
   const prefs = getDisplayPrefs();
@@ -65,12 +86,41 @@ export function openSettingsModal(triggerEl) {
   const isEs = isSpanishLocale();
   const esc = escapeStatsHtml;
   const initialGcalUrl = buildGoogleCalendarUrl({ time: reminderPrefs.time, isEs });
+  const resetInfo = formatLocalUtcResetTime({ isEs });
+  const reminderDesc = _tKey(
+    'rem_desc_local',
+    isEs
+      ? `Elige cuándo recibir aviso antes del reinicio ${resetInfo.label}`
+      : `Choose when to get reminded before the ${resetInfo.label} reset`,
+    { resetTime: resetInfo.label }
+  );
 
   const renderRow = (prefix, toggleId, checked, label, desc) =>
     `<div class="fa-settings-row"><div class="fa-settings-copy">` +
     `<span id="fa-setting-${prefix}-label" class="fa-settings-row-label">${esc(label)}</span>` +
     `<span id="fa-setting-${prefix}-desc" class="fa-settings-row-desc">${esc(desc)}</span>` +
     `</div><button type="button" id="${toggleId}" class="fa-switch" role="switch" aria-checked="${checked ? 'true' : 'false'}" aria-labelledby="fa-setting-${prefix}-label" aria-describedby="fa-setting-${prefix}-desc"><span class="fa-switch-thumb" aria-hidden="true"></span></button></div>`;
+
+  const backupTitle = _tKey(
+    'backup_section_title',
+    isEs ? 'COPIA DE SEGURIDAD Y RESTAURACIÓN' : 'BACKUP & RESTORE'
+  );
+  const backupDesc = _tKey(
+    'backup_desc',
+    isEs
+      ? 'Guarda o mueve tu historial y rachas entre dispositivos sin crear cuenta.'
+      : 'Save or move your game history and streaks across devices with no account.'
+  );
+  const copyCodeLbl = _tKey('backup_copy_code', isEs ? 'Copiar Código' : 'Copy Backup Code');
+  const exportJsonLbl = _tKey('backup_export_json', isEs ? 'Exportar JSON' : 'Export JSON');
+  const importFileLbl = _tKey('backup_import_file', isEs ? 'Importar JSON' : 'Import JSON');
+  const pastePlaceholder = _tKey(
+    'backup_paste_placeholder',
+    isEs ? 'Pega aquí tu código PM1... o JSON de copia' : 'Paste PM1... backup code or JSON here'
+  );
+  const mergeModeLbl = _tKey('backup_mode_merge', isEs ? 'Combinar por fecha' : 'Merge by date');
+  const replaceModeLbl = _tKey('backup_mode_replace', isEs ? 'Reemplazar todo' : 'Replace all');
+  const restoreBtnLbl = _tKey('backup_restore_btn', isEs ? 'Restaurar Datos' : 'Restore Data');
 
   modal.innerHTML =
     `<div class="fa-settings-card"><div class="fa-settings-header"><div>` +
@@ -114,13 +164,32 @@ export function openSettingsModal(triggerEl) {
     `<h3 class="fa-settings-section-title">${esc(_tKey('rem_sub', isEs ? 'RECORDATORIOS DIARIOS' : 'DAILY REMINDERS'))}</h3>` +
     `<div class="fa-settings-row fa-reminder-time-row"><div class="fa-settings-copy">` +
     `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_tKey('rem_lbl', isEs ? 'Hora del Recordatorio Diario' : 'Daily Reminder Time'))}</label>` +
-    `<span id="fa-setting-reminder-desc" class="fa-settings-row-desc">${esc(_tKey('rem_desc', isEs ? 'Elige cuándo recibir aviso antes del reinicio 00:00 UTC' : 'Choose when to get reminded before the 00:00 UTC reset'))}</span>` +
+    `<span id="fa-setting-reminder-desc" class="fa-settings-row-desc">${esc(reminderDesc)}</span>` +
     `</div><input type="time" id="fa-reminder-time-input" class="fa-reminder-time-input" value="${esc(reminderPrefs.time)}" aria-labelledby="fa-setting-reminder-label" aria-describedby="fa-setting-reminder-desc" /></div>` +
     `<div class="fa-reminder-actions">` +
     `<button type="button" id="fa-reminder-ics-btn" class="fa-reminder-btn fa-reminder-btn--primary">${faIconSvg(ICON_CALENDAR, 15, 'shrink-0')}<span>${esc(_tKey('rem_ics', isEs ? 'Descargar .ics' : 'Download .ics'))}</span></button>` +
     `<a id="fa-reminder-gcal-btn" href="${esc(initialGcalUrl)}" target="_blank" rel="noopener noreferrer" class="fa-reminder-btn fa-reminder-btn--secondary">${faIconSvg(ICON_EXTERNAL_LINK, 15, 'shrink-0')}<span>Google Calendar</span></a>` +
     `</div><p class="fa-reminder-caption">${esc(_tKey('rem_cap', isEs ? 'Compatible con Apple, Google Calendar y Outlook. Sin cuenta.' : 'Works with Apple Calendar, Google Calendar, and Outlook. No account needed.'))}</p>` +
-    `</div></div>`;
+    `</div><div id="fa-backup-section" class="fa-settings-section fa-backup-section">` +
+    `<h3 class="fa-settings-section-title">${esc(backupTitle)}</h3>` +
+    `<p class="fa-settings-row-desc fa-backup-desc">${esc(backupDesc)}</p>` +
+    `<div class="fa-reminder-actions fa-backup-export-actions">` +
+    `<button type="button" id="fa-backup-copy-btn" class="fa-reminder-btn fa-reminder-btn--primary">${faIconSvg(_SETTINGS_ICON_COPY, 15, 'shrink-0')}<span>${esc(copyCodeLbl)}</span></button>` +
+    `<button type="button" id="fa-backup-export-btn" class="fa-reminder-btn fa-reminder-btn--secondary">${faIconSvg(_SETTINGS_ICON_DOWNLOAD, 15, 'shrink-0')}<span>${esc(exportJsonLbl)}</span></button>` +
+    `</div>` +
+    `<div class="fa-backup-restore-wrap">` +
+    `<textarea id="fa-backup-code-input" class="fa-backup-textarea" rows="2" placeholder="${esc(pastePlaceholder)}" aria-label="${esc(pastePlaceholder)}"></textarea>` +
+    `<div class="fa-backup-mode-row" role="radiogroup" aria-label="${esc(restoreBtnLbl)}">` +
+    `<label class="fa-backup-mode-opt"><input type="radio" name="fa-backup-mode" id="fa-backup-mode-merge" value="merge" checked /><span>${esc(mergeModeLbl)}</span></label>` +
+    `<label class="fa-backup-mode-opt"><input type="radio" name="fa-backup-mode" id="fa-backup-mode-replace" value="replace" /><span>${esc(replaceModeLbl)}</span></label>` +
+    `</div>` +
+    `<div class="fa-reminder-actions fa-backup-restore-actions">` +
+    `<button type="button" id="fa-backup-restore-btn" class="fa-reminder-btn fa-reminder-btn--primary"><span>${esc(restoreBtnLbl)}</span></button>` +
+    `<button type="button" id="fa-backup-import-file-btn" class="fa-reminder-btn fa-reminder-btn--secondary">${faIconSvg(_SETTINGS_ICON_UPLOAD, 15, 'shrink-0')}<span>${esc(importFileLbl)}</span></button>` +
+    `<input type="file" id="fa-backup-file-input" class="fa-sr-only" accept=".json,application/json" />` +
+    `</div>` +
+    `<p id="fa-backup-status" class="fa-backup-status hidden" role="status" aria-live="polite"></p>` +
+    `</div></div></div>`;
 
   modal.querySelector('#fa-settings-close-btn')?.addEventListener('click', closeSettingsModal);
 
@@ -133,6 +202,7 @@ export function openSettingsModal(triggerEl) {
     {
       'fa-modal-reminder-btn': 'result_modal_reminder_cta',
       'fa-settings-btn': 'header_settings_btn',
+      'stats-lobby-backup-btn': 'stats_modal_backup_btn',
     }[triggerId] ||
     triggerId ||
     'programmatic';
@@ -167,6 +237,170 @@ export function openSettingsModal(triggerEl) {
   gcalBtn?.addEventListener('click', () => {
     const selectedTime = syncReminderTime(false);
     openGoogleCalendarReminder({ time: selectedTime, isEs, skipOpen: true, entry_source });
+  });
+
+  // Backup & Restore handlers
+  const backupCopyBtn = modal.querySelector('#fa-backup-copy-btn');
+  const backupExportBtn = modal.querySelector('#fa-backup-export-btn');
+  const backupInput = modal.querySelector('#fa-backup-code-input');
+  const backupRestoreBtn = modal.querySelector('#fa-backup-restore-btn');
+  const backupImportFileBtn = modal.querySelector('#fa-backup-import-file-btn');
+  const backupFileInput = modal.querySelector('#fa-backup-file-input');
+  const backupReplaceRadio = modal.querySelector('#fa-backup-mode-replace');
+  const backupStatusEl = modal.querySelector('#fa-backup-status');
+  let replaceConfirmed = false;
+
+  const showBackupStatus = (msg, tone = 'success') => {
+    if (!backupStatusEl) return;
+    backupStatusEl.textContent = msg;
+    backupStatusEl.classList.remove('hidden', 'is-error', 'is-success', 'is-warn');
+    backupStatusEl.classList.add(
+      tone === 'error' ? 'is-error' : tone === 'warn' ? 'is-warn' : 'is-success'
+    );
+    FootyAnnouncer.announce(msg, 'polite');
+  };
+
+  backupReplaceRadio?.addEventListener?.('change', () => {
+    replaceConfirmed = false;
+  });
+
+  backupCopyBtn?.addEventListener('click', () => {
+    try {
+      const code = encodeBackupCode(exportBackupPayload());
+      const onCopied = () => {
+        showBackupStatus(
+          _tKey(
+            'backup_copied',
+            isEs ? '¡Código de copia de seguridad copiado!' : 'Backup code copied to clipboard!'
+          ),
+          'success'
+        );
+        trackEvent('backup_export', { method: 'code', entry_source });
+      };
+      if (navigator?.clipboard?.writeText) {
+        navigator.clipboard.writeText(code).then(onCopied, () => {
+          if (backupInput) {
+            backupInput.value = code;
+            backupInput.select?.();
+          }
+          onCopied();
+        });
+      } else {
+        if (backupInput) {
+          backupInput.value = code;
+          backupInput.select?.();
+        }
+        onCopied();
+      }
+    } catch (err) {
+      showBackupStatus(
+        err?.message || (isEs ? 'Error al generar el código.' : 'Could not generate backup code.'),
+        'error'
+      );
+    }
+  });
+
+  backupExportBtn?.addEventListener('click', () => {
+    try {
+      const { filename } = downloadBackupJson(exportBackupPayload());
+      showBackupStatus(
+        _tKey(
+          'backup_exported_json',
+          isEs ? `Copia descargada (${filename}).` : `Backup downloaded (${filename}).`,
+          { filename }
+        ),
+        'success'
+      );
+      trackEvent('backup_export', { method: 'json', entry_source });
+    } catch (err) {
+      showBackupStatus(
+        err?.message || (isEs ? 'Error al exportar JSON.' : 'Could not export JSON backup.'),
+        'error'
+      );
+    }
+  });
+
+  const runRestoreFromText = (rawText) => {
+    const mode = backupReplaceRadio?.checked ? 'replace' : 'merge';
+    if (!String(rawText || '').trim()) {
+      showBackupStatus(
+        _tKey(
+          'backup_error_empty',
+          isEs
+            ? 'Pega un código de copia o selecciona un archivo JSON.'
+            : 'Paste a backup code or import a JSON file first.'
+        ),
+        'error'
+      );
+      return;
+    }
+    if (mode === 'replace' && !replaceConfirmed) {
+      replaceConfirmed = true;
+      showBackupStatus(
+        _tKey(
+          'backup_confirm_replace',
+          isEs
+            ? 'Pulsa "Restaurar Datos" de nuevo para confirmar el reemplazo total.'
+            : 'Click "Restore Data" again to confirm replacing all local data.'
+        ),
+        'warn'
+      );
+      return;
+    }
+    replaceConfirmed = false;
+    const res = restoreBackup(rawText, { mode });
+    if (!res.ok) {
+      showBackupStatus(
+        res.error || (isEs ? 'Copia de seguridad no válida.' : 'Invalid backup payload.'),
+        'error'
+      );
+      return;
+    }
+    if (backupInput) backupInput.value = '';
+    applyDisplayPrefs(getDisplayPrefs());
+    if (typeof window !== 'undefined' && window.FootyLobby) {
+      window.FootyLobby.calculateGlobalStats?.();
+      window.FootyLobby.renderDailyProgressStrip?.({ lang: isEs ? 'es' : 'en' });
+    }
+    showBackupStatus(
+      _tKey(
+        'backup_success',
+        isEs
+          ? `¡Datos restaurados (${res.keyCount} registros)!`
+          : `Data restored (${res.keyCount} records)!`,
+        { count: res.keyCount }
+      ),
+      'success'
+    );
+    trackEvent('backup_restore', { method: mode, value: res.keyCount, entry_source });
+  };
+
+  backupRestoreBtn?.addEventListener('click', () => {
+    runRestoreFromText(backupInput?.value || '');
+  });
+
+  backupImportFileBtn?.addEventListener('click', () => {
+    backupFileInput?.click?.();
+  });
+
+  backupFileInput?.addEventListener('change', () => {
+    const file = backupFileInput.files?.[0];
+    if (!file) return;
+    if (typeof FileReader === 'function') {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result || '');
+        if (backupInput) backupInput.value = text;
+        runRestoreFromText(text);
+      };
+      reader.onerror = () => {
+        showBackupStatus(
+          isEs ? 'No se pudo leer el archivo JSON.' : 'Could not read the selected JSON file.',
+          'error'
+        );
+      };
+      reader.readAsText(file);
+    }
   });
 
   const bindToggle = (id, key, onVal, offVal, onMsg, offMsg) => {
@@ -224,6 +458,11 @@ export function openSettingsModal(triggerEl) {
     labelledBy: 'fa-settings-modal-title',
     onRequestClose: closeSettingsModal,
   });
+  if (opts?.focusSection === 'backup') {
+    const backupSec = modal.querySelector('#fa-backup-section');
+    backupSec?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
+    modal.querySelector('#fa-backup-copy-btn')?.focus?.();
+  }
   trackEvent('settings_modal_open', { entry_source });
 }
 

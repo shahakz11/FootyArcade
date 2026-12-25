@@ -209,7 +209,7 @@ export const computeUtcDayDiff = (fromDateStr, toDateStr) => {
   const toMs = parseLazyUtcMs(toDateStr);
   return fromMs !== null && toMs !== null ? Math.round((toMs - fromMs) / 86400000) : null;
 };
-const shiftUtcDateStr = (dateStr, deltaDays) => {
+const shiftLazyUtcDateStr = (dateStr, deltaDays) => {
   const ms = parseLazyUtcMs(dateStr);
   return ms !== null ? new Date(ms + deltaDays * 86400000).toISOString().slice(0, 10) : null;
 };
@@ -235,12 +235,12 @@ export function computeArcadeStreakFromRecords(records, referenceDate) {
     typeof referenceDate === 'string' && UTC_DATE_RE.test(referenceDate)
       ? referenceDate
       : todayStr();
-  const yesterday = shiftUtcDateStr(today, -1);
+  const yesterday = shiftLazyUtcDateStr(today, -1);
   let cursor = dates.has(today) ? today : dates.has(yesterday) ? yesterday : null;
   let streak = 0;
   while (cursor && dates.has(cursor)) {
     streak++;
-    cursor = shiftUtcDateStr(cursor, -1);
+    cursor = shiftLazyUtcDateStr(cursor, -1);
   }
   return streak;
 }
