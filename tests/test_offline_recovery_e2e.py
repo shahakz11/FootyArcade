@@ -913,6 +913,8 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                     localStorage.setItem('footy_v2_played_with_htp_seen', '1');
                     localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
                     localStorage.setItem('footy_v2_top_scorers_htp_seen', '1');
+                    localStorage.setItem('footy_v2_this_and_that_htp_seen', '1');
+                    localStorage.setItem('footy_v2_transfer_destination_htp_seen', '1');
                 }"""
             )
 
@@ -921,26 +923,46 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 "/games/top_transfers_d1.html",
                 "/games/top_transfers_d2.html",
                 "/leagues/la-liga/top-scorers/",
+                "/leagues/premier-league/this-and-that/",
                 "/es/games/played_with.html",
                 "/es/games/top_transfers_d1.html",
                 "/es/ligas/mundial/top-fichajes/",
+                "/es/ligas/mundial/destino-de-fichaje/",
+                "/es/ligas/la-liga/esto-y-aquello/",
             )
             for route in routes_to_cache:
                 target_url = f"{self.base_url}{route}"
                 page.goto(target_url, wait_until="load")
                 self._wait_for_cached_url(page, target_url)
 
+            # Seed an invalid /es/ligas/mundial/conexion-de-clubes/ entry directly into the
+            # active SW cache to verify es/offline.html excludes it.
+            page.evaluate(
+                """async (cacheName) => {
+                    const cache = await caches.open(cacheName);
+                    await cache.put(
+                        '/es/ligas/mundial/conexion-de-clubes/',
+                        new Response('<html><body>invalid</body></html>', {
+                            status: 200,
+                            headers: { 'Content-Type': 'text/html' },
+                        })
+                    );
+                }""",
+                self.cache_name,
+            )
+
             page.goto("about:blank")
             context.set_offline(True)
             page.wait_for_function("() => navigator.onLine === false", timeout=5000)
 
-            # 1. EN nested fallback: shows Played With, grouped Top Transfers, and La Liga · Top Scorers
+            # 1. EN nested fallback: shows Played With, grouped Top Transfers, La Liga · Top Scorers,
+            #    and expanded Premier League · This & That
             page.goto(
                 f"{self.base_url}/leagues/premier-league/top-transfers/",
                 wait_until="load",
             )
             page.wait_for_function(
-                "() => document.querySelectorAll('#cached-list a.cached-link').length === 3",
+                "() => document.querySelectorAll('#cached-list a.cached-link').length === 4",
                 timeout=10000,
             )
             en_links = page.evaluate(
@@ -950,7 +972,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 }))"""
             )
             en_by_label = {item["label"]: item["href"] for item in en_links}
-            self.assertEqual(len(en_links), 3)
+            self.assertEqual(len(en_links), 4)
             self.assertEqual(
                 en_by_label.get("Played With"),
                 "/games/played_with.html?utm_source=offline_fallback&utm_medium=cached_game",
@@ -961,19 +983,26 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 en_by_label.get("La Liga · Top Scorers"),
                 "/leagues/la-liga/top-scorers/?utm_source=offline_fallback&utm_medium=cached_game",
             )
+            self.assertEqual(
+                en_by_label.get("Premier League · This & That"),
+                "/leagues/premier-league/this-and-that/?utm_source=offline_fallback&utm_medium=cached_game",
+            )
 
-            # Clicking the cached EN League Mode card opens it offline
-            page.locator("#cached-list a.cached-link", has_text="La Liga · Top Scorers").click()
+            # Clicking the cached expanded EN League Mode card opens it offline
+            page.locator(
+                "#cached-list a.cached-link", has_text="Premier League · This & That"
+            ).click()
             page.wait_for_function(
-                "() => window.location.pathname === '/leagues/la-liga/top-scorers/' && !document.getElementById('offline-heading')",
+                "() => window.location.pathname === '/leagues/premier-league/this-and-that/' && !document.getElementById('offline-heading')",
                 timeout=15000,
             )
             guard.assert_no_errors("offline EN league mode discovery")
 
-            # 2. ES nested fallback: shows Jugó Con, grouped Top Fichajes, and Mundial · Top Fichajes
+            # 2. ES nested fallback: shows Jugó Con, grouped Top Fichajes, Mundial · Top Fichajes,
+            #    Mundial · Destino de Fichaje, and LaLiga · Esto y Aquello (and blocks mundial/conexion-de-clubes)
             page.goto(f"{self.base_url}/es/games/club_connect.html", wait_until="load")
             page.wait_for_function(
-                "() => document.querySelectorAll('#cached-list a.cached-link').length === 3",
+                "() => document.querySelectorAll('#cached-list a.cached-link').length === 5",
                 timeout=10000,
             )
             es_links = page.evaluate(
@@ -983,7 +1012,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 }))"""
             )
             es_by_label = {item["label"]: item["href"] for item in es_links}
-            self.assertEqual(len(es_links), 3)
+            self.assertEqual(len(es_links), 5)
             self.assertEqual(
                 es_by_label.get("Jugó Con"),
                 "/es/games/played_with.html?utm_source=offline_fallback&utm_medium=cached_game",
@@ -994,11 +1023,22 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 es_by_label.get("Mundial · Top Fichajes"),
                 "/es/ligas/mundial/top-fichajes/?utm_source=offline_fallback&utm_medium=cached_game",
             )
+            self.assertEqual(
+                es_by_label.get("Mundial · Destino de Fichaje"),
+                "/es/ligas/mundial/destino-de-fichaje/?utm_source=offline_fallback&utm_medium=cached_game",
+            )
+            self.assertEqual(
+                es_by_label.get("LaLiga · Esto y Aquello"),
+                "/es/ligas/la-liga/esto-y-aquello/?utm_source=offline_fallback&utm_medium=cached_game",
+            )
+            self.assertNotIn("Mundial · Conexión de Clubes", es_by_label)
 
-            # Clicking the cached ES League Mode card opens it offline
-            page.locator("#cached-list a.cached-link", has_text="Mundial · Top Fichajes").click()
+            # Clicking the cached expanded ES League Mode card opens it offline
+            page.locator(
+                "#cached-list a.cached-link", has_text="Mundial · Destino de Fichaje"
+            ).click()
             page.wait_for_function(
-                "() => window.location.pathname === '/es/ligas/mundial/top-fichajes/' && !document.getElementById('offline-heading')",
+                "() => window.location.pathname === '/es/ligas/mundial/destino-de-fichaje/' && !document.getElementById('offline-heading')",
                 timeout=15000,
             )
             guard.assert_no_errors("offline ES league mode discovery")

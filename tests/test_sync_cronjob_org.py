@@ -369,19 +369,37 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
                 self.assertIn("| Native shorts schedule | Active", summary)
                 self.assertIn("#### Remediation", summary)
 
-    def test_missing_cronjob_api_key_reports_disabled_native_schedule_in_summary(self) -> None:
-        proc, calls, summary = self._run_workflow_step(
-            event_name="push",
-            cronjob_api_key="",
-            disable_native_shorts_schedule="true",
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(calls, [])
-        self.assertIn(
-            "| Native shorts schedule | Disabled (`DISABLE_NATIVE_SHORTS_SCHEDULE=true`) |",
-            summary,
-        )
-        self.assertIn("currently **disabled**", summary)
+    def test_missing_cronjob_api_key_fails_loudly_when_native_schedule_disabled(self) -> None:
+        for event_name in ("push", "schedule"):
+            with self.subTest(event_name=event_name):
+                proc, calls, summary = self._run_workflow_step(
+                    event_name=event_name,
+                    cronjob_api_key="",
+                    disable_native_shorts_schedule="true",
+                )
+                self.assertEqual(proc.returncode, 1)
+                self.assertEqual(calls, [])
+                self.assertIn("::error::CRONJOB_API_KEY", proc.stderr)
+                self.assertIn("Failed: missing CRONJOB_API_KEY", summary)
+                self.assertIn(
+                    "| Native shorts schedule | Disabled (`DISABLE_NATIVE_SHORTS_SCHEDULE=true`) |",
+                    summary,
+                )
+                self.assertIn("currently **disabled**", summary)
+
+    def test_missing_github_cron_token_fails_loudly_when_native_schedule_disabled(self) -> None:
+        for event_name in ("push", "schedule"):
+            with self.subTest(event_name=event_name):
+                proc, calls, summary = self._run_workflow_step(
+                    event_name=event_name,
+                    github_cron_token="",
+                    disable_native_shorts_schedule="true",
+                )
+                self.assertEqual(proc.returncode, 1)
+                self.assertEqual(calls, [])
+                self.assertIn("::error::GITHUB_CRON_TOKEN", proc.stderr)
+                self.assertIn("Failed: missing GITHUB_CRON_TOKEN", summary)
+                self.assertIn("#### Remediation", summary)
 
     def test_workflow_dispatch_fails_loudly_when_cronjob_api_key_missing(self) -> None:
         for action in ("check", "sync"):
@@ -698,6 +716,106 @@ class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
                 )
                 self.assertNotEqual(proc.returncode, 0)
                 self.assertIn("--force can only be used with --sync", proc.stderr)
+
+    def test_check_reports_and_sync_deletes_orphaned_daily_shorts_jobs_including_2300_utc(
+        self,
+    ) -> None:
+        api_key = "TEST_ORPHAN_API_KEY"
+        gh_token = "TEST_ORPHAN_GH_PAT"
+
+        stored_jobs: list[dict] = []
+        for idx, spec in enumerate(cron.JOB_SPECS, start=100):
+            job_obj = json.loads(json.dumps(cron._build_job_payload(spec, gh_token)["job"]))
+            job_obj["jobId"] = idx
+            stored_jobs.append(job_obj)
+
+        # Add an orphaned 23:00 UTC daily_shorts_reels.yml job and a duplicate slot job
+        orphan_2300 = {
+            "jobId": 901,
+            "title": "⚽ Playmaker Legacy: Nightly Short (23:00 UTC)",
+            "url": cron._build_dispatch_url("daily_shorts_reels.yml"),
+            "enabled": True,
+            "saveResponses": False,
+            "requestMethod": 1,
+            "schedule": {
+                "timezone": "UTC",
+                "hours": [23],
+                "minutes": [0],
+                "mdays": [-1],
+                "months": [-1],
+                "wdays": [-1],
+            },
+            "extendedData": {
+                "headers": {
+                    "Authorization": f"Bearer {gh_token}",
+                    **cron.EXPECTED_NON_SECRET_HEADERS,
+                },
+                "body": json.dumps({"ref": "main", "inputs": {"mode": "teammates"}}),
+            },
+        }
+        # Add an unrelated non-Playmaker job that must NEVER be deleted
+        unrelated_job = {
+            "jobId": 999,
+            "title": "Personal Uptime Ping",
+            "url": "https://example.com/healthz",
+            "enabled": True,
+            "saveResponses": False,
+            "requestMethod": 0,
+            "schedule": {
+                "timezone": "UTC",
+                "hours": [-1],
+                "minutes": [0],
+                "mdays": [-1],
+                "months": [-1],
+                "wdays": [-1],
+            },
+            "extendedData": {"headers": {}, "body": ""},
+        }
+        stored_jobs.extend([orphan_2300, unrelated_job])
+
+        deleted_ids: list[int] = []
+
+        def fake_urlopen(req, timeout=None):
+            method = req.get_method()
+            resp = mock.MagicMock()
+            if method == "GET" and req.full_url.endswith("/jobs"):
+                payload = {"jobs": [json.loads(json.dumps(j)) for j in stored_jobs]}
+            elif method == "DELETE":
+                jid = int(req.full_url.rsplit("/", 1)[1])
+                deleted_ids.append(jid)
+                stored_jobs[:] = [j for j in stored_jobs if j["jobId"] != jid]
+                payload = {}
+            else:
+                raise AssertionError(f"Unexpected HTTP call: {method} {req.full_url}")
+
+            resp.read.return_value = json.dumps(payload).encode("utf-8")
+            resp.__enter__.return_value = resp
+            resp.__exit__.return_value = None
+            return resp
+
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            mock.patch("time.sleep", return_value=None),
+        ):
+            # 1. --check must fail and report the orphaned 23:00 UTC job as DRIFT
+            buf = io.StringIO()
+            with redirect_stdout(buf), redirect_stderr(buf):
+                self.assertFalse(cron.check_cronjob_api(api_key, github_token=gh_token))
+            check_out = buf.getvalue()
+            self.assertIn("DRIFT: Unexpected orphaned daily_shorts_reels.yml job", check_out)
+            self.assertIn("901", check_out)
+            self.assertNotIn("999", check_out)
+
+            # 2. --sync must DELETE only the orphaned daily_shorts_reels.yml job (901)
+            self.assertTrue(cron.deploy_via_cronjob_api(api_key, gh_token))
+            self.assertEqual(deleted_ids, [901])
+            remaining_ids = {j["jobId"] for j in stored_jobs}
+            self.assertNotIn(901, remaining_ids)
+            self.assertIn(999, remaining_ids)
+            self.assertEqual(len(remaining_ids), len(cron.JOB_SPECS) + 1)
+
+            # 3. --check now passes cleanly with all 12 specs and 0 orphans
+            self.assertTrue(cron.check_cronjob_api(api_key, github_token=gh_token))
 
 
 if __name__ == "__main__":

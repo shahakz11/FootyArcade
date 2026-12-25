@@ -21,11 +21,28 @@ import unittest
 from pathlib import Path
 
 from scripts import build_offline_pages
+from scripts.build_league_mode_pages import (
+    LEAGUE_META,
+    PROMOTED_LEAGUE_MODE_PAIRS,
+    PROMOTED_MODES,
+)
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 EXTERNAL_URL_RE = re.compile(r"https?://", re.IGNORECASE)
 EXTERNAL_SCRIPT_RE = re.compile(r"<script\b[^>]*\bsrc=", re.IGNORECASE)
 EXTERNAL_STYLESHEET_RE = re.compile(r'<link\b[^>]*\brel=["\']stylesheet["\']', re.IGNORECASE)
+LEAGUE_SCANNER_RE = re.compile(r"const lm=p\.match\((/\^.*?\$/)\);")
+
+
+def _extract_league_scanner_regex(html: str) -> re.Pattern[str]:
+    """Extract the JS league scanner regex literal from rendered offline HTML."""
+    match = LEAGUE_SCANNER_RE.search(html)
+    if not match:
+        raise AssertionError("Could not find league scanner regex in offline HTML")
+    js_literal = match.group(1)
+    assert js_literal.startswith("/") and js_literal.endswith("/")
+    pattern = js_literal[1:-1].replace(r"\/", "/")
+    return re.compile(pattern)
 
 
 class TestOfflinePagesParity(unittest.TestCase):
@@ -102,7 +119,11 @@ class TestOfflinePagesParity(unittest.TestCase):
             en_html,
         )
         self.assertIn(
-            r"const lm=p.match(/^\/leagues\/([a-z0-9-]+)\/(top-transfers|top-scorers|club-connect|linem-up)(?:\/(?:index\.html)?)?$/);",
+            f"const lm=p.match({build_offline_pages.LOCALE_CONFIGS['en']['LEAGUE_PATH_REGEX']});",
+            en_html,
+        )
+        self.assertIn(
+            "if(mid&&((lg!=='world-cup'&&lg!=='mundial')||mid!=='club_connect')){",
             en_html,
         )
 
@@ -131,10 +152,69 @@ class TestOfflinePagesParity(unittest.TestCase):
             es_html,
         )
         self.assertIn(
-            r"const lm=p.match(/^\/es\/ligas\/([a-z0-9-]+)\/(top-fichajes|maximos-goleadores|conexion-de-clubes|once-inicial)(?:\/(?:index\.html)?)?$/);",
+            f"const lm=p.match({build_offline_pages.LOCALE_CONFIGS['es']['LEAGUE_PATH_REGEX']});",
             es_html,
         )
-        self.assertIn("lg==='world-cup'?'Mundial':tc(lg)", es_html)
+        self.assertIn(
+            "if(mid&&((lg!=='world-cup'&&lg!=='mundial')||mid!=='club_connect')){",
+            es_html,
+        )
+        self.assertIn('"mundial":"Mundial"', es_html)
+        self.assertIn('"world-cup":"Mundial"', es_html)
+        self.assertIn('"la-liga":"LaLiga"', es_html)
+
+    def test_rendered_league_scanners_match_all_promoted_routes_and_exclude_hubs(self):
+        en_html = (ROOT_DIR / "offline.html").read_text(encoding="utf-8")
+        es_html = (ROOT_DIR / "es" / "offline.html").read_text(encoding="utf-8")
+        en_regex = _extract_league_scanner_regex(en_html)
+        es_regex = _extract_league_scanner_regex(es_html)
+
+        self.assertEqual(len(PROMOTED_MODES), 12)
+        self.assertEqual(len(PROMOTED_LEAGUE_MODE_PAIRS), 83)
+
+        matched_en = 0
+        matched_es = 0
+        for pair in PROMOTED_LEAGUE_MODE_PAIRS:
+            en_path = pair["en_path"]
+            es_path = pair["es_path"]
+
+            for variant in (en_path, f"{en_path}index.html", en_path.rstrip("/")):
+                m_en = en_regex.match(variant)
+                self.assertIsNotNone(m_en, f"EN scanner failed to match {variant}")
+                self.assertEqual(m_en.group(1), pair["league_slug"])
+                self.assertEqual(m_en.group(2), pair["slug_en"])
+            self.assertIsNone(es_regex.match(en_path), f"ES scanner should not match {en_path}")
+            matched_en += 1
+
+            expected_es_league = (
+                "mundial" if pair["league_slug"] == "world-cup" else pair["league_slug"]
+            )
+            for variant in (es_path, f"{es_path}index.html", es_path.rstrip("/")):
+                m_es = es_regex.match(variant)
+                self.assertIsNotNone(m_es, f"ES scanner failed to match {variant}")
+                self.assertEqual(m_es.group(1), expected_es_league)
+                self.assertEqual(m_es.group(2), pair["slug_es"])
+            self.assertIsNone(en_regex.match(es_path), f"EN scanner should not match {es_path}")
+            matched_es += 1
+
+        self.assertEqual(matched_en + matched_es, 166)
+
+        # Hub pages must never match the League Mode route scanners.
+        hub_paths_en = ["/leagues/", "/leagues/index.html"] + [
+            path
+            for meta in LEAGUE_META.values()
+            for path in (meta["hub_en"], f"{meta['hub_en']}index.html")
+        ]
+        for hub in hub_paths_en:
+            self.assertIsNone(en_regex.match(hub), f"EN scanner must exclude hub {hub}")
+
+        hub_paths_es = ["/es/ligas/", "/es/ligas/index.html"] + [
+            path
+            for meta in LEAGUE_META.values()
+            for path in (meta["hub_es"], f"{meta['hub_es']}index.html")
+        ]
+        for hub in hub_paths_es:
+            self.assertIsNone(es_regex.match(hub), f"ES scanner must exclude hub {hub}")
 
     def test_generate_offline_pages_writes_both_locales_to_temp_dir(self):
         with tempfile.TemporaryDirectory() as tmp:
