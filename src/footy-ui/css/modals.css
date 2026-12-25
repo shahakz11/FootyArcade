@@ -807,7 +807,7 @@
   padding: 0.35rem 0.65rem;
   border-radius: 0.625rem;
   background: var(--fa-surface-input-bg);
-  border: 1px solid var(--fa-border-default);
+  border: 1px solid var(--fa-input-border-resting, #8a8a8a);
   color: var(--fa-text-strong);
   font-size: 0.8125rem;
 }
@@ -816,4 +816,15 @@
 }
 #fa-challenge-name-input:focus {
   border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+}
+#fa-challenge-name-input:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+  box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
+}
+@media (forced-colors: active) {
+  #fa-challenge-name-input {
+    border-color: CanvasText;
+  }
 }
