@@ -2212,6 +2212,7 @@
     const opts = config || {};
     const lang = opts.lang === 'es' ? 'es' : 'en';
     const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'es' ? '../games.json' : 'games.json');
+    const revalidateCatalog = opts.revalidateCatalog === true;
     const copy = LOCALE_STRINGS[lang] || LOCALE_STRINGS.en;
 
     const grid = document.getElementById('games-grid');
@@ -2407,8 +2408,9 @@
       });
     }
 
-    // Non-blocking background revalidation against canonical games.json URL (no ?t= cache-buster)
-    const refreshPromise = fetchAndRefreshCatalog();
+    // Default homepage boots render from build-synced inline FALLBACK_GAMES without fetching games.json.
+    // Callers can opt into background revalidation against canonical games.json via { revalidateCatalog: true }.
+    const refreshPromise = revalidateCatalog ? fetchAndRefreshCatalog() : Promise.resolve(false);
 
     // Live sync listeners: bfcache/Back navigation (pageshow), tab visibility return, and cross-tab storage writes
     const cleanups = [];
@@ -2594,7 +2596,13 @@
     let accentApplied = applyAccent();
     const startApp = () => {
       if (!accentApplied) accentApplied = applyAccent();
-      calculateGlobalStats(loadGames({ lang, gamesJsonUrl })?.statsByGameId);
+      calculateGlobalStats(
+        loadGames({
+          lang,
+          gamesJsonUrl,
+          ...(opts.revalidateCatalog === true ? { revalidateCatalog: true } : {}),
+        })?.statsByGameId
+      );
       scheduleLobbyLeaderboardHydration(lang);
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp);
