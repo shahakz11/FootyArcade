@@ -1210,7 +1210,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
         });
       lobbyEnv.window.fetch = p1Fetch;
       lobbyEnv.sandbox.fetch = p1Fetch;
-      const p1Res = lobbyEnv.FootyLobby.loadGames({ lang });
+      const p1Res = lobbyEnv.FootyLobby.loadGames({ lang, revalidateCatalog: true });
       if (p1Res && p1Res.refreshPromise) await p1Res.refreshPromise;
       const p1Card = p1Grid.children.find(
         (c) => c.getAttribute('data-game-id') === 'brand_new_mode'
