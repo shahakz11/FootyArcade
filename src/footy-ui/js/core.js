@@ -169,12 +169,11 @@ function insertHeaderBtn(btn, anchors, header) {
 export function mountStatsTrigger(gameId, onOpenStats) {
   if (typeof document === 'undefined' || !gameId || $id('stats-btn')) return;
 
-  const isEs = isSpanishLocale();
   const statsBtn = createHeaderIconBtn(
     'stats-btn',
     'fa-header-stats-btn',
-    _tKey('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics'),
-    _tKey('stats_title', isEs ? 'Estadísticas' : 'Statistics'),
+    _tKey('stats_btn_aria', isSpanishLocale() ? 'Ver estadísticas' : 'View statistics'),
+    _tKey('stats_title', isSpanishLocale() ? 'Estadísticas' : 'Statistics'),
     'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z',
     onOpenStats
   );
@@ -200,12 +199,11 @@ export function mountSettingsTrigger(onOpenSettings) {
   const header = document.querySelector?.('header');
   if (!header) return;
 
-  const isEs = isSpanishLocale();
   const btn = createHeaderIconBtn(
     'fa-settings-btn',
     'fa-header-settings-btn',
-    _tKey('settings_btn_aria', isEs ? 'Ajustes de pantalla' : 'Display settings'),
-    _tKey('settings_title', isEs ? 'Ajustes' : 'Settings'),
+    _tKey('settings_btn_aria', isSpanishLocale() ? 'Ajustes de pantalla' : 'Display settings'),
+    _tKey('settings_title', isSpanishLocale() ? 'Ajustes' : 'Settings'),
     'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6m7.4 6a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
     onOpenSettings
   );
