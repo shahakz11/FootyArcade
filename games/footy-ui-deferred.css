@@ -7807,9 +7807,15 @@ html[data-contrast=high] .fa-oc-lobby-btn {
 .fa-lb-nick-feedback.is-error {
   color: var(--fa-badge-missed-text, #fca5a5);
 }
+.fa-lb-modal-tabpanel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
 .fa-lb-modal-body {
   flex: 1 1 auto;
-  min-height: 160px;
+  min-height: 0;
   overflow-y: auto;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.07);
@@ -8183,10 +8189,12 @@ html[data-contrast=high] .fa-oc-lobby-btn {
 [data-theme=light] .fa-lb-personal-rank,
 [data-theme=light] .fa-lb-personal-points,
 [data-theme=light] .fa-lb-link-btn--accent,
-[data-theme=light] .fa-lb-jump-btn,
 [data-theme=light] .fa-modal-lb-title,
 [data-theme=light] .fa-modal-lb-link {
   color: #15803d;
+}
+[data-theme=light] .fa-lb-jump-btn {
+  color: #166534;
 }
 [data-theme=light] .fa-lb-share-bar {
   border-top-color: rgba(15, 23, 42, 0.1);
