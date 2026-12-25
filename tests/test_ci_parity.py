@@ -3203,12 +3203,14 @@ updates:
         self.assertNotIn("contents: write", top_level_block)
         self.assertNotIn("pull-requests: write", top_level_block)
 
-        # pull_request trigger must filter on daily_*_games.csv paths
+        # pull_request trigger must filter on daily_*_games.csv, ledger, and more_or_less JSON paths
         self.assertRegex(
             top_level_block,
             r"pull_request:\s*\n(?:[ \t]+[^\n]*\n)*?[ \t]+paths:\s*\n[ \t]+-\s*['\"]?daily_\*_games\.csv['\"]?",
             "sync_approved_overrides.yml pull_request trigger must filter on paths: ['daily_*_games.csv']",
         )
+        self.assertIn("'data/approved_override_ledger.json'", top_level_block)
+        self.assertIn("'data/player_career_stats_summary.json'", top_level_block)
 
         parsed_perms = _parse_workflow_write_permissions_and_checkouts(workflow_text)
         self.assertFalse(parsed_perms["top_level_contents_write"])
@@ -3268,13 +3270,19 @@ updates:
         self.assertIn("REVIEW_SYNC_MANIFEST_START", prep_block)
         self.assertIn("/tmp/override_pr_body.md", prep_block)
 
+        self.assertIn(
+            "git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json",
+            sync_job_block,
+            "sync-approved-overrides must track data/player_career_stats_summary.json in git status",
+        )
+
         # Commit and PR step must delegate to ./.github/actions/sync-automation-pr with expected inputs
         self.assertIn("if: steps.changes.outputs.has_changes == 'true'", step_block)
         self.assertIn("uses: ./.github/actions/sync-automation-pr", step_block)
         self.assertNotIn("GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}", step_block)
         for expected_input in (
             "branch: chore/sync-approved-overrides",
-            "add-paths: 'daily_*_games.csv data/approved_override_ledger.json'",
+            "add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json'",
             "commit-message: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews into daily CSVs'",
             "pr-title: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews'",
             "pr-body-file: /tmp/override_pr_body.md",
