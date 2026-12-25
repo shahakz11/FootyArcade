@@ -4640,6 +4640,7 @@
     }
 
     this.get = () => lives;
+    this.getInitial = () => initialLives;
     this.set = (n, opts) => {
       const prev = lives;
       lives = n;
@@ -18378,6 +18379,65 @@
     'M18 5a2 2 0 1 0 0 .1M6 12a2 2 0 1 0 0 .1M18 19a2 2 0 1 0 0 .1M8 13l8 5m0-12-8 5';
   const ICON_SPORTS_SOCCER =
     'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
+  const ICON_FLAME =
+    'M12 2c.5 3.2-2.5 5.2-2.5 8.2 0 1.4.9 2.5 2.1 2.8-.4-1.3.3-2.6 1.4-3.4.5 2 2.5 3.3 2.5 5.7A5.5 5.5 0 0 1 10 21a5.5 5.5 0 0 1-5.5-5.5c0-3.7 3.2-6 4.7-9.6.6-1.4 1.6-2.8 2.8-3.9z';
+
+  const STREAK_MILESTONE_TIERS = [30, 14, 7, 3];
+  const CONFETTI_DURATION_MS = 1800;
+  const COUNTUP_DURATION_MS = 550;
+
+  const CONFETTI_PIECES = [
+    { x: -112, y: -26, r: -48, d: 0, c: '#059669', w: 9, h: 9, rad: 2 },
+    { x: -86, y: -48, r: 35, d: 40, c: '#F59E0B', w: 8, h: 8, rad: 99 },
+    { x: -64, y: -16, r: -72, d: 20, c: '#10b981', w: 12, h: 5, rad: 99 },
+    { x: -42, y: -56, r: 64, d: 60, c: '#fcca66', w: 8, h: 8, rad: 2 },
+    { x: -20, y: -38, r: -28, d: 30, c: '#059669', w: 10, h: 5, rad: 99 },
+    { x: 18, y: -54, r: 52, d: 50, c: '#F59E0B', w: 9, h: 9, rad: 2 },
+    { x: 44, y: -34, r: -60, d: 15, c: '#10b981', w: 8, h: 8, rad: 99 },
+    { x: 68, y: -50, r: 42, d: 70, c: '#fcca66', w: 12, h: 5, rad: 99 },
+    { x: 92, y: -22, r: -35, d: 35, c: '#059669', w: 9, h: 9, rad: 2 },
+    { x: 116, y: -36, r: 78, d: 85, c: '#F59E0B', w: 7, h: 7, rad: 99 },
+    { x: -102, y: 18, r: 54, d: 90, c: '#fcca66', w: 10, h: 5, rad: 99 },
+    { x: -74, y: 36, r: -44, d: 55, c: '#059669', w: 8, h: 8, rad: 2 },
+    { x: -48, y: 24, r: 28, d: 110, c: '#F59E0B', w: 7, h: 7, rad: 99 },
+    { x: 48, y: 26, r: -52, d: 95, c: '#10b981', w: 10, h: 5, rad: 99 },
+    { x: 76, y: 38, r: 66, d: 65, c: '#F59E0B', w: 9, h: 9, rad: 2 },
+    { x: 106, y: 16, r: -30, d: 105, c: '#059669', w: 8, h: 8, rad: 99 },
+    { x: -58, y: -62, r: 82, d: 120, c: '#059669', w: 7, h: 7, rad: 2 },
+    { x: 58, y: -64, r: -84, d: 130, c: '#fcca66', w: 8, h: 8, rad: 99 },
+    { x: -28, y: 42, r: 46, d: 80, c: '#10b981', w: 9, h: 4, rad: 99 },
+    { x: 30, y: 44, r: -40, d: 75, c: '#F59E0B', w: 9, h: 4, rad: 99 },
+  ];
+
+  function getStreakMilestoneTier(streak) {
+    const n = Number(streak);
+    if (!Number.isFinite(n) || n < 3) return null;
+    for (const tier of STREAK_MILESTONE_TIERS) {
+      if (n >= tier) return tier;
+    }
+    return null;
+  }
+
+  function isCleanSheetWin(opts, isWin) {
+    if (!isWin || !opts) return false;
+    if (typeof opts.cleanSheet === 'boolean') return opts.cleanSheet;
+    if (typeof opts.mistakes === 'number') return opts.mistakes === 0;
+    if (typeof opts.wrongGuesses === 'number') return opts.wrongGuesses === 0;
+    if (Array.isArray(opts.wrongGuesses)) return opts.wrongGuesses.length === 0;
+    const lc = runtimeState.activeLivesController;
+    const initialLives =
+      typeof opts.initialLives === 'number'
+        ? opts.initialLives
+        : typeof opts.maxLives === 'number'
+          ? opts.maxLives
+          : typeof lc?.getInitial === 'function'
+            ? lc.getInitial()
+            : null;
+    if (typeof opts.lives === 'number' && initialLives !== null && initialLives > 0) {
+      return opts.lives >= initialLives;
+    }
+    return false;
+  }
 
   // ────────────────────────────────────────────────────────
   // 3. FootyModal — End-game modal (success / failure)
@@ -18401,6 +18461,93 @@
     let hasTrackedChallengeEnd = false;
     let stopDailyCountdown = null;
     let benchmarkSeq = 0;
+    let confettiTimer = null;
+    let countUpRaf = null;
+
+    function clearCelebrationEffects() {
+      if (confettiTimer !== null) {
+        clearTimeout(confettiTimer);
+        confettiTimer = null;
+      }
+      if (countUpRaf !== null && typeof cancelAnimationFrame === 'function') {
+        try {
+          cancelAnimationFrame(countUpRaf);
+        } catch (_) {}
+        countUpRaf = null;
+      }
+      const existingConfetti = $id('fa-win-confetti');
+      existingConfetti?.remove?.();
+    }
+
+    function spawnWinConfetti(card) {
+      if (!card || typeof document.createElement !== 'function') return;
+      const existing = $id('fa-win-confetti');
+      existing?.remove?.();
+      const layer = $el('div');
+      layer.id = 'fa-win-confetti';
+      layer.className = 'fa-win-confetti';
+      layer.setAttribute?.('aria-hidden', 'true');
+      layer.innerHTML = CONFETTI_PIECES.map(
+        (p) =>
+          `<span class="fa-confetti-piece" style="--fa-cx:${p.x}px;--fa-cy:${p.y}px;--fa-rot:${p.r}deg;--fa-delay:${p.d}ms;background:${p.c};width:${p.w}px;height:${p.h}px;border-radius:${p.rad}px;"></span>`
+      ).join('');
+      if (card.insertBefore && card.firstChild) {
+        card.insertBefore(layer, card.firstChild);
+      } else {
+        card.appendChild?.(layer);
+      }
+      confettiTimer = setTimeout(() => {
+        layer.remove?.();
+        confettiTimer = null;
+      }, CONFETTI_DURATION_MS);
+    }
+
+    function runCountUp(targets, durationMs = COUNTUP_DURATION_MS) {
+      if (!targets.length) return;
+      const snapFinal = () => {
+        for (let i = 0; i < targets.length; i++) {
+          const t = targets[i];
+          if (t.el) t.el.textContent = t.format(t.to);
+        }
+        countUpRaf = null;
+      };
+      if (typeof requestAnimationFrame !== 'function') {
+        snapFinal();
+        return;
+      }
+      const nowFn =
+        typeof performance !== 'undefined' && typeof performance.now === 'function'
+          ? () => performance.now()
+          : () => Date.now();
+      const start = nowFn();
+      let scheduling = false;
+      const schedule = (fn) => {
+        scheduling = true;
+        const id = requestAnimationFrame(fn);
+        scheduling = false;
+        return id;
+      };
+      const step = (ts) => {
+        if (scheduling) {
+          snapFinal();
+          return;
+        }
+        const elapsed = Math.max(0, (typeof ts === 'number' ? ts : nowFn()) - start);
+        const progress = Math.min(1, elapsed / durationMs);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        for (let i = 0; i < targets.length; i++) {
+          const t = targets[i];
+          const val = Math.round(t.from + (t.to - t.from) * eased);
+          if (t.el) t.el.textContent = t.format(progress >= 1 ? t.to : val);
+        }
+        if (progress < 1) {
+          countUpRaf = schedule(step);
+        } else {
+          countUpRaf = null;
+        }
+      };
+      countUpRaf = schedule(step);
+    }
 
     function clearDailyCountdown() {
       try {
@@ -18512,6 +18659,7 @@
     this.hide = () => {
       benchmarkSeq += 1;
       clearDailyCountdown();
+      clearCelebrationEffects();
       modal?.classList.add('hidden');
       if (modal) {
         FootyDialog.close(modal);
@@ -18570,12 +18718,16 @@
       opts = opts || {};
       const isEs = isSpanishLocale();
       const lang = isEs ? 'es' : 'en';
+      clearCelebrationEffects();
       const outcome = opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss');
       const isWin = outcome === 'win';
       const isPartial = outcome === 'partial';
+      const skipConfetti = Boolean(opts.skipConfetti);
 
       // Track game completion only when the game actively ends (not on page restore or modal re-open)
       const isRestore = Boolean(opts.isRestore || opts.restore || opts.track === false);
+      const reducedMotion = prefersReducedMotion();
+      const suppressMotion = isRestore || skipConfetti || reducedMotion;
       if (isRestore) {
         hasTrackedGameEnd = true;
         runtimeState.hasRestoredCompletedPuzzle = true;
@@ -18640,13 +18792,18 @@
       if (resolvedSolveTimeSec !== null && opts.solveTimeSec == null) {
         opts = { ...opts, solveTimeSec: resolvedSolveTimeSec };
       }
+      let storageStats = null;
+      try {
+        storageStats = getActiveLobbyState()?.stats || null;
+      } catch (_) {}
+      const resolvedStreak =
+        opts.streak !== undefined && opts.streak !== null && opts.streak !== ''
+          ? Number(opts.streak)
+          : storageStats && typeof storageStats.streak === 'number'
+            ? storageStats.streak
+            : 0;
       if (!isRestore && !hasTrackedGameEnd) {
         hasTrackedGameEnd = true;
-        playSfx(outcome);
-        let storageStats = null;
-        try {
-          storageStats = getActiveLobbyState()?.stats || null;
-        } catch (_) {}
         const leagueSlug = activeLeague?.slug || '';
         let totalPlayed = 0;
         let activeCounted = false;
@@ -18698,12 +18855,33 @@
           if (typeof dailySnapshot?.completed === 'number')
             dailyCompleted = dailySnapshot.completed;
         } catch (_) {}
-        const streakValue =
-          opts.streak !== undefined && opts.streak !== null && opts.streak !== ''
-            ? Number(opts.streak)
-            : storageStats && typeof storageStats.streak === 'number'
-              ? storageStats.streak
-              : 0;
+        if (!skipConfetti) {
+          const isSweepNow = Boolean(!activeLeague && dailySnapshot?.allCompleted);
+          let playedDailySweep = false;
+          if (isSweepNow) {
+            const sweepKey = `fa_daily_sweep_sfx_${todayStr()}`;
+            let alreadyCelebrated = false;
+            try {
+              alreadyCelebrated = localStorage?.getItem(sweepKey) === '1';
+            } catch (_) {}
+            if (!alreadyCelebrated) {
+              try {
+                localStorage?.setItem(sweepKey, '1');
+              } catch (_) {}
+              playSfx('dailySweep');
+              playedDailySweep = true;
+            }
+          }
+          if (!playedDailySweep) {
+            if (isWin && STREAK_MILESTONE_TIERS.includes(resolvedStreak)) {
+              playSfx('milestone');
+            } else if (isWin && resolvedStreak >= 2) {
+              playSfx('streak');
+            } else {
+              playSfx(outcome);
+            }
+          }
+        }
         const isReturningPlayer = totalPlayed > 1;
         trackEvent('game_end', {
           won: opts.won,
@@ -18712,7 +18890,7 @@
           score: opts.score,
           maxScore: opts.maxScore,
           lives: opts.lives,
-          streak: streakValue,
+          streak: resolvedStreak,
           daily_completed: dailyCompleted,
           is_returning_player: isReturningPlayer,
           solve_time_sec: resolvedSolveTimeSec ?? undefined,
@@ -18748,7 +18926,9 @@
         return el;
       };
 
-      modalCard?.classList[isPartial ? 'add' : 'remove']('is-partial');
+      modalCard?.classList?.[isWin ? 'add' : 'remove']?.('is-win');
+      modalCard?.classList?.[isWin && suppressMotion ? 'add' : 'remove']?.('is-win-static');
+      modalCard?.classList?.[isPartial ? 'add' : 'remove']?.('is-partial');
       const toneCls = isWin ? 'text-accent' : isPartial ? 'text-amber-400' : 'text-error';
 
       if (iconEl) {
@@ -18761,6 +18941,9 @@
           iconEl.textContent = 'dangerous';
         }
         iconEl.className = `material-symbols-outlined text-6xl ${toneCls}`;
+      }
+      if (isWin && !suppressMotion && modalCard) {
+        spawnWinConfetti(modalCard);
       }
       const defaultTitle = isWin
         ? _tKey('outcome_win_title', 'COMPLETED!')
@@ -18786,11 +18969,88 @@
         msgEl.textContent = resolvedMsg;
       }
 
-      if (scoreEl) {
-        scoreEl.textContent = `${opts.score}/${opts.maxScore}`;
-        scoreEl.className = `font-headline text-2xl sm:text-3xl ${isPartial ? 'text-amber-400' : isWin ? 'text-correct' : 'text-on-surface-variant'}`;
+      // Zero-mistake Clean Sheet badge in the modal header
+      const cleanSheetEarned = isCleanSheetWin(opts, isWin);
+      let cleanSheetEl = $id('fa-modal-clean-sheet');
+      if (cleanSheetEarned && modalCard && typeof document.createElement === 'function') {
+        if (!cleanSheetEl) {
+          cleanSheetEl = $el('div');
+          cleanSheetEl.id = 'fa-modal-clean-sheet';
+          cleanSheetEl.className = 'fa-clean-sheet-pill';
+          const headerWrap = titleEl?.parentElement;
+          if (headerWrap?.insertBefore && titleEl) {
+            headerWrap.insertBefore(cleanSheetEl, titleEl.nextSibling || null);
+          } else {
+            modalCard.appendChild?.(cleanSheetEl);
+          }
+        }
+        cleanSheetEl.classList?.remove?.('hidden');
+        const cleanSheetCopy = isEs
+          ? 'PORTERÍA A CERO · SIN FALLOS'
+          : 'CLEAN SHEET · ZERO MISTAKES';
+        cleanSheetEl.textContent = _tKey('clean_sheet_badge', cleanSheetCopy);
+      } else if (cleanSheetEl) {
+        cleanSheetEl.classList?.add?.('hidden');
       }
-      if (streakEl) streakEl.textContent = opts.streak;
+
+      const numericScore = Number(opts.score);
+      const numericMaxScore = Number(opts.maxScore);
+      const hasNumericScore =
+        opts.score !== undefined &&
+        opts.maxScore !== undefined &&
+        Number.isFinite(numericScore) &&
+        Number.isFinite(numericMaxScore);
+      const hasNumericStreak =
+        opts.streak !== undefined && opts.streak !== null && Number.isFinite(Number(opts.streak));
+      const countUpTargets = [];
+
+      if (scoreEl) {
+        scoreEl.className = `font-headline text-2xl sm:text-3xl tabular-nums ${isPartial ? 'text-amber-400' : isWin ? 'text-correct' : 'text-on-surface-variant'}`;
+        if (!suppressMotion && isWin && hasNumericScore && numericScore > 0) {
+          scoreEl.textContent = `0/${numericMaxScore}`;
+          countUpTargets.push({
+            el: scoreEl,
+            from: 0,
+            to: numericScore,
+            format: (v) => `${v}/${numericMaxScore}`,
+          });
+        } else {
+          scoreEl.textContent = `${opts.score}/${opts.maxScore}`;
+        }
+      }
+      if (streakEl) {
+        streakEl.classList?.add?.('tabular-nums');
+        if (!suppressMotion && isWin && hasNumericStreak && Number(opts.streak) > 0) {
+          streakEl.textContent = '0';
+          countUpTargets.push({
+            el: streakEl,
+            from: 0,
+            to: Number(opts.streak),
+            format: (v) => String(v),
+          });
+        } else {
+          streakEl.textContent = opts.streak;
+        }
+        // Subtle +1 streak increment pill on fresh win
+        let deltaEl = $id('fa-modal-streak-delta');
+        const showDelta = isWin && !isRestore && hasNumericStreak && Number(opts.streak) > 0;
+        if (showDelta && streakEl.parentElement && typeof document.createElement === 'function') {
+          if (!deltaEl) {
+            deltaEl = $el('span');
+            deltaEl.id = 'fa-modal-streak-delta';
+            deltaEl.className = 'fa-modal-streak-delta';
+            deltaEl.setAttribute?.('aria-hidden', 'true');
+            deltaEl.textContent = '+1';
+            streakEl.parentElement.appendChild?.(deltaEl);
+          }
+          deltaEl.classList?.remove?.('hidden');
+        } else if (deltaEl) {
+          deltaEl.classList?.add?.('hidden');
+        }
+      }
+      if (countUpTargets.length) {
+        runCountUp(countUpTargets, COUNTUP_DURATION_MS);
+      }
 
       let timeWrap = $id('modal-time-wrap');
       const statsBox = scoreEl?.parentElement?.parentElement;
@@ -18809,6 +19069,34 @@
         }
       } else if (timeWrap) {
         timeWrap.classList?.add('hidden');
+      }
+
+      // Streak Milestone Callout Strip (3, 7, 14, 30 days)
+      const milestoneTier = isWin ? getStreakMilestoneTier(resolvedStreak) : null;
+      let milestoneEl = $id('fa-modal-streak-milestone');
+      if (milestoneTier && modalCard && typeof document.createElement === 'function') {
+        if (!milestoneEl) {
+          milestoneEl = $el('div');
+          milestoneEl.id = 'fa-modal-streak-milestone';
+          if (modalCard.insertBefore && statsBox && inCard(statsBox)) {
+            modalCard.insertBefore(milestoneEl, statsBox.nextSibling || null);
+          } else {
+            modalCard.appendChild?.(milestoneEl);
+          }
+        }
+        const isExactMilestone = STREAK_MILESTONE_TIERS.includes(resolvedStreak);
+        const milestoneLabel = isExactMilestone
+          ? isEs
+            ? `HITO DE RACHA · ${resolvedStreak} DÍAS`
+            : `${resolvedStreak}-DAY STREAK MILESTONE`
+          : isEs
+            ? `RACHA DE ${resolvedStreak} DÍAS · NIVEL ${milestoneTier}+`
+            : `${resolvedStreak}-DAY STREAK · ${milestoneTier}-DAY TIER`;
+        milestoneEl.className = `fa-streak-milestone fa-streak-milestone--tier-${milestoneTier}${suppressMotion ? ' is-static' : ''}`;
+        milestoneEl.setAttribute?.('data-milestone-tier', String(milestoneTier));
+        milestoneEl.innerHTML = `${faIconSvg(ICON_FLAME, 16, 'fa-streak-milestone-icon shrink-0')}<span>${escapeStatsHtml(milestoneLabel)}</span>`;
+      } else if (milestoneEl) {
+        milestoneEl.classList?.add?.('hidden');
       }
 
       if (cfg.extraInfoId && opts.extraText) {
@@ -19928,13 +20216,12 @@
                 stopDailyCountdown = null;
               }
               const snapshot = initialSnap || FootyDailyProgress.getSnapshot(snapshotOpts());
+              const isDailySweep = Boolean(snapshot.allCompleted);
 
-              const playedLabel = snapshot.allCompleted
-                ? uiT(
-                    'daily_progress_completed',
-                    { completed: snapshot.completed, total: snapshot.total },
-                    `${snapshot.completed} / ${snapshot.total} COMPLETED`
-                  )
+              const playedLabel = isDailySweep
+                ? isEs
+                  ? `PLENO DIARIO ${snapshot.completed}/${snapshot.total}`
+                  : `DAILY SWEEP ${snapshot.completed}/${snapshot.total}`
                 : uiT(
                     'daily_progress_played',
                     { completed: snapshot.completed, total: snapshot.total },
@@ -19947,15 +20234,37 @@
               );
               const initialCountdown = FootyDailyProgress.formatUtcCountdown();
 
-              progressEl.innerHTML = renderBar(
-                playedLabel,
-                `<span class="fa-modal-reset-group">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span>` +
-                  `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button></span>`,
-                playedLabel,
-                snapshot.total,
-                snapshot.completed,
-                snapshot.percent
+              progressEl.classList?.[isDailySweep ? 'add' : 'remove']?.('is-daily-sweep');
+              progressEl.classList?.[isDailySweep && suppressMotion ? 'add' : 'remove']?.(
+                'is-daily-sweep-static'
               );
+              shareBtn?.classList?.[isDailySweep ? 'add' : 'remove']?.('is-daily-sweep-primary');
+
+              const resetGroupHtml =
+                `<span class="fa-modal-reset-group">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span>` +
+                `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button></span>`;
+
+              if (isDailySweep) {
+                const segCount = Math.max(1, snapshot.total || 12);
+                const sweepSegmentsHtml = Array.from(
+                  { length: segCount },
+                  () => '<span class="fa-modal-sweep-seg" aria-hidden="true"></span>'
+                ).join('');
+                progressEl.innerHTML =
+                  `<div class="fa-modal-daily-progress-header fa-modal-sweep-header">` +
+                  `<span class="fa-modal-daily-progress-count fa-modal-sweep-title">${faIconSvg(ICON_EMOJI_EVENTS, 16, 'fa-daily-sweep-icon shrink-0')}<span>${escapeStatsHtml(playedLabel)}</span></span>` +
+                  `<span class="fa-modal-daily-progress-reset">${resetGroupHtml}</span></div>` +
+                  `<div class="fa-modal-sweep-segments" role="progressbar" aria-label="${escapeStatsHtml(playedLabel)}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${sweepSegmentsHtml}</div>`;
+              } else {
+                progressEl.innerHTML = renderBar(
+                  playedLabel,
+                  resetGroupHtml,
+                  playedLabel,
+                  snapshot.total,
+                  snapshot.completed,
+                  snapshot.percent
+                );
+              }
 
               const timerEl = qId(progressEl, 'fa-modal-reset-timer');
               if (timerEl) {
@@ -20377,8 +20686,11 @@
         resetVarState,
         trackOutreachReferralLanding,
         trackGuess: (params) => {
-          if (params?.isCorrect && !params?.isDuplicate && !isPassAndPlayActive())
-            playSfx('correct');
+          if (!params?.isDuplicate && !isPassAndPlayActive()) {
+            if (params?.isCorrect) playSfx('correct');
+            else if (params?.isCorrect === false && !runtimeState.activeLivesController)
+              playSfx('wrong');
+          }
           return trackEvent('guess', params);
         },
         trackHint: _te('hint'),

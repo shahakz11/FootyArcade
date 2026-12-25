@@ -115,6 +115,82 @@
   transition: width 0.3s ease;
 }
 
+/* ── 12/12 Daily Sweep Celebration Banner (End-Game Modal) ── */
+.fa-modal-daily-progress.is-daily-sweep {
+  border-color: rgba(245, 158, 11, 0.72);
+  background: linear-gradient(90deg, rgba(5, 150, 105, 0.2) 0%, rgba(245, 158, 11, 0.18) 100%);
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.16);
+  animation: fa-modal-sweep-pulse 1.4s ease-in-out 2;
+}
+.fa-modal-daily-progress.is-daily-sweep.is-daily-sweep-static {
+  animation: none !important;
+}
+.fa-modal-sweep-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: #fef3c7;
+}
+.fa-daily-sweep-icon {
+  color: #f59e0b;
+}
+.fa-modal-sweep-segments {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+.fa-modal-sweep-seg {
+  height: 7px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #059669 0%, #10b981 100%);
+  box-shadow: 0 0 6px rgba(5, 150, 105, 0.4);
+}
+.fa-modal-share-actions > #modal-share-btn.is-daily-sweep-primary {
+  background: linear-gradient(90deg, #059669 0%, #10b981 100%) !important;
+  color: #ffffff !important;
+  border-color: rgba(245, 158, 11, 0.65) !important;
+  box-shadow:
+    0 6px 20px rgba(5, 150, 105, 0.35),
+    0 0 0 1px rgba(245, 158, 11, 0.35) !important;
+}
+@keyframes fa-modal-sweep-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.12);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(245, 158, 11, 0.3);
+  }
+}
+:root[data-theme='light'] .fa-modal-daily-progress.is-daily-sweep {
+  border-color: #d97706;
+  background: linear-gradient(90deg, rgba(159, 244, 204, 0.32) 0%, rgba(255, 222, 164, 0.55) 100%);
+  box-shadow: 0 6px 18px -6px rgba(123, 89, 0, 0.18);
+}
+:root[data-theme='light'] .fa-modal-sweep-title {
+  color: #111c2d;
+}
+:root[data-theme='light'] .fa-daily-sweep-icon {
+  color: #7b5900;
+}
+:root[data-theme='light'] .fa-modal-sweep-seg {
+  background: #0b6e4f;
+  box-shadow: none;
+}
+:root[data-theme='light'] .fa-modal-share-actions > #modal-share-btn.is-daily-sweep-primary {
+  background: #0b6e4f !important;
+  color: #ffffff !important;
+}
+:root[data-contrast='high'] .fa-modal-daily-progress.is-daily-sweep {
+  border-width: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fa-modal-daily-progress.is-daily-sweep {
+    animation: none !important;
+  }
+}
+
 .fa-modal-next-cta-wrap {
   width: 100%;
   margin-top: 0.625rem !important;
