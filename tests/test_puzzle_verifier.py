@@ -7731,6 +7731,152 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         self.assertEqual(v._legend_crosswalk_pids, frozenset({"101", "103"}))
         self.assertIsNot(v._legend_crosswalk_pids, first_pids_obj)
 
+    def test_verify_player_id_write_triggered_invalidation_all_five_attributes(self):
+        """Reassigning any of the 5 catalog/legend attributes invalidates cached passing checks, while fast-path hits skip normalize_entity_id and fix_mode bypasses cache."""
+        from scripts.alias_utils import normalize_entity_id as real_norm_eid
+
+        v = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        v.player_ids_in_all = frozenset({"5001"})
+        v.players_by_id = {"5001": {"player_id": 5001, "Name": "Legend Star"}}
+        v._shard_player_ids = frozenset({"5001"})
+        v._legend_crosswalk_cache = {}
+        v.canonical_nationalities = {"Spain"}
+        v._career_db_entities_cache = ({}, {}, {5001: {"Spain"}})
+
+        # Fast-path cache hit skips normalize_entity_id on repeated passing call
+        with patch(
+            "scripts.verify_daily_puzzles.normalize_entity_id", wraps=real_norm_eid
+        ) as mock_norm_eid:
+            self.assertTrue(v.verify_player_id_in_catalog(5001, "Legend Star", "player_chain", 1))
+            first_eid_calls = mock_norm_eid.call_count
+            self.assertGreater(first_eid_calls, 0)
+            self.assertTrue(v.verify_player_id_in_catalog(5001, "Legend Star", "player_chain", 2))
+            self.assertEqual(mock_norm_eid.call_count, first_eid_calls)
+
+        # 1. Reassigning player_ids_in_all invalidates cached passing check
+        v.player_ids_in_all = frozenset()
+        self.assertFalse(v.verify_player_id_in_catalog(5001, "Legend Star", "player_chain", 3))
+        v.player_ids_in_all = frozenset({"5001"})
+        self.assertTrue(v.verify_player_id_in_catalog(5001, "Legend Star", "player_chain", 4))
+
+        # 2. Reassigning players_by_id invalidates cached passing check & accepted_norms
+        v.players_by_id = {"5001": {"player_id": 5001, "Name": "Different Player"}}
+        self.assertFalse(v.verify_player_id_in_catalog(5001, "Legend Star", "player_chain", 5))
+        v.players_by_id = {"5001": {"player_id": 5001, "Name": "Legend Star"}}
+        self.assertTrue(v.verify_player_id_in_catalog(5001, "Legend Star", "player_chain", 6))
+
+        # 3. Reassigning _shard_player_ids invalidates cached passing check
+        v._shard_player_ids = frozenset({"9999"})
+        self.assertFalse(v.verify_player_id_in_catalog(5001, "Legend Star", "player_chain", 7))
+        v._shard_player_ids = frozenset({"5001"})
+        self.assertTrue(v.verify_player_id_in_catalog(5001, "Legend Star", "anyone_but", 8))
+
+        # 4. Reassigning _legend_crosswalk_cache invalidates cached legend passing check
+        v._legend_crosswalk_cache = {
+            "Legend Star": {"player_id": 1234, "clubs": ["FC Barcelona"]},
+        }
+        self.assertFalse(v.verify_player_id_in_catalog(5001, "Legend Star", "anyone_but", 9))
+        # Failing check stays uncached and logs again on next call
+        issues_before = len(v.issues)
+        self.assertFalse(v.verify_player_id_in_catalog(5001, "Legend Star", "anyone_but", 10))
+        self.assertEqual(len(v.issues), issues_before + 1)
+
+        # 5. Reassigning canonical_nationalities invalidates cached legend passing check
+        v._career_db_entities_cache = ({}, {}, {5001: {"FC Barcelona"}})
+        v.canonical_nationalities = {"Spain"}
+        self.assertTrue(v.verify_player_id_in_catalog(5001, "Legend Star", "anyone_but", 11))
+        # Treat "FC Barcelona" as a country token so senior club overlap drops to zero
+        v.canonical_nationalities = {"Spain", "FC Barcelona"}
+        self.assertFalse(v.verify_player_id_in_catalog(5001, "Legend Star", "anyone_but", 12))
+
+        # fix_mode=True bypasses instance caches completely
+        v_fix = PuzzleVerifier(fix_mode=True, dry_run=True, check_pool_parity=False)
+        v_fix.player_ids_in_all = frozenset({"5001"})
+        v_fix.players_by_id = {"5001": {"player_id": 5001, "Name": "Legend Star"}}
+        v_fix._shard_player_ids = frozenset({"5001"})
+        with patch(
+            "scripts.verify_daily_puzzles.normalize_entity_id", wraps=real_norm_eid
+        ) as mock_fix_eid:
+            self.assertTrue(
+                v_fix.verify_player_id_in_catalog(5001, "Legend Star", "player_chain", 13)
+            )
+            c1 = mock_fix_eid.call_count
+            self.assertTrue(
+                v_fix.verify_player_id_in_catalog(5001, "Legend Star", "player_chain", 14)
+            )
+            self.assertGreater(mock_fix_eid.call_count, c1)
+
+    def test_memoized_clean_club_name_and_normalize_player_name_regression(self):
+        """clean_club_name and normalize_player_name use bounded LRU caches and handle non-strings safely."""
+        import build_player_chain_datasets as bpc
+        from scripts import name_normalization as nn
+
+        # clean_club_name bounded LRU cache + non-string safety
+        bpc.clean_club_name.cache_clear()
+        info_before = bpc.clean_club_name.cache_info()
+        self.assertIsNotNone(info_before.maxsize)
+        self.assertGreater(info_before.maxsize, 0)
+        self.assertEqual(bpc.clean_club_name(None), "")
+        self.assertEqual(bpc.clean_club_name(123), "")
+        self.assertEqual(bpc.clean_club_name(["Arsenal"]), "")
+        self.assertEqual(bpc.clean_club_name.cache_info().misses, 0)
+
+        first = bpc.clean_club_name("FC Internazionale Milano")
+        second = bpc.clean_club_name("FC Internazionale Milano")
+        self.assertEqual(first, "Inter")
+        self.assertEqual(second, "Inter")
+        info_after = bpc.clean_club_name.cache_info()
+        self.assertEqual(info_after.misses, 1)
+        self.assertEqual(info_after.hits, 1)
+
+        # normalize_player_name bounded LRU cache + falsy/non-string safety
+        nn.normalize_player_name.cache_clear()
+        ninfo_before = nn.normalize_player_name.cache_info()
+        self.assertIsNotNone(ninfo_before.maxsize)
+        self.assertGreater(ninfo_before.maxsize, 0)
+        self.assertEqual(nn.normalize_player_name(None), "")
+        self.assertEqual(nn.normalize_player_name(""), "")
+        self.assertEqual(nn.normalize_player_name.cache_info().misses, 0)
+
+        n1 = nn.normalize_player_name("Ángel Di María")
+        n2 = nn.normalize_player_name("Ángel Di María")
+        self.assertEqual(n1, "angel di maria")
+        self.assertEqual(n2, "angel di maria")
+        ninfo_after = nn.normalize_player_name.cache_info()
+        self.assertEqual(ninfo_after.misses, 1)
+        self.assertEqual(ninfo_after.hits, 1)
+
+    def test_get_anyone_but_pid_clubs_reuses_career_club_index_per_ref_data(self):
+        """_get_anyone_but_pid_clubs loads entity_clubs once per ref_data dict instead of re-statting on every call."""
+        from scripts import verify_daily_puzzles as vdp
+
+        fake_entity_clubs = {
+            "101": frozenset({"FC Barcelona", "Paris Saint-Germain"}),
+            "102": frozenset({"Real Madrid"}),
+        }
+        ref_data = {"hist_clubs_by_pid": {}, "stats_clubs_by_pid": {}}
+
+        with patch.object(
+            vdp, "_get_anyone_but_entity_clubs_map", return_value=fake_entity_clubs
+        ) as mock_map:
+            c1 = vdp._get_anyone_but_pid_clubs("101", ref_data)
+            c2 = vdp._get_anyone_but_pid_clubs("102", ref_data)
+            c3 = vdp._get_anyone_but_pid_clubs("101", ref_data)
+
+        self.assertEqual(mock_map.call_count, 1)
+        self.assertIn("FC Barcelona", c1)
+        self.assertIn("Real Madrid", c2)
+        self.assertEqual(c1, c3)
+
+        # A fresh ref_data dict triggers a single fresh load
+        fresh_ref_data = {"hist_clubs_by_pid": {}, "stats_clubs_by_pid": {}}
+        with patch.object(
+            vdp, "_get_anyone_but_entity_clubs_map", return_value=fake_entity_clubs
+        ) as mock_map2:
+            vdp._get_anyone_but_pid_clubs("101", fresh_ref_data)
+            vdp._get_anyone_but_pid_clubs("102", fresh_ref_data)
+        self.assertEqual(mock_map2.call_count, 1)
+
     def test_indexed_frankencareer_check_matches_linear_scan_valid_and_multi_entity(self):
         """Indexed norm_name -> frozenset[eid] Frankencareer check matches linear scan on valid and multi-entity targets."""
         c2e = {

@@ -17,6 +17,7 @@ import argparse
 import tempfile
 from collections import defaultdict
 from datetime import datetime
+from functools import lru_cache
 
 try:
     csv.field_size_limit(sys.maxsize)
@@ -254,9 +255,8 @@ def _resolve_config_club_alias(name, alias_map, norm_alias_map):
     return None
 
 
-def clean_club_name(val):
-    if not isinstance(val, str):
-        return ""
+@lru_cache(maxsize=16384)
+def _clean_club_name_cached(val: str) -> str:
     val = val.strip().strip(".").strip('"').strip("'")
     if not val or val.lower() in NON_CLUBS or YOUTH_PATTERNS.search(val):
         return ""
@@ -352,6 +352,16 @@ def clean_club_name(val):
         return cfg_al
 
     return cleaned if cleaned else val
+
+
+def clean_club_name(val):
+    if not isinstance(val, str):
+        return ""
+    return _clean_club_name_cached(val)
+
+
+clean_club_name.cache_info = _clean_club_name_cached.cache_info
+clean_club_name.cache_clear = _clean_club_name_cached.cache_clear
 
 
 MANUAL_LEGENDS = {
