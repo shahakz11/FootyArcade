@@ -249,7 +249,9 @@ def is_allowed_audio_license(license_short: str, license_url: str = "") -> tuple
     combined = f"{license_short} {license_url}".strip().lower()
     if not combined:
         return (False, "missing license metadata")
-    if any(bad in combined for bad in ("-nc", "nc-", "noncommercial", "non-commercial", "-nd", "nd-")):
+    if any(
+        bad in combined for bad in ("-nc", "nc-", "noncommercial", "non-commercial", "-nd", "nd-")
+    ):
         return (False, f"non-commercial or no-derivatives license ({license_short})")
     if any(ok in combined for ok in ("cc0", "public domain", "pd-", "cc-zero", "pdm")):
         return (True, "CC0/Public Domain")
@@ -454,7 +456,7 @@ def synthesize_procedural_wav(
 
         # Linear congruential noise for percussion
         rng_state = (1664525 * rng_state + 1013904223) & 0xFFFFFFFF
-        noise = ((rng_state / 2147483648.0) - 1.0)
+        noise = (rng_state / 2147483648.0) - 1.0
 
         sample = 0.0
 
@@ -468,9 +470,7 @@ def synthesize_procedural_wav(
         # 2. Snare / clap on beats 2 and 4
         if bar_step in (4, 12):
             snare_env = math.exp(-step_phase * 11.0)
-            sample += 0.22 * snare_env * (
-                0.7 * noise + 0.3 * math.sin(2.0 * math.pi * 190.0 * t)
-            )
+            sample += 0.22 * snare_env * (0.7 * noise + 0.3 * math.sin(2.0 * math.pi * 190.0 * t))
 
         # 3. Crisp 16th/8th hi-hats
         if bar_step % 2 == 0 or (spec.style in {"trap", "phonk"} and bar_step in (3, 11, 15)):
@@ -694,9 +694,7 @@ def run_audio_pipeline(
     manifest = load_audio_manifest(manifest_path)
 
     existing_stems = {
-        os.path.splitext(f)[0].lower()
-        for f in os.listdir(audio_dir)
-        if not f.startswith(".")
+        os.path.splitext(f)[0].lower() for f in os.listdir(audio_dir) if not f.startswith(".")
     }
     saved = 0
 
@@ -913,7 +911,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--audio-dir", type=str, default=AUDIO_DIR)
     parser.add_argument("--manifest", type=str, default=DEFAULT_AUDIO_MANIFEST_PATH)
-    parser.add_argument("--limit", type=int, default=4, help="Maximum new tracks to add (default: 4)")
+    parser.add_argument(
+        "--limit", type=int, default=4, help="Maximum new tracks to add (default: 4)"
+    )
     parser.add_argument(
         "--sources",
         type=str,

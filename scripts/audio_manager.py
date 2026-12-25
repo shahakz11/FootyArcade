@@ -258,18 +258,14 @@ def select_audio_track(
 
     # Per-source quota & diversity balancing among tied least-used candidates
     if len(least_used_candidates) > 1:
-        non_proc = [
-            t for t in least_used_candidates if classify_audio_source(t) != "procedural"
-        ]
+        non_proc = [t for t in least_used_candidates if classify_audio_source(t) != "procedural"]
         if non_proc and used_today:
             proc_used = sum(1 for n in used_today if classify_audio_source(n) == "procedural")
             if (proc_used / max(1, len(used_today))) >= max_procedural_quota:
                 least_used_candidates = non_proc
         if last_selected and len(least_used_candidates) > 1:
             last_src = classify_audio_source(last_selected)
-            diff_src = [
-                t for t in least_used_candidates if classify_audio_source(t) != last_src
-            ]
+            diff_src = [t for t in least_used_candidates if classify_audio_source(t) != last_src]
             if diff_src:
                 least_used_candidates = diff_src
 

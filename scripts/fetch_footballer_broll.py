@@ -1487,7 +1487,9 @@ def search_wikimedia_candidates(
         )
 
     # Prefer native vertical videos ahead of portrait Ken Burns stills
-    candidates.sort(key=lambda c: (0 if c["media_type"] == "video" else 1, -(c["width"] * c["height"])))
+    candidates.sort(
+        key=lambda c: (0 if c["media_type"] == "video" else 1, -(c["width"] * c["height"]))
+    )
     return candidates
 
 

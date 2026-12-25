@@ -753,9 +753,7 @@ def select_broll_clip(
     # Per-source quota & diversity balancing within the chosen resolution/category tier
     if len(candidate_pool) > 1:
         # Enforce procedural source quota today when non-procedural clips exist in this tier
-        non_procedural = [
-            c for c in candidate_pool if classify_broll_source(c) != "procedural"
-        ]
+        non_procedural = [c for c in candidate_pool if classify_broll_source(c) != "procedural"]
         if non_procedural and used_today:
             proc_used_today = sum(
                 1 for name in used_today if classify_broll_source(name) == "procedural"
@@ -766,9 +764,7 @@ def select_broll_clip(
         # Prefer a different source than the immediately preceding clip when available
         if last_selected and len(candidate_pool) > 1:
             last_source = classify_broll_source(last_selected)
-            diff_source = [
-                c for c in candidate_pool if classify_broll_source(c) != last_source
-            ]
+            diff_source = [c for c in candidate_pool if classify_broll_source(c) != last_source]
             if diff_source:
                 candidate_pool = diff_source
 

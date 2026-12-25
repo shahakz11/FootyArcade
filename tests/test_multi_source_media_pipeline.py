@@ -38,7 +38,10 @@ def _make_synthetic_mp4(width: int = 720, height: int = 1280, min_size: int = 12
     matrix = (1 << 16, 0, 0, 0, 1 << 16, 0, 0, 0, 1 << 30)
     tkhd = _make_mp4_box(
         b"tkhd",
-        bytes([0]) + (b"\x00" * 39) + struct.pack(">9i", *matrix) + struct.pack(">II", width << 16, height << 16),
+        bytes([0])
+        + (b"\x00" * 39)
+        + struct.pack(">9i", *matrix)
+        + struct.pack(">II", width << 16, height << 16),
     )
     hdlr = _make_mp4_box(b"hdlr", (b"\x00" * 8) + b"vide" + (b"\x00" * 12))
     mdia = _make_mp4_box(b"mdia", hdlr)
@@ -87,7 +90,9 @@ class TestPexelsPixabayAdapters(unittest.TestCase):
             "_fetch_json",
             side_effect=urllib.error.URLError(f"HTTP 429 Authorization: {secret_key}"),
         ):
-            cands = fb.search_pexels_candidates("football stadium", api_key=secret_key, errors=err_list)
+            cands = fb.search_pexels_candidates(
+                "football stadium", api_key=secret_key, errors=err_list
+            )
         self.assertEqual(cands, [])
         self.assertEqual(len(err_list), 1)
         self.assertNotIn(secret_key, err_list[0])
@@ -100,7 +105,12 @@ class TestPexelsPixabayAdapters(unittest.TestCase):
                     "url": "https://www.pexels.com/video/beach-soccer-101/",
                     "user": {"name": "BeachCam"},
                     "video_files": [
-                        {"link": "https://cdn.pexels.com/101.mp4", "file_type": "video/mp4", "width": 1080, "height": 1920}
+                        {
+                            "link": "https://cdn.pexels.com/101.mp4",
+                            "file_type": "video/mp4",
+                            "width": 1080,
+                            "height": 1920,
+                        }
                     ],
                 },
                 {
@@ -108,7 +118,12 @@ class TestPexelsPixabayAdapters(unittest.TestCase):
                     "url": "https://www.pexels.com/video/stadium-training-202/",
                     "user": {"name": "PitchPro"},
                     "video_files": [
-                        {"link": "https://cdn.pexels.com/202.mp4", "file_type": "video/mp4", "width": 1080, "height": 1920}
+                        {
+                            "link": "https://cdn.pexels.com/202.mp4",
+                            "file_type": "video/mp4",
+                            "width": 1080,
+                            "height": 1920,
+                        }
                     ],
                 },
             ]
@@ -125,9 +140,13 @@ class TestPexelsPixabayAdapters(unittest.TestCase):
         with mock.patch.object(
             fb,
             "_fetch_json",
-            side_effect=urllib.error.URLError(f"failed https://pixabay.com/api/videos/?key={secret_key}&q=soccer"),
+            side_effect=urllib.error.URLError(
+                f"failed https://pixabay.com/api/videos/?key={secret_key}&q=soccer"
+            ),
         ):
-            cands = fb.search_pixabay_candidates("soccer pitch", api_key=secret_key, errors=err_list)
+            cands = fb.search_pixabay_candidates(
+                "soccer pitch", api_key=secret_key, errors=err_list
+            )
         self.assertEqual(cands, [])
         self.assertNotIn(secret_key, err_list[0])
 
@@ -138,14 +157,26 @@ class TestPexelsPixabayAdapters(unittest.TestCase):
                     "tags": "foosball, table football",
                     "pageURL": "https://pixabay.com/videos/505/",
                     "user": "GameRoom",
-                    "videos": {"large": {"url": "https://cdn.pixabay.com/505.mp4", "width": 1080, "height": 1920}},
+                    "videos": {
+                        "large": {
+                            "url": "https://cdn.pixabay.com/505.mp4",
+                            "width": 1080,
+                            "height": 1920,
+                        }
+                    },
                 },
                 {
                     "id": 606,
                     "tags": "football, stadium, grass",
                     "pageURL": "https://pixabay.com/videos/606/",
                     "user": "StadiumLens",
-                    "videos": {"large": {"url": "https://cdn.pixabay.com/606.mp4", "width": 720, "height": 1280}},
+                    "videos": {
+                        "large": {
+                            "url": "https://cdn.pixabay.com/606.mp4",
+                            "width": 720,
+                            "height": 1280,
+                        }
+                    },
                 },
             ]
         }
@@ -164,7 +195,11 @@ class TestPexelsPixabayAdapters(unittest.TestCase):
             with (
                 mock.patch.object(fb, "_fetch_json", return_value=payload),
                 mock.patch.object(fb, "_download_http_stream", side_effect=fake_dl),
-                mock.patch.object(fb, "probe_video_stream", return_value={"width": 720, "height": 1280, "codec_name": "h264"}),
+                mock.patch.object(
+                    fb,
+                    "probe_video_stream",
+                    return_value={"width": 720, "height": 1280, "codec_name": "h264"},
+                ),
                 mock.patch.object(fb, "inspect_video_frames", return_value=(True, "ok")),
                 mock.patch.object(fb, "trim_and_encode_clip", side_effect=fake_trim),
             ):
@@ -224,9 +259,13 @@ class TestWikimediaCommonsAdapter(unittest.TestCase):
                                 "height": 2000,
                                 "extmetadata": {
                                     "LicenseShortName": {"value": "CC BY 4.0"},
-                                    "LicenseUrl": {"value": "https://creativecommons.org/licenses/by/4.0"},
+                                    "LicenseUrl": {
+                                        "value": "https://creativecommons.org/licenses/by/4.0"
+                                    },
                                     "Artist": {"value": "<a href='#'>Jane Football</a>"},
-                                    "ImageDescription": {"value": "Night stadium floodlights over grass pitch"},
+                                    "ImageDescription": {
+                                        "value": "Night stadium floodlights over grass pitch"
+                                    },
                                 },
                             }
                         ],
@@ -255,7 +294,11 @@ class TestWikimediaCommonsAdapter(unittest.TestCase):
                 mock.patch.object(fb, "_fetch_json", return_value=wiki_payload),
                 mock.patch.object(fb, "_download_http_stream", side_effect=fake_dl),
                 mock.patch.object(fb, "render_ken_burns_portrait_clip", side_effect=fake_kb),
-                mock.patch.object(fb, "probe_video_stream", return_value={"width": 720, "height": 1280, "codec_name": "h264"}),
+                mock.patch.object(
+                    fb,
+                    "probe_video_stream",
+                    return_value={"width": 720, "height": 1280, "codec_name": "h264"},
+                ),
                 mock.patch.object(fb, "inspect_video_frames", return_value=(True, "ok")),
                 mock.patch.object(fb, "trim_and_encode_clip", side_effect=fake_trim),
             ):
@@ -392,7 +435,9 @@ class TestAudioIngestionPipeline(unittest.TestCase):
 
             with (
                 mock.patch.dict(os.environ, {"PIXABAY_API_KEY": ""}, clear=False),
-                mock.patch.object(fetch_audio, "search_wikimedia_audio_candidates", return_value=[]),
+                mock.patch.object(
+                    fetch_audio, "search_wikimedia_audio_candidates", return_value=[]
+                ),
                 mock.patch.object(fetch_audio, "normalize_audio_track", side_effect=fake_norm),
             ):
                 report = fetch_audio.run_audio_pipeline(
@@ -432,11 +477,15 @@ class TestTenDailySlotsAndPoolHealthWarnings(unittest.TestCase):
             with (
                 mock.patch.object(broll_manager, "BROLL_DIR", broll_dir),
                 mock.patch.object(broll_manager, "PRIVATE_DIR", priv_dir),
-                mock.patch.object(broll_manager, "HISTORY_FILE", os.path.join(priv_dir, "broll_history.json")),
+                mock.patch.object(
+                    broll_manager, "HISTORY_FILE", os.path.join(priv_dir, "broll_history.json")
+                ),
                 mock.patch.dict(sys.modules, {"cv2": None}),
                 mock.patch.object(audio_manager, "AUDIO_DIR", audio_dir),
                 mock.patch.object(audio_manager, "PRIVATE_DIR", priv_dir),
-                mock.patch.object(audio_manager, "HISTORY_FILE", os.path.join(priv_dir, "audio_history.json")),
+                mock.patch.object(
+                    audio_manager, "HISTORY_FILE", os.path.join(priv_dir, "audio_history.json")
+                ),
             ):
                 broll_picks = [
                     os.path.basename(broll_manager.select_broll_clip(game_id=f"slot_{i}"))
@@ -447,8 +496,12 @@ class TestTenDailySlotsAndPoolHealthWarnings(unittest.TestCase):
                     for i in range(10)
                 ]
 
-            self.assertEqual(len(set(broll_picks)), 10, f"B-roll repeated within 10 slots: {broll_picks}")
-            self.assertEqual(len(set(audio_picks)), 10, f"Audio repeated within 10 slots: {audio_picks}")
+            self.assertEqual(
+                len(set(broll_picks)), 10, f"B-roll repeated within 10 slots: {broll_picks}"
+            )
+            self.assertEqual(
+                len(set(audio_picks)), 10, f"Audio repeated within 10 slots: {audio_picks}"
+            )
 
     def test_pool_health_warnings_when_below_thresholds(self):
         with tempfile.TemporaryDirectory() as tmpdir:
