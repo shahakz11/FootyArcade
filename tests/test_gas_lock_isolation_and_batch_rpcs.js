@@ -1224,21 +1224,26 @@ function runTests() {
     assert.strictEqual(docLockHeldOnCreate, true);
     assert.deepStrictEqual(JSON.parse(JSON.stringify(varDuringCreate)), { allowed: true });
     assert.strictEqual(giphyDuringCreate, true);
-    assert.strictEqual(env.lockStats.docLockAcquires, 1);
-    assert.strictEqual(env.lockStats.docLockReleases, 1);
+    assert.strictEqual(env.lockStats.docLockAcquires, 2);
+    assert.strictEqual(env.lockStats.docLockReleases, 2);
     // Only the 2 concurrent rate-limiter calls (VAR + Giphy) touched ScriptLock
     assert.strictEqual(env.lockStats.getScriptLockCalls, 2);
 
-    // Verify workbook open occurred before docLock.tryLock and challenge cache.put occurred INSIDE docLock (before releaseLock)
+    // Verify workbook open occurred before sheet-write docLock.tryLock and challenge cache.put occurred INSIDE docLock (before releaseLock)
     const createOpenIdx = env.events.findIndex((e) => e.type === 'spreadsheet.open');
-    const createTryIdx = env.events.findIndex((e) => e.type === 'docLock.tryLock');
-    const createReleaseIdx = env.events.findIndex((e) => e.type === 'docLock.releaseLock');
     const createChallengeCachePutIdx = env.events.findIndex(
       (e) => e.type === 'cache.put' && e.key === 'open_challenge_v1_' + createdId
     );
+    const createTryIdx = env.events
+      .slice(0, createChallengeCachePutIdx)
+      .map((e) => e.type)
+      .lastIndexOf('docLock.tryLock');
+    const createReleaseIdx = env.events.findIndex(
+      (e, idx) => idx > createChallengeCachePutIdx && e.type === 'docLock.releaseLock'
+    );
     assert(
       createOpenIdx >= 0 && createOpenIdx < createTryIdx,
-      'Create must open workbook before lock'
+      'Create must open workbook before sheet-write lock'
     );
     assert(
       createChallengeCachePutIdx > createTryIdx && createChallengeCachePutIdx < createReleaseIdx,
@@ -1277,21 +1282,26 @@ function runTests() {
     assert.strictEqual(docLockHeldOnSubmit, true);
     assert.deepStrictEqual(JSON.parse(JSON.stringify(varDuringSubmit)), { allowed: true });
     assert.strictEqual(giphyDuringSubmit, true);
-    assert.strictEqual(env.lockStats.docLockAcquires, 2);
-    assert.strictEqual(env.lockStats.docLockReleases, 2);
+    assert.strictEqual(env.lockStats.docLockAcquires, 4);
+    assert.strictEqual(env.lockStats.docLockReleases, 4);
     // Only 2 more ScriptLock calls from concurrent VAR + Giphy (total 4)
     assert.strictEqual(env.lockStats.getScriptLockCalls, 4);
 
     const submitEvents = env.events.slice(submitEventOffset);
     const submitOpenIdx = submitEvents.findIndex((e) => e.type === 'spreadsheet.open');
-    const submitTryIdx = submitEvents.findIndex((e) => e.type === 'docLock.tryLock');
-    const submitReleaseIdx = submitEvents.findIndex((e) => e.type === 'docLock.releaseLock');
     const submitCachePutIdx = submitEvents.findIndex(
       (e) => e.type === 'cache.put' && e.key === 'open_challenge_v1_' + createdId
     );
+    const submitTryIdx = submitEvents
+      .slice(0, submitCachePutIdx)
+      .map((e) => e.type)
+      .lastIndexOf('docLock.tryLock');
+    const submitReleaseIdx = submitEvents.findIndex(
+      (e, idx) => idx > submitCachePutIdx && e.type === 'docLock.releaseLock'
+    );
     assert(
       submitOpenIdx >= 0 && submitOpenIdx < submitTryIdx,
-      'Submit must open workbook before lock'
+      'Submit must open workbook before sheet-write lock'
     );
     assert(
       submitCachePutIdx > submitTryIdx && submitCachePutIdx < submitReleaseIdx,
@@ -1325,10 +1335,15 @@ function runTests() {
     assert.strictEqual(dupRes.duplicate, true);
     assert.strictEqual(env.lockStats.getScriptLockCalls, scriptLocksBeforeDup);
     const dupEvents = env.events.slice(dupEventOffset);
-    const dupTryIdx = dupEvents.findIndex((e) => e.type === 'docLock.tryLock');
-    const dupReleaseIdx = dupEvents.findIndex((e) => e.type === 'docLock.releaseLock');
     const dupCachePutIdx = dupEvents.findIndex(
       (e) => e.type === 'cache.put' && e.key === 'open_challenge_v1_' + createdId
+    );
+    const dupTryIdx = dupEvents
+      .slice(0, dupCachePutIdx)
+      .map((e) => e.type)
+      .lastIndexOf('docLock.tryLock');
+    const dupReleaseIdx = dupEvents.findIndex(
+      (e, idx) => idx > dupCachePutIdx && e.type === 'docLock.releaseLock'
     );
     assert(
       dupCachePutIdx > dupTryIdx && dupCachePutIdx < dupReleaseIdx,
@@ -1361,10 +1376,10 @@ function runTests() {
       assert.strictEqual(fbEnv.lockStats.docLockAcquires, 0);
       assert.strictEqual(
         fbEnv.lockStats.scriptLockAcquires,
-        1,
+        2,
         `handleCreateOpenChallenge_ must fall back to ScriptLock when getDocumentLock is ${cfg.label}`
       );
-      assert.strictEqual(fbEnv.lockStats.scriptLockReleases, 1);
+      assert.strictEqual(fbEnv.lockStats.scriptLockReleases, 2);
 
       const fbSubmit = JSON.parse(
         fbEnv.sandbox
@@ -1388,10 +1403,10 @@ function runTests() {
       assert.strictEqual(fbEnv.lockStats.docLockAcquires, 0);
       assert.strictEqual(
         fbEnv.lockStats.scriptLockAcquires,
-        2,
+        4,
         `handleSubmitOpenChallengeEntry_ must fall back to ScriptLock when getDocumentLock is ${cfg.label}`
       );
-      assert.strictEqual(fbEnv.lockStats.scriptLockReleases, 2);
+      assert.strictEqual(fbEnv.lockStats.scriptLockReleases, 4);
     }
 
     console.log(
@@ -1482,8 +1497,8 @@ function runTests() {
       0,
       'Regression: one of the three sheet writers acquired ScriptLock instead of DocumentLock'
     );
-    assert.strictEqual(isoEnv.lockStats.docLockAcquires, 3);
-    assert.strictEqual(isoEnv.lockStats.docLockReleases, 3);
+    assert.strictEqual(isoEnv.lockStats.docLockAcquires, 5);
+    assert.strictEqual(isoEnv.lockStats.docLockReleases, 5);
 
     // Hold DocumentLock to simulate active sheet write traffic and verify 0% VAR/Giphy timeouts
     isoEnv.setDocLockHeld(true);

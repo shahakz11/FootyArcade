@@ -809,6 +809,187 @@ async function runTests() {
     '✓ 1. GAS rollup, 15-min trigger, CacheService, low-sample, validation, and zero-PII passed'
   );
 
+  // ── Test 1b: GAS puzzleNum upper bound, rate limiting, and fail-closed hardening ──
+  {
+    const { sandbox, sheets, cacheStore } = createGasHarness([
+      [
+        'Timestamp',
+        'Event',
+        'Game ID',
+        'Puzzle Number',
+        'Score',
+        'Max Score',
+        'Won',
+        'Outcome',
+        'Solve Time Sec',
+        'Back In Time',
+        'Is Replay',
+        'League ID',
+        'Visitor ID',
+      ],
+      [
+        '2026-12-24T10:00:00Z',
+        'game_end',
+        'teammates',
+        42,
+        8,
+        10,
+        true,
+        'win',
+        55,
+        false,
+        false,
+        '',
+        'vis-1',
+      ],
+    ]);
+    sandbox.runDailyBenchmarkRollup();
+    const benchSheet = sheets.get('Daily_Puzzle_Benchmarks');
+    assert.ok(benchSheet);
+
+    // 1. Out-of-range puzzleNum (> 100000) and malformed strings rejected with 0 sheet reads & 0 cache writes
+    cacheStore.clear();
+    const readsBeforeBad = benchSheet.getReadCount();
+    const invalidNums = ['100001', '999900', '-5', '101abc', '1.5', ''];
+    for (const badNum of invalidNums) {
+      const res = JSON.parse(
+        sandbox
+          .doGet({
+            parameter: {
+              action: 'get_daily_benchmarks',
+              gameId: 'teammates',
+              puzzleNum: badNum,
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(res.status, 'error', `Expected error for puzzleNum=${badNum}`);
+      assert.strictEqual(res.message, 'Invalid puzzleNum');
+    }
+    for (let i = 0; i < 70; i++) {
+      const res = JSON.parse(
+        sandbox
+          .doGet({
+            parameter: {
+              action: 'get_daily_benchmarks',
+              gameId: 'teammates',
+              puzzleNum: String(999900 + i),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(res.status, 'error');
+      assert.strictEqual(res.message, 'Invalid puzzleNum');
+    }
+    assert.strictEqual(
+      benchSheet.getReadCount(),
+      readsBeforeBad,
+      'Out-of-range puzzleNum requests must perform zero sheet reads'
+    );
+    assert.strictEqual(
+      cacheStore.size,
+      0,
+      'Out-of-range puzzleNum requests must perform zero cache writes'
+    );
+
+    // 2. Boundary puzzleNum === 100000 is accepted
+    const resBoundary = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_benchmarks',
+            gameId: 'teammates',
+            puzzleNum: '100000',
+            participantId: 'p_boundary',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resBoundary.status, 'success');
+    assert.strictEqual(resBoundary.puzzleNum, 100000);
+
+    // 3. Burst of valid cache-miss requests exceeding per-minute cap (60/min) is rate-limited
+    const readsBeforeBurst = benchSheet.getReadCount();
+    let rateLimitedCount = 0;
+    for (let i = 1; i <= 70; i++) {
+      const res = JSON.parse(
+        sandbox
+          .doGet({
+            parameter: {
+              action: 'get_daily_benchmarks',
+              gameId: 'teammates',
+              puzzleNum: String(1000 + i),
+              participantId: 'p_burst_bench',
+            },
+          })
+          .getContent()
+      );
+      if (i <= 60) {
+        assert.strictEqual(res.status, 'success', `Request ${i} should succeed within cap`);
+      } else {
+        assert.strictEqual(res.status, 'rate_limited', `Request ${i} should be rate_limited`);
+        assert.strictEqual(res.scope, 'participant');
+        assert.ok(res.retryAfterSec >= 1);
+        rateLimitedCount += 1;
+      }
+    }
+    assert.strictEqual(rateLimitedCount, 10);
+    assert.strictEqual(
+      benchSheet.getReadCount() - readsBeforeBurst,
+      60,
+      'Rate limiter must stop Daily_Puzzle_Benchmarks sheet reads after per-minute cap'
+    );
+
+    // 4. Global minute cap (600/min) blocks fresh participant without reading sheet
+    const readsBeforeGlobal = benchSheet.getReadCount();
+    const minuteBucket = Math.floor(Date.now() / 60000);
+    cacheStore.set(`oc_rl_v1_g_get_daily_benchmarks_${minuteBucket}`, { val: '600', ttl: 120 });
+    const resGlobal = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_benchmarks',
+            gameId: 'teammates',
+            puzzleNum: '500',
+            participantId: 'p_fresh_global',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resGlobal.status, 'rate_limited');
+    assert.strictEqual(resGlobal.scope, 'global');
+    assert.strictEqual(
+      benchSheet.getReadCount(),
+      readsBeforeGlobal,
+      'Global rate limit must block before reading Daily_Puzzle_Benchmarks sheet'
+    );
+
+    // 5. CacheService outage fails closed on get_daily_benchmarks with zero sheet reads
+    const readsBeforeErr = benchSheet.getReadCount();
+    sandbox.CacheService.getScriptCache = () => {
+      throw new Error('CacheService outage');
+    };
+    const resCacheErr = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_benchmarks',
+            gameId: 'teammates',
+            puzzleNum: '42',
+            participantId: 'p_cache_err',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resCacheErr.status, 'rate_limited');
+    assert.strictEqual(resCacheErr.scope, 'error');
+    assert.strictEqual(resCacheErr.retryAfterSec, 60);
+    assert.strictEqual(benchSheet.getReadCount(), readsBeforeErr);
+  }
+  console.log(
+    '✓ 1b. GAS puzzleNum upper bound, get_daily_benchmarks rate limiting, and fail-closed guards passed'
+  );
+
   // ── Test 2: Client percentile math (standard + club_connect + edge cases) ──
   {
     const { pathToFileURL } = require('url');
