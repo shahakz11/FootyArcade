@@ -1043,7 +1043,6 @@ input.fa-has-clear-btn {
 #result-modal {
   animation: fa-modal-in 0.25s ease-out;
   overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
 }
 #result-modal.hidden {
   display: none !important;
@@ -3033,7 +3032,6 @@ textarea.fa-feedback-input:focus-visible,
   -webkit-backdrop-filter: blur(4px);
   animation: fa-modal-in 0.2s ease-out;
   overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
 }
 #stats-modal.hidden {
   display: none !important;
@@ -4570,7 +4568,6 @@ textarea.fa-feedback-input:focus-visible,
   -webkit-backdrop-filter: blur(4px);
   animation: fa-modal-in 0.2s ease-out;
   overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
 }
 #fa-settings-modal.hidden {
   display: none !important;
