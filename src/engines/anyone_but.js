@@ -1464,6 +1464,7 @@ FootyUI.bootGamePermalink(
       if (varLifecycle) varLifecycle.clearPendingLoss();
       if (gameOver) return;
       gameOver = true;
+      wrongGuessesCtrl?.refreshVarButtons?.();
 
       // Hide guess panel, add life button, and give up button
       const guessPanel = document.getElementById('fa-guess-panel');
