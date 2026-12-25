@@ -291,7 +291,6 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertIsNotNone(precache_match, "PRECACHE_ASSETS not found in sw.js")
         precache_entries = re.findall(r"'([^']+)'", precache_match.group(1))
         expected_precache_entries = [
-            "./games.json",
             "./offline.html",
             "./es/offline.html",
             "./manifest.json",
@@ -342,6 +341,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         for removed_entry in (
             "./",
             "./es/",
+            "./games.json",
             "./assets/favicon.png",
             f"./games/footy-ui-deferred.min.css?v={expected_v}",
             f"./games/footy-pass-and-play.min.js?v={expected_v}",
