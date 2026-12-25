@@ -22,7 +22,7 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 VALID_DISPLAY_MODES = frozenset({"fullscreen", "standalone", "minimal-ui", "browser"})
 
-# Active game families whose templates emit <meta name="theme-color" content="#0e0e0e"/>.
+# Active game families whose templates emit <meta name="theme-color" content="#f8fafc"/>.
 THEME_COLOR_GAME_IDS = (
     "anyone_but",
     "linem_up",

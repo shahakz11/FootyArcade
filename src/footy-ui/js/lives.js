@@ -111,6 +111,7 @@ export function FootyLives(cfg, onDeadCb) {
       }
     },
     get: () => lives,
+    getInitial: () => initialLives,
     set: (n, opts) => {
       const prev = lives;
       lives = n;
