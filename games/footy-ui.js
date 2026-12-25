@@ -5460,23 +5460,20 @@
 
   const runStreakHook = (fn) => {
     const st = runtimeState._st;
-    if (st?.h) return fn(st.h);
-    st?.l?.()
-      .then(() => st.h && fn(st.h))
-      .catch(() => {});
+    if (st?.h) return fn(st.h, st.m);
+    st?.l?.().then(
+      () => st.h && fn(st.h, st.m),
+      () => {}
+    );
     return null;
   };
 
   const clearStorageCache = () => cache.clear();
 
-  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-    window.addEventListener('storage', (e) => {
-      if (!e || e.key === null || e.key === undefined) {
-        cache.clear();
-      } else {
-        cache.delete(e.key);
-      }
-    });
+  if (typeof window !== 'undefined') {
+    window.addEventListener?.('storage', (e) =>
+      e?.key == null ? cache.clear() : cache.delete(e.key)
+    );
   }
   const cloneMain = (d) => ({ ...d, history: { ...d.history } });
   const readCached = (key, parse) => {
@@ -5570,10 +5567,11 @@
         ? (activeLeague.gameId === gameId && activeLeague.storageGameId) ||
           `${gameId}_league_${slug}`
         : gameId);
-    const isLeagueScoped = Boolean(scopedGameId && String(scopedGameId).includes('_league_'));
-    const isPersistentPack = Boolean(opts?.persistentPack ?? isLeagueScoped);
+    const isPersistentPack = Boolean(
+      opts?.persistentPack ?? String(scopedGameId || '').includes('_league_')
+    );
     const KEY = `footy_v2_${scopedGameId}`;
-    const INPROGRESS_KEY = `footy_v2_${scopedGameId}_inprogress`;
+    const INPROGRESS_KEY = `${KEY}_inprogress`;
     const IP_BIT_KEY = `${INPROGRESS_KEY}_bit`;
     const loadRef = () => readCached(KEY, normalizeMain) || { d: normalizeMain() };
     const load = () => cloneMain(loadRef().d);
@@ -5585,11 +5583,12 @@
       const today = todayStr();
       if (isPersistentPack) return today;
       const explicit = typeof explicitDate === 'string' ? explicitDate : explicitDate?.puzzleDate;
-      if (typeof explicit === 'string' && parseUtcDate(explicit) !== null) return explicit;
-      const win = typeof window !== 'undefined' ? window : null;
+      if (parseUtcDate(explicit) !== null) return explicit;
       const winDate =
-        (win && typeof win.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
-        (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
+        (typeof window !== 'undefined' &&
+          typeof window.PUZZLE_DATE === 'string' &&
+          window.PUZZLE_DATE) ||
+        (typeof PUZZLE_DATE === 'string' && PUZZLE_DATE);
       const derived = getGamePuzzleDate(gameId, puzzleNum, explicitDate);
       if (!derived) return today;
       if (winDate && derived === winDate) return derived;
@@ -5624,15 +5623,14 @@
       if (entry.td === today) return entry.tr;
       const d = entry.d;
       const todayNum = !isPersistentPack ? getGamePuzzleNum(gameId, today) : 0;
-      const todayKey = todayNum > 0 ? String(todayNum) : '';
-      const todayEntry = todayKey && d.history[todayKey];
+      const todayEntry = todayNum > 0 && d.history[todayNum];
       const lk =
         d.lastPlayedDate === today && d.lastPuzzleNum !== null ? String(d.lastPuzzleNum) : '';
       entry.td = today;
       return (entry.tr =
-        todayEntry && todayEntry.date === today
+        todayEntry?.date === today
           ? todayEntry
-          : lk && !isArchiveKey(lk) && d.history[lk] && d.history[lk].date === today
+          : lk && !isArchiveKey(lk) && d.history[lk]?.date === today
             ? d.history[lk]
             : Object.entries(d.history).find(
                 ([k, v]) => !isArchiveKey(k) && v?.date === today
@@ -5703,8 +5701,8 @@
         const removed = d.history[histKey];
         delete d.history[histKey];
         if (!archiveMode) {
-          d.played = Math.max(0, (d.played || 0) - 1);
-          if (removed?.won) d.won = Math.max(0, (d.won || 0) - 1);
+          d.played = Math.max(0, d.played - 1);
+          if (removed.won) d.won = Math.max(0, d.won - 1);
           if (String(d.lastPuzzleNum) === String(puzzleNum)) {
             let latestDate = null;
             let latestNum = null;
@@ -5738,13 +5736,14 @@
     };
 
     let lastMapWriteTs = 0;
+    const mapKey = (archiveMode) => (archiveMode ? IP_BIT_KEY : INPROGRESS_KEY);
 
     function loadInProgressMap(archiveMode) {
-      const p = readCached(archiveMode ? IP_BIT_KEY : INPROGRESS_KEY)?.d;
+      const p = readCached(mapKey(archiveMode))?.d;
       if (!isPlainObj(p)) return {};
       if (!archiveMode && p.puzzleNum != null && p.state) {
         return {
-          [String(p.puzzleNum)]: {
+          [p.puzzleNum]: {
             puzzleNum: Number(p.puzzleNum),
             date: p.date || todayStr(),
             updatedAt: Date.parse(p.date) || 0,
@@ -5757,7 +5756,7 @@
 
     function saveInProgressMap(map, archiveMode) {
       const nonEmpty = map && Object.keys(map).length ? map : null;
-      writeCached(archiveMode ? IP_BIT_KEY : INPROGRESS_KEY, nonEmpty, nonEmpty);
+      writeCached(mapKey(archiveMode), nonEmpty, nonEmpty);
     }
 
     function pruneInProgressMap(map, archiveMode) {
@@ -5766,7 +5765,7 @@
       return Object.fromEntries(
         Object.entries(map || {})
           .filter(([, e]) => {
-            if (!e || typeof e !== 'object' || !e.state) return false;
+            if (!isPlainObj(e) || !e.state) return false;
             if (!archiveMode) return true;
             const d = utcDayDiff(e.date, today);
             return d !== null && d <= 14;
@@ -5782,9 +5781,8 @@
       if (archiveMode || isPersistentPack) {
         if (puzzleNum == null) return;
         const map = loadInProgressMap(archiveMode);
-        const key = String(puzzleNum);
-        if (Object.prototype.hasOwnProperty.call(map, key)) {
-          delete map[key];
+        if (Object.hasOwn(map, puzzleNum)) {
+          delete map[puzzleNum];
           saveInProgressMap(map, archiveMode);
         }
         return;
@@ -5811,7 +5809,7 @@
           const map = loadInProgressMap(archiveMode);
           const nowTs = Math.max(Date.now(), lastMapWriteTs + 1);
           lastMapWriteTs = nowTs;
-          map[String(puzzleNum)] = {
+          map[puzzleNum] = {
             puzzleNum: Number(puzzleNum),
             date: todayStr(),
             updatedAt: nowTs,
@@ -5821,8 +5819,11 @@
         } catch (_) {}
         return;
       }
-      const puzzleDate = resolvePuzzleDate(puzzleNum);
-      writeRawInProgress({ puzzleNum: Number(puzzleNum), date: puzzleDate, state: payloadState });
+      writeRawInProgress({
+        puzzleNum: Number(puzzleNum),
+        date: resolvePuzzleDate(puzzleNum),
+        state: payloadState,
+      });
     };
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
@@ -5832,13 +5833,12 @@
       if (archiveMode || isPersistentPack) {
         if (puzzleNum == null) return null;
         const map = loadInProgressMap(archiveMode);
-        const key = String(puzzleNum);
-        const entry = map[key];
-        if (!entry || typeof entry !== 'object') return null;
+        const entry = map[puzzleNum];
+        if (!isPlainObj(entry)) return null;
         if (archiveMode) {
           const daysOld = utcDayDiff(entry.date, todayStr());
           if (daysOld === null || daysOld > 14) {
-            delete map[key];
+            delete map[puzzleNum];
             saveInProgressMap(map, true);
             return null;
           }
@@ -5847,9 +5847,8 @@
       }
       const data = loadInProgressData();
       if (!data) return null;
-      const expectedDate = resolvePuzzleDate(puzzleNum);
       if (
-        (data.date !== expectedDate && data.date !== todayStr()) ||
+        (data.date !== resolvePuzzleDate(puzzleNum) && data.date !== todayStr()) ||
         Number(data.puzzleNum) !== Number(puzzleNum)
       ) {
         // Stale or different day / different puzzle -> clean up to prevent spoilers
@@ -5942,12 +5941,14 @@
       };
       d.history[histKey] = isPlainObj(extra) ? { ...extra, ...base } : base;
       save(d);
-      if (archiveMode && !isPersistentPack) {
-        arcadeStreakUpdate = runStreakHook((m) =>
-          m.y(gameId, puzzleNum, today, extra) ? m.r(today) : null
-        );
-      }
       const result = withActiveStreak(d);
+      if (!isPersistentPack) {
+        const u = runStreakHook((h, m) =>
+          archiveMode ? h.y(gameId, puzzleNum, today, extra) && h.r(today) : m?.e?.(recordDate)
+        );
+        if (archiveMode) arcadeStreakUpdate = u;
+        else if (u?.length) result.newlyUnlockedMilestones = u;
+      }
       if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
       return result;
     };
@@ -6046,7 +6047,13 @@
     const { readCached: rc, normalizeMain: nm } = _st();
     const records = [];
     if (typeof localStorage === 'undefined' || !rc) return records;
-    const seen = new Set();
+    const seen = new Set([
+      _ARCADE_KEY,
+      STREAK_RISK_DISMISSED_KEY,
+      'footy_v2_display_prefs',
+      'footy_v2_reminder_prefs',
+      'footy_v2_milestones',
+    ]);
     for (const id of _STREAK_GAME_IDS) {
       const key = `footy_v2_${id}`;
       seen.add(key);
@@ -6061,10 +6068,6 @@
             !key ||
             seen.has(key) ||
             !key.startsWith('footy_v2_') ||
-            key === _ARCADE_KEY ||
-            key === STREAK_RISK_DISMISSED_KEY ||
-            key === 'footy_v2_display_prefs' ||
-            key === 'footy_v2_reminder_prefs' ||
             key.includes('_inprogress') ||
             key.includes('_league_') ||
             key.endsWith('_htp_seen')
@@ -6362,6 +6365,700 @@
       p: recordArcadeDailyPlay,
       y: isYesterdayArchivePlay,
       r: recordYesterdayRepair,
+    },
+  });
+
+  // ── Module: src/footy-ui/js/milestones.js ──
+  // Shared Milestone Badge Engine, One-Time Backfill, and Shareable Milestone Card Helpers
+
+  const MILESTONES_STORAGE_KEY = 'footy_v2_milestones';
+
+  const _MS_UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const _MS_CLUE_GAMES = new Set(['club_connect', 'played_with']);
+  const _MS_COMPLETED_OUTCOMES = new Set(['win', 'partial', 'loss']);
+  const _MS_DAILY_GAME_IDS = GAMES_REGISTRY.filter((g) => g && g.status !== 'coming_soon').map(
+    (g) => g.id
+  );
+
+  const _msSt = () => runtimeState._st || {};
+  const _msIsPlainObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+
+  const MILESTONE_CATALOG = Object.freeze([
+    // Arcade Streak (3, 7, 14, 30, 100 days)
+    { id: 'streak_3', category: 'streak', target: 3, accent: 'amber', icon: 'flame', priority: 20 },
+    { id: 'streak_7', category: 'streak', target: 7, accent: 'amber', icon: 'flame', priority: 21 },
+    {
+      id: 'streak_14',
+      category: 'streak',
+      target: 14,
+      accent: 'amber',
+      icon: 'flame',
+      priority: 22,
+    },
+    {
+      id: 'streak_30',
+      category: 'streak',
+      target: 30,
+      accent: 'amber',
+      icon: 'flame',
+      priority: 23,
+    },
+    {
+      id: 'streak_100',
+      category: 'streak',
+      target: 100,
+      accent: 'amber',
+      icon: 'flame',
+      priority: 24,
+    },
+    // Total Wins (10, 25, 50, 100, 250)
+    { id: 'wins_10', category: 'wins', target: 10, accent: 'green', icon: 'trophy', priority: 10 },
+    { id: 'wins_25', category: 'wins', target: 25, accent: 'green', icon: 'trophy', priority: 11 },
+    { id: 'wins_50', category: 'wins', target: 50, accent: 'green', icon: 'trophy', priority: 12 },
+    {
+      id: 'wins_100',
+      category: 'wins',
+      target: 100,
+      accent: 'green',
+      icon: 'trophy',
+      priority: 13,
+    },
+    {
+      id: 'wins_250',
+      category: 'wins',
+      target: 250,
+      accent: 'green',
+      icon: 'trophy',
+      priority: 14,
+    },
+    // Clean Sweep (1, 3, 7, 30 days with all 12 modes completed)
+    { id: 'sweep_1', category: 'sweep', target: 1, accent: 'green', icon: 'shield', priority: 30 },
+    { id: 'sweep_3', category: 'sweep', target: 3, accent: 'green', icon: 'shield', priority: 31 },
+    { id: 'sweep_7', category: 'sweep', target: 7, accent: 'green', icon: 'shield', priority: 32 },
+    {
+      id: 'sweep_30',
+      category: 'sweep',
+      target: 30,
+      accent: 'green',
+      icon: 'shield',
+      priority: 33,
+    },
+    // Precision Master (5, 15, 50 perfect scores or 1-clue wins)
+    {
+      id: 'precision_5',
+      category: 'precision',
+      target: 5,
+      accent: 'green',
+      icon: 'target',
+      priority: 15,
+    },
+    {
+      id: 'precision_15',
+      category: 'precision',
+      target: 15,
+      accent: 'green',
+      icon: 'target',
+      priority: 16,
+    },
+    {
+      id: 'precision_50',
+      category: 'precision',
+      target: 50,
+      accent: 'green',
+      icon: 'target',
+      priority: 17,
+    },
+    // Mode Explorer (win all 12 daily modes)
+    {
+      id: 'explorer_12',
+      category: 'explorer',
+      target: _MS_DAILY_GAME_IDS.length || 12,
+      accent: 'green',
+      icon: 'compass',
+      priority: 25,
+    },
+  ]);
+
+  const _MILESTONE_BY_ID = new Map(MILESTONE_CATALOG.map((b) => [b.id, b]));
+  const _MS_CATEGORIES = ['streak', 'sweep', 'wins', 'precision', 'explorer'];
+
+  const _MS_SVG_PATHS = {
+    flame:
+      '<path d="M12 2.2c.6 3.1-2.2 5-2.2 8 0 1.4.9 2.5 2.1 2.8-.4-1.3.3-2.6 1.4-3.4.5 2 2.5 3.3 2.5 5.7A5.6 5.6 0 0 1 10.2 21a5.6 5.6 0 0 1-5.6-5.6c0-3.7 3.2-6 4.7-9.6.6-1.3 1.5-2.6 2.7-3.6z" fill="currentColor" opacity="0.22"/><path d="M12 2.2c.6 3.1-2.2 5-2.2 8 0 1.4.9 2.5 2.1 2.8-.4-1.3.3-2.6 1.4-3.4.5 2 2.5 3.3 2.5 5.7A5.6 5.6 0 0 1 10.2 21a5.6 5.6 0 0 1-5.6-5.6c0-3.7 3.2-6 4.7-9.6.6-1.3 1.5-2.6 2.7-3.6z"/>',
+    trophy:
+      '<path d="M7 4h10v5a5 5 0 0 1-10 0V4z" fill="currentColor" opacity="0.2"/><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8M10 18h4"/>',
+    shield:
+      '<path d="M12 3l7 3v5.5c0 4.4-3 8.1-7 9.5-4-1.4-7-5.1-7-9.5V6l7-3z" fill="currentColor" opacity="0.2"/><path d="M12 3l7 3v5.5c0 4.4-3 8.1-7 9.5-4-1.4-7-5.1-7-9.5V6l7-3z"/><path d="M9 12l2 2 4-4"/>',
+    target:
+      '<circle cx="12" cy="12" r="8.5" fill="currentColor" opacity="0.14"/><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>',
+    compass:
+      '<circle cx="12" cy="12" r="9" fill="currentColor" opacity="0.14"/><circle cx="12" cy="12" r="9"/><polygon points="15.8,8.2 13.7,13.7 8.2,15.8 10.3,10.3" fill="currentColor" opacity="0.35"/><polygon points="15.8,8.2 13.7,13.7 8.2,15.8 10.3,10.3"/>',
+  };
+
+  function getMilestoneIconSvg(icon, size = 22, cls = '') {
+    const body = _MS_SVG_PATHS[icon] || _MS_SVG_PATHS.trophy;
+    const c = cls ? ` class="${cls}"` : '';
+    return `<svg${c} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
+  }
+
+  let _lastMilestoneUnlocks = [];
+
+  function _isPassAndPlayUrl() {
+    if (typeof window === 'undefined') return false;
+    return /[?&]mode=pass-and-play(?:&|$)/i.test(String(window.location?.search || ''));
+  }
+
+  function normalizeMilestonesState(raw) {
+    const s = _msIsPlainObj(raw) ? raw : {};
+    const unlocked = {};
+    if (_msIsPlainObj(s.unlocked)) {
+      for (const [id, entry] of Object.entries(s.unlocked)) {
+        if (!_MILESTONE_BY_ID.has(id) || !_msIsPlainObj(entry)) continue;
+        const unlockedAt =
+          typeof entry.unlockedAt === 'string' && _MS_UTC_DATE_RE.test(entry.unlockedAt)
+            ? entry.unlockedAt
+            : todayStr();
+        unlocked[id] = {
+          unlockedAt,
+          ...(entry.backfilled ? { backfilled: true } : {}),
+        };
+      }
+    }
+    const sweepSet = new Set();
+    if (Array.isArray(s.cleanSweepDates)) {
+      for (const d of s.cleanSweepDates) {
+        if (typeof d === 'string' && _MS_UTC_DATE_RE.test(d)) sweepSet.add(d);
+      }
+    }
+    return {
+      version: 1,
+      backfilledAt: typeof s.backfilledAt === 'string' && s.backfilledAt ? s.backfilledAt : null,
+      unlocked,
+      cleanSweepDates: Array.from(sweepSet).sort(),
+    };
+  }
+
+  function _readRawStoredState() {
+    const rc = _msSt().readCached;
+    if (rc) return rc(MILESTONES_STORAGE_KEY, normalizeMilestonesState)?.d || null;
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      const raw = localStorage.getItem(MILESTONES_STORAGE_KEY);
+      return raw ? normalizeMilestonesState(JSON.parse(raw)) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function getMilestonesState() {
+    const stored = _readRawStoredState();
+    return stored
+      ? {
+          ...stored,
+          unlocked: { ...stored.unlocked },
+          cleanSweepDates: [...stored.cleanSweepDates],
+        }
+      : normalizeMilestonesState(null);
+  }
+
+  function saveMilestonesState(state) {
+    const normalized = normalizeMilestonesState(state);
+    const wc = _msSt().writeCached;
+    if (wc) {
+      wc(MILESTONES_STORAGE_KEY, normalized, normalized);
+    } else {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(MILESTONES_STORAGE_KEY, JSON.stringify(normalized));
+        }
+      } catch (_) {}
+    }
+    return {
+      ...normalized,
+      unlocked: { ...normalized.unlocked },
+      cleanSweepDates: [...normalized.cleanSweepDates],
+    };
+  }
+
+  function _readDailyRecordsMap() {
+    const { readCached: rc, normalizeMain: nm } = _msSt();
+    const map = new Map();
+    if (typeof localStorage === 'undefined') return map;
+    for (const id of _MS_DAILY_GAME_IDS) {
+      const key = `footy_v2_${id}`;
+      let rec = null;
+      if (rc) {
+        rec = rc(key, nm)?.d || null;
+      } else {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) rec = JSON.parse(raw);
+        } catch (_) {}
+      }
+      if (rec && _msIsPlainObj(rec)) map.set(id, rec);
+    }
+    return map;
+  }
+
+  function isPrecisionWinEntry(gameId, entry) {
+    if (!_msIsPlainObj(entry) || !entry.won || entry.outcome === 'loss') return false;
+    if (_MS_CLUE_GAMES.has(gameId)) {
+      if (Number(entry.cluesUsed) === 1) return true;
+      const score = Number(entry.score);
+      const maxScore = Number(entry.maxScore);
+      if (!Number.isFinite(score)) return false;
+      const maxS = Number.isFinite(maxScore) && maxScore > 0 ? maxScore : 5;
+      const clues = Math.round(gameId === 'played_with' ? maxS + 1 - score : score);
+      return clues === 1;
+    }
+    const score = Number(entry.score);
+    const maxScore = Number(entry.maxScore);
+    return Number.isFinite(score) && Number.isFinite(maxScore) && maxScore > 0 && score >= maxScore;
+  }
+
+  function computeMilestoneMetrics(referenceDate) {
+    const today =
+      typeof referenceDate === 'string' && _MS_UTC_DATE_RE.test(referenceDate)
+        ? referenceDate
+        : referenceDate instanceof Date && !Number.isNaN(referenceDate.getTime())
+          ? referenceDate.toISOString().slice(0, 10)
+          : todayStr();
+    const recordsMap = _readDailyRecordsMap();
+    const recordsArr = Array.from(recordsMap.values());
+    const streakMetrics = computeArcadeStreakMetrics(recordsArr, today);
+
+    let totalWins = 0;
+    let maxGameBestStreak = 0;
+    let precisionWins = 0;
+    let explorerModesWon = 0;
+    const completedByDate = new Map();
+    let latestPlayDate = streakMetrics.lastPlayedDate || null;
+
+    for (const [gameId, rec] of recordsMap.entries()) {
+      const wonCount = Math.max(0, Math.floor(Number(rec.won) || 0));
+      totalWins += wonCount;
+      maxGameBestStreak = Math.max(maxGameBestStreak, Math.floor(Number(rec.bestStreak) || 0));
+      let modeWon = wonCount > 0;
+      if (
+        typeof rec.lastPlayedDate === 'string' &&
+        _MS_UTC_DATE_RE.test(rec.lastPlayedDate) &&
+        (!latestPlayDate || rec.lastPlayedDate > latestPlayDate)
+      ) {
+        latestPlayDate = rec.lastPlayedDate;
+      }
+      const history = _msIsPlainObj(rec.history) ? rec.history : {};
+      for (const [histKey, entry] of Object.entries(history)) {
+        if (histKey.startsWith('bit_') || !_msIsPlainObj(entry)) continue;
+        if (entry.won) modeWon = true;
+        if (isPrecisionWinEntry(gameId, entry)) precisionWins++;
+        const d = entry.date;
+        const isCompleted = Boolean(entry.won) || _MS_COMPLETED_OUTCOMES.has(entry.outcome);
+        if (isCompleted && typeof d === 'string' && _MS_UTC_DATE_RE.test(d)) {
+          let set = completedByDate.get(d);
+          if (!set) {
+            set = new Set();
+            completedByDate.set(d, set);
+          }
+          set.add(gameId);
+          if (!latestPlayDate || d > latestPlayDate) latestPlayDate = d;
+        }
+      }
+      if (modeWon) explorerModesWon++;
+    }
+
+    const totalModes = _MS_DAILY_GAME_IDS.length || 12;
+    const derivedSweepDates = [];
+    for (const [dateStr, set] of completedByDate.entries()) {
+      if (set.size >= totalModes) derivedSweepDates.push(dateStr);
+    }
+    derivedSweepDates.sort();
+
+    const bestArcadeStreak = Math.max(
+      streakMetrics.bestArcadeStreak || 0,
+      streakMetrics.currentArcadeStreak || 0,
+      maxGameBestStreak
+    );
+
+    return {
+      currentArcadeStreak: streakMetrics.currentArcadeStreak || 0,
+      bestArcadeStreak,
+      totalWins,
+      derivedSweepDates,
+      precisionWins,
+      explorerModesWon,
+      totalModes,
+      latestPlayDate: latestPlayDate || today,
+    };
+  }
+
+  function _categoryValue(category, metrics, sweepCount) {
+    switch (category) {
+      case 'streak':
+        return metrics.bestArcadeStreak;
+      case 'wins':
+        return metrics.totalWins;
+      case 'sweep':
+        return sweepCount;
+      case 'precision':
+        return metrics.precisionWins;
+      case 'explorer':
+        return metrics.explorerModesWon;
+      default:
+        return 0;
+    }
+  }
+
+  function ensureMilestonesBackfilled(referenceDate) {
+    const existing = _readRawStoredState();
+    if (existing && existing.backfilledAt) {
+      return {
+        ...existing,
+        unlocked: { ...existing.unlocked },
+        cleanSweepDates: [...existing.cleanSweepDates],
+      };
+    }
+
+    const today =
+      typeof referenceDate === 'string' && _MS_UTC_DATE_RE.test(referenceDate)
+        ? referenceDate
+        : todayStr();
+    const state = existing ? normalizeMilestonesState(existing) : normalizeMilestonesState(null);
+    const metrics = computeMilestoneMetrics(today);
+
+    const sweepSet = new Set([...state.cleanSweepDates, ...metrics.derivedSweepDates]);
+    state.cleanSweepDates = Array.from(sweepSet).sort();
+    const sweepCount = state.cleanSweepDates.length;
+
+    for (const badge of MILESTONE_CATALOG) {
+      if (state.unlocked[badge.id]) continue;
+      const val = _categoryValue(badge.category, metrics, sweepCount);
+      if (val >= badge.target) {
+        const earnedDate =
+          badge.category === 'sweep' && state.cleanSweepDates[badge.target - 1]
+            ? state.cleanSweepDates[badge.target - 1]
+            : metrics.latestPlayDate || today;
+        state.unlocked[badge.id] = { unlockedAt: earnedDate, backfilled: true };
+      }
+    }
+    state.backfilledAt = new Date().toISOString();
+    return saveMilestonesState(state);
+  }
+
+  function evaluateMilestonesAfterPlay(referenceDate, opts = {}) {
+    if (opts?.archiveMode || opts?.isPersistentPack || opts?.passAndPlay || _isPassAndPlayUrl()) {
+      return [];
+    }
+    const today =
+      typeof referenceDate === 'string' && _MS_UTC_DATE_RE.test(referenceDate)
+        ? referenceDate
+        : todayStr();
+    const hadStored = Boolean(_readRawStoredState()?.backfilledAt);
+    const state = hadStored ? getMilestonesState() : ensureMilestonesBackfilled(today);
+    const metrics = computeMilestoneMetrics(today);
+
+    const sweepSet = new Set([...state.cleanSweepDates, ...metrics.derivedSweepDates]);
+    const sweepDates = Array.from(sweepSet).sort();
+    const sweepChanged = sweepDates.length !== state.cleanSweepDates.length;
+    state.cleanSweepDates = sweepDates;
+    const sweepCount = sweepDates.length;
+
+    const newlyUnlocked = [];
+    for (const badge of MILESTONE_CATALOG) {
+      if (state.unlocked[badge.id]) continue;
+      const val = _categoryValue(badge.category, metrics, sweepCount);
+      if (val >= badge.target) {
+        state.unlocked[badge.id] = { unlockedAt: today };
+        newlyUnlocked.push({
+          ...badge,
+          unlockedAt: today,
+          current: val,
+          cleanSweepCount: sweepCount,
+        });
+      }
+    }
+
+    if (newlyUnlocked.length > 0 || sweepChanged) {
+      saveMilestonesState(state);
+    }
+
+    if (newlyUnlocked.length > 0) {
+      newlyUnlocked.sort((a, b) => b.priority - a.priority);
+      _lastMilestoneUnlocks = newlyUnlocked.map((b) => ({ ...b }));
+    }
+    return newlyUnlocked;
+  }
+
+  function getLastMilestoneUnlocks() {
+    return _lastMilestoneUnlocks.map((b) => ({ ...b }));
+  }
+
+  function consumeLastMilestoneUnlocks() {
+    const out = _lastMilestoneUnlocks.map((b) => ({ ...b }));
+    _lastMilestoneUnlocks = [];
+    return out;
+  }
+
+  function resetMilestoneRuntimeStateForTest() {
+    _lastMilestoneUnlocks = [];
+  }
+
+  const _MONTHS_EN = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  const _MONTHS_ES = [
+    'Ene',
+    'Feb',
+    'Mar',
+    'Abr',
+    'May',
+    'Jun',
+    'Jul',
+    'Ago',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dic',
+  ];
+
+  function formatMilestoneDate(dateStr, isEs) {
+    if (typeof dateStr !== 'string' || !_MS_UTC_DATE_RE.test(dateStr)) return '';
+    const m = Number(dateStr.slice(5, 7)) - 1;
+    const d = Number(dateStr.slice(8, 10));
+    const months = isEs ? _MONTHS_ES : _MONTHS_EN;
+    return isEs ? `${d} ${months[m] || ''}` : `${months[m] || ''} ${d}`;
+  }
+
+  function getMilestoneCopy(badge, opts = {}) {
+    const isEs = opts.lang ? opts.lang === 'es' : isSpanishLocale();
+    const def = badge.target == null ? MILESTONE_CATALOG.find((d) => d.id === badge.id) : null;
+    const t = badge.target ?? badge.threshold ?? badge.tier ?? def?.target;
+    const sweepCount = opts.cleanSweepCount ?? badge.cleanSweepCount ?? 0;
+
+    if (badge.category === 'streak') {
+      return {
+        title: uiT('m_s', { count: t }, isEs ? `Racha de ${t} Días` : `${t}-Day Streak`),
+        criteria: isEs ? `${t} días seguidos` : `${t} consecutive days`,
+        unit: isEs ? 'días' : 'days',
+      };
+    }
+    if (badge.category === 'wins') {
+      return {
+        title: uiT('m_w', { count: t }, isEs ? `${t} Victorias` : `${t} Wins`),
+        criteria: isEs ? `${t} victorias diarias` : `${t} daily wins`,
+        unit: isEs ? 'victorias' : 'wins',
+      };
+    }
+    if (badge.category === 'sweep') {
+      const title =
+        t === 1
+          ? uiT('m_sw', isEs ? 'Pleno Diario' : 'Clean Sweep')
+          : uiT('m_swn', { count: t }, isEs ? `Pleno Diario ×${t}` : `Clean Sweep ×${t}`);
+      const baseDesc =
+        t === 1
+          ? isEs
+            ? 'Los 12 modos en 1 día'
+            : 'All 12 modes in 1 day'
+          : isEs
+            ? `Los 12 modos en ${t} días`
+            : `All 12 modes on ${t} days`;
+      const criteria = t === 1 && sweepCount > 1 ? `${baseDesc} · ${sweepCount}x` : baseDesc;
+      return {
+        title,
+        criteria,
+        unit: isEs ? 'plenos' : 'sweeps',
+      };
+    }
+    if (badge.category === 'precision') {
+      return {
+        title: uiT('m_p', { count: t }, isEs ? `Precisión ×${t}` : `Precision ×${t}`),
+        criteria: isEs ? `${t} perfectos o en 1 pista` : `${t} perfect or 1-clue wins`,
+        unit: isEs ? 'perfectos' : 'perfect',
+      };
+    }
+    return {
+      title: uiT('m_ex', isEs ? 'Explorador Total' : 'Mode Explorer'),
+      criteria: isEs ? 'Ganaste los 12 modos diarios' : 'Won all 12 daily modes',
+      unit: isEs ? 'modos' : 'modes',
+    };
+  }
+
+  function getTrophyShelfData(opts = {}) {
+    const isEs = opts.lang ? opts.lang === 'es' : isSpanishLocale();
+    const state = ensureMilestonesBackfilled(opts.referenceDate);
+    const metrics = computeMilestoneMetrics(opts.referenceDate);
+    const sweepCount = state.cleanSweepDates.length;
+
+    const unlockedCards = [];
+    const nextLockedCards = [];
+    const allBadges = [];
+
+    for (const cat of _MS_CATEGORIES) {
+      const catBadges = MILESTONE_CATALOG.filter((b) => b.category === cat);
+      let addedLockedForCat = false;
+      for (const badge of catBadges) {
+        const record = state.unlocked[badge.id];
+        const current = _categoryValue(cat, metrics, sweepCount);
+        const copy = getMilestoneCopy(badge, {
+          lang: isEs ? 'es' : 'en',
+          cleanSweepCount: sweepCount,
+        });
+        const percent = Math.min(
+          100,
+          Math.round((Math.min(current, badge.target) / badge.target) * 100)
+        );
+        const item = {
+          ...badge,
+          unlocked: Boolean(record),
+          unlockedAt: record?.unlockedAt || null,
+          earnedLabel: record
+            ? uiT(
+                'm_er',
+                { date: formatMilestoneDate(record.unlockedAt, isEs) },
+                isEs
+                  ? `Logrado el ${formatMilestoneDate(record.unlockedAt, isEs)}`
+                  : `Earned ${formatMilestoneDate(record.unlockedAt, isEs)}`
+              )
+            : '',
+          title: copy.title,
+          criteria: copy.criteria,
+          unit: copy.unit,
+          current: Math.min(current, badge.target),
+          rawCurrent: current,
+          percent,
+          progressLabel: `${Math.min(current, badge.target)} / ${badge.target} ${copy.unit}`,
+          cleanSweepCount: sweepCount,
+        };
+        allBadges.push(item);
+        if (record) {
+          unlockedCards.push(item);
+        } else if (!addedLockedForCat) {
+          nextLockedCards.push(item);
+          addedLockedForCat = true;
+        }
+      }
+    }
+
+    // Show highest unlocked tier per category first, then other unlocked badges, then next locked tiers
+    unlockedCards.sort((a, b) => b.priority - a.priority);
+    const shelfCards = [...unlockedCards, ...nextLockedCards];
+
+    return {
+      unlockedCount: unlockedCards.length,
+      totalCount: MILESTONE_CATALOG.length,
+      cleanSweepCount: sweepCount,
+      cleanSweepDates: state.cleanSweepDates,
+      metrics,
+      unlockedCards,
+      nextLockedCards,
+      shelfCards,
+      allBadges,
+    };
+  }
+
+  let _milestoneRendererPromise = null;
+  function _loadMilestoneRenderer() {
+    if (
+      typeof globalThis !== 'undefined' &&
+      globalThis.FootyScorecardImage?.renderMilestoneCardCanvas
+    ) {
+      return Promise.resolve(globalThis.FootyScorecardImage);
+    }
+    return (_milestoneRendererPromise ??= import('./scorecard-image.js').catch((err) => {
+      _milestoneRendererPromise = null;
+      throw err;
+    }));
+  }
+
+  async function shareMilestoneCard(badgeOrId, opts = {}) {
+    const isEs = opts.lang ? opts.lang === 'es' : isSpanishLocale();
+    const lang = isEs ? 'es' : 'en';
+    const shelf = getTrophyShelfData({ lang });
+    const badgeId = typeof badgeOrId === 'string' ? badgeOrId : badgeOrId?.id;
+    const resolved =
+      shelf.allBadges.find((b) => b.id === badgeId) ||
+      (_msIsPlainObj(badgeOrId) ? badgeOrId : null);
+    if (!resolved) return { method: 'error', reason: 'not_found' };
+
+    const copy = getMilestoneCopy(resolved, { lang, cleanSweepCount: shelf.cleanSweepCount });
+    const cardData = {
+      id: resolved.id,
+      category: resolved.category,
+      icon: resolved.icon,
+      accent: resolved.accent,
+      title: resolved.title || copy.title,
+      criteria: resolved.criteria || copy.criteria,
+      earnedLabel:
+        resolved.earnedLabel ||
+        (resolved.unlockedAt
+          ? uiT(
+              'm_er',
+              { date: formatMilestoneDate(resolved.unlockedAt, isEs) },
+              isEs
+                ? `Logrado el ${formatMilestoneDate(resolved.unlockedAt, isEs)}`
+                : `Earned ${formatMilestoneDate(resolved.unlockedAt, isEs)}`
+            )
+          : ''),
+      unlockedCount: shelf.unlockedCount,
+      totalCount: shelf.totalCount,
+      cleanSweepCount: shelf.cleanSweepCount,
+      lang,
+      displayPrefs: opts.displayPrefs || getDisplayPrefs(),
+    };
+
+    try {
+      const renderer =
+        typeof opts.loadRenderer === 'function'
+          ? await opts.loadRenderer()
+          : await _loadMilestoneRenderer();
+      const shareUrl = isEs ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+      const shareText = isEs
+        ? `🏆 ¡Desbloqueé "${cardData.title}" en Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} logros)\n${shareUrl}`
+        : `🏆 I unlocked "${cardData.title}" on Playmaker! (${cardData.unlockedCount}/${cardData.totalCount} badges)\n${shareUrl}`;
+      const result = await renderer.renderAndShareMilestoneCard(cardData, {
+        filename: `playmaker-badge-${resolved.id}.png`,
+        title: `Playmaker · ${cardData.title}`,
+        text: shareText,
+        canvasFactory: opts.canvasFactory,
+        navigatorObj: opts.navigatorObj,
+        FileCtor: opts.FileCtor,
+        downloadImpl: opts.downloadImpl,
+      });
+      if (result.method === 'web_share_image' || result.downloaded !== false) {
+        if (result.method !== 'cancelled') {
+          toast(uiT('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!'), 'success');
+        }
+        trackEvent('milestone_badge_share', {
+          target: resolved.id,
+          extraDetails: `category: ${resolved.category}`,
+          method: result.method,
+          share_surface: opts.shareSurface || 'trophy_shelf',
+          locale: lang,
+        });
+      } else {
+        toast(uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.'), 'error');
+      }
+      return result;
+    } catch (err) {
+      toast(uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.'), 'error');
+      return { method: 'error', error: err };
+    }
+  }
+
+  runtimeState._st = Object.assign(runtimeState._st || {}, {
+    m: {
+      e: evaluateMilestonesAfterPlay,
+      b: ensureMilestonesBackfilled,
     },
   });
 
@@ -13438,9 +14135,66 @@
     );
   }
 
-  function openLobbyStatsModal(triggerEl) {
+  function renderTrophyShelfHtml(shelf, isEs) {
+    const unlockedLabel = statsT('m_un', isEs ? 'DESBLOQUEADO' : 'UNLOCKED');
+    const shareLabel = statsT('share', isEs ? 'Compartir' : 'Share');
+    const shareAriaPrefix = statsT('m_sb', isEs ? 'Compartir Logro' : 'Share Badge');
+
+    const cardsHtml = shelf.shelfCards
+      .map((badge) => {
+        const iconHtml = getMilestoneIconSvg(badge.icon, 22);
+        const accentCls = badge.accent === 'amber' ? ' is-amber' : ' is-green';
+        if (badge.unlocked) {
+          const subText =
+            badge.category === 'sweep' || badge.category === 'explorer'
+              ? badge.criteria
+              : badge.earnedLabel;
+          return (
+            `<article class="fa-trophy-card is-unlocked${accentCls}" data-badge-id="${escapeStatsHtml(badge.id)}">` +
+            `<div class="fa-trophy-card-top">` +
+            `<div class="fa-trophy-emblem${accentCls}">${iconHtml}</div>` +
+            `<div class="fa-trophy-copy">` +
+            `<h3 class="font-headline fa-trophy-title">${escapeStatsHtml(badge.title)}</h3>` +
+            `<p class="fa-trophy-sub">${escapeStatsHtml(subText)}</p>` +
+            `</div></div>` +
+            `<div class="fa-trophy-card-foot">` +
+            `<span class="fa-trophy-status${accentCls}">${escapeStatsHtml(unlockedLabel)}</span>` +
+            `<button type="button" class="fa-trophy-share-btn" data-share-badge="${escapeStatsHtml(badge.id)}" aria-label="${escapeStatsHtml(`${shareAriaPrefix}: ${badge.title}`)}">${escapeStatsHtml(shareLabel)}</button>` +
+            `</div></article>`
+          );
+        }
+        return (
+          `<article class="fa-trophy-card is-locked" data-badge-id="${escapeStatsHtml(badge.id)}">` +
+          `<div class="fa-trophy-card-top">` +
+          `<div class="fa-trophy-emblem is-locked">${iconHtml}</div>` +
+          `<div class="fa-trophy-copy">` +
+          `<h3 class="font-headline fa-trophy-title">${escapeStatsHtml(badge.title)}</h3>` +
+          `<p class="fa-trophy-progress-text">${escapeStatsHtml(badge.progressLabel)}</p>` +
+          `</div></div>` +
+          `<div class="fa-trophy-card-foot is-progress">` +
+          `<div class="fa-trophy-progress-track" role="progressbar" aria-label="${escapeStatsHtml(badge.title)}" aria-valuemin="0" aria-valuemax="${badge.target}" aria-valuenow="${badge.current}">` +
+          `<div class="fa-trophy-progress-fill" style="width: ${badge.percent}%;"></div>` +
+          `</div></div></article>`
+        );
+      })
+      .join('');
+
+    return `<div class="fa-trophy-grid" id="stats-trophy-grid">${cardsHtml}</div>`;
+  }
+
+  function openLobbyStatsModal(triggerEl, opts = {}) {
     const isEs = isSpanishLocale();
     const lobbyData = computeLobbyStatsData();
+    const trophyData = getTrophyShelfData({ lang: isEs ? 'es' : 'en' });
+    const chipVal = document.querySelector?.('#fa-hub-badges-chip .fa-badges-chip-count');
+    if (chipVal) {
+      chipVal.textContent = statsT(
+        'm_ch',
+        isEs ? `${trophyData.unlockedCount} Logros` : `${trophyData.unlockedCount} Badges`,
+        { count: trophyData.unlockedCount }
+      );
+    }
+    const initialView = opts?.view === 'trophies' ? 'trophies' : 'overview';
     const defaultSelectedId =
       lobbyData.totalPlayed > 0
         ? (lobbyData.games.find((g) => g.data.played > 0) || lobbyData.games[0]).id
@@ -13448,6 +14202,8 @@
 
     lobbyModalState = {
       lobbyData,
+      trophyData,
+      activeView: initialView,
       selectedGameId: defaultSelectedId,
       isDrillDown: false,
       isEs,
@@ -13583,17 +14339,37 @@
     const initialDetailNameAttr = initialDetailHtml.includes('id="stats-lobby-detail-title"')
       ? 'aria-labelledby="stats-lobby-detail-title"'
       : `aria-label="${escapeStatsHtml(detailFallbackLabel)}"`;
+    const overviewTabLabel = statsT('m_ov', isEs ? 'Resumen' : 'Overview');
+    const trophyTabLabel = statsT('m_tr', isEs ? 'Vitrina' : 'Trophy Shelf');
+    const tabsAria = statsT('stats_title', isEs ? 'Estadísticas' : 'Statistics');
+    const badgesCountLabel = statsT(
+      'm_ct',
+      { unlocked: trophyData.unlockedCount, total: trophyData.totalCount },
+      isEs
+        ? `${trophyData.unlockedCount} / ${trophyData.totalCount} Logros Desbloqueados`
+        : `${trophyData.unlockedCount} / ${trophyData.totalCount} Badges Unlocked`
+    );
+    const isTrophyInitial = initialView === 'trophies';
+    const trophyShelfHtml = renderTrophyShelfHtml(trophyData, isEs);
+
     modal.innerHTML =
-      `<section class="fa-modal-card fa-stats-card fa-stats-card--lobby${emptyCardCls}" data-stats-game="lobby">` +
+      `<section class="fa-modal-card fa-stats-card fa-stats-card--lobby${emptyCardCls}${isTrophyInitial ? ' is-trophy-view' : ''}" data-stats-game="lobby" data-lobby-view="${initialView}">` +
       `<div class="fa-stats-header fa-lobby-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(title)}</h2>` +
       `<p class="fa-stats-subtitle">${escapeStatsHtml(subtitle)}</p></div>` +
-      `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div>` +
+      `<div class="fa-lobby-header-controls">` +
+      `<div class="fa-lobby-view-tabs" role="tablist" aria-label="${escapeStatsHtml(tabsAria)}">` +
+      `<button id="stats-tab-overview" type="button" role="tab" aria-selected="${isTrophyInitial ? 'false' : 'true'}" aria-controls="stats-lobby-body" class="fa-lobby-view-tab${isTrophyInitial ? '' : ' is-active'}" data-lobby-tab="overview">${escapeStatsHtml(overviewTabLabel)}</button>` +
+      `<button id="stats-tab-trophies" type="button" role="tab" aria-selected="${isTrophyInitial ? 'true' : 'false'}" aria-controls="stats-trophy-shelf" class="fa-lobby-view-tab${isTrophyInitial ? ' is-active' : ''}" data-lobby-tab="trophies">${escapeStatsHtml(trophyTabLabel)}</button>` +
+      `</div>` +
+      `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, ICON_CLOSE)}</button></div></div>` +
       riskBannerHtml +
-      `<div class="fa-stats-strip fa-lobby-stats-strip fa-lobby-stats-strip--5" role="group" aria-label="${escapeStatsHtml(title)}">${summaryHtml}</div>` +
-      `<div class="fa-lobby-stats-body" id="stats-lobby-body">` +
+      `<div class="fa-stats-strip fa-lobby-stats-strip fa-lobby-stats-strip--5" role="group" aria-label="${escapeStatsHtml(title)}">${summaryHtml}` +
+      `<div class="fa-lobby-badges-summary-row"><span id="stats-badges-count-pill" class="fa-lobby-badges-count-pill">${escapeStatsHtml(badgesCountLabel)}</span></div></div>` +
+      `<div class="fa-lobby-stats-body${isTrophyInitial ? ' hidden' : ''}" id="stats-lobby-body" role="tabpanel" aria-labelledby="stats-tab-overview">` +
       `<div class="fa-lobby-stats-list" id="stats-lobby-list" role="region" aria-label="${escapeStatsHtml(subtitle)}">${rowsHtml}</div>` +
       `<div class="fa-lobby-stats-detail" id="stats-lobby-detail" role="region" ${initialDetailNameAttr}>${initialDetailHtml}</div>` +
       `</div>` +
+      `<div class="fa-trophy-shelf${isTrophyInitial ? '' : ' hidden'}" id="stats-trophy-shelf" role="tabpanel" aria-labelledby="stats-tab-trophies">${trophyShelfHtml}</div>` +
       `<footer class="fa-stats-footer fa-lobby-stats-footer" id="stats-modal-footer">` +
       `<div class="fa-lobby-countdown-wrap"><span class="fa-lobby-countdown-dot" aria-hidden="true"></span>` +
       `<span class="fa-lobby-countdown-text">${escapeStatsHtml(nextPuzzleLabel)} <strong class="fa-lobby-countdown-val" id="stats-countdown-timer">${countdownInitial}</strong></span></div>` +
@@ -13708,9 +14484,74 @@
       });
     });
 
+    const setLobbyView = (nextView) => {
+      if (!lobbyModalState) return;
+      const view = nextView === 'trophies' ? 'trophies' : 'overview';
+      lobbyModalState.activeView = view;
+      const card = modal.querySelector('.fa-stats-card--lobby');
+      card?.setAttribute?.('data-lobby-view', view);
+      card?.classList?.toggle?.('is-trophy-view', view === 'trophies');
+      const overviewBtn = modal.querySelector('#stats-tab-overview');
+      const trophyBtn = modal.querySelector('#stats-tab-trophies');
+      overviewBtn?.classList?.toggle?.('is-active', view === 'overview');
+      overviewBtn?.setAttribute?.('aria-selected', view === 'overview' ? 'true' : 'false');
+      trophyBtn?.classList?.toggle?.('is-active', view === 'trophies');
+      trophyBtn?.setAttribute?.('aria-selected', view === 'trophies' ? 'true' : 'false');
+      const overviewPanel = $id('stats-lobby-body') || modal.querySelector?.('#stats-lobby-body');
+      const trophyPanel = $id('stats-trophy-shelf') || modal.querySelector?.('#stats-trophy-shelf');
+      overviewPanel?.classList?.toggle?.('hidden', view !== 'overview');
+      trophyPanel?.classList?.toggle?.('hidden', view !== 'trophies');
+      trackEvent('stats_modal_view_switch', { game_id: 'lobby', target: view });
+    };
+
+    const tabOverviewBtn = modal.querySelector('#stats-tab-overview');
+    const tabTrophiesBtn = modal.querySelector('#stats-tab-trophies');
+    tabOverviewBtn?.addEventListener('click', () => setLobbyView('overview'));
+    tabTrophiesBtn?.addEventListener('click', () => setLobbyView('trophies'));
+    const tablistEl = modal.querySelector('.fa-lobby-view-tabs');
+    tablistEl?.addEventListener?.('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault?.();
+        const targetView = lobbyModalState?.activeView === 'trophies' ? 'overview' : 'trophies';
+        setLobbyView(targetView);
+        (targetView === 'trophies' ? tabTrophiesBtn : tabOverviewBtn)?.focus?.();
+      }
+    });
+
+    const trophyShelfEl = $id('stats-trophy-shelf') || modal.querySelector?.('#stats-trophy-shelf');
+    trophyShelfEl?.addEventListener?.('click', (e) => {
+      const shareBtn = e?.target?.closest?.('button[data-share-badge]');
+      if (!shareBtn || shareBtn.disabled) return;
+      const badgeId = shareBtn.getAttribute('data-share-badge');
+      if (!badgeId) return;
+      const prevText = shareBtn.textContent;
+      shareBtn.disabled = true;
+      shareBtn.textContent = statsT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
+      Promise.resolve(
+        shareMilestoneCard(badgeId, { lang: isEs ? 'es' : 'en', shareSurface: 'trophy_shelf' })
+      )
+        .then((res) => {
+          if (res && res.method !== 'error' && res.method !== 'cancelled') {
+            shareBtn.textContent = statsT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+            setTimeout(() => {
+              shareBtn.textContent = prevText;
+              shareBtn.disabled = false;
+            }, 1400);
+          } else {
+            shareBtn.textContent = prevText;
+            shareBtn.disabled = false;
+          }
+        })
+        .catch(() => {
+          shareBtn.textContent = prevText;
+          shareBtn.disabled = false;
+        });
+    });
+
     // Expose lightweight hooks on modal for keyboard/unit-test drill-down verification
     modal._faLobbySelectGame = selectGame;
     modal._faLobbyReturnToOverview = returnToOverview;
+    modal._faLobbySetView = setLobbyView;
 
     stopStatsCountdown();
     statsCountdownInterval = setInterval(() => {
@@ -13734,13 +14575,13 @@
     trackEvent('stats_modal_open', { game_id: 'lobby' });
   }
 
-  function openStatsModal(explicitGameId, triggerEl) {
+  function openStatsModal(explicitGameId, triggerEl, opts) {
     const gameId = resolveStatsGameId(explicitGameId);
     if (!gameId || typeof document === 'undefined' || !document.body) return;
     activeStatsGameId = gameId;
 
     if (gameId === 'lobby') {
-      openLobbyStatsModal(triggerEl);
+      openLobbyStatsModal(triggerEl, opts);
       return;
     }
 
@@ -20921,6 +21762,235 @@
     });
   }
 
+  function drawMilestoneEmblem(ctx, icon, cx, cy, r, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = Math.max(4, r * 0.14);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const s = r / 12;
+    ctx.translate(cx - 12 * s, cy - 12 * s);
+    ctx.scale(s, s);
+    if (icon === 'flame') {
+      ctx.beginPath();
+      ctx.moveTo(12, 2.5);
+      ctx.bezierCurveTo(12.6, 5.6, 9.8, 7.5, 9.8, 10.5);
+      ctx.bezierCurveTo(9.8, 11.9, 10.7, 13, 11.9, 13.3);
+      ctx.bezierCurveTo(11.5, 12, 12.2, 10.7, 13.3, 9.9);
+      ctx.bezierCurveTo(13.8, 11.9, 15.8, 13.2, 15.8, 15.6);
+      ctx.arc(10.2, 15.6, 5.6, 0, Math.PI, false);
+      ctx.bezierCurveTo(4.6, 11.9, 7.8, 9.6, 9.3, 6);
+      ctx.bezierCurveTo(9.9, 4.7, 10.8, 3.5, 12, 2.5);
+      ctx.closePath();
+      ctx.globalAlpha = 0.22;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+    } else if (icon === 'shield') {
+      ctx.beginPath();
+      ctx.moveTo(12, 3);
+      ctx.lineTo(19, 6);
+      ctx.lineTo(19, 11.5);
+      ctx.bezierCurveTo(19, 15.9, 16, 19.6, 12, 21);
+      ctx.bezierCurveTo(8, 19.6, 5, 15.9, 5, 11.5);
+      ctx.lineTo(5, 6);
+      ctx.closePath();
+      ctx.globalAlpha = 0.22;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(9, 12);
+      ctx.lineTo(11.2, 14.2);
+      ctx.lineTo(15.5, 9.8);
+      ctx.stroke();
+    } else if (icon === 'target') {
+      ctx.beginPath();
+      ctx.arc(12, 12, 8.5, 0, Math.PI * 2);
+      ctx.globalAlpha = 0.16;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(12, 12, 4.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(12, 12, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (icon === 'compass') {
+      ctx.beginPath();
+      ctx.arc(12, 12, 9, 0, Math.PI * 2);
+      ctx.globalAlpha = 0.16;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(15.8, 8.2);
+      ctx.lineTo(13.7, 13.7);
+      ctx.lineTo(8.2, 15.8);
+      ctx.lineTo(10.3, 10.3);
+      ctx.closePath();
+      ctx.globalAlpha = 0.35;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+    } else {
+      // trophy
+      ctx.beginPath();
+      ctx.moveTo(7, 4);
+      ctx.lineTo(17, 4);
+      ctx.lineTo(17, 9);
+      ctx.arc(12, 9, 5, 0, Math.PI, false);
+      ctx.closePath();
+      ctx.globalAlpha = 0.22;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(7, 6);
+      ctx.lineTo(4, 6);
+      ctx.lineTo(4, 8);
+      ctx.arc(7, 8, 3, Math.PI, Math.PI / 2, true);
+      ctx.moveTo(17, 6);
+      ctx.lineTo(20, 6);
+      ctx.lineTo(20, 8);
+      ctx.arc(17, 8, 3, 0, Math.PI / 2, false);
+      ctx.moveTo(12, 14);
+      ctx.lineTo(12, 18);
+      ctx.moveTo(8, 21);
+      ctx.lineTo(16, 21);
+      ctx.moveTo(10, 18);
+      ctx.lineTo(14, 18);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function renderMilestoneCardCanvas(data = {}, canvasFactory) {
+    const { isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
+    const isAmber = data.accent === 'amber';
+    const badgeColor = isAmber ? palette.streakText : palette.accent;
+    const badgeBg = isAmber ? palette.streakBg : palette.accentBg;
+
+    drawPitchBackground(ctx, palette);
+    drawBrandHeader(ctx, palette, isEs ? 'LOGRO' : 'MILESTONE');
+
+    // Center glowing emblem medallion
+    const cx = CARD_SIZE / 2;
+    const cy = 365;
+    ctx.save();
+    if (typeof ctx.createRadialGradient === 'function') {
+      const halo = ctx.createRadialGradient(cx, cy, 40, cx, cy, 175);
+      halo.addColorStop(0, badgeBg);
+      halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 175, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, 112, 0, Math.PI * 2);
+    ctx.fillStyle = badgeBg;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = badgeColor;
+    ctx.stroke();
+    ctx.restore();
+
+    drawMilestoneEmblem(ctx, data.icon || 'trophy', cx, cy, 62, badgeColor);
+
+    // Unlocked pill
+    const eyebrow = isEs ? 'INSIGNIA DESBLOQUEADA' : 'BADGE UNLOCKED';
+    ctx.save();
+    ctx.font = `700 22px ${FONT_MONO}`;
+    const pillW = Math.max(280, (ctx.measureText?.(eyebrow)?.width || 240) + 56);
+    drawBox(ctx, cx - pillW / 2, 515, pillW, 48, 24, badgeBg, badgeColor, 2);
+    ctx.fillStyle = badgeColor;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(eyebrow, cx, 540);
+    ctx.restore();
+
+    // Badge Title
+    const titleText = String(
+      data.title || (isEs ? 'Logro Desbloqueado' : 'Milestone Unlocked')
+    ).toUpperCase();
+    ctx.save();
+    ctx.fillStyle = palette.textPrimary;
+    ctx.font = `800 72px ${FONT_DISPLAY}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(fitText(ctx, titleText, CARD_SIZE - 190), cx, 632);
+    ctx.restore();
+
+    // Criteria subtitle
+    const criteriaText = String(data.criteria || '');
+    if (criteriaText) {
+      ctx.save();
+      ctx.fillStyle = palette.textSecondary;
+      ctx.font = `500 30px ${FONT_BODY}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fitText(ctx, criteriaText, CARD_SIZE - 210), cx, 704);
+      ctx.restore();
+    }
+
+    // Stats metadata panel
+    drawBox(ctx, 112, 766, CARD_SIZE - 224, 128, 24, palette.panelBg, palette.panelBorder, 2);
+    const leftLabel = isEs ? 'OBTENIDO' : 'EARNED';
+    const leftVal = data.earnedLabel
+      ? String(data.earnedLabel).replace(/^(?:Earned|Logrado el)\s+/i, '')
+      : isEs
+        ? 'Hoy'
+        : 'Today';
+    const rightLabel = isEs ? 'VITRINA' : 'TROPHY SHELF';
+    const rightVal = `${data.unlockedCount ?? 1} / ${data.totalCount ?? 18}`;
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // Vertical divider
+    ctx.fillStyle = palette.panelBorder;
+    ctx.fillRect(cx - 1, 790, 2, 80);
+
+    // Left stat
+    ctx.fillStyle = palette.textMuted;
+    ctx.font = `600 19px ${FONT_MONO}`;
+    ctx.fillText(leftLabel, 112 + (CARD_SIZE - 224) * 0.25, 806);
+    ctx.fillStyle = palette.textPrimary;
+    ctx.font = `700 34px ${FONT_DISPLAY}`;
+    ctx.fillText(fitText(ctx, leftVal, 340), 112 + (CARD_SIZE - 224) * 0.25, 852);
+
+    // Right stat
+    ctx.fillStyle = palette.textMuted;
+    ctx.font = `600 19px ${FONT_MONO}`;
+    ctx.fillText(rightLabel, 112 + (CARD_SIZE - 224) * 0.75, 806);
+    ctx.fillStyle = badgeColor;
+    ctx.font = `700 34px ${FONT_DISPLAY}`;
+    ctx.fillText(rightVal, 112 + (CARD_SIZE - 224) * 0.75, 852);
+    ctx.restore();
+
+    // Branded footer
+    ctx.save();
+    ctx.fillStyle = palette.textMuted;
+    ctx.font = `600 22px ${FONT_MONO}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(
+      isEs ? 'PLAYMAKER.BEST/ES · LOS 12 MODOS DIARIOS' : 'PLAYMAKER.BEST · ALL 12 DAILY MODES',
+      cx,
+      958
+    );
+    ctx.restore();
+
+    return canvas;
+  }
+
+  function renderAndShareMilestoneCard(data, opts) {
+    return renderAndShareScorecard(renderMilestoneCardCanvas, data, opts);
+  }
+
   function renderAndShareOpenChallengeScorecard(data, opts) {
     return renderAndShareScorecard(renderOpenChallengeScorecardCanvas, data, opts);
   }
@@ -20940,6 +22010,7 @@
       renderH2HScorecardCanvas,
       renderOpenChallengeScorecardCanvas,
       renderGlobalLeaderboardScorecardCanvas,
+      renderMilestoneCardCanvas,
       buildGameScorecardPayload,
       buildH2HScorecardPayload,
       buildH2HShareText,
@@ -20955,6 +22026,7 @@
       renderAndShareH2HScorecard,
       renderAndShareOpenChallengeScorecard,
       renderAndShareGlobalLeaderboardScorecard,
+      renderAndShareMilestoneCard,
     };
   }
 
@@ -25147,6 +26219,82 @@
             } else {
               modalCard.appendChild?.(actionZone);
             }
+          }
+
+          let milestoneEl = $id('fa-modal-milestone-banner');
+          const explicitUnlocks = Array.isArray(opts.newlyUnlockedMilestones)
+            ? opts.newlyUnlockedMilestones
+            : null;
+          const pendingUnlocks =
+            explicitUnlocks ||
+            (!activeLeague && !opts.isBackInTime && !isRestore
+              ? consumeLastMilestoneUnlocks()
+              : []);
+          if (pendingUnlocks.length > 0 && !activeLeague) {
+            const primary = pendingUnlocks[0];
+            const copy = getMilestoneCopy(primary, {
+              lang: isEs ? 'es' : 'en',
+              cleanSweepCount: primary.cleanSweepCount,
+            });
+            const eyebrow = uiT('m_eb', isEs ? 'LOGRO DESBLOQUEADO' : 'MILESTONE UNLOCKED');
+            const shareBadgeLbl = uiT('m_sb', isEs ? 'Compartir Logro' : 'Share Badge');
+            const moreCount = pendingUnlocks.length - 1;
+            const morePillHtml =
+              moreCount > 0 ? `<span class="fa-milestone-more-pill">+${moreCount}</span>` : '';
+            const accentCls = primary.accent === 'amber' ? ' is-amber' : ' is-green';
+            if (!milestoneEl) {
+              milestoneEl = $el('div');
+              milestoneEl.id = 'fa-modal-milestone-banner';
+            }
+            milestoneEl.setAttribute?.('role', 'status');
+            milestoneEl.setAttribute?.('aria-live', 'polite');
+            milestoneEl.setAttribute?.('data-badge-id', primary.id);
+            milestoneEl.className = `fa-modal-milestone-banner${accentCls}${suppressMotion ? ' is-static' : ''}`;
+            milestoneEl.innerHTML =
+              `<div class="fa-milestone-banner-main">` +
+              `<div class="fa-milestone-banner-emblem${accentCls}">${getMilestoneIconSvg(primary.icon, 22)}</div>` +
+              `<div class="fa-milestone-banner-copy">` +
+              `<span class="fa-milestone-banner-eyebrow">${escapeStatsHtml(eyebrow)}${morePillHtml}</span>` +
+              `<strong class="font-headline fa-milestone-banner-title">${escapeStatsHtml(copy.title)}</strong>` +
+              `<span class="fa-milestone-banner-sub">${escapeStatsHtml(copy.criteria)}</span>` +
+              `</div></div>` +
+              `<button id="fa-modal-milestone-share-btn" type="button" class="fa-milestone-banner-share-btn" data-share-badge="${escapeStatsHtml(primary.id)}">${escapeStatsHtml(shareBadgeLbl)}</button>`;
+            if (milestoneEl.parentElement !== actionZone) {
+              actionZone.insertBefore?.(milestoneEl, actionZone.firstChild || null);
+            }
+            const msShareBtn = qId(milestoneEl, 'fa-modal-milestone-share-btn');
+            if (msShareBtn) {
+              msShareBtn.onclick = () => {
+                if (msShareBtn.disabled) return;
+                const prevText = msShareBtn.textContent;
+                msShareBtn.disabled = true;
+                msShareBtn.textContent = uiT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
+                Promise.resolve(
+                  shareMilestoneCard(primary, {
+                    lang: isEs ? 'es' : 'en',
+                    shareSurface: 'end_modal',
+                  })
+                )
+                  .then((res) => {
+                    if (res && res.method !== 'error' && res.method !== 'cancelled') {
+                      msShareBtn.textContent = uiT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+                      setTimeout(() => {
+                        msShareBtn.textContent = prevText;
+                        msShareBtn.disabled = false;
+                      }, 1400);
+                    } else {
+                      msShareBtn.textContent = prevText;
+                      msShareBtn.disabled = false;
+                    }
+                  })
+                  .catch(() => {
+                    msShareBtn.textContent = prevText;
+                    msShareBtn.disabled = false;
+                  });
+              };
+            }
+          } else if (milestoneEl) {
+            milestoneEl.remove?.();
           }
 
           let progressEl = $id('fa-modal-daily-progress');
