@@ -207,6 +207,227 @@ def _find_zero_skip_enforcement_violations(
     return violations
 
 
+def _workflow_triggers_on_pull_request(workflow_text: str) -> bool:
+    """Return True if a GitHub Actions workflow declares a pull_request trigger under `on:`."""
+    lines = workflow_text.splitlines()
+    in_on = False
+    on_lines: list[str] = []
+    for raw_line in lines:
+        stripped = raw_line.strip()
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+        if not in_on:
+            if indent == 0 and re.match(r"^on\s*:", stripped):
+                in_on = True
+                after_colon = stripped.split(":", 1)[1].strip()
+                if after_colon and not after_colon.startswith("#"):
+                    on_lines.append(after_colon)
+            continue
+        if stripped and not stripped.startswith("#") and indent == 0:
+            break
+        if stripped and not stripped.startswith("#"):
+            on_lines.append(raw_line)
+    on_block = "\n".join(on_lines)
+    return bool(
+        re.search(
+            r"(?m)(?:^\s*(?:-\s*)?pull_request(?:_target)?(?:\s*:|\s*$)|\[[^\]]*\bpull_request(?:_target)?\b|\bpull_request(?:_target)?\b(?:\s*$))",
+            on_block,
+        )
+    )
+
+
+def _expr_excludes_pull_request(if_expr: str) -> bool:
+    """Return True when an `if:` expression gates out `pull_request` events."""
+    if not if_expr:
+        return False
+    if not re.search(r"github\.event_name\s*!=\s*['\"]pull_request['\"]", if_expr):
+        return False
+    return not bool(re.search(r"github\.event_name\s*!=\s*['\"]pull_request['\"]\s*\|\|", if_expr))
+
+
+def _extract_mapping_if_expr(block_text: str, key_indent: int) -> str:
+    """Extract a single-line or block-scalar `if:` expression at `key_indent` before `steps:`."""
+    lines = block_text.splitlines()
+    for idx, raw_line in enumerate(lines):
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+        if indent == key_indent and re.match(r"^steps\s*:", stripped):
+            break
+        if indent == key_indent and re.match(r"^if\s*:", stripped):
+            val = stripped.split(":", 1)[1].strip()
+            if re.match(r"^[|>][+-]?(?:\s*#.*)?$", val):
+                expr_parts: list[str] = []
+                for cont in lines[idx + 1 :]:
+                    c_stripped = cont.strip()
+                    if not c_stripped:
+                        continue
+                    if (len(cont) - len(cont.lstrip(" "))) <= key_indent:
+                        break
+                    expr_parts.append(c_stripped)
+                return " ".join(expr_parts)
+            return val
+    return ""
+
+
+def _parse_yaml_steps(block_text: str) -> list[str]:
+    """Split a job or composite action `steps:` section into individual raw step chunks."""
+    lines = block_text.splitlines()
+    steps_indent: int | None = None
+    step_list_indent: int | None = None
+    steps: list[list[str]] = []
+    current: list[str] | None = None
+    block_scalar_parent_indent: int | None = None
+
+    for raw_line in lines:
+        stripped = raw_line.strip()
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if steps_indent is None:
+            if re.match(r"^steps\s*:(?:\s*#.*)?$", stripped):
+                steps_indent = indent
+            continue
+
+        if block_scalar_parent_indent is not None:
+            if stripped and indent <= block_scalar_parent_indent:
+                block_scalar_parent_indent = None
+            else:
+                if current is not None:
+                    current.append(raw_line)
+                continue
+
+        if not stripped or stripped.startswith("#"):
+            if current is not None:
+                current.append(raw_line)
+            continue
+
+        if indent <= steps_indent:
+            break
+
+        if (
+            step_list_indent is None
+            and stripped.startswith("-")
+            and (len(stripped) == 1 or stripped[1].isspace())
+        ):
+            step_list_indent = indent
+
+        if (
+            step_list_indent is not None
+            and indent == step_list_indent
+            and stripped.startswith("-")
+            and (len(stripped) == 1 or stripped[1].isspace())
+        ):
+            if current is not None:
+                steps.append(current)
+            current = [raw_line]
+            after_dash = raw_line[indent + 1 :].strip()
+            if _BLOCK_SCALAR_RE.search(after_dash):
+                block_scalar_parent_indent = (
+                    indent
+                    + 1
+                    + (len(raw_line[indent + 1 :]) - len(raw_line[indent + 1 :].lstrip(" ")))
+                )
+            continue
+
+        if current is not None:
+            current.append(raw_line)
+            if _BLOCK_SCALAR_RE.search(stripped):
+                block_scalar_parent_indent = indent
+
+    if current is not None:
+        steps.append(current)
+
+    return ["\n".join(chunk) for chunk in steps]
+
+
+def _scan_steps_for_pr_cache_writes(
+    block_text: str,
+    *,
+    origin: str,
+    action_texts: dict[str, str],
+    violations: list[str],
+    visited_actions: frozenset[str] = frozenset(),
+) -> None:
+    """Recursively scan steps in a PR-reachable job or composite action for cache writes."""
+    for step_text in _parse_yaml_steps(block_text):
+        first_line = step_text.splitlines()[0]
+        dash_indent = len(first_line) - len(first_line.lstrip(" "))
+        after_dash = first_line[dash_indent + 1 :]
+        step_key_indent = dash_indent + 1 + (len(after_dash) - len(after_dash.lstrip(" ")))
+
+        # Normalize the first `- key: val` line so `_extract_mapping_if_expr` sees uniform indentation.
+        normalized_lines = [
+            (" " * step_key_indent + after_dash.lstrip(" ")) if idx == 0 else line
+            for idx, line in enumerate(step_text.splitlines())
+        ]
+        normalized_step = "\n".join(normalized_lines)
+
+        step_if = _extract_mapping_if_expr(normalized_step, step_key_indent)
+        if _expr_excludes_pull_request(step_if):
+            continue
+
+        uses_match = re.search(
+            r"(?m)^[ \t]*(?:-\s+)?uses:\s*['\"]?([^\s'\"#]+)['\"]?",
+            step_text,
+        )
+        if not uses_match:
+            continue
+        uses_val = uses_match.group(1)
+
+        if re.match(r"^actions/cache(?:/save)?@", uses_val):
+            violations.append(
+                f"{origin} uses unguarded read-write {uses_val!r} on pull_request; "
+                "use ./.github/actions/pr-safe-cache instead"
+            )
+            continue
+
+        if uses_val.startswith("actions/setup-node@"):
+            if re.search(r"(?m)^\s+cache:\s*['\"]?npm['\"]?\s*(?:#.*)?$", step_text):
+                violations.append(
+                    f"{origin} enables cache: 'npm' on {uses_val!r} on pull_request; "
+                    "remove cache: 'npm' and cache ~/.npm via ./.github/actions/pr-safe-cache"
+                )
+            continue
+
+        local_action_match = re.match(r"^\./\.github/actions/([A-Za-z0-9_.-]+)$", uses_val)
+        if local_action_match:
+            action_name = local_action_match.group(1)
+            if action_name == "pr-safe-cache" or action_name in visited_actions:
+                continue
+            action_text = action_texts.get(action_name)
+            if action_text is not None:
+                _scan_steps_for_pr_cache_writes(
+                    action_text,
+                    origin=f"{origin} -> ./.github/actions/{action_name}",
+                    action_texts=action_texts,
+                    violations=violations,
+                    visited_actions=visited_actions | {action_name},
+                )
+
+
+def _find_pr_cache_write_violations(
+    workflow_texts: dict[str, str],
+    action_texts: dict[str, str],
+) -> list[str]:
+    """Return violations for any PR-reachable job or composite action that writes caches."""
+    violations: list[str] = []
+    for workflow_name, workflow_text in sorted(workflow_texts.items()):
+        if not _workflow_triggers_on_pull_request(workflow_text):
+            continue
+        for job_id, job_block in _parse_workflow_job_blocks(workflow_text).items():
+            # Job properties sit at indent 4 under `  <job_id>:`.
+            job_if = _extract_mapping_if_expr(job_block, 4)
+            if _expr_excludes_pull_request(job_if):
+                continue
+            _scan_steps_for_pr_cache_writes(
+                job_block,
+                origin=f"{workflow_name} job {job_id!r}",
+                action_texts=action_texts,
+                violations=violations,
+            )
+    return violations
+
+
 def _parse_workflow_job_blocks(workflow_text: str) -> dict[str, str]:
     """Split top-level jobs in a GitHub Actions workflow into {job_id: raw_block_text}."""
     jobs: dict[str, list[str]] = {}
@@ -1336,7 +1557,7 @@ class TestCiParity(unittest.TestCase):
 
         self.assertIn("name: Video Engine TypeScript & Remotion Build", video_block)
         self.assertNotIn("cache: 'pip'", video_block)
-        self.assertIn("uses: actions/cache@", video_block)
+        self.assertIn("uses: ./.github/actions/pr-safe-cache", video_block)
         self.assertIn("path: ~/.cache/pip", video_block)
         self.assertIn(
             "key: ${{ runner.os }}-pip-video-engine-${{ hashFiles('.python-version') }}-${{ steps.video-pip-pins.outputs.pins }}",
@@ -1358,7 +1579,8 @@ class TestCiParity(unittest.TestCase):
         self.assertIn("uses: ./.github/actions/setup-ffmpeg", pipeline_block)
 
         ffmpeg_action = (ACTIONS_DIR / "setup-ffmpeg" / "action.yml").read_text(encoding="utf-8")
-        self.assertIn("uses: actions/cache@", ffmpeg_action)
+        self.assertIn("uses: ./.github/actions/pr-safe-cache", ffmpeg_action)
+        self.assertNotIn("uses: actions/cache@", ffmpeg_action)
         self.assertIn("runner.os", ffmpeg_action)
         self.assertIn("runner.arch", ffmpeg_action)
         self.assertIn("sha256sum -c", ffmpeg_action)
@@ -1379,36 +1601,24 @@ class TestCiParity(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn(
-            "if: ${{ github.event_name == 'pull_request' }}",
+            "uses: ./.github/actions/pr-safe-cache",
             playwright_action,
-            "setup-playwright-chromium must gate read-only restore on pull_request events",
+            "setup-playwright-chromium must delegate caching to ./.github/actions/pr-safe-cache",
         )
-        self.assertIn(
-            "uses: actions/cache/restore@",
-            playwright_action,
-            "setup-playwright-chromium must use actions/cache/restore on pull_request events",
-        )
-        self.assertIn(
-            "if: ${{ github.event_name != 'pull_request' }}",
-            playwright_action,
-            "setup-playwright-chromium must gate cache save on non-PR events",
-        )
-        self.assertIn(
+        self.assertNotIn(
             "uses: actions/cache@",
             playwright_action,
-            "setup-playwright-chromium must use actions/cache on non-PR events",
+            "setup-playwright-chromium must not invoke actions/cache directly",
         )
-        self.assertEqual(
-            playwright_action.count(
-                "key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}"
-            ),
-            2,
-            "setup-playwright-chromium must use the versioned Chromium cache key in both restore and save steps",
+        self.assertIn(
+            "key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}",
+            playwright_action,
+            "setup-playwright-chromium must use the versioned Chromium cache key",
         )
-        self.assertEqual(
-            playwright_action.count("${{ runner.os }}-playwright-chromium-\n"),
-            2,
-            "setup-playwright-chromium must define prefix restore-keys in both restore and save steps",
+        self.assertIn(
+            "${{ runner.os }}-playwright-chromium-\n",
+            playwright_action,
+            "setup-playwright-chromium must define prefix restore-keys",
         )
 
         self.assertTrue(
@@ -1948,7 +2158,7 @@ jobs:
         ruff_ver_match = re.search(r"ruff==(\d+\.\d+\.\d+)", python_block)
         self.assertIsNotNone(ruff_ver_match, "lint.yml python job must pin ruff==X.Y.Z")
         assert ruff_ver_match is not None
-        self.assertIn("uses: actions/cache@", python_block)
+        self.assertIn("uses: ./.github/actions/pr-safe-cache", python_block)
         self.assertIn("path: ~/.cache/pip", python_block)
         self.assertIn(
             f"key: ${{{{ runner.os }}}}-pip-ruff-${{{{ hashFiles('.python-version') }}}}-{ruff_ver_match.group(1)}",
@@ -1979,7 +2189,7 @@ jobs:
             "lint.yml repo-hygiene job must run lint-composite-actions via pre-commit instead of unpinned python3 scripts/lint_composite_actions.py",
         )
         self.assertIn("sha256sum -c -", hygiene_block)
-        self.assertIn("uses: actions/cache@", hygiene_block)
+        self.assertIn("uses: ./.github/actions/pr-safe-cache", hygiene_block)
         self.assertIn("path: ~/.cache/pip", hygiene_block)
         self.assertIn("path: ~/.cache/pre-commit", hygiene_block)
         self.assertIn(
@@ -2314,8 +2524,8 @@ jobs:
                 f"`pip install {args_str}`"
             )
 
-        # Verify ci.yml uses scoped per-job actions/cache keys instead of broad cache: 'pip'
-        # and every actions/cache step in ci.yml and lint.yml defines restore-keys
+        # Verify ci.yml uses scoped per-job cache keys instead of broad cache: 'pip'
+        # and every cache step in ci.yml, lint.yml, deploy.yml, and scheduled workflows defines restore-keys
         self.assertNotIn("cache: 'pip'", ci_text)
         self.assertIn(
             "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
@@ -2325,6 +2535,7 @@ jobs:
         for wf_path in (
             CI_WORKFLOW_PATH,
             LINT_WORKFLOW_PATH,
+            DEPLOY_WORKFLOW_PATH,
             DAILY_SHORTS_WORKFLOW_PATH,
             FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH,
             AUTO_REPLY_WORKFLOW_PATH,
@@ -2332,12 +2543,15 @@ jobs:
         ):
             wf_text = wf_path.read_text(encoding="utf-8")
             cache_steps = list(
-                re.finditer(r"(?m)^[ \t]+uses:\s*actions/cache(?:/restore)?@", wf_text)
+                re.finditer(
+                    r"(?m)^[ \t]+uses:\s*(?:actions/cache(?:/restore)?@|\./\.github/actions/pr-safe-cache\b)",
+                    wf_text,
+                )
             )
             self.assertGreater(
                 len(cache_steps),
                 0,
-                f"{wf_path.name} must define at least one actions/cache step",
+                f"{wf_path.name} must define at least one cache step",
             )
             for match in cache_steps:
                 # Inspect the step body until the next step ("- name:") or job boundary
@@ -2347,7 +2561,7 @@ jobs:
                 self.assertIn(
                     "restore-keys:",
                     step_chunk,
-                    f"Every actions/cache step in {wf_path.name} must define restore-keys",
+                    f"Every cache step in {wf_path.name} must define restore-keys",
                 )
 
         # Verify playwright-e2e-shard derives its pip cache key from requirements.txt
@@ -2514,8 +2728,8 @@ jobs:
         )
         self.assertRegex(
             steps_block,
-            r"- name: Cache pinned axe-core\n\s+if:\s*\$\{\{\s*matrix\.needs_axe\s*\}\}\n\s+id:\s*axe-cache\n\s+uses:\s*actions/cache@",
-            "Cache pinned axe-core step must be gated with if: ${{ matrix.needs_axe }}",
+            r"- name: Cache pinned axe-core\n\s+if:\s*\$\{\{\s*matrix\.needs_axe\s*\}\}\n\s+id:\s*axe-cache\n\s+uses:\s*\./\.github/actions/pr-safe-cache\b",
+            "Cache pinned axe-core step must be gated with if: ${{ matrix.needs_axe }} and use ./.github/actions/pr-safe-cache",
         )
         self.assertIn(
             "key: ${{ runner.os }}-axe-core-${{ steps.axe-version.outputs.version }}",
@@ -5067,6 +5281,145 @@ class TestB(unittest.TestCase):
                 finally:
                     sys.modules.pop("tmp_shard_skip", None)
                     sys.modules.pop("tmp_shard_fail", None)
+
+    def test_pr_safe_cache_action_and_pr_reachable_cache_write_guard(self):
+        pr_safe_cache_path = ACTIONS_DIR / "pr-safe-cache" / "action.yml"
+        self.assertTrue(
+            pr_safe_cache_path.is_file(),
+            ".github/actions/pr-safe-cache/action.yml must exist",
+        )
+        action_text = pr_safe_cache_path.read_text(encoding="utf-8")
+        self.assertIn("path:", action_text)
+        self.assertIn("key:", action_text)
+        self.assertIn("restore-keys:", action_text)
+        self.assertIn("outputs:", action_text)
+        self.assertIn("cache-hit:", action_text)
+        self.assertRegex(
+            action_text,
+            r"if:\s*\$\{\{\s*github\.event_name\s*==\s*'pull_request'\s*\}\}\n\s+uses:\s*actions/cache/restore@[0-9a-f]{40}\s+#\s*v6\.1\.0",
+            "pr-safe-cache must run pinned actions/cache/restore on pull_request events",
+        )
+        self.assertRegex(
+            action_text,
+            r"if:\s*\$\{\{\s*github\.event_name\s*!=\s*'pull_request'\s*\}\}\n\s+uses:\s*actions/cache@[0-9a-f]{40}\s+#\s*v6\.1\.0",
+            "pr-safe-cache must run pinned actions/cache on non-PR events",
+        )
+
+        # Verify all 5 PR-reachable npm jobs use ~/.npm via pr-safe-cache with lockfile keys.
+        ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
+        lint_blocks = _parse_workflow_job_blocks(LINT_WORKFLOW_PATH.read_text(encoding="utf-8"))
+        deploy_blocks = _parse_workflow_job_blocks(DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8"))
+
+        for label, block in (
+            ("ci.yml::css-build-check", ci_blocks["css-build-check"]),
+            ("lint.yml::javascript", lint_blocks["javascript"]),
+            ("deploy.yml::compile_and_stage", deploy_blocks["compile_and_stage"]),
+        ):
+            self.assertNotIn("cache: 'npm'", block, f"{label} must not set cache: 'npm'")
+            self.assertIn(
+                "uses: ./.github/actions/pr-safe-cache",
+                block,
+                f"{label} must cache ~/.npm via ./.github/actions/pr-safe-cache",
+            )
+            self.assertIn("path: ~/.npm", block, f"{label} must cache ~/.npm")
+            self.assertIn(
+                "key: ${{ runner.os }}-npm-root-${{ hashFiles('package-lock.json') }}",
+                block,
+                f"{label} must key root npm cache on package-lock.json",
+            )
+
+        for label, block in (
+            ("ci.yml::video-engine-build", ci_blocks["video-engine-build"]),
+            ("lint.yml::typescript", lint_blocks["typescript"]),
+        ):
+            self.assertNotIn("cache: 'npm'", block, f"{label} must not set cache: 'npm'")
+            self.assertNotIn(
+                "cache-dependency-path:",
+                block,
+                f"{label} must remove cache-dependency-path from setup-node",
+            )
+            self.assertIn("path: ~/.npm", block, f"{label} must cache ~/.npm")
+            self.assertIn(
+                "key: ${{ runner.os }}-npm-video-engine-${{ hashFiles('video_engine/package-lock.json') }}",
+                block,
+                f"{label} must key video_engine npm cache on video_engine/package-lock.json",
+            )
+
+        # Scan all real workflows and local composite actions for unguarded PR cache writes.
+        workflow_texts = {
+            p.name: p.read_text(encoding="utf-8")
+            for p in sorted(WORKFLOWS_DIR.iterdir())
+            if p.is_file() and p.suffix in {".yml", ".yaml"}
+        }
+        action_texts = {
+            p.parent.name: p.read_text(encoding="utf-8")
+            for p in sorted(ACTIONS_DIR.glob("*/action.y*ml"))
+            if p.is_file() and p.suffix in {".yml", ".yaml"}
+        }
+        violations = _find_pr_cache_write_violations(workflow_texts, action_texts)
+        self.assertEqual(
+            violations,
+            [],
+            "PR-reachable jobs/actions must not write caches on pull_request:\n"
+            + "\n".join(violations),
+        )
+
+        # Regression checks: synthetic unguarded PR cache writes must be caught.
+        bad_workflows = {
+            "pr_bad.yml": (
+                "name: Bad PR\n"
+                "on:\n"
+                "  pull_request:\n"
+                "    branches:\n"
+                "      - main\n"
+                "jobs:\n"
+                "  pr_job:\n"
+                "    runs-on: ubuntu-latest\n"
+                "    steps:\n"
+                "      - name: Direct cache\n"
+                "        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n"
+                "      - name: Setup node with npm cache\n"
+                "        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0\n"
+                "        with:\n"
+                "          node-version: '22'\n"
+                "          cache: 'npm'\n"
+                "      - name: Call leaky composite\n"
+                "        uses: ./.github/actions/leaky-action\n"
+                "  non_pr_job:\n"
+                "    if: github.event_name != 'pull_request'\n"
+                "    runs-on: ubuntu-latest\n"
+                "    steps:\n"
+                "      - name: Allowed non-PR cache\n"
+                "        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n"
+                "      - name: Allowed non-PR npm cache\n"
+                "        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0\n"
+                "        with:\n"
+                "          node-version: '22'\n"
+                "          cache: 'npm'\n"
+            )
+        }
+        bad_actions = {
+            "leaky-action": (
+                "name: Leaky\n"
+                "runs:\n"
+                "  using: composite\n"
+                "  steps:\n"
+                "    - name: Leaky cache\n"
+                "      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0\n"
+            )
+        }
+        synthetic_violations = _find_pr_cache_write_violations(bad_workflows, bad_actions)
+        self.assertEqual(
+            len(synthetic_violations),
+            3,
+            f"Expected 3 synthetic PR cache write violations, got: {synthetic_violations}",
+        )
+        joined = "\n".join(synthetic_violations)
+        self.assertIn("pr_bad.yml job 'pr_job'", joined)
+        self.assertIn("actions/cache@", joined)
+        self.assertIn("cache: 'npm'", joined)
+        self.assertIn("./.github/actions/leaky-action", joined)
+        self.assertNotIn("non_pr_job", joined)
 
 
 if __name__ == "__main__":
