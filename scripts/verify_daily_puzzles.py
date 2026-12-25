@@ -8932,36 +8932,41 @@ def get_admin_api_token():
     return os.environ.get("ADMIN_API_TOKEN", "").strip()
 
 
-def mark_review_applied(row_index, game_id, puzzle_num, applied_date=None):
-    """Calls Google Apps Script mark_review_applied endpoint to write Applied Date (col J)."""
+def _post_sheets_mark_applied(action_type, payload_fields, applied_date=None):
+    """Posts a mark-applied payload to the Google Sheets webhook with admin authentication."""
     admin_token = get_admin_api_token()
     if not admin_token:
-        print("  [Google Sheets] Warning: ADMIN_API_TOKEN not set; skipping mark_review_applied.")
+        print(f"  [Google Sheets] Warning: ADMIN_API_TOKEN not set; skipping {action_type}.")
         return False
     iso_ts = applied_date or (
         datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     )
     payload = {
-        "type": "mark_review_applied",
+        "type": action_type,
         "adminToken": admin_token,
-        "rowIndex": row_index,
-        "gameId": game_id,
-        "puzzleNum": puzzle_num,
+        **payload_fields,
         "appliedDate": iso_ts,
     }
-    req_data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         FEEDBACK_WEBHOOK_URL,
-        data=req_data,
+        data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
     )
     with urllib.request.urlopen(req, timeout=10) as resp:
         res_text = resp.read().decode("utf-8")
         try:
-            res_json = json.loads(res_text)
-            return res_json.get("status") == "success"
+            return json.loads(res_text).get("status") == "success"
         except Exception:
             return resp.status == 200
+
+
+def mark_review_applied(row_index, game_id, puzzle_num, applied_date=None):
+    """Calls Google Apps Script mark_review_applied endpoint to write Applied Date (col J)."""
+    return _post_sheets_mark_applied(
+        "mark_review_applied",
+        {"rowIndex": row_index, "gameId": game_id, "puzzleNum": puzzle_num},
+        applied_date,
+    )
 
 
 _REVIEW_PLAYER_ID_MAP = None
@@ -10284,169 +10289,163 @@ def extract_applied_reviews_manifest_from_pr_body(pr_body=""):
     return combined
 
 
-def mark_reviews_applied_from_manifest(manifest_path, require_non_empty=False):
-    """
-    Reads a JSON manifest of applied Puzzle Review rows and stamps Applied Date
-    in Google Sheets via mark_review_applied(). Returns (marked_count, failed_count).
-    When require_non_empty=True, a missing or empty manifest counts as a failure.
-    """
+def _mark_items_applied_from_manifest(
+    manifest_path, item_label, parse_entry, mark_fn, require_non_empty=False
+):
+    """Reads a JSON manifest of applied rows and stamps Applied Date via mark_fn."""
     if not manifest_path or not os.path.exists(manifest_path):
-        print(f"  [Google Sheets] Review manifest file not found: {manifest_path}")
+        print(f"  [Google Sheets] {item_label} manifest file not found: {manifest_path}")
         return 0, (1 if require_non_empty else 0)
     with open(manifest_path, encoding="utf-8") as mf:
         entries = json.load(mf)
     if not isinstance(entries, list) or not entries:
-        print("  [Google Sheets] Manifest contains no reviews to mark as applied.")
+        print(f"  [Google Sheets] Manifest contains no {item_label.lower()}s to mark as applied.")
         return 0, (1 if require_non_empty else 0)
 
-    marked = 0
-    failed = 0
+    marked, failed = 0, 0
     for entry in entries:
         if not isinstance(entry, dict):
             continue
-        row_index = entry.get("rowIndex")
-        gid = str(entry.get("gameId") or "").strip()
-        pnum = entry.get("puzzleNum")
-        fld = str(entry.get("field") or "").strip()
-        if row_index is None or not gid or pnum is None:
-            failed += 1
-            print(f"  ✗ Skipping malformed review manifest entry: {entry}")
-            continue
+        desc = str(entry)
         try:
-            ok = mark_review_applied(int(row_index), gid, int(pnum))
-            if ok:
-                marked += 1
-                print(f"  ✓ Marked Puzzle Review row {row_index} [{gid} #{pnum}] {fld} as applied.")
-            else:
+            parsed = parse_entry(entry)
+            if parsed is None:
                 failed += 1
-                print(
-                    f"  ✗ Failed to mark Puzzle Review row {row_index} [{gid} #{pnum}] {fld} as applied."
-                )
+                print(f"  ✗ Skipping malformed {item_label.lower()} manifest entry: {entry}")
+                continue
+            call_args, call_kwargs, desc = parsed
+            ok = bool(mark_fn(*call_args, **call_kwargs))
         except Exception as err:
             failed += 1
-            print(f"  ✗ Error marking Puzzle Review row {row_index} [{gid} #{pnum}] applied: {err}")
+            print(f"  ✗ Error marking Applied Date for {desc}: {err}")
+            continue
+        marked += ok
+        failed += not ok
+        print(f"  {'✓ Marked' if ok else '✗ Failed to mark'} Applied Date for {desc}")
     return marked, failed
 
 
-def sync_approved_reviews(recompile=True, mark_applied=True, manifest_path=None):
-    """
-    Queries Google Sheet for any flagged puzzle discrepancies marked as 'Approved' by human reviewer.
-    Validates each row against GAME_CSV_SCHEMAS, applies updates atomically to the backing
-    daily_*.csv file, runs deterministic re-validation, recompiles HTML, and optionally calls
-    mark_review_applied (set mark_applied=False when opening a PR so Applied Date is stamped
-    only after merge).
-    """
-    applied_items = []
+def _sync_approved_sheet_items(
+    kind,
+    apply_fn,
+    build_manifest_entry,
+    mark_entry_fn,
+    *,
+    recompile=True,
+    mark_applied=True,
+    manifest_path=None,
+    pre_filter=None,
+):
+    """Fetches approved Google Sheets rows, applies CSV updates, and handles Applied Date stamping."""
+    applied_items, plural = [], f"{kind}s"
     try:
         admin_token = get_admin_api_token()
         if not admin_token:
-            print(
-                "  [Google Sheets] Note: ADMIN_API_TOKEN not set; skipping approved reviews sync."
-            )
-            _write_applied_manifest(manifest_path, applied_items)
+            print(f"  [Google Sheets] ADMIN_API_TOKEN not set; skipping approved {plural} sync.")
             return 0
-        req_payload = json.dumps(
-            {
-                "type": "get_approved_reviews",
-                "adminToken": admin_token,
-            }
-        ).encode("utf-8")
+        payload = {"type": f"get_approved_{plural}", "adminToken": admin_token}
         req = urllib.request.Request(
             FEEDBACK_WEBHOOK_URL,
-            data=req_payload,
+            data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-            if data.get("status") != "success":
-                print(
-                    f"  [Google Sheets] Note: Could not fetch approved reviews: {data.get('message', 'unexpected status')}"
-                )
-                _write_applied_manifest(manifest_path, applied_items)
-                return 0
-            approved = data.get("approved", [])
-            if not approved:
-                _write_applied_manifest(manifest_path, applied_items)
-                return 0
-
-            games_by_id = {}
-            if os.path.exists(GAMES_JSON):
-                with open(GAMES_JSON, encoding="utf-8") as gf:
-                    games_by_id = {g["id"]: g for g in json.load(gf)}
-
+        if data.get("status") != "success":
             print(
-                f"\n📋 Found {len(approved)} Approved Puzzle Review(s) in Google Sheet! Applying..."
+                f"  [Google Sheets] Fetch {plural} failed: {data.get('message', 'unexpected status')}"
             )
-            applied_count = 0
-            for item in approved:
-                gid = str(item.get("gameId") or "").strip()
-                pnum = item.get("puzzleNum")
-                fld = str(item.get("field") or "").strip()
-                row_index = item.get("rowIndex")
-                reason = item.get("reason", "")
+            return 0
+        approved = data.get("approved", [])
+        if not approved:
+            return 0
 
-                applied_date = str(
-                    item.get("appliedDate") or item.get("applied_date") or ""
-                ).strip()
-                if applied_date:
+        games_by_id = {}
+        if os.path.exists(GAMES_JSON):
+            with open(GAMES_JSON, encoding="utf-8") as gf:
+                games_by_id = {g["id"]: g for g in json.load(gf)}
+
+        print(f"\n📋 Found {len(approved)} Approved Puzzle {kind.capitalize()}(s); applying...")
+        applied_count = 0
+        for item in approved:
+            desc = f"[{str(item.get('gameId') or '').strip()} #{item.get('puzzleId') or item.get('puzzleNum')} row {item.get('rowIndex')}]"
+            applied_date = str(item.get("appliedDate") or item.get("applied_date") or "").strip()
+            if applied_date:
+                print(f"  ⏭️ Skipping already-applied {kind} {desc} ({applied_date})")
+                continue
+            if pre_filter is not None and pre_filter(item):
+                continue
+
+            ok, msg = apply_fn(item, games_by_id=games_by_id, recompile=recompile)
+            if not ok:
+                print(f"  ✗ Rejected approved {kind} {desc}: {msg}")
+                continue
+
+            entry = build_manifest_entry(item)
+            row_index = entry.get("rowIndex")
+            if msg.startswith("Already present") and not mark_applied and row_index is not None:
+                try:
+                    stamped = bool(mark_entry_fn(entry))
+                except Exception as err:
+                    stamped = False
+                    print(f"  ⚠️ {msg} — direct stamp error ({err}); keeping in manifest")
+                else:
                     print(
-                        f"  ⏭️ Skipping already-applied review [{gid} row {row_index}] {fld} ({applied_date})"
+                        f"  {'✓' if stamped else '⚠️'} {msg} — direct stamp {'succeeded' if stamped else 'failed; keeping in manifest'}"
                     )
-                    continue
-
-                ok, msg = apply_approved_review_to_csv(
-                    item, games_by_id=games_by_id, recompile=recompile
-                )
-                if not ok:
-                    print(f"  ✗ Rejected approved review [{gid} #{pnum}] {fld}: {msg}")
-                    continue
-
-                manifest_entry = {
-                    "rowIndex": row_index,
-                    "gameId": gid,
-                    "puzzleNum": int(pnum),
-                    "field": fld,
-                    "correct": str(item.get("correct") or "").strip(),
-                }
-                already_present_in_csv = msg.startswith("Already present")
-                if already_present_in_csv and not mark_applied and row_index is not None:
-                    try:
-                        stamped = mark_review_applied(row_index, gid, int(pnum))
-                        if stamped:
-                            print(
-                                f"  ✓ {msg} — stamped Applied Date directly (already present in CSV)"
-                            )
-                        else:
-                            print(
-                                f"  ⚠️ {msg} — failed to stamp Applied Date directly; keeping in manifest"
-                            )
-                            applied_items.append(manifest_entry)
-                    except Exception as mark_err:
-                        print(
-                            f"  ⚠️ {msg} — error stamping Applied Date directly ({mark_err}); keeping in manifest"
-                        )
-                        applied_items.append(manifest_entry)
-                    applied_count += 1
-                    continue
-
-                applied_items.append(manifest_entry)
-
-                if mark_applied and row_index is not None:
-                    try:
-                        mark_review_applied(row_index, gid, int(pnum))
-                    except Exception as mark_err:
-                        print(
-                            f"  ⚠️ Applied CSV fix for [{gid} #{pnum}] {fld}, but failed to mark_review_applied: {mark_err}"
-                        )
-                print(f"  ✓ Applied approved fix: {msg} ({reason})")
+                if not stamped:
+                    applied_items.append(entry)
                 applied_count += 1
+                continue
 
-            _write_applied_manifest(manifest_path, applied_items)
-            return applied_count
+            applied_items.append(entry)
+            if mark_applied and row_index is not None:
+                try:
+                    mark_entry_fn(entry)
+                except Exception as err:
+                    print(f"  ⚠️ Applied CSV {kind} for {desc}, but mark failed: {err}")
+            print(f"  ✓ {msg}")
+            applied_count += 1
+        return applied_count
     except Exception as e:
-        print(f"  [Google Sheets] Note: Could not fetch approved reviews: {e}")
-        _write_applied_manifest(manifest_path, applied_items)
+        print(f"  [Google Sheets] Note: Could not fetch approved {plural}: {e}")
         return 0
+    finally:
+        _write_applied_manifest(manifest_path, applied_items)
+
+
+def mark_reviews_applied_from_manifest(manifest_path, require_non_empty=False):
+    """Reads a review manifest and stamps Applied Date via mark_review_applied()."""
+
+    def _parse(entry):
+        row_index, pnum = entry.get("rowIndex"), entry.get("puzzleNum")
+        gid = str(entry.get("gameId") or "").strip()
+        if row_index is None or not gid or pnum is None:
+            return None
+        return (int(row_index), gid, int(pnum)), {}, f"Review row {row_index} [{gid} #{pnum}]"
+
+    return _mark_items_applied_from_manifest(
+        manifest_path, "Review", _parse, mark_review_applied, require_non_empty
+    )
+
+
+def sync_approved_reviews(recompile=True, mark_applied=True, manifest_path=None):
+    """Syncs approved Puzzle Review rows from Google Sheets to daily CSVs."""
+    return _sync_approved_sheet_items(
+        "review",
+        apply_approved_review_to_csv,
+        lambda item: {
+            "rowIndex": item.get("rowIndex"),
+            "gameId": str(item.get("gameId") or "").strip(),
+            "puzzleNum": int(item.get("puzzleNum")),
+            "field": str(item.get("field") or "").strip(),
+            "correct": str(item.get("correct") or "").strip(),
+        },
+        lambda e: mark_review_applied(e["rowIndex"], e["gameId"], e["puzzleNum"]),
+        recompile=recompile,
+        mark_applied=mark_applied,
+        manifest_path=manifest_path,
+    )
 
 
 VAR_OVERRIDE_ALLOWED_GAMES = {
@@ -10544,38 +10543,12 @@ def mark_override_applied(
     row_index, game_id, puzzle_id, puzzle_num=None, player_name=None, applied_date=None
 ):
     """Calls Google Apps Script mark_override_applied endpoint to write Applied Date."""
-    admin_token = get_admin_api_token()
-    if not admin_token:
-        print("  [Google Sheets] Warning: ADMIN_API_TOKEN not set; skipping mark_override_applied.")
-        return False
-    iso_ts = applied_date or (
-        datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    )
-    payload = {
-        "type": "mark_override_applied",
-        "adminToken": admin_token,
-        "rowIndex": row_index,
-        "gameId": game_id,
-        "puzzleId": str(puzzle_id),
-        "appliedDate": iso_ts,
-    }
+    payload_fields = {"rowIndex": row_index, "gameId": game_id, "puzzleId": str(puzzle_id)}
     if puzzle_num is not None:
-        payload["puzzleNum"] = int(puzzle_num)
+        payload_fields["puzzleNum"] = int(puzzle_num)
     if player_name:
-        payload["player_name"] = str(player_name).strip()
-    req_data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(
-        FEEDBACK_WEBHOOK_URL,
-        data=req_data,
-        headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
-    )
-    with urllib.request.urlopen(req, timeout=10) as resp:
-        res_text = resp.read().decode("utf-8")
-        try:
-            res_json = json.loads(res_text)
-            return res_json.get("status") == "success"
-        except Exception:
-            return resp.status == 200
+        payload_fields["player_name"] = str(player_name).strip()
+    return _post_sheets_mark_applied("mark_override_applied", payload_fields, applied_date)
 
 
 def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledger_path=None):
@@ -11187,198 +11160,62 @@ def _write_applied_manifest(manifest_path, applied_items):
 
 
 def mark_overrides_applied_from_manifest(manifest_path, require_non_empty=False):
-    """
-    Reads a JSON manifest of applied Puzzle Overrides rows and stamps Applied Date
-    in Google Sheets via mark_override_applied(). Returns (marked_count, failed_count).
-    When require_non_empty=True, a missing or empty manifest counts as a failure.
-    """
-    if not manifest_path or not os.path.exists(manifest_path):
-        print(f"  [Google Sheets] Manifest file not found: {manifest_path}")
-        return 0, (1 if require_non_empty else 0)
-    with open(manifest_path, encoding="utf-8") as mf:
-        entries = json.load(mf)
-    if not isinstance(entries, list) or not entries:
-        print("  [Google Sheets] Manifest contains no overrides to mark as applied.")
-        return 0, (1 if require_non_empty else 0)
+    """Reads an override manifest and stamps Applied Date via mark_override_applied()."""
 
-    marked = 0
-    failed = 0
-    for entry in entries:
-        if not isinstance(entry, dict):
-            continue
-        row_index = entry.get("rowIndex")
-        gid = str(entry.get("gameId") or "").strip()
-        puzzle_id = str(entry.get("puzzleId") or entry.get("puzzleNum") or "").strip()
-        pnum = entry.get("puzzleNum")
-        player_name = str(entry.get("player_name") or "").strip()
+    def _parse(entry):
+        row_index, gid = entry.get("rowIndex"), str(entry.get("gameId") or "").strip()
         if row_index is None or not gid:
-            failed += 1
-            continue
-        try:
-            ok = mark_override_applied(
-                row_index,
-                gid,
-                puzzle_id,
-                puzzle_num=pnum,
-                player_name=player_name,
-            )
-            if ok:
-                print(
-                    f"  ✓ Marked Applied Date for [{gid} #{puzzle_id} row {row_index}] '{player_name}'"
-                )
-                marked += 1
-            else:
-                print(
-                    f"  ✗ Failed to mark Applied Date for [{gid} #{puzzle_id} row {row_index}] '{player_name}'"
-                )
-                failed += 1
-        except Exception as err:
-            print(
-                f"  ✗ Error marking Applied Date for [{gid} #{puzzle_id} row {row_index}] '{player_name}': {err}"
-            )
-            failed += 1
-    return marked, failed
+            return None
+        puzzle_id = str(entry.get("puzzleId") or entry.get("puzzleNum") or "").strip()
+        player_name = str(entry.get("player_name") or "").strip()
+        return (
+            (row_index, gid, puzzle_id),
+            {"puzzle_num": entry.get("puzzleNum"), "player_name": player_name},
+            f"[{gid} #{puzzle_id} row {row_index}] '{player_name}'",
+        )
+
+    return _mark_items_applied_from_manifest(
+        manifest_path, "Override", _parse, mark_override_applied, require_non_empty
+    )
 
 
 def sync_approved_overrides(recompile=True, mark_applied=True, manifest_path=None):
-    """
-    Queries Google Sheet ('Puzzle Overrides') for human-approved VAR overrides that have not
-    yet been applied. Applies approved daily overrides atomically to daily_*.csv, runs
-    deterministic re-validation, recompiles HTML via compile_game, and optionally marks
-    Applied Date (set mark_applied=False when opening a PR so Applied Date is stamped
-    only after merge).
-    Non-numeric League Mode puzzleId rows are skipped cleanly so they remain served by GAS.
-    """
-    applied_items = []
-    try:
-        admin_token = get_admin_api_token()
-        if not admin_token:
+    """Syncs approved Puzzle Overrides rows from Google Sheets to daily CSVs."""
+
+    def _skip_league_mode(item):
+        _, is_league_mode = _resolve_override_daily_puzzle_num(item)
+        if is_league_mode:
             print(
-                "  [Google Sheets] Note: ADMIN_API_TOKEN not set; skipping approved overrides sync."
+                f"  ⏭️ Skipping League Mode override [{item.get('gameId')} {item.get('puzzleId')}] (served via GAS)"
             )
-            _write_applied_manifest(manifest_path, applied_items)
-            return 0
-        req_payload = json.dumps(
-            {
-                "type": "get_approved_overrides",
-                "adminToken": admin_token,
-            }
-        ).encode("utf-8")
-        req = urllib.request.Request(
-            FEEDBACK_WEBHOOK_URL,
-            data=req_payload,
-            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            if data.get("status") != "success":
-                print(
-                    f"  [Google Sheets] Note: Could not fetch approved overrides: {data.get('message', 'unexpected status')}"
-                )
-                _write_applied_manifest(manifest_path, applied_items)
-                return 0
-            approved = data.get("approved", [])
-            if not approved:
-                _write_applied_manifest(manifest_path, applied_items)
-                return 0
+        return is_league_mode
 
-            games_by_id = {}
-            if os.path.exists(GAMES_JSON):
-                with open(GAMES_JSON, encoding="utf-8") as gf:
-                    games_by_id = {g["id"]: g for g in json.load(gf)}
+    def _build_entry(item):
+        pnum, _ = _resolve_override_daily_puzzle_num(item)
+        return {
+            "rowIndex": item.get("rowIndex"),
+            "gameId": str(item.get("gameId") or "").strip(),
+            "puzzleId": str(item.get("puzzleId") or pnum),
+            "puzzleNum": pnum,
+            "player_name": str(item.get("player_name") or "").strip(),
+        }
 
-            print(
-                f"\n📋 Found {len(approved)} Approved Puzzle Override(s) in Google Sheet! Applying..."
-            )
-            applied_count = 0
-            for item in approved:
-                gid = str(item.get("gameId") or "").strip()
-                row_index = item.get("rowIndex")
-                player_name = str(item.get("player_name") or "").strip()
-
-                applied_date = str(
-                    item.get("appliedDate") or item.get("applied_date") or ""
-                ).strip()
-                if applied_date:
-                    print(
-                        f"  ⏭️ Skipping already-applied override [{gid} row {row_index}] '{player_name}' ({applied_date})"
-                    )
-                    continue
-
-                pnum, is_league_mode = _resolve_override_daily_puzzle_num(item)
-                if is_league_mode:
-                    print(
-                        f"  ⏭️ Skipping League Mode override [{gid} {item.get('puzzleId')}] '{player_name}' (served via GAS)"
-                    )
-                    continue
-
-                ok, msg = apply_approved_override_to_csv(
-                    item, games_by_id=games_by_id, recompile=recompile
-                )
-                if not ok:
-                    print(f"  ✗ Rejected approved override [{gid} #{pnum}] '{player_name}': {msg}")
-                    continue
-
-                manifest_entry = {
-                    "rowIndex": row_index,
-                    "gameId": gid,
-                    "puzzleId": str(item.get("puzzleId") or pnum),
-                    "puzzleNum": pnum,
-                    "player_name": player_name,
-                }
-                already_present_in_csv = msg.startswith("Already present")
-                if already_present_in_csv and not mark_applied and row_index is not None:
-                    # Override is already live in CSVs (no git diff); stamp Applied Date directly
-                    # so the Sheet row does not stay permanently unstamped.
-                    try:
-                        stamped = mark_override_applied(
-                            row_index,
-                            gid,
-                            manifest_entry["puzzleId"],
-                            puzzle_num=pnum,
-                            player_name=player_name,
-                        )
-                        if stamped:
-                            print(
-                                f"  ✓ {msg} — stamped Applied Date directly (already present in CSV)"
-                            )
-                        else:
-                            print(
-                                f"  ⚠️ {msg} — failed to stamp Applied Date directly; keeping in manifest"
-                            )
-                            applied_items.append(manifest_entry)
-                    except Exception as mark_err:
-                        print(
-                            f"  ⚠️ {msg} — error stamping Applied Date directly ({mark_err}); keeping in manifest"
-                        )
-                        applied_items.append(manifest_entry)
-                    applied_count += 1
-                    continue
-
-                applied_items.append(manifest_entry)
-
-                if mark_applied and row_index is not None:
-                    try:
-                        mark_override_applied(
-                            row_index,
-                            gid,
-                            manifest_entry["puzzleId"],
-                            puzzle_num=pnum,
-                            player_name=player_name,
-                        )
-                    except Exception as mark_err:
-                        print(
-                            f"  ⚠️ Applied CSV override for [{gid} #{pnum}] '{player_name}', but failed to mark_override_applied: {mark_err}"
-                        )
-                print(f"  ✓ {msg}")
-                applied_count += 1
-
-            _write_applied_manifest(manifest_path, applied_items)
-            return applied_count
-    except Exception as e:
-        print(f"  [Google Sheets] Note: Could not fetch approved overrides: {e}")
-        _write_applied_manifest(manifest_path, applied_items)
-        return 0
+    return _sync_approved_sheet_items(
+        "override",
+        apply_approved_override_to_csv,
+        _build_entry,
+        lambda e: mark_override_applied(
+            e["rowIndex"],
+            e["gameId"],
+            e["puzzleId"],
+            puzzle_num=e["puzzleNum"],
+            player_name=e["player_name"],
+        ),
+        recompile=recompile,
+        mark_applied=mark_applied,
+        manifest_path=manifest_path,
+        pre_filter=_skip_league_mode,
+    )
 
 
 def send_webhook_report(

@@ -474,14 +474,78 @@ def _build_expanded_alias_map(root_dir: str) -> dict[str, str]:
     return alias_map
 
 
+# Map domestic and Champions League slugs to Transfermarkt competition IDs in
+# data/league_membership_index.json.
+_LEAGUE_SLUG_TO_MEMBERSHIP_COMP: dict[str, str] = {
+    "premier-league": "GB1",
+    "la-liga": "ES1",
+    "bundesliga": "L1",
+    "serie-a": "IT1",
+    "ligue-1": "FR1",
+    "champions-league": "CL",
+}
+
+
+def _load_membership_index_clubs(root_dir: str) -> dict[str, set[str]]:
+    """Map league slugs to club names derived from data/league_membership_index.json."""
+    index_path = os.path.join(root_dir, "data", "league_membership_index.json")
+    clubs_path = os.path.join(root_dir, "all_clubs.json")
+    if not os.path.isfile(index_path) or not os.path.isfile(clubs_path):
+        return {}
+
+    with open(index_path, encoding="utf-8") as f:
+        raw_index = json.load(f)
+    competitions = raw_index.get("competitions") if isinstance(raw_index, dict) else None
+    if not isinstance(competitions, dict):
+        return {}
+
+    with open(clubs_path, encoding="utf-8") as f:
+        all_clubs = json.load(f)
+    if not isinstance(all_clubs, list):
+        return {}
+
+    club_id_to_name: dict[int, str] = {}
+    for entry in all_clubs:
+        if not isinstance(entry, dict):
+            continue
+        name = (entry.get("name") or "").strip()
+        if not name:
+            continue
+        cid = entry.get("club_id")
+        if isinstance(cid, int) and not isinstance(cid, bool):
+            club_id_to_name[cid] = name
+        elif isinstance(cid, str) and cid.isdigit():
+            club_id_to_name[int(cid)] = name
+
+    membership_clubs: dict[str, set[str]] = defaultdict(set)
+    for slug, comp_id in _LEAGUE_SLUG_TO_MEMBERSHIP_COMP.items():
+        comp_info = competitions.get(comp_id)
+        if not isinstance(comp_info, dict):
+            continue
+        for raw_cid in comp_info.get("club_ids") or ():
+            cid_int: int | None = None
+            if isinstance(raw_cid, int) and not isinstance(raw_cid, bool):
+                cid_int = raw_cid
+            elif isinstance(raw_cid, str) and raw_cid.isdigit():
+                cid_int = int(raw_cid)
+            if cid_int is not None:
+                cname = club_id_to_name.get(cid_int)
+                if cname:
+                    membership_clubs[slug].add(cname)
+    return membership_clubs
+
+
 def _build_league_club_matchers(
     root_dir: str, league_configs: list[dict], alias_map: dict[str, str]
 ) -> dict[str, set[str]]:
     """Derive expanded normalized club matchers per domestic/Champions League hub.
 
-    Combines LEAGUE_CONFIGS.transfer_clubs with verified clubs from
-    daily_scorers_games.csv and data/daily_linem_up_games.json.
+    Combines data/league_membership_index.json (resolved via all_clubs.json) with
+    LEAGUE_CONFIGS.transfer_clubs, BIG5_EXTRA_CLUBS, daily_scorers_games.csv, and
+    data/daily_linem_up_games.json.
     """
+    membership_clubs = _load_membership_index_clubs(root_dir)
+
     scorers_clubs: dict[str, set[str]] = defaultdict(set)
     scorers_csv = os.path.join(root_dir, "daily_scorers_games.csv")
     if os.path.isfile(scorers_csv):
@@ -520,6 +584,7 @@ def _build_league_club_matchers(
         seed_clubs = (
             list(cfg.get("transfer_clubs", []))
             + list(BIG5_EXTRA_CLUBS.get(slug, ()))
+            + sorted(membership_clubs.get(slug, set()))
             + sorted(scorers_clubs.get(slug, set()))
             + sorted(linem_clubs.get(slug, set()))
         )
@@ -1207,19 +1272,14 @@ def _load_passport_fc_packs(
         else:
             core_matcher = _build_club_matcher(cfg.get("transfer_clubs", []), alias_map)
             matcher = league_matchers.get(slug) or core_matcher
-            strict_scored: list[tuple[int, int, dict]] = []
-            fallback_scored: list[tuple[int, int, dict]] = []
+            scored: list[tuple[int, int, dict]] = []
             for _, _, day, g in entries:
                 if not _club_matches(g["club"], matcher, alias_map):
                     continue
                 is_core = 0 if _club_matches(g["club"], core_matcher, alias_map) else 1
-                row_tuple = (is_core, day, g)
-                fallback_scored.append(row_tuple)
-                if slug != "champions-league" or is_core == 0:
-                    strict_scored.append(row_tuple)
-            chosen = strict_scored if strict_scored else fallback_scored
-            chosen.sort(key=lambda t: (t[0], t[1]))
-            selected = chosen[:max_per_league] if max_per_league > 0 else chosen
+                scored.append((is_core, day, g))
+            scored.sort(key=lambda t: (t[0], t[1]))
+            selected = scored[:max_per_league] if max_per_league > 0 else scored
             results[slug] = [
                 {
                     "id": f"{_slugify(g['club'])}-{idx}",

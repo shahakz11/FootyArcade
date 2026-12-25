@@ -143,6 +143,75 @@ jobs:
             } >> "$SUMMARY_FILE"
           }
 
+          run_cli_logged() {
+            local log_file="$1"
+            shift
+            local rc=0
+            if "$@" >"$log_file" 2>&1; then
+              rc=0
+            else
+              rc=$?
+            fi
+            cat "$log_file"
+            return "$rc"
+          }
+
+          run_diff_and_report() {
+            local log_file="$1"
+            local auth_error_msg="$2"
+            local auth_outcome="$3"
+            local auth_remediation="$4"
+            local drift_error_msg="$5"
+            local drift_outcome="$6"
+            local drift_remediation="$7"
+            local success_outcome="$8"
+
+            local diff_rc=0
+            if run_cli_logged "$log_file" python3 scripts/sync_branch_protection.py --diff; then
+              diff_rc=0
+            else
+              diff_rc=$?
+            fi
+
+            local classic_status="Disabled (clean)"
+            local classic_block=""
+            if has_classic_warning "$log_file"; then
+              classic_status="Active (cleanup recommended)"
+              classic_block="$(extract_classic_warning "$log_file")"
+              echo "::warning::Legacy classic branch protection is still enabled on 'main'. Retire it after verifying the active ruleset." >&2
+            fi
+
+            if [ "$diff_rc" -ne 0 ]; then
+              local diff_block=""
+              diff_block="$(extract_unified_diff "$log_file")"
+              if is_auth_error "$log_file"; then
+                echo "::error::${auth_error_msg}" >&2
+                write_summary \
+                  "$auth_outcome" \
+                  "$classic_status" \
+                  "$auth_remediation" \
+                  "$diff_block" \
+                  "$classic_block"
+              else
+                echo "::error::${drift_error_msg}" >&2
+                write_summary \
+                  "$drift_outcome" \
+                  "$classic_status" \
+                  "$drift_remediation" \
+                  "$diff_block" \
+                  "$classic_block"
+              fi
+              exit 1
+            fi
+
+            write_summary \
+              "$success_outcome" \
+              "$classic_status" \
+              "" \
+              "" \
+              "$classic_block"
+          }
+
           if [ "$MODE" != "diff" ] && [ "$MODE" != "apply" ]; then
             echo "::error::Unsupported action '${MODE}'. Expected 'diff' or 'apply'." >&2
             write_summary \
@@ -165,13 +234,7 @@ jobs:
             export GH_TOKEN="$ADMIN_RULESET_TOKEN"
 
             VALIDATE_LOG="${TMP_DIR}/validate.log"
-            if python3 scripts/sync_branch_protection.py --validate >"$VALIDATE_LOG" 2>&1; then
-              validate_rc=0
-            else
-              validate_rc=$?
-            fi
-            cat "$VALIDATE_LOG"
-            if [ "$validate_rc" -ne 0 ]; then
+            if ! run_cli_logged "$VALIDATE_LOG" python3 scripts/sync_branch_protection.py --validate; then
               echo "::error::Local ruleset specification validation failed before apply." >&2
               write_summary \
                 "Failed: ruleset spec validation failed" \
@@ -181,12 +244,11 @@ jobs:
             fi
 
             APPLY_LOG="${TMP_DIR}/apply.log"
-            if python3 scripts/sync_branch_protection.py --apply >"$APPLY_LOG" 2>&1; then
+            if run_cli_logged "$APPLY_LOG" python3 scripts/sync_branch_protection.py --apply; then
               apply_rc=0
             else
               apply_rc=$?
             fi
-            cat "$APPLY_LOG"
             if [ "$apply_rc" -ne 0 ]; then
               if is_auth_error "$APPLY_LOG"; then
                 echo "::error::ADMIN_RULESET_TOKEN was rejected by GitHub API (HTTP 401/403) during apply. Verify it has Administration: Read and write scope." >&2
@@ -204,50 +266,15 @@ jobs:
               exit 1
             fi
 
-            VERIFY_LOG="${TMP_DIR}/verify.log"
-            if python3 scripts/sync_branch_protection.py --diff >"$VERIFY_LOG" 2>&1; then
-              verify_rc=0
-            else
-              verify_rc=$?
-            fi
-            cat "$VERIFY_LOG"
-
-            CLASSIC_STATUS="Disabled (clean)"
-            CLASSIC_BLOCK=""
-            if has_classic_warning "$VERIFY_LOG"; then
-              CLASSIC_STATUS="Active (cleanup recommended)"
-              CLASSIC_BLOCK="$(extract_classic_warning "$VERIFY_LOG")"
-              echo "::warning::Legacy classic branch protection is still enabled on 'main'. Retire it after verifying the active ruleset." >&2
-            fi
-
-            if [ "$verify_rc" -ne 0 ]; then
-              DIFF_BLOCK="$(extract_unified_diff "$VERIFY_LOG")"
-              if is_auth_error "$VERIFY_LOG"; then
-                echo "::error::ADMIN_RULESET_TOKEN was rejected during post-apply verification (HTTP 401/403)." >&2
-                write_summary \
-                  "Failed: ADMIN_RULESET_TOKEN rejected during verification (HTTP 401/403)" \
-                  "$CLASSIC_STATUS" \
-                  "Verify or rotate \`ADMIN_RULESET_TOKEN\` in **Settings -> Secrets and variables -> Actions** (**Administration: Read and write**), then re-run." \
-                  "$DIFF_BLOCK" \
-                  "$CLASSIC_BLOCK"
-              else
-                echo "::error::Post-apply ruleset verification (--diff) failed." >&2
-                write_summary \
-                  "Failed: drift remains after apply" \
-                  "$CLASSIC_STATUS" \
-                  "Inspect the unified diff below and re-run **Sync & Audit Branch Protection Ruleset** with \`action: apply\`." \
-                  "$DIFF_BLOCK" \
-                  "$CLASSIC_BLOCK"
-              fi
-              exit 1
-            fi
-
-            write_summary \
-              "Applied and verified in sync" \
-              "$CLASSIC_STATUS" \
-              "" \
-              "" \
-              "$CLASSIC_BLOCK"
+            run_diff_and_report \
+              "${TMP_DIR}/verify.log" \
+              "ADMIN_RULESET_TOKEN was rejected during post-apply verification (HTTP 401/403)." \
+              "Failed: ADMIN_RULESET_TOKEN rejected during verification (HTTP 401/403)" \
+              "Verify or rotate \`ADMIN_RULESET_TOKEN\` in **Settings -> Secrets and variables -> Actions** (**Administration: Read and write**), then re-run." \
+              "Post-apply ruleset verification (--diff) failed." \
+              "Failed: drift remains after apply" \
+              "Inspect the unified diff below and re-run **Sync & Audit Branch Protection Ruleset** with \`action: apply\`." \
+              "Applied and verified in sync"
             exit 0
           fi
 
@@ -267,47 +294,12 @@ jobs:
             exit 1
           fi
 
-          DIFF_LOG="${TMP_DIR}/diff.log"
-          if python3 scripts/sync_branch_protection.py --diff >"$DIFF_LOG" 2>&1; then
-            diff_rc=0
-          else
-            diff_rc=$?
-          fi
-          cat "$DIFF_LOG"
-
-          CLASSIC_STATUS="Disabled (clean)"
-          CLASSIC_BLOCK=""
-          if has_classic_warning "$DIFF_LOG"; then
-            CLASSIC_STATUS="Active (cleanup recommended)"
-            CLASSIC_BLOCK="$(extract_classic_warning "$DIFF_LOG")"
-            echo "::warning::Legacy classic branch protection is still enabled on 'main'. Retire it after verifying the active ruleset." >&2
-          fi
-
-          if [ "$diff_rc" -ne 0 ]; then
-            DIFF_BLOCK="$(extract_unified_diff "$DIFF_LOG")"
-            if is_auth_error "$DIFF_LOG"; then
-              echo "::error::${TOKEN_SOURCE} was rejected by GitHub API (HTTP 401/403) during ruleset diff." >&2
-              write_summary \
-                "Failed: ${TOKEN_SOURCE} rejected (HTTP 401/403)" \
-                "$CLASSIC_STATUS" \
-                "Configure or rotate \`ADMIN_RULESET_TOKEN\` in **Settings -> Secrets and variables -> Actions** with **Administration: Read and write** permission, then re-run." \
-                "$DIFF_BLOCK" \
-                "$CLASSIC_BLOCK"
-            else
-              echo "::error::Live branch protection ruleset is missing or drifted from .github/rulesets/main-branch-protection.json." >&2
-              write_summary \
-                "Failed: ruleset missing or drifted" \
-                "$CLASSIC_STATUS" \
-                "Trigger **Sync & Audit Branch Protection Ruleset** via \`workflow_dispatch\` with \`action: apply\` (requires \`ADMIN_RULESET_TOKEN\` with **Administration: Read and write**), or run \`python3 scripts/sync_branch_protection.py --apply\` locally as a repository admin." \
-                "$DIFF_BLOCK" \
-                "$CLASSIC_BLOCK"
-            fi
-            exit 1
-          fi
-
-          write_summary \
-            "In sync (no drift detected)" \
-            "$CLASSIC_STATUS" \
-            "" \
-            "" \
-            "$CLASSIC_BLOCK"
+          run_diff_and_report \
+            "${TMP_DIR}/diff.log" \
+            "${TOKEN_SOURCE} was rejected by GitHub API (HTTP 401/403) during ruleset diff." \
+            "Failed: ${TOKEN_SOURCE} rejected (HTTP 401/403)" \
+            "Configure or rotate \`ADMIN_RULESET_TOKEN\` in **Settings -> Secrets and variables -> Actions** with **Administration: Read and write** permission, then re-run." \
+            "Live branch protection ruleset is missing or drifted from .github/rulesets/main-branch-protection.json." \
+            "Failed: ruleset missing or drifted" \
+            "Trigger **Sync & Audit Branch Protection Ruleset** via \`workflow_dispatch\` with \`action: apply\` (requires \`ADMIN_RULESET_TOKEN\` with **Administration: Read and write**), or run \`python3 scripts/sync_branch_protection.py --apply\` locally as a repository admin." \
+            "In sync (no drift detected)"

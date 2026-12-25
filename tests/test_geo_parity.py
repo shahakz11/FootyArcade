@@ -883,9 +883,11 @@ class TestGeoParity(unittest.TestCase):
                 )
 
     def test_non_branded_intent_titles_and_soccer_coverage(self):
-        """Verify all 20 canonical EN/ES pages lead <title> and VideoGame.name with non-branded search intent and all 10 EN pages include football and soccer."""
+        """Verify all canonical EN/ES pages lead <title> and VideoGame.name with search intent and all EN pages include football and soccer."""
         en_intent_terms = ("football", "soccer", "footballer", "wordle", "missing 11")
         es_intent_terms = ("quiz", "adivina", "wordle", "trivia")
+        # High-intent Spanish queries where the game name itself is the primary search query
+        es_query_frontloaded_ids = {"played_with"}
 
         for g in self.live_games:
             gid = g["id"]
@@ -945,10 +947,16 @@ class TestGeoParity(unittest.TestCase):
             self.assertIsNotNone(es_title_m, f"es/games/{gid}.html missing <title>")
             es_title = html_lib.unescape(es_title_m.group(1)).strip()
             es_prefix = es_title.split(" - ", 1)[0].lower()
-            self.assertFalse(
-                es_title.lower().startswith(es_name),
-                f"es/games/{gid}.html <title> should lead with non-branded Spanish intent, got: {es_title}",
-            )
+            if gid in es_query_frontloaded_ids:
+                self.assertTrue(
+                    es_title.lower().startswith(es_name),
+                    f"es/games/{gid}.html <title> should front-load high-intent query '{es_name}', got: {es_title}",
+                )
+            else:
+                self.assertFalse(
+                    es_title.lower().startswith(es_name),
+                    f"es/games/{gid}.html <title> should lead with non-branded Spanish intent, got: {es_title}",
+                )
             self.assertTrue(
                 any(term in es_prefix for term in es_intent_terms),
                 f"es/games/{gid}.html <title> prefix missing Spanish intent term: {es_title}",
@@ -960,10 +968,80 @@ class TestGeoParity(unittest.TestCase):
 
             es_ld = json.loads(_extract_jsonld(es_html)[0])
             es_vg = next(n for n in es_ld["@graph"] if n.get("@type") == "VideoGame")
-            self.assertFalse(
-                es_vg["name"].lower().startswith(es_name),
-                f"es/games/{gid}.html VideoGame.name should lead with non-branded intent: {es_vg['name']}",
+            if gid in es_query_frontloaded_ids:
+                self.assertTrue(
+                    es_vg["name"].lower().startswith(es_name),
+                    f"es/games/{gid}.html VideoGame.name should front-load '{es_name}': {es_vg['name']}",
+                )
+            else:
+                self.assertFalse(
+                    es_vg["name"].lower().startswith(es_name),
+                    f"es/games/{gid}.html VideoGame.name should lead with non-branded intent: {es_vg['name']}",
+                )
+
+    def test_homepage_and_played_with_es_ctr_metadata_parity(self):
+        """Verify front-loaded CTR titles, descriptions, OG/Twitter, and JSON-LD parity for index.html and es/games/played_with.html."""
+        with open(os.path.join(ROOT_DIR, "index.html"), encoding="utf-8") as f:
+            home_html = f.read()
+
+        home_title = html_lib.unescape(
+            re.search(
+                r"<title\b[^>]*>(.*?)</title>", home_html, flags=re.IGNORECASE | re.DOTALL
+            ).group(1)
+        ).strip()
+        self.assertEqual(home_title, "Play Free Daily Football Games | Playmaker")
+        self.assertLessEqual(len(home_title), 65)
+
+        def _get_meta(html_text, attr_name, attr_val):
+            pat = (
+                rf'<meta\b[^>]*\b{attr_name}\s*=\s*["\']{re.escape(attr_val)}["\'][^>]*'
+                rf'\bcontent\s*=\s*["\']([^"\']*)["\']'
             )
+            m = re.search(pat, html_text, flags=re.IGNORECASE)
+            if not m:
+                pat_rev = (
+                    rf'<meta\b[^>]*\bcontent\s*=\s*["\']([^"\']*)["\'][^>]*'
+                    rf'\b{attr_name}\s*=\s*["\']{re.escape(attr_val)}["\']'
+                )
+                m = re.search(pat_rev, html_text, flags=re.IGNORECASE)
+            self.assertIsNotNone(m, f"Missing meta {attr_name}={attr_val}")
+            return html_lib.unescape(m.group(1)).strip()
+
+        home_desc = _get_meta(home_html, "name", "description")
+        self.assertGreaterEqual(len(home_desc), 140)
+        self.assertLessEqual(len(home_desc), 155)
+        self.assertEqual(_get_meta(home_html, "property", "og:title"), home_title)
+        self.assertEqual(_get_meta(home_html, "name", "twitter:title"), home_title)
+        self.assertEqual(_get_meta(home_html, "property", "og:description"), home_desc)
+        self.assertEqual(_get_meta(home_html, "name", "twitter:description"), home_desc)
+
+        home_ld = json.loads(_extract_jsonld(home_html)[0])
+        for node_type in ("WebSite", "WebApplication"):
+            node = next(n for n in home_ld["@graph"] if n.get("@type") == node_type)
+            self.assertEqual(node.get("description"), home_desc)
+
+        with open(os.path.join(ROOT_DIR, "es", "games", "played_with.html"), encoding="utf-8") as f:
+            pw_html = f.read()
+
+        pw_title = html_lib.unescape(
+            re.search(
+                r"<title\b[^>]*>(.*?)</title>", pw_html, flags=re.IGNORECASE | re.DOTALL
+            ).group(1)
+        ).strip()
+        self.assertTrue(pw_title.startswith("Jugó Con"))
+        self.assertLessEqual(len(pw_title), 65)
+        pw_desc = _get_meta(pw_html, "name", "description")
+        self.assertGreaterEqual(len(pw_desc), 140)
+        self.assertLessEqual(len(pw_desc), 155)
+        self.assertEqual(_get_meta(pw_html, "property", "og:title"), pw_title)
+        self.assertEqual(_get_meta(pw_html, "name", "twitter:title"), pw_title)
+        self.assertEqual(_get_meta(pw_html, "property", "og:description"), pw_desc)
+        self.assertEqual(_get_meta(pw_html, "name", "twitter:description"), pw_desc)
+
+        pw_ld = json.loads(_extract_jsonld(pw_html)[0])
+        pw_vg = next(n for n in pw_ld["@graph"] if n.get("@type") == "VideoGame")
+        self.assertEqual(pw_vg.get("name"), pw_title.replace(" | Playmaker", "").strip())
+        self.assertEqual(pw_vg.get("description"), pw_desc)
 
     def test_supports_var_copy_accuracy_and_support_routes(self):
         """Verify supportsVar metadata matches VAR vs issue-reporting copy across templates, EN/ES game pages, and clean rewrites."""
@@ -1380,7 +1458,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         ]
-        expected_total_urls = 334 + 2 * len(dated_dirs)
+        expected_total_urls = 336 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_entries),
             expected_total_urls,
@@ -1815,7 +1893,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(sitemap_urls), 334 + 2 * len(dated_dirs_now))
+        self.assertEqual(len(sitemap_urls), 336 + 2 * len(dated_dirs_now))
 
         with open(os.path.join(ROOT_DIR, "llms.txt"), encoding="utf-8") as f:
             llms_txt = f.read()
@@ -1855,7 +1933,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         )
         expected_dated_urls = len(dated_dirs) * 2
-        expected_core_urls = 334
+        expected_core_urls = 336
         expected_total_urls = expected_core_urls + expected_dated_urls
         total_urls, core_urls, dated_urls = build_geo_surfaces.compute_canonical_sitemap_counts(
             self.games, root_dir=ROOT_DIR
@@ -1887,7 +1965,7 @@ class TestGeoParity(unittest.TestCase):
             tot_tmp, core_tmp, dated_tmp = build_geo_surfaces.compute_canonical_sitemap_counts(
                 self.games, root_dir=tmpdir
             )
-            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (334 + 24, 334, 24))
+            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (336 + 24, 336, 24))
 
         # Confirm multiplayer, Open Challenge, calendar reminders, PNG scorecards, and 2-player guide are surfaced
         for surface_name, surface_txt in (("llms.txt", llms_txt), ("llms-full.txt", llms_full_txt)):
