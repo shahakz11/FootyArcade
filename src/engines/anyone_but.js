@@ -1412,6 +1412,7 @@ FootyUI.bootGamePermalink(
         return {};
       }
       const picks = [];
+      const slotPicks = {};
       let totalSlots = 0;
       const buckets = activeGameData && activeGameData.rarity_buckets;
       (activeGameData && activeGameData.tables ? activeGameData.tables : []).forEach((tbl, idx) => {
@@ -1419,6 +1420,7 @@ FootyUI.bootGamePermalink(
         totalSlots += answers.length;
         const solvedSet = solvedAnswers[idx];
         if (solvedSet && solvedSet.size > 0) {
+          const tablePicks = [];
           const lookupWeight =
             typeof FootyEngineKit.createRarityLookup === 'function'
               ? FootyEngineKit.createRarityLookup(answers, tbl.rarity_weights, buckets)
@@ -1430,8 +1432,10 @@ FootyUI.bootGamePermalink(
                     buckets
                   );
           solvedSet.forEach((name) => {
+            if (name) tablePicks.push(name);
             const w = lookupWeight(name);
             picks.push({
+              slotKey: String(idx),
               name,
               weight: w,
               label: tbl.label || '',
@@ -1440,9 +1444,15 @@ FootyUI.bootGamePermalink(
               buckets,
             });
           });
+          if (tablePicks.length > 0) {
+            slotPicks[String(idx)] = tablePicks;
+          }
         }
       });
-      return FootyEngineKit.computeRaritySummary(picks, totalSlots, { buckets });
+      return {
+        ...FootyEngineKit.computeRaritySummary(picks, totalSlots, { buckets }),
+        slotPicks,
+      };
     }
 
     function checkWinCondition() {
