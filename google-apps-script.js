@@ -107,7 +107,7 @@ const DAILY_LEADERBOARD_HEADERS = [
 const PRIVATE_LEAGUES_SHEET_NAME = 'Private_Leagues';
 const PRIVATE_LEAGUE_MEMBERS_SHEET_NAME = 'Private_League_Members';
 const PRIVATE_LEAGUE_CACHE_PREFIX = 'priv_league_v1_';
-const PRIVATE_LEAGUE_ANY_CACHED_KEY = 'priv_league_v1_any_cached';
+const PRIVATE_LEAGUE_CACHE_ACTIVE_KEY = 'priv_league_v1_cache_active';
 const PRIVATE_LEAGUE_CACHE_TTL_SECONDS = 60;
 const PRIVATE_LEAGUE_MAX_MEMBERS = 50;
 const PRIVATE_LEAGUE_MAX_PER_PARTICIPANT = 10;
@@ -10089,8 +10089,7 @@ function invalidatePrivateLeagueCache_(leagueCode, todayUtc) {
 }
 
 function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc) {
-  if (!participantId) return;
-  if (!safeCacheGetJson_(PRIVATE_LEAGUE_ANY_CACHED_KEY)) return;
+  if (!participantId || !safeCacheGetJson_(PRIVATE_LEAGUE_CACHE_ACTIVE_KEY)) return;
   try {
     const doc = getActiveSpreadsheetAndPersistId_();
     const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
@@ -10631,7 +10630,7 @@ function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, t
       });
     }
     safeCachePutJson_(cacheKey, snapshot, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
-    safeCachePutJson_(PRIVATE_LEAGUE_ANY_CACHED_KEY, true, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
+    safeCachePutJson_(PRIVATE_LEAGUE_CACHE_ACTIVE_KEY, true, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
   }
 
   const entries = [];

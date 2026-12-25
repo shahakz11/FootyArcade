@@ -17,6 +17,7 @@ const I18N_EN_MIN = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.en.min.
 const I18N_ES_MIN = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.es.min.js'), 'utf8');
 const TOP10_SRC = fs.readFileSync(path.join(ROOT, 'games', 'footy-top10-engine.js'), 'utf8');
 const LEAGUE_SRC = fs.readFileSync(path.join(ROOT, 'games', 'footy-league-mode.js'), 'utf8');
+const LEAGUE_HUB_SRC = fs.readFileSync(path.join(ROOT, 'games', 'footy-league-hub.js'), 'utf8');
 const PERMALINK_SRC = fs.readFileSync(path.join(ROOT, 'games', 'footy-permalink.js'), 'utf8');
 
 function loadI18n(code, { pathname = '/', docLang = 'en' } = {}) {
@@ -277,12 +278,20 @@ console.log('  ✓ games/footy-top10-engine.js returns fallback text when key is
     'footy-league-mode.js must not define a local isSpanish() function'
   );
   assert.ok(
+    !LEAGUE_HUB_SRC.includes('function isSpanish('),
+    'footy-league-hub.js must not define a local isSpanish() function'
+  );
+  assert.ok(
     !PERMALINK_SRC.includes('function isSpanish('),
     'footy-permalink.js must not define a local isSpanish() function'
   );
   assert.ok(
     LEAGUE_SRC.includes('FootyI18n.isSpanish()'),
     'footy-league-mode.js must call FootyI18n.isSpanish()'
+  );
+  assert.ok(
+    LEAGUE_HUB_SRC.includes('FootyI18n.isSpanish()'),
+    'footy-league-hub.js must call FootyI18n.isSpanish()'
   );
   assert.ok(
     PERMALINK_SRC.includes('FootyI18n.isSpanish()'),
