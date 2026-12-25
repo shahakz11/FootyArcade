@@ -5071,6 +5071,229 @@ async function runTests() {
     );
   }
 
+  // 28. HUD anchorSelector precedence (#arena-section, #active-round-card), invalid selector fallback,
+  //     <main> prepend fallback, and #give-up-btn / #pnp-trigger-btn hide & restore
+  {
+    // 28a. More or Less: anchorSelector '#arena-section' mounts HUD as direct child of <main>
+    //      before #arena-section even when #fa-guess-panel is nested inside #challenger-card
+    {
+      const env = createTestEnv();
+      const main = env.document.querySelector('main');
+      const existingGuess = env.document.getElementById('fa-guess-panel');
+      main.removeChild(existingGuess);
+
+      const arena = createFakeElement('section');
+      arena.id = 'arena-section';
+      const challengerCard = createFakeElement('div');
+      challengerCard.id = 'challenger-card';
+      challengerCard.appendChild(existingGuess);
+      arena.appendChild(challengerCard);
+      main.appendChild(arena);
+
+      const pnp = env.window.FootyPassAndPlay;
+      pnp.startMatch(
+        {
+          gameId: 'more_or_less',
+          anchorSelector: '#arena-section',
+          initialLives: 5,
+          getPuzzleNum: () => 6,
+          resetBoardForMatch() {},
+          exitToSolo() {},
+        },
+        { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 }
+      );
+
+      const hud = env.document.getElementById('fa-pnp-hud');
+      assert.ok(hud, 'HUD must mount for More or Less');
+      assert.strictEqual(hud.parentNode, main, 'More or Less HUD must be a direct child of <main>');
+      assert.strictEqual(
+        main.children.indexOf(hud) + 1,
+        main.children.indexOf(arena),
+        'More or Less HUD must mount immediately before #arena-section'
+      );
+      assert.strictEqual(
+        challengerCard.children.includes(hud),
+        false,
+        'More or Less HUD must not mount inside #challenger-card'
+      );
+    }
+
+    // 28b. Teammates: anchorSelector '#active-round-card' mounts HUD as direct child of <main>
+    //      before #active-round-card even when #fa-guess-panel is nested inside #active-round-card
+    {
+      const env = createTestEnv();
+      const main = env.document.querySelector('main');
+      const existingGuess = env.document.getElementById('fa-guess-panel');
+      main.removeChild(existingGuess);
+
+      const roundCard = createFakeElement('section');
+      roundCard.id = 'active-round-card';
+      roundCard.appendChild(existingGuess);
+      main.appendChild(roundCard);
+
+      const pnp = env.window.FootyPassAndPlay;
+      pnp.startMatch(
+        {
+          gameId: 'teammates',
+          anchorSelector: '#active-round-card',
+          initialLives: 5,
+          getPuzzleNum: () => 9,
+          resetBoardForMatch() {},
+          exitToSolo() {},
+        },
+        { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 }
+      );
+
+      const hud = env.document.getElementById('fa-pnp-hud');
+      assert.ok(hud, 'HUD must mount for Teammates');
+      assert.strictEqual(hud.parentNode, main, 'Teammates HUD must be a direct child of <main>');
+      assert.strictEqual(
+        main.children.indexOf(hud) + 1,
+        main.children.indexOf(roundCard),
+        'Teammates HUD must mount immediately before #active-round-card'
+      );
+      assert.strictEqual(
+        roundCard.children.includes(hud),
+        false,
+        'Teammates HUD must not mount inside #active-round-card'
+      );
+    }
+
+    // 28c. Invalid anchorSelector safely falls back to #fa-guess-panel
+    {
+      const env = createTestEnv();
+      const main = env.document.querySelector('main');
+      const guessPanel = env.document.getElementById('fa-guess-panel');
+      const origQs = env.document.querySelector;
+      env.document.querySelector = (sel) => {
+        if (sel === '###invalid[selector') {
+          throw new SyntaxError('Failed to execute querySelector');
+        }
+        return origQs(sel);
+      };
+
+      const pnp = env.window.FootyPassAndPlay;
+      pnp.startMatch(
+        {
+          gameId: 'top_transfers',
+          anchorSelector: '###invalid[selector',
+          initialLives: 5,
+          getPuzzleNum: () => 1,
+          resetBoardForMatch() {},
+          exitToSolo() {},
+        },
+        { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 }
+      );
+
+      const hud = env.document.getElementById('fa-pnp-hud');
+      assert.ok(hud, 'HUD must still mount when anchorSelector is invalid');
+      assert.strictEqual(hud.parentNode, main, 'Fallback HUD must mount inside <main>');
+      assert.strictEqual(
+        main.children.indexOf(hud) + 1,
+        main.children.indexOf(guessPanel),
+        'Invalid anchorSelector must fall back to inserting before #fa-guess-panel'
+      );
+    }
+
+    // 28d. When anchor resolves to <main>, HUD prepends as first child of <main>
+    {
+      const env = createTestEnv();
+      const main = env.document.querySelector('main');
+      const existingGuess = env.document.getElementById('fa-guess-panel');
+      main.removeChild(existingGuess);
+      const firstContent = createFakeElement('div');
+      firstContent.id = 'existing-content';
+      main.appendChild(firstContent);
+      env.document.querySelector = (sel) => (sel === 'main' ? main : null);
+
+      const pnp = env.window.FootyPassAndPlay;
+      pnp.startMatch(
+        {
+          gameId: 'top_transfers',
+          anchorSelector: '#does-not-exist',
+          initialLives: 5,
+          getPuzzleNum: () => 1,
+          resetBoardForMatch() {},
+          exitToSolo() {},
+        },
+        { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 }
+      );
+
+      const hud = env.document.getElementById('fa-pnp-hud');
+      assert.ok(hud, 'HUD must mount when falling back to <main>');
+      assert.strictEqual(hud.parentNode, main, '<main> fallback must mount inside <main>');
+      assert.strictEqual(
+        main.children[0],
+        hud,
+        '<main> fallback must prepend HUD as the first child of <main>'
+      );
+      assert.strictEqual(
+        main.children[1],
+        firstContent,
+        'Existing <main> child must remain after prepended HUD'
+      );
+    }
+
+    // 28e. hideSoloControls hides #give-up-btn and #pnp-trigger-btn and restoreSoloControls restores display
+    {
+      const env = createTestEnv();
+      const main = env.document.querySelector('main');
+      const giveUpBtn = createFakeElement('button');
+      giveUpBtn.id = 'give-up-btn';
+      giveUpBtn.style.display = 'inline-flex';
+      const triggerBtn = createFakeElement('button');
+      triggerBtn.id = 'pnp-trigger-btn';
+      triggerBtn.style.display = '';
+      main.appendChild(giveUpBtn);
+      main.appendChild(triggerBtn);
+
+      const pnp = env.window.FootyPassAndPlay;
+      pnp.startMatch(
+        {
+          gameId: 'more_or_less',
+          anchorSelector: '#fa-guess-panel',
+          initialLives: 5,
+          getPuzzleNum: () => 6,
+          resetBoardForMatch() {},
+          exitToSolo() {},
+        },
+        { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 }
+      );
+
+      assert.strictEqual(
+        giveUpBtn.style.display,
+        'none',
+        '#give-up-btn must be hidden during active Pass & Play match'
+      );
+      assert.strictEqual(
+        triggerBtn.style.display,
+        'none',
+        '#pnp-trigger-btn must be hidden during active Pass & Play match'
+      );
+
+      pnp.exitToSolo();
+      assert.strictEqual(
+        giveUpBtn.style.display,
+        'inline-flex',
+        'exitToSolo must restore #give-up-btn prior inline display value'
+      );
+      assert.strictEqual(
+        triggerBtn.style.display,
+        '',
+        'exitToSolo must restore #pnp-trigger-btn prior inline display value'
+      );
+    }
+
+    // 28f. Shared Top 10 engine explicitly declares anchorSelector: '#fa-guess-panel'
+    {
+      const top10Src = fs.readFileSync(path.join(ROOT, 'games', 'footy-top10-engine.js'), 'utf8');
+      assert.ok(
+        /bindPassAndPlay\?\.\(\{[\s\S]*?anchorSelector:\s*'#fa-guess-panel'/.test(top10Src),
+        'games/footy-top10-engine.js must declare explicit anchorSelector: "#fa-guess-panel"'
+      );
+    }
+  }
+
   console.log('test_pass_and_play.js: all checks passed');
 }
 
