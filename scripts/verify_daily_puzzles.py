@@ -6118,6 +6118,8 @@ class PuzzleVerifier:
                 f"Expected exactly 6 total hidden players, found {total_hidden}",
             )
 
+        peak_mv_map = self._load_peak_market_values()
+
         def _validate_lineup(side_label, lineup, hidden_list):
             if not isinstance(lineup, list) or len(lineup) != 11:
                 self.log_issue(
@@ -6182,6 +6184,40 @@ class PuzzleVerifier:
                     lineup_norms.add(normalize_str(pname))
                     if ac_name:
                         lineup_norms.add(normalize_str(ac_name))
+                if "market_value" in entry:
+                    mv = entry.get("market_value")
+                    if mv is None:
+                        pid_str = str(entry_pid).strip() if entry_pid is not None else ""
+                        peak_mv = peak_mv_map.get(pid_str) if pid_str else None
+                        if peak_mv is not None:
+                            self.log_issue(
+                                "linem_up",
+                                puzzle_num,
+                                "ERROR",
+                                f"{side_label} lineup entry #{idx} ({pname}, player_id={entry_pid}): "
+                                f"market_value is null despite verified peak_market_value={peak_mv}",
+                                "player",
+                                ac_name or pname,
+                            )
+                    elif isinstance(mv, bool) or not isinstance(mv, (int, float)):
+                        self.log_issue(
+                            "linem_up",
+                            puzzle_num,
+                            "ERROR",
+                            f"{side_label} lineup entry #{idx} ({pname}): invalid non-numeric market_value={mv!r}",
+                            "player",
+                            ac_name or pname,
+                        )
+                    elif mv <= 0:
+                        self.log_issue(
+                            "linem_up",
+                            puzzle_num,
+                            "ERROR",
+                            f"{side_label} lineup entry #{idx} ({pname}): non-positive market_value={mv} "
+                            f"(expected verified positive valuation or null if unverified)",
+                            "player",
+                            ac_name or pname,
+                        )
             if isinstance(hidden_list, list):
                 for hp in hidden_list:
                     hp_name = (
@@ -7012,6 +7048,9 @@ class PuzzleVerifier:
                                 "ERROR",
                                 f"{label}: 'clubs' must be a non-empty list of non-empty strings",
                             )
+                        else:
+                            for club in clubs:
+                                self.ensure_club_exists(club.strip(), "historical_careers", 0)
 
         # 2b. Audit data/world_cup_top_scorers.json
         wc_ts_path = os.path.join(root_dir, "data", "world_cup_top_scorers.json")
@@ -7487,6 +7526,17 @@ class PuzzleVerifier:
                                     f"unprofiled synthetic legend-tier market_value={mv} "
                                     f"(>= {unprofiled_synthetic_threshold})",
                                 )
+                    else:
+                        pid_str = str(pid) if pid is not None else ""
+                        peak_mv = peak_mv_map.get(pid_str)
+                        if peak_mv is not None:
+                            self.log_issue(
+                                dataset_label,
+                                0,
+                                "ERROR",
+                                f"{match_label} {side}[{s_idx}] ({slot_name}, player_id={pid}): "
+                                f"market_value is null despite verified peak_market_value={peak_mv}",
+                            )
 
     def audit_league_packs(self, root_dir=PROJECT_ROOT):
         """Audit all JSON packs under games/league-packs/ for player_id -> canonical Name parity."""
