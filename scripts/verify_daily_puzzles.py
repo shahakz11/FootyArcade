@@ -44,7 +44,7 @@ import concurrent.futures
 import urllib.request
 import urllib.error
 from contextlib import nullcontext
-from datetime import datetime, timedelta, UTC
+from datetime import date, datetime, timedelta, UTC
 from email.utils import parsedate_to_datetime
 
 # Increase CSV field size limit
@@ -189,6 +189,7 @@ def _get_existing_badge_filenames() -> frozenset[str]:
 from scripts.player_catalog_cache import (
     build_verifier_player_indexes,
     evict_json_cache_path,
+    load_cached_career_club_index,
     load_cached_derived_stat_view,
     load_cached_player_resolver,
     load_cached_shard_player_ids,
@@ -535,7 +536,7 @@ def calculate_puzzle_num(
     elif isinstance(base_date, datetime):
         base_dt = base_date.date()
     elif isinstance(base_date, str):
-        base_dt = datetime.strptime(base_date, "%Y-%m-%d").date()
+        base_dt = date.fromisoformat(base_date)
     else:
         base_dt = base_date
 
@@ -1419,12 +1420,8 @@ def _get_anyone_but_career_db():
 
 
 def _get_anyone_but_entity_clubs_map():
-    """Lazily load entity_clubs from .player_career_db.pkl for ID-keyed career checks."""
-    cache_path = os.path.join(PROJECT_ROOT, ".player_career_db.pkl")
-    if os.path.exists(cache_path):
-        _, _, _, _, entity_clubs = load_career_db_cached(cache_path)
-        return entity_clubs
-    return {}
+    """Lazily load entity_clubs from the shared three-source career club index."""
+    return load_cached_career_club_index(PROJECT_ROOT)["entity_to_clubs"]
 
 
 def _get_anyone_but_pid_clubs(pid_key, ref_data):
@@ -3018,6 +3015,68 @@ class PuzzleVerifier:
                     "honours_registry.json",
                 )
 
+        # 1d. Tier-1 career completeness check: every verified player in
+        # data/player_career_stats_summary.json with senior clubs must have a
+        # non-empty senior club set in the shared three-source career club index.
+        explicit_stats_path = getattr(self, "_stats_summary_path", None)
+        stats_summary_path = explicit_stats_path or os.path.join(
+            PROJECT_ROOT, "data", "player_career_stats_summary.json"
+        )
+        if (explicit_stats_path or len(self.all_players) >= 1000) and os.path.exists(
+            stats_summary_path
+        ):
+            try:
+                from build_player_chain_datasets import clean_club_name as _clean_senior_club
+
+                stats_payload = load_json_cached(stats_summary_path)
+                profiles = (
+                    stats_payload.get("profiles", {}) if isinstance(stats_payload, dict) else {}
+                )
+                canon_nats_stats = get_canonical_nationalities(root_dir=PROJECT_ROOT)
+                if isinstance(profiles, dict):
+                    for pid_str, prof in profiles.items():
+                        if not isinstance(prof, dict):
+                            continue
+                        raw_clubs = (prof.get("club") or {}).get("clubs") or []
+                        if not raw_clubs:
+                            continue
+                        expected_senior = [
+                            c_clean
+                            for raw_c in raw_clubs
+                            if isinstance(raw_c, str)
+                            and raw_c.strip()
+                            and not YOUTH_CLUB_NAME_RE.search(raw_c.strip())
+                            for c_clean in (_clean_senior_club(raw_c.strip()),)
+                            if c_clean and (c_clean == "Monaco" or c_clean not in canon_nats_stats)
+                        ]
+                        if not expected_senior:
+                            continue
+                        norm_pid = normalize_entity_id(prof.get("player_id", pid_str))
+                        if norm_pid is None:
+                            continue
+                        pid_key = str(norm_pid)
+                        if not clubs_by_pid.get(pid_key):
+                            pname = str(prof.get("name") or pid_key).strip()
+                            self.log_issue(
+                                "master_entities",
+                                0,
+                                "ERROR",
+                                f"data/player_career_stats_summary.json: verified player "
+                                f"'{pname}' (player_id={pid_key}) has empty senior club set "
+                                f"in shared career club index",
+                                "player",
+                                pname,
+                            )
+            except Exception as exc:
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"Failed to audit data/player_career_stats_summary.json career completeness: {exc}",
+                    "player",
+                    "player_career_stats_summary.json",
+                )
+
         # 2. Audit all_clubs.json
         seen_club_ids = {}
         seen_club_norms = {}
@@ -4203,36 +4262,14 @@ class PuzzleVerifier:
 
     def _get_entity_senior_clubs_map(self):
         """
-        Returns a mapping {str(entity_id): set[str]} of senior clubs (excluding non-Monaco
-        country tokens) built from .player_career_db.pkl and historical_careers.json.
+        Returns a read-only mapping {str(entity_id): frozenset[str]} of senior clubs
+        (excluding non-Monaco country tokens) built from the shared three-source
+        career club loader (.player_career_db.pkl, historical_careers.json, and
+        data/player_career_stats_summary.json).
         """
         if hasattr(self, "_entity_senior_clubs_cache"):
             return self._entity_senior_clubs_cache
-        canon_nats = get_canonical_nationalities(root_dir=PROJECT_ROOT)
-        clubs_by_pid = {}
-        _c2e, _ename, eclubs = self._get_career_db_entities()
-        if eclubs:
-            for eid, clubs in eclubs.items():
-                senior = {c for c in clubs if c and (c == "Monaco" or c not in canon_nats)}
-                if senior:
-                    clubs_by_pid[str(eid)] = senior
-        hist_path = os.path.join(PROJECT_ROOT, "historical_careers.json")
-        if os.path.exists(hist_path):
-            hist_data = load_json_cached(hist_path)
-            if isinstance(hist_data, dict):
-                for _lname, info in hist_data.items():
-                    if not isinstance(info, dict):
-                        continue
-                    pid = info.get("player_id")
-                    if pid is None:
-                        continue
-                    senior = {
-                        c
-                        for c in (info.get("clubs") or [])
-                        if c and (c == "Monaco" or c not in canon_nats)
-                    }
-                    if senior:
-                        clubs_by_pid.setdefault(str(pid), set()).update(senior)
+        clubs_by_pid = load_cached_career_club_index(PROJECT_ROOT)["entity_to_clubs"]
         self._entity_senior_clubs_cache = clubs_by_pid
         return clubs_by_pid
 
@@ -5698,8 +5735,27 @@ class PuzzleVerifier:
                     "ERROR",
                     f"This & That pool size {len(answers)} outside allowed [4, {max_tat_answers}] range",
                 )
-            seen_norms = set()
-            for ans in answers:
+            valid_ids = game_data.get("valid_player_ids")
+            has_aligned_valid_ids = isinstance(valid_ids, list) and len(valid_ids) == len(answers)
+            if not has_aligned_valid_ids:
+                self.log_issue(
+                    "this_and_that",
+                    puzzle_num,
+                    "ERROR",
+                    f"This & That valid_player_ids count ({len(valid_ids) if isinstance(valid_ids, list) else 0}) "
+                    f"does not match answer_names count ({len(answers)})",
+                )
+            seen_norms = {}
+            seen_player_ids = set()
+            for idx, ans in enumerate(answers):
+                vpid = valid_ids[idx] if has_aligned_valid_ids else None
+                norm_pid = normalize_entity_id(vpid) if has_aligned_valid_ids else None
+                pid_token = (
+                    str(norm_pid)
+                    if norm_pid is not None
+                    and (not self.players_by_id or str(norm_pid) in self.players_by_id)
+                    else None
+                )
                 if not ans or not isinstance(ans, str) or not ans.strip():
                     self.log_issue(
                         "this_and_that",
@@ -5711,24 +5767,30 @@ class PuzzleVerifier:
                     self.ensure_player_exists(ans, "this_and_that", puzzle_num)
                     anorm = normalize_str(ans)
                     if anorm in seen_norms:
-                        self.log_issue(
-                            "this_and_that",
-                            puzzle_num,
-                            "ERROR",
-                            f"Duplicate answer '{ans}' in This & That",
-                        )
-                    seen_norms.add(anorm)
-            valid_ids = game_data.get("valid_player_ids")
-            if not isinstance(valid_ids, list) or len(valid_ids) != len(answers):
-                self.log_issue(
-                    "this_and_that",
-                    puzzle_num,
-                    "ERROR",
-                    f"This & That valid_player_ids count ({len(valid_ids) if isinstance(valid_ids, list) else 0}) "
-                    f"does not match answer_names count ({len(answers)})",
-                )
-            else:
-                for ans, vpid in zip(answers, valid_ids):
+                        prev_pids = seen_norms[anorm]
+                        if pid_token is None or None in prev_pids or pid_token in prev_pids:
+                            self.log_issue(
+                                "this_and_that",
+                                puzzle_num,
+                                "ERROR",
+                                f"Duplicate answer '{ans}' in This & That",
+                            )
+                        else:
+                            prev_pids.add(pid_token)
+                    else:
+                        seen_norms[anorm] = {pid_token}
+                if has_aligned_valid_ids:
+                    if norm_pid is not None:
+                        pid_key = str(norm_pid)
+                        if pid_key in seen_player_ids:
+                            self.log_issue(
+                                "this_and_that",
+                                puzzle_num,
+                                "ERROR",
+                                f"Duplicate player_id '{pid_key}' ({ans}) in This & That",
+                            )
+                        else:
+                            seen_player_ids.add(pid_key)
                     self.verify_player_id_in_catalog(vpid, ans, "this_and_that", puzzle_num)
 
             # Tier-1 single-entity check on This & That trophy ∩ club rows
@@ -5759,7 +5821,8 @@ class PuzzleVerifier:
                         h_club = m_a_club.group(1).strip()
                     if h_pids and h_club:
                         c2e, ename, _eclubs = self._get_career_db_entities()
-                        club_eids = c2e.get(h_club, set())
+                        shared_c2e = load_cached_career_club_index(PROJECT_ROOT)["club_to_entities"]
+                        club_eids = set(c2e.get(h_club, ())) | set(shared_c2e.get(h_club, ()))
                         if club_eids:
                             ap_by_id = {
                                 str(p.get("player_id")): p
@@ -7777,11 +7840,19 @@ def _batch_update_pool_csv(
 
 
 def update_player_chain_pools(updates, csv_path="daily_player_chain_games.csv", catalog=None):
+    expanded_updates = []
+    for item in updates or []:
+        puzzle_num, step_num, new_players = item
+        if not new_players:
+            continue
+        step_int = int(step_num)
+        for target_step in range(1, step_int + 1):
+            expanded_updates.append((puzzle_num, target_step, new_players))
     return _batch_update_pool_csv(
         csv_path,
         "step_number",
         "valid_players",
-        updates,
+        expanded_updates,
         count_col=None,
         id_col="valid_player_ids",
         catalog=catalog,
@@ -8340,14 +8411,14 @@ def execute_tier2_tasks(
             _log_overflow_warning(gid, p_num, f"Step {s_num}", res)
             _log_single_model_warning(gid, p_num, f"Step {s_num}", res)
             if approved_additions:
-                for add_p in approved_additions:
-                    verifier.log_fix(
-                        gid,
-                        p_num,
-                        "expand_pool",
-                        f"Added verified teammate '{add_p}' to Step {s_num}",
-                    )
                 if not dry_run and fix_mode:
+                    for add_p in approved_additions:
+                        verifier.log_fix(
+                            gid,
+                            p_num,
+                            "expand_pool",
+                            f"Added verified teammate '{add_p}' to Step {s_num}",
+                        )
                     pending_player_chain_updates.append((p_num, s_num, approved_additions))
 
         elif kind == "passport_fc_step":
@@ -8370,14 +8441,14 @@ def execute_tier2_tasks(
             _log_overflow_warning(gid, p_num, f"Step {s_num}", res)
             _log_single_model_warning(gid, p_num, f"Step {s_num}", res)
             if approved_additions:
-                for add_p in approved_additions:
-                    verifier.log_fix(
-                        gid,
-                        p_num,
-                        "expand_pool",
-                        f"Added verified player '{add_p}' to Step {s_num}",
-                    )
                 if not dry_run and fix_mode:
+                    for add_p in approved_additions:
+                        verifier.log_fix(
+                            gid,
+                            p_num,
+                            "expand_pool",
+                            f"Added verified player '{add_p}' to Step {s_num}",
+                        )
                     pending_passport_fc_updates.append((p_num, s_num, approved_additions))
 
         elif kind == "anyone_but_table":
@@ -8409,14 +8480,14 @@ def execute_tier2_tasks(
             _log_overflow_warning(gid, p_num, f"Table {t_num}", res)
             _log_single_model_warning(gid, p_num, f"Table {t_num}", res)
             if approved_additions:
-                for add_p in approved_additions:
-                    verifier.log_fix(
-                        gid,
-                        p_num,
-                        "expand_pool",
-                        f"Added verified player '{add_p}' to Table {t_num}",
-                    )
                 if not dry_run and fix_mode:
+                    for add_p in approved_additions:
+                        verifier.log_fix(
+                            gid,
+                            p_num,
+                            "expand_pool",
+                            f"Added verified player '{add_p}' to Table {t_num}",
+                        )
                     pending_anyone_but_updates.append((p_num, t_num, approved_additions))
 
         elif kind == "this_and_that_pool":
@@ -8432,14 +8503,14 @@ def execute_tier2_tasks(
             _log_overflow_warning(gid, p_num, "This & That pool", res)
             _log_single_model_warning(gid, p_num, "This & That pool", res)
             if approved_additions:
-                for canonical_name in approved_additions:
-                    verifier.log_fix(
-                        gid,
-                        p_num,
-                        "expand_pool",
-                        f"Added verified player '{canonical_name}' to This & That pool",
-                    )
                 if not dry_run and fix_mode:
+                    for canonical_name in approved_additions:
+                        verifier.log_fix(
+                            gid,
+                            p_num,
+                            "expand_pool",
+                            f"Added verified player '{canonical_name}' to This & That pool",
+                        )
                     pending_this_and_that_updates.append((p_num, approved_additions))
 
         else:
@@ -8859,6 +8930,74 @@ def _sync_pool_player_ids(
             pid = _resolve_catalog_player_id(name)
         synced_ids.append(pid)
     row[id_col] = json.dumps(synced_ids, ensure_ascii=False)
+
+
+def _sync_this_and_that_answer_details(
+    row, fieldnames, new_names, new_ids=None, catalog_lookup=None
+):
+    """Keeps This & That answer_details 1:1 aligned with answer_names and valid_player_ids."""
+    if "answer_details" not in fieldnames:
+        return
+    try:
+        existing_details = json.loads(row.get("answer_details", "[]") or "[]")
+        if not isinstance(existing_details, list):
+            existing_details = []
+    except Exception:
+        existing_details = []
+
+    existing_by_id = {}
+    existing_by_name = {}
+    for detail in existing_details:
+        if not isinstance(detail, dict):
+            continue
+        d_pid = normalize_entity_id(detail.get("player_id"))
+        if d_pid is not None:
+            existing_by_id.setdefault(str(d_pid), detail)
+        d_name_norm = normalize_str(str(detail.get("name") or ""))
+        if d_name_norm:
+            existing_by_name.setdefault(d_name_norm, detail)
+
+    lookup = catalog_lookup if catalog_lookup is not None else build_player_catalog_lookup(None)
+    synced_details = []
+    for idx, raw_name in enumerate(new_names):
+        name = str(raw_name)
+        name_norm = normalize_str(name)
+        raw_pid = new_ids[idx] if (new_ids and idx < len(new_ids)) else None
+        norm_pid = normalize_entity_id(raw_pid)
+
+        matched = None
+        if norm_pid is not None:
+            matched = existing_by_id.get(str(norm_pid))
+        if matched is None and name_norm:
+            matched = existing_by_name.get(name_norm)
+
+        if matched is not None:
+            detail = dict(matched)
+            detail["name"] = name
+            if raw_pid not in (None, "") and detail.get("player_id") in (None, ""):
+                detail["player_id"] = raw_pid
+            synced_details.append(detail)
+            continue
+
+        rec = lookup.get(name_norm) if isinstance(lookup, dict) and name_norm else None
+        p_entry = rec if isinstance(rec, dict) else {}
+        raw_nat = str(p_entry.get("Nationality") or "").strip()
+        detail = {
+            "name": name,
+            "nationality": normalize_nationality(raw_nat) if raw_nat else "",
+            "position": p_entry.get("Position", ""),
+            "market_value": p_entry.get("MarketValue", 0),
+            "detail_a": row.get("statement_a", ""),
+            "detail_b": row.get("statement_b", ""),
+            "detail_a_es": row.get("statement_a_es", ""),
+            "detail_b_es": row.get("statement_b_es", ""),
+        }
+        resolved_pid = raw_pid if raw_pid not in (None, "") else p_entry.get("player_id")
+        if resolved_pid not in (None, ""):
+            detail["player_id"] = resolved_pid
+        synced_details.append(detail)
+
+    row["answer_details"] = json.dumps(synced_details, ensure_ascii=False)
 
 
 def _dedupe_pool_entries_with_ids(row, fieldnames, id_col, existing_names, add_name, add_pid):
@@ -9923,12 +10062,67 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
                         break
                     continue
 
+                if gid == "this_and_that" and field == "answer_names" and len(new_list) > 9:
+                    return (
+                        False,
+                        f"Pool for [{gid} #{pnum}] {field} exceeds maximum size (9) "
+                        f"({len(new_list)} entries)",
+                    )
+
                 r[field] = json.dumps(new_list, ensure_ascii=False)
                 if count_col and count_col in fieldnames:
                     r[count_col] = str(len(new_list))
                 id_col = _POOL_FIELD_TO_ID_COL.get((gid, field))
                 if id_col:
                     _sync_pool_player_ids(r, fieldnames, id_col, existing_list, new_list)
+                if gid == "this_and_that" and field == "answer_names":
+                    synced_ids = []
+                    if id_col and id_col in fieldnames:
+                        try:
+                            parsed_ids = json.loads(r.get(id_col, "[]") or "[]")
+                            if isinstance(parsed_ids, list):
+                                synced_ids = parsed_ids
+                        except Exception:
+                            synced_ids = []
+                    _sync_this_and_that_answer_details(
+                        r, fieldnames, new_list, new_ids=synced_ids
+                    )
+                if gid == "player_chain" and field == "valid_players":
+                    cur_step = _parse_positive_int(r.get("step_number"))
+                    existing_norms = {normalize_str(str(entry)) for entry in existing_list}
+                    added_players = [
+                        p for p in new_list if normalize_str(str(p)) not in existing_norms
+                    ]
+                    if cur_step is not None and cur_step >= 2 and added_players:
+                        for earlier_r in rows:
+                            try:
+                                earlier_day = int(earlier_r.get("game_day", 0))
+                            except (TypeError, ValueError):
+                                continue
+                            if earlier_day != pnum:
+                                continue
+                            earlier_step = _parse_positive_int(earlier_r.get("step_number"))
+                            if earlier_step is None or earlier_step >= cur_step:
+                                continue
+                            try:
+                                earlier_existing = json.loads(earlier_r.get(field, "[]"))
+                                if not isinstance(earlier_existing, list):
+                                    earlier_existing = []
+                            except Exception:
+                                earlier_existing = []
+                            earlier_new = _dedupe_canonical_names(
+                                earlier_existing + added_players
+                            )
+                            if earlier_new != earlier_existing:
+                                earlier_r[field] = json.dumps(earlier_new, ensure_ascii=False)
+                                if id_col:
+                                    _sync_pool_player_ids(
+                                        earlier_r,
+                                        fieldnames,
+                                        id_col,
+                                        earlier_existing,
+                                        earlier_new,
+                                    )
                 updated = True
                 if step_filter is None and table_filter is None and not curr:
                     break
@@ -10383,6 +10577,18 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
     if resolved_override_pid is not None and not ledger_player_id:
         ledger_player_id = str(resolved_override_pid).strip()
 
+    effective_ledger_path = _resolve_override_ledger_path(
+        csv_path=csv_path, ledger_path=ledger_path
+    )
+
+    def _is_protected_override_row(row, target_slot, ledger_index):
+        if not ledger_index:
+            return False
+        row_norm = _normalize_override_ledger_name(row.get("player_name", ""))
+        if not row_norm:
+            return False
+        return (gid, pnum, target_slot, row_norm) in ledger_index
+
     if gid == "top_transfers":
         try:
             fee_val = float(item.get("fee_amount") or 0)
@@ -10398,7 +10604,6 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
         )
         ledger_slots = ["transfers"]
         if not already_present:
-            row_changed = True
             existing_fees = []
             for r in day_rows:
                 try:
@@ -10450,11 +10655,35 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                     "" if resolved_override_pid is None else str(resolved_override_pid).strip()
                 )
 
+            override_ledger_index = load_approved_override_index(ledger_path=effective_ledger_path)
+
+            def _transfer_sort_key(r):
+                try:
+                    metric = float(r.get("transfer_fee", 0) or 0)
+                except (TypeError, ValueError):
+                    metric = 0.0
+                if r is new_row:
+                    priority = 1
+                elif _is_protected_override_row(r, "transfers", override_ledger_index):
+                    priority = 2
+                else:
+                    priority = 0
+                return (metric, priority)
+
             combined = day_rows + [new_row]
-            combined.sort(key=lambda r: float(r.get("transfer_fee", 0) or 0), reverse=True)
+            combined.sort(key=_transfer_sort_key, reverse=True)
             trimmed = combined[: len(day_indices)]
+            if not any(
+                _row_matches_override_player(r, norm_incoming_pid, norm_override_names)
+                for r in trimmed
+            ):
+                return (
+                    False,
+                    f"Override '{player_name}' did not survive top-{len(day_indices)} cutoff for [{gid} #{pnum}]",
+                )
             for pos, idx in enumerate(day_indices):
                 rows[idx] = trimmed[pos]
+            row_changed = True
 
     elif gid == "top_scorers":
         goals_val = _parse_positive_int(item.get("goals"))
@@ -10468,7 +10697,6 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
         )
         ledger_slots = ["scorers"]
         if not already_present:
-            row_changed = True
             existing_goals = []
             for r in day_rows:
                 try:
@@ -10502,11 +10730,35 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
                     "" if resolved_override_pid is None else str(resolved_override_pid).strip()
                 )
 
+            override_ledger_index = load_approved_override_index(ledger_path=effective_ledger_path)
+
+            def _scorer_sort_key(r):
+                try:
+                    metric = int(r.get("goals", 0) or 0)
+                except (TypeError, ValueError):
+                    metric = 0
+                if r is new_row:
+                    priority = 1
+                elif _is_protected_override_row(r, "scorers", override_ledger_index):
+                    priority = 2
+                else:
+                    priority = 0
+                return (metric, priority)
+
             combined = day_rows + [new_row]
-            combined.sort(key=lambda r: int(r.get("goals", 0) or 0), reverse=True)
+            combined.sort(key=_scorer_sort_key, reverse=True)
             trimmed = combined[: len(day_indices)]
+            if not any(
+                _row_matches_override_player(r, norm_incoming_pid, norm_override_names)
+                for r in trimmed
+            ):
+                return (
+                    False,
+                    f"Override '{player_name}' did not survive top-{len(day_indices)} cutoff for [{gid} #{pnum}]",
+                )
             for pos, idx in enumerate(day_indices):
                 rows[idx] = trimmed[pos]
+            row_changed = True
 
     elif gid in ("passport_fc", "player_chain"):
         step_num = _parse_positive_int(item.get("step_number") or item.get("stepNumber"))
@@ -10813,9 +11065,6 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
         return True, f"Already present in {csv_path} [{gid} #{pnum}] '{player_name}'"
 
     # Atomically write updated CSV and ledger, then re-validate deterministically
-    effective_ledger_path = _resolve_override_ledger_path(
-        csv_path=csv_path, ledger_path=ledger_path
-    )
     if not ledger_player_id and not is_club_override and resolved_override_pid is not None:
         ledger_player_id = str(resolved_override_pid).strip()
 

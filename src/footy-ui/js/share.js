@@ -131,7 +131,7 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
     }
 
     const sp = targetUrl.searchParams;
-    'utm_source,utm_medium,utm_campaign,utm_content,utm_term,ref,source,c'
+    'utm_source,utm_medium,utm_campaign,utm_content,utm_term,ref,source,c,oc'
       .split(',')
       .forEach((k) => sp.delete(k));
     if (isPassAndPlayMode) {
@@ -144,8 +144,9 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
     }
     if (encodedChallenge) {
       targetUrl.hash = `c=${encodedChallenge}`;
-    } else if (new URLSearchParams(targetUrl.hash.slice(1)).has('c')) {
-      targetUrl.hash = '';
+    } else {
+      const hp = new URLSearchParams(targetUrl.hash.slice(1));
+      if (hp.has('c') || hp.has('oc')) targetUrl.hash = '';
     }
     return targetUrl.toString();
   } catch (e) {

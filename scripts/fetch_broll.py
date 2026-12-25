@@ -20,7 +20,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from scripts.broll_ffmpeg import trim_and_encode_atomic  # noqa: E402
+from scripts.broll_ffmpeg import _cleanup_temp_file, trim_and_encode_atomic  # noqa: E402
 from scripts.broll_manager import (  # noqa: E402
     ASPECT_RATIO_TOLERANCE,
     MAX_ASPECT_RATIO,
@@ -60,15 +60,6 @@ CURATED_SEARCH_QUERIES = [
     "football pitch training drills vertical raw",
     "football free kick practice vertical clean",
 ]
-
-
-def _cleanup_temp_file(temp_path):
-    """Deletes a temporary downloaded or intermediate file safely."""
-    try:
-        if temp_path and os.path.exists(temp_path):
-            os.remove(temp_path)
-    except OSError:
-        pass
 
 
 def _validate_trimmed_output(
@@ -259,69 +250,72 @@ def _fetch_json(url, headers=None, timeout=20):
         return json.loads(resp.read().decode("utf-8"))
 
 
-def fetch_pexels_broll(query, limit=2, max_duration_sec=10, api_key=None):
-    """
-    Searches the Pexels Video API for 9:16 portrait >=720x1280 football B-roll clips,
-    downloads matching streams, trims with FFmpeg, and saves validated clips to assets/broll/.
-    """
+def _fetch_stock_broll(
+    query,
+    *,
+    limit,
+    max_duration_sec,
+    api_key,
+    provider_name,
+    file_prefix,
+    env_var,
+    request_builder,
+    payload_list_key,
+    stream_selector,
+    stream_url_key,
+):
+    """Shared ingestion pipeline for stock video providers (Pexels, Pixabay)."""
     is_off_brand_query, off_brand_reason = is_off_brand_broll_text(query)
     if is_off_brand_query:
-        print(f"🚫 Rejected off-brand Pexels query '{query}': {off_brand_reason}")
+        print(f"🚫 Rejected off-brand {provider_name} query '{query}': {off_brand_reason}")
         return 0
 
-    resolved_key = (api_key or os.environ.get("PEXELS_API_KEY") or "").strip()
+    resolved_key = (api_key or os.environ.get(env_var) or "").strip()
     if not resolved_key:
         print(
-            "⚠️ PEXELS_API_KEY is not set. Set PEXELS_API_KEY in your environment "
+            f"⚠️ {env_var} is not set. Set {env_var} in your environment "
             "or use --url / --search instead."
         )
         return 0
 
     os.makedirs(BROLL_DIR, exist_ok=True)
-    params = urllib.parse.urlencode(
-        {
-            "query": query,
-            "orientation": "portrait",
-            "per_page": max(limit * 4, 10),
-        }
-    )
-    url = f"{PEXELS_VIDEO_SEARCH_URL}?{params}"
+    url, headers = request_builder(query, limit, resolved_key)
 
     try:
-        payload = _fetch_json(url, headers={"Authorization": resolved_key})
+        payload = _fetch_json(url, headers=headers) if headers is not None else _fetch_json(url)
     except (urllib.error.URLError, TimeoutError, ValueError, OSError) as e:
-        print(f"⚠️ Pexels API request failed: {e}")
+        print(f"⚠️ {provider_name} API request failed: {e}")
         return 0
 
-    videos = payload.get("videos") if isinstance(payload, dict) else []
+    items = payload.get(payload_list_key) if isinstance(payload, dict) else []
     saved_count = 0
-    for video in videos or []:
+    for item in items or []:
         if saved_count >= limit:
             break
-        if not isinstance(video, dict):
+        if not isinstance(item, dict):
             continue
-        is_off_brand_meta, off_brand_meta_reason = is_off_brand_broll_clip("", metadata=video)
+        is_off_brand_meta, off_brand_meta_reason = is_off_brand_broll_clip("", metadata=item)
         if is_off_brand_meta:
             print(
-                f"🚫 Skipping off-brand Pexels clip {video.get('id', 'unknown')}: "
+                f"🚫 Skipping off-brand {provider_name} clip {item.get('id', 'unknown')}: "
                 f"{off_brand_meta_reason}"
             )
             continue
-        selected = select_pexels_video_file(video.get("video_files"))
+        selected = stream_selector(item)
         if not selected:
             continue
 
-        video_id = video.get("id", f"pexels_{saved_count + 1}")
-        temp_path = os.path.join(BROLL_DIR, f"temp_pexels_{video_id}.mp4")
-        final_name = f"clip_pexels_{video_id}.mp4"
+        video_id = item.get("id", f"{file_prefix}_{saved_count + 1}")
+        temp_path = os.path.join(BROLL_DIR, f"temp_{file_prefix}_{video_id}.mp4")
+        final_name = f"clip_{file_prefix}_{video_id}.mp4"
         final_path = os.path.join(BROLL_DIR, final_name)
 
         try:
             print(
-                f"⬇️ Downloading Pexels clip {video_id} "
+                f"⬇️ Downloading {provider_name} clip {video_id} "
                 f"({selected['width']}x{selected['height']})..."
             )
-            _download_http_stream(selected["link"], temp_path)
+            _download_http_stream(selected[stream_url_key], temp_path)
             if trim_video_ffmpeg(temp_path, final_path, max_duration_sec=max_duration_sec):
                 print(f"✅ Saved B-Roll clip: {final_name}")
                 saved_count += 1
@@ -331,11 +325,42 @@ def fetch_pexels_broll(query, limit=2, max_duration_sec=10, api_key=None):
                     f"(did not pass 9:16 720p+ HD validation)."
                 )
         except (urllib.error.URLError, TimeoutError, OSError) as e:
-            print(f"⚠️ Failed to download Pexels clip {video_id}: {e}")
+            print(f"⚠️ Failed to download {provider_name} clip {video_id}: {e}")
         finally:
             _cleanup_temp_file(temp_path)
 
     return saved_count
+
+
+def fetch_pexels_broll(query, limit=2, max_duration_sec=10, api_key=None):
+    """
+    Searches the Pexels Video API for 9:16 portrait >=720x1280 football B-roll clips,
+    downloads matching streams, trims with FFmpeg, and saves validated clips to assets/broll/.
+    """
+
+    def _build_pexels_request(search_query, req_limit, resolved_key):
+        params = urllib.parse.urlencode(
+            {
+                "query": search_query,
+                "orientation": "portrait",
+                "per_page": max(req_limit * 4, 10),
+            }
+        )
+        return f"{PEXELS_VIDEO_SEARCH_URL}?{params}", {"Authorization": resolved_key}
+
+    return _fetch_stock_broll(
+        query,
+        limit=limit,
+        max_duration_sec=max_duration_sec,
+        api_key=api_key,
+        provider_name="Pexels",
+        file_prefix="pexels",
+        env_var="PEXELS_API_KEY",
+        request_builder=_build_pexels_request,
+        payload_list_key="videos",
+        stream_selector=lambda item: select_pexels_video_file(item.get("video_files")),
+        stream_url_key="link",
+    )
 
 
 def fetch_pixabay_broll(query, limit=2, max_duration_sec=10, api_key=None):
@@ -343,79 +368,31 @@ def fetch_pixabay_broll(query, limit=2, max_duration_sec=10, api_key=None):
     Searches the Pixabay Video API for 9:16 portrait >=720x1280 football B-roll clips,
     downloads matching streams, trims with FFmpeg, and saves validated clips to assets/broll/.
     """
-    is_off_brand_query, off_brand_reason = is_off_brand_broll_text(query)
-    if is_off_brand_query:
-        print(f"🚫 Rejected off-brand Pixabay query '{query}': {off_brand_reason}")
-        return 0
 
-    resolved_key = (api_key or os.environ.get("PIXABAY_API_KEY") or "").strip()
-    if not resolved_key:
-        print(
-            "⚠️ PIXABAY_API_KEY is not set. Set PIXABAY_API_KEY in your environment "
-            "or use --url / --search instead."
+    def _build_pixabay_request(search_query, req_limit, resolved_key):
+        params = urllib.parse.urlencode(
+            {
+                "key": resolved_key,
+                "q": search_query,
+                "per_page": max(req_limit * 4, 10),
+                "safesearch": "true",
+            }
         )
-        return 0
+        return f"{PIXABAY_VIDEO_SEARCH_URL}?{params}", None
 
-    os.makedirs(BROLL_DIR, exist_ok=True)
-    params = urllib.parse.urlencode(
-        {
-            "key": resolved_key,
-            "q": query,
-            "per_page": max(limit * 4, 10),
-            "safesearch": "true",
-        }
+    return _fetch_stock_broll(
+        query,
+        limit=limit,
+        max_duration_sec=max_duration_sec,
+        api_key=api_key,
+        provider_name="Pixabay",
+        file_prefix="pixabay",
+        env_var="PIXABAY_API_KEY",
+        request_builder=_build_pixabay_request,
+        payload_list_key="hits",
+        stream_selector=lambda item: select_pixabay_video_stream(item.get("videos")),
+        stream_url_key="url",
     )
-    url = f"{PIXABAY_VIDEO_SEARCH_URL}?{params}"
-
-    try:
-        payload = _fetch_json(url)
-    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as e:
-        print(f"⚠️ Pixabay API request failed: {e}")
-        return 0
-
-    hits = payload.get("hits") if isinstance(payload, dict) else []
-    saved_count = 0
-    for hit in hits or []:
-        if saved_count >= limit:
-            break
-        if not isinstance(hit, dict):
-            continue
-        is_off_brand_meta, off_brand_meta_reason = is_off_brand_broll_clip("", metadata=hit)
-        if is_off_brand_meta:
-            print(
-                f"🚫 Skipping off-brand Pixabay clip {hit.get('id', 'unknown')}: "
-                f"{off_brand_meta_reason}"
-            )
-            continue
-        selected = select_pixabay_video_stream(hit.get("videos"))
-        if not selected:
-            continue
-
-        video_id = hit.get("id", f"pixabay_{saved_count + 1}")
-        temp_path = os.path.join(BROLL_DIR, f"temp_pixabay_{video_id}.mp4")
-        final_name = f"clip_pixabay_{video_id}.mp4"
-        final_path = os.path.join(BROLL_DIR, final_name)
-
-        try:
-            print(
-                f"⬇️ Downloading Pixabay clip {video_id} "
-                f"({selected['width']}x{selected['height']})..."
-            )
-            _download_http_stream(selected["url"], temp_path)
-            if trim_video_ffmpeg(temp_path, final_path, max_duration_sec=max_duration_sec):
-                print(f"✅ Saved B-Roll clip: {final_name}")
-                saved_count += 1
-            else:
-                print(
-                    f"🗑️ Discarded temp download '{os.path.basename(temp_path)}' "
-                    f"(did not pass 9:16 720p+ HD validation)."
-                )
-        except (urllib.error.URLError, TimeoutError, OSError) as e:
-            print(f"⚠️ Failed to download Pixabay clip {video_id}: {e}")
-        finally:
-            _cleanup_temp_file(temp_path)
-
-    return saved_count
 
 
 def download_and_process_url(url, output_name=None, max_duration_sec=10):
