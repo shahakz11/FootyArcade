@@ -190,6 +190,7 @@ function compactMinJsInlineStyles(code) {
 function stripModuleSyntax(source) {
   // Remove single-line and multi-line static import and re-export declarations.
   let out = source.replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];\n?/gm, '');
+  out = out.replace(/^import\s+['"][^'"]+\.css['"];\n?/gm, '');
   out = out.replace(/^export\s+\{[\s\S]*?\}\s+from\s+['"][^'"]+['"];\n?/gm, '');
   // Remove leading `export ` keyword on top-level declarations.
   out = out.replace(/^export\s+(?=(?:async\s+)?(?:function|const|let|var|class)\b)/gm, '');
@@ -984,7 +985,10 @@ function compactPlayersManifestExpr(manifestObj) {
   return `({split2:${encode(split2, 2)},split3:${encode(split3, 3)}})`;
 }
 
-async function buildFootyUiJs(bilingualKeys) {
+async function buildFootyUiJs(
+  bilingualKeys,
+  cssContext = { sharedRootVars: new Set(), activeCssAliases: [] }
+) {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const gamesDir = path.join(ROOT, 'games');
   const devOutfile = path.join(gamesDir, 'footy-ui.js');
@@ -1042,6 +1046,37 @@ async function buildFootyUiJs(bilingualKeys) {
       {
         name: 'compact-runtime-tables',
         setup(build) {
+          build.onResolve({ filter: /\.css$/ }, (args) => {
+            const absPath = path.resolve(args.resolveDir, args.path);
+            return {
+              path: path.relative(ROOT, absPath).split(path.sep).join('/'),
+              namespace: 'fa-lazy-css',
+            };
+          });
+          build.onLoad({ filter: /.*/, namespace: 'fa-lazy-css' }, (args) => {
+            const absPath = path.resolve(ROOT, args.path);
+            const cssMinResult = esbuild.buildSync({
+              entryPoints: [absPath],
+              bundle: true,
+              minify: true,
+              external: ['./fonts/*'],
+              legalComments: 'none',
+              write: false,
+            });
+            let css = compactMinifiedCss(
+              cssMinResult.outputFiles[0].text,
+              cssContext.sharedRootVars
+            );
+            for (const [varName, literal] of cssContext.activeCssAliases || []) {
+              css = css.replaceAll(literal, `var(${varName})`);
+            }
+            const id = path.basename(absPath, '.css');
+            return {
+              contents: `import { injectCss } from './inject-css.js';\ninjectCss(${JSON.stringify(id)}, ${JSON.stringify(css)});\n`,
+              resolveDir: jsDir,
+              loader: 'js',
+            };
+          });
           // Inline runtime-bootstrap.js into each ESM entrypoint (footy-ui.min.js and
           // footy-shell.min.js) instead of emitting a tiny 3rd static chunk + extra
           // modulepreload HTTP request on every page.
@@ -1253,12 +1288,34 @@ function buildFootyUiCss() {
     ['--_e1', 'cubic-bezier(.4,0,.2,1)'],
     ['--_e2', 'cubic-bezier(.34,1.56,.64,1)'],
   ];
+  const cssDir = path.join(ROOT, 'src', 'footy-ui', 'css');
+  const lazyCssRawCorpus = fs
+    .readdirSync(cssDir)
+    .filter((name) => name.endsWith('.css') && name !== 'index.css' && name !== 'deferred.css')
+    .map((name) => {
+      const res = esbuild.buildSync({
+        entryPoints: [path.join(cssDir, name)],
+        bundle: true,
+        minify: true,
+        external: ['./fonts/*'],
+        legalComments: 'none',
+        write: false,
+      });
+      return compactMinifiedCss(res.outputFiles[0].text, sharedRootVars);
+    })
+    .join('\n');
+
   const rootDefs = [];
+  const activeCssAliases = [];
   for (const [varName, literal] of cssAliases) {
     const totalOccurrences =
-      criticalMinContent.split(literal).length - 1 + (deferredMinContent.split(literal).length - 1);
+      criticalMinContent.split(literal).length -
+      1 +
+      (deferredMinContent.split(literal).length - 1) +
+      (lazyCssRawCorpus.split(literal).length - 1);
     if (totalOccurrences > 3) {
       rootDefs.push(`${varName}:${literal}`);
+      activeCssAliases.push([varName, literal]);
       criticalMinContent = criticalMinContent.replaceAll(literal, `var(${varName})`);
       deferredMinContent = deferredMinContent.replaceAll(literal, `var(${varName})`);
     }
@@ -1267,20 +1324,24 @@ function buildFootyUiCss() {
     criticalMinContent = `:root{${rootDefs.join(';')}}` + criticalMinContent;
   }
 
-  return [
-    { relOut: 'games/footy-ui.css', absOut: criticalDevOutfile, content: criticalDevContent },
-    { relOut: 'games/footy-ui.min.css', absOut: criticalMinOutfile, content: criticalMinContent },
-    {
-      relOut: 'games/footy-ui-deferred.css',
-      absOut: deferredDevOutfile,
-      content: deferredDevContent,
-    },
-    {
-      relOut: 'games/footy-ui-deferred.min.css',
-      absOut: deferredMinOutfile,
-      content: deferredMinContent,
-    },
-  ];
+  return {
+    sharedRootVars,
+    activeCssAliases,
+    outputs: [
+      { relOut: 'games/footy-ui.css', absOut: criticalDevOutfile, content: criticalDevContent },
+      { relOut: 'games/footy-ui.min.css', absOut: criticalMinOutfile, content: criticalMinContent },
+      {
+        relOut: 'games/footy-ui-deferred.css',
+        absOut: deferredDevOutfile,
+        content: deferredDevContent,
+      },
+      {
+        relOut: 'games/footy-ui-deferred.min.css',
+        absOut: deferredMinOutfile,
+        content: deferredMinContent,
+      },
+    ],
+  };
 }
 
 function loadEsGlossary(rootDir = ROOT) {
@@ -1969,10 +2030,11 @@ async function main() {
   }
 
   const bilingualKeys = getBilingualI18nKeys();
+  const cssBuild = buildFootyUiCss();
   const outputs = [
-    ...(await buildFootyUiJs(bilingualKeys)),
+    ...(await buildFootyUiJs(bilingualKeys, cssBuild)),
     ...(await buildFootyShellJs(bilingualKeys)),
-    ...buildFootyUiCss(),
+    ...cssBuild.outputs,
   ];
 
   const dailyPackLazyChunks = extractDailyPackLazyChunks(outputs);
