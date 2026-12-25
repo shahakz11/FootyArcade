@@ -477,6 +477,22 @@
     }
   };
 
+  function syncOfflinePackStateForToday(lang) {
+    const today = getUtcTodayStr();
+    const l = lang === 'es' ? 'es' : offlinePackState.lang === 'es' ? 'es' : 'en';
+    const v = offlinePackState.version || resolveAssetVersion();
+    if (offlinePackState.dateKey !== today || offlinePackState.lang !== l) {
+      offlinePackState = {
+        status: isPackReady(l, today, v) ? 'ready' : 'save',
+        dateKey: today,
+        lang: l,
+        version: v,
+      };
+      return true;
+    }
+    return false;
+  }
+
   function getOfflinePillMeta(status, lang) {
     const isEs = lang === 'es';
     if (status === 'ready')
@@ -1331,7 +1347,12 @@
     const findEl = (id) => strip.querySelector?.(`#${id}`) || document.getElementById(id);
     const offlinePillEl = findEl('fa-hub-offline-pill');
     offlinePillEl?.addEventListener?.('click', () => {
-      if (offlinePackState.status === 'ready' || offlinePackState.status === 'saving') return;
+      if (
+        offlinePackState.dateKey === getUtcTodayStr() &&
+        (offlinePackState.status === 'ready' || offlinePackState.status === 'saving')
+      ) {
+        return;
+      }
       offlinePackTrigger?.();
     });
     const timerEl = findEl('fa-hub-reset-timer');
@@ -2207,6 +2228,7 @@
 
     const refreshLobbyState = ({ refetchCatalog = false } = {}) => {
       lastRenderedDate = getUtcTodayStr();
+      syncOfflinePackStateForToday(lang);
       storageMap.clear();
       const updated = renderCurrent();
       calculateGlobalStats(updated.statsByGameId);

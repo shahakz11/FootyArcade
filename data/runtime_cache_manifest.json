@@ -27,7 +27,7 @@
     "games/footy-ui-deferred.min.css": "2b1d74b9116bf5e1",
     "games/footy-i18n.en.min.js": "97726e8edb449b33",
     "games/footy-i18n.es.min.js": "14b3b1fa17d09b64",
-    "games/footy-lobby.min.js": "b038ba3bcd2b41b4",
+    "games/footy-lobby.min.js": "46267243e05880fb",
     "games/footy-permalink.min.js": "bde58db168c35d28",
     "games/footy-league-mode.min.js": "d3904a2ec41ce646",
     "games/footy-engine-kit.min.js": "a5f866b5aa3e6b65",
@@ -36,5 +36,5 @@
     "games/footy-pass-and-play.min.js": "8d5a11f3f420f7d1",
     "games/footy-sfx.min.js": "3ba5652ccb196435"
   },
-  "runtimeFingerprint": "8b6865e923dd8e9d"
+  "runtimeFingerprint": "923ee6693dec76ef"
 }
