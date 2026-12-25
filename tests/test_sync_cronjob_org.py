@@ -42,12 +42,22 @@ STUB_SETUP_SCRIPT = textwrap.dedent(
         if scenario == "auth_401":
             print("  ❌ Could not fetch existing jobs: HTTP 401 - Unauthorized")
             sys.exit(1)
-        if scenario == "drift_then_fixed" and not state_file.exists():
+        if scenario in (
+            "drift_then_fixed",
+            "drift_then_verify_auth_401",
+            "drift_then_verify_auth_403",
+        ) and not state_file.exists():
             for i in range(1, 8):
                 print(f"  ✅ OK: 'Job {i}' (Job ID: {i})")
             for i in range(8, 13):
                 print(f"  ❌ MISSING: 'Job {i} [ES]'")
             print("\\n❌ Drift check failed: 5 job(s) missing, disabled, or misconfigured.")
+            sys.exit(1)
+        if scenario == "drift_then_verify_auth_401" and state_file.exists():
+            print("  ❌ Could not fetch existing jobs: HTTP 401 - Unauthorized")
+            sys.exit(1)
+        if scenario == "drift_then_verify_auth_403" and state_file.exists():
+            print("  ❌ Could not fetch existing jobs: HTTP 403 - Forbidden")
             sys.exit(1)
         if scenario == "always_drift":
             for i in range(1, 8):
@@ -422,6 +432,26 @@ class TestSyncCronjobOrgWorkflowRouting(unittest.TestCase):
         self.assertIn("::error::CRONJOB_API_KEY was rejected", proc.stderr)
         self.assertIn("HTTP 401/403", summary)
         self.assertIn("#### Remediation", summary)
+
+    def test_schedule_post_remediation_verify_auth_error_emits_auth_summary(self) -> None:
+        for scenario in ("drift_then_verify_auth_401", "drift_then_verify_auth_403"):
+            with self.subTest(scenario=scenario):
+                proc, calls, summary = self._run_workflow_step(
+                    event_name="schedule",
+                    scenario=scenario,
+                )
+                self.assertEqual(proc.returncode, 1)
+                self.assertEqual(calls, ["--check", "--sync", "--check"])
+                self.assertIn(
+                    "::error::CRONJOB_API_KEY was rejected during post-remediation verification (HTTP 401/403).",
+                    proc.stderr,
+                )
+                self.assertIn(
+                    "| Sync outcome | Failed: CRONJOB_API_KEY rejected (HTTP 401/403) |",
+                    summary,
+                )
+                self.assertIn("Rotate or verify `CRONJOB_API_KEY`", summary)
+                self.assertNotIn("drift remains after auto-remediation", summary)
 
 
 class TestSetupCronjobOrgJobSpecsAndIdempotency(unittest.TestCase):
