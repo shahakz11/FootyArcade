@@ -2060,7 +2060,9 @@ export function buildOpenChallengeScorecardPayload({
       isCurrentPlayer:
         typeof row.isCurrentPlayer === 'boolean'
           ? row.isCurrentPlayer
-          : Boolean(myPid && row.participantId === myPid),
+          : typeof row.isMe === 'boolean'
+            ? row.isMe
+            : Boolean(myPid && row.participantId === myPid),
       isHost:
         typeof row.isHost === 'boolean'
           ? row.isHost
