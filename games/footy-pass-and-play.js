@@ -2957,11 +2957,9 @@
     const resolvedPackCount = loaded
       ? Number(loaded.meta?.packCount) || 0
       : Number(inheritedLeague?.total) || 0;
+    const initialPuzzleNum = Number(activeAdapter.getPuzzleNum?.()) || 1;
     const curPuzzleNum =
-      loaded?.meta?.puzzleNum ||
-      Number(inheritedLeague?.puzzleNum) ||
-      Number(activeAdapter.getPuzzleNum?.()) ||
-      1;
+      loaded?.meta?.puzzleNum || Number(inheritedLeague?.puzzleNum) || initialPuzzleNum;
     const curPuzzleId = loaded?.meta?.puzzleId ?? inheritedLeague?.puzzleId ?? curPuzzleNum;
     const puzzleLabel =
       loaded?.meta?.label ||
@@ -3004,6 +3002,7 @@
       packIndex: resolvedPackIndex,
       packCount: resolvedPackCount,
       fallbackPackIndex: 0,
+      initialPuzzleNum,
       puzzleNum: curPuzzleNum,
       puzzleLabel,
       playedKeys,
@@ -3457,9 +3456,22 @@
     };
 
     try {
-      const requestedPack = typeof opts?.packSlug === 'string' ? opts.packSlug.trim() : '';
-      let next;
-      if (requestedPack && requestedPack !== matchState.packSlug) {
+      const hasExplicitPack = typeof opts?.packSlug === 'string';
+      const requestedPack = hasExplicitPack ? opts.packSlug.trim() : '';
+      let next = null;
+      let restoreInitial = false;
+      if (hasExplicitPack && requestedPack === '' && matchState.packSlug) {
+        matchState.packSlug = '';
+        matchState.packIndex = 0;
+        matchState.packCount = 0;
+        matchState.playedKeys.clear();
+        const dailyNum = matchState.initialPuzzleNum || Number(activeAdapter.getPuzzleNum?.()) || 1;
+        matchState.puzzleNum = dailyNum;
+        matchState.puzzleLabel = `${t('dailyPuzzle')} #${dailyNum}`;
+        matchState.playedKeys.add(`archive:${dailyNum}`);
+        saveCurrentSessionPrefs('');
+        restoreInitial = true;
+      } else if (requestedPack && requestedPack !== matchState.packSlug) {
         try {
           next = await loadLeaguePackPuzzle(requestedPack, activeAdapter.gameId, 0);
           matchState.packSlug = requestedPack;
@@ -3504,6 +3516,7 @@
         puzzleId: next?.meta?.puzzleId || matchState.puzzleNum,
         livesPerPlayer: matchState.livesPerPlayer,
         isRematch: true,
+        restoreInitial,
       });
 
       renderHud();

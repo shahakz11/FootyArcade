@@ -14,7 +14,6 @@ import sys
 import time
 import json
 import math
-import datetime
 import argparse
 import urllib.request
 import urllib.parse
@@ -33,18 +32,24 @@ except ImportError:
 
 try:
     from scripts.social_uploader_utils import (
+        build_ledger_key as _ledger_key,
         get_operational_date,
         load_json_config,
         load_json_file,
         log_uploader_message,
+        normalize_lang as _normalize_lang,
+        record_posted_ledger_entry,
         save_json_file,
     )
 except ImportError:
     from social_uploader_utils import (
+        build_ledger_key as _ledger_key,
         get_operational_date,
         load_json_config,
         load_json_file,
         log_uploader_message,
+        normalize_lang as _normalize_lang,
+        record_posted_ledger_entry,
         save_json_file,
     )
 
@@ -566,17 +571,6 @@ def _save_ledger(ledger):
     save_json_file(LEDGER_FILE, ledger, parent_dir=PRIVATE_DIR)
 
 
-def _normalize_lang(lang="en"):
-    return "es" if (lang or "en").strip().lower() == "es" else "en"
-
-
-def _ledger_key(date_str, game_id, lang="en"):
-    norm_lang = _normalize_lang(lang)
-    if norm_lang == "en":
-        return f"{date_str}_{game_id}"
-    return f"{date_str}_{game_id}_{norm_lang}"
-
-
 def is_already_posted(game_id, date_str, target_name="", lang="en"):
     """
     Checks if a video for game_id (in the given language) was already posted on date_str.
@@ -607,19 +601,18 @@ def is_already_posted(game_id, date_str, target_name="", lang="en"):
 
 def mark_as_posted(game_id, date_str, publish_id, target_name="", post_data=None, lang="en"):
     """Records an uploaded video in private/tiktok_ledger.json."""
-    norm_lang = _normalize_lang(lang)
-    ledger = _load_ledger()
-    key = _ledger_key(date_str, game_id, norm_lang)
-    ledger[key] = {
-        "game_id": game_id,
-        "date": date_str,
-        "lang": norm_lang,
-        "publish_id": publish_id,
-        "target_name": target_name,
-        "posted_at": datetime.datetime.now(datetime.UTC).isoformat(),
-        "post_data": post_data or {},
-    }
-    _save_ledger(ledger)
+    record_posted_ledger_entry(
+        _load_ledger,
+        _save_ledger,
+        game_id,
+        date_str,
+        {
+            "publish_id": publish_id,
+            "target_name": target_name,
+            "post_data": post_data or {},
+        },
+        lang=lang,
+    )
 
 
 # ── Caption Helper ────────────────────────────────────────────────────────────

@@ -17,8 +17,9 @@ class TestHintAndLifeToasts(unittest.TestCase):
         self.templates_dir = os.path.join(self.base_dir, "templates")
 
     def test_css_toast_info_styling(self):
-        """Verify .fa-toast-info is styled with radiant amber arcade glow in footy-ui.css"""
-        with open(self.css_path, encoding="utf-8") as f:
+        """Verify .fa-toast-info is styled with radiant amber arcade glow in footy-ui-deferred.css"""
+        deferred_css_path = os.path.join(self.base_dir, "games", "footy-ui-deferred.css")
+        with open(deferred_css_path, encoding="utf-8") as f:
             css = f.read()
 
         self.assertIn(".fa-toast-info", css)
