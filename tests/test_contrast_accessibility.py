@@ -549,7 +549,8 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), encoding="utf-8") as f:
             css = f.read()
         with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css"), encoding="utf-8"
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "feedback-modal.css"),
+            encoding="utf-8",
         ) as f:
             deferred_css = f.read()
 
@@ -1224,20 +1225,26 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         self.assertGreaterEqual(contrast_ratio(placeholder_fg, input_bg), 4.5)
 
         with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.css"), encoding="utf-8"
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "feedback-modal.css"),
+            encoding="utf-8",
         ) as f:
-            deferred_dev_css = f.read()
+            feedback_dev_css = f.read()
         with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.min.css"), encoding="utf-8") as f:
             min_css = f.read()
-        with open(
-            os.path.join(PROJECT_ROOT, "games", "footy-ui-deferred.min.css"), encoding="utf-8"
-        ) as f:
-            deferred_min_css = f.read()
+        feedback_chunk_paths = sorted(
+            glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", "feedback-*.js"))
+        )
+        self.assertTrue(
+            feedback_chunk_paths,
+            "Expected compiled lazy feedback chunk under games/chunks/feedback-*.js",
+        )
+        with open(feedback_chunk_paths[0], encoding="utf-8") as f:
+            feedback_chunk_js = f.read()
 
         self.assertRegex(
-            deferred_dev_css,
+            feedback_dev_css,
             r"\.fa-feedback-input::placeholder\s*\{[^}]*color:\s*var\(--fa-text-placeholder,\s*#a3a3a3\);[^}]*opacity:\s*1;",
-            "games/footy-ui-deferred.css missing .fa-feedback-input::placeholder AA contrast rule",
+            "src/footy-ui/css/feedback-modal.css missing .fa-feedback-input::placeholder AA contrast rule",
         )
         self.assertRegex(
             min_css,
@@ -1250,9 +1257,9 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             "games/footy-ui.min.css missing :root[data-theme=dark] --fa-text-placeholder:#a3a3a3 token",
         )
         self.assertRegex(
-            deferred_min_css,
+            feedback_chunk_js,
             r"\.fa-feedback-input::placeholder\{[^}]*color:var\(--fa-text-placeholder(?:,\s*#a3a3a3)?\)[^}]*opacity:1",
-            "games/footy-ui-deferred.min.css missing compiled .fa-feedback-input::placeholder rule",
+            "games/chunks/feedback-*.js missing compiled .fa-feedback-input::placeholder rule",
         )
 
         for rel_path in ("contact.html", os.path.join("es", "contact.html")):
@@ -1788,25 +1795,41 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
 
     def test_onboarding_active_badge_css_rule_and_contrast_tokens(self):
         """WCAG 2.2 SC 1.4.3: .htp-v.htp-c-a restores --fa-text-strong and prevents duplicate translucent compositing."""
-        for rel_path in ("src/footy-ui/css/onboarding.css", "games/footy-ui-deferred.css"):
-            with open(os.path.join(PROJECT_ROOT, rel_path), encoding="utf-8") as fh:
-                css = fh.read()
-            match = re.search(r"\.htp-v\.htp-c-a\s*\{([^}]*)\}", css)
-            self.assertIsNotNone(
-                match,
-                f"{rel_path}: missing .htp-v.htp-c-a compound selector rule",
-            )
-            body = match.group(1)
-            self.assertIn(
-                "color: var(--fa-text-strong)",
-                body,
-                f"{rel_path}: .htp-v.htp-c-a must set color: var(--fa-text-strong)",
-            )
-            self.assertIn(
-                "background: transparent",
-                body,
-                f"{rel_path}: .htp-v.htp-c-a must set background: transparent to avoid double-compositing",
-            )
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "css", "onboarding.css"),
+            encoding="utf-8",
+        ) as fh:
+            css = fh.read()
+        match = re.search(r"\.htp-v\.htp-c-a\s*\{([^}]*)\}", css)
+        self.assertIsNotNone(
+            match,
+            "src/footy-ui/css/onboarding.css: missing .htp-v.htp-c-a compound selector rule",
+        )
+        body = match.group(1)
+        self.assertIn(
+            "color: var(--fa-text-strong)",
+            body,
+            "src/footy-ui/css/onboarding.css: .htp-v.htp-c-a must set color: var(--fa-text-strong)",
+        )
+        self.assertIn(
+            "background: transparent",
+            body,
+            "src/footy-ui/css/onboarding.css: .htp-v.htp-c-a must set background: transparent to avoid double-compositing",
+        )
+        onboarding_chunks = sorted(
+            glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", "onboarding-*.js"))
+        )
+        self.assertTrue(
+            onboarding_chunks,
+            "Expected compiled lazy onboarding chunk under games/chunks/onboarding-*.js",
+        )
+        with open(onboarding_chunks[0], encoding="utf-8") as fh:
+            onboarding_chunk_js = fh.read()
+        self.assertIn(
+            ".htp-v.htp-c-a{",
+            onboarding_chunk_js,
+            "games/chunks/onboarding-*.js missing compiled .htp-v.htp-c-a rule",
+        )
 
         # Verify expected single-composite contrast ratios in dark/HC-dark and light/HC-light modes
         dark_tile_bg = composite_rgba("#ffffff", 0.1, "#0c0d10")
@@ -3758,10 +3781,19 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             min_css,
             "games/footy-ui.min.css missing .bg-black\\/25 light-mode bridge selector",
         )
+        modal_chunk_paths = sorted(
+            glob.glob(os.path.join(PROJECT_ROOT, "games", "chunks", "modal-*.js"))
+        )
+        self.assertTrue(
+            modal_chunk_paths,
+            "Expected compiled lazy modal chunk under games/chunks/modal-*.js",
+        )
+        with open(modal_chunk_paths[0], encoding="utf-8") as f:
+            modal_chunk_js = f.read()
         self.assertRegex(
-            deferred_min_css,
+            modal_chunk_js,
             r"#modal-share-btn\.is-daily-sweep-primary\{[^}]*var\(--fa-cta-start\)[^}]*var\(--fa-cta-end\)[^}]*color:var\(--fa-cta-text\)!important",
-            "games/footy-ui-deferred.min.css must wire #modal-share-btn.is-daily-sweep-primary to CTA tokens",
+            "games/chunks/modal-*.js must wire #modal-share-btn.is-daily-sweep-primary to CTA tokens",
         )
         for cls_name, token_name in (
             ("won", "--fa-correct-hex"),

@@ -1,4 +1,5 @@
 // Centralized Onboarding Controller & Visual How-To-Play Modal
+import '../css/onboarding.css';
 import { $id, $el, isSpanishLocale, escapeStatsHtml, isPendingLeagueLoad } from './core.js';
 import { runtimeState } from './state.js';
 import { isVarSupportedGame } from './registry.js';
