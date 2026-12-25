@@ -2,7 +2,7 @@
   "version": 1,
   "routes": {
     "about.html": {
-      "sha256": "b844a0361b9ef98702e7784697ab2cdb56a129dc5f8c506faa99b4a869564da3",
+      "sha256": "38189c3f11aea43a1506e7b6fb73482fc9b53a06155eb5c375e605a31ea5aff4",
       "lastmod": "2026-12-24"
     },
     "clubs/ac-milan/index.html": {
@@ -74,11 +74,11 @@
       "lastmod": "2026-12-25"
     },
     "contact.html": {
-      "sha256": "2cafba93f6c86d0871c3aef15995a269943554168688474b3f3c418b8b5643d2",
+      "sha256": "cfacdde0843ba17c29fca310de68418b71674df9ffa3e2de09b6f560c0e87170",
       "lastmod": "2026-12-24"
     },
     "es/about.html": {
-      "sha256": "35c529854612d6e6d355921fbf7405e85f68ba43e14490deb29379101c1b4775",
+      "sha256": "e16feeb9b6f4c55f665b296bbf35b43185c76464a630cfde3b66d907182becd5",
       "lastmod": "2026-12-24"
     },
     "es/clubes/ac-milan/index.html": {
@@ -150,7 +150,7 @@
       "lastmod": "2026-12-25"
     },
     "es/contact.html": {
-      "sha256": "2551cdd4a6d8d5594057ab3fc281f2d0e89fba638348ddd3e90a0515c42a1c57",
+      "sha256": "939b160eafbbe49e4182a490a79563f60b6528d66bb0c01c3402d278a530b7e2",
       "lastmod": "2026-12-24"
     },
     "es/guias/alternativas-trivia-futbol-diaria/index.html": {
@@ -230,16 +230,16 @@
       "lastmod": "2026-12-25"
     },
     "es/jugar/pasa-y-juega/index.html": {
-      "sha256": "65f291a44bfb793833117818b8db661c49515b4a8e4a687f955ed69be2190d0a",
-      "lastmod": "2026-12-25"
+      "sha256": "9135bbf59a25eb265d4a4c5cca4b22daddb9bc86052b1c77dbea9081325f1fe3",
+      "lastmod": "2026-12-24"
     },
     "es/jugar/practica/index.html": {
-      "sha256": "83f8e612b9e8d38fa3d57f1e2efdf7d5bef3fb3c2211b793fc27776fa6285b48",
-      "lastmod": "2026-12-25"
+      "sha256": "45ce37e5acae52caecaca76be790633ed270f8b9567f5296fb0f4195d4ab9d91",
+      "lastmod": "2026-12-24"
     },
     "es/jugar/reto-online/index.html": {
-      "sha256": "7c5a05e6399ecfb15f79406975a8454309df330e18dcd269957b02ea01c79642",
-      "lastmod": "2026-12-25"
+      "sha256": "c868993c90d5d13d25e5e5bdc986173128b58cf051b409c70a379dcf0dbaace2",
+      "lastmod": "2026-12-24"
     },
     "es/ligas/bundesliga/cadena-de-jugadores/index.html": {
       "sha256": "59cc6fe104cae9cec702eed16f26ff08631d68c2631ee5c1e99acc869d8fee47",
@@ -610,11 +610,11 @@
       "sha256": "8b5386ecad98654f0dd2d2ab98d0455e17ef4ba7c8118ea771f96f15ac26c859"
     },
     "es/privacy.html": {
-      "sha256": "b9551a5c66feaa2e711d841acb95351e2bdcdc1a491d46a83d6d0bb3e510fc9d",
+      "sha256": "e9d1c6151ea3567814d014f4b4ba7682b398ac241701778697798ad1f5c7cd87",
       "lastmod": "2026-12-24"
     },
     "es/report-bug.html": {
-      "sha256": "ebc5e87291d2f70845fd68555d00aef9dc310ac4b1df2d90db547aee964b99a6",
+      "sha256": "86cffe1270b6f1bea98773ad17edd43097539328aebedb8afa49211c8c9683c2",
       "lastmod": "2026-12-24"
     },
     "es/selecciones/alemania/index.html": {
@@ -686,7 +686,7 @@
       "lastmod": "2026-12-25"
     },
     "es/terms.html": {
-      "sha256": "11c12ecd1b44d8251878ae465c22fe460f2df0f8737dda9820e1fe08c0afad49",
+      "sha256": "3ad38afcb801ad5f5ea5ce9a7b3189acd177e605b1330249736b2a9b16bcc8d8",
       "lastmod": "2026-12-24"
     },
     "es/trivia/index.html": {
@@ -1206,27 +1206,27 @@
       "lastmod": "2026-12-25"
     },
     "play/online-challenge/index.html": {
-      "sha256": "44550ed075117630883abbf0975ba4b84d3bfd57527e09f82446f261b88c1f53",
-      "lastmod": "2026-12-25"
+      "sha256": "fe2bcdb8158d25e1b8fe89d68cec25ab4ddfa1c4755135ab2a74dc1f2199e219",
+      "lastmod": "2026-12-24"
     },
     "play/pass-and-play/index.html": {
-      "sha256": "cde8ae258106226bbcb277dd8b2c07da7afad3bfd5fb3294728e5867ea93121d",
-      "lastmod": "2026-12-25"
+      "sha256": "c48328de61f1f44bba2aca27a21d85d4d447e3c0d41ea7b6f4eb4d0bd3697cc4",
+      "lastmod": "2026-12-24"
     },
     "play/practice/index.html": {
-      "sha256": "cb7b6466817aca2089c4e11823cfe10ed02188e96cc10ddd4a0c78a75d4ecea2",
-      "lastmod": "2026-12-25"
+      "sha256": "f3583f549d1db3dc24e8ed945f96e3d2df3607dcb9a3f4b514ed162a4ab823c0",
+      "lastmod": "2026-12-24"
     },
     "privacy.html": {
-      "sha256": "3317b6d34a7d0b8f0cebf0dd09915dacbd27a617bb8906007f0ac0d462a4bf36",
+      "sha256": "095224cfca19f59db2a13ae11ae9124d642da134516d0e5bcc8a0864f7ca1a1c",
       "lastmod": "2026-12-24"
     },
     "report-bug.html": {
-      "sha256": "eadbe0afb2a4d5ec575e80eac26ef467a80b0393e23d7bd77c4c9ec8c2275bcf",
+      "sha256": "c501711edc035bec7ed37d6acb425d1ebacb1615d8a5fa311fe0142387a1291f",
       "lastmod": "2026-12-24"
     },
     "terms.html": {
-      "sha256": "539d8af7622a2c1eb9cc718562205e50654f7a159f0bc2aa49aefb95910e1314",
+      "sha256": "219b89fdb70ec10e54f62a27f4e5ff38851b7d72236267eb41cec917406c1798",
       "lastmod": "2026-12-24"
     },
     "trivia/index.html": {
