@@ -413,6 +413,13 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   font-weight: 700;
   text-transform: uppercase;
 }
+@media (max-width: 640px), (pointer: coarse) {
+  #fa-oc-lobby-btn {
+    min-width: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+}
 .fa-header-oc-btn {
   display: inline-flex;
   align-items: center;

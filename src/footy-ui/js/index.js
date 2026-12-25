@@ -108,10 +108,8 @@ const loadLeaderboard = _once(() => import('./leaderboard.js'));
 
 function FootyModal(cfg) {
   const safeCfg = cfg && typeof cfg === 'object' ? cfg : {};
-  let impl = null;
+  let impl;
   let seq = 0;
-
-  this.resetTracking = () => impl?.resetTracking();
 
   const hideEl = () => {
     const el = $id(safeCfg.modalId || 'result-modal');
@@ -121,11 +119,11 @@ function FootyModal(cfg) {
     }
   };
 
+  this.resetTracking = () => impl?.resetTracking();
   this.hide = () => {
     seq++;
     return impl ? impl.hide() : hideEl();
   };
-
   this.show = (opts) => {
     const reqSeq = ++seq;
     return impl
@@ -166,11 +164,11 @@ function resolveGameIdLight() {
 
 function shouldAutoOpenHowToPlayLight(id) {
   try {
-    const ls = localStorage;
-    if (!GAME_ID_SET.has(id) || ls.getItem(`footy_v2_${id}_htp_seen`)) return false;
+    const get = (k) => localStorage.getItem(k);
+    if (!GAME_ID_SET.has(id) || get(`footy_v2_${id}_htp_seen`)) return false;
     const keys = (o) => Object.keys(o || {}).length;
     const rec = (o) => o?.played > 0 || keys(o?.history);
-    const getJ = (k) => JSON.parse(ls.getItem(k) || 'null');
+    const getJ = (k) => JSON.parse(get(k) || 'null');
     const st = new FootyStorage(id);
     return !(
       rec(st.getStats()) ||
@@ -293,7 +291,11 @@ bootstrapFootyRuntime(
     getVarState: () => varState,
     resetVarState,
     trackGuess: (params) => {
-      if (params?.isCorrect && !params?.isDuplicate && !isPassAndPlayActive()) playSfx('correct');
+      if (!params?.isDuplicate && !isPassAndPlayActive()) {
+        if (params?.isCorrect) playSfx('correct');
+        else if (params?.isCorrect === false && !runtimeState.activeLivesController)
+          playSfx('wrong');
+      }
       return trackEvent('guess', params);
     },
     trackHint: _te('hint'),
@@ -392,9 +394,10 @@ bootstrapFootyRuntime(
       .catch(_noop),
   () => initPwaBoot(loadPwa),
   (daily) => {
-    const gameId = resolveGameIdLight();
+    const rawId = getActiveGameMetadata()?.gameId;
+    const gameId = GAME_ID_SET.has(rawId) ? rawId : '';
     autoInitHowToPlay();
-    const statsGameId = getActiveGameMetadata()?.gameId === 'lobby' ? 'lobby' : gameId;
+    const statsGameId = rawId === 'lobby' ? rawId : gameId;
     if (statsGameId) {
       _mountStatsTrigger(statsGameId, (b) =>
         _openLazy(loadStats, (m) => m.openStatsModal(statsGameId, b))

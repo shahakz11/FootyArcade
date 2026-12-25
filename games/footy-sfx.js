@@ -63,6 +63,35 @@
       ],
       vibrate: [10],
     },
+    streak: {
+      notes: [
+        { freq: 587.33, dur: 0.08, delay: 0, type: 'triangle', gain: 0.11 },
+        { freq: 739.99, dur: 0.085, delay: 0.065, type: 'triangle', gain: 0.115 },
+        { freq: 880.0, dur: 0.16, delay: 0.13, type: 'sine', gain: 0.125 },
+      ],
+      vibrate: [15, 30, 25],
+    },
+    milestone: {
+      notes: [
+        { freq: 523.25, dur: 0.085, delay: 0, type: 'triangle', gain: 0.11 },
+        { freq: 659.25, dur: 0.085, delay: 0.07, type: 'triangle', gain: 0.115 },
+        { freq: 783.99, dur: 0.09, delay: 0.14, type: 'triangle', gain: 0.12 },
+        { freq: 987.77, dur: 0.1, delay: 0.21, type: 'sine', gain: 0.125 },
+        { freq: 1046.5, dur: 0.24, delay: 0.29, type: 'sine', gain: 0.135 },
+      ],
+      vibrate: [20, 35, 20, 35, 50],
+    },
+    dailySweep: {
+      notes: [
+        { freq: 523.25, dur: 0.085, delay: 0, type: 'triangle', gain: 0.11 },
+        { freq: 659.25, dur: 0.085, delay: 0.07, type: 'triangle', gain: 0.115 },
+        { freq: 783.99, dur: 0.09, delay: 0.14, type: 'triangle', gain: 0.12 },
+        { freq: 1046.5, dur: 0.11, delay: 0.22, type: 'triangle', gain: 0.13 },
+        { freq: 1318.51, dur: 0.12, delay: 0.31, type: 'sine', gain: 0.125 },
+        { freq: 1567.98, dur: 0.28, delay: 0.4, type: 'sine', gain: 0.135 },
+      ],
+      vibrate: [25, 35, 25, 35, 25, 45, 70],
+    },
   };
 
   let audioCtx = null;

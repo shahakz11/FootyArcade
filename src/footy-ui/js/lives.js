@@ -107,6 +107,7 @@ export function FootyLives(cfg, onDeadCb) {
   };
   Object.assign(this, {
     get: () => lives,
+    getInitial: () => initialLives,
     set: (n, opts) => {
       const prev = lives;
       lives = n;
@@ -147,10 +148,7 @@ export function createVarLifecycleController(cfg = {}) {
   let suppress = false;
   let lastLc = null;
   let lastEnd = null;
-  const isOver = (o) => {
-    const f = o !== undefined ? o : cfg.isGameOver;
-    return !!(isFn(f) ? f() : f);
-  };
+  const isOver = (o = cfg.isGameOver) => !!(isFn(o) ? o() : o);
   const getLc = (o) => o || (isFn(cfg.getLivesCtrl) ? cfg.getLivesCtrl() : lastLc);
   const getEnd = (o) => (isFn(o) ? o : isFn(cfg.onEndGame) ? cfg.onEndGame : lastEnd);
   const canOfferVar = (g, meta) => !!g && canAppealGuessWithVar(meta ? { ...meta, guess: g } : g);
@@ -180,10 +178,7 @@ export function createVarLifecycleController(cfg = {}) {
           schedulePendingLoss(1000, ov);
           return;
         }
-        if (isFn(lc?.confirmDead) && lc.hasPendingDead?.()) {
-          lc.confirmDead();
-          return;
-        }
+        if (lc?.hasPendingDead?.() && lc.confirmDead?.()) return;
         getEnd(ov.onEndGame)?.();
       },
       toMs(ms, defMs)
@@ -208,10 +203,11 @@ export function createVarLifecycleController(cfg = {}) {
     return { isFinalLife, varAvailable, isDead };
   };
   const guardApproval = ({ isGameOver, expectedStep, getCurrentStep, res, onApprove } = {}) => {
-    if (isOver(isGameOver)) return false;
-    if (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep())
-      return false;
-    if (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
+    if (
+      isOver(isGameOver) ||
+      (expectedStep !== undefined && isFn(getCurrentStep) && expectedStep !== getCurrentStep()) ||
+      (res !== undefined && (!res || typeof res !== 'object' || res.accepted === false))
+    )
       return false;
     const out = isFn(onApprove) ? onApprove(res) : true;
     if (out === false) return false;
@@ -266,17 +262,15 @@ export function FootyWrongGuesses(sectionId, containerId) {
   function findMatchKey(parsed) {
     if (!parsed) return null;
     if (parsed.id !== null && entries.has(parsed.key)) return parsed.key;
-    let hit = null;
-    entries.forEach((e, k) => {
+    for (const [k, e] of entries) {
       if (
         parsed.id !== null && e.id !== null
           ? e.id === parsed.id
           : parsed.norm && e.norm === parsed.norm
-      ) {
-        hit = k;
-      }
-    });
-    return hit;
+      )
+        return k;
+    }
+    return null;
   }
 
   function renderBadgeVarButton(badge, entryKey) {
@@ -340,14 +334,14 @@ export function FootyWrongGuesses(sectionId, containerId) {
     });
     if (!entries.size) section?.classList.add('hidden');
   };
-  this.setVarAppeal = (item, appealOpts) => {
-    const key = item && appealOpts && findMatchKey(parseEntry(item));
-    if (!key) return;
-    varAppeals.set(key, appealOpts);
-    renderBadgeVarButton(badgeElements.get(key), key);
-  };
-  this.refreshVarButtons = () => badgeElements.forEach(renderBadgeVarButton);
   Object.assign(this, {
+    setVarAppeal: (item, appealOpts) => {
+      const key = item && appealOpts && findMatchKey(parseEntry(item));
+      if (!key) return;
+      varAppeals.set(key, appealOpts);
+      renderBadgeVarButton(badgeElements.get(key), key);
+    },
+    refreshVarButtons: () => badgeElements.forEach(renderBadgeVarButton),
     has: (item) => findMatchKey(parseEntry(item)) !== null,
     restore: (list) => {
       if (Array.isArray(list)) list.forEach((item) => item && this.add(item));
