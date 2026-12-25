@@ -70,6 +70,21 @@ class _MockOpenChallengeBackend:
         self.rooms[room["id"]] = room
         return room
 
+    @staticmethod
+    def _sanitize_room(room: dict[str, Any], caller_pid: str) -> dict[str, Any]:
+        creator_pid = str(room.get("creatorParticipantId") or "")
+        sanitized_entries = []
+        for entry in room.get("entries") or []:
+            entry_pid = str(entry.get("participantId") or "")
+            sanitized_entry = {k: v for k, v in entry.items() if k != "participantId"}
+            sanitized_entry["isMe"] = bool(caller_pid and entry_pid and entry_pid == caller_pid)
+            sanitized_entry["isHost"] = bool(creator_pid and entry_pid and entry_pid == creator_pid)
+            sanitized_entries.append(sanitized_entry)
+        sanitized = {k: v for k, v in room.items() if k not in ("creatorParticipantId", "entries")}
+        sanitized["isCreator"] = bool(caller_pid and creator_pid and caller_pid == creator_pid)
+        sanitized["entries"] = sanitized_entries
+        return sanitized
+
     def handle_route(self, route: Route) -> None:
         request = route.request
         method = request.method.upper()
@@ -79,11 +94,25 @@ class _MockOpenChallengeBackend:
         if method == "GET":
             action = (query.get("action") or [""])[0]
             challenge_id = (query.get("id") or [""])[0].strip().lower()
-            self.requests.append({"method": "GET", "action": action, "id": challenge_id})
+            caller_pid = (query.get("participantId") or [""])[0].strip()
+            self.requests.append(
+                {
+                    "method": "GET",
+                    "action": action,
+                    "id": challenge_id,
+                    "participantId": caller_pid,
+                }
+            )
             if action == "get_open_challenge":
                 room = self.rooms.get(challenge_id)
                 if room:
-                    self._fulfill_json(route, {"status": "success", "challenge": room})
+                    self._fulfill_json(
+                        route,
+                        {
+                            "status": "success",
+                            "challenge": self._sanitize_room(room, caller_pid),
+                        },
+                    )
                 else:
                     self._fulfill_json(
                         route, {"status": "not_found", "message": "Challenge not found"}
@@ -103,6 +132,7 @@ class _MockOpenChallengeBackend:
                 self._counter += 1
                 challenge_id = f"oc_mock{self._counter:04d}"
                 entries = [payload["initialEntry"]] if payload.get("initialEntry") else []
+                creator_pid = str(payload.get("participantId") or "")
                 room = {
                     "id": challenge_id,
                     "createdAt": "2026-12-23T10:00:00Z",
@@ -110,13 +140,19 @@ class _MockOpenChallengeBackend:
                     "puzzleNum": int(payload.get("puzzleNum") or 0),
                     "leagueSlug": payload.get("leagueSlug", ""),
                     "creatorName": payload.get("creatorName", ""),
-                    "creatorParticipantId": payload.get("participantId", ""),
+                    "creatorParticipantId": creator_pid,
                     "puzzleUrl": payload.get("puzzleUrl", ""),
                     "lang": payload.get("lang", "en"),
                     "entries": entries,
                 }
                 self.rooms[challenge_id] = room
-                self._fulfill_json(route, {"status": "success", "challenge": room})
+                self._fulfill_json(
+                    route,
+                    {
+                        "status": "success",
+                        "challenge": self._sanitize_room(room, creator_pid),
+                    },
+                )
                 return
 
             if req_type == "submit_open_challenge_entry":
@@ -134,7 +170,7 @@ class _MockOpenChallengeBackend:
                         route, {"status": "not_found", "message": "Challenge not found"}
                     )
                     return
-                participant_id = payload.get("participantId", "")
+                participant_id = str(payload.get("participantId") or "")
                 entries = room.setdefault("entries", [])
                 duplicate = any(e.get("participantId") == participant_id for e in entries)
                 if not duplicate:
@@ -153,7 +189,12 @@ class _MockOpenChallengeBackend:
                         entry["rarityScore"] = int(payload["rarityScore"])
                     entries.append(entry)
                 self._fulfill_json(
-                    route, {"status": "success", "duplicate": duplicate, "challenge": room}
+                    route,
+                    {
+                        "status": "success",
+                        "duplicate": duplicate,
+                        "challenge": self._sanitize_room(room, participant_id),
+                    },
                 )
                 return
 
@@ -664,6 +705,18 @@ class TestOpenChallengeE2E(PlaywrightE2ETestCase):
 
                 rows = page.locator(".fa-oc-table tbody tr")
                 self.assertEqual(rows.count(), 2)
+                self.assertEqual(
+                    page.locator(".fa-oc-table tbody tr[data-participant-id]").count(),
+                    0,
+                    "Leaderboard rows must not expose data-participant-id",
+                )
+                get_reqs = [
+                    r
+                    for r in backend.requests
+                    if r["method"] == "GET" and r["action"] == "get_open_challenge"
+                ]
+                self.assertTrue(get_reqs, "Expected get_open_challenge GET request")
+                self.assertEqual(get_reqs[-1]["participantId"], "p_me_1")
 
                 # Rank 1: HostPro with HOST / ANFITRIÓN badge
                 self.assertIn("HostPro", rows.nth(0).inner_text())
