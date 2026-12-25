@@ -330,6 +330,12 @@ function createMiniDom(lang = 'en') {
       this.children.push(child);
       return child;
     }
+    remove() {
+      if (this.parentNode && Array.isArray(this.parentNode.children)) {
+        this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+      }
+      this.parentNode = null;
+    }
     addEventListener(type, fn) {
       if (!this.listeners.has(type)) this.listeners.set(type, []);
       this.listeners.get(type).push(fn);
@@ -1066,6 +1072,178 @@ async function run() {
     assert.ok(syncEvent, 'Expected daily_leaderboard_sync analytics event to fire');
     assert.strictEqual(syncEvent.params.daily_completed, 1);
     assert.strictEqual(syncEvent.params.locale, 'en');
+  });
+
+  await test('Client: Share My Rank (text, WhatsApp, lazy PNG) & Invite Friends render, lazy-load scorecard, and emit analytics', async () => {
+    const { ctx, elMap, localStorage } = createMiniDom('en');
+    ctx.location.hostname = 'playmaker.best';
+    localStorage.setItem('playmaker_cookie_consent', 'granted');
+    localStorage.setItem(
+      'fa_cookie_consent_v1',
+      JSON.stringify({ essential: true, analytics: true, timestamp: Date.now() })
+    );
+
+    const trackedEvents = [];
+    ctx.gtag = (cmd, eventName, params) => {
+      if (cmd === 'event') trackedEvents.push({ eventName, params });
+    };
+
+    const clipboardWrites = [];
+    ctx.navigator.clipboard = {
+      writeText: async (txt) => {
+        clipboardWrites.push(txt);
+      },
+    };
+    const openedUrls = [];
+    ctx.open = (u) => {
+      openedUrls.push(u);
+    };
+
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+
+    const snapshot = {
+      status: 'success',
+      period: 'daily',
+      maxGames: 12,
+      totalPlayers: 42,
+      entries: [
+        { rank: 1, nickname: 'TikiTaka99', gamesCompleted: 12, totalPoints: 1140, isMe: false },
+        { rank: 2, nickname: 'ElMaestro', gamesCompleted: 11, totalPoints: 1050, isMe: false },
+      ],
+      me: { rank: 7, nickname: 'GoalPoacher', gamesCompleted: 9, totalPoints: 860 },
+    };
+
+    // Lobby preview card renders Share My Rank & Invite Friends buttons when snapshot.me exists
+    await ui.initLobbyLeaderboard({
+      lang: 'en',
+      fetchImpl: async () => ({ ok: true, json: async () => snapshot }),
+    });
+    const barHtml = elMap['fa-lb-personal-bar'].innerHTML;
+    assert.ok(barHtml.includes('data-lb-action="share-text"'), 'Ranked player sees Share Rank');
+    assert.ok(barHtml.includes('data-lb-action="share-wa"'), 'Ranked player sees WhatsApp');
+    assert.ok(barHtml.includes('data-lb-action="share-png"'), 'Ranked player sees Share PNG');
+    assert.ok(barHtml.includes('data-lb-action="invite-friends"'), 'Ranked player sees Invite');
+
+    // Text share & WhatsApp share helpers
+    const textRes = await ui.shareGlobalLeaderboardRankText({
+      snapshot,
+      period: 'daily',
+      lang: 'en',
+      shareSurface: 'lobby_leaderboard',
+    });
+    assert.strictEqual(textRes.method, 'clipboard');
+    assert.ok(clipboardWrites.some((t) => t.includes('#7') && t.includes('860')));
+
+    const waRes = ui.shareGlobalLeaderboardRankWhatsApp({
+      snapshot,
+      period: 'daily',
+      lang: 'en',
+      shareSurface: 'lobby_leaderboard',
+    });
+    assert.strictEqual(waRes.method, 'whatsapp');
+    assert.ok(openedUrls.some((u) => u.startsWith('https://wa.me/?text=')));
+
+    // Invite Friends helper (works for all visitors, including ES locale)
+    const inviteRes = await ui.inviteFriendsToLeaderboard({
+      period: 'weekly',
+      lang: 'es',
+      shareSurface: 'leaderboard_modal',
+    });
+    assert.strictEqual(inviteRes.method, 'clipboard');
+    assert.ok(clipboardWrites.some((t) => t.includes('Clasificación Global')));
+
+    // Lazy PNG share: invokes lazy loader and FootyScorecardImage.renderAndShareGlobalLeaderboardScorecard
+    let loaderCalls = 0;
+    const pngRes = await ui.shareGlobalLeaderboardRankImage({
+      snapshot,
+      period: 'daily',
+      lang: 'en',
+      shareSurface: 'lobby_leaderboard',
+      loadRenderer: async () => {
+        loaderCalls += 1;
+        return {
+          renderAndShareGlobalLeaderboardScorecard: async (payload) => {
+            assert.strictEqual(payload.period, 'daily');
+            assert.strictEqual(payload.me.rank, 7);
+            return {
+              method: 'image_download',
+              downloaded: true,
+              filename: 'playmaker-leaderboard-daily-2026-12-24.png',
+            };
+          },
+        };
+      },
+    });
+    assert.strictEqual(loaderCalls, 1, 'PNG share must invoke lazy scorecard renderer loader');
+    assert.strictEqual(pngRes.downloaded, true);
+    assert.strictEqual(pngRes.method, 'image_download');
+
+    // Error fallback when lazy renderer fails
+    const pngErrRes = await ui.shareGlobalLeaderboardRankImage({
+      snapshot,
+      period: 'daily',
+      lang: 'en',
+      shareSurface: 'lobby_leaderboard',
+      loadRenderer: async () => {
+        throw new Error('Chunk load failed');
+      },
+    });
+    assert.strictEqual(pngErrRes.method, 'error');
+
+    // Analytics assertions: daily_leaderboard_shared (text, whatsapp, image) & daily_leaderboard_invite_clicked
+    const sharedEvs = trackedEvents.filter((e) => e.eventName === 'daily_leaderboard_shared');
+    assert.ok(
+      sharedEvs.some(
+        (e) =>
+          e.params.share_channel === 'text' &&
+          e.params.value === 'daily' &&
+          String(e.params.extra_details || '').includes('period: daily')
+      ),
+      'Expected daily_leaderboard_shared (text, daily)'
+    );
+    assert.ok(
+      sharedEvs.some(
+        (e) =>
+          e.params.share_channel === 'whatsapp' &&
+          e.params.value === 'daily' &&
+          String(e.params.extra_details || '').includes('period: daily')
+      ),
+      'Expected daily_leaderboard_shared (whatsapp, daily)'
+    );
+    assert.ok(
+      sharedEvs.some(
+        (e) =>
+          e.params.share_channel === 'image' &&
+          e.params.value === 'daily' &&
+          String(e.params.extra_details || '').includes('period: daily')
+      ),
+      'Expected daily_leaderboard_shared (image, daily)'
+    );
+    const inviteEv = trackedEvents.find((e) => e.eventName === 'daily_leaderboard_invite_clicked');
+    assert.ok(inviteEv, 'Expected daily_leaderboard_invite_clicked event');
+    assert.strictEqual(inviteEv.params.value, 'weekly');
+    assert.ok(String(inviteEv.params.extra_details || '').includes('period: weekly'));
+    assert.strictEqual(inviteEv.params.locale, 'es');
+
+    // Unranked visitor sees Invite Friends but NOT Share My Rank
+    ui._resetDailyLeaderboardStateForTest();
+    await ui.initLobbyLeaderboard({
+      lang: 'en',
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({ ...snapshot, me: null }),
+      }),
+    });
+    const unrankedBarHtml = elMap['fa-lb-personal-bar'].innerHTML;
+    assert.ok(
+      unrankedBarHtml.includes('data-lb-action="invite-friends"'),
+      'Unranked visitor must see Invite Friends CTA'
+    );
+    assert.ok(
+      !unrankedBarHtml.includes('data-lb-action="share-png"'),
+      'Unranked visitor must not see Share PNG CTA'
+    );
   });
 
   await test('Scoring: club_connect lowerIsBetter (1-clue win=100, 5-clue win=20, 5-clue loss=0) on client & server', async () => {

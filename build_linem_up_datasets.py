@@ -121,12 +121,12 @@ CLUB_BADGE_MAP = {
 # Any club outside this set must resolve to a real badge PNG if a matching asset exists on disk.
 ALLOWED_MYSTERY_BADGE_CLUBS: frozenset[str] = frozenset(
     {
-        "1.FSV Mainz 05",
+        "Mainz 05",
         "Montpellier HSC",
-        "1.FC Köln",
+        "Köln",
         "Holstein Kiel",
-        "RC Strasbourg Alsace",
-        "VfL Bochum",
+        "R. Strasbourg",
+        "Bochum",
     }
 )
 
