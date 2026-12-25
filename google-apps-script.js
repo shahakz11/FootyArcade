@@ -37,7 +37,7 @@ const OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 const OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 const APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
-const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v13_events';
+const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v14_events';
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
@@ -924,6 +924,9 @@ function buildEventsRow(headers, payload, timestamp) {
     if (h === 'share surface' || h === 'share_surface') {
       return payload.share_surface || payload.shareSurface || '';
     }
+    if (h === 'surface') {
+      return payload.surface !== undefined && payload.surface !== null ? payload.surface : '';
+    }
     if (h === 'share url' || h === 'share_url') {
       return payload.shareUrl || payload.share_url || '';
     }
@@ -1359,6 +1362,7 @@ function ensureEventsHeaders(sheet) {
       'Is Returning Day',
       'Arcade Streak',
       'Session Games Completed',
+      'Surface',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1453,6 +1457,7 @@ function ensureEventsHeaders(sheet) {
         name: 'Session Games Completed',
         exact: ['session games completed', 'session_games_completed'],
       },
+      { name: 'Surface', exact: ['surface'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {

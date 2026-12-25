@@ -970,6 +970,7 @@ async function runShareAttributionTests() {
     'Is Returning Day',
     'Arcade Streak',
     'Session Games Completed',
+    'Surface',
   ]);
 
   // Verify ?c= query challenge link attributes to challenge_link / social_share
