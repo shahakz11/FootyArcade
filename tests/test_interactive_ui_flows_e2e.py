@@ -934,8 +934,12 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
             """() => {
                 const meta = window.FootyUI.getActiveGameMetadata();
                 const puzzleNum = meta?.puzzleNum || 1;
+                const todayUtc = new Date().toISOString().slice(0, 10);
                 const storage = new window.FootyUI.FootyStorage('top_transfers');
-                storage.recordResult(puzzleNum, true, 8, 10, false, 'win', { solveTimeSec: 65 });
+                storage.recordResult(puzzleNum, true, 8, 10, false, 'win', {
+                    solveTimeSec: 65,
+                    puzzleDate: todayUtc,
+                });
             }"""
         )
 

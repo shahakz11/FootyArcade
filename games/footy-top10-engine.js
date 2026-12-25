@@ -22,12 +22,13 @@
     const activeAllPlayers = Array.isArray(config.allPlayers) ? config.allPlayers : [];
     const initialSoloPuzzleNum = config.puzzleNum !== undefined ? config.puzzleNum : 0;
     let puzzleNum = initialSoloPuzzleNum;
-    let puzzleId =
+    const initialSoloPuzzleId =
       config.puzzleId !== undefined
         ? config.puzzleId
         : activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num)
           ? activeGameData.puzzle_id || activeGameData.puzzle_num
-          : puzzleNum;
+          : initialSoloPuzzleNum;
+    let puzzleId = initialSoloPuzzleId;
     const isBackInTime = Boolean(config.isBackInTime);
     const maxBackDays = config.maxBackDays !== undefined ? config.maxBackDays : 7;
     const gameNote = config.gameNote || '';
@@ -1025,6 +1026,7 @@
     function endGame(_won) {
       if (varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
+      wrongGuesses?.refreshVarButtons?.();
       const items = getItems();
 
       // Reveal all remaining
@@ -1215,12 +1217,17 @@
           resetBoardState(
             newData || initialSoloGameData,
             meta?.puzzleNum ?? initialSoloPuzzleNum,
-            meta?.puzzleId ?? puzzleId,
+            meta?.puzzleId ?? initialSoloPuzzleId,
             meta?.livesPerPlayer ?? INITIAL_LIVES
           );
         },
         exitToSolo: () => {
-          resetBoardState(initialSoloGameData, initialSoloPuzzleNum, puzzleId, INITIAL_LIVES);
+          resetBoardState(
+            initialSoloGameData,
+            initialSoloPuzzleNum,
+            initialSoloPuzzleId,
+            INITIAL_LIVES
+          );
           initUI();
           checkAlreadyPlayed();
           if (!gameOver) restoreInProgressState();
