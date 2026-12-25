@@ -44,9 +44,8 @@ from scripts.name_normalization import (
 )
 from scripts.nationality_utils import normalize_nationality
 from scripts.player_catalog_cache import (
+    load_cached_career_club_index,
     load_cached_passport_career_club_index,
-    load_career_db_cached,
-    load_json_cached,
 )
 
 
@@ -636,6 +635,11 @@ PASSPORT_CLUB_ALIAS_OVERRIDES = {
     "afc ajax": "ajax",
     "vfl wolfsburg": "wolfsburg",
     "acf fiorentina": "fiorentina",
+    "vfb stuttgart": "stuttgart",
+    "fc schalke 04": "schalke",
+    "schalke 04": "schalke",
+    "1 fsv mainz 05": "mainz 05",
+    "fsv mainz 05": "mainz 05",
 }
 
 
@@ -659,96 +663,30 @@ def _build_offline_career_club_index(base_dir):
     club_alias_norm = {
         normalize_name(k).lower(): normalize_name(v).lower() for k, v in club_alias_map.items()
     }
-    entity_to_clubs = {}
-    club_key_cache = {}
-    club_key_cache_get = club_key_cache.get
+    shared_idx = load_cached_career_club_index(base_dir)
+    shared_entity_clubs = shared_idx["entity_to_clubs"]
+    shared_club_to_entities = shared_idx["club_to_entities"]
 
-    def _map_clubs_to_frozenset(clubs):
-        mapped = []
-        for club in clubs:
-            ckey = club_key_cache_get(club)
-            if ckey is None:
-                ckey = normalize_passport_club_key(club, club_alias_norm)
-                club_key_cache[club] = ckey
-            if ckey:
-                mapped.append(ckey)
-        return frozenset(mapped) if mapped else None
+    entity_to_clubs = {}
+    club_key_cache = {
+        club: normalize_passport_club_key(club, club_alias_norm) for club in shared_club_to_entities
+    }
+    cache_getitem = club_key_cache.__getitem__
+    has_empty = any(not v for v in club_key_cache.values())
 
     gc_was_enabled = gc.isenabled()
     if gc_was_enabled:
         gc.disable()
     try:
-        pkl_path = os.path.join(base_dir, ".player_career_db.pkl")
-        if os.path.exists(pkl_path):
-            career_db = load_career_db_cached(pkl_path)
-            if isinstance(career_db, tuple) and len(career_db) >= 5:
-                entity_clubs = career_db[4]
-                all_raw_clubs = set()
-                for clubs in entity_clubs.values():
-                    if clubs:
-                        all_raw_clubs.update(clubs)
-                for club in all_raw_clubs:
-                    if club not in club_key_cache:
-                        club_key_cache[club] = normalize_passport_club_key(club, club_alias_norm)
-                cache_getitem = club_key_cache.__getitem__
-                has_empty = any(not club_key_cache[c] for c in all_raw_clubs)
-                for eid, clubs in entity_clubs.items():
-                    if not clubs:
-                        continue
-                    if type(eid) is int:
-                        if eid <= 0:
-                            continue
-                        pid_key = str(eid)
-                    else:
-                        neid = normalize_entity_id(eid)
-                        if neid is None:
-                            continue
-                        pid_key = str(neid)
-                    if has_empty:
-                        mapped = frozenset(filter(None, map(cache_getitem, clubs)))
-                    else:
-                        mapped = frozenset(map(cache_getitem, clubs))
-                    if mapped:
-                        prev = entity_to_clubs.get(pid_key)
-                        entity_to_clubs[pid_key] = mapped if prev is None else (prev | mapped)
-
-        hist_path = os.path.join(base_dir, "historical_careers.json")
-        if os.path.exists(hist_path):
-            hist_careers = load_json_cached(hist_path)
-            for _h_name, data in hist_careers.items():
-                if not isinstance(data, dict):
-                    continue
-                clubs = data.get("clubs")
-                if not clubs:
-                    continue
-                neid = normalize_entity_id(data.get("player_id"))
-                if neid is None:
-                    continue
-                pid_key = str(neid)
-                mapped = _map_clubs_to_frozenset(clubs)
-                if mapped:
-                    prev = entity_to_clubs.get(pid_key)
-                    entity_to_clubs[pid_key] = mapped if prev is None else (prev | mapped)
-
-        stats_path = os.path.join(base_dir, "data", "player_career_stats_summary.json")
-        if os.path.exists(stats_path):
-            stats_data = load_json_cached(stats_path)
-            profiles = stats_data.get("profiles", {}) if isinstance(stats_data, dict) else {}
-            if isinstance(profiles, dict):
-                for pid_str, prof in profiles.items():
-                    if not isinstance(prof, dict):
-                        continue
-                    clubs = (prof.get("club") or {}).get("clubs")
-                    if not clubs:
-                        continue
-                    neid = normalize_entity_id(prof.get("player_id", pid_str))
-                    if neid is None:
-                        continue
-                    pid_key = str(neid)
-                    mapped = _map_clubs_to_frozenset(clubs)
-                    if mapped:
-                        prev = entity_to_clubs.get(pid_key)
-                        entity_to_clubs[pid_key] = mapped if prev is None else (prev | mapped)
+        for pid_key, clubs in shared_entity_clubs.items():
+            if not clubs:
+                continue
+            if has_empty:
+                mapped = frozenset(filter(None, map(cache_getitem, clubs)))
+            else:
+                mapped = frozenset(map(cache_getitem, clubs))
+            if mapped:
+                entity_to_clubs[pid_key] = mapped
     finally:
         if gc_was_enabled:
             gc.enable()

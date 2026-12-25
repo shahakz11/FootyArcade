@@ -1510,6 +1510,8 @@ export function FootyModal(cfg, facade) {
             lang,
             gameId: activeGameId,
             score: opts.score,
+            maxScore: opts.maxScore,
+            won: Boolean(opts.won || outcome === 'win'),
             isRestore,
           });
         }
