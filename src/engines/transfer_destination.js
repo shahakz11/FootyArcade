@@ -894,6 +894,7 @@ FootyUI.bootGamePermalink(
     function endGame(won) {
       if (varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
+      wrongGuesses?.refreshVarButtons?.();
 
       // Reveal all remaining steps
       revealAllStepsVisual();

@@ -4683,6 +4683,7 @@
       return true;
     };
     this.syncAddBtn = syncAddBtn;
+    this.isGameOver = isOver;
 
     runtimeState.activeLivesController = this;
 
@@ -4797,7 +4798,7 @@
    * @param {string} sectionId   — ID of the wrapper section (hidden by default)
    * @param {string} containerId — ID of the flex container for badges
    */
-  function FootyWrongGuesses(sectionId, containerId) {
+  function FootyWrongGuesses(sectionId, containerId, opts) {
     let section = $id(sectionId);
     let container = $id(containerId);
 
@@ -4809,6 +4810,11 @@
     const entries = new Map();
     const varAppeals = new Map();
     const badgeElements = new Map();
+    const checkOver = (v) => Boolean(typeof v === 'function' ? v() : v);
+    const isOverFor = (appealOpts) =>
+      checkOver(opts?.isGameOver) ||
+      checkOver(appealOpts?.isGameOver) ||
+      Boolean((appealOpts?.livesCtrl || runtimeState.activeLivesController)?.isGameOver?.());
 
     function parseEntry(item) {
       if (!item) return null;
@@ -4848,6 +4854,7 @@
       const appealOpts = varAppeals.get(entryKey);
       const entry = entries.get(entryKey);
       const eligible =
+        !isOverFor(appealOpts) &&
         !!appealOpts &&
         canAppealGuessWithVar({
           ...appealOpts,
@@ -17637,6 +17644,12 @@
     return opts?.livesCtrl || runtimeState.activeLivesController || null;
   }
 
+  function isMatchOver(opts, lc) {
+    const flag = opts?.isGameOver;
+    if (typeof flag === 'function' ? flag() : Boolean(flag)) return true;
+    return Boolean((lc || resolveLivesCtrl(opts))?.isGameOver?.());
+  }
+
   function resolvePendingDeadIfIdle(lc) {
     if (!lc || typeof lc.hasPendingDead !== 'function' || !lc.hasPendingDead()) return false;
     if (
@@ -17683,7 +17696,9 @@
     const checkKey = buildVarCheckKey(opts);
     const alreadyChecked = Boolean(checkKey && varState.checkedPlayers.has(checkKey));
     const hasToken = varState.tokens > 0 && varState.successfulUses < varState.maxSuccess;
+    const lc = resolveLivesCtrl(opts);
     const isVarEligibleGuess =
+      !isMatchOver(opts, lc) &&
       !isPassAndPlayActive() &&
       !opts.isCorrect &&
       opts.canVar !== false &&
@@ -17691,7 +17706,6 @@
       Boolean(opts.guess);
     const canShowVar = isVarEligibleGuess && !alreadyChecked && hasToken;
 
-    const lc = resolveLivesCtrl(opts);
     const isFinalLifeVarPrompt = Boolean(canShowVar && lc?.hasPendingDead?.());
 
     // Dispatch bottom toast for high visibility across mobile & desktop viewports
@@ -17866,13 +17880,17 @@
    * @param {object} opts
    */
   function startVarReview(opts) {
+    const lc = resolveLivesCtrl(opts);
+    if (isMatchOver(opts, lc)) {
+      refreshAllWrongGuessVarButtons();
+      return;
+    }
+
     const meta = getActiveGameMetadata();
     const gameId = opts.gameId || meta.gameId;
     const puzzleNum = opts.puzzleNum ?? meta.puzzleNum;
     const puzzleId = opts.puzzleId ?? opts.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
     const checkKey = buildVarCheckKey(opts);
-
-    const lc = resolveLivesCtrl(opts);
 
     if (!opts.guess || !checkKey) {
       resolvePendingDeadIfIdle(lc);

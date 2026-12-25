@@ -125,6 +125,7 @@ export function FootyLives(cfg, onDeadCb) {
     return true;
   };
   this.syncAddBtn = syncAddBtn;
+  this.isGameOver = isOver;
 
   runtimeState.activeLivesController = this;
 
@@ -239,7 +240,7 @@ export function createVarLifecycleController(cfg = {}) {
  * @param {string} sectionId   — ID of the wrapper section (hidden by default)
  * @param {string} containerId — ID of the flex container for badges
  */
-export function FootyWrongGuesses(sectionId, containerId) {
+export function FootyWrongGuesses(sectionId, containerId, opts) {
   let section = $id(sectionId);
   let container = $id(containerId);
 
@@ -251,6 +252,11 @@ export function FootyWrongGuesses(sectionId, containerId) {
   const entries = new Map();
   const varAppeals = new Map();
   const badgeElements = new Map();
+  const checkOver = (v) => Boolean(typeof v === 'function' ? v() : v);
+  const isOverFor = (appealOpts) =>
+    checkOver(opts?.isGameOver) ||
+    checkOver(appealOpts?.isGameOver) ||
+    Boolean((appealOpts?.livesCtrl || runtimeState.activeLivesController)?.isGameOver?.());
 
   function parseEntry(item) {
     if (!item) return null;
@@ -290,6 +296,7 @@ export function FootyWrongGuesses(sectionId, containerId) {
     const appealOpts = varAppeals.get(entryKey);
     const entry = entries.get(entryKey);
     const eligible =
+      !isOverFor(appealOpts) &&
       !!appealOpts &&
       canAppealGuessWithVar({
         ...appealOpts,

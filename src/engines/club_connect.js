@@ -597,6 +597,7 @@ FootyUI.bootGamePermalink(
     function endGame(won, reason = null) {
       if (varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
+      wrongGuesses?.refreshVarButtons?.();
 
       // Score = number of cards needed (1 = perfect, 5 = barely got it / gave up)
       // Capture before revealing remaining cards for the end-of-game board.

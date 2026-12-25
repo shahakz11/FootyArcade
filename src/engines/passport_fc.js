@@ -1349,6 +1349,7 @@ FootyUI.bootGamePermalink(
     function endGame(won, reason = null) {
       if (typeof varLifecycle !== 'undefined' && varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
+      wrongGuesses?.refreshVarButtons?.();
       document.getElementById('fa-guess-panel').classList.add('hidden');
       const addLifeBtn = document.getElementById('add-life-btn');
       if (addLifeBtn) addLifeBtn.classList.add('hidden');

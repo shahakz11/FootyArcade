@@ -1415,6 +1415,7 @@ FootyUI.bootGamePermalink(
       if (gameOver) return;
       if (varLifecycle) varLifecycle.clearPendingLoss();
       gameOver = true;
+      wrongGuessesCtrl?.refreshVarButtons?.();
       gameSurrendered = Boolean(isSurrender);
 
       // Hide guess panel and action buttons, show summary

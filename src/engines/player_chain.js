@@ -1845,6 +1845,7 @@ FootyUI.bootGamePermalink(
       if (varLifecycle) varLifecycle.clearPendingLoss();
       if (gameOver) return;
       gameOver = true;
+      wrongGuesses?.refreshVarButtons?.();
       didInstantWin = instantWin;
 
       // Fill unreached steps with unreached status
