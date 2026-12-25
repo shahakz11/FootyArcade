@@ -1986,7 +1986,7 @@
     const isLeagueScoped = Boolean(scopedGameId && String(scopedGameId).includes('_league_'));
     const isPersistentPack = Boolean(opts?.persistentPack ?? isLeagueScoped);
     const KEY = `footy_v2_${scopedGameId}`;
-    const INPROGRESS_KEY = `footy_v2_${scopedGameId}_inprogress`;
+    const INPROGRESS_KEY = `${KEY}_inprogress`;
     const IP_BIT_KEY = `${INPROGRESS_KEY}_bit`;
     const loadRef = () => readCached(KEY, normalizeMain) || { d: normalizeMain() };
     const load = () => cloneMain(loadRef().d);
@@ -2037,15 +2037,14 @@
       if (entry.td === today) return entry.tr;
       const d = entry.d;
       const todayNum = !isPersistentPack ? getGamePuzzleNum(gameId, today) : 0;
-      const todayKey = todayNum > 0 ? String(todayNum) : '';
-      const todayEntry = todayKey && d.history[todayKey];
+      const todayEntry = todayNum > 0 && d.history[todayNum];
       const lk =
         d.lastPlayedDate === today && d.lastPuzzleNum !== null ? String(d.lastPuzzleNum) : '';
       entry.td = today;
       return (entry.tr =
-        todayEntry && todayEntry.date === today
+        todayEntry?.date === today
           ? todayEntry
-          : lk && !isArchiveKey(lk) && d.history[lk] && d.history[lk].date === today
+          : lk && !isArchiveKey(lk) && d.history[lk]?.date === today
             ? d.history[lk]
             : Object.entries(d.history).find(
                 ([k, v]) => !isArchiveKey(k) && v?.date === today
@@ -2116,8 +2115,8 @@
         const removed = d.history[histKey];
         delete d.history[histKey];
         if (!archiveMode) {
-          d.played = Math.max(0, (d.played || 0) - 1);
-          if (removed?.won) d.won = Math.max(0, (d.won || 0) - 1);
+          d.played = Math.max(0, d.played - 1);
+          if (removed.won) d.won = Math.max(0, d.won - 1);
           if (String(d.lastPuzzleNum) === String(puzzleNum)) {
             let latestDate = null;
             let latestNum = null;
@@ -2358,11 +2357,7 @@
       const result = withActiveStreak(d);
       if (!isPersistentPack) {
         const u = runStreakHook((h, m) =>
-          archiveMode
-            ? h.y(gameId, puzzleNum, today, extra)
-              ? h.r(today)
-              : null
-            : m?.e?.(recordDate)
+          archiveMode ? h.y(gameId, puzzleNum, today, extra) && h.r(today) : m?.e?.(recordDate)
         );
         if (archiveMode) arcadeStreakUpdate = u;
         else if (u?.length) result.newlyUnlockedMilestones = u;
@@ -4520,6 +4515,7 @@
       );
     if (shareChannel) payload.shareChannel = shareChannel;
     if (shareSurface) payload.share_surface = shareSurface;
+    if (params.slot_picks !== undefined) payload.slot_picks = params.slot_picks;
     for (const k of EXTRA_EVENT_KEYS) {
       if (params[k] !== undefined) payload[k] = params[k];
     }
