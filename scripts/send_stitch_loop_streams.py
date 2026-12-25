@@ -197,9 +197,8 @@ def collect_backend_status() -> dict:
 def _parse_iso_utc(raw_ts: str | None) -> datetime | None:
     if not raw_ts or not isinstance(raw_ts, str):
         return None
-    cleaned = raw_ts.strip().replace("Z", "+00:00")
     try:
-        dt = datetime.fromisoformat(cleaned)
+        dt = datetime.fromisoformat(raw_ts.strip())
         return dt.astimezone(UTC) if dt.tzinfo else dt.replace(tzinfo=UTC)
     except ValueError:
         return None

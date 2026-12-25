@@ -15,6 +15,8 @@
     hasRestoredCompletedPuzzle: false,
     activeChallenge: null,
     activeOpenChallenge: null,
+    challengeInitPromise: null,
+    refreshModalChallengeCards: null,
     entryScriptUrl: '',
     delegatedTriggers: false,
   };
@@ -2922,14 +2924,8 @@
       ','
     )
   );
-  const isProtectedPreConsent = (e) => {
-    const name = String(e || '');
-    return (
-      PROTECTED_PRE_CONSENT_EVENTS.has(e) ||
-      name.startsWith('open_challenge_') ||
-      name.startsWith('pass_and_play_')
-    );
-  };
+  const isProtectedPreConsent = (e) =>
+    PROTECTED_PRE_CONSENT_EVENTS.has(e) || /^(?:open_challenge|pass_and_play)_/.test(e);
   const BATCH_MAX_COUNT = 10;
   const BATCH_FLUSH_DELAY_MS = 5000;
   const BATCH_MAX_BYTES = 50000;
@@ -2947,6 +2943,7 @@
   let replayingPriorPreConsent = false;
   let preConsentHydrated = false;
 
+  const nowIso = () => new Date().toISOString();
   const clearPreConsentStorage = () => withSession((s) => s.removeItem(PRE_CONSENT_QUEUE_KEY));
 
   const persistPreConsentQueue = () =>
@@ -2954,7 +2951,7 @@
       ? withSession((s) =>
           s.setItem(
             PRE_CONSENT_QUEUE_KEY,
-            JSON.stringify(preConsentQueue.map((q) => [q.eventName, q.params, q.timestamp]))
+            JSON.stringify(preConsentQueue.map((q) => q.slice(0, 3)))
           )
         )
       : clearPreConsentStorage();
@@ -2966,20 +2963,19 @@
     if (!raw) return;
     try {
       const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return;
-      const loaded = [];
-      for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
-        const [ev, p, ts] = Array.isArray(it) ? it : [];
-        if (typeof ev === 'string' && ev) {
-          loaded.push({
-            eventName: ev,
-            params: p && typeof p === 'object' ? { ...p } : {},
-            timestamp: typeof ts === 'string' ? ts : new Date().toISOString(),
-            fromPriorPage: true,
-          });
-        }
+      if (Array.isArray(parsed)) {
+        preConsentQueue.unshift(
+          ...parsed
+            .slice(0, PRE_CONSENT_QUEUE_MAX)
+            .filter((it) => Array.isArray(it) && typeof it[0] === 'string' && it[0])
+            .map(([ev, p, ts]) => [
+              ev,
+              p && typeof p === 'object' ? { ...p } : {},
+              typeof ts === 'string' ? ts : nowIso(),
+              1,
+            ])
+        );
       }
-      if (loaded.length) preConsentQueue.unshift(...loaded);
     } catch (_) {}
   }
 
@@ -3102,7 +3098,7 @@
     W()?.addEventListener?.('pagehide', flush);
   }
 
-  function enqueueAnalyticsEvent(payload, { useBeacon = false, forceFlush = false } = {}) {
+  function enqueueAnalyticsEvent(payload, useBeacon, forceFlush) {
     if (useBeacon) pendingBatchUseBeacon = true;
     if (outboundBatchQueue.length && overBatchCap([...outboundBatchQueue, payload])) {
       flushAnalyticsBatch({ useBeacon: pendingBatchUseBeacon });
@@ -3209,10 +3205,10 @@
     const queued = preConsentQueue.splice(0);
     hasQueuedPageView = hasQueuedGameStart = false;
     withBatchHold(() => {
-      for (const item of queued) {
-        replayingPriorPreConsent = Boolean(item.fromPriorPage);
+      for (const [ev, p, ts, prior] of queued) {
+        replayingPriorPreConsent = Boolean(prior);
         try {
-          trackEvent(item.eventName, item.params, item.timestamp);
+          trackEvent(ev, p, ts);
         } finally {
           replayingPriorPreConsent = false;
         }
@@ -3258,7 +3254,7 @@
         if (isStart && (hasQueuedGameStart || runtimeState.hasTrackedGameStart)) return;
         if (preConsentQueue.length >= PRE_CONSENT_QUEUE_MAX) {
           if (!isProtectedPreConsent(eventName)) return;
-          const i = preConsentQueue.findIndex((q) => !isProtectedPreConsent(q.eventName));
+          const i = preConsentQueue.findIndex((q) => !isProtectedPreConsent(q[0]));
           if (i < 0) return;
           preConsentQueue.splice(i, 1);
         }
@@ -3268,11 +3264,7 @@
         qp.puzzleNum ??= qp.puzzle_num ?? qm.puzzleNum;
         qp.puzzleId ??= qp.contentPuzzleId ?? qm.puzzleId;
         qp.isBackInTime ??= qm.isBackInTime;
-        preConsentQueue.push({
-          eventName,
-          params: qp,
-          timestamp: queuedTimestamp || new Date().toISOString(),
-        });
+        preConsentQueue.push([eventName, qp, queuedTimestamp || nowIso()]);
         persistPreConsentQueue();
         if (isPageView) hasQueuedPageView = true;
         if (isStart) hasQueuedGameStart = true;
@@ -3433,10 +3425,7 @@
       }
     }
 
-    enqueueAnalyticsEvent(payload, {
-      useBeacon,
-      forceFlush: eventName === 'game_end' || useBeacon,
-    });
+    enqueueAnalyticsEvent(payload, useBeacon, eventName === 'game_end' || useBeacon);
   }
 
   // Auto game start detection

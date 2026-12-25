@@ -140,7 +140,7 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         answers_html = (REPO_ROOT / "answers/index.html").read_text(encoding="utf-8")
         m = re.search(r"Yesterday's Answers \((\d{4}-\d{2}-\d{2})\)", answers_html)
         if m:
-            return datetime.strptime(m.group(1), "%Y-%m-%d").date() + timedelta(days=1)
+            return date.fromisoformat(m.group(1)) + timedelta(days=1)
         return datetime.today().date()
 
     def test_answer_hubs_cover_all_10_modes_and_7_day_archive_links(self):
@@ -766,9 +766,9 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         )
         self.assertGreaterEqual(len(dated_dirs), 7)
         self.assertLessEqual(len(dated_dirs), build_trivia_and_answers.DATED_ARCHIVE_RETENTION_DAYS)
-        self.assertEqual(len(core_locs), 334)
+        self.assertEqual(len(core_locs), 336)
         self.assertEqual(len(archive_locs), 2 * len(dated_dirs))
-        self.assertEqual(len(locs), 334 + 2 * len(dated_dirs))
+        self.assertEqual(len(locs), 336 + 2 * len(dated_dirs))
         for loc in locs:
             self.assertNotRegex(loc, r"_d[1-7]\.html$")
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):

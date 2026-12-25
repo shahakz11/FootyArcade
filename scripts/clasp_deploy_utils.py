@@ -75,6 +75,115 @@ def _has_blocked_skip_marker(
     return False
 
 
+def _find_last_successful_deploy_sha(
+    repo: str,
+    token: str = "",
+    branch: str = "main",
+    workflow: str = DEFAULT_DEPLOY_WORKFLOW,
+    current_run_id: str = "",
+    api_url: str = "https://api.github.com",
+    timeout: int = 15,
+    user_agent: str = "PlaymakerDeployDetector/1.0",
+    job_name: str = "",
+    max_runs: int = MAX_WORKFLOW_RUNS_TO_INSPECT,
+    allow_skipped: bool = True,
+    blocked_skip_step_name: str = "",
+) -> tuple[str | None, str]:
+    """Query GitHub Actions API for the most recent successful deploy commit and lookup status.
+
+    Returns ``(head_sha, status)`` where ``status`` is one of:
+    - ``"found"``: a valid deploy watermark SHA was located.
+    - ``"lookback_exhausted"``: inspection reached ``bounded_runs`` without a valid watermark.
+    - ``"blocked_without_watermark"``: blocked-skip runs were seen with no prior valid deploy.
+    - ``"api_error"``: an HTTP or network error occurred querying the GitHub Actions API.
+    - ``"not_found"``: ``repo`` is empty or no eligible deploy runs produced a watermark.
+    """
+    if not repo:
+        return None, "not_found"
+
+    target_job = (job_name or "").strip()
+    bounded_runs = max(1, min(int(max_runs), MAX_WORKFLOW_RUNS_TO_INSPECT))
+    base_api_url = api_url.rstrip("/")
+
+    query = urllib.parse.urlencode(
+        {
+            "branch": branch or "main",
+            "status": "completed" if target_job else "success",
+            "per_page": max(bounded_runs, WORKFLOW_RUNS_PER_PAGE),
+        }
+    )
+    url = f"{base_api_url}/repos/{repo}/actions/workflows/{workflow}/runs?{query}"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": user_agent,
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    payload = _github_api_get_json(url, headers=headers, timeout=timeout)
+    if not isinstance(payload, dict):
+        return None, "api_error"
+
+    if not target_job:
+        for run in payload.get("workflow_runs", []):
+            if current_run_id and str(run.get("id", "")) == str(current_run_id):
+                continue
+            run_event = (run.get("event") or "").strip()
+            if run_event and run_event not in ALLOWED_DEPLOY_EVENTS:
+                continue
+            if run.get("conclusion") != "success":
+                continue
+            head_sha = (run.get("head_sha") or "").strip()
+            if head_sha and head_sha != ZERO_SHA:
+                return head_sha, "found"
+        return None, "not_found"
+
+    inspected_runs = 0
+    saw_blocked_skip = False
+    for run in payload.get("workflow_runs", []):
+        run_id = run.get("id")
+        if current_run_id and str(run_id or "") == str(current_run_id):
+            continue
+        run_event = (run.get("event") or "").strip()
+        if run_event and run_event not in ALLOWED_DEPLOY_EVENTS:
+            continue
+        if inspected_runs >= bounded_runs:
+            break
+        head_sha = (run.get("head_sha") or "").strip()
+        if not run_id or not head_sha or head_sha == ZERO_SHA:
+            continue
+
+        inspected_runs += 1
+        jobs_url = f"{base_api_url}/repos/{repo}/actions/runs/{run_id}/jobs?per_page=100"
+        jobs_payload = _github_api_get_json(jobs_url, headers=headers, timeout=timeout)
+        if not isinstance(jobs_payload, dict):
+            return None, "api_error"
+
+        run_conclusion = run.get("conclusion")
+        jobs = jobs_payload.get("jobs", [])
+        skip_blocked = _has_blocked_skip_marker(jobs, blocked_skip_step_name)
+        if skip_blocked:
+            saw_blocked_skip = True
+        for job in jobs:
+            if (job.get("name") or "").strip() != target_job:
+                continue
+            job_conclusion = job.get("conclusion")
+            if job_conclusion == "success" or (
+                allow_skipped
+                and not skip_blocked
+                and run_conclusion == "success"
+                and job_conclusion == "skipped"
+            ):
+                return head_sha, "found"
+
+    if inspected_runs >= bounded_runs:
+        return None, "lookback_exhausted"
+    if saw_blocked_skip:
+        return None, "blocked_without_watermark"
+    return None, "not_found"
+
+
 def fetch_last_successful_deploy_sha(
     repo: str,
     token: str = "",
@@ -103,83 +212,21 @@ def fetch_last_successful_deploy_sha(
     ``blocked_skip_step_name``. When ``allow_skipped`` is ``False``, only
     ``job_conclusion == "success"`` advances the deployed watermark.
     """
-    if not repo:
-        return None
-
-    target_job = (job_name or "").strip()
-    bounded_runs = max(1, min(int(max_runs), MAX_WORKFLOW_RUNS_TO_INSPECT))
-    base_api_url = api_url.rstrip("/")
-
-    query = urllib.parse.urlencode(
-        {
-            "branch": branch or "main",
-            "status": "completed" if target_job else "success",
-            "per_page": max(bounded_runs, WORKFLOW_RUNS_PER_PAGE),
-        }
+    sha, _ = _find_last_successful_deploy_sha(
+        repo=repo,
+        token=token,
+        branch=branch,
+        workflow=workflow,
+        current_run_id=current_run_id,
+        api_url=api_url,
+        timeout=timeout,
+        user_agent=user_agent,
+        job_name=job_name,
+        max_runs=max_runs,
+        allow_skipped=allow_skipped,
+        blocked_skip_step_name=blocked_skip_step_name,
     )
-    url = f"{base_api_url}/repos/{repo}/actions/workflows/{workflow}/runs?{query}"
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": user_agent,
-    }
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-
-    payload = _github_api_get_json(url, headers=headers, timeout=timeout)
-    if not isinstance(payload, dict):
-        return None
-
-    if not target_job:
-        for run in payload.get("workflow_runs", []):
-            if current_run_id and str(run.get("id", "")) == str(current_run_id):
-                continue
-            run_event = (run.get("event") or "").strip()
-            if run_event and run_event not in ALLOWED_DEPLOY_EVENTS:
-                continue
-            if run.get("conclusion") != "success":
-                continue
-            head_sha = (run.get("head_sha") or "").strip()
-            if head_sha and head_sha != ZERO_SHA:
-                return head_sha
-        return None
-
-    inspected_runs = 0
-    for run in payload.get("workflow_runs", []):
-        run_id = run.get("id")
-        if current_run_id and str(run_id or "") == str(current_run_id):
-            continue
-        run_event = (run.get("event") or "").strip()
-        if run_event and run_event not in ALLOWED_DEPLOY_EVENTS:
-            continue
-        if inspected_runs >= bounded_runs:
-            break
-        head_sha = (run.get("head_sha") or "").strip()
-        if not run_id or not head_sha or head_sha == ZERO_SHA:
-            continue
-
-        inspected_runs += 1
-        jobs_url = f"{base_api_url}/repos/{repo}/actions/runs/{run_id}/jobs?per_page=100"
-        jobs_payload = _github_api_get_json(jobs_url, headers=headers, timeout=timeout)
-        if not isinstance(jobs_payload, dict):
-            return None
-
-        run_conclusion = run.get("conclusion")
-        jobs = jobs_payload.get("jobs", [])
-        skip_blocked = _has_blocked_skip_marker(jobs, blocked_skip_step_name)
-        for job in jobs:
-            if (job.get("name") or "").strip() != target_job:
-                continue
-            job_conclusion = job.get("conclusion")
-            if job_conclusion == "success" or (
-                allow_skipped
-                and not skip_blocked
-                and run_conclusion == "success"
-                and job_conclusion == "skipped"
-            ):
-                return head_sha
-
-    return None
+    return sha
 
 
 def resolve_push_base_sha(
@@ -197,7 +244,7 @@ def resolve_push_base_sha(
     blocked_skip_step_name: str = "",
 ) -> tuple[str | None, str]:
     """Resolve the best reachable diff base commit for a push event."""
-    api_sha = fetch_last_successful_deploy_sha(
+    api_sha, api_status = _find_last_successful_deploy_sha(
         repo=repo,
         token=token,
         branch=branch,
@@ -208,6 +255,12 @@ def resolve_push_base_sha(
         allow_skipped=allow_skipped,
         blocked_skip_step_name=blocked_skip_step_name,
     )
+    if api_status in ("lookback_exhausted", "blocked_without_watermark"):
+        print(
+            f"⚠️ Deploy watermark unresolved ({api_status}); "
+            "failing closed so pending changes remain marked for deploy."
+        )
+        return None, "watermark_lookback_exhausted"
     if api_sha and is_commit_reachable(api_sha, repo_dir=repo_dir):
         return api_sha, "last_successful_deploy"
     if api_sha:
@@ -287,6 +340,8 @@ def detect_target_changes(
             allow_skipped=allow_skipped,
             blocked_skip_step_name=blocked_skip_step_name,
         )
+        if source == "watermark_lookback_exhausted":
+            return True, [], source
         changed_files = list_changed_paths(
             current_sha=current_sha,
             watched_paths=watched_paths,
