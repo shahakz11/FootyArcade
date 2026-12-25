@@ -78,12 +78,14 @@ const OPEN_CHALLENGE_ID_MAX_RETRIES = 5;
 const OPEN_CHALLENGE_TTL_DAYS = 30;
 const OPEN_CHALLENGE_RATE_LIMIT_PREFIX = 'oc_rl_v1_';
 const OPEN_CHALLENGE_RATE_LIMIT_WINDOW_SECONDS = 120;
+const OPEN_CHALLENGE_RATE_LIMIT_LOCK_TIMEOUT_MS = 3000;
 const OPEN_CHALLENGE_RATE_LIMITS = {
   create_open_challenge: { participantMaxPerMin: 10, globalMaxPerMin: 120 },
   submit_open_challenge_entry: { participantMaxPerMin: 15, globalMaxPerMin: 240 },
   get_open_challenge: { participantMaxPerMin: 60, globalMaxPerMin: 600 },
   submit_daily_leaderboard_score: { participantMaxPerMin: 30, globalMaxPerMin: 400 },
   get_daily_leaderboard: { participantMaxPerMin: 60, globalMaxPerMin: 600 },
+  get_daily_benchmarks: { participantMaxPerMin: 60, globalMaxPerMin: 600 },
   create_private_league: { participantMaxPerMin: 10, globalMaxPerMin: 120 },
   join_private_league: { participantMaxPerMin: 20, globalMaxPerMin: 240 },
   leave_private_league: { participantMaxPerMin: 20, globalMaxPerMin: 240 },
@@ -194,6 +196,7 @@ const DAILY_BENCHMARKS_CACHE_PREFIX = 'daily_benchmark_v1_';
 const DAILY_BENCHMARKS_CACHE_TTL_SECONDS = 300; // 5 minutes
 const DAILY_BENCHMARKS_CACHE_WARM_RECENT_PER_GAME = 2; // Latest 2 puzzles per game to cover UTC rollover
 const DAILY_BENCHMARKS_MIN_SAMPLE = 20;
+const DAILY_BENCHMARKS_MAX_PUZZLE_NUM = 100000;
 const DAILY_BENCHMARKS_SLOT_PICKS_MAX_CANDIDATES = 25;
 const DAILY_BENCHMARKS_SLOT_PICKS_MODES = {
   passport_fc: true,
@@ -7983,7 +7986,8 @@ function handleGetDailyBenchmarks_(params) {
   const gameId = String((params && params.gameId) || '')
     .trim()
     .toLowerCase();
-  const puzzleNum = parseInt(String((params && params.puzzleNum) || '').trim(), 10);
+  const rawPuzzleNum = String((params && params.puzzleNum) || '').trim();
+  const puzzleNum = /^\d+$/.test(rawPuzzleNum) ? parseInt(rawPuzzleNum, 10) : NaN;
 
   if (!isValidBenchmarkGameId_(gameId)) {
     return jsonResponse_({
@@ -7991,11 +7995,20 @@ function handleGetDailyBenchmarks_(params) {
       message: 'Invalid gameId',
     });
   }
-  if (!Number.isFinite(puzzleNum) || puzzleNum <= 0) {
+  if (
+    !Number.isInteger(puzzleNum) ||
+    puzzleNum < 1 ||
+    puzzleNum > DAILY_BENCHMARKS_MAX_PUZZLE_NUM
+  ) {
     return jsonResponse_({
       status: 'error',
       message: 'Invalid puzzleNum',
     });
+  }
+
+  const rl = checkOpenChallengeRateLimit_('get_daily_benchmarks', params && params.participantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
   }
 
   const cacheKey = getDailyBenchmarkCacheKey_(gameId, puzzleNum);
@@ -8145,11 +8158,47 @@ function checkOpenChallengeRateLimit_(action, participantId) {
   if (!limits) {
     return { allowed: true };
   }
-  const cache = getScriptCacheSafe_();
-  if (!cache || typeof cache.get !== 'function' || typeof cache.put !== 'function') {
-    return { allowed: true };
-  }
+  const failClosed = { allowed: false, scope: 'error', retryAfterSec: 60 };
+  let lock = null;
+  let lockAcquired = false;
   try {
+    if (
+      typeof CacheService === 'undefined' ||
+      !CacheService ||
+      typeof CacheService.getScriptCache !== 'function'
+    ) {
+      return failClosed;
+    }
+    if (typeof LockService === 'undefined' || !LockService) {
+      return failClosed;
+    }
+
+    const cache = CacheService.getScriptCache();
+    const canReadCache = Boolean(
+      cache && (typeof cache.getAll === 'function' || typeof cache.get === 'function')
+    );
+    const canWriteCache = Boolean(
+      cache && (typeof cache.putAll === 'function' || typeof cache.put === 'function')
+    );
+    if (!canReadCache || !canWriteCache) {
+      return failClosed;
+    }
+
+    if (typeof LockService.getDocumentLock === 'function') {
+      lock = LockService.getDocumentLock();
+    }
+    if (!lock && typeof LockService.getScriptLock === 'function') {
+      lock = LockService.getScriptLock();
+    }
+    if (
+      !lock ||
+      typeof lock.tryLock !== 'function' ||
+      !lock.tryLock(OPEN_CHALLENGE_RATE_LIMIT_LOCK_TIMEOUT_MS)
+    ) {
+      return failClosed;
+    }
+    lockAcquired = true;
+
     const nowMs = Date.now();
     const minuteBucket = Math.floor(nowMs / 60000);
     const retryAfterSec = Math.max(1, 60 - Math.floor((nowMs % 60000) / 1000));
@@ -8158,10 +8207,25 @@ function checkOpenChallengeRateLimit_(action, participantId) {
       OPEN_CHALLENGE_RATE_LIMIT_PREFIX + 'p_' + action + '_' + minuteBucket + '_' + actorKey;
     const globalKey = OPEN_CHALLENGE_RATE_LIMIT_PREFIX + 'g_' + action + '_' + minuteBucket;
 
-    const participantRaw = cache.get(participantKey);
-    const globalRaw = cache.get(globalKey);
-    const participantCount = participantRaw ? parseInt(participantRaw, 10) || 0 : 0;
-    const globalCount = globalRaw ? parseInt(globalRaw, 10) || 0 : 0;
+    let participantRaw;
+    let globalRaw;
+    if (typeof cache.getAll === 'function') {
+      const cachedValues = cache.getAll([participantKey, globalKey]);
+      if (!cachedValues || typeof cachedValues !== 'object') {
+        return failClosed;
+      }
+      participantRaw = cachedValues[participantKey];
+      globalRaw = cachedValues[globalKey];
+    } else {
+      participantRaw = cache.get(participantKey);
+      globalRaw = cache.get(globalKey);
+    }
+
+    const participantCount = parseNonNegativeIntStrict_(participantRaw);
+    const globalCount = parseNonNegativeIntStrict_(globalRaw);
+    if (isNaN(participantCount) || isNaN(globalCount)) {
+      return failClosed;
+    }
 
     if (participantCount >= limits.participantMaxPerMin) {
       return { allowed: false, scope: 'participant', retryAfterSec: retryAfterSec };
@@ -8170,16 +8234,29 @@ function checkOpenChallengeRateLimit_(action, participantId) {
       return { allowed: false, scope: 'global', retryAfterSec: retryAfterSec };
     }
 
-    cache.put(
-      participantKey,
-      String(participantCount + 1),
-      OPEN_CHALLENGE_RATE_LIMIT_WINDOW_SECONDS
-    );
-    cache.put(globalKey, String(globalCount + 1), OPEN_CHALLENGE_RATE_LIMIT_WINDOW_SECONDS);
+    const nextParticipant = String(participantCount + 1);
+    const nextGlobal = String(globalCount + 1);
+    if (typeof cache.putAll === 'function') {
+      const updates = {};
+      updates[participantKey] = nextParticipant;
+      updates[globalKey] = nextGlobal;
+      cache.putAll(updates, OPEN_CHALLENGE_RATE_LIMIT_WINDOW_SECONDS);
+    } else {
+      cache.put(participantKey, nextParticipant, OPEN_CHALLENGE_RATE_LIMIT_WINDOW_SECONDS);
+      cache.put(globalKey, nextGlobal, OPEN_CHALLENGE_RATE_LIMIT_WINDOW_SECONDS);
+    }
     return { allowed: true };
   } catch (err) {
-    console.warn('Open Challenge rate limit check failed open for ' + action + ':', err);
-    return { allowed: true };
+    console.warn('Open Challenge rate limit check failed closed for ' + action + ':', err);
+    return failClosed;
+  } finally {
+    if (lock && lockAcquired && typeof lock.releaseLock === 'function') {
+      try {
+        lock.releaseLock();
+      } catch (releaseErr) {
+        console.warn('Open Challenge rate limit lock release failed:', releaseErr);
+      }
+    }
   }
 }
 
