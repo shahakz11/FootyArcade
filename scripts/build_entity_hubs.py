@@ -2537,117 +2537,37 @@ def render_nation_hub(hubs_mod, cfg, rec, games, lang, date_modified=None):
 """
 
 
-def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
-    """Renders /clubs/ (EN) and /es/clubes/ (ES) curated club trivia directory index."""
+def _render_entity_directory_index(
+    hubs_mod,
+    games,
+    lang,
+    date_modified=None,
+    *,
+    en_path,
+    es_path,
+    title,
+    description,
+    h1_html,
+    subtitle,
+    crumb_label,
+    itemlist_name,
+    cta_label,
+    explore_h2,
+    hero_badge_text,
+    hero_badge_class,
+    hero_badge_icon,
+    og_image_slug,
+    items,
+    cross_cards,
+):
+    """Renders a bilingual entity hub directory index page with six-node JSON-LD."""
     resolved_date_modified = resolve_date_modified(date_modified)
     is_es = lang == "es"
-    mode_count = len(games)
     asset_prefix = "../../" if is_es else "../"
-    en_path = "/clubs/"
-    es_path = "/es/clubes/"
     canonical_path = es_path if is_es else en_path
     canonical_url = f"{SITE_URL}{canonical_path}"
     home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
     home_href = "/es/" if is_es else "/"
-
-    if is_es:
-        title = "Clubes de Fútbol: Trivia y Fichajes Récord | Playmaker"
-        description = (
-            "Explora los 16 hubs verificados de clubes en Playmaker: fichajes récord de "
-            "Transfermarkt, sellos de Pasaporte FC y onces históricos gratis."
-        )
-        h1_html = (
-            'DIRECTORIO DE <span class="text-primary-container neon-text-glow">16 CLUBES</span>'
-        )
-        subtitle = (
-            f"Directorio curado de 16 clubes globales con fichajes récord en euros de Transfermarkt, "
-            f"sellos de Pasaporte FC, onces históricos y acceso directo a los {mode_count} modos diarios."
-        )
-        crumb_label = "Clubes"
-        itemlist_name = "Directorio de Hubs de Clubes de Playmaker"
-        cta_label = "Explorar Club"
-        badge_text = "16 CLUBES VERIFICADOS · TRANSFERMARKT + WIKIDATA"
-        explore_h2 = "EXPLORA SELECCIONES, LIGAS Y MODOS DE JUEGO"
-        cross_cards = [
-            (
-                "/es/selecciones/",
-                "16 Selecciones del Mundial",
-                "8 campeonas y 8 contendientes 2026",
-                "cyan",
-            ),
-            ("/es/ligas/", "7 Competiciones y 83 Packs", "Ligas y modos jugables", "amber"),
-            (
-                "/es/jugar/pasa-y-juega/",
-                "Pasa y Juega (2P)",
-                "Trivia local en un dispositivo",
-                "purple",
-            ),
-            ("/es/trivia/", "Banco de Trivia", "60+ preguntas verificadas", "emerald"),
-        ]
-    else:
-        title = "Football Club Trivia Hubs & Record Transfers | Playmaker"
-        description = (
-            "Browse all 16 verified Playmaker club trivia hubs: Transfermarkt record signings, "
-            "Passport FC nationality stamps, and classic starting XIs."
-        )
-        h1_html = (
-            'FOOTBALL CLUB <span class="text-primary-container neon-text-glow">TRIVIA HUBS</span>'
-        )
-        subtitle = (
-            f"Curated directory of 16 global football clubs with verified Transfermarkt Euro transfer "
-            f"ledgers, Passport FC stamps, historic lineups, and direct links to all {mode_count} daily modes."
-        )
-        crumb_label = "Clubs"
-        itemlist_name = "Playmaker Curated Football Club Hubs"
-        cta_label = "Explore Club"
-        badge_text = "16 VERIFIED CLUBS · TRANSFERMARKT + WIKIDATA"
-        explore_h2 = "EXPLORE NATIONS, LEAGUES & PLAY MODES"
-        cross_cards = [
-            (
-                "/nations/",
-                "16 World Cup Nation Hubs",
-                "8 champions + 8 World Cup 2026 contenders",
-                "cyan",
-            ),
-            ("/leagues/", "7 Competitions & 83 Packs", "League × Mode trivia packs", "amber"),
-            (
-                "/play/pass-and-play/",
-                "Pass & Play (2-Player)",
-                "Local 2-player trivia on one device",
-                "purple",
-            ),
-            ("/trivia/", "Football Trivia Bank", "60+ verified Q&As by tier", "emerald"),
-        ]
-
-    club_items = []
-    for cfg in CLUB_HUB_CONFIGS:
-        rec = club_records[cfg["slug"]]
-        href = cfg["es_path"] if is_es else cfg["en_path"]
-        name = cfg["name_es"] if is_es else cfg["name_en"]
-        league_name = cfg["league_es"] if is_es else cfg["league_en"]
-        top0 = (
-            rec["top_transfers"][0]
-            if rec["top_transfers"]
-            else {"player_name": "—", "fee_str": "—"}
-        )
-        badge = f"{league_name.upper()} · {rec['linem_count']} {'ONCES' if is_es else 'LINEUPS'}"
-        stat_line = (
-            f"Récord: {top0['player_name']} ({top0['fee_str']}) · {rec['legends_total']} leyendas"
-            if is_es
-            else f"Record: {top0['player_name']} ({top0['fee_str']}) · {rec['legends_total']} legends"
-        )
-        club_items.append(
-            {
-                "href": href,
-                "url": f"{SITE_URL}{href}",
-                "name": name,
-                "badge": badge,
-                "desc": cfg["blurb_es"] if is_es else cfg["blurb_en"],
-                "stat_line": stat_line,
-                "accent": cfg["accent"],
-                "icon": cfg["icon"],
-            }
-        )
 
     itemlist_id = f"{canonical_url}#itemlist"
     breadcrumb_id = f"{canonical_url}#breadcrumb"
@@ -2671,7 +2591,7 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
             ),
             build_item_list_node(
                 name=itemlist_name,
-                items=[(item["name"], item["url"]) for item in club_items],
+                items=[(item["name"], item["url"]) for item in items],
                 node_id=itemlist_id,
             ),
             build_dataset_node(
@@ -2700,7 +2620,7 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
                     <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
                 </div>
             </a>"""
-        for item in club_items
+        for item in items
     )
 
     cross_html = "\n".join(
@@ -2714,7 +2634,7 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
         for href, lbl, sub, hue in cross_cards
     )
 
-    og_image_url = f"{SITE_URL}/assets/og/hub-clubs-{lang}.png"
+    og_image_url = f"{SITE_URL}/assets/og/{og_image_slug}-{lang}.png"
     head_html = hubs_mod.render_head(
         lang,
         title,
@@ -2740,9 +2660,9 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
                 <span aria-hidden="true" class="text-white/25">/</span>
                 <span class="text-accent font-semibold">{_esc(crumb_label)}</span>
             </nav>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border fa-accent-badge-amber font-mono text-[11px] uppercase tracking-widest">
-                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">shield</span>
-                <span>{_esc(badge_text)}</span>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border {hero_badge_class} font-mono text-[11px] uppercase tracking-widest">
+                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">{hero_badge_icon}</span>
+                <span>{_esc(hero_badge_text)}</span>
             </div>
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
             <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{_esc(subtitle)}</p>
@@ -2763,89 +2683,206 @@ def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
 """
 
 
-def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=None):
-    """Renders /nations/ (EN) and /es/selecciones/ (ES) curated World Cup nation directory index."""
-    resolved_date_modified = resolve_date_modified(date_modified)
+def render_clubs_index(hubs_mod, club_records, games, lang, date_modified=None):
+    """Renders /clubs/ (EN) and /es/clubes/ (ES) curated club trivia directory index."""
     is_es = lang == "es"
     mode_count = len(games)
-    asset_prefix = "../../" if is_es else "../"
-    en_path = "/nations/"
-    es_path = "/es/selecciones/"
-    canonical_path = es_path if is_es else en_path
-    canonical_url = f"{SITE_URL}{canonical_path}"
-    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
-    home_href = "/es/" if is_es else "/"
+    copy = (
+        {
+            "title": "Clubes de Fútbol: Trivia y Fichajes Récord | Playmaker",
+            "description": (
+                "Explora los 16 hubs verificados de clubes en Playmaker: fichajes récord de "
+                "Transfermarkt, sellos de Pasaporte FC y onces históricos gratis."
+            ),
+            "h1_html": 'DIRECTORIO DE <span class="text-primary-container neon-text-glow">16 CLUBES</span>',
+            "subtitle": (
+                f"Directorio curado de 16 clubes globales con fichajes récord en euros de Transfermarkt, "
+                f"sellos de Pasaporte FC, onces históricos y acceso directo a los {mode_count} modos diarios."
+            ),
+            "crumb_label": "Clubes",
+            "itemlist_name": "Directorio de Hubs de Clubes de Playmaker",
+            "cta_label": "Explorar Club",
+            "hero_badge_text": "16 CLUBES VERIFICADOS · TRANSFERMARKT + WIKIDATA",
+            "explore_h2": "EXPLORA SELECCIONES, LIGAS Y MODOS DE JUEGO",
+            "cross_cards": [
+                (
+                    "/es/selecciones/",
+                    "16 Selecciones del Mundial",
+                    "8 campeonas y 8 contendientes 2026",
+                    "cyan",
+                ),
+                ("/es/ligas/", "7 Competiciones y 83 Packs", "Ligas y modos jugables", "amber"),
+                (
+                    "/es/jugar/pasa-y-juega/",
+                    "Pasa y Juega (2P)",
+                    "Trivia local en un dispositivo",
+                    "purple",
+                ),
+                ("/es/trivia/", "Banco de Trivia", "60+ preguntas verificadas", "emerald"),
+            ],
+        }
+        if is_es
+        else {
+            "title": "Football Club Trivia Hubs & Record Transfers | Playmaker",
+            "description": (
+                "Browse all 16 verified Playmaker club trivia hubs: Transfermarkt record signings, "
+                "Passport FC nationality stamps, and classic starting XIs."
+            ),
+            "h1_html": 'FOOTBALL CLUB <span class="text-primary-container neon-text-glow">TRIVIA HUBS</span>',
+            "subtitle": (
+                f"Curated directory of 16 global football clubs with verified Transfermarkt Euro transfer "
+                f"ledgers, Passport FC stamps, historic lineups, and direct links to all {mode_count} daily modes."
+            ),
+            "crumb_label": "Clubs",
+            "itemlist_name": "Playmaker Curated Football Club Hubs",
+            "cta_label": "Explore Club",
+            "hero_badge_text": "16 VERIFIED CLUBS · TRANSFERMARKT + WIKIDATA",
+            "explore_h2": "EXPLORE NATIONS, LEAGUES & PLAY MODES",
+            "cross_cards": [
+                (
+                    "/nations/",
+                    "16 World Cup Nation Hubs",
+                    "8 champions + 8 World Cup 2026 contenders",
+                    "cyan",
+                ),
+                ("/leagues/", "7 Competitions & 83 Packs", "League × Mode trivia packs", "amber"),
+                (
+                    "/play/pass-and-play/",
+                    "Pass & Play (2-Player)",
+                    "Local 2-player trivia on one device",
+                    "purple",
+                ),
+                ("/trivia/", "Football Trivia Bank", "60+ verified Q&As by tier", "emerald"),
+            ],
+        }
+    )
 
-    if is_es:
-        title = "Selecciones del Mundial: Trivia y Fichajes | Playmaker"
-        description = (
-            "Explora las 16 selecciones verificadas en Playmaker: las 8 campeonas del mundo y "
-            "8 contendientes del Mundial 2026 con récords de Transfermarkt."
+    club_items = []
+    for cfg in CLUB_HUB_CONFIGS:
+        rec = club_records[cfg["slug"]]
+        href = cfg["es_path"] if is_es else cfg["en_path"]
+        league_name = cfg["league_es"] if is_es else cfg["league_en"]
+        top0 = (
+            rec["top_transfers"][0]
+            if rec["top_transfers"]
+            else {"player_name": "—", "fee_str": "—"}
         )
-        h1_html = 'DIRECTORIO DE <span class="text-primary-container neon-text-glow">16 SELECCIONES</span>'
-        subtitle = (
-            f"Las 8 selecciones campeonas de la Copa del Mundo más 8 potencias y anfitrionas "
-            f"rumbo al Mundial 2026, con fichajes récord en euros, leyendas verificadas y los {mode_count} modos diarios."
+        stat_line = (
+            f"Récord: {top0['player_name']} ({top0['fee_str']}) · {rec['legends_total']} leyendas"
+            if is_es
+            else f"Record: {top0['player_name']} ({top0['fee_str']}) · {rec['legends_total']} legends"
         )
-        crumb_label = "Selecciones"
-        itemlist_name = "Directorio de Selecciones del Mundial de Playmaker"
-        cta_label = "Explorar Selección"
-        badge_text = "16 SELECCIONES · MUNDIAL 2026 · TRANSFERMARKT + WIKIDATA"
-        explore_h2 = "EXPLORA CLUBES, LIGAS Y MODOS DE JUEGO"
-        cross_cards = [
-            ("/es/clubes/", "16 Hubs de Clubes", "Clubes globales con fichajes récord", "amber"),
-            (
-                "/es/ligas/mundial/",
-                "Hub del Mundial 2026",
-                "Modos jugables y quiz de Copa del Mundo",
-                "cyan",
-            ),
-            (
-                "/es/jugar/reto-online/",
-                "Reto Online",
-                "Mismo tablero con amigos en 12 modos",
-                "purple",
-            ),
-            ("/es/trivia/", "Banco de Trivia", "60+ preguntas verificadas", "emerald"),
-        ]
-    else:
-        title = "World Cup Nations Trivia Hubs & Transfers | Playmaker"
-        description = (
-            "Browse all 16 curated national team trivia hubs: all 8 World Cup champions plus "
-            "8 World Cup 2026 contenders backed by Transfermarkt data."
+        club_items.append(
+            {
+                "href": href,
+                "url": f"{SITE_URL}{href}",
+                "name": cfg["name_es"] if is_es else cfg["name_en"],
+                "badge": f"{league_name.upper()} · {rec['linem_count']} {'ONCES' if is_es else 'LINEUPS'}",
+                "desc": cfg["blurb_es"] if is_es else cfg["blurb_en"],
+                "stat_line": stat_line,
+                "accent": cfg["accent"],
+                "icon": cfg["icon"],
+            }
         )
-        h1_html = 'WORLD CUP <span class="text-primary-container neon-text-glow">NATION HUBS</span>'
-        subtitle = (
-            f"All 8 FIFA World Cup champions alongside 8 powerhouse contenders and 2026 co-hosts, "
-            f"complete with Transfermarkt transfer ledgers, honoured legends, and all {mode_count} daily modes."
-        )
-        crumb_label = "Nations"
-        itemlist_name = "Playmaker World Cup Nation Trivia Hubs"
-        cta_label = "Explore Nation"
-        badge_text = "16 NATIONAL TEAMS · WORLD CUP 2026 · TRANSFERMARKT + WIKIDATA"
-        explore_h2 = "EXPLORE CLUBS, LEAGUES & PLAY MODES"
-        cross_cards = [
-            ("/clubs/", "16 Football Club Hubs", "Curated global club trivia hubs", "amber"),
-            (
-                "/leagues/world-cup/",
-                "World Cup 2026 Hub",
-                "Playable World Cup modes & quiz",
-                "cyan",
+
+    return _render_entity_directory_index(
+        hubs_mod,
+        games,
+        lang,
+        date_modified,
+        en_path="/clubs/",
+        es_path="/es/clubes/",
+        hero_badge_class="fa-accent-badge-amber",
+        hero_badge_icon="shield",
+        og_image_slug="hub-clubs",
+        items=club_items,
+        **copy,
+    )
+
+
+def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=None):
+    """Renders /nations/ (EN) and /es/selecciones/ (ES) curated World Cup nation directory index."""
+    is_es = lang == "es"
+    mode_count = len(games)
+    copy = (
+        {
+            "title": "Selecciones del Mundial: Trivia y Fichajes | Playmaker",
+            "description": (
+                "Explora las 16 selecciones verificadas en Playmaker: las 8 campeonas del mundo y "
+                "8 contendientes del Mundial 2026 con récords de Transfermarkt."
             ),
-            (
-                "/play/online-challenge/",
-                "Online Challenge",
-                "Same-seed 1v1 links across 12 modes",
-                "purple",
+            "h1_html": 'DIRECTORIO DE <span class="text-primary-container neon-text-glow">16 SELECCIONES</span>',
+            "subtitle": (
+                f"Las 8 selecciones campeonas de la Copa del Mundo más 8 potencias y anfitrionas "
+                f"rumbo al Mundial 2026, con fichajes récord en euros, leyendas verificadas y los {mode_count} modos diarios."
             ),
-            ("/trivia/", "Football Trivia Bank", "60+ verified Q&As by tier", "emerald"),
-        ]
+            "crumb_label": "Selecciones",
+            "itemlist_name": "Directorio de Selecciones del Mundial de Playmaker",
+            "cta_label": "Explorar Selección",
+            "hero_badge_text": "16 SELECCIONES · MUNDIAL 2026 · TRANSFERMARKT + WIKIDATA",
+            "explore_h2": "EXPLORA CLUBES, LIGAS Y MODOS DE JUEGO",
+            "cross_cards": [
+                (
+                    "/es/clubes/",
+                    "16 Hubs de Clubes",
+                    "Clubes globales con fichajes récord",
+                    "amber",
+                ),
+                (
+                    "/es/ligas/mundial/",
+                    "Hub del Mundial 2026",
+                    "Modos jugables y quiz de Copa del Mundo",
+                    "cyan",
+                ),
+                (
+                    "/es/jugar/reto-online/",
+                    "Reto Online",
+                    "Mismo tablero con amigos en 12 modos",
+                    "purple",
+                ),
+                ("/es/trivia/", "Banco de Trivia", "60+ preguntas verificadas", "emerald"),
+            ],
+        }
+        if is_es
+        else {
+            "title": "World Cup Nations Trivia Hubs & Transfers | Playmaker",
+            "description": (
+                "Browse all 16 curated national team trivia hubs: all 8 World Cup champions plus "
+                "8 World Cup 2026 contenders backed by Transfermarkt data."
+            ),
+            "h1_html": 'WORLD CUP <span class="text-primary-container neon-text-glow">NATION HUBS</span>',
+            "subtitle": (
+                f"All 8 FIFA World Cup champions alongside 8 powerhouse contenders and 2026 co-hosts, "
+                f"complete with Transfermarkt transfer ledgers, honoured legends, and all {mode_count} daily modes."
+            ),
+            "crumb_label": "Nations",
+            "itemlist_name": "Playmaker World Cup Nation Trivia Hubs",
+            "cta_label": "Explore Nation",
+            "hero_badge_text": "16 NATIONAL TEAMS · WORLD CUP 2026 · TRANSFERMARKT + WIKIDATA",
+            "explore_h2": "EXPLORE CLUBS, LEAGUES & PLAY MODES",
+            "cross_cards": [
+                ("/clubs/", "16 Football Club Hubs", "Curated global club trivia hubs", "amber"),
+                (
+                    "/leagues/world-cup/",
+                    "World Cup 2026 Hub",
+                    "Playable World Cup modes & quiz",
+                    "cyan",
+                ),
+                (
+                    "/play/online-challenge/",
+                    "Online Challenge",
+                    "Same-seed 1v1 links across 12 modes",
+                    "purple",
+                ),
+                ("/trivia/", "Football Trivia Bank", "60+ verified Q&As by tier", "emerald"),
+            ],
+        }
+    )
 
     nation_items = []
     for cfg in NATION_HUB_CONFIGS:
         rec = nation_records[cfg["slug"]]
         href = cfg["es_path"] if is_es else cfg["en_path"]
-        name = cfg["name_es"] if is_es else cfg["name_en"]
         top0 = (
             rec["top_transfers"][0]
             if rec["top_transfers"]
@@ -2869,7 +2906,7 @@ def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=No
             {
                 "href": href,
                 "url": f"{SITE_URL}{href}",
-                "name": name,
+                "name": cfg["name_es"] if is_es else cfg["name_en"],
                 "badge": badge,
                 "desc": cfg["blurb_es"] if is_es else cfg["blurb_en"],
                 "stat_line": stat_line,
@@ -2878,118 +2915,19 @@ def render_nations_index(hubs_mod, nation_records, games, lang, date_modified=No
             }
         )
 
-    itemlist_id = f"{canonical_url}#itemlist"
-    breadcrumb_id = f"{canonical_url}#breadcrumb"
-    jsonld_obj = {
-        "@context": "https://schema.org",
-        "@graph": [
-            build_organization_node(games=games, lang=lang),
-            build_website_node(lang=lang),
-            build_collection_page_node(
-                canonical_url=canonical_url,
-                name=title.replace(" | Playmaker", ""),
-                description=description,
-                lang=lang,
-                date_modified=resolved_date_modified,
-                itemlist_id=itemlist_id,
-                breadcrumb_id=breadcrumb_id,
-            ),
-            build_breadcrumb_node(
-                [("Inicio" if is_es else "Home", home_url), (crumb_label, canonical_url)],
-                node_id=breadcrumb_id,
-            ),
-            build_item_list_node(
-                name=itemlist_name,
-                items=[(item["name"], item["url"]) for item in nation_items],
-                node_id=itemlist_id,
-            ),
-            build_dataset_node(
-                lang=lang,
-                date_modified=resolved_date_modified,
-                canonical_url=canonical_url,
-            ),
-        ],
-    }
-
-    cards_html = "\n".join(
-        f"""            <a href="{item["href"]}" class="glass-card rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-5 group">
-                <div class="space-y-3.5">
-                    <div class="flex items-center justify-between gap-3">
-                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold fa-accent-{accent_hue_from_hex(item["accent"])}">{_esc(item["badge"])}</span>
-                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border fa-accent-badge-{accent_hue_from_hex(item["accent"])}">
-                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{item["icon"]}</span>
-                        </span>
-                    </div>
-                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">{_esc(item["name"])}</h2>
-                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">{_esc(item["desc"])}</p>
-                    <p class="font-mono text-xs text-on-surface-variant/85 pt-2 border-t border-white/10">{_esc(item["stat_line"])}</p>
-                </div>
-                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold fa-accent-{accent_hue_from_hex(item["accent"])}">
-                    <span>{_esc(cta_label)}</span>
-                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
-                </div>
-            </a>"""
-        for item in nation_items
-    )
-
-    cross_html = "\n".join(
-        f"""                <a href="{href}" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 fa-accent-hover-{hue} transition-colors group">
-                    <div>
-                        <span class="block font-headline text-lg uppercase italic fa-accent-{hue}">{_esc(lbl)}</span>
-                        <span class="block font-mono text-[11px] text-on-surface-variant">{_esc(sub)}</span>
-                    </div>
-                    <span class="material-symbols-outlined fa-accent-{hue} text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
-                </a>"""
-        for href, lbl, sub, hue in cross_cards
-    )
-
-    og_image_url = f"{SITE_URL}/assets/og/hub-nations-{lang}.png"
-    head_html = hubs_mod.render_head(
+    return _render_entity_directory_index(
+        hubs_mod,
+        games,
         lang,
-        title,
-        description,
-        canonical_path,
-        en_path,
-        es_path,
-        asset_prefix,
-        jsonld_obj,
-        og_type="website",
-        og_image_url=og_image_url,
+        date_modified,
+        en_path="/nations/",
+        es_path="/es/selecciones/",
+        hero_badge_class="fa-accent-badge-lime",
+        hero_badge_icon="public",
+        og_image_slug="hub-nations",
+        items=nation_items,
+        **copy,
     )
-    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
-    footer_html = hubs_mod.render_footer(lang, asset_prefix)
-
-    return f"""{head_html}
-<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
-{header_html}
-    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
-        <section class="text-center max-w-3xl mx-auto space-y-4">
-            <nav aria-label="{"Ruta de navegación" if is_es else "Breadcrumb"}" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
-                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
-                <span aria-hidden="true" class="text-white/25">/</span>
-                <span class="text-accent font-semibold">{_esc(crumb_label)}</span>
-            </nav>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border fa-accent-badge-lime font-mono text-[11px] uppercase tracking-widest">
-                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">public</span>
-                <span>{_esc(badge_text)}</span>
-            </div>
-            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
-            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{_esc(subtitle)}</p>
-        </section>
-
-        <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
-{cards_html}
-        </section>
-
-        <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_esc(explore_h2)}</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-{cross_html}
-            </div>
-        </section>
-    </main>
-{footer_html}
-"""
 
 
 def generate_all_entity_hubs(hubs_mod, root_dir, games, date_modified=None):

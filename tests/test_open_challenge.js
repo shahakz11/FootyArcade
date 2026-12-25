@@ -1356,6 +1356,67 @@ function createClientEnv({
     assert.strictEqual(gas.sheets.get('Open_Challenges')._rows.length, rowsBefore);
   });
 
+  await test('GAS: handleCreateOpenChallenge_ rebuilds both challenge and initialEntry rows on ID collision', () => {
+    const gas = createGasSandbox();
+    const seq = ['oc_col_entry1', 'oc_col_entry1', 'oc_col_entry2'];
+    let idx = 0;
+    gas.sandbox.generateOpenChallengeId_ = () => seq[Math.min(idx++, seq.length - 1)];
+
+    const first = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'HostOne',
+      participantId: 'p_col_entry_1',
+      gameId: 'top_transfers',
+      puzzleNum: 11,
+    });
+    assert.strictEqual(first.status, 'success');
+    assert.strictEqual(first.challenge.id, 'oc_col_entry1');
+
+    const second = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'HostTwo',
+      participantId: 'p_col_entry_2',
+      gameId: 'top_transfers',
+      puzzleNum: 12,
+      initialEntry: {
+        score: 7,
+        maxScore: 10,
+        lives: 3,
+        attempts: 4,
+        outcome: 'partial',
+        solveTimeSec: 52,
+        rarityScore: 18,
+      },
+    });
+    assert.strictEqual(second.status, 'success');
+    assert.strictEqual(second.challenge.id, 'oc_col_entry2');
+
+    const challengeRows = gas.sheets.get('Open_Challenges')._rows;
+    const latestChallengeRow = challengeRows[challengeRows.length - 1];
+    assert.strictEqual(latestChallengeRow[0], 'oc_col_entry2');
+    assert.strictEqual(latestChallengeRow[5], 'HostTwo');
+    assert.strictEqual(latestChallengeRow[6], 'p_col_entry_2');
+
+    const entryRows = gas.sheets.get('Open_Challenge_Entries')._rows;
+    const latestEntryRow = entryRows[entryRows.length - 1];
+    assert.strictEqual(latestEntryRow[0], 'oc_col_entry2');
+    assert.strictEqual(latestEntryRow[1], 'p_col_entry_2');
+    assert.strictEqual(latestEntryRow[2], 'HostTwo');
+    assert.strictEqual(latestEntryRow[3], 7);
+    assert.strictEqual(latestEntryRow[4], 10);
+    assert.strictEqual(latestEntryRow[5], 3);
+    assert.strictEqual(latestEntryRow[6], 4);
+    assert.strictEqual(latestEntryRow[7], 'partial');
+    assert.strictEqual(latestEntryRow[8], 52);
+    assert.strictEqual(latestEntryRow[9], 18);
+
+    const fetched = gas.get({ action: 'get_open_challenge', id: 'oc_col_entry2' });
+    assert.strictEqual(fetched.status, 'success');
+    assert.strictEqual(fetched.challenge.entries.length, 1);
+    assert.strictEqual(fetched.challenge.entries[0].participantId, 'p_col_entry_2');
+    assert.strictEqual(fetched.challenge.entries[0].score, 7);
+  });
+
   await test('GAS: pruneExpiredOpenChallenges, admin route, daily trigger, and onOpen menu work end-to-end', () => {
     const gas = createGasSandbox({ scriptProps: { ADMIN_API_TOKEN: 'secret_admin_token' } });
     const nowMs = Date.UTC(2026, 11, 23, 12, 0, 0);
