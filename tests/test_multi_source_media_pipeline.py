@@ -1,0 +1,545 @@
+#!/usr/bin/env python3
+"""
+Offline unit tests for the multi-source royalty-free B-roll & audio pipeline:
+- Pexels & Pixabay multi-source adapters (missing-key skip, secret redaction, off-brand rejection)
+- Wikimedia Commons CC0/CC-BY license filtering, attribution manifest, video & portrait Ken Burns
+- Procedural pitch & stadium floodlight fallback generation and command structure
+- Royalty-free audio ingestion & -14 LUFS normalization (Pixabay, Wikimedia, procedural, SFX/size/duration guards)
+- broll_manager.py and audio_manager.py 10-slot same-day non-repeat, source quota balancing, and pool health warnings
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import struct
+import sys
+import tempfile
+import unittest
+import urllib.error
+import wave
+from contextlib import redirect_stdout
+from unittest import mock
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+from scripts import audio_manager, broll_manager, fetch_audio, fetch_footballer_broll as fb  # noqa: E402
+from scripts import procedural_broll  # noqa: E402
+
+
+def _make_mp4_box(box_type: bytes, payload: bytes) -> bytes:
+    return struct.pack(">I4s", 8 + len(payload), box_type) + payload
+
+
+def _make_synthetic_mp4(width: int = 720, height: int = 1280, min_size: int = 120_000) -> bytes:
+    matrix = (1 << 16, 0, 0, 0, 1 << 16, 0, 0, 0, 1 << 30)
+    tkhd = _make_mp4_box(
+        b"tkhd",
+        bytes([0])
+        + (b"\x00" * 39)
+        + struct.pack(">9i", *matrix)
+        + struct.pack(">II", width << 16, height << 16),
+    )
+    hdlr = _make_mp4_box(b"hdlr", (b"\x00" * 8) + b"vide" + (b"\x00" * 12))
+    mdia = _make_mp4_box(b"mdia", hdlr)
+    trak = _make_mp4_box(b"trak", tkhd + mdia)
+    moov = _make_mp4_box(b"moov", trak)
+    ftyp = _make_mp4_box(b"ftyp", b"isom\x00\x00\x02\x00isom")
+    pad_len = max(0, min_size - len(ftyp) - len(moov) - 8)
+    mdat = _make_mp4_box(b"mdat", b"\x00" * pad_len)
+    return ftyp + moov + mdat
+
+
+def _write_wav(path: str, duration_sec: float = 8.0, sample_rate: int = 22050) -> None:
+    n_frames = int(round(duration_sec * sample_rate))
+    with wave.open(path, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sample_rate)
+        wf.writeframes(b"\x00\x00" * n_frames)
+
+
+class TestPexelsPixabayAdapters(unittest.TestCase):
+    def test_missing_api_keys_gracefully_skip_without_errors(self):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            mock.patch.dict(os.environ, {"PEXELS_API_KEY": "", "PIXABAY_API_KEY": ""}, clear=False),
+            mock.patch.object(fb, "_fetch_json") as mock_fetch,
+        ):
+            report = fb.run_pipeline(
+                [],
+                broll_dir=tmpdir,
+                manifest_path=os.path.join(tmpdir, "manifest.json"),
+                limit=3,
+                sources=("pexels", "pixabay"),
+            )
+            mock_fetch.assert_not_called()
+            self.assertEqual(report.accepted, [])
+            self.assertEqual(report.errors, [])
+            self.assertEqual(report.source_counts["pexels"]["skipped"], 1)
+            self.assertEqual(report.source_counts["pixabay"]["skipped"], 1)
+
+    def test_pexels_adapter_filters_off_brand_and_redacts_api_key_on_error(self):
+        secret_key = "pexels_super_secret_token_999"
+        err_list: list[str] = []
+        with mock.patch.object(
+            fb,
+            "_fetch_json",
+            side_effect=urllib.error.URLError(f"HTTP 429 Authorization: {secret_key}"),
+        ):
+            cands = fb.search_pexels_candidates(
+                "football stadium", api_key=secret_key, errors=err_list
+            )
+        self.assertEqual(cands, [])
+        self.assertEqual(len(err_list), 1)
+        self.assertNotIn(secret_key, err_list[0])
+        self.assertIn("[REDACTED", err_list[0])
+
+        payload = {
+            "videos": [
+                {
+                    "id": 101,
+                    "url": "https://www.pexels.com/video/beach-soccer-101/",
+                    "user": {"name": "BeachCam"},
+                    "video_files": [
+                        {
+                            "link": "https://cdn.pexels.com/101.mp4",
+                            "file_type": "video/mp4",
+                            "width": 1080,
+                            "height": 1920,
+                        }
+                    ],
+                },
+                {
+                    "id": 202,
+                    "url": "https://www.pexels.com/video/stadium-training-202/",
+                    "user": {"name": "PitchPro"},
+                    "video_files": [
+                        {
+                            "link": "https://cdn.pexels.com/202.mp4",
+                            "file_type": "video/mp4",
+                            "width": 1080,
+                            "height": 1920,
+                        }
+                    ],
+                },
+            ]
+        }
+        with mock.patch.object(fb, "_fetch_json", return_value=payload):
+            cands = fb.search_pexels_candidates("football stadium", api_key=secret_key)
+        self.assertEqual(len(cands), 1)
+        self.assertEqual(cands[0]["slug"], "pexels_202")
+        self.assertEqual(cands[0]["source"], "pexels")
+
+    def test_pixabay_adapter_ingests_clean_clip_and_redacts_key_param(self):
+        secret_key = "pixabay_secret_key_777"
+        err_list: list[str] = []
+        with mock.patch.object(
+            fb,
+            "_fetch_json",
+            side_effect=urllib.error.URLError(
+                f"failed https://pixabay.com/api/videos/?key={secret_key}&q=soccer"
+            ),
+        ):
+            cands = fb.search_pixabay_candidates(
+                "soccer pitch", api_key=secret_key, errors=err_list
+            )
+        self.assertEqual(cands, [])
+        self.assertNotIn(secret_key, err_list[0])
+
+        payload = {
+            "hits": [
+                {
+                    "id": 505,
+                    "tags": "foosball, table football",
+                    "pageURL": "https://pixabay.com/videos/505/",
+                    "user": "GameRoom",
+                    "videos": {
+                        "large": {
+                            "url": "https://cdn.pixabay.com/505.mp4",
+                            "width": 1080,
+                            "height": 1920,
+                        }
+                    },
+                },
+                {
+                    "id": 606,
+                    "tags": "football, stadium, grass",
+                    "pageURL": "https://pixabay.com/videos/606/",
+                    "user": "StadiumLens",
+                    "videos": {
+                        "large": {
+                            "url": "https://cdn.pixabay.com/606.mp4",
+                            "width": 720,
+                            "height": 1280,
+                        }
+                    },
+                },
+            ]
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            manifest_path = os.path.join(tmpdir, "manifest.json")
+
+            def fake_dl(_url, dest):
+                with open(dest, "wb") as fh:
+                    fh.write(_make_synthetic_mp4(720, 1280))
+
+            def fake_trim(_inp, out, **_kwargs):
+                with open(out, "wb") as fh:
+                    fh.write(_make_synthetic_mp4(720, 1280))
+                return (True, "libx264", "ok")
+
+            with (
+                mock.patch.object(fb, "_fetch_json", return_value=payload),
+                mock.patch.object(fb, "_download_http_stream", side_effect=fake_dl),
+                mock.patch.object(
+                    fb,
+                    "probe_video_stream",
+                    return_value={"width": 720, "height": 1280, "codec_name": "h264"},
+                ),
+                mock.patch.object(fb, "inspect_video_frames", return_value=(True, "ok")),
+                mock.patch.object(fb, "trim_and_encode_clip", side_effect=fake_trim),
+            ):
+                report = fb.run_pipeline(
+                    [],
+                    broll_dir=tmpdir,
+                    manifest_path=manifest_path,
+                    limit=1,
+                    sources=("pixabay",),
+                    pixabay_api_key=secret_key,
+                )
+
+            self.assertEqual(len(report.accepted), 1)
+            self.assertEqual(report.accepted[0]["source"], "pixabay")
+            self.assertEqual(report.source_counts["pixabay"]["accepted"], 1)
+            self.assertTrue(os.path.exists(os.path.join(tmpdir, "clip_pixabay_606.mp4")))
+
+
+class TestWikimediaCommonsAdapter(unittest.TestCase):
+    def test_license_filtering_accepts_cc0_and_cc_by_and_rejects_nc_nd(self):
+        self.assertTrue(fb.is_allowed_wikimedia_license("CC0")[0])
+        self.assertTrue(fb.is_allowed_wikimedia_license("Public domain")[0])
+        self.assertTrue(fb.is_allowed_wikimedia_license("CC BY 4.0")[0])
+        self.assertTrue(fb.is_allowed_wikimedia_license("CC-BY-SA-3.0")[0])
+        self.assertFalse(fb.is_allowed_wikimedia_license("CC BY-NC 4.0")[0])
+        self.assertFalse(fb.is_allowed_wikimedia_license("CC BY-ND 3.0")[0])
+        self.assertFalse(fb.is_allowed_wikimedia_license("All rights reserved")[0])
+        self.assertFalse(fb.is_allowed_wikimedia_license("")[0])
+
+    def test_wikimedia_portrait_still_ken_burns_and_attribution_manifest(self):
+        wiki_payload = {
+            "query": {
+                "pages": {
+                    "1": {
+                        "title": "File:NonCommercial_Player.jpg",
+                        "imageinfo": [
+                            {
+                                "url": "https://upload.wikimedia.org/nc.jpg",
+                                "mime": "image/jpeg",
+                                "width": 1080,
+                                "height": 1920,
+                                "extmetadata": {
+                                    "LicenseShortName": {"value": "CC BY-NC 4.0"},
+                                    "Artist": {"value": "NC Photog"},
+                                },
+                            }
+                        ],
+                    },
+                    "2": {
+                        "title": "File:Stadium_Night_Pitch_Portrait.jpg",
+                        "imageinfo": [
+                            {
+                                "url": "https://upload.wikimedia.org/pitch.jpg",
+                                "descriptionurl": "https://commons.wikimedia.org/wiki/File:Stadium_Night_Pitch_Portrait.jpg",
+                                "mime": "image/jpeg",
+                                "width": 1200,
+                                "height": 2000,
+                                "extmetadata": {
+                                    "LicenseShortName": {"value": "CC BY 4.0"},
+                                    "LicenseUrl": {
+                                        "value": "https://creativecommons.org/licenses/by/4.0"
+                                    },
+                                    "Artist": {"value": "<a href='#'>Jane Football</a>"},
+                                    "ImageDescription": {
+                                        "value": "Night stadium floodlights over grass pitch"
+                                    },
+                                },
+                            }
+                        ],
+                    },
+                }
+            }
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            manifest_path = os.path.join(tmpdir, "manifest.json")
+
+            def fake_dl(_url, dest):
+                with open(dest, "wb") as fh:
+                    fh.write(b"\xff\xd8\xff" + b"\x00" * 1024)
+
+            def fake_kb(_img, out, **_kwargs):
+                with open(out, "wb") as fh:
+                    fh.write(_make_synthetic_mp4(720, 1280))
+                return (True, "libx264", "ok")
+
+            def fake_trim(_inp, out, **_kwargs):
+                with open(out, "wb") as fh:
+                    fh.write(_make_synthetic_mp4(720, 1280))
+                return (True, "copy", "ok")
+
+            with (
+                mock.patch.object(fb, "_fetch_json", return_value=wiki_payload),
+                mock.patch.object(fb, "_download_http_stream", side_effect=fake_dl),
+                mock.patch.object(fb, "render_ken_burns_portrait_clip", side_effect=fake_kb),
+                mock.patch.object(
+                    fb,
+                    "probe_video_stream",
+                    return_value={"width": 720, "height": 1280, "codec_name": "h264"},
+                ),
+                mock.patch.object(fb, "inspect_video_frames", return_value=(True, "ok")),
+                mock.patch.object(fb, "trim_and_encode_clip", side_effect=fake_trim),
+            ):
+                report = fb.run_pipeline(
+                    [],
+                    broll_dir=tmpdir,
+                    manifest_path=manifest_path,
+                    limit=1,
+                    sources=("wikimedia",),
+                )
+
+            self.assertEqual(len(report.accepted), 1)
+            self.assertEqual(report.accepted[0]["source"], "wikimedia")
+            self.assertEqual(report.accepted[0]["license"], "CC BY 4.0")
+            self.assertEqual(report.accepted[0]["attribution"], "Jane Football")
+            with open(manifest_path, encoding="utf-8") as fh:
+                manifest = json.load(fh)
+            clip_meta = next(iter(manifest["clips"].values()))
+            self.assertEqual(clip_meta["source"], "wikimedia")
+            self.assertEqual(clip_meta["license"], "CC BY 4.0")
+            self.assertEqual(clip_meta["attribution"], "Jane Football")
+
+
+class TestProceduralFallbackAndMultiSourcePipeline(unittest.TestCase):
+    def test_procedural_ffmpeg_command_uses_h264_yuv420p_an_faststart(self):
+        preset = procedural_broll.get_procedural_preset("stadium_floodlights")
+        cmd = procedural_broll.build_procedural_stadium_ffmpeg_cmd(
+            "/tmp/out.mp4", preset=preset, ffmpeg_exe="/usr/bin/ffmpeg"
+        )
+        self.assertEqual(cmd[0], "/usr/bin/ffmpeg")
+        self.assertIn("-an", cmd)
+        self.assertEqual(cmd[cmd.index("-c:v") + 1], "libx264")
+        self.assertEqual(cmd[cmd.index("-pix_fmt") + 1], "yuv420p")
+        self.assertIn("+faststart", cmd)
+
+    def test_pipeline_with_unset_cookies_falls_back_to_procedural_and_writes_source_counts(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            manifest_path = os.path.join(tmpdir, "manifest.json")
+            summary_path = os.path.join(tmpdir, "summary.json")
+
+            def fake_proc(out_path, *, preset_slug=None, **_kwargs):
+                with open(out_path, "wb") as fh:
+                    fh.write(_make_synthetic_mp4(720, 1280))
+                return (
+                    True,
+                    {
+                        "source": "procedural",
+                        "preset": preset_slug,
+                        "width": 720,
+                        "height": 1280,
+                        "codec_mode": "libx264",
+                        "license": "CC0-1.0",
+                        "attribution": "Playmaker Procedural Stadium Motion",
+                    },
+                    "ok",
+                )
+
+            with (
+                mock.patch.dict(
+                    os.environ,
+                    {"PEXELS_API_KEY": "", "PIXABAY_API_KEY": "", "YTDLP_COOKIES_FILE": ""},
+                    clear=False,
+                ),
+                mock.patch.object(fb, "search_wikimedia_candidates", return_value=[]),
+                mock.patch.object(fb, "generate_procedural_broll_clip", side_effect=fake_proc),
+                mock.patch.object(fb, "inspect_video_frames", return_value=(True, "ok")),
+            ):
+                rc = fb.main(
+                    [
+                        "--players",
+                        "Lamine Yamal",
+                        "--limit",
+                        "3",
+                        "--sources",
+                        "pexels,pixabay,wikimedia,ytdlp,procedural",
+                        "--broll-dir",
+                        broll_dir,
+                        "--manifest",
+                        manifest_path,
+                        "--json-summary",
+                        summary_path,
+                    ]
+                )
+
+            self.assertEqual(rc, 0)
+            with open(summary_path, encoding="utf-8") as fh:
+                summary = json.load(fh)
+            self.assertEqual(len(summary["accepted"]), 3)
+            self.assertEqual(summary["source_counts"]["procedural"]["accepted"], 3)
+            self.assertEqual(summary["source_counts"]["ytdlp"]["skipped"], 1)
+            self.assertEqual(summary["source_counts"]["pexels"]["skipped"], 1)
+            self.assertEqual(summary["source_counts"]["pixabay"]["skipped"], 1)
+
+
+class TestAudioIngestionPipeline(unittest.TestCase):
+    def test_normalize_audio_cmd_applies_minus_14_lufs(self):
+        cmd = fetch_audio.build_normalize_audio_cmd(
+            "/tmp/in.wav", "/tmp/out.mp3", target_lufs=-14.0, ffmpeg_exe="/usr/bin/ffmpeg"
+        )
+        self.assertIn("-af", cmd)
+        af_val = cmd[cmd.index("-af") + 1]
+        self.assertIn("loudnorm=I=-14.0", af_val)
+        self.assertIn("libmp3lame", cmd)
+
+    def test_audio_license_and_sfx_and_size_guards(self):
+        self.assertTrue(fetch_audio.is_allowed_audio_license("CC0")[0])
+        self.assertTrue(fetch_audio.is_allowed_audio_license("CC BY 4.0")[0])
+        self.assertFalse(fetch_audio.is_allowed_audio_license("CC BY-NC 4.0")[0])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            in_wav = os.path.join(tmpdir, "in.wav")
+            _write_wav(in_wav, duration_sec=6.0)
+            ok, _dur, _sz, reason = fetch_audio.normalize_audio_track(
+                in_wav, os.path.join(tmpdir, "whoosh_sfx.mp3")
+            )
+            self.assertFalse(ok)
+            self.assertIn("SFX", reason)
+
+    def test_procedural_wav_synthesizer_and_pipeline_discovery(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            audio_dir = os.path.join(tmpdir, "audio")
+            manifest_path = os.path.join(tmpdir, "audio_manifest.json")
+            raw_wav = os.path.join(tmpdir, "sample.wav")
+            spec = fetch_audio.PROCEDURAL_AUDIO_PRESETS[0]
+            dur = fetch_audio.synthesize_procedural_wav(raw_wav, spec)
+            self.assertGreaterEqual(dur, 5.0)
+            self.assertGreater(os.path.getsize(raw_wav), audio_manager.MIN_TRACK_SIZE_BYTES)
+
+            def fake_norm(_inp, out_path, **_kwargs):
+                with open(out_path, "wb") as fh:
+                    fh.write(b"\x00" * 50_000)
+                return (True, 12.0, 50_000, "ok")
+
+            with (
+                mock.patch.dict(os.environ, {"PIXABAY_API_KEY": ""}, clear=False),
+                mock.patch.object(
+                    fetch_audio, "search_wikimedia_audio_candidates", return_value=[]
+                ),
+                mock.patch.object(fetch_audio, "normalize_audio_track", side_effect=fake_norm),
+            ):
+                report = fetch_audio.run_audio_pipeline(
+                    audio_dir=audio_dir,
+                    manifest_path=manifest_path,
+                    limit=3,
+                    sources=("pixabay", "wikimedia", "procedural"),
+                )
+
+            self.assertEqual(len(report.accepted), 3)
+            self.assertEqual(report.source_counts["procedural"]["accepted"], 3)
+            self.assertEqual(report.source_counts["pixabay"]["skipped"], 1)
+
+
+class TestTenDailySlotsAndPoolHealthWarnings(unittest.TestCase):
+    def test_ten_consecutive_daily_slots_zero_repeats_broll_and_audio(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            audio_dir = os.path.join(tmpdir, "audio")
+            priv_dir = os.path.join(tmpdir, "private")
+            os.makedirs(broll_dir, exist_ok=True)
+            os.makedirs(audio_dir, exist_ok=True)
+            os.makedirs(priv_dir, exist_ok=True)
+
+            # Create 12 HD B-roll clips across mixed sources
+            for idx in range(6):
+                with open(os.path.join(broll_dir, f"clip_hd_pitch_{idx}.mp4"), "wb") as fh:
+                    fh.write(_make_synthetic_mp4(720, 1280))
+                with open(os.path.join(broll_dir, f"clip_procedural_preset_{idx}.mp4"), "wb") as fh:
+                    fh.write(_make_synthetic_mp4(720, 1280))
+
+            # Create 12 valid WAV tracks across mixed sources
+            for idx in range(6):
+                _write_wav(os.path.join(audio_dir, f"anthem_beat_{idx}.wav"), duration_sec=8.0)
+                _write_wav(os.path.join(audio_dir, f"procedural_beat_{idx}.wav"), duration_sec=8.0)
+
+            with (
+                mock.patch.object(broll_manager, "BROLL_DIR", broll_dir),
+                mock.patch.object(broll_manager, "PRIVATE_DIR", priv_dir),
+                mock.patch.object(
+                    broll_manager, "HISTORY_FILE", os.path.join(priv_dir, "broll_history.json")
+                ),
+                mock.patch.dict(sys.modules, {"cv2": None}),
+                mock.patch.object(audio_manager, "AUDIO_DIR", audio_dir),
+                mock.patch.object(audio_manager, "PRIVATE_DIR", priv_dir),
+                mock.patch.object(
+                    audio_manager, "HISTORY_FILE", os.path.join(priv_dir, "audio_history.json")
+                ),
+            ):
+                broll_picks = [
+                    os.path.basename(broll_manager.select_broll_clip(game_id=f"slot_{i}"))
+                    for i in range(10)
+                ]
+                audio_picks = [
+                    os.path.basename(audio_manager.select_audio_track(game_id=f"slot_{i}"))
+                    for i in range(10)
+                ]
+
+            self.assertEqual(
+                len(set(broll_picks)), 10, f"B-roll repeated within 10 slots: {broll_picks}"
+            )
+            self.assertEqual(
+                len(set(audio_picks)), 10, f"Audio repeated within 10 slots: {audio_picks}"
+            )
+
+    def test_pool_health_warnings_when_below_thresholds(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            broll_dir = os.path.join(tmpdir, "broll")
+            audio_dir = os.path.join(tmpdir, "audio")
+            os.makedirs(broll_dir, exist_ok=True)
+            os.makedirs(audio_dir, exist_ok=True)
+
+            # 5 HD B-roll clips (< 20 threshold) and 4 music tracks (< 12 threshold)
+            for idx in range(5):
+                with open(os.path.join(broll_dir, f"clip_hd_stock_{idx}.mp4"), "wb") as fh:
+                    fh.write(_make_synthetic_mp4(720, 1280))
+            for idx in range(4):
+                _write_wav(os.path.join(audio_dir, f"music_track_{idx}.wav"), duration_sec=8.0)
+
+            broll_buf = io.StringIO()
+            audio_buf = io.StringIO()
+            with (
+                mock.patch.object(broll_manager, "BROLL_DIR", broll_dir),
+                mock.patch.dict(sys.modules, {"cv2": None}),
+                redirect_stdout(broll_buf),
+            ):
+                broll_health = broll_manager.get_broll_pool_health(broll_dir=broll_dir)
+
+            with (
+                mock.patch.object(audio_manager, "AUDIO_DIR", audio_dir),
+                redirect_stdout(audio_buf),
+            ):
+                audio_health = audio_manager.get_audio_pool_health()
+
+            self.assertFalse(broll_health["healthy"])
+            self.assertEqual(broll_health["preferred_hd_count"], 5)
+            self.assertIn("B-Roll Pool Health", broll_buf.getvalue())
+
+            self.assertFalse(audio_health["healthy"])
+            self.assertEqual(audio_health["total_valid"], 4)
+            self.assertIn("Audio Pool Health", audio_buf.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

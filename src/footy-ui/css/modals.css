@@ -2,7 +2,6 @@
 #result-modal {
   animation: fa-modal-in 0.25s ease-out;
   overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
 }
 #result-modal.hidden {
   display: none !important;
