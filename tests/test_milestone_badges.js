@@ -1,0 +1,503 @@
+/**
+ * Unit & integration tests for Persistent Milestone Badges, Trophy Shelf & Shareable Milestone Cards:
+ * - 18-badge catalog across 5 categories with inline SVG emblems (no Material Symbols)
+ * - Isolated `footy_v2_milestones` persistence & one-time idempotent backfill
+ * - Post-game unlock evaluation via FootyStorage.recordResult (streak, wins, sweep, precision, explorer)
+ * - Exclusion of archive (`bit_*`), league packs (`*_league_*`), and Pass & Play
+ * - Clean Sweep & badge count persistence across UTC midnight rollover
+ * - Arcade streak / global stats isolation from `footy_v2_milestones`
+ * - Canvas 2D 1080x1080 PNG milestone card rendering (Dark, Light, High Contrast, EN & ES)
+ * - Lobby Stats modal Overview / Trophy Shelf toggle & end-game modal unlock banner + reduced motion
+ */
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const { pathToFileURL } = require('url');
+
+const ROOT = path.resolve(__dirname, '..');
+
+const ALL_12_GAMES = [
+  'top_scorers',
+  'top_transfers',
+  'club_connect',
+  'played_with',
+  'passport_fc',
+  'linem_up',
+  'teammates',
+  'player_chain',
+  'more_or_less',
+  'this_and_that',
+  'anyone_but',
+  'transfer_destination',
+];
+
+function createMemoryStorage() {
+  const store = new Map();
+  return {
+    getItem(k) {
+      return store.has(k) ? store.get(k) : null;
+    },
+    setItem(k, v) {
+      store.set(String(k), String(v));
+    },
+    removeItem(k) {
+      store.delete(k);
+    },
+    clear() {
+      store.clear();
+    },
+    get length() {
+      return store.size;
+    },
+    key(i) {
+      return Array.from(store.keys())[i] ?? null;
+    },
+    _dump() {
+      return Object.fromEntries(store.entries());
+    },
+  };
+}
+
+function createMockCanvasFactory() {
+  const created = [];
+  const factory = (w, h) => {
+    const texts = [];
+    const fillStyles = [];
+    const calls = [];
+    const ctx = {
+      _fillStyle: '',
+      get fillStyle() {
+        return this._fillStyle;
+      },
+      set fillStyle(val) {
+        this._fillStyle = val;
+        if (typeof val === 'string') fillStyles.push(val);
+      },
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'butt',
+      lineJoin: 'miter',
+      font: '',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+      save: () => calls.push('save'),
+      restore: () => calls.push('restore'),
+      translate: () => calls.push('translate'),
+      scale: () => calls.push('scale'),
+      beginPath: () => calls.push('beginPath'),
+      closePath: () => calls.push('closePath'),
+      moveTo: () => calls.push('moveTo'),
+      lineTo: () => calls.push('lineTo'),
+      quadraticCurveTo: () => calls.push('quadraticCurveTo'),
+      bezierCurveTo: () => calls.push('bezierCurveTo'),
+      arc: () => calls.push('arc'),
+      fill: () => calls.push('fill'),
+      stroke: () => calls.push('stroke'),
+      fillRect: () => calls.push('fillRect'),
+      strokeRect: () => calls.push('strokeRect'),
+      fillText: (text) => {
+        calls.push('fillText');
+        texts.push(String(text));
+      },
+      measureText: (text) => ({ width: String(text).length * 14 }),
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      createRadialGradient: () => ({ addColorStop: () => {} }),
+    };
+    const canvas = {
+      width: w || 0,
+      height: h || 0,
+      getContext: (type) => (type === '2d' ? ctx : null),
+      toBlob: (cb, mime) => {
+        calls.push(`toBlob:${mime}`);
+        cb({ size: 4096, type: mime || 'image/png', _mockPng: true });
+      },
+      _texts: texts,
+      _fillStyles: fillStyles,
+      _calls: calls,
+    };
+    created.push(canvas);
+    return canvas;
+  };
+  return { factory, created };
+}
+
+class MockFile {
+  constructor(parts, name, opts = {}) {
+    this.parts = parts;
+    this.name = name;
+    this.type = opts.type || '';
+  }
+}
+
+async function runTests() {
+  console.log('▶ Running Milestone Badges, Trophy Shelf & Milestone Card Tests...\n');
+
+  // Set up minimal globals before importing ESM modules
+  const memStorage = createMemoryStorage();
+  globalThis.localStorage = memStorage;
+  globalThis.window = globalThis;
+  globalThis.document = {
+    documentElement: {
+      lang: 'en',
+      getAttribute: () => null,
+      classList: { contains: () => false },
+    },
+    body: { classList: { contains: () => false } },
+    querySelector: () => null,
+    getElementById: () => null,
+  };
+  globalThis.location = { pathname: '/', href: 'https://playmaker-arcade.com/' };
+
+  const milestonesMod = await import(
+    pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'milestones.js')).href
+  );
+  const storageMod = await import(
+    pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'storage.js')).href
+  );
+  const streakMod = await import(
+    pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'arcade-streak.js')).href
+  );
+  const scorecardMod = await import(
+    pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'scorecard-image.js')).href
+  );
+
+  // -------------------------------------------------------------------------
+  // 1. Catalog integrity: 18 badges across 5 categories, inline SVG only
+  // -------------------------------------------------------------------------
+  assert.strictEqual(
+    milestonesMod.MILESTONE_CATALOG.length,
+    18,
+    'Milestone catalog must contain exactly 18 tiered badges'
+  );
+  const categoryCounts = {};
+  for (const def of milestonesMod.MILESTONE_CATALOG) {
+    categoryCounts[def.category] = (categoryCounts[def.category] || 0) + 1;
+    const svg = milestonesMod.getMilestoneIconSvg(def.category, 24);
+    assert.ok(
+      svg.startsWith('<svg') && svg.includes('</svg>'),
+      `Badge ${def.id} must use inline SVG`
+    );
+    assert.ok(!svg.includes('material-symbols'), `Badge ${def.id} must not use Material Symbols`);
+  }
+  assert.deepStrictEqual(categoryCounts, {
+    streak: 5,
+    wins: 5,
+    sweep: 4,
+    precision: 3,
+    explorer: 1,
+  });
+  console.log('✓ 1. Catalog has 18 tiered badges across 5 categories with inline SVGs only');
+
+  // -------------------------------------------------------------------------
+  // 2. One-time idempotent backfill from pre-existing footy_v2_<gameId> records
+  // -------------------------------------------------------------------------
+  memStorage.clear();
+  // Seed pre-existing records: 3-day streak + 12 total wins + 5 perfect/1-clue wins
+  memStorage.setItem(
+    'footy_v2_top_scorers',
+    JSON.stringify({
+      played: 10,
+      won: 10,
+      currentStreak: 3,
+      bestStreak: 3,
+      lastPlayedDate: '2026-04-03',
+      history: {
+        101: { date: '2026-04-01', won: true, outcome: 'win', score: 10, maxScore: 10 },
+        102: { date: '2026-04-02', won: true, outcome: 'win', score: 10, maxScore: 10 },
+        103: { date: '2026-04-03', won: true, outcome: 'win', score: 10, maxScore: 10 },
+      },
+    })
+  );
+  memStorage.setItem(
+    'footy_v2_club_connect',
+    JSON.stringify({
+      played: 2,
+      won: 2,
+      currentStreak: 2,
+      bestStreak: 2,
+      lastPlayedDate: '2026-04-03',
+      history: {
+        201: { date: '2026-04-02', won: true, outcome: 'win', score: 1, maxScore: 5 },
+        202: { date: '2026-04-03', won: true, outcome: 'win', score: 1, maxScore: 5 },
+      },
+    })
+  );
+
+  assert.strictEqual(memStorage.getItem(milestonesMod.MILESTONES_STORAGE_KEY), null);
+  const backfilled = milestonesMod.ensureMilestonesBackfilled('2026-04-03');
+  assert.ok(backfilled.backfilledAt, 'Backfill must stamp backfilledAt');
+  assert.ok(backfilled.unlocked.streak_3, 'Backfill must unlock streak_3');
+  assert.ok(backfilled.unlocked.wins_10, 'Backfill must unlock wins_10');
+  assert.ok(
+    backfilled.unlocked.precision_5,
+    'Backfill must unlock precision_5 (3 perfect + 2 one-clue)'
+  );
+  assert.strictEqual(backfilled.unlocked.explorer_12, undefined, 'Explorer should remain locked');
+
+  // Verify idempotency: second call does not overwrite earnedAt timestamps
+  const savedEarnedAt = backfilled.unlocked.streak_3.earnedAt;
+  const secondBackfill = milestonesMod.ensureMilestonesBackfilled('2026-04-04');
+  assert.strictEqual(secondBackfill.unlocked.streak_3.earnedAt, savedEarnedAt);
+
+  // Verify Arcade Streak and Global Stats ignore footy_v2_milestones
+  const dailyRecords = streakMod.readAllDailyGameRecords();
+  assert.strictEqual(
+    dailyRecords.length,
+    2,
+    'readAllDailyGameRecords must ignore footy_v2_milestones'
+  );
+  const arcadeStreak = streakMod.computeArcadeStreakMetrics(dailyRecords, '2026-04-03');
+  assert.strictEqual(arcadeStreak.currentArcadeStreak, 3);
+  const totalPlayed = dailyRecords.reduce((sum, r) => sum + (r.played || 0), 0);
+  const totalWins = dailyRecords.reduce((sum, r) => sum + (r.won || 0), 0);
+  assert.strictEqual(totalPlayed, 12);
+  assert.strictEqual(totalWins, 12);
+  console.log(
+    '✓ 2. One-time idempotent backfill unlocks historical badges and stays isolated from stats'
+  );
+
+  // -------------------------------------------------------------------------
+  // 3. Post-game unlock evaluation via FootyStorage.recordResult + exclusions
+  // -------------------------------------------------------------------------
+  memStorage.clear();
+  // Seed 11 wins across 11 modes (all except transfer_destination)
+  const day = '2026-04-10';
+  for (let i = 0; i < 11; i++) {
+    const gid = ALL_12_GAMES[i];
+    memStorage.setItem(
+      `footy_v2_${gid}`,
+      JSON.stringify({
+        played: 1,
+        won: 1,
+        currentStreak: 1,
+        bestStreak: 1,
+        lastPlayedDate: day,
+        history: {
+          [300 + i]: { date: day, won: true, outcome: 'win', score: 8, maxScore: 10 },
+        },
+      })
+    );
+  }
+  // Run initial backfill so wins_10 is already unlocked before the 12th mode play
+  const preState = milestonesMod.ensureMilestonesBackfilled(day);
+  assert.ok(preState.unlocked.wins_10, '11 pre-existing wins should backfill wins_10');
+  assert.strictEqual(preState.unlocked.sweep_1, undefined);
+  assert.strictEqual(preState.unlocked.explorer_12, undefined);
+
+  // Excluded modes MUST NOT trigger unlocks
+  const archiveStorage = new storageMod.FootyStorage('bit_transfer_destination');
+  const archiveRes = archiveStorage.recordResult(true, 10, 10, null, { isBackInTime: true });
+  assert.strictEqual(
+    archiveRes.newlyUnlockedMilestones,
+    undefined,
+    'Back-in-Time archive plays must not evaluate milestones'
+  );
+
+  const leagueStorage = new storageMod.FootyStorage('transfer_destination_league_ucl');
+  const leagueRes = leagueStorage.recordResult(true, 10, 10);
+  assert.strictEqual(
+    leagueRes.newlyUnlockedMilestones,
+    undefined,
+    'League pack plays must not evaluate milestones'
+  );
+
+  const pnpStorage = new storageMod.FootyStorage('pass_and_play');
+  const pnpRes = pnpStorage.recordResult(true, 10, 10);
+  assert.strictEqual(
+    pnpRes.newlyUnlockedMilestones,
+    undefined,
+    'Pass & Play must not evaluate milestones'
+  );
+
+  // Now complete the 12th daily mode on the same day -> should unlock sweep_1 AND explorer_12
+  const realDate = Date;
+  const fixedNow = new realDate('2026-04-10T15:00:00Z');
+  globalThis.Date = class extends realDate {
+    constructor(...args) {
+      if (args.length === 0) return new realDate(fixedNow.getTime());
+      return new realDate(...args);
+    }
+    static now() {
+      return fixedNow.getTime();
+    }
+  };
+  try {
+    const lastModeStorage = new storageMod.FootyStorage('transfer_destination');
+    const result = lastModeStorage.recordResult(true, 10, 10);
+    assert.ok(
+      Array.isArray(result.newlyUnlockedMilestones),
+      'Daily win should return newlyUnlockedMilestones'
+    );
+    const unlockedIds = result.newlyUnlockedMilestones.map((b) => b.id);
+    assert.ok(
+      unlockedIds.includes('sweep_1'),
+      '12th mode on same UTC day must unlock Clean Sweep (sweep_1)'
+    );
+    assert.ok(
+      unlockedIds.includes('explorer_12'),
+      '12th unique mode win must unlock Mode Explorer'
+    );
+    assert.ok(!unlockedIds.includes('wins_10'), 'Already-unlocked wins_10 must not fire again');
+  } finally {
+    globalThis.Date = realDate;
+  }
+
+  // Verify Clean Sweep & badge count persist across UTC midnight rollover (next day 0/12 played)
+  const nextDayShelf = milestonesMod.getTrophyShelfData({
+    lang: 'en',
+    referenceDate: new Date('2026-04-11T01:00:00Z'),
+  });
+  assert.strictEqual(
+    nextDayShelf.unlockedCount,
+    3,
+    'All 3 badges must persist after UTC midnight rollover'
+  );
+  assert.strictEqual(
+    nextDayShelf.cleanSweepCount,
+    1,
+    'Clean Sweep count must persist after UTC midnight'
+  );
+  assert.ok(
+    nextDayShelf.shelfCards.some((b) => b.id === 'sweep_1' && b.unlocked),
+    'Clean Sweep badge remains unlocked on next UTC day'
+  );
+  console.log(
+    '✓ 3. Post-game unlock evaluation, archive/league/P&P exclusions & UTC rollover persistence verified'
+  );
+
+  // -------------------------------------------------------------------------
+  // 4. Canvas 2D 1080x1080 PNG Milestone Card Rendering (Dark, Light, HC, EN/ES)
+  // -------------------------------------------------------------------------
+  const themes = [
+    { theme: 'dark', contrast: 'default', lang: 'en' },
+    { theme: 'light', contrast: 'default', lang: 'en' },
+    { theme: 'dark', contrast: 'high', lang: 'es' },
+  ];
+  for (const cfg of themes) {
+    const pal = scorecardMod.getScorecardPalette({ theme: cfg.theme, contrast: cfg.contrast });
+    const { factory, created } = createMockCanvasFactory();
+    const canvas = scorecardMod.renderMilestoneCardCanvas(
+      {
+        id: 'streak_7',
+        category: 'streak',
+        title: cfg.lang === 'es' ? 'Racha de 7 Días' : '7-Day Streak',
+        criteria: cfg.lang === 'es' ? '7 días seguidos' : '7 consecutive days',
+        earnedAt: '2026-04-10',
+        earnedLabel: cfg.lang === 'es' ? 'Logrado el 10 abr 2026' : 'Earned Apr 10, 2026',
+        unlockedCount: 4,
+        totalCount: 18,
+        lang: cfg.lang,
+        displayPrefs: { theme: cfg.theme, contrast: cfg.contrast },
+      },
+      factory
+    );
+    assert.strictEqual(created.length, 1);
+    assert.strictEqual(canvas.width, 1080, 'Milestone PNG must be 1080px wide');
+    assert.strictEqual(canvas.height, 1080, 'Milestone PNG must be 1080px tall');
+    assert.ok(
+      canvas._fillStyles.includes(pal.cardBg),
+      `Theme ${cfg.theme}/${cfg.contrast} cardBg mismatch`
+    );
+    assert.ok(
+      canvas._texts.some((t) => t.includes('PLAYMAKER')),
+      'Milestone card must render PLAYMAKER branding'
+    );
+    assert.ok(
+      canvas._texts.some((t) => t.toUpperCase().includes('PLAYMAKER.BEST')),
+      'Milestone card must render footer URL'
+    );
+    assert.ok(
+      canvas._texts.some((t) =>
+        t.toUpperCase().includes(cfg.lang === 'es' ? 'RACHA DE 7 DÍAS' : '7-DAY STREAK')
+      ),
+      'Milestone card must render localized badge title'
+    );
+  }
+
+  // Test renderAndShareMilestoneCard Web Share API files path
+  const { factory: shareCanvasFactory } = createMockCanvasFactory();
+  let sharedPayload = null;
+  const origFile = globalThis.File;
+  const origNav = globalThis.navigator;
+  globalThis.File = MockFile;
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      canShare: (p) => Boolean(p && Array.isArray(p.files) && p.files.length === 1),
+      share: async (p) => {
+        sharedPayload = p;
+      },
+    },
+  });
+  try {
+    const shareRes = await scorecardMod.renderAndShareMilestoneCard(
+      {
+        id: 'sweep_1',
+        category: 'sweep',
+        title: 'Clean Sweep',
+        criteria: 'All 12 modes in 1 day',
+        earnedAt: '2026-04-10',
+        unlockedCount: 3,
+        totalCount: 18,
+        lang: 'en',
+        displayPrefs: { theme: 'dark', contrast: 'default' },
+      },
+      { canvasFactory: shareCanvasFactory, filename: 'playmaker-milestone-sweep_1.png' }
+    );
+    assert.strictEqual(shareRes.method, 'web_share_image');
+    assert.ok(sharedPayload && sharedPayload.files[0].name.includes('playmaker-milestone-sweep_1'));
+  } finally {
+    globalThis.File = origFile;
+    if (origNav !== undefined) {
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: origNav });
+    }
+  }
+  console.log(
+    '✓ 4. Canvas 2D 1080x1080 PNG milestone card rendering (Dark/Light/HC, EN/ES) & Web Share verified'
+  );
+
+  // -------------------------------------------------------------------------
+  // 5. Static bundle & CSS hygiene checks
+  // -------------------------------------------------------------------------
+  const modalCss = fs.readFileSync(
+    path.join(ROOT, 'src', 'footy-ui', 'css', 'modal-daily-progress.css'),
+    'utf8'
+  );
+  assert.ok(
+    modalCss.includes('prefers-reduced-motion: reduce'),
+    'Milestone unlock banner CSS must respect prefers-reduced-motion: reduce'
+  );
+  assert.ok(
+    modalCss.includes('.fa-modal-milestone-banner.is-static'),
+    'Milestone unlock banner CSS must support .is-static reduced-motion class'
+  );
+
+  const statsSrc = fs.readFileSync(path.join(ROOT, 'src', 'footy-ui', 'js', 'stats.js'), 'utf8');
+  assert.ok(
+    statsSrc.includes('fa-lobby-view-tabs'),
+    'stats.js must render Overview/Trophy Shelf segmented tabs'
+  );
+  assert.ok(statsSrc.includes('fa-trophy-shelf'), 'stats.js must render Trophy Shelf panel');
+
+  const modalSrc = fs.readFileSync(path.join(ROOT, 'src', 'footy-ui', 'js', 'modal.js'), 'utf8');
+  assert.ok(
+    modalSrc.includes('fa-modal-milestone-banner'),
+    'modal.js must render #fa-modal-milestone-banner above #fa-modal-daily-progress'
+  );
+
+  const lobbySrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-lobby.js'), 'utf8');
+  assert.ok(
+    lobbySrc.includes('fa-hub-badges-chip'),
+    'footy-lobby.js must render persistent #fa-hub-badges-chip in daily progress strip'
+  );
+  console.log(
+    '✓ 5. CSS reduced-motion, Trophy Shelf, unlock banner, and lobby badge chip hooks verified'
+  );
+
+  console.log('\n✅ ALL MILESTONE BADGES & TROPHY SHELF TESTS PASSED!');
+}
+
+runTests().catch((err) => {
+  console.error('❌ Milestone badges test failed:', err);
+  process.exit(1);
+});
