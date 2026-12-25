@@ -495,6 +495,11 @@ export function FootyStorage(gameId, opts) {
     }
     const result = withActiveStreak(d);
     if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
+    const u =
+      !archiveMode &&
+      !isPersistentPack &&
+      runStreakHook(() => runtimeState._st?.m?.e?.(recordDate));
+    if (u?.length) result.newlyUnlockedMilestones = u;
     return result;
   };
 

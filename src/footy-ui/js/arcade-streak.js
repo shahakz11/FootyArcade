@@ -92,6 +92,7 @@ export function readAllDailyGameRecords() {
           key === STREAK_RISK_DISMISSED_KEY ||
           key === 'footy_v2_display_prefs' ||
           key === 'footy_v2_reminder_prefs' ||
+          key === 'footy_v2_milestones' ||
           key.includes('_inprogress') ||
           key.includes('_league_') ||
           key.endsWith('_htp_seen')

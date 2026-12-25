@@ -2410,6 +2410,235 @@ export async function executeOpenChallengeImageShare({
   });
 }
 
+function drawMilestoneEmblem(ctx, icon, cx, cy, r, color) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = Math.max(4, r * 0.14);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const s = r / 12;
+  ctx.translate(cx - 12 * s, cy - 12 * s);
+  ctx.scale(s, s);
+  if (icon === 'flame') {
+    ctx.beginPath();
+    ctx.moveTo(12, 2.5);
+    ctx.bezierCurveTo(12.6, 5.6, 9.8, 7.5, 9.8, 10.5);
+    ctx.bezierCurveTo(9.8, 11.9, 10.7, 13, 11.9, 13.3);
+    ctx.bezierCurveTo(11.5, 12, 12.2, 10.7, 13.3, 9.9);
+    ctx.bezierCurveTo(13.8, 11.9, 15.8, 13.2, 15.8, 15.6);
+    ctx.arc(10.2, 15.6, 5.6, 0, Math.PI, false);
+    ctx.bezierCurveTo(4.6, 11.9, 7.8, 9.6, 9.3, 6);
+    ctx.bezierCurveTo(9.9, 4.7, 10.8, 3.5, 12, 2.5);
+    ctx.closePath();
+    ctx.globalAlpha = 0.22;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.stroke();
+  } else if (icon === 'shield') {
+    ctx.beginPath();
+    ctx.moveTo(12, 3);
+    ctx.lineTo(19, 6);
+    ctx.lineTo(19, 11.5);
+    ctx.bezierCurveTo(19, 15.9, 16, 19.6, 12, 21);
+    ctx.bezierCurveTo(8, 19.6, 5, 15.9, 5, 11.5);
+    ctx.lineTo(5, 6);
+    ctx.closePath();
+    ctx.globalAlpha = 0.22;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(9, 12);
+    ctx.lineTo(11.2, 14.2);
+    ctx.lineTo(15.5, 9.8);
+    ctx.stroke();
+  } else if (icon === 'target') {
+    ctx.beginPath();
+    ctx.arc(12, 12, 8.5, 0, Math.PI * 2);
+    ctx.globalAlpha = 0.16;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(12, 12, 4.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(12, 12, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (icon === 'compass') {
+    ctx.beginPath();
+    ctx.arc(12, 12, 9, 0, Math.PI * 2);
+    ctx.globalAlpha = 0.16;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(15.8, 8.2);
+    ctx.lineTo(13.7, 13.7);
+    ctx.lineTo(8.2, 15.8);
+    ctx.lineTo(10.3, 10.3);
+    ctx.closePath();
+    ctx.globalAlpha = 0.35;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.stroke();
+  } else {
+    // trophy
+    ctx.beginPath();
+    ctx.moveTo(7, 4);
+    ctx.lineTo(17, 4);
+    ctx.lineTo(17, 9);
+    ctx.arc(12, 9, 5, 0, Math.PI, false);
+    ctx.closePath();
+    ctx.globalAlpha = 0.22;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(7, 6);
+    ctx.lineTo(4, 6);
+    ctx.lineTo(4, 8);
+    ctx.arc(7, 8, 3, Math.PI, Math.PI / 2, true);
+    ctx.moveTo(17, 6);
+    ctx.lineTo(20, 6);
+    ctx.lineTo(20, 8);
+    ctx.arc(17, 8, 3, 0, Math.PI / 2, false);
+    ctx.moveTo(12, 14);
+    ctx.lineTo(12, 18);
+    ctx.moveTo(8, 21);
+    ctx.lineTo(16, 21);
+    ctx.moveTo(10, 18);
+    ctx.lineTo(14, 18);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function renderMilestoneCardCanvas(data = {}, canvasFactory) {
+  const { isEs, palette, canvas, ctx } = initScorecardCanvas(data, canvasFactory);
+  const isAmber = data.accent === 'amber';
+  const badgeColor = isAmber ? palette.streakText : palette.accent;
+  const badgeBg = isAmber ? palette.streakBg : palette.accentBg;
+
+  drawPitchBackground(ctx, palette);
+  drawBrandHeader(ctx, palette, isEs ? 'LOGRO' : 'MILESTONE');
+
+  // Center glowing emblem medallion
+  const cx = CARD_SIZE / 2;
+  const cy = 365;
+  ctx.save();
+  if (typeof ctx.createRadialGradient === 'function') {
+    const halo = ctx.createRadialGradient(cx, cy, 40, cx, cy, 175);
+    halo.addColorStop(0, badgeBg);
+    halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 175, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, 112, 0, Math.PI * 2);
+  ctx.fillStyle = badgeBg;
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = badgeColor;
+  ctx.stroke();
+  ctx.restore();
+
+  drawMilestoneEmblem(ctx, data.icon || 'trophy', cx, cy, 62, badgeColor);
+
+  // Unlocked pill
+  const eyebrow = isEs ? 'INSIGNIA DESBLOQUEADA' : 'BADGE UNLOCKED';
+  ctx.save();
+  ctx.font = `700 22px ${FONT_MONO}`;
+  const pillW = Math.max(280, (ctx.measureText?.(eyebrow)?.width || 240) + 56);
+  drawBox(ctx, cx - pillW / 2, 515, pillW, 48, 24, badgeBg, badgeColor, 2);
+  ctx.fillStyle = badgeColor;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(eyebrow, cx, 540);
+  ctx.restore();
+
+  // Badge Title
+  const titleText = String(
+    data.title || (isEs ? 'Logro Desbloqueado' : 'Milestone Unlocked')
+  ).toUpperCase();
+  ctx.save();
+  ctx.fillStyle = palette.textPrimary;
+  ctx.font = `800 72px ${FONT_DISPLAY}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(fitText(ctx, titleText, CARD_SIZE - 190), cx, 632);
+  ctx.restore();
+
+  // Criteria subtitle
+  const criteriaText = String(data.criteria || '');
+  if (criteriaText) {
+    ctx.save();
+    ctx.fillStyle = palette.textSecondary;
+    ctx.font = `500 30px ${FONT_BODY}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(fitText(ctx, criteriaText, CARD_SIZE - 210), cx, 704);
+    ctx.restore();
+  }
+
+  // Stats metadata panel
+  drawBox(ctx, 112, 766, CARD_SIZE - 224, 128, 24, palette.panelBg, palette.panelBorder, 2);
+  const leftLabel = isEs ? 'OBTENIDO' : 'EARNED';
+  const leftVal = data.earnedLabel
+    ? String(data.earnedLabel).replace(/^(?:Earned|Logrado el)\s+/i, '')
+    : isEs
+      ? 'Hoy'
+      : 'Today';
+  const rightLabel = isEs ? 'VITRINA' : 'TROPHY SHELF';
+  const rightVal = `${data.unlockedCount ?? 1} / ${data.totalCount ?? 18}`;
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  // Vertical divider
+  ctx.fillStyle = palette.panelBorder;
+  ctx.fillRect(cx - 1, 790, 2, 80);
+
+  // Left stat
+  ctx.fillStyle = palette.textMuted;
+  ctx.font = `600 19px ${FONT_MONO}`;
+  ctx.fillText(leftLabel, 112 + (CARD_SIZE - 224) * 0.25, 806);
+  ctx.fillStyle = palette.textPrimary;
+  ctx.font = `700 34px ${FONT_DISPLAY}`;
+  ctx.fillText(fitText(ctx, leftVal, 340), 112 + (CARD_SIZE - 224) * 0.25, 852);
+
+  // Right stat
+  ctx.fillStyle = palette.textMuted;
+  ctx.font = `600 19px ${FONT_MONO}`;
+  ctx.fillText(rightLabel, 112 + (CARD_SIZE - 224) * 0.75, 806);
+  ctx.fillStyle = badgeColor;
+  ctx.font = `700 34px ${FONT_DISPLAY}`;
+  ctx.fillText(rightVal, 112 + (CARD_SIZE - 224) * 0.75, 852);
+  ctx.restore();
+
+  // Branded footer
+  ctx.save();
+  ctx.fillStyle = palette.textMuted;
+  ctx.font = `600 22px ${FONT_MONO}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(
+    isEs ? 'PLAYMAKER.BEST/ES · LOS 12 MODOS DIARIOS' : 'PLAYMAKER.BEST · ALL 12 DAILY MODES',
+    cx,
+    958
+  );
+  ctx.restore();
+
+  return canvas;
+}
+
+export function renderAndShareMilestoneCard(data, opts) {
+  return renderAndShareScorecard(renderMilestoneCardCanvas, data, opts);
+}
+
 export function renderAndShareOpenChallengeScorecard(data, opts) {
   return renderAndShareScorecard(renderOpenChallengeScorecardCanvas, data, opts);
 }
@@ -2424,6 +2653,7 @@ if (typeof globalThis !== 'undefined') {
     renderPassAndPlayScorecardCanvas,
     renderH2HScorecardCanvas,
     renderOpenChallengeScorecardCanvas,
+    renderMilestoneCardCanvas,
     buildGameScorecardPayload,
     buildH2HScorecardPayload,
     buildH2HShareText,
@@ -2438,5 +2668,6 @@ if (typeof globalThis !== 'undefined') {
     renderAndSharePassAndPlayScorecard,
     renderAndShareH2HScorecard,
     renderAndShareOpenChallengeScorecard,
+    renderAndShareMilestoneCard,
   };
 }

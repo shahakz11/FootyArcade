@@ -304,7 +304,7 @@ bootstrapFootyRuntime(
           id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats'
             ? loadStats
             : loadFeedback,
-          (m) => (m.openStatsModal ? m.openStatsModal('lobby', el) : m.openFeedback(el))
+          (m) => (m.openStatsModal ? m.openStatsModal('lobby', el, el.dataset) : m.openFeedback(el))
         );
       });
     }
