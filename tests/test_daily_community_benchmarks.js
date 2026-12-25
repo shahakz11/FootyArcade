@@ -1069,6 +1069,248 @@ async function runTests() {
   console.log(
     '✓ 4. FootyModal & FootyStats EN/ES rendering, low-sample fallback, and silent network failure passed'
   );
+
+  // ── Test 5: Benchmark render/fetch-error telemetry & Back-in-Time suppression ──
+  {
+    const readyPayload = {
+      status: 'success',
+      ready: true,
+      gameId: 'passport_fc',
+      puzzleNum: 105,
+      sampleCount: 120,
+      winRate: 72,
+      avgScore: 4.8,
+      maxScore: 6,
+      scoreHistogram: { 6: 40, 5: 40, 4: 20, 3: 20 },
+    };
+    const lowPayload = {
+      status: 'success',
+      ready: false,
+      gameId: 'passport_fc',
+      puzzleNum: 106,
+      sampleCount: 5,
+      minSample: 20,
+    };
+
+    const makeTelemetryHarness = ({
+      pathname = '/games/passport_fc.html',
+      lang = 'en',
+      fetchImpl,
+    }) => {
+      const events = [];
+      const h = createBrowserHarness({ pathname, lang, fetchImpl });
+      h.localStore.set('playmaker_cookie_consent', 'granted');
+      h.sandbox.gtag = (cmd, eventName, params) => {
+        if (cmd === 'event') events.push({ eventName, params });
+      };
+      return { ...h, events };
+    };
+
+    // 5a. Post-game render (network) -> Stats modal render (cache_hit)
+    const hReady = makeTelemetryHarness({
+      fetchImpl: (url) => {
+        if (String(url).includes('action=get_daily_benchmarks')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(readyPayload) });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'success' }) });
+      },
+    });
+    const today = new Date().toISOString().slice(0, 10);
+    hReady.localStore.set(
+      'footy_v2_passport_fc',
+      JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: today,
+        lastPuzzleNum: 105,
+        history: { 105: { won: true, outcome: 'win', score: 6, maxScore: 6, date: today } },
+      })
+    );
+    const mReady = new hReady.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    mReady.show({
+      isRestore: true,
+      gameId: 'passport_fc',
+      puzzleNum: 105,
+      won: true,
+      score: 6,
+      maxScore: 6,
+      streak: 1,
+    });
+    await new Promise((r) => setTimeout(r, 25));
+    const pgRender = hReady.events.find(
+      (e) => e.eventName === 'community_benchmark_render' && e.params.surface === 'post_game_modal'
+    );
+    assert.ok(pgRender, 'Expected community_benchmark_render for post_game_modal');
+    assert.strictEqual(pgRender.params.reason, 'ready');
+    assert.strictEqual(pgRender.params.method, 'network');
+    assert.strictEqual(pgRender.params.locale, 'en');
+
+    hReady.sandbox.FootyUI.openStatsModal('passport_fc');
+    await new Promise((r) => setTimeout(r, 25));
+    const statsRender = hReady.events.find(
+      (e) => e.eventName === 'community_benchmark_render' && e.params.surface === 'stats_modal'
+    );
+    assert.ok(statsRender, 'Expected community_benchmark_render for stats_modal');
+    assert.strictEqual(statsRender.params.reason, 'ready');
+    assert.strictEqual(statsRender.params.method, 'cache_hit');
+    assert.strictEqual(statsRender.params.locale, 'en');
+
+    // 5b. Low-sample render in ES
+    const hLow = makeTelemetryHarness({
+      pathname: '/es/games/passport_fc.html',
+      lang: 'es',
+      fetchImpl: (url) => {
+        if (String(url).includes('action=get_daily_benchmarks')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(lowPayload) });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'success' }) });
+      },
+    });
+    const mLow = new hLow.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    mLow.show({
+      isRestore: true,
+      gameId: 'passport_fc',
+      puzzleNum: 106,
+      won: true,
+      score: 5,
+      maxScore: 6,
+      streak: 1,
+    });
+    await new Promise((r) => setTimeout(r, 25));
+    const lowRender = hLow.events.find((e) => e.eventName === 'community_benchmark_render');
+    assert.ok(lowRender, 'Expected low_sample community_benchmark_render');
+    assert.strictEqual(lowRender.params.surface, 'post_game_modal');
+    assert.strictEqual(lowRender.params.reason, 'low_sample');
+    assert.strictEqual(lowRender.params.locale, 'es');
+
+    // 5c. Fetch errors: http_error, invalid_payload, network_error, timeout
+    const errCases = [
+      {
+        expected: 'http_error',
+        fetchImpl: () => Promise.resolve({ ok: false, status: 500 }),
+      },
+      {
+        expected: 'invalid_payload',
+        fetchImpl: () =>
+          Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'error' }) }),
+      },
+      {
+        expected: 'network_error',
+        fetchImpl: () => Promise.reject(new Error('network down')),
+      },
+      {
+        expected: 'timeout',
+        fetchImpl: (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener?.('abort', () => {
+              const e = new Error('aborted');
+              e.name = 'AbortError';
+              reject(e);
+            });
+          }),
+        timeoutMs: 15,
+      },
+    ];
+    for (let i = 0; i < errCases.length; i++) {
+      const tc = errCases[i];
+      const hErr = makeTelemetryHarness({
+        fetchImpl: (url, init) => {
+          if (String(url).includes('action=get_daily_benchmarks')) {
+            return tc.fetchImpl(url, init);
+          }
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'success' }) });
+        },
+      });
+      if (tc.timeoutMs) {
+        hErr.sandbox.setTimeout = (fn, ms) => setTimeout(fn, ms === 4500 ? tc.timeoutMs : ms);
+      }
+      const mErr = new hErr.sandbox.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        iconId: 'modal-icon',
+        titleId: 'modal-title',
+        messageId: 'modal-message',
+        scoreId: 'modal-score',
+        streakId: 'modal-streak',
+      });
+      mErr.show({
+        isRestore: true,
+        gameId: 'passport_fc',
+        puzzleNum: 200 + i,
+        won: true,
+        score: 6,
+        maxScore: 6,
+        streak: 1,
+      });
+      await new Promise((r) => setTimeout(r, 40));
+      const errEv = hErr.events.find((e) => e.eventName === 'community_benchmark_fetch_error');
+      assert.ok(errEv, `Expected community_benchmark_fetch_error for ${tc.expected}`);
+      assert.strictEqual(errEv.params.reason, tc.expected);
+      assert.strictEqual(errEv.params.surface, 'post_game_modal');
+      assert.ok(
+        hErr.elementsById.get('modal-community-benchmark').classList.contains('hidden'),
+        `${tc.expected} must keep benchmark card hidden`
+      );
+      assert.strictEqual(hErr.consoleErrors.length, 0);
+    }
+
+    // 5d. opts.isBackInTime suppresses post-game community benchmarks on daily route
+    let bitBenchFetches = 0;
+    const hBit = makeTelemetryHarness({
+      pathname: '/games/passport_fc.html',
+      lang: 'en',
+      fetchImpl: (url) => {
+        if (String(url).includes('action=get_daily_benchmarks')) bitBenchFetches += 1;
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(readyPayload) });
+      },
+    });
+    const mBit = new hBit.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    mBit.show({
+      isRestore: true,
+      isBackInTime: true,
+      gameId: 'passport_fc',
+      puzzleNum: 105,
+      won: true,
+      score: 6,
+      maxScore: 6,
+      streak: 1,
+    });
+    await new Promise((r) => setTimeout(r, 25));
+    assert.strictEqual(
+      bitBenchFetches,
+      0,
+      'opts.isBackInTime must suppress post-game community benchmark fetch'
+    );
+    assert.ok(
+      hBit.elementsById.get('modal-community-benchmark').classList.contains('hidden'),
+      'opts.isBackInTime must keep #modal-community-benchmark hidden'
+    );
+  }
+  console.log(
+    '✓ 5. Community benchmark render/fetch-error telemetry & Back-in-Time suppression passed'
+  );
   console.log('✅ All Daily Community Benchmarks tests passed!');
 }
 
