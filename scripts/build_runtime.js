@@ -1118,7 +1118,7 @@ function buildFootyUiCss() {
 
   const cssAliases = [
     ['--_fm', 'ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace'],
-    ['--_fg', 'Space Grotesk,monospace,sans-serif'],
+    ['--_fg', 'Plus Jakarta Sans,sans-serif'],
     ['--_e1', 'cubic-bezier(.4,0,.2,1)'],
     ['--_e2', 'cubic-bezier(.34,1.56,.64,1)'],
   ];

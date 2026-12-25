@@ -80,6 +80,10 @@
   flex-shrink: 0;
 }
 
+:root:not([data-theme='dark']) .fa-suggestion-icon-wrap {
+  color: rgb(var(--fa-accent-rgb)) !important;
+}
+
 .fa-suggestion-icon {
   font-size: 20px;
 }
@@ -98,7 +102,7 @@
 }
 
 .fa-suggestion-title {
-  font-family: 'Anton', impact, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
   font-size: 1.05rem;
   font-style: italic;
   text-transform: uppercase;
@@ -111,17 +115,17 @@
   filter: brightness(1.2) drop-shadow(0 0 8px currentColor);
 }
 
-:root[data-theme='light'] .fa-suggestion-title {
+:root:not([data-theme='dark']) .fa-suggestion-title {
   color: var(--fa-text-strong) !important;
 }
 
-:root[data-theme='light'] .fa-suggestion-card:hover .fa-suggestion-title {
+:root:not([data-theme='dark']) .fa-suggestion-card:hover .fa-suggestion-title {
   filter: none;
   color: var(--fa-correct-hex) !important;
 }
 
 .fa-suggestion-tagline {
-  font-family: 'Archivo Narrow', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Plus Jakarta Sans Fallback', sans-serif;
   font-size: 0.78rem;
   color: var(--fa-text-muted);
   margin-top: 2px;
@@ -142,7 +146,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-family: 'Space Grotesk', monospace, sans-serif;
+  font-family: 'Plus Jakarta Sans', monospace, sans-serif;
   font-size: 0.62rem;
   font-weight: 700;
   color: var(--fa-badge-new-text);
@@ -159,7 +163,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-family: 'Space Grotesk', monospace, sans-serif;
+  font-family: 'Plus Jakarta Sans', monospace, sans-serif;
   font-size: 0.62rem;
   font-weight: 700;
   color: var(--fa-correct-hex);
@@ -176,7 +180,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-family: 'Space Grotesk', monospace, sans-serif;
+  font-family: 'Plus Jakarta Sans', monospace, sans-serif;
   font-size: 0.62rem;
   font-weight: 700;
   color: var(--fa-partial-text);
@@ -193,7 +197,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-family: 'Space Grotesk', monospace, sans-serif;
+  font-family: 'Plus Jakarta Sans', monospace, sans-serif;
   font-size: 0.62rem;
   font-weight: 700;
   color: var(--fa-in-progress-text);
@@ -211,7 +215,7 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-family: 'Space Grotesk', monospace, sans-serif;
+  font-family: 'Plus Jakarta Sans', monospace, sans-serif;
   font-size: 0.62rem;
   font-weight: 700;
   color: var(--fa-error-hex);

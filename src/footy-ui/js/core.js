@@ -244,7 +244,7 @@ export function mountFeedbackTrigger() {
 // ── Synchronous Boot Primitives (Display Prefs, League Guard, Emoji Grid) ──
 export const DISPLAY_PREFS_STORAGE_KEY = 'footy_v2_display_prefs';
 const DEFAULT_DISPLAY_PREFS = Object.freeze({
-  theme: 'dark',
+  theme: 'light',
   contrast: 'default',
   sound: 'on',
 });
@@ -252,7 +252,7 @@ const DEFAULT_DISPLAY_PREFS = Object.freeze({
 let _memoryDisplayPrefs = null;
 
 const _normalizePrefs = (r) => ({
-  theme: r?.theme === 'light' ? 'light' : 'dark',
+  theme: r?.theme === 'dark' ? 'dark' : 'light',
   contrast: r?.contrast === 'high' ? 'high' : 'default',
   sound: r?.sound === 'off' ? 'off' : 'on',
 });
@@ -271,14 +271,14 @@ export function applyDisplayPrefs(prefs) {
   if (root) {
     root.setAttribute?.('data-theme', n.theme);
     root.setAttribute?.('data-contrast', n.contrast);
-    root.classList?.[n.theme === 'light' ? 'remove' : 'add']('dark');
+    root.classList?.[n.theme === 'dark' ? 'add' : 'remove']('dark');
     let meta = document.querySelector?.('meta[name="theme-color"]');
     if (!meta && document.head && document.createElement) {
       meta = $el('meta');
       meta.setAttribute('name', 'theme-color');
       document.head.appendChild(meta);
     }
-    meta?.setAttribute?.('content', n.theme === 'light' ? '#f6f7f9' : '#0e0e0e');
+    meta?.setAttribute?.('content', n.theme === 'dark' ? '#0e0e0e' : '#f8fafc');
   }
   return n;
 }

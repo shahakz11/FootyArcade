@@ -39,7 +39,7 @@ footer {
 }
 
 .fa-social-link:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
 }
 
@@ -90,7 +90,7 @@ footer {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 40px;
+    min-width: 44px;
     min-height: 44px;
     padding: 0 6px;
     box-sizing: border-box;
@@ -258,7 +258,8 @@ footer {
   padding: 3px 10px;
   border-radius: 9999px;
   border: 1px solid transparent;
-  font-family: 'Space Grotesk', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family:
+    'Plus Jakarta Sans', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.65rem;
   font-weight: 700;
   line-height: 1.2;
@@ -400,10 +401,11 @@ footer {
   clip: auto;
   clip-path: none;
   white-space: nowrap;
-  background: #39ff14;
-  color: #000000;
+  background: var(--fa-cta-start);
+  color: var(--fa-cta-text);
   font-family:
-    'Space Grotesk',
+    'Plus Jakarta Sans',
+    'Plus Jakarta Sans Fallback',
     system-ui,
     -apple-system,
     sans-serif;
@@ -413,17 +415,11 @@ footer {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   text-decoration: none;
-  border: 2px solid #0b0d0e;
+  border: 2px solid var(--fa-focus-ring-inner);
   border-radius: 9999px;
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--fa-text-strong);
   outline-offset: 2px;
-  box-shadow:
-    0 0 14px rgba(57, 255, 20, 0.65),
-    0 4px 16px rgba(0, 0, 0, 0.75);
-}
-
-:root[data-theme='light'] .fa-skip-link:focus-visible {
-  outline-color: #0f172a;
+  box-shadow: 0 4px 14px rgba(var(--fa-cta-rgb), 0.32);
 }
 
 #main-content {
