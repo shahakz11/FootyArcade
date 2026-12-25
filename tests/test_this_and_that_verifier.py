@@ -742,6 +742,69 @@ class TestThisAndThatVerifier(unittest.TestCase):
         for pid, desc in valid_mls1_pids.items():
             self.assertIn(pid, mls1_pids, f"{desc} (pid={pid}) must remain in MLS1 player_ids")
 
+    def test_audit_supporting_datasets_enforces_league_membership_index_parity(self):
+        """PuzzleVerifier.audit_supporting_datasets passes on live index and rejects unmapped club_id/player_id."""
+        import tempfile
+
+        from scripts.verify_daily_puzzles import PuzzleVerifier
+
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        verifier.audit_supporting_datasets(root_dir=PROJECT_ROOT)
+        lmi_errors = [
+            i
+            for i in verifier.issues
+            if i["severity"] == "ERROR" and i["game_id"] == "league_membership_index"
+        ]
+        self.assertEqual(
+            lmi_errors,
+            [],
+            f"Expected 0 league_membership_index errors on live files, got: {lmi_errors}",
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            import shutil
+
+            os.makedirs(os.path.join(tmpdir, "data"), exist_ok=True)
+            shutil.copyfile(
+                os.path.join(PROJECT_ROOT, "data", "nationality_taxonomy.json"),
+                os.path.join(tmpdir, "data", "nationality_taxonomy.json"),
+            )
+            synthetic_index = {
+                "version": 1,
+                "sources": ["synthetic"],
+                "competitions": {
+                    "GB1": {
+                        "league_name": "Premier League",
+                        "club_ids": [11, 9999999],
+                        "player_ids": [3207, 9999998],
+                    }
+                },
+            }
+            with open(
+                os.path.join(tmpdir, "data", "league_membership_index.json"),
+                "w",
+                encoding="utf-8",
+            ) as f:
+                json.dump(synthetic_index, f)
+
+            verifier2 = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier2.audit_supporting_datasets(root_dir=tmpdir)
+            errs = [
+                i["message"]
+                for i in verifier2.issues
+                if i["severity"] == "ERROR" and i["game_id"] == "league_membership_index"
+            ]
+            self.assertTrue(
+                any("club_id=9999999" in m and "missing from all_clubs.json" in m for m in errs),
+                f"Expected unmapped club_id ERROR, got: {errs}",
+            )
+            self.assertTrue(
+                any(
+                    "player_id=9999998" in m and "missing from all_players.json" in m for m in errs
+                ),
+                f"Expected unmapped player_id ERROR, got: {errs}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
