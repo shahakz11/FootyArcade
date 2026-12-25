@@ -499,6 +499,14 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
   const isEs = isSpanishLocale();
   const lobbyData = computeLobbyStatsData();
   const trophyData = getTrophyShelfData({ lang: isEs ? 'es' : 'en' });
+  const chipVal = document.querySelector?.('#fa-hub-badges-chip .fa-badges-chip-count');
+  if (chipVal) {
+    chipVal.textContent = statsT(
+      'm_ch',
+      isEs ? `${trophyData.unlockedCount} Logros` : `${trophyData.unlockedCount} Badges`,
+      { count: trophyData.unlockedCount }
+    );
+  }
   const initialView = opts?.view === 'trophies' ? 'trophies' : 'overview';
   const defaultSelectedId =
     lobbyData.totalPlayed > 0

@@ -443,11 +443,11 @@
     'chunk-OS7GAGEE.js',
     'chunk-S5XDUG6F.js',
     'header-overflow-QPFK7EXR.js',
-    'modal-7KDGV7VC.js',
+    'modal-7WNBI5YA.js',
     'onboarding-NRYZZM4O.js',
     'settings-6WTC32PT.js',
     'share-OMOP3GHT.js',
-    'stats-HGIUCBKF.js',
+    'stats-GLXDIYVX.js',
     'var-GJ7YLJCX.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
@@ -1349,11 +1349,7 @@
           cfg.statsByGameId &&
           Object.values(cfg.statsByGameId).some((s) => s && (s.played > 0 || s.won > 0))
         );
-      if (hasAnyHistory && typeof ui()?.ensureMilestonesBackfilled === 'function') {
-        Promise.resolve(ui().ensureMilestonesBackfilled())
-          .then((ms) => setCount(ms && ms.unlocked ? Object.keys(ms.unlocked).length : 0))
-          .catch(() => {});
-      } else {
+      if (!hasAnyHistory) {
         setCount(0);
       }
     };

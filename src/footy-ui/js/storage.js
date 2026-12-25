@@ -487,14 +487,15 @@ export function FootyStorage(gameId, opts) {
     save(d);
     const result = withActiveStreak(d);
     if (!isPersistentPack) {
-      if (archiveMode) {
-        arcadeStreakUpdate = runStreakHook((m) =>
-          m.y(gameId, puzzleNum, today, extra) ? m.r(today) : null
-        );
-      } else {
-        const u = runStreakHook((_, m) => m?.e?.(recordDate));
-        if (u?.length) result.newlyUnlockedMilestones = u;
-      }
+      const u = runStreakHook((h, m) =>
+        archiveMode
+          ? h.y(gameId, puzzleNum, today, extra)
+            ? h.r(today)
+            : null
+          : m?.e?.(recordDate)
+      );
+      if (archiveMode) arcadeStreakUpdate = u;
+      else if (u?.length) result.newlyUnlockedMilestones = u;
     }
     if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
     return result;
