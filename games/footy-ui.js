@@ -1160,14 +1160,15 @@
       'ac milan|milan;acf fiorentina|fiorentina;aek athens|pae aek;' +
       'afc ajax|ajax|ajax amsterdam;akhmat grozny|rfk akhmat grozny;' +
       'al ahli doha|al ahli sc doha;al ahli saudi|al ahli saudi fc;al hilal|al hilal saudi;' +
-      'al ittihad|al ittihad jeddah;apol limassol|apollon limassol;' +
+      'al ittihad|al ittihad jeddah;alaves|deportivo alaves;apol limassol|apollon limassol;' +
       'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
       'arsenal|arsenal fc;as monaco|association sportive de monaco|monaco;' +
       'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
       'aston villa;atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
-      'atl nacional|atletico nacional;' +
+      'athletico pr|athletico paranaense;atl nacional|atletico nacional;' +
+      'atletico madrid b|atl madrileno|atletico madrileno;' +
       'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
-      'atromitos|aps atromitos athinon;' +
+      'atletico mg|atletico mineiro;atromitos|aps atromitos athinon;' +
       'barcelona sc|barcelona guayaquil|barcelona sporting club;' +
       'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
       'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
@@ -1179,32 +1180,37 @@
       'brighton and hove albion|brighton|brighton hove albion;' +
       'c rizespor|caykur rizespor|caykur rizespor kulubu|rizespor;cardiff city|cardiff;' +
       'celta vigo|celta|celta de vigo|real celta de vigo s a d;cercle brugge;' +
-      'chelsea|chelsea fc|in chelsea;club brugge|bruges|brugge|brugge kv|club brugge kv;' +
-      'coventry|coventry city;cska moscow|pfk cska moskva;' +
+      'chelsea|chelsea fc|in chelsea;clermont foot 63|clermont;' +
+      'club brugge|bruges|brugge|brugge kv|club brugge kv;como 1907|como;' +
+      'coventry|coventry city;cska moscow|pfk cska moskva;darmstadt 98|darmstadt;' +
       'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
       'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
-      'dundee united|dundee utd;eintracht frankfurt|e frankfurt|frankfurt;' +
+      'dnipro dnipropetrovsk 2020|dnipro dnipropetrovsk;dundee united|dundee utd;' +
+      'dynamo moscow|dinamo moskva;eintracht frankfurt|e frankfurt|frankfurt;' +
       'elversberg|sv 07 elversberg;' +
       'espanyol|espanyol barcelona|rcd espanyol|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
       'everton|everton fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
       'feyenoord rotterdam|feyenoord;fulham|fulham fc;' +
       'g bordeaux|fc girondins de bordeaux|girondins bordeaux|girondins de bordeaux;' +
-      'galatasaray|galatasaray sk;genoa|genoa cfc;hacken|bk hacken;' +
-      'hajduk split|hnk hajduk split;hamburger|hamburg;hertha berlin|hertha bsc;hull city|hull;' +
-      'indep santa fe|independiente santa fe;inter miami|inter miami cf;' +
+      'galatasaray|galatasaray sk;genoa|genoa cfc;gz r and f|guangzhou r and f;' +
+      'hacken|bk hacken;hajduk split|hnk hajduk split;hamburger|hamburg;hannover 96|hannover;' +
+      'hertha berlin|hertha bsc;hull city|hull;indep santa fe|independiente santa fe;' +
+      'ingolstadt 04|ingolstadt;inter miami|inter miami cf;' +
       'inter milan|fc internazionale|fc internazionale milano|inter|internazionale;' +
       'ipswich town|ipswich;juventus|juve|juve e|juventus fc;krc genk|genk;lask|lask linz;' +
       'leeds united|leeds;leicester city|leicester|leicester sa;lens|racing club de lens;' +
       'lille osc|lille|losc lille;liverpool montevideo;liverpool|liverpool fc;' +
-      'lokomotiv moscow|fc lokomotiv moscow|lokomotiv moskva;luton|luton town;' +
-      'lyngby|lyngby bk|lyngby boldklub;lyon|lyon decines|ol|olympique lyon|olympique lyonnais;' +
+      'livorno|livorno 1915;lokomotiv moscow|fc lokomotiv moscow|lokomotiv moskva;' +
+      'luton|luton town;lyngby|lyngby bk|lyngby boldklub;' +
+      'lyon|lyon decines|ol|olympique lyon|olympique lyonnais;' +
       'mainz 05|1 fsv mainz 05|fsv mainz 05|mainz;mallorca|rcd mallorca;' +
       'manchester city|man city;manchester united|man united|man utd;' +
       'marseille|olympique de marseille|olympique marseille|om;minnesota|minnesota united;' +
       'molde|molde fk;new york city;new york red bulls;newcastle united|newcastle;' +
       'norwich city|norwich;nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
       'olympiacos|olympiakos|olympiakos syndesmos filathlon peiraios;orlando|orlando city;' +
-      'paris saint germain|paris sg|psg;peterborough|peterborough united;' +
+      'paderborn 07|paderborn;paris saint germain|paris sg|psg;pescara|delfino pescara 1936;' +
+      'peterborough|peterborough united;pisa|pisa sporting;' +
       'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
       'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg;' +
       'racing club;racing santander|real racing club de santander;' +
@@ -1213,17 +1219,19 @@
       'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
       'recr huelva|recreativo de huelva|recreativo huelva;' +
       'red bull salzburg|fc red bull salzburg|fussballclub red bull salzburg|rb salzburg|salzburg;' +
-      'sabah|sabah fk;sampdoria|uc sampdoria;san martin san juan|san martin de san juan;' +
+      'royal charleroi sporting|charleroi;sabah|sabah fk;salernitana|salernitana 1919;' +
+      'sampdoria|uc sampdoria;san martin san juan|san martin de san juan;' +
       'schalke 04|fc schalke 04|schalke;sevilla|sevilla fc|sevilla s a d;' +
       'shakhtar d|fc shakhtar donetsk|shakhtar donetsk;sheffield united|sheff utd;' +
-      'shrewsbury|shrewsbury town;sl benfica|benfica;sporting cp|sporting|sporting lisbon;' +
-      'ss lazio|lazio|societa sportiva lazio s p a;ssc napoli|napoli;' +
+      'shrewsbury|shrewsbury town;sl benfica|benfica;spartak moscow|spartak moskva;' +
+      'sporting cp|sporting|sporting lisbon;ss lazio|lazio|societa sportiva lazio s p a;' +
+      'ssc napoli|napoli;stade brestois 29|stade brestois;stade reims|stade de reims;' +
       'stade rennais|rennes|stade rennais fc;stoke city|stoke;swansea city|swansea;' +
       'tianjin tianhai|tj quanjian;tottenham hotspur|spurs|tottenham;' +
       'tsg hoffenheim|1899 hoffenheim|hoffenheim|tsg 1899 hoffenheim;' +
-      'u catolica|universidad catolica;valencia|valencia cf|valencia s a d;' +
-      'vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;viking fotballklubb|viking fk;' +
-      'villarreal|villarreal cf;' +
+      'u catolica|universidad catolica;union sg|union saint gilloise;' +
+      'valencia|valencia cf|valencia s a d;vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;' +
+      'viking fotballklubb|viking fk;villarreal|villarreal cf;' +
       'vit guimaraes|vitoria de guimaraes|vitoria guimaraes|vitoria sc;' +
       'west brom|west bromwich albion;west ham united|west ham;willem ii|willem;' +
       'wolverhampton wanderers|wolverhampton|wolves;' +
@@ -1283,15 +1291,6 @@
     const abbrevPrefix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[1] : '';
     const abbrevSuffix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[2] : '';
     const keys = Object.keys(CLUB_ALIASES);
-    const comp = keys.filter(
-      (k) =>
-        k.includes(' ') &&
-        CLUB_ALIASES[k] !== target &&
-        !(abbrevSuffix && k.startsWith(abbrevPrefix) && k.endsWith(` ${abbrevSuffix}`)) &&
-        pad.includes(` ${k} `)
-    );
-    comp.sort((a, b) => b.length - a.length);
-    for (const k of comp) pad = pad.split(` ${k} `).join(' ');
     const cands = [c];
     if (target) {
       for (const k of keys) {
@@ -1308,6 +1307,19 @@
         cands.push(core);
       }
     }
+    const comp = keys.filter(
+      (k) =>
+        k.includes(' ') &&
+        CLUB_ALIASES[k] !== target &&
+        !(abbrevSuffix && k.startsWith(abbrevPrefix) && k.endsWith(` ${abbrevSuffix}`)) &&
+        pad.includes(` ${k} `) &&
+        !cands.some(
+          (cand) =>
+            cand.length > k.length && ` ${cand} `.includes(` ${k} `) && pad.includes(` ${cand} `)
+        )
+    );
+    comp.sort((a, b) => b.length - a.length);
+    for (const k of comp) pad = pad.split(` ${k} `).join(' ');
     if (cands.some((k) => pad.includes(` ${k} `))) return true;
     return Boolean(abbrevSuffix && pad.includes(` ${abbrevSuffix}`));
   }
