@@ -244,6 +244,32 @@ class TestExpansionRollout(unittest.TestCase):
                 # Static crawlable <details> fallback present
                 self.assertIn('id="fa-league-quiz-heading"', html)
                 self.assertIn('data-quiz-crawlable="true"', html)
+                # Accessible live status region (mounted without display:none) & programmatic focus targets
+                fb_match = re.search(r"<div\b[^>]*\bdata-quiz-feedback\b[^>]*>", html)
+                self.assertIsNotNone(fb_match, f"{rel} missing [data-quiz-feedback]")
+                fb_tag = fb_match.group(0)
+                self.assertIn('role="status"', fb_tag, f"{rel} feedback missing role=status")
+                self.assertIn(
+                    'aria-live="polite"', fb_tag, f"{rel} feedback missing aria-live=polite"
+                )
+                self.assertIn(
+                    'aria-atomic="true"', fb_tag, f"{rel} feedback missing aria-atomic=true"
+                )
+                self.assertNotIn(
+                    "hidden", fb_tag, f"{rel} feedback live region must not use hidden"
+                )
+                prompt_match = re.search(r"<h3\b[^>]*\bdata-quiz-prompt\b[^>]*>", html)
+                self.assertIsNotNone(prompt_match, f"{rel} missing [data-quiz-prompt]")
+                self.assertIn(
+                    'tabindex="-1"', prompt_match.group(0), f"{rel} prompt missing tabindex=-1"
+                )
+                sum_match = re.search(r"<h3\b[^>]*\bdata-quiz-summary-heading\b[^>]*>", html)
+                self.assertIsNotNone(sum_match, f"{rel} missing [data-quiz-summary-heading]")
+                self.assertIn(
+                    'tabindex="-1"',
+                    sum_match.group(0),
+                    f"{rel} summary heading missing tabindex=-1",
+                )
                 self.assertTrue(callable(build_league_quizzes.build_competition_quiz_questions))
 
 

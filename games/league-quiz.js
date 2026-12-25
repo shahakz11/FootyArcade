@@ -71,12 +71,19 @@
   const nextBtn = root.querySelector('[data-quiz-next]');
   const stageEl = root.querySelector('[data-quiz-stage]');
   const summaryEl = root.querySelector('[data-quiz-summary]');
+  const summaryHeadingEl = root.querySelector('[data-quiz-summary-heading]');
   const finalScoreEl = root.querySelector('[data-quiz-final-score]');
   const replayBtn = root.querySelector('[data-quiz-replay]');
 
   if (!statusEl || !scoreEl || !promptEl || !optionsEl || !feedbackEl || !nextBtn) return;
 
-  function renderQuestion() {
+  function focusElement(el) {
+    if (el && typeof el.focus === 'function') {
+      el.focus();
+    }
+  }
+
+  function renderQuestion(moveFocus = false) {
     const q = questions[idx];
     answered = false;
     if (stageEl) stageEl.classList.remove('hidden');
@@ -86,7 +93,7 @@
     scoreEl.textContent = `${labels.score}: ${score}/${questions.length}`;
     promptEl.textContent = q.prompt;
     feedbackEl.textContent = '';
-    feedbackEl.className = 'hidden rounded-xl p-3 text-sm leading-relaxed border';
+    feedbackEl.className = 'sr-only';
     nextBtn.classList.add('hidden');
     nextBtn.textContent = idx === questions.length - 1 ? labels.finish : labels.next;
 
@@ -110,6 +117,10 @@
       btn.addEventListener('click', () => handleAnswer(optIdx));
       optionsEl.appendChild(btn);
     });
+
+    if (moveFocus) {
+      focusElement(promptEl);
+    }
   }
 
   function handleAnswer(selectedIdx) {
@@ -142,15 +153,17 @@
       }
     });
 
-    feedbackEl.classList.remove('hidden');
     if (isCorrect) {
-      feedbackEl.classList.add('border-accent/40', 'bg-accent/10', 'text-on-background');
+      feedbackEl.className =
+        'rounded-xl p-3 text-sm leading-relaxed border border-accent/40 bg-accent/10 text-on-background';
       feedbackEl.textContent = `${labels.correct} ${q.explanation}`;
     } else {
-      feedbackEl.classList.add('border-rose-400/40', 'bg-rose-500/10', 'text-on-background');
+      feedbackEl.className =
+        'rounded-xl p-3 text-sm leading-relaxed border border-rose-400/40 bg-rose-500/10 text-on-background';
       feedbackEl.textContent = `${labels.incorrect} ${q.explanation}`;
     }
     nextBtn.classList.remove('hidden');
+    focusElement(nextBtn);
   }
 
   function showSummary() {
@@ -159,6 +172,7 @@
     if (finalScoreEl) {
       finalScoreEl.textContent = `${score} / ${questions.length}`;
     }
+    focusElement(summaryHeadingEl || replayBtn);
     window.FootyUI?.trackEvent?.('league_quiz_complete', {
       league_id: leagueId,
       locale,
@@ -172,7 +186,7 @@
   nextBtn.addEventListener('click', () => {
     if (idx + 1 < questions.length) {
       idx += 1;
-      renderQuestion();
+      renderQuestion(true);
     } else {
       showSummary();
     }
@@ -191,9 +205,9 @@
       idx = 0;
       score = 0;
       startTracked = false;
-      renderQuestion();
+      renderQuestion(true);
     });
   }
 
-  renderQuestion();
+  renderQuestion(false);
 })();
