@@ -669,9 +669,7 @@ FootyUI.bootGamePermalink(
 
       const pName = revealMysteryPlayerAndModalSummary(stats);
 
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
       modal.show({
         gameId: GAME_ID,
