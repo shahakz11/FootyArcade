@@ -435,6 +435,22 @@
     }
   }
 
+  // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
+  const DAILY_PACK_LAZY_CHUNKS = [
+    'chunk-E2SOSPLR.js',
+    'chunk-KDETTDJM.js',
+    'chunk-OS7GAGEE.js',
+    'chunk-VUUTAIGT.js',
+    'header-overflow-EHFAJOYK.js',
+    'modal-MVGUIMLZ.js',
+    'onboarding-N2WHZA7O.js',
+    'settings-IKRDHP2C.js',
+    'share-FSDUTOZI.js',
+    'stats-HV5YD6H3.js',
+    'var-CZSBOBKU.js',
+  ];
+  // END GENERATED: DAILY_PACK_LAZY_CHUNKS
+
   function buildDailyPackUrls(games, lang) {
     const l = lang === 'es' ? 'es' : 'en';
     const v = resolveAssetVersion();
@@ -457,6 +473,7 @@
       'catalog/players/_seed.json',
       'catalog/clubs/_seed.json',
     ].forEach((p) => add(`/games/${p}${q}`));
+    DAILY_PACK_LAZY_CHUNKS.forEach((chunk) => add(`/games/chunks/${chunk}`));
     add('/assets/playmaker_header_logo.png');
     return urls;
   }
@@ -2524,6 +2541,7 @@
     shareDailyScorecardImage,
     renderDailyProgressStrip,
     buildDailyPackUrls,
+    DAILY_PACK_LAZY_CHUNKS,
     shouldAutoPrefetchDailyPack,
     getCatalogSignature,
     withPassAndPlayMode,

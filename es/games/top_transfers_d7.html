@@ -48,13 +48,13 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=72"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=72"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=73"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=73"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-FHFKFNO3.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-TXF65NHU.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=72" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=73" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=72"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=73"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -765,11 +765,11 @@ Ediciones por Liga · Top Fichajes
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=72"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=72"></script>
-<script defer src="../../games/footy-permalink.min.js?v=72"></script>
-<script defer src="../../games/footy-engine-kit.min.js?v=72"></script>
-<script defer src="../../games/footy-top10-engine.min.js?v=72"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=73"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=73"></script>
+<script defer src="../../games/footy-permalink.min.js?v=73"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=73"></script>
+<script defer src="../../games/footy-top10-engine.min.js?v=73"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Anzhi", "transfers": [{"player_id": 52769, "player_name": "Willian", "nationality": "Brazil", "from_club_name": "Shakhtar D.", "to_club_name": "Anzhi", "transfer_fee": "35000000.0", "transfer_date": "2013-01-31"}, {"player_id": 4257, "player_name": "Samuel Eto'o", "nationality": "Cameroon", "from_club_name": "Inter", "to_club_name": "Anzhi", "transfer_fee": "27000000.0", "transfer_date": "2011-08-24"}, {"player_id": 89086, "player_name": "Aleksandr Kokorin", "nationality": "Russia", "from_club_name": "Dynamo Moscow", "to_club_name": "Anzhi", "transfer_fee": "19000000.0", "transfer_date": "2013-07-10"}, {"player_id": 69006, "player_name": "Lacina Traore", "nationality": "Ivory Coast", "from_club_name": "Kuban Krasnodar", "to_club_name": "Anzhi", "transfer_fee": "18000000.0", "transfer_date": "2012-07-01"}, {"player_id": 16760, "player_name": "Yuriy Zhirkov", "nationality": "Russia", "from_club_name": "Chelsea", "to_club_name": "Anzhi", "transfer_fee": "15000000.0", "transfer_date": "2011-08-06"}, {"player_id": 15650, "player_name": "Igor Denisov", "nationality": "Russia", "from_club_name": "Zenit S-Pb", "to_club_name": "Anzhi", "transfer_fee": "15000000.0", "transfer_date": "2013-07-01"}, {"player_id": 35004, "player_name": "Balázs Dzsudzsák", "nationality": "Hungary", "from_club_name": "PSV Eindhoven", "to_club_name": "Anzhi", "transfer_fee": "14000000.0", "transfer_date": "2011-07-01"}, {"player_id": 29016, "player_name": "Christopher Samba", "nationality": "Congo", "from_club_name": "Blackburn", "to_club_name": "Anzhi", "transfer_fee": "14000000.0", "transfer_date": "2012-02-24"}, {"player_id": 110326, "player_name": "Jucilei", "nationality": "Brazil", "from_club_name": "Corinthians", "to_club_name": "Anzhi", "transfer_fee": "10000000.0", "transfer_date": "2011-02-22"}, {"player_id": 24131, "player_name": "Vladimir Gabulov", "nationality": "Russia", "from_club_name": "Dynamo Moscow", "to_club_name": "Anzhi", "transfer_fee": "7000000.0", "transfer_date": "2011-08-30"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
@@ -781,6 +781,6 @@ Ediciones por Liga · Top Fichajes
         const DAY_OFFSET       = 7;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/engines/top_transfers.min.js?v=72"></script>
+<script defer src="../../games/engines/top_transfers.min.js?v=73"></script>
 </body>
 </html>
