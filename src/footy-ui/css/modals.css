@@ -763,3 +763,38 @@
 :root[data-theme='light'] .fa-modal-card.is-partial #modal-title {
   text-shadow: none;
 }
+
+/* ── Optional Display Name Row in FootyModal ─────────────── */
+.fa-challenge-name-wrap {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.35rem 0 0.25rem;
+}
+.fa-challenge-name-label {
+  font-family: var(--fa-font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fa-text-muted);
+  white-space: nowrap;
+}
+#fa-challenge-name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0.35rem 0.65rem;
+  border-radius: 0.625rem;
+  background: var(--fa-surface-input-bg);
+  border: 1px solid var(--fa-border-default);
+  color: var(--fa-text-strong);
+  font-size: 0.8125rem;
+}
+#fa-challenge-name-input::placeholder {
+  color: var(--fa-text-placeholder);
+}
+#fa-challenge-name-input:focus {
+  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+}
