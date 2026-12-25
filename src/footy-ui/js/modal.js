@@ -1923,6 +1923,7 @@ export function FootyModal(cfg, facade) {
     try {
       const existingLbEl = modal?.querySelector?.('#fa-modal-daily-lb');
       const isEligibleDaily =
+        (typeof navigator === 'undefined' || navigator.onLine !== false) &&
         !opts.isBackInTime &&
         !meta.isBackInTime &&
         !meta.leagueSlug &&
