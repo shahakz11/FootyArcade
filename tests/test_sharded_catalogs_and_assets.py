@@ -1849,19 +1849,20 @@ vm.createContext(sandbox);
         # the 6 legal-club alias groups added to normalization.js in PR #729, the centralized
         # 38-country NATIONALITY_GROUPS table / isNationalityMatch helper moved from
         # passport_fc.js and top_transfers.js into normalization.js in PR #723, the compact
-        # mobile game header / lazy header-overflow facade added in PR #748, the club alias
-        # groups added to normalization.js in PR #751, the UTC puzzle date anchoring, storage
-        # cache invalidation, and midnight rollover sync added to registry.js, storage.js, and
-        # daily-progress.js in PR #794, the Open Challenge scope & post-game modal hierarchy
-        # updates in PR #796 and PR #809, the archive modal routing & status badge updates added
-        # to lives.js and storage.js in PR #795, the streak freeze / yesterday repair hooks
-        # added to storage.js and index.js in PR #801, the 22 live club alias groups added to
-        # normalization.js in PR #830, and replacing the 38-nation NATIONALITY_GROUPS with the
-        # generated 230-nation NATIONALITY_MAP (~5.7 KB packed spec from
-        # data/nationality_taxonomy.json) in normalization.js. Measuring the full initial graph
-        # (rather than entry alone) keeps the guard accurate now that footy-shell.min.js shares
-        # the core chunks and gameplay-only helpers live in footy-ui.min.js instead of the
-        # shared core chunks.
+        # mobile game header / lazy header-overflow facade added in PR #748, the club
+        # alias groups added to normalization.js in PR #751, the UTC puzzle date anchoring,
+        # storage cache invalidation, and midnight rollover sync added to registry.js,
+        # storage.js, and daily-progress.js in PR #794, the Open Challenge scope & post-game
+        # modal hierarchy updates in PR #796 and PR #809, the archive modal routing & status
+        # badge updates added to lives.js and storage.js in PR #795, the streak freeze /
+        # yesterday repair hooks added to storage.js and index.js in PR #801, the 22 live
+        # club alias groups added to normalization.js in PR #830, the boot-time session
+        # mode latching and daily_return_click telemetry added in PR #843, and replacing
+        # the 38-nation NATIONALITY_GROUPS with the generated 230-nation NATIONALITY_MAP
+        # (~5.7 KB packed spec from data/nationality_taxonomy.json) in normalization.js.
+        # Measuring the full initial graph (rather than entry alone) keeps the guard
+        # accurate now that footy-shell.min.js shares the core chunks and gameplay-only
+        # helpers live in footy-ui.min.js instead of the shared core chunks.
         self.assertLessEqual(
             initial_raw,
             133827 - 3000,
