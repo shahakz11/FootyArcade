@@ -7755,6 +7755,8 @@
         Number(getActiveGameMetadata()?.puzzleNum) ||
         getGamePuzzleNum(gameId);
       if (todayPuzzleNum > 0) {
+        const benchResult =
+          data.todayResult || new FootyStorage(gameId).getPuzzleResult(todayPuzzleNum, false);
         fetchDailyBenchmark(gameId, todayPuzzleNum).then((bench) => {
           if (benchReqSeq !== statsBenchmarkSeq || !bench) return;
           const benchEl =
@@ -7763,8 +7765,8 @@
           const html = renderCommunityBenchmarkHtml(bench, {
             gameId,
             puzzleNum: todayPuzzleNum,
-            score: data.todayResult?.score,
-            maxScore: data.todayResult?.maxScore,
+            score: benchResult?.score,
+            maxScore: benchResult?.maxScore,
           });
           if (!html) return;
           benchEl.innerHTML = html;
@@ -9180,7 +9182,7 @@
 
     onInit?.();
 
-    global.FootyUI = Object.assign(
+    const ui = (global.FootyUI = Object.assign(
       global.FootyUI || {},
       {
         FootyAnnouncer,
@@ -9217,10 +9219,10 @@
         FootyConsent,
       },
       api
-    );
+    ));
 
     if (lazy) {
-      for (const [load, names] of lazy) _bindLazy(global.FootyUI, load, names);
+      for (const [load, names] of lazy) _bindLazy(ui, load, names);
     }
 
     global.FootyConsent = FootyConsent;

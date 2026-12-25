@@ -47,6 +47,7 @@ const FOOTY_UI_JS_MODULES = [
   'var.js',
   'modal.js',
   'runtime-bootstrap.js',
+  'gameplay-boot.js',
   'index-compat.js',
 ];
 
