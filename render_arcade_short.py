@@ -28,7 +28,10 @@ from scripts.render_helpers import (
     open_rawvideo_ffmpeg_pipe,
 )
 from scripts.schedule_resolver import resolve_game_puzzle_ids
-from scripts.social_uploader_utils import get_operational_date
+from scripts.social_uploader_utils import (
+    get_operational_date,
+    normalize_lang as _normalize_lang,
+)
 from audio_sfx import build_audio_track
 from scripts.brand_tokens import (
     DEEP_CHARCOAL_RGB,
@@ -143,10 +146,6 @@ def draw_player_silhouette(size=(220, 240)):
         width=2,
     )
     return im
-
-
-def _normalize_lang(lang="en"):
-    return "es" if str(lang or "").strip().lower() == "es" else "en"
 
 
 def render_transfer_card(

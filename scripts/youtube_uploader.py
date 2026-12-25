@@ -20,6 +20,7 @@ try:
         GAME_DEDUP_PATTERNS,
         PLAYMAKER_TZ,
         load_matchday_context_for_date,
+        normalize_lang as _normalize_lang,
         to_playmaker_date_str as _to_playmaker_date_str,
     )
 except ImportError:
@@ -28,6 +29,7 @@ except ImportError:
         GAME_DEDUP_PATTERNS,
         PLAYMAKER_TZ,
         load_matchday_context_for_date,
+        normalize_lang as _normalize_lang,
         to_playmaker_date_str as _to_playmaker_date_str,
     )
 
@@ -252,10 +254,6 @@ def is_puzzle_context_matched(game_id, target_name="", matchday_context=None):
         return True
 
     return False
-
-
-def _normalize_lang(lang="en"):
-    return "es" if (lang or "en").strip().lower() == "es" else "en"
 
 
 def _detect_youtube_video_lang(title="", description=""):

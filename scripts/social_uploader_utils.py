@@ -142,6 +142,44 @@ def load_matchday_context_for_date(date_str=None, base_dir=None):
     return None
 
 
+def normalize_lang(lang="en"):
+    """Normalizes a language code to 'es' or 'en' (defaulting to 'en')."""
+    return "es" if str(lang or "").strip().lower() == "es" else "en"
+
+
+def build_ledger_key(date_str, game_id, lang="en"):
+    """Builds a language-scoped deduplication ledger key for a date and game_id."""
+    norm_lang = normalize_lang(lang)
+    if norm_lang == "en":
+        return f"{date_str}_{game_id}"
+    return f"{date_str}_{game_id}_{norm_lang}"
+
+
+def record_posted_ledger_entry(
+    load_ledger_fn,
+    save_ledger_fn,
+    game_id,
+    date_str,
+    extra_fields,
+    lang="en",
+):
+    """Records a posted entry in a social ledger using caller-provided load/save callbacks."""
+    norm_lang = normalize_lang(lang)
+    ledger = load_ledger_fn()
+    key = build_ledger_key(date_str, game_id, norm_lang)
+    entry = {
+        "game_id": game_id,
+        "date": date_str,
+        "lang": norm_lang,
+        "posted_at": datetime.datetime.now(datetime.UTC).isoformat(),
+    }
+    if extra_fields:
+        entry.update(extra_fields)
+    ledger[key] = entry
+    save_ledger_fn(ledger)
+    return entry
+
+
 def load_json_file(path, default=_UNSET):
     """Loads a JSON file, returning a fallback default when missing or unreadable."""
     if os.path.exists(path):
@@ -263,7 +301,7 @@ def apply_matchday_metadata(
     if not is_matched or not matchday_context or not isinstance(matchday_context, dict):
         return result
 
-    norm_lang = "es" if (lang or "en").strip().lower() == "es" else "en"
+    norm_lang = normalize_lang(lang)
     default_hook = "⚔️ ¡ESPECIAL DE JORNADA!" if norm_lang == "es" else "⚔️ MATCHDAY SPECIAL!"
     if norm_lang == "es":
         hook = (matchday_context.get("hook_es") or default_hook).strip()
