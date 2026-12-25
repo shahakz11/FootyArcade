@@ -1727,7 +1727,7 @@ class TestAliasPortal(unittest.TestCase):
         verifier = PuzzleVerifier(fix_mode=False, dry_run=True, strict_league_data=False)
         with patch("scripts.verify_daily_puzzles.load_player_chain", return_value=(synthetic, "")):
             verifier.audit_player_chain(999)
-        msgs = [i["detail"] for i in verifier.issues if i["game_id"] == "player_chain"]
+        msgs = [i["message"] for i in verifier.issues if i["game_id"] == "player_chain"]
         self.assertTrue(any("repeats canonical club 'Nottingham Forest'" in m for m in msgs))
         self.assertTrue(any("non-canonical club 'Forest'" in m for m in msgs))
 

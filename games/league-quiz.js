@@ -19,6 +19,30 @@
   if (questions.length === 0) return;
 
   const isEs = payload.lang === 'es';
+  const locale = isEs ? 'es' : 'en';
+  const normalizeSlug = (raw) => {
+    const s = String(raw || '')
+      .trim()
+      .toLowerCase();
+    if (!s) return '';
+    return s === 'mundial' ? 'world-cup' : s;
+  };
+  const resolveLeagueId = () => {
+    const fromMeta = normalizeSlug(window.FootyUI?.getActiveGameMetadata?.()?.league_id);
+    if (fromMeta) return fromMeta;
+    const pathMatch = String(window.location?.pathname || '').match(
+      /(?:^|\/)(?:es\/ligas|leagues)\/([a-z0-9-]+)/i
+    );
+    if (pathMatch?.[1]) return normalizeSlug(pathMatch[1]);
+    const qIdMatch = String(questions[0]?.id || '').match(/^([a-z0-9-]+)-q\d+$/i);
+    if (qIdMatch?.[1]) return normalizeSlug(qIdMatch[1]);
+    return normalizeSlug(
+      String(payload.league || '')
+        .replace(/[^a-z0-9]+/gi, '-')
+        .replace(/^-|-$/g, '')
+    );
+  };
+  const leagueId = resolveLeagueId();
   const labels = {
     questionOf: isEs ? 'Pregunta' : 'Question',
     of: isEs ? 'de' : 'of',
@@ -37,6 +61,7 @@
   let idx = 0;
   let score = 0;
   let answered = false;
+  let startTracked = false;
 
   const statusEl = root.querySelector('[data-quiz-status]');
   const scoreEl = root.querySelector('[data-quiz-score]');
@@ -90,6 +115,15 @@
   function handleAnswer(selectedIdx) {
     if (answered) return;
     answered = true;
+    if (!startTracked) {
+      startTracked = true;
+      window.FootyUI?.trackEvent?.('league_quiz_start', {
+        league_id: leagueId,
+        locale,
+        question_count: questions.length,
+        extraDetails: `surface: league_quiz | league: ${leagueId}`,
+      });
+    }
     const q = questions[idx];
     const isCorrect = selectedIdx === q.correctIndex;
     if (isCorrect) score += 1;
@@ -125,6 +159,14 @@
     if (finalScoreEl) {
       finalScoreEl.textContent = `${score} / ${questions.length}`;
     }
+    window.FootyUI?.trackEvent?.('league_quiz_complete', {
+      league_id: leagueId,
+      locale,
+      score,
+      maxScore: questions.length,
+      question_count: questions.length,
+      extraDetails: `surface: league_quiz | league: ${leagueId}`,
+    });
   }
 
   nextBtn.addEventListener('click', () => {
@@ -138,8 +180,17 @@
 
   if (replayBtn) {
     replayBtn.addEventListener('click', () => {
+      window.FootyUI?.trackEvent?.('league_quiz_replay', {
+        league_id: leagueId,
+        locale,
+        score,
+        maxScore: questions.length,
+        question_count: questions.length,
+        extraDetails: `surface: league_quiz | league: ${leagueId}`,
+      });
       idx = 0;
       score = 0;
+      startTracked = false;
       renderQuestion();
     });
   }
