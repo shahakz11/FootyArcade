@@ -4,15 +4,16 @@
  * test_sw_routing_and_offline_recovery.js — Service Worker Hardening & Offline Recovery Suite
  * ===========================================================================================
  * Verifies sw.js and offline.html / es/offline.html behavior in isolated Node.js VMs:
- *  1. Partial precache failure (non-critical favicon.ico fails) caches all 11 remaining assets
- *     and calls self.skipWaiting() cleanly.
- *  2. Critical precache failure (./offline.html, ./es/offline.html, or ./games.json fails)
+ *  1. Partial precache failure (non-critical favicon.ico fails) caches all remaining assets
+ *     (without ./games.json) and calls self.skipWaiting() cleanly.
+ *  2. Critical precache failure (./offline.html or ./es/offline.html fails)
  *     rejects the install promise and never calls self.skipWaiting().
  *  3. Canonical HTML navigation caching & offline fallback resolves ?league=...&p=2,
  *     ?utm_source=..., and _p42.html permalink rewrites (EN & ES) to cached canonical game shells.
  *  4. Every runtime cache.put() call in sw.js registers its promise with event.waitUntil(...).
  *  5. offline.html and es/offline.html inline scripts list cached localized game links from
- *     CacheStorage + /games.json (with readable slug fallback) and hide #lobby-btn when uncached.
+ *     CacheStorage using their embedded build-time title map (without /games.json in CacheStorage)
+ *     and hide #lobby-btn when uncached.
  */
 
 const assert = require('assert');
@@ -221,6 +222,7 @@ async function runOfflinePageScript(
   };
 
   const cacheEntries = cachedUrls.map((u) => ({ url: u }));
+  let gamesJsonMatchCalls = 0;
 
   const mockCaches = {
     keys: async () => ['playmaker-v20', 'playmaker-v21'],
@@ -233,8 +235,11 @@ async function runOfflinePageScript(
       return {
         keys: async () => cacheEntries,
         match: async (req) => {
-          if (req === '/games.json' && gamesCatalog) {
-            return { json: async () => gamesCatalog };
+          if (req === '/games.json') {
+            gamesJsonMatchCalls += 1;
+            if (gamesCatalog) {
+              return { json: async () => gamesCatalog };
+            }
           }
           return undefined;
         },
@@ -290,7 +295,15 @@ async function runOfflinePageScript(
     await Promise.resolve();
   }
 
-  return { lobbyBtn, retryBtn, cachedWrap, cachedList, store, getReloadCount: () => reloadCount };
+  return {
+    lobbyBtn,
+    retryBtn,
+    cachedWrap,
+    cachedList,
+    store,
+    getReloadCount: () => reloadCount,
+    getGamesJsonMatchCalls: () => gamesJsonMatchCalls,
+  };
 }
 
 async function runTests() {
@@ -301,10 +314,27 @@ async function runTests() {
   const precacheMatch = SW_CODE.match(/const\s+PRECACHE_ASSETS\s*=\s*\[([\s\S]*?)\];/);
   assert.ok(precacheMatch, 'PRECACHE_ASSETS must be defined in sw.js');
   const precacheAssets = [...precacheMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.strictEqual(
+    precacheAssets.includes('./games.json'),
+    false,
+    'sw.js PRECACHE_ASSETS must not include ./games.json'
+  );
+  const criticalMatch = SW_CODE.match(
+    /const\s+CRITICAL_PRECACHE_ASSETS\s*=\s*new\s+Set\(\[([\s\S]*?)\]\);/
+  );
+  assert.ok(criticalMatch, 'CRITICAL_PRECACHE_ASSETS must be defined in sw.js');
+  const criticalAssets = [...criticalMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.strictEqual(
+    criticalAssets.includes('./games.json'),
+    false,
+    'sw.js CRITICAL_PRECACHE_ASSETS must not include ./games.json'
+  );
 
-  // 1. Non-critical precache failure (favicon.ico) still caches remaining 11 assets and calls skipWaiting()
+  // 1. Non-critical precache failure (favicon.ico) still caches remaining assets (without ./games.json) and calls skipWaiting()
   {
+    const fetchedAssets = [];
     const harness = createSwHarness(async (asset) => {
+      fetchedAssets.push(asset);
       if (asset === './favicon.ico') {
         throw new Error('Flaky network on favicon.ico');
       }
@@ -320,7 +350,12 @@ async function runTests() {
     );
     assert.ok(store.has('./offline.html'), './offline.html must be cached');
     assert.ok(store.has('./es/offline.html'), './es/offline.html must be cached');
-    assert.ok(store.has('./games.json'), './games.json must be cached');
+    assert.strictEqual(store.has('./games.json'), false, './games.json must not be precached');
+    assert.strictEqual(
+      fetchedAssets.includes('./games.json'),
+      false,
+      'sw.js install must not fetch ./games.json'
+    );
     assert.strictEqual(store.has('./favicon.ico'), false, 'Failed favicon.ico must not be cached');
     assert.strictEqual(
       harness.getSkipWaitingCalls(),
@@ -331,7 +366,7 @@ async function runTests() {
   }
 
   // 2. Critical precache failure rejects install and never calls self.skipWaiting()
-  for (const criticalAsset of ['./offline.html', './es/offline.html', './games.json']) {
+  for (const criticalAsset of ['./offline.html', './es/offline.html']) {
     const harness = createSwHarness(async (asset) => {
       if (asset === criticalAsset) {
         return createResponse('Server Error', { status: 500 });
@@ -526,18 +561,24 @@ async function runTests() {
       'Null/undecided consent must not write to playmaker_offline_telemetry_queue'
     );
 
-    // EN without cached lobby + granted consent: hides #lobby-btn, renders localized titles + slug fallback, queues offline telemetry with origin metadata
+    // EN without cached lobby + granted consent (and without /games.json in CacheStorage):
+    // hides #lobby-btn, renders localized titles from embedded title map + slug fallback, queues offline telemetry
     const enRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
       cachedUrls: [
         'https://playmaker.best/games/top_transfers.html',
         'https://playmaker.best/games/custom_mystery.html',
         'https://playmaker.best/es/games/club_connect.html',
       ],
-      gamesCatalog: sampleCatalog,
+      gamesCatalog: null,
       standaloneMedia: true,
       initialStorage: { playmaker_cookie_consent: 'granted' },
       href: 'https://playmaker.best/offline.html?c=secret_challenge&utm_source=test#c=hash_secret',
     });
+    assert.strictEqual(
+      enRes.getGamesJsonMatchCalls(),
+      0,
+      'offline.html must resolve titles from inline map without calling ca.match("/games.json")'
+    );
     assert.strictEqual(enRes.lobbyBtn.hidden, true, 'EN uncached lobby button must be hidden');
     assert.strictEqual(enRes.cachedWrap.hidden, false, 'EN cached games section must be visible');
     assert.strictEqual(enRes.cachedList.children.length, 2, 'EN must list only EN cached games');
@@ -626,17 +667,22 @@ async function runTests() {
     assert.strictEqual(cappedQueue.length, 20, 'Offline queue must be capped at 20 items');
     assert.strictEqual(cappedQueue[19].eventName, 'offline_fallback_shown');
 
-    // ES with cached /es/ lobby: keeps #lobby-btn visible, renders Spanish titles with recovery UTM
+    // ES with cached /es/ lobby (and without /games.json in CacheStorage): keeps #lobby-btn visible, renders Spanish titles with recovery UTM
     const esRes = await runOfflinePageScript(OFFLINE_ES_HTML, {
       cachedUrls: [
         'https://playmaker.best/es/',
         'https://playmaker.best/es/games/top_transfers.html',
         'https://playmaker.best/es/games/club_connect_p9.html',
       ],
-      gamesCatalog: sampleCatalog,
+      gamesCatalog: null,
       initialStorage: { playmaker_cookie_consent: 'granted' },
       href: 'https://playmaker.best/es/offline.html',
     });
+    assert.strictEqual(
+      esRes.getGamesJsonMatchCalls(),
+      0,
+      'es/offline.html must resolve titles from inline map without calling ca.match("/games.json")'
+    );
     assert.strictEqual(esRes.lobbyBtn.hidden, false, 'ES cached lobby button must remain visible');
     assert.strictEqual(esRes.cachedWrap.hidden, false, 'ES cached games section must be visible');
     assert.strictEqual(esRes.cachedList.children.length, 2, 'ES must list both ES cached games');
@@ -649,7 +695,7 @@ async function runTests() {
       esRes.cachedList.children[1].href,
       `/es/games/club_connect.html${RECOVERY_QS}`
     );
-    assert.strictEqual(esRes.cachedList.children[1].children[0].textContent, 'Conecta Clubes');
+    assert.strictEqual(esRes.cachedList.children[1].children[0].textContent, 'Conexión de Clubes');
     const esQueue = JSON.parse(esRes.store.playmaker_offline_telemetry_queue);
     assert.strictEqual(esQueue[0].locale, 'es');
     assert.strictEqual(esQueue[0].display_mode, 'browser');
@@ -784,7 +830,7 @@ async function runTests() {
     );
     assert.strictEqual(
       esArchiveRes.cachedList.children[1].children[0].textContent,
-      'Conecta Clubes'
+      'Conexión de Clubes'
     );
     assert.strictEqual(
       esArchiveRes.cachedList.children[2].href,
@@ -811,23 +857,34 @@ async function runTests() {
       }
     }
 
-    // EN & ES League Mode route discovery (including optional index.html suffix and hub exclusion)
+    // EN & ES League Mode route discovery (all 12 promoted modes, optional index.html suffix,
+    // hub exclusion, LaLiga/Mundial labels, and world-cup/mundial club_connect exclusion)
+    const leagueCatalog = [
+      ...archiveCatalog,
+      { id: 'this_and_that', name: 'This & That', name_es: 'Esto y Aquello' },
+      { id: 'player_chain', name: 'Player Chain', name_es: 'Cadena de Jugadores' },
+      { id: 'transfer_destination', name: 'Transfer Destination', name_es: 'Destino de Fichaje' },
+      { id: 'more_or_less', name: 'More or Less', name_es: 'Más o Menos' },
+    ];
     const enLeagueRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
       cachedUrls: [
         'https://playmaker.best/leagues/index.html',
         'https://playmaker.best/leagues/premier-league/index.html',
         'https://playmaker.best/leagues/premier-league/top-transfers/',
         'https://playmaker.best/leagues/premier-league/top-transfers/index.html',
+        'https://playmaker.best/leagues/premier-league/this-and-that/',
+        'https://playmaker.best/leagues/la-liga/player-chain/index.html',
+        'https://playmaker.best/leagues/world-cup/transfer-destination/',
         'https://playmaker.best/leagues/world-cup/linem-up/index.html',
         'https://playmaker.best/leagues/world-cup/club-connect/',
         'https://playmaker.best/es/ligas/la-liga/top-fichajes/',
       ],
-      gamesCatalog: archiveCatalog,
+      gamesCatalog: leagueCatalog,
       initialStorage: { playmaker_cookie_consent: 'granted' },
       href: 'https://playmaker.best/offline.html',
     });
     assert.strictEqual(enLeagueRes.cachedWrap.hidden, false);
-    assert.strictEqual(enLeagueRes.cachedList.children.length, 2);
+    assert.strictEqual(enLeagueRes.cachedList.children.length, 5);
     assert.strictEqual(
       enLeagueRes.cachedList.children[0].href,
       `/leagues/premier-league/top-transfers/${RECOVERY_QS}`
@@ -838,52 +895,96 @@ async function runTests() {
     );
     assert.strictEqual(
       enLeagueRes.cachedList.children[1].href,
-      `/leagues/world-cup/linem-up/${RECOVERY_QS}`
+      `/leagues/premier-league/this-and-that/${RECOVERY_QS}`
     );
     assert.strictEqual(
       enLeagueRes.cachedList.children[1].children[0].textContent,
+      'Premier League · This & That'
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[2].href,
+      `/leagues/la-liga/player-chain/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[2].children[0].textContent,
+      'La Liga · Player Chain'
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[3].href,
+      `/leagues/world-cup/transfer-destination/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[3].children[0].textContent,
+      'World Cup · Transfer Destination'
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[4].href,
+      `/leagues/world-cup/linem-up/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[4].children[0].textContent,
       "World Cup · Lin'em Up"
     );
-    enLeagueRes.cachedList.children[0].click();
+    enLeagueRes.cachedList.children[1].click();
     const enLeagueQueue = JSON.parse(enLeagueRes.store.playmaker_offline_telemetry_queue);
-    assert.strictEqual(enLeagueQueue[0].params.cached_game_count, 2);
-    assert.strictEqual(enLeagueQueue[1].params.to_game, 'premier-league/top_transfers');
+    assert.strictEqual(enLeagueQueue[0].params.cached_game_count, 5);
+    assert.strictEqual(enLeagueQueue[1].params.to_game, 'premier-league/this_and_that');
 
     const esLeagueRes = await runOfflinePageScript(OFFLINE_ES_HTML, {
       cachedUrls: [
         'https://playmaker.best/es/ligas/index.html',
         'https://playmaker.best/es/ligas/mundial/index.html',
+        'https://playmaker.best/es/ligas/mundial/destino-de-fichaje/',
+        'https://playmaker.best/es/ligas/mundial/destino-de-fichaje/index.html',
         'https://playmaker.best/es/ligas/world-cup/top-fichajes/',
+        'https://playmaker.best/es/ligas/la-liga/esto-y-aquello/',
         'https://playmaker.best/es/ligas/la-liga/once-inicial/index.html',
+        'https://playmaker.best/es/ligas/mundial/conexion-de-clubes/',
         'https://playmaker.best/es/ligas/world-cup/conexion-de-clubes/',
         'https://playmaker.best/leagues/la-liga/top-transfers/',
       ],
-      gamesCatalog: archiveCatalog,
+      gamesCatalog: leagueCatalog,
       initialStorage: { playmaker_cookie_consent: 'granted' },
       href: 'https://playmaker.best/es/offline.html',
     });
     assert.strictEqual(esLeagueRes.cachedWrap.hidden, false);
-    assert.strictEqual(esLeagueRes.cachedList.children.length, 2);
+    assert.strictEqual(esLeagueRes.cachedList.children.length, 4);
     assert.strictEqual(
       esLeagueRes.cachedList.children[0].href,
-      `/es/ligas/world-cup/top-fichajes/${RECOVERY_QS}`
+      `/es/ligas/mundial/destino-de-fichaje/${RECOVERY_QS}`
     );
     assert.strictEqual(
       esLeagueRes.cachedList.children[0].children[0].textContent,
-      'Mundial · Top Fichajes'
+      'Mundial · Destino de Fichaje'
     );
     assert.strictEqual(
       esLeagueRes.cachedList.children[1].href,
-      `/es/ligas/la-liga/once-inicial/${RECOVERY_QS}`
+      `/es/ligas/world-cup/top-fichajes/${RECOVERY_QS}`
     );
     assert.strictEqual(
       esLeagueRes.cachedList.children[1].children[0].textContent,
-      'La Liga · Once Inicial'
+      'Mundial · Top Fichajes'
+    );
+    assert.strictEqual(
+      esLeagueRes.cachedList.children[2].href,
+      `/es/ligas/la-liga/esto-y-aquello/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      esLeagueRes.cachedList.children[2].children[0].textContent,
+      'LaLiga · Esto y Aquello'
+    );
+    assert.strictEqual(
+      esLeagueRes.cachedList.children[3].href,
+      `/es/ligas/la-liga/once-inicial/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      esLeagueRes.cachedList.children[3].children[0].textContent,
+      'LaLiga · Once Inicial'
     );
     esLeagueRes.cachedList.children[0].click();
     const esLeagueQueue = JSON.parse(esLeagueRes.store.playmaker_offline_telemetry_queue);
-    assert.strictEqual(esLeagueQueue[0].params.cached_game_count, 2);
-    assert.strictEqual(esLeagueQueue[1].params.to_game, 'world-cup/top_transfers');
+    assert.strictEqual(esLeagueQueue[0].params.cached_game_count, 4);
+    assert.strictEqual(esLeagueQueue[1].params.to_game, 'mundial/transfer_destination');
 
     // 6. SW offline canonical matching preserves manifest UTM URLs
     const swHarness = createSwHarness(() => Promise.reject(new Error('offline')));

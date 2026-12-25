@@ -563,7 +563,8 @@ export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzle
       const s = today && storage?.getTodayStatus?.()?.status;
       if (s) return s;
       if (n > 0) {
-        const r = storage?.getPuzzleResult?.(n, arch);
+        const gp = (a) => storage?.getPuzzleResult?.(n, a);
+        const r = gp(arch) || (arch && gp(false));
         if (r) {
           return r.won || r.outcome === 'win'
             ? 'won'
@@ -649,16 +650,17 @@ export function formatFee(val, transferType) {
 
 export function renderOutcomeBadge(status, opts = {}) {
   const key = typeof status === 'string' ? trimLowOverride(status) : '';
-  const cfg = {
-    solved: ['check_circle', 'Solved', 'Resuelto'],
-    missed: ['cancel', 'Missed', 'Fallado'],
-    revealed: ['visibility', 'Revealed', 'Revelado'],
-  }[key];
-  if (!cfg) return '';
+  const outcomeIcon = { solved: 'check_circle', missed: 'cancel', revealed: 'visibility' }[key];
+  if (!outcomeIcon) return '';
   const p = 'fa-outcome-badge';
-  const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
+  const label =
+    key === 'solved'
+      ? _tKey('outcome_solved', isSpanishLocale() ? 'Resuelto' : 'Solved')
+      : key === 'missed'
+        ? _tKey('outcome_missed', isSpanishLocale() ? 'Fallado' : 'Missed')
+        : _tKey('outcome_revealed', isSpanishLocale() ? 'Revelado' : 'Revealed');
   const extra = opts.className ? ` ${String(opts.className).trim()}` : '';
-  return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${cfg[0]}</span><span class="${p}__label">${label}</span></span>`;
+  return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${outcomeIcon}</span><span class="${p}__label">${label}</span></span>`;
 }
 
 const COMPETITION_LABELS = {

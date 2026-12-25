@@ -456,6 +456,22 @@ function runMoreOrLessEnv({
   env.byId['give-up-btn'].click();
   assert.strictEqual(env.confirmCalls.length, 0, '#give-up-btn must be ignored after gameOver');
 
+  assert.strictEqual(
+    env.byId['modal-breakdown-heading'].classList.contains('hidden'),
+    false,
+    'Non-empty round results must keep #modal-breakdown-heading visible'
+  );
+  assert.strictEqual(
+    env.byId['modal-breakdown-list'].classList.contains('hidden'),
+    false,
+    'Non-empty round results must keep #modal-breakdown-list visible'
+  );
+  assert.strictEqual(
+    env.byId['modal-breakdown-list'].children.length,
+    2,
+    'Non-empty round results must render 2 breakdown rows'
+  );
+
   console.log('✓ 1. More or Less modal options, canonical share, and revealing/gameOver guards');
 }
 
@@ -471,10 +487,31 @@ function runMoreOrLessEnv({
     'Back-in-time ES puzzle must render localized ANTERIOR badge'
   );
 
+  // Wrap modal breakdown heading + list in a shared container like the template
+  const breakdownWrapper = makeElement('modal-breakdown-wrapper', 'div');
+  breakdownWrapper.appendChild(envEs.byId['modal-breakdown-heading']);
+  breakdownWrapper.appendChild(envEs.byId['modal-breakdown-list']);
+
   // Click #give-up-btn during active play
   envEs.byId['give-up-btn'].click();
   assert.strictEqual(envEs.confirmCalls.length, 1, '#give-up-btn must open FootyUI.confirm');
   envEs.confirmCalls[0].onConfirm();
+
+  assert.strictEqual(
+    envEs.byId['modal-breakdown-heading'].classList.contains('hidden'),
+    true,
+    'Zero-guess surrender must hide #modal-breakdown-heading'
+  );
+  assert.strictEqual(
+    envEs.byId['modal-breakdown-list'].classList.contains('hidden'),
+    true,
+    'Zero-guess surrender must hide #modal-breakdown-list'
+  );
+  assert.strictEqual(
+    breakdownWrapper.classList.contains('hidden'),
+    true,
+    'Zero-guess surrender must hide shared modal breakdown wrapper'
+  );
 
   assert.strictEqual(
     envEs.giveUpTracks.length,

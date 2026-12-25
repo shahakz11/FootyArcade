@@ -14,6 +14,7 @@ Allowlisted state files (ONLY these files may ever enter `automation-state`):
   - tiktok_replies_ledger.json
   - broll_history.json
   - audio_history.json
+  - shorts_slot_ledger.json
 """
 
 from __future__ import annotations
@@ -46,7 +47,10 @@ ALLOWED_STATE_FILES: tuple[str, ...] = (
     "tiktok_replies_ledger.json",
     "broll_history.json",
     "audio_history.json",
+    "shorts_slot_ledger.json",
 )
+
+SLOT_LEDGER_FILENAME = "shorts_slot_ledger.json"
 
 FORBIDDEN_CREDENTIAL_FILES: frozenset[str] = frozenset(
     {
@@ -302,6 +306,36 @@ def _merge_history_dicts(remote_obj: dict, local_obj: dict) -> dict:
     return merged
 
 
+def _slot_entry_sort_key(entry: object) -> tuple[int, str, str]:
+    """Deterministic ordering key for concurrent shorts_slot_ledger.json entries."""
+    if not isinstance(entry, dict):
+        return (0, "", json.dumps(entry, sort_keys=True, ensure_ascii=False))
+    is_completed = 1 if entry.get("status") == "completed" else 0
+    completed_at = str(entry.get("completed_at") or "")
+    canonical = json.dumps(entry, sort_keys=True, ensure_ascii=False)
+    return (is_completed, completed_at, canonical)
+
+
+def _merge_slot_ledger_dicts(remote_obj: dict, local_obj: dict) -> dict:
+    """Deterministically merges concurrent updates to shorts_slot_ledger.json."""
+    merged: dict = {}
+    for slot_key in sorted(set(remote_obj) | set(local_obj)):
+        in_remote = slot_key in remote_obj
+        in_local = slot_key in local_obj
+        if in_remote and not in_local:
+            merged[slot_key] = remote_obj[slot_key]
+        elif in_local and not in_remote:
+            merged[slot_key] = local_obj[slot_key]
+        else:
+            r_val = remote_obj[slot_key]
+            l_val = local_obj[slot_key]
+            if _slot_entry_sort_key(l_val) >= _slot_entry_sort_key(r_val):
+                merged[slot_key] = l_val
+            else:
+                merged[slot_key] = r_val
+    return merged
+
+
 def _merge_json_state(filename: str, remote_bytes: bytes, local_bytes: bytes) -> bytes:
     """Merges concurrent updates to an allowlisted JSON state file."""
     try:
@@ -313,6 +347,11 @@ def _merge_json_state(filename: str, remote_bytes: bytes, local_bytes: bytes) ->
     if isinstance(remote_data, dict) and isinstance(local_data, dict):
         if filename in HISTORY_STATE_FILES:
             merged = _merge_history_dicts(remote_data, local_data)
+        elif filename == SLOT_LEDGER_FILENAME:
+            merged = _merge_slot_ledger_dicts(remote_data, local_data)
+            return (json.dumps(merged, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode(
+                "utf-8"
+            )
         else:
             merged = {**remote_data, **local_data}
         return (json.dumps(merged, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
@@ -813,6 +852,160 @@ def sanitize_failure_logs(
     return written
 
 
+def _parse_bool_flag(value: str | bool | None) -> bool:
+    if isinstance(value, bool):
+        return value
+    return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _format_slot_key(utc_date: str, mode: str, lang: str) -> str:
+    norm_date = str(utc_date or "").strip()
+    norm_mode = str(mode or "auto").strip().lower() or "auto"
+    norm_lang = str(lang or "en").strip().lower() or "en"
+    return f"{norm_date}|{norm_mode}|{norm_lang}"
+
+
+def _load_slot_ledger(private_dir: str) -> dict:
+    ledger_path = os.path.join(private_dir, SLOT_LEDGER_FILENAME)
+    if not os.path.isfile(ledger_path) or os.path.islink(ledger_path):
+        return {}
+    try:
+        with open(ledger_path, encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def check_slot_ledger(
+    mode: str,
+    lang: str = "en",
+    *,
+    utc_date: str | None = None,
+    force: bool | str = False,
+    dry_run: bool | str = False,
+    private_dir: str | None = None,
+    repo_dir: str = BASE_DIR,
+    github_output: str | None = None,
+    step_summary: str | None = None,
+) -> dict[str, str | bool]:
+    """
+    Checks whether `(utc_date, mode, lang)` already succeeded today in `shorts_slot_ledger.json`.
+    Returns a dict with `skip`, `utc_date`, `slot_key`, and `already_completed`.
+    """
+    if private_dir is None:
+        private_dir = os.path.join(repo_dir, "private")
+
+    resolved_date = (
+        str(utc_date).strip()
+        if utc_date and str(utc_date).strip()
+        else datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d")
+    )
+    norm_mode = str(mode or "auto").strip().lower() or "auto"
+    norm_lang = str(lang or "en").strip().lower() or "en"
+    slot_key = _format_slot_key(resolved_date, norm_mode, norm_lang)
+    force_flag = _parse_bool_flag(force)
+    dry_run_flag = _parse_bool_flag(dry_run)
+
+    ledger = _load_slot_ledger(private_dir)
+    existing = ledger.get(slot_key)
+    already_completed = isinstance(existing, dict) and existing.get("status") == "completed"
+
+    skip = already_completed and not force_flag and not dry_run_flag
+    if skip:
+        completed_at = str(existing.get("completed_at") or "earlier today")
+        print(
+            f"⏭️ Slot ({resolved_date}, {norm_mode}, {norm_lang}) already completed at "
+            f"{completed_at}; skipping render and publish (pass force=true to override)."
+        )
+        if step_summary and str(step_summary).strip():
+            with open(step_summary, "a", encoding="utf-8") as f:
+                f.write(
+                    "### Publishing Slot Deduplication\n\n"
+                    f"- **Status:** Skipped (already completed today)\n"
+                    f"- **Slot:** `({resolved_date}, {norm_mode}, {norm_lang})`\n"
+                    f"- **Previous completion:** `{completed_at}`\n"
+                    "- **Override:** Trigger `workflow_dispatch` with `force: true` to re-render and re-publish.\n\n"
+                )
+    elif already_completed and force_flag:
+        print(
+            f"⚡ Slot ({resolved_date}, {norm_mode}, {norm_lang}) already completed today, "
+            "but force=true was requested; proceeding with publish."
+        )
+    elif already_completed and dry_run_flag:
+        print(
+            f"🧪 Slot ({resolved_date}, {norm_mode}, {norm_lang}) already completed today, "
+            "but dry_run=true was requested; proceeding with dry run."
+        )
+    else:
+        print(f"✅ Slot ({resolved_date}, {norm_mode}, {norm_lang}) not yet completed; proceeding.")
+
+    if github_output and str(github_output).strip():
+        with open(github_output, "a", encoding="utf-8") as f:
+            f.write(f"skip={'true' if skip else 'false'}\n")
+            f.write(f"utc_date={resolved_date}\n")
+            f.write(f"slot_key={slot_key}\n")
+
+    return {
+        "skip": skip,
+        "utc_date": resolved_date,
+        "slot_key": slot_key,
+        "already_completed": already_completed,
+    }
+
+
+def record_slot_completion(
+    mode: str,
+    lang: str = "en",
+    *,
+    utc_date: str | None = None,
+    run_id: str | None = None,
+    event_name: str | None = None,
+    private_dir: str | None = None,
+    repo_dir: str = BASE_DIR,
+) -> dict:
+    """
+    Records a completed `(utc_date, mode, lang)` publishing slot in `private/shorts_slot_ledger.json`.
+    Never stores tokens or secrets.
+    """
+    if private_dir is None:
+        private_dir = os.path.join(repo_dir, "private")
+    os.makedirs(private_dir, exist_ok=True)
+
+    resolved_date = (
+        str(utc_date).strip()
+        if utc_date and str(utc_date).strip()
+        else datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d")
+    )
+    norm_mode = str(mode or "auto").strip().lower() or "auto"
+    norm_lang = str(lang or "en").strip().lower() or "en"
+    slot_key = _format_slot_key(resolved_date, norm_mode, norm_lang)
+
+    ledger = _load_slot_ledger(private_dir)
+    entry: dict[str, str] = {
+        "utc_date": resolved_date,
+        "mode": norm_mode,
+        "lang": norm_lang,
+        "status": "completed",
+        "completed_at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    if run_id and str(run_id).strip():
+        entry["run_id"] = str(run_id).strip()
+    if event_name and str(event_name).strip():
+        entry["event_name"] = str(event_name).strip()
+
+    ledger[slot_key] = entry
+    ledger_path = os.path.join(private_dir, SLOT_LEDGER_FILENAME)
+    with open(ledger_path, "w", encoding="utf-8") as f:
+        json.dump(ledger, f, indent=2, sort_keys=True, ensure_ascii=False)
+        f.write("\n")
+
+    print(
+        f"📝 Recorded completed slot ({resolved_date}, {norm_mode}, {norm_lang}) in {SLOT_LEDGER_FILENAME}."
+    )
+    return entry
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="CI automation state & TikTok secret sync tool.")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -858,6 +1051,32 @@ def main(argv: list[str] | None = None) -> int:
     logs_p.add_argument("--diag-dir", default=None)
     logs_p.add_argument("--repo-dir", default=BASE_DIR)
 
+    check_slot_p = subparsers.add_parser(
+        "check-slot",
+        help="Check whether (utc_date, mode, lang) already succeeded in shorts_slot_ledger.json.",
+    )
+    check_slot_p.add_argument("--mode", required=True)
+    check_slot_p.add_argument("--lang", default="en")
+    check_slot_p.add_argument("--utc-date", default=None)
+    check_slot_p.add_argument("--force", default="false")
+    check_slot_p.add_argument("--dry-run", default="false")
+    check_slot_p.add_argument("--private-dir", default=None)
+    check_slot_p.add_argument("--repo-dir", default=BASE_DIR)
+    check_slot_p.add_argument("--github-output", default=None)
+    check_slot_p.add_argument("--step-summary", default=None)
+
+    record_slot_p = subparsers.add_parser(
+        "record-slot",
+        help="Record a completed (utc_date, mode, lang) slot in shorts_slot_ledger.json.",
+    )
+    record_slot_p.add_argument("--mode", required=True)
+    record_slot_p.add_argument("--lang", default="en")
+    record_slot_p.add_argument("--utc-date", default=None)
+    record_slot_p.add_argument("--run-id", default=None)
+    record_slot_p.add_argument("--event-name", default=None)
+    record_slot_p.add_argument("--private-dir", default=None)
+    record_slot_p.add_argument("--repo-dir", default=BASE_DIR)
+
     args = parser.parse_args(argv)
 
     if args.command == "restore":
@@ -899,6 +1118,30 @@ def main(argv: list[str] | None = None) -> int:
             output_dir=args.output_dir,
             private_dir=args.private_dir,
             diag_dir=args.diag_dir,
+            repo_dir=args.repo_dir,
+        )
+        return 0
+    if args.command == "check-slot":
+        check_slot_ledger(
+            mode=args.mode,
+            lang=args.lang,
+            utc_date=args.utc_date,
+            force=args.force,
+            dry_run=args.dry_run,
+            private_dir=args.private_dir,
+            repo_dir=args.repo_dir,
+            github_output=args.github_output,
+            step_summary=args.step_summary,
+        )
+        return 0
+    if args.command == "record-slot":
+        record_slot_completion(
+            mode=args.mode,
+            lang=args.lang,
+            utc_date=args.utc_date,
+            run_id=args.run_id,
+            event_name=args.event_name,
+            private_dir=args.private_dir,
             repo_dir=args.repo_dir,
         )
         return 0

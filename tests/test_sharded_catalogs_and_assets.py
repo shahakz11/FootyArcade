@@ -291,7 +291,6 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertIsNotNone(precache_match, "PRECACHE_ASSETS not found in sw.js")
         precache_entries = re.findall(r"'([^']+)'", precache_match.group(1))
         expected_precache_entries = [
-            "./games.json",
             "./offline.html",
             "./es/offline.html",
             "./manifest.json",
@@ -342,6 +341,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         for removed_entry in (
             "./",
             "./es/",
+            "./games.json",
             "./assets/favicon.png",
             f"./games/footy-ui-deferred.min.css?v={expected_v}",
             f"./games/footy-pass-and-play.min.js?v={expected_v}",
@@ -709,8 +709,9 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
 
         # Separate size budget check for footy-engine-kit.min.js (kept outside the 4-bundle core budget;
-        # raised from 5.2 KB to 5.5 KB after PR #531 added Pass & Play hint/reveal helpers, and to
-        # 5.8 KB when loadPassAndPlay/bindPassAndPlay bootstrap was centralized from 5 engines)
+        # raised from 5.2 KB to 5.5 KB after PR #531 added Pass & Play hint/reveal helpers, to
+        # 5.8 KB when loadPassAndPlay/bindPassAndPlay bootstrap was centralized from 5 engines, and to
+        # 7.0 KB after PR #862 added live per-slot pick rarity recomputation and UI status rendering)
         kit_src_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.js")
         kit_min_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.min.js")
         self.assertTrue(os.path.isfile(kit_src_path), "Missing games/footy-engine-kit.js")
@@ -728,7 +729,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         )
         self.assertLess(
             kit_gz_kb,
-            5.8,
+            7.0,
             f"footy-engine-kit.min.js gz6 size too large: {kit_gz_kb:.2f} KB",
         )
 
@@ -760,15 +761,20 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             11500,
             f"Critical games/footy-ui.min.css gzip9 size exceeded 11,500 B budget: {critical_gz_bytes} B",
         )
+        deferred_raw_bytes = len(deferred_min_css.encode("utf-8"))
+        deferred_gz_bytes = len(gzip.compress(deferred_min_css.encode("utf-8"), compresslevel=9))
+        self.assertLess(
+            deferred_raw_bytes,
+            42000,
+            f"Deferred games/footy-ui-deferred.min.css raw size exceeded 42,000 B budget: {deferred_raw_bytes} B",
+        )
+        self.assertLess(
+            deferred_gz_bytes,
+            8000,
+            f"Deferred games/footy-ui-deferred.min.css gzip9 size exceeded 8,000 B budget: {deferred_gz_bytes} B",
+        )
         for deferred_selector in (
-            ".fa-modal-card{",
-            ".fa-feedback-modal-backdrop{",
-            ".fa-var-btn{",
-            ".fa-pwa-banner-wrap{",
             ".fa-suggestions-wrapper{",
-            "#stats-modal{",
-            "#fa-settings-modal{",
-            "#fa-challenge-banner{",
             ".fa-dropdown-listbox{",
             ".fa-dropdown-row{",
             "#fa-toast-container{",
@@ -787,6 +793,53 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 deferred_selector,
                 deferred_min_css,
                 f"Deferred selector {deferred_selector} missing from games/footy-ui-deferred.min.css",
+            )
+
+        # On-demand modal & feature CSS must be co-located inside lazy chunks under games/chunks/
+        # and absent from both critical games/footy-ui.min.css and games/footy-ui-deferred.min.css.
+        chunk_contents = {}
+        for chunk_path in sorted(glob.glob(os.path.join(ROOT_DIR, "games", "chunks", "*.js"))):
+            with open(chunk_path, encoding="utf-8") as cf:
+                chunk_contents[os.path.basename(chunk_path)] = cf.read()
+        all_chunks_text = "\n".join(chunk_contents.values())
+        for lazy_modal_selector in (
+            ".fa-modal-card{",
+            ".fa-confirm-backdrop{",
+            ".fa-feedback-modal-backdrop{",
+            ".fa-var-btn{",
+            ".fa-pwa-banner-wrap{",
+            "#stats-modal{",
+            ".fa-modal-daily-progress{",
+            ".htp-cd{",
+            "#fa-settings-modal{",
+            "#fa-challenge-banner{",
+            ".fa-lb-card{",
+        ):
+            self.assertNotIn(
+                lazy_modal_selector,
+                min_css,
+                f"Lazy modal selector {lazy_modal_selector} must not enter critical games/footy-ui.min.css",
+            )
+            self.assertNotIn(
+                lazy_modal_selector,
+                deferred_min_css,
+                f"Lazy modal selector {lazy_modal_selector} must not re-enter games/footy-ui-deferred.min.css",
+            )
+            self.assertIn(
+                lazy_modal_selector,
+                all_chunks_text,
+                f"Lazy modal selector {lazy_modal_selector} missing from lazy chunks under games/chunks/",
+            )
+
+        # Shared modals.css rules must be emitted once in a single deduplicated chunk
+        for shared_modal_token in (".fa-modal-card{", "@keyframes fa-modal-card-in{"):
+            matching_chunks = [
+                name for name, text in chunk_contents.items() if shared_modal_token in text
+            ]
+            self.assertEqual(
+                len(matching_chunks),
+                1,
+                f"Expected shared modals.css token {shared_modal_token} in exactly 1 lazy chunk, found in {matching_chunks}",
             )
 
         # Every HTML page loading footy-ui.min.css must load footy-ui-deferred.min.css asynchronously + <noscript>
@@ -1670,9 +1723,27 @@ vm.createContext(sandbox);
             + re.escape(str(expected_v))
             + r'"\s*></script>'
         )
-        league_dep_re = re.compile(
-            r'<script\b([^>]*)src="([^"]*footy-league-mode\.min\.js[^"]*)"([^>]*)>'
+        league_hub_dep_re = re.compile(
+            r'<script\b([^>]*)src="([^"]*games/footy-league-hub\.min\.js\?v='
+            + re.escape(str(expected_v))
+            + r')"([^>]*)>'
         )
+        league_hub_paths = {
+            "leagues/premier-league/index.html",
+            "leagues/la-liga/index.html",
+            "leagues/champions-league/index.html",
+            "leagues/serie-a/index.html",
+            "leagues/bundesliga/index.html",
+            "leagues/ligue-1/index.html",
+            "leagues/world-cup/index.html",
+            "es/ligas/premier-league/index.html",
+            "es/ligas/la-liga/index.html",
+            "es/ligas/champions-league/index.html",
+            "es/ligas/serie-a/index.html",
+            "es/ligas/bundesliga/index.html",
+            "es/ligas/ligue-1/index.html",
+            "es/ligas/mundial/index.html",
+        }
         shell_static_chunks = fetch_daily.get_static_footy_shell_chunks(ROOT_DIR)
         self.assertGreaterEqual(
             len(shell_static_chunks),
@@ -1705,17 +1776,29 @@ vm.createContext(sandbox);
                 m_shell,
                 f'Non-game page {rel} must load games/footy-shell.min.js?v={expected_v} with type="module"',
             )
-            for m_dep in league_dep_re.finditer(html):
+            self.assertNotIn(
+                "footy-league-mode.min.js",
+                html,
+                f"Non-game page {rel} must not load full games/footy-league-mode.min.js",
+            )
+            hub_matches = list(league_hub_dep_re.finditer(html))
+            if rel_posix in league_hub_paths:
+                self.assertEqual(
+                    len(hub_matches),
+                    1,
+                    f"{rel}: league hub must load games/footy-league-hub.min.js?v={expected_v} once",
+                )
+            for m_dep in hub_matches:
                 attrs = (m_dep.group(1) or "") + " " + (m_dep.group(3) or "")
                 self.assertRegex(
                     attrs,
                     r"\bdefer\b",
-                    f"{rel}: footy-league-mode.min.js must have defer attribute",
+                    f"{rel}: footy-league-hub.min.js must have defer attribute",
                 )
                 self.assertGreater(
                     m_dep.start(),
                     m_shell.start(),
-                    f"{rel}: footy-league-mode.min.js must appear after footy-shell.min.js",
+                    f"{rel}: footy-league-hub.min.js must appear after footy-shell.min.js",
                 )
             self.assertNotIn(
                 "footy-ui.min.js",
@@ -1796,28 +1879,26 @@ vm.createContext(sandbox);
         )
         self.assertGreaterEqual(
             1.0 - (initial_gz / baseline_gz),
-            0.25,
-            f"Initial ESM graph gz6 size {initial_gz} B must drop >=25% vs {baseline_gz} B",
+            0.22,
+            f"Initial ESM graph gz6 size {initial_gz} B must drop >=22% vs {baseline_gz} B",
         )
 
         # Lazy-loaded FootyModal facade budget: total initial ESM graph (entry + static chunks)
-        # must stay at least 7,000 B raw and 1,000 B gz6 below the pre-#518 split baseline
-        # (133,827 B raw, 52,294 B gz6), accounting for the client-side analytics batch queue
-        # added to analytics.js in PR #525, the inline clear button / two-step Escape reset
-        # added to dropdown.js in PR #532, the Open Challenge header trigger / lazy-loader
-        # facade added to index.js in PR #539, the Transfermarkt club alias groups plus
-        # evidenceMentionsClub parity added to normalization.js in PR #562, the centralized
-        # Pass & Play analytics mode gate / custom parameters added to analytics.js and index.js
-        # in PR #570, the Lokomotiv Moscow / Red Bull Salzburg club alias groups added to
-        # normalization.js in PR #594, the focus-only skip link / header nav landmarks added to
-        # accessibility.js in PR #650, the catalog memoization / exact-match Map indexes
-        # added to catalog.js and dropdown.js in PR #651, the 28px suggestions target classes
-        # added to daily-progress.js in PR #713, the 20 split-club alias groups added to
-        # normalization.js in PR #711, the Global Daily/Weekly Leaderboard facade added to
-        # index.js in PR #716, the expanded adaptive player catalog manifest
-        # (split2 33->86, split3 4->26) embedded in PR #725, composite VAR check keys
-        # (player_id + step_number) added to state.js and lives.js in PR #726, the 6
-        # legal-club alias groups added to normalization.js in PR #729, the centralized
+        # accounts for the client-side analytics batch queue added to analytics.js in PR #525,
+        # the inline clear button / two-step Escape reset added to dropdown.js in PR #532,
+        # the Open Challenge header trigger / lazy-loader facade added to index.js in PR #539,
+        # the Transfermarkt club alias groups plus evidenceMentionsClub parity added to
+        # normalization.js in PR #562, the centralized Pass & Play analytics mode gate / custom
+        # parameters added to analytics.js and index.js in PR #570, the Lokomotiv Moscow /
+        # Red Bull Salzburg club alias groups added to normalization.js in PR #594, the
+        # focus-only skip link / header nav landmarks added to accessibility.js in PR #650,
+        # the catalog memoization / exact-match Map indexes added to catalog.js and dropdown.js
+        # in PR #651, the 28px suggestions target classes added to daily-progress.js in PR #713,
+        # the 20 split-club alias groups added to normalization.js in PR #711, the Global
+        # Daily/Weekly Leaderboard facade added to index.js in PR #716, the expanded adaptive
+        # player catalog manifest (split2 33->86, split3 4->26) embedded in PR #725, composite
+        # VAR check keys (player_id + step_number) added to state.js and lives.js in PR #726,
+        # the 6 legal-club alias groups added to normalization.js in PR #729, the centralized
         # 38-country NATIONALITY_GROUPS table / isNationalityMatch helper moved from
         # passport_fc.js and top_transfers.js into normalization.js in PR #723, the compact
         # mobile game header / lazy header-overflow facade added in PR #748, the club
@@ -1826,20 +1907,23 @@ vm.createContext(sandbox);
         # storage.js, and daily-progress.js in PR #794, the Open Challenge scope & post-game
         # modal hierarchy updates in PR #796 and PR #809, the archive modal routing & status
         # badge updates added to lives.js and storage.js in PR #795, the streak freeze /
-        # yesterday repair hooks added to storage.js and index.js in PR #801, and the 22 live
-        # club alias groups added to normalization.js in PR #830. Measuring the full initial graph
-        # (rather than entry alone) keeps the guard accurate now that footy-shell.min.js shares
-        # the core chunks and gameplay-only helpers live in footy-ui.min.js instead of the
-        # shared core chunks.
+        # yesterday repair hooks added to storage.js and index.js in PR #801, the 22 live
+        # club alias groups added to normalization.js in PR #830, the boot-time session
+        # mode latching and daily_return_click telemetry added in PR #843, and replacing
+        # the 38-nation NATIONALITY_GROUPS with the generated 230-nation NATIONALITY_MAP
+        # (~5.7 KB packed spec from data/nationality_taxonomy.json) in normalization.js.
+        # Measuring the full initial graph (rather than entry alone) keeps the guard
+        # accurate now that footy-shell.min.js shares the core chunks and gameplay-only
+        # helpers live in footy-ui.min.js instead of the shared core chunks.
         self.assertLessEqual(
             initial_raw,
-            133827 - 7000,
-            f"footy-ui.min.js initial graph raw size {initial_raw} B must stay <= {133827 - 7000} B with lazy FootyModal",
+            133827 - 3000,
+            f"footy-ui.min.js initial graph raw size {initial_raw} B must stay <= {133827 - 3000} B with lazy FootyModal",
         )
         self.assertLessEqual(
             initial_gz,
-            52294 - 200,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 - 200} B with lazy FootyModal",
+            52294 + 1700,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 + 1700} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry

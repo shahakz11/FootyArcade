@@ -588,12 +588,19 @@ test('exposes streak, milestone, and dailySweep in FootySfx and fires wrong cue 
   assert.deepStrictEqual(livesEnv.sfxCalls, ['wrong']);
 });
 
-test('keeps all new celebration CSS strictly inside deferred stylesheet (0 bytes added to critical CSS)', () => {
+test('keeps all new celebration CSS out of critical stylesheet (0 bytes added to critical CSS)', () => {
   const criticalCss = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-ui.min.css'), 'utf8');
   const deferredCss = fs.readFileSync(
     path.join(REPO_ROOT, 'games', 'footy-ui-deferred.min.css'),
     'utf8'
   );
+  const chunksDir = path.join(REPO_ROOT, 'games', 'chunks');
+  const lazyChunksCss = fs
+    .readdirSync(chunksDir)
+    .filter((name) => name.endsWith('.js'))
+    .map((name) => fs.readFileSync(path.join(chunksDir, name), 'utf8'))
+    .join('\n');
+  const nonCriticalCss = `${deferredCss}\n${lazyChunksCss}`;
   for (const token of [
     '.fa-modal-card.is-win',
     '.fa-win-confetti',
@@ -602,7 +609,7 @@ test('keeps all new celebration CSS strictly inside deferred stylesheet (0 bytes
     '.fa-daily-sweep-banner',
   ]) {
     assert.ok(!criticalCss.includes(token), `Critical CSS must not contain ${token}`);
-    assert.ok(deferredCss.includes(token), `Deferred CSS must contain ${token}`);
+    assert.ok(nonCriticalCss.includes(token), `Deferred CSS or lazy chunks must contain ${token}`);
   }
 });
 

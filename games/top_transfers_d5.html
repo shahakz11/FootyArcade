@@ -48,13 +48,13 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../games/tailwind.min.css?v=73"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=73"/>
-<link rel="modulepreload" href="../games/chunks/chunk-OCZADWND.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-PFYV3RLZ.js"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=73" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=78"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=78"/>
+<link rel="modulepreload" href="../games/chunks/chunk-SVJ3ZXRP.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-SVVJLNM5.js"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=73"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=78"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -770,11 +770,11 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../games/footy-i18n.en.min.js?v=73"></script>
-<script type="module" src="../games/footy-ui.min.js?v=73"></script>
-<script defer src="../games/footy-permalink.min.js?v=73"></script>
-<script defer src="../games/footy-engine-kit.min.js?v=73"></script>
-<script defer src="../games/footy-top10-engine.min.js?v=73"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=78"></script>
+<script type="module" src="../games/footy-ui.min.js?v=78"></script>
+<script defer src="../games/footy-permalink.min.js?v=78"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=78"></script>
+<script defer src="../games/footy-top10-engine.min.js?v=78"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Denmark", "transfers": [{"player_id": 610442, "player_name": "Rasmus Højlund", "nationality": "Denmark", "from_club_name": "Atalanta BC", "to_club_name": "Manchester United", "transfer_fee": "79800000.0", "transfer_date": "2023-08-05"}, {"player_id": 926952, "player_name": "Patrick Dorgu", "nationality": "Denmark", "from_club_name": "Lecce", "to_club_name": "Manchester United", "transfer_fee": "30000000.0", "transfer_date": "2025-02-02"}, {"player_id": 513245, "player_name": "Jesper Lindstrøm", "nationality": "Denmark", "from_club_name": "Eintracht Frankfurt", "to_club_name": "Napoli", "transfer_fee": "30000000.0", "transfer_date": "2023-08-29"}, {"player_id": 260827, "player_name": "Joachim Andersen", "nationality": "Denmark", "from_club_name": "Crystal Palace", "to_club_name": "Fulham", "transfer_fee": "29500000.0", "transfer_date": "2024-08-23"}, {"player_id": 406634, "player_name": "Matt O'Riley", "nationality": "Denmark", "from_club_name": "Celtic", "to_club_name": "Brighton", "transfer_fee": "29500000.0", "transfer_date": "2024-08-26"}, {"player_id": 69633, "player_name": "Christian Eriksen", "nationality": "Denmark", "from_club_name": "Tottenham", "to_club_name": "Inter", "transfer_fee": "27000000.0", "transfer_date": "2020-01-28"}, {"player_id": 99331, "player_name": "Jannik Vestergaard", "nationality": "Denmark", "from_club_name": "Borussia Mönchengladbach", "to_club_name": "Southampton", "transfer_fee": "25000000.0", "transfer_date": "2018-07-13"}, {"player_id": 585323, "player_name": "Filip Jørgensen", "nationality": "Denmark", "from_club_name": "Villarreal", "to_club_name": "Chelsea", "transfer_fee": "24500000.0", "transfer_date": "2024-07-30"}, {"player_id": 807386, "player_name": "Conrad Harder", "nationality": "Denmark", "from_club_name": "Sporting CP", "to_club_name": "Leipzig", "transfer_fee": "24000000.0", "transfer_date": "2025-09-01"}, {"player_id": 400536, "player_name": "Mads Hermansen", "nationality": "Denmark", "from_club_name": "Leicester City", "to_club_name": "West Ham United", "transfer_fee": "20800000.0", "transfer_date": "2025-08-09"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
@@ -785,6 +785,6 @@ CLOSE
         const DAY_OFFSET       = 5;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../games/engines/top_transfers.min.js?v=73"></script>
+<script defer src="../games/engines/top_transfers.min.js?v=78"></script>
 </body>
 </html>

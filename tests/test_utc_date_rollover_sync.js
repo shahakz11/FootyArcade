@@ -28,6 +28,7 @@ function makeEl(tag = 'DIV', id = '') {
   const attrs = new Map();
   const listeners = {};
   const children = [];
+  let htmlContent = '';
   const el = {
     tagName: String(tag).toUpperCase(),
     nodeType: 1,
@@ -36,7 +37,13 @@ function makeEl(tag = 'DIV', id = '') {
     children,
     parentNode: null,
     parentElement: null,
-    innerHTML: '',
+    get innerHTML() {
+      return htmlContent;
+    },
+    set innerHTML(v) {
+      htmlContent = String(v ?? '');
+      el._virtualEls = {};
+    },
     textContent: '',
     href: '',
     get id() {
@@ -137,6 +144,11 @@ function makeEl(tag = 'DIV', id = '') {
       if (!listeners[type]) return;
       listeners[type] = listeners[type].filter((h) => h !== fn);
     },
+    click() {
+      (listeners.click || [])
+        .slice()
+        .forEach((fn) => fn({ target: el, currentTarget: el, preventDefault() {} }));
+    },
     focus() {},
     closest() {
       return null;
@@ -151,6 +163,7 @@ function createHarness({
   nowIso = '2026-12-23T23:55:00.000Z',
   loadLobby = false,
   fetchImpl = null,
+  serviceWorker = null,
 } = {}) {
   let currentNowMs = Date.parse(nowIso);
   const RealDate = Date;
@@ -197,7 +210,7 @@ function createHarness({
     body,
     documentElement: { lang: 'en', style: { setProperty() {} } },
     head: makeEl('head'),
-    getElementById: (id) => elementsById.get(id) || null,
+    getElementById: (id) => elementsById.get(id) || strip.querySelector(`#${id}`) || null,
     createElement: (tag) => makeEl(tag),
     createDocumentFragment: () => ({
       _isFragment: true,
@@ -253,7 +266,11 @@ function createHarness({
           ok: true,
           json: () => Promise.resolve([]),
         })),
-    navigator: { userAgent: 'node-test' },
+    navigator: {
+      userAgent: 'node-test',
+      onLine: true,
+      ...(serviceWorker ? { serviceWorker } : {}),
+    },
     document: doc,
     localStorage: {
       getItem: (k) => (store.has(k) ? store.get(k) : null),
@@ -735,7 +752,11 @@ async function run() {
     const loaded = env.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
     await loaded.refreshPromise;
 
-    assert.strictEqual(fetchCalls, 1, 'Initial loadGames fetches games.json once');
+    assert.strictEqual(
+      fetchCalls,
+      0,
+      'Initial loadGames uses build-synced inline catalog without fetching games.json'
+    );
     assert.ok(
       env.elements.strip.innerHTML.includes('1 / 12'),
       'Lobby strip should show 1 / 12 before midnight'
@@ -784,8 +805,186 @@ async function run() {
       env.elements.strip.innerHTML.includes('0 / 12'),
       `Lobby strip must refresh to 0 / 12 after 00:00 UTC rollover, got: ${env.elements.strip.innerHTML}`
     );
+
+    // 8e. Save Offline pill resets on 00:00 UTC rollover, posts CACHE_DAILY_PACK on click,
+    //     preserves cross-tab ready state, clears stale prior-day saving state, and blocks same-day duplicate clicks
+    {
+      const swMessages = [];
+      const swListeners = [];
+      let autoReply = true;
+      const dispatchSwMessage = (data) => {
+        swListeners.slice().forEach((fn) => fn({ data }));
+      };
+      const mockSw = {
+        controller: null,
+        register: () => Promise.resolve({}),
+        addEventListener(type, fn) {
+          if (type === 'message') swListeners.push(fn);
+        },
+        ready: Promise.resolve({
+          active: {
+            postMessage(msg) {
+              swMessages.push(msg);
+              if (autoReply && msg?.type === 'CACHE_DAILY_PACK') {
+                dispatchSwMessage({
+                  type: 'DAILY_PACK_STATUS',
+                  ready: true,
+                  dateKey: msg.dateKey,
+                });
+              }
+            },
+          },
+        }),
+      };
+
+      const offlineEnv = createHarness({
+        pathname: '/index.html',
+        nowIso: '2026-12-23T23:59:58.000Z',
+        loadLobby: true,
+        serviceWorker: mockSw,
+        fetchImpl: () =>
+          Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve(sampleGames),
+          }),
+      });
+      offlineEnv.sandbox.requestIdleCallback = (cb) => cb();
+
+      const offlineLoaded = offlineEnv.FootyLobby.loadGames({
+        lang: 'en',
+        gamesJsonUrl: 'games.json',
+      });
+      await offlineLoaded.refreshPromise;
+      await new Promise((r) => setTimeout(r, 15));
+
+      assert.strictEqual(
+        swMessages.length,
+        1,
+        'Initial Day D prefetch must post CACHE_DAILY_PACK once'
+      );
+      assert.strictEqual(swMessages[0].dateKey, '2026-12-23');
+      const dayDPill = offlineEnv.elements.strip.querySelector('#fa-hub-offline-pill');
+      assert.strictEqual(
+        dayDPill.getAttribute('data-offline-state'),
+        'ready',
+        'Day D pill must be ready after DAILY_PACK_STATUS'
+      );
+      assert.ok(dayDPill.innerHTML.includes('Offline Ready'));
+
+      // Same-day click while ready must remain a no-op
+      dayDPill.click();
+      await new Promise((r) => setTimeout(r, 10));
+      assert.strictEqual(swMessages.length, 1, 'Same-day click when ready must not re-post');
+
+      // Rollover to Day D+1 (2026-12-24) -> pill resets to Save Offline and manual click caches Day D+1
+      // Enable saveData so handleRollover()'s auto-prefetch does not race the manual click assertions.
+      offlineEnv.sandbox.navigator.connection = { saveData: true };
+      autoReply = false;
+      offlineEnv.setNowIso('2026-12-24T00:00:01.000Z');
+      offlineEnv.tickIntervals();
+      await new Promise((r) => setTimeout(r, 15));
+
+      assert.ok(
+        offlineEnv.elements.strip.innerHTML.includes('data-offline-state="save"') &&
+          offlineEnv.elements.strip.innerHTML.includes('Save Offline'),
+        'Post-rollover strip must render Save Offline for Day D+1'
+      );
+
+      const dayD1Pill = offlineEnv.elements.strip.querySelector('#fa-hub-offline-pill');
+      dayD1Pill.click();
+      await new Promise((r) => setTimeout(r, 15));
+
+      assert.strictEqual(
+        swMessages.length,
+        2,
+        'Clicking #fa-hub-offline-pill after 00:00 UTC rollover must post CACHE_DAILY_PACK'
+      );
+      assert.strictEqual(swMessages[1].type, 'CACHE_DAILY_PACK');
+      assert.strictEqual(swMessages[1].dateKey, '2026-12-24');
+      assert.strictEqual(
+        dayD1Pill.getAttribute('data-offline-state'),
+        'saving',
+        'Pill must transition to saving while Day D+1 cache is in flight'
+      );
+
+      // Same-day duplicate click during saving must be blocked
+      dayD1Pill.click();
+      await new Promise((r) => setTimeout(r, 10));
+      assert.strictEqual(
+        swMessages.length,
+        2,
+        'Duplicate same-day click while saving must be blocked'
+      );
+
+      // Service worker replies ready -> pill updates to Offline Ready
+      dispatchSwMessage({
+        type: 'DAILY_PACK_STATUS',
+        ready: true,
+        dateKey: '2026-12-24',
+      });
+      assert.strictEqual(
+        dayD1Pill.getAttribute('data-offline-state'),
+        'ready',
+        'Pill must update to ready after Day D+1 DAILY_PACK_STATUS'
+      );
+      assert.ok(
+        dayD1Pill.innerHTML.includes('Offline Ready'),
+        `Expected Offline Ready label after Day D+1 cache, got: ${dayD1Pill.innerHTML}`
+      );
+      assert.strictEqual(
+        offlineEnv.store.get('footy_offline_pack_v1'),
+        '2026-12-24|en|',
+        'localStorage pack stamp must update to Day D+1'
+      );
+
+      // Cross-tab pre-cached Day D+2: rollover must preserve ready status if isPackReady() matches
+      offlineEnv.store.set('footy_offline_pack_v1', '2026-12-25|en|');
+      offlineEnv.setNowIso('2026-12-25T00:00:01.000Z');
+      offlineEnv.tickIntervals();
+      await new Promise((r) => setTimeout(r, 15));
+      assert.ok(
+        offlineEnv.elements.strip.innerHTML.includes('data-offline-state="ready"') &&
+          offlineEnv.elements.strip.innerHTML.includes('Offline Ready'),
+        'Rollover must preserve Offline Ready when another tab already cached today'
+      );
+      offlineEnv.elements.strip.querySelector('#fa-hub-offline-pill').click();
+      await new Promise((r) => setTimeout(r, 10));
+      assert.strictEqual(
+        swMessages.length,
+        2,
+        'Click must no-op when cross-tab pack is already ready for today'
+      );
+
+      // Stale prior-day saving state: rollover must clear interrupted prior-day saving status
+      offlineEnv.setNowIso('2026-12-26T00:00:01.000Z');
+      offlineEnv.tickIntervals();
+      await new Promise((r) => setTimeout(r, 15));
+      offlineEnv.elements.strip.querySelector('#fa-hub-offline-pill').click();
+      await new Promise((r) => setTimeout(r, 15));
+      assert.strictEqual(swMessages.length, 3);
+      assert.strictEqual(swMessages[2].dateKey, '2026-12-26');
+      // Leave 2026-12-26 stuck in 'saving', then roll over to 2026-12-27 via visibilitychange
+      offlineEnv.sandbox.document.visibilityState = 'hidden';
+      offlineEnv.dispatchDocEvent('visibilitychange');
+      offlineEnv.setNowIso('2026-12-27T00:00:01.000Z');
+      offlineEnv.sandbox.document.visibilityState = 'visible';
+      offlineEnv.dispatchDocEvent('visibilitychange');
+      await new Promise((r) => setTimeout(r, 15));
+      assert.ok(
+        offlineEnv.elements.strip.innerHTML.includes('data-offline-state="save"'),
+        'Stale prior-day saving state must reset to save on UTC rollover'
+      );
+      offlineEnv.elements.strip.querySelector('#fa-hub-offline-pill').click();
+      await new Promise((r) => setTimeout(r, 15));
+      assert.strictEqual(
+        swMessages.length,
+        4,
+        'Click after clearing stale prior-day saving state must post CACHE_DAILY_PACK'
+      );
+      assert.strictEqual(swMessages[3].dateKey, '2026-12-27');
+    }
     console.log(
-      '✓ 8. FootyLobby refreshes strip, cards, stats, and games.json on storage, pageshow, visibilitychange, and 00:00 UTC rollover'
+      '✓ 8. FootyLobby refreshes strip, cards, stats, offline pack state, and games.json on storage, pageshow, visibilitychange, and 00:00 UTC rollover'
     );
   }
 
