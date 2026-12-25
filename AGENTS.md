@@ -132,8 +132,8 @@ Requires **Python 3.13** (pinned in `.python-version`, standard library only for
 
 `.github/workflows/deploy.yml` acts as the single atomic release gate on `main` by invoking `.github/workflows/ci.yml` (`ci_gate`) and `.github/workflows/lint.yml` (`lint_gate`) as reusable workflows (`workflow_call`):
 
-- **`push` to `main` & manual `workflow_dispatch`**: `deploy.yml` runs `ci_gate` and `lint_gate` in parallel with `detect_changes`, `compile_and_stage`, `attest_site`, `verify_daily_puzzles`, and `verify_puzzle_integrity`. Production release jobs (`deploy_gas`, `deploy_gas_outreach`, and `deploy`) require both `needs.ci_gate.result == 'success'` and `needs.lint_gate.result == 'success'` (in addition to `!cancelled()` and all internal stage gates), blocking any failing or cancelled commit from shipping to Firebase Hosting or Google Apps Script. Manual dispatches default `auto_detect_gas`, `deploy_gas`, and `deploy_gas_outreach` to `false` so Hosting deploys run without unexpected Apps Script pushes unless explicitly enabled. Because `ci.yml` and `lint.yml` no longer declare a standalone `push` trigger, each push to `main` executes the full CI and lint suites once inside the unified deploy graph.
-- **Scheduled daily rollover (`cron-job.org` at `00:00 UTC` via `workflow_dispatch`)**: `scripts/setup_cronjob_org.py` (`"⚽ Playmaker 3: Midnight Firebase Deploy"`, synced automatically by `.github/workflows/sync_cronjob_org.yml`) is the sole midnight deploy trigger and dispatches `deploy.yml` with `{"ref": "main", "inputs": {"auto_detect_gas": "true"}}` (there is no duplicate GitHub Actions `schedule` trigger in `deploy.yml`). It executes `ci_gate`, `lint_gate`, `compile_and_stage`, `attest_site`, `verify_daily_puzzles`, `verify_puzzle_integrity`, and stateful Apps Script change detection (`detect_changes` with `auto_detect_gas=true`, diffing against the last successful deploy commit). Production release jobs (`deploy_gas`, `deploy_gas_outreach`, and `deploy`) strictly require both `needs.ci_gate.result == 'success'` and `needs.lint_gate.result == 'success'` (with no skipped-gate bypass), shipping any pending Apps Script changes ahead of Firebase Hosting only when `main` is green.
+- **`push` to `main` & manual `workflow_dispatch`**: `deploy.yml` runs `ci_gate` and `lint_gate` in parallel with `detect_changes`, `compile_and_stage`, `attest_site`, and `verify_puzzles` (which runs both `verify_daily_puzzles` and `verify_puzzle_integrity` stages sequentially on one runner). Production release jobs (`deploy_gas`, `deploy_gas_outreach`, and `deploy`) require both `needs.ci_gate.result == 'success'` and `needs.lint_gate.result == 'success'` (in addition to `!cancelled()` and all internal stage gates), blocking any failing or cancelled commit from shipping to Firebase Hosting or Google Apps Script. Manual dispatches default `auto_detect_gas`, `deploy_gas`, and `deploy_gas_outreach` to `false` so Hosting deploys run without unexpected Apps Script pushes unless explicitly enabled. Because `ci.yml` and `lint.yml` no longer declare a standalone `push` trigger, each push to `main` executes the full CI and lint suites once inside the unified deploy graph.
+- **Scheduled daily rollover (`cron-job.org` at `00:00 UTC` via `workflow_dispatch`)**: `scripts/setup_cronjob_org.py` (`"⚽ Playmaker 3: Midnight Firebase Deploy"`, synced automatically by `.github/workflows/sync_cronjob_org.yml`) is the sole midnight deploy trigger and dispatches `deploy.yml` with `{"ref": "main", "inputs": {"auto_detect_gas": "true"}}` (there is no duplicate GitHub Actions `schedule` trigger in `deploy.yml`). It executes `ci_gate`, `lint_gate`, `compile_and_stage`, `attest_site`, `verify_puzzles` (`verify_daily_puzzles` + `verify_puzzle_integrity`), and stateful Apps Script change detection (`detect_changes` with `auto_detect_gas=true`, diffing against the last successful deploy commit). Production release jobs (`deploy_gas`, `deploy_gas_outreach`, and `deploy`) strictly require both `needs.ci_gate.result == 'success'` and `needs.lint_gate.result == 'success'` (with no skipped-gate bypass), shipping any pending Apps Script changes ahead of Firebase Hosting only when `main` is green.
 - **Pull requests targeting `main` (`pull_request`)**: `.github/workflows/ci.yml`, `.github/workflows/lint.yml`, and the dry-run verification jobs in `.github/workflows/deploy.yml` run independently in parallel with all existing check names unchanged; `ci_gate`, `lint_gate`, `attest_site`, `deploy_gas`, `deploy_gas_outreach`, and `deploy` do not execute on PRs.
 
 Run the full blocking deploy-gate pull-request verification suite locally:
@@ -189,7 +189,7 @@ Notes:
    (Ensure `video_engine/public/assets` and `video_engine/public/data` symlinks exist pointing to `../../assets` and `../../data`.)
 
 4. **Python Stdlib Tests (`python-stdlib-tests`)** — Python 3.13 (`.python-version`), standard library only, zero-skip enforced:
-   Runs all non-deploy stdlib Python unit test suites in `tests/` via `python3 scripts/run_unittest.py --fail-on-skip` (dataset, frontend, verifier, security headers, Apps Script feedback, outreach, TikTok uploader, trivia/answer hubs, etc.). Playwright browser suites run in `playwright-e2e-shard` (aggregated by `playwright-e2e-tests`) and Pillow-dependent suites run in `python-pipeline-tests` / `video-engine-build`. See the `python-stdlib-tests` job in `.github/workflows/ci.yml` for the full explicit list.
+   Runs all non-deploy stdlib Python unit test suites in `tests/` via `python3 scripts/run_unittest.py --fail-on-skip` (dataset, frontend, verifier, security headers, Apps Script feedback, outreach, TikTok uploader, trivia/answer hubs, etc.). Playwright browser suites run in `playwright-e2e-shard` (aggregated directly by `ci-gate`) and Pillow-dependent suites run in `python-pipeline-tests` / `video-engine-build`. See the `python-stdlib-tests` job in `.github/workflows/ci.yml` for the full explicit list.
 
 5. **Python Pipeline Tests (`python-pipeline-tests`)** — Python 3.13 (`.python-version`) + `pip install -r requirements.txt` + `ffmpeg`, zero-skip enforced:
    Runs all optional-dependency Python suites (video rendering, Remotion payload extraction, shorts/carousels, alias portal, scheduler, teammates dataset/short, player stats aggregator, top scorers, transfer filtering, upload scheduling, plus the Pillow social share PNG helper suite) via `python3 scripts/run_unittest.py --fail-on-skip`:
@@ -198,7 +198,7 @@ Notes:
    ```
    See the `python-pipeline-tests` job in `.github/workflows/ci.yml` for the full explicit list.
 
-6. **Playwright E2E Tests (`playwright-e2e-shard` → `playwright-e2e-tests`)** — Python 3.13 (`.python-version`) + `pip install -c requirements.txt playwright` + Chromium (`python3 -m playwright install --with-deps chromium`; on cache hit, `ldd` verifies cached Chromium shared libraries and skips redundant `install-deps`), zero-skip enforced. Suites are sharded across 5 parallel matrix runners (`fail-fast: false`) and aggregated under the required `Playwright E2E Tests` (`playwright-e2e-tests`) status check (which uses `if: ${{ !cancelled() }}` so superseded pull request runs report as cancelled rather than failed). Node.js 22 and `npm ci --no-audit --no-fund` (for pinned `axe-core` at `node_modules/axe-core/axe.min.js`) are only required for the contrast/axe shards (`contrast-a11y-1`, `contrast-a11y-2`, and `focus-layout-e2e`):
+6. **Playwright E2E Tests (`playwright-e2e-shard`)** — Python 3.13 (`.python-version`) + `pip install -c requirements.txt playwright` + Chromium (`python3 -m playwright install --with-deps chromium`; on cache hit, `ldd` verifies cached Chromium shared libraries and skips redundant `install-deps`), zero-skip enforced. Suites are sharded across 4 parallel matrix runners (`fail-fast: false`) and aggregated directly under `CI Gate (All Tests & Builds)` (`ci-gate`, which uses `if: ${{ !cancelled() }}` so superseded pull request runs report as cancelled rather than failed). Shard 3 (`gameplay-e2e`) includes `tests/test_visual_rubric_and_density.py` and uploads the visual rubric screenshots and report artifact (`retention-days: 14`). Node.js 22 and `npm ci --no-audit --no-fund` (for pinned `axe-core` at `node_modules/axe-core/axe.min.js`) are only required for the contrast/axe shards (`contrast-a11y-1`, `contrast-a11y-2`, and `focus-layout-e2e`):
    ```bash
    # Required only for Shard 1 (contrast-a11y-1), Shard 2 (contrast-a11y-2), and Shard 4 (focus-layout-e2e)
    npm ci --no-audit --no-fund
@@ -211,10 +211,11 @@ Notes:
    AXE_CORE_PATH=node_modules/axe-core/axe.min.js python3 scripts/run_unittest.py --fail-on-skip \
      tests.test_contrast_accessibility.TestContrastAccessibilityThemesAndOverlays
 
-   # Shard 3 (gameplay-e2e — no npm ci / axe-core required)
+   # Shard 3 (gameplay-e2e — no npm ci / axe-core required; uploads visual rubric PNG artifacts in CI)
    python3 scripts/run_unittest.py --fail-on-skip \
      tests/test_all_arcade_modes_e2e.py \
      tests/test_challenge_links_e2e.py \
+     tests/test_daily_leaderboard_e2e.py \
      tests/test_open_challenge_e2e.py \
      tests/test_interactive_ui_flows_e2e.py \
      tests/test_played_with_e2e.py \
@@ -222,6 +223,7 @@ Notes:
      tests/test_passport_fc_initial_load.py \
      tests/test_permalinks_e2e.py \
      tests/test_league_mode_e2e.py \
+     tests/test_visual_rubric_and_density.py \
      tests.test_content_hubs_and_guides.TestLeagueHubPlaywrightKeyboardScroll
 
    # Shard 4 (focus-layout-e2e)
@@ -235,16 +237,12 @@ Notes:
      tests/test_pwa_offline_and_installability_e2e.py \
      tests/test_this_and_that_fonts_e2e.py \
      tests/test_pass_and_play_e2e.py
-
-   # Shard 5 (visual-rubric-e2e — no npm ci / axe-core required; uploads mobile & desktop PNG artifacts in CI)
-   python3 scripts/run_unittest.py --fail-on-skip \
-     tests/test_visual_rubric_and_density.py
    ```
 
 #### Zero-Skip CI Guardrail & Dependency Parity
-- All CI, deploy, and scheduled workflow Python `unittest` entrypoints (`python-stdlib-tests`, `python-pipeline-tests`, `video-engine-build`, `playwright-e2e-shard`, `compile_and_stage`, `verify_puzzle_integrity`, `detect_changes`, and `sync-fixtures-and-ledger`) execute `unittest` targets through `scripts/run_unittest.py --fail-on-skip` (also enabled when `FAIL_ON_SKIP=1` or `CI=true` is set in the environment), failing non-zero if any test unexpectedly skips. `tests/test_ci_parity.py` scans every `.github/workflows/*.yml` file and every `scripts/verify_ci.py` stage to ban raw `-m unittest` invocations and enforce `--fail-on-skip`.
+- All CI, deploy, and scheduled workflow Python `unittest` entrypoints (`python-stdlib-tests`, `python-pipeline-tests`, `video-engine-build`, `playwright-e2e-shard`, `compile_and_stage`, `verify_puzzles`, `detect_changes`, and `sync-fixtures-and-ledger`) execute `unittest` targets through `scripts/run_unittest.py --fail-on-skip` (also enabled when `FAIL_ON_SKIP=1` or `CI=true` is set in the environment), failing non-zero if any test unexpectedly skips. `tests/test_ci_parity.py` scans every `.github/workflows/*.yml` file and every `scripts/verify_ci.py` stage to ban raw `-m unittest` invocations and enforce `--fail-on-skip`.
 - Running `npm test` (`python3 -m unittest discover tests`) locally without `FAIL_ON_SKIP=1` preserves existing `skipTest` / `skipUnless` fallbacks in minimal environments without Playwright, Pillow, or `axe-core`.
-- `tests/test_ci_parity.py` statically inspects Python test imports with `ast` to ensure every test target importing `playwright` runs in `playwright-e2e-shard` (aggregated by `playwright-e2e-tests`) and every test target importing `PIL` runs in a Pillow-installed job (`python-pipeline-tests` or `video-engine-build`), failing immediately if a dependency test is placed in a zero-dependency job.
+- `tests/test_ci_parity.py` statically inspects Python test imports with `ast` to ensure every test target importing `playwright` runs in `playwright-e2e-shard` (aggregated directly by `ci-gate`) and every test target importing `PIL` runs in a Pillow-installed job (`python-pipeline-tests` or `video-engine-build`), failing immediately if a dependency test is placed in a zero-dependency job.
 
 ## Python Dependencies & Workflow Validation
 
@@ -291,13 +289,17 @@ python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.git
 
 ## PR Auto-Update & Auto-Merge Workflow
 
-`.github/workflows/auto-update-prs.yml` runs on every `push` to `main`, when auto-merge is enabled or the `auto-update` label is added on a PR targeting `main`, and via `workflow_dispatch`, to keep open, non-draft, conflict-free PRs targeting `main` up to date (`mergeable_state === 'behind'`).
+`.github/workflows/auto-update-prs.yml` runs on every `push` to `main`, when auto-merge is enabled or the `auto-update` label is added on a PR targeting `main`, and via `workflow_dispatch`, to keep open, non-draft, conflict-free PRs targeting `main` up to date (`mergeable_state === 'behind'`). To avoid saturating the 20-runner GitHub Actions pool on merges to `main`:
+- Bulk `push` and `workflow_dispatch` runs cap updates at `MAX_UPDATES_PER_RUN` (default `2`, configurable via `workflow_dispatch` input `max_updates` or repository variable `AUTO_UPDATE_MAX_PRS_PER_RUN`).
+- Eligible candidates are prioritized with `auto_merge` PRs ahead of `auto-update` labeled PRs, ordered by oldest update first.
+- On `push` events, the workflow checks active `queued` and `in_progress` workflow runs via `actions.listWorkflowRunsForRepo` and skips bulk updates when active runs already meet or exceed the pool budget (`MAX_ACTIVE_WORKFLOW_RUNS`, default `4`, configurable via `AUTO_UPDATE_MAX_ACTIVE_RUNS`).
+- Single-PR `pull_request` triggers (`auto_merge_enabled` and `labeled`) bypass the bulk queue guard so direct maintainer actions still update that branch immediately.
 
 Required GitHub repository settings (personal account, no organization transfer needed):
 1. **Settings → Rules → Rulesets** (versioned specification at `.github/rulesets/main-branch-protection.json`): Enable **Require status checks to pass before merging** and **Require branches to be up to date before merging** (`strict_required_status_checks_policy: true`) targeting `~DEFAULT_BRANCH` with GitHub Actions (`integration_id: 15368`) and no default administrator bypass (`bypass_actors: []`), requiring the three per-workflow aggregator checks:
-   - From `.github/workflows/ci.yml` (`ci-gate`): `CI Gate (All Tests & Builds)` — aggregates `python-stdlib-tests`, `js-tests`, `css-build-check`, `video-engine-build`, `python-pipeline-tests`, and `playwright-e2e-tests`.
+   - From `.github/workflows/ci.yml` (`ci-gate`): `CI Gate (All Tests & Builds)` — aggregates `python-stdlib-tests`, `js-tests`, `css-build-check`, `video-engine-build`, `python-pipeline-tests`, and `playwright-e2e-shard`.
    - From `.github/workflows/lint.yml` (`lint-gate`): `Lint Gate (All Checks)` — aggregates `python`, `javascript`, `typescript`, and `repo-hygiene`.
-   - From `.github/workflows/deploy.yml` (`deploy-pr-gate`): `Deploy PR Verification Gate` — aggregates `detect_changes`, `compile_and_stage`, `verify_daily_puzzles`, and `verify_puzzle_integrity` on `pull_request` runs.
+   - From `.github/workflows/deploy.yml` (`deploy-pr-gate`): `Deploy PR Verification Gate` — aggregates `detect_changes`, `compile_and_stage`, and `verify_puzzles` on `pull_request` runs.
 
    Validate the versioned ruleset specification and workflow aggregator parity locally:
 

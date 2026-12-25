@@ -146,8 +146,7 @@ jobs:
       - detect_changes
       - compile_and_stage
       - attest_site
-      - verify_daily_puzzles
-      - verify_puzzle_integrity
+      - verify_puzzles
     if: >-
       !cancelled() &&
       github.event_name != 'pull_request' &&
@@ -156,8 +155,7 @@ jobs:
       needs.detect_changes.outputs.deploy_gas == 'true' &&
       needs.compile_and_stage.result == 'success' &&
       needs.attest_site.result == 'success' &&
-      needs.verify_daily_puzzles.result == 'success' &&
-      needs.verify_puzzle_integrity.result == 'success'
+      needs.verify_puzzles.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -193,8 +191,7 @@ jobs:
       - detect_changes
       - compile_and_stage
       - attest_site
-      - verify_daily_puzzles
-      - verify_puzzle_integrity
+      - verify_puzzles
     if: >-
       !cancelled() &&
       github.event_name != 'pull_request' && needs.detect_changes.outputs.deploy_gas_outreach == 'true' &&
@@ -203,8 +200,7 @@ jobs:
       needs.ci_gate.result == 'success' && needs.lint_gate.result == 'success' &&
       needs.compile_and_stage.result == 'success' &&
       needs.attest_site.result == 'success' &&
-      needs.verify_daily_puzzles.result == 'success' &&
-      needs.verify_puzzle_integrity.result == 'success'
+      needs.verify_puzzles.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -334,10 +330,10 @@ jobs:
         with:
           subject-path: /tmp/compiled-site/firebase.json
 
-  verify_daily_puzzles:
-    name: Verify Daily Puzzles (Deterministic Gate)
+  verify_puzzles:
+    name: Verify Daily Puzzles & Puzzle Integrity
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -353,21 +349,6 @@ jobs:
         run: |
           python scripts/verify_ci.py --stage verify_daily_puzzles
 
-  verify_puzzle_integrity:
-    name: Verify Puzzle Verifier & This & That Integrity
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: '.python-version'
-
       - name: Verify puzzle verifier and This & That integrity
         run: |
           python scripts/verify_ci.py --stage verify_puzzle_integrity
@@ -379,24 +360,21 @@ jobs:
     needs:
       - detect_changes
       - compile_and_stage
-      - verify_daily_puzzles
-      - verify_puzzle_integrity
+      - verify_puzzles
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     steps:
       - name: Verify all PR deploy verification jobs succeeded
         env:
           DETECT_CHANGES_RESULT: ${{ needs.detect_changes.result }}
           COMPILE_AND_STAGE_RESULT: ${{ needs.compile_and_stage.result }}
-          VERIFY_DAILY_PUZZLES_RESULT: ${{ needs.verify_daily_puzzles.result }}
-          VERIFY_PUZZLE_INTEGRITY_RESULT: ${{ needs.verify_puzzle_integrity.result }}
+          VERIFY_PUZZLES_RESULT: ${{ needs.verify_puzzles.result }}
         run: |
           set -euo pipefail
           failed=0
           for entry in \
             "detect_changes:${DETECT_CHANGES_RESULT}" \
             "compile_and_stage:${COMPILE_AND_STAGE_RESULT}" \
-            "verify_daily_puzzles:${VERIFY_DAILY_PUZZLES_RESULT}" \
-            "verify_puzzle_integrity:${VERIFY_PUZZLE_INTEGRITY_RESULT}"; do
+            "verify_puzzles:${VERIFY_PUZZLES_RESULT}"; do
             job="${entry%%:*}"
             result="${entry#*:}"
             echo "${job}: ${result}"
@@ -414,8 +392,7 @@ jobs:
       - lint_gate
       - compile_and_stage
       - attest_site
-      - verify_daily_puzzles
-      - verify_puzzle_integrity
+      - verify_puzzles
       - detect_changes
       - deploy_gas
     if: >-
@@ -424,8 +401,7 @@ jobs:
       needs.ci_gate.result == 'success' && needs.lint_gate.result == 'success' &&
       needs.compile_and_stage.result == 'success' &&
       needs.attest_site.result == 'success' &&
-      needs.verify_daily_puzzles.result == 'success' &&
-      needs.verify_puzzle_integrity.result == 'success' &&
+      needs.verify_puzzles.result == 'success' &&
       needs.detect_changes.result == 'success' &&
       (needs.deploy_gas.result == 'success' || needs.deploy_gas.result == 'skipped')
     runs-on: ubuntu-latest

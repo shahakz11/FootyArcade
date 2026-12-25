@@ -83,7 +83,6 @@ EXPECTED_CI_JOBS = (
     "video-engine-build",
     "python-pipeline-tests",
     "playwright-e2e-shard",
-    "playwright-e2e-tests",
     "ci-gate",
 )
 
@@ -110,6 +109,7 @@ PACKAGE_RECOMMENDED_JOBS: dict[str, str] = {
 JOB_INSTALLED_PACKAGES: dict[str, set[str]] = {
     "python-stdlib-tests": set(),
     "compile_and_stage": set(),
+    "verify_puzzles": set(),
     "verify_daily_puzzles": set(),
     "verify_puzzle_integrity": set(),
     "detect_changes": set(),
@@ -1049,13 +1049,19 @@ class TestCiParity(unittest.TestCase):
         self.assertIn("--strict-league-data", verify_daily_args)
         self.assertNotIn("--offsets", verify_daily_args)
 
-        # Confirm the verify_daily_puzzles job in deploy.yml has no continue-on-error: true
-        # and no redundant advisory --all-days step.
-        job_start = workflow_text.index("  verify_daily_puzzles:")
-        job_end = workflow_text.index("  verify_puzzle_integrity:", job_start)
-        verify_daily_job_block = workflow_text[job_start:job_end]
-        self.assertNotIn("continue-on-error: true", verify_daily_job_block)
-        self.assertNotIn("scripts/verify_daily_puzzles.py --all-days", verify_daily_job_block)
+        # Confirm the consolidated verify_puzzles job in deploy.yml runs both puzzle stages
+        # sequentially with no continue-on-error: true and no redundant advisory --all-days step.
+        deploy_blocks = _parse_workflow_job_blocks(workflow_text)
+        self.assertIn("verify_puzzles", deploy_blocks)
+        self.assertNotIn("verify_daily_puzzles", deploy_blocks)
+        self.assertNotIn("verify_puzzle_integrity", deploy_blocks)
+        verify_puzzles_job_block = deploy_blocks["verify_puzzles"]
+        self.assertNotIn("continue-on-error: true", verify_puzzles_job_block)
+        self.assertNotIn("scripts/verify_daily_puzzles.py --all-days", verify_puzzles_job_block)
+        self.assertIn("scripts/verify_ci.py --stage verify_daily_puzzles", verify_puzzles_job_block)
+        self.assertIn(
+            "scripts/verify_ci.py --stage verify_puzzle_integrity", verify_puzzles_job_block
+        )
 
     def test_proactive_ai_fact_check_decoupled_into_daily_workflow(self):
         deploy_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -1069,9 +1075,10 @@ class TestCiParity(unittest.TestCase):
             deploy_text,
             "deploy.yml must not trigger Gemini API calls on push to main",
         )
-        # Blocking deterministic gates remain intact in deploy.yml
-        self.assertIn("  verify_daily_puzzles:", deploy_text)
-        self.assertIn("  verify_puzzle_integrity:", deploy_text)
+        # Blocking deterministic gates remain intact in deploy.yml under verify_puzzles
+        self.assertIn("  verify_puzzles:", deploy_text)
+        self.assertIn("scripts/verify_ci.py --stage verify_daily_puzzles", deploy_text)
+        self.assertIn("scripts/verify_ci.py --stage verify_puzzle_integrity", deploy_text)
 
         self.assertTrue(
             DAILY_PUZZLE_AI_AUDIT_WORKFLOW_PATH.is_file(),
@@ -2277,15 +2284,15 @@ jobs:
         self.assertIn("ldd", playwright_action_text)
         self.assertIn("python3 -m playwright install-deps chromium", playwright_action_text)
 
-        # Split matrix include entries by "- shard:" and verify 5 shards with zero target overlap
+        # Split matrix include entries by "- shard:" and verify 4 shards with zero target overlap
         shard_sections = re.split(r"(?m)^\s*-\s+shard:\s*(\d+)\s*$", shard_block)
         # re.split with one capture group yields [prefix, id1, body1, id2, body2, ...]
         shard_ids = shard_sections[1::2]
         shard_bodies = shard_sections[2::2]
         self.assertEqual(
             shard_ids,
-            ["1", "2", "3", "4", "5"],
-            f"Expected 5 Playwright E2E shards (1, 2, 3, 4, 5), got {shard_ids}",
+            ["1", "2", "3", "4"],
+            f"Expected 4 Playwright E2E shards (1, 2, 3, 4), got {shard_ids}",
         )
 
         # Trim the last shard body before steps: so we only inspect matrix target declarations
@@ -2297,18 +2304,17 @@ jobs:
             "contrast-a11y-2": "true",
             "gameplay-e2e": "false",
             "focus-layout-e2e": "true",
-            "visual-rubric-e2e": "false",
         }
         expected_upload_visual = {
             "contrast-a11y-1": "false",
             "contrast-a11y-2": "false",
-            "gameplay-e2e": "false",
+            "gameplay-e2e": "true",
             "focus-layout-e2e": "false",
-            "visual-rubric-e2e": "true",
         }
         seen_names: list[str] = []
         seen_targets: dict[tuple[Path, str | None], str] = {}
         overlaps: list[str] = []
+        gameplay_targets: list[tuple[Path, str | None]] = []
         for shard_id, body in zip(shard_ids, shard_bodies):
             name_match = re.search(r"(?m)^\s*name:\s*([A-Za-z0-9_-]+)\s*$", body)
             self.assertIsNotNone(
@@ -2345,6 +2351,8 @@ jobs:
                 0,
                 f"Playwright shard {shard_id} must declare at least one test target",
             )
+            if shard_name == "gameplay-e2e":
+                gameplay_targets = targets
             for target in targets:
                 if target in seen_targets:
                     rel = target[0].relative_to(REPO_ROOT)
@@ -2362,9 +2370,13 @@ jobs:
                 "contrast-a11y-2",
                 "gameplay-e2e",
                 "focus-layout-e2e",
-                "visual-rubric-e2e",
             ],
             f"Unexpected Playwright E2E shard names: {seen_names}",
+        )
+        self.assertIn(
+            (REPO_ROOT / "tests/test_visual_rubric_and_density.py", None),
+            gameplay_targets,
+            "tests/test_visual_rubric_and_density.py must run inside shard 3 (gameplay-e2e)",
         )
         self.assertEqual(
             overlaps,
@@ -2404,14 +2416,15 @@ jobs:
             "Visual rubric artifact upload must set retention-days: 14",
         )
 
-        # Verify lightweight aggregator job preserves the required Playwright E2E Tests check name
-        # and uses !cancelled() so superseded PR runs report as cancelled rather than failed.
-        aggregator_block = ci_blocks["playwright-e2e-tests"]
-        self.assertIn("name: Playwright E2E Tests", aggregator_block)
-        self.assertIn("playwright-e2e-shard", aggregator_block)
-        self.assertIn("if: ${{ !cancelled() }}", aggregator_block)
-        self.assertNotIn("if: always()", aggregator_block)
-        self.assertIn("needs.playwright-e2e-shard.result", aggregator_block)
+        # Verify separate playwright-e2e-tests aggregator is removed and ci-gate depends
+        # directly on playwright-e2e-shard using !cancelled().
+        self.assertNotIn("playwright-e2e-tests", ci_blocks)
+        ci_gate_block = ci_blocks["ci-gate"]
+        self.assertIn("name: CI Gate (All Tests & Builds)", ci_gate_block)
+        self.assertIn("playwright-e2e-shard", ci_gate_block)
+        self.assertIn("if: ${{ !cancelled() }}", ci_gate_block)
+        self.assertNotIn("if: always()", ci_gate_block)
+        self.assertIn("needs.playwright-e2e-shard.result", ci_gate_block)
 
     def test_deploy_workflow_hardens_artifact_integrity_provenance_and_firebase_cli(self):
         workflow_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -2428,7 +2441,7 @@ jobs:
         attest_start = workflow_text.index("  attest_site:", compile_start)
         compile_block = workflow_text[compile_start:attest_start]
 
-        attest_end = workflow_text.index("  verify_daily_puzzles:", attest_start)
+        attest_end = workflow_text.index("  verify_puzzles:", attest_start)
         attest_block = workflow_text[attest_start:attest_end]
 
         deploy_start = workflow_text.index("  deploy:")
@@ -2658,6 +2671,31 @@ jobs:
             "if (status === 401)",
             workflow_text,
             "auto-update-prs.yml must still fail fast on HTTP 401 invalid/expired tokens",
+        )
+        self.assertIn(
+            "permissions: {}",
+            workflow_text,
+            "auto-update-prs.yml must preserve least-privilege permissions: {}",
+        )
+        self.assertIn(
+            "MAX_UPDATES_PER_RUN",
+            workflow_text,
+            "auto-update-prs.yml must define a configurable MAX_UPDATES_PER_RUN batch cap",
+        )
+        self.assertIn(
+            "listWorkflowRunsForRepo",
+            workflow_text,
+            "auto-update-prs.yml must check active workflow runs via actions.listWorkflowRunsForRepo on push",
+        )
+        self.assertIn(
+            "auto_merge_enabled",
+            workflow_text,
+            "auto-update-prs.yml must preserve single-PR pull_request auto_merge_enabled trigger",
+        )
+        self.assertIn(
+            "labeled",
+            workflow_text,
+            "auto-update-prs.yml must preserve single-PR pull_request labeled trigger",
         )
 
     def test_deploy_workflow_enforces_full_history_checkout_and_scoped_actions_read(self):
@@ -3519,8 +3557,7 @@ updates:
             "detect_changes",
             "compile_and_stage",
             "attest_site",
-            "verify_daily_puzzles",
-            "verify_puzzle_integrity",
+            "verify_puzzles",
         )
 
         def _extract_job_needs(job_block: str) -> set[str]:
@@ -4282,7 +4319,6 @@ updates:
                 ci_text,
                 "ci-gate",
                 "CI Gate (All Tests & Builds)",
-                excluded_jobs={"playwright-e2e-shard"},
             )
         )
         violations.extend(
@@ -4428,7 +4464,6 @@ updates:
             CI_WORKFLOW_PATH.read_text(encoding="utf-8") + new_job_snippet,
             "ci-gate",
             "CI Gate (All Tests & Builds)",
-            excluded_jobs={"playwright-e2e-shard"},
         )
         self.assertTrue(
             any("unwired-new-check" in v for v in ci_violations),
