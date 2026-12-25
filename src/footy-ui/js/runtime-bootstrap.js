@@ -3,6 +3,7 @@
 // Keep this module free of gameplay-only imports so games/footy-shell.min.js
 // and games/footy-ui.min.js share the exact same static core chunks.
 
+import { runtimeState } from './state.js';
 import {
   $id,
   enforceCanonicalDomain,
@@ -33,7 +34,6 @@ import {
   replayOfflineTelemetryQueue,
   flushAnalyticsBatch,
   trackEvent,
-  initDelegatedAnalyticsTracking,
   initLanguageSwitcher,
 } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
@@ -137,7 +137,7 @@ export function bootstrapFootyRuntime(
     }
     onPwaInstall?.();
     initLanguageSwitcher();
-    initDelegatedAnalyticsTracking();
+    runtimeState._initDelegatedAnalytics?.();
     onAfterBoot?.(daily);
   };
   const rs = document.readyState;
