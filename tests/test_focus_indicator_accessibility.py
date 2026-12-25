@@ -2,9 +2,10 @@
 tests/test_focus_indicator_accessibility.py — WCAG 2.2 SC 2.4.7 / 1.4.11 / 2.4.13
 ==================================================================================
 Validates:
-1. :root in games/footy-ui.css declares `color-scheme: dark`.
+1. :root in games/footy-ui.css declares `color-scheme: light` (and
+   `:root[data-theme="dark"]` declares `color-scheme: dark`).
 2. Shared zero-specificity-wrapped `:where(...):focus-visible` two-color ring
-   (2px solid accent outline, 2px offset, #0b0d0e inner halo) without `outline: none` / `0`.
+   (2px solid accent outline, 2px offset, `var(--fa-focus-ring-inner)` inner halo) without `outline: none` / `0`.
 3. Element-qualified input focus rules (`input#guess-input:focus-visible`,
    `input.fa-feedback-input:focus-visible`) remain intact over Tailwind Play CDN.
 4. Focusable shared classes (`.glass-card`, `.fa-var-btn`, `.fa-pwa-btn-install`,
@@ -90,6 +91,15 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
             r"color-scheme\s*:\s*light\s*;",
             ":root must declare `color-scheme: light;`",
         )
+        dark_match = re.search(r":root\[data-theme=['\"]?dark['\"]?\]\s*\{([^}]+)\}", self.css)
+        self.assertIsNotNone(
+            dark_match, ":root[data-theme='dark'] block must exist in games/footy-ui.css"
+        )
+        self.assertRegex(
+            dark_match.group(1),
+            r"color-scheme\s*:\s*dark\s*;",
+            ":root[data-theme='dark'] must declare `color-scheme: dark;`",
+        )
 
     def test_shared_focus_visible_two_color_ring_and_guardrails(self):
         rule_match = re.search(
@@ -114,7 +124,7 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         self.assertRegex(
             body,
             r"box-shadow\s*:\s*0\s+0\s+0\s+2px\s+var\(--fa-focus-ring-inner\)\s*;",
-            "Shared :focus-visible rule must set inner separation halo via var(--fa-focus-ring-inner)",
+            "Shared :focus-visible rule must set var(--fa-focus-ring-inner) inner separation halo",
         )
 
         # Guardrail: no rule in games/footy-ui.css may suppress focus outlines (Failure F78)
@@ -216,7 +226,7 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
                     page.goto(f"http://127.0.0.1:{port}{route}", wait_until="domcontentloaded")
                     page.wait_for_timeout(400)
 
-                    # 1. Verify html computes color-scheme: light
+                    # 1. Verify html computes color-scheme: light (Playmaker Editorial Sports default)
                     color_scheme = page.evaluate(
                         "() => getComputedStyle(document.documentElement).colorScheme"
                     )
@@ -303,7 +313,7 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
                             )
                             continue
 
-                        parent_rgb = (248, 250, 252)  # #f8fafc light-theme canvas fallback
+                        parent_rgb = (248, 250, 252)  # #f8fafc canvas fallback
                         for bg_str in reversed(ctrl["ancestors"]):
                             rgba = parse_css_rgba(bg_str)
                             if rgba[3] > 0:
