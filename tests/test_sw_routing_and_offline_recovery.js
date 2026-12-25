@@ -4,15 +4,16 @@
  * test_sw_routing_and_offline_recovery.js — Service Worker Hardening & Offline Recovery Suite
  * ===========================================================================================
  * Verifies sw.js and offline.html / es/offline.html behavior in isolated Node.js VMs:
- *  1. Partial precache failure (non-critical favicon.ico fails) caches all 11 remaining assets
- *     and calls self.skipWaiting() cleanly.
- *  2. Critical precache failure (./offline.html, ./es/offline.html, or ./games.json fails)
+ *  1. Partial precache failure (non-critical favicon.ico fails) caches all remaining assets
+ *     (without ./games.json) and calls self.skipWaiting() cleanly.
+ *  2. Critical precache failure (./offline.html or ./es/offline.html fails)
  *     rejects the install promise and never calls self.skipWaiting().
  *  3. Canonical HTML navigation caching & offline fallback resolves ?league=...&p=2,
  *     ?utm_source=..., and _p42.html permalink rewrites (EN & ES) to cached canonical game shells.
  *  4. Every runtime cache.put() call in sw.js registers its promise with event.waitUntil(...).
  *  5. offline.html and es/offline.html inline scripts list cached localized game links from
- *     CacheStorage + /games.json (with readable slug fallback) and hide #lobby-btn when uncached.
+ *     CacheStorage using their embedded build-time title map (without /games.json in CacheStorage)
+ *     and hide #lobby-btn when uncached.
  */
 
 const assert = require('assert');
@@ -221,6 +222,7 @@ async function runOfflinePageScript(
   };
 
   const cacheEntries = cachedUrls.map((u) => ({ url: u }));
+  let gamesJsonMatchCalls = 0;
 
   const mockCaches = {
     keys: async () => ['playmaker-v20', 'playmaker-v21'],
@@ -233,8 +235,11 @@ async function runOfflinePageScript(
       return {
         keys: async () => cacheEntries,
         match: async (req) => {
-          if (req === '/games.json' && gamesCatalog) {
-            return { json: async () => gamesCatalog };
+          if (req === '/games.json') {
+            gamesJsonMatchCalls += 1;
+            if (gamesCatalog) {
+              return { json: async () => gamesCatalog };
+            }
           }
           return undefined;
         },
@@ -290,7 +295,15 @@ async function runOfflinePageScript(
     await Promise.resolve();
   }
 
-  return { lobbyBtn, retryBtn, cachedWrap, cachedList, store, getReloadCount: () => reloadCount };
+  return {
+    lobbyBtn,
+    retryBtn,
+    cachedWrap,
+    cachedList,
+    store,
+    getReloadCount: () => reloadCount,
+    getGamesJsonMatchCalls: () => gamesJsonMatchCalls,
+  };
 }
 
 async function runTests() {
@@ -301,10 +314,27 @@ async function runTests() {
   const precacheMatch = SW_CODE.match(/const\s+PRECACHE_ASSETS\s*=\s*\[([\s\S]*?)\];/);
   assert.ok(precacheMatch, 'PRECACHE_ASSETS must be defined in sw.js');
   const precacheAssets = [...precacheMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.strictEqual(
+    precacheAssets.includes('./games.json'),
+    false,
+    'sw.js PRECACHE_ASSETS must not include ./games.json'
+  );
+  const criticalMatch = SW_CODE.match(
+    /const\s+CRITICAL_PRECACHE_ASSETS\s*=\s*new\s+Set\(\[([\s\S]*?)\]\);/
+  );
+  assert.ok(criticalMatch, 'CRITICAL_PRECACHE_ASSETS must be defined in sw.js');
+  const criticalAssets = [...criticalMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.strictEqual(
+    criticalAssets.includes('./games.json'),
+    false,
+    'sw.js CRITICAL_PRECACHE_ASSETS must not include ./games.json'
+  );
 
-  // 1. Non-critical precache failure (favicon.ico) still caches remaining 11 assets and calls skipWaiting()
+  // 1. Non-critical precache failure (favicon.ico) still caches remaining assets (without ./games.json) and calls skipWaiting()
   {
+    const fetchedAssets = [];
     const harness = createSwHarness(async (asset) => {
+      fetchedAssets.push(asset);
       if (asset === './favicon.ico') {
         throw new Error('Flaky network on favicon.ico');
       }
@@ -320,7 +350,12 @@ async function runTests() {
     );
     assert.ok(store.has('./offline.html'), './offline.html must be cached');
     assert.ok(store.has('./es/offline.html'), './es/offline.html must be cached');
-    assert.ok(store.has('./games.json'), './games.json must be cached');
+    assert.strictEqual(store.has('./games.json'), false, './games.json must not be precached');
+    assert.strictEqual(
+      fetchedAssets.includes('./games.json'),
+      false,
+      'sw.js install must not fetch ./games.json'
+    );
     assert.strictEqual(store.has('./favicon.ico'), false, 'Failed favicon.ico must not be cached');
     assert.strictEqual(
       harness.getSkipWaitingCalls(),
@@ -331,7 +366,7 @@ async function runTests() {
   }
 
   // 2. Critical precache failure rejects install and never calls self.skipWaiting()
-  for (const criticalAsset of ['./offline.html', './es/offline.html', './games.json']) {
+  for (const criticalAsset of ['./offline.html', './es/offline.html']) {
     const harness = createSwHarness(async (asset) => {
       if (asset === criticalAsset) {
         return createResponse('Server Error', { status: 500 });
@@ -526,18 +561,24 @@ async function runTests() {
       'Null/undecided consent must not write to playmaker_offline_telemetry_queue'
     );
 
-    // EN without cached lobby + granted consent: hides #lobby-btn, renders localized titles + slug fallback, queues offline telemetry with origin metadata
+    // EN without cached lobby + granted consent (and without /games.json in CacheStorage):
+    // hides #lobby-btn, renders localized titles from embedded title map + slug fallback, queues offline telemetry
     const enRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
       cachedUrls: [
         'https://playmaker.best/games/top_transfers.html',
         'https://playmaker.best/games/custom_mystery.html',
         'https://playmaker.best/es/games/club_connect.html',
       ],
-      gamesCatalog: sampleCatalog,
+      gamesCatalog: null,
       standaloneMedia: true,
       initialStorage: { playmaker_cookie_consent: 'granted' },
       href: 'https://playmaker.best/offline.html?c=secret_challenge&utm_source=test#c=hash_secret',
     });
+    assert.strictEqual(
+      enRes.getGamesJsonMatchCalls(),
+      0,
+      'offline.html must resolve titles from inline map without calling ca.match("/games.json")'
+    );
     assert.strictEqual(enRes.lobbyBtn.hidden, true, 'EN uncached lobby button must be hidden');
     assert.strictEqual(enRes.cachedWrap.hidden, false, 'EN cached games section must be visible');
     assert.strictEqual(enRes.cachedList.children.length, 2, 'EN must list only EN cached games');
@@ -626,17 +667,22 @@ async function runTests() {
     assert.strictEqual(cappedQueue.length, 20, 'Offline queue must be capped at 20 items');
     assert.strictEqual(cappedQueue[19].eventName, 'offline_fallback_shown');
 
-    // ES with cached /es/ lobby: keeps #lobby-btn visible, renders Spanish titles with recovery UTM
+    // ES with cached /es/ lobby (and without /games.json in CacheStorage): keeps #lobby-btn visible, renders Spanish titles with recovery UTM
     const esRes = await runOfflinePageScript(OFFLINE_ES_HTML, {
       cachedUrls: [
         'https://playmaker.best/es/',
         'https://playmaker.best/es/games/top_transfers.html',
         'https://playmaker.best/es/games/club_connect_p9.html',
       ],
-      gamesCatalog: sampleCatalog,
+      gamesCatalog: null,
       initialStorage: { playmaker_cookie_consent: 'granted' },
       href: 'https://playmaker.best/es/offline.html',
     });
+    assert.strictEqual(
+      esRes.getGamesJsonMatchCalls(),
+      0,
+      'es/offline.html must resolve titles from inline map without calling ca.match("/games.json")'
+    );
     assert.strictEqual(esRes.lobbyBtn.hidden, false, 'ES cached lobby button must remain visible');
     assert.strictEqual(esRes.cachedWrap.hidden, false, 'ES cached games section must be visible');
     assert.strictEqual(esRes.cachedList.children.length, 2, 'ES must list both ES cached games');
@@ -649,7 +695,7 @@ async function runTests() {
       esRes.cachedList.children[1].href,
       `/es/games/club_connect.html${RECOVERY_QS}`
     );
-    assert.strictEqual(esRes.cachedList.children[1].children[0].textContent, 'Conecta Clubes');
+    assert.strictEqual(esRes.cachedList.children[1].children[0].textContent, 'Conexión de Clubes');
     const esQueue = JSON.parse(esRes.store.playmaker_offline_telemetry_queue);
     assert.strictEqual(esQueue[0].locale, 'es');
     assert.strictEqual(esQueue[0].display_mode, 'browser');
@@ -784,7 +830,7 @@ async function runTests() {
     );
     assert.strictEqual(
       esArchiveRes.cachedList.children[1].children[0].textContent,
-      'Conecta Clubes'
+      'Conexión de Clubes'
     );
     assert.strictEqual(
       esArchiveRes.cachedList.children[2].href,
