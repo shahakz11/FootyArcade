@@ -34,11 +34,14 @@ from scripts.name_normalization import (
     prefer_canonical_display_name,
 )
 from scripts.alias_utils import (
+    build_normalized_club_alias_map,
     canonicalize_country,
     filter_and_canonicalize_players,
     get_canonical_player_resolver,
+    get_club_alias_map,
     load_aliases_config,
     normalize_entity_id,
+    normalize_search_text,
 )
 from scripts.csv_prefix_utils import read_existing_csv_prefix
 from scripts.enrich_player_market_values import to_macro_pos
@@ -61,7 +64,7 @@ from scripts.transfermarkt_club_aliases import (
 )
 
 YOUTH_PATTERNS = re.compile(
-    r"(?i)U\d+|Sub-\d+|Sub\s+\d+|Youth|Yth|Academy|Junioren|Jugend|Under-|Sub\s+1|Sub\s+2|Castilla|II\b|B\b|\bCJ\b"
+    r"(?i)U\d+|Sub-\d+|Sub\s+\d+|Youth|Yth|Academy|Junioren|Jugend|Under-|Sub\s+1|Sub\s+2|Castilla|(?<!Willem )\bII\b|\bB\b|\bCJ\b"
 )
 
 ALIASES = PLAYER_CHAIN_CLUB_ALIASES
@@ -166,16 +169,16 @@ DISAMBIGUATED_CLUBS = {
     "Al-Ahli Manama": "Al-Ahli Manama",
     "Al-Ahli Khartoum": "Al-Ahli Khartoum",
     # Al-Ittihad homonyms (Saudi vs Egypt vs Libya vs Qatar)
-    "Al-Ittihad Jeddah": "Al-Ittihad Jeddah",
-    "Al-Ittihad Club (Jeddah)": "Al-Ittihad Jeddah",
-    "Al-Ittihad Football Club": "Al-Ittihad Jeddah",
+    "Al-Ittihad Jeddah": "Al-Ittihad",
+    "Al-Ittihad Club (Jeddah)": "Al-Ittihad",
+    "Al-Ittihad Football Club": "Al-Ittihad",
     "Al-Ittihad Alexandria": "Al-Ittihad Alexandria",
     "Ittihad Alex": "Al-Ittihad Alexandria",
     "Al-Ittihad Tripoli": "Al-Ittihad Tripoli",
     "Al-Gharafa": "Al-Gharafa",
     "Al-Gharafa SC": "Al-Gharafa",
     # Nacional homonyms
-    "Atlético Nacional": "Atlético Nacional",
+    "Atlético Nacional": "Atl. Nacional",
     "Nacional da Madeira": "CD Nacional",
     "CD Nacional": "CD Nacional",
     "Club Nacional de Football": "Nacional",
@@ -185,7 +188,47 @@ DISAMBIGUATED_CLUBS = {
     # National-name SC clubs (preserve SC so strip_club_affixes never collapses them to country tokens)
     "Kuwait SC": "Kuwait SC",
     "Qatar SC": "Qatar SC",
+    # Affix-collision guards (never collapse distinct clubs into bigger homonyms after prefix/suffix stripping)
+    "Atlético CP": "Atlético CP",
+    "Atletico CP": "Atlético CP",
+    "Atlético Clube de Portugal": "Atlético CP",
+    "Atletico Clube de Portugal": "Atlético CP",
+    "FSV Frankfurt": "FSV Frankfurt",
+    "1. FSV Frankfurt": "FSV Frankfurt",
+    "1.FSV Frankfurt": "FSV Frankfurt",
+    "FSV Frankfurt 1899": "FSV Frankfurt",
 }
+
+_CLUB_ALIAS_CACHE: dict[str, object] = {
+    "cfg_id": None,
+    "alias_map": {},
+    "norm_alias_map": {},
+}
+
+
+def _get_config_club_alias_maps():
+    """Return (alias_map, norm_alias_map) built from data/aliases_config.json, cached by config identity."""
+    cfg = load_aliases_config()
+    cfg_id = id(cfg)
+    if _CLUB_ALIAS_CACHE["cfg_id"] != cfg_id:
+        alias_map = get_club_alias_map(cfg)
+        norm_alias_map = build_normalized_club_alias_map(alias_map)
+        _CLUB_ALIAS_CACHE["cfg_id"] = cfg_id
+        _CLUB_ALIAS_CACHE["alias_map"] = alias_map
+        _CLUB_ALIAS_CACHE["norm_alias_map"] = norm_alias_map
+    return _CLUB_ALIAS_CACHE["alias_map"], _CLUB_ALIAS_CACHE["norm_alias_map"]
+
+
+def _resolve_config_club_alias(name, alias_map, norm_alias_map):
+    """Resolve a club name through data/aliases_config.json (exact then normalized)."""
+    if not name:
+        return None
+    if name in alias_map:
+        return alias_map[name]
+    norm = normalize_search_text(name)
+    if norm and norm in norm_alias_map:
+        return norm_alias_map[norm]
+    return None
 
 
 def clean_club_name(val):
@@ -195,7 +238,7 @@ def clean_club_name(val):
     if not val or val.lower() in NON_CLUBS or YOUTH_PATTERNS.search(val):
         return ""
 
-    # Check explicit disambiguation map FIRST before any prefix/suffix stripping
+    # Check explicit disambiguation map FIRST before any prefix/suffix stripping or alias lookup
     if val in DISAMBIGUATED_CLUBS:
         return DISAMBIGUATED_CLUBS[val]
 
@@ -243,9 +286,25 @@ def clean_club_name(val):
             if "juventus-sp" in val_lower
             else ("Juve Pergamino" if "pergamino" in val_lower else "Juve Stabia")
         )
+    if (
+        val_lower in ("atlético cp", "atletico cp")
+        or "atlético clube de portugal" in val_lower
+        or "atletico clube de portugal" in val_lower
+    ):
+        return "Atlético CP"
+    if "fsv frankfurt" in val_lower:
+        return "FSV Frankfurt"
+
+    alias_map, norm_alias_map = _get_config_club_alias_maps()
+
+    # Authoritative data/aliases_config.json lookup (exact then normalized)
+    cfg_match = _resolve_config_club_alias(val, alias_map, norm_alias_map)
+    if cfg_match:
+        return cfg_match
 
     if val in ALIASES:
-        return ALIASES[val]
+        aliased = ALIASES[val]
+        return _resolve_config_club_alias(aliased, alias_map, norm_alias_map) or aliased
 
     cleaned = strip_club_affixes(val)
 
@@ -255,10 +314,19 @@ def clean_club_name(val):
     if cleaned in DISAMBIGUATED_CLUBS:
         return DISAMBIGUATED_CLUBS[cleaned]
 
+    cfg_cleaned = _resolve_config_club_alias(cleaned, alias_map, norm_alias_map)
+    if cfg_cleaned:
+        return cfg_cleaned
+
     if cleaned in ALIASES:
-        return ALIASES[cleaned]
+        aliased = ALIASES[cleaned]
+        return _resolve_config_club_alias(aliased, alias_map, norm_alias_map) or aliased
 
     cleaned = normalize_al_prefix(cleaned)
+
+    cfg_al = _resolve_config_club_alias(cleaned, alias_map, norm_alias_map)
+    if cfg_al:
+        return cfg_al
 
     return cleaned if cleaned else val
 
@@ -1427,7 +1495,8 @@ def reconcile_cached_career_db(cache_path=None):
                 #   non-Monaco country token that fails is_entity_allowed_for_country().
                 # - For unlisted entities (no eid_nat), still strip Kuwait/Qatar club-suffix
                 #   collisions produced before Kuwait SC / Qatar SC were disambiguated.
-                # Never strip 'Monaco', which is also the canonical club name for AS Monaco.
+                # Never treat 'Monaco' as a country-only token here; it is canonicalized as club
+                # 'AS Monaco' below, and true Monaco nationals get 'Monaco' re-added via entity_nationality.
                 if tok != "Monaco" and (tok in all_country_tokens or is_known_nationality(tok)):
                     if eid_nat:
                         if not is_entity_allowed_for_country(
@@ -1436,8 +1505,14 @@ def reconcile_cached_career_db(cache_path=None):
                             continue
                     elif tok in ("Kuwait", "Qatar"):
                         continue
-                entity_clubs[eid].add(tok)
-                club_to_entities[tok].add(eid)
+                    entity_clubs[eid].add(tok)
+                    club_to_entities[tok].add(eid)
+                    continue
+                canon_tok = clean_club_name(tok)
+                if not canon_tok or canon_tok in strip_clubs:
+                    continue
+                entity_clubs[eid].add(canon_tok)
+                club_to_entities[canon_tok].add(eid)
 
     # Re-apply historical careers (with verified crosswalk player_ids) and manual legends
     # Attach explicit crosswalk player_id to MANUAL_LEGENDS entries when present in hist_data
@@ -2466,18 +2541,28 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
         raw_target_pid = normalize_entity_id(drows[0].get("target_player_id"))
         target_pid_key = str(raw_target_pid) if raw_target_pid is not None else ""
 
-        # Check whether target_player_id satisfies all non-country club steps in this chain.
-        # If corrupted (e.g. legacy homonym Frankencareer), rebuild chain from entity_clubs[target_eid].
+        # Check whether target_player_id satisfies all non-country club steps in this chain,
+        # OR whether two steps resolve to the same canonical club (e.g. Forest + Nott'm Forest).
+        # If either is true, rebuild the chain cleanly from entity_clubs[target_eid].
         if raw_target_pid is not None:
             t_clubs = pid_clubs.get(target_pid_key, set())
             all_day_club_steps = []
+            seen_step_canons = set()
+            has_duplicate_canonical_club = False
             for r in drows:
+                raw_step_club = (r.get("club") or "").strip()
+                nc_step = _normalize_step_country_token(raw_step_club)
+                if nc_step and not (nc_step in canonical_countries and nc_step != "Monaco"):
+                    canon_step = clean_club_name(nc_step) or nc_step
+                    if canon_step in seen_step_canons:
+                        has_duplicate_canonical_club = True
+                    seen_step_canons.add(canon_step)
                 for c in json.loads(r.get("active_clubs") or "[]"):
                     nc = _normalize_step_country_token(c)
                     if not (nc in canonical_countries and nc != "Monaco"):
                         all_day_club_steps.append(clean_club_name(nc) or nc)
             target_missing = [c for c in all_day_club_steps if c not in t_clubs]
-            if target_missing:
+            if target_missing or has_duplicate_canonical_club:
                 rebuilt = _rebuild_chain_for_target_entity(
                     raw_target_pid,
                     canon_target,
@@ -2492,10 +2577,14 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
                     desired_steps=len(drows),
                 )
                 if rebuilt:
+                    reason = (
+                        "duplicate canonical club"
+                        if has_duplicate_canonical_club and not target_missing
+                        else f"missing {sorted(set(target_missing))}"
+                    )
                     print(
                         f"  Day {day} ({canon_target}, player_id={raw_target_pid}): "
-                        f"rebuilt corrupted chain (missing {sorted(set(target_missing))}) -> "
-                        f"{[s['club'] for s in rebuilt]}"
+                        f"rebuilt chain ({reason}) -> {[s['club'] for s in rebuilt]}"
                     )
                     template = dict(drows[0])
                     new_drows = []
@@ -2571,20 +2660,39 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
 
         # Second pass: rewrite each step deduplicating by player_id (when aligned IDs exist),
         # pruning valid_player_ids failing entity-ID club membership for active_clubs,
-        # normalizing country tokens in club/active_clubs/new_constraint/active_constraints,
+        # normalizing country & club tokens in club/active_clubs/new_constraint/active_constraints,
         # and enforcing strict subset monotonicity across consecutive steps.
+        def _canonicalize_step_token(tok):
+            t = _normalize_step_country_token(tok)
+            if not t:
+                return t
+            if t in canonical_countries and t != "Monaco":
+                return t
+            return clean_club_name(t) or t
+
+        def _canonicalize_constraint_text(label):
+            if not isinstance(label, str):
+                return label
+            prefix = "Played for "
+            if label.startswith(prefix):
+                return prefix + _canonicalize_step_token(label[len(prefix) :])
+            return _canonicalize_step_token(label)
+
         prev_keys = None
+        day_had_club_rename = False
         for r in drows:
             orig_club = r.get("club", "")
-            norm_club = _normalize_step_country_token(orig_club)
+            norm_club = _canonicalize_step_token(orig_club)
             orig_new_c = r.get("new_constraint", "")
-            norm_new_c = _normalize_constraint_label(orig_new_c)
+            norm_new_c = _canonicalize_constraint_text(orig_new_c)
             orig_active_clubs = json.loads(r.get("active_clubs") or "[]")
-            norm_active_clubs = [_normalize_step_country_token(c) for c in orig_active_clubs]
+            norm_active_clubs = [_canonicalize_step_token(c) for c in orig_active_clubs]
             orig_active_constraints = json.loads(r.get("active_constraints") or "[]")
             norm_active_constraints = [
-                _normalize_constraint_label(c) for c in orig_active_constraints
+                _canonicalize_constraint_text(c) for c in orig_active_constraints
             ]
+            if norm_club != orig_club or norm_active_clubs != orig_active_clubs:
+                day_had_club_rename = True
             step_club_constraints = [
                 clean_club_name(c) or c
                 for c in norm_active_clubs
@@ -2597,25 +2705,53 @@ def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", prese
                 orig_valid
             )
             mapped_entries = {}
-            for idx, name in enumerate(orig_valid):
-                clean = strip_invisible_chars(name)
-                nk = normalize_player_name(clean)
-                pid = normalize_entity_id(orig_valid_ids[idx]) if has_aligned else None
-                if pid is not None:
-                    pk = str(pid)
-                    if step_club_constraints and pk != target_pid_key:
-                        e_clubs = pid_clubs.get(pk, set())
-                        if any(c not in e_clubs for c in step_club_constraints):
-                            continue
-                    disp = day_pid_to_spelling.get(
-                        pk, day_norm_to_spelling.get(nk, clean) if nk else clean
-                    )
-                    if disp:
-                        mapped_entries[("id", pk)] = (disp, pid)
-                else:
-                    disp = day_norm_to_spelling.get(nk, clean) if nk else clean
-                    if disp:
-                        mapped_entries[("name", nk or disp)] = (disp, None)
+            if day_had_club_rename and norm_active_clubs:
+                # Recompute valid pool from rebuilt canonical club_to_entities so players from
+                # previously split club tokens are not dropped.
+                pool_eids = None
+                for ac in norm_active_clubs:
+                    c_set = club_to_entities.get(ac, set())
+                    pool_eids = set(c_set) if pool_eids is None else (pool_eids & c_set)
+                pool_eids = pool_eids or set()
+                for eid in pool_eids:
+                    if not isinstance(eid, int):
+                        continue
+                    pk = str(eid)
+                    if pk not in ap_valid_ids:
+                        continue
+                    disp = fixed_entity_name.get(eid) or day_pid_to_spelling.get(pk)
+                    if not disp:
+                        continue
+                    # Enforce country constraints when active_clubs includes a national team
+                    p_nat = ap_nat_by_id.get(pk, "")
+                    if any(
+                        (ac in canonical_countries and ac != "Monaco")
+                        and not is_entity_allowed_for_country(pk, ac, canonical_nationality=p_nat)
+                        for ac in norm_active_clubs
+                    ):
+                        continue
+                    mapped_entries[("id", pk)] = (disp, eid)
+                has_aligned = True
+            else:
+                for idx, name in enumerate(orig_valid):
+                    clean = strip_invisible_chars(name)
+                    nk = normalize_player_name(clean)
+                    pid = normalize_entity_id(orig_valid_ids[idx]) if has_aligned else None
+                    if pid is not None:
+                        pk = str(pid)
+                        if step_club_constraints and pk != target_pid_key:
+                            e_clubs = pid_clubs.get(pk, set())
+                            if any(c not in e_clubs for c in step_club_constraints):
+                                continue
+                        disp = day_pid_to_spelling.get(
+                            pk, day_norm_to_spelling.get(nk, clean) if nk else clean
+                        )
+                        if disp:
+                            mapped_entries[("id", pk)] = (disp, pid)
+                    else:
+                        disp = day_norm_to_spelling.get(nk, clean) if nk else clean
+                        if disp:
+                            mapped_entries[("name", nk or disp)] = (disp, None)
 
             if canon_target:
                 if has_aligned and raw_target_pid is not None:

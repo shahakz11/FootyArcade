@@ -270,13 +270,13 @@ class TestTeammatesDataset(unittest.TestCase):
         self.assertEqual(
             btd.clean_club_name('Футбольный клуб "Локомотив" Москва'), "Lokomotiv Moscow"
         )
-        self.assertEqual(btd.clean_club_name("Fußballclub Red Bull Salzburg"), "Red Bull Salzburg")
+        self.assertEqual(btd.clean_club_name("Fußballclub Red Bull Salzburg"), "Salzburg")
         self.assertEqual(btd.clean_club_name("Società Sportiva Lazio S.p.A."), "Lazio")
         self.assertEqual(btd.clean_club_name("Associazione Sportiva Roma"), "Roma")
         self.assertEqual(
             btd.clean_club_name("Olympiakos Syndesmos Filathlon Peiraios"), "Olympiacos"
         )
-        self.assertEqual(btd.clean_club_name("AO Zenit Sankt-Peterburg"), "Zenit Saint Petersburg")
+        self.assertEqual(btd.clean_club_name("AO Zenit Sankt-Peterburg"), "Zenit S-Pb")
         self.assertEqual(btd.clean_club_name("A.G.S Asteras Tripolis"), "Asteras Tripolis")
         self.assertEqual(btd.clean_club_name("APS Atromitos Athinon"), "Atromitos")
         self.assertEqual(btd.clean_club_name("PFK CSKA Moskva"), "CSKA Moscow")

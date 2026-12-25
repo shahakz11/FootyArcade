@@ -52,15 +52,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=62"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=62"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=63"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=63"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-CQ4OVYU3.js"/>
 <link rel="modulepreload" href="../../../../games/chunks/chunk-TPQIXWXQ.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=62" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=63" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=62"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=63"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/premier-league/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=62",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=c0019c2f90fd",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/premier-league/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=63",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=8081d527c7d3",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -232,7 +232,7 @@
           "name": "¿Cuántas cadenas de trayectoria incluye Cadena de Jugadores de la Premier League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "El paquete inglés ofrece 45 cadenas verificadas —entre ellas Brennan Johnson (4 clubes, Crystal Palace → Forest → Nott'm Forest → Tottenham Hotspur) y Oleksandr Zinchenko (4 clubes)— con historiales de Transfermarkt."
+            "text": "El paquete inglés ofrece 45 cadenas verificadas —entre ellas Marc Guéhi (4 clubes, Manchester City → Chelsea → Swansea City → Crystal Palace) y Michael Owen (4 clubes)— con historiales de Transfermarkt."
           }
         },
         {
@@ -498,7 +498,7 @@ Roberto Baggio
                     Premier League Cadena de Jugadores: Archivo y Estrategia
                 </h2>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    El archivo inglés de <strong>Cadena de Jugadores</strong> reúne <strong>45 cadenas de trayectoria</strong> de Transfermarkt (junio 2026). En la Premier League, <strong>Erling Haaland</strong> firma el tope de <strong>36 goles</strong> (Manchester City, 2022/23), <strong>Alexander Isak</strong> marca €145M (Liverpool, 2025) y el catálogo suma <strong>96 clásicos</strong> como Manchester City vs Arsenal FC (2–1, 2026).
+                    El archivo inglés de <strong>Cadena de Jugadores</strong> reúne <strong>45 cadenas de trayectoria</strong> de Transfermarkt (junio 2026). En la Premier League, <strong>Erling Haaland</strong> firma el tope de <strong>36 goles</strong> (Manchester City, 2022/23), <strong>Alexander Isak</strong> marca €145M (Liverpool, 2025) y el catálogo suma <strong>96 clásicos</strong> como Manchester City vs Arsenal (2–1, 2026).
                 </p>
                 <div class="space-y-2.5 pt-1">
                     <h3 id="transfermarkt-records-heading" class="font-headline text-base uppercase italic text-on-background tracking-wide">
@@ -515,24 +515,6 @@ Roberto Baggio
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-white/5">
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Brennan Johnson</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Gales · Delantero</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Crystal Palace → Forest → Nott&#x27;m Forest → Tottenham Hotspur</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Oleksandr Zinchenko</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Ucrania · Defensa</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Manchester City → Forest → Nott&#x27;m Forest → Arsenal</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Anthony Elanga</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Suecia · Delantero</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Manchester United → Forest → Nott&#x27;m Forest → Newcastle United</td>
-                            </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Marc Guéhi</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Defensa</td>
@@ -552,16 +534,10 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Liverpool → Southampton → England → Arsenal</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Douglas Luiz</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brasil · Centrocampista</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Manchester City → Forest → Nott&#x27;m Forest → Brazil</td>
-                            </tr>
-                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Gylfi Sigurdsson</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Islandia · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Tottenham Hotspur → Swansea City → Reading → Everton</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Tottenham → Swansea City → Reading → Everton</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Harvey Barnes</td>
@@ -570,16 +546,28 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Newcastle United → West Brom → England → Leicester City</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Oleksandr Zinchenko</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Ucrania · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Nottingham Forest → Manchester City → Arsenal → Ukraine</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ben White</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Defensa</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Arsenal → Brighton &amp; Hove Albion → England → Leeds United</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Arsenal → Brighton → England → Leeds United</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Conor Gallagher</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Chelsea → West Brom → England → Tottenham Hotspur</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Chelsea → West Brom → England → Tottenham</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Anthony Elanga</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Suecia · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Nottingham Forest → Newcastle United → Manchester United → Sweden</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kurt Zouma</td>
@@ -597,7 +585,7 @@ Roberto Baggio
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Omari Hutchinson</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Chelsea → England → Forest → Ipswich</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Chelsea → England → Nottingham Forest → Ipswich Town</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Craig Bellamy</td>
@@ -615,7 +603,7 @@ Roberto Baggio
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Wilson Palacios</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Honduras · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Birmingham → Wigan → Stoke City → Tottenham Hotspur</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Birmingham → Wigan → Stoke City → Tottenham</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mateus Fernandes</td>
@@ -633,7 +621,7 @@ Roberto Baggio
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Georginio Rutter</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Francia · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France → Rennes → Brighton &amp; Hove Albion → Leeds United</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France → Rennes → Brighton → Leeds United</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">John Stones</td>
@@ -647,6 +635,18 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">England → Brentford → Aston Villa → Exeter City</td>
                             </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Nathan Aké</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Países Bajos · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Chelsea → Reading → Watford → Netherlands</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Douglas Luiz</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brasil · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brazil → Manchester City → Juventus → Nottingham Forest</td>
+                            </tr>
                             </tbody>
                         </table>
                     </div>
@@ -656,7 +656,7 @@ Roberto Baggio
                         Datos Verificados de Cadenas en Premier League
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Ruta destacada de la Premier League: Brennan Johnson encadena 4 etapas (Crystal Palace → Forest → Nott&#x27;m Forest → Tottenham Hotspur).</li>
+                        <li class="leading-relaxed">Ruta destacada de la Premier League: Marc Guéhi encadena 4 etapas (Manchester City → Chelsea → Swansea City → Crystal Palace).</li>
                         <li class="leading-relaxed">Clubes nodo más frecuentes en Premier League: Chelsea (18), England (15), Manchester City (9) conectan la mayor parte de los puentes.</li>
                         <li class="leading-relaxed">Nacionalidades líderes entre objetivos de la Premier League: England (17), France (4), Algeria (2).</li>
                         <li class="leading-relaxed">Profundidad de la Premier League: 45 futbolistas misteriosos verificados con rutas de clubes oficiales.</li>
@@ -741,7 +741,7 @@ Roberto Baggio
                             <span>¿Cuántas cadenas de trayectoria incluye Cadena de Jugadores de la Premier League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">El paquete inglés ofrece 45 cadenas verificadas —entre ellas Brennan Johnson (4 clubes, Crystal Palace → Forest → Nott&#x27;m Forest → Tottenham Hotspur) y Oleksandr Zinchenko (4 clubes)— con historiales de Transfermarkt.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">El paquete inglés ofrece 45 cadenas verificadas —entre ellas Marc Guéhi (4 clubes, Manchester City → Chelsea → Swansea City → Crystal Palace) y Michael Owen (4 clubes)— con historiales de Transfermarkt.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1192,10 +1192,10 @@ Roberto Baggio
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=62"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=62"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=62"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=62"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=63"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=63"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=63"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=63"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Datos de trayectoria y fichajes actualizados a junio de 2026.";
@@ -1214,7 +1214,7 @@ Roberto Baggio
         
         
     </script>
-<script defer src="../../../../games/footy-engine-kit.min.js?v=62"></script>
-<script defer src="../../../../games/engines/player_chain.min.js?v=62"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=63"></script>
+<script defer src="../../../../games/engines/player_chain.min.js?v=63"></script>
 </body>
 </html>

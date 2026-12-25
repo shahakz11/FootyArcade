@@ -22,7 +22,8 @@
       {
         "display_name": "Eintracht Frankfurt",
         "aliases": [
-          "E. Frankfurt"
+          "E. Frankfurt",
+          "Frankfurt"
         ],
         "hidden": false
       },
@@ -73,14 +74,16 @@
       {
         "display_name": "Brighton",
         "aliases": [
-          "Brighton & Hove Albion"
+          "Brighton & Hove Albion",
+          "Brighton and Hove Albion"
         ],
         "hidden": false
       },
       {
         "display_name": "Wolves",
         "aliases": [
-          "Wolverhampton Wanderers"
+          "Wolverhampton Wanderers",
+          "Wolverhampton"
         ],
         "hidden": false
       },
@@ -344,7 +347,8 @@
       {
         "display_name": "Tottenham",
         "aliases": [
-          "Tottenham Hotspur"
+          "Tottenham Hotspur",
+          "Spurs"
         ],
         "hidden": false
       },
@@ -441,7 +445,8 @@
         "display_name": "Fenerbahçe",
         "aliases": [
           "Fenerbahçe SK",
-          "Fenerbahce"
+          "Fenerbahce",
+          "Fenerbahce SK"
         ],
         "hidden": false
       },
@@ -530,7 +535,8 @@
           "Strasbourg",
           "RC Strasbourg Alsace",
           "Racing Club de Strasbourg",
-          "Racing Strasbourg"
+          "Racing Strasbourg",
+          "Strasbourg Alsace"
         ],
         "hidden": false
       },
@@ -547,7 +553,8 @@
         "display_name": "Shakhtar D.",
         "aliases": [
           "Shakhtar Donetsk",
-          "FC Shakhtar Donetsk"
+          "FC Shakhtar Donetsk",
+          "Shakhtar D"
         ],
         "hidden": false
       },
@@ -684,7 +691,9 @@
       {
         "display_name": "Tianjin Tianhai",
         "aliases": [
-          "TJ Quanjian"
+          "TJ Quanjian",
+          "TJ Tianhai",
+          "Tianjin Quanjian"
         ],
         "hidden": false
       },
@@ -820,7 +829,8 @@
       {
         "display_name": "Al-Ittihad",
         "aliases": [
-          "Al-Ittihad Jeddah"
+          "Al-Ittihad Jeddah",
+          "Al-Ittihad Club"
         ],
         "hidden": false
       },

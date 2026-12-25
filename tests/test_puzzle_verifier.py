@@ -7553,15 +7553,15 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
             "steps": [
                 {
                     "step_number": 1,
-                    "club": "FC Barcelona",
-                    "active_clubs": ["FC Barcelona"],
+                    "club": "Barcelona",
+                    "active_clubs": ["Barcelona"],
                     "valid_players": ["Lionel Messi", "Sergio Busquets"],
                     "valid_player_ids": [28003, 65230],
                 },
                 {
                     "step_number": 2,
-                    "club": "Inter Miami CF",
-                    "active_clubs": ["FC Barcelona", "Inter Miami CF"],
+                    "club": "Inter Miami",
+                    "active_clubs": ["Barcelona", "Inter Miami"],
                     "valid_players": ["Lionel Messi", "Sergio Busquets"],
                     "valid_player_ids": [28003, 65230],
                 },
@@ -7569,8 +7569,8 @@ class TestCanonicalPlayerParityGates(unittest.TestCase):
         }
         fake_ref_data = {
             "hist_clubs_by_pid": {
-                "28003": {"FC Barcelona", "Inter Miami CF"},
-                "65230": {"FC Barcelona", "Inter Miami CF"},
+                "28003": {"Barcelona", "Inter Miami"},
+                "65230": {"Barcelona", "Inter Miami"},
             },
             "stats_clubs_by_pid": {},
         }

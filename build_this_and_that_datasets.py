@@ -83,6 +83,12 @@ CLUB_CAREER_DB_ALIASES = {
     "Athletic Club": ("Athletic", "Athletic Bilbao", "Athletic Club"),
     "Eintracht Frankfurt": ("Frankfurt", "E. Frankfurt", "Eintracht Frankfurt"),
     "VfB Stuttgart": ("Stuttgart", "VfB Stuttgart"),
+    "Tottenham Hotspur": ("Tottenham", "Tottenham Hotspur"),
+    "Monaco": ("AS Monaco", "Monaco"),
+    "Fenerbahçe": ("Fenerbahçe", "Fenerbahce"),
+    "Hamburger SV": ("Hamburger", "Hamburg", "Hamburger SV"),
+    "Zenit St. Petersburg": ("Zenit S-Pb", "Zenit Saint Petersburg", "Zenit St. Petersburg"),
+    "Schalke 04": ("Schalke", "Schalke 04", "FC Schalke 04"),
 }
 
 # ─────────────────────────────────────────────────────────────
