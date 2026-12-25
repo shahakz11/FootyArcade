@@ -2537,22 +2537,8 @@
     const base = `${resolveGamesBase()}league-packs/${encodeURIComponent(slug)}/${encodeURIComponent(gameId)}`;
     const entry = getOrCreatePackEntry(slug, gameId);
     const assetQuery = resolveAssetVersionQuery();
-    const isColdManifest = !entry.manifest;
-    const rawIdx = Number.isFinite(Number(puzzleIndex)) ? Math.floor(Number(puzzleIndex)) : 0;
 
-    const manifestPromise = ensurePackManifest(entry, base, assetQuery);
-
-    let speculativeChunkIdx = -1;
-    let speculativeUrl = '';
-    let speculativeChunkPromise = null;
-    if (isColdManifest) {
-      speculativeChunkIdx = rawIdx <= 0 ? 0 : Math.floor(rawIdx / 10);
-      speculativeUrl = `${base}/c${speculativeChunkIdx}.json${assetQuery}`;
-      speculativeChunkPromise = ensurePackChunk(entry, speculativeChunkIdx, speculativeUrl);
-      speculativeChunkPromise.catch(() => {});
-    }
-
-    const m = await manifestPromise;
+    const m = await ensurePackManifest(entry, base, assetQuery);
     const count = Math.max(0, Number(m?.count) || 0);
     if (count <= 0) throw new Error('Empty pack');
     const idx = ((puzzleIndex % count) + count) % count;
@@ -2567,19 +2553,7 @@
     const q = ver ? `?v=${encodeURIComponent(ver)}` : '';
     const exactChunkUrl = `${base}/c${chunkIdx}.json${q}`;
 
-    let chunkPromise;
-    if (entry.chunks[chunkIdx]) {
-      chunkPromise = Promise.resolve(entry.chunks[chunkIdx]);
-    } else if (speculativeChunkPromise && speculativeChunkIdx === chunkIdx) {
-      chunkPromise = speculativeChunkPromise.catch((err) => {
-        if (exactChunkUrl !== speculativeUrl) {
-          return ensurePackChunk(entry, chunkIdx, exactChunkUrl);
-        }
-        throw err;
-      });
-    } else {
-      chunkPromise = ensurePackChunk(entry, chunkIdx, exactChunkUrl);
-    }
+    const chunkPromise = ensurePackChunk(entry, chunkIdx, exactChunkUrl);
 
     const poolPromise =
       prefetchedPoolId && prefetchedPoolHash
