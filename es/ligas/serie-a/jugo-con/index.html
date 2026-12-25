@@ -62,7 +62,7 @@ content="jugó con, adivina el jugador, adivina el futbolista, compañeros de f�
 <noscript>
 <link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=75"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/serie-a/played_with",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=75",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=4e928e70a183",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/serie-a/played_with",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=75",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=07d3b3bfffe3",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 249, 115, 22;
@@ -246,7 +246,7 @@ content="jugó con, adivina el jugador, adivina el futbolista, compañeros de f�
           "name": "¿Qué táctica funciona mejor en Jugó Con de la Serie A con 5 Vidas?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Sigue los cruces directos entre Turín, Milán, Roma y Nápoles; cruzar a Mauro Icardi (Argentina · Attack) o Federico Chiesa (€70.0M) con los clubes compartidos destapa al protagonista pronto."
+            "text": "Sigue los cruces directos entre Turín, Milán, Roma y Nápoles; cruzar a Stefano Sensi (Italy · Midfield) o Mauro Icardi (€100.0M) con los clubes compartidos destapa al protagonista pronto."
           }
         },
         {
@@ -499,6 +499,12 @@ Por favor selecciona un futbolista de la lista desplegable.
                                 <td class="py-2 pr-3 text-on-surface-variant">Wojciech Szczesny, Alessandro Florenzi, Paulo Dybala</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Stefano Sensi</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">€30.0M</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Nicolò Barella, Domenico Berardi, Andrea Consigli</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mauro Icardi</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Argentina · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€100.0M</td>
@@ -527,12 +533,6 @@ Por favor selecciona un futbolista de la lista desplegable.
                                 <td class="py-2 pr-3 text-on-surface-variant">Montenegro · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">€30.0M</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Suat Serdar, Adem Ljajic, Wissam Ben Yedder</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Stefano Sensi</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">€30.0M</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Nicolò Barella, Domenico Berardi, Andrea Consigli</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Khvicha Kvaratskhelia</td>
@@ -712,7 +712,7 @@ Por favor selecciona un futbolista de la lista desplegable.
                             <span>¿Qué táctica funciona mejor en Jugó Con de la Serie A con 5 Vidas?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Sigue los cruces directos entre Turín, Milán, Roma y Nápoles; cruzar a Mauro Icardi (Argentina · Attack) o Federico Chiesa (€70.0M) con los clubes compartidos destapa al protagonista pronto.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Sigue los cruces directos entre Turín, Milán, Roma y Nápoles; cruzar a Stefano Sensi (Italy · Midfield) o Mauro Icardi (€100.0M) con los clubes compartidos destapa al protagonista pronto.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">

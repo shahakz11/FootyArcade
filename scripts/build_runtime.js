@@ -1012,13 +1012,17 @@ async function buildFootyUiJs(
       {
         name: 'compact-runtime-tables',
         setup(build) {
-          build.onResolve({ filter: /\.css$/ }, (args) => ({
-            path: path.resolve(args.resolveDir, args.path),
-            namespace: 'fa-lazy-css',
-          }));
+          build.onResolve({ filter: /\.css$/ }, (args) => {
+            const absPath = path.resolve(args.resolveDir, args.path);
+            return {
+              path: path.relative(ROOT, absPath).split(path.sep).join('/'),
+              namespace: 'fa-lazy-css',
+            };
+          });
           build.onLoad({ filter: /.*/, namespace: 'fa-lazy-css' }, (args) => {
+            const absPath = path.resolve(ROOT, args.path);
             const cssMinResult = esbuild.buildSync({
-              entryPoints: [args.path],
+              entryPoints: [absPath],
               bundle: true,
               minify: true,
               external: ['./fonts/*'],
@@ -1032,7 +1036,7 @@ async function buildFootyUiJs(
             for (const [varName, literal] of cssContext.activeCssAliases || []) {
               css = css.replaceAll(literal, `var(${varName})`);
             }
-            const id = path.basename(args.path, '.css');
+            const id = path.basename(absPath, '.css');
             return {
               contents: `import { injectCss } from './inject-css.js';\ninjectCss(${JSON.stringify(id)}, ${JSON.stringify(css)});\n`,
               resolveDir: jsDir,
