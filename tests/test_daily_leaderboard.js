@@ -330,6 +330,12 @@ function createMiniDom(lang = 'en') {
       this.children.push(child);
       return child;
     }
+    remove() {
+      if (this.parentNode && Array.isArray(this.parentNode.children)) {
+        this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+      }
+      this.parentNode = null;
+    }
     addEventListener(type, fn) {
       if (!this.listeners.has(type)) this.listeners.set(type, []);
       this.listeners.get(type).push(fn);
@@ -338,7 +344,10 @@ function createMiniDom(lang = 'en') {
       const fns = this.listeners.get(ev.type) || [];
       fns.forEach((fn) => fn(ev));
     }
-    focus() {}
+    focus() {
+      this._focused = true;
+      if (this._onFocus) this._onFocus(this);
+    }
     scrollIntoView() {}
     closest(sel) {
       const parts = sel.split(',').map((s) => s.trim());
@@ -346,8 +355,18 @@ function createMiniDom(lang = 'en') {
         for (const p of parts) {
           if (p.startsWith('#') && cur.id === p.slice(1)) return cur;
           if (p.startsWith('[') && p.endsWith(']')) {
-            const attr = p.slice(1, -1);
-            if (cur.hasAttribute(attr)) return cur;
+            const inner = p.slice(1, -1);
+            const eqIdx = inner.indexOf('=');
+            if (eqIdx === -1) {
+              if (cur.hasAttribute(inner)) return cur;
+            } else {
+              const attr = inner.slice(0, eqIdx).trim();
+              const val = inner
+                .slice(eqIdx + 1)
+                .trim()
+                .replace(/^["']|["']$/g, '');
+              if (cur.getAttribute(attr) === val) return cur;
+            }
           }
           if (p.startsWith('.') && cur.classList.contains(p.slice(1))) return cur;
         }
@@ -399,6 +418,7 @@ function createMiniDom(lang = 'en') {
     ['p', 'fa-lb-subtitle'],
     ['button', 'fa-lb-tab-daily'],
     ['button', 'fa-lb-tab-weekly'],
+    ['div', 'fa-lb-preview-panel'],
     ['div', 'fa-lb-preview-status'],
     ['div', 'fa-lb-preview-table-wrap'],
     ['tbody', 'fa-lb-preview-body'],
@@ -408,8 +428,20 @@ function createMiniDom(lang = 'en') {
   ids.forEach(([tag, id]) => {
     const el = new MiniElement(tag);
     el.id = id;
-    if (id === 'fa-lb-tab-daily') el.setAttribute('data-lb-period', 'daily');
-    if (id === 'fa-lb-tab-weekly') el.setAttribute('data-lb-period', 'weekly');
+    if (id === 'fa-lb-tab-daily') {
+      el.setAttribute('role', 'tab');
+      el.setAttribute('data-lb-period', 'daily');
+      el.setAttribute('tabindex', '0');
+    }
+    if (id === 'fa-lb-tab-weekly') {
+      el.setAttribute('role', 'tab');
+      el.setAttribute('data-lb-period', 'weekly');
+      el.setAttribute('tabindex', '-1');
+    }
+    if (id === 'fa-lb-preview-panel') {
+      el.setAttribute('role', 'tabpanel');
+      el.setAttribute('aria-labelledby', 'fa-lb-tab-daily');
+    }
     lbSection.appendChild(el);
     elMap[id] = el;
   });
@@ -1064,8 +1096,182 @@ async function run() {
     assert.ok(container.innerHTML.includes('TopScorer9'));
     const syncEvent = trackedEvents.find((ev) => ev.eventName === 'daily_leaderboard_sync');
     assert.ok(syncEvent, 'Expected daily_leaderboard_sync analytics event to fire');
+    assert.strictEqual(syncEvent.params.entry_source, 'post_game_modal');
+    assert.strictEqual(syncEvent.params.method, 'manual_submit');
     assert.strictEqual(syncEvent.params.daily_completed, 1);
     assert.strictEqual(syncEvent.params.locale, 'en');
+  });
+
+  await test('Client: Share My Rank (text, WhatsApp, lazy PNG) & Invite Friends render, lazy-load scorecard, and emit analytics', async () => {
+    const { ctx, elMap, localStorage } = createMiniDom('en');
+    ctx.location.hostname = 'playmaker.best';
+    localStorage.setItem('playmaker_cookie_consent', 'granted');
+    localStorage.setItem(
+      'fa_cookie_consent_v1',
+      JSON.stringify({ essential: true, analytics: true, timestamp: Date.now() })
+    );
+
+    const trackedEvents = [];
+    ctx.gtag = (cmd, eventName, params) => {
+      if (cmd === 'event') trackedEvents.push({ eventName, params });
+    };
+
+    const clipboardWrites = [];
+    ctx.navigator.clipboard = {
+      writeText: async (txt) => {
+        clipboardWrites.push(txt);
+      },
+    };
+    const openedUrls = [];
+    ctx.open = (u) => {
+      openedUrls.push(u);
+    };
+
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+
+    const snapshot = {
+      status: 'success',
+      period: 'daily',
+      maxGames: 12,
+      totalPlayers: 42,
+      entries: [
+        { rank: 1, nickname: 'TikiTaka99', gamesCompleted: 12, totalPoints: 1140, isMe: false },
+        { rank: 2, nickname: 'ElMaestro', gamesCompleted: 11, totalPoints: 1050, isMe: false },
+      ],
+      me: { rank: 7, nickname: 'GoalPoacher', gamesCompleted: 9, totalPoints: 860 },
+    };
+
+    // Lobby preview card renders Share My Rank & Invite Friends buttons when snapshot.me exists
+    await ui.initLobbyLeaderboard({
+      lang: 'en',
+      fetchImpl: async () => ({ ok: true, json: async () => snapshot }),
+    });
+    const barHtml = elMap['fa-lb-personal-bar'].innerHTML;
+    assert.ok(barHtml.includes('data-lb-action="share-text"'), 'Ranked player sees Share Rank');
+    assert.ok(barHtml.includes('data-lb-action="share-wa"'), 'Ranked player sees WhatsApp');
+    assert.ok(barHtml.includes('data-lb-action="share-png"'), 'Ranked player sees Share PNG');
+    assert.ok(barHtml.includes('data-lb-action="invite-friends"'), 'Ranked player sees Invite');
+
+    // Text share & WhatsApp share helpers
+    const textRes = await ui.shareGlobalLeaderboardRankText({
+      snapshot,
+      period: 'daily',
+      lang: 'en',
+      shareSurface: 'lobby_leaderboard',
+    });
+    assert.strictEqual(textRes.method, 'clipboard');
+    assert.ok(clipboardWrites.some((t) => t.includes('#7') && t.includes('860')));
+
+    const waRes = ui.shareGlobalLeaderboardRankWhatsApp({
+      snapshot,
+      period: 'daily',
+      lang: 'en',
+      shareSurface: 'lobby_leaderboard',
+    });
+    assert.strictEqual(waRes.method, 'whatsapp');
+    assert.ok(openedUrls.some((u) => u.startsWith('https://wa.me/?text=')));
+
+    // Invite Friends helper (works for all visitors, including ES locale)
+    const inviteRes = await ui.inviteFriendsToLeaderboard({
+      period: 'weekly',
+      lang: 'es',
+      shareSurface: 'leaderboard_modal',
+    });
+    assert.strictEqual(inviteRes.method, 'clipboard');
+    assert.ok(clipboardWrites.some((t) => t.includes('Clasificación Global')));
+
+    // Lazy PNG share: invokes lazy loader and FootyScorecardImage.renderAndShareGlobalLeaderboardScorecard
+    let loaderCalls = 0;
+    const pngRes = await ui.shareGlobalLeaderboardRankImage({
+      snapshot,
+      period: 'daily',
+      lang: 'en',
+      shareSurface: 'lobby_leaderboard',
+      loadRenderer: async () => {
+        loaderCalls += 1;
+        return {
+          renderAndShareGlobalLeaderboardScorecard: async (payload) => {
+            assert.strictEqual(payload.period, 'daily');
+            assert.strictEqual(payload.me.rank, 7);
+            return {
+              method: 'image_download',
+              downloaded: true,
+              filename: 'playmaker-leaderboard-daily-2026-12-24.png',
+            };
+          },
+        };
+      },
+    });
+    assert.strictEqual(loaderCalls, 1, 'PNG share must invoke lazy scorecard renderer loader');
+    assert.strictEqual(pngRes.downloaded, true);
+    assert.strictEqual(pngRes.method, 'image_download');
+
+    // Error fallback when lazy renderer fails
+    const pngErrRes = await ui.shareGlobalLeaderboardRankImage({
+      snapshot,
+      period: 'daily',
+      lang: 'en',
+      shareSurface: 'lobby_leaderboard',
+      loadRenderer: async () => {
+        throw new Error('Chunk load failed');
+      },
+    });
+    assert.strictEqual(pngErrRes.method, 'error');
+
+    // Analytics assertions: daily_leaderboard_shared (text, whatsapp, image) & daily_leaderboard_invite_clicked
+    const sharedEvs = trackedEvents.filter((e) => e.eventName === 'daily_leaderboard_shared');
+    assert.ok(
+      sharedEvs.some(
+        (e) =>
+          e.params.share_channel === 'text' &&
+          e.params.value === 'daily' &&
+          String(e.params.extra_details || '').includes('period: daily')
+      ),
+      'Expected daily_leaderboard_shared (text, daily)'
+    );
+    assert.ok(
+      sharedEvs.some(
+        (e) =>
+          e.params.share_channel === 'whatsapp' &&
+          e.params.value === 'daily' &&
+          String(e.params.extra_details || '').includes('period: daily')
+      ),
+      'Expected daily_leaderboard_shared (whatsapp, daily)'
+    );
+    assert.ok(
+      sharedEvs.some(
+        (e) =>
+          e.params.share_channel === 'image' &&
+          e.params.value === 'daily' &&
+          String(e.params.extra_details || '').includes('period: daily')
+      ),
+      'Expected daily_leaderboard_shared (image, daily)'
+    );
+    const inviteEv = trackedEvents.find((e) => e.eventName === 'daily_leaderboard_invite_clicked');
+    assert.ok(inviteEv, 'Expected daily_leaderboard_invite_clicked event');
+    assert.strictEqual(inviteEv.params.value, 'weekly');
+    assert.ok(String(inviteEv.params.extra_details || '').includes('period: weekly'));
+    assert.strictEqual(inviteEv.params.locale, 'es');
+
+    // Unranked visitor sees Invite Friends but NOT Share My Rank
+    ui._resetDailyLeaderboardStateForTest();
+    await ui.initLobbyLeaderboard({
+      lang: 'en',
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({ ...snapshot, me: null }),
+      }),
+    });
+    const unrankedBarHtml = elMap['fa-lb-personal-bar'].innerHTML;
+    assert.ok(
+      unrankedBarHtml.includes('data-lb-action="invite-friends"'),
+      'Unranked visitor must see Invite Friends CTA'
+    );
+    assert.ok(
+      !unrankedBarHtml.includes('data-lb-action="share-png"'),
+      'Unranked visitor must not see Share PNG CTA'
+    );
   });
 
   await test('Scoring: club_connect lowerIsBetter (1-clue win=100, 5-clue win=20, 5-clue loss=0) on client & server', async () => {
@@ -1294,8 +1500,8 @@ async function run() {
     assert.strictEqual(snap.ranked[0].nickname, 'TzPlayer');
   });
 
-  await test('GAS: batches nickname updates across 20 historical rows and preserves updatedAt on unchanged scores', () => {
-    const { ctx, post, sheetWriteCounts } = createGasSandbox();
+  await test('GAS: skips historical row rewrites on nickname change, preserves updatedAt on unchanged scores, and resolves new nickname on daily & weekly reads', () => {
+    const { ctx, post, get, sheetWriteCounts } = createGasSandbox();
     const sheet = ctx.ensureDailyLeaderboardSheet_(ctx.SpreadsheetApp.getActiveSpreadsheet());
     const nowMs = Date.now();
     const todayUtc = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs));
@@ -1372,7 +1578,7 @@ async function run() {
     assert.strictEqual(sheet._rows[sheet._rows.length - 1][6], 80);
     assert.strictEqual(sheet._rows[sheet._rows.length - 1][7], earlierTs);
 
-    // 3. Update nickname across all 20 historical rows + today row -> batched writes (<= 2 calls), updatedAt preserved
+    // 3. Update nickname with today's score -> updates ONLY today's row (1 write, 0 historical rewrites)
     sheetWriteCounts.clear();
     const resNick = post({
       type: 'submit_daily_leaderboard_score',
@@ -1386,20 +1592,119 @@ async function run() {
     });
     assert.strictEqual(resNick.status, 'success');
     const writeCalls = sheetWriteCounts.get('Daily_Leaderboard_Entries') || 0;
-    assert.ok(
-      writeCalls >= 1 && writeCalls <= 2,
-      `Expected batched writes (<=2), got ${writeCalls}`
+    assert.strictEqual(
+      writeCalls,
+      1,
+      `Expected 1 write call for today row only, got ${writeCalls}`
     );
-    // Verify all 21 rows of p_batch_nick have NewBatchedNick and preserved updatedAt
-    let nickCount = 0;
+    // Historical rows remain untouched; today's row gets NewBatchedNick and refreshed updatedAt
+    let historicalOldNickCount = 0;
+    let updatedTodayNickCount = 0;
     for (let r = 1; r < sheet._rows.length; r++) {
       if (sheet._rows[r][1] === 'p_batch_nick') {
-        assert.strictEqual(sheet._rows[r][2], 'NewBatchedNick');
-        nickCount += 1;
+        if (sheet._rows[r][0] === "'" + todayUtc) {
+          assert.strictEqual(sheet._rows[r][2], 'NewBatchedNick');
+          assert.notStrictEqual(sheet._rows[r][7], earlierTs);
+          updatedTodayNickCount += 1;
+        } else {
+          assert.strictEqual(sheet._rows[r][2], 'OldNick');
+          historicalOldNickCount += 1;
+        }
       }
     }
-    assert.strictEqual(nickCount, 21);
-    assert.strictEqual(sheet._rows[sheet._rows.length - 1][7], earlierTs);
+    assert.strictEqual(historicalOldNickCount, 20);
+    assert.strictEqual(updatedTodayNickCount, 1);
+
+    // Both daily and weekly leaderboard reads display NewBatchedNick via latest Updated At resolution
+    const dailyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_batch_nick',
+    });
+    assert.strictEqual(dailyBoard.status, 'success');
+    assert.strictEqual(dailyBoard.me.nickname, 'NewBatchedNick');
+
+    const weeklyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      participantId: 'p_batch_nick',
+    });
+    assert.strictEqual(weeklyBoard.status, 'success');
+    assert.strictEqual(weeklyBoard.me.nickname, 'NewBatchedNick');
+  });
+
+  await test('GAS: updateNicknameOnly with 168 historical rows updates at most 1 row and displays new nickname on daily & weekly reads', () => {
+    const { ctx, post, get, sheetWriteCounts } = createGasSandbox();
+    const sheet = ctx.ensureDailyLeaderboardSheet_(ctx.SpreadsheetApp.getActiveSpreadsheet());
+    const nowMs = Date.now();
+    const games = [
+      'top_transfers',
+      'transfer_destination',
+      'top_scorers',
+      'club_connect',
+      'player_chain',
+      'played_with',
+      'passport_fc',
+      'this_and_that',
+      'anyone_but',
+      'linem_up',
+      'teammates',
+      'more_or_less',
+    ];
+    assert.strictEqual(games.length, 12);
+
+    // Seed 14 days * 12 games = 168 rows for p_nickonly_168
+    const seedRows = [];
+    for (let d = 13; d >= 0; d--) {
+      const dayStr = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs - d * 86400000));
+      for (let g = 0; g < games.length; g++) {
+        const ts = new Date(nowMs - (d * 24 + (12 - g)) * 3600 * 1000).toISOString();
+        seedRows.push(["'" + dayStr, 'p_nickonly_168', 'LegacyNick', games[g], 5, 10, 50, ts]);
+      }
+    }
+    assert.strictEqual(seedRows.length, 168);
+    sheet.getRange(2, 1, seedRows.length, 8).setValues(seedRows);
+
+    sheetWriteCounts.clear();
+    const res = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_nickonly_168',
+      nickname: 'FreshNick168',
+      updateNicknameOnly: true,
+    });
+    assert.strictEqual(res.status, 'success');
+    assert.strictEqual(res.upserted, 0);
+    assert.strictEqual(
+      sheetWriteCounts.get('Daily_Leaderboard_Entries') || 0,
+      1,
+      'updateNicknameOnly must issue at most 1 write RPC'
+    );
+
+    let updatedRows = 0;
+    let untouchedRows = 0;
+    for (let r = 1; r < sheet._rows.length; r++) {
+      if (sheet._rows[r][2] === 'FreshNick168') updatedRows += 1;
+      else if (sheet._rows[r][2] === 'LegacyNick') untouchedRows += 1;
+    }
+    assert.strictEqual(updatedRows, 1, 'updateNicknameOnly must update exactly 1 row');
+    assert.strictEqual(untouchedRows, 167, 'Remaining 167 historical rows must stay untouched');
+
+    const dailyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_nickonly_168',
+    });
+    assert.strictEqual(dailyBoard.status, 'success');
+    assert.strictEqual(dailyBoard.me.nickname, 'FreshNick168');
+
+    const weeklyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      participantId: 'p_nickonly_168',
+    });
+    assert.strictEqual(weeklyBoard.status, 'success');
+    assert.strictEqual(weeklyBoard.me.nickname, 'FreshNick168');
   });
 
   await test('GAS: caches 1,000-player leaderboard under CACHE_MAX_BYTES and resolves player #850 on cache hit', () => {
@@ -1459,6 +1764,1448 @@ async function run() {
     assert.strictEqual(r2.totalPlayers, 1000);
     assert.deepStrictEqual(r2.me, r1.me);
     assert.strictEqual(sheetReadCounts.get('Daily_Leaderboard_Entries') || 0, readsAfterFirst);
+  });
+
+  await test('GAS: submit_daily_leaderboard_score returns refreshed snapshot when includeSnapshotPeriod is set and warms 60s cache', () => {
+    const { ctx, post, get, sheetReadCounts } = createGasSandbox();
+    const subDaily = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_onertt_001',
+      nickname: 'OneRttPro',
+      gameId: 'top_transfers',
+      score: 9,
+      includeSnapshotPeriod: 'daily',
+    });
+    assert.strictEqual(subDaily.status, 'success');
+    assert.ok(subDaily.snapshot, 'Expected snapshot in submit response');
+    assert.strictEqual(subDaily.snapshot.status, 'success');
+    assert.strictEqual(subDaily.snapshot.period, 'daily');
+    assert.strictEqual(subDaily.snapshot.cached, false);
+    assert.strictEqual(subDaily.snapshot.entries.length, 1);
+    assert.strictEqual(subDaily.snapshot.entries[0].nickname, 'OneRttPro');
+    assert.strictEqual(subDaily.snapshot.entries[0].isMe, true);
+    assert.strictEqual(subDaily.snapshot.entries[0].participantId, undefined);
+    assert.deepStrictEqual(subDaily.snapshot.me, {
+      rank: 1,
+      nickname: 'OneRttPro',
+      totalPoints: 90,
+      gamesCompleted: 1,
+    });
+
+    // Cache should now be warm so subsequent GET hits cache with 0 sheet reads
+    sheetReadCounts.clear();
+    const cachedGet = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_onertt_001',
+    });
+    assert.strictEqual(cachedGet.status, 'success');
+    assert.strictEqual(cachedGet.cached, true);
+    assert.strictEqual(sheetReadCounts.get('Daily_Leaderboard_Entries') || 0, 0);
+
+    // Weekly snapshot period also works
+    const subWeekly = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_onertt_001',
+      nickname: 'OneRttPro',
+      gameId: 'top_scorers',
+      score: 10,
+      includeSnapshotPeriod: 'weekly',
+    });
+    assert.strictEqual(subWeekly.status, 'success');
+    assert.strictEqual(subWeekly.snapshot.period, 'weekly');
+    assert.strictEqual(subWeekly.snapshot.me.totalPoints, 190);
+
+    // If snapshot construction throws after sheet write, submit still succeeds without snapshot
+    ctx.buildDailyLeaderboardSnapshot_ = () => {
+      throw new Error('Simulated snapshot failure');
+    };
+    const subFallback = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_onertt_001',
+      nickname: 'OneRttPro',
+      gameId: 'played_with',
+      score: 5,
+      includeSnapshotPeriod: 'daily',
+    });
+    assert.strictEqual(subFallback.status, 'success');
+    assert.strictEqual(subFallback.upserted, 1);
+    assert.strictEqual(subFallback.snapshot, undefined);
+  });
+
+  await test('Client: footy-lobby.js defers leaderboard hydration behind IntersectionObserver, hash, ?league=, intent, and idle fallback', () => {
+    const lobbyCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-lobby.js'), 'utf8');
+
+    function runLobbyBoot({
+      hash = '',
+      search = '',
+      hasIO = true,
+      hasIdle = true,
+      hasSection = true,
+    } = {}) {
+      let initCalls = 0;
+      let ioCallback = null;
+      let ioOptions = null;
+      let ioObserved = null;
+      let ioDisconnected = false;
+      let idleCallback = null;
+      let timeoutCallback = null;
+      const sectionListeners = new Map();
+      const windowListeners = new Map();
+
+      const sectionEl = {
+        id: 'fa-daily-leaderboard-section',
+        addEventListener: (type, fn) => {
+          if (!sectionListeners.has(type)) sectionListeners.set(type, []);
+          sectionListeners.get(type).push(fn);
+        },
+        removeEventListener: (type, fn) => {
+          const arr = sectionListeners.get(type) || [];
+          sectionListeners.set(
+            type,
+            arr.filter((f) => f !== fn)
+          );
+        },
+      };
+
+      const doc = {
+        readyState: 'complete',
+        documentElement: { lang: 'en', setAttribute: () => {} },
+        body: { classList: { add: () => {}, remove: () => {} } },
+        getElementById: (id) =>
+          id === 'fa-daily-leaderboard-section' && hasSection ? sectionEl : null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      };
+
+      const ctx = {
+        document: doc,
+        location: { href: 'https://playmaker.best/' + search + hash, pathname: '/', search, hash },
+        navigator: { language: 'en-US' },
+        localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+        sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+        FootyUI: {
+          initAccentColor: () => {},
+          initLobbyLeaderboard: () => {
+            initCalls += 1;
+          },
+        },
+        addEventListener: (type, fn) => {
+          if (!windowListeners.has(type)) windowListeners.set(type, []);
+          windowListeners.get(type).push(fn);
+        },
+        removeEventListener: (type, fn) => {
+          const arr = windowListeners.get(type) || [];
+          windowListeners.set(
+            type,
+            arr.filter((f) => f !== fn)
+          );
+        },
+        setTimeout: (fn) => {
+          timeoutCallback = fn;
+          return 1;
+        },
+        clearTimeout: () => {},
+        console: { log: () => {}, warn: () => {}, error: () => {} },
+        Date,
+        Math,
+        JSON,
+        Map,
+        Set,
+        Array,
+        Object,
+        String,
+        Number,
+        Boolean,
+        RegExp,
+        Error,
+        Promise,
+      };
+      if (hasIO) {
+        ctx.IntersectionObserver = function (cb, opts) {
+          ioCallback = cb;
+          ioOptions = opts;
+          return {
+            observe: (el) => {
+              ioObserved = el;
+            },
+            disconnect: () => {
+              ioDisconnected = true;
+            },
+          };
+        };
+      }
+      if (hasIdle) {
+        ctx.requestIdleCallback = (cb) => {
+          idleCallback = cb;
+          return 1;
+        };
+      }
+      ctx.window = ctx;
+      ctx.globalThis = ctx;
+      vm.createContext(ctx);
+      vm.runInContext(lobbyCode, ctx, { filename: 'footy-lobby.js' });
+      ctx.FootyLobby.init({ lang: 'en' });
+
+      return {
+        getInitCalls: () => initCalls,
+        getIoCallback: () => ioCallback,
+        getIoOptions: () => ioOptions,
+        getIoObserved: () => ioObserved,
+        isIoDisconnected: () => ioDisconnected,
+        getIdleCallback: () => idleCallback,
+        getTimeoutCallback: () => timeoutCallback,
+        sectionListeners,
+        sectionEl,
+      };
+    }
+
+    // 1. Default boot above the fold: 0 calls until intersection, then 1 call + disconnect
+    const s1 = runLobbyBoot();
+    assert.strictEqual(s1.getInitCalls(), 0);
+    assert.strictEqual(s1.getIoObserved(), s1.sectionEl);
+    assert.strictEqual(s1.getIoOptions().rootMargin, '250px 0px');
+    s1.getIoCallback()([{ isIntersecting: false }]);
+    assert.strictEqual(s1.getInitCalls(), 0);
+    s1.getIoCallback()([{ isIntersecting: true }]);
+    assert.strictEqual(s1.getInitCalls(), 1);
+    assert.strictEqual(s1.isIoDisconnected(), true);
+
+    // 2. Direct hash boot hydrates immediately without observer
+    const s2 = runLobbyBoot({ hash: '#fa-daily-leaderboard-section' });
+    assert.strictEqual(s2.getInitCalls(), 1);
+    assert.strictEqual(s2.getIoObserved(), null);
+
+    // 2b. Private league deep link (?league=K7P9M2) hydrates immediately without observer
+    const s2b = runLobbyBoot({ search: '?league=K7P9M2' });
+    assert.strictEqual(s2b.getInitCalls(), 1);
+    assert.strictEqual(s2b.getIoObserved(), null);
+
+    // 3. Focusin intent hydrates once and cleans up
+    const s3 = runLobbyBoot();
+    assert.strictEqual(s3.getInitCalls(), 0);
+    (s3.sectionListeners.get('focusin') || []).forEach((fn) => fn());
+    assert.strictEqual(s3.getInitCalls(), 1);
+    assert.strictEqual(s3.isIoDisconnected(), true);
+
+    // 4. Fallback without IntersectionObserver uses requestIdleCallback, else setTimeout
+    const s4 = runLobbyBoot({ hasIO: false, hasIdle: true });
+    assert.strictEqual(s4.getInitCalls(), 0);
+    assert.strictEqual(typeof s4.getIdleCallback(), 'function');
+    s4.getIdleCallback()();
+    assert.strictEqual(s4.getInitCalls(), 1);
+
+    const s5 = runLobbyBoot({ hasIO: false, hasIdle: false });
+    assert.strictEqual(s5.getInitCalls(), 0);
+    assert.strictEqual(typeof s5.getTimeoutCallback(), 'function');
+    s5.getTimeoutCallback()();
+    assert.strictEqual(s5.getInitCalls(), 1);
+  });
+
+  await test('Client: deduplicates concurrent in-flight requests, reuses 60s TTL cache, and bypasses TTL on Retry', async () => {
+    const { ctx, lbSection } = createMiniDom('en');
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+
+    let nowMs = 1_700_000_000_000;
+    const origDateNow = ctx.Date.now;
+    ctx.Date.now = () => nowMs;
+
+    try {
+      let fetchCount = 0;
+      let resolvePending = null;
+      const deferredFetch = () => {
+        fetchCount += 1;
+        return new Promise((resolve) => {
+          resolvePending = () =>
+            resolve({
+              ok: true,
+              json: async () => ({
+                status: 'success',
+                period: 'daily',
+                maxGames: 12,
+                totalPlayers: 5,
+                entries: [
+                  {
+                    rank: 1,
+                    nickname: `Hero${fetchCount}`,
+                    gamesCompleted: 12,
+                    totalPoints: 1100,
+                    isMe: false,
+                  },
+                ],
+                me: null,
+              }),
+            });
+        });
+      };
+
+      // Two concurrent callers share exactly 1 in-flight fetch
+      const p1 = ui.initLobbyLeaderboard({ lang: 'en', fetchImpl: deferredFetch });
+      const p2 = ui.initLobbyLeaderboard({ lang: 'en', fetchImpl: deferredFetch });
+      assert.strictEqual(fetchCount, 1);
+      resolvePending();
+      const [r1, r2] = await Promise.all([p1, p2]);
+      assert.strictEqual(r1, r2);
+      assert.strictEqual(r1.entries[0].nickname, 'Hero1');
+
+      // Within 60s TTL, re-calling initLobbyLeaderboard or opening modal makes 0 extra GETs
+      nowMs += 30_000;
+      const r3 = await ui.initLobbyLeaderboard({ lang: 'en', fetchImpl: deferredFetch });
+      assert.strictEqual(fetchCount, 1);
+      assert.strictEqual(r3.entries[0].nickname, 'Hero1');
+
+      ui.openDailyLeaderboardModal({ lang: 'en', fetchImpl: deferredFetch });
+      assert.strictEqual(fetchCount, 1);
+
+      // Clicking Retry passes force: true and bypasses the 60s TTL cache
+      const retryBtn = ctx.document.createElement('button');
+      retryBtn.setAttribute('data-lb-action', 'retry');
+      lbSection.appendChild(retryBtn);
+      lbSection.dispatchEvent({ type: 'click', target: retryBtn });
+      assert.strictEqual(fetchCount, 2);
+      resolvePending();
+      await new Promise((r) => setTimeout(r, 0));
+
+      // After 60s TTL expires, next load issues a fresh GET
+      nowMs += 61_000;
+      const p4 = ui.initLobbyLeaderboard({ lang: 'en', fetchImpl: deferredFetch });
+      assert.strictEqual(fetchCount, 3);
+      resolvePending();
+      const r4 = await p4;
+      assert.strictEqual(r4.entries[0].nickname, 'Hero3');
+    } finally {
+      ctx.Date.now = origDateNow;
+    }
+  });
+
+  await test('Client: modal nickname submit updates in 1 RTT with snapshot and falls back to GET if omitted', async () => {
+    const { ctx, document, elMap } = createMiniDom('en');
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+
+    // Pre-mount modal form elements in MiniDOM so _ensureFullModalEl binds submit listener
+    const form = document.createElement('form');
+    form.id = 'fa-lb-nickname-form';
+    const input = document.createElement('input');
+    input.id = 'fa-lb-nickname-input';
+    const submitBtn = document.createElement('button');
+    submitBtn.id = 'fa-lb-nickname-submit';
+    const fb = document.createElement('p');
+    fb.id = 'fa-lb-nickname-feedback';
+    document.body.appendChild(form);
+    document.body.appendChild(input);
+    document.body.appendChild(submitBtn);
+    document.body.appendChild(fb);
+
+    let getCount = 0;
+    let postBodies = [];
+    let includeSnapshotInResponse = true;
+
+    ctx.fetch = async (url, init = {}) => {
+      const method = (init.method || 'GET').toUpperCase();
+      if (method === 'GET') {
+        getCount += 1;
+        return {
+          ok: true,
+          json: async () => ({
+            status: 'success',
+            period: 'daily',
+            maxGames: 12,
+            totalPlayers: 2,
+            entries: [
+              {
+                rank: 1,
+                nickname: 'FallbackHero',
+                gamesCompleted: 10,
+                totalPoints: 950,
+                isMe: true,
+              },
+            ],
+            me: { rank: 1, nickname: 'FallbackHero', gamesCompleted: 10, totalPoints: 950 },
+          }),
+        };
+      }
+      const body = JSON.parse(init.body);
+      postBodies.push(body);
+      const resBody = { status: 'success', nickname: body.nickname };
+      if (includeSnapshotInResponse) {
+        resBody.snapshot = {
+          status: 'success',
+          period: body.includeSnapshotPeriod || 'daily',
+          maxGames: 12,
+          totalPlayers: 2,
+          entries: [
+            {
+              rank: 1,
+              nickname: body.nickname,
+              gamesCompleted: 10,
+              totalPoints: 990,
+              isMe: true,
+            },
+          ],
+          me: { rank: 1, nickname: body.nickname, gamesCompleted: 10, totalPoints: 990 },
+        };
+      }
+      return { ok: true, json: async () => resBody };
+    };
+
+    // Hydrate initial state (1 GET), then open modal (0 extra GETs via TTL cache)
+    await ui.initLobbyLeaderboard({ lang: 'en' });
+    assert.strictEqual(getCount, 1);
+    ui.openDailyLeaderboardModal({ lang: 'en' });
+    assert.strictEqual(getCount, 1);
+
+    // 1-RTT submit: 1 POST with includeSnapshotPeriod='daily', 0 follow-up GETs
+    input.value = 'OneRttHero';
+    const submitListeners = form.listeners.get('submit') || [];
+    assert.strictEqual(submitListeners.length, 1);
+    await submitListeners[0]({ preventDefault: () => {} });
+
+    assert.strictEqual(postBodies.length, 1);
+    assert.strictEqual(postBodies[0].includeSnapshotPeriod, 'daily');
+    assert.strictEqual(getCount, 1);
+    assert.ok(elMap['fa-lb-preview-table-wrap'].innerHTML.includes('OneRttHero'));
+    assert.ok(elMap['fa-lb-personal-bar'].innerHTML.includes('OneRttHero'));
+
+    // Backwards-compatible fallback when backend omits snapshot: 1 POST + 1 fallback GET
+    includeSnapshotInResponse = false;
+    input.value = 'FallbackHero';
+    await submitListeners[0]({ preventDefault: () => {} });
+    assert.strictEqual(postBodies.length, 2);
+    assert.strictEqual(getCount, 2);
+    assert.ok(elMap['fa-lb-preview-table-wrap'].innerHTML.includes('FallbackHero'));
+  });
+
+  await test('Accessibility: lobby & modal ARIA contracts, keyboard tablist switching, light contrast, and setFieldInvalid', async () => {
+    // 1. Lobby HTML contracts (EN & ES structural parity)
+    for (const [label, html] of [
+      ['EN index.html', INDEX_HTML],
+      ['ES es/index.html', ES_INDEX_HTML],
+    ]) {
+      assert.ok(
+        html.includes('aria-controls="fa-lb-preview-panel"'),
+        `${label}: expected aria-controls="fa-lb-preview-panel"`
+      );
+      assert.ok(
+        html.includes('id="fa-lb-preview-panel" role="tabpanel" aria-labelledby="fa-lb-tab-daily"'),
+        `${label}: expected role="tabpanel" wrapper`
+      );
+      assert.ok(html.includes('tabindex="0" data-lb-period="daily"'), `${label}: daily tabindex=0`);
+      assert.ok(
+        html.includes('tabindex="-1" data-lb-period="weekly"'),
+        `${label}: weekly tabindex=-1`
+      );
+    }
+
+    // 2. Editorial Light contrast override for .fa-lb-jump-btn
+    const lbCss = fs.readFileSync(
+      path.join(ROOT, 'src', 'footy-ui', 'css', 'leaderboard.css'),
+      'utf8'
+    );
+    assert.ok(
+      /\[data-theme='light'\]\s+\.fa-lb-jump-btn\s*\{\s*color:\s*#166534;/m.test(lbCss),
+      'Expected [data-theme="light"] .fa-lb-jump-btn color to be #166534'
+    );
+
+    // 3. Modal source contracts: focusable scroll region, tablist/tabpanel wiring, table scope & aria-labelledby
+    const lbSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'footy-ui', 'js', 'leaderboard.js'),
+      'utf8'
+    );
+    assert.ok(lbSrc.includes("import { FootyDialog, setFieldInvalid } from './accessibility.js';"));
+    assert.ok(
+      lbSrc.includes(
+        'id="fa-lb-modal-body" class="fa-lb-modal-body fa-scroll-region" tabindex="0" role="region"'
+      )
+    );
+    assert.ok(lbSrc.includes("'Leaderboard standings'"));
+    assert.ok(lbSrc.includes("'Tabla de clasificación'"));
+    assert.ok(
+      lbSrc.includes('id="fa-lb-modal-tabpanel" class="fa-lb-modal-tabpanel" role="tabpanel"')
+    );
+    assert.ok(lbSrc.includes('aria-controls="fa-lb-modal-tabpanel"'));
+    assert.ok(lbSrc.includes('<table class="fa-lb-table" aria-labelledby="fa-lb-modal-heading">'));
+    assert.ok(
+      lbSrc.includes('<th scope="col" class="fa-lb-th fa-lb-th--rank">') &&
+        lbSrc.includes('<th scope="col" class="fa-lb-th">') &&
+        lbSrc.includes('<th scope="col" class="fa-lb-th fa-lb-th--right">')
+    );
+
+    // 4. Lobby keyboard tablist navigation (ArrowRight, ArrowLeft, End, Home)
+    const { ctx, elMap, lbSection, document } = createMiniDom('en');
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+    let focusedId = null;
+    elMap['fa-lb-tab-daily']._onFocus = (el) => {
+      focusedId = el.id;
+    };
+    elMap['fa-lb-tab-weekly']._onFocus = (el) => {
+      focusedId = el.id;
+    };
+
+    const mockFetch = async (url) => ({
+      ok: true,
+      json: async () => ({
+        status: 'success',
+        period: url.includes('period=weekly') ? 'weekly' : 'daily',
+        maxGames: url.includes('period=weekly') ? 84 : 12,
+        totalPlayers: 1,
+        entries: [
+          { rank: 1, nickname: 'KeyNavPro', gamesCompleted: 5, totalPoints: 500, isMe: false },
+        ],
+        me: null,
+      }),
+    });
+
+    await ui.initLobbyLeaderboard({ lang: 'en', fetchImpl: mockFetch });
+    assert.strictEqual(elMap['fa-lb-tab-daily'].getAttribute('tabindex'), '0');
+    assert.strictEqual(elMap['fa-lb-tab-weekly'].getAttribute('tabindex'), '-1');
+    assert.strictEqual(
+      elMap['fa-lb-preview-panel'].getAttribute('aria-labelledby'),
+      'fa-lb-tab-daily'
+    );
+
+    const dispatchKey = (key, target) => {
+      let prevented = false;
+      lbSection.dispatchEvent({
+        type: 'keydown',
+        key,
+        target,
+        preventDefault: () => {
+          prevented = true;
+        },
+      });
+      return prevented;
+    };
+
+    assert.strictEqual(dispatchKey('ArrowRight', elMap['fa-lb-tab-daily']), true);
+    assert.strictEqual(focusedId, 'fa-lb-tab-weekly');
+    assert.strictEqual(elMap['fa-lb-tab-weekly'].getAttribute('aria-selected'), 'true');
+    assert.strictEqual(elMap['fa-lb-tab-weekly'].getAttribute('tabindex'), '0');
+    assert.strictEqual(elMap['fa-lb-tab-daily'].getAttribute('tabindex'), '-1');
+    assert.strictEqual(
+      elMap['fa-lb-preview-panel'].getAttribute('aria-labelledby'),
+      'fa-lb-tab-weekly'
+    );
+
+    assert.strictEqual(dispatchKey('Home', elMap['fa-lb-tab-weekly']), true);
+    assert.strictEqual(focusedId, 'fa-lb-tab-daily');
+    assert.strictEqual(elMap['fa-lb-tab-daily'].getAttribute('aria-selected'), 'true');
+    assert.strictEqual(
+      elMap['fa-lb-preview-panel'].getAttribute('aria-labelledby'),
+      'fa-lb-tab-daily'
+    );
+
+    assert.strictEqual(dispatchKey('End', elMap['fa-lb-tab-daily']), true);
+    assert.strictEqual(focusedId, 'fa-lb-tab-weekly');
+    assert.strictEqual(elMap['fa-lb-tab-weekly'].getAttribute('aria-selected'), 'true');
+
+    assert.strictEqual(dispatchKey('ArrowLeft', elMap['fa-lb-tab-weekly']), true);
+    assert.strictEqual(focusedId, 'fa-lb-tab-daily');
+    assert.strictEqual(elMap['fa-lb-tab-daily'].getAttribute('aria-selected'), 'true');
+
+    // 5. Post-game card invalid nickname sets aria-invalid & aria-describedby and clears on input
+    const container = document.createElement('div');
+    container.id = 'fa-modal-daily-lb';
+    const form = document.createElement('form');
+    form.className = 'fa-modal-lb-form';
+    const input = document.createElement('input');
+    input.className = 'fa-lb-nick-input';
+    const btn = document.createElement('button');
+    btn.textContent = 'Save & Sync';
+    const fb = document.createElement('p');
+    fb.className = 'fa-lb-nick-feedback hidden';
+    form.appendChild(input);
+    form.appendChild(btn);
+    container.appendChild(form);
+    container.appendChild(fb);
+
+    ui.renderPostGameLeaderboardCard(container, {
+      lang: 'en',
+      gameId: 'top_transfers',
+      score: 8,
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'success', nickname: 'ValidNick' }),
+      }),
+    });
+
+    assert.strictEqual(fb.id, 'fa-modal-daily-lb-feedback');
+    input.value = 'a';
+    await (form.listeners.get('submit') || [])[0]({ preventDefault: () => {} });
+    assert.strictEqual(input.getAttribute('aria-invalid'), 'true');
+    assert.strictEqual(input.getAttribute('aria-describedby'), 'fa-modal-daily-lb-feedback');
+    assert.ok(!fb.classList.contains('hidden'));
+
+    // Typing clears invalid state
+    input.value = 'ValidNick';
+    input.dispatchEvent({ type: 'input', target: input });
+    assert.strictEqual(input.getAttribute('aria-invalid'), null);
+    assert.strictEqual(input.getAttribute('aria-describedby'), null);
+  });
+
+  // ── Private Friend Leagues Tests ───────────────────────────────────────
+  await test('GAS Private Leagues: create persists rows, sanitizes names, enforces 10-league cap and rate limit', () => {
+    const { post, sheets } = createGasSandbox();
+
+    // Validation & sanitization
+    const badName = post({
+      type: 'create_private_league',
+      participantId: 'p_creator_01',
+      nickname: 'Alex',
+      leagueName: 'A',
+    });
+    assert.strictEqual(badName.status, 'error');
+    assert.strictEqual(badName.code, 'invalid_league_name');
+
+    // Formula neutralization & HTML stripping
+    const created = post({
+      type: 'create_private_league',
+      participantId: 'p_creator_01',
+      nickname: 'Alex',
+      leagueName: '=<b>Sunday 5-a-Side</b>',
+      url: 'https://playmaker.best/',
+    });
+    assert.strictEqual(created.status, 'success');
+    assert.ok(/^[A-Z0-9]{6}$/.test(created.league.code));
+    assert.strictEqual(created.league.name, '=Sunday 5-a-Side');
+    assert.strictEqual(created.league.memberCount, 1);
+
+    const leaguesSheet = sheets.get('Private_Leagues');
+    const membersSheet = sheets.get('Private_League_Members');
+    assert.ok(leaguesSheet, 'Expected Private_Leagues sheet');
+    assert.ok(membersSheet, 'Expected Private_League_Members sheet');
+    // Formula cell must be neutralized with leading single quote
+    assert.strictEqual(leaguesSheet._rows[1][1], "'=Sunday 5-a-Side");
+    assert.strictEqual(membersSheet._rows[1][0], created.league.code);
+    assert.strictEqual(membersSheet._rows[1][1], 'p_creator_01');
+    assert.strictEqual(membersSheet._rows[1][4], 'active');
+
+    // Create 9 more leagues (total 10 = cap) -> hits rate limit at 11th or cap at 11th
+    const sb2 = createGasSandbox();
+    const mSheet = sb2.ctx.ensurePrivateLeagueMembersSheet_(
+      sb2.ctx.getActiveSpreadsheetAndPersistId_()
+    );
+    const lSheet = sb2.ctx.ensurePrivateLeaguesSheet_(sb2.ctx.getActiveSpreadsheetAndPersistId_());
+    const nowIso = new Date().toISOString();
+    for (let i = 0; i < 10; i++) {
+      const code = `CAP00${i}`;
+      lSheet.appendRow([code, `League ${i}`, 'p_cap_user', nowIso, nowIso]);
+      mSheet.appendRow([code, 'p_cap_user', 'CapUser', nowIso, 'active']);
+    }
+    const overCap = sb2.post({
+      type: 'create_private_league',
+      participantId: 'p_cap_user',
+      nickname: 'CapUser',
+      leagueName: 'Eleventh League',
+    });
+    assert.strictEqual(overCap.status, 'error');
+    assert.strictEqual(overCap.code, 'max_leagues_reached');
+
+    // Rate limit enforcement (10/min per participant)
+    const sbRl = createGasSandbox();
+    let rateLimited = null;
+    for (let i = 0; i < 12; i++) {
+      const res = sbRl.post({
+        type: 'create_private_league',
+        participantId: 'p_rl_creator',
+        nickname: 'Spammer',
+        leagueName: `Group ${i}`,
+      });
+      if (res.status === 'rate_limited') {
+        rateLimited = res;
+        break;
+      }
+    }
+    assert.ok(rateLimited, 'Expected rate_limited on create_private_league');
+    assert.strictEqual(rateLimited.scope, 'participant');
+  });
+
+  await test('GAS Private Leagues: join is idempotent, enforces 50-member cap, and leave/rejoin works', () => {
+    const { post, get } = createGasSandbox();
+
+    const created = post({
+      type: 'create_private_league',
+      participantId: 'p_owner_01',
+      nickname: 'Mateo',
+      leagueName: 'Sunday 5-a-Side',
+    });
+    assert.strictEqual(created.status, 'success');
+    const code = created.league.code;
+
+    // Unknown code rejected
+    const missing = post({
+      type: 'join_private_league',
+      participantId: 'p_friend_01',
+      nickname: 'Alex',
+      leagueCode: 'ZZZZZZ',
+    });
+    assert.strictEqual(missing.status, 'error');
+    assert.strictEqual(missing.code, 'league_not_found');
+
+    // Join friend
+    const joined1 = post({
+      type: 'join_private_league',
+      participantId: 'p_friend_01',
+      nickname: 'Alex',
+      leagueCode: code.toLowerCase(),
+    });
+    assert.strictEqual(joined1.status, 'success');
+    assert.strictEqual(joined1.alreadyMember, false);
+    assert.strictEqual(joined1.league.memberCount, 2);
+
+    // Idempotent second join
+    const joined2 = post({
+      type: 'join_private_league',
+      participantId: 'p_friend_01',
+      nickname: 'Alex',
+      leagueCode: code,
+    });
+    assert.strictEqual(joined2.status, 'success');
+    assert.strictEqual(joined2.alreadyMember, true);
+    assert.strictEqual(joined2.league.memberCount, 2);
+
+    // Leave league removes friend from standings
+    const left = post({
+      type: 'leave_private_league',
+      participantId: 'p_friend_01',
+      leagueCode: code,
+    });
+    assert.strictEqual(left.status, 'success');
+    assert.strictEqual(left.left, true);
+    assert.strictEqual(left.wasMember, true);
+
+    const afterLeave = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_owner_01',
+    });
+    assert.strictEqual(afterLeave.status, 'success');
+    assert.strictEqual(afterLeave.entries.length, 1);
+    assert.strictEqual(afterLeave.entries[0].nickname, 'Mateo');
+
+    // Rejoin reactivates row
+    const rejoined = post({
+      type: 'join_private_league',
+      participantId: 'p_friend_01',
+      nickname: 'Alex',
+      leagueCode: code,
+    });
+    assert.strictEqual(rejoined.status, 'success');
+    assert.strictEqual(rejoined.alreadyMember, false);
+    assert.strictEqual(rejoined.league.memberCount, 2);
+
+    // 50-member cap
+    const sbCap = createGasSandbox();
+    const doc = sbCap.ctx.getActiveSpreadsheetAndPersistId_();
+    const lSheet = sbCap.ctx.ensurePrivateLeaguesSheet_(doc);
+    const mSheet = sbCap.ctx.ensurePrivateLeagueMembersSheet_(doc);
+    const nowIso = new Date().toISOString();
+    lSheet.appendRow(['FULL50', 'Full Squad', 'p_m_00', nowIso, nowIso]);
+    for (let i = 0; i < 50; i++) {
+      mSheet.appendRow(['FULL50', `p_m_${String(i).padStart(2, '0')}`, `M${i}`, nowIso, 'active']);
+    }
+    const fullRes = sbCap.post({
+      type: 'join_private_league',
+      participantId: 'p_extra_51',
+      nickname: 'LateComer',
+      leagueCode: 'FULL50',
+    });
+    assert.strictEqual(fullRes.status, 'error');
+    assert.strictEqual(fullRes.code, 'league_full');
+  });
+
+  await test('GAS Private Leagues: filters Daily/Weekly standings including out-of-top-50 and 0-pt members, caches 60s, and reflects nickname/score updates with zero extra member writes', () => {
+    const { ctx, post, get, sheetReadCounts, sheetWriteCounts, cacheTtls } = createGasSandbox();
+    const doc = ctx.getActiveSpreadsheetAndPersistId_();
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const threeDaysAgoUtc = new Date(Date.now() - 3 * 86400 * 1000).toISOString().slice(0, 10);
+
+    // Seed 55 global players so our league members rank outside global top 50
+    const lbSheet = ctx.ensureDailyLeaderboardSheet_(doc);
+    const rows = [];
+    for (let i = 1; i <= 55; i++) {
+      rows.push([
+        "'" + todayUtc,
+        `p_global_${String(i).padStart(3, '0')}`,
+        `Global${i}`,
+        'top_transfers',
+        10,
+        10,
+        100,
+        new Date(Date.now() - 5000).toISOString(),
+      ]);
+    }
+    // Add historical score (3 days ago) for Samira so she appears in Weekly but has 0 today
+    rows.push([
+      "'" + threeDaysAgoUtc,
+      'p_samira_01',
+      'Samira',
+      'top_scorers',
+      8,
+      10,
+      80,
+      new Date(Date.now() - 3 * 86400 * 1000).toISOString(),
+    ]);
+    lbSheet.getRange(2, 1, rows.length, 8).setValues(rows);
+
+    // Create league with Mateo, join Alex, Samira, and Tom (Tom has 0 scores ever)
+    const created = post({
+      type: 'create_private_league',
+      participantId: 'p_mateo_01',
+      nickname: 'Mateo',
+      leagueName: 'Sunday 5-a-Side',
+    });
+    const code = created.league.code;
+    post({
+      type: 'join_private_league',
+      participantId: 'p_alex_01',
+      nickname: 'Alex',
+      leagueCode: code,
+    });
+    post({
+      type: 'join_private_league',
+      participantId: 'p_samira_01',
+      nickname: 'Samira',
+      leagueCode: code,
+    });
+    post({
+      type: 'join_private_league',
+      participantId: 'p_tom_01',
+      nickname: 'Tom',
+      leagueCode: code,
+    });
+
+    // Mateo & Alex submit low scores (ranked outside global top 50)
+    post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_mateo_01',
+      nickname: 'Mateo',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_transfers', score: 7, maxScore: 10 }],
+    });
+    post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_alex_01',
+      nickname: 'Alex',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_transfers', score: 5, maxScore: 10 }],
+    });
+
+    // Fetch Daily private league
+    const daily1 = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_alex_01',
+    });
+    assert.strictEqual(daily1.status, 'success');
+    assert.strictEqual(daily1.cached, false);
+    assert.strictEqual(daily1.league.code, code);
+    assert.strictEqual(daily1.league.name, 'Sunday 5-a-Side');
+    assert.strictEqual(daily1.league.memberCount, 4);
+    assert.strictEqual(daily1.entries.length, 4);
+    assert.strictEqual(daily1.entries[0].nickname, 'Mateo');
+    assert.strictEqual(daily1.entries[0].rank, 1);
+    assert.strictEqual(daily1.entries[0].totalPoints, 70);
+    assert.strictEqual(daily1.entries[1].nickname, 'Alex');
+    assert.strictEqual(daily1.entries[1].rank, 2);
+    assert.strictEqual(daily1.entries[1].isMe, true);
+    assert.strictEqual(daily1.me.rank, 2);
+    // Samira and Tom have 0 points today and are both included
+    assert.strictEqual(daily1.entries[2].totalPoints, 0);
+    assert.strictEqual(daily1.entries[2].gamesCompleted, 0);
+    assert.strictEqual(daily1.entries[3].totalPoints, 0);
+    assert.strictEqual(daily1.entries[3].gamesCompleted, 0);
+    // Never leak participantId
+    assert.strictEqual(daily1.entries[0].participantId, undefined);
+
+    // Verify 60s cache TTL and zero sheet reads on second fetch
+    const cacheKey = `priv_league_v1_${code}_daily_${todayUtc}`;
+    assert.strictEqual(cacheTtls.get(cacheKey), 60);
+    const readsBefore = sheetReadCounts.get('Daily_Leaderboard_Entries') || 0;
+    const daily2 = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_alex_01',
+    });
+    assert.strictEqual(daily2.cached, true);
+    assert.strictEqual(sheetReadCounts.get('Daily_Leaderboard_Entries') || 0, readsBefore);
+
+    // Weekly includes Samira's 3-day-old 80 pts (she leads Weekly!)
+    const weekly = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      leagueCode: code,
+      participantId: 'p_alex_01',
+    });
+    assert.strictEqual(weekly.status, 'success');
+    assert.strictEqual(weekly.entries[0].nickname, 'Samira');
+    assert.strictEqual(weekly.entries[0].totalPoints, 80);
+
+    // Updating Alex's nickname + score via submit_daily_leaderboard_score updates private league
+    // with ZERO extra writes to Private_League_Members
+    const memberWritesBefore = sheetWriteCounts.get('Private_League_Members') || 0;
+    post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_alex_01',
+      nickname: 'AlexTheGreat',
+      utcDate: todayUtc,
+      entries: [
+        { gameId: 'top_transfers', score: 9, maxScore: 10 },
+        { gameId: 'top_scorers', score: 10, maxScore: 10 },
+      ],
+    });
+    assert.strictEqual(sheetWriteCounts.get('Private_League_Members') || 0, memberWritesBefore);
+
+    const dailyAfterSync = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_alex_01',
+    });
+    assert.strictEqual(
+      dailyAfterSync.cached,
+      false,
+      'Expected league cache invalidated on score sync'
+    );
+    assert.strictEqual(dailyAfterSync.entries[0].nickname, 'AlexTheGreat');
+    assert.strictEqual(dailyAfterSync.entries[0].totalPoints, 190);
+    assert.strictEqual(dailyAfterSync.entries[0].gamesCompleted, 2);
+  });
+
+  await test('GAS Private Leagues: prunes inactive leagues older than 90 days and keeps active ones', () => {
+    const { ctx, sheets } = createGasSandbox();
+    const doc = ctx.getActiveSpreadsheetAndPersistId_();
+    const lSheet = ctx.ensurePrivateLeaguesSheet_(doc);
+    const mSheet = ctx.ensurePrivateLeagueMembersSheet_(doc);
+    const nowMs = Date.UTC(2026, 11, 25, 12, 0, 0);
+    const oldIso = new Date(nowMs - 95 * 86400 * 1000).toISOString();
+    const freshIso = new Date(nowMs - 10 * 86400 * 1000).toISOString();
+
+    lSheet.appendRow(['OLD999', 'Stale League', 'p_old_1', oldIso, oldIso]);
+    lSheet.appendRow(['NEW111', 'Active League', 'p_new_1', freshIso, freshIso]);
+    mSheet.appendRow(['OLD999', 'p_old_1', 'OldUser', oldIso, 'active']);
+    mSheet.appendRow(['OLD999', 'p_old_2', 'OldUser2', oldIso, 'active']);
+    mSheet.appendRow(['NEW111', 'p_new_1', 'NewUser', freshIso, 'active']);
+
+    const res = ctx.pruneExpiredDailyLeaderboardEntries(nowMs);
+    assert.strictEqual(res.prunedLeagues, 1);
+    assert.strictEqual(res.prunedLeagueMembers, 2);
+    assert.strictEqual(sheets.get('Private_Leagues')._rows.length, 2); // header + NEW111
+    assert.strictEqual(sheets.get('Private_Leagues')._rows[1][0], 'NEW111');
+    assert.strictEqual(sheets.get('Private_League_Members')._rows.length, 2); // header + p_new_1
+  });
+
+  await test('Client Private Leagues: create, join, leave, scope persistence, ?league=CODE deep link, and EN/ES markup', async () => {
+    assert.ok(INDEX_HTML.includes('id="fa-lb-scope-bar"'));
+    assert.ok(INDEX_HTML.includes('+ League'));
+    assert.ok(ES_INDEX_HTML.includes('id="fa-lb-scope-bar"'));
+    assert.ok(ES_INDEX_HTML.includes('+ Liga'));
+
+    const { ctx, localStorage } = createMiniDom('en');
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+
+    assert.strictEqual(ui.normalizePrivateLeagueCode(' k7p9m2 '), 'K7P9M2');
+    assert.strictEqual(ui.normalizePrivateLeagueCode('bad!'), '');
+    assert.strictEqual(ui.sanitizePrivateLeagueName('<b>Sunday 5-a-Side</b>'), 'Sunday 5-a-Side');
+    assert.ok(ui.buildPrivateLeagueInviteUrl('K7P9M2', 'en').endsWith('/?league=K7P9M2'));
+    assert.ok(ui.buildPrivateLeagueInviteUrl('K7P9M2', 'es').endsWith('/es/?league=K7P9M2'));
+
+    // Create private league stores locally & persists nickname
+    const createRes = await ui.createPrivateLeague({
+      leagueName: 'Sunday 5-a-Side',
+      nickname: 'Alex',
+      fetchImpl: async (url, init) => {
+        const body = JSON.parse(init.body);
+        assert.strictEqual(body.type, 'create_private_league');
+        return {
+          ok: true,
+          json: async () => ({
+            status: 'success',
+            nickname: 'Alex',
+            league: { code: 'K7P9M2', name: 'Sunday 5-a-Side', memberCount: 1 },
+          }),
+        };
+      },
+    });
+    assert.strictEqual(createRes.status, 'success');
+    assert.strictEqual(ui.getJoinedPrivateLeagues().length, 1);
+    assert.strictEqual(ui.getJoinedPrivateLeagues()[0].code, 'K7P9M2');
+    assert.strictEqual(localStorage.getItem('fa_daily_lb_nickname'), 'Alex');
+
+    // Scope persistence remembers last selected league
+    ui.setSelectedLeaderboardScope('K7P9M2');
+    assert.strictEqual(ui.getSelectedLeaderboardScope(), 'K7P9M2');
+
+    // fetchDailyLeaderboard passes leagueCode query parameter
+    let fetchedUrl = '';
+    const lbRes = await ui.fetchDailyLeaderboard({
+      period: 'weekly',
+      leagueCode: 'K7P9M2',
+      fetchImpl: async (url) => {
+        fetchedUrl = url;
+        return {
+          ok: true,
+          json: async () => ({
+            status: 'success',
+            period: 'weekly',
+            maxGames: 84,
+            totalPlayers: 2,
+            league: { code: 'K7P9M2', name: 'Sunday 5-a-Side', memberCount: 2 },
+            entries: [
+              { rank: 1, nickname: 'Alex', gamesCompleted: 9, totalPoints: 845, isMe: true },
+              { rank: 2, nickname: 'Tom', gamesCompleted: 0, totalPoints: 0, isMe: false },
+            ],
+            me: { rank: 1, nickname: 'Alex', gamesCompleted: 9, totalPoints: 845 },
+          }),
+        };
+      },
+    });
+    assert.strictEqual(lbRes.status, 'success');
+    assert.ok(fetchedUrl.includes('leagueCode=K7P9M2'));
+    assert.ok(fetchedUrl.includes('period=weekly'));
+
+    // Leave private league removes from localStorage and resets scope to global
+    const leaveRes = await ui.leavePrivateLeague({
+      leagueCode: 'K7P9M2',
+      fetchImpl: async (url, init) => {
+        const body = JSON.parse(init.body);
+        assert.strictEqual(body.type, 'leave_private_league');
+        return {
+          ok: true,
+          json: async () => ({ status: 'success', leagueCode: 'K7P9M2', left: true }),
+        };
+      },
+    });
+    assert.strictEqual(leaveRes.status, 'success');
+    assert.strictEqual(ui.getJoinedPrivateLeagues().length, 0);
+    assert.strictEqual(ui.getSelectedLeaderboardScope(), 'global');
+
+    // Deep-link ?league=K7P9M2 opens modal directly to join confirmation prompt
+    ui._resetDailyLeaderboardStateForTest();
+    const preModal = ctx.document.createElement('div');
+    preModal.id = 'fa-daily-leaderboard-modal';
+    preModal.className = 'fa-lb-modal-backdrop hidden';
+    const preBody = ctx.document.createElement('div');
+    preBody.id = 'fa-lb-modal-body';
+    const preHeading = ctx.document.createElement('h2');
+    preHeading.id = 'fa-lb-modal-heading';
+    const preScopeBar = ctx.document.createElement('nav');
+    preScopeBar.id = 'fa-lb-modal-scope-bar';
+    preModal.appendChild(preHeading);
+    preModal.appendChild(preScopeBar);
+    preModal.appendChild(preBody);
+    ctx.document.body.appendChild(preModal);
+
+    await ui.initLobbyLeaderboard({
+      lang: 'es',
+      search: '?league=K7P9M2',
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({
+          status: 'success',
+          period: 'daily',
+          league: { code: 'K7P9M2', name: 'Sunday 5-a-Side', memberCount: 6 },
+          entries: [],
+          me: null,
+        }),
+      }),
+    });
+    const modalEl = ctx.document.getElementById('fa-daily-leaderboard-modal');
+    assert.ok(modalEl, 'Expected leaderboard modal to open on ?league=K7P9M2');
+    assert.strictEqual(modalEl.classList.contains('hidden'), false);
+    assert.ok(preBody.innerHTML.includes('fa-lb-deeplink-join-form'));
+    assert.ok(preBody.innerHTML.includes('K7P9M2'));
+    assert.ok(preBody.innerHTML.includes('Unirse a la Liga'));
+    assert.ok(preScopeBar.innerHTML.includes('+ Crear / Unirse'));
+  });
+
+  await test('Client: full leaderboard lifecycle telemetry (auto_sync, modal, tabs, retry, jump-to-me, debounced search, CTA, errors, zero PII)', async () => {
+    const { ctx, document, localStorage, elMap } = createMiniDom('en');
+    ctx.location.hostname = 'playmaker.best';
+    const trackedEvents = [];
+    let nextTimerId = 1;
+    const pendingTimers = new Map();
+    ctx.setTimeout = (fn, ms) => {
+      const id = nextTimerId++;
+      pendingTimers.set(id, { fn, ms });
+      return id;
+    };
+    ctx.clearTimeout = (id) => {
+      pendingTimers.delete(id);
+    };
+    ctx.gtag = (cmd, eventName, params) => {
+      if (cmd === 'event') trackedEvents.push({ eventName, params });
+    };
+    ctx.fetch = () => Promise.resolve({ ok: true, json: async () => ({ status: 'success' }) });
+    localStorage.setItem('playmaker_cookie_consent', 'granted');
+
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+
+    const today = new Date().toISOString().slice(0, 10);
+    localStorage.setItem(
+      'footy_v2_top_transfers',
+      JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        maxStreak: 1,
+        lastPlayedDate: today,
+        lastPuzzleNum: 10,
+        history: { 10: { date: today, won: true, outcome: 'win', score: 9, maxScore: 10 } },
+      })
+    );
+    localStorage.setItem('fa_daily_lb_nickname', 'SecretNick99');
+    localStorage.setItem('fa_oc_participant_id', 'p_secret_participant_xyz');
+
+    // 1. syncOptedInDailyScores success & failure
+    const okSync = await ui.syncOptedInDailyScores({
+      entrySource: 'post_game_modal',
+      lang: 'en',
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'success', nickname: 'SecretNick99' }),
+      }),
+    });
+    assert.strictEqual(okSync.status, 'success');
+    const autoSyncEv = trackedEvents.find(
+      (e) => e.eventName === 'daily_leaderboard_sync' && e.params.method === 'auto_sync'
+    );
+    assert.ok(autoSyncEv, 'Expected daily_leaderboard_sync with method=auto_sync');
+    assert.strictEqual(autoSyncEv.params.entry_source, 'post_game_modal');
+    assert.strictEqual(autoSyncEv.params.daily_completed, 1);
+
+    const failSync = await ui.syncOptedInDailyScores({
+      entrySource: 'post_game_modal',
+      lang: 'en',
+      fetchImpl: async () => ({ ok: false, status: 500, json: async () => ({}) }),
+    });
+    assert.strictEqual(failSync.status, 'error');
+    const autoErrEv = trackedEvents.find(
+      (e) => e.eventName === 'daily_leaderboard_error' && e.params.method === 'auto_sync'
+    );
+    assert.ok(autoErrEv, 'Expected daily_leaderboard_error on auto_sync failure');
+    assert.strictEqual(autoErrEv.params.reason, 'http_error');
+
+    // 2. Post-game synced card View Standings CTA click
+    const pgContainer = document.createElement('div');
+    const linkEl = document.createElement('a');
+    linkEl.className = 'fa-modal-lb-link';
+    pgContainer.appendChild(linkEl);
+    ui.renderPostGameLeaderboardCard(pgContainer, {
+      lang: 'en',
+      isRestore: true,
+    });
+    linkEl.dispatchEvent({ type: 'click' });
+    const ctaEv = trackedEvents.find((e) => e.eventName === 'daily_leaderboard_cta_click');
+    assert.ok(ctaEv, 'Expected daily_leaderboard_cta_click on View Standings click');
+    assert.strictEqual(ctaEv.params.entry_source, 'post_game_modal');
+    assert.strictEqual(ctaEv.params.surface, 'post_game_modal');
+
+    // 3. Post-game opt-in validation error & submit error
+    localStorage.removeItem('fa_daily_lb_nickname');
+    const pgFormContainer = document.createElement('div');
+    const pgForm = document.createElement('form');
+    pgForm.className = 'fa-modal-lb-form';
+    const pgInput = document.createElement('input');
+    pgInput.className = 'fa-lb-nick-input';
+    const pgBtn = document.createElement('button');
+    const pgFb = document.createElement('p');
+    pgFb.className = 'fa-lb-nick-feedback hidden';
+    pgForm.appendChild(pgInput);
+    pgForm.appendChild(pgBtn);
+    pgFormContainer.appendChild(pgForm);
+    pgFormContainer.appendChild(pgFb);
+    ui.renderPostGameLeaderboardCard(pgFormContainer, {
+      lang: 'en',
+      gameId: 'top_transfers',
+      score: 9,
+      fetchImpl: async () => ({ ok: false, status: 503, json: async () => ({}) }),
+    });
+    pgInput.value = 'a';
+    await pgForm.listeners.get('submit')[0]({ preventDefault: () => {} });
+    assert.ok(
+      trackedEvents.some(
+        (e) =>
+          e.eventName === 'daily_leaderboard_error' &&
+          e.params.entry_source === 'post_game_modal' &&
+          e.params.reason === 'invalid_nickname'
+      ),
+      'Expected invalid_nickname error on post-game validation failure'
+    );
+    pgInput.value = 'ValidPlayer';
+    await pgForm.listeners.get('submit')[0]({ preventDefault: () => {} });
+    assert.ok(
+      trackedEvents.some(
+        (e) =>
+          e.eventName === 'daily_leaderboard_error' &&
+          e.params.entry_source === 'post_game_modal' &&
+          e.params.method === 'manual_submit' &&
+          e.params.reason === 'http_error'
+      ),
+      'Expected http_error on post-game submit failure'
+    );
+
+    // 4. Lobby fetch error, tab switch, and retry
+    await ui.initLobbyLeaderboard({
+      lang: 'en',
+      fetchImpl: async () => {
+        throw new Error('offline');
+      },
+    });
+    assert.ok(
+      trackedEvents.some(
+        (e) =>
+          e.eventName === 'daily_leaderboard_error' &&
+          e.params.surface === 'lobby_card' &&
+          e.params.method === 'fetch' &&
+          e.params.reason === 'network_error'
+      ),
+      'Expected lobby fetch network_error telemetry'
+    );
+    const lbSection = document.getElementById('fa-daily-leaderboard-section');
+    const weeklyTab = elMap['fa-lb-tab-weekly'];
+    lbSection.dispatchEvent({ type: 'click', target: weeklyTab });
+    assert.ok(
+      trackedEvents.some(
+        (e) =>
+          e.eventName === 'daily_leaderboard_tab_switch' &&
+          e.params.surface === 'lobby_card' &&
+          e.params.value === 'weekly'
+      ),
+      'Expected lobby tab switch telemetry'
+    );
+    const lobbyRetryBtn = document.createElement('button');
+    lobbyRetryBtn.setAttribute('data-lb-action', 'retry');
+    lbSection.appendChild(lobbyRetryBtn);
+    lbSection.dispatchEvent({ type: 'click', target: lobbyRetryBtn });
+    assert.ok(
+      trackedEvents.some(
+        (e) => e.eventName === 'daily_leaderboard_retry' && e.params.surface === 'lobby_card'
+      ),
+      'Expected lobby retry telemetry'
+    );
+
+    // 5. Full modal open, tab switch, jump-to-me, debounced search, retry, close
+    // Pre-build modal elements in mini DOM since innerHTML doesn't parse children in MiniElement
+    const modal = ui.openDailyLeaderboardModal({
+      lang: 'en',
+      entrySource: 'lobby_card',
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'success', entries: [], totalPlayers: 0 }),
+      }),
+    });
+    assert.ok(
+      trackedEvents.some(
+        (e) =>
+          e.eventName === 'daily_leaderboard_modal_open' &&
+          e.params.entry_source === 'lobby_card' &&
+          e.params.surface === 'full_modal'
+      ),
+      'Expected daily_leaderboard_modal_open telemetry'
+    );
+
+    const modalDailyTab = document.createElement('button');
+    modalDailyTab.setAttribute('data-lb-period', 'daily');
+    modal.appendChild(modalDailyTab);
+    modal.dispatchEvent({ type: 'click', target: modalDailyTab });
+    assert.ok(
+      trackedEvents.some(
+        (e) =>
+          e.eventName === 'daily_leaderboard_tab_switch' &&
+          e.params.surface === 'full_modal' &&
+          e.params.value === 'daily'
+      ),
+      'Expected full modal tab switch telemetry'
+    );
+
+    const jumpBtn = document.createElement('button');
+    jumpBtn.id = 'fa-lb-jump-me-btn';
+    modal.appendChild(jumpBtn);
+    modal.dispatchEvent({ type: 'click', target: jumpBtn });
+    assert.ok(
+      trackedEvents.some(
+        (e) => e.eventName === 'daily_leaderboard_jump_me' && e.params.surface === 'full_modal'
+      ),
+      'Expected daily_leaderboard_jump_me telemetry'
+    );
+
+    const modalRetryBtn = document.createElement('button');
+    modalRetryBtn.setAttribute('data-lb-action', 'retry');
+    modal.appendChild(modalRetryBtn);
+    modal.dispatchEvent({ type: 'click', target: modalRetryBtn });
+    assert.ok(
+      trackedEvents.some(
+        (e) => e.eventName === 'daily_leaderboard_retry' && e.params.surface === 'full_modal'
+      ),
+      'Expected full modal retry telemetry'
+    );
+
+    // Test debounced search via fresh modal with real search input child attached before listener bind
+    ui.closeDailyLeaderboardModal();
+    ui.closeDailyLeaderboardModal(); // second call must not double-emit
+    const closeEvents = trackedEvents.filter(
+      (e) => e.eventName === 'daily_leaderboard_modal_close'
+    );
+    assert.strictEqual(closeEvents.length, 1, 'Expected modal close to emit exactly once');
+
+    // Verify search debounce (400ms, at most once per non-empty interaction, no raw query text)
+    const searchDom = createMiniDom('en');
+    searchDom.ctx.location.hostname = 'playmaker.best';
+    const searchEvents = [];
+    const searchTimers = new Map();
+    let sTid = 1;
+    searchDom.ctx.setTimeout = (fn, ms) => {
+      const id = sTid++;
+      searchTimers.set(id, { fn, ms });
+      return id;
+    };
+    searchDom.ctx.clearTimeout = (id) => searchTimers.delete(id);
+    searchDom.ctx.gtag = (cmd, eventName, params) => {
+      if (cmd === 'event') searchEvents.push({ eventName, params });
+    };
+    searchDom.ctx.fetch = () =>
+      Promise.resolve({ ok: true, json: async () => ({ status: 'success' }) });
+    searchDom.localStorage.setItem('playmaker_cookie_consent', 'granted');
+    const origCreateEl = searchDom.document.createElement;
+    let capturedSearchInput = null;
+    searchDom.document.createElement = (tag) => {
+      const el = origCreateEl(tag);
+      const origSetHtml = Object.getOwnPropertyDescriptor(
+        Object.getPrototypeOf(el),
+        'innerHTML'
+      ).set;
+      Object.defineProperty(el, 'innerHTML', {
+        get() {
+          return this._innerHTML;
+        },
+        set(v) {
+          origSetHtml.call(this, v);
+          if (String(v).includes('fa-lb-search-input') && !capturedSearchInput) {
+            capturedSearchInput = origCreateEl('input');
+            capturedSearchInput.id = 'fa-lb-search-input';
+            this.appendChild(capturedSearchInput);
+          }
+        },
+      });
+      return el;
+    };
+    searchDom.ctx.FootyUI._resetDailyLeaderboardStateForTest();
+    searchDom.ctx.FootyUI.openDailyLeaderboardModal({
+      lang: 'en',
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'success', entries: [], totalPlayers: 0 }),
+      }),
+    });
+    assert.ok(capturedSearchInput, 'Expected search input to be mounted');
+    capturedSearchInput.dispatchEvent({ type: 'input', target: { value: 'M' } });
+    capturedSearchInput.dispatchEvent({ type: 'input', target: { value: 'Mes' } });
+    capturedSearchInput.dispatchEvent({ type: 'input', target: { value: 'Messi' } });
+    assert.strictEqual(
+      searchEvents.filter((e) => e.eventName === 'daily_leaderboard_search').length,
+      0,
+      'Search must be debounced before 400ms'
+    );
+    for (const [id, t] of Array.from(searchTimers.entries())) {
+      if (t.ms === 400) {
+        searchTimers.delete(id);
+        t.fn();
+      }
+    }
+    capturedSearchInput.dispatchEvent({ type: 'input', target: { value: 'Messi10' } });
+    for (const [id, t] of Array.from(searchTimers.entries())) {
+      if (t.ms === 400) {
+        searchTimers.delete(id);
+        t.fn();
+      }
+    }
+    const searchTelemetry = searchEvents.filter((e) => e.eventName === 'daily_leaderboard_search');
+    assert.strictEqual(
+      searchTelemetry.length,
+      1,
+      'Debounced search must emit at most once per non-empty search interaction'
+    );
+    assert.strictEqual(searchTelemetry[0].params.surface, 'full_modal');
+
+    // Zero PII check across all emitted leaderboard events
+    const allSerialized = JSON.stringify([...trackedEvents, ...searchEvents]);
+    assert.ok(!allSerialized.includes('SecretNick99'), 'Must not leak nickname in telemetry');
+    assert.ok(
+      !allSerialized.includes('p_secret_participant_xyz'),
+      'Must not leak participantId in telemetry'
+    );
+    assert.ok(!allSerialized.includes('Messi'), 'Must not leak raw search query in telemetry');
+  });
+
+  await test('Client: active FootyPassAndPlay.isActive() suppresses post-game leaderboard card even when opts.isPassAndPlay is unset', () => {
+    const FOOTY_UI_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+    const { ctx, document } = createMiniDom('en');
+    ctx.location.hostname = 'playmaker.best';
+    ctx.location.pathname = '/games/top_transfers.html';
+    ctx.location.href = 'https://playmaker.best/games/top_transfers.html';
+    ctx.PUZZLE_NUMBER = 50;
+    ctx.fetch = () => Promise.resolve({ ok: true, json: async () => ({}) });
+    const modalEl = document.createElement('div');
+    modalEl.id = 'result-modal';
+    modalEl.classList.add('hidden');
+    const panel = document.createElement('div');
+    panel.className = 'fa-modal-card';
+    ['modal-icon', 'modal-title', 'modal-message', 'modal-score', 'modal-streak'].forEach((id) => {
+      const child = document.createElement('div');
+      child.id = id;
+      panel.appendChild(child);
+    });
+    modalEl.appendChild(panel);
+    document.body.appendChild(modalEl);
+
+    vm.runInContext(FOOTY_UI_CODE, ctx, { filename: 'games/footy-ui.js' });
+
+    // Simulate active Pass-and-Play where isActive() returns true but .active is undefined
+    ctx.FootyPassAndPlay = { isActive: () => true };
+    let renderCalls = 0;
+    ctx.FootyUI.renderPostGameLeaderboardCard = () => {
+      renderCalls += 1;
+    };
+
+    const modal = new ctx.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    modal.show({
+      gameId: 'top_transfers',
+      puzzleNum: 50,
+      won: true,
+      score: 8,
+      maxScore: 10,
+      streak: 2,
+    });
+
+    assert.strictEqual(
+      renderCalls,
+      0,
+      'Active FootyPassAndPlay.isActive() must suppress post-game leaderboard card even when opts.isPassAndPlay is unset'
+    );
   });
 
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);

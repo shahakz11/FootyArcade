@@ -1224,21 +1224,26 @@ function runTests() {
     assert.strictEqual(docLockHeldOnCreate, true);
     assert.deepStrictEqual(JSON.parse(JSON.stringify(varDuringCreate)), { allowed: true });
     assert.strictEqual(giphyDuringCreate, true);
-    assert.strictEqual(env.lockStats.docLockAcquires, 1);
-    assert.strictEqual(env.lockStats.docLockReleases, 1);
+    assert.strictEqual(env.lockStats.docLockAcquires, 2);
+    assert.strictEqual(env.lockStats.docLockReleases, 2);
     // Only the 2 concurrent rate-limiter calls (VAR + Giphy) touched ScriptLock
     assert.strictEqual(env.lockStats.getScriptLockCalls, 2);
 
-    // Verify workbook open occurred before docLock.tryLock and challenge cache.put occurred INSIDE docLock (before releaseLock)
+    // Verify workbook open occurred before sheet-write docLock.tryLock and challenge cache.put occurred INSIDE docLock (before releaseLock)
     const createOpenIdx = env.events.findIndex((e) => e.type === 'spreadsheet.open');
-    const createTryIdx = env.events.findIndex((e) => e.type === 'docLock.tryLock');
-    const createReleaseIdx = env.events.findIndex((e) => e.type === 'docLock.releaseLock');
     const createChallengeCachePutIdx = env.events.findIndex(
       (e) => e.type === 'cache.put' && e.key === 'open_challenge_v1_' + createdId
     );
+    const createTryIdx = env.events
+      .slice(0, createChallengeCachePutIdx)
+      .map((e) => e.type)
+      .lastIndexOf('docLock.tryLock');
+    const createReleaseIdx = env.events.findIndex(
+      (e, idx) => idx > createChallengeCachePutIdx && e.type === 'docLock.releaseLock'
+    );
     assert(
       createOpenIdx >= 0 && createOpenIdx < createTryIdx,
-      'Create must open workbook before lock'
+      'Create must open workbook before sheet-write lock'
     );
     assert(
       createChallengeCachePutIdx > createTryIdx && createChallengeCachePutIdx < createReleaseIdx,
@@ -1277,21 +1282,26 @@ function runTests() {
     assert.strictEqual(docLockHeldOnSubmit, true);
     assert.deepStrictEqual(JSON.parse(JSON.stringify(varDuringSubmit)), { allowed: true });
     assert.strictEqual(giphyDuringSubmit, true);
-    assert.strictEqual(env.lockStats.docLockAcquires, 2);
-    assert.strictEqual(env.lockStats.docLockReleases, 2);
+    assert.strictEqual(env.lockStats.docLockAcquires, 4);
+    assert.strictEqual(env.lockStats.docLockReleases, 4);
     // Only 2 more ScriptLock calls from concurrent VAR + Giphy (total 4)
     assert.strictEqual(env.lockStats.getScriptLockCalls, 4);
 
     const submitEvents = env.events.slice(submitEventOffset);
     const submitOpenIdx = submitEvents.findIndex((e) => e.type === 'spreadsheet.open');
-    const submitTryIdx = submitEvents.findIndex((e) => e.type === 'docLock.tryLock');
-    const submitReleaseIdx = submitEvents.findIndex((e) => e.type === 'docLock.releaseLock');
     const submitCachePutIdx = submitEvents.findIndex(
       (e) => e.type === 'cache.put' && e.key === 'open_challenge_v1_' + createdId
     );
+    const submitTryIdx = submitEvents
+      .slice(0, submitCachePutIdx)
+      .map((e) => e.type)
+      .lastIndexOf('docLock.tryLock');
+    const submitReleaseIdx = submitEvents.findIndex(
+      (e, idx) => idx > submitCachePutIdx && e.type === 'docLock.releaseLock'
+    );
     assert(
       submitOpenIdx >= 0 && submitOpenIdx < submitTryIdx,
-      'Submit must open workbook before lock'
+      'Submit must open workbook before sheet-write lock'
     );
     assert(
       submitCachePutIdx > submitTryIdx && submitCachePutIdx < submitReleaseIdx,
@@ -1325,10 +1335,15 @@ function runTests() {
     assert.strictEqual(dupRes.duplicate, true);
     assert.strictEqual(env.lockStats.getScriptLockCalls, scriptLocksBeforeDup);
     const dupEvents = env.events.slice(dupEventOffset);
-    const dupTryIdx = dupEvents.findIndex((e) => e.type === 'docLock.tryLock');
-    const dupReleaseIdx = dupEvents.findIndex((e) => e.type === 'docLock.releaseLock');
     const dupCachePutIdx = dupEvents.findIndex(
       (e) => e.type === 'cache.put' && e.key === 'open_challenge_v1_' + createdId
+    );
+    const dupTryIdx = dupEvents
+      .slice(0, dupCachePutIdx)
+      .map((e) => e.type)
+      .lastIndexOf('docLock.tryLock');
+    const dupReleaseIdx = dupEvents.findIndex(
+      (e, idx) => idx > dupCachePutIdx && e.type === 'docLock.releaseLock'
     );
     assert(
       dupCachePutIdx > dupTryIdx && dupCachePutIdx < dupReleaseIdx,
@@ -1361,10 +1376,10 @@ function runTests() {
       assert.strictEqual(fbEnv.lockStats.docLockAcquires, 0);
       assert.strictEqual(
         fbEnv.lockStats.scriptLockAcquires,
-        1,
+        2,
         `handleCreateOpenChallenge_ must fall back to ScriptLock when getDocumentLock is ${cfg.label}`
       );
-      assert.strictEqual(fbEnv.lockStats.scriptLockReleases, 1);
+      assert.strictEqual(fbEnv.lockStats.scriptLockReleases, 2);
 
       const fbSubmit = JSON.parse(
         fbEnv.sandbox
@@ -1388,10 +1403,10 @@ function runTests() {
       assert.strictEqual(fbEnv.lockStats.docLockAcquires, 0);
       assert.strictEqual(
         fbEnv.lockStats.scriptLockAcquires,
-        2,
+        4,
         `handleSubmitOpenChallengeEntry_ must fall back to ScriptLock when getDocumentLock is ${cfg.label}`
       );
-      assert.strictEqual(fbEnv.lockStats.scriptLockReleases, 2);
+      assert.strictEqual(fbEnv.lockStats.scriptLockReleases, 4);
     }
 
     console.log(
@@ -1482,8 +1497,8 @@ function runTests() {
       0,
       'Regression: one of the three sheet writers acquired ScriptLock instead of DocumentLock'
     );
-    assert.strictEqual(isoEnv.lockStats.docLockAcquires, 3);
-    assert.strictEqual(isoEnv.lockStats.docLockReleases, 3);
+    assert.strictEqual(isoEnv.lockStats.docLockAcquires, 5);
+    assert.strictEqual(isoEnv.lockStats.docLockReleases, 5);
 
     // Hold DocumentLock to simulate active sheet write traffic and verify 0% VAR/Giphy timeouts
     isoEnv.setDocLockHeld(true);
@@ -1508,6 +1523,319 @@ function runTests() {
 
     console.log(
       `  ✓ Lock-contention benchmark: ScriptLock acquisitions by 3 sheet writers: 3 -> ${sheetWriterScriptLockCalls} | Concurrent VAR timeouts: ${baselineVarBlocked}/3 -> ${afterVarBlocked}/3 | Concurrent Giphy timeouts: ${baselineGiphyBlocked}/3 -> ${afterGiphyBlocked}/3`
+    );
+  }
+
+  // 9. Daily Leaderboard Sheets v4 batched writes (batchUpdate + append + get) & SpreadsheetApp fallback
+  //    under DocumentLock with 14-day (168-row) history and instrumented before/after RPC benchmark.
+  {
+    const games12 = [
+      'top_transfers',
+      'transfer_destination',
+      'top_scorers',
+      'club_connect',
+      'player_chain',
+      'played_with',
+      'passport_fc',
+      'this_and_that',
+      'anyone_but',
+      'linem_up',
+      'teammates',
+      'more_or_less',
+    ];
+    const nowMs = Date.now();
+    const fmtUtc = (ms) => new Date(ms).toISOString().slice(0, 10);
+    const todayUtc = fmtUtc(nowMs);
+
+    // Helper to build a 14-day history: 13 prior days * 12 games = 156 historical rows + 6 non-contiguous today rows = 162 rows
+    // (plus interleaved other-player rows between today's rows so today's updates span multiple non-contiguous ranges).
+    function buildHistoryRows(participantId, nickname) {
+      const rows = [];
+      for (let d = 13; d >= 1; d--) {
+        const dayStr = fmtUtc(nowMs - d * 86400000);
+        for (let g = 0; g < games12.length; g++) {
+          const ts = new Date(nowMs - (d * 24 + (12 - g)) * 3600 * 1000).toISOString();
+          rows.push(["'" + dayStr, participantId, nickname, games12[g], 5, 10, 50, ts]);
+        }
+      }
+      for (let g = 0; g < 6; g++) {
+        const ts = new Date(nowMs - (6 - g) * 600 * 1000).toISOString();
+        rows.push(["'" + todayUtc, participantId, nickname, games12[g], 4, 10, 40, ts]);
+        // Interleave another player's row to force non-contiguous ranges for today's updates
+        rows.push(["'" + todayUtc, `p_other_${g}_000`, `Rival${g}`, games12[g], 5, 10, 50, ts]);
+      }
+      return rows;
+    }
+
+    const batch12Entries = [
+      { gameId: 'top_transfers', score: 9 },
+      { gameId: 'transfer_destination', score: 9 },
+      { gameId: 'top_scorers', score: 9 },
+      { gameId: 'club_connect', score: 1, maxScore: 5, won: true },
+      { gameId: 'player_chain', score: 7 },
+      { gameId: 'played_with', score: 5 },
+      { gameId: 'passport_fc', score: 6 },
+      { gameId: 'this_and_that', score: 11 },
+      { gameId: 'anyone_but', score: 55 },
+      { gameId: 'linem_up', score: 10 },
+      { gameId: 'teammates', score: 9 },
+      { gameId: 'more_or_less', score: 9 },
+    ];
+
+    // 9a. Sheets v4 warm path: 1 get, 1 batchUpdate (all 6 non-contiguous today rows), 1 append (6 new rows), 0 SpreadsheetApp calls
+    const v4DataRows = buildHistoryRows('p_v4_bench_01', 'OldV4Nick');
+    const v4Stats = {
+      getCalls: 0,
+      getCallsUnderLock: 0,
+      batchUpdateCalls: 0,
+      batchUpdateCallsUnderLock: 0,
+      batchUpdateRangesCount: 0,
+      appendCalls: 0,
+      appendCallsUnderLock: 0,
+    };
+
+    const sheetsApi = {
+      Spreadsheets: {
+        Values: {
+          get: (_id, range) => {
+            assert.strictEqual(range, "'Daily_Leaderboard_Entries'!A2:H");
+            v4Stats.getCalls++;
+            if (v4Env.isDocLockHeld()) v4Stats.getCallsUnderLock++;
+            return { values: v4DataRows.map((r) => [...r]) };
+          },
+          batchUpdate: (body, _id) => {
+            assert.strictEqual(body.valueInputOption, 'RAW');
+            assert.strictEqual(
+              v4Env.isDocLockHeld(),
+              true,
+              'batchUpdate must execute while holding DocumentLock'
+            );
+            v4Stats.batchUpdateCalls++;
+            v4Stats.batchUpdateCallsUnderLock++;
+            v4Stats.batchUpdateRangesCount += body.data.length;
+            for (const item of body.data) {
+              const m = /^'Daily_Leaderboard_Entries'!A(\d+):H(\d+)$/.exec(item.range);
+              assert.ok(m, `Unexpected A1 range in batchUpdate: ${item.range}`);
+              const startRow = parseInt(m[1], 10);
+              for (let i = 0; i < item.values.length; i++) {
+                v4DataRows[startRow - 2 + i] = [...item.values[i]];
+              }
+            }
+            return { totalUpdatedRows: body.data.reduce((acc, d) => acc + d.values.length, 0) };
+          },
+          append: (body, _id, range, opts) => {
+            assert.strictEqual(range, "'Daily_Leaderboard_Entries'!A1");
+            assert.strictEqual(opts.valueInputOption, 'RAW');
+            assert.strictEqual(opts.insertDataOption, 'INSERT_ROWS');
+            assert.strictEqual(
+              v4Env.isDocLockHeld(),
+              true,
+              'append must execute while holding DocumentLock'
+            );
+            v4Stats.appendCalls++;
+            v4Stats.appendCallsUnderLock++;
+            for (const row of body.values) {
+              v4DataRows.push([...row]);
+            }
+            return {};
+          },
+        },
+      },
+    };
+
+    const v4Env = createInstrumentedEnv({
+      sheetsApi,
+      extraProps: { SHEET_SPREADSHEET_ID: 'sheet-id-123' },
+    });
+    // Warm the sheet-init cache key as after first initialization
+    v4Env.cacheStore.set('sheet_init_v1_daily_leaderboard', 'true');
+
+    const v4Submit = JSON.parse(
+      v4Env.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'submit_daily_leaderboard_score',
+              url: 'https://playmaker.best/',
+              participantId: 'p_v4_bench_01',
+              nickname: 'NewV4Nick',
+              entries: batch12Entries,
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(v4Submit.status, 'success');
+    assert.strictEqual(v4Submit.upserted, 12);
+    assert.strictEqual(v4Stats.getCallsUnderLock, 1, 'Expected 1 Sheets v4 get under lock');
+    assert.strictEqual(
+      v4Stats.batchUpdateCallsUnderLock,
+      1,
+      'Expected exactly 1 Sheets v4 batchUpdate RPC under lock for all non-contiguous today rows'
+    );
+    assert.strictEqual(
+      v4Stats.batchUpdateRangesCount,
+      6,
+      'Expected 6 contiguous ranges packed into 1 batchUpdate call'
+    );
+    assert.strictEqual(
+      v4Stats.appendCallsUnderLock,
+      1,
+      'Expected exactly 1 Sheets v4 append RPC under lock for all 6 new rows'
+    );
+    const v4LockedWriteRpcs = v4Stats.batchUpdateCallsUnderLock + v4Stats.appendCallsUnderLock;
+    assert.ok(
+      v4LockedWriteRpcs <= 2,
+      `Expected <= 2 lock-held write RPCs, got ${v4LockedWriteRpcs}`
+    );
+    assert.strictEqual(
+      v4Env.events.filter((e) => e.type === 'spreadsheet.open').length,
+      0,
+      'Warm Sheets v4 leaderboard write must not open SpreadsheetApp'
+    );
+    // 1 DocumentLock acquire/release for checkOpenChallengeRateLimit_ + 1 for sheet write
+    assert.strictEqual(v4Env.lockStats.docLockAcquires, 2);
+    assert.strictEqual(v4Env.lockStats.docLockReleases, 2);
+    assert.strictEqual(v4Env.lockStats.getScriptLockCalls, 0);
+
+    // Verify cache invalidation occurred strictly AFTER the sheet-write DocumentLock release
+    const v4ReleaseIdx = v4Env.events.findLastIndex((e) => e.type === 'docLock.releaseLock');
+    const v4RemoveIdx = v4Env.events.findIndex((e) => e.type === 'cache.removeAll');
+    assert.ok(
+      v4RemoveIdx > v4ReleaseIdx,
+      'Leaderboard cache invalidation must execute after DocumentLock release'
+    );
+
+    // Verify historical rows (156 prior-day rows) were NOT rewritten
+    let v4HistUntouched = 0;
+    for (const r of v4DataRows) {
+      if (r[1] === 'p_v4_bench_01' && r[0] !== "'" + todayUtc) {
+        assert.strictEqual(r[2], 'OldV4Nick');
+        v4HistUntouched++;
+      }
+    }
+    assert.strictEqual(v4HistUntouched, 156);
+
+    // Verify buildDailyLeaderboardSnapshot_ also reads via Sheets v4 Values.get and resolves NewV4Nick
+    const v4Daily = JSON.parse(
+      v4Env.sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_leaderboard',
+            period: 'daily',
+            participantId: 'p_v4_bench_01',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(v4Daily.status, 'success');
+    assert.strictEqual(v4Daily.me.nickname, 'NewV4Nick');
+    assert.strictEqual(v4Daily.me.gamesCompleted, 12);
+
+    const v4Weekly = JSON.parse(
+      v4Env.sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_leaderboard',
+            period: 'weekly',
+            participantId: 'p_v4_bench_01',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(v4Weekly.status, 'success');
+    assert.strictEqual(v4Weekly.me.nickname, 'NewV4Nick');
+    assert.strictEqual(
+      v4Env.events.filter((e) => e.type === 'spreadsheet.open').length,
+      0,
+      'Warm Sheets v4 leaderboard reads must not open SpreadsheetApp'
+    );
+
+    // 9b. updateNicknameOnly on warm Sheets v4 path with 168 rows -> exactly 1 batchUpdate (1 row), 0 appends
+    const prevBatchCalls = v4Stats.batchUpdateCalls;
+    const prevAppendCalls = v4Stats.appendCalls;
+    const v4NickOnly = JSON.parse(
+      v4Env.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'submit_daily_leaderboard_score',
+              url: 'https://playmaker.best/',
+              participantId: 'p_v4_bench_01',
+              nickname: 'NickOnlyV4',
+              updateNicknameOnly: true,
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(v4NickOnly.status, 'success');
+    assert.strictEqual(v4Stats.batchUpdateCalls - prevBatchCalls, 1);
+    assert.strictEqual(v4Stats.appendCalls - prevAppendCalls, 0);
+
+    // 9c. Sheets v4 batchUpdate failure falls back cleanly to SpreadsheetApp contiguous setValues
+    const fbSheet = createMockSheet([
+      [
+        'UTC Date',
+        'Participant ID',
+        'Player Name',
+        'Game ID',
+        'Raw Score',
+        'Max Score',
+        'Normalized Points',
+        'Updated At',
+      ],
+      ...buildHistoryRows('p_fb_bench_01', 'OldFbNick'),
+    ]);
+    let batchUpdateAttempted = 0;
+    const failingV4Api = {
+      Spreadsheets: {
+        Values: {
+          batchUpdate: () => {
+            batchUpdateAttempted++;
+            throw new Error('Transient Sheets v4 503');
+          },
+        },
+      },
+    };
+    const fbEnv = createInstrumentedEnv({
+      sheets: { Daily_Leaderboard_Entries: fbSheet },
+      sheetsApi: failingV4Api,
+      extraProps: { SHEET_SPREADSHEET_ID: 'sheet-id-123' },
+    });
+    const fbSubmit = JSON.parse(
+      fbEnv.sandbox
+        .doPost({
+          postData: {
+            contents: JSON.stringify({
+              type: 'submit_daily_leaderboard_score',
+              url: 'https://playmaker.best/',
+              participantId: 'p_fb_bench_01',
+              nickname: 'NewFbNick',
+              entries: batch12Entries,
+            }),
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(fbSubmit.status, 'success');
+    assert.strictEqual(fbSubmit.upserted, 12);
+    assert.strictEqual(
+      batchUpdateAttempted,
+      1,
+      'Expected 1 attempted Sheets v4 batchUpdate before fallback'
+    );
+    // 6 non-contiguous today rows -> 6 contiguous setValues + 1 append setValues = 7 (never 168!)
+    assert.strictEqual(
+      fbSheet._writeStats.setValuesCalls,
+      7,
+      `Expected 7 fallback setValues calls (6 contiguous today ranges + 1 append), got ${fbSheet._writeStats.setValuesCalls}`
+    );
+
+    // Baseline comparison: before optimization, 14 days * 12 games = 168 row-by-row setValues RPCs under DocumentLock
+    const baselineLockedWriteRpcs = 14 * 12;
+    console.log(
+      `  ✓ Daily Leaderboard RPC benchmark: lock-held write RPCs ${baselineLockedWriteRpcs} -> ${v4LockedWriteRpcs} (Sheets v4) / ${fbSheet._writeStats.setValuesCalls} (SpreadsheetApp fallback with 6 non-contiguous today ranges + 1 append); updateNicknameOnly -> 1 RPC`
     );
   }
 

@@ -18,6 +18,7 @@ const ROOT = path.resolve(__dirname, '..');
 const GAS_CODE = fs.readFileSync(path.join(ROOT, 'google-apps-script.js'), 'utf8');
 const I18N_CODE = fs.readFileSync(path.join(ROOT, 'games/footy-i18n.js'), 'utf8');
 const UI_CODE = fs.readFileSync(path.join(ROOT, 'games/footy-ui.js'), 'utf8');
+const KIT_CODE = fs.readFileSync(path.join(ROOT, 'games/footy-engine-kit.js'), 'utf8');
 
 const ALL_12_MODES = [
   'top_transfers',
@@ -39,9 +40,16 @@ const ALL_12_MODES = [
 function createMockSheet(name, initialRows = []) {
   const rows = initialRows.map((r) => r.slice());
   let readCount = 0;
+  let getDataRangeCalls = 0;
+  let cellsRead = 0;
+  const getRangeReadCalls = [];
   return {
     name,
+    getName: () => name,
     getReadCount: () => readCount,
+    getDataRangeCalls: () => getDataRangeCalls,
+    getRangeReadCalls: () => getRangeReadCalls.slice(),
+    getCellsRead: () => cellsRead,
     getRows: () => rows.map((r) => r.slice()),
     clearContents() {
       rows.length = 0;
@@ -50,6 +58,10 @@ function createMockSheet(name, initialRows = []) {
       return {
         getValues() {
           readCount += 1;
+          getDataRangeCalls += 1;
+          for (let r = 0; r < rows.length; r++) {
+            cellsRead += rows[r] ? rows[r].length : 0;
+          }
           return rows.map((r) => r.slice());
         },
       };
@@ -57,13 +69,45 @@ function createMockSheet(name, initialRows = []) {
     getLastRow() {
       return rows.length;
     },
+    getLastColumn() {
+      let maxCol = 0;
+      for (let r = 0; r < rows.length; r++) {
+        if (rows[r] && rows[r].length > maxCol) {
+          maxCol = rows[r].length;
+        }
+      }
+      return maxCol;
+    },
     getRange(startRow, startCol, numRows, numCols) {
+      const effectiveRows = numRows === undefined ? 1 : numRows;
+      const effectiveCols = numCols === undefined ? 1 : numCols;
       return {
+        getValues() {
+          readCount += 1;
+          getRangeReadCalls.push({
+            row: startRow,
+            col: startCol,
+            numRows: effectiveRows,
+            numCols: effectiveCols,
+          });
+          const out = [];
+          for (let r = 0; r < effectiveRows; r++) {
+            const srcRow = rows[startRow - 1 + r] || [];
+            const rowOut = [];
+            for (let c = 0; c < effectiveCols; c++) {
+              const val = srcRow[startCol - 1 + c];
+              rowOut.push(val !== undefined ? val : '');
+            }
+            cellsRead += effectiveCols;
+            out.push(rowOut);
+          }
+          return out;
+        },
         setValues(vals) {
-          for (let r = 0; r < numRows; r++) {
+          for (let r = 0; r < effectiveRows; r++) {
             const idx = startRow - 1 + r;
             if (!rows[idx]) rows[idx] = [];
-            for (let c = 0; c < numCols; c++) {
+            for (let c = 0; c < effectiveCols; c++) {
               rows[idx][startCol - 1 + c] = vals[r][c];
             }
           }
@@ -82,16 +126,83 @@ function createMockSheet(name, initialRows = []) {
   };
 }
 
-function createGasHarness(eventsRows = []) {
+function a1LettersToColIndex(letters) {
+  let num = 0;
+  for (let i = 0; i < letters.length; i++) {
+    num = num * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return num - 1;
+}
+
+function makeMockSheetsV4(eventsRows, { failBatchGet = false, onBatchGet = null } = {}) {
+  const batchGetCalls = [];
+  const getCalls = [];
+  let batchGetCellsRead = 0;
+  const api = {
+    Spreadsheets: {
+      Values: {
+        get: (spreadsheetId, range) => {
+          getCalls.push({ spreadsheetId, range });
+          if (range === "'Events'!1:1") {
+            return { range, values: [eventsRows[0] ? eventsRows[0].slice() : []] };
+          }
+          return { range, values: [] };
+        },
+        batchGet: (spreadsheetId, opts) => {
+          batchGetCalls.push({ spreadsheetId, opts });
+          if (failBatchGet) {
+            throw new Error('Simulated Sheets v4 batchGet transient error');
+          }
+          if (typeof onBatchGet === 'function') {
+            return onBatchGet(spreadsheetId, opts);
+          }
+          const valueRanges = (opts.ranges || []).map((range) => {
+            const match = range.match(/!([A-Z]+)2:[A-Z]+$/);
+            assert.ok(match, `Unexpected A1 range format: ${range}`);
+            const colIdx = a1LettersToColIndex(match[1]);
+            const col = [];
+            for (let r = 1; r < eventsRows.length; r++) {
+              col.push(eventsRows[r][colIdx] !== undefined ? eventsRows[r][colIdx] : '');
+            }
+            batchGetCellsRead += col.length;
+            return { range, majorDimension: 'COLUMNS', values: [col] };
+          });
+          return { spreadsheetId, valueRanges };
+        },
+      },
+    },
+  };
+  return {
+    api,
+    batchGetCalls,
+    getCalls,
+    getBatchGetCellsRead: () => batchGetCellsRead,
+  };
+}
+
+function createGasHarness(eventsRows = [], opts = {}) {
+  const {
+    sheetsApi = null,
+    enablePutAll = true,
+    initialCache = null,
+    spreadsheetId = 'sheet-123',
+  } = opts;
   const sheets = new Map();
   if (eventsRows.length > 0) {
     sheets.set('Events', createMockSheet('Events', eventsRows));
   }
   const cacheStore = new Map();
+  if (initialCache && typeof initialCache === 'object') {
+    for (const [k, v] of Object.entries(initialCache)) {
+      cacheStore.set(k, { val: String(v), ttl: 300 });
+    }
+  }
+  const cachePutCalls = [];
+  const cachePutAllCalls = [];
   const triggers = [];
 
   const doc = {
-    getId: () => 'sheet-123',
+    getId: () => spreadsheetId,
     getSheetByName: (name) => sheets.get(name) || null,
     insertSheet: (name) => {
       const sh = createMockSheet(name, []);
@@ -99,6 +210,25 @@ function createGasHarness(eventsRows = []) {
       return sh;
     },
   };
+
+  const scriptCache = {
+    get: (k) => (cacheStore.has(k) ? cacheStore.get(k).val : null),
+    put: (k, v, ttl) => {
+      cachePutCalls.push({ key: k, bytes: Buffer.byteLength(String(v), 'utf8'), ttl });
+      cacheStore.set(k, { val: String(v), ttl });
+    },
+    remove: (k) => cacheStore.delete(k),
+    removeAll: (ks) => ks.forEach((k) => cacheStore.delete(k)),
+  };
+  if (enablePutAll) {
+    scriptCache.putAll = (entries, ttl) => {
+      const keys = Object.keys(entries);
+      cachePutAllCalls.push({ keys, ttl });
+      for (const k of keys) {
+        cacheStore.set(k, { val: String(entries[k]), ttl });
+      }
+    };
+  }
 
   const sandbox = {
     console,
@@ -141,14 +271,7 @@ function createGasHarness(eventsRows = []) {
       openById: () => doc,
     },
     CacheService: {
-      getScriptCache: () => ({
-        get: (k) => (cacheStore.has(k) ? cacheStore.get(k).val : null),
-        put: (k, v, ttl) => {
-          cacheStore.set(k, { val: String(v), ttl });
-        },
-        remove: (k) => cacheStore.delete(k),
-        removeAll: (ks) => ks.forEach((k) => cacheStore.delete(k)),
-      }),
+      getScriptCache: () => scriptCache,
     },
     PropertiesService: {
       getScriptProperties: () => ({
@@ -193,10 +316,13 @@ function createGasHarness(eventsRows = []) {
       }),
     },
   };
+  if (sheetsApi) {
+    sandbox.Sheets = sheetsApi;
+  }
 
   vm.createContext(sandbox);
   vm.runInContext(GAS_CODE, sandbox, { filename: 'google-apps-script.js' });
-  return { sandbox, sheets, cacheStore, triggers };
+  return { sandbox, sheets, cacheStore, cachePutCalls, cachePutAllCalls, triggers };
 }
 
 // ── 2. Browser Harness for FootyModal & FootyStats ───────────────────────────
@@ -206,6 +332,7 @@ function createBrowserHarness({
   lang = 'en',
   online = true,
   fetchImpl = null,
+  includeKit = false,
 } = {}) {
   const elementsById = new Map();
   const localStore = new Map();
@@ -444,6 +571,9 @@ function createBrowserHarness({
   vm.createContext(sandbox);
   vm.runInContext(I18N_CODE, sandbox, { filename: 'games/footy-i18n.js' });
   vm.runInContext(UI_CODE, sandbox, { filename: 'games/footy-ui.js' });
+  if (includeKit) {
+    vm.runInContext(KIT_CODE, sandbox, { filename: 'games/footy-engine-kit.js' });
+  }
 
   return { sandbox, elementsById, localStore, sessionStore, consoleErrors, nav };
 }
@@ -809,6 +939,187 @@ async function runTests() {
     '✓ 1. GAS rollup, 15-min trigger, CacheService, low-sample, validation, and zero-PII passed'
   );
 
+  // ── Test 1b: GAS puzzleNum upper bound, rate limiting, and fail-closed hardening ──
+  {
+    const { sandbox, sheets, cacheStore } = createGasHarness([
+      [
+        'Timestamp',
+        'Event',
+        'Game ID',
+        'Puzzle Number',
+        'Score',
+        'Max Score',
+        'Won',
+        'Outcome',
+        'Solve Time Sec',
+        'Back In Time',
+        'Is Replay',
+        'League ID',
+        'Visitor ID',
+      ],
+      [
+        '2026-12-24T10:00:00Z',
+        'game_end',
+        'teammates',
+        42,
+        8,
+        10,
+        true,
+        'win',
+        55,
+        false,
+        false,
+        '',
+        'vis-1',
+      ],
+    ]);
+    sandbox.runDailyBenchmarkRollup();
+    const benchSheet = sheets.get('Daily_Puzzle_Benchmarks');
+    assert.ok(benchSheet);
+
+    // 1. Out-of-range puzzleNum (> 100000) and malformed strings rejected with 0 sheet reads & 0 cache writes
+    cacheStore.clear();
+    const readsBeforeBad = benchSheet.getReadCount();
+    const invalidNums = ['100001', '999900', '-5', '101abc', '1.5', ''];
+    for (const badNum of invalidNums) {
+      const res = JSON.parse(
+        sandbox
+          .doGet({
+            parameter: {
+              action: 'get_daily_benchmarks',
+              gameId: 'teammates',
+              puzzleNum: badNum,
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(res.status, 'error', `Expected error for puzzleNum=${badNum}`);
+      assert.strictEqual(res.message, 'Invalid puzzleNum');
+    }
+    for (let i = 0; i < 70; i++) {
+      const res = JSON.parse(
+        sandbox
+          .doGet({
+            parameter: {
+              action: 'get_daily_benchmarks',
+              gameId: 'teammates',
+              puzzleNum: String(999900 + i),
+            },
+          })
+          .getContent()
+      );
+      assert.strictEqual(res.status, 'error');
+      assert.strictEqual(res.message, 'Invalid puzzleNum');
+    }
+    assert.strictEqual(
+      benchSheet.getReadCount(),
+      readsBeforeBad,
+      'Out-of-range puzzleNum requests must perform zero sheet reads'
+    );
+    assert.strictEqual(
+      cacheStore.size,
+      0,
+      'Out-of-range puzzleNum requests must perform zero cache writes'
+    );
+
+    // 2. Boundary puzzleNum === 100000 is accepted
+    const resBoundary = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_benchmarks',
+            gameId: 'teammates',
+            puzzleNum: '100000',
+            participantId: 'p_boundary',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resBoundary.status, 'success');
+    assert.strictEqual(resBoundary.puzzleNum, 100000);
+
+    // 3. Burst of valid cache-miss requests exceeding per-minute cap (60/min) is rate-limited
+    const readsBeforeBurst = benchSheet.getReadCount();
+    let rateLimitedCount = 0;
+    for (let i = 1; i <= 70; i++) {
+      const res = JSON.parse(
+        sandbox
+          .doGet({
+            parameter: {
+              action: 'get_daily_benchmarks',
+              gameId: 'teammates',
+              puzzleNum: String(1000 + i),
+              participantId: 'p_burst_bench',
+            },
+          })
+          .getContent()
+      );
+      if (i <= 60) {
+        assert.strictEqual(res.status, 'success', `Request ${i} should succeed within cap`);
+      } else {
+        assert.strictEqual(res.status, 'rate_limited', `Request ${i} should be rate_limited`);
+        assert.strictEqual(res.scope, 'participant');
+        assert.ok(res.retryAfterSec >= 1);
+        rateLimitedCount += 1;
+      }
+    }
+    assert.strictEqual(rateLimitedCount, 10);
+    assert.strictEqual(
+      benchSheet.getReadCount() - readsBeforeBurst,
+      60,
+      'Rate limiter must stop Daily_Puzzle_Benchmarks sheet reads after per-minute cap'
+    );
+
+    // 4. Global minute cap (600/min) blocks fresh participant without reading sheet
+    const readsBeforeGlobal = benchSheet.getReadCount();
+    const minuteBucket = Math.floor(Date.now() / 60000);
+    cacheStore.set(`oc_rl_v1_g_get_daily_benchmarks_${minuteBucket}`, { val: '600', ttl: 120 });
+    const resGlobal = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_benchmarks',
+            gameId: 'teammates',
+            puzzleNum: '500',
+            participantId: 'p_fresh_global',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resGlobal.status, 'rate_limited');
+    assert.strictEqual(resGlobal.scope, 'global');
+    assert.strictEqual(
+      benchSheet.getReadCount(),
+      readsBeforeGlobal,
+      'Global rate limit must block before reading Daily_Puzzle_Benchmarks sheet'
+    );
+
+    // 5. CacheService outage fails closed on get_daily_benchmarks with zero sheet reads
+    const readsBeforeErr = benchSheet.getReadCount();
+    sandbox.CacheService.getScriptCache = () => {
+      throw new Error('CacheService outage');
+    };
+    const resCacheErr = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: {
+            action: 'get_daily_benchmarks',
+            gameId: 'teammates',
+            puzzleNum: '42',
+            participantId: 'p_cache_err',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resCacheErr.status, 'rate_limited');
+    assert.strictEqual(resCacheErr.scope, 'error');
+    assert.strictEqual(resCacheErr.retryAfterSec, 60);
+    assert.strictEqual(benchSheet.getReadCount(), readsBeforeErr);
+  }
+  console.log(
+    '✓ 1b. GAS puzzleNum upper bound, get_daily_benchmarks rate limiting, and fail-closed guards passed'
+  );
+
   // ── Test 2: Client percentile math (standard + club_connect + edge cases) ──
   {
     const { pathToFileURL } = require('url');
@@ -1069,6 +1380,1146 @@ async function runTests() {
   console.log(
     '✓ 4. FootyModal & FootyStats EN/ES rendering, low-sample fallback, and silent network failure passed'
   );
+
+  // ── Test 5: GAS per-slot pick rarity aggregation, top-25 cap, sampleCount >= 20 gate, and CACHE_MAX_BYTES bound ──
+  {
+    const headers = [
+      'Timestamp',
+      'Event',
+      'Game',
+      'Puzzle #',
+      'Score',
+      'Max Score',
+      'Won',
+      'Outcome',
+      'Solve Time Sec',
+      'Back in Time',
+      'Is Replay',
+      'League ID',
+      'Visitor ID',
+      'Slot Picks',
+    ];
+    const rows = [headers];
+
+    // 25 valid passport_fc #101 plays with per-slot picks
+    for (let i = 0; i < 25; i++) {
+      const slot0Pick = i < 17 ? 'Andy Robertson' : i < 23 ? 'Scott McTominay' : 'Kieran Tierney';
+      const slot1Pick = i < 20 ? 'David Silva' : 'José Gayà';
+      rows.push([
+        '2026-12-24T11:00:00Z',
+        'game_end',
+        'passport_fc',
+        101,
+        2,
+        2,
+        true,
+        'win',
+        42,
+        false,
+        false,
+        '',
+        `v-sp-${i}`,
+        JSON.stringify({ 0: slot0Pick, 1: slot1Pick }),
+      ]);
+    }
+
+    // 10 plays for this_and_that #101 (below sampleCount 20 -> must omit slotPicks)
+    for (let i = 0; i < 10; i++) {
+      rows.push([
+        '2026-12-24T11:10:00Z',
+        'game_end',
+        'this_and_that',
+        101,
+        3,
+        3,
+        true,
+        'win',
+        35,
+        false,
+        false,
+        '',
+        `v-tat-${i}`,
+        JSON.stringify({ 0: ['Player A', 'Player B', 'Player C'] }),
+      ]);
+    }
+
+    // 40 plays for anyone_but #102 with 35 distinct players in slot 0 -> must cap stored candidates to top 25
+    for (let i = 0; i < 40; i++) {
+      const pName = i < 10 ? 'Top Popular Player' : `Candidate Player ${i}`;
+      rows.push([
+        '2026-12-24T11:20:00Z',
+        'game_end',
+        'anyone_but',
+        102,
+        1,
+        1,
+        true,
+        'win',
+        30,
+        false,
+        false,
+        '',
+        `v-ab-${i}`,
+        JSON.stringify({ 0: [pName] }),
+      ]);
+    }
+
+    const { sandbox, sheets, cacheStore } = createGasHarness(rows);
+    const rollupRes = sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(rollupRes.puzzleCount, 3);
+
+    // 5a. passport_fc #101 (sampleCount 25 >= 20) includes live slotPicks with accurate percentages
+    const resLive = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '101' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resLive.ready, true);
+    assert.ok(resLive.slotPicks, 'Expected slotPicks when sampleCount >= 20');
+    assert.strictEqual(resLive.slotPicks['0'].total, 25);
+    assert.strictEqual(resLive.slotPicks['0'].top.name, 'Andy Robertson');
+    assert.strictEqual(resLive.slotPicks['0'].top.pct, 68); // 17/25 = 68%
+    assert.strictEqual(resLive.slotPicks['0'].rates['Kieran Tierney'], 8); // 2/25 = 8%
+    assert.strictEqual(resLive.slotPicks['1'].rates['David Silva'], 80); // 20/25 = 80%
+    assert.strictEqual(resLive.slotPicks['1'].rates['José Gayà'], 20); // 5/25 = 20%
+
+    // 5b. Cache miss reloads slotPicks from Daily_Puzzle_Benchmarks 'Slot Picks JSON' column
+    cacheStore.clear();
+    const resFromSheet = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '101' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resFromSheet.ready, true);
+    assert.strictEqual(resFromSheet.slotPicks['0'].top.name, 'Andy Robertson');
+    assert.strictEqual(resFromSheet.slotPicks['0'].rates['Kieran Tierney'], 8);
+
+    // 5c. Low-sample (< 20) omits slotPicks
+    const resLow = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'this_and_that', puzzleNum: '101' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resLow.ready, false);
+    assert.strictEqual(resLow.slotPicks, undefined);
+
+    // 5d. Stored candidates capped at 25 per slot
+    const resCapped = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'anyone_but', puzzleNum: '102' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resCapped.ready, true);
+    assert.ok(resCapped.slotPicks && resCapped.slotPicks['0']);
+    assert.ok(
+      Object.keys(resCapped.slotPicks['0'].rates).length <= 25,
+      'Per-slot rates must be capped at 25 candidates'
+    );
+    assert.strictEqual(resCapped.slotPicks['0'].top.name, 'Top Popular Player');
+    const benchSheet = sheets.get('Daily_Puzzle_Benchmarks');
+    const benchRows = benchSheet.getRows();
+    const slotPicksCol = benchRows[0].indexOf('Slot Picks JSON');
+    assert.ok(slotPicksCol >= 0, 'Daily_Puzzle_Benchmarks must have Slot Picks JSON header');
+
+    // 5e. Payload size bound stress test: huge synthetic slotPicks still serializes strictly < CACHE_MAX_BYTES (95 KB)
+    const hugeSlotPicks = {};
+    for (let s = 0; s < 60; s++) {
+      const picks = {};
+      for (let c = 0; c < 25; c++) {
+        picks[`Long Synthetic Footballer Name Slot ${s} Candidate ${c} Extra Padding`] = 50 - c;
+      }
+      hugeSlotPicks[String(s)] = { total: 500, picks };
+    }
+    const stressResponse = sandbox.buildDailyBenchmarkResponse_('anyone_but', 999, {
+      sampleCount: 500,
+      winCount: 400,
+      partialCount: 50,
+      lossCount: 50,
+      scoreSum: 4600,
+      maxScore: 10,
+      solveTimeSum: 27000,
+      solveTimeCount: 450,
+      scoreHistogram: { 10: 400, 5: 50, 0: 50 },
+      slotPicks: hugeSlotPicks,
+      updatedAt: '2026-12-24T12:00:00Z',
+    });
+    const stressBytes = Buffer.byteLength(JSON.stringify(stressResponse), 'utf8');
+    assert.ok(
+      stressBytes < 95 * 1024,
+      `Stress benchmark response (${stressBytes} bytes) must stay below 95 KB CACHE_MAX_BYTES`
+    );
+  }
+  console.log(
+    '✓ 5. GAS per-slot pick rarity aggregation, top-25 cap, sampleCount >= 20 gate, and CACHE_MAX_BYTES bound passed'
+  );
+
+  // ── Test 6: Client slot_picks emission gating & FootyModal live rarity upgrade + static fallback ──
+  {
+    const buckets = [5, 10, 15, 25, 35, 50, 65, 75, 85, 95];
+    const postedPayloads = [];
+    const liveBenchPayload = {
+      status: 'success',
+      ready: true,
+      gameId: 'passport_fc',
+      puzzleNum: 101,
+      sampleCount: 184,
+      winRate: 68,
+      avgScore: 4.6,
+      maxScore: 6,
+      scoreHistogram: { 6: 90, 5: 50, 4: 24, 0: 20 },
+      slotPicks: {
+        0: {
+          total: 184,
+          top: { name: 'Andy Robertson', pct: 68 },
+          rates: { 'Andy Robertson': 68, 'Kieran Tierney': 4 },
+        },
+      },
+    };
+
+    // 6a. Daily open-answer completion emits slot_picks via GAS analytics POST and upgrades #modal-rarity-row
+    const liveH = createBrowserHarness({
+      pathname: '/games/passport_fc.html',
+      lang: 'en',
+      includeKit: true,
+      fetchImpl: (url, opts) => {
+        if (String(url).includes('action=get_daily_benchmarks')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(liveBenchPayload) });
+        }
+        if (opts && opts.method === 'POST' && opts.body) {
+          try {
+            const parsed = JSON.parse(opts.body);
+            if (Array.isArray(parsed.events)) postedPayloads.push(...parsed.events);
+            else postedPayloads.push(parsed);
+          } catch (_) {}
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      },
+    });
+    liveH.localStore.set('playmaker_cookie_consent', 'granted');
+
+    const staticSummary = liveH.sandbox.FootyEngineKit.computeRaritySummary(
+      [
+        {
+          slotKey: '0',
+          name: 'Kieran Tierney',
+          weight: 35,
+          label: '🏴󠁧󠁢󠁳󠁣󠁴󠁿 Scotland',
+          candidates: ['Andy Robertson', 'Kieran Tierney'],
+          weightStr: '84',
+        },
+      ],
+      1,
+      { buckets }
+    );
+
+    const liveModal = new liveH.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    liveModal.show({
+      gameId: 'passport_fc',
+      puzzleNum: 101,
+      won: true,
+      score: 1,
+      maxScore: 1,
+      streak: 3,
+      slotPicks: { 0: 'Kieran Tierney' },
+      ...staticSummary,
+    });
+
+    // Verify daily game_end emitted slot_picks in GAS payload
+    liveH.sandbox.FootyUI.flushAnalyticsBatch();
+    const gameEndPayload = postedPayloads.find((p) => p.eventName === 'game_end');
+    assert.ok(gameEndPayload, 'Expected game_end GAS POST payload to be sent');
+    assert.strictEqual(gameEndPayload.slot_picks, JSON.stringify({ 0: 'Kieran Tierney' }));
+
+    // Initially renders static estimated state
+    const rarityRow = liveH.elementsById.get('modal-rarity-row');
+    assert.ok(rarityRow);
+    assert.strictEqual(rarityRow.getAttribute('data-rarity-source'), 'estimated');
+    assert.strictEqual(liveH.elementsById.get('modal-rarity-score').textContent, '35');
+
+    // After fetchDailyBenchmark resolves, #modal-rarity-row upgrades to live percentages
+    await new Promise((r) => setTimeout(r, 25));
+    assert.strictEqual(rarityRow.getAttribute('data-rarity-source'), 'live');
+    assert.strictEqual(liveH.elementsById.get('modal-rarity-score').textContent, '4');
+    assert.strictEqual(liveH.consoleErrors.length, 0);
+
+    // 6b. Replay and Archive completions omit slot_picks
+    const repPayloads = [];
+    const repH = createBrowserHarness({
+      pathname: '/games/passport_fc.html',
+      lang: 'en',
+      includeKit: true,
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST' && opts.body) {
+          try {
+            const parsed = JSON.parse(opts.body);
+            if (Array.isArray(parsed.events)) repPayloads.push(...parsed.events);
+            else repPayloads.push(parsed);
+          } catch (_) {}
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(liveBenchPayload) });
+      },
+    });
+    repH.localStore.set('playmaker_cookie_consent', 'granted');
+    const repModal = new repH.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    repModal.show({
+      gameId: 'passport_fc',
+      puzzleNum: 101,
+      won: true,
+      score: 1,
+      maxScore: 1,
+      streak: 3,
+      isReplay: true,
+      slotPicks: { 0: 'Kieran Tierney' },
+      ...staticSummary,
+    });
+    repH.sandbox.FootyUI.flushAnalyticsBatch();
+    const replayEnd = repPayloads.find((p) => p.eventName === 'game_end');
+    assert.ok(replayEnd && replayEnd.slot_picks === undefined, 'Replay must omit slot_picks');
+
+    const archPayloads = [];
+    const archH = createBrowserHarness({
+      pathname: '/games/passport_fc_d1.html',
+      lang: 'en',
+      includeKit: true,
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST' && opts.body) {
+          try {
+            const parsed = JSON.parse(opts.body);
+            if (Array.isArray(parsed.events)) archPayloads.push(...parsed.events);
+            else archPayloads.push(parsed);
+          } catch (_) {}
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(liveBenchPayload) });
+      },
+    });
+    archH.localStore.set('playmaker_cookie_consent', 'granted');
+    const archModal = new archH.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    archModal.show({
+      gameId: 'passport_fc',
+      puzzleNum: 1,
+      won: true,
+      score: 1,
+      maxScore: 1,
+      streak: 1,
+      slotPicks: { 0: 'Kieran Tierney' },
+      ...staticSummary,
+    });
+    archH.sandbox.FootyUI.flushAnalyticsBatch();
+    const archEnd = archPayloads.find((p) => p.eventName === 'game_end');
+    assert.ok(archEnd && archEnd.slot_picks === undefined, 'Archive must omit slot_picks');
+
+    // 6c. When fetchDailyBenchmark returns ready: false, #modal-rarity-row retains static values cleanly
+    const lowH = createBrowserHarness({
+      pathname: '/games/passport_fc.html',
+      lang: 'en',
+      includeKit: true,
+      fetchImpl: () =>
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({ status: 'success', ready: false, sampleCount: 5, minSample: 20 }),
+        }),
+    });
+    const lowSummary = lowH.sandbox.FootyEngineKit.computeRaritySummary(
+      [
+        {
+          slotKey: '0',
+          name: 'Kieran Tierney',
+          weight: 35,
+          label: '🏴󠁧󠁢󠁳󠁣󠁴󠁿 Scotland',
+          candidates: ['Andy Robertson', 'Kieran Tierney'],
+          weightStr: '84',
+        },
+      ],
+      1,
+      { buckets }
+    );
+    const lowModal = new lowH.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    lowModal.show({
+      isRestore: true,
+      gameId: 'passport_fc',
+      puzzleNum: 101,
+      won: true,
+      score: 1,
+      maxScore: 1,
+      streak: 1,
+      ...lowSummary,
+    });
+    await new Promise((r) => setTimeout(r, 25));
+    assert.strictEqual(
+      lowH.elementsById.get('modal-rarity-row').getAttribute('data-rarity-source'),
+      'estimated'
+    );
+    assert.strictEqual(lowH.elementsById.get('modal-rarity-score').textContent, '35');
+    assert.strictEqual(lowH.consoleErrors.length, 0);
+  }
+  console.log(
+    '✓ 6. Client slot_picks emission gating and FootyModal live rarity upgrade / static fallback passed'
+  );
+
+  // ── Test 7: Benchmark render/fetch-error telemetry & Back-in-Time suppression ──
+  {
+    const readyPayload = {
+      status: 'success',
+      ready: true,
+      gameId: 'passport_fc',
+      puzzleNum: 105,
+      sampleCount: 120,
+      winRate: 72,
+      avgScore: 4.8,
+      maxScore: 6,
+      scoreHistogram: { 6: 40, 5: 40, 4: 20, 3: 20 },
+    };
+    const lowPayload = {
+      status: 'success',
+      ready: false,
+      gameId: 'passport_fc',
+      puzzleNum: 106,
+      sampleCount: 5,
+      minSample: 20,
+    };
+
+    const makeTelemetryHarness = ({
+      pathname = '/games/passport_fc.html',
+      lang = 'en',
+      fetchImpl,
+    }) => {
+      const events = [];
+      const h = createBrowserHarness({ pathname, lang, fetchImpl });
+      h.localStore.set('playmaker_cookie_consent', 'granted');
+      h.sandbox.gtag = (cmd, eventName, params) => {
+        if (cmd === 'event') events.push({ eventName, params });
+      };
+      return { ...h, events };
+    };
+
+    // 7a. Post-game render (network) -> Stats modal render (cache_hit)
+    const hReady = makeTelemetryHarness({
+      fetchImpl: (url) => {
+        if (String(url).includes('action=get_daily_benchmarks')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(readyPayload) });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'success' }) });
+      },
+    });
+    const today = new Date().toISOString().slice(0, 10);
+    hReady.localStore.set(
+      'footy_v2_passport_fc',
+      JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: today,
+        lastPuzzleNum: 105,
+        history: { 105: { won: true, outcome: 'win', score: 6, maxScore: 6, date: today } },
+      })
+    );
+    const mReady = new hReady.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    mReady.show({
+      isRestore: true,
+      gameId: 'passport_fc',
+      puzzleNum: 105,
+      won: true,
+      score: 6,
+      maxScore: 6,
+      streak: 1,
+    });
+    await new Promise((r) => setTimeout(r, 25));
+    const pgRender = hReady.events.find(
+      (e) => e.eventName === 'community_benchmark_render' && e.params.surface === 'post_game_modal'
+    );
+    assert.ok(pgRender, 'Expected community_benchmark_render for post_game_modal');
+    assert.strictEqual(pgRender.params.reason, 'ready');
+    assert.strictEqual(pgRender.params.method, 'network');
+    assert.strictEqual(pgRender.params.locale, 'en');
+
+    hReady.sandbox.FootyUI.openStatsModal('passport_fc');
+    await new Promise((r) => setTimeout(r, 25));
+    const statsRender = hReady.events.find(
+      (e) => e.eventName === 'community_benchmark_render' && e.params.surface === 'stats_modal'
+    );
+    assert.ok(statsRender, 'Expected community_benchmark_render for stats_modal');
+    assert.strictEqual(statsRender.params.reason, 'ready');
+    assert.strictEqual(statsRender.params.method, 'cache_hit');
+    assert.strictEqual(statsRender.params.locale, 'en');
+
+    // 7b. Low-sample render in ES
+    const hLow = makeTelemetryHarness({
+      pathname: '/es/games/passport_fc.html',
+      lang: 'es',
+      fetchImpl: (url) => {
+        if (String(url).includes('action=get_daily_benchmarks')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(lowPayload) });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'success' }) });
+      },
+    });
+    const mLow = new hLow.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    mLow.show({
+      isRestore: true,
+      gameId: 'passport_fc',
+      puzzleNum: 106,
+      won: true,
+      score: 5,
+      maxScore: 6,
+      streak: 1,
+    });
+    await new Promise((r) => setTimeout(r, 25));
+    const lowRender = hLow.events.find((e) => e.eventName === 'community_benchmark_render');
+    assert.ok(lowRender, 'Expected low_sample community_benchmark_render');
+    assert.strictEqual(lowRender.params.surface, 'post_game_modal');
+    assert.strictEqual(lowRender.params.reason, 'low_sample');
+    assert.strictEqual(lowRender.params.locale, 'es');
+
+    // 7c. Fetch errors: http_error, invalid_payload, network_error, timeout
+    const errCases = [
+      {
+        expected: 'http_error',
+        fetchImpl: () => Promise.resolve({ ok: false, status: 500 }),
+      },
+      {
+        expected: 'invalid_payload',
+        fetchImpl: () =>
+          Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'error' }) }),
+      },
+      {
+        expected: 'network_error',
+        fetchImpl: () => Promise.reject(new Error('network down')),
+      },
+      {
+        expected: 'timeout',
+        fetchImpl: (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener?.('abort', () => {
+              const e = new Error('aborted');
+              e.name = 'AbortError';
+              reject(e);
+            });
+          }),
+        timeoutMs: 15,
+      },
+    ];
+    for (let i = 0; i < errCases.length; i++) {
+      const tc = errCases[i];
+      const hErr = makeTelemetryHarness({
+        fetchImpl: (url, init) => {
+          if (String(url).includes('action=get_daily_benchmarks')) {
+            return tc.fetchImpl(url, init);
+          }
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ status: 'success' }) });
+        },
+      });
+      if (tc.timeoutMs) {
+        hErr.sandbox.setTimeout = (fn, ms) => setTimeout(fn, ms === 4500 ? tc.timeoutMs : ms);
+      }
+      const mErr = new hErr.sandbox.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        iconId: 'modal-icon',
+        titleId: 'modal-title',
+        messageId: 'modal-message',
+        scoreId: 'modal-score',
+        streakId: 'modal-streak',
+      });
+      mErr.show({
+        isRestore: true,
+        gameId: 'passport_fc',
+        puzzleNum: 200 + i,
+        won: true,
+        score: 6,
+        maxScore: 6,
+        streak: 1,
+      });
+      await new Promise((r) => setTimeout(r, 40));
+      const errEv = hErr.events.find((e) => e.eventName === 'community_benchmark_fetch_error');
+      assert.ok(errEv, `Expected community_benchmark_fetch_error for ${tc.expected}`);
+      assert.strictEqual(errEv.params.reason, tc.expected);
+      assert.strictEqual(errEv.params.surface, 'post_game_modal');
+      assert.ok(
+        hErr.elementsById.get('modal-community-benchmark').classList.contains('hidden'),
+        `${tc.expected} must keep benchmark card hidden`
+      );
+      assert.strictEqual(hErr.consoleErrors.length, 0);
+    }
+
+    // 7d. opts.isBackInTime suppresses post-game community benchmarks on daily route
+    let bitBenchFetches = 0;
+    const hBit = makeTelemetryHarness({
+      pathname: '/games/passport_fc.html',
+      lang: 'en',
+      fetchImpl: (url) => {
+        if (String(url).includes('action=get_daily_benchmarks')) bitBenchFetches += 1;
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(readyPayload) });
+      },
+    });
+    const mBit = new hBit.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    mBit.show({
+      isRestore: true,
+      isBackInTime: true,
+      gameId: 'passport_fc',
+      puzzleNum: 105,
+      won: true,
+      score: 6,
+      maxScore: 6,
+      streak: 1,
+    });
+    await new Promise((r) => setTimeout(r, 25));
+    assert.strictEqual(
+      bitBenchFetches,
+      0,
+      'opts.isBackInTime must suppress post-game community benchmark fetch'
+    );
+    assert.ok(
+      hBit.elementsById.get('modal-community-benchmark').classList.contains('hidden'),
+      'opts.isBackInTime must keep #modal-community-benchmark hidden'
+    );
+  }
+  console.log(
+    '✓ 7. Community benchmark render/fetch-error telemetry & Back-in-Time suppression passed'
+  );
+
+  // ── Test 6: 70-column projected reads via Sheets v4 batchGet & getRange fallback (zero getDataRange) ──
+  {
+    const probe = createGasHarness();
+    const fullHeaders = probe.sandbox.getEventsSheetHeaderConfig_().defaultHeaders;
+    assert.ok(fullHeaders.length >= 70, `Expected >= 70 Events columns, got ${fullHeaders.length}`);
+
+    const colIdx = (name) => {
+      const idx = fullHeaders.indexOf(name);
+      assert.ok(idx >= 0, `Expected header "${name}" in Events defaultHeaders`);
+      return idx;
+    };
+    const iTs = colIdx('Timestamp');
+    const iEvent = colIdx('Event Name');
+    const iGame = colIdx('Game ID');
+    const iPuzzle = colIdx('Puzzle Number');
+    const iScore = colIdx('Score');
+    const iMaxScore = colIdx('Max Score');
+    const iWon = colIdx('Won');
+    const iOutcome = colIdx('Outcome');
+    const iSolveTime = colIdx('Solve Time Sec');
+    const iBackInTime = colIdx('Is Back In Time');
+    const iReplay = colIdx('Is Replay');
+    const iLeague = colIdx('League ID');
+    const iExtraDetails = colIdx('Extra Details');
+    const iUrl = colIdx('URL');
+
+    const make70ColRow = ({
+      event = 'game_end',
+      game = 'passport_fc',
+      puzzle = 200,
+      score = 6,
+      maxScore = 6,
+      won = true,
+      outcome = 'win',
+      solveTime = 42,
+      backInTime = false,
+      replay = false,
+      league = '',
+    }) => {
+      const row = new Array(fullHeaders.length).fill('');
+      row[iTs] = '2026-12-25T10:00:00.000Z';
+      row[iEvent] = event;
+      row[iGame] = game;
+      row[iPuzzle] = puzzle;
+      row[iScore] = score;
+      row[iMaxScore] = maxScore;
+      row[iWon] = won;
+      row[iOutcome] = outcome;
+      row[iSolveTime] = solveTime;
+      row[iBackInTime] = backInTime;
+      row[iReplay] = replay;
+      row[iLeague] = league;
+      row[iExtraDetails] = '{"verbose":"payload_that_must_not_be_transferred"}';
+      row[iUrl] = 'https://playmaker.best/games/passport_fc.html?utm_source=test';
+      return row;
+    };
+
+    const eventsRows = [fullHeaders.slice()];
+    for (let i = 0; i < 22; i++) {
+      eventsRows.push(
+        make70ColRow({
+          game: 'passport_fc',
+          puzzle: 200,
+          score: i < 15 ? 6 : 3,
+          won: i < 15,
+          outcome: i < 15 ? 'win' : 'partial',
+          solveTime: 40 + i,
+        })
+      );
+    }
+    // Excluded rows
+    eventsRows.push(make70ColRow({ game: 'passport_fc', puzzle: 200, backInTime: true }));
+    eventsRows.push(make70ColRow({ game: 'passport_fc', puzzle: 200, replay: true }));
+    eventsRows.push(make70ColRow({ game: 'passport_fc', puzzle: 200, league: 'la_liga' }));
+    eventsRows.push(make70ColRow({ event: 'guess', game: 'passport_fc', puzzle: 200, score: 1 }));
+
+    const numDataRows = eventsRows.length - 1;
+
+    // 6a. Sheets v4 batchGet with cached headers
+    const mockV4 = makeMockSheetsV4(eventsRows);
+    const v4H = createGasHarness(eventsRows, {
+      sheetsApi: mockV4.api,
+      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+      spreadsheetId: 'sheet-v4-bench',
+    });
+    const v4Res = v4H.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(v4Res.puzzleCount, 1);
+    assert.strictEqual(v4Res.skippedRows, 0);
+    assert.strictEqual(
+      v4H.sheets.get('Events').getDataRangeCalls(),
+      0,
+      'computeDailyBenchmarkRollup_ must NEVER call Events.getDataRange() in v4 mode'
+    );
+    assert.strictEqual(
+      v4H.sheets.get('Events').getCellsRead(),
+      0,
+      'SpreadsheetApp Events reads must be 0 when headers are cached and v4 batchGet succeeds'
+    );
+    assert.strictEqual(mockV4.batchGetCalls.length, 1, 'Must issue exactly 1 Sheets v4 batchGet');
+    assert.strictEqual(mockV4.batchGetCalls[0].opts.majorDimension, 'COLUMNS');
+    assert.strictEqual(
+      mockV4.batchGetCalls[0].opts.ranges.length,
+      12,
+      'Must request only the 12 required benchmark columns from the 71-column Events sheet'
+    );
+    assert.strictEqual(
+      mockV4.getBatchGetCellsRead(),
+      12 * numDataRows,
+      'Must transfer exactly 12 * numDataRows cells instead of 71 * numDataRows'
+    );
+
+    // 6b. SpreadsheetApp column-scoped getRange fallback (no Sheets v4)
+    const fbH = createGasHarness(eventsRows, {
+      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+    });
+    const fbRes = fbH.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(fbRes.puzzleCount, v4Res.puzzleCount);
+    assert.strictEqual(fbRes.skippedRows, v4Res.skippedRows);
+    assert.strictEqual(
+      fbH.sheets.get('Events').getDataRangeCalls(),
+      0,
+      'Fallback must NEVER call Events.getDataRange()'
+    );
+    assert.strictEqual(
+      fbH.sheets.get('Events').getRangeReadCalls().length,
+      12,
+      'Fallback must issue exactly 12 column-scoped getRange calls'
+    );
+    for (const call of fbH.sheets.get('Events').getRangeReadCalls()) {
+      assert.strictEqual(call.row, 2);
+      assert.strictEqual(call.numRows, numDataRows);
+      assert.strictEqual(call.numCols, 1);
+    }
+
+    // Verify exact parity between v4 and fallback Daily_Puzzle_Benchmarks rows & API responses
+    const v4BenchRows = v4H.sheets
+      .get('Daily_Puzzle_Benchmarks')
+      .getRows()
+      .map((r) => r.slice(0, -1)); // exclude updatedAt timestamp
+    const fbBenchRows = fbH.sheets
+      .get('Daily_Puzzle_Benchmarks')
+      .getRows()
+      .map((r) => r.slice(0, -1));
+    assert.deepStrictEqual(v4BenchRows, fbBenchRows);
+
+    const v4Api = JSON.parse(
+      v4H.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '200' },
+        })
+        .getContent()
+    );
+    const fbApi = JSON.parse(
+      fbH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '200' },
+        })
+        .getContent()
+    );
+    delete v4Api.updatedAt;
+    delete fbApi.updatedAt;
+    assert.deepStrictEqual(v4Api, fbApi);
+    assert.strictEqual(v4Api.ready, true);
+    assert.strictEqual(v4Api.sampleCount, 22);
+    assert.strictEqual(v4Api.winCount, 15);
+    assert.strictEqual(v4Api.partialCount, 7);
+
+    // 6c. Transient batchGet error falls back to column-scoped getRange (still 0 getDataRange)
+    const errV4 = makeMockSheetsV4(eventsRows, { failBatchGet: true });
+    const errH = createGasHarness(eventsRows, {
+      sheetsApi: errV4.api,
+      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+    });
+    const errRes = errH.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(errRes.puzzleCount, 1);
+    assert.strictEqual(errV4.batchGetCalls.length, 1);
+    assert.strictEqual(errH.sheets.get('Events').getDataRangeCalls(), 0);
+    assert.strictEqual(errH.sheets.get('Events').getRangeReadCalls().length, 12);
+
+    // 6d. Ragged trailing-empty columns from Sheets v4 batchGet
+    const raggedV4 = makeMockSheetsV4(eventsRows, {
+      onBatchGet: (sid, opts) => {
+        const valueRanges = opts.ranges.map((range) => {
+          const match = range.match(/!([A-Z]+)2:[A-Z]+$/);
+          const colI = a1LettersToColIndex(match[1]);
+          const col = [];
+          for (let r = 1; r < eventsRows.length; r++) {
+            col.push(eventsRows[r][colI] !== undefined ? eventsRows[r][colI] : '');
+          }
+          // Trim trailing empty cells like Sheets v4 API does
+          while (col.length > 0 && col[col.length - 1] === '') {
+            col.pop();
+          }
+          return { range, majorDimension: 'COLUMNS', values: col.length > 0 ? [col] : [] };
+        });
+        return { spreadsheetId: sid, valueRanges };
+      },
+    });
+    const raggedH = createGasHarness(eventsRows, {
+      sheetsApi: raggedV4.api,
+      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+    });
+    const raggedRes = raggedH.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(raggedRes.puzzleCount, 1);
+    const raggedApi = JSON.parse(
+      raggedH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '200' },
+        })
+        .getContent()
+    );
+    delete raggedApi.updatedAt;
+    assert.deepStrictEqual(raggedApi, v4Api);
+  }
+  console.log(
+    '✓ 6. 70-column projected reads (Sheets v4 batchGet + getRange fallback + ragged columns, 0 getDataRange) passed'
+  );
+
+  // ── Test 7: Bounded recent-window batched cache writes (putAll) & historical cache-miss fallback ──
+  {
+    const probe = createGasHarness();
+    const fullHeaders = probe.sandbox.getEventsSheetHeaderConfig_().defaultHeaders;
+    const iEvent = fullHeaders.indexOf('Event Name');
+    const iGame = fullHeaders.indexOf('Game ID');
+    const iPuzzle = fullHeaders.indexOf('Puzzle Number');
+    const iScore = fullHeaders.indexOf('Score');
+    const iMaxScore = fullHeaders.indexOf('Max Score');
+    const iWon = fullHeaders.indexOf('Won');
+    const iOutcome = fullHeaders.indexOf('Outcome');
+    const iSolveTime = fullHeaders.indexOf('Solve Time Sec');
+
+    // 12 modes x 10 historical puzzles = 120 puzzles total
+    const eventsRows = [fullHeaders.slice()];
+    for (const mode of ALL_12_MODES) {
+      for (let p = 1; p <= 10; p++) {
+        // Give puzzle #1 and #10 enough samples (>= 20) to verify ready: true on both historical & recent
+        const plays = p === 1 || p === 10 ? 20 : 2;
+        for (let k = 0; k < plays; k++) {
+          const row = new Array(fullHeaders.length).fill('');
+          row[iEvent] = 'game_end';
+          row[iGame] = mode;
+          row[iPuzzle] = p;
+          row[iScore] = 4;
+          row[iMaxScore] = 6;
+          row[iWon] = true;
+          row[iOutcome] = 'win';
+          row[iSolveTime] = 55;
+          eventsRows.push(row);
+        }
+      }
+    }
+
+    const mockV4 = makeMockSheetsV4(eventsRows);
+    const h = createGasHarness(eventsRows, {
+      sheetsApi: mockV4.api,
+      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+    });
+    const res = h.sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(res.puzzleCount, 120, 'Should aggregate all 120 historical puzzles');
+    assert.strictEqual(
+      h.sheets.get('Daily_Puzzle_Benchmarks').getRows().length,
+      121,
+      'Header + 120 historical puzzle rows in Daily_Puzzle_Benchmarks'
+    );
+
+    const benchPutCalls = h.cachePutCalls.filter((c) => c.key.startsWith('daily_benchmark_v1_'));
+    assert.strictEqual(
+      benchPutCalls.length,
+      0,
+      'runDailyBenchmarkRollup must not call sequential cache.put when cache.putAll is available'
+    );
+    assert.strictEqual(
+      h.cachePutAllCalls.length,
+      1,
+      'runDailyBenchmarkRollup must warm all 24 recent keys in exactly 1 cache.putAll call'
+    );
+    assert.strictEqual(
+      h.cachePutAllCalls[0].keys.length,
+      24,
+      'Bounded recent window must warm 12 games x 2 latest puzzles = 24 keys'
+    );
+    assert.strictEqual(h.cachePutAllCalls[0].ttl, 300);
+
+    // Verify only puzzles #9 and #10 are warm per game, and #1..#8 are NOT pre-warmed
+    for (const mode of ALL_12_MODES) {
+      assert.ok(h.cacheStore.has(`daily_benchmark_v1_${mode}_10`), `Latest puzzle #10 cached`);
+      assert.ok(h.cacheStore.has(`daily_benchmark_v1_${mode}_9`), `Previous puzzle #9 cached`);
+      assert.ok(
+        !h.cacheStore.has(`daily_benchmark_v1_${mode}_8`),
+        `Older puzzle #8 not pre-warmed`
+      );
+      assert.ok(!h.cacheStore.has(`daily_benchmark_v1_${mode}_1`), `Historical #1 not pre-warmed`);
+    }
+
+    const benchSheet = h.sheets.get('Daily_Puzzle_Benchmarks');
+    const readsBeforeRecent = benchSheet.getReadCount();
+    const recentRes = JSON.parse(
+      h.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '10' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(recentRes.ready, true);
+    assert.strictEqual(recentRes.sampleCount, 20);
+    assert.strictEqual(
+      benchSheet.getReadCount(),
+      readsBeforeRecent,
+      'Recent puzzle #10 must be served directly from ScriptCache with 0 sheet reads'
+    );
+
+    // Historical puzzle #1 misses ScriptCache, reads Daily_Puzzle_Benchmarks once, and backfills cache
+    const histRes = JSON.parse(
+      h.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '1' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(histRes.ready, true);
+    assert.strictEqual(histRes.sampleCount, 20);
+    assert.strictEqual(
+      benchSheet.getReadCount(),
+      readsBeforeRecent + 1,
+      'Historical puzzle #1 cache miss must read Daily_Puzzle_Benchmarks once'
+    );
+    assert.ok(
+      h.cacheStore.has('daily_benchmark_v1_passport_fc_1'),
+      'Historical puzzle #1 must backfill ScriptCache after sheet read'
+    );
+
+    // Verify safeCachePutAllJson_ enforces CACHE_MAX_BYTES, chunking, and cache.put fallback
+    const putAllBeforeSafePut = h.cachePutAllCalls.length;
+    const oversizedVal = { blob: 'x'.repeat(100 * 1024) };
+    const writtenCount = h.sandbox.safeCachePutAllJson_(
+      {
+        test_ok_1: { a: 1 },
+        test_too_big: oversizedVal,
+        test_ok_2: { b: 2 },
+        test_ok_3: { c: 3 },
+      },
+      300,
+      2
+    );
+    assert.strictEqual(writtenCount, 3, 'Should write 3 valid entries and skip oversized entry');
+    assert.ok(!h.cacheStore.has('test_too_big'), 'Oversized entry (>95KB) must be skipped');
+    assert.ok(h.cacheStore.has('test_ok_1') && h.cacheStore.has('test_ok_3'));
+    assert.strictEqual(
+      h.cachePutAllCalls.length - putAllBeforeSafePut,
+      2,
+      'With maxEntriesPerBatch=2, 3 valid entries should split into 2 putAll calls'
+    );
+
+    // Fallback when cache.putAll is unavailable
+    const noPutAllH = createGasHarness(eventsRows, {
+      sheetsApi: makeMockSheetsV4(eventsRows).api,
+      enablePutAll: false,
+      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+    });
+    noPutAllH.sandbox.runDailyBenchmarkRollup();
+    const fallbackBenchPuts = noPutAllH.cachePutCalls.filter((c) =>
+      c.key.startsWith('daily_benchmark_v1_')
+    );
+    assert.strictEqual(
+      fallbackBenchPuts.length,
+      24,
+      'When cache.putAll is unavailable, fallback must write only the 24 recent keys via cache.put'
+    );
+  }
+  console.log(
+    '✓ 7. Bounded recent-window batched cache writes (putAll + CACHE_MAX_BYTES + put fallback + historical miss) passed'
+  );
+
+  // ── Test 8: Before-and-after benchmark harness (cells transferred & cache write RPCs) ──
+  {
+    const probe = createGasHarness();
+    const fullHeaders = probe.sandbox.getEventsSheetHeaderConfig_().defaultHeaders;
+    const totalCols = fullHeaders.length;
+    const iEvent = fullHeaders.indexOf('Event Name');
+    const iGame = fullHeaders.indexOf('Game ID');
+    const iPuzzle = fullHeaders.indexOf('Puzzle Number');
+    const iScore = fullHeaders.indexOf('Score');
+    const iMaxScore = fullHeaders.indexOf('Max Score');
+    const iWon = fullHeaders.indexOf('Won');
+    const iOutcome = fullHeaders.indexOf('Outcome');
+    const iSolveTime = fullHeaders.indexOf('Solve Time Sec');
+
+    // Simulate 12 games x 10 historical puzzles x 5 events/puzzle = 600 event rows across 70 columns
+    const eventsRows = [fullHeaders.slice()];
+    for (const mode of ALL_12_MODES) {
+      for (let p = 1; p <= 10; p++) {
+        for (let k = 0; k < 5; k++) {
+          const row = new Array(totalCols).fill('');
+          row[iEvent] = 'game_end';
+          row[iGame] = mode;
+          row[iPuzzle] = p;
+          row[iScore] = 5;
+          row[iMaxScore] = 6;
+          row[iWon] = true;
+          row[iOutcome] = 'win';
+          row[iSolveTime] = 48;
+          eventsRows.push(row);
+        }
+      }
+    }
+    const numDataRows = eventsRows.length - 1;
+    const totalPuzzles = ALL_12_MODES.length * 10; // 120
+
+    // Baseline ("before"): full getDataRange() across all 70 columns + O(P) sequential cache.put
+    const baselineCellsRead = eventsRows.length * totalCols;
+    const baselineCacheRpcs = totalPuzzles;
+
+    // Optimized ("after"): projected 12-column batchGet + 1 batched putAll for recent window
+    const mockV4 = makeMockSheetsV4(eventsRows);
+    const optH = createGasHarness(eventsRows, {
+      sheetsApi: mockV4.api,
+      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+    });
+    const optRes = optH.sandbox.runDailyBenchmarkRollup();
+    const optimizedCellsRead =
+      mockV4.getBatchGetCellsRead() + optH.sheets.get('Events').getCellsRead();
+    const optimizedCacheRpcs =
+      optH.cachePutAllCalls.length +
+      optH.cachePutCalls.filter((c) => c.key.startsWith('daily_benchmark_v1_')).length;
+
+    const cellReductionPct = ((baselineCellsRead - optimizedCellsRead) / baselineCellsRead) * 100;
+    const rpcReductionPct = ((baselineCacheRpcs - optimizedCacheRpcs) / baselineCacheRpcs) * 100;
+
+    // Verify identical Daily_Puzzle_Benchmarks rows and get_daily_benchmarks responses vs fallback
+    const refH = createGasHarness(eventsRows, {
+      enablePutAll: false,
+      initialCache: { sheet_headers_v16_events: JSON.stringify(fullHeaders) },
+    });
+    refH.sandbox.runDailyBenchmarkRollup();
+    const optBenchRows = optH.sheets
+      .get('Daily_Puzzle_Benchmarks')
+      .getRows()
+      .map((r) => r.slice(0, -1));
+    const refBenchRows = refH.sheets
+      .get('Daily_Puzzle_Benchmarks')
+      .getRows()
+      .map((r) => r.slice(0, -1));
+    assert.deepStrictEqual(
+      optBenchRows,
+      refBenchRows,
+      'Optimized projected rollup must produce identical Daily_Puzzle_Benchmarks rows'
+    );
+    const optSampleApi = JSON.parse(
+      optH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '10' },
+        })
+        .getContent()
+    );
+    const refSampleApi = JSON.parse(
+      refH.sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '10' },
+        })
+        .getContent()
+    );
+    delete optSampleApi.updatedAt;
+    delete refSampleApi.updatedAt;
+    assert.deepStrictEqual(
+      optSampleApi,
+      refSampleApi,
+      'Optimized rollup must produce identical get_daily_benchmarks API responses'
+    );
+
+    assert.strictEqual(optRes.puzzleCount, totalPuzzles);
+    assert.strictEqual(optimizedCellsRead, 12 * numDataRows);
+    assert.ok(
+      cellReductionPct >= 83.0,
+      `Expected >= 83.0% cell reduction (71 -> 12 cols), got ${cellReductionPct.toFixed(1)}%`
+    );
+    assert.strictEqual(optimizedCacheRpcs, 1, 'Expected exactly 1 batched cache write RPC');
+    assert.ok(
+      rpcReductionPct >= 99.0,
+      `Expected >= 99.0% cache RPC reduction (120 -> 1), got ${rpcReductionPct.toFixed(1)}%`
+    );
+
+    console.log(
+      `✓ 8. Before/after benchmark: cells ${baselineCellsRead} -> ${optimizedCellsRead} (-${cellReductionPct.toFixed(1)}%), cache RPCs ${baselineCacheRpcs} -> ${optimizedCacheRpcs} (-${rpcReductionPct.toFixed(1)}%)`
+    );
+  }
   console.log('✅ All Daily Community Benchmarks tests passed!');
 }
 

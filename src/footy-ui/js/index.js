@@ -105,7 +105,7 @@ const loadModal = _once(() => import('./modal.js'));
 (runtimeState._st = runtimeState._st || {}).l = loadModal;
 
 function FootyModal(cfg) {
-  const c = cfg && typeof cfg === 'object' ? cfg : {};
+  const c = cfg || {};
   let impl,
     seq = 0;
   const hideEl = () => {
@@ -123,7 +123,7 @@ function FootyModal(cfg) {
       ? impl.show(o)
       : loadModal().then(
           (m) => (q === seq ? (impl ??= new m.FootyModal(c, this)).show(o) : void 0),
-          (e) => (console.error?.('[FootyModal]', e), hideEl())
+          (e) => (console.error?.(e), hideEl())
         );
   };
 }
@@ -178,16 +178,21 @@ const autoInitHowToPlay = createAutoInitHowToPlay(
 const autoInitChallenge = createAutoInitChallenge(
   () =>
     (runtimeState.challengeInitPromise = loadChallenge()
-      .then((m) =>
-        Promise.resolve(m.initChallenge())
-          .then(() => m.initOpenChallenge())
-          .then(() => (runtimeState.refreshModalChallengeCards?.(m), m))
-      )
+      .then(async (m) => {
+        await m.initChallenge();
+        await m.initOpenChallenge();
+        runtimeState.refreshModalChallengeCards?.(m);
+        return m;
+      })
       .catch(() => null))
 );
 
+const _openWithOverride =
+  (load, fn) =>
+  (b, s = b?._faEntrySourceOverride) =>
+    _openLazy(load, (m) => fn(m, b, s && { entrySource: s }));
 const mountSettingsTrigger = () =>
-  _mountSettingsTrigger((b) => _openLazy(loadSettings, (m) => m.openSettingsModal(b)));
+  _mountSettingsTrigger(_openWithOverride(loadSettings, (m, b, o) => m.openSettingsModal(b, o)));
 
 const _te = (name) => (params) => trackEvent(name, params);
 
@@ -219,13 +224,13 @@ bootstrapFootyRuntime(
     createVarLifecycleController,
     getVarState: () => varState,
     resetVarState,
-    trackGuess: (params) => {
-      if (!params?.isDuplicate && !isPassAndPlayActive()) {
-        if (params?.isCorrect) playSfx('correct');
-        else if (params?.isCorrect === false && !runtimeState.activeLivesController)
-          playSfx('wrong');
+    trackGuess: (p) => {
+      const ok = p?.isCorrect;
+      if (!p?.isDuplicate && !isPassAndPlayActive()) {
+        if (ok) playSfx('correct');
+        else if (ok === false && !runtimeState.activeLivesController) playSfx('wrong');
       }
-      return trackEvent('guess', params);
+      return trackEvent('guess', p);
     },
     trackHint: _te('hint'),
     trackSkip: _te('skip'),
@@ -289,31 +294,33 @@ bootstrapFootyRuntime(
   ],
   () => {
     bindGameStartListeners();
-    if (!runtimeState.delegatedTriggers) {
-      runtimeState.delegatedTriggers = true;
-      document.addEventListener?.('click', (e) => {
-        const t = e?.target;
-        const el = (t?.closest ? t : t?.parentNode)?.closest?.(
-          '#fa-feedback-btn,[data-action="open-feedback"],#how-to-play-btn,#lobby-stats-btn,[data-action="open-lobby-stats"]'
-        );
-        if (!el) return;
-        const id = el.id;
-        if (id === 'how-to-play-btn') return _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
-        if (id !== 'fa-feedback-btn') e.preventDefault?.();
-        _openLazy(
-          id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats'
-            ? loadStats
-            : loadFeedback,
-          (m) => (m.openStatsModal ? m.openStatsModal('lobby', el) : m.openFeedback(el))
-        );
-      });
-    }
+    if (runtimeState.delegatedTriggers) return;
+    runtimeState.delegatedTriggers = true;
+    document.addEventListener?.('click', (e) => {
+      const t = e?.target;
+      const el = (t?.closest ? t : t?.parentNode)?.closest?.(
+        '#fa-feedback-btn,[data-action="open-feedback"],#how-to-play-btn,#lobby-stats-btn,[data-action="open-lobby-stats"]'
+      );
+      if (!el) return;
+      const id = el.id;
+      if (id === 'how-to-play-btn') return _openLazy(loadOnboarding, (m) => m.openHowToPlay(el));
+      if (id !== 'fa-feedback-btn') e.preventDefault?.();
+      _openWithOverride(
+        id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats'
+          ? loadStats
+          : loadFeedback,
+        (m, b, o) =>
+          m.openStatsModal
+            ? m.openStatsModal('lobby', b, { ...b.dataset, ...o })
+            : m.openFeedback(b, o)
+      )(el);
+    });
   },
   () => {
-    const pendingLeague = isPendingLeagueLoad(getActiveGameMetadata().gameId);
+    const p = isPendingLeagueLoad(getActiveGameMetadata().gameId);
     const lm = window.FootyLeagueMode;
-    if (lm) lm.pendingLoad = pendingLeague;
-    return !pendingLeague && !lm?.active;
+    if (lm) lm.pendingLoad = p;
+    return !p && !lm?.active;
   },
   () => _runLazy(loadFeedback, (m) => m.trackOutreachReferralLanding()),
   null,
@@ -328,15 +335,19 @@ bootstrapFootyRuntime(
     autoInitHowToPlay();
     const statsGameId = rawId === 'lobby' ? rawId : gameId;
     if (statsGameId) {
-      _mountStatsTrigger(statsGameId, (b) =>
-        _openLazy(loadStats, (m) => m.openStatsModal(statsGameId, b))
+      _mountStatsTrigger(
+        statsGameId,
+        _openWithOverride(loadStats, (m, b, o) => m.openStatsModal(statsGameId, b, o))
       );
     }
     mountOpenChallengeTrigger(daily, gameId, (opts) =>
       _openLazy(loadChallenge, (m) => m.openOpenChallengeModal(opts))
     );
     mountSettingsTrigger();
-    if (_isOnline()) import('./header-overflow.js').then((m) => m._mo(), _noop);
+    if (_isOnline()) {
+      import('./header-overflow.js').then((m) => m._mo(), _noop);
+      import('./delegated-analytics.js').then((m) => m.initDelegatedAnalyticsTracking(), _noop);
+    }
     scheduleModalPrefetch();
     if (daily) {
       autoInitChallenge();

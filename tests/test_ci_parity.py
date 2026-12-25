@@ -21,10 +21,12 @@ from unittest import mock
 
 from scripts.run_unittest import (
     DEFAULT_MAX_JOBS,
+    discover_target_test_ids,
     get_default_jobs,
     normalize_target,
     parse_args as parse_unittest_args,
     parse_positive_int,
+    plan_sharded_work_units,
     resolve_jobs,
     run_targets,
     should_fail_on_skip,
@@ -1384,8 +1386,36 @@ class TestCiParity(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn(
-            "key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}",
+            "if: ${{ github.event_name == 'pull_request' }}",
             playwright_action,
+            "setup-playwright-chromium must gate read-only restore on pull_request events",
+        )
+        self.assertIn(
+            "uses: actions/cache/restore@",
+            playwright_action,
+            "setup-playwright-chromium must use actions/cache/restore on pull_request events",
+        )
+        self.assertIn(
+            "if: ${{ github.event_name != 'pull_request' }}",
+            playwright_action,
+            "setup-playwright-chromium must gate cache save on non-PR events",
+        )
+        self.assertIn(
+            "uses: actions/cache@",
+            playwright_action,
+            "setup-playwright-chromium must use actions/cache on non-PR events",
+        )
+        self.assertEqual(
+            playwright_action.count(
+                "key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}"
+            ),
+            2,
+            "setup-playwright-chromium must use the versioned Chromium cache key in both restore and save steps",
+        )
+        self.assertEqual(
+            playwright_action.count("${{ runner.os }}-playwright-chromium-\n"),
+            2,
+            "setup-playwright-chromium must define prefix restore-keys in both restore and save steps",
         )
 
         self.assertTrue(
@@ -1393,12 +1423,54 @@ class TestCiParity(unittest.TestCase):
             ".github/workflows/daily_shorts_reels.yml must exist",
         )
         daily_text = DAILY_SHORTS_WORKFLOW_PATH.read_text(encoding="utf-8")
-        self.assertIn("cache: 'pip'", daily_text)
-        self.assertIn("cache-dependency-path: 'requirements.txt'", daily_text)
+        self.assertNotIn("cache: 'pip'", daily_text)
+        self.assertNotIn("cache-dependency-path: 'requirements.txt'", daily_text)
+        self.assertIn(
+            "grep -ivE '^(playwright|greenlet)==' requirements.txt > \"$PIPELINE_REQS\"",
+            daily_text,
+        )
+        self.assertIn(
+            "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
+            daily_text,
+        )
+        self.assertIn("restore-keys:", daily_text)
         self.assertIn("uses: ./.github/actions/setup-ffmpeg", daily_text)
         self.assertIn("uses: ./.github/actions/setup-playwright-chromium", daily_text)
         self.assertIn("uses: ./.github/actions/setup-video-engine", daily_text)
         self.assertNotIn("ln -sf ", daily_text)
+
+        for scheduled_path in (
+            AUTO_REPLY_WORKFLOW_PATH,
+            WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH,
+            FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH,
+            DAILY_SHORTS_WORKFLOW_PATH,
+        ):
+            sched_text = scheduled_path.read_text(encoding="utf-8")
+            self.assertNotIn(
+                "cache: 'pip'",
+                sched_text,
+                f"{scheduled_path.name} must not use broad cache: 'pip'",
+            )
+            self.assertNotIn(
+                "cache-dependency-path: 'requirements.txt'",
+                sched_text,
+                f"{scheduled_path.name} must not cache pip on full requirements.txt",
+            )
+            self.assertIn(
+                "grep -ivE '^(playwright|greenlet)==' requirements.txt > \"$PIPELINE_REQS\"",
+                sched_text,
+                f"{scheduled_path.name} must filter playwright/greenlet for pip cache key",
+            )
+            self.assertIn(
+                "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
+                sched_text,
+                f"{scheduled_path.name} must reuse the Linux-pip-pipeline-* cache convention",
+            )
+            self.assertIn(
+                "restore-keys:",
+                sched_text,
+                f"{scheduled_path.name} must define prefix restore-keys on its pip cache",
+            )
 
     def test_dependency_tier_parity_for_playwright_and_pillow_tests(self):
         ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
@@ -1567,15 +1639,25 @@ class TestCiParity(unittest.TestCase):
             "sync-fixtures-and-ledger must not invoke raw '-m unittest'",
         )
 
-        self.assertIn(
+        self.assertNotIn(
             "npm ci",
             ci_blocks["playwright-e2e-shard"],
-            "playwright-e2e-shard must install pinned axe-core via npm ci",
+            "playwright-e2e-shard must install only pinned axe-core instead of running full root npm ci",
+        )
+        self.assertNotIn(
+            "cache: 'npm'",
+            ci_blocks["playwright-e2e-shard"],
+            "playwright-e2e-shard must not enable broad cache: 'npm'",
+        )
+        self.assertIn(
+            "axe-core@${AXE_VERSION}",
+            ci_blocks["playwright-e2e-shard"],
+            "playwright-e2e-shard must install only the pinned axe-core package from package.json",
         )
         self.assertIn(
             "if: ${{ matrix.needs_axe }}",
             ci_blocks["playwright-e2e-shard"],
-            "playwright-e2e-shard must gate Node.js / npm ci setup on matrix.needs_axe",
+            "playwright-e2e-shard must gate Node.js / pinned axe-core setup on matrix.needs_axe",
         )
         self.assertIn(
             "AXE_CORE_PATH",
@@ -1881,7 +1963,16 @@ jobs:
         )
 
         hygiene_block = lint_blocks["repo-hygiene"]
-        self.assertIn("actionlint .github/workflows/*.yml", hygiene_block)
+        self.assertRegex(
+            hygiene_block,
+            r"(?m)^\s*run:\s*actionlint\s*$",
+            "repo-hygiene job must invoke bare `actionlint` so both .yml and .yaml workflows are validated",
+        )
+        self.assertNotIn(
+            "actionlint .github/workflows/*.yml",
+            hygiene_block,
+            "repo-hygiene job must not restrict actionlint to *.yml only",
+        )
         self.assertIn("git ls-files '*.command' '*.sh'", hygiene_block)
         self.assertIn("bash -n", hygiene_block)
         self.assertNotRegex(
@@ -2231,12 +2322,40 @@ jobs:
             )
 
         # Verify ci.yml uses scoped per-job actions/cache keys instead of broad cache: 'pip'
+        # and every actions/cache step in ci.yml and lint.yml defines restore-keys
         self.assertNotIn("cache: 'pip'", ci_text)
         self.assertIn(
             "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
             pipeline_job_block,
             "python-pipeline-tests must key its pip cache on .python-version and filtered requirements hash",
         )
+        for wf_path in (
+            CI_WORKFLOW_PATH,
+            LINT_WORKFLOW_PATH,
+            DAILY_SHORTS_WORKFLOW_PATH,
+            FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH,
+            AUTO_REPLY_WORKFLOW_PATH,
+            WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH,
+        ):
+            wf_text = wf_path.read_text(encoding="utf-8")
+            cache_steps = list(
+                re.finditer(r"(?m)^[ \t]+uses:\s*actions/cache(?:/restore)?@", wf_text)
+            )
+            self.assertGreater(
+                len(cache_steps),
+                0,
+                f"{wf_path.name} must define at least one actions/cache step",
+            )
+            for match in cache_steps:
+                # Inspect the step body until the next step ("- name:") or job boundary
+                rest = wf_text[match.start() :]
+                next_step = re.search(r"(?m)^[ \t]+-\s+name:", rest)
+                step_chunk = rest[: next_step.start()] if next_step else rest
+                self.assertIn(
+                    "restore-keys:",
+                    step_chunk,
+                    f"Every actions/cache step in {wf_path.name} must define restore-keys",
+                )
 
         # Verify playwright-e2e-shard derives its pip cache key from requirements.txt
         # and delegates Chromium caching to setup-playwright-chromium
@@ -2384,16 +2503,41 @@ jobs:
             f"Playwright shards have overlapping targets: {overlaps}",
         )
 
-        # Verify Node setup, npm ci, and AXE_CORE_PATH are gated on matrix.needs_axe
+        # Verify Node setup, targeted pinned axe-core cache/install, and AXE_CORE_PATH are gated on matrix.needs_axe
         self.assertRegex(
             steps_block,
             r"- name: Set up Node\.js 22\n\s+if:\s*\$\{\{\s*matrix\.needs_axe\s*\}\}\n\s+uses:\s*actions/setup-node@",
             "Set up Node.js 22 step must be gated with if: ${{ matrix.needs_axe }}",
         )
+        self.assertNotIn(
+            "cache: 'npm'",
+            steps_block,
+            "playwright-e2e-shard must not set cache: 'npm' on actions/setup-node",
+        )
+        self.assertNotIn(
+            "npm ci",
+            steps_block,
+            "playwright-e2e-shard must not run full root npm ci",
+        )
         self.assertRegex(
             steps_block,
-            r"- name: Install root Node dependencies \(pinned axe-core\)\n\s+if:\s*\$\{\{\s*matrix\.needs_axe\s*\}\}\n\s+run:\s*npm ci --no-audit --no-fund",
-            "Install root Node dependencies step must be gated with if: ${{ matrix.needs_axe }}",
+            r"- name: Extract pinned axe-core version\n\s+if:\s*\$\{\{\s*matrix\.needs_axe\s*\}\}\n\s+id:\s*axe-version",
+            "Extract pinned axe-core version step must be gated with if: ${{ matrix.needs_axe }}",
+        )
+        self.assertRegex(
+            steps_block,
+            r"- name: Cache pinned axe-core\n\s+if:\s*\$\{\{\s*matrix\.needs_axe\s*\}\}\n\s+id:\s*axe-cache\n\s+uses:\s*actions/cache@",
+            "Cache pinned axe-core step must be gated with if: ${{ matrix.needs_axe }}",
+        )
+        self.assertIn(
+            "key: ${{ runner.os }}-axe-core-${{ steps.axe-version.outputs.version }}",
+            steps_block,
+            "playwright-e2e-shard must key its axe-core cache on the pinned package.json version",
+        )
+        self.assertRegex(
+            steps_block,
+            r"- name: Install pinned axe-core\n\s+if:\s*\$\{\{\s*matrix\.needs_axe && steps\.axe-cache\.outputs\.cache-hit != 'true'\s*\}\}",
+            "Install pinned axe-core step must only run on cache miss when matrix.needs_axe is true",
         )
         self.assertNotRegex(
             steps_block,
@@ -2846,6 +2990,7 @@ jobs:
             ("npm", "/"),
             ("npm", "/video_engine"),
             ("pip", "/"),
+            ("pre-commit", "/"),
         )
 
         entries_by_pair: dict[tuple[str | None, str | None], dict] = {}
@@ -2941,7 +3086,13 @@ jobs:
                 )
 
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
-        for expected in (".github/dependabot.yml", "github-actions", "/video_engine", "pip"):
+        for expected in (
+            ".github/dependabot.yml",
+            "github-actions",
+            "/video_engine",
+            "pip",
+            "pre-commit",
+        ):
             self.assertIn(
                 expected,
                 agents_text,
@@ -3376,15 +3527,26 @@ updates:
             "fetch_footballer_broll.yml must keep persist-credentials: false on actions/checkout",
         )
 
-        # actions/setup-python must cache pip against requirements.txt
-        self.assertRegex(
+        # fetch_footballer_broll.yml must use filtered pip-pipeline cache with restore-keys (no broad cache: 'pip')
+        self.assertNotIn(
+            "cache: 'pip'",
             workflow_text,
-            r"uses:\s*actions/setup-python@[0-9a-f]{40}[^\n]*\n"
-            r"[ \t]+with:\s*\n"
-            r"[ \t]+python-version-file:\s*'\.python-version'\s*\n"
-            r"[ \t]+cache:\s*'pip'\s*\n"
-            r"[ \t]+cache-dependency-path:\s*'requirements\.txt'",
-            "fetch_footballer_broll.yml must enable cache: 'pip' with cache-dependency-path: 'requirements.txt'",
+            "fetch_footballer_broll.yml must not enable broad cache: 'pip'",
+        )
+        self.assertNotIn(
+            "cache-dependency-path: 'requirements.txt'",
+            workflow_text,
+            "fetch_footballer_broll.yml must not cache pip against full requirements.txt",
+        )
+        self.assertIn(
+            "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
+            workflow_text,
+            "fetch_footballer_broll.yml must reuse the filtered pip-pipeline cache key",
+        )
+        self.assertIn(
+            "restore-keys:",
+            workflow_text,
+            "fetch_footballer_broll.yml must define prefix restore-keys for its pip cache",
         )
 
         # yt-dlp must be pinned to an exact version
@@ -4764,6 +4926,182 @@ class TestB(unittest.TestCase):
 
             self.assertEqual(proc.returncode, 128 + int(signal.SIGTERM))
             self.assertIn("interrupted by SIGTERM", stderr)
+
+    def test_shard_discovery_and_balanced_distribution(self):
+        parsed = parse_unittest_args(["--shard-tests", "--fail-on-skip", "tests/a.py"])
+        self.assertTrue(parsed.shard_tests)
+        self.assertTrue(parsed.fail_on_skip)
+
+        # verify_puzzle_integrity stage must enable --shard-tests alongside --fail-on-skip
+        vpi_checks = STAGES["verify_puzzle_integrity"]
+        self.assertEqual(len(vpi_checks), 1)
+        self.assertIn("--fail-on-skip", vpi_checks[0].args)
+        self.assertIn("--shard-tests", vpi_checks[0].args)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            large_a_methods = "\n".join(f"    def test_a_{i:02d}(self): pass" for i in range(12))
+            large_b_methods = "\n".join(f"    def test_b_{i:02d}(self): pass" for i in range(10))
+            (tmp_path / "tmp_shard_large.py").write_text(
+                f"import unittest\n"
+                f"class TestLargeA(unittest.TestCase):\n{large_a_methods}\n"
+                f"class TestLargeB(unittest.TestCase):\n{large_b_methods}\n",
+                encoding="utf-8",
+            )
+            small_methods = "\n".join(f"    def test_s_{i:02d}(self): pass" for i in range(4))
+            (tmp_path / "tmp_shard_small.py").write_text(
+                f"import unittest\nclass TestSmall(unittest.TestCase):\n{small_methods}\n",
+                encoding="utf-8",
+            )
+
+            existing_pypath = os.environ.get("PYTHONPATH", "")
+            new_pypath = f"{tmp}{os.pathsep}{existing_pypath}" if existing_pypath else tmp
+            with mock.patch.dict(os.environ, {"PYTHONPATH": new_pypath}):
+                try:
+                    baseline_large = discover_target_test_ids("tmp_shard_large")
+                    baseline_small = discover_target_test_ids("tmp_shard_small")
+                    self.assertIsNotNone(baseline_large)
+                    self.assertIsNotNone(baseline_small)
+                    assert baseline_large is not None and baseline_small is not None
+                    self.assertEqual(len(baseline_large), 22)
+                    self.assertEqual(len(baseline_small), 4)
+
+                    work_units, expected_total = plan_sharded_work_units(
+                        ["tmp_shard_large", "tmp_shard_small"],
+                        jobs=4,
+                    )
+                finally:
+                    sys.modules.pop("tmp_shard_large", None)
+                    sys.modules.pop("tmp_shard_small", None)
+
+            self.assertEqual(expected_total, 26)
+            self.assertGreaterEqual(len(work_units), 4)
+
+            small_units = [u for u in work_units if u.label == "tmp_shard_small"]
+            self.assertEqual(len(small_units), 1)
+            self.assertFalse(small_units[0].is_sharded)
+            self.assertEqual(small_units[0].targets, ("tmp_shard_small",))
+
+            sharded_units = [u for u in work_units if u.is_sharded]
+            self.assertGreaterEqual(len(sharded_units), 3)
+            collected_ids: list[str] = []
+            for unit in sharded_units:
+                # Each method shard stays within a single TestCase class
+                owning_classes = {tid.rsplit(".", 1)[0] for tid in unit.targets}
+                self.assertEqual(len(owning_classes), 1, f"Mixed classes in shard: {unit.label}")
+                collected_ids.extend(unit.targets)
+
+            self.assertEqual(len(collected_ids), len(baseline_large))
+            self.assertEqual(set(collected_ids), set(baseline_large))
+
+    def test_sharded_parallel_execution_runs_all_tests_across_workers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            out_dir = tmp_path / "runs"
+            out_dir.mkdir()
+            methods = "\n".join(
+                f"    def test_item_{i:02d}(self):\n"
+                f"        pathlib.Path({str(out_dir)!r}, 'item_{i:02d}.pid').write_text("
+                f"str(os.getpid()), encoding='utf-8')\n"
+                for i in range(8)
+            )
+            (tmp_path / "tmp_sharded_exec.py").write_text(
+                f"import os, pathlib, unittest\n"
+                f"class TestShardedExec(unittest.TestCase):\n{methods}\n",
+                encoding="utf-8",
+            )
+
+            buf = io.StringIO()
+            existing_pypath = os.environ.get("PYTHONPATH", "")
+            new_pypath = f"{tmp}{os.pathsep}{existing_pypath}" if existing_pypath else tmp
+            with mock.patch.dict(os.environ, {"PYTHONPATH": new_pypath}):
+                try:
+                    rc = run_targets(
+                        ["tmp_sharded_exec"],
+                        fail_on_skip=True,
+                        stream=buf,
+                        jobs=4,
+                        register_signal_handlers=False,
+                        shard_tests=True,
+                    )
+                finally:
+                    sys.modules.pop("tmp_sharded_exec", None)
+
+            output = buf.getvalue()
+            self.assertEqual(rc, 0, f"Expected sharded run to pass, got:\n{output}")
+            self.assertIn("8/8 tests executed", output)
+            pid_files = sorted(out_dir.glob("*.pid"))
+            self.assertEqual(len(pid_files), 8)
+            distinct_pids = {p.read_text(encoding="utf-8") for p in pid_files}
+            self.assertGreaterEqual(
+                len(distinct_pids),
+                2,
+                f"Expected multiple isolated worker PIDs, got {distinct_pids}",
+            )
+
+    def test_sharded_zero_skip_propagation_and_single_shard_failure_reporting(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ok_methods = "\n".join(f"    def test_ok_{i:02d}(self): pass" for i in range(6))
+            (tmp_path / "tmp_shard_skip.py").write_text(
+                f"import unittest\n"
+                f"class TestShardSkip(unittest.TestCase):\n{ok_methods}\n"
+                f"    def test_zzz_skip(self): self.skipTest('sharded skip')\n",
+                encoding="utf-8",
+            )
+            (tmp_path / "tmp_shard_fail.py").write_text(
+                f"import unittest\n"
+                f"class TestShardFail(unittest.TestCase):\n{ok_methods}\n"
+                f"    def test_zzz_fail(self): self.fail('intentional shard failure')\n",
+                encoding="utf-8",
+            )
+
+            existing_pypath = os.environ.get("PYTHONPATH", "")
+            new_pypath = f"{tmp}{os.pathsep}{existing_pypath}" if existing_pypath else tmp
+            with mock.patch.dict(os.environ, {"PYTHONPATH": new_pypath}):
+                try:
+                    buf_skip_fail = io.StringIO()
+                    rc_skip_fail = run_targets(
+                        ["tmp_shard_skip"],
+                        fail_on_skip=True,
+                        stream=buf_skip_fail,
+                        jobs=3,
+                        register_signal_handlers=False,
+                        shard_tests=True,
+                    )
+                    self.assertEqual(rc_skip_fail, 1)
+                    self.assertIn("unexpectedly skipped", buf_skip_fail.getvalue())
+                    self.assertIn("Failed targets:", buf_skip_fail.getvalue())
+                    self.assertIn("tmp_shard_skip::TestShardSkip", buf_skip_fail.getvalue())
+
+                    buf_skip_allow = io.StringIO()
+                    rc_skip_allow = run_targets(
+                        ["tmp_shard_skip"],
+                        fail_on_skip=False,
+                        stream=buf_skip_allow,
+                        jobs=3,
+                        register_signal_handlers=False,
+                        shard_tests=True,
+                    )
+                    self.assertEqual(rc_skip_allow, 0, buf_skip_allow.getvalue())
+                    self.assertIn("7/7 tests executed", buf_skip_allow.getvalue())
+
+                    buf_fail = io.StringIO()
+                    rc_fail = run_targets(
+                        ["tmp_shard_fail"],
+                        fail_on_skip=True,
+                        stream=buf_fail,
+                        jobs=3,
+                        register_signal_handlers=False,
+                        shard_tests=True,
+                    )
+                    self.assertEqual(rc_fail, 1)
+                    self.assertIn("intentional shard failure", buf_fail.getvalue())
+                    self.assertIn("Failed targets:", buf_fail.getvalue())
+                    self.assertIn("tmp_shard_fail::TestShardFail", buf_fail.getvalue())
+                finally:
+                    sys.modules.pop("tmp_shard_skip", None)
+                    sys.modules.pop("tmp_shard_fail", None)
 
 
 if __name__ == "__main__":

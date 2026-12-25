@@ -545,20 +545,20 @@ FootyUI.bootGamePermalink(
         // Progressive reveal: Lock future steps until current step is completed (unless game over)
         if (!isCurrent && !isPassed && !gameOver) {
           card.innerHTML = `
-                <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center fa-locked-text">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 shrink-0 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center fa-locked-text">
                             <span class="material-symbols-outlined text-xl" aria-hidden="true">flight_takeoff</span>
                         </div>
-                        <div>
-                            <div class="flex items-center gap-2">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-headline text-lg sm:text-xl fa-locked-text uppercase tracking-wide">${FootyI18n.t('pf_stamp_upper', { num: idx + 1 })}</span>
                                 <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-white/5 fa-locked-text border border-white/10">${FootyI18n.t('pf_locked_upper', 'LOCKED')}</span>
                             </div>
-                            <span class="text-xs font-mono fa-locked-text">${FootyI18n.t('pf_complete_prev_stamp', { num: idx })}</span>
+                            <span class="text-xs font-mono fa-locked-text block break-words">${FootyI18n.t('pf_complete_prev_stamp', { num: idx })}</span>
                         </div>
                     </div>
-                    <div>
+                    <div class="shrink-0">
                         <span class="inline-flex items-center gap-1 text-xs font-mono fa-locked-text"><span class="material-symbols-outlined text-sm" aria-hidden="true">lock</span> ${FootyI18n.t('pf_locked_label', 'Locked')}</span>
                     </div>
                 </div>
@@ -657,18 +657,18 @@ FootyUI.bootGamePermalink(
         }
 
         card.innerHTML = `
-            <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-3">
-                    <span class="text-2xl sm:text-3xl">${flag}</span>
-                    <div>
-                        <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="text-2xl sm:text-3xl shrink-0">${flag}</span>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
                             <span class="font-headline text-lg sm:text-xl text-on-background uppercase tracking-wide">${localizeNationality(st.nationality)}</span>
                             <span class="text-[10px] font-mono px-2 py-0.5 rounded-md ${diffPill}">${localizeDifficulty(st.difficulty).toUpperCase()}</span>
                         </div>
-                        <span class="text-xs font-mono text-on-surface-variant">${poolText}</span>
+                        <span class="text-xs font-mono text-on-surface-variant block break-words">${poolText}</span>
                     </div>
                 </div>
-                <div>
+                <div class="shrink-0">
                     ${statusBadge}
                 </div>
             </div>
@@ -1285,6 +1285,7 @@ FootyUI.bootGamePermalink(
         typeof FootyEngineKit !== 'undefined' &&
         typeof FootyEngineKit.computeRaritySummary === 'function';
       const rarityPicks = [];
+      const slotPicks = {};
       if (hasEngineKit) {
         const raritySteps = activeGameData.steps || [];
         raritySteps.forEach((st, idx) => {
@@ -1292,6 +1293,9 @@ FootyUI.bootGamePermalink(
           const stepFlag = getFlag(st.nationality);
           const stepLabel = `${stepFlag} ${localizeNationality(st.nationality)}`;
           const isStepSolved = Boolean(rec && rec.won && rec.guessed);
+          if (isStepSolved) {
+            slotPicks[String(idx)] = rec.guessed;
+          }
           const w = isStepSolved
             ? FootyEngineKit.lookupPlayerRarityWeight(
                 rec.guessed,
@@ -1301,6 +1305,7 @@ FootyUI.bootGamePermalink(
               )
             : null;
           rarityPicks.push({
+            slotKey: String(idx),
             name: isStepSolved ? rec.guessed : null,
             weight: w,
             label: stepLabel,
@@ -1337,6 +1342,7 @@ FootyUI.bootGamePermalink(
         targetType: 'club',
         customEmojiGrid: customEmojiGrid,
         backInTimeLinks: bitLinks,
+        slotPicks,
         ...rarity,
       });
     }

@@ -2431,19 +2431,19 @@ function runTests() {
       );
     }
 
-    // 3 ERROR flushes + 2 SENT flushes = 5 immediate flushes, with SENT flushes occurring after each send
+    // 2 immediate SENT flushes (per-row flushes skipped on ERROR rows; all preceding ERROR rows flushed on 1st SENT)
     assert.strictEqual(
       flushEvents.length,
-      5,
-      'Expected immediate flush after every ERROR and SENT write'
+      2,
+      'Expected immediate flush after every SENT write and no redundant per-row flushes on ERROR writes'
     );
     assert.strictEqual(
-      flushEvents[3].sentSoFar,
+      flushEvents[0].sentSoFar,
       1,
       'First SENT flush must occur immediately after 1st send'
     );
     assert.strictEqual(
-      flushEvents[4].sentSoFar,
+      flushEvents[1].sentSoFar,
       2,
       'Second SENT flush must occur immediately after 2nd send'
     );
@@ -3507,6 +3507,9 @@ function runTests() {
         if (r === 2 && c === 9) {
           return Object.assign({}, range, {
             setValue: () => {
+              throw new Error('Sheets API transient write error on col 9');
+            },
+            setValues: () => {
               throw new Error('Sheets API transient write error on col 9');
             },
           });

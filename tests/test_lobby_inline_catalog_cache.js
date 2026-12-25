@@ -232,7 +232,7 @@ async function runTests() {
 
   const liveCount = GAMES_JSON.filter((g) => g.status !== 'coming_soon').length;
 
-  // 1. Synchronous render even when games.json never resolves (delayed/blocked)
+  // 1. Default homepage boot renders all 12 live games synchronously with ZERO fetch calls
   {
     for (const lang of ['en', 'es']) {
       const neverResolvingFetch = () => new Promise(() => {});
@@ -240,16 +240,27 @@ async function runTests() {
       const url = lang === 'es' ? '../games.json' : 'games.json';
       const res = env.sandbox.FootyLobby.loadGames({ lang, gamesJsonUrl: url });
       env.sandbox.FootyLobby.calculateGlobalStats(res && res.statsByGameId);
+      const didRerender = await res.refreshPromise;
 
       assert.strictEqual(
         env.grid.children.length,
         liveCount,
-        `[${lang}] Expected ${liveCount} cards rendered synchronously while fetch is pending`
+        `[${lang}] Expected ${liveCount} cards rendered synchronously from build-synced FALLBACK_GAMES`
       );
       assert.strictEqual(
         env.grid._appendCalls,
         1,
         `[${lang}] Expected 1 batched DocumentFragment append`
+      );
+      assert.deepStrictEqual(
+        env.metrics.fetchedUrls,
+        [],
+        `[${lang}] Default homepage boot must issue zero games.json fetch calls`
+      );
+      assert.strictEqual(
+        didRerender,
+        false,
+        `[${lang}] Default homepage boot refreshPromise must resolve to false without fetching`
       );
 
       if (lang === 'es') {
@@ -266,22 +277,26 @@ async function runTests() {
       }
     }
     console.log(
-      '✓ 1. EN and ES lobbies render all live cards synchronously without waiting for games.json, with clean ES links'
+      '✓ 1. EN and ES lobbies render all live cards synchronously with zero default games.json fetches and clean ES links'
     );
   }
 
-  // 2. Canonical URL (no ?t= timestamp) and zero re-render flicker when payload matches
+  // 2. Opt-in revalidateCatalog: true fetches canonical URL (no ?t=) with zero re-render flicker when payload matches
   {
     for (const lang of ['en', 'es']) {
       const url = lang === 'es' ? '../games.json' : 'games.json';
       const env = createLobbySandbox({ lang });
-      const res = env.sandbox.FootyLobby.loadGames({ lang, gamesJsonUrl: url });
+      const res = env.sandbox.FootyLobby.loadGames({
+        lang,
+        gamesJsonUrl: url,
+        revalidateCatalog: true,
+      });
       const didRerender = await res.refreshPromise;
 
       assert.deepStrictEqual(
         env.metrics.fetchedUrls,
         [url],
-        `[${lang}] Must fetch canonical URL without ?t=`
+        `[${lang}] Opt-in revalidateCatalog must fetch canonical URL without ?t=`
       );
       assert.ok(
         !env.metrics.fetchedUrls[0].includes('?t='),
@@ -299,11 +314,11 @@ async function runTests() {
       );
     }
     console.log(
-      '✓ 2. Canonical games.json fetch (no ?t=) and zero re-render flicker when catalog matches'
+      '✓ 2. Opt-in revalidateCatalog fetches canonical games.json (no ?t=) with zero re-render flicker when catalog matches'
     );
   }
 
-  // 3. Changed background games.json payload updates #games-grid
+  // 3. Opt-in revalidateCatalog: true with changed background games.json payload updates #games-grid
   {
     const modified = GAMES_JSON.map((g, idx) =>
       idx === 0 ? Object.assign({}, g, { description: 'Updated live description from server!' }) : g
@@ -312,7 +327,11 @@ async function runTests() {
       lang: 'en',
       fetchImpl: async () => ({ ok: true, json: async () => modified }),
     });
-    const res = env.sandbox.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
+    const res = env.sandbox.FootyLobby.loadGames({
+      lang: 'en',
+      gamesJsonUrl: 'games.json',
+      revalidateCatalog: true,
+    });
     assert.strictEqual(env.grid._appendCalls, 1);
     const didRerender = await res.refreshPromise;
     assert.strictEqual(didRerender, true, 'Changed games.json payload must trigger re-render');
@@ -325,10 +344,12 @@ async function runTests() {
       env.grid.children.some((c) => c.innerHTML.includes('Updated live description from server!')),
       'Updated description must appear in rendered cards'
     );
-    console.log('✓ 3. Changed background games.json payload cleanly re-renders #games-grid');
+    console.log(
+      '✓ 3. Opt-in revalidateCatalog with changed games.json payload cleanly re-renders #games-grid'
+    );
   }
 
-  // 4. Offline / rejected fetch preserves synchronously rendered inline cards
+  // 4. Offline / rejected opt-in fetch preserves synchronously rendered inline cards
   {
     const env = createLobbySandbox({
       lang: 'en',
@@ -336,12 +357,18 @@ async function runTests() {
         throw new Error('Network offline');
       },
     });
-    const res = env.sandbox.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
+    const res = env.sandbox.FootyLobby.loadGames({
+      lang: 'en',
+      gamesJsonUrl: 'games.json',
+      revalidateCatalog: true,
+    });
     const didRerender = await res.refreshPromise;
     assert.strictEqual(didRerender, false);
     assert.strictEqual(env.grid.children.length, liveCount);
     assert.strictEqual(env.grid._appendCalls, 1);
-    console.log('✓ 4. Offline/rejected fetch preserves inline rendered cards with zero flicker');
+    console.log(
+      '✓ 4. Offline/rejected opt-in fetch preserves inline rendered cards with zero flicker'
+    );
   }
 
   // 5. Storage read counts, instantiation counts, and batched DOM append across all 3 user states
@@ -480,11 +507,12 @@ async function runTests() {
     );
   }
 
-  // 8. sw.js precaches ./games.json and serves Network-First keyed by canonical pathname with offline fallback
+  // 8. sw.js does NOT precache ./games.json, while still serving Network-First keyed by canonical pathname with offline fallback
   {
-    assert.ok(
+    assert.strictEqual(
       SW_CODE.includes("'./games.json'"),
-      'sw.js PRECACHE_ASSETS must include ./games.json'
+      false,
+      'sw.js PRECACHE_ASSETS and CRITICAL_PRECACHE_ASSETS must not include ./games.json'
     );
 
     // Simulate sw.js fetch handler in a VM
@@ -595,7 +623,7 @@ async function runTests() {
       'Network-First must fall back to cached canonical games.json when offline'
     );
     console.log(
-      '✓ 8. sw.js precaches ./games.json and serves Network-First keyed by canonical pathname with offline fallback'
+      '✓ 8. sw.js omits ./games.json from precache while serving Network-First keyed by canonical pathname with offline fallback'
     );
   }
 
@@ -779,7 +807,7 @@ async function runTests() {
       );
     }
 
-    // Background games.json refresh must also reuse mounted filter bar nodes
+    // Background games.json refresh (opt-in) must also reuse mounted filter bar nodes
     const updatedCatalog = GAMES_JSON.map((g, idx) =>
       idx === 0 ? Object.assign({}, g, { description: `${g.description} (Updated)` }) : g
     );
@@ -788,7 +816,11 @@ async function runTests() {
       withFilterBar: true,
       fetchImpl: async () => ({ ok: true, json: async () => updatedCatalog }),
     });
-    const bgRes = bgEnv.sandbox.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
+    const bgRes = bgEnv.sandbox.FootyLobby.loadGames({
+      lang: 'en',
+      gamesJsonUrl: 'games.json',
+      revalidateCatalog: true,
+    });
     const bgInitialCountEl = bgEnv.filterBar._faFilterNodes.countEl;
     const bgInitialAllChip = bgEnv.filterBar._faFilterNodes.chipsByCat.all;
     const refreshed = await bgRes.refreshPromise;
@@ -1039,7 +1071,11 @@ async function runTests() {
       withFilterBar: true,
       fetchImpl: async () => ({ ok: true, json: async () => withUnknown }),
     });
-    const unkRes = unkEnv.sandbox.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
+    const unkRes = unkEnv.sandbox.FootyLobby.loadGames({
+      lang: 'en',
+      gamesJsonUrl: 'games.json',
+      revalidateCatalog: true,
+    });
     unkEnv.grid.children = [];
     await unkRes.refreshPromise;
     assert.strictEqual(
@@ -1510,6 +1546,55 @@ async function runTests() {
     console.log(
       '✓ 19. Filter clicks trigger 0 localStorage reads, 0 interval churn, 0 card recreations, and async coalesced rAF overflow checks'
     );
+  }
+
+  // 20. FALLBACK_GAMES in games/footy-lobby.js matches games.json runtime metadata (no drift)
+  {
+    const env = createLobbySandbox({ lang: 'en' });
+    const fallbackGames = JSON.parse(JSON.stringify(env.sandbox.FootyLobby.FALLBACK_GAMES));
+    assert.strictEqual(
+      fallbackGames.length,
+      GAMES_JSON.length,
+      `FALLBACK_GAMES length (${fallbackGames.length}) must match games.json (${GAMES_JSON.length})`
+    );
+    const runtimeFields = [
+      'id',
+      'category',
+      'name',
+      'name_es',
+      'description',
+      'description_es',
+      'link',
+      'link_es',
+      'icon',
+      'accentHex',
+      'initialLives',
+      'launchDate',
+      'cycleDays',
+    ];
+    for (let i = 0; i < GAMES_JSON.length; i++) {
+      const src = GAMES_JSON[i];
+      const fb = fallbackGames[i];
+      for (const field of runtimeFields) {
+        assert.strictEqual(
+          fb[field],
+          src[field],
+          `FALLBACK_GAMES[${i}] (${src.id}).${field} drifted from games.json`
+        );
+      }
+      assert.strictEqual(
+        Boolean(fb.supportsPassAndPlay),
+        Boolean(src.supportsPassAndPlay),
+        `FALLBACK_GAMES[${i}] (${src.id}).supportsPassAndPlay drifted from games.json`
+      );
+      if (src.livesLabel) {
+        assert.strictEqual(fb.livesLabel, src.livesLabel);
+      }
+      if (src.livesLabel_es) {
+        assert.strictEqual(fb.livesLabel_es, src.livesLabel_es);
+      }
+    }
+    console.log('✓ 20. FALLBACK_GAMES in games/footy-lobby.js is strictly synced with games.json');
   }
 
   console.log('\n✅ ALL LOBBY INLINE CATALOG, BACKGROUND REFRESH & CACHE TESTS PASSED!');

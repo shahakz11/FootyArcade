@@ -1173,16 +1173,18 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Ready',
     'Date Key',
     'Trigger Source',
+    'Surface',
+    'Slot Picks',
   ];
   const expectedAll68Headers = [...expectedLegacy58Headers, ...expectedNew10TelemetrySyncHeaders];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v14_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v14_events'
+    'sheet_headers_v16_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v16_events'
   );
 
-  // 4a. Empty sheet -> creates all headers in order and caches under sheet_headers_v14_events
+  // 4a. Empty sheet -> creates all headers in order and caches under sheet_headers_v16_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -1212,9 +1214,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'ensureEventsHeaders on empty sheet must create all 68 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v14_events')),
+    JSON.parse(cacheStore.get('sheet_headers_v16_events')),
     expectedAll68Headers,
-    'ensureEventsHeaders must cache all headers under sheet_headers_v14_events'
+    'ensureEventsHeaders must cache all headers under sheet_headers_v16_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1515,9 +1517,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v14_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
       expectedAll68Headers,
-      'Migrated headers must be cached under sheet_headers_v14_events'
+      'Migrated headers must be cached under sheet_headers_v16_events'
     );
   }
 
@@ -1572,9 +1574,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v14_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
       expectedAll68Headers,
-      'Migrated headers from 39-col sheet must be cached under sheet_headers_v14_events'
+      'Migrated headers from 39-col sheet must be cached under sheet_headers_v16_events'
     );
   }
 
@@ -1625,9 +1627,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v14_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
       expectedAll68Headers,
-      'Migrated headers from 47-col sheet must be cached under sheet_headers_v14_events'
+      'Migrated headers from 47-col sheet must be cached under sheet_headers_v16_events'
     );
   }
 
@@ -1673,7 +1675,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     ]);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v14_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
       expectedAll68Headers
     );
 
@@ -1727,7 +1729,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     ]);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v14_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
       expectedAll68Headers
     );
 
@@ -1837,7 +1839,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     assert.deepStrictEqual(addedCols, expectedNew10TelemetrySyncHeaders);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v14_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
       expectedAll68Headers
     );
 
@@ -2025,9 +2027,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v14_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v16_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v14_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v16_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
@@ -6570,7 +6572,7 @@ async function runSupportFormTests() {
       cacheStore.set('sheet_spreadsheet_id_v1', JSON.stringify({ id: persistedSpreadsheetId }));
     }
     if (Array.isArray(warmCachedHeaders)) {
-      cacheStore.set('sheet_headers_v14_events', JSON.stringify(warmCachedHeaders));
+      cacheStore.set('sheet_headers_v16_events', JSON.stringify(warmCachedHeaders));
     }
     if (Array.isArray(warmFeedbackCachedHeaders)) {
       cacheStore.set('sheet_headers_v1_feedback', JSON.stringify(warmFeedbackCachedHeaders));
@@ -7381,7 +7383,7 @@ async function runSupportFormTests() {
       },
     });
     assert.strictEqual(
-      coldGas.cacheStore.has('sheet_headers_v14_events'),
+      coldGas.cacheStore.has('sheet_headers_v16_events'),
       false,
       'Precondition: Events header cache must start cold'
     );
@@ -7444,12 +7446,12 @@ async function runSupportFormTests() {
       'Cold-cache valid-schema analytics_batch must make 0 LockService.getDocumentLock() calls'
     );
     assert.deepStrictEqual(
-      JSON.parse(coldGas.cacheStore.get('sheet_headers_v14_events')),
+      JSON.parse(coldGas.cacheStore.get('sheet_headers_v16_events')),
       Array.from(warmHeaders),
       'Cold-cache warming must repopulate SHEET_HEADERS_CACHE_KEY_EVENTS'
     );
     assert.strictEqual(
-      coldGas.cacheTtls.get('sheet_headers_v14_events'),
+      coldGas.cacheTtls.get('sheet_headers_v16_events'),
       21600,
       'Cold-cache warming must cache Events headers for 21600s'
     );
@@ -8519,7 +8521,7 @@ async function runSupportFormTests() {
         '\nthis.ensureEventsHeaders = ensureEventsHeaders; this.buildEventsRow = buildEventsRow; this.SHEET_HEADERS_CACHE_KEY_EVENTS = SHEET_HEADERS_CACHE_KEY_EVENTS;',
       gasCtx
     );
-    assert.strictEqual(gasCtx.SHEET_HEADERS_CACHE_KEY_EVENTS, 'sheet_headers_v14_events');
+    assert.strictEqual(gasCtx.SHEET_HEADERS_CACHE_KEY_EVENTS, 'sheet_headers_v16_events');
 
     const emptySheet = {
       getLastColumn: () => 0,
@@ -8538,7 +8540,8 @@ async function runSupportFormTests() {
     };
     const fullHeaders = Array.from(gasCtx.ensureEventsHeaders(emptySheet));
     assert.ok(fullHeaders.includes('Shot Clock Seconds'));
-    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Trigger Source');
+    assert.ok(fullHeaders.includes('Surface'));
+    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Slot Picks');
     gasCache.clear();
     const shotClockIdx = fullHeaders.indexOf('Shot Clock Seconds');
     const legacy68Headers = fullHeaders.slice(0, shotClockIdx);
@@ -8580,6 +8583,8 @@ async function runSupportFormTests() {
         'Ready',
         'Date Key',
         'Trigger Source',
+        'Surface',
+        'Slot Picks',
       ],
       'ensureEventsHeaders must append Shot Clock Seconds, retention, and quiz/offline columns to a 68-col sheet'
     );
@@ -9349,6 +9354,702 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 34 Passed: League quiz lifecycle, league crawlable spoiler_reveal, and GAS v14 event columns verified'
+    );
+  }
+
+  // =========================================================================
+  // TEST 36: Mobile Header Overflow Attribution, Language Switches & Toggles
+  // =========================================================================
+  {
+    const makeDomNode = (tagName, id = '', className = '') => {
+      const attrs = {};
+      const listeners = {};
+      const classes = new Set(
+        String(className || '')
+          .split(/\s+/)
+          .filter(Boolean)
+      );
+      const children = [];
+      const node = {
+        nodeType: 1,
+        tagName: String(tagName || 'DIV').toUpperCase(),
+        id,
+        children,
+        parentNode: null,
+        parentElement: null,
+        textContent: '',
+        _innerHTML: '',
+        style: { setProperty: () => {} },
+        dataset: {},
+        get className() {
+          return Array.from(classes).join(' ');
+        },
+        set className(v) {
+          classes.clear();
+          String(v || '')
+            .split(/\s+/)
+            .filter(Boolean)
+            .forEach((c) => classes.add(c));
+        },
+        get innerHTML() {
+          return this._innerHTML;
+        },
+        set innerHTML(v) {
+          this._innerHTML = String(v || '');
+          children.length = 0;
+          const idMatches = this._innerHTML.matchAll(/\bid="([^"]+)"/g);
+          for (const m of idMatches) {
+            const stub = makeDomNode('DIV', m[1]);
+            stub.parentNode = node;
+            stub.parentElement = node;
+            children.push(stub);
+          }
+          if (node.id === 'lang-switcher' && this._innerHTML.includes('<a ')) {
+            const aMatches = this._innerHTML.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi);
+            for (const m of aMatches) {
+              const a = makeDomNode('A');
+              const attrStr = m[1] || '';
+              for (const am of attrStr.matchAll(/([a-z0-9-]+)="([^"]*)"/gi)) {
+                a.setAttribute(am[1], am[2]);
+              }
+              a.textContent = (m[2] || '').replace(/<[^>]+>/g, '').trim();
+              a.parentNode = node;
+              a.parentElement = node;
+              children.push(a);
+            }
+          }
+        },
+        get firstChild() {
+          return children[0] || null;
+        },
+        get nextSibling() {
+          if (!this.parentNode) return null;
+          const idx = this.parentNode.children.indexOf(this);
+          return idx >= 0 ? this.parentNode.children[idx + 1] || null : null;
+        },
+        classList: {
+          add: (...cs) => cs.forEach((c) => classes.add(c)),
+          remove: (...cs) => cs.forEach((c) => classes.delete(c)),
+          contains: (c) => classes.has(c),
+          toggle: (c) => {
+            if (classes.has(c)) {
+              classes.delete(c);
+              return false;
+            }
+            classes.add(c);
+            return true;
+          },
+        },
+        setAttribute: (k, v) => {
+          attrs[k] = String(v);
+          if (k === 'id') node.id = String(v);
+          if (k === 'href') node.href = String(v);
+          if (k === 'data-target-lang') node.dataset.targetLang = String(v);
+        },
+        getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+        hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrs, k),
+        removeAttribute: (k) => {
+          delete attrs[k];
+        },
+        appendChild: (child) => {
+          child.parentNode = node;
+          child.parentElement = node;
+          children.push(child);
+          return child;
+        },
+        insertBefore: (child, ref) => {
+          child.parentNode = node;
+          child.parentElement = node;
+          const idx = ref ? children.indexOf(ref) : -1;
+          if (idx >= 0) children.splice(idx, 0, child);
+          else children.push(child);
+          return child;
+        },
+        contains: (other) => {
+          for (let cur = other; cur; cur = cur.parentNode) {
+            if (cur === node) return true;
+          }
+          return false;
+        },
+        focus: () => {},
+        matches: (sel) => {
+          const s = String(sel || '').trim();
+          if (s.startsWith('#')) return node.id === s.slice(1);
+          if (s.startsWith('.')) return classes.has(s.slice(1));
+          if (s === '[data-action="open-feedback"]') {
+            return attrs['data-action'] === 'open-feedback';
+          }
+          if (s === '[role="menuitem"]') return attrs.role === 'menuitem';
+          if (s.includes('.')) {
+            const [tag, cls] = s.split('.');
+            return (!tag || node.tagName === tag.toUpperCase()) && classes.has(cls);
+          }
+          return node.tagName === s.toUpperCase();
+        },
+        closest: (sel) => {
+          const parts = String(sel || '')
+            .split(',')
+            .map((p) => p.trim())
+            .filter(Boolean);
+          for (const p of parts) {
+            if (p === '#lang-switcher a' || p === '#fa-header-overflow-menu a') {
+              const parentId = p.split(' ')[0].slice(1);
+              for (let cur = node; cur; cur = cur.parentNode) {
+                if (cur.tagName === 'A') {
+                  for (let anc = cur.parentNode; anc; anc = anc.parentNode) {
+                    if (anc.id === parentId) return cur;
+                  }
+                }
+              }
+              continue;
+            }
+            for (let cur = node; cur; cur = cur.parentNode) {
+              if (cur.matches(p)) return cur;
+            }
+          }
+          return null;
+        },
+        querySelectorAll: (sel) => {
+          const out = [];
+          const walk = (el) => {
+            for (const c of el.children) {
+              if (c.matches(sel)) out.push(c);
+              walk(c);
+            }
+          };
+          walk(node);
+          return out;
+        },
+        querySelector: (sel) => node.querySelectorAll(sel)[0] || null,
+        addEventListener: (ev, fn) => {
+          if (!listeners[ev]) listeners[ev] = [];
+          listeners[ev].push(fn);
+        },
+        removeEventListener: (ev, fn) => {
+          if (!listeners[ev]) return;
+          listeners[ev] = listeners[ev].filter((h) => h !== fn);
+        },
+        click: (evObj) => {
+          const event = evObj || {
+            target: node,
+            preventDefault: () => {
+              event.defaultPrevented = true;
+            },
+          };
+          if (!event.target) event.target = node;
+          // Propagate capture phase on document.body if attached
+          let root = node;
+          while (root.parentNode) root = root.parentNode;
+          if (root._dispatchCapture) root._dispatchCapture('click', event);
+          for (const fn of (listeners.click || []).slice()) fn(event);
+          return event;
+        },
+      };
+      return node;
+    };
+
+    const createOverflowEnv = ({ dynamicLang = true } = {}) => {
+      const fetchCalls = [];
+      const gtagCalls = [];
+      const body = makeDomNode('BODY', 'body');
+      const bodyCapture = {};
+      const bodyAdd = body.addEventListener;
+      body.addEventListener = (ev, fn, useCapture) => {
+        if (useCapture) {
+          if (!bodyCapture[ev]) bodyCapture[ev] = [];
+          bodyCapture[ev].push(fn);
+        } else {
+          bodyAdd(ev, fn);
+        }
+      };
+      body._dispatchCapture = (ev, eventObj) => {
+        for (const fn of (bodyCapture[ev] || []).slice()) fn(eventObj);
+      };
+
+      const header = makeDomNode('HEADER', '', 'fa-game-header');
+      const controls = makeDomNode('DIV', '', 'fa-game-header-controls');
+      const htpBtn = makeDomNode('BUTTON', 'how-to-play-btn');
+      const reportBtn = makeDomNode('BUTTON', '', 'fa-header-report-btn');
+      reportBtn.setAttribute('data-action', 'open-feedback');
+      const switcher = makeDomNode('DIV', 'lang-switcher');
+      if (!dynamicLang) switcher.setAttribute('data-preserve', '1');
+      const esAnchor = makeDomNode('A');
+      esAnchor.setAttribute('href', '/es/games/linem_up.html');
+      esAnchor.setAttribute('lang', 'es');
+      if (dynamicLang) esAnchor.setAttribute('data-target-lang', 'es');
+      esAnchor.textContent = 'ES';
+      switcher.appendChild(esAnchor);
+
+      controls.appendChild(htpBtn);
+      controls.appendChild(reportBtn);
+      controls.appendChild(switcher);
+      header.appendChild(controls);
+
+      const noteBar = makeDomNode('DIV', 'game-note-bar');
+      const noteText = makeDomNode('SPAN', 'game-note-text');
+      noteBar.appendChild(noteText);
+      const badge = makeDomNode('SPAN', 'puzzle-badge');
+      badge.textContent = '#42';
+
+      body.appendChild(header);
+      body.appendChild(noteBar);
+      body.appendChild(badge);
+
+      const docListeners = {};
+      const mockDoc = {
+        readyState: 'loading',
+        visibilityState: 'visible',
+        referrer: '',
+        documentElement: {
+          lang: 'en',
+          style: { setProperty: () => {} },
+          classList: { add: () => {}, remove: () => {}, contains: () => false },
+          setAttribute: () => {},
+          removeAttribute: () => {},
+        },
+        head: makeDomNode('HEAD', 'head'),
+        body,
+        createElement: (tag) => makeDomNode(tag),
+        getElementById: (id) => {
+          const walk = (el) => {
+            if (el.id === id) return el;
+            for (const c of el.children) {
+              const found = walk(c);
+              if (found) return found;
+            }
+            return null;
+          };
+          return walk(body);
+        },
+        querySelector: (sel) => body.querySelector(sel),
+        querySelectorAll: (sel) => body.querySelectorAll(sel),
+        addEventListener: (ev, fn) => {
+          if (!docListeners[ev]) docListeners[ev] = [];
+          docListeners[ev].push(fn);
+        },
+        removeEventListener: () => {},
+      };
+
+      const localStorageStore = { playmaker_cookie_consent: 'granted' };
+      const sessionStorageStore = {};
+      const mockLocalStorage = {
+        getItem: (k) =>
+          Object.prototype.hasOwnProperty.call(localStorageStore, k) ? localStorageStore[k] : null,
+        setItem: (k, v) => {
+          localStorageStore[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete localStorageStore[k];
+        },
+      };
+      const mockSessionStorage = {
+        getItem: (k) =>
+          Object.prototype.hasOwnProperty.call(sessionStorageStore, k)
+            ? sessionStorageStore[k]
+            : null,
+        setItem: (k, v) => {
+          sessionStorageStore[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete sessionStorageStore[k];
+        },
+        key: (i) => Object.keys(sessionStorageStore)[i] || null,
+        get length() {
+          return Object.keys(sessionStorageStore).length;
+        },
+      };
+      const mockNavigator = {
+        userAgent: 'node-test',
+        onLine: true,
+        sendBeacon: (u, bodyStr) => {
+          const parsed = JSON.parse(bodyStr);
+          if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+            parsed.events.forEach((ev) => fetchCalls.push(ev));
+          } else {
+            fetchCalls.push(parsed);
+          }
+          return true;
+        },
+      };
+      const mockSetTimeout = (fn, ms) => {
+        if (ms === 5000 && typeof fn === 'function') {
+          fn();
+          return null;
+        }
+        return 0;
+      };
+      const mockWin = {
+        location: {
+          href: 'https://playmaker.best/games/linem_up.html',
+          hostname: 'playmaker.best',
+          pathname: '/games/linem_up.html',
+          search: '',
+          hash: '',
+          origin: 'https://playmaker.best',
+        },
+        document: mockDoc,
+        localStorage: mockLocalStorage,
+        sessionStorage: mockSessionStorage,
+        navigator: mockNavigator,
+        setTimeout: mockSetTimeout,
+        clearTimeout: () => {},
+        PUZZLE_NUMBER: 42,
+        PUZZLE_ID: 1042,
+        gtag: (...args) => gtagCalls.push(args),
+        dataLayer: [],
+        fetch: (u, opts) => {
+          const parsed = opts && opts.body ? JSON.parse(opts.body) : null;
+          if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+            parsed.events.forEach((ev) => fetchCalls.push(ev));
+          } else if (parsed) {
+            fetchCalls.push(parsed);
+          }
+          return Promise.resolve({
+            ok: true,
+            text: () => Promise.resolve(JSON.stringify({ status: 'success' })),
+            json: () => Promise.resolve({ status: 'success' }),
+          });
+        },
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        matchMedia: () => ({ matches: false }),
+        FootyI18n: {
+          lang: 'en',
+          getLang: () => 'en',
+          setLang: () => {},
+          t: (k, fb) => fb || k,
+          getCounterpartUrl: (c) =>
+            c === 'es' ? '/es/games/linem_up.html' : '/games/linem_up.html',
+        },
+      };
+
+      const ctx = vm.createContext({
+        window: mockWin,
+        self: mockWin,
+        globalThis: mockWin,
+        document: mockDoc,
+        location: mockWin.location,
+        navigator: mockNavigator,
+        localStorage: mockLocalStorage,
+        sessionStorage: mockSessionStorage,
+        fetch: mockWin.fetch,
+        FootyI18n: mockWin.FootyI18n,
+        URL,
+        URLSearchParams,
+        console,
+        setTimeout: mockSetTimeout,
+        clearTimeout: () => {},
+        setInterval: () => ({ unref: () => {} }),
+        clearInterval: () => {},
+        requestAnimationFrame: (fn) => fn(),
+        Date,
+        Math,
+        JSON,
+        Intl,
+        Map,
+        Set,
+        Promise,
+      });
+
+      vm.runInContext(FOOTY_UI_CODE, ctx);
+      for (const fn of (docListeners.DOMContentLoaded || []).slice()) fn();
+
+      return { mockDoc, fetchCalls, gtagCalls, FootyUI: mockWin.FootyUI, reportBtn, esAnchor };
+    };
+
+    // 34a. Dynamic switcher: overflow menu open, data info toggle, language switch deduplication, proxied actions & desktop preservation
+    {
+      const env = createOverflowEnv({ dynamicLang: true });
+      const { mockDoc, fetchCalls, reportBtn } = env;
+
+      // Info drawer toggle (.fa-note-toggle) emits data_info_toggle with expanded/collapsed
+      const noteToggle = mockDoc.querySelector('.fa-note-toggle');
+      assert.ok(noteToggle, '.fa-note-toggle must be mounted in #game-note-bar');
+      noteToggle.click();
+      noteToggle.click();
+      const infoEvents = fetchCalls.filter((e) => e.eventName === 'data_info_toggle');
+      assert.strictEqual(infoEvents.length, 2, 'Expected 2 data_info_toggle events');
+      assert.strictEqual(infoEvents[0].value, 'expanded');
+      assert.strictEqual(infoEvents[0].entry_source, 'note_toggle_btn');
+      assert.strictEqual(infoEvents[1].value, 'collapsed');
+
+      // Open overflow menu (#fa-header-more-btn) emits header_overflow_open on open only
+      const moreBtn = mockDoc.getElementById('fa-header-more-btn');
+      assert.ok(moreBtn, '#fa-header-more-btn must be mounted');
+      moreBtn.click(); // open
+      moreBtn.click(); // close
+      moreBtn.click(); // open again
+      const overflowOpens = fetchCalls.filter((e) => e.eventName === 'header_overflow_open');
+      assert.strictEqual(overflowOpens.length, 2, 'header_overflow_open must fire only on open');
+      assert.strictEqual(overflowOpens[0].entry_source, 'header_more_btn');
+
+      // Dynamic overflow language link copies data-target-lang and fires exactly 1 language_switch_click
+      const menu = mockDoc.getElementById('fa-header-overflow-menu');
+      const overflowEsLink = menu
+        .querySelectorAll('a')
+        .find((a) => a.getAttribute('data-target-lang') === 'es');
+      assert.ok(overflowEsLink, 'Overflow language link must copy data-target-lang="es"');
+      const clickEv = overflowEsLink.click();
+      assert.strictEqual(
+        clickEv.defaultPrevented,
+        true,
+        'Dynamic overflow link must preventDefault and proxy'
+      );
+      const dynLangEvents = fetchCalls.filter((e) => e.eventName === 'language_switch_click');
+      assert.strictEqual(
+        dynLangEvents.length,
+        1,
+        'Dynamic overflow language click must not double-fire'
+      );
+      assert.strictEqual(dynLangEvents[0].entry_source, 'mobile_overflow_menu');
+      assert.strictEqual(dynLangEvents[0].source_locale, 'en');
+      assert.strictEqual(dynLangEvents[0].target_locale, 'es');
+
+      // Direct desktop #lang-switcher click keeps desktop attribution (no mobile_overflow_menu)
+      const desktopEsLink = mockDoc
+        .getElementById('lang-switcher')
+        .querySelectorAll('a')
+        .find((a) => a.getAttribute('data-target-lang') === 'es');
+      desktopEsLink.click();
+      const allLangEvents = fetchCalls.filter((e) => e.eventName === 'language_switch_click');
+      assert.strictEqual(allLangEvents.length, 2);
+      assert.strictEqual(allLangEvents[1].entry_source, undefined);
+
+      // Proxied overflow actions emit mobile_overflow_menu
+      const clickOverflowItem = (predicate) => {
+        moreBtn.click(); // open menu
+        const m = mockDoc.getElementById('fa-header-overflow-menu');
+        const btn = m.querySelectorAll('button').find(predicate);
+        assert.ok(btn, 'Expected overflow menu button');
+        btn.click();
+      };
+
+      clickOverflowItem((b) => b.getAttribute('data-source-id') === 'stats-btn');
+      clickOverflowItem((b) => b.getAttribute('data-source-id') === 'fa-settings-btn');
+      clickOverflowItem((b) => b.getAttribute('data-source-id') === 'fa-open-challenge-btn');
+      clickOverflowItem((b) => !b.getAttribute('data-source-id')); // Report Issue
+
+      assert.strictEqual(
+        fetchCalls.find((e) => e.eventName === 'stats_modal_open')?.entry_source,
+        'mobile_overflow_menu'
+      );
+      assert.strictEqual(
+        fetchCalls.find((e) => e.eventName === 'settings_modal_open')?.entry_source,
+        'mobile_overflow_menu'
+      );
+      assert.strictEqual(
+        fetchCalls.find((e) => e.eventName === 'open_challenge_create_opened')?.entry_source,
+        'mobile_overflow_menu'
+      );
+      assert.strictEqual(
+        fetchCalls.find((e) => e.eventName === 'feedback_open')?.entry_source,
+        'mobile_overflow_menu'
+      );
+
+      // Direct desktop clicks afterward preserve desktop entry_source values
+      mockDoc.getElementById('stats-btn').click();
+      mockDoc.getElementById('fa-settings-btn').click();
+      mockDoc.getElementById('fa-open-challenge-btn').click();
+      reportBtn.click();
+
+      const statsOpens = fetchCalls.filter((e) => e.eventName === 'stats_modal_open');
+      const settingsOpens = fetchCalls.filter((e) => e.eventName === 'settings_modal_open');
+      const ocOpens = fetchCalls.filter((e) => e.eventName === 'open_challenge_create_opened');
+      const fbOpens = fetchCalls.filter((e) => e.eventName === 'feedback_open');
+
+      assert.strictEqual(statsOpens.length, 2);
+      assert.strictEqual(statsOpens[1].entry_source, undefined);
+      assert.strictEqual(settingsOpens.length, 2);
+      assert.strictEqual(settingsOpens[1].entry_source, 'header_settings_btn');
+      assert.strictEqual(ocOpens.length, 2);
+      assert.strictEqual(ocOpens[1].entry_source, 'header_btn');
+      assert.strictEqual(fbOpens.length, 2);
+      assert.strictEqual(fbOpens[1].entry_source, undefined);
+
+      // Throwing click handler must still clear _faEntrySourceOverride in finally
+      const settingsBtn = mockDoc.getElementById('fa-settings-btn');
+      let shouldThrow = true;
+      settingsBtn.addEventListener('click', () => {
+        if (shouldThrow) {
+          shouldThrow = false;
+          throw new Error('simulated click failure');
+        }
+      });
+      moreBtn.click();
+      const settingsOverflowBtn = mockDoc
+        .getElementById('fa-header-overflow-menu')
+        .querySelectorAll('button')
+        .find((b) => b.getAttribute('data-source-id') === 'fa-settings-btn');
+      assert.throws(() => settingsOverflowBtn.click(), /simulated click failure/);
+      assert.strictEqual(
+        settingsBtn._faEntrySourceOverride,
+        undefined,
+        '_faEntrySourceOverride must be cleared in finally even when click throws'
+      );
+      settingsBtn.click();
+      const afterThrowSettings = fetchCalls.filter((e) => e.eventName === 'settings_modal_open');
+      assert.strictEqual(
+        afterThrowSettings[afterThrowSettings.length - 1].entry_source,
+        'header_settings_btn'
+      );
+    }
+
+    // 34b. Static/preserved #lang-switcher (no data-target-lang) in mobile overflow emits language_switch_click with entry_source: mobile_overflow_menu
+    {
+      const env = createOverflowEnv({ dynamicLang: false });
+      const { mockDoc, fetchCalls } = env;
+      mockDoc.getElementById('fa-header-more-btn').click();
+      const menu = mockDoc.getElementById('fa-header-overflow-menu');
+      const staticOverflowLink = menu.querySelectorAll('a')[0];
+      assert.ok(staticOverflowLink, 'Static overflow language link must exist');
+      assert.strictEqual(
+        staticOverflowLink.getAttribute('data-target-lang'),
+        'es',
+        'Static overflow language link must receive data-target-lang'
+      );
+      const ev = staticOverflowLink.click();
+      assert.strictEqual(
+        ev.defaultPrevented,
+        undefined,
+        'Static overflow language link must allow direct navigation'
+      );
+      const langEvents = fetchCalls.filter((e) => e.eventName === 'language_switch_click');
+      assert.strictEqual(langEvents.length, 1, 'Static overflow language link must emit 1 event');
+      assert.strictEqual(langEvents[0].entry_source, 'mobile_overflow_menu');
+      assert.strictEqual(langEvents[0].source_locale, 'en');
+      assert.strictEqual(langEvents[0].target_locale, 'es');
+    }
+
+    console.log(
+      '  ✓ Test 36 Passed: Mobile overflow menu open, data info toggle, static/dynamic language switches, proxied actions, try/finally cleanup, and desktop attribution preservation'
+    );
+  }
+
+  // ── Test 35: Daily leaderboard preConsentQueue protection, beacon CTA, & surface forwarding ──
+  {
+    // 35a. Pre-consent queue saturation (>20 items) preserves daily_leaderboard_* events
+    const satEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      consent: null,
+    });
+    satEnv.FootyUI.trackEvent('daily_leaderboard_modal_open', {
+      entry_source: 'lobby_card',
+      surface: 'full_modal',
+      value: 'daily',
+      locale: 'en',
+    });
+    for (let i = 0; i < 25; i++) {
+      satEnv.FootyUI.trackEvent('stats_modal_game_select', { to_game: `g_${i}` });
+    }
+    satEnv.FootyUI.trackEvent('daily_leaderboard_sync', {
+      entry_source: 'post_game_modal',
+      method: 'manual_submit',
+      daily_completed: 2,
+      locale: 'en',
+    });
+    satEnv.FootyConsent.setConsent('granted');
+
+    const flushedNames = satEnv.fetchCalls.map((c) => c.body?.eventName);
+    assert.ok(
+      flushedNames.includes('daily_leaderboard_modal_open'),
+      'daily_leaderboard_modal_open must survive preConsentQueue saturation'
+    );
+    assert.ok(
+      flushedNames.includes('daily_leaderboard_sync'),
+      'daily_leaderboard_sync must evict unprotected events and survive preConsentQueue saturation'
+    );
+
+    // 35b. daily_leaderboard_cta_click uses beacon transport (NAVIGATION_EVENTS)
+    const beaconCalls = [];
+    const ctaEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      consent: 'granted',
+      sendBeacon: (url, body) => {
+        beaconCalls.push({ url, body: JSON.parse(body) });
+        return true;
+      },
+    });
+    ctaEnv.fetchCalls.length = 0;
+    ctaEnv.gtagCalls.length = 0;
+    ctaEnv.FootyUI.trackEvent('daily_leaderboard_cta_click', {
+      entry_source: 'post_game_modal',
+      surface: 'post_game_modal',
+      locale: 'en',
+    });
+    const beaconEv = beaconCalls.find((b) => b.body?.eventName === 'daily_leaderboard_cta_click');
+    assert.ok(beaconEv, 'daily_leaderboard_cta_click must dispatch via navigator.sendBeacon');
+    assert.strictEqual(beaconEv.body.entry_source, 'post_game_modal');
+    assert.strictEqual(beaconEv.body.surface, 'post_game_modal');
+    const ctaGtag = ctaEnv.gtagCalls.find(
+      (c) => c[0] === 'event' && c[1] === 'daily_leaderboard_cta_click'
+    );
+    assert.ok(ctaGtag, 'daily_leaderboard_cta_click must forward to gtag');
+    assert.strictEqual(ctaGtag[2].transport_type, 'beacon');
+    assert.strictEqual(ctaGtag[2].surface, 'post_game_modal');
+
+    // 35c. surface forwards to webhook, gtag, and GAS buildEventsRow without colliding with Share Surface
+    ctaEnv.FootyUI.trackEvent('community_benchmark_render', {
+      gameId: 'passport_fc',
+      puzzleNum: 105,
+      surface: 'post_game_modal',
+      reason: 'ready',
+      method: 'cache_hit',
+      locale: 'en',
+    });
+    const benchWebhook = ctaEnv.fetchCalls.find(
+      (c) => c.body?.eventName === 'community_benchmark_render'
+    );
+    assert.ok(benchWebhook, 'community_benchmark_render must dispatch to webhook');
+    assert.strictEqual(benchWebhook.body.surface, 'post_game_modal');
+    assert.strictEqual(benchWebhook.body.reason, 'ready');
+    assert.strictEqual(benchWebhook.body.method, 'cache_hit');
+    const benchGtag = ctaEnv.gtagCalls.find(
+      (c) => c[0] === 'event' && c[1] === 'community_benchmark_render'
+    );
+    assert.ok(benchGtag, 'community_benchmark_render must forward to gtag');
+    assert.strictEqual(benchGtag[2].surface, 'post_game_modal');
+    assert.strictEqual(benchGtag[2].reason, 'ready');
+
+    const surfGasCtx = vm.createContext({
+      console,
+      Logger: { log: () => {} },
+      CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) },
+    });
+    vm.runInContext(
+      GAS_CODE +
+        '\nthis.ensureEventsHeaders = ensureEventsHeaders; this.buildEventsRow = buildEventsRow;',
+      surfGasCtx
+    );
+    const surfEmptySheet = {
+      getLastColumn: () => 0,
+      appendRow: () => {},
+      getRange: () => ({
+        setFontWeight() {
+          return this;
+        },
+        setBackground() {
+          return this;
+        },
+        setFontColor() {
+          return this;
+        },
+      }),
+    };
+    const surfHeaders = Array.from(surfGasCtx.ensureEventsHeaders(surfEmptySheet));
+    const surfRow = surfGasCtx.buildEventsRow(
+      surfHeaders,
+      {
+        eventName: 'community_benchmark_render',
+        surface: 'stats_modal',
+        share_surface: 'result_modal_share_btn',
+      },
+      '2026-12-25T12:00:00.000Z'
+    );
+    assert.strictEqual(surfRow[surfHeaders.indexOf('Surface')], 'stats_modal');
+    assert.strictEqual(surfRow[surfHeaders.indexOf('Share Surface')], 'result_modal_share_btn');
+
+    console.log(
+      '  ✓ Test 35 Passed: Daily leaderboard preConsentQueue protection, beacon CTA navigation, and surface EXTRA_EVENT_KEYS + GAS mapping'
     );
   }
 

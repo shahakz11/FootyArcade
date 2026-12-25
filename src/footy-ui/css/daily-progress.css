@@ -287,3 +287,40 @@
 :root:not([data-theme='dark']) .fa-daily-strip-seg--won {
   box-shadow: none;
 }
+
+.fa-daily-strip-badges-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.125rem 0.55rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(var(--fa-correct-rgb), 0.45);
+  background: rgba(var(--fa-correct-rgb), 0.1);
+  color: var(--fa-correct-hex);
+  font-family: var(--fa-font-mono);
+  font-size: 0.625rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.fa-daily-strip-badges-chip:hover {
+  background: rgba(var(--fa-correct-rgb), 0.2);
+  border-color: var(--fa-correct-hex);
+}
+
+.fa-daily-strip-badges-chip:focus-visible {
+  outline: 2px solid var(--fa-correct-hex);
+  outline-offset: 2px;
+}
+
+:root[data-contrast='high'] .fa-daily-strip-badges-chip {
+  border-color: var(--fa-correct-hex);
+  background: rgba(var(--fa-correct-rgb), 0.18);
+}
