@@ -2741,11 +2741,18 @@ export function FootyModal(cfg, facade) {
           a.setAttribute?.('data-bit-status', status);
           if (isToday) a.setAttribute?.('data-bit-today', 'true');
           a.addEventListener?.('click', () => {
-            trackEvent('archive_replay_click', {
-              game_id: archiveGameId,
-              days_ago: daysAgo,
-              extraDetails: 'surface: end_modal',
-            });
+            if (isToday) {
+              trackEvent('daily_return_click', {
+                game_id: archiveGameId,
+                extraDetails: 'surface: end_modal',
+              });
+            } else {
+              trackEvent('archive_replay_click', {
+                game_id: archiveGameId,
+                days_ago: daysAgo,
+                extraDetails: 'surface: end_modal',
+              });
+            }
           });
           container.appendChild(a);
         });

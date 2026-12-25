@@ -403,6 +403,7 @@
         window.PUZZLE_ID = puzzleId;
         window.IS_BACK_IN_TIME = !isSameDay;
         window.DAY_OFFSET = dayOffset;
+        window.FootyUI?.setBootIsBackInTime?.(!isSameDay);
       }
       return startFn({
         gameData: data,
