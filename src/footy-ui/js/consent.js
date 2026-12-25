@@ -152,15 +152,15 @@ export const FootyConsent = {
     banner.setAttribute('aria-labelledby', 'fa-consent-title');
 
     const prefix = isSpanishLocale() ? '/es' : '';
-    const link = (p, k, fb) =>
-      `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${uiT(k, fb)}</a>`;
+    const link = (p, label) =>
+      `<a href="${prefix}/${p}.html" class="text-accent underline hover:brightness-110 transition-colors">${label}</a>`;
 
     banner.innerHTML =
       `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${uiT('cookie_consent_title', 'COOKIE PREFERENCES')}</h2>` +
       `<div class="fa-consent-copy">${faIconSvg(ICON_COOKIE, 20, 'text-accent fa-consent-icon select-none shrink-0')}` +
-      `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', 'cookie_privacy_link', 'Privacy')} ` +
+      `<p class="fa-consent-text">${uiT('cookie_consent_msg', '')} ${link('privacy', uiT('cookie_privacy_link', 'Privacy'))} ` +
       `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
-      `${link('terms', 'cookie_terms_link', 'Terms')}</p></div>` +
+      `${link('terms', uiT('cookie_terms_link', 'Terms'))}</p></div>` +
       `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">${uiT('cookie_consent_decline', 'DECLINE')}</button>` +
       `<button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">${uiT('cookie_consent_accept', 'ACCEPT')}</button></div></div>`;
 
