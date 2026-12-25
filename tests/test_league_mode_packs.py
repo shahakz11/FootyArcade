@@ -1409,5 +1409,175 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
         )
 
 
+class TestBuildPerformanceRegressions(unittest.TestCase):
+    def test_fetch_daily_aliases_main_module_during_script_execution(self):
+        import subprocess
+        import sys
+
+        probe = (
+            "import argparse, runpy, sys\n"
+            "seen = {}\n"
+            "def _stop(self, *a, **kw):\n"
+            "    seen['aliased'] = sys.modules.get('fetch_daily') is sys.modules.get('__main__')\n"
+            "    raise SystemExit(0)\n"
+            "argparse.ArgumentParser.parse_args = _stop\n"
+            "sys.argv = ['fetch_daily.py']\n"
+            "try:\n"
+            "    runpy.run_path('fetch_daily.py', run_name='__main__')\n"
+            "except SystemExit:\n"
+            "    pass\n"
+            "assert seen.get('aliased') is True, f'Expected fetch_daily alias, got {seen}'\n"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", probe],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"fetch_daily __main__ alias check failed:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}",
+        )
+
+    def test_shared_player_chain_puzzles_compacted_once_across_leagues(self):
+        import copy
+        from unittest import mock
+
+        import fetch_daily
+
+        shared_data = {
+            "target_player": "Thierry Henry",
+            "target_player_id": 3207,
+            "target_nationality": "France",
+            "target_position": "Forward",
+            "total_steps": 1,
+            "steps": [
+                {
+                    "step_number": 1,
+                    "new_constraint": "Arsenal",
+                    "club": "Arsenal",
+                    "active_constraints": ["Arsenal"],
+                    "active_clubs": ["Arsenal"],
+                    "valid_players": ["Thierry Henry", "Dennis Bergkamp"],
+                    "valid_player_ids": [3207, 3187],
+                }
+            ],
+        }
+        league_a = [{"id": "thierry-henry-1", "puzzle_num": 1, "data": shared_data}]
+        league_b = [{"id": "thierry-henry-1", "puzzle_num": 1, "data": shared_data}]
+        league_c = [{"id": "thierry-henry-1", "puzzle_num": 1, "data": copy.deepcopy(shared_data)}]
+
+        pools_by_id: dict[str, tuple[str, bytes]] = {}
+        name_pools_by_id: dict[str, tuple[str, bytes]] = {}
+        compact_step_cache: dict = {}
+
+        with mock.patch.object(
+            fetch_daily,
+            "build_compact_player_chain_step",
+            wraps=fetch_daily.build_compact_player_chain_step,
+        ) as spy:
+            out_a, used_a, pp_a = build_league_packs._externalize_player_chain_puzzles(
+                league_a,
+                pools_by_id,
+                name_pools_by_id=name_pools_by_id,
+                compact_step_cache=compact_step_cache,
+            )
+            out_b, used_b, pp_b = build_league_packs._externalize_player_chain_puzzles(
+                league_b,
+                pools_by_id,
+                name_pools_by_id=name_pools_by_id,
+                compact_step_cache=compact_step_cache,
+            )
+            out_c, used_c, pp_c = build_league_packs._externalize_player_chain_puzzles(
+                league_c,
+                pools_by_id,
+                name_pools_by_id=name_pools_by_id,
+                compact_step_cache=compact_step_cache,
+            )
+
+        self.assertEqual(spy.call_count, 1)
+        self.assertEqual(used_a, used_b)
+        self.assertEqual(used_a, used_c)
+        self.assertEqual(pp_a, pp_b)
+        self.assertEqual(pp_a, pp_c)
+        self.assertEqual(
+            out_a[0]["data"]["steps"][0]["valid_players_pool"],
+            out_b[0]["data"]["steps"][0]["valid_players_pool"],
+        )
+        self.assertEqual(
+            out_a[0]["data"]["steps"][0]["valid_players_pool"],
+            out_c[0]["data"]["steps"][0]["valid_players_pool"],
+        )
+        self.assertEqual(len(pools_by_id), 1)
+        self.assertEqual(len(name_pools_by_id), 1)
+
+    def test_load_player_chain_packs_defers_json_loads_for_unselected_days(self):
+        import tempfile
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = Path(tmpdir) / "daily_player_chain_games.csv"
+            fieldnames = [
+                "game_day",
+                "step_number",
+                "target_player",
+                "target_player_id",
+                "target_nationality",
+                "target_position",
+                "total_steps",
+                "new_constraint",
+                "club",
+                "active_constraints",
+                "active_clubs",
+                "valid_players",
+                "valid_player_ids",
+            ]
+            with csv_path.open("w", newline="", encoding="utf-8") as fh:
+                writer = csv.DictWriter(fh, fieldnames=fieldnames)
+                writer.writeheader()
+                for day in range(1, 5):
+                    writer.writerow(
+                        {
+                            "game_day": day,
+                            "step_number": 1,
+                            "target_player": f"Player {day}",
+                            "target_player_id": 1000 + day,
+                            "target_nationality": "England",
+                            "target_position": "Forward",
+                            "total_steps": 1,
+                            "new_constraint": "Arsenal",
+                            "club": "Arsenal",
+                            "active_constraints": '["Arsenal"]',
+                            "active_clubs": '["Arsenal"]',
+                            "valid_players": f'["Player {day}"]',
+                            "valid_player_ids": f"[{1000 + day}]",
+                        }
+                    )
+
+            league_configs = [
+                {
+                    "slug": "premier-league",
+                    "hub_type": "domestic",
+                    "transfer_clubs": ["Arsenal"],
+                }
+            ]
+            with mock.patch.object(
+                build_league_packs.json, "loads", wraps=build_league_packs.json.loads
+            ) as spy:
+                packs = build_league_packs._load_player_chain_packs(
+                    tmpdir,
+                    league_configs,
+                    alias_map={},
+                    league_matchers={"premier-league": {"arsenal"}},
+                    max_per_league=1,
+                )
+
+            self.assertEqual(len(packs["premier-league"]), 1)
+            self.assertEqual(packs["premier-league"][0]["data"]["target_player"], "Player 1")
+            # 1 selected day x 1 step x 4 JSON columns = 4 calls (not 16 for all 4 days)
+            self.assertEqual(spy.call_count, 4)
+
+
 if __name__ == "__main__":
     unittest.main()

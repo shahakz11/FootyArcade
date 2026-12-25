@@ -89,7 +89,7 @@ pre-commit install
 
 ### Verification Commands (Parity with `.github/workflows/lint.yml`)
 
-Run the full polyglot check suite in one command:
+Run the full polyglot check suite (Python, JavaScript, TypeScript, and `repo-hygiene` checks) in one command:
 
 ```bash
 npm run check:all
@@ -106,7 +106,8 @@ Or run individual checks (these match the exact commands executed by `.github/wo
 | `npm --prefix video_engine run typecheck` | TypeScript strict typecheck (`tsc --noEmit`) | `video_engine/tsconfig.json` |
 | `npm run lint` | Runs `npm run lint:js && ruff check .` | `eslint.config.mjs`, `pyproject.toml` |
 | `npm run typecheck` | Alias for `npm --prefix video_engine run typecheck` | `video_engine/tsconfig.json` |
-| `actionlint .github/workflows/*.yml` | GitHub Actions workflow syntax & expression check (`repo-hygiene` CI job) | `.github/workflows/*.yml` |
+| `npm run check:hygiene` | Runs `actionlint`, `bash -n` on tracked `*.command`/`*.sh`, `pre-commit run shellcheck --all-files`, and `pre-commit run lint-composite-actions --all-files` (chained in `npm run check:all`) | `.github/workflows/lint.yml`, `.pre-commit-config.yaml` |
+| `actionlint` | GitHub Actions workflow syntax & expression check across `.github/workflows/*.{yml,yaml}` (`repo-hygiene` CI job) | `.github/workflows/*.{yml,yaml}` |
 | `bash -n` & `pre-commit run shellcheck --all-files` | Strict shell syntax and pinned `shellcheck-py` static analysis on tracked `*.command` / `*.sh` (`repo-hygiene` CI job; run `for f in $(git ls-files '*.command' '*.sh'); do bash -n "$f"; done && pre-commit run shellcheck --all-files`) | `.github/workflows/lint.yml`, `.pre-commit-config.yaml` |
 | `pre-commit run lint-composite-actions --all-files` (or `python3 scripts/lint_composite_actions.py`) | Local composite action structure, `uses:` SHA pinning, `${{ ... }}` interpolation, `sh`/`bash`/`dash -n`, and pinned `shellcheck-py==0.10.0.1` check (`repo-hygiene` CI job & `lint-composite-actions` pre-commit hook) | `.github/actions/**/action.y{ml,aml}`, `.pre-commit-config.yaml` |
 | `pre-commit run --all-files` | Runs all pre-commit hooks (six structural hooks plus pinned `shellcheck` and `lint-composite-actions` enforced in the `repo-hygiene` CI job: `check-yaml`, `check-json`, `check-ast`, `check-merge-conflict`, `trailing-whitespace`, `end-of-file-fixer` covering `.css`, `.sh`, and `.command`, `shellcheck`, and `lint-composite-actions`; plus `actionlint`, `bash-syntax`, Ruff, ESLint & Prettier on JS/JSX/TS/TSX/CSS/JSON, `tsc --noEmit`) | `.pre-commit-config.yaml` |
@@ -269,24 +270,26 @@ pip-compile --output-file=requirements.txt requirements.in
   3. Commit both `requirements.in` and `requirements.txt`. GitHub Actions automatically invalidates both the `pip` cache and the Playwright browser cache (keyed on the pinned `playwright==...` version in `requirements.txt`) when versions change.
 
 - **Automated dependency updates (`.github/dependabot.yml`)**:
-  - Dependabot monitors four ecosystems on a weekly schedule (`open-pull-requests-limit: 5` per entry):
+  - Dependabot monitors five ecosystems on a weekly schedule (`open-pull-requests-limit: 5` per entry):
     - `github-actions` at `/` (GitHub Actions workflow pins)
     - `npm` at `/` (`package.json` and `package-lock.json`)
     - `npm` at `/video_engine` (`video_engine/package.json` and `video_engine/package-lock.json`)
     - `pip` at `/` (`requirements.in` and the `pip-compile` lockfile `requirements.txt`)
-  - All `npm` and `pip` entries group `minor` and `patch` updates (`patterns: ["*"]`, `update-types: ["minor", "patch"]`) into weekly PRs while keeping `major` updates separate for review. `tests/test_ci_parity.py` enforces that all four ecosystem/directory entries remain configured.
+    - `pre-commit` at `/` (`.pre-commit-config.yaml` remote hook repositories)
+  - All `npm`, `pip`, and `pre-commit` entries group `minor` and `patch` updates (`patterns: ["*"]`, `update-types: ["minor", "patch"]`) into weekly PRs while keeping `major` updates separate for review. `tests/test_ci_parity.py` enforces that all five ecosystem/directory entries remain configured.
 
 - **Validating GitHub Actions workflow, Dependabot YAML, and repo hygiene locally** (enforced on every PR and push to `main` by the `repo-hygiene` job in `.github/workflows/lint.yml`):
 
 ```bash
-actionlint .github/workflows/*.yml
+actionlint
+npm run check:hygiene
 pre-commit run --all-files
 ```
 
 If `actionlint` is not installed locally, `pre-commit run actionlint --all-files` runs pinned `actionlint` automatically, or you can verify basic YAML syntax (including `.github/dependabot.yml`) with:
 
 ```bash
-python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.github/workflows/*.yml') + ['.github/dependabot.yml']]; print('YAML OK')"
+python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.github/workflows/*.yml') + glob.glob('.github/workflows/*.yaml') + ['.github/dependabot.yml']]; print('YAML OK')"
 ```
 
 ## PR Auto-Update & Auto-Merge Workflow
