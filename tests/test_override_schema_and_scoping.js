@@ -1111,6 +1111,306 @@ async function runTests() {
     );
   }
 
+  // 8. Real FootyUI.resolveOverrideSteps nationality guard + namespaced syncPuzzleOverrides / startVarReview / GAS matching
+  {
+    const footyUiCode = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-ui.js'), 'utf8');
+    const storageMap = new Map();
+    const fetchCalls = [];
+    const nsId = 'league:bundesliga:63';
+
+    const makeDomNode = () => ({
+      className: '',
+      style: {},
+      dataset: {},
+      textContent: '',
+      innerHTML: '',
+      children: [],
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      setAttribute() {},
+      getAttribute: () => null,
+      appendChild(c) {
+        this.children.push(c);
+        return c;
+      },
+      remove() {},
+      querySelector: () => makeDomNode(),
+      querySelectorAll: () => [],
+      addEventListener() {},
+      removeEventListener() {},
+      focus() {},
+    });
+
+    const uiSandbox = {
+      console: { log: () => {}, warn: () => {}, error: () => {} },
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+      setInterval: () => 1,
+      clearInterval: () => {},
+      Date,
+      JSON,
+      encodeURIComponent,
+      URLSearchParams,
+      localStorage: {
+        getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+        setItem: (k, v) => storageMap.set(k, String(v)),
+        removeItem: (k) => storageMap.delete(k),
+      },
+      sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      navigator: { userAgent: 'node-test' },
+      location: {
+        hostname: 'playmaker.best',
+        pathname: '/games/anyone_but.html',
+        href: 'https://playmaker.best/games/anyone_but.html?league=bundesliga',
+        search: '?league=bundesliga',
+      },
+      document: {
+        readyState: 'loading',
+        documentElement: { lang: 'en', style: { setProperty() {} } },
+        body: makeDomNode(),
+        head: makeDomNode(),
+        addEventListener() {},
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: () => makeDomNode(),
+      },
+      fetch: async (url, init) => {
+        fetchCalls.push({ url: String(url), init: init || null });
+        if (String(url).includes('action=get_overrides')) {
+          return {
+            ok: true,
+            json: async () => ({
+              status: 'success',
+              overrides: [
+                {
+                  gameId: 'anyone_but',
+                  puzzleId: nsId,
+                  puzzleNum: 63,
+                  player_name: 'Lothar Matthäus',
+                  table_number: 1,
+                },
+                {
+                  gameId: 'anyone_but',
+                  puzzleId: '63',
+                  puzzleNum: 63,
+                  player_name: 'Daily Leak Player',
+                  table_number: 1,
+                },
+              ],
+            }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({ status: 'success', accepted: false, reason: 'Checked' }),
+        };
+      },
+    };
+    uiSandbox.window = uiSandbox;
+    uiSandbox.globalThis = uiSandbox;
+    vm.runInNewContext(footyUiCode, uiSandbox, { filename: 'games/footy-ui.js' });
+
+    const { resolveOverrideSteps, syncPuzzleOverrides, startVarReview } = uiSandbox.FootyUI;
+    const steps = [
+      { step_number: 1, nationality: 'Brazil', valid_players: [] },
+      { step_number: 2, nationality: 'Spain', valid_players: [] },
+      { step_number: 3, nationality: '', valid_players: [] },
+    ];
+
+    // 8a. matchNationality: true rejects mismatched step nationality even when step_number matches
+    assert.deepStrictEqual(
+      Array.from(
+        resolveOverrideSteps(
+          steps,
+          { step_number: 1, nationality: 'France' },
+          { matchNationality: true }
+        )
+      ),
+      [],
+      'resolveOverrideSteps must reject step_number match when ov.nationality conflicts with step.nationality'
+    );
+
+    // 8b. matchNationality: true accepts matching nationality (case/whitespace insensitive)
+    const matchedSameNat = Array.from(
+      resolveOverrideSteps(
+        steps,
+        { step_number: 1, nationality: '  bRaZiL ' },
+        { matchNationality: true }
+      )
+    );
+    assert.strictEqual(matchedSameNat.length, 1);
+    assert.strictEqual(matchedSameNat[0].step_number, 1);
+
+    // 8c. matchNationality: true accepts blank ov.nationality or blank step.nationality
+    const matchedBlankOvNat = Array.from(
+      resolveOverrideSteps(steps, { step_number: 2, nationality: '' }, { matchNationality: true })
+    );
+    assert.strictEqual(matchedBlankOvNat.length, 1);
+    assert.strictEqual(matchedBlankOvNat[0].step_number, 2);
+
+    const matchedBlankStepNat = Array.from(
+      resolveOverrideSteps(
+        steps,
+        { step_number: 3, nationality: 'France' },
+        { matchNationality: true }
+      )
+    );
+    assert.strictEqual(matchedBlankStepNat.length, 1);
+    assert.strictEqual(matchedBlankStepNat[0].step_number, 3);
+
+    // 8d. Without matchNationality, step_number match still returns the step regardless of nationality
+    const matchedNoFlag = Array.from(
+      resolveOverrideSteps(steps, { step_number: 1, nationality: 'France' })
+    );
+    assert.strictEqual(matchedNoFlag.length, 1);
+    assert.strictEqual(matchedNoFlag[0].step_number, 1);
+
+    // 8e. syncPuzzleOverrides preserves colons in localStorage keys & URL-encodes namespaced puzzleId
+    let appliedFresh = null;
+    await syncPuzzleOverrides('anyone_but', nsId, (list) => {
+      appliedFresh = list;
+    });
+    assert.strictEqual(fetchCalls.length, 1);
+    assert(
+      fetchCalls[0].url.includes('action=get_overrides') &&
+        fetchCalls[0].url.includes(`puzzleId=${encodeURIComponent(nsId)}`),
+      `Expected URL-encoded namespaced puzzleId in get_overrides URL, got: ${fetchCalls[0].url}`
+    );
+    assert(
+      storageMap.has(`fa_overrides_anyone_but_${nsId}`),
+      'localStorage cache key must preserve colons in namespaced puzzleId'
+    );
+    assert(
+      storageMap.has(`fa_overrides_time_anyone_but_${nsId}`),
+      'localStorage timestamp key must preserve colons in namespaced puzzleId'
+    );
+    assert.strictEqual(appliedFresh.length, 1);
+    assert.strictEqual(appliedFresh[0].player_name, 'Lothar Matthäus');
+
+    // Second call hits localStorage cache without issuing another network request
+    let appliedCached = null;
+    await syncPuzzleOverrides('anyone_but', nsId, (list) => {
+      appliedCached = list;
+    });
+    assert.strictEqual(fetchCalls.length, 1, 'Cached namespaced overrides must not re-fetch');
+    assert.strictEqual(appliedCached.length, 1);
+    assert.strictEqual(appliedCached[0].player_name, 'Lothar Matthäus');
+
+    // 8f. startVarReview preserves colons in namespaced puzzleId POST payload
+    startVarReview({
+      gameId: 'anyone_but',
+      puzzleNum: 63,
+      puzzleId: nsId,
+      guess: 'Lothar Matthäus',
+      theme: 'Bundesliga',
+    });
+    const varPost = fetchCalls.find((c) => c.init && c.init.method === 'POST');
+    assert(varPost, 'startVarReview must issue a POST request');
+    const varBody = JSON.parse(varPost.init.body);
+    assert.strictEqual(varBody.type, 'var_check');
+    assert.strictEqual(varBody.puzzleId, nsId);
+
+    // 8g. GAS normalizeOverridePuzzleId_ & get_overrides match namespaced league IDs verbatim
+    const { sandbox: gasSandbox, sheets: gasSheets } = loadGasSandbox();
+    assert.strictEqual(
+      gasSandbox.normalizeOverridePuzzleId_('league:bundesliga:63', 63),
+      'league:bundesliga:63'
+    );
+    assert.strictEqual(
+      gasSandbox.normalizeOverridePuzzleId_('league:champions-league:real-madrid-17', 17),
+      'league:champions-league:real-madrid-17'
+    );
+    const headers = [
+      'Timestamp',
+      'Game ID',
+      'Puzzle Number',
+      'Player Name',
+      'Stat',
+      'Fee Amount',
+      'Year',
+      'From Club',
+      'To Club',
+      'Goals',
+      'Reason',
+      'Status',
+      'Puzzle ID',
+      'Table Number',
+      'Table Numbers',
+      'Nationality',
+      'Club',
+      'Appearances',
+      'Step Number',
+      'Player ID',
+      'Applied Date',
+    ];
+    const makeRow = (gid, pnum, pid, pname) => {
+      const r = new Array(headers.length).fill('');
+      r[0] = '2026-12-24T00:00:00Z';
+      r[1] = gid;
+      r[2] = pnum;
+      r[3] = pname;
+      r[11] = 'Approved';
+      r[12] = pid;
+      return r;
+    };
+    gasSheets['Puzzle Overrides'] = createMockSheet([
+      headers,
+      makeRow('anyone_but', 63, '63', 'Daily Player 63'),
+      makeRow('anyone_but', 63, 'league:bundesliga:63', 'Bundesliga Player 63'),
+      makeRow('passport_fc', 17, 'league:champions-league:real-madrid-17', 'CL Player 17'),
+      makeRow('passport_fc', 17, 'league:la-liga:real-madrid-17', 'La Liga Player 17'),
+    ]);
+
+    const bundesligaResp = JSON.parse(
+      gasSandbox
+        .doGet({
+          parameter: {
+            action: 'get_overrides',
+            gameId: 'anyone_but',
+            puzzleId: 'league:bundesliga:63',
+            puzzleNum: 'league:bundesliga:63',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(bundesligaResp.overrides.length, 1);
+    assert.strictEqual(bundesligaResp.overrides[0].player_name, 'Bundesliga Player 63');
+    assert.strictEqual(bundesligaResp.overrides[0].puzzleId, 'league:bundesliga:63');
+
+    const dailyResp = JSON.parse(
+      gasSandbox
+        .doGet({
+          parameter: {
+            action: 'get_overrides',
+            gameId: 'anyone_but',
+            puzzleId: '63',
+            puzzleNum: '63',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(dailyResp.overrides.length, 1);
+    assert.strictEqual(dailyResp.overrides[0].player_name, 'Daily Player 63');
+
+    const clResp = JSON.parse(
+      gasSandbox
+        .doGet({
+          parameter: {
+            action: 'get_overrides',
+            gameId: 'passport_fc',
+            puzzleId: 'league:champions-league:real-madrid-17',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(clResp.overrides.length, 1);
+    assert.strictEqual(clResp.overrides[0].player_name, 'CL Player 17');
+
+    console.log(
+      '  ✓ resolveOverrideSteps nationality guard, namespaced sync/VAR colon preservation, and GAS verbatim matching verified'
+    );
+  }
+
   console.log('\n✅ All override schema, scoping, dedup, admin sync, and engine tests passed!');
 }
 

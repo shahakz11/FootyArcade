@@ -1310,6 +1310,98 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
             self.assertEqual(index["competitions"]["GB1"]["club_ids"], [11])
             self.assertEqual(index["competitions"]["GB1"]["player_ids"], [101])
 
+    def test_resolve_override_daily_puzzle_num_skips_namespaced_league_ids(self):
+        from scripts.verify_daily_puzzles import _resolve_override_daily_puzzle_num
+
+        self.assertEqual(
+            _resolve_override_daily_puzzle_num(
+                {"gameId": "anyone_but", "puzzleId": "league:bundesliga:63", "puzzleNum": 63}
+            ),
+            (None, True),
+        )
+        self.assertEqual(
+            _resolve_override_daily_puzzle_num(
+                {
+                    "gameId": "transfer_destination",
+                    "puzzleId": "league:bundesliga:10",
+                    "puzzleNum": 10,
+                }
+            ),
+            (None, True),
+        )
+        self.assertEqual(
+            _resolve_override_daily_puzzle_num(
+                {"gameId": "anyone_but", "puzzleId": "63", "puzzleNum": 63}
+            ),
+            (63, False),
+        )
+
+    def test_zero_effective_override_id_collisions_across_daily_and_league_packs(self):
+        import csv
+        import sys
+
+        csv.field_size_limit(sys.maxsize)
+
+        daily_csv_to_game = {
+            "daily_anyone_but_games.csv": "anyone_but",
+            "daily_destination_games.csv": "transfer_destination",
+            "daily_linem_up_games.csv": "linem_up",
+            "daily_passport_fc_games.csv": "passport_fc",
+            "daily_played_with_games.csv": "played_with",
+            "daily_player_chain_games.csv": "player_chain",
+            "daily_scorers_games.csv": "top_scorers",
+            "daily_teammates_games.csv": "teammates",
+            "daily_this_and_that_games.csv": "this_and_that",
+            "daily_transfer_games.csv": "top_transfers",
+        }
+        seen_keys: dict[tuple[str, str], str] = {}
+        for csv_name, game_id in daily_csv_to_game.items():
+            csv_path = REPO_ROOT / csv_name
+            if not csv_path.exists():
+                continue
+            with csv_path.open(newline="", encoding="utf-8") as fh:
+                reader = csv.DictReader(fh)
+                if "game_day" in (reader.fieldnames or []):
+                    for row in reader:
+                        day = str(row.get("game_day") or "").strip()
+                        if day:
+                            seen_keys[(game_id, day)] = csv_name
+                else:
+                    for idx, _row in enumerate(reader, start=1):
+                        seen_keys[(game_id, str(idx))] = csv_name
+
+        collisions = []
+        over_limit = []
+        for idx_path in sorted(PACKS_ROOT.glob("*/*/index.json")):
+            league_slug = idx_path.parent.parent.name
+            game_id = idx_path.parent.name
+            for chunk_path in sorted(idx_path.parent.glob("c*.json")):
+                payload = json.loads(chunk_path.read_text(encoding="utf-8"))
+                for pos, entry in enumerate(payload.get("puzzles", [])):
+                    pnum = entry.get("puzzle_num")
+                    if not (isinstance(pnum, int) and pnum > 0):
+                        pnum = pos + 1
+                    raw_id = entry.get("id") or pnum
+                    effective_id = f"league:{league_slug}:{raw_id}"
+                    if len(effective_id) > 120:
+                        over_limit.append((effective_id, len(effective_id)))
+                    key = (game_id, effective_id)
+                    src = str(chunk_path.relative_to(REPO_ROOT))
+                    if key in seen_keys:
+                        collisions.append((key, seen_keys[key], src))
+                    seen_keys[key] = src
+
+        self.assertEqual(
+            collisions,
+            [],
+            f"Found effective override ID collisions across Daily/League packs: {collisions[:5]}",
+        )
+        self.assertEqual(
+            over_limit,
+            [],
+            f"Found namespaced League Mode puzzleIds exceeding 120 chars: {over_limit[:5]}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
