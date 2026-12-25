@@ -2,6 +2,7 @@
 // (kept out of core.js so footy-shell.min.js and footy-ui.min.js stay under initial-graph budgets).
 import { FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, escapeStatsHtml, todayStr } from './core.js';
 import { GAMES_REGISTRY } from './registry.js';
+import { trackEvent } from './analytics.js';
 
 export const ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
 export const ICON_DOWNLOAD = 'M4 17v3h16v-3M7 10l5 5 5-5m-5 5V3';
@@ -66,6 +67,11 @@ export function fetchDailyBenchmark(gameId, puzzleNum, opts = {}) {
           parsed.data &&
           parsed.data.status === 'success'
         ) {
+          Object.defineProperty(parsed.data, '_fromCache', {
+            value: true,
+            enumerable: false,
+            configurable: true,
+          });
           return Promise.resolve(parsed.data);
         }
       }
@@ -85,8 +91,10 @@ export function fetchDailyBenchmark(gameId, puzzleNum, opts = {}) {
     Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : DAILY_BENCHMARK_TIMEOUT_MS;
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   let timerId = null;
+  let timedOut = false;
   if (controller) {
     timerId = setTimeout(() => {
+      timedOut = true;
       try {
         controller.abort();
       } catch (_) {}
@@ -94,10 +102,38 @@ export function fetchDailyBenchmark(gameId, puzzleNum, opts = {}) {
     if (timerId && typeof timerId.unref === 'function') timerId.unref();
   }
 
+  let errorTracked = false;
+  const surface = typeof opts.surface === 'string' && opts.surface ? opts.surface : '';
+  const trackBenchErr = (reason) => {
+    if (errorTracked) return;
+    errorTracked = true;
+    try {
+      trackEvent('community_benchmark_fetch_error', {
+        gameId: gid,
+        puzzleNum: pNum,
+        reason,
+        ...(surface ? { surface } : {}),
+        locale: isSpanishLocale() ? 'es' : 'en',
+      });
+    } catch (_) {}
+  };
+
   return fetch(url, controller ? { signal: controller.signal } : undefined)
-    .then((res) => (res && res.ok ? res.json() : null))
+    .then((res) => {
+      if (!res || !res.ok) {
+        trackBenchErr('http_error');
+        return null;
+      }
+      return res.json().catch((err) => {
+        trackBenchErr(timedOut || err?.name === 'AbortError' ? 'timeout' : 'invalid_payload');
+        return null;
+      });
+    })
     .then((data) => {
-      if (!data || data.status !== 'success' || typeof data.ready !== 'boolean') return null;
+      if (!data || data.status !== 'success' || typeof data.ready !== 'boolean') {
+        trackBenchErr('invalid_payload');
+        return null;
+      }
       try {
         if (typeof sessionStorage !== 'undefined' && sessionStorage?.setItem) {
           sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
@@ -105,7 +141,10 @@ export function fetchDailyBenchmark(gameId, puzzleNum, opts = {}) {
       } catch (_) {}
       return data;
     })
-    .catch(() => null)
+    .catch((err) => {
+      trackBenchErr(timedOut || err?.name === 'AbortError' ? 'timeout' : 'network_error');
+      return null;
+    })
     .finally(() => {
       if (timerId !== null) clearTimeout(timerId);
     });
