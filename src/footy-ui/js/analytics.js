@@ -252,6 +252,7 @@ const isEsPath = (p) => p === '/es' || p.startsWith('/es/');
 
 export function getActiveGameMetadata() {
   const path = getPathname();
+  const win = W();
   const gameIdMatch = path.match(/\/games\/([\w-]+?)(?:_(?:d|p)\d+)?\.html/);
   const locale = isEsPath(path) ? 'es' : 'en';
 
@@ -260,7 +261,6 @@ export function getActiveGameMetadata() {
   let parsedLeague = null;
   if (gameIdMatch) {
     if (!/_(?:p|d)\d+\.html$/i.test(path)) {
-      const win = W();
       const search = win?.location?.search || '';
       if (isAStr(search) && search.includes('league=')) {
         let sp = null;
@@ -296,7 +296,6 @@ export function getActiveGameMetadata() {
     0
   );
   let puzzleId = 0;
-  const win = W();
   if (win) {
     puzzleNum = win.PUZZLE_NUMBER ?? (typeof PUZZLE_NUMBER < 'u' ? PUZZLE_NUMBER : puzzleNum);
     puzzleId = win.PUZZLE_ID ?? (typeof PUZZLE_ID < 'u' ? PUZZLE_ID : puzzleId);
@@ -368,12 +367,10 @@ let replayingOffline = false;
 let replayingPriorPreConsent = false;
 let preConsentHydrated = false;
 
+const isArr = Array.isArray;
 const nowIso = () => new Date().toISOString();
 const persistPreConsentQueue = () =>
-  setSess(
-    PRE_CONSENT_QUEUE_KEY,
-    preConsentQueue.length ? JSON.stringify(preConsentQueue.map((q) => q.slice(0, 3))) : ''
-  );
+  setSess(PRE_CONSENT_QUEUE_KEY, preConsentQueue.length ? JSON.stringify(preConsentQueue) : '');
 
 function hydratePreConsentQueue() {
   if (preConsentHydrated) return;
@@ -382,9 +379,9 @@ function hydratePreConsentQueue() {
   if (raw) {
     safeTry(() => {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
+      if (isArr(parsed)) {
         for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
-          if (Array.isArray(it) && isAStr(it[0]) && it[0]) {
+          if (isArr(it) && isAStr(it[0]) && it[0]) {
             preConsentQueue.push([
               it[0],
               isAObj(it[1]) ? it[1] : {},
@@ -406,12 +403,10 @@ const batchBytes = (events) => {
 function canDispatchAnalytics() {
   if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) return false;
   const loc = W()?.location;
-  if (
+  return !(
     loc &&
     (!PROD_HOST_RE.test(loc.hostname) || /\/templates\/|_template\.html$/.test(loc.pathname))
-  )
-    return false;
-  return true;
+  );
 }
 
 function serializeBatchEnvelope(events) {
@@ -436,8 +431,7 @@ function dispatchBatchPayload(serializedPayload, useBeacon) {
   if (
     useBeacon &&
     typeof navigator < 'u' &&
-    navigator.sendBeacon &&
-    safeTry(() => navigator.sendBeacon(FEEDBACK_WEBHOOK_URL, serializedPayload))
+    safeTry(() => navigator.sendBeacon?.(FEEDBACK_WEBHOOK_URL, serializedPayload))
   )
     return;
   if (typeof fetch !== 'function') return;
@@ -549,14 +543,12 @@ export function replayOfflineTelemetryQueue() {
   const c = FootyConsent.getConsent(),
     qKey = 'playmaker_offline_telemetry_queue';
   const items = safeTry(() => {
-    if (c === 'denied') return (localStorage.removeItem(qKey), null);
-    if (c !== 'granted' || (typeof navigator < 'u' && navigator.onLine === false)) return null;
+    if (c === 'denied') return localStorage.removeItem(qKey);
+    if (c !== 'granted' || (typeof navigator < 'u' && navigator.onLine === false)) return;
     const raw = localStorage.getItem(qKey);
-    if (!raw) return null;
-    localStorage.removeItem(qKey);
-    return JSON.parse(raw);
-  }, null);
-  if (!Array.isArray(items)) return 0;
+    if (raw) return (localStorage.removeItem(qKey), JSON.parse(raw));
+  });
+  if (!isArr(items)) return 0;
   const now = Date.now(),
     n0 = (v) => (typeof v === 'number' ? v : 0),
     valid = items
@@ -600,10 +592,9 @@ export function clearPreConsentEvents() {
 export function flushPreConsentEvents() {
   if (FootyConsent.getConsent() !== 'granted') return;
   hydratePreConsentQueue();
-  const queued = preConsentQueue.splice(0);
-  persistPreConsentQueue();
+  const queued = preConsentQueue.slice();
+  clearPreConsentEvents();
   if (!queued.length) return;
-  hasQueuedPageView = hasQueuedGameStart = false;
   withBatchHold(() => {
     try {
       for (const [ev, p, ts, prior] of queued) {
@@ -637,6 +628,15 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     return;
   }
   params = isAObj(params) ? params : {};
+  const resolveEventMeta = (m) => {
+    const puzzleNum = params.puzzleNum ?? params.puzzle_num ?? m.puzzleNum;
+    return {
+      gameId: params.gameId || params.game_id || m.gameId,
+      puzzleNum,
+      puzzleId: params.puzzleId ?? params.contentPuzzleId ?? m.puzzleId ?? puzzleNum,
+      isBackInTime: params.isBackInTime ?? m.isBackInTime,
+    };
+  };
   if (heldEvents) {
     heldEvents.push([eventName, { ...params }, queuedTimestamp]);
     return;
@@ -657,16 +657,9 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
         if (i < 0) return;
         preConsentQueue.splice(i, 1);
       }
-      const qm = getActiveGameMetadata();
       preConsentQueue.push([
         eventName,
-        {
-          ...params,
-          gameId: params.gameId || params.game_id || qm.gameId,
-          puzzleNum: params.puzzleNum ?? params.puzzle_num ?? qm.puzzleNum,
-          puzzleId: params.puzzleId ?? params.contentPuzzleId ?? qm.puzzleId,
-          isBackInTime: params.isBackInTime ?? qm.isBackInTime,
-        },
+        { ...params, ...resolveEventMeta(getActiveGameMetadata()) },
         queuedTimestamp || nowIso(),
       ]);
       persistPreConsentQueue();
@@ -735,9 +728,6 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     }
   }
 
-  const puzzleNum = params.puzzleNum ?? params.puzzle_num ?? meta.puzzleNum;
-  const puzzleId = params.puzzleId ?? params.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
-
   let cleanEventUrl = (isOff && params.url) || window.location.href;
   safeTry(() => {
     const u = new URL(cleanEventUrl);
@@ -751,9 +741,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     eventName,
     visitorId: getVisitorId(),
     sessionId: getSessionId(),
-    gameId: params.gameId || params.game_id || meta.gameId,
-    puzzleNum,
-    puzzleId,
+    ...resolveEventMeta(meta),
     score: params.score,
     maxScore: params.maxScore,
     lives: params.lives ?? params.livesLeft,
@@ -768,7 +756,6 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     guess: params.guess,
     step: params.step ?? params.slot,
     target: params.target,
-    isBackInTime: params.isBackInTime ?? meta.isBackInTime,
     extraDetails,
     url: cleanEventUrl,
     ...attrCtx,
@@ -833,8 +820,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
 function detectGameStart(e) {
   if (isPassAndPlayActive() || runtimeState.hasRestoredCompletedPuzzle) return;
   if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
-  const sel =
-    e?.type === 'keydown' ? '#guess-input' : e?.type === 'click' ? '#btn-more, #btn-less' : '';
+  const sel = { keydown: '#guess-input', click: '#btn-more, #btn-less' }[e?.type];
   if (
     !sel ||
     !isAnalyticsFn(e.target?.closest) ||

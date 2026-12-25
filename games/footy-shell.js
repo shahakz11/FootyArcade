@@ -313,7 +313,7 @@
   // ── Synchronous Boot Primitives (Display Prefs, League Guard, Emoji Grid) ──
   const DISPLAY_PREFS_STORAGE_KEY = 'footy_v2_display_prefs';
   const DEFAULT_DISPLAY_PREFS = Object.freeze({
-    theme: 'dark',
+    theme: 'light',
     contrast: 'default',
     sound: 'on',
   });
@@ -321,7 +321,7 @@
   let _memoryDisplayPrefs = null;
 
   const _normalizePrefs = (r) => ({
-    theme: r?.theme === 'light' ? 'light' : 'dark',
+    theme: r?.theme === 'dark' ? 'dark' : 'light',
     contrast: r?.contrast === 'high' ? 'high' : 'default',
     sound: r?.sound === 'off' ? 'off' : 'on',
   });
@@ -340,14 +340,14 @@
     if (root) {
       root.setAttribute?.('data-theme', n.theme);
       root.setAttribute?.('data-contrast', n.contrast);
-      root.classList?.[n.theme === 'light' ? 'remove' : 'add']('dark');
+      root.classList?.[n.theme === 'dark' ? 'add' : 'remove']('dark');
       let meta = document.querySelector?.('meta[name="theme-color"]');
       if (!meta && document.head && document.createElement) {
         meta = $el('meta');
         meta.setAttribute('name', 'theme-color');
         document.head.appendChild(meta);
       }
-      meta?.setAttribute?.('content', n.theme === 'light' ? '#f6f7f9' : '#0e0e0e');
+      meta?.setAttribute?.('content', n.theme === 'dark' ? '#0e0e0e' : '#f8fafc');
     }
     return n;
   }
@@ -2816,6 +2816,7 @@
 
   function getActiveGameMetadata() {
     const path = getPathname();
+    const win = W();
     const gameIdMatch = path.match(/\/games\/([\w-]+?)(?:_(?:d|p)\d+)?\.html/);
     const locale = isEsPath(path) ? 'es' : 'en';
 
@@ -2824,7 +2825,6 @@
     let parsedLeague = null;
     if (gameIdMatch) {
       if (!/_(?:p|d)\d+\.html$/i.test(path)) {
-        const win = W();
         const search = win?.location?.search || '';
         if (isAStr(search) && search.includes('league=')) {
           let sp = null;
@@ -2860,7 +2860,6 @@
       0
     );
     let puzzleId = 0;
-    const win = W();
     if (win) {
       puzzleNum = win.PUZZLE_NUMBER ?? (typeof PUZZLE_NUMBER < 'u' ? PUZZLE_NUMBER : puzzleNum);
       puzzleId = win.PUZZLE_ID ?? (typeof PUZZLE_ID < 'u' ? PUZZLE_ID : puzzleId);
@@ -2931,12 +2930,10 @@
   let replayingPriorPreConsent = false;
   let preConsentHydrated = false;
 
+  const isArr = Array.isArray;
   const nowIso = () => new Date().toISOString();
   const persistPreConsentQueue = () =>
-    setSess(
-      PRE_CONSENT_QUEUE_KEY,
-      preConsentQueue.length ? JSON.stringify(preConsentQueue.map((q) => q.slice(0, 3))) : ''
-    );
+    setSess(PRE_CONSENT_QUEUE_KEY, preConsentQueue.length ? JSON.stringify(preConsentQueue) : '');
 
   function hydratePreConsentQueue() {
     if (preConsentHydrated) return;
@@ -2945,9 +2942,9 @@
     if (raw) {
       safeTry(() => {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
+        if (isArr(parsed)) {
           for (const it of parsed.slice(0, PRE_CONSENT_QUEUE_MAX)) {
-            if (Array.isArray(it) && isAStr(it[0]) && it[0]) {
+            if (isArr(it) && isAStr(it[0]) && it[0]) {
               preConsentQueue.push([
                 it[0],
                 isAObj(it[1]) ? it[1] : {},
@@ -2969,12 +2966,10 @@
   function canDispatchAnalytics() {
     if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) return false;
     const loc = W()?.location;
-    if (
+    return !(
       loc &&
       (!PROD_HOST_RE.test(loc.hostname) || /\/templates\/|_template\.html$/.test(loc.pathname))
-    )
-      return false;
-    return true;
+    );
   }
 
   function serializeBatchEnvelope(events) {
@@ -2999,8 +2994,7 @@
     if (
       useBeacon &&
       typeof navigator < 'u' &&
-      navigator.sendBeacon &&
-      safeTry(() => navigator.sendBeacon(FEEDBACK_WEBHOOK_URL, serializedPayload))
+      safeTry(() => navigator.sendBeacon?.(FEEDBACK_WEBHOOK_URL, serializedPayload))
     )
       return;
     if (typeof fetch !== 'function') return;
@@ -3112,14 +3106,12 @@
     const c = FootyConsent.getConsent(),
       qKey = 'playmaker_offline_telemetry_queue';
     const items = safeTry(() => {
-      if (c === 'denied') return (localStorage.removeItem(qKey), null);
-      if (c !== 'granted' || (typeof navigator < 'u' && navigator.onLine === false)) return null;
+      if (c === 'denied') return localStorage.removeItem(qKey);
+      if (c !== 'granted' || (typeof navigator < 'u' && navigator.onLine === false)) return;
       const raw = localStorage.getItem(qKey);
-      if (!raw) return null;
-      localStorage.removeItem(qKey);
-      return JSON.parse(raw);
-    }, null);
-    if (!Array.isArray(items)) return 0;
+      if (raw) return (localStorage.removeItem(qKey), JSON.parse(raw));
+    });
+    if (!isArr(items)) return 0;
     const now = Date.now(),
       n0 = (v) => (typeof v === 'number' ? v : 0),
       valid = items
@@ -3163,10 +3155,9 @@
   function flushPreConsentEvents() {
     if (FootyConsent.getConsent() !== 'granted') return;
     hydratePreConsentQueue();
-    const queued = preConsentQueue.splice(0);
-    persistPreConsentQueue();
+    const queued = preConsentQueue.slice();
+    clearPreConsentEvents();
     if (!queued.length) return;
-    hasQueuedPageView = hasQueuedGameStart = false;
     withBatchHold(() => {
       try {
         for (const [ev, p, ts, prior] of queued) {
@@ -3200,6 +3191,15 @@
       return;
     }
     params = isAObj(params) ? params : {};
+    const resolveEventMeta = (m) => {
+      const puzzleNum = params.puzzleNum ?? params.puzzle_num ?? m.puzzleNum;
+      return {
+        gameId: params.gameId || params.game_id || m.gameId,
+        puzzleNum,
+        puzzleId: params.puzzleId ?? params.contentPuzzleId ?? m.puzzleId ?? puzzleNum,
+        isBackInTime: params.isBackInTime ?? m.isBackInTime,
+      };
+    };
     if (heldEvents) {
       heldEvents.push([eventName, { ...params }, queuedTimestamp]);
       return;
@@ -3220,16 +3220,9 @@
           if (i < 0) return;
           preConsentQueue.splice(i, 1);
         }
-        const qm = getActiveGameMetadata();
         preConsentQueue.push([
           eventName,
-          {
-            ...params,
-            gameId: params.gameId || params.game_id || qm.gameId,
-            puzzleNum: params.puzzleNum ?? params.puzzle_num ?? qm.puzzleNum,
-            puzzleId: params.puzzleId ?? params.contentPuzzleId ?? qm.puzzleId,
-            isBackInTime: params.isBackInTime ?? qm.isBackInTime,
-          },
+          { ...params, ...resolveEventMeta(getActiveGameMetadata()) },
           queuedTimestamp || nowIso(),
         ]);
         persistPreConsentQueue();
@@ -3298,9 +3291,6 @@
       }
     }
 
-    const puzzleNum = params.puzzleNum ?? params.puzzle_num ?? meta.puzzleNum;
-    const puzzleId = params.puzzleId ?? params.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
-
     let cleanEventUrl = (isOff && params.url) || window.location.href;
     safeTry(() => {
       const u = new URL(cleanEventUrl);
@@ -3314,9 +3304,7 @@
       eventName,
       visitorId: getVisitorId(),
       sessionId: getSessionId(),
-      gameId: params.gameId || params.game_id || meta.gameId,
-      puzzleNum,
-      puzzleId,
+      ...resolveEventMeta(meta),
       score: params.score,
       maxScore: params.maxScore,
       lives: params.lives ?? params.livesLeft,
@@ -3331,7 +3319,6 @@
       guess: params.guess,
       step: params.step ?? params.slot,
       target: params.target,
-      isBackInTime: params.isBackInTime ?? meta.isBackInTime,
       extraDetails,
       url: cleanEventUrl,
       ...attrCtx,
@@ -3396,8 +3383,7 @@
   function detectGameStart(e) {
     if (isPassAndPlayActive() || runtimeState.hasRestoredCompletedPuzzle) return;
     if (runtimeState.hasTrackedGameStart) return detachGameStartListeners();
-    const sel =
-      e?.type === 'keydown' ? '#guess-input' : e?.type === 'click' ? '#btn-more, #btn-less' : '';
+    const sel = { keydown: '#guess-input', click: '#btn-more, #btn-less' }[e?.type];
     if (
       !sel ||
       !isAnalyticsFn(e.target?.closest) ||
@@ -6558,12 +6544,23 @@
     });
 
     const today = todayStr();
+    const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
+      (typeof window !== 'undefined' && window.location?.pathname) || ''
+    );
+    const activeMeta = !isArchivePath ? getActiveGameMetadata?.() : null;
+    const activePuzzleKey =
+      activeMeta?.gameId === gameId && Number(activeMeta.puzzleNum) > 0
+        ? String(Number(activeMeta.puzzleNum))
+        : '';
     const history = stats.history || {};
     const lk =
       stats.lastPlayedDate === today && stats.lastPuzzleNum !== null
         ? String(stats.lastPuzzleNum)
         : '';
-    let todayResult = lk && !lk.startsWith('bit_') && history[lk] ? history[lk] : null;
+    let todayResult =
+      (lk && !lk.startsWith('bit_') && history[lk]) ||
+      (activePuzzleKey && !activePuzzleKey.startsWith('bit_') && history[activePuzzleKey]) ||
+      null;
     let totalDistributed = 0;
     let bestTimeSec = null;
     let totalTimeSec = 0;
