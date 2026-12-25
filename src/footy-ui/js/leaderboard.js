@@ -1,4 +1,6 @@
 // Global & Private Friend League Daily/Weekly Arcade Leaderboard (zero sign-up via fa_oc_participant_id)
+import '../css/modal-leaderboard-card.css';
+import '../css/leaderboard.css';
 import {
   $id,
   $el,
