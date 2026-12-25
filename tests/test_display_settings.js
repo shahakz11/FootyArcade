@@ -386,20 +386,20 @@ function test(name, fn) {
 
 console.log('Running unified display settings unit tests...');
 
-test('restores default dark theme and default contrast synchronously before first paint', () => {
+test('restores default light theme and default contrast synchronously before first paint', () => {
   const h = createHarness('/index.html', { pageType: 'lobby' });
-  assert.strictEqual(h.documentElement.getAttribute('data-theme'), 'dark');
+  assert.strictEqual(h.documentElement.getAttribute('data-theme'), 'light');
   assert.strictEqual(h.documentElement.getAttribute('data-contrast'), 'default');
-  assert.strictEqual(h.documentElement.classList.contains('dark'), true);
+  assert.strictEqual(h.documentElement.classList.contains('dark'), false);
 });
 
-test('restores saved light + high-contrast preferences synchronously in footy-consent-init.js', () => {
+test('restores saved dark + high-contrast preferences synchronously in footy-consent-init.js', () => {
   const h = createHarness('/games/top_transfers.html', {
-    initialPrefs: JSON.stringify({ theme: 'light', contrast: 'high' }),
+    initialPrefs: JSON.stringify({ theme: 'dark', contrast: 'high' }),
   });
-  assert.strictEqual(h.documentElement.getAttribute('data-theme'), 'light');
+  assert.strictEqual(h.documentElement.getAttribute('data-theme'), 'dark');
   assert.strictEqual(h.documentElement.getAttribute('data-contrast'), 'high');
-  assert.strictEqual(h.documentElement.classList.contains('dark'), false);
+  assert.strictEqual(h.documentElement.classList.contains('dark'), true);
 });
 
 test('injects #fa-settings-btn on lobby and game pages with inline SVG and is idempotent', () => {
@@ -438,17 +438,17 @@ test('opens #fa-settings-modal, toggles Dark Theme and High Contrast, persists, 
   const hcSwitch = h.document.getElementById('fa-toggle-high-contrast');
   const sfxSwitch = h.document.getElementById('fa-toggle-sound-effects');
   assert.strictEqual(darkSwitch.getAttribute('role'), 'switch');
-  assert.strictEqual(darkSwitch.getAttribute('aria-checked'), 'true');
+  assert.strictEqual(darkSwitch.getAttribute('aria-checked'), 'false');
   assert.strictEqual(hcSwitch.getAttribute('role'), 'switch');
   assert.strictEqual(hcSwitch.getAttribute('aria-checked'), 'false');
   assert.strictEqual(sfxSwitch.getAttribute('role'), 'switch');
   assert.strictEqual(sfxSwitch.getAttribute('aria-checked'), 'true');
 
-  // Toggle Dark Theme OFF -> Light Mode
+  // Toggle Dark Theme ON -> Dark Mode
   darkSwitch.click();
-  assert.strictEqual(darkSwitch.getAttribute('aria-checked'), 'false');
-  assert.strictEqual(h.documentElement.getAttribute('data-theme'), 'light');
-  assert.strictEqual(h.documentElement.classList.contains('dark'), false);
+  assert.strictEqual(darkSwitch.getAttribute('aria-checked'), 'true');
+  assert.strictEqual(h.documentElement.getAttribute('data-theme'), 'dark');
+  assert.strictEqual(h.documentElement.classList.contains('dark'), true);
 
   // Toggle High Contrast ON
   hcSwitch.click();
@@ -464,7 +464,7 @@ test('opens #fa-settings-modal, toggles Dark Theme and High Contrast, persists, 
   assert.strictEqual(sfxSwitch.getAttribute('aria-checked'), 'false');
 
   const saved = JSON.parse(h.localStore.get('footy_v2_display_prefs'));
-  assert.deepStrictEqual(saved, { theme: 'light', contrast: 'high', sound: 'off' });
+  assert.deepStrictEqual(saved, { theme: 'dark', contrast: 'high', sound: 'off' });
 
   // Escape closes modal and restores focus to trigger
   h.fireKeydown('Escape');
@@ -478,16 +478,16 @@ test('falls back safely when localStorage is unavailable or corrupted', () => {
   assert.deepStrictEqual(
     { ...blocked.FootyUI.getDisplayPrefs() },
     {
-      theme: 'dark',
+      theme: 'light',
       contrast: 'default',
       sound: 'on',
     }
   );
-  blocked.FootyUI.setDisplayPrefs({ theme: 'light', contrast: 'high', sound: 'off' });
+  blocked.FootyUI.setDisplayPrefs({ theme: 'dark', contrast: 'high', sound: 'off' });
   assert.deepStrictEqual(
     { ...blocked.FootyUI.getDisplayPrefs() },
     {
-      theme: 'light',
+      theme: 'dark',
       contrast: 'high',
       sound: 'off',
     }
@@ -497,7 +497,7 @@ test('falls back safely when localStorage is unavailable or corrupted', () => {
     pageType: 'lobby',
     initialPrefs: '{not-valid-json',
   });
-  assert.strictEqual(corrupt.documentElement.getAttribute('data-theme'), 'dark');
+  assert.strictEqual(corrupt.documentElement.getAttribute('data-theme'), 'light');
   assert.strictEqual(corrupt.documentElement.getAttribute('data-contrast'), 'default');
 });
 
@@ -528,9 +528,13 @@ test('remaps share emoji grids for High Contrast Mode and Light Mode (standard a
   const h = createHarness('/games/top_transfers.html', { pageType: 'game' });
   h.fireDOMContentLoaded();
 
-  // Default Dark Mode + Default Contrast
-  assert.strictEqual(h.FootyUI.buildEmojiGrid(3, 5, false, false), '🟩🟩🟩⬛⬛');
+  // Default Light Mode + Default Contrast
+  assert.strictEqual(h.FootyUI.buildEmojiGrid(3, 5, false, false), '🟩🟩🟩⬜⬜');
   assert.strictEqual(h.FootyUI.buildEmojiGrid(3, 5, false, true), '🟩🟩🟩🟨🟨');
+
+  // Opt-in Dark Mode + Default Contrast
+  h.FootyUI.setDisplayPrefs({ theme: 'dark', contrast: 'default' });
+  assert.strictEqual(h.FootyUI.buildEmojiGrid(3, 5, false, false), '🟩🟩🟩⬛⬛');
 
   // High Contrast Mode (Dark)
   h.FootyUI.setDisplayPrefs({ theme: 'dark', contrast: 'high' });
@@ -567,9 +571,9 @@ test('defines semantic CSS theme tokens across all 4 theme states and legible Li
 
   const requiredSelectorPatterns = [
     /:root\s*\{/,
-    /:root\[data-theme=["']?light["']?\]\s*\{/,
+    /:root\[data-theme=["']?dark["']?\]\s*\{/,
     /:root\[data-contrast=["']?high["']?\]\s*\{/,
-    /:root\[data-theme=["']?light["']?\]\[data-contrast=["']?high["']?\]\s*\{/,
+    /:root\[data-theme=["']?dark["']?\]\[data-contrast=["']?high["']?\]\s*\{/,
   ];
   for (const re of requiredSelectorPatterns) {
     assert.ok(re.test(css), `Expected selector matching ${re} in games/footy-ui.css`);
@@ -608,21 +612,21 @@ test('defines semantic CSS theme tokens across all 4 theme states and legible Li
   );
 });
 
-test('syncs <meta name="theme-color"> during pre-paint init and live Dark/Light toggles', () => {
-  // Default dark mode -> #0e0e0e
-  const darkHarness = createHarness('/index.html', { pageType: 'lobby' });
+test('syncs <meta name="theme-color"> during pre-paint init and live Light/Dark toggles', () => {
+  // Default light mode -> #f8fafc
+  const lightHarness = createHarness('/index.html', { pageType: 'lobby' });
+  assert.strictEqual(
+    lightHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+    '#f8fafc'
+  );
+
+  // Saved dark mode -> #0e0e0e before first paint
+  const darkHarness = createHarness('/games/top_transfers.html', {
+    initialPrefs: JSON.stringify({ theme: 'dark', contrast: 'default' }),
+  });
   assert.strictEqual(
     darkHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
     '#0e0e0e'
-  );
-
-  // Saved light mode -> #f6f7f9 before first paint
-  const lightHarness = createHarness('/games/top_transfers.html', {
-    initialPrefs: JSON.stringify({ theme: 'light', contrast: 'default' }),
-  });
-  assert.strictEqual(
-    lightHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
-    '#f6f7f9'
   );
 
   // Creates <meta name="theme-color"> if not yet parsed in <head>
@@ -632,22 +636,22 @@ test('syncs <meta name="theme-color"> during pre-paint init and live Dark/Light 
   });
   assert.strictEqual(
     createdHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
-    '#f6f7f9'
+    '#f8fafc'
   );
 
-  // Live toggle in Display Settings updates #0e0e0e -> #f6f7f9 -> #0e0e0e
-  darkHarness.fireDOMContentLoaded();
-  darkHarness.document.getElementById('fa-settings-btn').click();
-  const darkSwitch = darkHarness.document.getElementById('fa-toggle-dark-theme');
+  // Live toggle in Display Settings updates #f8fafc -> #0e0e0e -> #f8fafc
+  lightHarness.fireDOMContentLoaded();
+  lightHarness.document.getElementById('fa-settings-btn').click();
+  const darkSwitch = lightHarness.document.getElementById('fa-toggle-dark-theme');
   darkSwitch.click();
   assert.strictEqual(
-    darkHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
-    '#f6f7f9'
+    lightHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+    '#0e0e0e'
   );
   darkSwitch.click();
   assert.strictEqual(
-    darkHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
-    '#0e0e0e'
+    lightHarness.document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+    '#f8fafc'
   );
 });
 

@@ -17,7 +17,7 @@
   color: var(--fa-text-primary);
   padding: 10px 16px;
   border-radius: 9999px;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: 'Plus Jakarta Sans', sans-serif;
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.2;
@@ -48,9 +48,9 @@
   }
 }
 .fa-feedback-trigger:hover {
-  border-color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
   box-shadow:
-    0 0 15px var(--fa-accent-glow, rgba(57, 255, 20, 0.25)),
+    0 0 15px var(--fa-accent-glow, rgba(5, 150, 105, 0.2)),
     0 4px 20px rgba(0, 0, 0, 0.4);
   transform: translateY(-2px);
   color: var(--fa-text-strong);
@@ -74,7 +74,7 @@
   }
 }
 .fa-header-report-btn:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
 }
 
@@ -120,26 +120,26 @@ textarea.fa-manual-copy-textarea:focus-visible,
 
 /* ── Shared high-contrast icon-only accent action button (WCAG 2.2 SC 1.4.11 / G207) ── */
 .fa-icon-action-btn {
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
   background-color: transparent;
   transition:
     background-color 0.2s ease,
     color 0.2s ease;
 }
 .fa-icon-action-btn:hover {
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
-  background-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.15);
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+  background-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.15);
 }
 .fa-icon-action-btn:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
 }
 
 /* ── Semantic support form status banners (WCAG 2.2 SC 1.4.3 / G18) ─────── */
 .fa-support-status--ok {
-  background-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
-  border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.4);
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  background-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.1);
+  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.4);
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
 }
 .fa-support-status--error {
   background-color: var(--fa-error-banner-bg);
