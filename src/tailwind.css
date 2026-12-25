@@ -1,3 +1,89 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ── Critical Above-the-Fold 320px Reflow Guards (WCAG 2.2 SC 1.4.10) ── */
+div:has(> #guess-input),
+#guess-input {
+  min-width: 0;
+}
+
+@media (max-width: 639px) {
+  .fa-title-stepper-row {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .fa-title-stepper-row h1 {
+    flex: 1 1 0%;
+    text-align: left;
+    font-size: 1.2rem;
+    line-height: 1.05;
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .fa-title-stepper-row #puzzle-badge {
+    min-height: 30px;
+    padding: 4px 8px;
+    font-size: 0.6875rem;
+    white-space: nowrap;
+  }
+
+  .fa-title-stepper-row #nav-back-btn,
+  .fa-title-stepper-row #nav-front-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px;
+  }
+}
+
+@media (max-width: 400px) {
+  #cards-grid {
+    gap: 4px;
+  }
+
+  #cards-grid .player-card {
+    min-width: 0;
+  }
+
+  #cards-grid .card-face {
+    overflow: hidden;
+  }
+
+  #cards-grid .card-revealed {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+
+  #cards-grid .card-hint-btn {
+    min-width: 44px;
+    max-width: 100%;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+}
+
+@media (max-width: 380px) {
+  .fa-title-stepper-row {
+    gap: 4px;
+  }
+
+  .fa-title-stepper-row #puzzle-badge {
+    padding: 4px 6px;
+    font-size: 0.625rem;
+  }
+
+  #submit-btn {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+}
