@@ -48,11 +48,30 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: '.python-version'
-          cache: 'pip'
+
+      - name: Prepare pipeline requirements (exclude playwright and greenlet)
+        id: pipeline-reqs
+        run: |
+          PIPELINE_REQS="${RUNNER_TEMP}/requirements-pipeline.txt"
+          grep -ivE '^(playwright|greenlet)==' requirements.txt > "$PIPELINE_REQS"
+          REQS_SHA="$(sha256sum "$PIPELINE_REQS" | awk '{print $1}')"
+          echo "path=${PIPELINE_REQS}" >> "$GITHUB_OUTPUT"
+          echo "sha=${REQS_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pip packages (pipeline)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}
+          restore-keys: |
+            ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-
+            ${{ runner.os }}-pip-pipeline-
 
       - name: Install Python dependencies
+        env:
+          PIPELINE_REQS: ${{ steps.pipeline-reqs.outputs.path }}
         run: |
-          pip install --disable-pip-version-check -r requirements.txt
+          pip install --disable-pip-version-check -r "$PIPELINE_REQS"
 
       - name: Restore Automation State
         run: |

@@ -1474,8 +1474,8 @@ async function run() {
     assert.strictEqual(snap.ranked[0].nickname, 'TzPlayer');
   });
 
-  await test('GAS: batches nickname updates across 20 historical rows and preserves updatedAt on unchanged scores', () => {
-    const { ctx, post, sheetWriteCounts } = createGasSandbox();
+  await test('GAS: skips historical row rewrites on nickname change, preserves updatedAt on unchanged scores, and resolves new nickname on daily & weekly reads', () => {
+    const { ctx, post, get, sheetWriteCounts } = createGasSandbox();
     const sheet = ctx.ensureDailyLeaderboardSheet_(ctx.SpreadsheetApp.getActiveSpreadsheet());
     const nowMs = Date.now();
     const todayUtc = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs));
@@ -1552,7 +1552,7 @@ async function run() {
     assert.strictEqual(sheet._rows[sheet._rows.length - 1][6], 80);
     assert.strictEqual(sheet._rows[sheet._rows.length - 1][7], earlierTs);
 
-    // 3. Update nickname across all 20 historical rows + today row -> batched writes (<= 2 calls), updatedAt preserved
+    // 3. Update nickname with today's score -> updates ONLY today's row (1 write, 0 historical rewrites)
     sheetWriteCounts.clear();
     const resNick = post({
       type: 'submit_daily_leaderboard_score',
@@ -1566,20 +1566,119 @@ async function run() {
     });
     assert.strictEqual(resNick.status, 'success');
     const writeCalls = sheetWriteCounts.get('Daily_Leaderboard_Entries') || 0;
-    assert.ok(
-      writeCalls >= 1 && writeCalls <= 2,
-      `Expected batched writes (<=2), got ${writeCalls}`
+    assert.strictEqual(
+      writeCalls,
+      1,
+      `Expected 1 write call for today row only, got ${writeCalls}`
     );
-    // Verify all 21 rows of p_batch_nick have NewBatchedNick and preserved updatedAt
-    let nickCount = 0;
+    // Historical rows remain untouched; today's row gets NewBatchedNick and refreshed updatedAt
+    let historicalOldNickCount = 0;
+    let updatedTodayNickCount = 0;
     for (let r = 1; r < sheet._rows.length; r++) {
       if (sheet._rows[r][1] === 'p_batch_nick') {
-        assert.strictEqual(sheet._rows[r][2], 'NewBatchedNick');
-        nickCount += 1;
+        if (sheet._rows[r][0] === "'" + todayUtc) {
+          assert.strictEqual(sheet._rows[r][2], 'NewBatchedNick');
+          assert.notStrictEqual(sheet._rows[r][7], earlierTs);
+          updatedTodayNickCount += 1;
+        } else {
+          assert.strictEqual(sheet._rows[r][2], 'OldNick');
+          historicalOldNickCount += 1;
+        }
       }
     }
-    assert.strictEqual(nickCount, 21);
-    assert.strictEqual(sheet._rows[sheet._rows.length - 1][7], earlierTs);
+    assert.strictEqual(historicalOldNickCount, 20);
+    assert.strictEqual(updatedTodayNickCount, 1);
+
+    // Both daily and weekly leaderboard reads display NewBatchedNick via latest Updated At resolution
+    const dailyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_batch_nick',
+    });
+    assert.strictEqual(dailyBoard.status, 'success');
+    assert.strictEqual(dailyBoard.me.nickname, 'NewBatchedNick');
+
+    const weeklyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      participantId: 'p_batch_nick',
+    });
+    assert.strictEqual(weeklyBoard.status, 'success');
+    assert.strictEqual(weeklyBoard.me.nickname, 'NewBatchedNick');
+  });
+
+  await test('GAS: updateNicknameOnly with 168 historical rows updates at most 1 row and displays new nickname on daily & weekly reads', () => {
+    const { ctx, post, get, sheetWriteCounts } = createGasSandbox();
+    const sheet = ctx.ensureDailyLeaderboardSheet_(ctx.SpreadsheetApp.getActiveSpreadsheet());
+    const nowMs = Date.now();
+    const games = [
+      'top_transfers',
+      'transfer_destination',
+      'top_scorers',
+      'club_connect',
+      'player_chain',
+      'played_with',
+      'passport_fc',
+      'this_and_that',
+      'anyone_but',
+      'linem_up',
+      'teammates',
+      'more_or_less',
+    ];
+    assert.strictEqual(games.length, 12);
+
+    // Seed 14 days * 12 games = 168 rows for p_nickonly_168
+    const seedRows = [];
+    for (let d = 13; d >= 0; d--) {
+      const dayStr = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs - d * 86400000));
+      for (let g = 0; g < games.length; g++) {
+        const ts = new Date(nowMs - (d * 24 + (12 - g)) * 3600 * 1000).toISOString();
+        seedRows.push(["'" + dayStr, 'p_nickonly_168', 'LegacyNick', games[g], 5, 10, 50, ts]);
+      }
+    }
+    assert.strictEqual(seedRows.length, 168);
+    sheet.getRange(2, 1, seedRows.length, 8).setValues(seedRows);
+
+    sheetWriteCounts.clear();
+    const res = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_nickonly_168',
+      nickname: 'FreshNick168',
+      updateNicknameOnly: true,
+    });
+    assert.strictEqual(res.status, 'success');
+    assert.strictEqual(res.upserted, 0);
+    assert.strictEqual(
+      sheetWriteCounts.get('Daily_Leaderboard_Entries') || 0,
+      1,
+      'updateNicknameOnly must issue at most 1 write RPC'
+    );
+
+    let updatedRows = 0;
+    let untouchedRows = 0;
+    for (let r = 1; r < sheet._rows.length; r++) {
+      if (sheet._rows[r][2] === 'FreshNick168') updatedRows += 1;
+      else if (sheet._rows[r][2] === 'LegacyNick') untouchedRows += 1;
+    }
+    assert.strictEqual(updatedRows, 1, 'updateNicknameOnly must update exactly 1 row');
+    assert.strictEqual(untouchedRows, 167, 'Remaining 167 historical rows must stay untouched');
+
+    const dailyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_nickonly_168',
+    });
+    assert.strictEqual(dailyBoard.status, 'success');
+    assert.strictEqual(dailyBoard.me.nickname, 'FreshNick168');
+
+    const weeklyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      participantId: 'p_nickonly_168',
+    });
+    assert.strictEqual(weeklyBoard.status, 'success');
+    assert.strictEqual(weeklyBoard.me.nickname, 'FreshNick168');
   });
 
   await test('GAS: caches 1,000-player leaderboard under CACHE_MAX_BYTES and resolves player #850 on cache hit', () => {
@@ -1639,6 +1738,486 @@ async function run() {
     assert.strictEqual(r2.totalPlayers, 1000);
     assert.deepStrictEqual(r2.me, r1.me);
     assert.strictEqual(sheetReadCounts.get('Daily_Leaderboard_Entries') || 0, readsAfterFirst);
+  });
+
+  // ── Private Friend Leagues Tests ───────────────────────────────────────
+  await test('GAS Private Leagues: create persists rows, sanitizes names, enforces 10-league cap and rate limit', () => {
+    const { post, sheets } = createGasSandbox();
+
+    // Validation & sanitization
+    const badName = post({
+      type: 'create_private_league',
+      participantId: 'p_creator_01',
+      nickname: 'Alex',
+      leagueName: 'A',
+    });
+    assert.strictEqual(badName.status, 'error');
+    assert.strictEqual(badName.code, 'invalid_league_name');
+
+    // Formula neutralization & HTML stripping
+    const created = post({
+      type: 'create_private_league',
+      participantId: 'p_creator_01',
+      nickname: 'Alex',
+      leagueName: '=<b>Sunday 5-a-Side</b>',
+      url: 'https://playmaker.best/',
+    });
+    assert.strictEqual(created.status, 'success');
+    assert.ok(/^[A-Z0-9]{6}$/.test(created.league.code));
+    assert.strictEqual(created.league.name, '=Sunday 5-a-Side');
+    assert.strictEqual(created.league.memberCount, 1);
+
+    const leaguesSheet = sheets.get('Private_Leagues');
+    const membersSheet = sheets.get('Private_League_Members');
+    assert.ok(leaguesSheet, 'Expected Private_Leagues sheet');
+    assert.ok(membersSheet, 'Expected Private_League_Members sheet');
+    // Formula cell must be neutralized with leading single quote
+    assert.strictEqual(leaguesSheet._rows[1][1], "'=Sunday 5-a-Side");
+    assert.strictEqual(membersSheet._rows[1][0], created.league.code);
+    assert.strictEqual(membersSheet._rows[1][1], 'p_creator_01');
+    assert.strictEqual(membersSheet._rows[1][4], 'active');
+
+    // Create 9 more leagues (total 10 = cap) -> hits rate limit at 11th or cap at 11th
+    const sb2 = createGasSandbox();
+    const mSheet = sb2.ctx.ensurePrivateLeagueMembersSheet_(
+      sb2.ctx.getActiveSpreadsheetAndPersistId_()
+    );
+    const lSheet = sb2.ctx.ensurePrivateLeaguesSheet_(sb2.ctx.getActiveSpreadsheetAndPersistId_());
+    const nowIso = new Date().toISOString();
+    for (let i = 0; i < 10; i++) {
+      const code = `CAP00${i}`;
+      lSheet.appendRow([code, `League ${i}`, 'p_cap_user', nowIso, nowIso]);
+      mSheet.appendRow([code, 'p_cap_user', 'CapUser', nowIso, 'active']);
+    }
+    const overCap = sb2.post({
+      type: 'create_private_league',
+      participantId: 'p_cap_user',
+      nickname: 'CapUser',
+      leagueName: 'Eleventh League',
+    });
+    assert.strictEqual(overCap.status, 'error');
+    assert.strictEqual(overCap.code, 'max_leagues_reached');
+
+    // Rate limit enforcement (10/min per participant)
+    const sbRl = createGasSandbox();
+    let rateLimited = null;
+    for (let i = 0; i < 12; i++) {
+      const res = sbRl.post({
+        type: 'create_private_league',
+        participantId: 'p_rl_creator',
+        nickname: 'Spammer',
+        leagueName: `Group ${i}`,
+      });
+      if (res.status === 'rate_limited') {
+        rateLimited = res;
+        break;
+      }
+    }
+    assert.ok(rateLimited, 'Expected rate_limited on create_private_league');
+    assert.strictEqual(rateLimited.scope, 'participant');
+  });
+
+  await test('GAS Private Leagues: join is idempotent, enforces 50-member cap, and leave/rejoin works', () => {
+    const { post, get } = createGasSandbox();
+
+    const created = post({
+      type: 'create_private_league',
+      participantId: 'p_owner_01',
+      nickname: 'Mateo',
+      leagueName: 'Sunday 5-a-Side',
+    });
+    assert.strictEqual(created.status, 'success');
+    const code = created.league.code;
+
+    // Unknown code rejected
+    const missing = post({
+      type: 'join_private_league',
+      participantId: 'p_friend_01',
+      nickname: 'Alex',
+      leagueCode: 'ZZZZZZ',
+    });
+    assert.strictEqual(missing.status, 'error');
+    assert.strictEqual(missing.code, 'league_not_found');
+
+    // Join friend
+    const joined1 = post({
+      type: 'join_private_league',
+      participantId: 'p_friend_01',
+      nickname: 'Alex',
+      leagueCode: code.toLowerCase(),
+    });
+    assert.strictEqual(joined1.status, 'success');
+    assert.strictEqual(joined1.alreadyMember, false);
+    assert.strictEqual(joined1.league.memberCount, 2);
+
+    // Idempotent second join
+    const joined2 = post({
+      type: 'join_private_league',
+      participantId: 'p_friend_01',
+      nickname: 'Alex',
+      leagueCode: code,
+    });
+    assert.strictEqual(joined2.status, 'success');
+    assert.strictEqual(joined2.alreadyMember, true);
+    assert.strictEqual(joined2.league.memberCount, 2);
+
+    // Leave league removes friend from standings
+    const left = post({
+      type: 'leave_private_league',
+      participantId: 'p_friend_01',
+      leagueCode: code,
+    });
+    assert.strictEqual(left.status, 'success');
+    assert.strictEqual(left.left, true);
+    assert.strictEqual(left.wasMember, true);
+
+    const afterLeave = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_owner_01',
+    });
+    assert.strictEqual(afterLeave.status, 'success');
+    assert.strictEqual(afterLeave.entries.length, 1);
+    assert.strictEqual(afterLeave.entries[0].nickname, 'Mateo');
+
+    // Rejoin reactivates row
+    const rejoined = post({
+      type: 'join_private_league',
+      participantId: 'p_friend_01',
+      nickname: 'Alex',
+      leagueCode: code,
+    });
+    assert.strictEqual(rejoined.status, 'success');
+    assert.strictEqual(rejoined.alreadyMember, false);
+    assert.strictEqual(rejoined.league.memberCount, 2);
+
+    // 50-member cap
+    const sbCap = createGasSandbox();
+    const doc = sbCap.ctx.getActiveSpreadsheetAndPersistId_();
+    const lSheet = sbCap.ctx.ensurePrivateLeaguesSheet_(doc);
+    const mSheet = sbCap.ctx.ensurePrivateLeagueMembersSheet_(doc);
+    const nowIso = new Date().toISOString();
+    lSheet.appendRow(['FULL50', 'Full Squad', 'p_m_00', nowIso, nowIso]);
+    for (let i = 0; i < 50; i++) {
+      mSheet.appendRow(['FULL50', `p_m_${String(i).padStart(2, '0')}`, `M${i}`, nowIso, 'active']);
+    }
+    const fullRes = sbCap.post({
+      type: 'join_private_league',
+      participantId: 'p_extra_51',
+      nickname: 'LateComer',
+      leagueCode: 'FULL50',
+    });
+    assert.strictEqual(fullRes.status, 'error');
+    assert.strictEqual(fullRes.code, 'league_full');
+  });
+
+  await test('GAS Private Leagues: filters Daily/Weekly standings including out-of-top-50 and 0-pt members, caches 60s, and reflects nickname/score updates with zero extra member writes', () => {
+    const { ctx, post, get, sheetReadCounts, sheetWriteCounts, cacheTtls } = createGasSandbox();
+    const doc = ctx.getActiveSpreadsheetAndPersistId_();
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const threeDaysAgoUtc = new Date(Date.now() - 3 * 86400 * 1000).toISOString().slice(0, 10);
+
+    // Seed 55 global players so our league members rank outside global top 50
+    const lbSheet = ctx.ensureDailyLeaderboardSheet_(doc);
+    const rows = [];
+    for (let i = 1; i <= 55; i++) {
+      rows.push([
+        "'" + todayUtc,
+        `p_global_${String(i).padStart(3, '0')}`,
+        `Global${i}`,
+        'top_transfers',
+        10,
+        10,
+        100,
+        new Date(Date.now() - 5000).toISOString(),
+      ]);
+    }
+    // Add historical score (3 days ago) for Samira so she appears in Weekly but has 0 today
+    rows.push([
+      "'" + threeDaysAgoUtc,
+      'p_samira_01',
+      'Samira',
+      'top_scorers',
+      8,
+      10,
+      80,
+      new Date(Date.now() - 3 * 86400 * 1000).toISOString(),
+    ]);
+    lbSheet.getRange(2, 1, rows.length, 8).setValues(rows);
+
+    // Create league with Mateo, join Alex, Samira, and Tom (Tom has 0 scores ever)
+    const created = post({
+      type: 'create_private_league',
+      participantId: 'p_mateo_01',
+      nickname: 'Mateo',
+      leagueName: 'Sunday 5-a-Side',
+    });
+    const code = created.league.code;
+    post({
+      type: 'join_private_league',
+      participantId: 'p_alex_01',
+      nickname: 'Alex',
+      leagueCode: code,
+    });
+    post({
+      type: 'join_private_league',
+      participantId: 'p_samira_01',
+      nickname: 'Samira',
+      leagueCode: code,
+    });
+    post({
+      type: 'join_private_league',
+      participantId: 'p_tom_01',
+      nickname: 'Tom',
+      leagueCode: code,
+    });
+
+    // Mateo & Alex submit low scores (ranked outside global top 50)
+    post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_mateo_01',
+      nickname: 'Mateo',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_transfers', score: 7, maxScore: 10 }],
+    });
+    post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_alex_01',
+      nickname: 'Alex',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_transfers', score: 5, maxScore: 10 }],
+    });
+
+    // Fetch Daily private league
+    const daily1 = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_alex_01',
+    });
+    assert.strictEqual(daily1.status, 'success');
+    assert.strictEqual(daily1.cached, false);
+    assert.strictEqual(daily1.league.code, code);
+    assert.strictEqual(daily1.league.name, 'Sunday 5-a-Side');
+    assert.strictEqual(daily1.league.memberCount, 4);
+    assert.strictEqual(daily1.entries.length, 4);
+    assert.strictEqual(daily1.entries[0].nickname, 'Mateo');
+    assert.strictEqual(daily1.entries[0].rank, 1);
+    assert.strictEqual(daily1.entries[0].totalPoints, 70);
+    assert.strictEqual(daily1.entries[1].nickname, 'Alex');
+    assert.strictEqual(daily1.entries[1].rank, 2);
+    assert.strictEqual(daily1.entries[1].isMe, true);
+    assert.strictEqual(daily1.me.rank, 2);
+    // Samira and Tom have 0 points today and are both included
+    assert.strictEqual(daily1.entries[2].totalPoints, 0);
+    assert.strictEqual(daily1.entries[2].gamesCompleted, 0);
+    assert.strictEqual(daily1.entries[3].totalPoints, 0);
+    assert.strictEqual(daily1.entries[3].gamesCompleted, 0);
+    // Never leak participantId
+    assert.strictEqual(daily1.entries[0].participantId, undefined);
+
+    // Verify 60s cache TTL and zero sheet reads on second fetch
+    const cacheKey = `priv_league_v1_${code}_daily_${todayUtc}`;
+    assert.strictEqual(cacheTtls.get(cacheKey), 60);
+    const readsBefore = sheetReadCounts.get('Daily_Leaderboard_Entries') || 0;
+    const daily2 = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_alex_01',
+    });
+    assert.strictEqual(daily2.cached, true);
+    assert.strictEqual(sheetReadCounts.get('Daily_Leaderboard_Entries') || 0, readsBefore);
+
+    // Weekly includes Samira's 3-day-old 80 pts (she leads Weekly!)
+    const weekly = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      leagueCode: code,
+      participantId: 'p_alex_01',
+    });
+    assert.strictEqual(weekly.status, 'success');
+    assert.strictEqual(weekly.entries[0].nickname, 'Samira');
+    assert.strictEqual(weekly.entries[0].totalPoints, 80);
+
+    // Updating Alex's nickname + score via submit_daily_leaderboard_score updates private league
+    // with ZERO extra writes to Private_League_Members
+    const memberWritesBefore = sheetWriteCounts.get('Private_League_Members') || 0;
+    post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_alex_01',
+      nickname: 'AlexTheGreat',
+      utcDate: todayUtc,
+      entries: [
+        { gameId: 'top_transfers', score: 9, maxScore: 10 },
+        { gameId: 'top_scorers', score: 10, maxScore: 10 },
+      ],
+    });
+    assert.strictEqual(sheetWriteCounts.get('Private_League_Members') || 0, memberWritesBefore);
+
+    const dailyAfterSync = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_alex_01',
+    });
+    assert.strictEqual(
+      dailyAfterSync.cached,
+      false,
+      'Expected league cache invalidated on score sync'
+    );
+    assert.strictEqual(dailyAfterSync.entries[0].nickname, 'AlexTheGreat');
+    assert.strictEqual(dailyAfterSync.entries[0].totalPoints, 190);
+    assert.strictEqual(dailyAfterSync.entries[0].gamesCompleted, 2);
+  });
+
+  await test('GAS Private Leagues: prunes inactive leagues older than 90 days and keeps active ones', () => {
+    const { ctx, sheets } = createGasSandbox();
+    const doc = ctx.getActiveSpreadsheetAndPersistId_();
+    const lSheet = ctx.ensurePrivateLeaguesSheet_(doc);
+    const mSheet = ctx.ensurePrivateLeagueMembersSheet_(doc);
+    const nowMs = Date.UTC(2026, 11, 25, 12, 0, 0);
+    const oldIso = new Date(nowMs - 95 * 86400 * 1000).toISOString();
+    const freshIso = new Date(nowMs - 10 * 86400 * 1000).toISOString();
+
+    lSheet.appendRow(['OLD999', 'Stale League', 'p_old_1', oldIso, oldIso]);
+    lSheet.appendRow(['NEW111', 'Active League', 'p_new_1', freshIso, freshIso]);
+    mSheet.appendRow(['OLD999', 'p_old_1', 'OldUser', oldIso, 'active']);
+    mSheet.appendRow(['OLD999', 'p_old_2', 'OldUser2', oldIso, 'active']);
+    mSheet.appendRow(['NEW111', 'p_new_1', 'NewUser', freshIso, 'active']);
+
+    const res = ctx.pruneExpiredDailyLeaderboardEntries(nowMs);
+    assert.strictEqual(res.prunedLeagues, 1);
+    assert.strictEqual(res.prunedLeagueMembers, 2);
+    assert.strictEqual(sheets.get('Private_Leagues')._rows.length, 2); // header + NEW111
+    assert.strictEqual(sheets.get('Private_Leagues')._rows[1][0], 'NEW111');
+    assert.strictEqual(sheets.get('Private_League_Members')._rows.length, 2); // header + p_new_1
+  });
+
+  await test('Client Private Leagues: create, join, leave, scope persistence, ?league=CODE deep link, and EN/ES markup', async () => {
+    assert.ok(INDEX_HTML.includes('id="fa-lb-scope-bar"'));
+    assert.ok(INDEX_HTML.includes('+ League'));
+    assert.ok(ES_INDEX_HTML.includes('id="fa-lb-scope-bar"'));
+    assert.ok(ES_INDEX_HTML.includes('+ Liga'));
+
+    const { ctx, localStorage } = createMiniDom('en');
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+
+    assert.strictEqual(ui.normalizePrivateLeagueCode(' k7p9m2 '), 'K7P9M2');
+    assert.strictEqual(ui.normalizePrivateLeagueCode('bad!'), '');
+    assert.strictEqual(ui.sanitizePrivateLeagueName('<b>Sunday 5-a-Side</b>'), 'Sunday 5-a-Side');
+    assert.ok(ui.buildPrivateLeagueInviteUrl('K7P9M2', 'en').endsWith('/?league=K7P9M2'));
+    assert.ok(ui.buildPrivateLeagueInviteUrl('K7P9M2', 'es').endsWith('/es/?league=K7P9M2'));
+
+    // Create private league stores locally & persists nickname
+    const createRes = await ui.createPrivateLeague({
+      leagueName: 'Sunday 5-a-Side',
+      nickname: 'Alex',
+      fetchImpl: async (url, init) => {
+        const body = JSON.parse(init.body);
+        assert.strictEqual(body.type, 'create_private_league');
+        return {
+          ok: true,
+          json: async () => ({
+            status: 'success',
+            nickname: 'Alex',
+            league: { code: 'K7P9M2', name: 'Sunday 5-a-Side', memberCount: 1 },
+          }),
+        };
+      },
+    });
+    assert.strictEqual(createRes.status, 'success');
+    assert.strictEqual(ui.getJoinedPrivateLeagues().length, 1);
+    assert.strictEqual(ui.getJoinedPrivateLeagues()[0].code, 'K7P9M2');
+    assert.strictEqual(localStorage.getItem('fa_daily_lb_nickname'), 'Alex');
+
+    // Scope persistence remembers last selected league
+    ui.setSelectedLeaderboardScope('K7P9M2');
+    assert.strictEqual(ui.getSelectedLeaderboardScope(), 'K7P9M2');
+
+    // fetchDailyLeaderboard passes leagueCode query parameter
+    let fetchedUrl = '';
+    const lbRes = await ui.fetchDailyLeaderboard({
+      period: 'weekly',
+      leagueCode: 'K7P9M2',
+      fetchImpl: async (url) => {
+        fetchedUrl = url;
+        return {
+          ok: true,
+          json: async () => ({
+            status: 'success',
+            period: 'weekly',
+            maxGames: 84,
+            totalPlayers: 2,
+            league: { code: 'K7P9M2', name: 'Sunday 5-a-Side', memberCount: 2 },
+            entries: [
+              { rank: 1, nickname: 'Alex', gamesCompleted: 9, totalPoints: 845, isMe: true },
+              { rank: 2, nickname: 'Tom', gamesCompleted: 0, totalPoints: 0, isMe: false },
+            ],
+            me: { rank: 1, nickname: 'Alex', gamesCompleted: 9, totalPoints: 845 },
+          }),
+        };
+      },
+    });
+    assert.strictEqual(lbRes.status, 'success');
+    assert.ok(fetchedUrl.includes('leagueCode=K7P9M2'));
+    assert.ok(fetchedUrl.includes('period=weekly'));
+
+    // Leave private league removes from localStorage and resets scope to global
+    const leaveRes = await ui.leavePrivateLeague({
+      leagueCode: 'K7P9M2',
+      fetchImpl: async (url, init) => {
+        const body = JSON.parse(init.body);
+        assert.strictEqual(body.type, 'leave_private_league');
+        return {
+          ok: true,
+          json: async () => ({ status: 'success', leagueCode: 'K7P9M2', left: true }),
+        };
+      },
+    });
+    assert.strictEqual(leaveRes.status, 'success');
+    assert.strictEqual(ui.getJoinedPrivateLeagues().length, 0);
+    assert.strictEqual(ui.getSelectedLeaderboardScope(), 'global');
+
+    // Deep-link ?league=K7P9M2 opens modal directly to join confirmation prompt
+    ui._resetDailyLeaderboardStateForTest();
+    const preModal = ctx.document.createElement('div');
+    preModal.id = 'fa-daily-leaderboard-modal';
+    preModal.className = 'fa-lb-modal-backdrop hidden';
+    const preBody = ctx.document.createElement('div');
+    preBody.id = 'fa-lb-modal-body';
+    const preHeading = ctx.document.createElement('h2');
+    preHeading.id = 'fa-lb-modal-heading';
+    const preScopeBar = ctx.document.createElement('nav');
+    preScopeBar.id = 'fa-lb-modal-scope-bar';
+    preModal.appendChild(preHeading);
+    preModal.appendChild(preScopeBar);
+    preModal.appendChild(preBody);
+    ctx.document.body.appendChild(preModal);
+
+    await ui.initLobbyLeaderboard({
+      lang: 'es',
+      search: '?league=K7P9M2',
+      fetchImpl: async () => ({
+        ok: true,
+        json: async () => ({
+          status: 'success',
+          period: 'daily',
+          league: { code: 'K7P9M2', name: 'Sunday 5-a-Side', memberCount: 6 },
+          entries: [],
+          me: null,
+        }),
+      }),
+    });
+    const modalEl = ctx.document.getElementById('fa-daily-leaderboard-modal');
+    assert.ok(modalEl, 'Expected leaderboard modal to open on ?league=K7P9M2');
+    assert.strictEqual(modalEl.classList.contains('hidden'), false);
+    assert.ok(preBody.innerHTML.includes('fa-lb-deeplink-join-form'));
+    assert.ok(preBody.innerHTML.includes('K7P9M2'));
+    assert.ok(preBody.innerHTML.includes('Unirse a la Liga'));
+    assert.ok(preScopeBar.innerHTML.includes('+ Crear / Unirse'));
   });
 
   await test('Client: full leaderboard lifecycle telemetry (auto_sync, modal, tabs, retry, jump-to-me, debounced search, CTA, errors, zero PII)', async () => {

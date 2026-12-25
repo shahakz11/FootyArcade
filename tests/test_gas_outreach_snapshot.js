@@ -94,6 +94,14 @@ function createInstrumentedSheet(name, initialRows = [], { onSetValue = null } =
           while (rows.length <= targetRowIdx) rows.push([]);
           for (let c = 0; c < values[r].length; c++) {
             const targetColIdx = startCol - 1 + c;
+            if (typeof onSetValue === 'function') {
+              onSetValue({
+                sheetName: name,
+                row: targetRowIdx + 1,
+                col: targetColIdx + 1,
+                value: values[r][c],
+              });
+            }
             while (rows[targetRowIdx].length <= targetColIdx) rows[targetRowIdx].push('');
             rows[targetRowIdx][targetColIdx] = values[r][c];
           }
