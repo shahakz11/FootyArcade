@@ -1405,7 +1405,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     const validPageViews = validRes.getPageViews();
     assert.strictEqual(validPageViews.length, 1);
     assert.strictEqual(validPageViews[0].puzzleNum, 1);
-    assert.strictEqual(validPageViews[0].puzzleId, 'pl-2025');
+    assert.strictEqual(validPageViews[0].puzzleId, 'league:premier-league:pl-2025');
     assert.strictEqual(validPageViews[0].league_id, 'premier-league');
 
     // Failed league pack fetch: shows error banner without silent daily page_view; explicit Daily click emits page_view once
@@ -5192,6 +5192,103 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
         );
       }
     }
+  }
+
+  // Namespaced League Mode puzzleId isolation (league:<slug>:<rawId>) vs bare Daily puzzleId
+  {
+    const runNamespaceBoot = async ({ gameId, league, entry }) => {
+      const pack = {
+        league,
+        name_en: league,
+        name_es: league,
+        hub_en: `/leagues/${league}/`,
+        hub_es: `/es/leagues/${league}/`,
+        game_id: gameId,
+        puzzles: [entry],
+      };
+      const { sandbox } = createSandbox({
+        pathname: `/games/${gameId}.html`,
+        search: `?league=${league}`,
+        fetchImpl: makeChunkedPackResponder(pack),
+      });
+      const tracked = [];
+      sandbox.FootyUI.trackEvent = (name, params) => tracked.push({ name, params });
+
+      let receivedStartOpts = null;
+      await sandbox.FootyUI.bootGamePermalink(
+        {
+          gameId,
+          embeddedData: { daily: true },
+          embeddedPuzzleNum: 63,
+          embeddedPuzzleId: 63,
+        },
+        (opts) => {
+          receivedStartOpts = opts;
+        }
+      );
+
+      return {
+        active: sandbox.FootyLeagueMode.active,
+        windowPuzzleId: sandbox.PUZZLE_ID,
+        receivedStartOpts,
+        pageViews: tracked.filter((e) => e.name === 'page_view'),
+      };
+    };
+
+    // 1. Cross-league passport_fc collision: same raw entry.id across two leagues gets distinct namespaced IDs
+    const clBoot = await runNamespaceBoot({
+      gameId: 'passport_fc',
+      league: 'champions-league',
+      entry: { id: 'real-madrid-17', puzzle_num: 17, data: { club: 'Real Madrid', steps: [] } },
+    });
+    const llBoot = await runNamespaceBoot({
+      gameId: 'passport_fc',
+      league: 'la-liga',
+      entry: { id: 'real-madrid-17', puzzle_num: 17, data: { club: 'Real Madrid', steps: [] } },
+    });
+    assert.strictEqual(clBoot.active.puzzleId, 'league:champions-league:real-madrid-17');
+    assert.strictEqual(clBoot.windowPuzzleId, 'league:champions-league:real-madrid-17');
+    assert.strictEqual(clBoot.receivedStartOpts.puzzleId, 'league:champions-league:real-madrid-17');
+    assert.strictEqual(
+      clBoot.pageViews[0].params.puzzleId,
+      'league:champions-league:real-madrid-17'
+    );
+    assert.strictEqual(llBoot.active.puzzleId, 'league:la-liga:real-madrid-17');
+    assert.strictEqual(llBoot.windowPuzzleId, 'league:la-liga:real-madrid-17');
+    assert.strictEqual(llBoot.receivedStartOpts.puzzleId, 'league:la-liga:real-madrid-17');
+    assert.notStrictEqual(clBoot.active.puzzleId, llBoot.active.puzzleId);
+
+    // 2. Fallback to puzzleNum when entry.id is absent, preserving puzzleNum and storageGameId
+    const bundesligaBoot = await runNamespaceBoot({
+      gameId: 'anyone_but',
+      league: 'bundesliga',
+      entry: { puzzle_num: 63, data: { excluded_player: 'Michael Ballack', tables: [] } },
+    });
+    assert.strictEqual(bundesligaBoot.active.puzzleId, 'league:bundesliga:63');
+    assert.strictEqual(bundesligaBoot.windowPuzzleId, 'league:bundesliga:63');
+    assert.strictEqual(bundesligaBoot.receivedStartOpts.puzzleId, 'league:bundesliga:63');
+    assert.strictEqual(bundesligaBoot.pageViews[0].params.puzzleId, 'league:bundesliga:63');
+    assert.strictEqual(bundesligaBoot.active.puzzleNum, 63);
+    assert.strictEqual(bundesligaBoot.active.storageGameId, 'anyone_but_league_bundesliga');
+
+    // 3. Daily boot keeps bare puzzleId unchanged
+    const { sandbox: dailySandbox } = createSandbox({
+      pathname: '/games/anyone_but.html',
+      search: '',
+    });
+    let dailyStartOpts = null;
+    await dailySandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'anyone_but',
+        embeddedData: { excluded_player: 'Daily Player', tables: [] },
+        embeddedPuzzleNum: 63,
+        embeddedPuzzleId: 63,
+      },
+      (opts) => {
+        dailyStartOpts = opts;
+      }
+    );
+    assert.strictEqual(dailyStartOpts.puzzleId, 63);
   }
 
   console.log('✓ All league mode runtime tests passed');

@@ -5089,14 +5089,16 @@
 
   function resolveOverrideSteps(steps, ov, opts) {
     if (!Array.isArray(steps) || !ov || typeof ov !== 'object') return [];
+    const nat = opts?.matchNationality && trimLowOverride(ov.nationality);
     const num =
       parseInt(ov.step_number, 10) ||
       +(`${ov.reason || ''} ${ov.stat || ''}`.match(/step\s*(\d+)/i)?.[1] || 0);
     if (num > 0) {
       const step = steps.find((s) => +s.step_number === num) || steps[num - 1];
-      return step ? [step] : [];
+      if (!step) return [];
+      const stepNat = nat ? trimLowOverride(step.nationality) : '';
+      return stepNat && stepNat !== nat ? [] : [step];
     }
-    const nat = opts?.matchNationality && trimLowOverride(ov.nationality);
     return nat ? steps.filter((s) => s.nationality && trimLowOverride(s.nationality) === nat) : [];
   }
 

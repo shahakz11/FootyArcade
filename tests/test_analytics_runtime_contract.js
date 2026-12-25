@@ -5868,7 +5868,7 @@ async function runSupportFormTests() {
       'League Mode must emit exactly one page_view once pack resolves after early consent'
     );
     assert.strictEqual(okPageViews[0].puzzleNum, 1);
-    assert.strictEqual(okPageViews[0].puzzleId, 'pl-2025');
+    assert.strictEqual(okPageViews[0].puzzleId, 'league:premier-league:pl-2025');
     assert.strictEqual(okPageViews[0].league_id, 'premier-league');
     assert.strictEqual(okCase.win.FootyLeagueMode.pendingLoad, false);
 

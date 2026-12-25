@@ -1756,6 +1756,7 @@
                 ? buildPuzzleHref(gameId, parsed.league, nextIndex, manifest, parsed.replay)
                 : null;
 
+            const rawPuzzleId = entry.id || puzzleNum;
             activeState = {
               slug: parsed.league,
               gameId,
@@ -1769,7 +1770,7 @@
               nextHref,
               isReplay: Boolean(parsed.replay),
               puzzleNum,
-              puzzleId: entry.id || puzzleNum,
+              puzzleId: `league:${parsed.league}:${rawPuzzleId}`,
               matchId: entry.match_id || '',
               storageGameId: `${gameId}_league_${parsed.league}`,
               manifest,
