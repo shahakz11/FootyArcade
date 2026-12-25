@@ -56,14 +56,14 @@ content="Play our daily 10-round football Higher or Lower stats quiz. Predict Mo
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=72" />
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=72" />
-<link rel="modulepreload" href="../games/chunks/chunk-37YDJCXP.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-632GLGNO.js"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=72"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=72" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=73" />
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=73" />
+<link rel="modulepreload" href="../games/chunks/chunk-OCZADWND.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-PFYV3RLZ.js"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=73"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=73" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=72"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=73"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -924,9 +924,9 @@ CLOSE
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../games/footy-i18n.en.min.js?v=72"></script>
-<script type="module" src="../games/footy-ui.min.js?v=72"></script>
-<script defer src="../games/footy-permalink.min.js?v=72"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=73"></script>
+<script type="module" src="../games/footy-ui.min.js?v=73"></script>
+<script defer src="../games/footy-permalink.min.js?v=73"></script>
 
 <script id="daily-game-data">
         const DAILY_MOREORLESS_GAME = {"game_day": 13, "total_rounds": 10, "chain": [{"player_id": 90466, "name": "Gylfi Sigurdsson", "nationality": "Iceland", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/90466-1462872828.jpg?lm=1", "stat_key": "international.caps", "stat_value": 83, "flag": "🇮🇸"}, {"player_id": 445939, "name": "Omar Marmoush", "nationality": "Egypt", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/445939-1747656490.jpg?lm=1", "stat_key": "club.goals", "stat_value": 74, "flag": "🇪🇬"}, {"player_id": 473169, "name": "Brian Brobbey", "nationality": "Netherlands", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/473169-1718013901.jpg?lm=1", "stat_key": "overall.total_appearances", "stat_value": 218, "flag": "🇳🇱"}, {"player_id": 95424, "name": "Kyle Walker", "nationality": "England", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/95424-1668090663.jpg?lm=1", "stat_key": "club.appearances", "stat_value": 679, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 28396, "name": "Edin Dzeko", "nationality": "Bosnia and Herzegovina", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/28396-1752151521.jpg?lm=1", "stat_key": "overall.total_appearances", "stat_value": 992, "flag": "🇧🇦"}, {"player_id": 102226, "name": "Thorgan Hazard", "nationality": "Belgium", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/102226-1699906886.jpg?lm=1", "stat_key": "club.appearances", "stat_value": 515, "flag": "🇧🇪"}, {"player_id": 361093, "name": "Sven Botman", "nationality": "Netherlands", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/361093-1683290679.jpg?lm=1", "stat_key": "overall.total_appearances", "stat_value": 218, "flag": "🇳🇱"}, {"player_id": 102017, "name": "Jorginho", "nationality": "Italy", "position": "Midfield", "image_url": "https://img.a.transfermarkt.technology/portrait/header/102017-1682590896.jpg?lm=1", "stat_key": "club.appearances", "stat_value": 594, "disambiguation": "Chelsea", "flag": "🇮🇹"}, {"player_id": 406625, "name": "Lautaro Martínez", "nationality": "Argentina", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/406625-1695024988.jpg?lm=1", "stat_key": "overall.total_goals", "stat_value": 232, "flag": "🇦🇷"}, {"player_id": 9828, "name": "Ricardo Carvalho", "nationality": "Portugal", "position": "Defender", "image_url": "https://img.a.transfermarkt.technology/portrait/header/9828-1464946916.jpg?lm=1", "stat_key": "overall.total_appearances", "stat_value": 696, "flag": "🇵🇹"}, {"player_id": 165895, "name": "Matteo Politano", "nationality": "Italy", "position": "Attack", "image_url": "https://img.a.transfermarkt.technology/portrait/header/165895-1692963030.jpg?lm=1", "stat_key": "club.appearances", "stat_value": 562, "flag": "🇮🇹"}]};
@@ -948,7 +948,7 @@ CLOSE
         
     </script>
 
-<script defer src="../games/footy-engine-kit.min.js?v=72"></script>
-<script defer src="../games/engines/more_or_less.min.js?v=72"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=73"></script>
+<script defer src="../games/engines/more_or_less.min.js?v=73"></script>
 </body>
 </html>

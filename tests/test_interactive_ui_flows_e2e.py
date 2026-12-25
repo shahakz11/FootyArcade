@@ -227,36 +227,21 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                     {"score": score, "maxScore": max_score},
                 )
 
-                image_btn = page.locator("#modal-image-btn")
-                image_btn.wait_for(state="visible", timeout=5000)
-                with page.expect_response(
-                    lambda resp: (
-                        "/games/chunks/scorecard-image-" in resp.url and resp.url.endswith(".js")
-                    ),
-                    timeout=10000,
-                ) as resp_info:
-                    image_btn.click()
-                self.assertEqual(
-                    resp_info.value.status,
-                    200,
-                    f"Lazy scorecard-image chunk returned HTTP {resp_info.value.status} ({route})",
+                trigger_and_verify_scorecard_png_download(
+                    page,
+                    "#modal-image-btn",
+                    confirm_selector="#fa-png-save-btn",
+                    context=f"result modal PNG {route}",
                 )
-
-                preview_sheet = page.locator("#fa-png-preview-sheet")
-                preview_sheet.wait_for(state="visible", timeout=10000)
-                preview_img = preview_sheet.locator("img.fa-png-preview-img")
-                preview_img.wait_for(state="visible", timeout=10000)
+                preview_img = page.locator("#fa-png-preview-sheet .fa-png-preview-img")
+                self.assertTrue(
+                    preview_img.is_visible(),
+                    f"[{route}] Inline PNG preview image should be visible inside #fa-png-preview-sheet",
+                )
                 preview_src = preview_img.get_attribute("src") or ""
                 self.assertTrue(
                     preview_src.startswith("data:image/png;base64,"),
                     f"Expected inline PNG data URL preview on {route}, got {preview_src[:40]!r}",
-                )
-
-                trigger_and_verify_scorecard_png_download(
-                    page,
-                    "#fa-png-save-btn",
-                    expect_chunk_load=False,
-                    context=f"result modal PNG {route}",
                 )
 
                 self.assert_no_page_errors(guard, f"result modal PNG {route}")
