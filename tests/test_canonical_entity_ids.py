@@ -753,7 +753,7 @@ assert.deepStrictEqual(extra, [], `Extra club IDs in shards missing from all_clu
 // Spot-check merged senior clubs and historical clubs in their expected shards
 assert(byShard['no.json'].has('1123'), 'Norwich City (1123) missing from no.json');
 assert(byShard['sw.json'].has('2288'), 'Swansea City (2288) missing from sw.json');
-assert(byShard['ca.json'].has('custom:club:cardiff-city'), 'Cardiff City missing from ca.json');
+assert(byShard['ca.json'].has('603'), 'Cardiff City (603) missing from ca.json');
 assert(byShard['ne.json'].has('40058'), 'New York City (40058) missing from ne.json');
 assert(byShard['li.json'].has('custom:club:liverpool-montevideo'), 'Liverpool Montevideo missing from li.json');
 assert(byShard['sa.json'].has('custom:club:san-martin-san-juan'), 'San Martín (San Juan) missing from sa.json');
