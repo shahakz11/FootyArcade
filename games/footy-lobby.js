@@ -449,7 +449,7 @@
     'header-overflow-CPQP64ZP.js',
     'modal-JKRCT2I5.js',
     'onboarding-LKYDNT4F.js',
-    'settings-QDWZ3B26.js',
+    'settings-NFW3X7YB.js',
     'share-TI6JTG5K.js',
     'stats-22PX3LF7.js',
     'var-3L3QQ5EW.js',
