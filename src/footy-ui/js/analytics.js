@@ -338,7 +338,7 @@ export const isPassAndPlayActive = () =>
   safeTry(() => !!W()?.FootyPassAndPlay?.isActive?.(), false);
 const NAVIGATION_EVENTS = new Set(
   csv(
-    'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click,pass_and_play_switch_game'
+    'lobby_game_click,next_game_cta_click,all_done_hub_cta_click,league_next_puzzle_cta_click,league_hub_cta_click,league_daily_cta_click,archive_replay_click,game_suggestion_click,language_switch_click,content_cta_click,press_kit_download,outbound_social_click,pass_and_play_switch_game,daily_leaderboard_cta_click'
   )
 );
 const PRE_CONSENT_QUEUE_MAX = 20;
@@ -349,7 +349,8 @@ const PROTECTED_PRE_CONSENT_EVENTS = new Set(
   )
 );
 const isProtectedPreConsent = (e) =>
-  PROTECTED_PRE_CONSENT_EVENTS.has(e) || /^(?:open_challenge|pass_and_play)_/.test(e);
+  PROTECTED_PRE_CONSENT_EVENTS.has(e) ||
+  /^(?:open_challenge|pass_and_play|daily_leaderboard)_/.test(e);
 const BATCH_MAX_COUNT = 10;
 const BATCH_FLUSH_DELAY_MS = 5000;
 const BATCH_MAX_BYTES = 50000;
@@ -768,7 +769,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   };
 
   const EXTRA_EVENT_KEYS =
-    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source'.split(
+    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source,surface'.split(
       ','
     );
   if (shareChannel) payload.shareChannel = shareChannel;
