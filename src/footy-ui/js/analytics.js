@@ -1,5 +1,5 @@
 // Attribution, visitor/session tracking, analytics events, puzzle overrides, and language switcher
-import { $id, FEEDBACK_WEBHOOK_URL, isSpanishLocale, getDisplayMode } from './core.js';
+import { $id, FEEDBACK_WEBHOOK_URL, isSpanishLocale, getDisplayMode, _tKey } from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY, resolveIsBackInTime } from './registry.js';
 import { FootyConsent } from './consent.js';
@@ -26,6 +26,7 @@ const ATTRIBUTION_STORAGE_KEYS = [
 const W = () => (typeof window < 'u' ? window : null);
 const D = () => (typeof document < 'u' ? document : null);
 const SS = () => (typeof sessionStorage < 'u' ? sessionStorage : null);
+const getConsent = () => FootyConsent.getConsent();
 
 const withSession = (fn, fb = '') =>
   safeTry(() => {
@@ -99,7 +100,7 @@ export const readRawOpenChallengeParam = (loc) => readRawParam('oc', false, loc)
  */
 function getAttributionContext() {
   const loc = W()?.location;
-  if (!loc || FootyConsent.getConsent() === 'denied') return emptyAttr();
+  if (!loc || getConsent() === 'denied') return emptyAttr();
   return safeTry(() => {
     const params = new URLSearchParams(loc.search);
     const g = (k) => params.get(k);
@@ -149,21 +150,17 @@ function getAttributionContext() {
   }, emptyAttr());
 }
 
-export function captureLandingAttribution() {
-  return getAttributionContext();
-}
+export const captureLandingAttribution = getAttributionContext;
 
 /**
  * Detects incoming traffic source from URL query parameters (utm_source, ref, source, referrer, click IDs)
  * or session storage, or document.referrer (google, instagram, tiktok, youtube, twitter, facebook, etc.).
  */
-export function getUrlSource() {
-  return getAttributionContext().urlSource;
-}
+export const getUrlSource = () => getAttributionContext().urlSource;
 
 // ── Visitor & Session Identification ─────────────────────
 function getOrCreateStorageId(storage, key, prefix) {
-  if (FootyConsent.getConsent() !== 'granted') return null;
+  if (getConsent() !== 'granted') return null;
   let id = safeTry(() => storage?.getItem(key), null) || null;
   if (!id) {
     id =
@@ -186,17 +183,13 @@ const ROUTE_PREFIX_RE =
 const SIMPLE_STANDALONE_ROUTES = new Set(csv('contact,about,privacy,terms,marketing,404'));
 
 function classifyNonGameRoute(pathname) {
-  let normalized = isAStr(pathname) ? trimLow(pathname) : '';
-  if (!normalized) return 'lobby';
-  normalized = ('/' + normalized).replace(/\/{2,}/g, '/');
-  if (/^\/(?:(?:es\/)?index\.html|es\/?)?$/.test(normalized)) return 'lobby';
-
-  const stripped = normalized.replace(/^\/es(?=\/)/, '');
-  const pm = stripped.match(ROUTE_PREFIX_RE);
+  const n = isAStr(pathname) ? ('/' + trimLow(pathname)).replace(/\/{2,}/g, '/') : '';
+  if (!n || /^\/(?:(?:es\/)?index\.html|es\/?)?$/.test(n)) return 'lobby';
+  const s = n.replace(/^\/es(?=\/)/, '');
+  const pm = s.match(ROUTE_PREFIX_RE);
   if (pm) return pm[1] ? 'guides' : pm[2] ? 'leagues' : pm[3] ? 'answers' : 'trivia';
-
-  const key = stripped.replace(/\/+$/, '').replace(/^\/|\.html$/g, '');
-  return key === 'report-bug' ? 'report_bug' : SIMPLE_STANDALONE_ROUTES.has(key) ? key : 'lobby';
+  const k = s.replace(/\/+$/, '').replace(/^\/|\.html$/g, '');
+  return k === 'report-bug' ? 'report_bug' : SIMPLE_STANDALONE_ROUTES.has(k) ? k : 'lobby';
 }
 
 const getPathname = () => {
@@ -260,25 +253,20 @@ export function getActiveGameMetadata() {
   let leagueId = '';
   let parsedLeague = null;
   if (gameIdMatch) {
-    if (!/_(?:p|d)\d+\.html$/i.test(path)) {
-      const search = win?.location?.search || '';
-      if (isAStr(search) && search.includes('league=')) {
-        let sp = null;
-        safeTry(() => {
-          sp = new URLSearchParams(search);
-          leagueId = normalizeLeagueId(sp.get('league'));
-        });
-        if (leagueId) {
-          const lm = win.FootyLeagueMode;
-          if (lm?.parseLeagueParams) {
-            parsedLeague = lm.parseLeagueParams(search, path, gameId);
-            if (!parsedLeague) leagueId = '';
-          } else if (win.FootyUI?.hasPendingLeagueParam?.(search, path, gameId) === false) {
-            leagueId = '';
-          }
-          if (leagueId && !parsedLeague && sp) {
-            parsedLeague = { replay: /^(?:1|true)$/.test(trimLow(sp.get('replay'))) };
-          }
+    const search = !/_(?:p|d)\d+\.html$/i.test(path) && win?.location?.search;
+    if (isAStr(search) && search.includes('league=')) {
+      const sp = safeTry(() => new URLSearchParams(search));
+      leagueId = normalizeLeagueId(sp?.get('league'));
+      if (leagueId) {
+        const lm = win.FootyLeagueMode;
+        if (lm?.parseLeagueParams) {
+          parsedLeague = lm.parseLeagueParams(search, path, gameId);
+          if (!parsedLeague) leagueId = '';
+        } else if (win.FootyUI?.hasPendingLeagueParam?.(search, path, gameId) === false) {
+          leagueId = '';
+        }
+        if (leagueId && !parsedLeague && sp) {
+          parsedLeague = { replay: /^(?:1|true)$/.test(trimLow(sp.get('replay'))) };
         }
       }
     }
@@ -409,13 +397,8 @@ function canDispatchAnalytics() {
   );
 }
 
-function serializeBatchEnvelope(events) {
-  return JSON.stringify({
-    type: 'analytics_batch',
-    action: 'analytics_batch',
-    events,
-  });
-}
+const serializeBatchEnvelope = (events) =>
+  JSON.stringify({ type: 'analytics_batch', action: 'analytics_batch', events });
 
 const overBatchCap = (arr) =>
   arr.length > BATCH_SERVER_MAX_EVENTS || batchBytes(arr) > BATCH_MAX_BYTES;
@@ -455,11 +438,7 @@ export function flushAnalyticsBatch(options = {}) {
   const useBeacon = !!(options?.useBeacon || pendingBatchUseBeacon);
   pendingBatchUseBeacon = false;
 
-  if (
-    FootyConsent.getConsent() !== 'granted' ||
-    !outboundBatchQueue.length ||
-    !canDispatchAnalytics()
-  ) {
+  if (getConsent() !== 'granted' || !outboundBatchQueue.length || !canDispatchAnalytics()) {
     outboundBatchQueue.length = 0;
     return 0;
   }
@@ -540,7 +519,7 @@ export function withEventHold(fn, beforeFlush) {
 }
 
 export function replayOfflineTelemetryQueue() {
-  const c = FootyConsent.getConsent(),
+  const c = getConsent(),
     qKey = 'playmaker_offline_telemetry_queue';
   const items = safeTry(() => {
     if (c === 'denied') return localStorage.removeItem(qKey);
@@ -590,7 +569,7 @@ export function clearPreConsentEvents() {
 }
 
 export function flushPreConsentEvents() {
-  if (FootyConsent.getConsent() !== 'granted') return;
+  if (getConsent() !== 'granted') return;
   hydratePreConsentQueue();
   const queued = preConsentQueue.slice();
   clearPreConsentEvents();
@@ -641,7 +620,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
     heldEvents.push([eventName, { ...params }, queuedTimestamp]);
     return;
   }
-  const consent = FootyConsent.getConsent();
+  const consent = getConsent();
   if (consent !== 'granted') {
     if (consent === 'denied') {
       clearPreConsentEvents();
@@ -768,7 +747,7 @@ export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
   };
 
   const EXTRA_EVENT_KEYS =
-    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds'.split(
+    'consent_status,from_game,to_game,daily_completed,target_status,sort_rank,card_status,days_ago,streak,is_returning_player,first_visit_date,days_since_last_visit,is_returning_day,arcade_streak,session_games_completed,source_locale,target_locale,is_auto_open,duration_ms,share_surface,challenge_result,challenge_id,solve_time_sec,challenger_solve_time_sec,league_id,setting,value,rarity_score,rarity_tier,rarest_pick,is_replay,tie_breaker,challenger_rarity,outcome_reason,platform,install_method,cached_game_count,league_pack,lives_per_player,winner,p1_score,p2_score,reason,round_number,entry_source,shot_clock_seconds,question_count,cached_count,total_count,ready,date_key,trigger_source'.split(
       ','
     );
   if (shareChannel) payload.shareChannel = shareChannel;
@@ -827,7 +806,7 @@ function detectGameStart(e) {
     isInteractiveControlDisabled(e.target.closest(sel))
   )
     return;
-  const c = FootyConsent.getConsent();
+  const c = getConsent();
   if (c === 'denied' || (c === null && hasQueuedGameStart)) return;
   trackEvent('game_start');
   if (runtimeState.hasTrackedGameStart) detachGameStartListeners();
@@ -852,6 +831,7 @@ function resolveLanguageSwitchTargetLocale(linkEl) {
   return isLang(text) ? text : getActiveLocale() === 'es' ? 'en' : 'es';
 }
 
+const OVERFLOW_ID = 'fa-header-overflow-menu';
 const hasParentId = (el, id) =>
   findAncestor(el?.parentElement || el?.parentNode, (p) => p.id === id);
 
@@ -860,14 +840,12 @@ function handleLanguageSwitcherClick(linkEl, event) {
   if (isAObj(event)) event.__faLangSwitchTracked = true;
   const sourceLocale = getActiveLocale();
   const targetLocale = resolveLanguageSwitchTargetLocale(linkEl);
-  const meta = getActiveGameMetadata();
-  const isOverflow = hasParentId(linkEl, 'fa-header-overflow-menu');
   trackEvent('language_switch_click', {
-    gameId: meta.gameId,
+    gameId: getActiveGameMetadata().gameId,
     locale: sourceLocale,
     source_locale: sourceLocale,
     target_locale: targetLocale,
-    ...(isOverflow ? { entry_source: 'mobile_overflow_menu' } : {}),
+    ...(hasParentId(linkEl, OVERFLOW_ID) ? { entry_source: 'mobile_overflow_menu' } : {}),
     extraDetails: `from: ${sourceLocale} | to: ${targetLocale}`,
   });
 }
@@ -928,10 +906,7 @@ const findClosestControl = (target, selector) =>
             : tag === 'A' &&
                 (selector === 'a[href]'
                   ? (attr(node, 'href') ?? node.href)
-                  : selector === '#lang-switcher a'
-                    ? hasParentId(node, 'lang-switcher')
-                    : selector !== '#fa-header-overflow-menu a' ||
-                      hasParentId(node, 'fa-header-overflow-menu'));
+                  : hasParentId(node, selector.slice(1, -2)));
         });
 
 const SOCIAL_HOST_RE =
@@ -978,7 +953,7 @@ export function initDelegatedAnalyticsTracking() {
 
       const langLink =
         findClosestControl(target, '#lang-switcher a') ||
-        findClosestControl(target, '#fa-header-overflow-menu a');
+        findClosestControl(target, `#${OVERFLOW_ID} a`);
       if (langLink) return handleLanguageSwitcherClick(langLink, event);
 
       const meta = getActiveGameMetadata();
@@ -1059,12 +1034,10 @@ export function initDelegatedAnalyticsTracking() {
                 : normalizeLeagueId(dataAttr(anchor, 'league-slug')) || normalizeLeagueId(cm[1])) ||
               meta.league_id;
             if (toGame && lg) {
-              return trackEvent('league_hub_game_click', {
-                from_game: 'leagues',
+              return trackFrom('league_hub_game_click', undefined, `league_hub | league: ${lg}`, {
                 to_game: toGame,
                 league_id: lg,
                 useBeacon: true,
-                extraDetails: `surface: league_hub | league: ${lg}`,
               });
             }
           }
@@ -1128,7 +1101,20 @@ export function initDelegatedAnalyticsTracking() {
     (event) => {
       const d = event?.target;
       if (tagOf(d) !== 'DETAILS' || d.open !== true || hasCssClass(d, 'fa-faq')) return;
-      const gId = getActiveGameMetadata().gameId;
+      const meta = getActiveGameMetadata();
+      const gId = meta.gameId;
+      const emitSpoiler = (target, surface, extra) =>
+        trackEvent('spoiler_reveal', {
+          from_game: gId,
+          target,
+          method: 'details_toggle',
+          extraDetails: `surface: ${surface}`,
+          ...extra,
+        });
+      if (gId === 'leagues' && dataAttr(d, 'quiz-crawlable') === 'true') {
+        const lg = meta.league_id || normalizeLeagueId(getPathname().match(LEAGUE_PATH_RE)?.[1]);
+        return lg && emitSpoiler(lg, `league_quiz | league: ${lg}`, { league_id: lg });
+      }
       const cls =
         gId === 'answers' && hasCssClass(d, 'fa-adetails')
           ? 'fa-acard'
@@ -1139,12 +1125,8 @@ export function initDelegatedAnalyticsTracking() {
       for (const a of card?.querySelectorAll?.('a[href]') || []) {
         const mode = matchDailyGame(getControlTargetHref(a));
         if (mode) {
-          return trackEvent('spoiler_reveal', {
-            from_game: gId,
+          return emitSpoiler(mode, gId === 'answers' ? getAnswersSurface() : 'trivia_hub', {
             to_game: mode,
-            target: mode,
-            method: 'details_toggle',
-            extraDetails: `surface: ${gId === 'answers' ? getAnswersSurface() : 'trivia_hub'}`,
           });
         }
       }
@@ -1167,7 +1149,7 @@ export function initLanguageSwitcher(containerId = 'lang-switcher') {
         : 'text-on-surface-variant hover:text-white';
       return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${cls}" title="${title}" hreflang="${code}">${label}</a>`;
     };
-    container.innerHTML = `${mkLink('en', !isEs, FootyI18n.t('switch_to_en_title', 'Switch to English'))}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, FootyI18n.t('switch_to_es_title', 'Switch to Spanish'))}`;
+    container.innerHTML = `${mkLink('en', !isEs, _tKey('switch_to_en_title', 'Switch to English'))}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, _tKey('switch_to_es_title', 'Switch to Spanish'))}`;
     for (const link of container.querySelectorAll?.('a') || []) {
       link?.addEventListener?.('click', (event) => handleLanguageSwitcherClick(link, event));
     }

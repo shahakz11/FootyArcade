@@ -650,13 +650,19 @@ export function formatFee(val, transferType) {
 export function renderOutcomeBadge(status, opts = {}) {
   const key = typeof status === 'string' ? trimLowOverride(status) : '';
   const cfg = {
-    solved: ['check_circle', 'Solved', 'Resuelto'],
-    missed: ['cancel', 'Missed', 'Fallado'],
-    revealed: ['visibility', 'Revealed', 'Revelado'],
+    solved: [
+      'check_circle',
+      () => _tKey('outcome_solved', isSpanishLocale() ? 'Resuelto' : 'Solved'),
+    ],
+    missed: ['cancel', () => _tKey('outcome_missed', isSpanishLocale() ? 'Fallado' : 'Missed')],
+    revealed: [
+      'visibility',
+      () => _tKey('outcome_revealed', isSpanishLocale() ? 'Revelado' : 'Revealed'),
+    ],
   }[key];
   if (!cfg) return '';
   const p = 'fa-outcome-badge';
-  const label = _tKey(`outcome_${key}`, isSpanishLocale() ? cfg[2] : cfg[1]);
+  const label = cfg[1]();
   const extra = opts.className ? ` ${String(opts.className).trim()}` : '';
   return `<span class="${p} ${p}--${key}${opts.compact ? ` ${p}--compact` : ''}${extra}" data-outcome="${key}"><span class="material-symbols-outlined ${p}__icon" aria-hidden="true">${cfg[0]}</span><span class="${p}__label">${label}</span></span>`;
 }

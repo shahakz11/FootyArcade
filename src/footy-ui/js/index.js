@@ -187,11 +187,12 @@ const autoInitChallenge = createAutoInitChallenge(
 );
 
 const _es = (el) => el?._faEntrySourceOverride && { entrySource: el._faEntrySourceOverride };
+const _openWithOverride = (load, fn) => (b) => {
+  const o = _es(b);
+  _openLazy(load, (m) => fn(m, b, o));
+};
 const mountSettingsTrigger = () =>
-  _mountSettingsTrigger((b) => {
-    const o = _es(b);
-    _openLazy(loadSettings, (m) => m.openSettingsModal(b, o));
-  });
+  _mountSettingsTrigger(_openWithOverride(loadSettings, (m, b, o) => m.openSettingsModal(b, o)));
 
 const _te = (name) => (params) => trackEvent(name, params);
 
@@ -309,18 +310,7 @@ bootstrapFootyRuntime(
           id === 'lobby-stats-btn' || el.getAttribute?.('data-action') === 'open-lobby-stats'
             ? loadStats
             : loadFeedback,
-          (m) =>
-            m.openStatsModal
-              ? m.openStatsModal('lobby', el, o)
-              : m.openFeedback(
-                  o
-                    ? {
-                        triggerEl: el,
-                        category: el.getAttribute?.('data-feedback-category') || '',
-                        ...o,
-                      }
-                    : el
-                )
+          (m) => (m.openStatsModal ? m.openStatsModal('lobby', el, o) : m.openFeedback(el, o))
         );
       });
     }
@@ -344,10 +334,10 @@ bootstrapFootyRuntime(
     autoInitHowToPlay();
     const statsGameId = rawId === 'lobby' ? rawId : gameId;
     if (statsGameId) {
-      _mountStatsTrigger(statsGameId, (b) => {
-        const o = _es(b);
-        _openLazy(loadStats, (m) => m.openStatsModal(statsGameId, b, o));
-      });
+      _mountStatsTrigger(
+        statsGameId,
+        _openWithOverride(loadStats, (m, b, o) => m.openStatsModal(statsGameId, b, o))
+      );
     }
     mountOpenChallengeTrigger(daily, gameId, (opts) =>
       _openLazy(loadChallenge, (m) => m.openOpenChallengeModal(opts))

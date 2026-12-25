@@ -114,9 +114,12 @@ export const FootyAnnouncer = (function () {
   function announceHint(details, opts = {}) {
     const cleanDetails = formatDetails(details);
     if (!cleanDetails) return '';
-    const prefix = isSpanishLocale() ? 'Pista revelada' : 'Hint revealed';
     return announce(
-      uiT('a11y_hint_revealed', { details: cleanDetails }, `${prefix}: ${cleanDetails}`),
+      uiT(
+        'a11y_hint_revealed',
+        { details: cleanDetails },
+        isSpanishLocale() ? `Pista revelada: ${cleanDetails}` : `Hint revealed: ${cleanDetails}`
+      ),
       opts?.politeness || 'polite'
     );
   }
@@ -124,23 +127,21 @@ export const FootyAnnouncer = (function () {
   function announceReveal(details, opts = {}) {
     const cleanDetails = formatDetails(details);
     if (!cleanDetails) return '';
-    const isStep = Boolean(opts?.type === 'step');
-    const isEs = isSpanishLocale();
-    const prefix = isStep
-      ? isEs
-        ? 'Paso revelado'
-        : 'Step revealed'
-      : isEs
-        ? 'Jugador revelado'
-        : 'Player revealed';
-    return announce(
-      uiT(
-        isStep ? 'a11y_step_revealed' : 'a11y_player_revealed',
-        { name: cleanDetails, details: cleanDetails },
-        `${prefix}: ${cleanDetails}`
-      ),
-      opts?.politeness || 'polite'
-    );
+    const msg =
+      opts?.type === 'step'
+        ? uiT(
+            'a11y_step_revealed',
+            { name: cleanDetails, details: cleanDetails },
+            isSpanishLocale() ? `Paso revelado: ${cleanDetails}` : `Step revealed: ${cleanDetails}`
+          )
+        : uiT(
+            'a11y_player_revealed',
+            { name: cleanDetails, details: cleanDetails },
+            isSpanishLocale()
+              ? `Jugador revelado: ${cleanDetails}`
+              : `Player revealed: ${cleanDetails}`
+          );
+    return announce(msg, opts?.politeness || 'polite');
   }
 
   function clear() {
