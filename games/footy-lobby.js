@@ -1604,7 +1604,12 @@
       const archiveHtml = archiveInfo
         ? `<div class="fa-card-archive-row"><a href="${archiveInfo.href}" class="fa-card-archive-link" data-archive-game-id="${game.id}" data-days-ago="${archiveInfo.daysAgo}"><span class="fa-card-archive-label"><span class="material-symbols-outlined fa-card-archive-icon" aria-hidden="true">history</span><span>${copy.archiveLabel}</span></span><span class="fa-card-archive-progress${archiveInfo.completed >= archiveInfo.total ? ' is-complete' : ''}" data-archive-progress="true">${archiveInfo.completed}/${archiveInfo.total}</span></a></div>`
         : '';
-      card.innerHTML = `<a href="${game.link}" class="fa-card-primary-link cursor-pointer group" data-game-id="${game.id}" data-card-primary="true" data-card-status="${todayStatus.status || 'unplayed'}">${cardBodyHtml}</a>${archiveHtml}`;
+      const primaryCategoryAttr =
+        game.category && CATEGORIES.includes(game.category)
+          ? ` data-category="${game.category}"`
+          : '';
+      const primaryPnpAttr = game.supportsPassAndPlay ? ' data-supports-pass-and-play="true"' : '';
+      card.innerHTML = `<a href="${game.link}" class="fa-card-primary-link cursor-pointer group" data-game-id="${game.id}" data-card-primary="true" data-card-status="${todayStatus.status || 'unplayed'}"${primaryCategoryAttr}${primaryPnpAttr}>${cardBodyHtml}</a>${archiveHtml}`;
     }
     return card;
   }

@@ -80,11 +80,30 @@ export function FootyLives(cfg, onDeadCb) {
     syncAddBtn();
   }
 
-  const lose = (n = 1, opts) => {
+  this.lose = (n = 1, opts) => {
     const prev = lives;
     lives = Math.max(0, lives - n);
     if (lives < prev) playSfx('wrong');
     update(prev, { announce: true, deferDead: !!opts?.deferDead });
+  };
+  this.loseLife = this.lose;
+  this.add = (n = 1, reason = 'bonus', opts = {}) => {
+    const before = lives;
+    lives += n;
+    // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
+    update(before, { announce: false });
+    if (!opts?.silent && n > 0) playSfx('bonus');
+    trackEvent('extra_life', {
+      lives,
+      extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
+    });
+    if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
+      const toastMsg = _tKey(
+        'toast_life_added',
+        isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
+      );
+      toast(toastMsg, 'success');
+    }
   };
   Object.assign(this, {
     get: () => lives,
@@ -93,26 +112,6 @@ export function FootyLives(cfg, onDeadCb) {
       lives = n;
       update(prev, { announce: !opts?.silent, deferDead: !!opts?.deferDead });
     },
-    add: (n = 1, reason = 'bonus', opts = {}) => {
-      const before = lives;
-      lives += n;
-      // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
-      update(before, { announce: false });
-      if (!opts?.silent && n > 0) playSfx('bonus');
-      trackEvent('extra_life', {
-        lives,
-        extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
-      });
-      if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-        const toastMsg = _tKey(
-          'toast_life_added',
-          isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'
-        );
-        toast(toastMsg, 'success');
-      }
-    },
-    lose,
-    loseLife: lose,
     isDead: () => lives <= 0,
     hasPendingDead: () => pendingDead && lives <= 0,
     cancelPendingDead: () => {
@@ -322,10 +321,11 @@ export function FootyWrongGuesses(sectionId, containerId) {
     badge.appendChild?.(btn);
   }
 
-  const getAll = () =>
+  this.getAll = () =>
     Array.from(entries.values(), (e) =>
       e.id !== null ? { name: e.label, player_id: e.id } : e.norm
     );
+  this.getGuesses = this.getAll;
   const del = (item) => {
     const parsed = parseEntry(item);
     const key = parsed && findMatchKey(parsed);
@@ -340,17 +340,15 @@ export function FootyWrongGuesses(sectionId, containerId) {
     });
     if (!entries.size) section?.classList.add('hidden');
   };
+  this.setVarAppeal = (item, appealOpts) => {
+    const key = item && appealOpts && findMatchKey(parseEntry(item));
+    if (!key) return;
+    varAppeals.set(key, appealOpts);
+    renderBadgeVarButton(badgeElements.get(key), key);
+  };
+  this.refreshVarButtons = () => badgeElements.forEach(renderBadgeVarButton);
   Object.assign(this, {
     has: (item) => findMatchKey(parseEntry(item)) !== null,
-    getAll,
-    getGuesses: getAll,
-    setVarAppeal: (item, appealOpts) => {
-      const key = item && appealOpts && findMatchKey(parseEntry(item));
-      if (!key) return;
-      varAppeals.set(key, appealOpts);
-      renderBadgeVarButton(badgeElements.get(key), key);
-    },
-    refreshVarButtons: () => badgeElements.forEach(renderBadgeVarButton),
     restore: (list) => {
       if (Array.isArray(list)) list.forEach((item) => item && this.add(item));
     },

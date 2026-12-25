@@ -236,6 +236,10 @@ html[data-theme='light'] .fa-bit-status--in_progress {
   padding: 0;
   overflow: hidden;
 }
+.fa-lobby-game-card[hidden],
+.fa-card-primary-link[hidden] {
+  display: none;
+}
 .fa-card-primary-link {
   display: flex;
   flex-direction: column;
