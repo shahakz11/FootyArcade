@@ -1229,7 +1229,7 @@ function runTests() {
     // Only the 2 concurrent rate-limiter calls (VAR + Giphy) touched ScriptLock
     assert.strictEqual(env.lockStats.getScriptLockCalls, 2);
 
-    // Verify workbook open occurred before docLock.tryLock and challenge cache.put occurred AFTER docLock.releaseLock
+    // Verify workbook open occurred before docLock.tryLock and challenge cache.put occurred INSIDE docLock (before releaseLock)
     const createOpenIdx = env.events.findIndex((e) => e.type === 'spreadsheet.open');
     const createTryIdx = env.events.findIndex((e) => e.type === 'docLock.tryLock');
     const createReleaseIdx = env.events.findIndex((e) => e.type === 'docLock.releaseLock');
@@ -1241,13 +1241,13 @@ function runTests() {
       'Create must open workbook before lock'
     );
     assert(
-      createChallengeCachePutIdx > createReleaseIdx,
-      `Create safeCachePutJson_ (${createChallengeCachePutIdx}) must run after docLock.releaseLock (${createReleaseIdx})`
+      createChallengeCachePutIdx > createTryIdx && createChallengeCachePutIdx < createReleaseIdx,
+      `Create safeCachePutJson_ (${createChallengeCachePutIdx}) must run inside DocumentLock (${createTryIdx}..${createReleaseIdx})`
     );
     assert.strictEqual(
       env.events[createChallengeCachePutIdx].docLockHeld,
-      false,
-      'Create challenge cache.put must execute with docLockHeld === false'
+      true,
+      'Create challenge cache.put must execute with docLockHeld === true'
     );
 
     // 7b. Submit Open Challenge Entry (new entry)
@@ -1294,12 +1294,12 @@ function runTests() {
       'Submit must open workbook before lock'
     );
     assert(
-      submitCachePutIdx > submitReleaseIdx,
-      `Submit safeCachePutJson_ (${submitCachePutIdx}) must run after docLock.releaseLock (${submitReleaseIdx})`
+      submitCachePutIdx > submitTryIdx && submitCachePutIdx < submitReleaseIdx,
+      `Submit safeCachePutJson_ (${submitCachePutIdx}) must run inside DocumentLock (${submitTryIdx}..${submitReleaseIdx})`
     );
-    assert.strictEqual(submitEvents[submitCachePutIdx].docLockHeld, false);
+    assert.strictEqual(submitEvents[submitCachePutIdx].docLockHeld, true);
 
-    // 7c. Submit Open Challenge Entry (duplicate branch) also runs safeCachePutJson_ strictly after unlock
+    // 7c. Submit Open Challenge Entry (duplicate branch) also runs safeCachePutJson_ strictly inside DocumentLock
     const dupEventOffset = env.events.length;
     const scriptLocksBeforeDup = env.lockStats.getScriptLockCalls;
     const dupRes = JSON.parse(
@@ -1325,15 +1325,16 @@ function runTests() {
     assert.strictEqual(dupRes.duplicate, true);
     assert.strictEqual(env.lockStats.getScriptLockCalls, scriptLocksBeforeDup);
     const dupEvents = env.events.slice(dupEventOffset);
+    const dupTryIdx = dupEvents.findIndex((e) => e.type === 'docLock.tryLock');
     const dupReleaseIdx = dupEvents.findIndex((e) => e.type === 'docLock.releaseLock');
     const dupCachePutIdx = dupEvents.findIndex(
       (e) => e.type === 'cache.put' && e.key === 'open_challenge_v1_' + createdId
     );
     assert(
-      dupCachePutIdx > dupReleaseIdx,
-      `Duplicate submit safeCachePutJson_ (${dupCachePutIdx}) must run after docLock.releaseLock (${dupReleaseIdx})`
+      dupCachePutIdx > dupTryIdx && dupCachePutIdx < dupReleaseIdx,
+      `Duplicate submit safeCachePutJson_ (${dupCachePutIdx}) must run inside DocumentLock (${dupTryIdx}..${dupReleaseIdx})`
     );
-    assert.strictEqual(dupEvents[dupCachePutIdx].docLockHeld, false);
+    assert.strictEqual(dupEvents[dupCachePutIdx].docLockHeld, true);
 
     // 7d. Fallback to ScriptLock when getDocumentLock is missing or returns null
     for (const cfg of [
