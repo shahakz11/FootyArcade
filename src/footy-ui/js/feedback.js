@@ -1,4 +1,6 @@
 // User feedback modal and webhook submission
+import '../css/modals.css';
+import '../css/feedback-modal.css';
 import {
   $id,
   $el,

@@ -81,6 +81,11 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         for path in (FOOTY_UI_CSS, FOOTY_UI_DEFERRED_CSS):
             with open(path, encoding="utf-8") as f:
                 css_parts.append(f.read())
+        css_dir = os.path.join(PROJECT_ROOT, "src", "footy-ui", "css")
+        for fn in sorted(os.listdir(css_dir)):
+            if fn.endswith(".css"):
+                with open(os.path.join(css_dir, fn), encoding="utf-8") as f:
+                    css_parts.append(f.read())
         cls.css = "\n".join(css_parts)
 
     def test_root_declares_dark_color_scheme(self):

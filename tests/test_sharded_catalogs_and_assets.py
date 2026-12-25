@@ -760,15 +760,20 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             11500,
             f"Critical games/footy-ui.min.css gzip9 size exceeded 11,500 B budget: {critical_gz_bytes} B",
         )
+        deferred_raw_bytes = len(deferred_min_css.encode("utf-8"))
+        deferred_gz_bytes = len(gzip.compress(deferred_min_css.encode("utf-8"), compresslevel=9))
+        self.assertLess(
+            deferred_raw_bytes,
+            42000,
+            f"Deferred games/footy-ui-deferred.min.css raw size exceeded 42,000 B budget: {deferred_raw_bytes} B",
+        )
+        self.assertLess(
+            deferred_gz_bytes,
+            8000,
+            f"Deferred games/footy-ui-deferred.min.css gzip9 size exceeded 8,000 B budget: {deferred_gz_bytes} B",
+        )
         for deferred_selector in (
-            ".fa-modal-card{",
-            ".fa-feedback-modal-backdrop{",
-            ".fa-var-btn{",
-            ".fa-pwa-banner-wrap{",
             ".fa-suggestions-wrapper{",
-            "#stats-modal{",
-            "#fa-settings-modal{",
-            "#fa-challenge-banner{",
             ".fa-dropdown-listbox{",
             ".fa-dropdown-row{",
             "#fa-toast-container{",
@@ -787,6 +792,53 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 deferred_selector,
                 deferred_min_css,
                 f"Deferred selector {deferred_selector} missing from games/footy-ui-deferred.min.css",
+            )
+
+        # On-demand modal & feature CSS must be co-located inside lazy chunks under games/chunks/
+        # and absent from both critical games/footy-ui.min.css and games/footy-ui-deferred.min.css.
+        chunk_contents = {}
+        for chunk_path in sorted(glob.glob(os.path.join(ROOT_DIR, "games", "chunks", "*.js"))):
+            with open(chunk_path, encoding="utf-8") as cf:
+                chunk_contents[os.path.basename(chunk_path)] = cf.read()
+        all_chunks_text = "\n".join(chunk_contents.values())
+        for lazy_modal_selector in (
+            ".fa-modal-card{",
+            ".fa-confirm-backdrop{",
+            ".fa-feedback-modal-backdrop{",
+            ".fa-var-btn{",
+            ".fa-pwa-banner-wrap{",
+            "#stats-modal{",
+            ".fa-modal-daily-progress{",
+            ".htp-cd{",
+            "#fa-settings-modal{",
+            "#fa-challenge-banner{",
+            ".fa-lb-card{",
+        ):
+            self.assertNotIn(
+                lazy_modal_selector,
+                min_css,
+                f"Lazy modal selector {lazy_modal_selector} must not enter critical games/footy-ui.min.css",
+            )
+            self.assertNotIn(
+                lazy_modal_selector,
+                deferred_min_css,
+                f"Lazy modal selector {lazy_modal_selector} must not re-enter games/footy-ui-deferred.min.css",
+            )
+            self.assertIn(
+                lazy_modal_selector,
+                all_chunks_text,
+                f"Lazy modal selector {lazy_modal_selector} missing from lazy chunks under games/chunks/",
+            )
+
+        # Shared modals.css rules must be emitted once in a single deduplicated chunk
+        for shared_modal_token in (".fa-modal-card{", "@keyframes fa-modal-card-in{"):
+            matching_chunks = [
+                name for name, text in chunk_contents.items() if shared_modal_token in text
+            ]
+            self.assertEqual(
+                len(matching_chunks),
+                1,
+                f"Expected shared modals.css token {shared_modal_token} in exactly 1 lazy chunk, found in {matching_chunks}",
             )
 
         # Every HTML page loading footy-ui.min.css must load footy-ui-deferred.min.css asynchronously + <noscript>

@@ -1,4 +1,5 @@
 // Global Daily & Weekly Arcade Leaderboard (zero sign-up via fa_oc_participant_id)
+import '../css/leaderboard.css';
 import {
   $id,
   $el,

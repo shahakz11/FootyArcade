@@ -377,55 +377,7 @@
   color: var(--fa-text-strong);
 }
 
-/* ── Open Challenge Lobby & Modal (#fa-open-challenge-modal) ── */
-.fa-filter-chip-oc {
-  gap: 6px;
-}
-.fa-oc-ico {
-  font-size: 15px;
-  line-height: 1;
-}
-.fa-oc-lobby-btn svg {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-}
-.fa-filter-chip-oc.is-active,
-.fa-oc-lobby-btn {
-  color: var(--fa-partial-text);
-}
-.fa-filter-chip-oc.is-active,
-.fa-oc-lobby-btn {
-  border: 1px solid rgba(var(--fa-partial-rgb), 0.45);
-  background: rgba(var(--fa-partial-rgb), 0.14);
-}
-.fa-filter-chip-oc.is-active,
-.fa-oc-lobby-btn:hover,
-.fa-oc-lobby-btn.is-active,
-html[data-contrast='high'] .fa-oc-lobby-btn {
-  border-color: var(--fa-partial-text);
-}
-.fa-oc-lobby-btn {
-  gap: 5px;
-  padding: 6px 10px;
-  border-radius: 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-@media (max-width: 640px), (pointer: coarse) {
-  #fa-oc-lobby-btn {
-    min-width: 44px;
-    min-height: 44px;
-    box-sizing: border-box;
-  }
-}
-.fa-header-oc-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
+/* ── Open Challenge Modal (#fa-open-challenge-modal) ───────── */
 #fa-open-challenge-modal {
   position: fixed;
   inset: 0;
