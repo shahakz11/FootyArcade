@@ -1467,7 +1467,15 @@ function buildStandaloneTarget(target, bilingualKeys, glossary) {
 
 const RUNTIME_CACHE_MANIFEST_REL = 'data/runtime_cache_manifest.json';
 
-const OFFLINE_ESSENTIAL_CHUNK_PREFIXES = ['modal', 'onboarding', 'settings', 'share', 'stats'];
+const OFFLINE_ESSENTIAL_CHUNK_PREFIXES = [
+  'modal',
+  'onboarding',
+  'settings',
+  'share',
+  'stats',
+  'var',
+  'header-overflow',
+];
 
 function isOfflineEssentialChunkName(chunkName) {
   return OFFLINE_ESSENTIAL_CHUNK_PREFIXES.some((prefix) => chunkName.startsWith(`${prefix}-`));
@@ -1554,6 +1562,33 @@ function extractStaticFootyShellChunks(outputsOrRoot = ROOT, options = {}) {
 
 function extractPrecacheFootyUiChunks(outputsOrRoot = ROOT) {
   return extractStaticFootyUiChunks(outputsOrRoot);
+}
+
+function extractDailyPackLazyChunks(outputsOrRoot = ROOT) {
+  const allOfflineChunks = extractStaticFootyUiChunks(outputsOrRoot, {
+    includeOfflineEssential: true,
+  });
+  const precacheSet = new Set(extractPrecacheFootyUiChunks(outputsOrRoot));
+  return allOfflineChunks.filter((chunk) => !precacheSet.has(chunk)).sort();
+}
+
+async function syncDailyPackLazyChunksInLobbySource(rawSource, lazyChunks) {
+  const chunks = Array.from(new Set(lazyChunks || [])).sort();
+  const beginMarker =
+    '// BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)';
+  const endMarker = '// END GENERATED: DAILY_PACK_LAZY_CHUNKS';
+  const body = `  const DAILY_PACK_LAZY_CHUNKS = [\n${chunks.map((chunk) => `    '${chunk}',`).join('\n')}\n  ];`;
+  const updated = replaceBoundedBlock(
+    rawSource,
+    beginMarker,
+    endMarker,
+    body,
+    'games/footy-lobby.js'
+  );
+  return prettier.format(updated, {
+    ...PRETTIER_CONFIG,
+    parser: 'babel',
+  });
 }
 
 function syncModulePreloadsInHtml(rawHtml, staticChunks) {
@@ -1812,6 +1847,30 @@ async function main() {
     ...buildFootyUiCss(),
   ];
 
+  const dailyPackLazyChunks = extractDailyPackLazyChunks(outputs);
+  const lobbyPath = path.join(ROOT, 'games', 'footy-lobby.js');
+  if (fs.existsSync(lobbyPath)) {
+    const lobbyExisting = fs.readFileSync(lobbyPath, 'utf8');
+    const lobbySynced = await syncDailyPackLazyChunksInLobbySource(
+      lobbyExisting,
+      dailyPackLazyChunks
+    );
+    const kb = (Buffer.byteLength(lobbySynced, 'utf8') / 1024).toFixed(1);
+    if (checkOnly) {
+      if (lobbyExisting !== lobbySynced) {
+        stale.push('games/footy-lobby.js');
+      }
+      console.log(
+        `  [check] games/footy-lobby.js  ${kb}kb${lobbyExisting === lobbySynced ? '  OK' : '  STALE'}`
+      );
+    } else if (lobbyExisting !== lobbySynced) {
+      fs.writeFileSync(lobbyPath, lobbySynced, 'utf8');
+      console.log(`  [synced] games/footy-lobby.js  ${kb}kb`);
+    } else {
+      console.log(`  [synced] games/footy-lobby.js  ${kb}kb  (unchanged)`);
+    }
+  }
+
   for (const target of STANDALONE_TARGETS) {
     outputs.push(...buildStandaloneTarget(target, bilingualKeys, esGlossary));
   }
@@ -1982,6 +2041,8 @@ module.exports = {
   extractStaticFootyUiChunks,
   extractStaticFootyShellChunks,
   extractPrecacheFootyUiChunks,
+  extractDailyPackLazyChunks,
+  syncDailyPackLazyChunksInLobbySource,
   syncModulePreloadsInHtml,
   syncStaticChunksInSwSource,
   collectGameHtmlFiles,
