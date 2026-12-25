@@ -1881,6 +1881,8 @@
     );
     hideEl(document.getElementById('fa-league-mode-bar'));
     hideEl(document.getElementById('fa-oc-lobby-btn'));
+    hideEl(document.getElementById('give-up-btn'));
+    hideEl(document.getElementById('pnp-trigger-btn'));
     setTriggerActive(true);
   }
 
@@ -2048,11 +2050,23 @@
       hud.id = 'fa-pnp-hud';
       hud.className = 'fa-pnp-hud';
       hud.setAttribute('aria-label', t('badge'));
-      const anchor =
-        document.getElementById('fa-guess-panel') ||
-        document.getElementById('arena-section') ||
-        document.querySelector?.('main');
-      if (anchor && anchor.parentNode) {
+      let anchor = null;
+      if (activeAdapter?.anchorSelector && typeof document.querySelector === 'function') {
+        try {
+          anchor = document.querySelector(activeAdapter.anchorSelector);
+        } catch (_) {
+          anchor = null;
+        }
+      }
+      if (!anchor) {
+        anchor =
+          document.getElementById('fa-guess-panel') ||
+          document.getElementById('arena-section') ||
+          document.querySelector?.('main');
+      }
+      if (anchor && String(anchor.tagName || '').toUpperCase() === 'MAIN') {
+        anchor.insertBefore(hud, anchor.firstChild || anchor.children?.[0] || null);
+      } else if (anchor && anchor.parentNode) {
         anchor.parentNode.insertBefore(hud, anchor);
       } else if (document.body) {
         document.body.appendChild(hud);
@@ -2537,22 +2551,8 @@
     const base = `${resolveGamesBase()}league-packs/${encodeURIComponent(slug)}/${encodeURIComponent(gameId)}`;
     const entry = getOrCreatePackEntry(slug, gameId);
     const assetQuery = resolveAssetVersionQuery();
-    const isColdManifest = !entry.manifest;
-    const rawIdx = Number.isFinite(Number(puzzleIndex)) ? Math.floor(Number(puzzleIndex)) : 0;
 
-    const manifestPromise = ensurePackManifest(entry, base, assetQuery);
-
-    let speculativeChunkIdx = -1;
-    let speculativeUrl = '';
-    let speculativeChunkPromise = null;
-    if (isColdManifest) {
-      speculativeChunkIdx = rawIdx <= 0 ? 0 : Math.floor(rawIdx / 10);
-      speculativeUrl = `${base}/c${speculativeChunkIdx}.json${assetQuery}`;
-      speculativeChunkPromise = ensurePackChunk(entry, speculativeChunkIdx, speculativeUrl);
-      speculativeChunkPromise.catch(() => {});
-    }
-
-    const m = await manifestPromise;
+    const m = await ensurePackManifest(entry, base, assetQuery);
     const count = Math.max(0, Number(m?.count) || 0);
     if (count <= 0) throw new Error('Empty pack');
     const idx = ((puzzleIndex % count) + count) % count;
@@ -2567,19 +2567,7 @@
     const q = ver ? `?v=${encodeURIComponent(ver)}` : '';
     const exactChunkUrl = `${base}/c${chunkIdx}.json${q}`;
 
-    let chunkPromise;
-    if (entry.chunks[chunkIdx]) {
-      chunkPromise = Promise.resolve(entry.chunks[chunkIdx]);
-    } else if (speculativeChunkPromise && speculativeChunkIdx === chunkIdx) {
-      chunkPromise = speculativeChunkPromise.catch((err) => {
-        if (exactChunkUrl !== speculativeUrl) {
-          return ensurePackChunk(entry, chunkIdx, exactChunkUrl);
-        }
-        throw err;
-      });
-    } else {
-      chunkPromise = ensurePackChunk(entry, chunkIdx, exactChunkUrl);
-    }
+    const chunkPromise = ensurePackChunk(entry, chunkIdx, exactChunkUrl);
 
     const poolPromise =
       prefetchedPoolId && prefetchedPoolHash

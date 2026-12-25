@@ -13,12 +13,12 @@
 
   const CATEGORIES = [
     'all',
+    'open_challenge',
+    'two_player',
     'transfers',
     'connections',
     'records',
     'logic',
-    'two_player',
-    'open_challenge',
   ];
 
   // ── Fallback game list (matches games.json) ──────────────────
@@ -435,6 +435,23 @@
     }
   }
 
+  // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
+  const DAILY_PACK_LAZY_CHUNKS = [
+    'chunk-CYWDDURN.js',
+    'chunk-JRCXBQ5F.js',
+    'chunk-OS7GAGEE.js',
+    'chunk-WK5ZHEX6.js',
+    'chunk-YPSD6VVC.js',
+    'header-overflow-SVOEFY47.js',
+    'modal-P4FB5REI.js',
+    'onboarding-GSAFHAEP.js',
+    'settings-Z3FIEHFA.js',
+    'share-QH37XSPA.js',
+    'stats-DD7VYC7A.js',
+    'var-VIL6V7Y4.js',
+  ];
+  // END GENERATED: DAILY_PACK_LAZY_CHUNKS
+
   function buildDailyPackUrls(games, lang) {
     const l = lang === 'es' ? 'es' : 'en';
     const v = resolveAssetVersion();
@@ -457,6 +474,7 @@
       'catalog/players/_seed.json',
       'catalog/clubs/_seed.json',
     ].forEach((p) => add(`/games/${p}${q}`));
+    DAILY_PACK_LAZY_CHUNKS.forEach((chunk) => add(`/games/chunks/${chunk}`));
     add('/assets/playmaker_header_logo.png');
     return urls;
   }
@@ -477,6 +495,22 @@
       return false;
     }
   };
+
+  function syncOfflinePackStateForToday(lang) {
+    const today = getUtcTodayStr();
+    const l = lang === 'es' ? 'es' : offlinePackState.lang === 'es' ? 'es' : 'en';
+    const v = offlinePackState.version || resolveAssetVersion();
+    if (offlinePackState.dateKey !== today || offlinePackState.lang !== l) {
+      offlinePackState = {
+        status: isPackReady(l, today, v) ? 'ready' : 'save',
+        dateKey: today,
+        lang: l,
+        version: v,
+      };
+      return true;
+    }
+    return false;
+  }
 
   function getOfflinePillMeta(status, lang) {
     const isEs = lang === 'es';
@@ -507,7 +541,12 @@
     const l = lang === 'es' ? 'es' : 'en';
     const d = getUtcTodayStr();
     const v = resolveAssetVersion();
-    offlinePackState = { status: 'save', dateKey: d, lang: l, version: v };
+    offlinePackState = {
+      status: isPackReady(l, d, v) ? 'ready' : 'save',
+      dateKey: d,
+      lang: l,
+      version: v,
+    };
 
     if (!offlineSwListenerBound && sw.addEventListener) {
       offlineSwListenerBound = true;
@@ -1287,6 +1326,59 @@
                 )
           }</span>`
         : '';
+
+    const badgeDefaultText = tr('m_tr', isEs ? 'Vitrina' : 'Trophy Shelf', null, lang);
+    const badgeChipAria = badgeDefaultText;
+    const badgeTrophySvg =
+      '<svg class="fa-badges-chip-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 21h8M10 18h4"/></svg>';
+    const badgeChipHtml = `<button id="fa-hub-badges-chip" type="button" class="fa-daily-strip-badges-chip" data-action="open-lobby-stats" data-view="trophies" aria-label="${badgeChipAria}">${badgeTrophySvg}<span class="fa-badges-chip-count">${badgeDefaultText}</span></button>`;
+
+    const hydrateBadgesChip = () => {
+      const chip =
+        typeof document !== 'undefined' ? document.getElementById('fa-hub-badges-chip') : null;
+      const valEl = chip?.querySelector?.('.fa-badges-chip-count');
+      if (!valEl) return;
+      const setCount = (count) => {
+        valEl.textContent = tr(
+          'm_ch',
+          isEs ? `${count} Logros` : `${count} Badges`,
+          { count },
+          lang
+        );
+      };
+      let hasMs = false;
+      let count = 0;
+      try {
+        const rawMs =
+          typeof localStorage !== 'undefined' && localStorage.getItem('footy_v2_milestones');
+        if (rawMs) {
+          const parsedMs = JSON.parse(rawMs);
+          hasMs = Boolean(parsedMs && parsedMs.backfilledAt);
+          if (parsedMs && parsedMs.unlocked && typeof parsedMs.unlocked === 'object') {
+            count = Object.keys(parsedMs.unlocked).length;
+          }
+        }
+      } catch (_) {}
+      if (hasMs) {
+        setCount(count);
+        return;
+      }
+      const hasAnyHistory =
+        snapshot.completed > 0 ||
+        arcadeStreak > 0 ||
+        Boolean(
+          cfg.statsByGameId &&
+          Object.values(cfg.statsByGameId).some((s) => s && (s.played > 0 || s.won > 0))
+        );
+      if (!hasAnyHistory) {
+        setCount(0);
+      }
+    };
+    if (typeof setTimeout === 'function') {
+      const tid = setTimeout(hydrateBadgesChip, 0);
+      tid?.unref?.();
+    }
+
     const resetLabel = tr('daily_reset_in', isEs ? 'REINICIO EN' : 'NEXT RESET IN', null, lang);
     const initialCountdown = progressApi.formatUtcCountdown();
 
@@ -1347,19 +1439,24 @@
     const offlinePillHtml = `<button id="fa-hub-offline-pill" type="button" class="fa-offline-pill${oReady ? ' is-ready' : ''}" data-offline-state="${currentOfflineStatus}" aria-live="polite" aria-busy="${oSaving ? 'true' : 'false'}"${oSaving ? ' disabled' : ''}>${oIcon}<span>${oLabel}</span></button>`;
 
     strip.classList?.[snapshot.allCompleted ? 'add' : 'remove']?.('is-daily-sweep');
-    strip.innerHTML = `<div class="fa-daily-strip-main"><div class="fa-daily-strip-meta"><span class="fa-daily-strip-count-group"><span class="fa-daily-strip-count">${playedLabel}</span>${streakPillHtml}</span>${offlinePillHtml}<span class="fa-daily-strip-reset"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span class="fa-sr-only">${resetLabel} </span><span class="fa-daily-strip-reset-label" aria-hidden="true">${resetLabel}</span><span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span></span></div><div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${segmentsHtml}</div></div><div class="fa-daily-strip-action">${actionHtml}</div>`;
+    strip.innerHTML = `<div class="fa-daily-strip-main"><div class="fa-daily-strip-meta"><span class="fa-daily-strip-count-group"><span class="fa-daily-strip-count">${playedLabel}</span>${streakPillHtml}${badgeChipHtml}</span>${offlinePillHtml}<span class="fa-daily-strip-reset"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span class="fa-sr-only">${resetLabel} </span><span class="fa-daily-strip-reset-label" aria-hidden="true">${resetLabel}</span><span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span></span></div><div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${segmentsHtml}</div></div><div class="fa-daily-strip-action">${actionHtml}</div>`;
 
     strip.classList?.remove?.('hidden');
 
     const findEl = (id) => strip.querySelector?.(`#${id}`) || document.getElementById(id);
+    const badgesChipEl = findEl('fa-hub-badges-chip');
+    badgesChipEl?.addEventListener?.('click', (e) => {
+      e?.preventDefault?.();
+      e?.stopPropagation?.();
+      ui()?.openStatsModal?.('lobby', badgesChipEl, { view: 'trophies' });
+    });
     const offlinePillEl = findEl('fa-hub-offline-pill');
     offlinePillEl?.addEventListener?.('click', () => {
       const today = getUtcTodayStr();
       if (
-        offlinePackState.status === 'saving' ||
-        (offlinePackState.status === 'ready' &&
-          offlinePackState.dateKey === today &&
-          offlinePackState.lang === lang)
+        offlinePackState.dateKey === today &&
+        offlinePackState.lang === lang &&
+        (offlinePackState.status === 'saving' || offlinePackState.status === 'ready')
       ) {
         return;
       }
@@ -2195,6 +2292,7 @@
     const opts = config || {};
     const lang = opts.lang === 'es' ? 'es' : 'en';
     const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'es' ? '../games.json' : 'games.json');
+    const revalidateCatalog = opts.revalidateCatalog === true;
     const copy = LOCALE_STRINGS[lang] || LOCALE_STRINGS.en;
 
     const grid = document.getElementById('games-grid');
@@ -2209,7 +2307,14 @@
     }
 
     const storageMap = new Map();
-    const filterState = { category: 'all', unplayedOnly: false };
+    let initialCategory = 'all';
+    try {
+      const catParam = new URLSearchParams(global.location?.search || '').get('cat');
+      if (catParam && CATEGORIES.includes(catParam)) {
+        initialCategory = catParam;
+      }
+    } catch (_) {}
+    const filterState = { category: initialCategory, unplayedOnly: false };
     let currentGames = FALLBACK_GAMES.map((g) => localizeGame(g, lang));
     let renderedSignature = getCatalogSignature(currentGames);
     let lastRenderedDate = getUtcTodayStr();
@@ -2246,6 +2351,7 @@
 
     const refreshLobbyState = ({ refetchCatalog = false } = {}) => {
       lastRenderedDate = getUtcTodayStr();
+      syncOfflinePackStateForToday(lang);
       storageMap.clear();
       const updated = renderCurrent();
       calculateGlobalStats(updated.statsByGameId);
@@ -2256,12 +2362,6 @@
     };
 
     const handleRollover = () => {
-      offlinePackState = {
-        status: 'save',
-        dateKey: getUtcTodayStr(),
-        lang: lang === 'es' ? 'es' : 'en',
-        version: resolveAssetVersion(),
-      };
       refreshLobbyState({ refetchCatalog: true });
       scheduleDailyOfflinePrefetch(() => currentGames, lang);
     };
@@ -2383,8 +2483,9 @@
       });
     }
 
-    // Non-blocking background revalidation against canonical games.json URL (no ?t= cache-buster)
-    const refreshPromise = fetchAndRefreshCatalog();
+    // Default homepage boots render from build-synced inline FALLBACK_GAMES without fetching games.json.
+    // Callers can opt into background revalidation against canonical games.json via { revalidateCatalog: true }.
+    const refreshPromise = revalidateCatalog ? fetchAndRefreshCatalog() : Promise.resolve(false);
 
     // Live sync listeners: bfcache/Back navigation (pageshow), tab visibility return, and cross-tab storage writes
     const cleanups = [];
@@ -2498,7 +2599,13 @@
     let accentApplied = applyAccent();
     const startApp = () => {
       if (!accentApplied) accentApplied = applyAccent();
-      calculateGlobalStats(loadGames({ lang, gamesJsonUrl })?.statsByGameId);
+      calculateGlobalStats(
+        loadGames({
+          lang,
+          gamesJsonUrl,
+          ...(opts.revalidateCatalog === true ? { revalidateCatalog: true } : {}),
+        })?.statsByGameId
+      );
       ui()?.initLobbyLeaderboard?.({ lang });
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp);
@@ -2517,6 +2624,7 @@
     shareDailyScorecardImage,
     renderDailyProgressStrip,
     buildDailyPackUrls,
+    DAILY_PACK_LAZY_CHUNKS,
     shouldAutoPrefetchDailyPack,
     getCatalogSignature,
     withPassAndPlayMode,

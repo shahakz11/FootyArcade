@@ -6,6 +6,7 @@ Mirrors `FootyUI.normalizeStr` in `games/footy-ui.js` so Python dataset builders
 daily compilation (`fetch_daily.py`), and frontend matching produce identical keys.
 """
 
+from functools import lru_cache
 import re
 import unicodedata
 
@@ -46,18 +47,8 @@ def strip_invisible_chars(text):
     return INVISIBLE_CHARS_RE.sub("", text).strip()
 
 
-def normalize_player_name(text):
-    """
-    Canonical Unicode folding for player names and search queries:
-      1. Strip invisible Unicode control characters (U+200B..U+200F, U+202A..U+202E, U+FEFF).
-      2. Fold special Latin letters (ı, İ, ł, Ł, æ, Æ, ð, Ð, þ, Þ, ø, Ø, đ, Đ, œ, Œ, ß, ẞ).
-      3. Strip combining diacritical marks via NFD decomposition.
-      4. Lowercase.
-      5. Replace punctuation (-._') with spaces and collapse whitespace.
-    """
-    if not text:
-        return ""
-    s = str(text)
+@lru_cache(maxsize=262144)
+def _normalize_player_name_str(s: str) -> str:
     if s.isascii():
         if "&" in s:
             s = s.replace("&", " and ")
@@ -72,6 +63,24 @@ def normalize_player_name(text):
     s = PUNCT_TO_SPACE_RE.sub(" ", s)
     s = MULTI_SPACE_RE.sub(" ", s)
     return s.strip()
+
+
+def normalize_player_name(text):
+    """
+    Canonical Unicode folding for player names and search queries:
+      1. Strip invisible Unicode control characters (U+200B..U+200F, U+202A..U+202E, U+FEFF).
+      2. Fold special Latin letters (ı, İ, ł, Ł, æ, Æ, ð, Ð, þ, Þ, ø, Ø, đ, Đ, œ, Œ, ß, ẞ).
+      3. Strip combining diacritical marks via NFD decomposition.
+      4. Lowercase.
+      5. Replace punctuation (-._') with spaces and collapse whitespace.
+    """
+    if not text:
+        return ""
+    return _normalize_player_name_str(text if type(text) is str else str(text))
+
+
+normalize_player_name.cache_info = _normalize_player_name_str.cache_info
+normalize_player_name.cache_clear = _normalize_player_name_str.cache_clear
 
 
 def _non_ascii_count(text):

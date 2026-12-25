@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 import urllib.error
+import urllib.parse
 from contextlib import redirect_stdout
 from unittest import mock
 
@@ -42,7 +43,12 @@ def _make_actions_api_urlopen(
         if "/actions/runs/" in url and "/jobs" in url:
             run_id_str = url.split("/actions/runs/", 1)[1].split("/jobs", 1)[0]
             return _FakeResponse(200, json.dumps({"jobs": jobs_map.get(int(run_id_str), [])}))
-        return _FakeResponse(200, json.dumps({"workflow_runs": runs}))
+        qs = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+        page = int(qs.get("page", ["1"])[0])
+        per_page = int(qs.get("per_page", [str(len(runs) or 30)])[0])
+        start = (page - 1) * per_page
+        page_runs = runs[start : start + per_page]
+        return _FakeResponse(200, json.dumps({"workflow_runs": page_runs}))
 
     return _fake_urlopen
 
@@ -511,9 +517,9 @@ class TestClaspDeployUtils(unittest.TestCase):
                 current_run_id="903",
                 job_name="Deploy Google Apps Script Backend",
             )
-        self.assertEqual(backend_sha, "sha_backend_ok")
-        self.assertIn("status=completed", backend_urls[0])
-        self.assertIn("/actions/runs/902/jobs?per_page=100", backend_urls[1])
+        self.assertEqual(backend_sha, "sha_outreach_ok")
+        self.assertIn("status=success", backend_urls[0])
+        self.assertIn("/actions/runs/901/jobs?per_page=100", backend_urls[1])
         self.assertEqual(len(backend_urls), 2)
 
         outreach_urls: list[str] = []
@@ -528,7 +534,9 @@ class TestClaspDeployUtils(unittest.TestCase):
                 job_name="Deploy Google Apps Script Outreach",
             )
         self.assertEqual(outreach_sha, "sha_outreach_ok")
-        self.assertEqual(len(outreach_urls), 3)
+        self.assertIn("status=success", outreach_urls[0])
+        self.assertIn("/actions/runs/901/jobs?per_page=100", outreach_urls[1])
+        self.assertEqual(len(outreach_urls), 2)
 
     def test_fetch_last_successful_deploy_sha_skipped_job_requires_green_run(self):
         runs = [
@@ -564,7 +572,7 @@ class TestClaspDeployUtils(unittest.TestCase):
                     json.dumps(
                         {
                             "workflow_runs": [
-                                {"id": 811, "conclusion": "failure", "head_sha": sha_initial}
+                                {"id": 811, "conclusion": "success", "head_sha": sha_initial}
                             ]
                         }
                     ),
@@ -598,7 +606,7 @@ class TestClaspDeployUtils(unittest.TestCase):
                     json.dumps(
                         {
                             "workflow_runs": [
-                                {"id": 812, "conclusion": "failure", "head_sha": sha_initial}
+                                {"id": 812, "conclusion": "success", "head_sha": sha_initial}
                             ]
                         }
                     ),
@@ -625,9 +633,9 @@ class TestClaspDeployUtils(unittest.TestCase):
             self.assertIn("rate limited", buf_err.getvalue())
 
     def test_fetch_last_successful_deploy_sha_bounds_jobs_api_pagination(self):
-        # 15 runs where only the 12th run succeeded; bounded cap of 10 must stop after 10 jobs calls
+        # 15 successful runs where only the 12th run yielded a valid job watermark; bounded cap of 10 must stop after 10 jobs calls
         runs = [
-            {"id": 1000 - i, "conclusion": "failure", "head_sha": f"sha_{i}"} for i in range(15)
+            {"id": 1000 - i, "conclusion": "success", "head_sha": f"sha_{i}"} for i in range(15)
         ]
         jobs_by_run = {
             1000 - i: [
@@ -650,6 +658,7 @@ class TestClaspDeployUtils(unittest.TestCase):
                 max_runs=25,
             )
         self.assertIsNone(sha)
+        self.assertIn("status=success", recorded_urls[0])
         self.assertIn(f"per_page={clasp_deploy_utils.WORKFLOW_RUNS_PER_PAGE}", recorded_urls[0])
         self.assertNotIn("event=push", recorded_urls[0])
         jobs_calls = [url for url in recorded_urls if "/jobs" in url]
@@ -1416,7 +1425,7 @@ class TestClaspDeployUtils(unittest.TestCase):
                 json.dumps(
                     {
                         "workflow_runs": [
-                            {"id": 2001, "event": "push", "conclusion": "failure", "head_sha": "a1"}
+                            {"id": 2001, "event": "push", "conclusion": "success", "head_sha": "a1"}
                         ]
                     }
                 ),
@@ -1449,9 +1458,9 @@ class TestClaspDeployUtils(unittest.TestCase):
                 (None, "not_found"),
             )
 
-        # Lookback exhausted after MAX_WORKFLOW_RUNS_TO_INSPECT failed runs -> lookback_exhausted
+        # Lookback exhausted after MAX_WORKFLOW_RUNS_TO_INSPECT successful runs without a valid watermark -> lookback_exhausted
         exhausted_runs = [
-            {"id": 3000 - i, "event": "push", "conclusion": "failure", "head_sha": f"sha_{i}"}
+            {"id": 3000 - i, "event": "push", "conclusion": "success", "head_sha": f"sha_{i}"}
             for i in range(12)
         ]
         exhausted_jobs = {
@@ -1514,9 +1523,9 @@ class TestClaspDeployUtils(unittest.TestCase):
             sha_initial, sha_backend, sha_outreach, sha_frontend = _init_combined_repo(tmpdir)
             marker_step = deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP
 
-            # 10 consecutive failed backend runs -> resolve_push_base_sha & detect_target_changes fail closed
+            # 10 consecutive successful runs without a valid backend watermark -> resolve_push_base_sha & detect_target_changes fail closed
             failed_runs = [
-                {"id": 5000 - i, "event": "push", "conclusion": "failure", "head_sha": sha_outreach}
+                {"id": 5000 - i, "event": "push", "conclusion": "success", "head_sha": sha_outreach}
                 for i in range(clasp_deploy_utils.MAX_WORKFLOW_RUNS_TO_INSPECT)
             ]
             failed_jobs = {
@@ -1640,6 +1649,272 @@ class TestClaspDeployUtils(unittest.TestCase):
             self.assertFalse(should_rec)
             self.assertEqual(changed_rec, [])
             self.assertEqual(source_rec, "last_successful_deploy")
+
+    def test_twenty_six_cancelled_and_failed_runs_ahead_of_success_resolves_watermark(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _, _, sha_outreach, sha_frontend = _init_combined_repo(tmpdir)
+            streak_runs = [
+                {
+                    "id": 6100 - i,
+                    "event": "push",
+                    "conclusion": "cancelled" if i % 2 == 0 else "failure",
+                    "head_sha": sha_frontend,
+                }
+                for i in range(26)
+            ]
+            green_run = {
+                "id": 6000,
+                "event": "push",
+                "conclusion": "success",
+                "head_sha": sha_outreach,
+            }
+            runs = [*streak_runs, green_run]
+            jobs_by_run = {
+                6000: [
+                    {"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"},
+                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"},
+                ],
+            }
+
+            backend_urls: list[str] = []
+            with mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(runs, jobs_by_run, backend_urls),
+            ):
+                should_gas, changed_gas, source_gas = deploy_gas.detect_gas_changes(
+                    event_name="push",
+                    current_sha=sha_frontend,
+                    before_sha=sha_outreach,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    current_run_id="6200",
+                    repo_dir=tmpdir,
+                )
+            self.assertFalse(should_gas)
+            self.assertEqual(changed_gas, [])
+            self.assertEqual(source_gas, "last_successful_deploy")
+            self.assertIn("status=success", backend_urls[0])
+            backend_jobs_calls = [u for u in backend_urls if "/jobs" in u]
+            self.assertEqual(
+                backend_jobs_calls,
+                [
+                    "https://api.github.com/repos/shahakz11/FootyArcade/actions/runs/6000/jobs?per_page=100"
+                ],
+            )
+
+            outreach_urls: list[str] = []
+            with mock.patch(
+                "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                side_effect=_make_actions_api_urlopen(runs, jobs_by_run, outreach_urls),
+            ):
+                should_outreach, changed_outreach, source_outreach = (
+                    deploy_gas_outreach.detect_outreach_changes(
+                        event_name="push",
+                        current_sha=sha_frontend,
+                        before_sha=sha_outreach,
+                        repo="shahakz11/FootyArcade",
+                        token="ghs_test",
+                        branch="main",
+                        current_run_id="6200",
+                        repo_dir=tmpdir,
+                    )
+                )
+            self.assertFalse(should_outreach)
+            self.assertEqual(changed_outreach, [])
+            self.assertEqual(source_outreach, "last_successful_deploy")
+            self.assertIn("status=success", outreach_urls[0])
+            outreach_jobs_calls = [u for u in outreach_urls if "/jobs" in u]
+            self.assertEqual(
+                outreach_jobs_calls,
+                [
+                    "https://api.github.com/repos/shahakz11/FootyArcade/actions/runs/6000/jobs?per_page=100"
+                ],
+            )
+
+    def test_pagination_resolves_deploy_watermark_beyond_first_page_of_disallowed_events(self):
+        per_page = clasp_deploy_utils.WORKFLOW_RUNS_PER_PAGE
+        page1_runs = [
+            {
+                "id": 7100 - i,
+                "event": "pull_request",
+                "conclusion": "success",
+                "head_sha": f"sha_pr_{i}",
+            }
+            for i in range(per_page)
+        ]
+        page2_runs = [
+            {
+                "id": 7000,
+                "event": "push",
+                "conclusion": "success",
+                "head_sha": "sha_page2_deploy",
+            }
+        ]
+        runs = [*page1_runs, *page2_runs]
+        jobs_by_run = {
+            7000: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"}],
+        }
+
+        recorded_urls: list[str] = []
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(runs, jobs_by_run, recorded_urls),
+        ):
+            sha = clasp_deploy_utils.fetch_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_test",
+                job_name=deploy_gas.DEPLOY_JOB_NAME,
+            )
+        self.assertEqual(sha, "sha_page2_deploy")
+        list_calls = [u for u in recorded_urls if "/workflows/" in u]
+        jobs_calls = [u for u in recorded_urls if "/jobs" in u]
+        self.assertEqual(len(list_calls), 2)
+        self.assertIn("page=1", list_calls[0])
+        self.assertIn("page=2", list_calls[1])
+        self.assertEqual(len(jobs_calls), 1)
+        self.assertIn("/actions/runs/7000/jobs", jobs_calls[0])
+
+        # Workflow-level lookup (no job_name) also paginates past disallowed events
+        wf_urls: list[str] = []
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(runs, jobs_by_run, wf_urls),
+        ):
+            wf_sha = clasp_deploy_utils.fetch_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_test",
+            )
+        self.assertEqual(wf_sha, "sha_page2_deploy")
+        self.assertEqual(len(wf_urls), 2)
+
+    def test_pagination_stops_at_max_workflow_run_pages_on_disallowed_events(self):
+        per_page = clasp_deploy_utils.WORKFLOW_RUNS_PER_PAGE
+        max_pages = clasp_deploy_utils.MAX_WORKFLOW_RUN_PAGES
+        total_pr_runs = per_page * (max_pages + 2)
+        runs = [
+            {
+                "id": 9000 - i,
+                "event": "pull_request",
+                "conclusion": "success",
+                "head_sha": f"sha_pr_{i}",
+            }
+            for i in range(total_pr_runs)
+        ]
+        runs.append(
+            {
+                "id": 1,
+                "event": "push",
+                "conclusion": "success",
+                "head_sha": "sha_beyond_cap",
+            }
+        )
+        jobs_by_run = {1: [{"name": deploy_gas.DEPLOY_JOB_NAME, "conclusion": "success"}]}
+
+        recorded_urls: list[str] = []
+        with mock.patch(
+            "scripts.clasp_deploy_utils.urllib.request.urlopen",
+            side_effect=_make_actions_api_urlopen(runs, jobs_by_run, recorded_urls),
+        ):
+            sha, status = clasp_deploy_utils._find_last_successful_deploy_sha(
+                repo="shahakz11/FootyArcade",
+                token="ghs_test",
+                job_name=deploy_gas.DEPLOY_JOB_NAME,
+                max_pages=99,
+            )
+        self.assertIsNone(sha)
+        self.assertEqual(status, "not_found")
+        list_calls = [u for u in recorded_urls if "/workflows/" in u]
+        jobs_calls = [u for u in recorded_urls if "/jobs" in u]
+        self.assertEqual(len(list_calls), max_pages)
+        self.assertEqual(jobs_calls, [])
+
+    def test_pagination_exhaustion_across_pages_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _, _, sha_outreach, sha_frontend = _init_combined_repo(tmpdir)
+            marker_step = deploy_gas_outreach.MISSING_SECRETS_MARKER_STEP
+            per_page = clasp_deploy_utils.WORKFLOW_RUNS_PER_PAGE
+            # Page 1: 25 pull_request runs + 5 blocked outreach runs
+            page1_pr = [
+                {
+                    "id": 8500 - i,
+                    "event": "pull_request",
+                    "conclusion": "success",
+                    "head_sha": sha_frontend,
+                }
+                for i in range(per_page - 5)
+            ]
+            page1_blocked = [
+                {
+                    "id": 8400 - i,
+                    "event": "push",
+                    "conclusion": "success",
+                    "head_sha": sha_frontend,
+                }
+                for i in range(5)
+            ]
+            # Page 2: 5 more blocked outreach runs + 1 valid deploy run (11th eligible run)
+            page2_blocked = [
+                {
+                    "id": 8300 - i,
+                    "event": "push",
+                    "conclusion": "success",
+                    "head_sha": sha_frontend,
+                }
+                for i in range(5)
+            ]
+            page2_valid = [
+                {
+                    "id": 8200,
+                    "event": "push",
+                    "conclusion": "success",
+                    "head_sha": sha_outreach,
+                }
+            ]
+            runs = [*page1_pr, *page1_blocked, *page2_blocked, *page2_valid]
+            jobs_by_run = {
+                run["id"]: [
+                    {
+                        "name": clasp_deploy_utils.DETECT_CHANGES_JOB_NAME,
+                        "conclusion": "success",
+                        "steps": [{"name": marker_step, "conclusion": "success"}],
+                    },
+                    {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "skipped"},
+                ]
+                for run in (*page1_blocked, *page2_blocked)
+            }
+            jobs_by_run[8200] = [
+                {
+                    "name": clasp_deploy_utils.DETECT_CHANGES_JOB_NAME,
+                    "conclusion": "success",
+                    "steps": [{"name": marker_step, "conclusion": "skipped"}],
+                },
+                {"name": deploy_gas_outreach.DEPLOY_JOB_NAME, "conclusion": "success"},
+            ]
+
+            recorded_urls: list[str] = []
+            with (
+                mock.patch(
+                    "scripts.clasp_deploy_utils.urllib.request.urlopen",
+                    side_effect=_make_actions_api_urlopen(runs, jobs_by_run, recorded_urls),
+                ),
+                redirect_stdout(io.StringIO()),
+            ):
+                should_deploy, changed, source = deploy_gas_outreach.detect_outreach_changes(
+                    event_name="push",
+                    current_sha=sha_frontend,
+                    before_sha=sha_outreach,
+                    repo="shahakz11/FootyArcade",
+                    token="ghs_test",
+                    branch="main",
+                    repo_dir=tmpdir,
+                )
+            self.assertTrue(should_deploy)
+            self.assertEqual(changed, [])
+            self.assertEqual(source, "watermark_lookback_exhausted")
+            jobs_calls = [u for u in recorded_urls if "/jobs" in u]
+            self.assertEqual(len(jobs_calls), clasp_deploy_utils.MAX_WORKFLOW_RUNS_TO_INSPECT)
+            self.assertNotIn("/actions/runs/8200/jobs", jobs_calls)
 
 
 if __name__ == "__main__":

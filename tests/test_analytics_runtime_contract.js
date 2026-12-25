@@ -1173,16 +1173,18 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Ready',
     'Date Key',
     'Trigger Source',
+    'Surface',
+    'Slot Picks',
   ];
   const expectedAll68Headers = [...expectedLegacy58Headers, ...expectedNew10TelemetrySyncHeaders];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v14_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v14_events'
+    'sheet_headers_v16_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v16_events'
   );
 
-  // 4a. Empty sheet -> creates all headers in order and caches under sheet_headers_v14_events
+  // 4a. Empty sheet -> creates all headers in order and caches under sheet_headers_v16_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -1212,9 +1214,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'ensureEventsHeaders on empty sheet must create all 68 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v14_events')),
+    JSON.parse(cacheStore.get('sheet_headers_v16_events')),
     expectedAll68Headers,
-    'ensureEventsHeaders must cache all headers under sheet_headers_v14_events'
+    'ensureEventsHeaders must cache all headers under sheet_headers_v16_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1515,9 +1517,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v14_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
       expectedAll68Headers,
-      'Migrated headers must be cached under sheet_headers_v14_events'
+      'Migrated headers must be cached under sheet_headers_v16_events'
     );
   }
 
@@ -1572,9 +1574,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v14_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
       expectedAll68Headers,
-      'Migrated headers from 39-col sheet must be cached under sheet_headers_v14_events'
+      'Migrated headers from 39-col sheet must be cached under sheet_headers_v16_events'
     );
   }
 
@@ -1625,9 +1627,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v14_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
       expectedAll68Headers,
-      'Migrated headers from 47-col sheet must be cached under sheet_headers_v14_events'
+      'Migrated headers from 47-col sheet must be cached under sheet_headers_v16_events'
     );
   }
 
@@ -1673,7 +1675,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     ]);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v14_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
       expectedAll68Headers
     );
 
@@ -1727,7 +1729,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     ]);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v14_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
       expectedAll68Headers
     );
 
@@ -1837,7 +1839,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     assert.deepStrictEqual(addedCols, expectedNew10TelemetrySyncHeaders);
     assert.deepStrictEqual(Array.from(migrated), expectedAll68Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v14_events')),
+      JSON.parse(cacheStore.get('sheet_headers_v16_events')),
       expectedAll68Headers
     );
 
@@ -2025,9 +2027,9 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v14_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v16_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v14_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v16_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
@@ -6570,7 +6572,7 @@ async function runSupportFormTests() {
       cacheStore.set('sheet_spreadsheet_id_v1', JSON.stringify({ id: persistedSpreadsheetId }));
     }
     if (Array.isArray(warmCachedHeaders)) {
-      cacheStore.set('sheet_headers_v14_events', JSON.stringify(warmCachedHeaders));
+      cacheStore.set('sheet_headers_v16_events', JSON.stringify(warmCachedHeaders));
     }
     if (Array.isArray(warmFeedbackCachedHeaders)) {
       cacheStore.set('sheet_headers_v1_feedback', JSON.stringify(warmFeedbackCachedHeaders));
@@ -7381,7 +7383,7 @@ async function runSupportFormTests() {
       },
     });
     assert.strictEqual(
-      coldGas.cacheStore.has('sheet_headers_v14_events'),
+      coldGas.cacheStore.has('sheet_headers_v16_events'),
       false,
       'Precondition: Events header cache must start cold'
     );
@@ -7444,12 +7446,12 @@ async function runSupportFormTests() {
       'Cold-cache valid-schema analytics_batch must make 0 LockService.getDocumentLock() calls'
     );
     assert.deepStrictEqual(
-      JSON.parse(coldGas.cacheStore.get('sheet_headers_v14_events')),
+      JSON.parse(coldGas.cacheStore.get('sheet_headers_v16_events')),
       Array.from(warmHeaders),
       'Cold-cache warming must repopulate SHEET_HEADERS_CACHE_KEY_EVENTS'
     );
     assert.strictEqual(
-      coldGas.cacheTtls.get('sheet_headers_v14_events'),
+      coldGas.cacheTtls.get('sheet_headers_v16_events'),
       21600,
       'Cold-cache warming must cache Events headers for 21600s'
     );
@@ -8519,7 +8521,7 @@ async function runSupportFormTests() {
         '\nthis.ensureEventsHeaders = ensureEventsHeaders; this.buildEventsRow = buildEventsRow; this.SHEET_HEADERS_CACHE_KEY_EVENTS = SHEET_HEADERS_CACHE_KEY_EVENTS;',
       gasCtx
     );
-    assert.strictEqual(gasCtx.SHEET_HEADERS_CACHE_KEY_EVENTS, 'sheet_headers_v14_events');
+    assert.strictEqual(gasCtx.SHEET_HEADERS_CACHE_KEY_EVENTS, 'sheet_headers_v16_events');
 
     const emptySheet = {
       getLastColumn: () => 0,
@@ -8538,7 +8540,8 @@ async function runSupportFormTests() {
     };
     const fullHeaders = Array.from(gasCtx.ensureEventsHeaders(emptySheet));
     assert.ok(fullHeaders.includes('Shot Clock Seconds'));
-    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Trigger Source');
+    assert.ok(fullHeaders.includes('Surface'));
+    assert.strictEqual(fullHeaders[fullHeaders.length - 1], 'Slot Picks');
     gasCache.clear();
     const shotClockIdx = fullHeaders.indexOf('Shot Clock Seconds');
     const legacy68Headers = fullHeaders.slice(0, shotClockIdx);
@@ -8580,6 +8583,8 @@ async function runSupportFormTests() {
         'Ready',
         'Date Key',
         'Trigger Source',
+        'Surface',
+        'Slot Picks',
       ],
       'ensureEventsHeaders must append Shot Clock Seconds, retention, and quiz/offline columns to a 68-col sheet'
     );
@@ -9349,6 +9354,134 @@ async function runSupportFormTests() {
 
     console.log(
       '  ✓ Test 34 Passed: League quiz lifecycle, league crawlable spoiler_reveal, and GAS v14 event columns verified'
+    );
+  }
+
+  // ── Test 35: Daily leaderboard preConsentQueue protection, beacon CTA, & surface forwarding ──
+  {
+    // 35a. Pre-consent queue saturation (>20 items) preserves daily_leaderboard_* events
+    const satEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      consent: null,
+    });
+    satEnv.FootyUI.trackEvent('daily_leaderboard_modal_open', {
+      entry_source: 'lobby_card',
+      surface: 'full_modal',
+      value: 'daily',
+      locale: 'en',
+    });
+    for (let i = 0; i < 25; i++) {
+      satEnv.FootyUI.trackEvent('stats_modal_game_select', { to_game: `g_${i}` });
+    }
+    satEnv.FootyUI.trackEvent('daily_leaderboard_sync', {
+      entry_source: 'post_game_modal',
+      method: 'manual_submit',
+      daily_completed: 2,
+      locale: 'en',
+    });
+    satEnv.FootyConsent.setConsent('granted');
+
+    const flushedNames = satEnv.fetchCalls.map((c) => c.body?.eventName);
+    assert.ok(
+      flushedNames.includes('daily_leaderboard_modal_open'),
+      'daily_leaderboard_modal_open must survive preConsentQueue saturation'
+    );
+    assert.ok(
+      flushedNames.includes('daily_leaderboard_sync'),
+      'daily_leaderboard_sync must evict unprotected events and survive preConsentQueue saturation'
+    );
+
+    // 35b. daily_leaderboard_cta_click uses beacon transport (NAVIGATION_EVENTS)
+    const beaconCalls = [];
+    const ctaEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html',
+      consent: 'granted',
+      sendBeacon: (url, body) => {
+        beaconCalls.push({ url, body: JSON.parse(body) });
+        return true;
+      },
+    });
+    ctaEnv.fetchCalls.length = 0;
+    ctaEnv.gtagCalls.length = 0;
+    ctaEnv.FootyUI.trackEvent('daily_leaderboard_cta_click', {
+      entry_source: 'post_game_modal',
+      surface: 'post_game_modal',
+      locale: 'en',
+    });
+    const beaconEv = beaconCalls.find((b) => b.body?.eventName === 'daily_leaderboard_cta_click');
+    assert.ok(beaconEv, 'daily_leaderboard_cta_click must dispatch via navigator.sendBeacon');
+    assert.strictEqual(beaconEv.body.entry_source, 'post_game_modal');
+    assert.strictEqual(beaconEv.body.surface, 'post_game_modal');
+    const ctaGtag = ctaEnv.gtagCalls.find(
+      (c) => c[0] === 'event' && c[1] === 'daily_leaderboard_cta_click'
+    );
+    assert.ok(ctaGtag, 'daily_leaderboard_cta_click must forward to gtag');
+    assert.strictEqual(ctaGtag[2].transport_type, 'beacon');
+    assert.strictEqual(ctaGtag[2].surface, 'post_game_modal');
+
+    // 35c. surface forwards to webhook, gtag, and GAS buildEventsRow without colliding with Share Surface
+    ctaEnv.FootyUI.trackEvent('community_benchmark_render', {
+      gameId: 'passport_fc',
+      puzzleNum: 105,
+      surface: 'post_game_modal',
+      reason: 'ready',
+      method: 'cache_hit',
+      locale: 'en',
+    });
+    const benchWebhook = ctaEnv.fetchCalls.find(
+      (c) => c.body?.eventName === 'community_benchmark_render'
+    );
+    assert.ok(benchWebhook, 'community_benchmark_render must dispatch to webhook');
+    assert.strictEqual(benchWebhook.body.surface, 'post_game_modal');
+    assert.strictEqual(benchWebhook.body.reason, 'ready');
+    assert.strictEqual(benchWebhook.body.method, 'cache_hit');
+    const benchGtag = ctaEnv.gtagCalls.find(
+      (c) => c[0] === 'event' && c[1] === 'community_benchmark_render'
+    );
+    assert.ok(benchGtag, 'community_benchmark_render must forward to gtag');
+    assert.strictEqual(benchGtag[2].surface, 'post_game_modal');
+    assert.strictEqual(benchGtag[2].reason, 'ready');
+
+    const surfGasCtx = vm.createContext({
+      console,
+      Logger: { log: () => {} },
+      CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) },
+    });
+    vm.runInContext(
+      GAS_CODE +
+        '\nthis.ensureEventsHeaders = ensureEventsHeaders; this.buildEventsRow = buildEventsRow;',
+      surfGasCtx
+    );
+    const surfEmptySheet = {
+      getLastColumn: () => 0,
+      appendRow: () => {},
+      getRange: () => ({
+        setFontWeight() {
+          return this;
+        },
+        setBackground() {
+          return this;
+        },
+        setFontColor() {
+          return this;
+        },
+      }),
+    };
+    const surfHeaders = Array.from(surfGasCtx.ensureEventsHeaders(surfEmptySheet));
+    const surfRow = surfGasCtx.buildEventsRow(
+      surfHeaders,
+      {
+        eventName: 'community_benchmark_render',
+        surface: 'stats_modal',
+        share_surface: 'result_modal_share_btn',
+      },
+      '2026-12-25T12:00:00.000Z'
+    );
+    assert.strictEqual(surfRow[surfHeaders.indexOf('Surface')], 'stats_modal');
+    assert.strictEqual(surfRow[surfHeaders.indexOf('Share Surface')], 'result_modal_share_btn');
+
+    console.log(
+      '  ✓ Test 35 Passed: Daily leaderboard preConsentQueue protection, beacon CTA navigation, and surface EXTRA_EVENT_KEYS + GAS mapping'
     );
   }
 

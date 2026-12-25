@@ -729,6 +729,7 @@ function runStartupCheck(relPath, overridePuzzleData) {
     function makeEl(id) {
         return {
             id,
+            dataset: {},
             classList: { add() {}, remove() {}, contains() { return false; } },
             addEventListener() {},
             setAttribute() {},
@@ -802,6 +803,7 @@ function runStartupCheck(relPath, overridePuzzleData) {
         },
         FootyI18n: {
             getLang: () => relPath.startsWith('es/') ? 'es' : 'en',
+            t: (k) => k,
             translateNationality: s => s,
             translatePosition: s => s,
         },
@@ -852,6 +854,27 @@ const optsOmitted = runStartupCheck('games/linem_up.html', {
 });
 assert(optsOmitted && Array.isArray(optsOmitted.data), 'FootyDropdown data must initialize cleanly when hidden player arrays are omitted');
 assert.strictEqual(optsOmitted.data.length, 1);
+
+// 3. addStarterFallback preserves null market_value instead of coercing to 0 when no positive fallback exists
+const optsMv = runStartupCheck('games/linem_up.html', {
+    game_day: 184,
+    home_lineup: [
+        { player_id: 5775, player_name: 'Fabio Cannavaro', nationality: 'Italy', position: 'Defender', market_value: null, is_hidden: true },
+        { player_id: 606119, player_name: 'Phil Harres', nationality: 'Germany', position: 'Centre-Forward', market_value: 0, is_hidden: true },
+        { player_id: 999001, player_name: 'Positive Fallback', nationality: 'Spain', position: 'Midfielder', market_value: 25000000, is_hidden: true },
+    ],
+    away_lineup: [],
+    home_hidden_players: [
+        { player_id: 999002, player_name: 'Missing Market Value', nationality: 'France', position: 'Forward' },
+    ],
+    away_hidden_players: [],
+    total_missing: 4,
+});
+const byName = Object.fromEntries(optsMv.data.map(p => [p.Name, p]));
+assert.strictEqual(byName['Fabio Cannavaro'].MarketValue, null, 'null market_value must stay null, not coerce to 0');
+assert.strictEqual(byName['Phil Harres'].MarketValue, null, '0 market_value must normalize to null when no positive fallback exists');
+assert.strictEqual(byName['Missing Market Value'].MarketValue, null, 'missing market_value must stay null, not coerce to 0');
+assert.strictEqual(byName['Positive Fallback'].MarketValue, 25000000, 'positive market_value must be preserved');
 """
         result = subprocess.run(
             ["node", "-e", node_script, BASE_DIR],

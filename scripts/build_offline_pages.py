@@ -9,10 +9,17 @@ during full ``fetch_daily.py`` builds.
 
 from __future__ import annotations
 
+import json
 import re
+import sys
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from scripts.build_league_mode_pages import LEAGUE_META, PROMOTED_MODES
+
 TEMPLATE_REL_PATH = Path("templates") / "offline" / "offline.html"
 PLACEHOLDER_RE = re.compile(r"\{\{([A-Z0-9_]+)\}\}")
 
@@ -20,6 +27,40 @@ LOCALE_OUTPUT_PATHS: dict[str, Path] = {
     "en": Path("offline.html"),
     "es": Path("es") / "offline.html",
 }
+
+
+def _js_object_literal(mapping: dict[str, str]) -> str:
+    """Serialize a string-to-string dict as a compact JS object literal."""
+    return json.dumps(mapping, ensure_ascii=False, separators=(",", ":"))
+
+
+def _build_league_path_regex(prefix_escaped: str, slug_key: str) -> str:
+    """Build a JS regex literal matching all promoted League Mode slugs."""
+    slugs = "|".join(re.escape(mode[slug_key]) for mode in PROMOTED_MODES)
+    return rf"/^{prefix_escaped}([a-z0-9-]+)\/({slugs})(?:\/(?:index\.html)?)?$/"
+
+
+def _build_league_mode_id_expr(slug_key: str) -> str:
+    """Build a JS lookup expression mapping a locale's mode slug to its canonical game_id."""
+    mode_map = {mode[slug_key]: mode["game_id"] for mode in PROMOTED_MODES}
+    return f"({_js_object_literal(mode_map)})[lm[2]]"
+
+
+def _build_league_label_expr(locale: str) -> str:
+    """Build a JS expression mapping a league slug to its localized display label."""
+    label_map: dict[str, str] = {}
+    if locale == "es":
+        for league_slug, meta in LEAGUE_META.items():
+            es_slug = meta["hub_es"].strip("/").split("/")[-1]
+            label_map[es_slug] = meta["name_es"]
+            if league_slug != es_slug:
+                # Retain legacy /es/ligas/world-cup/ compatibility for previously cached entries.
+                label_map[league_slug] = meta["name_es"]
+    else:
+        for league_slug, meta in LEAGUE_META.items():
+            label_map[league_slug] = meta["name_en"]
+    return f"({_js_object_literal(label_map)})[lg]||tc(lg)"
+
 
 LOCALE_CONFIGS: dict[str, dict[str, str]] = {
     "en": {
@@ -45,14 +86,13 @@ LOCALE_CONFIGS: dict[str, dict[str, str]] = {
         "FOOTER_HOME_LABEL": "Home",
         "ALT_HOME_HREF": "/es/",
         "FOOTER_ALT_LANG_LABEL": "Español",
-        "CATALOG_TITLE_EXPR": "x.name||''",
         "LOBBY_PATH_CHECK_EXPR": "p==='/'||p==='/index.html'",
         "GAME_PATH_REGEX": r"/^\/games\/([a-z0-9_-]+?)(_d\d+)?(?:_p\d+)?\.html$/",
         "GAME_PATH_PREFIX": "/games/",
-        "LEAGUE_PATH_REGEX": r"/^\/leagues\/([a-z0-9-]+)\/(top-transfers|top-scorers|club-connect|linem-up)(?:\/(?:index\.html)?)?$/",
+        "LEAGUE_PATH_REGEX": _build_league_path_regex(r"\/leagues\/", "slug_en"),
         "LEAGUE_PATH_PREFIX": "/leagues/",
-        "LEAGUE_MODE_ID_EXPR": "lm[2].replace(/-/g,'_')",
-        "LEAGUE_LABEL_EXPR": "tc(lg)",
+        "LEAGUE_MODE_ID_EXPR": _build_league_mode_id_expr("slug_en"),
+        "LEAGUE_LABEL_EXPR": _build_league_label_expr("en"),
     },
     "es": {
         "LANG": "es",
@@ -77,17 +117,13 @@ LOCALE_CONFIGS: dict[str, dict[str, str]] = {
         "FOOTER_HOME_LABEL": "Inicio",
         "ALT_HOME_HREF": "/",
         "FOOTER_ALT_LANG_LABEL": "English",
-        "CATALOG_TITLE_EXPR": "x.name_es||x.name||''",
         "LOBBY_PATH_CHECK_EXPR": "p==='/es/'||p==='/es'||p==='/es/index.html'",
         "GAME_PATH_REGEX": r"/^\/es\/games\/([a-z0-9_-]+?)(_d\d+)?(?:_p\d+)?\.html$/",
         "GAME_PATH_PREFIX": "/es/games/",
-        "LEAGUE_PATH_REGEX": r"/^\/es\/ligas\/([a-z0-9-]+)\/(top-fichajes|maximos-goleadores|conexion-de-clubes|once-inicial)(?:\/(?:index\.html)?)?$/",
+        "LEAGUE_PATH_REGEX": _build_league_path_regex(r"\/es\/ligas\/", "slug_es"),
         "LEAGUE_PATH_PREFIX": "/es/ligas/",
-        "LEAGUE_MODE_ID_EXPR": (
-            "({'top-fichajes':'top_transfers','maximos-goleadores':'top_scorers',"
-            "'conexion-de-clubes':'club_connect','once-inicial':'linem_up'})[lm[2]]"
-        ),
-        "LEAGUE_LABEL_EXPR": "lg==='world-cup'?'Mundial':tc(lg)",
+        "LEAGUE_MODE_ID_EXPR": _build_league_mode_id_expr("slug_es"),
+        "LEAGUE_LABEL_EXPR": _build_league_label_expr("es"),
     },
 }
 
@@ -97,6 +133,44 @@ def load_offline_template(root_dir: str | Path | None = None) -> str:
     base_dir = Path(root_dir) if root_dir is not None else ROOT_DIR
     template_path = base_dir / TEMPLATE_REL_PATH
     return template_path.read_text(encoding="utf-8")
+
+
+def load_offline_game_titles(
+    locale: str,
+    root_dir: str | Path | None = None,
+) -> dict[str, str]:
+    """Read compact ``id`` -> localized title mapping from ``games.json``."""
+    if locale not in LOCALE_CONFIGS:
+        raise ValueError(f"Unsupported offline page locale: {locale!r}")
+
+    base_dir = Path(root_dir) if root_dir is not None else ROOT_DIR
+    games_path = base_dir / "games.json"
+    if not games_path.is_file():
+        games_path = ROOT_DIR / "games.json"
+
+    catalog = json.loads(games_path.read_text(encoding="utf-8"))
+    if not isinstance(catalog, list):
+        raise ValueError("games.json must contain a JSON array")
+
+    titles: dict[str, str] = {}
+    for entry in catalog:
+        if not isinstance(entry, dict):
+            continue
+        game_id = entry.get("id")
+        if not isinstance(game_id, str) or not game_id:
+            continue
+        if locale == "es":
+            title = entry.get("name_es") or entry.get("name") or ""
+        else:
+            title = entry.get("name") or ""
+        titles[game_id] = str(title)
+    return titles
+
+
+def serialize_offline_game_titles_js(titles: dict[str, str]) -> str:
+    """Serialize title map as compact inline JS object literal safe inside <script>."""
+    raw = json.dumps(titles, ensure_ascii=False, separators=(",", ":"))
+    return raw.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
 
 def render_offline_page(
@@ -111,7 +185,10 @@ def render_offline_page(
     source = (
         template_text if template_text is not None else load_offline_template(root_dir=root_dir)
     )
-    tokens = LOCALE_CONFIGS[locale]
+    tokens = dict(LOCALE_CONFIGS[locale])
+    tokens["CATALOG_TITLES_JSON"] = serialize_offline_game_titles_js(
+        load_offline_game_titles(locale, root_dir=root_dir)
+    )
 
     def _replace(match: re.Match[str]) -> str:
         key = match.group(1)
@@ -145,7 +222,7 @@ def generate_offline_pages(
     written: dict[str, str] = {}
 
     for locale, rel_output in LOCALE_OUTPUT_PATHS.items():
-        rendered = render_offline_page(locale, template_text=template_text)
+        rendered = render_offline_page(locale, template_text=template_text, root_dir=tpl_root)
         target_path = out_root / rel_output
         target_path.parent.mkdir(parents=True, exist_ok=True)
         with target_path.open("w", encoding="utf-8", newline="\n") as fh:

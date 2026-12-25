@@ -6118,6 +6118,8 @@ class PuzzleVerifier:
                 f"Expected exactly 6 total hidden players, found {total_hidden}",
             )
 
+        peak_mv_map = self._load_peak_market_values()
+
         def _validate_lineup(side_label, lineup, hidden_list):
             if not isinstance(lineup, list) or len(lineup) != 11:
                 self.log_issue(
@@ -6182,6 +6184,40 @@ class PuzzleVerifier:
                     lineup_norms.add(normalize_str(pname))
                     if ac_name:
                         lineup_norms.add(normalize_str(ac_name))
+                if "market_value" in entry:
+                    mv = entry.get("market_value")
+                    if mv is None:
+                        pid_str = str(entry_pid).strip() if entry_pid is not None else ""
+                        peak_mv = peak_mv_map.get(pid_str) if pid_str else None
+                        if peak_mv is not None:
+                            self.log_issue(
+                                "linem_up",
+                                puzzle_num,
+                                "ERROR",
+                                f"{side_label} lineup entry #{idx} ({pname}, player_id={entry_pid}): "
+                                f"market_value is null despite verified peak_market_value={peak_mv}",
+                                "player",
+                                ac_name or pname,
+                            )
+                    elif isinstance(mv, bool) or not isinstance(mv, (int, float)):
+                        self.log_issue(
+                            "linem_up",
+                            puzzle_num,
+                            "ERROR",
+                            f"{side_label} lineup entry #{idx} ({pname}): invalid non-numeric market_value={mv!r}",
+                            "player",
+                            ac_name or pname,
+                        )
+                    elif mv <= 0:
+                        self.log_issue(
+                            "linem_up",
+                            puzzle_num,
+                            "ERROR",
+                            f"{side_label} lineup entry #{idx} ({pname}): non-positive market_value={mv} "
+                            f"(expected verified positive valuation or null if unverified)",
+                            "player",
+                            ac_name or pname,
+                        )
             if isinstance(hidden_list, list):
                 for hp in hidden_list:
                     hp_name = (
@@ -7012,6 +7048,9 @@ class PuzzleVerifier:
                                 "ERROR",
                                 f"{label}: 'clubs' must be a non-empty list of non-empty strings",
                             )
+                        else:
+                            for club in clubs:
+                                self.ensure_club_exists(club.strip(), "historical_careers", 0)
 
         # 2b. Audit data/world_cup_top_scorers.json
         wc_ts_path = os.path.join(root_dir, "data", "world_cup_top_scorers.json")
@@ -7075,6 +7114,126 @@ class PuzzleVerifier:
                         root_dir=root_dir,
                         peak_mv_map=peak_mv_map,
                     )
+
+        # 2d. Audit data/league_membership_index.json
+        lmi_path = os.path.join(root_dir, "data", "league_membership_index.json")
+        if os.path.exists(lmi_path):
+            try:
+                with open(lmi_path, encoding="utf-8") as f:
+                    lmi = json.load(f)
+            except Exception as exc:
+                self.log_issue(
+                    "league_membership_index",
+                    0,
+                    "ERROR",
+                    f"data/league_membership_index.json: failed to parse JSON ({exc})",
+                )
+                lmi = None
+
+            if lmi is not None:
+                comps = lmi.get("competitions") if isinstance(lmi, dict) else None
+                if not isinstance(comps, dict) or not comps:
+                    self.log_issue(
+                        "league_membership_index",
+                        0,
+                        "ERROR",
+                        "data/league_membership_index.json: 'competitions' must be a non-empty object",
+                    )
+                else:
+                    numeric_club_ids = {
+                        c["club_id"]
+                        for c in self.all_clubs
+                        if isinstance(c, dict)
+                        and isinstance(c.get("club_id"), int)
+                        and not isinstance(c.get("club_id"), bool)
+                        and c["club_id"] > 0
+                    }
+                    for comp_id, comp_data in comps.items():
+                        if not isinstance(comp_data, dict):
+                            self.log_issue(
+                                "league_membership_index",
+                                0,
+                                "ERROR",
+                                f"data/league_membership_index.json[{comp_id}]: competition entry must be an object",
+                            )
+                            continue
+                        club_ids = comp_data.get("club_ids")
+                        if not isinstance(club_ids, list):
+                            self.log_issue(
+                                "league_membership_index",
+                                0,
+                                "ERROR",
+                                f"data/league_membership_index.json[{comp_id}]: 'club_ids' must be a list",
+                            )
+                        else:
+                            missing_cids = []
+                            for cid in club_ids:
+                                if not (
+                                    isinstance(cid, int) and not isinstance(cid, bool) and cid > 0
+                                ):
+                                    self.log_issue(
+                                        "league_membership_index",
+                                        0,
+                                        "ERROR",
+                                        f"data/league_membership_index.json[{comp_id}]: non-numeric or invalid club_id={cid!r}",
+                                    )
+                                elif numeric_club_ids and cid not in numeric_club_ids:
+                                    missing_cids.append(cid)
+                            for cid in missing_cids[:25]:
+                                self.log_issue(
+                                    "league_membership_index",
+                                    0,
+                                    "ERROR",
+                                    f"data/league_membership_index.json[{comp_id}]: club_id={cid} missing from all_clubs.json",
+                                    "club",
+                                    str(cid),
+                                )
+                            if len(missing_cids) > 25:
+                                self.log_issue(
+                                    "league_membership_index",
+                                    0,
+                                    "ERROR",
+                                    f"data/league_membership_index.json[{comp_id}]: {len(missing_cids) - 25} additional club_id(s) missing from all_clubs.json",
+                                )
+
+                        player_ids = comp_data.get("player_ids")
+                        if not isinstance(player_ids, list):
+                            self.log_issue(
+                                "league_membership_index",
+                                0,
+                                "ERROR",
+                                f"data/league_membership_index.json[{comp_id}]: 'player_ids' must be a list",
+                            )
+                        else:
+                            missing_pids = []
+                            for pid in player_ids:
+                                if not (
+                                    isinstance(pid, int) and not isinstance(pid, bool) and pid > 0
+                                ):
+                                    self.log_issue(
+                                        "league_membership_index",
+                                        0,
+                                        "ERROR",
+                                        f"data/league_membership_index.json[{comp_id}]: non-numeric or invalid player_id={pid!r}",
+                                    )
+                                elif self._player_ids and str(pid) not in self._player_ids:
+                                    missing_pids.append(pid)
+                            for pid in missing_pids[:25]:
+                                self.log_issue(
+                                    "league_membership_index",
+                                    0,
+                                    "ERROR",
+                                    f"data/league_membership_index.json[{comp_id}]: player_id={pid} missing from all_players.json",
+                                    "player",
+                                    str(pid),
+                                )
+                            if len(missing_pids) > 25:
+                                self.log_issue(
+                                    "league_membership_index",
+                                    0,
+                                    "ERROR",
+                                    f"data/league_membership_index.json[{comp_id}]: {len(missing_pids) - 25} additional player_id(s) missing from all_players.json",
+                                )
 
         # 3. Audit all static League Mode packs under games/league-packs/ for player_id -> Name parity
         self.audit_league_packs(root_dir=root_dir)
@@ -7367,6 +7526,17 @@ class PuzzleVerifier:
                                     f"unprofiled synthetic legend-tier market_value={mv} "
                                     f"(>= {unprofiled_synthetic_threshold})",
                                 )
+                    else:
+                        pid_str = str(pid) if pid is not None else ""
+                        peak_mv = peak_mv_map.get(pid_str)
+                        if peak_mv is not None:
+                            self.log_issue(
+                                dataset_label,
+                                0,
+                                "ERROR",
+                                f"{match_label} {side}[{s_idx}] ({slot_name}, player_id={pid}): "
+                                f"market_value is null despite verified peak_market_value={peak_mv}",
+                            )
 
     def audit_league_packs(self, root_dir=PROJECT_ROOT):
         """Audit all JSON packs under games/league-packs/ for player_id -> canonical Name parity."""

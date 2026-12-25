@@ -976,6 +976,8 @@ async function runShareAttributionTests() {
     'Ready',
     'Date Key',
     'Trigger Source',
+    'Surface',
+    'Slot Picks',
   ]);
 
   // Verify ?c= query challenge link attributes to challenge_link / social_share
