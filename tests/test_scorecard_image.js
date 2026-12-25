@@ -2655,6 +2655,99 @@ async function runTests() {
     assert.strictEqual(ocPayloadCustomEs.payload.puzzleLabel, 'Especial Final');
   }
 
+  // Test: Global Daily & Weekly Leaderboard 1080x1080 PNG generator (EN/ES, pinned rank > 5, themes)
+  {
+    const { factory } = createMockCanvasFactory();
+    const baseEntries = [
+      { rank: 1, nickname: 'TikiTaka99', gamesCompleted: 12, totalPoints: 1140, isMe: false },
+      { rank: 2, nickname: 'ElMaestro', gamesCompleted: 12, totalPoints: 1095, isMe: false },
+      { rank: 3, nickname: 'Zizou10', gamesCompleted: 11, totalPoints: 1010, isMe: false },
+      { rank: 4, nickname: 'GoalMachine', gamesCompleted: 10, totalPoints: 950, isMe: false },
+      { rank: 5, nickname: 'FalseNine', gamesCompleted: 10, totalPoints: 920, isMe: false },
+    ];
+
+    // 1. Daily EN with pinned player outside top 5 (rank #18)
+    const dailyEnCanvas = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+      {
+        period: 'daily',
+        lang: 'en',
+        totalPlayers: 124,
+        maxGames: 12,
+        entries: baseEntries,
+        me: { rank: 18, nickname: 'GoalPoacher', gamesCompleted: 8, totalPoints: 740 },
+        theme: 'dark',
+      },
+      factory
+    );
+    assert.strictEqual(dailyEnCanvas.width, 1080);
+    assert.strictEqual(dailyEnCanvas.height, 1080);
+    assert.ok(dailyEnCanvas._texts.includes('DAILY LEADERBOARD'));
+    assert.ok(dailyEnCanvas._texts.includes('#18'));
+    assert.ok(dailyEnCanvas._texts.includes('GoalPoacher'));
+    assert.ok(dailyEnCanvas._texts.some((t) => t.includes('8/12')));
+    assert.ok(dailyEnCanvas._texts.includes('740 pts'));
+    assert.ok(dailyEnCanvas._texts.includes('TikiTaka99'));
+
+    // 2. Weekly ES with player inside top 5 + light & high-contrast themes
+    const weeklyEsLight = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+      {
+        period: 'weekly',
+        lang: 'es',
+        totalPlayers: 88,
+        maxGames: 84,
+        entries: baseEntries.map((e, i) => (i === 1 ? { ...e, isMe: true } : e)),
+        me: { rank: 2, nickname: 'ElMaestro', gamesCompleted: 12, totalPoints: 1095 },
+        displayPrefs: { theme: 'light', contrast: 'default' },
+      },
+      factory
+    );
+    assert.strictEqual(weeklyEsLight.width, 1080);
+    assert.strictEqual(weeklyEsLight.height, 1080);
+    assert.ok(weeklyEsLight._texts.includes('CLASIFICACIÓN SEMANAL'));
+    assert.ok(weeklyEsLight._texts.includes('#2'));
+    assert.ok(weeklyEsLight._texts.includes('TÚ'));
+
+    const hcCanvas = scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+      {
+        period: 'daily',
+        lang: 'en',
+        totalPlayers: 50,
+        maxGames: 12,
+        entries: baseEntries,
+        me: { rank: 1, nickname: 'TikiTaka99', gamesCompleted: 12, totalPoints: 1140 },
+        displayPrefs: { theme: 'dark', contrast: 'high' },
+      },
+      factory
+    );
+    assert.strictEqual(hcCanvas.width, 1080);
+    assert.strictEqual(hcCanvas.height, 1080);
+
+    // 3. renderAndShareGlobalLeaderboardScorecard download fallback
+    const downloadedFiles = [];
+    const shareRes = await scorecardMod.renderAndShareGlobalLeaderboardScorecard(
+      {
+        period: 'daily',
+        lang: 'en',
+        totalPlayers: 124,
+        maxGames: 12,
+        entries: baseEntries,
+        me: { rank: 18, nickname: 'GoalPoacher', gamesCompleted: 8, totalPoints: 740 },
+      },
+      {
+        filename: 'playmaker-leaderboard-daily-rank-18.png',
+        canvasFactory: factory,
+        navigatorObj: {},
+        downloadImpl: (_blob, name) => {
+          downloadedFiles.push(name);
+          return true;
+        },
+      }
+    );
+    assert.strictEqual(shareRes.method, 'image_download');
+    assert.strictEqual(shareRes.downloaded, true);
+    assert.strictEqual(downloadedFiles[0], 'playmaker-leaderboard-daily-rank-18.png');
+  }
+
   // 20. Mode-accurate Solo PNG scorecards: teammates (no LIVES) & club_connect (CLUES / MISSED) in EN & ES
   {
     for (const lang of ['en', 'es']) {
