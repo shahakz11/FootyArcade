@@ -91,6 +91,7 @@ const EXPECTED_LAZY_CSS_PARTIALS = [
   'pwa.css',
   'stats-modal.css',
   'modal-daily-progress.css',
+  'modal-leaderboard-card.css',
   'onboarding.css',
   'settings.css',
   'challenge.css',
