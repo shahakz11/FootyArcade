@@ -2,7 +2,8 @@
  * Playmaker Service Worker (sw.js)
  * Caching strategy:
  *  - Network-First with localized offline fallback for HTML navigation
- *  - Stale-While-Revalidate keyed by canonical pathname for games.json
+ *  - Network-First keyed by canonical pathname for games.json
+ *  - Stale-While-Revalidate keyed by canonical pathname for /games/puzzles/ JSONs and /games/league-packs/ manifests
  *  - Network-First with pathname cache fallback and structured HTTP 503 for dynamic JSON/CSV data
  *  - Stale-While-Revalidate for https://fonts.googleapis.com CSS stylesheets
  *  - Cache-First for immutable https://fonts.gstatic.com WOFF2 font files
@@ -266,9 +267,10 @@ self.addEventListener('fetch', (event) => {
   // Versioned catalog/pool shards under /games/catalog/ and /games/pools/,
   // and content-hashed esbuild ESM chunks under /games/chunks/ are immutable -> Cache-First without
   // background revalidation.
-  // Published puzzle JSONs under /games/puzzles/ and /games/league-packs/ chunks/pools
-  // skip background revalidation only when versioned (?v=...); /games/league-packs/ manifests
-  // (index.json) use Stale-While-Revalidate.
+  // Published puzzle JSONs under /games/puzzles/ and /games/league-packs/ manifests (index.json)
+  // use canonical-pathname Stale-While-Revalidate so VAR overrides and daily fixes reach returning
+  // players without query-string cache fragmentation. /games/league-packs/ chunks/pools skip
+  // background revalidation only when versioned (?v=...).
   const isCatalogShard =
     (url.pathname.includes('/games/catalog/') || url.pathname.includes('/games/pools/')) &&
     url.pathname.endsWith('.json');
@@ -371,16 +373,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2b. Stale-While-Revalidate keyed by canonical pathname for league-pack index.json manifests
-  if (isLeaguePackManifest) {
-    const canonicalCatalogKey = url.origin + url.pathname;
+  // 2b. Stale-While-Revalidate keyed by canonical pathname for league-pack index.json manifests and /games/puzzles/ JSONs
+  if (isLeaguePackManifest || isPuzzleJson) {
+    const canonicalSwrKey = url.origin + url.pathname;
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) => {
-        return cache.match(canonicalCatalogKey).then((cachedResponse) => {
+        return cache.match(canonicalSwrKey).then((cachedResponse) => {
           const networkFetch = fetch(request)
             .then((networkResponse) => {
               if (networkResponse && networkResponse.status === 200) {
-                trackCacheWrite(event, cache.put(canonicalCatalogKey, networkResponse.clone()));
+                trackCacheWrite(event, cache.put(canonicalSwrKey, networkResponse.clone()));
               }
               return networkResponse;
             })
@@ -473,7 +475,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 4. Exact query-keyed Cache-First for static assets (CSS, JS, images, fonts), /games/catalog/ shards, /games/puzzles/ archive JSONs, and versioned /games/league-packs/ chunks/pools
+  // 4. Exact query-keyed Cache-First for static assets (CSS, JS, images, fonts), /games/catalog/ shards, and versioned /games/league-packs/ chunks/pools
   const isVersionedAsset = url.searchParams.has('v');
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
@@ -506,7 +508,7 @@ self.addEventListener('fetch', (event) => {
           return networkResponse;
         })
         .catch(() => {
-          if (isCatalogShard || isPuzzleJson || isLeaguePackJson) {
+          if (isCatalogShard || isLeaguePackJson) {
             return new Response(
               JSON.stringify({ error: 'offline', message: 'Catalog shard unavailable offline.' }),
               {
