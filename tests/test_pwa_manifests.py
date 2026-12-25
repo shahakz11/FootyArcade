@@ -81,7 +81,7 @@ class TestPwaManifests(unittest.TestCase):
     )
 
     def test_manifests_core_fields_and_localization(self) -> None:
-        """Both manifests define explicit id, start_url, scope, lang, and #0e0e0e colors."""
+        """Both manifests define explicit id, start_url, scope, lang, and #f8fafc colors."""
         names = set()
         descriptions = set()
         for spec in self.MANIFEST_SPECS:
@@ -95,8 +95,8 @@ class TestPwaManifests(unittest.TestCase):
             )
             self.assertEqual(manifest.get("scope"), spec["expected_scope"], spec["rel_path"])
             self.assertEqual(manifest.get("lang"), spec["expected_lang"], spec["rel_path"])
-            self.assertEqual(manifest.get("theme_color"), "#0e0e0e", spec["rel_path"])
-            self.assertEqual(manifest.get("background_color"), "#0e0e0e", spec["rel_path"])
+            self.assertEqual(manifest.get("theme_color"), "#f8fafc", spec["rel_path"])
+            self.assertEqual(manifest.get("background_color"), "#f8fafc", spec["rel_path"])
             self.assertEqual(manifest.get("display"), "standalone", spec["rel_path"])
             self.assertTrue(manifest.get("name"), f"Missing name in {spec['rel_path']}")
             self.assertTrue(manifest.get("short_name"), f"Missing short_name in {spec['rel_path']}")

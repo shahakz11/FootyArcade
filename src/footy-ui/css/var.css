@@ -125,7 +125,7 @@
   margin-bottom: 14px;
 }
 .fa-var-title {
-  font-family: 'Anton', Impact, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
   font-size: 1.5rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -258,7 +258,7 @@
   border: none;
   background: rgb(var(--fa-partial-rgb));
   color: var(--fa-accent-btn-text);
-  font-family: 'Anton', Impact, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', sans-serif;
   font-style: italic;
   font-size: 1rem;
   letter-spacing: 0.05em;
@@ -384,10 +384,10 @@
   gap: 8px;
 }
 .fa-var-spinner-ico {
-  color: #39ff14;
+  color: var(--fa-correct-hex);
 }
 :root[data-contrast='high'] .fa-var-spinner-ico {
-  color: #f5793a;
+  color: var(--fa-correct-hex);
 }
 .fa-var-spinner-lbl {
   font-size: 0.7rem;
