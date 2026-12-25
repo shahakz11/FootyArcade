@@ -18,6 +18,7 @@ const ROOT = path.resolve(__dirname, '..');
 const GAS_CODE = fs.readFileSync(path.join(ROOT, 'google-apps-script.js'), 'utf8');
 const I18N_CODE = fs.readFileSync(path.join(ROOT, 'games/footy-i18n.js'), 'utf8');
 const UI_CODE = fs.readFileSync(path.join(ROOT, 'games/footy-ui.js'), 'utf8');
+const KIT_CODE = fs.readFileSync(path.join(ROOT, 'games/footy-engine-kit.js'), 'utf8');
 
 const ALL_12_MODES = [
   'top_transfers',
@@ -206,6 +207,7 @@ function createBrowserHarness({
   lang = 'en',
   online = true,
   fetchImpl = null,
+  includeKit = false,
 } = {}) {
   const elementsById = new Map();
   const localStore = new Map();
@@ -444,6 +446,9 @@ function createBrowserHarness({
   vm.createContext(sandbox);
   vm.runInContext(I18N_CODE, sandbox, { filename: 'games/footy-i18n.js' });
   vm.runInContext(UI_CODE, sandbox, { filename: 'games/footy-ui.js' });
+  if (includeKit) {
+    vm.runInContext(KIT_CODE, sandbox, { filename: 'games/footy-engine-kit.js' });
+  }
 
   return { sandbox, elementsById, localStore, sessionStore, consoleErrors, nav };
 }
@@ -1068,6 +1073,418 @@ async function runTests() {
   }
   console.log(
     '✓ 4. FootyModal & FootyStats EN/ES rendering, low-sample fallback, and silent network failure passed'
+  );
+
+  // ── Test 5: GAS per-slot pick rarity aggregation, top-25 cap, sampleCount >= 20 gate, and CACHE_MAX_BYTES bound ──
+  {
+    const headers = [
+      'Timestamp',
+      'Event',
+      'Game',
+      'Puzzle #',
+      'Score',
+      'Max Score',
+      'Won',
+      'Outcome',
+      'Solve Time Sec',
+      'Back in Time',
+      'Is Replay',
+      'League ID',
+      'Visitor ID',
+      'Slot Picks',
+    ];
+    const rows = [headers];
+
+    // 25 valid passport_fc #101 plays with per-slot picks
+    for (let i = 0; i < 25; i++) {
+      const slot0Pick = i < 17 ? 'Andy Robertson' : i < 23 ? 'Scott McTominay' : 'Kieran Tierney';
+      const slot1Pick = i < 20 ? 'David Silva' : 'José Gayà';
+      rows.push([
+        '2026-12-24T11:00:00Z',
+        'game_end',
+        'passport_fc',
+        101,
+        2,
+        2,
+        true,
+        'win',
+        42,
+        false,
+        false,
+        '',
+        `v-sp-${i}`,
+        JSON.stringify({ 0: slot0Pick, 1: slot1Pick }),
+      ]);
+    }
+
+    // 10 plays for this_and_that #101 (below sampleCount 20 -> must omit slotPicks)
+    for (let i = 0; i < 10; i++) {
+      rows.push([
+        '2026-12-24T11:10:00Z',
+        'game_end',
+        'this_and_that',
+        101,
+        3,
+        3,
+        true,
+        'win',
+        35,
+        false,
+        false,
+        '',
+        `v-tat-${i}`,
+        JSON.stringify({ 0: ['Player A', 'Player B', 'Player C'] }),
+      ]);
+    }
+
+    // 40 plays for anyone_but #102 with 35 distinct players in slot 0 -> must cap stored candidates to top 25
+    for (let i = 0; i < 40; i++) {
+      const pName = i < 10 ? 'Top Popular Player' : `Candidate Player ${i}`;
+      rows.push([
+        '2026-12-24T11:20:00Z',
+        'game_end',
+        'anyone_but',
+        102,
+        1,
+        1,
+        true,
+        'win',
+        30,
+        false,
+        false,
+        '',
+        `v-ab-${i}`,
+        JSON.stringify({ 0: [pName] }),
+      ]);
+    }
+
+    const { sandbox, sheets, cacheStore } = createGasHarness(rows);
+    const rollupRes = sandbox.runDailyBenchmarkRollup();
+    assert.strictEqual(rollupRes.puzzleCount, 3);
+
+    // 5a. passport_fc #101 (sampleCount 25 >= 20) includes live slotPicks with accurate percentages
+    const resLive = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '101' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resLive.ready, true);
+    assert.ok(resLive.slotPicks, 'Expected slotPicks when sampleCount >= 20');
+    assert.strictEqual(resLive.slotPicks['0'].total, 25);
+    assert.strictEqual(resLive.slotPicks['0'].top.name, 'Andy Robertson');
+    assert.strictEqual(resLive.slotPicks['0'].top.pct, 68); // 17/25 = 68%
+    assert.strictEqual(resLive.slotPicks['0'].rates['Kieran Tierney'], 8); // 2/25 = 8%
+    assert.strictEqual(resLive.slotPicks['1'].rates['David Silva'], 80); // 20/25 = 80%
+    assert.strictEqual(resLive.slotPicks['1'].rates['José Gayà'], 20); // 5/25 = 20%
+
+    // 5b. Cache miss reloads slotPicks from Daily_Puzzle_Benchmarks 'Slot Picks JSON' column
+    cacheStore.clear();
+    const resFromSheet = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'passport_fc', puzzleNum: '101' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resFromSheet.ready, true);
+    assert.strictEqual(resFromSheet.slotPicks['0'].top.name, 'Andy Robertson');
+    assert.strictEqual(resFromSheet.slotPicks['0'].rates['Kieran Tierney'], 8);
+
+    // 5c. Low-sample (< 20) omits slotPicks
+    const resLow = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'this_and_that', puzzleNum: '101' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resLow.ready, false);
+    assert.strictEqual(resLow.slotPicks, undefined);
+
+    // 5d. Stored candidates capped at 25 per slot
+    const resCapped = JSON.parse(
+      sandbox
+        .doGet({
+          parameter: { action: 'get_daily_benchmarks', gameId: 'anyone_but', puzzleNum: '102' },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resCapped.ready, true);
+    assert.ok(resCapped.slotPicks && resCapped.slotPicks['0']);
+    assert.ok(
+      Object.keys(resCapped.slotPicks['0'].rates).length <= 25,
+      'Per-slot rates must be capped at 25 candidates'
+    );
+    assert.strictEqual(resCapped.slotPicks['0'].top.name, 'Top Popular Player');
+    const benchSheet = sheets.get('Daily_Puzzle_Benchmarks');
+    const benchRows = benchSheet.getRows();
+    const slotPicksCol = benchRows[0].indexOf('Slot Picks JSON');
+    assert.ok(slotPicksCol >= 0, 'Daily_Puzzle_Benchmarks must have Slot Picks JSON header');
+
+    // 5e. Payload size bound stress test: huge synthetic slotPicks still serializes strictly < CACHE_MAX_BYTES (95 KB)
+    const hugeSlotPicks = {};
+    for (let s = 0; s < 60; s++) {
+      const picks = {};
+      for (let c = 0; c < 25; c++) {
+        picks[`Long Synthetic Footballer Name Slot ${s} Candidate ${c} Extra Padding`] = 50 - c;
+      }
+      hugeSlotPicks[String(s)] = { total: 500, picks };
+    }
+    const stressResponse = sandbox.buildDailyBenchmarkResponse_('anyone_but', 999, {
+      sampleCount: 500,
+      winCount: 400,
+      partialCount: 50,
+      lossCount: 50,
+      scoreSum: 4600,
+      maxScore: 10,
+      solveTimeSum: 27000,
+      solveTimeCount: 450,
+      scoreHistogram: { 10: 400, 5: 50, 0: 50 },
+      slotPicks: hugeSlotPicks,
+      updatedAt: '2026-12-24T12:00:00Z',
+    });
+    const stressBytes = Buffer.byteLength(JSON.stringify(stressResponse), 'utf8');
+    assert.ok(
+      stressBytes < 95 * 1024,
+      `Stress benchmark response (${stressBytes} bytes) must stay below 95 KB CACHE_MAX_BYTES`
+    );
+  }
+  console.log(
+    '✓ 5. GAS per-slot pick rarity aggregation, top-25 cap, sampleCount >= 20 gate, and CACHE_MAX_BYTES bound passed'
+  );
+
+  // ── Test 6: Client slot_picks emission gating & FootyModal live rarity upgrade + static fallback ──
+  {
+    const buckets = [5, 10, 15, 25, 35, 50, 65, 75, 85, 95];
+    const postedPayloads = [];
+    const liveBenchPayload = {
+      status: 'success',
+      ready: true,
+      gameId: 'passport_fc',
+      puzzleNum: 101,
+      sampleCount: 184,
+      winRate: 68,
+      avgScore: 4.6,
+      maxScore: 6,
+      scoreHistogram: { 6: 90, 5: 50, 4: 24, 0: 20 },
+      slotPicks: {
+        0: {
+          total: 184,
+          top: { name: 'Andy Robertson', pct: 68 },
+          rates: { 'Andy Robertson': 68, 'Kieran Tierney': 4 },
+        },
+      },
+    };
+
+    // 6a. Daily open-answer completion emits slot_picks via GAS analytics POST and upgrades #modal-rarity-row
+    const liveH = createBrowserHarness({
+      pathname: '/games/passport_fc.html',
+      lang: 'en',
+      includeKit: true,
+      fetchImpl: (url, opts) => {
+        if (String(url).includes('action=get_daily_benchmarks')) {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(liveBenchPayload) });
+        }
+        if (opts && opts.method === 'POST' && opts.body) {
+          try {
+            const parsed = JSON.parse(opts.body);
+            if (Array.isArray(parsed.events)) postedPayloads.push(...parsed.events);
+            else postedPayloads.push(parsed);
+          } catch (_) {}
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      },
+    });
+    liveH.localStore.set('playmaker_cookie_consent', 'granted');
+
+    const staticSummary = liveH.sandbox.FootyEngineKit.computeRaritySummary(
+      [
+        {
+          slotKey: '0',
+          name: 'Kieran Tierney',
+          weight: 35,
+          label: '🏴󠁧󠁢󠁳󠁣󠁴󠁿 Scotland',
+          candidates: ['Andy Robertson', 'Kieran Tierney'],
+          weightStr: '84',
+        },
+      ],
+      1,
+      { buckets }
+    );
+
+    const liveModal = new liveH.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    liveModal.show({
+      gameId: 'passport_fc',
+      puzzleNum: 101,
+      won: true,
+      score: 1,
+      maxScore: 1,
+      streak: 3,
+      slotPicks: { 0: 'Kieran Tierney' },
+      ...staticSummary,
+    });
+
+    // Verify daily game_end emitted slot_picks in GAS payload
+    liveH.sandbox.FootyUI.flushAnalyticsBatch();
+    const gameEndPayload = postedPayloads.find((p) => p.eventName === 'game_end');
+    assert.ok(gameEndPayload, 'Expected game_end GAS POST payload to be sent');
+    assert.strictEqual(gameEndPayload.slot_picks, JSON.stringify({ 0: 'Kieran Tierney' }));
+
+    // Initially renders static estimated state
+    const rarityRow = liveH.elementsById.get('modal-rarity-row');
+    assert.ok(rarityRow);
+    assert.strictEqual(rarityRow.getAttribute('data-rarity-source'), 'estimated');
+    assert.strictEqual(liveH.elementsById.get('modal-rarity-score').textContent, '35');
+
+    // After fetchDailyBenchmark resolves, #modal-rarity-row upgrades to live percentages
+    await new Promise((r) => setTimeout(r, 25));
+    assert.strictEqual(rarityRow.getAttribute('data-rarity-source'), 'live');
+    assert.strictEqual(liveH.elementsById.get('modal-rarity-score').textContent, '4');
+    assert.strictEqual(liveH.consoleErrors.length, 0);
+
+    // 6b. Replay and Archive completions omit slot_picks
+    const repPayloads = [];
+    const repH = createBrowserHarness({
+      pathname: '/games/passport_fc.html',
+      lang: 'en',
+      includeKit: true,
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST' && opts.body) {
+          try {
+            const parsed = JSON.parse(opts.body);
+            if (Array.isArray(parsed.events)) repPayloads.push(...parsed.events);
+            else repPayloads.push(parsed);
+          } catch (_) {}
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(liveBenchPayload) });
+      },
+    });
+    repH.localStore.set('playmaker_cookie_consent', 'granted');
+    const repModal = new repH.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    repModal.show({
+      gameId: 'passport_fc',
+      puzzleNum: 101,
+      won: true,
+      score: 1,
+      maxScore: 1,
+      streak: 3,
+      isReplay: true,
+      slotPicks: { 0: 'Kieran Tierney' },
+      ...staticSummary,
+    });
+    repH.sandbox.FootyUI.flushAnalyticsBatch();
+    const replayEnd = repPayloads.find((p) => p.eventName === 'game_end');
+    assert.ok(replayEnd && replayEnd.slot_picks === undefined, 'Replay must omit slot_picks');
+
+    const archPayloads = [];
+    const archH = createBrowserHarness({
+      pathname: '/games/passport_fc_d1.html',
+      lang: 'en',
+      includeKit: true,
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST' && opts.body) {
+          try {
+            const parsed = JSON.parse(opts.body);
+            if (Array.isArray(parsed.events)) archPayloads.push(...parsed.events);
+            else archPayloads.push(parsed);
+          } catch (_) {}
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(liveBenchPayload) });
+      },
+    });
+    archH.localStore.set('playmaker_cookie_consent', 'granted');
+    const archModal = new archH.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    archModal.show({
+      gameId: 'passport_fc',
+      puzzleNum: 1,
+      won: true,
+      score: 1,
+      maxScore: 1,
+      streak: 1,
+      slotPicks: { 0: 'Kieran Tierney' },
+      ...staticSummary,
+    });
+    archH.sandbox.FootyUI.flushAnalyticsBatch();
+    const archEnd = archPayloads.find((p) => p.eventName === 'game_end');
+    assert.ok(archEnd && archEnd.slot_picks === undefined, 'Archive must omit slot_picks');
+
+    // 6c. When fetchDailyBenchmark returns ready: false, #modal-rarity-row retains static values cleanly
+    const lowH = createBrowserHarness({
+      pathname: '/games/passport_fc.html',
+      lang: 'en',
+      includeKit: true,
+      fetchImpl: () =>
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({ status: 'success', ready: false, sampleCount: 5, minSample: 20 }),
+        }),
+    });
+    const lowSummary = lowH.sandbox.FootyEngineKit.computeRaritySummary(
+      [
+        {
+          slotKey: '0',
+          name: 'Kieran Tierney',
+          weight: 35,
+          label: '🏴󠁧󠁢󠁳󠁣󠁴󠁿 Scotland',
+          candidates: ['Andy Robertson', 'Kieran Tierney'],
+          weightStr: '84',
+        },
+      ],
+      1,
+      { buckets }
+    );
+    const lowModal = new lowH.sandbox.FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    lowModal.show({
+      isRestore: true,
+      gameId: 'passport_fc',
+      puzzleNum: 101,
+      won: true,
+      score: 1,
+      maxScore: 1,
+      streak: 1,
+      ...lowSummary,
+    });
+    await new Promise((r) => setTimeout(r, 25));
+    assert.strictEqual(
+      lowH.elementsById.get('modal-rarity-row').getAttribute('data-rarity-source'),
+      'estimated'
+    );
+    assert.strictEqual(lowH.elementsById.get('modal-rarity-score').textContent, '35');
+    assert.strictEqual(lowH.consoleErrors.length, 0);
+  }
+  console.log(
+    '✓ 6. Client slot_picks emission gating and FootyModal live rarity upgrade / static fallback passed'
   );
   console.log('✅ All Daily Community Benchmarks tests passed!');
 }

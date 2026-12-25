@@ -3782,6 +3782,7 @@
       );
     if (shareChannel) payload.shareChannel = shareChannel;
     if (shareSurface) payload.share_surface = shareSurface;
+    if (params.slot_picks !== undefined) payload.slot_picks = params.slot_picks;
     for (const k of EXTRA_EVENT_KEYS) {
       if (params[k] !== undefined) payload[k] = params[k];
     }

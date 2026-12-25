@@ -37,7 +37,7 @@ const OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 const OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 const APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
-const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v14_events';
+const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v15_events';
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
@@ -164,6 +164,13 @@ const DAILY_BENCHMARKS_SHEET_NAME = 'Daily_Puzzle_Benchmarks';
 const DAILY_BENCHMARKS_CACHE_PREFIX = 'daily_benchmark_v1_';
 const DAILY_BENCHMARKS_CACHE_TTL_SECONDS = 300; // 5 minutes
 const DAILY_BENCHMARKS_MIN_SAMPLE = 20;
+const DAILY_BENCHMARKS_SLOT_PICKS_MAX_CANDIDATES = 25;
+const DAILY_BENCHMARKS_SLOT_PICKS_MODES = {
+  passport_fc: true,
+  anyone_but: true,
+  player_chain: true,
+  this_and_that: true,
+};
 const DAILY_BENCHMARKS_HEADERS = [
   'Game ID',
   'Puzzle Number',
@@ -176,6 +183,7 @@ const DAILY_BENCHMARKS_HEADERS = [
   'Solve Time Sum',
   'Solve Time Count',
   'Score Histogram JSON',
+  'Slot Picks JSON',
   'Updated At',
 ];
 const PUZZLE_OVERRIDES_HEADERS = [
@@ -1045,6 +1053,21 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.rarestPick
           : '';
     }
+    if (h === 'slot picks' || h === 'slot_picks') {
+      const sp =
+        payload.slot_picks !== undefined && payload.slot_picks !== null
+          ? payload.slot_picks
+          : payload.slotPicks !== undefined && payload.slotPicks !== null
+            ? payload.slotPicks
+            : '';
+      if (!sp) return '';
+      if (typeof sp === 'string') return sp;
+      try {
+        return JSON.stringify(sp);
+      } catch (_) {
+        return '';
+      }
+    }
     if (h === 'display mode' || h === 'display_mode') {
       return payload.display_mode !== undefined && payload.display_mode !== null
         ? payload.display_mode
@@ -1391,6 +1414,7 @@ function ensureEventsHeaders(sheet) {
       'Ready',
       'Date Key',
       'Trigger Source',
+      'Slot Picks',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1491,6 +1515,7 @@ function ensureEventsHeaders(sheet) {
       { name: 'Ready', exact: ['ready'] },
       { name: 'Date Key', exact: ['date key', 'date_key'] },
       { name: 'Trigger Source', exact: ['trigger source', 'trigger_source'] },
+      { name: 'Slot Picks', exact: ['slot picks', 'slot_picks'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
@@ -7265,6 +7290,140 @@ function getDailyBenchmarkCacheKey_(gameId, puzzleNum) {
 }
 
 /**
+ * Parses a per-slot picks JSON string or object from an Events row into
+ * { "<slotKey>": ["Player A", ...] } with per-slot deduplication and bounds.
+ */
+function parseSlotPicksMap_(raw) {
+  let obj = raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    try {
+      obj = JSON.parse(trimmed);
+    } catch (_) {
+      return null;
+    }
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
+  const out = Object.create(null);
+  const keys = Object.keys(obj);
+  let slotCount = 0;
+  for (let i = 0; i < keys.length && slotCount < 32; i++) {
+    const slotKey = String(keys[i] || '').trim();
+    if (!slotKey || slotKey.length > 24) continue;
+    const val = obj[keys[i]];
+    const picks = [];
+    const seen = Object.create(null);
+    const addName = (candidate) => {
+      if (typeof candidate !== 'string') return;
+      const clean = candidate.trim().slice(0, 120);
+      if (!clean || seen[clean] || picks.length >= 60) return;
+      seen[clean] = true;
+      picks.push(clean);
+    };
+    if (typeof val === 'string') {
+      addName(val);
+    } else if (Array.isArray(val)) {
+      for (let j = 0; j < val.length; j++) addName(val[j]);
+    }
+    if (picks.length > 0) {
+      out[slotKey] = picks;
+      slotCount++;
+    }
+  }
+  return slotCount > 0 ? out : null;
+}
+
+/**
+ * Normalizes and prunes aggregated per-slot pick counts to at most maxCandidates
+ * top picked players per slot (sorted by count desc, then name asc).
+ */
+function normalizeStoredSlotPicks_(raw, maxCandidates) {
+  let obj = raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return {};
+    try {
+      obj = JSON.parse(trimmed);
+    } catch (_) {
+      return {};
+    }
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
+  const cap =
+    Number.isFinite(Number(maxCandidates)) && Number(maxCandidates) > 0
+      ? Math.round(Number(maxCandidates))
+      : DAILY_BENCHMARKS_SLOT_PICKS_MAX_CANDIDATES;
+  const clean = {};
+  const slotKeys = Object.keys(obj);
+  for (let i = 0; i < slotKeys.length && i < 32; i++) {
+    const slotKey = String(slotKeys[i] || '').trim();
+    const slot = obj[slotKeys[i]];
+    if (!slotKey || !slot || typeof slot !== 'object') continue;
+    const total = Math.max(0, Math.round(Number(slot.total) || 0));
+    if (total <= 0 || !slot.counts || typeof slot.counts !== 'object') continue;
+    const entries = [];
+    const names = Object.keys(slot.counts);
+    for (let j = 0; j < names.length; j++) {
+      const name = String(names[j] || '')
+        .trim()
+        .slice(0, 120);
+      const count = Math.round(Number(slot.counts[names[j]]) || 0);
+      if (name && count > 0) entries.push([name, count]);
+    }
+    if (entries.length === 0) continue;
+    entries.sort((a, b) => {
+      if (b[1] !== a[1]) return b[1] - a[1];
+      return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
+    });
+    const prunedCounts = {};
+    const limit = Math.min(entries.length, cap);
+    for (let j = 0; j < limit; j++) {
+      prunedCounts[entries[j][0]] = entries[j][1];
+    }
+    clean[slotKey] = { total: total, counts: prunedCounts };
+  }
+  return clean;
+}
+
+/**
+ * Converts pruned per-slot counts into bounded public pick rates (1..99%)
+ * plus the top popular pick per slot.
+ */
+function buildLiveSlotPicksPayload_(storedSlotPicks, maxCandidates) {
+  const normalized = normalizeStoredSlotPicks_(storedSlotPicks, maxCandidates);
+  const slotKeys = Object.keys(normalized);
+  if (slotKeys.length === 0) return null;
+  const out = {};
+  for (let i = 0; i < slotKeys.length; i++) {
+    const slotKey = slotKeys[i];
+    const slot = normalized[slotKey];
+    const total = slot.total;
+    const names = Object.keys(slot.counts);
+    if (total <= 0 || names.length === 0) continue;
+    const rates = {};
+    let top = null;
+    for (let j = 0; j < names.length; j++) {
+      const name = names[j];
+      const count = slot.counts[name];
+      const pct = Math.max(1, Math.min(99, Math.round((count / total) * 100)));
+      rates[name] = pct;
+      if (!top) {
+        top = { name: name, pct: pct };
+      }
+    }
+    if (top) {
+      out[slotKey] = {
+        total: total,
+        top: top,
+        rates: rates,
+      };
+    }
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/**
  * Formats a pre-aggregated benchmark record into the public API response (zero PII).
  */
 function buildDailyBenchmarkResponse_(gameId, puzzleNum, record) {
@@ -7297,7 +7456,7 @@ function buildDailyBenchmarkResponse_(gameId, puzzleNum, record) {
   const avgScore = Math.round((scoreSum / sampleCount) * 10) / 10;
   const avgSolveTimeSec = solveTimeCount > 0 ? Math.round(solveTimeSum / solveTimeCount) : null;
 
-  return {
+  const response = {
     status: 'success',
     ready: true,
     gameId: gameId,
@@ -7313,6 +7472,24 @@ function buildDailyBenchmarkResponse_(gameId, puzzleNum, record) {
     scoreHistogram: normalizeBenchmarkHistogram_(record.scoreHistogram),
     updatedAt: record.updatedAt ? String(record.updatedAt) : '',
   };
+
+  if (
+    Object.prototype.hasOwnProperty.call(DAILY_BENCHMARKS_SLOT_PICKS_MODES, gameId) &&
+    record.slotPicks
+  ) {
+    const caps = [DAILY_BENCHMARKS_SLOT_PICKS_MAX_CANDIDATES, 15, 10, 5, 1];
+    for (let c = 0; c < caps.length; c++) {
+      const slotPicksPayload = buildLiveSlotPicksPayload_(record.slotPicks, caps[c]);
+      if (!slotPicksPayload) break;
+      response.slotPicks = slotPicksPayload;
+      if (getUtf8ByteLength_(JSON.stringify(response)) < CACHE_MAX_BYTES) {
+        break;
+      }
+      delete response.slotPicks;
+    }
+  }
+
+  return response;
 }
 
 /**
@@ -7364,6 +7541,7 @@ function computeDailyBenchmarkRollup_(doc) {
   ]);
   const replayCol = findCol(['is replay', 'is_replay', 'isreplay']);
   const leagueCol = findCol(['league id', 'league_id', 'leagueid']);
+  const slotPicksCol = findCol(['slot picks', 'slot_picks', 'slotpicks']);
 
   if (eventCol < 0 || gameCol < 0 || puzzleNumCol < 0 || scoreCol < 0) {
     return { generatedAt: generatedAt, records: [], skippedRows: 0 };
@@ -7446,6 +7624,7 @@ function computeDailyBenchmarkRollup_(doc) {
           solveTimeSum: 0,
           solveTimeCount: 0,
           scoreHistogram: Object.create(null),
+          slotPicks: Object.create(null),
           updatedAt: generatedAt,
         };
         buckets[key] = agg;
@@ -7469,13 +7648,44 @@ function computeDailyBenchmarkRollup_(doc) {
           agg.solveTimeCount += 1;
         }
       }
+
+      if (
+        slotPicksCol >= 0 &&
+        Object.prototype.hasOwnProperty.call(DAILY_BENCHMARKS_SLOT_PICKS_MODES, gameId)
+      ) {
+        const parsedSlots = parseSlotPicksMap_(row[slotPicksCol]);
+        if (parsedSlots) {
+          const sKeys = Object.keys(parsedSlots);
+          for (let s = 0; s < sKeys.length; s++) {
+            const sKey = sKeys[s];
+            const names = parsedSlots[sKey];
+            let slotAgg = agg.slotPicks[sKey];
+            if (!slotAgg) {
+              slotAgg = { total: 0, counts: Object.create(null) };
+              agg.slotPicks[sKey] = slotAgg;
+            }
+            slotAgg.total += 1;
+            for (let n = 0; n < names.length; n++) {
+              const pName = names[n];
+              slotAgg.counts[pName] = (slotAgg.counts[pName] || 0) + 1;
+            }
+          }
+        }
+      }
     } catch (_) {
       skippedRows++;
     }
   }
 
   const records = Object.keys(buckets)
-    .map((k) => buckets[k])
+    .map((k) => {
+      const rec = buckets[k];
+      rec.slotPicks = normalizeStoredSlotPicks_(
+        rec.slotPicks,
+        DAILY_BENCHMARKS_SLOT_PICKS_MAX_CANDIDATES
+      );
+      return rec;
+    })
     .sort((a, b) => {
       if (a.gameId !== b.gameId) return a.gameId < b.gameId ? -1 : 1;
       return a.puzzleNum - b.puzzleNum;
@@ -7529,6 +7739,7 @@ function runDailyBenchmarkRollup() {
           rec.solveTimeSum,
           rec.solveTimeCount,
           JSON.stringify(rec.scoreHistogram),
+          JSON.stringify(rec.slotPicks || {}),
           rec.updatedAt,
         ])
       );
@@ -7617,7 +7828,14 @@ function handleGetDailyBenchmarks_(params) {
         headerMap['solve time count'] !== undefined ? headerMap['solve time count'] : 9;
       const histCol =
         headerMap['score histogram json'] !== undefined ? headerMap['score histogram json'] : 10;
-      const updCol = headerMap['updated at'] !== undefined ? headerMap['updated at'] : 11;
+      const slotPicksJsonCol =
+        headerMap['slot picks json'] !== undefined ? headerMap['slot picks json'] : -1;
+      const updCol =
+        headerMap['updated at'] !== undefined
+          ? headerMap['updated at']
+          : slotPicksJsonCol >= 0
+            ? 12
+            : 11;
 
       for (let i = 1; i < data.length; i++) {
         const row = data[i];
@@ -7636,6 +7854,7 @@ function handleGetDailyBenchmarks_(params) {
             solveTimeSum: Number(row[stCol]) || 0,
             solveTimeCount: Number(row[stcCol]) || 0,
             scoreHistogram: row[histCol],
+            slotPicks: slotPicksJsonCol >= 0 ? row[slotPicksJsonCol] : null,
             updatedAt: row[updCol],
           };
           break;
