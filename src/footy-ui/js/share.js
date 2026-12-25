@@ -322,6 +322,13 @@ export function buildShareText(opts, source) {
       ? `⚽ Playmaker Pasar y Jugar: ${fallbackGameName}${puzzleSuffix}`
       : `⚽ Playmaker Pass & Play: ${fallbackGameName}${puzzleSuffix}`;
     const puzzleLine = pnp.puzzleLabel ? `🎯 ${pnp.puzzleLabel}` : '';
+    const shotClockSeconds = Number(pnp.shotClockSeconds) || 0;
+    const shotClockLine =
+      shotClockSeconds > 0
+        ? isEs
+          ? `⏱️ Reloj de turno: ${shotClockSeconds}s`
+          : `⏱️ Shot clock: ${shotClockSeconds}s`
+        : '';
     const outcomeLine = isDraw
       ? isEs
         ? '🤝 ¡Empate en duelo local 2J!'
@@ -357,6 +364,7 @@ export function buildShareText(opts, source) {
     return [
       titleLine,
       puzzleLine,
+      shotClockLine,
       outcomeLine,
       tiebreakerLine,
       p1Line,
@@ -886,6 +894,7 @@ export async function shareImage(opts) {
       _mkImageExportOpts(opts, filename, title, customText || buildShareText(opts, shareSource));
     const numSuffix = resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : '';
     const displayPrefs = opts.displayPrefs || getDisplayPrefs();
+    const challengeApi = typeof window !== 'undefined' ? window.FootyUI?._challengeApi : null;
     const h2hPayload =
       !opts.passAndPlay && opts.h2h !== false && renderer.buildH2HScorecardPayload
         ? renderer.buildH2HScorecardPayload({
@@ -903,7 +912,7 @@ export async function shareImage(opts) {
               resolvedGameId,
               opts.h2h?.leagueName || opts.leagueName
             ),
-            challengeApi: typeof window !== 'undefined' ? window.FootyUI?._challengeApi : null,
+            challengeApi,
             defaultPlayerName: getChallengeName(),
             displayPrefs,
           })
@@ -924,6 +933,7 @@ export async function shareImage(opts) {
           tiebreaker: pnp.tiebreaker || 'none',
           series: pnp.series || null,
           roundNumber: pnp.roundNumber || 1,
+          shotClockSeconds: Number(pnp.shotClockSeconds) || 0,
           lang,
           displayPrefs,
         },
@@ -943,6 +953,7 @@ export async function shareImage(opts) {
       const maxScore = opts.maxScore ?? 10;
       const won = !!opts.won;
       const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
+      const modeMeta = challengeApi?.getChallengeModeMeta?.(resolvedGameId);
       const data = renderer.buildGameScorecardPayload({
         opts,
         resolvedGameId,
@@ -954,6 +965,8 @@ export async function shareImage(opts) {
           ? remapEmojiGrid(opts.customEmojiGrid)
           : buildEmojiGrid(score, maxScore, won, outcome === 'partial'),
         rarityTier: opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : ''),
+        hasLives: modeMeta?.hasLives,
+        lowerIsBetter: modeMeta?.lowerIsBetter,
         displayPrefs,
       });
       result = await renderer.renderAndShareGameScorecard(
