@@ -2,7 +2,7 @@
 
 Verifies real-browser Service Worker registration, precaching, localized EN/ES
 offline fallbacks, cached gameplay replay, structured HTTP 503 offline data
-responses, precached /games.json delivery, runtime lobby caching, and automatic
+responses, runtime /games.json caching, runtime lobby caching, and automatic
 reload recovery when the browser comes back online.
 """
 
@@ -264,6 +264,27 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                     f"Precache entry {asset!r} cached with non-200 status: {cached_by_url[expected_url]}",
                 )
 
+            self.assertNotIn(
+                "./games.json",
+                self.precache_assets,
+                "sw.js PRECACHE_ASSETS must not include ./games.json",
+            )
+            self.assertNotIn(
+                f"{self.base_url}/games.json",
+                cached_by_url,
+                "/games.json must not be precached on cold SW install",
+            )
+            games_json_requests = [
+                (path, status)
+                for path, status in self._get_recorded_responses()
+                if path.split("?", 1)[0].endswith("/games.json")
+            ]
+            self.assertEqual(
+                games_json_requests,
+                [],
+                f"Expected zero /games.json HTTP requests on cold homepage boot and SW install, got: {games_json_requests}",
+            )
+
             bad_responses = [
                 (path, status) for path, status in self._get_recorded_responses() if status >= 400
             ]
@@ -492,8 +513,8 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
         finally:
             context_cached.close()
 
-    def test_offline_data_fetch_503_and_precached_games_json_200(self) -> None:
-        """Offline fetch() returns structured HTTP 503 for uncached JSON/shard/CSV and HTTP 200 for precached /games.json."""
+    def test_offline_data_fetch_503_and_runtime_cached_games_json_200(self) -> None:
+        """Offline fetch() returns structured HTTP 503 for uncached JSON/shard/CSV and /games.json, and HTTP 200 for /games.json once cached at runtime."""
         context = self._new_context()
         try:
             page, guard = self._open_page(
@@ -502,6 +523,7 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                     (503, "/data/uncached_offline_probe.json"),
                     (503, "/games/catalog/uncached_offline_shard.json"),
                     (503, "/data/uncached_offline_probe.csv"),
+                    (503, "/games.json"),
                 ],
                 allowed_console_errors=[re.compile(r"status of 503\b")],
             )
@@ -566,15 +588,41 @@ class TestServiceWorkerOfflineRecoveryE2E(unittest.TestCase):
                 "Service Unavailable: offline and no cached CSV data found.",
             )
 
-            # Precached /games.json -> HTTP 200 with valid JSON payload
+            # Uncached /games.json -> HTTP 503 when never fetched online
             games_res = results["gamesJson"]
-            self.assertEqual(games_res["status"], 200)
-            self.assertIsNotNone(games_res["json"], "/games.json should return valid JSON offline")
-            self.assertTrue(
-                isinstance(games_res["json"], (list, dict)) and len(games_res["json"]) > 0,
-                "/games.json payload should be non-empty",
+            self.assertEqual(games_res["status"], 503)
+            self.assertEqual(
+                games_res["json"],
+                {
+                    "error": "offline",
+                    "message": "Network unavailable and no cached data found.",
+                },
             )
-            guard.assert_no_errors("offline data fetch 503 and precached games.json")
+
+            # Going online and explicitly fetching /games.json populates runtime cache for offline fallback
+            context.set_offline(False)
+            page.wait_for_function("() => navigator.onLine === true", timeout=5000)
+            online_status = page.evaluate(
+                """async () => {
+                    const res = await fetch('/games.json');
+                    return res.status;
+                }"""
+            )
+            self.assertEqual(online_status, 200)
+            self._wait_for_cached_url(page, f"{self.base_url}/games.json")
+
+            context.set_offline(True)
+            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+            cached_games_res = page.evaluate(
+                """async () => {
+                    const res = await fetch('/games.json');
+                    const json = await res.json();
+                    return { status: res.status, count: Array.isArray(json) ? json.length : 0 };
+                }"""
+            )
+            self.assertEqual(cached_games_res["status"], 200)
+            self.assertGreater(cached_games_res["count"], 0)
+            guard.assert_no_errors("offline data fetch 503 and runtime cached games.json")
         finally:
             context.close()
 
