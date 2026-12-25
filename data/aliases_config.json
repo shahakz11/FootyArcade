@@ -830,6 +830,153 @@
           "Al-Ahli SC (Doha)"
         ],
         "hidden": false
+      },
+      {
+        "display_name": "Dnipro Dnipropetrovsk (-2020)",
+        "aliases": [
+          "Dnipro Dnipropetrovsk"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Spartak Moscow",
+        "aliases": [
+          "Spartak Moskva"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Dynamo Moscow",
+        "aliases": [
+          "Dinamo Moskva"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Stade Brestois 29",
+        "aliases": [
+          "Stade Brestois"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Como 1907",
+        "aliases": [
+          "Como"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Salernitana",
+        "aliases": [
+          "Salernitana 1919"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Clermont Foot 63",
+        "aliases": [
+          "Clermont"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Pescara",
+        "aliases": [
+          "Delfino Pescara 1936"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Livorno",
+        "aliases": [
+          "Livorno 1915"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Hannover 96",
+        "aliases": [
+          "Hannover"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Darmstadt 98",
+        "aliases": [
+          "Darmstadt"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Paderborn 07",
+        "aliases": [
+          "Paderborn"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Ingolstadt 04",
+        "aliases": [
+          "Ingolstadt"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Stade Reims",
+        "aliases": [
+          "Stade de Reims"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Atlético-MG",
+        "aliases": [
+          "Atlético Mineiro"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Athletico-PR",
+        "aliases": [
+          "Athletico Paranaense"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Union SG",
+        "aliases": [
+          "Union Saint-Gilloise"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Alavés",
+        "aliases": [
+          "Deportivo Alavés"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Royal Charleroi Sporting",
+        "aliases": [
+          "Charleroi"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Pisa",
+        "aliases": [
+          "Pisa Sporting"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "GZ R&F",
+        "aliases": [
+          "Guangzhou R&F"
+        ],
+        "hidden": false
       }
     ],
     "hidden_standalone": [

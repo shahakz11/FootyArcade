@@ -45382,7 +45382,7 @@
         "assists": 0,
         "minutes_played": 23546.0,
         "mins_per_ga": null,
-        "distinct_clubs_count": 10,
+        "distinct_clubs_count": 9,
         "primary_club": "Zenit St. Petersburg",
         "clubs": [
           "Zenit St. Petersburg",
@@ -45393,8 +45393,7 @@
           "Ufa",
           "Istra",
           "Saturn Ramenskoe",
-          "Bayer Leverkusen",
-          "Dinamo Moskva"
+          "Bayer Leverkusen"
         ]
       },
       "international": {
@@ -57076,13 +57075,12 @@
         "assists": 26,
         "minutes_played": 15846.0,
         "mins_per_ga": 310.7,
-        "distinct_clubs_count": 4,
+        "distinct_clubs_count": 3,
         "primary_club": "Spartak Moscow",
         "clubs": [
           "Spartak Moscow",
           "Dinamo Moscow",
-          "Akademia Togliatti",
-          "Spartak Moskva"
+          "Akademia Togliatti"
         ]
       },
       "international": {
@@ -76363,15 +76361,14 @@
         "assists": 47,
         "minutes_played": null,
         "mins_per_ga": 163.7,
-        "distinct_clubs_count": 6,
+        "distinct_clubs_count": 5,
         "primary_club": "Lokomotiv Moscow",
         "clubs": [
           "Lokomotiv Moscow",
           "Levadia Tallinn",
           "Sion",
           "Lokomotiv Moskau",
-          "Dynamo Moscow",
-          "Dinamo Moskva"
+          "Dynamo Moscow"
         ]
       },
       "international": {
@@ -79602,15 +79599,14 @@
         "assists": 61,
         "minutes_played": null,
         "mins_per_ga": 196.5,
-        "distinct_clubs_count": 6,
+        "distinct_clubs_count": 5,
         "primary_club": "Young Boys",
         "clubs": [
           "Young Boys",
           "Dynamo Moscow",
           "SCR Altach",
           "Coton Sport de Garoua",
-          "SCR Altach Juniors",
-          "Dinamo Moskva"
+          "SCR Altach Juniors"
         ]
       },
       "international": {
@@ -81659,7 +81655,7 @@
         "assists": 61,
         "minutes_played": 21071.0,
         "mins_per_ga": 141.4,
-        "distinct_clubs_count": 7,
+        "distinct_clubs_count": 6,
         "primary_club": "KRC Genk",
         "clubs": [
           "KRC Genk",
@@ -81667,8 +81663,7 @@
           "Celta Vigo",
           "Spartak Moscow",
           "Cádiz",
-          "Trabzonspor",
-          "Spartak Moskva"
+          "Trabzonspor"
         ]
       },
       "international": {
@@ -91564,13 +91559,12 @@
         "assists": 24,
         "minutes_played": null,
         "mins_per_ga": 326.2,
-        "distinct_clubs_count": 4,
+        "distinct_clubs_count": 3,
         "primary_club": "Pachuca",
         "clubs": [
           "Pachuca",
           "Tijuana",
-          "Dynamo Moscow",
-          "Dinamo Moskva"
+          "Dynamo Moscow"
         ]
       },
       "international": {
@@ -93159,7 +93153,7 @@
         "assists": 32,
         "minutes_played": 18169.0,
         "mins_per_ga": 297.9,
-        "distinct_clubs_count": 7,
+        "distinct_clubs_count": 6,
         "primary_club": "Besiktas JK",
         "clubs": [
           "Besiktas JK",
@@ -93167,8 +93161,7 @@
           "Galatasaray",
           "Tottenham",
           "C. Rizespor",
-          "Spartak Moscow",
-          "Spartak Moskva"
+          "Spartak Moscow"
         ]
       },
       "international": {
@@ -95782,7 +95775,7 @@
         "assists": 17,
         "minutes_played": null,
         "mins_per_ga": 437.4,
-        "distinct_clubs_count": 7,
+        "distinct_clubs_count": 6,
         "primary_club": "CSKA Moscow",
         "clubs": [
           "CSKA Moscow",
@@ -95790,8 +95783,7 @@
           "Astana",
           "Rostov",
           "Taraz",
-          "Dynamo Moscow",
-          "Dinamo Moskva"
+          "Dynamo Moscow"
         ]
       },
       "international": {
@@ -97854,12 +97846,11 @@
         "assists": 1,
         "minutes_played": 22597.0,
         "mins_per_ga": 22597.0,
-        "distinct_clubs_count": 3,
+        "distinct_clubs_count": 2,
         "primary_club": "Spartak Moscow",
         "clubs": [
           "Spartak Moscow",
-          "Spartak 2 Moscow",
-          "Spartak Moskva"
+          "Spartak 2 Moscow"
         ]
       },
       "international": {
@@ -98780,7 +98771,7 @@
         "assists": 43,
         "minutes_played": null,
         "mins_per_ga": 134.5,
-        "distinct_clubs_count": 7,
+        "distinct_clubs_count": 6,
         "primary_club": "AEK Athens",
         "clubs": [
           "AEK Athens",
@@ -98788,8 +98779,7 @@
           "Beitar Jerusalem",
           "Ironi Kiryat Shmona",
           "Spartak Moscow",
-          "SBV Excelsior",
-          "Spartak Moskva"
+          "SBV Excelsior"
         ]
       },
       "international": {
@@ -115350,14 +115340,13 @@
         "assists": 61,
         "minutes_played": null,
         "mins_per_ga": 156.1,
-        "distinct_clubs_count": 5,
+        "distinct_clubs_count": 4,
         "primary_club": "River Plate",
         "clubs": [
           "River Plate",
           "Atlanta United",
           "Independiente",
-          "Spartak Moscow",
-          "Spartak Moskva"
+          "Spartak Moscow"
         ]
       },
       "international": {
@@ -126198,12 +126187,11 @@
         "assists": 37,
         "minutes_played": 10902.0,
         "mins_per_ga": 105.8,
-        "distinct_clubs_count": 3,
+        "distinct_clubs_count": 2,
         "primary_club": "Dynamo Moscow",
         "clubs": [
           "Dynamo Moscow",
-          "Dynamo 2 Moscow",
-          "Dinamo Moskva"
+          "Dynamo 2 Moscow"
         ]
       },
       "international": {
@@ -140473,14 +140461,13 @@
         "assists": 38,
         "minutes_played": null,
         "mins_per_ga": 138.3,
-        "distinct_clubs_count": 5,
+        "distinct_clubs_count": 4,
         "primary_club": "Twente Enschede",
         "clubs": [
           "Twente Enschede",
           "Spartak Moscow",
           "Deportivo Saprissa",
-          "Lommel",
-          "Spartak Moskva"
+          "Lommel"
         ]
       },
       "international": {
@@ -146583,12 +146570,11 @@
         "assists": 34,
         "minutes_played": null,
         "mins_per_ga": 166.6,
-        "distinct_clubs_count": 3,
+        "distinct_clubs_count": 2,
         "primary_club": "Grêmio Foot-Ball Porto Alegrense",
         "clubs": [
           "Grêmio Foot-Ball Porto Alegrense",
-          "Dynamo Moscow",
-          "Dinamo Moskva"
+          "Dynamo Moscow"
         ]
       },
       "international": {
