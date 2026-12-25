@@ -21,13 +21,13 @@
     "var-CULFRCCL.js"
   ],
   "bundles": {
-    "games/footy-ui.min.js": "30e42064cd507e45",
+    "games/footy-ui.min.js": "b68d01b658fa3864",
     "games/footy-shell.min.js": "ebde7b272a81e116",
     "games/footy-ui.min.css": "ac2ea5a002db24b7",
     "games/footy-ui-deferred.min.css": "8aa13d9fa3b5c7d6",
     "games/footy-i18n.en.min.js": "80dc66b655e84642",
     "games/footy-i18n.es.min.js": "0102c397a5b902e1",
-    "games/footy-lobby.min.js": "f4949b0227155249",
+    "games/footy-lobby.min.js": "1232f841c9da5e25",
     "games/footy-permalink.min.js": "bde58db168c35d28",
     "games/footy-league-mode.min.js": "17ddec14ec128067",
     "games/footy-league-hub.min.js": "324a79418d69c200",
@@ -37,5 +37,5 @@
     "games/footy-pass-and-play.min.js": "8e5df08797ed7f85",
     "games/footy-sfx.min.js": "3ba5652ccb196435"
   },
-  "runtimeFingerprint": "989dd7d89af943d0"
+  "runtimeFingerprint": "28a82e355e96966c"
 }
