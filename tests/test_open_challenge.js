@@ -1210,7 +1210,7 @@ function createClientEnv({
     );
     assert.ok(
       gas.sandbox.parseOpenChallengeEntryInput_(
-        { playerName: 'Tester', score: 5, maxScore: 5, lives: 3 },
+        { playerName: 'Tester', participantId: 'p_reg', score: 5, maxScore: 5, lives: 3 },
         'club_connect'
       )
     );
@@ -1218,7 +1218,7 @@ function createClientEnv({
     // teammates caps: lives <= 0
     assert.strictEqual(
       gas.sandbox.parseOpenChallengeEntryInput_(
-        { playerName: 'Tester', score: 10, maxScore: 10, lives: 1 },
+        { playerName: 'Tester', participantId: 'p_reg', score: 10, maxScore: 10, lives: 1 },
         'teammates'
       ),
       null
@@ -1227,13 +1227,13 @@ function createClientEnv({
     // anyone_but allows up to 60 maxScore, rejects 61
     assert.ok(
       gas.sandbox.parseOpenChallengeEntryInput_(
-        { playerName: 'Tester', score: 59, maxScore: 59, lives: 5 },
+        { playerName: 'Tester', participantId: 'p_reg', score: 59, maxScore: 59, lives: 5 },
         'anyone_but'
       )
     );
     assert.strictEqual(
       gas.sandbox.parseOpenChallengeEntryInput_(
-        { playerName: 'Tester', score: 61, maxScore: 61, lives: 5 },
+        { playerName: 'Tester', participantId: 'p_reg', score: 61, maxScore: 61, lives: 5 },
         'anyone_but'
       ),
       null
@@ -1410,10 +1410,17 @@ function createClientEnv({
     assert.strictEqual(latestEntryRow[8], 52);
     assert.strictEqual(latestEntryRow[9], 18);
 
-    const fetched = gas.get({ action: 'get_open_challenge', id: 'oc_col_entry2' });
+    const fetched = gas.get({
+      action: 'get_open_challenge',
+      id: 'oc_col_entry2',
+      participantId: 'p_col_entry_2',
+    });
     assert.strictEqual(fetched.status, 'success');
     assert.strictEqual(fetched.challenge.entries.length, 1);
-    assert.strictEqual(fetched.challenge.entries[0].participantId, 'p_col_entry_2');
+    assert.strictEqual(fetched.challenge.entries[0].participantId, undefined);
+    assert.strictEqual(fetched.challenge.entries[0].isMe, true);
+    assert.strictEqual(fetched.challenge.entries[0].isHost, true);
+    assert.strictEqual(fetched.challenge.entries[0].playerName, 'HostTwo');
     assert.strictEqual(fetched.challenge.entries[0].score, 7);
   });
 
@@ -4647,6 +4654,477 @@ function createClientEnv({
         'Banner must render on normal load'
       );
     }
+  });
+
+  await test('GAS Hardening: responses strip raw participantIds, emit isCreator/isMe/isHost booleans, and keep internal cache IDs', () => {
+    const gas = createGasSandbox();
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Host',
+      participantId: 'p_secret_host',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      initialEntry: { score: 9, maxScore: 10, lives: 4, outcome: 'partial' },
+    });
+    assert.strictEqual(created.status, 'success');
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(created.challenge, 'creatorParticipantId'),
+      false,
+      'create_open_challenge must strip creatorParticipantId'
+    );
+    assert.strictEqual(created.challenge.isCreator, true);
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(created.challenge.entries[0], 'participantId'),
+      false,
+      'create_open_challenge must strip entries[].participantId'
+    );
+    assert.strictEqual(created.challenge.entries[0].isMe, true);
+    assert.strictEqual(created.challenge.entries[0].isHost, true);
+
+    const submitted = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: created.challenge.id,
+      participantId: 'p_secret_friend',
+      playerName: 'Friend',
+      score: 10,
+      maxScore: 10,
+      lives: 5,
+      outcome: 'win',
+    });
+    assert.strictEqual(submitted.status, 'success');
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(submitted.challenge, 'creatorParticipantId'),
+      false,
+      'submit_open_challenge_entry must strip creatorParticipantId'
+    );
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(submitted.entry, 'participantId'),
+      false,
+      'submit_open_challenge_entry must strip entry.participantId'
+    );
+    assert.strictEqual(submitted.entry.isMe, true);
+    assert.strictEqual(submitted.entry.isHost, false);
+    assert.strictEqual(submitted.challenge.isCreator, false);
+    assert.strictEqual(
+      submitted.challenge.entries.every(
+        (e) => !Object.prototype.hasOwnProperty.call(e, 'participantId')
+      ),
+      true
+    );
+    assert.strictEqual(submitted.challenge.entries[0].isHost, true);
+    assert.strictEqual(submitted.challenge.entries[0].isMe, false);
+    assert.strictEqual(submitted.challenge.entries[1].isHost, false);
+    assert.strictEqual(submitted.challenge.entries[1].isMe, true);
+
+    // GET as creator
+    const getAsHost = gas.get({
+      action: 'get_open_challenge',
+      id: created.challenge.id,
+      participantId: 'p_secret_host',
+    });
+    assert.strictEqual(getAsHost.status, 'success');
+    assert.strictEqual(getAsHost.challenge.isCreator, true);
+    assert.strictEqual(getAsHost.challenge.entries[0].isMe, true);
+    assert.strictEqual(getAsHost.challenge.entries[0].isHost, true);
+    assert.strictEqual(getAsHost.challenge.entries[1].isMe, false);
+    assert.strictEqual(getAsHost.challenge.entries[1].isHost, false);
+    assert.strictEqual(JSON.stringify(getAsHost).includes('p_secret_host'), false);
+    assert.strictEqual(JSON.stringify(getAsHost).includes('p_secret_friend'), false);
+
+    // GET as unauthenticated spectator
+    const getAnon = gas.get({
+      action: 'get_open_challenge',
+      id: created.challenge.id,
+    });
+    assert.strictEqual(getAnon.status, 'success');
+    assert.strictEqual(getAnon.challenge.isCreator, false);
+    assert.strictEqual(getAnon.challenge.entries[0].isMe, false);
+    assert.strictEqual(getAnon.challenge.entries[0].isHost, true);
+    assert.strictEqual(getAnon.challenge.entries[1].isMe, false);
+    assert.strictEqual(getAnon.challenge.entries[1].isHost, false);
+
+    // Internal cache still retains participantId for server-side duplicate checks
+    const cachedRaw = gas.cacheStore.get('open_challenge_v1_' + created.challenge.id);
+    assert.ok(cachedRaw, 'Internal cache must still exist');
+    const cachedObj = JSON.parse(cachedRaw);
+    assert.strictEqual(cachedObj.creatorParticipantId, 'p_secret_host');
+    assert.strictEqual(cachedObj.entries[1].participantId, 'p_secret_friend');
+
+    const dup = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: created.challenge.id,
+      participantId: 'p_secret_friend',
+      playerName: 'Friend',
+      score: 1,
+      maxScore: 10,
+      lives: 0,
+      outcome: 'loss',
+    });
+    assert.strictEqual(dup.status, 'success');
+    assert.strictEqual(dup.duplicate, true);
+    assert.strictEqual(dup.entry.score, 10);
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(dup.entry, 'participantId'),
+      false,
+      'duplicate submit response must strip entry.participantId'
+    );
+  });
+
+  await test('GAS Hardening: safeCachePutJson_ executes inside DocumentLock before releaseSheetWriteLock_', () => {
+    const gas = createGasSandbox();
+    const trace = [];
+    const origGetCache = gas.sandbox.CacheService.getScriptCache;
+    gas.sandbox.CacheService.getScriptCache = () => {
+      const inner = origGetCache();
+      return Object.assign({}, inner, {
+        put: (k, v, ttl) => {
+          if (String(k).startsWith('open_challenge_v1_')) {
+            trace.push({ op: 'cache.put', key: k });
+          }
+          return inner.put(k, v, ttl);
+        },
+      });
+    };
+    const origGetDocLock = gas.sandbox.LockService.getDocumentLock;
+    gas.sandbox.LockService.getDocumentLock = () => {
+      const lock = origGetDocLock();
+      return {
+        tryLock: (ms) => {
+          trace.push({ op: 'lock.acquire' });
+          return lock.tryLock(ms);
+        },
+        releaseLock: () => {
+          trace.push({ op: 'lock.release' });
+          return lock.releaseLock();
+        },
+      };
+    };
+
+    // 1. handleCreateOpenChallenge_
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'LockHost',
+      participantId: 'p_lock_order_1',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      initialEntry: { score: 8, maxScore: 10, lives: 3, outcome: 'partial' },
+    });
+    assert.strictEqual(created.status, 'success');
+    const createOps = trace.map((t) => t.op);
+    const createAcquireIdx = createOps.indexOf('lock.acquire');
+    const createPutIdx = createOps.indexOf('cache.put');
+    const createReleaseIdx = createOps.indexOf('lock.release');
+    assert.ok(
+      createAcquireIdx >= 0 && createPutIdx > createAcquireIdx && createPutIdx < createReleaseIdx,
+      `Expected cache.put between lock.acquire and lock.release in create, got: ${JSON.stringify(createOps)}`
+    );
+
+    // 2. handleSubmitOpenChallengeEntry_
+    trace.length = 0;
+    const sub = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: created.challenge.id,
+      participantId: 'p_lock_order_2',
+      playerName: 'LockFriend',
+      score: 9,
+      maxScore: 10,
+      lives: 4,
+      outcome: 'partial',
+    });
+    assert.strictEqual(sub.status, 'success');
+    const submitOps = trace.map((t) => t.op);
+    const submitAcquireIdx = submitOps.indexOf('lock.acquire');
+    const submitPutIdx = submitOps.indexOf('cache.put');
+    const submitReleaseIdx = submitOps.indexOf('lock.release');
+    assert.ok(
+      submitAcquireIdx >= 0 && submitPutIdx > submitAcquireIdx && submitPutIdx < submitReleaseIdx,
+      `Expected cache.put between lock.acquire and lock.release in submit, got: ${JSON.stringify(submitOps)}`
+    );
+  });
+
+  await test('GAS Hardening: rejects missing participantId, rejects club_connect 0-clue wins, and pins entry.maxScore server-side', () => {
+    const gas = createGasSandbox();
+
+    // Missing / invalid participantId rejected across parser, create, and submit
+    assert.strictEqual(
+      gas.sandbox.parseOpenChallengeEntryInput_(
+        { playerName: 'NoId', score: 5, maxScore: 10, lives: 3, outcome: 'partial' },
+        'top_transfers'
+      ),
+      null
+    );
+    assert.strictEqual(
+      gas.sandbox.parseOpenChallengeEntryInput_(
+        {
+          playerName: 'BadId',
+          participantId: '!!!',
+          score: 5,
+          maxScore: 10,
+          lives: 3,
+          outcome: 'partial',
+        },
+        'top_transfers'
+      ),
+      null
+    );
+    const createNoId = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'NoIdHost',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    assert.strictEqual(createNoId.status, 'error');
+
+    // club_connect 0-clue win rejected; 0-clue loss still allowed
+    assert.strictEqual(
+      gas.sandbox.parseOpenChallengeEntryInput_(
+        {
+          playerName: 'ZeroWin',
+          participantId: 'p_cc_0',
+          score: 0,
+          maxScore: 5,
+          lives: 3,
+          outcome: 'win',
+        },
+        'club_connect'
+      ),
+      null
+    );
+    assert.strictEqual(
+      gas.sandbox.parseOpenChallengeEntryInput_(
+        {
+          playerName: 'ZeroWonFlag',
+          participantId: 'p_cc_0b',
+          score: 0,
+          maxScore: 5,
+          lives: 3,
+          won: true,
+        },
+        'club_connect'
+      ),
+      null
+    );
+    assert.ok(
+      gas.sandbox.parseOpenChallengeEntryInput_(
+        {
+          playerName: 'ZeroLoss',
+          participantId: 'p_cc_loss',
+          score: 0,
+          maxScore: 5,
+          lives: 0,
+          outcome: 'loss',
+        },
+        'club_connect'
+      ),
+      'club_connect loss with score 0 should still be valid'
+    );
+
+    const ccChallenge = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'CCHost',
+      participantId: 'p_cc_h1',
+      gameId: 'club_connect',
+      puzzleNum: 12,
+    });
+    assert.strictEqual(ccChallenge.status, 'success');
+    const ccZeroWin = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: ccChallenge.challenge.id,
+      participantId: 'p_cc_cheat0',
+      playerName: 'Cheat0',
+      score: 0,
+      maxScore: 5,
+      lives: 3,
+      outcome: 'win',
+    });
+    assert.strictEqual(ccZeroWin.status, 'error');
+
+    const submitNoId = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: ccChallenge.challenge.id,
+      playerName: 'NoIdFriend',
+      score: 2,
+      maxScore: 5,
+      lives: 3,
+      outcome: 'win',
+    });
+    assert.strictEqual(submitNoId.status, 'error');
+
+    // Server-side maxScore pinning:
+    // Case A: challenge without initial entry pins to OPEN_CHALLENGE_GAME_RULES[gameId].maxScore (10)
+    const ttNoInit = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'TTHost',
+      participantId: 'p_tt_pin_h',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    assert.strictEqual(ttNoInit.status, 'success');
+    const forgedMax = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: ttNoInit.challenge.id,
+      gameId: 'top_transfers',
+      participantId: 'p_tt_pin_f',
+      playerName: 'ShrunkDenom',
+      score: 5,
+      maxScore: 5,
+      lives: 5,
+      outcome: 'win',
+    });
+    assert.strictEqual(forgedMax.status, 'success');
+    assert.strictEqual(
+      forgedMax.entry.maxScore,
+      10,
+      'maxScore must be pinned to game rule maxScore (10)'
+    );
+    const entryRows = gas.sheets.get('Open_Challenge_Entries')._rows;
+    const lastRow = entryRows[entryRows.length - 1];
+    assert.strictEqual(lastRow[4], 10, 'Persisted sheet row must also use pinned maxScore');
+
+    // Case B: challenge with initial entry pins to initialEntry.maxScore (e.g., anyone_but with 25)
+    const abChallenge = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'ABHost',
+      participantId: 'p_ab_pin_h',
+      gameId: 'anyone_but',
+      puzzleNum: 42,
+      initialEntry: { score: 20, maxScore: 25, lives: 4, outcome: 'partial' },
+    });
+    assert.strictEqual(abChallenge.status, 'success');
+    const abFriend = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: abChallenge.challenge.id,
+      participantId: 'p_ab_pin_f1',
+      playerName: 'ABFriend',
+      score: 18,
+      maxScore: 60,
+      lives: 3,
+      outcome: 'partial',
+    });
+    assert.strictEqual(abFriend.status, 'success');
+    assert.strictEqual(
+      abFriend.entry.maxScore,
+      25,
+      'maxScore must be pinned to initialEntry.maxScore (25)'
+    );
+    // Score exceeding pinned initialEntry.maxScore is rejected
+    const abOverflow = gas.post({
+      type: 'submit_open_challenge_entry',
+      challengeId: abChallenge.challenge.id,
+      participantId: 'p_ab_pin_f2',
+      playerName: 'ABCheat',
+      score: 30,
+      maxScore: 60,
+      lives: 5,
+      outcome: 'partial',
+    });
+    assert.strictEqual(abOverflow.status, 'error');
+  });
+
+  await test('Client & GAS Hardening: fetchOpenChallenge sends participantId on GET (avoiding anon rate-limit collapse) and dashboard renders badges without data-participant-id', async () => {
+    // 1. Verify fetchOpenChallenge appends participantId query parameter
+    const fetchedUrls = [];
+    const sanitizedChallenge = {
+      id: 'oc_sanit01',
+      createdAt: '2026-12-23T09:00:00Z',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      leagueSlug: '',
+      creatorName: 'HostPro',
+      lang: 'en',
+      isCreator: false,
+      entries: [
+        {
+          playerName: 'HostPro',
+          score: 10,
+          maxScore: 10,
+          lives: 5,
+          outcome: 'win',
+          solveTimeSec: 40,
+          submittedAt: '2026-12-23T09:01:00Z',
+          isMe: false,
+          isHost: true,
+        },
+        {
+          playerName: 'PlayerMe',
+          score: 8,
+          maxScore: 10,
+          lives: 3,
+          outcome: 'partial',
+          solveTimeSec: 55,
+          submittedAt: '2026-12-23T09:05:00Z',
+          isMe: true,
+          isHost: false,
+        },
+      ],
+    };
+
+    const env = createClientEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html',
+      localStore: { fa_oc_participant_id: 'p_client_get_1' },
+      fetchImpl: (url) => {
+        fetchedUrls.push(String(url));
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ status: 'success', challenge: sanitizedChallenge }),
+        });
+      },
+    });
+    const fetchRes = await env.FootyUI.fetchOpenChallenge('oc_sanit01');
+    assert.strictEqual(fetchRes.status, 'success');
+    assert.strictEqual(fetchedUrls.length, 1);
+    const parsedGet = new URL(fetchedUrls[0]);
+    assert.strictEqual(parsedGet.searchParams.get('action'), 'get_open_challenge');
+    assert.strictEqual(parsedGet.searchParams.get('id'), 'oc_sanit01');
+    assert.strictEqual(parsedGet.searchParams.get('participantId'), 'p_client_get_1');
+
+    // 2. Verify distinct participantIds on GET do not share the 60/min anon bucket
+    const gas = createGasSandbox();
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'RateHost',
+      participantId: 'p_rl_host',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    assert.strictEqual(created.status, 'success');
+    for (let i = 0; i < 65; i++) {
+      const r = gas.get({
+        action: 'get_open_challenge',
+        id: created.challenge.id,
+        participantId: `p_reader_${i}`,
+      });
+      assert.strictEqual(
+        r.status,
+        'success',
+        `Expected distinct participant GET #${i + 1} to succeed beyond 60/min anon cap`
+      );
+    }
+
+    // 3. Verify dashboard renders YOU and HOST badges from boolean flags with NO data-participant-id
+    env.FootyUI.openOpenChallengeModal({
+      mode: 'dashboard',
+      challenge: sanitizedChallenge,
+      skipTrack: true,
+    });
+    const card = env.document.querySelector('.fa-oc-card');
+    assert.ok(card, 'Dashboard card should render');
+    assert.strictEqual(
+      card.innerHTML.includes('data-participant-id'),
+      false,
+      'Rendered dashboard HTML must not contain data-participant-id'
+    );
+    assert.ok(card.innerHTML.includes('fa-oc-pill--host'), 'HOST badge must render from isHost');
+    assert.ok(card.innerHTML.includes('fa-oc-pill--you'), 'YOU badge must render from isMe');
+    assert.ok(
+      card.innerHTML.includes('is-current-player'),
+      'Current player row highlight must render from isMe'
+    );
+    assert.strictEqual(
+      env.FootyUI.hasSubmittedOpenChallenge('oc_sanit01'),
+      true,
+      'hasSubmittedOpenChallenge must detect entry.isMe'
+    );
   });
 
   await test('GAS: Match ID column persists on create, parses legacy 9-col rows safely, and submit rejects mismatched scope', () => {
