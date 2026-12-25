@@ -124,6 +124,7 @@ const OPEN_CHALLENGE_HEADERS = [
   'Creator Participant ID',
   'Puzzle URL',
   'Lang',
+  'Match ID',
 ];
 const OPEN_CHALLENGE_ENTRIES_HEADERS = [
   'Challenge ID',
@@ -7597,6 +7598,14 @@ function sanitizeOpenChallengeParticipantId_(raw) {
   return cleaned;
 }
 
+function sanitizeOpenChallengeMatchId_(raw) {
+  if (raw === undefined || raw === null) return '';
+  return String(raw)
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 64);
+}
+
 function generateOpenChallengeId_() {
   const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
   let suffix = '';
@@ -7786,6 +7795,7 @@ function parseOpenChallengeMetaRow_(row, expectedChallengeId) {
     creatorParticipantId: sanitizeOpenChallengeParticipantId_(unquoteSheetCell_(row[6])),
     puzzleUrl: unquoteSheetCell_(row[7]),
     lang: unquoteSheetCell_(row[8]) === 'es' ? 'es' : 'en',
+    matchId: row.length > 9 ? sanitizeOpenChallengeMatchId_(unquoteSheetCell_(row[9])) : '',
     entries: [],
   };
 }
@@ -7884,7 +7894,7 @@ function readOpenChallengeFromSheetsV4_(spreadsheetId, challengeId) {
 
     const groupedEntryRanges = groupContiguousRowNumbers_(entryRowNums);
     const fetchRanges = [
-      OPEN_CHALLENGES_SHEET_NAME + '!A' + challengeRowNum + ':I' + challengeRowNum,
+      OPEN_CHALLENGES_SHEET_NAME + '!A' + challengeRowNum + ':J' + challengeRowNum,
     ];
     for (let k = 0; k < groupedEntryRanges.length; k++) {
       const seg = groupedEntryRanges[k];
@@ -8177,6 +8187,7 @@ function handleCreateOpenChallenge_(payload) {
     .toLowerCase()
     .replace(/[^a-z0-9_-]/g, '')
     .slice(0, 40);
+  const matchId = sanitizeOpenChallengeMatchId_(payload.matchId);
   const lang =
     String(payload.lang || '')
       .trim()
@@ -8223,6 +8234,7 @@ function handleCreateOpenChallenge_(payload) {
     creatorParticipantId,
     puzzleUrl,
     lang,
+    matchId,
   ]);
   let initialEntryRow = initialEntry
     ? sanitizeRow([
@@ -8285,6 +8297,7 @@ function handleCreateOpenChallenge_(payload) {
         creatorParticipantId,
         puzzleUrl,
         lang,
+        matchId,
       ]);
       if (initialEntry) {
         initialEntryRow = sanitizeRow([
@@ -8333,6 +8346,7 @@ function handleCreateOpenChallenge_(payload) {
       creatorParticipantId: creatorParticipantId,
       puzzleUrl: puzzleUrl,
       lang: lang,
+      matchId: matchId,
       entries: entries,
     };
   } finally {
@@ -8357,6 +8371,29 @@ function handleSubmitOpenChallengeEntry_(payload) {
   if (suppliedGameId && !getOpenChallengeGameRules_(suppliedGameId)) {
     return jsonResponse_({ status: 'error', message: 'Invalid gameId' });
   }
+  const hasSuppliedPuzzleNum =
+    payload.puzzleNum !== undefined &&
+    payload.puzzleNum !== null &&
+    String(payload.puzzleNum).trim() !== '';
+  const suppliedPuzzleNum = hasSuppliedPuzzleNum ? Number(payload.puzzleNum) : null;
+  if (
+    hasSuppliedPuzzleNum &&
+    (!Number.isInteger(suppliedPuzzleNum) || suppliedPuzzleNum < 0 || suppliedPuzzleNum > 100000)
+  ) {
+    return jsonResponse_({ status: 'error', message: 'Invalid puzzleNum' });
+  }
+  const hasSuppliedLeagueSlug = payload.leagueSlug !== undefined && payload.leagueSlug !== null;
+  const suppliedLeagueSlug = hasSuppliedLeagueSlug
+    ? String(payload.leagueSlug)
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '')
+        .slice(0, 40)
+    : '';
+  const hasSuppliedMatchIdField = payload.matchId !== undefined && payload.matchId !== null;
+  const suppliedMatchId = hasSuppliedMatchIdField
+    ? sanitizeOpenChallengeMatchId_(payload.matchId)
+    : '';
 
   const rl = checkOpenChallengeRateLimit_(
     'submit_open_challenge_entry',
@@ -8416,6 +8453,24 @@ function handleSubmitOpenChallengeEntry_(payload) {
     }
     if (suppliedGameId && suppliedGameId !== challenge.gameId) {
       return jsonResponse_({ status: 'error', message: 'Game ID mismatch for challenge' });
+    }
+    const storedPuzzleNum = Number(challenge.puzzleNum) || 0;
+    if (hasSuppliedPuzzleNum && storedPuzzleNum > 0 && suppliedPuzzleNum !== storedPuzzleNum) {
+      return jsonResponse_({ status: 'error', message: 'Puzzle number mismatch for challenge' });
+    }
+    const storedLeagueSlug = String(challenge.leagueSlug || '')
+      .trim()
+      .toLowerCase();
+    if (hasSuppliedLeagueSlug && suppliedLeagueSlug !== storedLeagueSlug) {
+      return jsonResponse_({ status: 'error', message: 'League mismatch for challenge' });
+    }
+    const storedMatchId = sanitizeOpenChallengeMatchId_(challenge.matchId);
+    if (storedMatchId) {
+      if (hasSuppliedMatchIdField && suppliedMatchId !== storedMatchId) {
+        return jsonResponse_({ status: 'error', message: 'Match ID mismatch for challenge' });
+      }
+    } else if (suppliedMatchId && !(challenge.gameId === 'linem_up' && storedLeagueSlug)) {
+      return jsonResponse_({ status: 'error', message: 'Match ID mismatch for challenge' });
     }
 
     const entry =

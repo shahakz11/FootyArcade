@@ -4797,22 +4797,27 @@ html[data-contrast=high] .fa-oc-lobby-btn {
   background: rgba(var(--fa-partial-rgb), 0.32);
 }
 @media (max-width: 520px), (pointer: coarse) {
-  #fa-challenge-banner.fa-challenge-banner--open {
+  #fa-challenge-banner.fa-challenge-banner--open,
+  #fa-challenge-banner.fa-challenge-banner--mismatch {
     flex-wrap: wrap;
     row-gap: 8px;
   }
-  #fa-challenge-banner.fa-challenge-banner--open .fa-challenge-banner-body {
+  #fa-challenge-banner.fa-challenge-banner--open .fa-challenge-banner-body,
+  #fa-challenge-banner.fa-challenge-banner--mismatch .fa-challenge-banner-body {
     flex: 1 1 100%;
   }
-  #fa-challenge-banner.fa-challenge-banner--open .fa-oc-banner-actions {
+  #fa-challenge-banner.fa-challenge-banner--open .fa-oc-banner-actions,
+  #fa-challenge-banner.fa-challenge-banner--mismatch .fa-oc-banner-actions {
     width: 100%;
     justify-content: space-between;
   }
-  #fa-challenge-banner.fa-challenge-banner--open .fa-oc-banner-btn:first-child {
+  #fa-challenge-banner.fa-challenge-banner--open .fa-oc-banner-btn:first-child,
+  #fa-challenge-banner.fa-challenge-banner--mismatch .fa-oc-banner-btn:first-child {
     flex: 1 1 auto;
     min-height: 44px;
   }
-  #fa-challenge-banner.fa-challenge-banner--open .fa-oc-banner-btn--ghost {
+  #fa-challenge-banner.fa-challenge-banner--open .fa-oc-banner-btn--ghost,
+  #fa-challenge-banner.fa-challenge-banner--mismatch .fa-oc-banner-btn--ghost {
     min-width: 44px;
     min-height: 44px;
   }
