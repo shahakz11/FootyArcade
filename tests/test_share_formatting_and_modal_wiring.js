@@ -1065,7 +1065,17 @@ async function runAsyncModalTests() {
     );
     assert.ok(webShareTelemetry, 'Successful Web Share must track method: "web_share"');
 
+    const toastContainerWebShare = envMob.mockWin.document.body.children.find(
+      (c) => c.id === 'fa-toast-container'
+    );
+    assert.strictEqual(
+      toastContainerWebShare ? toastContainerWebShare.children.length : 0,
+      1,
+      'Successful Web Share must display a confirmation toast'
+    );
+
     // 2) AbortError dismissal produces no toast, no clipboard fallback, and emits native_share_cancelled
+    if (toastContainerWebShare) toastContainerWebShare.children.length = 0;
     envMob.advanceTime(700);
     envMob.fetchCalls.length = 0;
     nextShareImpl = () => {

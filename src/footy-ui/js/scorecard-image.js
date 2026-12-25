@@ -844,7 +844,7 @@ export function renderDailyScorecardCanvas(data, canvasFactory) {
   return canvas;
 }
 
-function canvasToPngBlob(canvas) {
+export function canvasToPngBlob(canvas) {
   return new Promise((resolve, reject) => {
     if (!canvas || typeof canvas.toBlob !== 'function') {
       reject(new Error('Canvas toBlob is not supported'));

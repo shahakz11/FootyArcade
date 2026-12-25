@@ -324,7 +324,7 @@ bootstrapFootyRuntime(
   [
     [
       loadShare,
-      'share,shareWhatsApp,shareImage,shareOpenChallengeImage,buildShareText,buildShareUrl',
+      'share,shareWhatsApp,shareX,shareImage,renderScorecardPreview,shareOpenChallengeImage,buildShareText,buildShareUrl',
     ],
     [loadVar, 'showFeedback,startVarReview'],
     [

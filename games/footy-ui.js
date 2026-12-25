@@ -17171,6 +17171,42 @@
     );
   }
 
+  let _copyBtnRevertTimer = null;
+
+  function _triggerCopyBtnConfirmation() {
+    const copyBtn = $id('modal-copy-btn');
+    if (!copyBtn) return;
+    const isEs = isSpanishLocale();
+    const copiedLabel = _tKey(
+      'copied_btn',
+      isEs ? 'COPIADO ✓' : 'COPIED ✓',
+      {},
+      isEs ? 'es' : 'en'
+    );
+    if (!copyBtn.classList?.contains?.('is-copied')) {
+      copyBtn._faDefaultHtml = copyBtn.innerHTML;
+    }
+    copyBtn.classList?.add?.('is-copied');
+    copyBtn.setAttribute?.('data-copied', 'true');
+    copyBtn.innerHTML =
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' +
+      ` <span>${copiedLabel}</span>`;
+    if (_copyBtnRevertTimer) {
+      clearTimeout(_copyBtnRevertTimer);
+      _copyBtnRevertTimer = null;
+    }
+    _copyBtnRevertTimer = setTimeout(() => {
+      _copyBtnRevertTimer = null;
+      const btn = $id('modal-copy-btn');
+      if (!btn) return;
+      btn.classList?.remove?.('is-copied');
+      btn.removeAttribute?.('data-copied');
+      if (typeof btn._faDefaultHtml === 'string') {
+        btn.innerHTML = btn._faDefaultHtml;
+      }
+    }, 2000);
+  }
+
   function _performClipboardShare(opts, shareSource, resolvedGameId, resolvedPuzzleNum) {
     const text = buildShareText(opts, shareSource);
     const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
@@ -17189,6 +17225,8 @@
       try {
         Promise.resolve(navigator.clipboard.writeText(text))
           .then(() => {
+            _triggerCopyBtnConfirmation();
+            playSfx('shareCopy');
             toast(copiedMsg, 'success');
             _trackShareEvent('clipboard', shareSource, shareUrl, resolvedGameId, opts);
           })
@@ -17243,6 +17281,16 @@
       try {
         Promise.resolve(navigator.share({ title, text: shareBody, url: shareUrl }))
           .then(() => {
+            const isEs = isSpanishLocale();
+            toast(
+              _tKey(
+                'share_success_toast',
+                isEs ? '¡Resultado compartido!' : 'Result shared!',
+                {},
+                isEs ? 'es' : 'en'
+              ),
+              'success'
+            );
             _trackShareEvent('web_share', webShareSource, shareUrl, resolvedGameId, opts);
           })
           .catch((err) => {
@@ -17279,6 +17327,45 @@
       'https://api.whatsapp.com/send?text=' + encodeURIComponent(text),
       '_blank',
       'noopener,noreferrer'
+    );
+    const isEs = isSpanishLocale();
+    toast(
+      _tKey(
+        'whatsapp_opened_toast',
+        isEs ? 'Abriendo WhatsApp…' : 'Opening WhatsApp…',
+        {},
+        isEs ? 'es' : 'en'
+      ),
+      'success'
+    );
+  }
+
+  /**
+   * Opens X (Twitter) intent composer with pre-filled share card text.
+   */
+  let _lastXTime = 0;
+  function shareX(opts) {
+    const now = Date.now();
+    if (now - _lastXTime < 600) return;
+    _lastXTime = now;
+
+    opts = opts || runtimeState.lastEndGameOpts || {};
+    const meta = getActiveGameMetadata();
+    const shareSource = 'x_twitter';
+    const resolvedGameId = opts.gameId || meta.gameId;
+    const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
+    const text = buildShareText(opts, shareSource);
+    const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
+    _trackShareEvent('x_twitter', shareSource, shareUrl, resolvedGameId, opts);
+    window.open(
+      'https://x.com/intent/tweet?text=' + encodeURIComponent(text),
+      '_blank',
+      'noopener,noreferrer'
+    );
+    const isEs = isSpanishLocale();
+    toast(
+      _tKey('x_opened_toast', isEs ? 'Abriendo X…' : 'Opening X…', {}, isEs ? 'es' : 'en'),
+      'success'
     );
   }
 
@@ -17362,6 +17449,184 @@
     };
   }
 
+  function _buildScorecardRenderSpec(
+    opts,
+    renderer,
+    meta,
+    resolvedGameId,
+    resolvedPuzzleNum,
+    lang
+  ) {
+    const isEs = lang === 'es';
+    const shareSource = opts.source || opts.shareSource || 'image';
+    const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
+    const safeId = String(resolvedGameId).replace(/[^a-z0-9_-]/gi, '') || 'game';
+    const suffix = _buildImageFileSuffix(resolvedPuzzleNum);
+    const numSuffix = resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : '';
+    const displayPrefs = opts.displayPrefs || getDisplayPrefs();
+    const mkOpts = (filename, title, customText) =>
+      _mkImageExportOpts(opts, filename, title, customText || buildShareText(opts, shareSource));
+
+    const h2hPayload =
+      !opts.passAndPlay && opts.h2h !== false && renderer.buildH2HScorecardPayload
+        ? renderer.buildH2HScorecardPayload({
+            opts,
+            meta,
+            resolvedGameId,
+            resolvedPuzzleNum,
+            lang,
+            gameName: _resolveImageGameName(
+              resolvedGameId,
+              opts.h2h?.gameName || opts.gameName,
+              lang
+            ),
+            leagueName: _resolveImageLeagueName(
+              resolvedGameId,
+              opts.h2h?.leagueName || opts.leagueName
+            ),
+            challengeApi: typeof window !== 'undefined' ? window.FootyUI?._challengeApi : null,
+            defaultPlayerName: getChallengeName(),
+            displayPrefs,
+          })
+        : null;
+
+    if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
+      const gameName = _resolveImageGameName(resolvedGameId, opts.gameName, lang);
+      const pnp = opts.passAndPlay;
+      return {
+        shareUrl,
+        renderCanvas: () =>
+          renderer.renderPassAndPlayScorecardCanvas(
+            {
+              ...pnp,
+              gameId: resolvedGameId,
+              gameName,
+              puzzleNum: resolvedPuzzleNum,
+              puzzleLabel: pnp.puzzleLabel || '',
+              leagueName: pnp.leagueName || opts.leagueName || '',
+              tiebreaker: pnp.tiebreaker || 'none',
+              series: pnp.series || null,
+              roundNumber: pnp.roundNumber || 1,
+              lang,
+              displayPrefs,
+            },
+            opts.canvasFactory
+          ),
+        renderAndShare: () =>
+          renderer.renderAndSharePassAndPlayScorecard(
+            {
+              ...pnp,
+              gameId: resolvedGameId,
+              gameName,
+              puzzleNum: resolvedPuzzleNum,
+              puzzleLabel: pnp.puzzleLabel || '',
+              leagueName: pnp.leagueName || opts.leagueName || '',
+              tiebreaker: pnp.tiebreaker || 'none',
+              series: pnp.series || null,
+              roundNumber: pnp.roundNumber || 1,
+              lang,
+              displayPrefs,
+            },
+            mkOpts(`playmaker-2p-${safeId}${suffix}.png`, `Playmaker 2P · ${gameName}${numSuffix}`)
+          ),
+        exportOpts: mkOpts(
+          `playmaker-2p-${safeId}${suffix}.png`,
+          `Playmaker 2P · ${gameName}${numSuffix}`
+        ),
+      };
+    }
+
+    if (h2hPayload) {
+      const exportOpts = mkOpts(
+        `playmaker-h2h-${safeId}${suffix}.png`,
+        `Playmaker H2H · ${h2hPayload.gameName}${numSuffix}`,
+        renderer.buildH2HShareText?.(h2hPayload, shareUrl, isEs)
+      );
+      return {
+        shareUrl,
+        renderCanvas: () => renderer.renderH2HScorecardCanvas(h2hPayload, opts.canvasFactory),
+        renderAndShare: () => renderer.renderAndShareH2HScorecard(h2hPayload, exportOpts),
+        exportOpts,
+      };
+    }
+
+    const score = opts.score ?? 0;
+    const maxScore = opts.maxScore ?? 10;
+    const won = !!opts.won;
+    const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
+    const data = renderer.buildGameScorecardPayload({
+      opts,
+      resolvedGameId,
+      resolvedPuzzleNum,
+      lang,
+      gameName: _resolveImageGameName(resolvedGameId, opts.gameName, lang),
+      leagueName: _resolveImageLeagueName(resolvedGameId, opts.leagueName),
+      emojiGrid: opts.customEmojiGrid
+        ? remapEmojiGrid(opts.customEmojiGrid)
+        : buildEmojiGrid(score, maxScore, won, outcome === 'partial'),
+      rarityTier: opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : ''),
+      displayPrefs,
+    });
+    const exportOpts = mkOpts(
+      `playmaker-${safeId}${suffix}.png`,
+      `Playmaker · ${data.gameName}${numSuffix}`
+    );
+    return {
+      shareUrl,
+      renderCanvas: () => renderer.renderGameScorecardCanvas(data, opts.canvasFactory),
+      renderAndShare: () => renderer.renderAndShareGameScorecard(data, exportOpts),
+      exportOpts,
+    };
+  }
+
+  /**
+   * Renders the Canvas 2D PNG scorecard for inline preview and returns dataUrl plus
+   * explicit Save PNG (download) and Share Image (Web Share / download fallback) helpers.
+   */
+  async function renderScorecardPreview(opts) {
+    opts = opts || runtimeState.lastEndGameOpts || {};
+    const meta = getActiveGameMetadata();
+    const resolvedGameId = opts.gameId || meta.gameId || 'playmaker';
+    const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
+    const isEs = isSpanishLocale();
+    const lang = isEs ? 'es' : 'en';
+    const renderer = await _resolveRenderer(opts);
+    const spec = _buildScorecardRenderSpec(
+      opts,
+      renderer,
+      meta,
+      resolvedGameId,
+      resolvedPuzzleNum,
+      lang
+    );
+    const track = (m, extra) =>
+      _trackShareEvent(m, 'image', spec.shareUrl, resolvedGameId, opts, extra);
+    const canvas = spec.renderCanvas();
+    const dataUrl = typeof canvas?.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
+    const blob = await renderer.canvasToPngBlob(canvas);
+
+    const exportWith = async (forceDownload) => {
+      try {
+        const res = await renderer.exportScorecardBlob(blob, {
+          ...spec.exportOpts,
+          ...(forceDownload ? { navigatorObj: {} } : {}),
+        });
+        return _finalizeImageExport(res, lang, track);
+      } catch (err) {
+        return _handleImageExportError(err, lang, track);
+      }
+    };
+
+    return {
+      dataUrl,
+      blob,
+      filename: spec.exportOpts.filename,
+      title: spec.exportOpts.title,
+      savePng: () => exportWith(true),
+      sharePng: () => exportWith(false),
+    };
+  }
+
   /**
    * Lazily loads the Canvas 2D PNG generator, renders a 1080x1080 scorecard PNG,
    * and shares it via navigator.share({ files }) or falls back to a PNG download.
@@ -17375,91 +17640,19 @@
     const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
     const isEs = isSpanishLocale();
     const lang = isEs ? 'es' : 'en';
-    const safeId = String(resolvedGameId).replace(/[^a-z0-9_-]/gi, '') || 'game';
-    const suffix = _buildImageFileSuffix(resolvedPuzzleNum);
     const track = (m, extra) => _trackShareEvent(m, 'image', shareUrl, resolvedGameId, opts, extra);
 
     try {
       const renderer = await _resolveRenderer(opts);
-      const mkOpts = (filename, title, customText) =>
-        _mkImageExportOpts(opts, filename, title, customText || buildShareText(opts, shareSource));
-      const numSuffix = resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : '';
-      const displayPrefs = opts.displayPrefs || getDisplayPrefs();
-      const h2hPayload =
-        !opts.passAndPlay && opts.h2h !== false && renderer.buildH2HScorecardPayload
-          ? renderer.buildH2HScorecardPayload({
-              opts,
-              meta,
-              resolvedGameId,
-              resolvedPuzzleNum,
-              lang,
-              gameName: _resolveImageGameName(
-                resolvedGameId,
-                opts.h2h?.gameName || opts.gameName,
-                lang
-              ),
-              leagueName: _resolveImageLeagueName(
-                resolvedGameId,
-                opts.h2h?.leagueName || opts.leagueName
-              ),
-              challengeApi: typeof window !== 'undefined' ? window.FootyUI?._challengeApi : null,
-              defaultPlayerName: getChallengeName(),
-              displayPrefs,
-            })
-          : null;
-
-      let result;
-      if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
-        const gameName = _resolveImageGameName(resolvedGameId, opts.gameName, lang);
-        const pnp = opts.passAndPlay;
-        result = await renderer.renderAndSharePassAndPlayScorecard(
-          {
-            ...pnp,
-            gameId: resolvedGameId,
-            gameName,
-            puzzleNum: resolvedPuzzleNum,
-            puzzleLabel: pnp.puzzleLabel || '',
-            leagueName: pnp.leagueName || opts.leagueName || '',
-            tiebreaker: pnp.tiebreaker || 'none',
-            series: pnp.series || null,
-            roundNumber: pnp.roundNumber || 1,
-            lang,
-            displayPrefs,
-          },
-          mkOpts(`playmaker-2p-${safeId}${suffix}.png`, `Playmaker 2P · ${gameName}${numSuffix}`)
-        );
-      } else if (h2hPayload) {
-        result = await renderer.renderAndShareH2HScorecard(
-          h2hPayload,
-          mkOpts(
-            `playmaker-h2h-${safeId}${suffix}.png`,
-            `Playmaker H2H · ${h2hPayload.gameName}${numSuffix}`,
-            renderer.buildH2HShareText?.(h2hPayload, shareUrl, isEs)
-          )
-        );
-      } else {
-        const score = opts.score ?? 0;
-        const maxScore = opts.maxScore ?? 10;
-        const won = !!opts.won;
-        const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
-        const data = renderer.buildGameScorecardPayload({
-          opts,
-          resolvedGameId,
-          resolvedPuzzleNum,
-          lang,
-          gameName: _resolveImageGameName(resolvedGameId, opts.gameName, lang),
-          leagueName: _resolveImageLeagueName(resolvedGameId, opts.leagueName),
-          emojiGrid: opts.customEmojiGrid
-            ? remapEmojiGrid(opts.customEmojiGrid)
-            : buildEmojiGrid(score, maxScore, won, outcome === 'partial'),
-          rarityTier: opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : ''),
-          displayPrefs,
-        });
-        result = await renderer.renderAndShareGameScorecard(
-          data,
-          mkOpts(`playmaker-${safeId}${suffix}.png`, `Playmaker · ${data.gameName}${numSuffix}`)
-        );
-      }
+      const spec = _buildScorecardRenderSpec(
+        opts,
+        renderer,
+        meta,
+        resolvedGameId,
+        resolvedPuzzleNum,
+        lang
+      );
+      const result = await spec.renderAndShare();
       return _finalizeImageExport(result, lang, track);
     } catch (err) {
       return _handleImageExportError(err, lang, track);
@@ -17597,6 +17790,8 @@
     }
 
     if (copied) {
+      _triggerCopyBtnConfirmation();
+      playSfx('shareCopy');
       toast(_tKey('copied_toast', 'Copied to clipboard!'), 'success');
       return true;
     }
@@ -19012,30 +19207,44 @@
             : '';
         const pngBadgeLabel = isEs ? 'TARJETA PNG' : 'PNG CARD';
         const pngReadyLabel = isEs ? 'LISTA' : 'READY';
+        const pngOpenAria = uiT(
+          'png_preview_open_aria',
+          isEs ? 'Abrir vista previa de tarjeta PNG' : 'Open PNG scorecard preview'
+        );
         const scoreBadge =
           opts.score !== undefined && opts.maxScore !== undefined
             ? `${opts.score}/${opts.maxScore}`
             : 'PNG';
-        emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><div class="whitespace-pre-line font-medium">${emojiGrid}</div><span class="fa-png-ready-badge" aria-hidden="true"><span class="fa-png-mini-card"><span class="fa-png-mini-bar"></span><span class="fa-png-mini-score">${escapeStatsHtml(scoreBadge)}</span><span class="fa-png-mini-line"></span></span><span class="fa-png-ready-text"><span class="fa-png-ready-title">${escapeStatsHtml(pngBadgeLabel)}</span><span class="fa-png-ready-sub">${escapeStatsHtml(pngReadyLabel)}</span></span></span></div>`;
+        emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1.5 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="fa-emoji-preview-body"><div class="whitespace-pre-line font-medium">${emojiGrid}</div><button type="button" class="fa-png-ready-badge" aria-label="${escapeStatsHtml(pngOpenAria)}"><span class="fa-png-mini-card" aria-hidden="true"><span class="fa-png-mini-bar"></span><span class="fa-png-mini-score">${escapeStatsHtml(scoreBadge)}</span><span class="fa-png-mini-line"></span></span><span class="fa-png-ready-text"><span class="fa-png-ready-title">${escapeStatsHtml(pngBadgeLabel)}</span><span class="fa-png-ready-sub">${escapeStatsHtml(pngReadyLabel)}</span></span></button></div>`;
         emojiPreviewEl.title = isEs ? 'Clic para compartir resultado' : 'Click to share result';
         emojiPreviewEl.onclick = () =>
           window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_emoji_preview' });
       }
 
-      // Share Action Row: 2x2 grid (SHARE | IMAGE / COPY | WHATSAPP) positioned directly below #modal-emoji-preview and above #bit-wrapper
+      // Hide any stale inline PNG preview sheet on modal show
+      const stalePngSheet = $id('fa-png-preview-sheet');
+      if (stalePngSheet) stalePngSheet.classList?.add?.('hidden');
+
+      // Share Action Row: 2x2 grid (SHARE | COPY / WHATSAPP | POST ON X) + full-width IMAGE preview button
       const shareBtn = $id('modal-share-btn');
-      let imageBtn = $id('modal-image-btn');
       let copyBtn = $id('modal-copy-btn');
       let waBtn = $id('modal-whatsapp-btn');
+      let xBtn = $id('modal-x-btn');
+      let imageBtn = $id('modal-image-btn');
       const shareActionRow = shareBtn?.parentElement;
 
       if (shareActionRow) {
         const shareLabel = uiT('share', isEs ? 'COMPARTIR' : 'SHARE').toUpperCase();
         const imageLabel = uiT('img_btn', isEs ? 'IMAGEN' : 'IMAGE').toUpperCase();
         const copyLabel = uiT('copy_btn', isEs ? 'COPIAR' : 'COPY');
+        const xLabel = uiT('x_btn', isEs ? 'PUBLICAR EN X' : 'POST ON X').toUpperCase();
+        const xAria = uiT('x_btn_aria', isEs ? 'Publicar resultado en X' : 'Post result on X');
         const imageIconPath = 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3';
+        const xIconSvg =
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
         const imageHtml = `${faIconSvg(imageIconPath, 15)} <span>${imageLabel}</span>`;
         const copyHtml = `${faIconSvg('M9 9h13v13H9zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1', 15)} <span>${copyLabel}</span>`;
+        const xHtml = `${xIconSvg} <span>${escapeStatsHtml(xLabel)}</span>`;
         const btnBase =
           'py-2.5 px-3 font-headline text-xs uppercase rounded-xl active:scale-95 transition-all flex items-center justify-center gap-1.5';
 
@@ -19052,24 +19261,17 @@
           return b;
         };
 
-        if (!imageBtn) {
-          imageBtn = makeActionBtn(
-            'modal-image-btn',
-            'bg-[#1c2026] border border-accent/50 text-white hover:bg-[#252a32]',
-            shareBtn
-          );
-        }
-        imageBtn.innerHTML = imageHtml;
-        imageBtn.disabled = false;
-
         if (!copyBtn) {
           copyBtn = makeActionBtn(
             'modal-copy-btn',
             'bg-[#1c2026] border border-white/10 text-white hover:bg-[#252a32]',
-            imageBtn
+            shareBtn
           );
         }
+        copyBtn.classList?.remove?.('is-copied');
+        copyBtn.removeAttribute?.('data-copied');
         copyBtn.innerHTML = copyHtml;
+        copyBtn._faDefaultHtml = copyHtml;
 
         if (!waBtn) {
           waBtn = makeActionBtn(
@@ -19079,6 +19281,26 @@
           );
           waBtn.innerHTML = `${faIconSvg(ICON_CHAT, 15)} <span>WHATSAPP</span>`;
         }
+
+        if (!xBtn) {
+          xBtn = makeActionBtn(
+            'modal-x-btn',
+            'bg-[#16191c] border border-white/20 text-white hover:bg-[#23272c]',
+            waBtn
+          );
+        }
+        xBtn.innerHTML = xHtml;
+        xBtn.setAttribute?.('aria-label', xAria);
+
+        if (!imageBtn) {
+          imageBtn = makeActionBtn(
+            'modal-image-btn',
+            'bg-[#1c2026] border border-accent/50 text-white hover:bg-[#252a32]',
+            xBtn
+          );
+        }
+        imageBtn.innerHTML = imageHtml;
+        imageBtn.disabled = false;
 
         // Keep #modal-close-btn2 cleanly separated below #bit-wrapper so share actions stay a 3-button row
         const closeBtn2 = $id('modal-close-btn2');
@@ -19689,11 +19911,148 @@
         if (btn)
           btn.onclick = (e) => {
             e.preventDefault();
-            fn();
+            fn(e);
           };
       };
+
+      const openPngPreviewSheet = (triggerEl) => {
+        if (!modalCard || typeof document.createElement !== 'function') {
+          window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' });
+          return;
+        }
+
+        const previewTitle = uiT('png_preview_title', isEs ? 'TU TARJETA' : 'YOUR SHARE CARD');
+        const loadingLabel = uiT(
+          'png_preview_loading',
+          isEs ? 'Generando tarjeta PNG…' : 'Rendering PNG scorecard…'
+        );
+        const saveLabel = uiT('png_save_btn', isEs ? 'GUARDAR PNG' : 'SAVE PNG');
+        const shareImgLabel = uiT('png_share_btn', isEs ? 'COMPARTIR IMAGEN' : 'SHARE IMAGE');
+        const closeAria = uiT(
+          'png_preview_close',
+          isEs ? 'Cerrar vista previa PNG' : 'Close PNG preview'
+        );
+        const errLabel = uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.');
+
+        let sheet = $id('fa-png-preview-sheet');
+        if (sheet && !sheet.classList?.contains?.('hidden') && triggerEl === imageBtn) {
+          sheet.classList?.add?.('hidden');
+          triggerEl?.focus?.();
+          return;
+        }
+
+        if (!sheet) {
+          sheet = ensureBox(
+            'fa-png-preview-sheet',
+            'fa-png-preview-sheet',
+            inCard(shareActionRow) ? shareActionRow : null
+          );
+        }
+        if (modalCard.insertBefore && inCard(emojiPreviewEl)) {
+          modalCard.insertBefore(sheet, emojiPreviewEl.nextSibling || null);
+        }
+
+        sheet.classList?.remove?.('hidden');
+        sheet.setAttribute?.('role', 'region');
+        sheet.setAttribute?.('aria-label', previewTitle);
+        sheet.setAttribute?.('aria-busy', 'true');
+        sheet.innerHTML =
+          `<div class="fa-png-preview-head">` +
+          `<h3 class="fa-png-preview-title">${escapeStatsHtml(previewTitle)}</h3>` +
+          `<button id="fa-png-close-btn" type="button" class="fa-png-preview-close" aria-label="${escapeStatsHtml(closeAria)}"><span aria-hidden="true">×</span></button>` +
+          `</div>` +
+          `<div class="fa-png-preview-body">` +
+          `<div id="fa-png-preview-stage" class="fa-png-preview-stage"><div class="fa-png-preview-loading">${escapeStatsHtml(loadingLabel)}</div></div>` +
+          `<div class="fa-png-preview-actions">` +
+          `<button id="fa-png-save-btn" type="button" class="fa-png-preview-btn fa-png-preview-btn--save" disabled>${escapeStatsHtml(saveLabel)}</button>` +
+          `<button id="fa-png-share-btn" type="button" class="fa-png-preview-btn fa-png-preview-btn--share" disabled>${escapeStatsHtml(shareImgLabel)}</button>` +
+          `</div>` +
+          `</div>`;
+
+        const closeBtn = qId(sheet, 'fa-png-close-btn');
+        if (closeBtn) {
+          closeBtn.onclick = (e) => {
+            e?.preventDefault?.();
+            sheet.classList?.add?.('hidden');
+            triggerEl?.focus?.();
+          };
+        }
+
+        if (typeof window.FootyUI?.renderScorecardPreview !== 'function') {
+          sheet.setAttribute?.('aria-busy', 'false');
+          window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' });
+          return;
+        }
+
+        Promise.resolve(
+          window.FootyUI.renderScorecardPreview({ ...opts, shareSurface: 'result_modal_image_btn' })
+        )
+          .then((preview) => {
+            sheet.setAttribute?.('aria-busy', 'false');
+            const stage = qId(sheet, 'fa-png-preview-stage');
+            const saveBtn = qId(sheet, 'fa-png-save-btn');
+            const shareImgBtn = qId(sheet, 'fa-png-share-btn');
+            if (!preview || !preview.dataUrl) {
+              if (stage) {
+                stage.innerHTML = `<div class="fa-png-preview-loading">${escapeStatsHtml(errLabel)}</div>`;
+              }
+              return;
+            }
+            if (stage) {
+              const imgAlt = preview.title || previewTitle;
+              stage.innerHTML = `<img class="fa-png-preview-img" src="${preview.dataUrl}" alt="${escapeStatsHtml(imgAlt)}" />`;
+            }
+            if (saveBtn) {
+              saveBtn.disabled = false;
+              saveBtn.onclick = (e) => {
+                e?.preventDefault?.();
+                if (saveBtn.disabled) return;
+                saveBtn.disabled = true;
+                Promise.resolve(preview.savePng())
+                  .catch(() => {})
+                  .finally(() => {
+                    saveBtn.disabled = false;
+                  });
+              };
+            }
+            if (shareImgBtn) {
+              shareImgBtn.disabled = false;
+              shareImgBtn.onclick = (e) => {
+                e?.preventDefault?.();
+                if (shareImgBtn.disabled) return;
+                shareImgBtn.disabled = true;
+                Promise.resolve(preview.sharePng())
+                  .catch(() => {})
+                  .finally(() => {
+                    shareImgBtn.disabled = false;
+                  });
+              };
+            }
+          })
+          .catch(() => {
+            sheet.setAttribute?.('aria-busy', 'false');
+            const stage = qId(sheet, 'fa-png-preview-stage');
+            if (stage) {
+              stage.innerHTML = `<div class="fa-png-preview-loading">${escapeStatsHtml(errLabel)}</div>`;
+            }
+            window.FootyUI?.toast?.(errLabel, 'error');
+          });
+      };
+
+      const pngReadyBadgeBtn = emojiPreviewEl?.querySelector?.('.fa-png-ready-badge');
+      if (pngReadyBadgeBtn) {
+        pngReadyBadgeBtn.onclick = (e) => {
+          e?.preventDefault?.();
+          e?.stopPropagation?.();
+          openPngPreviewSheet(pngReadyBadgeBtn);
+        };
+      }
+
       bindShare(waBtn, () =>
         window.FootyUI?.shareWhatsApp?.({ ...opts, shareSurface: 'result_modal_whatsapp_btn' })
+      );
+      bindShare(xBtn, () =>
+        window.FootyUI?.shareX?.({ ...opts, shareSurface: 'result_modal_x_btn' })
       );
       bindShare(copyBtn, () =>
         window.FootyUI?.share?.({
@@ -19702,38 +20061,7 @@
           shareSurface: 'result_modal_copy_btn',
         })
       );
-      bindShare(imageBtn, () => {
-        if (imageBtn.disabled) return;
-        const defaultHtml = imageBtn.innerHTML;
-        const generatingLabel = uiT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
-        const savedLabel = isEs ? '¡LISTO!' : 'SAVED!';
-        const imageIconPath = 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3';
-        imageBtn.disabled = true;
-        imageBtn.innerHTML = `${faIconSvg(imageIconPath, 15)} <span>${generatingLabel}</span>`;
-        Promise.resolve(
-          window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' })
-        )
-          .then((res) => {
-            if (
-              res &&
-              (res.method === 'web_share_image' ||
-                (res.method === 'image_download' && res.downloaded !== false))
-            ) {
-              imageBtn.innerHTML = `${faIconSvg(imageIconPath, 15)} <span>${savedLabel}</span>`;
-              setTimeout(() => {
-                imageBtn.innerHTML = defaultHtml;
-                imageBtn.disabled = false;
-              }, 1400);
-            } else {
-              imageBtn.innerHTML = defaultHtml;
-              imageBtn.disabled = false;
-            }
-          })
-          .catch(() => {
-            imageBtn.innerHTML = defaultHtml;
-            imageBtn.disabled = false;
-          });
-      });
+      bindShare(imageBtn, () => openPngPreviewSheet(imageBtn));
       bindShare(shareBtn, () =>
         window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_share_btn' })
       );
@@ -20354,7 +20682,9 @@
         shakeElement,
         share,
         shareWhatsApp,
+        shareX,
         shareImage,
+        renderScorecardPreview,
         shareOpenChallengeImage,
         buildShareText,
         buildShareUrl,

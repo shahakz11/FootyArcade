@@ -1623,9 +1623,31 @@
         }
       }
 
+      const wasHidden = Boolean(entry.card.hidden);
       const nextHidden = !isVisible;
-      if (Boolean(entry.card.hidden) !== nextHidden) {
+      if (wasHidden !== nextHidden) {
         entry.card.hidden = nextHidden;
+      }
+
+      if (nextHidden) {
+        entry.card.classList?.remove?.('fa-card-reveal');
+      } else if (wasHidden) {
+        const reduced =
+          typeof window !== 'undefined' &&
+          typeof window.FootyUI?.prefersReducedMotion === 'function' &&
+          window.FootyUI.prefersReducedMotion();
+        if (!reduced && entry.card.classList?.add) {
+          entry.card.classList.remove('fa-card-reveal');
+          entry.card.classList.add('fa-card-reveal');
+          if (!entry.card._faRevealBound && typeof entry.card.addEventListener === 'function') {
+            entry.card._faRevealBound = true;
+            entry.card.addEventListener('animationend', (ev) => {
+              if (!ev || ev.animationName === 'fa-card-reveal-in') {
+                entry.card.classList?.remove?.('fa-card-reveal');
+              }
+            });
+          }
+        }
       }
 
       if (isVisible) {
