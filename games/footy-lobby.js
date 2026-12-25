@@ -451,7 +451,7 @@
     'onboarding-LKYDNT4F.js',
     'settings-QDWZ3B26.js',
     'share-TI6JTG5K.js',
-    'stats-22PX3LF7.js',
+    'stats-Z222CIKS.js',
     'var-3L3QQ5EW.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
