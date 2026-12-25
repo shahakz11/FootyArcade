@@ -1841,7 +1841,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     {},
     {
       enableCache: true,
-      initialCache: { sheet_headers_v14_events: JSON.stringify(fullHeaders) },
+      initialCache: { sheet_headers_v15_events: JSON.stringify(fullHeaders) },
       sheetsApi: mockV4.api,
       spreadsheetId: 'sheet-v4-test',
     }
@@ -1875,7 +1875,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
   const fallbackEnv = loadAnalyticsGas(
     { Events: eventsRows, Outreach_Referrals: referralsRows },
     {},
-    { enableCache: true, initialCache: { sheet_headers_v14_events: JSON.stringify(fullHeaders) } }
+    { enableCache: true, initialCache: { sheet_headers_v15_events: JSON.stringify(fullHeaders) } }
   );
   const fallbackRollup = fallbackEnv.ctx.computeOutreachAttributionRollup();
   assert.strictEqual(
@@ -2140,7 +2140,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
     { ADMIN_API_TOKEN: 'bench-secret' },
     {
       enableCache: true,
-      initialCache: { sheet_headers_v14_events: JSON.stringify(fullHeaders) },
+      initialCache: { sheet_headers_v15_events: JSON.stringify(fullHeaders) },
       sheetsApi: mockV4.api,
     }
   );
@@ -2180,7 +2180,7 @@ function makeMockSheetsV4(eventsRows, { onBatchGet = null, failBatchGet = false 
   const fbEnv = loadAnalyticsGas(
     { Events: eventsRows },
     {},
-    { enableCache: true, initialCache: { sheet_headers_v14_events: JSON.stringify(fullHeaders) } }
+    { enableCache: true, initialCache: { sheet_headers_v15_events: JSON.stringify(fullHeaders) } }
   );
   const fbRollup = fbEnv.ctx.computeOutreachAttributionRollup();
   assert.strictEqual(fbEnv.sheets.Events._cellsRead, NUM_ROWS * 6);
