@@ -13,23 +13,20 @@ const cache = new Map();
 
 const runStreakHook = (fn) => {
   const st = runtimeState._st;
-  if (st?.h) return fn(st.h);
-  st?.l?.()
-    .then(() => st.h && fn(st.h))
-    .catch(() => {});
+  if (st?.h) return fn(st.h, st.m);
+  st?.l?.().then(
+    () => st.h && fn(st.h, st.m),
+    () => {}
+  );
   return null;
 };
 
 const clearStorageCache = () => cache.clear();
 
-if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-  window.addEventListener('storage', (e) => {
-    if (!e || e.key === null || e.key === undefined) {
-      cache.clear();
-    } else {
-      cache.delete(e.key);
-    }
-  });
+if (typeof window !== 'undefined') {
+  window.addEventListener?.('storage', (e) =>
+    e?.key == null ? cache.clear() : cache.delete(e.key)
+  );
 }
 const cloneMain = (d) => ({ ...d, history: { ...d.history } });
 const readCached = (key, parse) => {
@@ -121,10 +118,11 @@ export function FootyStorage(gameId, opts) {
     (slug && (activeLeague.gameId === gameId || lm.LEAGUE_MODES?.[slug]?.includes(gameId))
       ? (activeLeague.gameId === gameId && activeLeague.storageGameId) || `${gameId}_league_${slug}`
       : gameId);
-  const isLeagueScoped = Boolean(scopedGameId && String(scopedGameId).includes('_league_'));
-  const isPersistentPack = Boolean(opts?.persistentPack ?? isLeagueScoped);
+  const isPersistentPack = Boolean(
+    opts?.persistentPack ?? String(scopedGameId || '').includes('_league_')
+  );
   const KEY = `footy_v2_${scopedGameId}`;
-  const INPROGRESS_KEY = `footy_v2_${scopedGameId}_inprogress`;
+  const INPROGRESS_KEY = `${KEY}_inprogress`;
   const IP_BIT_KEY = `${INPROGRESS_KEY}_bit`;
   const loadRef = () => readCached(KEY, normalizeMain) || { d: normalizeMain() };
   const load = () => cloneMain(loadRef().d);
@@ -136,11 +134,12 @@ export function FootyStorage(gameId, opts) {
     const today = todayStr();
     if (isPersistentPack) return today;
     const explicit = typeof explicitDate === 'string' ? explicitDate : explicitDate?.puzzleDate;
-    if (typeof explicit === 'string' && parseUtcDate(explicit) !== null) return explicit;
-    const win = typeof window !== 'undefined' ? window : null;
+    if (parseUtcDate(explicit) !== null) return explicit;
     const winDate =
-      (win && typeof win.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
-      (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
+      (typeof window !== 'undefined' &&
+        typeof window.PUZZLE_DATE === 'string' &&
+        window.PUZZLE_DATE) ||
+      (typeof PUZZLE_DATE === 'string' && PUZZLE_DATE);
     const derived = getGamePuzzleDate(gameId, puzzleNum, explicitDate);
     if (!derived) return today;
     if (winDate && derived === winDate) return derived;
@@ -175,15 +174,14 @@ export function FootyStorage(gameId, opts) {
     if (entry.td === today) return entry.tr;
     const d = entry.d;
     const todayNum = !isPersistentPack ? getGamePuzzleNum(gameId, today) : 0;
-    const todayKey = todayNum > 0 ? String(todayNum) : '';
-    const todayEntry = todayKey && d.history[todayKey];
+    const todayEntry = todayNum > 0 && d.history[todayNum];
     const lk =
       d.lastPlayedDate === today && d.lastPuzzleNum !== null ? String(d.lastPuzzleNum) : '';
     entry.td = today;
     return (entry.tr =
-      todayEntry && todayEntry.date === today
+      todayEntry?.date === today
         ? todayEntry
-        : lk && !isArchiveKey(lk) && d.history[lk] && d.history[lk].date === today
+        : lk && !isArchiveKey(lk) && d.history[lk]?.date === today
           ? d.history[lk]
           : Object.entries(d.history).find(
               ([k, v]) => !isArchiveKey(k) && v?.date === today
@@ -254,8 +252,8 @@ export function FootyStorage(gameId, opts) {
       const removed = d.history[histKey];
       delete d.history[histKey];
       if (!archiveMode) {
-        d.played = Math.max(0, (d.played || 0) - 1);
-        if (removed?.won) d.won = Math.max(0, (d.won || 0) - 1);
+        d.played = Math.max(0, d.played - 1);
+        if (removed.won) d.won = Math.max(0, d.won - 1);
         if (String(d.lastPuzzleNum) === String(puzzleNum)) {
           let latestDate = null;
           let latestNum = null;
@@ -287,13 +285,14 @@ export function FootyStorage(gameId, opts) {
   };
 
   let lastMapWriteTs = 0;
+  const mapKey = (archiveMode) => (archiveMode ? IP_BIT_KEY : INPROGRESS_KEY);
 
   function loadInProgressMap(archiveMode) {
-    const p = readCached(archiveMode ? IP_BIT_KEY : INPROGRESS_KEY)?.d;
+    const p = readCached(mapKey(archiveMode))?.d;
     if (!isPlainObj(p)) return {};
     if (!archiveMode && p.puzzleNum != null && p.state) {
       return {
-        [String(p.puzzleNum)]: {
+        [p.puzzleNum]: {
           puzzleNum: Number(p.puzzleNum),
           date: p.date || todayStr(),
           updatedAt: Date.parse(p.date) || 0,
@@ -306,7 +305,7 @@ export function FootyStorage(gameId, opts) {
 
   function saveInProgressMap(map, archiveMode) {
     const nonEmpty = map && Object.keys(map).length ? map : null;
-    writeCached(archiveMode ? IP_BIT_KEY : INPROGRESS_KEY, nonEmpty, nonEmpty);
+    writeCached(mapKey(archiveMode), nonEmpty, nonEmpty);
   }
 
   function pruneInProgressMap(map, archiveMode) {
@@ -315,7 +314,7 @@ export function FootyStorage(gameId, opts) {
     return Object.fromEntries(
       Object.entries(map || {})
         .filter(([, e]) => {
-          if (!e || typeof e !== 'object' || !e.state) return false;
+          if (!isPlainObj(e) || !e.state) return false;
           if (!archiveMode) return true;
           const d = utcDayDiff(e.date, today);
           return d !== null && d <= 14;
@@ -331,9 +330,8 @@ export function FootyStorage(gameId, opts) {
     if (archiveMode || isPersistentPack) {
       if (puzzleNum == null) return;
       const map = loadInProgressMap(archiveMode);
-      const key = String(puzzleNum);
-      if (Object.prototype.hasOwnProperty.call(map, key)) {
-        delete map[key];
+      if (Object.hasOwn(map, puzzleNum)) {
+        delete map[puzzleNum];
         saveInProgressMap(map, archiveMode);
       }
       return;
@@ -359,7 +357,7 @@ export function FootyStorage(gameId, opts) {
         const map = loadInProgressMap(archiveMode);
         const nowTs = Math.max(Date.now(), lastMapWriteTs + 1);
         lastMapWriteTs = nowTs;
-        map[String(puzzleNum)] = {
+        map[puzzleNum] = {
           puzzleNum: Number(puzzleNum),
           date: todayStr(),
           updatedAt: nowTs,
@@ -369,8 +367,11 @@ export function FootyStorage(gameId, opts) {
       } catch (_) {}
       return;
     }
-    const puzzleDate = resolvePuzzleDate(puzzleNum);
-    writeRawInProgress({ puzzleNum: Number(puzzleNum), date: puzzleDate, state: payloadState });
+    writeRawInProgress({
+      puzzleNum: Number(puzzleNum),
+      date: resolvePuzzleDate(puzzleNum),
+      state: payloadState,
+    });
   };
 
   /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
@@ -380,13 +381,12 @@ export function FootyStorage(gameId, opts) {
     if (archiveMode || isPersistentPack) {
       if (puzzleNum == null) return null;
       const map = loadInProgressMap(archiveMode);
-      const key = String(puzzleNum);
-      const entry = map[key];
-      if (!entry || typeof entry !== 'object') return null;
+      const entry = map[puzzleNum];
+      if (!isPlainObj(entry)) return null;
       if (archiveMode) {
         const daysOld = utcDayDiff(entry.date, todayStr());
         if (daysOld === null || daysOld > 14) {
-          delete map[key];
+          delete map[puzzleNum];
           saveInProgressMap(map, true);
           return null;
         }
@@ -395,9 +395,8 @@ export function FootyStorage(gameId, opts) {
     }
     const data = loadInProgressData();
     if (!data) return null;
-    const expectedDate = resolvePuzzleDate(puzzleNum);
     if (
-      (data.date !== expectedDate && data.date !== todayStr()) ||
+      (data.date !== resolvePuzzleDate(puzzleNum) && data.date !== todayStr()) ||
       Number(data.puzzleNum) !== Number(puzzleNum)
     ) {
       // Stale or different day / different puzzle -> clean up to prevent spoilers
@@ -488,12 +487,14 @@ export function FootyStorage(gameId, opts) {
     };
     d.history[histKey] = isPlainObj(extra) ? { ...extra, ...base } : base;
     save(d);
-    if (archiveMode && !isPersistentPack) {
-      arcadeStreakUpdate = runStreakHook((m) =>
-        m.y(gameId, puzzleNum, today, extra) ? m.r(today) : null
-      );
-    }
     const result = withActiveStreak(d);
+    if (!isPersistentPack) {
+      const u = runStreakHook((h, m) =>
+        archiveMode ? h.y(gameId, puzzleNum, today, extra) && h.r(today) : m?.e?.(recordDate)
+      );
+      if (archiveMode) arcadeStreakUpdate = u;
+      else if (u?.length) result.newlyUnlockedMilestones = u;
+    }
     if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
     return result;
   };

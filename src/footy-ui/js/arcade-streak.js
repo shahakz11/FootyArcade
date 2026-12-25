@@ -73,7 +73,13 @@ export function readAllDailyGameRecords() {
   const { readCached: rc, normalizeMain: nm } = _st();
   const records = [];
   if (typeof localStorage === 'undefined' || !rc) return records;
-  const seen = new Set();
+  const seen = new Set([
+    _ARCADE_KEY,
+    STREAK_RISK_DISMISSED_KEY,
+    'footy_v2_display_prefs',
+    'footy_v2_reminder_prefs',
+    'footy_v2_milestones',
+  ]);
   for (const id of _STREAK_GAME_IDS) {
     const key = `footy_v2_${id}`;
     seen.add(key);
@@ -88,10 +94,6 @@ export function readAllDailyGameRecords() {
           !key ||
           seen.has(key) ||
           !key.startsWith('footy_v2_') ||
-          key === _ARCADE_KEY ||
-          key === STREAK_RISK_DISMISSED_KEY ||
-          key === 'footy_v2_display_prefs' ||
-          key === 'footy_v2_reminder_prefs' ||
           key.includes('_inprogress') ||
           key.includes('_league_') ||
           key.endsWith('_htp_seen')
