@@ -301,7 +301,11 @@ function validateOfflineContactHygiene(
     const company = (row['Target Company'] || '').trim();
     const rowLabel = `${label} row ${i + 1} (${company || 'unnamed'})`;
 
-    assert.strictEqual((row['Status'] || '').trim(), 'READY', `${rowLabel}: Status must be READY`);
+    const status = (row['Status'] || '').trim();
+    assert.ok(
+      status === 'READY' || status === 'NEEDS_FALLBACK',
+      `${rowLabel}: Status must be READY or NEEDS_FALLBACK, got ${JSON.stringify(status)}`
+    );
 
     assert.ok(company.length > 0, `${rowLabel}: Target Company must not be empty`);
     const companyKey = normalizeSlug(company);
@@ -309,26 +313,28 @@ function validateOfflineContactHygiene(
     seenCompanies.add(companyKey);
 
     const email = (row['Recipient Email'] || '').trim();
-    assert.ok(
-      EMAIL_SYNTAX_REGEX.test(email),
-      `${rowLabel}: invalid Recipient Email syntax ${JSON.stringify(email)}`
-    );
+    if (status === 'READY' || email.length > 0) {
+      assert.ok(
+        EMAIL_SYNTAX_REGEX.test(email),
+        `${rowLabel}: invalid Recipient Email syntax ${JSON.stringify(email)}`
+      );
 
-    const emailLower = email.toLowerCase();
-    assert.ok(!seenEmails.has(emailLower), `${rowLabel}: duplicate Recipient Email "${email}"`);
-    seenEmails.add(emailLower);
+      const emailLower = email.toLowerCase();
+      assert.ok(!seenEmails.has(emailLower), `${rowLabel}: duplicate Recipient Email "${email}"`);
+      seenEmails.add(emailLower);
 
-    const atIdx = emailLower.lastIndexOf('@');
-    const localPart = emailLower.slice(0, atIdx);
-    const domain = emailLower.slice(atIdx + 1);
-    assert.ok(
-      !BLOCKED_PRIMARY_PREFIXES.has(localPart),
-      `${rowLabel}: blocked primary inbox prefix "${localPart}@" (${email})`
-    );
-    assert.ok(
-      !KNOWN_PARKED_OR_MISMATCHED_DOMAINS.has(domain),
-      `${rowLabel}: known parked or mismatched domain "${domain}" (${email})`
-    );
+      const atIdx = emailLower.lastIndexOf('@');
+      const localPart = emailLower.slice(0, atIdx);
+      const domain = emailLower.slice(atIdx + 1);
+      assert.ok(
+        !BLOCKED_PRIMARY_PREFIXES.has(localPart),
+        `${rowLabel}: blocked primary inbox prefix "${localPart}@" (${email})`
+      );
+      assert.ok(
+        !KNOWN_PARKED_OR_MISMATCHED_DOMAINS.has(domain),
+        `${rowLabel}: known parked or mismatched domain "${domain}" (${email})`
+      );
+    }
 
     const fallbackRaw = (row['Fallback URL / Handle'] || '').trim();
     const httpUrls = (fallbackRaw.match(HTTP_URL_REGEX) || []).filter((rawUrl) => {
@@ -470,6 +476,13 @@ function validateCsvAndGasParity(csvRows, gasLeads, label) {
   for (let i = 0; i < csvRows.length; i++) {
     const csvRow = csvRows[i];
     const gasLead = gasLeads[i];
+    const expectedStatus = (csvRow['Status'] || 'READY').trim();
+    const actualGasStatus = (gasLead.status || 'READY').trim();
+    assert.strictEqual(
+      actualGasStatus,
+      expectedStatus,
+      `${label} row ${i} (${csvRow['Target Company']}): status drift "${expectedStatus}" vs "${actualGasStatus}"`
+    );
     for (const [csvKey, gasKey] of fieldMap) {
       assert.strictEqual(
         gasLead[gasKey],
@@ -827,6 +840,65 @@ function runTests() {
       /at least one valid http/i,
       'Hygiene validator must require an HTTP/HTTPS URL in Fallback URL / Handle'
     );
+
+    // NEEDS_FALLBACK with empty email and valid fallback URL must pass hygiene
+    validateOfflineContactHygiene(
+      [
+        {
+          Status: 'NEEDS_FALLBACK',
+          'Target Company': 'Fallback Only Magazine',
+          'Recipient Email': '',
+          'Fallback URL / Handle': 'https://fallbackonly.example/contact/',
+        },
+      ],
+      sandbox.normalizeProspectSlug,
+      'NeedsFallbackEmptyEmail'
+    );
+
+    // READY with empty email must still fail hygiene
+    assert.throws(
+      () =>
+        validateOfflineContactHygiene(
+          [
+            {
+              Status: 'READY',
+              'Target Company': 'Ready Empty Email Co',
+              'Recipient Email': '',
+              'Fallback URL / Handle': 'https://readyempty.example/contact/',
+            },
+          ],
+          sandbox.normalizeProspectSlug,
+          'ReadyEmptyEmail'
+        ),
+      /invalid Recipient Email syntax/i,
+      'Hygiene validator must reject READY rows with empty Recipient Email'
+    );
+
+    // setupSheetTab must preserve NEEDS_FALLBACK status for fallback-first catalog leads
+    {
+      const setupSheet = createMockSheet('Outreach - English', []);
+      const { sandbox: setupSandbox } = loadGasOutreach({
+        sheets: { 'Outreach - English': setupSheet },
+      });
+      setupSandbox.setupSheetTab('Outreach - English', [
+        {
+          status: 'NEEDS_FALLBACK',
+          company: 'Fallback Only Magazine',
+          category: 'Newsletter / Culture Creator',
+          email: '',
+          fallbackChannel: 'Web Contact',
+          fallbackUrl: 'https://fallbackonly.example/contact/',
+          subject: 'Daily Football Challenge',
+          body: 'Test body',
+        },
+      ]);
+      assert.strictEqual(
+        setupSheet._rows[1][0],
+        'NEEDS_FALLBACK',
+        'setupSheetTab must preserve NEEDS_FALLBACK status for fallback-first leads'
+      );
+      assert.strictEqual(setupSheet._rows[1][3], '');
+    }
 
     console.log(
       '  ✓ Validators fail fast on field drift, missing UTMs, missing opt-out footers, or contact-hygiene regressions'

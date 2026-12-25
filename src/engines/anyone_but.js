@@ -119,71 +119,15 @@ FootyUI.bootGamePermalink(
         };
       },
       onRestoreInProgress: (saved) => {
-        if (saved.tables && Array.isArray(saved.tables)) {
-          saved.tables.forEach((t, i) => {
-            if (activeGameData.tables[i] && Array.isArray(t.answers)) {
-              activeGameData.tables[i].answers = t.answers;
-              activeGameData.tables[i].answer_count = t.answers.length;
-            }
-          });
-        }
-        if (saved.solvedAnswers) {
-          for (const key in saved.solvedAnswers) {
-            solvedAnswers[key] = new Set(saved.solvedAnswers[key]);
-          }
-        }
-        if (Array.isArray(saved.guessedPlayers)) {
-          guessedPlayers = restoreGuessedKeys(saved.guessedPlayers);
-        }
-        if (Array.isArray(saved.hints)) {
-          revealedHints = new Set(saved.hints);
-        }
-        if (typeof saved.lives === 'number' && livesCtrl) {
-          livesCtrl.set(saved.lives);
-        }
-        if (Array.isArray(saved.wrongGuesses) && wrongGuessesCtrl) {
-          wrongGuessesCtrl.restore(saved.wrongGuesses);
-        }
-
-        renderTables();
-        updateScoreBar();
+        hydrateSnapshot(saved);
       },
       getCompletedSnapshotKey: (leagueScope, pNum, isBit) =>
         `footy_v2_${GAME_ID}${leagueScope}_completed_${pNum}${isBit ? '_bit' : ''}`,
       onAlreadyPlayed: (result, { isRestore, stats, bitLinks, completedSnapshot: saved }) => {
         gameOver = true;
 
-        if (saved) {
-          if (saved.tables && Array.isArray(saved.tables)) {
-            saved.tables.forEach((t, i) => {
-              if (activeGameData.tables[i] && Array.isArray(t.answers)) {
-                activeGameData.tables[i].answers = t.answers;
-                activeGameData.tables[i].answer_count = t.answers.length;
-              }
-            });
-          }
-          if (saved.solvedAnswers) {
-            for (const key in saved.solvedAnswers) {
-              solvedAnswers[key] = new Set(saved.solvedAnswers[key]);
-            }
-          }
-          if (Array.isArray(saved.guessedPlayers)) {
-            guessedPlayers = restoreGuessedKeys(saved.guessedPlayers);
-          }
-          if (Array.isArray(saved.hints)) {
-            revealedHints = new Set(saved.hints);
-          }
-          if (typeof saved.lives === 'number' && livesCtrl) {
-            livesCtrl.set(saved.lives);
-          }
-          if (Array.isArray(saved.wrongGuesses) && wrongGuessesCtrl) {
-            wrongGuessesCtrl.restore(saved.wrongGuesses);
-          }
-        }
-
-        // Reveal all & render tables
-        renderTables();
-        updateScoreBar();
+        // Hydrate snapshot, reveal all & render tables
+        hydrateSnapshot(saved);
 
         const guessPanel = document.getElementById('fa-guess-panel');
         if (guessPanel) guessPanel.classList.add('hidden');
@@ -192,7 +136,6 @@ FootyUI.bootGamePermalink(
         const giveUpBtn = document.getElementById('give-up-btn');
         if (giveUpBtn) giveUpBtn.classList.add('hidden');
 
-        const isEs = FootyUI.isSpanishLocale();
         let totalTarget = 0;
         let totalSolved = 0;
         (activeGameData.tables || []).forEach((tbl, idx) => {
@@ -205,41 +148,15 @@ FootyUI.bootGamePermalink(
           !isFullWin && (result.outcome === 'partial' || totalSolved >= Math.ceil(totalTarget / 2));
         const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
 
-        let modalTitle = isEs ? '¡PARTIDA TERMINADA!' : 'PUZZLE OVER!';
-        let modalMsg = isEs
-          ? `Completaste ${totalSolved} de ${totalTarget} casillas válidas.`
-          : `You solved ${totalSolved} of ${totalTarget} qualifying slots.`;
-
-        if (isFullWin) {
-          modalTitle = isEs ? '¡TABLAS CONQUISTADAS!' : 'ALL TABLES CONQUERED!';
-          modalMsg = isEs
-            ? '¡Brillante! Encontraste a todos los jugadores válidos.'
-            : 'Brilliant! You found all qualifying players!';
-        } else if (isPartial) {
-          modalTitle = isEs ? '¡TABLAS SUPERADAS!' : 'TABLES SURVIVED!';
-          modalMsg = isEs
-            ? `¡Gran esfuerzo! Superaste más del 50% de las casillas (${totalSolved}/${totalTarget})!`
-            : `Solid effort! You completed over 50% of the targets (${totalSolved}/${totalTarget})!`;
-        }
-
-        modal.show({
-          gameId: GAME_ID,
-          puzzleNum: puzzleNum,
-          won: isFullWin,
-          outcome: outcome,
-          isPartial: isPartial,
+        showEndgameModal({
+          isFullWin,
+          isPartial,
+          outcome,
+          totalSolved,
+          totalTarget,
+          stats,
+          bitLinks,
           isRestore,
-          title: modalTitle,
-          message: modalMsg,
-          score: totalSolved,
-          maxScore: totalTarget,
-          lives: livesCtrl ? livesCtrl.get() : 0,
-          initialLives: INITIAL_LIVES,
-          targetName: activeGameData.excluded_player,
-          customEmojiGrid: buildAnyoneButEmojiGrid(),
-          streak: stats.streak || 0,
-          backInTimeLinks: bitLinks,
-          ...computeAnyoneButRarity(),
         });
       },
     });
@@ -1615,6 +1532,60 @@ FootyUI.bootGamePermalink(
 
       const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
+      showEndgameModal({
+        isFullWin,
+        isPartial,
+        outcome,
+        totalSolved,
+        totalTarget,
+        stats,
+        bitLinks,
+      });
+    }
+
+    function hydrateSnapshot(saved) {
+      if (saved) {
+        if (saved.tables && Array.isArray(saved.tables)) {
+          saved.tables.forEach((t, i) => {
+            if (activeGameData.tables[i] && Array.isArray(t.answers)) {
+              activeGameData.tables[i].answers = t.answers;
+              activeGameData.tables[i].answer_count = t.answers.length;
+            }
+          });
+        }
+        if (saved.solvedAnswers) {
+          for (const key in saved.solvedAnswers) {
+            solvedAnswers[key] = new Set(saved.solvedAnswers[key]);
+          }
+        }
+        if (Array.isArray(saved.guessedPlayers)) {
+          guessedPlayers = restoreGuessedKeys(saved.guessedPlayers);
+        }
+        if (Array.isArray(saved.hints)) {
+          revealedHints = new Set(saved.hints);
+        }
+        if (typeof saved.lives === 'number' && livesCtrl) {
+          livesCtrl.set(saved.lives);
+        }
+        if (Array.isArray(saved.wrongGuesses) && wrongGuessesCtrl) {
+          wrongGuessesCtrl.restore(saved.wrongGuesses);
+        }
+      }
+
+      renderTables();
+      updateScoreBar();
+    }
+
+    function showEndgameModal({
+      isFullWin,
+      isPartial,
+      outcome,
+      totalSolved,
+      totalTarget,
+      stats,
+      bitLinks,
+      isRestore,
+    }) {
       const isEs = FootyUI.isSpanishLocale();
 
       let modalTitle = isEs ? '¡PARTIDA TERMINADA!' : 'PUZZLE OVER!';
@@ -1640,6 +1611,7 @@ FootyUI.bootGamePermalink(
         won: isFullWin,
         outcome: outcome,
         isPartial: isPartial,
+        ...(isRestore !== undefined ? { isRestore } : {}),
         title: modalTitle,
         message: modalMsg,
         score: totalSolved,
