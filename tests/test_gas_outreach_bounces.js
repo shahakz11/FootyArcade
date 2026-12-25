@@ -2404,6 +2404,239 @@ function runTests() {
     );
   }
 
+  // 21. detectAndMarkBounces ignores drafts, outbound cold emails, and partner replies so 4xx soft-bounce threads stay SENT
+  {
+    const enSheet = createMockSheet('Outreach - English', [
+      HEADERS,
+      makeLeadRow('SENT', 'Soft Bounce Partner', 'soft-partner@example.com', 'Initial send'),
+      makeLeadRow('SENT', 'DSN Header Only Co', 'dsn-only@example.com', ''),
+      makeLeadRow('SENT', 'Empty From Non-DSN Co', 'empty-from@example.com', ''),
+    ]);
+
+    const { sandbox } = loadOutreachSandbox({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': createMockSheet('Outreach - Spanish', [HEADERS]),
+      },
+      gmailThreads: [
+        {
+          getMessages: () => [
+            // Outbound cold email in the same thread (no SMTP status code -> must NOT default to hard bounce)
+            {
+              isDraft: () => false,
+              getFrom: () => 'Alex Rivera <playmaker.team@gmail.com>',
+              getPlainBody: () =>
+                'Hi soft-partner@example.com, would love to partner on Playmaker!',
+            },
+            // Draft message from mailer-daemon -> must be skipped
+            {
+              isDraft: () => true,
+              getFrom: () => 'mailer-daemon@googlemail.com',
+              getHeader: (name) => {
+                if (name === 'Final-Recipient') return 'rfc822; soft-partner@example.com';
+                if (name === 'Status') return '5.1.1';
+                return '';
+              },
+              getPlainBody: () => '550 5.1.1 User unknown',
+            },
+            // Inbound reply from partner in the same thread -> must be skipped
+            {
+              isDraft: () => false,
+              getFrom: () => 'Partner Editor <soft-partner@example.com>',
+              getPlainBody: () => 'Please resend to soft-partner@example.com later.',
+            },
+            // Actual 4xx soft-bounce DSN from mailer-daemon
+            {
+              isDraft: () => false,
+              getFrom: () => 'Mail Delivery Subsystem <mailer-daemon@googlemail.com>',
+              getHeader: (name) => {
+                if (name === 'Final-Recipient') return 'rfc822; soft-partner@example.com';
+                if (name === 'Status') return '4.2.2';
+                return '';
+              },
+              getPlainBody: () =>
+                'Temporary failure.\nThe response from the remote server was: 452 4.2.2 Mailbox full\n',
+            },
+          ],
+        },
+        {
+          getMessages: () => [
+            // Legacy fixture with empty getFrom() but structured DSN headers -> still processed
+            {
+              isDraft: () => false,
+              getFrom: () => '',
+              getHeader: (name) => {
+                if (name === 'Final-Recipient') return 'rfc822; dsn-only@example.com';
+                if (name === 'Status') return '5.1.1';
+                return '';
+              },
+              getPlainBody: () => '550 5.1.1 User unknown',
+            },
+            // Empty getFrom() with NO structured DSN headers -> skipped
+            {
+              isDraft: () => false,
+              getFrom: () => '',
+              getPlainBody: () => 'Random thread note mentioning empty-from@example.com',
+            },
+          ],
+        },
+      ],
+    });
+
+    const res = sandbox.detectAndMarkBounces();
+    assert.strictEqual(
+      res.bounced,
+      1,
+      'Only the structured-DSN 5xx message should be marked as hard bounce (not outbound/draft/reply)'
+    );
+    assert.strictEqual(res.softBounced, 1, '4xx soft-bounce DSN must be logged once');
+    assert.strictEqual(
+      enSheet._rows[1][0],
+      'SENT',
+      '4xx soft-bounce thread with outbound email must leave partner status as SENT'
+    );
+    assert.ok(
+      enSheet._rows[1][9].includes('SOFT_BOUNCE (4xx)'),
+      '4xx soft-bounce note must be appended'
+    );
+    assert.strictEqual(
+      enSheet._rows[2][0],
+      'BOUNCED',
+      'Structured DSN message without sender header must still mark BOUNCED'
+    );
+    assert.strictEqual(
+      enSheet._rows[3][0],
+      'SENT',
+      'Message with empty getFrom() and no structured DSN headers must be ignored'
+    );
+    console.log(
+      '  ✓ detectAndMarkBounces skips drafts and non-bounce senders so 4xx soft-bounce threads remain SENT'
+    );
+  }
+
+  // 22. getMessagesForThreadsInChunks catches batch & per-thread Gmail errors, preserves alignment, and lets bounce/reply scans finish
+  {
+    const m0 = { id: 'm0' };
+    const m2 = { id: 'm2' };
+    const m3 = { id: 'm3' };
+    const t0 = {
+      _messages: [m0],
+      getMessages: () => [m0],
+    };
+    const t1 = {
+      _messages: [{ id: 'never' }],
+      getMessages: () => {
+        throw new Error('Thread 1 transiently unavailable');
+      },
+    };
+    const t2 = {
+      _messages: [m2],
+      getMessages: () => [m2],
+    };
+    const t3 = {
+      _messages: [m3],
+      getMessages: () => [m3],
+    };
+
+    let chunkAttempt = 0;
+    const { sandbox, logMessages } = loadOutreachSandbox({
+      gmailBatchFetchHandler: (chunk) => {
+        chunkAttempt++;
+        if (chunkAttempt === 1) {
+          throw new Error('Transient Gmail batch API failure');
+        }
+        return chunk.map((t) => t._messages);
+      },
+    });
+
+    const result = sandbox.getMessagesForThreadsInChunks([t0, t1, t2, t3], Date.now(), 2);
+    assert.strictEqual(result.length, 4, 'Result length must match input threads array length');
+    assert.strictEqual(result[0].length, 1);
+    assert.strictEqual(result[0][0].id, 'm0');
+    assert.strictEqual(result[1].length, 0, 'Throwing thread must yield empty array at its index');
+    assert.strictEqual(result[2].length, 1);
+    assert.strictEqual(result[2][0].id, 'm2');
+    assert.strictEqual(result[3].length, 1);
+    assert.strictEqual(result[3][0].id, 'm3');
+    assert.ok(
+      logMessages.some((l) => l.includes('GmailApp.getMessagesForThreads failed')),
+      'Batch fetch error must be logged'
+    );
+    assert.ok(
+      logMessages.some((l) => l.includes('Gmail thread.getMessages() failed')),
+      'Per-thread error must be logged'
+    );
+
+    // End-to-end: detectAndMarkBounces and scanRepliesAndOptOuts both complete when getMessagesForThreads throws
+    const enSheet = createMockSheet('Outreach - English', [
+      HEADERS,
+      makeLeadRow('SENT', 'Good Bounce Co', 'good-bounce@example.com'),
+      makeLeadRow('SENT', 'Good Reply Co', 'good-reply@example.com'),
+    ]);
+    const { sandbox: sbE2E } = loadOutreachSandbox({
+      sheets: {
+        'Outreach - English': enSheet,
+        'Outreach - Spanish': createMockSheet('Outreach - Spanish', [HEADERS]),
+      },
+      gmailBatchFetchHandler: () => {
+        throw new Error('Gmail batch RPC error');
+      },
+      gmailSearchHandler: (query) => {
+        if (query.includes('to:me')) {
+          return [
+            {
+              getMessages: () => {
+                throw new Error('Corrupt reply thread');
+              },
+            },
+            {
+              getMessages: () => [
+                {
+                  isDraft: () => false,
+                  getFrom: () => 'good-reply@example.com',
+                  getPlainBody: () => 'Yes, sounds great!',
+                },
+              ],
+            },
+          ];
+        }
+        return [
+          {
+            getMessages: () => {
+              throw new Error('Corrupt bounce thread');
+            },
+          },
+          {
+            getMessages: () => [
+              {
+                isDraft: () => false,
+                getFrom: () => 'mailer-daemon@googlemail.com',
+                getHeader: (h) =>
+                  h === 'Final-Recipient'
+                    ? 'rfc822; good-bounce@example.com'
+                    : h === 'Status'
+                      ? '5.1.1'
+                      : '',
+                getPlainBody: () => '550 5.1.1 User unknown',
+              },
+            ],
+          },
+        ];
+      },
+    });
+
+    const replyRes = sbE2E.scanRepliesAndOptOuts();
+    assert.strictEqual(replyRes.replied, 1, 'scanRepliesAndOptOuts must complete via fallback');
+    assert.strictEqual(enSheet._rows[2][0], 'REPLIED');
+
+    const bounceRes = sbE2E.detectAndMarkBounces();
+    assert.strictEqual(bounceRes.bounced, 1, 'detectAndMarkBounces must complete via fallback');
+    assert.strictEqual(enSheet._rows[1][0], 'BOUNCED');
+    console.log(
+      '  ✓ getMessagesForThreadsInChunks falls back to per-thread reads with alignment preserved on Gmail errors'
+    );
+  }
+
   console.log('\n✅ All GAS outreach reply, opt-out, bounce & trigger tests passed!');
 }
 

@@ -12,9 +12,12 @@ matching, and domain-parking HTML signature detection shared across:
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import urllib.parse
 import urllib.request
+
+_DIG_STATUS_RE = re.compile(r"\bstatus:\s*([A-Z0-9_-]+)", re.IGNORECASE)
 
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -105,13 +108,13 @@ def query_doh_mx_records(domain: str, timeout: int = 8) -> tuple[str, list[str]]
 
 
 def query_dig_mx_records(domain: str, timeout: int = 8) -> tuple[str, list[str]]:
-    """Fallback MX lookup using `dig +short MX <domain>`.
+    """Fallback MX lookup using `dig +noall +comments +answer MX <domain>`.
 
     Returns the same (status_code, mx_exchanges) tuple contract as query_doh_mx_records.
     """
     try:
         proc = subprocess.run(
-            ["dig", "+short", "MX", domain],
+            ["dig", "+noall", "+comments", "+answer", "MX", domain],
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -124,16 +127,28 @@ def query_dig_mx_records(domain: str, timeout: int = 8) -> tuple[str, list[str]]
         return "error", []
 
     lines = [line.strip() for line in (proc.stdout or "").splitlines() if line.strip()]
-    if any(line.startswith(";;") for line in lines):
+    dns_status: str | None = None
+    for line in lines:
+        if line.startswith(";;"):
+            match = _DIG_STATUS_RE.search(line)
+            if match:
+                dns_status = match.group(1).upper()
+                break
+
+    if dns_status == "NXDOMAIN":
+        return "nxdomain", []
+    if dns_status != "NOERROR":
         return "error", []
 
     exchanges: list[str] = []
     saw_null_mx = False
     for line in lines:
-        parts = line.split()
-        if len(parts) < 2:
+        if line.startswith(";"):
             continue
-        exchange = parts[1].strip().lower()
+        parts = line.split()
+        if len(parts) < 6 or parts[3].upper() != "MX":
+            continue
+        exchange = parts[5].strip().lower()
         if exchange == ".":
             saw_null_mx = True
         else:
