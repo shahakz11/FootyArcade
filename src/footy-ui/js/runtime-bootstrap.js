@@ -120,7 +120,7 @@ export function bootstrapFootyRuntime(
     initAnalyticsAndConsent();
     if (
       !FootyConsent.getConsent() &&
-      /utm_medium=outreach_(?:email|social_dm|web_form)(?:&|$)/i.test(global.location?.search || '')
+      /utm_medium=outreach_(?:email|social_dm|web_form)\b/i.test(global.location?.search || '')
     ) {
       onOutreach?.();
     }

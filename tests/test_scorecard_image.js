@@ -2748,6 +2748,264 @@ async function runTests() {
     assert.strictEqual(downloadedFiles[0], 'playmaker-leaderboard-daily-rank-18.png');
   }
 
+  // 20. Mode-accurate Solo PNG scorecards: teammates (no LIVES) & club_connect (CLUES / MISSED) in EN & ES
+  {
+    for (const lang of ['en', 'es']) {
+      const isEs = lang === 'es';
+      const tmPayload = scorecardMod.buildGameScorecardPayload({
+        opts: { score: 9, maxScore: 10, won: true, outcome: 'win', streak: 4 },
+        resolvedGameId: 'teammates',
+        resolvedPuzzleNum: 12,
+        lang,
+        gameName: isEs ? 'Compañeros' : 'Teammates',
+        emojiGrid: '🟩🟩🟩🟩🟩\n🟩🟩🟩🟩⬛',
+      });
+      assert.strictEqual(tmPayload.hasLives, false, `teammates (${lang}) payload hasLives=false`);
+      assert.strictEqual(tmPayload.lowerIsBetter, false, `teammates (${lang}) lowerIsBetter=false`);
+      const { factory: tmFactory } = createMockCanvasFactory();
+      const tmCanvas = scorecardMod.renderGameScorecardCanvas(tmPayload, tmFactory);
+      assert.ok(
+        !tmCanvas._texts.includes('LIVES') && !tmCanvas._texts.includes('VIDAS'),
+        `teammates (${lang}) PNG must omit LIVES/VIDAS column`
+      );
+      assert.ok(
+        tmCanvas._texts.includes(isEs ? 'PUNTOS' : 'SCORE') && tmCanvas._texts.includes('9/10'),
+        `teammates (${lang}) PNG must show SCORE/PUNTOS 9/10`
+      );
+      assert.ok(
+        tmCanvas._texts.includes(isEs ? 'RACHA' : 'STREAK') && tmCanvas._texts.includes('4'),
+        `teammates (${lang}) PNG must retain STREAK/RACHA when > 0`
+      );
+
+      // club_connect win -> CLUES / PISTAS
+      const ccWinPayload = scorecardMod.buildGameScorecardPayload({
+        opts: { score: 1, maxScore: 5, lives: 3, won: true, outcome: 'win', streak: 2 },
+        resolvedGameId: 'club_connect',
+        resolvedPuzzleNum: 150,
+        lang,
+        gameName: isEs ? 'Conexión de Clubes' : 'Club Connect',
+        emojiGrid: '🟩⬜⬜⬜⬜',
+      });
+      assert.strictEqual(ccWinPayload.hasLives, true, `club_connect (${lang}) hasLives=true`);
+      assert.strictEqual(
+        ccWinPayload.lowerIsBetter,
+        true,
+        `club_connect (${lang}) lowerIsBetter=true`
+      );
+      const { factory: ccWinFactory } = createMockCanvasFactory();
+      const ccWinCanvas = scorecardMod.renderGameScorecardCanvas(ccWinPayload, ccWinFactory);
+      assert.ok(
+        ccWinCanvas._texts.includes(isEs ? 'PISTAS' : 'CLUES') &&
+          ccWinCanvas._texts.includes('1/5'),
+        `club_connect win (${lang}) must show CLUES/PISTAS 1/5`
+      );
+      assert.ok(
+        !ccWinCanvas._texts.includes('SCORE') && !ccWinCanvas._texts.includes('PUNTOS'),
+        `club_connect win (${lang}) must not show SCORE/PUNTOS`
+      );
+      assert.ok(
+        ccWinCanvas._texts.includes(isEs ? 'VIDAS' : 'LIVES'),
+        `club_connect win (${lang}) must show LIVES/VIDAS`
+      );
+
+      // club_connect loss -> RESULT / RESULTADO + MISSED / FALLADO
+      const ccLossPayload = scorecardMod.buildGameScorecardPayload({
+        opts: { score: 5, maxScore: 5, lives: 0, won: false, outcome: 'loss', streak: 0 },
+        resolvedGameId: 'club_connect',
+        resolvedPuzzleNum: 150,
+        lang,
+        gameName: isEs ? 'Conexión de Clubes' : 'Club Connect',
+        emojiGrid: '🟥🟥🟥🟥🟥',
+      });
+      const { factory: ccLossFactory } = createMockCanvasFactory();
+      const ccLossCanvas = scorecardMod.renderGameScorecardCanvas(ccLossPayload, ccLossFactory);
+      assert.ok(
+        ccLossCanvas._texts.includes(isEs ? 'RESULTADO' : 'RESULT') &&
+          ccLossCanvas._texts.includes(isEs ? 'FALLADO' : 'MISSED'),
+        `club_connect loss (${lang}) must show RESULT/RESULTADO and MISSED/FALLADO`
+      );
+      assert.ok(
+        !ccLossCanvas._texts.includes('5/5') &&
+          !ccLossCanvas._texts.includes('SCORE') &&
+          !ccLossCanvas._texts.includes('PUNTOS'),
+        `club_connect loss (${lang}) must not print 5/5 SCORE`
+      );
+    }
+  }
+
+  // 21. Open Challenge BEST TIME excludes losses/surrenders in payload & canvas fallback
+  {
+    const ocMixed = scorecardMod.buildOpenChallengeScorecardPayload({
+      challenge: {
+        id: 'oc_bt1',
+        creatorName: 'Diego',
+        entries: [
+          {
+            rank: 1,
+            playerName: 'Diego',
+            score: 10,
+            maxScore: 10,
+            outcome: 'win',
+            solveTimeSec: 65,
+          },
+          {
+            rank: 2,
+            playerName: 'Alex',
+            score: 2,
+            maxScore: 10,
+            outcome: 'loss',
+            solveTimeSec: 12,
+          },
+        ],
+      },
+      resolvedGameId: 'top_transfers',
+      resolvedPuzzleNum: 88,
+      lang: 'en',
+      gameName: 'Top Transfers',
+    });
+    assert.strictEqual(
+      ocMixed.payload.bestTimeSec,
+      65,
+      'BEST TIME must ignore faster loss/surrender (12s) and use fastest win (65s)'
+    );
+    const { factory: ocMixedFactory } = createMockCanvasFactory();
+    const ocMixedCanvas = scorecardMod.renderOpenChallengeScorecardCanvas(
+      ocMixed.payload,
+      ocMixedFactory
+    );
+    assert.ok(
+      ocMixedCanvas._texts.includes('1:05'),
+      'Open Challenge PNG must render 1:05 as BEST TIME'
+    );
+
+    const ocLossesOnly = scorecardMod.buildOpenChallengeScorecardPayload({
+      challenge: {
+        id: 'oc_bt2',
+        creatorName: 'Alex',
+        entries: [
+          {
+            rank: 1,
+            playerName: 'Alex',
+            score: 3,
+            maxScore: 10,
+            outcome: 'loss',
+            solveTimeSec: 12,
+          },
+          {
+            rank: 2,
+            playerName: 'Sam',
+            score: 6,
+            maxScore: 10,
+            outcome: 'partial',
+            solveTimeSec: 25,
+          },
+        ],
+      },
+      resolvedGameId: 'top_transfers',
+      resolvedPuzzleNum: 88,
+      lang: 'en',
+      gameName: 'Top Transfers',
+    });
+    assert.strictEqual(
+      ocLossesOnly.payload.bestTimeSec,
+      0,
+      'BEST TIME must be 0 when no winning entry exists'
+    );
+    const { factory: ocLossFactory } = createMockCanvasFactory();
+    const ocLossCanvas = scorecardMod.renderOpenChallengeScorecardCanvas(
+      ocLossesOnly.payload,
+      ocLossFactory
+    );
+    const bestTimeIdx = ocLossCanvas._texts.indexOf('BEST TIME');
+    assert.ok(bestTimeIdx > 0, 'Open Challenge PNG must include BEST TIME label');
+    assert.strictEqual(
+      ocLossCanvas._texts[bestTimeIdx - 1],
+      '—',
+      'Open Challenge PNG must fall back to — when no winning timed entry exists'
+    );
+  }
+
+  // 22. Pass & Play league deduplication and shotClockSeconds badge on PNG
+  {
+    assert.strictEqual(
+      scorecardMod.resolveScorecardPuzzleLabel({
+        puzzleLabel: 'Premier League · Puzzle #1',
+        puzzleNum: 1,
+        leagueName: 'Premier League',
+        isEs: false,
+      }),
+      'Puzzle #1',
+      'resolveScorecardPuzzleLabel must strip duplicated leagueName prefix in EN'
+    );
+    assert.strictEqual(
+      scorecardMod.resolveScorecardPuzzleLabel({
+        puzzleLabel: 'La Liga · Reto #2',
+        puzzleNum: 2,
+        leagueName: 'La Liga',
+        isEs: true,
+      }),
+      'Reto #2',
+      'resolveScorecardPuzzleLabel must strip duplicated leagueName prefix in ES'
+    );
+
+    for (const lang of ['en', 'es']) {
+      const isEs = lang === 'es';
+      const { factory: scFactory } = createMockCanvasFactory();
+      const scCanvas = scorecardMod.renderPassAndPlayScorecardCanvas(
+        {
+          gameId: 'top_transfers',
+          gameName: isEs ? 'Top Fichajes' : 'Top Transfers',
+          puzzleNum: 1,
+          leagueName: 'Premier League',
+          puzzleLabel: isEs ? 'Premier League · Reto #1' : 'Premier League · Puzzle #1',
+          shotClockSeconds: 30,
+          p1: { name: 'Lamine', score: 6, lives: 4, maxLives: 5 },
+          p2: { name: 'Pedri', score: 4, lives: 2, maxLives: 5 },
+          winnerIndex: 0,
+          isDraw: false,
+          lang,
+        },
+        scFactory
+      );
+      const leagueMentions = scCanvas._texts.filter((t) =>
+        t.toUpperCase().includes('PREMIER LEAGUE')
+      );
+      assert.strictEqual(
+        leagueMentions.length,
+        1,
+        `Pass & Play (${lang}) PNG must render league name once (pill only), got: ${JSON.stringify(leagueMentions)}`
+      );
+      const expectedClock = isEs ? 'Reloj 30s' : 'Shot Clock 30s';
+      assert.ok(
+        scCanvas._texts.some((t) => t.includes(expectedClock)),
+        `Pass & Play (${lang}) PNG must include active shot clock (${expectedClock})`
+      );
+
+      // shotClockSeconds: 0 must omit shot clock metadata
+      const { factory: noClockFactory } = createMockCanvasFactory();
+      const noClockCanvas = scorecardMod.renderPassAndPlayScorecardCanvas(
+        {
+          gameId: 'top_transfers',
+          gameName: isEs ? 'Top Fichajes' : 'Top Transfers',
+          puzzleNum: 1,
+          leagueName: 'Premier League',
+          puzzleLabel: isEs ? 'Premier League · Reto #1' : 'Premier League · Puzzle #1',
+          shotClockSeconds: 0,
+          p1: { name: 'Lamine', score: 6, lives: 4, maxLives: 5 },
+          p2: { name: 'Pedri', score: 4, lives: 2, maxLives: 5 },
+          winnerIndex: 0,
+          isDraw: false,
+          lang,
+        },
+        noClockFactory
+      );
+      assert.ok(
+        !noClockCanvas._texts.some((t) => t.includes('Shot Clock') || t.includes('Reloj')),
+        `Pass & Play (${lang}) PNG must omit shot clock when 0`
+      );
+    }
+  }
+
   console.log('✓ All scorecard image generator tests passed!');
 }
 

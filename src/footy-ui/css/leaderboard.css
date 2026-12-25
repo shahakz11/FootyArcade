@@ -268,7 +268,7 @@
     transform 0.12s ease;
 }
 .fa-lb-share-btn:hover {
-  border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.55);
+  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.55);
   filter: brightness(1.06);
 }
 .fa-lb-share-btn:active {
@@ -281,12 +281,12 @@
 .fa-lb-share-btn:focus-visible,
 .fa-lb-cta-btn:focus-visible,
 .fa-lb-link-btn:focus-visible {
-  outline: 2px solid var(--fa-correct-hex, #39ff14);
+  outline: 2px solid var(--fa-correct-hex, #059669);
   outline-offset: 2px;
 }
 .fa-lb-share-btn--accent {
-  border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.55);
-  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.16);
+  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.55);
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.16);
   color: var(--fa-text-strong, #f8fafc);
 }
 .fa-lb-share-btn--wa {

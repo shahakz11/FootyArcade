@@ -175,7 +175,7 @@ function shouldAutoOpenHowToPlayLight(id) {
   }
 }
 
-const OC_SEARCH_RE = /[?&](?:oc(?:_rematch=1(?:&|$)|=)|mode=open-challenge)/;
+const OC_SEARCH_RE = /[?&](?:oc(?:_rematch=1\b|=)|mode=open-challenge)/;
 
 function hasSignal(searchRe, hashRe, prefixRe) {
   try {
@@ -193,7 +193,7 @@ function autoInitHowToPlay() {
   const m = $id('how-to-play-modal');
   if (
     m &&
-    !hasSignal(/[?&]mode=pass-and-play(?:&|$)/, /[#&]oc=/, /^fa_oc_scope_/) &&
+    !hasSignal(/[?&]mode=pass-and-play\b/, /[#&]oc=/, /^fa_oc_scope_/) &&
     shouldAutoOpenHowToPlayLight(resolveGameIdLight())
   ) {
     m.dataset?.htp ? m._faScheduleAutoOpen?.() : _runLazy(loadOnboarding, (o) => o.initHowToPlay());
@@ -203,11 +203,12 @@ function autoInitHowToPlay() {
 function autoInitChallenge() {
   return hasSignal(/[?&]c=/, /[#&](?:oc|c)=/, /^fa_(?:oc_scope|challenge)_/)
     ? (runtimeState.challengeInitPromise = loadChallenge()
-        .then((m) =>
-          Promise.resolve(m.initChallenge())
-            .then(() => m.initOpenChallenge())
-            .then(() => (runtimeState.refreshModalChallengeCards?.(m), m))
-        )
+        .then(async (m) => {
+          await m.initChallenge();
+          await m.initOpenChallenge();
+          runtimeState.refreshModalChallengeCards?.(m);
+          return m;
+        })
         .catch(() => null))
     : null;
 }
@@ -274,13 +275,13 @@ bootstrapFootyRuntime(
     createVarLifecycleController,
     getVarState: () => varState,
     resetVarState,
-    trackGuess: (params) => {
-      if (!params?.isDuplicate && !isPassAndPlayActive()) {
-        if (params?.isCorrect) playSfx('correct');
-        else if (params?.isCorrect === false && !runtimeState.activeLivesController)
-          playSfx('wrong');
+    trackGuess: (p) => {
+      const ok = p?.isCorrect;
+      if (!p?.isDuplicate && !isPassAndPlayActive()) {
+        if (ok) playSfx('correct');
+        else if (ok === false && !runtimeState.activeLivesController) playSfx('wrong');
       }
-      return trackEvent('guess', params);
+      return trackEvent('guess', p);
     },
     trackHint: _te('hint'),
     trackSkip: _te('skip'),
@@ -378,9 +379,9 @@ bootstrapFootyRuntime(
   () => initPwaBoot(loadPwa),
   (daily) => {
     const rawId = getActiveGameMetadata()?.gameId;
-    const gameId = GAME_ID_SET.has(rawId) ? rawId : '';
+    const gameId = resolveGameIdLight();
     autoInitHowToPlay();
-    const statsGameId = rawId === 'lobby' ? 'lobby' : gameId;
+    const statsGameId = rawId === 'lobby' ? rawId : gameId;
     if (statsGameId) {
       _mountStatsTrigger(statsGameId, (b) =>
         _openLazy(loadStats, (m) => m.openStatsModal(statsGameId, b))

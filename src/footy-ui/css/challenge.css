@@ -1069,6 +1069,6 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   min-height: 44px;
 }
 .fa-oc-rematch-btn:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
 }
