@@ -8861,7 +8861,9 @@ function pruneExpiredOpenChallenges(nowMsOverride) {
       remainingChallenges = keptRows.length;
       if (prunedChallenges > 0) {
         if (keptRows.length > 0) {
-          challengesSheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows);
+          challengesSheet
+            .getRange(2, 1, keptRows.length, numCols)
+            .setValues(keptRows.map(sanitizeRow));
         }
         challengesSheet.deleteRows(2 + keptRows.length, prunedChallenges);
       }
@@ -8892,7 +8894,9 @@ function pruneExpiredOpenChallenges(nowMsOverride) {
       remainingEntries = keptEntryRows.length;
       if (prunedEntries > 0) {
         if (keptEntryRows.length > 0) {
-          entriesSheet.getRange(2, 1, keptEntryRows.length, numCols).setValues(keptEntryRows);
+          entriesSheet
+            .getRange(2, 1, keptEntryRows.length, numCols)
+            .setValues(keptEntryRows.map(sanitizeRow));
         }
         entriesSheet.deleteRows(2 + keptEntryRows.length, prunedEntries);
       }
@@ -9246,7 +9250,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
       const count = runEnd - runStart + 1;
       const batchRows = [];
       for (let r = firstIdx; r < firstIdx + count; r++) {
-        batchRows.push(existingRows[r]);
+        batchRows.push(sanitizeRow(existingRows[r]));
       }
       sheet.getRange(firstIdx + 2, 1, count, DAILY_LEADERBOARD_HEADERS.length).setValues(batchRows);
       runStart = runEnd + 1;
@@ -9635,7 +9639,7 @@ function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
       remainingEntries = keptRows.length;
       if (prunedEntries > 0) {
         if (keptRows.length > 0) {
-          sheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows);
+          sheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows.map(sanitizeRow));
         }
         sheet.deleteRows(2 + keptRows.length, prunedEntries);
       }
