@@ -47,8 +47,8 @@ def strip_invisible_chars(text):
     return INVISIBLE_CHARS_RE.sub("", text).strip()
 
 
-@lru_cache(maxsize=131072)
-def _normalize_player_name_cached(s: str) -> str:
+@lru_cache(maxsize=262144)
+def _normalize_player_name_str(s: str) -> str:
     if s.isascii():
         if "&" in s:
             s = s.replace("&", " and ")
@@ -76,13 +76,11 @@ def normalize_player_name(text):
     """
     if not text:
         return ""
-    if type(text) is str:
-        return _normalize_player_name_cached(text)
-    return _normalize_player_name_cached(str(text))
+    return _normalize_player_name_str(text if type(text) is str else str(text))
 
 
-normalize_player_name.cache_info = _normalize_player_name_cached.cache_info
-normalize_player_name.cache_clear = _normalize_player_name_cached.cache_clear
+normalize_player_name.cache_info = _normalize_player_name_str.cache_info
+normalize_player_name.cache_clear = _normalize_player_name_str.cache_clear
 
 
 def _non_ascii_count(text):

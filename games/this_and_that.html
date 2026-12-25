@@ -52,13 +52,13 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../games/tailwind.min.css?v=72"/>
-<link rel="stylesheet" href="../games/footy-ui.min.css?v=72"/>
-<link rel="modulepreload" href="../games/chunks/chunk-37YDJCXP.js"/>
-<link rel="modulepreload" href="../games/chunks/chunk-632GLGNO.js"/>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=72" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../games/tailwind.min.css?v=75"/>
+<link rel="stylesheet" href="../games/footy-ui.min.css?v=75"/>
+<link rel="modulepreload" href="../games/chunks/chunk-OCZADWND.js"/>
+<link rel="modulepreload" href="../games/chunks/chunk-PFYV3RLZ.js"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=75" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=72"/>
+<link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=75"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -850,9 +850,9 @@ CLOSE
 </div>
 </div>
 
-<script defer src="../games/footy-i18n.en.min.js?v=72"></script>
-<script type="module" src="../games/footy-ui.min.js?v=72"></script>
-<script defer src="../games/footy-permalink.min.js?v=72"></script>
+<script defer src="../games/footy-i18n.en.min.js?v=75"></script>
+<script type="module" src="../games/footy-ui.min.js?v=75"></script>
+<script defer src="../games/footy-permalink.min.js?v=75"></script>
 
 <script id="daily-game-data">
         const DAILY_THISANDTHAT_GAME = {"category": "club_nation", "statement_a": "Played for Galatasaray", "statement_b": "Represented Argentina internationally", "statement_a_es": "Jugó en el Galatasaray", "statement_b_es": "Representó a Argentina a nivel internacional", "total_answers": 7, "answer_names": ["Mauro Icardi", "Emiliano Insúa", "Leo Franco", "Emmanuel Culio", "Guillermo Burdisso", "Lucas Ontivero", "Armando Güner"], "answer_details": [{"name": "Mauro Icardi", "nationality": "Argentina", "position": "Attack", "market_value": 100000000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 68863}, {"name": "Emiliano Insúa", "nationality": "Argentina", "position": "Defender", "market_value": 10000000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 45599}, {"name": "Leo Franco", "nationality": "Argentina", "position": "Goalkeeper", "market_value": 8500000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 7669}, {"name": "Emmanuel Culio", "nationality": "Argentina", "position": "Midfield", "market_value": 4000000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 30846}, {"name": "Guillermo Burdisso", "nationality": "Argentina", "position": "Defender", "market_value": 3500000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 104233}, {"name": "Lucas Ontivero", "nationality": "Argentina", "position": "Attack", "market_value": 1500000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 265916}, {"name": "Armando Güner", "nationality": "Argentina", "position": "Attack", "market_value": 500000, "detail_a": "Played for Galatasaray", "detail_b": "Represented Argentina internationally", "detail_a_es": "Jugó en el Galatasaray", "detail_b_es": "Representó a Argentina a nivel internacional", "player_id": 1070983}], "rarity_buckets": [5, 10, 15, 25, 35, 50, 65, 75, 85, 95], "rarity_weights": "9665554", "valid_player_ids": [68863, 45599, 7669, 30846, 104233, 265916, 1070983]};
@@ -864,7 +864,7 @@ CLOSE
         const DAY_OFFSET       = 0;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../games/footy-engine-kit.min.js?v=72"></script>
-<script defer src="../games/engines/this_and_that.min.js?v=72"></script>
+<script defer src="../games/footy-engine-kit.min.js?v=75"></script>
+<script defer src="../games/engines/this_and_that.min.js?v=75"></script>
 </body>
 </html>

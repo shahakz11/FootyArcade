@@ -1088,8 +1088,19 @@ export function FootyModal(cfg, facade) {
         );
         benchBox.classList?.add('hidden');
         benchBox.innerHTML = '';
-        if (!activeLeague && !isArchivePath && activeGameId && resolvedPuzzleNum > 0) {
-          fetchDailyBenchmark(activeGameId, resolvedPuzzleNum).then((bench) => {
+        if (
+          !activeLeague &&
+          !isArchivePath &&
+          !opts.isBackInTime &&
+          !meta.isBackInTime &&
+          !opts.isPassAndPlay &&
+          !window.FootyPassAndPlay?.isActive?.() &&
+          activeGameId &&
+          resolvedPuzzleNum > 0
+        ) {
+          fetchDailyBenchmark(activeGameId, resolvedPuzzleNum, {
+            surface: 'post_game_modal',
+          }).then((bench) => {
             if (benchReqSeq !== benchmarkSeq || !bench) return;
             const html = renderCommunityBenchmarkHtml(bench, {
               gameId: activeGameId,
@@ -1100,6 +1111,14 @@ export function FootyModal(cfg, facade) {
             if (!html) return;
             benchBox.innerHTML = html;
             benchBox.classList?.remove('hidden');
+            trackEvent('community_benchmark_render', {
+              gameId: activeGameId,
+              puzzleNum: resolvedPuzzleNum,
+              surface: 'post_game_modal',
+              reason: bench.ready ? 'ready' : 'low_sample',
+              method: bench._fromCache ? 'cache_hit' : 'network',
+              locale: isEs ? 'es' : 'en',
+            });
           });
         }
       }
@@ -1928,6 +1947,7 @@ export function FootyModal(cfg, facade) {
         !meta.leagueSlug &&
         !window.FootyLeagueMode?.active &&
         !opts.isPassAndPlay &&
+        !window.FootyPassAndPlay?.isActive?.() &&
         !window.FootyPassAndPlay?.active &&
         Boolean(activeGameId && activeGameId !== 'lobby');
       if (isEligibleDaily && modal) {
@@ -1945,15 +1965,21 @@ export function FootyModal(cfg, facade) {
           }
         }
         if (lbEl) {
-          lbEl.classList?.remove?.('hidden');
-          window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
-            lang,
-            gameId: activeGameId,
-            score: opts.score,
-            maxScore: opts.maxScore,
-            won: Boolean(opts.won || outcome === 'win'),
-            isRestore,
-          });
+          const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+          if (isOnline) {
+            lbEl.classList?.remove?.('hidden');
+            window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
+              lang,
+              gameId: activeGameId,
+              score: opts.score,
+              maxScore: opts.maxScore,
+              won: Boolean(opts.won || outcome === 'win'),
+              isRestore,
+            });
+          } else {
+            lbEl.classList?.add?.('hidden');
+            lbEl.innerHTML = '';
+          }
         }
       } else if (existingLbEl) {
         existingLbEl.classList?.add?.('hidden');
