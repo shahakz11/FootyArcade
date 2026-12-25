@@ -811,23 +811,34 @@ async function runTests() {
       }
     }
 
-    // EN & ES League Mode route discovery (including optional index.html suffix and hub exclusion)
+    // EN & ES League Mode route discovery (all 12 promoted modes, optional index.html suffix,
+    // hub exclusion, LaLiga/Mundial labels, and world-cup/mundial club_connect exclusion)
+    const leagueCatalog = [
+      ...archiveCatalog,
+      { id: 'this_and_that', name: 'This & That', name_es: 'Esto y Aquello' },
+      { id: 'player_chain', name: 'Player Chain', name_es: 'Cadena de Jugadores' },
+      { id: 'transfer_destination', name: 'Transfer Destination', name_es: 'Destino de Fichaje' },
+      { id: 'more_or_less', name: 'More or Less', name_es: 'Más o Menos' },
+    ];
     const enLeagueRes = await runOfflinePageScript(OFFLINE_EN_HTML, {
       cachedUrls: [
         'https://playmaker.best/leagues/index.html',
         'https://playmaker.best/leagues/premier-league/index.html',
         'https://playmaker.best/leagues/premier-league/top-transfers/',
         'https://playmaker.best/leagues/premier-league/top-transfers/index.html',
+        'https://playmaker.best/leagues/premier-league/this-and-that/',
+        'https://playmaker.best/leagues/la-liga/player-chain/index.html',
+        'https://playmaker.best/leagues/world-cup/transfer-destination/',
         'https://playmaker.best/leagues/world-cup/linem-up/index.html',
         'https://playmaker.best/leagues/world-cup/club-connect/',
         'https://playmaker.best/es/ligas/la-liga/top-fichajes/',
       ],
-      gamesCatalog: archiveCatalog,
+      gamesCatalog: leagueCatalog,
       initialStorage: { playmaker_cookie_consent: 'granted' },
       href: 'https://playmaker.best/offline.html',
     });
     assert.strictEqual(enLeagueRes.cachedWrap.hidden, false);
-    assert.strictEqual(enLeagueRes.cachedList.children.length, 2);
+    assert.strictEqual(enLeagueRes.cachedList.children.length, 5);
     assert.strictEqual(
       enLeagueRes.cachedList.children[0].href,
       `/leagues/premier-league/top-transfers/${RECOVERY_QS}`
@@ -838,52 +849,96 @@ async function runTests() {
     );
     assert.strictEqual(
       enLeagueRes.cachedList.children[1].href,
-      `/leagues/world-cup/linem-up/${RECOVERY_QS}`
+      `/leagues/premier-league/this-and-that/${RECOVERY_QS}`
     );
     assert.strictEqual(
       enLeagueRes.cachedList.children[1].children[0].textContent,
+      'Premier League · This & That'
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[2].href,
+      `/leagues/la-liga/player-chain/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[2].children[0].textContent,
+      'La Liga · Player Chain'
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[3].href,
+      `/leagues/world-cup/transfer-destination/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[3].children[0].textContent,
+      'World Cup · Transfer Destination'
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[4].href,
+      `/leagues/world-cup/linem-up/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      enLeagueRes.cachedList.children[4].children[0].textContent,
       "World Cup · Lin'em Up"
     );
-    enLeagueRes.cachedList.children[0].click();
+    enLeagueRes.cachedList.children[1].click();
     const enLeagueQueue = JSON.parse(enLeagueRes.store.playmaker_offline_telemetry_queue);
-    assert.strictEqual(enLeagueQueue[0].params.cached_game_count, 2);
-    assert.strictEqual(enLeagueQueue[1].params.to_game, 'premier-league/top_transfers');
+    assert.strictEqual(enLeagueQueue[0].params.cached_game_count, 5);
+    assert.strictEqual(enLeagueQueue[1].params.to_game, 'premier-league/this_and_that');
 
     const esLeagueRes = await runOfflinePageScript(OFFLINE_ES_HTML, {
       cachedUrls: [
         'https://playmaker.best/es/ligas/index.html',
         'https://playmaker.best/es/ligas/mundial/index.html',
+        'https://playmaker.best/es/ligas/mundial/destino-de-fichaje/',
+        'https://playmaker.best/es/ligas/mundial/destino-de-fichaje/index.html',
         'https://playmaker.best/es/ligas/world-cup/top-fichajes/',
+        'https://playmaker.best/es/ligas/la-liga/esto-y-aquello/',
         'https://playmaker.best/es/ligas/la-liga/once-inicial/index.html',
+        'https://playmaker.best/es/ligas/mundial/conexion-de-clubes/',
         'https://playmaker.best/es/ligas/world-cup/conexion-de-clubes/',
         'https://playmaker.best/leagues/la-liga/top-transfers/',
       ],
-      gamesCatalog: archiveCatalog,
+      gamesCatalog: leagueCatalog,
       initialStorage: { playmaker_cookie_consent: 'granted' },
       href: 'https://playmaker.best/es/offline.html',
     });
     assert.strictEqual(esLeagueRes.cachedWrap.hidden, false);
-    assert.strictEqual(esLeagueRes.cachedList.children.length, 2);
+    assert.strictEqual(esLeagueRes.cachedList.children.length, 4);
     assert.strictEqual(
       esLeagueRes.cachedList.children[0].href,
-      `/es/ligas/world-cup/top-fichajes/${RECOVERY_QS}`
+      `/es/ligas/mundial/destino-de-fichaje/${RECOVERY_QS}`
     );
     assert.strictEqual(
       esLeagueRes.cachedList.children[0].children[0].textContent,
-      'Mundial · Top Fichajes'
+      'Mundial · Destino de Fichaje'
     );
     assert.strictEqual(
       esLeagueRes.cachedList.children[1].href,
-      `/es/ligas/la-liga/once-inicial/${RECOVERY_QS}`
+      `/es/ligas/world-cup/top-fichajes/${RECOVERY_QS}`
     );
     assert.strictEqual(
       esLeagueRes.cachedList.children[1].children[0].textContent,
-      'La Liga · Once Inicial'
+      'Mundial · Top Fichajes'
+    );
+    assert.strictEqual(
+      esLeagueRes.cachedList.children[2].href,
+      `/es/ligas/la-liga/esto-y-aquello/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      esLeagueRes.cachedList.children[2].children[0].textContent,
+      'LaLiga · Esto y Aquello'
+    );
+    assert.strictEqual(
+      esLeagueRes.cachedList.children[3].href,
+      `/es/ligas/la-liga/once-inicial/${RECOVERY_QS}`
+    );
+    assert.strictEqual(
+      esLeagueRes.cachedList.children[3].children[0].textContent,
+      'LaLiga · Once Inicial'
     );
     esLeagueRes.cachedList.children[0].click();
     const esLeagueQueue = JSON.parse(esLeagueRes.store.playmaker_offline_telemetry_queue);
-    assert.strictEqual(esLeagueQueue[0].params.cached_game_count, 2);
-    assert.strictEqual(esLeagueQueue[1].params.to_game, 'world-cup/top_transfers');
+    assert.strictEqual(esLeagueQueue[0].params.cached_game_count, 4);
+    assert.strictEqual(esLeagueQueue[1].params.to_game, 'mundial/transfer_destination');
 
     // 6. SW offline canonical matching preserves manifest UTM URLs
     const swHarness = createSwHarness(() => Promise.reject(new Error('offline')));
