@@ -495,6 +495,22 @@
     }
   };
 
+  function syncOfflinePackStateForToday(lang) {
+    const today = getUtcTodayStr();
+    const l = lang === 'es' ? 'es' : offlinePackState.lang === 'es' ? 'es' : 'en';
+    const v = offlinePackState.version || resolveAssetVersion();
+    if (offlinePackState.dateKey !== today || offlinePackState.lang !== l) {
+      offlinePackState = {
+        status: isPackReady(l, today, v) ? 'ready' : 'save',
+        dateKey: today,
+        lang: l,
+        version: v,
+      };
+      return true;
+    }
+    return false;
+  }
+
   function getOfflinePillMeta(status, lang) {
     const isEs = lang === 'es';
     if (status === 'ready')
@@ -524,7 +540,12 @@
     const l = lang === 'es' ? 'es' : 'en';
     const d = getUtcTodayStr();
     const v = resolveAssetVersion();
-    offlinePackState = { status: 'save', dateKey: d, lang: l, version: v };
+    offlinePackState = {
+      status: isPackReady(l, d, v) ? 'ready' : 'save',
+      dateKey: d,
+      lang: l,
+      version: v,
+    };
 
     if (!offlineSwListenerBound && sw.addEventListener) {
       offlineSwListenerBound = true;
@@ -1373,10 +1394,9 @@
     offlinePillEl?.addEventListener?.('click', () => {
       const today = getUtcTodayStr();
       if (
-        offlinePackState.status === 'saving' ||
-        (offlinePackState.status === 'ready' &&
-          offlinePackState.dateKey === today &&
-          offlinePackState.lang === lang)
+        offlinePackState.dateKey === today &&
+        offlinePackState.lang === lang &&
+        (offlinePackState.status === 'saving' || offlinePackState.status === 'ready')
       ) {
         return;
       }
@@ -2271,6 +2291,7 @@
 
     const refreshLobbyState = ({ refetchCatalog = false } = {}) => {
       lastRenderedDate = getUtcTodayStr();
+      syncOfflinePackStateForToday(lang);
       storageMap.clear();
       const updated = renderCurrent();
       calculateGlobalStats(updated.statsByGameId);
@@ -2281,12 +2302,6 @@
     };
 
     const handleRollover = () => {
-      offlinePackState = {
-        status: 'save',
-        dateKey: getUtcTodayStr(),
-        lang: lang === 'es' ? 'es' : 'en',
-        version: resolveAssetVersion(),
-      };
       refreshLobbyState({ refetchCatalog: true });
       scheduleDailyOfflinePrefetch(() => currentGames, lang);
     };
