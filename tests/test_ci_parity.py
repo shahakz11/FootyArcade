@@ -1377,8 +1377,36 @@ class TestCiParity(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn(
-            "key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}",
+            "if: ${{ github.event_name == 'pull_request' }}",
             playwright_action,
+            "setup-playwright-chromium must gate read-only restore on pull_request events",
+        )
+        self.assertIn(
+            "uses: actions/cache/restore@",
+            playwright_action,
+            "setup-playwright-chromium must use actions/cache/restore on pull_request events",
+        )
+        self.assertIn(
+            "if: ${{ github.event_name != 'pull_request' }}",
+            playwright_action,
+            "setup-playwright-chromium must gate cache save on non-PR events",
+        )
+        self.assertIn(
+            "uses: actions/cache@",
+            playwright_action,
+            "setup-playwright-chromium must use actions/cache on non-PR events",
+        )
+        self.assertEqual(
+            playwright_action.count(
+                "key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}"
+            ),
+            2,
+            "setup-playwright-chromium must use the versioned Chromium cache key in both restore and save steps",
+        )
+        self.assertEqual(
+            playwright_action.count("${{ runner.os }}-playwright-chromium-\n"),
+            2,
+            "setup-playwright-chromium must define prefix restore-keys in both restore and save steps",
         )
 
         self.assertTrue(
@@ -1386,12 +1414,54 @@ class TestCiParity(unittest.TestCase):
             ".github/workflows/daily_shorts_reels.yml must exist",
         )
         daily_text = DAILY_SHORTS_WORKFLOW_PATH.read_text(encoding="utf-8")
-        self.assertIn("cache: 'pip'", daily_text)
-        self.assertIn("cache-dependency-path: 'requirements.txt'", daily_text)
+        self.assertNotIn("cache: 'pip'", daily_text)
+        self.assertNotIn("cache-dependency-path: 'requirements.txt'", daily_text)
+        self.assertIn(
+            "grep -ivE '^(playwright|greenlet)==' requirements.txt > \"$PIPELINE_REQS\"",
+            daily_text,
+        )
+        self.assertIn(
+            "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
+            daily_text,
+        )
+        self.assertIn("restore-keys:", daily_text)
         self.assertIn("uses: ./.github/actions/setup-ffmpeg", daily_text)
         self.assertIn("uses: ./.github/actions/setup-playwright-chromium", daily_text)
         self.assertIn("uses: ./.github/actions/setup-video-engine", daily_text)
         self.assertNotIn("ln -sf ", daily_text)
+
+        for scheduled_path in (
+            AUTO_REPLY_WORKFLOW_PATH,
+            WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH,
+            FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH,
+            DAILY_SHORTS_WORKFLOW_PATH,
+        ):
+            sched_text = scheduled_path.read_text(encoding="utf-8")
+            self.assertNotIn(
+                "cache: 'pip'",
+                sched_text,
+                f"{scheduled_path.name} must not use broad cache: 'pip'",
+            )
+            self.assertNotIn(
+                "cache-dependency-path: 'requirements.txt'",
+                sched_text,
+                f"{scheduled_path.name} must not cache pip on full requirements.txt",
+            )
+            self.assertIn(
+                "grep -ivE '^(playwright|greenlet)==' requirements.txt > \"$PIPELINE_REQS\"",
+                sched_text,
+                f"{scheduled_path.name} must filter playwright/greenlet for pip cache key",
+            )
+            self.assertIn(
+                "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
+                sched_text,
+                f"{scheduled_path.name} must reuse the Linux-pip-pipeline-* cache convention",
+            )
+            self.assertIn(
+                "restore-keys:",
+                sched_text,
+                f"{scheduled_path.name} must define prefix restore-keys on its pip cache",
+            )
 
     def test_dependency_tier_parity_for_playwright_and_pillow_tests(self):
         ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
@@ -1560,15 +1630,25 @@ class TestCiParity(unittest.TestCase):
             "sync-fixtures-and-ledger must not invoke raw '-m unittest'",
         )
 
-        self.assertIn(
+        self.assertNotIn(
             "npm ci",
             ci_blocks["playwright-e2e-shard"],
-            "playwright-e2e-shard must install pinned axe-core via npm ci",
+            "playwright-e2e-shard must install only pinned axe-core instead of running full root npm ci",
+        )
+        self.assertNotIn(
+            "cache: 'npm'",
+            ci_blocks["playwright-e2e-shard"],
+            "playwright-e2e-shard must not enable broad cache: 'npm'",
+        )
+        self.assertIn(
+            "axe-core@${AXE_VERSION}",
+            ci_blocks["playwright-e2e-shard"],
+            "playwright-e2e-shard must install only the pinned axe-core package from package.json",
         )
         self.assertIn(
             "if: ${{ matrix.needs_axe }}",
             ci_blocks["playwright-e2e-shard"],
-            "playwright-e2e-shard must gate Node.js / npm ci setup on matrix.needs_axe",
+            "playwright-e2e-shard must gate Node.js / pinned axe-core setup on matrix.needs_axe",
         )
         self.assertIn(
             "AXE_CORE_PATH",
@@ -1874,7 +1954,16 @@ jobs:
         )
 
         hygiene_block = lint_blocks["repo-hygiene"]
-        self.assertIn("actionlint .github/workflows/*.yml", hygiene_block)
+        self.assertRegex(
+            hygiene_block,
+            r"(?m)^\s*run:\s*actionlint\s*$",
+            "repo-hygiene job must invoke bare `actionlint` so both .yml and .yaml workflows are validated",
+        )
+        self.assertNotIn(
+            "actionlint .github/workflows/*.yml",
+            hygiene_block,
+            "repo-hygiene job must not restrict actionlint to *.yml only",
+        )
         self.assertIn("git ls-files '*.command' '*.sh'", hygiene_block)
         self.assertIn("bash -n", hygiene_block)
         self.assertNotRegex(
@@ -2224,12 +2313,40 @@ jobs:
             )
 
         # Verify ci.yml uses scoped per-job actions/cache keys instead of broad cache: 'pip'
+        # and every actions/cache step in ci.yml and lint.yml defines restore-keys
         self.assertNotIn("cache: 'pip'", ci_text)
         self.assertIn(
             "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
             pipeline_job_block,
             "python-pipeline-tests must key its pip cache on .python-version and filtered requirements hash",
         )
+        for wf_path in (
+            CI_WORKFLOW_PATH,
+            LINT_WORKFLOW_PATH,
+            DAILY_SHORTS_WORKFLOW_PATH,
+            FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH,
+            AUTO_REPLY_WORKFLOW_PATH,
+            WEEKLY_FIXTURES_SYNC_WORKFLOW_PATH,
+        ):
+            wf_text = wf_path.read_text(encoding="utf-8")
+            cache_steps = list(
+                re.finditer(r"(?m)^[ \t]+uses:\s*actions/cache(?:/restore)?@", wf_text)
+            )
+            self.assertGreater(
+                len(cache_steps),
+                0,
+                f"{wf_path.name} must define at least one actions/cache step",
+            )
+            for match in cache_steps:
+                # Inspect the step body until the next step ("- name:") or job boundary
+                rest = wf_text[match.start() :]
+                next_step = re.search(r"(?m)^[ \t]+-\s+name:", rest)
+                step_chunk = rest[: next_step.start()] if next_step else rest
+                self.assertIn(
+                    "restore-keys:",
+                    step_chunk,
+                    f"Every actions/cache step in {wf_path.name} must define restore-keys",
+                )
 
         # Verify playwright-e2e-shard derives its pip cache key from requirements.txt
         # and delegates Chromium caching to setup-playwright-chromium
@@ -2372,16 +2489,41 @@ jobs:
             f"Playwright shards have overlapping targets: {overlaps}",
         )
 
-        # Verify Node setup, npm ci, and AXE_CORE_PATH are gated on matrix.needs_axe
+        # Verify Node setup, targeted pinned axe-core cache/install, and AXE_CORE_PATH are gated on matrix.needs_axe
         self.assertRegex(
             steps_block,
             r"- name: Set up Node\.js 22\n\s+if:\s*\$\{\{\s*matrix\.needs_axe\s*\}\}\n\s+uses:\s*actions/setup-node@",
             "Set up Node.js 22 step must be gated with if: ${{ matrix.needs_axe }}",
         )
+        self.assertNotIn(
+            "cache: 'npm'",
+            steps_block,
+            "playwright-e2e-shard must not set cache: 'npm' on actions/setup-node",
+        )
+        self.assertNotIn(
+            "npm ci",
+            steps_block,
+            "playwright-e2e-shard must not run full root npm ci",
+        )
         self.assertRegex(
             steps_block,
-            r"- name: Install root Node dependencies \(pinned axe-core\)\n\s+if:\s*\$\{\{\s*matrix\.needs_axe\s*\}\}\n\s+run:\s*npm ci --no-audit --no-fund",
-            "Install root Node dependencies step must be gated with if: ${{ matrix.needs_axe }}",
+            r"- name: Extract pinned axe-core version\n\s+if:\s*\$\{\{\s*matrix\.needs_axe\s*\}\}\n\s+id:\s*axe-version",
+            "Extract pinned axe-core version step must be gated with if: ${{ matrix.needs_axe }}",
+        )
+        self.assertRegex(
+            steps_block,
+            r"- name: Cache pinned axe-core\n\s+if:\s*\$\{\{\s*matrix\.needs_axe\s*\}\}\n\s+id:\s*axe-cache\n\s+uses:\s*actions/cache@",
+            "Cache pinned axe-core step must be gated with if: ${{ matrix.needs_axe }}",
+        )
+        self.assertIn(
+            "key: ${{ runner.os }}-axe-core-${{ steps.axe-version.outputs.version }}",
+            steps_block,
+            "playwright-e2e-shard must key its axe-core cache on the pinned package.json version",
+        )
+        self.assertRegex(
+            steps_block,
+            r"- name: Install pinned axe-core\n\s+if:\s*\$\{\{\s*matrix\.needs_axe && steps\.axe-cache\.outputs\.cache-hit != 'true'\s*\}\}",
+            "Install pinned axe-core step must only run on cache miss when matrix.needs_axe is true",
         )
         self.assertNotRegex(
             steps_block,
@@ -2808,6 +2950,7 @@ jobs:
             ("npm", "/"),
             ("npm", "/video_engine"),
             ("pip", "/"),
+            ("pre-commit", "/"),
         )
 
         entries_by_pair: dict[tuple[str | None, str | None], dict] = {}
@@ -2903,7 +3046,13 @@ jobs:
                 )
 
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
-        for expected in (".github/dependabot.yml", "github-actions", "/video_engine", "pip"):
+        for expected in (
+            ".github/dependabot.yml",
+            "github-actions",
+            "/video_engine",
+            "pip",
+            "pre-commit",
+        ):
             self.assertIn(
                 expected,
                 agents_text,
@@ -3338,15 +3487,26 @@ updates:
             "fetch_footballer_broll.yml must keep persist-credentials: false on actions/checkout",
         )
 
-        # actions/setup-python must cache pip against requirements.txt
-        self.assertRegex(
+        # fetch_footballer_broll.yml must use filtered pip-pipeline cache with restore-keys (no broad cache: 'pip')
+        self.assertNotIn(
+            "cache: 'pip'",
             workflow_text,
-            r"uses:\s*actions/setup-python@[0-9a-f]{40}[^\n]*\n"
-            r"[ \t]+with:\s*\n"
-            r"[ \t]+python-version-file:\s*'\.python-version'\s*\n"
-            r"[ \t]+cache:\s*'pip'\s*\n"
-            r"[ \t]+cache-dependency-path:\s*'requirements\.txt'",
-            "fetch_footballer_broll.yml must enable cache: 'pip' with cache-dependency-path: 'requirements.txt'",
+            "fetch_footballer_broll.yml must not enable broad cache: 'pip'",
+        )
+        self.assertNotIn(
+            "cache-dependency-path: 'requirements.txt'",
+            workflow_text,
+            "fetch_footballer_broll.yml must not cache pip against full requirements.txt",
+        )
+        self.assertIn(
+            "key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}",
+            workflow_text,
+            "fetch_footballer_broll.yml must reuse the filtered pip-pipeline cache key",
+        )
+        self.assertIn(
+            "restore-keys:",
+            workflow_text,
+            "fetch_footballer_broll.yml must define prefix restore-keys for its pip cache",
         )
 
         # yt-dlp must be pinned to an exact version

@@ -91,8 +91,24 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: '.python-version'
-          cache: 'pip'
-          cache-dependency-path: 'requirements.txt'
+
+      - name: Prepare pipeline requirements (exclude playwright and greenlet)
+        id: pipeline-reqs
+        run: |
+          PIPELINE_REQS="${RUNNER_TEMP}/requirements-pipeline.txt"
+          grep -ivE '^(playwright|greenlet)==' requirements.txt > "$PIPELINE_REQS"
+          REQS_SHA="$(sha256sum "$PIPELINE_REQS" | awk '{print $1}')"
+          echo "path=${PIPELINE_REQS}" >> "$GITHUB_OUTPUT"
+          echo "sha=${REQS_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pip packages (pipeline)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}
+          restore-keys: |
+            ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-
+            ${{ runner.os }}-pip-pipeline-
 
       - name: Resolve Publishing Slot
         id: resolve-slot
@@ -145,8 +161,11 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Install Python dependencies
+        env:
+          PIPELINE_REQS: ${{ steps.pipeline-reqs.outputs.path }}
         run: |
-          pip install --disable-pip-version-check -r requirements.txt
+          pip install --disable-pip-version-check -r "$PIPELINE_REQS"
+          pip install --disable-pip-version-check --no-cache-dir -c requirements.txt playwright
 
       - name: Set up Playwright Chromium
         uses: ./.github/actions/setup-playwright-chromium
@@ -167,7 +186,24 @@ jobs:
         run: |
           python3 scripts/ci_state_sync.py restore
 
+      - name: Check Publishing Slot Ledger
+        id: slot-guard
+        env:
+          INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
+          INPUT_LANG: ${{ steps.resolve-slot.outputs.lang }}
+          INPUT_FORCE: ${{ steps.resolve-slot.outputs.force }}
+          INPUT_DRY_RUN: ${{ steps.resolve-slot.outputs.dry_run }}
+        run: |
+          python3 scripts/ci_state_sync.py check-slot \
+            --mode "$INPUT_MODE" \
+            --lang "$INPUT_LANG" \
+            --force "$INPUT_FORCE" \
+            --dry-run "$INPUT_DRY_RUN" \
+            --github-output "$GITHUB_OUTPUT" \
+            --step-summary "$GITHUB_STEP_SUMMARY"
+
       - name: Restore API Secrets & Credentials
+        if: steps.slot-guard.outputs.skip != 'true'
         id: restore-credentials
         uses: ./.github/actions/restore-social-credentials
         with:
@@ -186,6 +222,7 @@ jobs:
           secrets-write-token: ${{ secrets.SECRETS_WRITE_TOKEN }}
 
       - name: Verify Credentials Health
+        if: steps.slot-guard.outputs.skip != 'true'
         run: |
           set -o pipefail
           DIAG_DIR="${RUNNER_TEMP:-/tmp}/ci_diagnostics"
@@ -242,10 +279,12 @@ jobs:
           fi
 
       - name: Verify B-Roll Library
+        if: steps.slot-guard.outputs.skip != 'true'
         run: |
           python3 scripts/fetch_broll.py --list --audit
 
       - name: Run Shorts & Reels Publisher
+        if: steps.slot-guard.outputs.skip != 'true'
         env:
           CI: "true"
           CI_DIAGNOSTICS_DIR: "${{ runner.temp }}/ci_diagnostics"
@@ -295,8 +334,24 @@ jobs:
           printf '\n'
           "${CMD[@]}" 2>&1 | tee "$DIAG_DIR/publisher.log"
 
+      - name: Record Completed Publishing Slot
+        if: steps.slot-guard.outputs.skip != 'true' && steps.resolve-slot.outputs.dry_run != 'true'
+        env:
+          INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
+          INPUT_LANG: ${{ steps.resolve-slot.outputs.lang }}
+          SLOT_UTC_DATE: ${{ steps.slot-guard.outputs.utc_date }}
+          RUN_ID: ${{ github.run_id }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python3 scripts/ci_state_sync.py record-slot \
+            --mode "$INPUT_MODE" \
+            --lang "$INPUT_LANG" \
+            --utc-date "$SLOT_UTC_DATE" \
+            --run-id "$RUN_ID" \
+            --event-name "$EVENT_NAME"
+
       - name: Auto-Reply to Correct Answers on Recent Reels
-        if: github.event.inputs.dry_run != 'true'
+        if: github.event.inputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'
         run: |
           python3 -u scripts/auto_reply_comments.py --limit 20
 
