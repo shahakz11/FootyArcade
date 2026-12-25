@@ -161,8 +161,8 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
         )
         self.assertRegex(
             css,
-            r"header\s+#lang-switcher\s+a\s*\{[^}]*min-width:\s*40px[^}]*min-height:\s*44px",
-            "Expected >= 40x44px mobile touch-target rule for #lang-switcher links",
+            r"header\s+#lang-switcher\s+a\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px",
+            "Expected >= 44x44px mobile touch-target rule for #lang-switcher links",
         )
         self.assertRegex(
             css,

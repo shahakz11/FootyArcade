@@ -810,6 +810,11 @@ export function openStatsModal(explicitGameId, triggerEl) {
       (data.hasPlayedToday && Number(data.lastPuzzleNum) > 0 ? Number(data.lastPuzzleNum) : 0) ||
       Number(getActiveGameMetadata()?.puzzleNum) ||
       getGamePuzzleNum(gameId);
+    const activeBenchResult =
+      data.todayResult ||
+      (todayPuzzleNum > 0
+        ? new FootyStorage(gameId).getPuzzleResult?.(todayPuzzleNum, false) || null
+        : null);
     if (todayPuzzleNum > 0) {
       fetchDailyBenchmark(gameId, todayPuzzleNum).then((bench) => {
         if (benchReqSeq !== statsBenchmarkSeq || !bench) return;
@@ -819,8 +824,8 @@ export function openStatsModal(explicitGameId, triggerEl) {
         const html = renderCommunityBenchmarkHtml(bench, {
           gameId,
           puzzleNum: todayPuzzleNum,
-          score: data.todayResult?.score,
-          maxScore: data.todayResult?.maxScore,
+          score: activeBenchResult?.score,
+          maxScore: activeBenchResult?.maxScore,
         });
         if (!html) return;
         benchEl.innerHTML = html;

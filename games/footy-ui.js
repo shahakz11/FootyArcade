@@ -313,7 +313,7 @@
   // ── Synchronous Boot Primitives (Display Prefs, League Guard, Emoji Grid) ──
   const DISPLAY_PREFS_STORAGE_KEY = 'footy_v2_display_prefs';
   const DEFAULT_DISPLAY_PREFS = Object.freeze({
-    theme: 'dark',
+    theme: 'light',
     contrast: 'default',
     sound: 'on',
   });
@@ -321,7 +321,7 @@
   let _memoryDisplayPrefs = null;
 
   const _normalizePrefs = (r) => ({
-    theme: r?.theme === 'light' ? 'light' : 'dark',
+    theme: r?.theme === 'dark' ? 'dark' : 'light',
     contrast: r?.contrast === 'high' ? 'high' : 'default',
     sound: r?.sound === 'off' ? 'off' : 'on',
   });
@@ -340,14 +340,14 @@
     if (root) {
       root.setAttribute?.('data-theme', n.theme);
       root.setAttribute?.('data-contrast', n.contrast);
-      root.classList?.[n.theme === 'light' ? 'remove' : 'add']('dark');
+      root.classList?.[n.theme === 'dark' ? 'add' : 'remove']('dark');
       let meta = document.querySelector?.('meta[name="theme-color"]');
       if (!meta && document.head && document.createElement) {
         meta = $el('meta');
         meta.setAttribute('name', 'theme-color');
         document.head.appendChild(meta);
       }
-      meta?.setAttribute?.('content', n.theme === 'light' ? '#f6f7f9' : '#0e0e0e');
+      meta?.setAttribute?.('content', n.theme === 'dark' ? '#0e0e0e' : '#f8fafc');
     }
     return n;
   }
@@ -11286,6 +11286,11 @@
         (data.hasPlayedToday && Number(data.lastPuzzleNum) > 0 ? Number(data.lastPuzzleNum) : 0) ||
         Number(getActiveGameMetadata()?.puzzleNum) ||
         getGamePuzzleNum(gameId);
+      const activeBenchResult =
+        data.todayResult ||
+        (todayPuzzleNum > 0
+          ? new FootyStorage(gameId).getPuzzleResult?.(todayPuzzleNum, false) || null
+          : null);
       if (todayPuzzleNum > 0) {
         fetchDailyBenchmark(gameId, todayPuzzleNum).then((bench) => {
           if (benchReqSeq !== statsBenchmarkSeq || !bench) return;
@@ -11295,8 +11300,8 @@
           const html = renderCommunityBenchmarkHtml(bench, {
             gameId,
             puzzleNum: todayPuzzleNum,
-            score: data.todayResult?.score,
-            maxScore: data.todayResult?.maxScore,
+            score: activeBenchResult?.score,
+            maxScore: activeBenchResult?.maxScore,
           });
           if (!html) return;
           benchEl.innerHTML = html;
