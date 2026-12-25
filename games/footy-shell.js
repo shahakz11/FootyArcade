@@ -6517,10 +6517,14 @@
     more_or_less: 10,
   };
 
+  const DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS = 60000;
+
   const _state = {
     period: 'daily',
     scope: 'global',
     snapshots: {},
+    fetchedAt: {},
+    inflight: {},
     loading: {},
     errors: {},
     lobbyBound: false,
@@ -6536,6 +6540,14 @@
     searchTimer: null,
     searchTracked: false,
   };
+
+  function _isSnapshotFresh(key) {
+    return Boolean(
+      _state.snapshots[key] &&
+      _state.fetchedAt[key] > 0 &&
+      Date.now() - _state.fetchedAt[key] < DAILY_LEADERBOARD_CLIENT_CACHE_TTL_MS
+    );
+  }
 
   const SEARCH_DEBOUNCE_MS = 400;
 
@@ -7434,6 +7446,11 @@
       : collectTodayDailyLeaderboardEntries();
     const updateNicknameOnly = Boolean(opts.updateNicknameOnly || entries.length === 0);
 
+    const includeSnapshotPeriod =
+      opts.includeSnapshotPeriod === 'daily' || opts.includeSnapshotPeriod === 'weekly'
+        ? opts.includeSnapshotPeriod
+        : '';
+
     const payload = {
       type: 'submit_daily_leaderboard_score',
       participantId,
@@ -7442,6 +7459,7 @@
       url:
         opts.url || (typeof window !== 'undefined' && window.location ? window.location.href : ''),
       updateNicknameOnly,
+      ...(includeSnapshotPeriod ? { includeSnapshotPeriod } : {}),
       entries: entries.map((e) => {
         const item = {
           gameId: e.gameId,
@@ -8111,42 +8129,67 @@
     const lang = _getLang(merged.lang);
     const scope = merged.scope || _state.scope || 'global';
     const key = _scopeKey(scope, period);
+    const force = Boolean(merged.force);
+
+    if (!force && _isSnapshotFresh(key)) {
+      _renderLobbyCard(lang);
+      _renderFullModalContent(lang);
+      return _state.snapshots[key];
+    }
+
+    if (_state.inflight[key]) {
+      return _state.inflight[key];
+    }
+
     _state.loading[key] = true;
     _state.errors[key] = null;
     _renderLobbyCard(lang);
     _renderFullModalContent(lang);
 
-    const res = await fetchDailyLeaderboard({
-      period,
-      leagueCode: scope !== 'global' ? scope : '',
-      apiUrl: merged.apiUrl,
-      fetchImpl: merged.fetchImpl,
-    });
+    const req = (async () => {
+      try {
+        const res = await fetchDailyLeaderboard({
+          period,
+          leagueCode: scope !== 'global' ? scope : '',
+          apiUrl: merged.apiUrl,
+          fetchImpl: merged.fetchImpl,
+        });
 
-    _state.loading[key] = false;
-    if (res?.status === 'success') {
-      _state.snapshots[key] = res;
-      _state.errors[key] = null;
-      if (scope !== 'global' && res.league?.code && res.league?.name) {
-        const joined = getJoinedPrivateLeagues();
-        if (joined.some((l) => l.code === res.league.code)) {
-          _upsertLocalLeague(res.league);
+        _state.loading[key] = false;
+        if (res?.status === 'success') {
+          _state.snapshots[key] = res;
+          _state.fetchedAt[key] = Date.now();
+          _state.errors[key] = null;
+          if (scope !== 'global' && res.league?.code && res.league?.name) {
+            const joined = getJoinedPrivateLeagues();
+            if (joined.some((l) => l.code === res.league.code)) {
+              _upsertLocalLeague(res.league);
+            }
+          }
+        } else {
+          _state.errors[key] = res || { status: 'error' };
+          trackEvent('daily_leaderboard_error', {
+            surface: merged.surface || 'lobby_card',
+            method: 'fetch',
+            value: period,
+            reason: _classifyLeaderboardError(res),
+            locale: lang,
+          });
+        }
+
+        const activeLang = _getLang(merged.lang);
+        _renderLobbyCard(activeLang);
+        _renderFullModalContent(activeLang);
+        return res;
+      } finally {
+        if (_state.inflight[key] === req) {
+          _state.inflight[key] = null;
         }
       }
-    } else {
-      _state.errors[key] = res || { status: 'error' };
-      trackEvent('daily_leaderboard_error', {
-        surface: merged.surface || 'lobby_card',
-        method: 'fetch',
-        value: period,
-        reason: _classifyLeaderboardError(res),
-        locale: lang,
-      });
-    }
+    })();
 
-    _renderLobbyCard(lang);
-    _renderFullModalContent(lang);
-    return res;
+    _state.inflight[key] = req;
+    return req;
   }
 
   function _switchScope(nextScope, opts = {}) {
@@ -8158,8 +8201,13 @@
     _renderLobbyCard(lang);
     _renderFullModalContent(lang);
     const key = _scopeKey(resolved, _state.period);
-    if (!_state.snapshots[key] || opts.refresh) {
-      return _loadPeriod(_state.period, { ...opts, scope: resolved, lang });
+    if (!_isSnapshotFresh(key) || opts.refresh) {
+      return _loadPeriod(_state.period, {
+        ...opts,
+        scope: resolved,
+        lang,
+        force: Boolean(opts.refresh),
+      });
     }
     return Promise.resolve(_state.snapshots[key]);
   }
@@ -8229,7 +8277,7 @@
         _renderLobbyCard(curLang);
         _renderFullModalContent(curLang);
         const key = _scopeKey(_state.scope, nextPeriod);
-        if (!_state.snapshots[key]) {
+        if (!_isSnapshotFresh(key)) {
           _loadPeriod(nextPeriod, { lang: curLang, surface: 'full_modal' });
         }
       }
@@ -8277,7 +8325,7 @@
           value: _state.period,
           locale: curLang,
         });
-        _loadPeriod(_state.period, { lang: curLang, surface: 'full_modal' });
+        _loadPeriod(_state.period, { lang: curLang, force: true, surface: 'full_modal' });
         return;
       }
       if (action === 'open-league-manage') {
@@ -8474,12 +8522,14 @@
       }
       if (fb) fb.classList.add('hidden');
 
+      const submitPeriod = _state.period;
       const localEntries = collectTodayDailyLeaderboardEntries();
       const merged = _state.lobbyOpts || {};
       const res = await submitDailyLeaderboardScores({
         nickname: clean,
         entries: localEntries,
         updateNicknameOnly: localEntries.length === 0,
+        includeSnapshotPeriod: _state.scope === 'global' ? submitPeriod : undefined,
         apiUrl: merged.apiUrl,
         fetchImpl: merged.fetchImpl,
       });
@@ -8509,8 +8559,26 @@
           daily_completed: localEntries.length,
           locale: curLang,
         });
-        _state.snapshots = {};
-        await _loadPeriod(_state.period, { lang: curLang, surface: 'full_modal' });
+        const returnedSnapshot = res.snapshot;
+        const snapshotPeriod =
+          returnedSnapshot?.period === 'weekly' || returnedSnapshot?.period === 'daily'
+            ? returnedSnapshot.period
+            : submitPeriod;
+        if (returnedSnapshot?.status === 'success' && Array.isArray(returnedSnapshot.entries)) {
+          const globalKey = _scopeKey('global', snapshotPeriod);
+          _state.snapshots = { [globalKey]: returnedSnapshot };
+          _state.fetchedAt = { [globalKey]: Date.now() };
+          _state.errors[globalKey] = null;
+          _renderLobbyCard(curLang);
+          _renderFullModalContent(curLang);
+          if (_state.scope !== 'global' || _state.period !== snapshotPeriod) {
+            await _loadPeriod(_state.period, { lang: curLang, force: true, surface: 'full_modal' });
+          }
+        } else {
+          _state.snapshots = {};
+          _state.fetchedAt = {};
+          await _loadPeriod(_state.period, { lang: curLang, force: true, surface: 'full_modal' });
+        }
       } else {
         trackEvent('daily_leaderboard_error', {
           entry_source: 'full_modal',
@@ -9326,11 +9394,12 @@
     });
 
     const key = _scopeKey(_state.scope, _state.period);
-    if (_state.modalView === 'standings' && (!_state.snapshots[key] || opts.refresh)) {
+    if (_state.modalView === 'standings' && (!_isSnapshotFresh(key) || opts.refresh)) {
       _loadPeriod(_state.period, {
         lang,
         apiUrl: opts.apiUrl,
         fetchImpl: opts.fetchImpl,
+        force: Boolean(opts.refresh),
         surface: 'full_modal',
       });
     }
@@ -9401,7 +9470,7 @@
           });
           _renderLobbyCard(curLang);
           const key = _scopeKey(_state.scope, nextPeriod);
-          if (!_state.snapshots[key]) {
+          if (!_isSnapshotFresh(key)) {
             _loadPeriod(nextPeriod, { ...opts, surface: 'lobby_card' });
           }
         }
@@ -9433,7 +9502,7 @@
             value: _state.period,
             locale: _getLang(),
           });
-          _loadPeriod(_state.period, { ...opts, surface: 'lobby_card' });
+          _loadPeriod(_state.period, { ...opts, force: true, surface: 'lobby_card' });
         } else if (action === 'open-modal') {
           openDailyLeaderboardModal({
             triggerEl: target,
@@ -9688,6 +9757,8 @@
     _state.period = 'daily';
     _state.scope = 'global';
     _state.snapshots = {};
+    _state.fetchedAt = {};
+    _state.inflight = {};
     _state.loading = {};
     _state.errors = {};
     _state.lobbyBound = false;

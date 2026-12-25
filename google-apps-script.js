@@ -9902,13 +9902,39 @@ function handleSubmitDailyLeaderboardScore_(payload) {
   ]);
   invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc);
 
-  return jsonResponse_({
+  const rawSnapshotPeriod =
+    payload.includeSnapshotPeriod !== undefined && payload.includeSnapshotPeriod !== null
+      ? String(payload.includeSnapshotPeriod).trim().toLowerCase()
+      : '';
+  const responsePayload = {
     status: 'success',
     utcDate: todayUtc,
     nickname: nickname,
     upserted: upsertedCount,
     entries: normalizedEntries,
-  });
+  };
+  if (rawSnapshotPeriod === 'daily' || rawSnapshotPeriod === 'weekly') {
+    try {
+      const fullSnapshot = buildDailyLeaderboardSnapshot_(rawSnapshotPeriod, todayUtc);
+      const cachedSnapshot = cacheDailyLeaderboardSnapshot_(
+        rawSnapshotPeriod,
+        todayUtc,
+        fullSnapshot
+      );
+      responsePayload.snapshot = formatDailyLeaderboardResponse_(
+        cachedSnapshot,
+        participantId,
+        rawSnapshotPeriod,
+        todayUtc,
+        false,
+        fullSnapshot
+      );
+    } catch (err) {
+      console.error('Daily leaderboard submit snapshot build failed:', err);
+    }
+  }
+
+  return jsonResponse_(responsePayload);
 }
 
 function normalizeSheetDateString_(raw, timeZone) {
@@ -10104,55 +10130,14 @@ function cacheDailyLeaderboardSnapshot_(period, todayUtc, snapshot) {
   return cachedPayload;
 }
 
-function handleGetDailyLeaderboard_(params) {
-  const rawPeriod =
-    params && params.period !== undefined && params.period !== null
-      ? String(params.period).trim().toLowerCase()
-      : 'daily';
-  const period = rawPeriod || 'daily';
-  if (period !== 'daily' && period !== 'weekly') {
-    return jsonResponse_({ status: 'error', message: 'Invalid period (use daily or weekly)' });
-  }
-
-  const participantId =
-    params && params.participantId ? sanitizeOpenChallengeParticipantId_(params.participantId) : '';
-
-  const rawLeagueCode =
-    params && params.leagueCode !== undefined && params.leagueCode !== null
-      ? params.leagueCode
-      : params && params.league !== undefined && params.league !== null
-        ? params.league
-        : '';
-  const hasLeagueParam = String(rawLeagueCode || '').trim() !== '';
-
-  const rl = checkOpenChallengeRateLimit_('get_daily_leaderboard', participantId);
-  if (!rl.allowed) {
-    return buildOpenChallengeRateLimitResponse_(rl);
-  }
-
-  const todayUtc = formatDailyLeaderboardUtcDate_(new Date());
-
-  if (hasLeagueParam) {
-    const leagueCode = normalizePrivateLeagueCode_(rawLeagueCode);
-    if (!leagueCode) {
-      return jsonResponse_({
-        status: 'error',
-        code: 'invalid_league_code',
-        message: 'Invalid league code (must be 6 alphanumeric characters)',
-      });
-    }
-    return handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, todayUtc);
-  }
-  const cacheKey = getDailyLeaderboardCacheKey_(period, todayUtc);
-  let cachedSnapshot = safeCacheGetJson_(cacheKey);
-  let fullSnapshot = null;
-  let fromCache = true;
-  if (!cachedSnapshot || !Array.isArray(cachedSnapshot.topEntries)) {
-    fromCache = false;
-    fullSnapshot = buildDailyLeaderboardSnapshot_(period, todayUtc);
-    cachedSnapshot = cacheDailyLeaderboardSnapshot_(period, todayUtc, fullSnapshot);
-  }
-
+function formatDailyLeaderboardResponse_(
+  cachedSnapshot,
+  participantId,
+  period,
+  todayUtc,
+  fromCache,
+  fullSnapshot
+) {
   const topEntries = [];
   let me = null;
   for (let i = 0; i < cachedSnapshot.topEntries.length; i++) {
@@ -10231,7 +10216,7 @@ function handleGetDailyLeaderboard_(params) {
     }
   }
 
-  return jsonResponse_({
+  return {
     status: 'success',
     period: cachedSnapshot.period,
     utcDate: cachedSnapshot.utcDate,
@@ -10242,7 +10227,68 @@ function handleGetDailyLeaderboard_(params) {
     cached: fromCache,
     entries: topEntries,
     me: me,
-  });
+  };
+}
+
+function handleGetDailyLeaderboard_(params) {
+  const rawPeriod =
+    params && params.period !== undefined && params.period !== null
+      ? String(params.period).trim().toLowerCase()
+      : 'daily';
+  const period = rawPeriod || 'daily';
+  if (period !== 'daily' && period !== 'weekly') {
+    return jsonResponse_({ status: 'error', message: 'Invalid period (use daily or weekly)' });
+  }
+
+  const participantId =
+    params && params.participantId ? sanitizeOpenChallengeParticipantId_(params.participantId) : '';
+
+  const rawLeagueCode =
+    params && params.leagueCode !== undefined && params.leagueCode !== null
+      ? params.leagueCode
+      : params && params.league !== undefined && params.league !== null
+        ? params.league
+        : '';
+  const hasLeagueParam = String(rawLeagueCode || '').trim() !== '';
+
+  const rl = checkOpenChallengeRateLimit_('get_daily_leaderboard', participantId);
+  if (!rl.allowed) {
+    return buildOpenChallengeRateLimitResponse_(rl);
+  }
+
+  const todayUtc = formatDailyLeaderboardUtcDate_(new Date());
+
+  if (hasLeagueParam) {
+    const leagueCode = normalizePrivateLeagueCode_(rawLeagueCode);
+    if (!leagueCode) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'invalid_league_code',
+        message: 'Invalid league code (must be 6 alphanumeric characters)',
+      });
+    }
+    return handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, todayUtc);
+  }
+  const cacheKey = getDailyLeaderboardCacheKey_(period, todayUtc);
+  let cachedSnapshot = safeCacheGetJson_(cacheKey);
+  let fullSnapshot = null;
+  let fromCache = true;
+  if (!cachedSnapshot || !Array.isArray(cachedSnapshot.topEntries)) {
+    fromCache = false;
+    fullSnapshot = buildDailyLeaderboardSnapshot_(period, todayUtc);
+    cachedSnapshot = cacheDailyLeaderboardSnapshot_(period, todayUtc, fullSnapshot);
+  }
+
+  return jsonResponse_(
+    formatDailyLeaderboardResponse_(
+      cachedSnapshot,
+      participantId,
+      period,
+      todayUtc,
+      fromCache,
+      fullSnapshot
+    )
+  );
 }
 
 /**
@@ -10390,14 +10436,26 @@ function invalidatePrivateLeagueCache_(leagueCode, todayUtc) {
 function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc) {
   if (!participantId || !safeCacheGetJson_(PRIVATE_LEAGUE_CACHE_ACTIVE_KEY)) return;
   try {
-    const doc = getActiveSpreadsheetAndPersistId_();
-    const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
-    if (!membersSheet || membersSheet.getLastRow() < 2) return;
-    const data = membersSheet.getDataRange().getValues();
+    let rows = null;
+    const spreadsheetId = getPersistedSpreadsheetId_();
+    if (spreadsheetId && hasSheetsValuesMethod_('get')) {
+      const resp = Sheets.Spreadsheets.Values.get(
+        spreadsheetId,
+        "'" + PRIVATE_LEAGUE_MEMBERS_SHEET_NAME + "'!A2:E"
+      );
+      rows = resp && Array.isArray(resp.values) ? resp.values : [];
+    } else {
+      const doc = getActiveSpreadsheetAndPersistId_();
+      const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+      if (!membersSheet || membersSheet.getLastRow() < 2) return;
+      const data = membersSheet.getDataRange().getValues();
+      rows = data.slice(1);
+    }
     const keys = [];
     const seen = new Set();
-    for (let i = 1; i < data.length; i++) {
-      const row = data[i];
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (!row || row.length < 5) continue;
       const pid = String(unquoteSheetCell_(row[1]) || '').trim();
       const status = String(unquoteSheetCell_(row[4]) || '')
         .trim()
