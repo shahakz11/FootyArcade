@@ -437,18 +437,18 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-CYWDDURN.js',
-    'chunk-JRCXBQ5F.js',
-    'chunk-LJZAI3L3.js',
+    'chunk-NB2FRNLO.js',
     'chunk-OS7GAGEE.js',
-    'chunk-WK5ZHEX6.js',
-    'header-overflow-SVOEFY47.js',
-    'modal-DONYY7NF.js',
-    'onboarding-GSAFHAEP.js',
-    'settings-Z3FIEHFA.js',
-    'share-QH37XSPA.js',
-    'stats-X4NDIISR.js',
-    'var-25TZPMNA.js',
+    'chunk-RELGVBTA.js',
+    'chunk-RFIZW6ZU.js',
+    'chunk-RXTKVVNV.js',
+    'header-overflow-CT6SOEAR.js',
+    'modal-OSVBDDLC.js',
+    'onboarding-RAVG5YTQ.js',
+    'settings-3YJXR3PD.js',
+    'share-QLPVRH65.js',
+    'stats-AQ4QH54M.js',
+    'var-WIP5AF6Y.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -1852,13 +1852,26 @@
     let firstUnplayedDay = 0;
     const hasHistMap = Boolean(archiveHistory && typeof archiveHistory === 'object');
     if (hasHistMap || (storage && typeof storage.getPuzzleResult === 'function')) {
+      const uiApi = ui();
+      const todayIso = uiApi?.todayStr?.() || new Date().toISOString().slice(0, 10);
+      const dateTarget = game.launchDate ? game : game.id;
       for (let d = 1; d <= total; d++) {
+        const pNum = puzzleNum - d;
         let res = null;
         if (hasHistMap) {
-          res = archiveHistory[`bit_${puzzleNum - d}`] || null;
+          res = archiveHistory[`bit_${pNum}`] || null;
+          if (!res) {
+            const liveRes = archiveHistory[String(pNum)] || null;
+            if (liveRes && typeof liveRes === 'object' && typeof liveRes.date === 'string') {
+              const expectedDate = uiApi?.getGamePuzzleDate?.(dateTarget, pNum);
+              if (liveRes.date === expectedDate || liveRes.date === todayIso) {
+                res = liveRes;
+              }
+            }
+          }
         } else {
           try {
-            res = storage.getPuzzleResult(puzzleNum - d, true);
+            res = storage.getPuzzleResult(pNum, true) || storage.getPuzzleResult(pNum, false);
           } catch (_) {}
         }
         if (res) {
