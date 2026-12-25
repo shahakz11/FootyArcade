@@ -30,6 +30,8 @@ function authorizeScript() {
 }
 
 const CACHE_MAX_BYTES = 95 * 1024; // Safety margin below Apps Script CacheService 100 KB per-key limit
+const CACHE_PUT_ALL_MAX_KEYS = 50; // Bounded batch size per CacheService.putAll RPC
+const CACHE_PUT_ALL_MAX_BATCH_BYTES = 512 * 1024; // Bounded total serialized bytes per CacheService.putAll RPC
 const OVERRIDES_CACHE_TTL_SECONDS = 600; // 10 minutes
 const APPROVED_REVIEWS_CACHE_TTL_SECONDS = 300; // 5 minutes
 const SHEET_HEADERS_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
@@ -69,6 +71,7 @@ const OPEN_CHALLENGE_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheSer
 const OPEN_CHALLENGE_NEGATIVE_CACHE_TTL_SECONDS = 60;
 const SHEET_INIT_CACHE_KEY_OPEN_CHALLENGES = 'sheet_init_v1_open_challenges';
 const SHEET_INIT_CACHE_KEY_OPEN_CHALLENGE_ENTRIES = 'sheet_init_v1_open_challenge_entries';
+const SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD = 'sheet_init_v1_daily_leaderboard';
 const OPEN_CHALLENGE_MAX_ENTRIES = 200;
 const OPEN_CHALLENGE_LOCK_TIMEOUT_MS = 10000;
 const OPEN_CHALLENGE_ID_MAX_RETRIES = 5;
@@ -104,6 +107,7 @@ const DAILY_LEADERBOARD_HEADERS = [
 const PRIVATE_LEAGUES_SHEET_NAME = 'Private_Leagues';
 const PRIVATE_LEAGUE_MEMBERS_SHEET_NAME = 'Private_League_Members';
 const PRIVATE_LEAGUE_CACHE_PREFIX = 'priv_league_v1_';
+const PRIVATE_LEAGUE_CACHE_ACTIVE_KEY = 'priv_league_active_v1';
 const PRIVATE_LEAGUE_CACHE_TTL_SECONDS = 60;
 const PRIVATE_LEAGUE_MAX_MEMBERS = 50;
 const PRIVATE_LEAGUE_MAX_PER_PARTICIPANT = 10;
@@ -188,6 +192,7 @@ const OUTREACH_ROLLUP_HEADERS = [
 const DAILY_BENCHMARKS_SHEET_NAME = 'Daily_Puzzle_Benchmarks';
 const DAILY_BENCHMARKS_CACHE_PREFIX = 'daily_benchmark_v1_';
 const DAILY_BENCHMARKS_CACHE_TTL_SECONDS = 300; // 5 minutes
+const DAILY_BENCHMARKS_CACHE_WARM_RECENT_PER_GAME = 2; // Latest 2 puzzles per game to cover UTC rollover
 const DAILY_BENCHMARKS_MIN_SAMPLE = 20;
 const DAILY_BENCHMARKS_SLOT_PICKS_MAX_CANDIDATES = 25;
 const DAILY_BENCHMARKS_SLOT_PICKS_MODES = {
@@ -612,6 +617,90 @@ function safeCachePutJson_(key, value, ttlSeconds) {
     console.warn('ScriptCache write failed for ' + key + ':', err);
     return false;
   }
+}
+
+/**
+ * Safely serializes and writes a map of JSON values to ScriptCache in bounded
+ * putAll batches, skipping any entry exceeding CACHE_MAX_BYTES and falling back
+ * to cache.put when putAll is unavailable. Returns the number of entries written.
+ */
+function safeCachePutAllJson_(entries, ttlSeconds, maxEntriesPerBatch) {
+  if (!entries || typeof entries !== 'object') {
+    return 0;
+  }
+  const cache = getScriptCacheSafe_();
+  const hasPutAll = Boolean(cache && typeof cache.putAll === 'function');
+  const hasPut = Boolean(cache && typeof cache.put === 'function');
+  if (!hasPutAll && !hasPut) {
+    return 0;
+  }
+
+  const chunkLimit =
+    Number.isFinite(Number(maxEntriesPerBatch)) && Number(maxEntriesPerBatch) > 0
+      ? Math.floor(Number(maxEntriesPerBatch))
+      : CACHE_PUT_ALL_MAX_KEYS;
+
+  const keys = Object.keys(entries);
+  let written = 0;
+  let chunk = {};
+  let chunkCount = 0;
+  let chunkBytes = 0;
+
+  const flushChunk = () => {
+    if (chunkCount === 0) return;
+    if (hasPutAll) {
+      try {
+        cache.putAll(chunk, ttlSeconds);
+        written += chunkCount;
+      } catch (err) {
+        console.warn('ScriptCache batch write failed:', err);
+      }
+    } else {
+      const chunkKeys = Object.keys(chunk);
+      for (let j = 0; j < chunkKeys.length; j++) {
+        const k = chunkKeys[j];
+        try {
+          cache.put(k, chunk[k], ttlSeconds);
+          written += 1;
+        } catch (err) {
+          console.warn('ScriptCache write failed for ' + k + ':', err);
+        }
+      }
+    }
+    chunk = {};
+    chunkCount = 0;
+    chunkBytes = 0;
+  };
+
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    let serialized;
+    try {
+      serialized = JSON.stringify(entries[key]);
+    } catch (err) {
+      console.warn('ScriptCache serialization failed for ' + key + ':', err);
+      continue;
+    }
+    if (typeof serialized !== 'string') {
+      continue;
+    }
+    const byteLen = getUtf8ByteLength_(serialized);
+    if (byteLen > CACHE_MAX_BYTES) {
+      continue;
+    }
+    if (
+      chunkCount >= chunkLimit ||
+      (chunkCount > 0 && chunkBytes + byteLen > CACHE_PUT_ALL_MAX_BATCH_BYTES)
+    ) {
+      flushChunk();
+    }
+    chunk[key] = serialized;
+    chunkCount += 1;
+    chunkBytes += byteLen;
+  }
+
+  flushChunk();
+  return written;
 }
 
 /**
@@ -7536,7 +7625,8 @@ function buildDailyBenchmarkResponse_(gameId, puzzleNum, record) {
 /**
  * Aggregates game_end rows from the Events sheet into per-(gameId, puzzleNum)
  * community benchmark records. Excludes archive (isBackInTime), replay (is_replay),
- * league-mode runs, and malformed rows.
+ * league-mode runs, and malformed rows. Reads only the required benchmark columns
+ * via Sheets v4 batchGet (or column-scoped getRange fallback) and never calls getDataRange().
  */
 function computeDailyBenchmarkRollup_(doc) {
   const generatedAt = new Date().toISOString();
@@ -7548,16 +7638,19 @@ function computeDailyBenchmarkRollup_(doc) {
   }
 
   const eventsSheet = doc.getSheetByName('Events');
-  if (!eventsSheet || typeof eventsSheet.getDataRange !== 'function') {
+  const eventsLastRow =
+    eventsSheet && typeof eventsSheet.getLastRow === 'function' ? eventsSheet.getLastRow() : 0;
+  if (!eventsSheet || eventsLastRow <= 1) {
     return { generatedAt: generatedAt, records: [], skippedRows: 0 };
   }
 
-  const data = eventsSheet.getDataRange().getValues();
-  if (!Array.isArray(data) || data.length < 2) {
+  const spreadsheetId = resolveSpreadsheetIdForSheetsApi_(doc);
+  const headerRow = readEventsHeaderRow_(eventsSheet, spreadsheetId);
+  if (!Array.isArray(headerRow) || headerRow.length === 0) {
     return { generatedAt: generatedAt, records: [], skippedRows: 0 };
   }
 
-  const headerMap = buildHeaderIndexMap_(data[0]);
+  const headerMap = buildHeaderIndexMap_(headerRow);
   const findCol = (names) => {
     for (let i = 0; i < names.length; i++) {
       const idx = headerMap[names[i]];
@@ -7588,23 +7681,47 @@ function computeDailyBenchmarkRollup_(doc) {
     return { generatedAt: generatedAt, records: [], skippedRows: 0 };
   }
 
-  for (let i = 1; i < data.length; i++) {
+  const projected = readProjectedEventsColumns_(eventsSheet, spreadsheetId, eventsLastRow, [
+    eventCol,
+    gameCol,
+    puzzleNumCol,
+    scoreCol,
+    maxScoreCol,
+    wonCol,
+    outcomeCol,
+    solveTimeCol,
+    backInTimeCol,
+    replayCol,
+    leagueCol,
+    slotPicksCol,
+  ]);
+  const cols = projected.columnsByIndex;
+  const eventColVals = cols[eventCol] || [];
+  const gameColVals = cols[gameCol] || [];
+  const puzzleNumColVals = cols[puzzleNumCol] || [];
+  const scoreColVals = cols[scoreCol] || [];
+  const maxScoreColVals = maxScoreCol >= 0 ? cols[maxScoreCol] || [] : null;
+  const wonColVals = wonCol >= 0 ? cols[wonCol] || [] : null;
+  const outcomeColVals = outcomeCol >= 0 ? cols[outcomeCol] || [] : null;
+  const solveTimeColVals = solveTimeCol >= 0 ? cols[solveTimeCol] || [] : null;
+  const backInTimeColVals = backInTimeCol >= 0 ? cols[backInTimeCol] || [] : null;
+  const replayColVals = replayCol >= 0 ? cols[replayCol] || [] : null;
+  const leagueColVals = leagueCol >= 0 ? cols[leagueCol] || [] : null;
+  const slotPicksColVals = slotPicksCol >= 0 ? cols[slotPicksCol] || [] : null;
+  const rowCount = projected.rowCount;
+
+  for (let i = 0; i < rowCount; i++) {
     try {
-      const row = data[i];
-      if (!Array.isArray(row)) {
-        skippedRows++;
-        continue;
-      }
-      const eventName = String(row[eventCol] || '')
+      const eventName = String(eventColVals[i] || '')
         .trim()
         .toLowerCase();
       if (eventName !== 'game_end') continue;
 
-      if (backInTimeCol >= 0 && parseBenchmarkBool_(row[backInTimeCol])) continue;
-      if (replayCol >= 0 && parseBenchmarkBool_(row[replayCol])) continue;
-      if (leagueCol >= 0 && String(row[leagueCol] || '').trim() !== '') continue;
+      if (backInTimeColVals && parseBenchmarkBool_(backInTimeColVals[i])) continue;
+      if (replayColVals && parseBenchmarkBool_(replayColVals[i])) continue;
+      if (leagueColVals && String(leagueColVals[i] || '').trim() !== '') continue;
 
-      const gameId = String(row[gameCol] || '')
+      const gameId = String(gameColVals[i] || '')
         .trim()
         .toLowerCase();
       if (!isValidBenchmarkGameId_(gameId)) {
@@ -7612,21 +7729,21 @@ function computeDailyBenchmarkRollup_(doc) {
         continue;
       }
 
-      const rawPuzzle = row[puzzleNumCol];
+      const rawPuzzle = puzzleNumColVals[i];
       const puzzleNum = parseInt(String(rawPuzzle == null ? '' : rawPuzzle).trim(), 10);
       if (!Number.isFinite(puzzleNum) || puzzleNum <= 0) {
         skippedRows++;
         continue;
       }
 
-      const rawScore = row[scoreCol];
+      const rawScore = scoreColVals[i];
       if (rawScore === '' || rawScore === null || rawScore === undefined) {
         skippedRows++;
         continue;
       }
       const score = Number(rawScore);
       const rule = OPEN_CHALLENGE_GAME_RULES[gameId];
-      const rawMax = maxScoreCol >= 0 ? Number(row[maxScoreCol]) : NaN;
+      const rawMax = maxScoreColVals ? Number(maxScoreColVals[i]) : NaN;
       const maxScore = Number.isFinite(rawMax) && rawMax > 0 ? Math.round(rawMax) : rule.maxScore;
 
       if (!Number.isFinite(score) || score < 0 || (maxScore > 0 && score > maxScore)) {
@@ -7635,17 +7752,16 @@ function computeDailyBenchmarkRollup_(doc) {
       }
 
       const roundedScore = Math.round(score);
-      const rawOutcome =
-        outcomeCol >= 0
-          ? String(row[outcomeCol] || '')
-              .trim()
-              .toLowerCase()
-          : '';
+      const rawOutcome = outcomeColVals
+        ? String(outcomeColVals[i] || '')
+            .trim()
+            .toLowerCase()
+        : '';
       let outcome = '';
       if (rawOutcome === 'win' || rawOutcome === 'partial' || rawOutcome === 'loss') {
         outcome = rawOutcome;
-      } else if (wonCol >= 0) {
-        outcome = parseBenchmarkBool_(row[wonCol]) ? 'win' : 'loss';
+      } else if (wonColVals) {
+        outcome = parseBenchmarkBool_(wonColVals[i]) ? 'win' : 'loss';
       } else {
         outcome = roundedScore > 0 ? 'win' : 'loss';
       }
@@ -7682,8 +7798,8 @@ function computeDailyBenchmarkRollup_(doc) {
       const scoreKey = String(roundedScore);
       agg.scoreHistogram[scoreKey] = (agg.scoreHistogram[scoreKey] || 0) + 1;
 
-      if (solveTimeCol >= 0) {
-        const solveSec = Number(row[solveTimeCol]);
+      if (solveTimeColVals) {
+        const solveSec = Number(solveTimeColVals[i]);
         if (Number.isFinite(solveSec) && solveSec > 0 && solveSec <= 86400) {
           agg.solveTimeSum += Math.round(solveSec);
           agg.solveTimeCount += 1;
@@ -7691,10 +7807,10 @@ function computeDailyBenchmarkRollup_(doc) {
       }
 
       if (
-        slotPicksCol >= 0 &&
+        slotPicksColVals &&
         Object.prototype.hasOwnProperty.call(DAILY_BENCHMARKS_SLOT_PICKS_MODES, gameId)
       ) {
-        const parsedSlots = parseSlotPicksMap_(row[slotPicksCol]);
+        const parsedSlots = parseSlotPicksMap_(slotPicksColVals[i]);
         if (parsedSlots) {
           const sKeys = Object.keys(parsedSlots);
           for (let s = 0; s < sKeys.length; s++) {
@@ -7736,8 +7852,39 @@ function computeDailyBenchmarkRollup_(doc) {
 }
 
 /**
+ * Selects up to maxPerGame most recent puzzle records per gameId for bounded
+ * post-rollup ScriptCache warming (e.g. latest 2 puzzles per game for UTC rollover).
+ */
+function selectRecentBenchmarkRecords_(records, maxPerGame) {
+  const limit = Math.max(0, Math.floor(Number(maxPerGame) || 0));
+  if (!Array.isArray(records) || records.length === 0 || limit === 0) {
+    return [];
+  }
+  const byGame = Object.create(null);
+  for (let i = 0; i < records.length; i++) {
+    const rec = records[i];
+    if (!rec || !rec.gameId) continue;
+    if (!byGame[rec.gameId]) {
+      byGame[rec.gameId] = [];
+    }
+    byGame[rec.gameId].push(rec);
+  }
+  const selected = [];
+  const gameIds = Object.keys(byGame).sort();
+  for (let g = 0; g < gameIds.length; g++) {
+    const list = byGame[gameIds[g]];
+    list.sort((a, b) => a.puzzleNum - b.puzzleNum);
+    const start = Math.max(0, list.length - limit);
+    for (let j = start; j < list.length; j++) {
+      selected.push(list[j]);
+    }
+  }
+  return selected;
+}
+
+/**
  * Scheduled 15-minute rollup job: aggregates game_end events into
- * Daily_Puzzle_Benchmarks and refreshes ScriptCache entries.
+ * Daily_Puzzle_Benchmarks and refreshes ScriptCache entries for recent puzzles.
  */
 function runDailyBenchmarkRollup() {
   const doc = getActiveSpreadsheetAndPersistId_();
@@ -7790,12 +7937,19 @@ function runDailyBenchmarkRollup() {
     releaseSheetWriteLock_(lockHandle, 'Daily benchmark rollup');
   }
 
-  // Warm CacheService with the latest pre-aggregated benchmark per puzzle (bounded by CACHE_MAX_BYTES)
-  for (let i = 0; i < rollup.records.length; i++) {
-    const rec = rollup.records[i];
-    const cacheKey = getDailyBenchmarkCacheKey_(rec.gameId, rec.puzzleNum);
-    const payload = buildDailyBenchmarkResponse_(rec.gameId, rec.puzzleNum, rec);
-    safeCachePutJson_(cacheKey, payload, DAILY_BENCHMARKS_CACHE_TTL_SECONDS);
+  // Warm CacheService with only the bounded recent window per game in a single batched write
+  const recentRecords = selectRecentBenchmarkRecords_(
+    rollup.records,
+    DAILY_BENCHMARKS_CACHE_WARM_RECENT_PER_GAME
+  );
+  if (recentRecords.length > 0) {
+    const cacheEntries = {};
+    for (let i = 0; i < recentRecords.length; i++) {
+      const rec = recentRecords[i];
+      const cacheKey = getDailyBenchmarkCacheKey_(rec.gameId, rec.puzzleNum);
+      cacheEntries[cacheKey] = buildDailyBenchmarkResponse_(rec.gameId, rec.puzzleNum, rec);
+    }
+    safeCachePutAllJson_(cacheEntries, DAILY_BENCHMARKS_CACHE_TTL_SECONDS);
   }
 
   return {
@@ -9294,6 +9448,37 @@ function getSpreadsheetTimeZoneSafe_(doc) {
   return 'UTC';
 }
 
+function markDailyLeaderboardSheetInitialized_() {
+  safeCachePutJson_(SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD, true, SHEET_HEADERS_CACHE_TTL_SECONDS);
+}
+
+function readDailyLeaderboardRowsViaSheetsV4_(spreadsheetId) {
+  if (
+    !spreadsheetId ||
+    !hasSheetsValuesMethod_('get') ||
+    !safeCacheGetJson_(SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD)
+  ) {
+    return { ok: false, rows: [] };
+  }
+  try {
+    const res = Sheets.Spreadsheets.Values.get(
+      spreadsheetId,
+      "'" + DAILY_LEADERBOARD_SHEET_NAME + "'!A2:H"
+    );
+    const rows = res && Array.isArray(res.values) ? res.values : [];
+    return { ok: true, rows: rows };
+  } catch (v4ReadErr) {
+    console.warn(
+      'Sheets v4 read failed for ' +
+        DAILY_LEADERBOARD_SHEET_NAME +
+        '; falling back to SpreadsheetApp:',
+      v4ReadErr
+    );
+    safeCacheRemoveKeys_([SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD]);
+    return { ok: false, rows: [] };
+  }
+}
+
 function ensureDailyLeaderboardSheet_(doc) {
   let sheet = doc.getSheetByName(DAILY_LEADERBOARD_SHEET_NAME);
   if (!sheet) {
@@ -9305,6 +9490,7 @@ function ensureDailyLeaderboardSheet_(doc) {
       .setValues([DAILY_LEADERBOARD_HEADERS]);
     styleHeaderRange_(sheet.getRange(1, 1, 1, DAILY_LEADERBOARD_HEADERS.length), '#39ff14');
   }
+  markDailyLeaderboardSheetInitialized_();
   return sheet;
 }
 
@@ -9400,6 +9586,14 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     return jsonResponse_({ status: 'error', message: 'At least one game entry is required' });
   }
 
+  const persistedSpreadsheetId = getPersistedSpreadsheetId_();
+  const canUseV4Read = Boolean(
+    persistedSpreadsheetId &&
+    hasSheetsValuesMethod_('get') &&
+    safeCacheGetJson_(SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD)
+  );
+  let doc = canUseV4Read ? null : getActiveSpreadsheetAndPersistId_();
+
   const lockHandle = acquireSheetWriteLock_(OPEN_CHALLENGE_LOCK_TIMEOUT_MS);
   if (!lockHandle.acquired) {
     return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
@@ -9408,32 +9602,55 @@ function handleSubmitDailyLeaderboardScore_(payload) {
   const updatedAt = now.toISOString();
   const plainTodayUtc = formatSheetPlainTextDate_(todayUtc);
   const sanitizedNickname = sanitizeCellValue(nickname);
+  const sanitizedUpdatedAt = sanitizeCellValue(updatedAt);
   let upsertedCount = 0;
   try {
-    const doc = getActiveSpreadsheetAndPersistId_();
-    const sheetTz = getSpreadsheetTimeZoneSafe_(doc);
-    const sheet = ensureDailyLeaderboardSheet_(doc);
-    const lastRow = sheet.getLastRow();
-    const existingRows =
-      lastRow >= 2
-        ? sheet.getRange(2, 1, lastRow - 1, DAILY_LEADERBOARD_HEADERS.length).getValues()
-        : [];
+    let sheet = null;
+    let sheetTz = null;
+    let existingRows = null;
+
+    if (!doc && persistedSpreadsheetId) {
+      const v4Read = readDailyLeaderboardRowsViaSheetsV4_(persistedSpreadsheetId);
+      if (v4Read.ok) {
+        existingRows = v4Read.rows;
+      }
+    }
+
+    if (existingRows === null) {
+      doc = doc || getActiveSpreadsheetAndPersistId_();
+      sheetTz = getSpreadsheetTimeZoneSafe_(doc);
+      sheet = ensureDailyLeaderboardSheet_(doc);
+      const lastRow = sheet.getLastRow();
+      existingRows =
+        lastRow >= 2
+          ? sheet.getRange(2, 1, lastRow - 1, DAILY_LEADERBOARD_HEADERS.length).getValues()
+          : [];
+    }
 
     const existingIndexByKey = new Map();
-    const nicknameRowsToUpdate = [];
+    const isNicknameOnlyMode = updateNicknameOnly && normalizedEntries.length === 0;
+    let latestParticipantRowIdx = -1;
+    let latestParticipantTs = -Infinity;
+
     for (let i = 0; i < existingRows.length; i++) {
       const row = existingRows[i];
-      const rowDate = normalizeSheetDateString_(row[0], sheetTz);
+      if (!Array.isArray(row)) continue;
       const rowPid = String(unquoteSheetCell_(row[1]) || '').trim();
-      const rowGame = String(unquoteSheetCell_(row[3]) || '')
-        .trim()
-        .toLowerCase();
       if (rowPid === participantId) {
+        const rowDate = normalizeSheetDateString_(row[0], sheetTz);
+        const rowGame = String(unquoteSheetCell_(row[3]) || '')
+          .trim()
+          .toLowerCase();
         if (rowDate === todayUtc && rowGame) {
           existingIndexByKey.set(rowDate + '|' + rowPid + '|' + rowGame, i);
         }
-        if (String(unquoteSheetCell_(row[2]) || '').trim() !== nickname) {
-          nicknameRowsToUpdate.push(i);
+        if (isNicknameOnlyMode) {
+          const tsMs = parseSheetTimestampMs_(row[7]);
+          const safeTs = Number.isFinite(tsMs) ? tsMs : 0;
+          if (safeTs >= latestParticipantTs) {
+            latestParticipantTs = safeTs;
+            latestParticipantRowIdx = i;
+          }
         }
       }
     }
@@ -9459,7 +9676,6 @@ function handleSubmitDailyLeaderboardScore_(payload) {
         const prevRow = existingRows[idx];
         const prevPts = Number(prevRow[6]) || 0;
         const prevNickname = String(unquoteSheetCell_(prevRow[2]) || '').trim();
-        const prevUpdatedAt = prevRow[7] || updatedAt;
         if (entry.normalizedPoints > prevPts) {
           existingRows[idx] = newRow;
           updatedIndices.add(idx);
@@ -9472,7 +9688,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
             Number(prevRow[4]) || 0,
             Number(prevRow[5]) || entry.maxScore,
             prevPts,
-            prevUpdatedAt,
+            updatedAt,
           ]);
           updatedIndices.add(idx);
         }
@@ -9482,58 +9698,121 @@ function handleSubmitDailyLeaderboardScore_(payload) {
       upsertedCount += 1;
     }
 
-    const nicknameOnlyIndices = [];
-    for (let k = 0; k < nicknameRowsToUpdate.length; k++) {
-      const idx = nicknameRowsToUpdate[k];
-      if (!updatedIndices.has(idx)) {
-        existingRows[idx][2] = sanitizedNickname;
-        nicknameOnlyIndices.push(idx);
+    if (isNicknameOnlyMode && latestParticipantRowIdx >= 0) {
+      const srcRow = Array.isArray(existingRows[latestParticipantRowIdx])
+        ? existingRows[latestParticipantRowIdx]
+        : [];
+      const prevNickname = String(unquoteSheetCell_(srcRow[2]) || '').trim();
+      if (prevNickname !== nickname) {
+        const targetRow = srcRow.slice(0, DAILY_LEADERBOARD_HEADERS.length);
+        while (targetRow.length < DAILY_LEADERBOARD_HEADERS.length) {
+          targetRow.push('');
+        }
+        if (targetRow[0] instanceof Date) {
+          targetRow[0] = formatSheetPlainTextDate_(
+            normalizeSheetDateString_(targetRow[0], sheetTz)
+          );
+        }
+        targetRow[2] = sanitizedNickname;
+        targetRow[7] = sanitizedUpdatedAt;
+        existingRows[latestParticipantRowIdx] = targetRow;
+        updatedIndices.add(latestParticipantRowIdx);
       }
     }
 
-    // Batch contiguous full-row updates to avoid N+1 setValues calls under DocumentLock
-    const sortedUpdated = Array.from(updatedIndices).sort((a, b) => a - b);
-    let runStart = 0;
-    while (runStart < sortedUpdated.length) {
-      let runEnd = runStart;
-      while (
-        runEnd + 1 < sortedUpdated.length &&
-        sortedUpdated[runEnd + 1] === sortedUpdated[runEnd] + 1
-      ) {
-        runEnd += 1;
-      }
-      const firstIdx = sortedUpdated[runStart];
-      const count = runEnd - runStart + 1;
-      const batchRows = [];
-      for (let r = firstIdx; r < firstIdx + count; r++) {
-        batchRows.push(existingRows[r]);
-      }
-      sheet.getRange(firstIdx + 2, 1, count, DAILY_LEADERBOARD_HEADERS.length).setValues(batchRows);
-      runStart = runEnd + 1;
-    }
+    const activeSpreadsheetId = persistedSpreadsheetId || getPersistedSpreadsheetId_();
 
-    // Batch all historical nickname-only updates into a single column-3 range write
-    if (nicknameOnlyIndices.length === 1) {
-      sheet.getRange(nicknameOnlyIndices[0] + 2, 3, 1, 1).setValues([[sanitizedNickname]]);
-    } else if (nicknameOnlyIndices.length > 1) {
-      let minNickIdx = nicknameOnlyIndices[0];
-      let maxNickIdx = nicknameOnlyIndices[0];
-      for (let k = 1; k < nicknameOnlyIndices.length; k++) {
-        if (nicknameOnlyIndices[k] < minNickIdx) minNickIdx = nicknameOnlyIndices[k];
-        if (nicknameOnlyIndices[k] > maxNickIdx) maxNickIdx = nicknameOnlyIndices[k];
+    if (updatedIndices.size > 0) {
+      const rowNumbers = [];
+      updatedIndices.forEach((idx) => {
+        rowNumbers.push(idx + 2);
+      });
+      const contiguousRanges = groupContiguousRowNumbers_(rowNumbers);
+
+      let batchUpdatedV4 = false;
+      if (activeSpreadsheetId && hasSheetsValuesMethod_('batchUpdate')) {
+        try {
+          const batchData = [];
+          for (let r = 0; r < contiguousRanges.length; r++) {
+            const seg = contiguousRanges[r];
+            const rangeRows = [];
+            for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
+              rangeRows.push(existingRows[rowNum - 2]);
+            }
+            batchData.push({
+              range: "'" + DAILY_LEADERBOARD_SHEET_NAME + "'!A" + seg.start + ':H' + seg.end,
+              values: rangeRows,
+            });
+          }
+          Sheets.Spreadsheets.Values.batchUpdate(
+            {
+              valueInputOption: 'RAW',
+              data: batchData,
+            },
+            activeSpreadsheetId
+          );
+          batchUpdatedV4 = true;
+        } catch (batchErr) {
+          console.warn(
+            'Sheets v4 batchUpdate failed for ' +
+              DAILY_LEADERBOARD_SHEET_NAME +
+              '; falling back to SpreadsheetApp:',
+            batchErr
+          );
+        }
       }
-      const colValues = [];
-      for (let r = minNickIdx; r <= maxNickIdx; r++) {
-        colValues.push([sanitizeCellValue(existingRows[r][2])]);
+
+      if (!batchUpdatedV4) {
+        doc = doc || getActiveSpreadsheetAndPersistId_();
+        sheet = sheet || ensureDailyLeaderboardSheet_(doc);
+        for (let r = 0; r < contiguousRanges.length; r++) {
+          const seg = contiguousRanges[r];
+          const count = seg.end - seg.start + 1;
+          const batchRows = [];
+          for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
+            batchRows.push(existingRows[rowNum - 2]);
+          }
+          sheet
+            .getRange(seg.start, 1, count, DAILY_LEADERBOARD_HEADERS.length)
+            .setValues(batchRows);
+        }
       }
-      sheet.getRange(minNickIdx + 2, 3, colValues.length, 1).setValues(colValues);
     }
 
     if (rowsToAppend.length > 0) {
-      const appendStart = Math.max(2, sheet.getLastRow() + 1);
-      sheet
-        .getRange(appendStart, 1, rowsToAppend.length, DAILY_LEADERBOARD_HEADERS.length)
-        .setValues(rowsToAppend);
+      let appendedV4 = false;
+      if (
+        activeSpreadsheetId &&
+        hasSheetsValuesMethod_('append') &&
+        safeCacheGetJson_(SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD)
+      ) {
+        try {
+          Sheets.Spreadsheets.Values.append(
+            { values: rowsToAppend },
+            activeSpreadsheetId,
+            "'" + DAILY_LEADERBOARD_SHEET_NAME + "'!A1",
+            { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
+          );
+          appendedV4 = true;
+        } catch (appendErr) {
+          console.warn(
+            'Sheets v4 append failed for ' +
+              DAILY_LEADERBOARD_SHEET_NAME +
+              '; falling back to SpreadsheetApp:',
+            appendErr
+          );
+          safeCacheRemoveKeys_([SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD]);
+        }
+      }
+
+      if (!appendedV4) {
+        doc = doc || getActiveSpreadsheetAndPersistId_();
+        sheet = sheet || ensureDailyLeaderboardSheet_(doc);
+        const appendStart = Math.max(2, sheet.getLastRow() + 1);
+        sheet
+          .getRange(appendStart, 1, rowsToAppend.length, DAILY_LEADERBOARD_HEADERS.length)
+          .setValues(rowsToAppend);
+      }
     }
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Daily Leaderboard');
@@ -9575,51 +9854,68 @@ function normalizeSheetDateString_(raw, timeZone) {
 }
 
 function buildDailyLeaderboardSnapshot_(period, todayUtc) {
-  const doc = getActiveSpreadsheetAndPersistId_();
-  const sheetTz = getSpreadsheetTimeZoneSafe_(doc);
-  const sheet = doc.getSheetByName(DAILY_LEADERBOARD_SHEET_NAME);
   const windowDates =
     period === 'weekly'
       ? getDailyLeaderboardWindowDates_(todayUtc, DAILY_LEADERBOARD_WEEKLY_DAYS)
       : new Set([todayUtc]);
 
-  const byParticipant = new Map();
-  if (sheet && sheet.getLastRow() >= 2) {
-    const data = sheet.getDataRange().getValues();
-    for (let i = 1; i < data.length; i++) {
-      const row = data[i];
-      const rowDate = normalizeSheetDateString_(row[0], sheetTz);
-      if (!rowDate || !windowDates.has(rowDate)) continue;
-      const pid = String(unquoteSheetCell_(row[1]) || '').trim();
-      if (!pid) continue;
-      const gameId = String(unquoteSheetCell_(row[3]) || '')
-        .trim()
-        .toLowerCase();
-      if (!getOpenChallengeGameRules_(gameId)) continue;
-      const nickname = sanitizeOpenChallengeName_(unquoteSheetCell_(row[2])) || 'Player';
-      const pts = Math.max(0, Math.min(100, Math.round(Number(row[6]) || 0)));
-      const tsMs = parseSheetTimestampMs_(row[7]);
-      const safeTs = Number.isFinite(tsMs) ? tsMs : 0;
+  let sheetTz = null;
+  let dataRows = null;
+  const persistedSpreadsheetId = getPersistedSpreadsheetId_();
+  if (persistedSpreadsheetId) {
+    const v4Read = readDailyLeaderboardRowsViaSheetsV4_(persistedSpreadsheetId);
+    if (v4Read.ok) {
+      dataRows = v4Read.rows;
+    }
+  }
 
-      let rec = byParticipant.get(pid);
-      if (!rec) {
-        rec = {
-          participantId: pid,
-          nickname: nickname,
-          latestTs: safeTs,
-          games: new Map(),
-        };
-        byParticipant.set(pid, rec);
-      }
-      if (safeTs >= rec.latestTs) {
-        rec.latestTs = safeTs;
-        rec.nickname = nickname;
-      }
-      const dedupKey = rowDate + '|' + gameId;
-      const prev = rec.games.get(dedupKey);
-      if (!prev || pts > prev.pts || (pts === prev.pts && safeTs >= prev.ts)) {
-        rec.games.set(dedupKey, { pts: pts, ts: safeTs });
-      }
+  if (dataRows === null) {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    sheetTz = getSpreadsheetTimeZoneSafe_(doc);
+    const sheet = doc.getSheetByName(DAILY_LEADERBOARD_SHEET_NAME);
+    if (sheet && sheet.getLastRow() >= 2) {
+      markDailyLeaderboardSheetInitialized_();
+      dataRows = sheet.getDataRange().getValues().slice(1);
+    } else {
+      dataRows = [];
+    }
+  }
+
+  const byParticipant = new Map();
+  for (let i = 0; i < dataRows.length; i++) {
+    const row = dataRows[i];
+    if (!Array.isArray(row)) continue;
+    const rowDate = normalizeSheetDateString_(row[0], sheetTz);
+    if (!rowDate || !windowDates.has(rowDate)) continue;
+    const pid = String(unquoteSheetCell_(row[1]) || '').trim();
+    if (!pid) continue;
+    const gameId = String(unquoteSheetCell_(row[3]) || '')
+      .trim()
+      .toLowerCase();
+    if (!getOpenChallengeGameRules_(gameId)) continue;
+    const nickname = sanitizeOpenChallengeName_(unquoteSheetCell_(row[2])) || 'Player';
+    const pts = Math.max(0, Math.min(100, Math.round(Number(row[6]) || 0)));
+    const tsMs = parseSheetTimestampMs_(row[7]);
+    const safeTs = Number.isFinite(tsMs) ? tsMs : 0;
+
+    let rec = byParticipant.get(pid);
+    if (!rec) {
+      rec = {
+        participantId: pid,
+        nickname: nickname,
+        latestTs: safeTs,
+        games: new Map(),
+      };
+      byParticipant.set(pid, rec);
+    }
+    if (safeTs >= rec.latestTs) {
+      rec.latestTs = safeTs;
+      rec.nickname = nickname;
+    }
+    const dedupKey = rowDate + '|' + gameId;
+    const prev = rec.games.get(dedupKey);
+    if (!prev || pts > prev.pts || (pts === prev.pts && safeTs >= prev.ts)) {
+      rec.games.set(dedupKey, { pts: pts, ts: safeTs });
     }
   }
 
@@ -10015,6 +10311,7 @@ function invalidatePrivateLeagueCache_(leagueCode, todayUtc) {
 
 function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc) {
   if (!participantId) return;
+  if (!safeCacheGetJson_(PRIVATE_LEAGUE_CACHE_ACTIVE_KEY)) return;
   try {
     const doc = getActiveSpreadsheetAndPersistId_();
     const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
@@ -10555,6 +10852,7 @@ function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, t
       });
     }
     safeCachePutJson_(cacheKey, snapshot, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
+    safeCachePutJson_(PRIVATE_LEAGUE_CACHE_ACTIVE_KEY, true, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
   }
 
   const entries = [];
