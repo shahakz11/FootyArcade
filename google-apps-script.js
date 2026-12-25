@@ -37,7 +37,7 @@ const OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 const OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 const APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
-const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v12_events';
+const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v13_events';
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
@@ -827,6 +827,13 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.challengerSolveTimeSec
           : '';
     }
+    if (h === 'first visit date' || h === 'first_visit_date') {
+      return payload.first_visit_date !== undefined && payload.first_visit_date !== null
+        ? payload.first_visit_date
+        : payload.firstVisitDate !== undefined && payload.firstVisitDate !== null
+          ? payload.firstVisitDate
+          : '';
+    }
     if (h.includes('time') || h.includes('date')) return timestamp;
     if (h.includes('event')) return payload.eventName || '';
     if (h === 'from game' || h === 'from_game') {
@@ -840,6 +847,14 @@ function buildEventsRow(headers, payload, timestamp) {
         ? payload.cached_game_count
         : payload.cachedGameCount !== undefined && payload.cachedGameCount !== null
           ? payload.cachedGameCount
+          : '';
+    }
+    if (h === 'session games completed' || h === 'session_games_completed') {
+      return payload.session_games_completed !== undefined &&
+        payload.session_games_completed !== null
+        ? payload.session_games_completed
+        : payload.sessionGamesCompleted !== undefined && payload.sessionGamesCompleted !== null
+          ? payload.sessionGamesCompleted
           : '';
     }
     if (h.includes('game')) return payload.gameId || '';
@@ -961,6 +976,27 @@ function buildEventsRow(headers, payload, timestamp) {
       return payload.is_returning_player !== undefined && payload.is_returning_player !== null
         ? payload.is_returning_player
         : '';
+    }
+    if (h === 'days since last visit' || h === 'days_since_last_visit') {
+      return payload.days_since_last_visit !== undefined && payload.days_since_last_visit !== null
+        ? payload.days_since_last_visit
+        : payload.daysSinceLastVisit !== undefined && payload.daysSinceLastVisit !== null
+          ? payload.daysSinceLastVisit
+          : '';
+    }
+    if (h === 'is returning day' || h === 'is_returning_day') {
+      return payload.is_returning_day !== undefined && payload.is_returning_day !== null
+        ? payload.is_returning_day
+        : payload.isReturningDay !== undefined && payload.isReturningDay !== null
+          ? payload.isReturningDay
+          : '';
+    }
+    if (h === 'arcade streak' || h === 'arcade_streak') {
+      return payload.arcade_streak !== undefined && payload.arcade_streak !== null
+        ? payload.arcade_streak
+        : payload.arcadeStreak !== undefined && payload.arcadeStreak !== null
+          ? payload.arcadeStreak
+          : '';
     }
     if (h === 'challenge result' || h === 'challenge_result') {
       return payload.challenge_result !== undefined && payload.challenge_result !== null
@@ -1318,6 +1354,11 @@ function ensureEventsHeaders(sheet) {
       'Challenge ID',
       'Entry Source',
       'Shot Clock Seconds',
+      'First Visit Date',
+      'Days Since Last Visit',
+      'Is Returning Day',
+      'Arcade Streak',
+      'Session Games Completed',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1342,7 +1383,11 @@ function ensureEventsHeaders(sheet) {
         excludeExact: ['target status', 'target_status', 'target locale', 'target_locale'],
       },
       { name: 'Visitor ID', includes: ['visitor'] },
-      { name: 'Session ID', includes: ['session'] },
+      {
+        name: 'Session ID',
+        includes: ['session'],
+        excludeExact: ['session games completed', 'session_games_completed'],
+      },
       {
         name: 'URL Source',
         includes: ['source', 'traffic', 'referrer'],
@@ -1400,6 +1445,14 @@ function ensureEventsHeaders(sheet) {
       { name: 'Challenge ID', exact: ['challenge id', 'challenge_id'] },
       { name: 'Entry Source', exact: ['entry source', 'entry_source'] },
       { name: 'Shot Clock Seconds', exact: ['shot clock seconds', 'shot_clock_seconds'] },
+      { name: 'First Visit Date', exact: ['first visit date', 'first_visit_date'] },
+      { name: 'Days Since Last Visit', exact: ['days since last visit', 'days_since_last_visit'] },
+      { name: 'Is Returning Day', exact: ['is returning day', 'is_returning_day'] },
+      { name: 'Arcade Streak', exact: ['arcade streak', 'arcade_streak'] },
+      {
+        name: 'Session Games Completed',
+        exact: ['session games completed', 'session_games_completed'],
+      },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
@@ -5823,10 +5876,22 @@ function normalizeVarText_(str) {
 }
 
 /**
+ * Strips trailing/inline parenthetical disbandment markers such as "(-2020)" on raw club text
+ * before punctuation normalization so bare founding years (e.g. "1907") remain intact.
+ */
+function stripClubDisbandmentSuffix_(str) {
+  return String(str || '')
+    .replace(/\s*\(\s*-\d{4}\s*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Strips common club prefixes/suffixes (FC, CF, AFC, etc.) for resilient club comparison.
  */
 function stripClubAffixes_(normStr) {
   return String(normStr || '')
+    .replace(/\s*\(\s*-\d{4}\s*\)/g, ' ')
     .replace(
       /\b(?:fc|cf|cfc|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
       ' '
@@ -5842,14 +5907,16 @@ const VAR_CLUB_ALIASES_ = (() => {
     'ac milan|milan;acf fiorentina|fiorentina;aek athens|pae aek;' +
     'afc ajax|ajax|ajax amsterdam;akhmat grozny|rfk akhmat grozny;' +
     'al ahli doha|al ahli sc doha;al ahli saudi|al ahli saudi fc;al hilal|al hilal saudi;' +
-    'al ittihad|al ittihad club|al ittihad jeddah;apol limassol|apollon limassol;' +
+    'al ittihad|al ittihad club|al ittihad jeddah;alaves|deportivo alaves;' +
+    'apol limassol|apollon limassol;' +
     'argentinos jrs|argentinos juniors|asociacion atletica argentinos juniors;' +
     'arsenal|arsenal fc;as monaco|association sportive de monaco|monaco;' +
     'as roma|associazione sportiva roma|roma;asteras tripolis|a g s asteras tripolis;' +
     'aston villa;atalanta|atalanta bc;athletic bilbao|athletic|athletic club|bilbao;' +
-    'atl nacional|atletico nacional;' +
+    'athletico pr|athletico paranaense;atl nacional|atletico nacional;' +
+    'atletico madrid b|atl madrileno|atletico madrileno;' +
     'atletico madrid|atl madrid|atleti|atletico|atletico de madrid;' +
-    'atromitos|aps atromitos athinon;' +
+    'atletico mg|atletico mineiro;atromitos|aps atromitos athinon;' +
     'barcelona sc|barcelona guayaquil|barcelona sporting club;' +
     'barcelona|barca|fc barcelona|futbol barcelona;basel|basel 1893|basel 1893 ag|fcc basel;' +
     'bayer leverkusen|b leverkusen|bayer 04 leverkusen|bayer 04 leverkusen fussball|leverkusen;' +
@@ -5861,32 +5928,37 @@ const VAR_CLUB_ALIASES_ = (() => {
     'brighton and hove albion|brighton|brighton hove albion;' +
     'c rizespor|caykur rizespor|caykur rizespor kulubu|rizespor;cardiff city|cardiff;' +
     'celta vigo|celta|celta de vigo|real celta de vigo s a d;cercle brugge;' +
-    'chelsea|chelsea fc|in chelsea;club brugge|bruges|brugge|brugge kv|club brugge kv;' +
-    'coventry|coventry city;cska moscow|pfk cska moskva;' +
+    'chelsea|chelsea fc|in chelsea;clermont foot 63|clermont;' +
+    'club brugge|bruges|brugge|brugge kv|club brugge kv;como 1907|como;' +
+    'coventry|coventry city;cska moscow|pfk cska moskva;darmstadt 98|darmstadt;' +
     'dep la coruna|deportivo de la coruna|deportivo la coruna|rc deportivo de la coruna|rc deportivo la coruna;' +
     'dinamo zagreb|croatia zagreb|d zagreb|din zagreb|gnk dinamo zagreb;' +
-    'dundee united|dundee utd;eintracht frankfurt|e frankfurt|frankfurt;' +
+    'dnipro dnipropetrovsk 2020|dnipro dnipropetrovsk;dundee united|dundee utd;' +
+    'dynamo moscow|dinamo moskva;eintracht frankfurt|e frankfurt|frankfurt;' +
     'elversberg|sv 07 elversberg;' +
     'espanyol|espanyol barcelona|rcd espanyol|rcd espanyol de barcelona|reial deportiu espanyol de barcelona s a d;' +
     'everton|everton fc;fc copenhagen|copenhagen;fc porto|porto;fenerbahce|fenerbahce sk;' +
     'feyenoord rotterdam|feyenoord;fulham|fulham fc;' +
     'g bordeaux|fc girondins de bordeaux|girondins bordeaux|girondins de bordeaux;' +
-    'galatasaray|galatasaray sk;genoa|genoa cfc;hacken|bk hacken;' +
-    'hajduk split|hnk hajduk split;hamburger|hamburg;hertha berlin|hertha bsc;hull city|hull;' +
-    'indep santa fe|independiente santa fe;inter miami|inter miami cf;' +
+    'galatasaray|galatasaray sk;genoa|genoa cfc;gz r and f|guangzhou r and f;' +
+    'hacken|bk hacken;hajduk split|hnk hajduk split;hamburger|hamburg;hannover 96|hannover;' +
+    'hertha berlin|hertha bsc;hull city|hull;indep santa fe|independiente santa fe;' +
+    'ingolstadt 04|ingolstadt;inter miami|inter miami cf;' +
     'inter milan|fc internazionale|fc internazionale milano|inter|internazionale;' +
     'ipswich town|ipswich;juventus|juve|juve e|juventus fc;krc genk|genk;lask|lask linz;' +
     'leeds united|leeds;leicester city|leicester|leicester sa;lens|racing club de lens;' +
     'lille osc|lille|losc lille;liverpool montevideo;liverpool|liverpool fc;' +
-    'lokomotiv moscow|fc lokomotiv moscow|lokomotiv moskva;luton|luton town;' +
-    'lyngby|lyngby bk|lyngby boldklub;lyon|lyon decines|ol|olympique lyon|olympique lyonnais;' +
+    'livorno|livorno 1915;lokomotiv moscow|fc lokomotiv moscow|lokomotiv moskva;' +
+    'luton|luton town;lyngby|lyngby bk|lyngby boldklub;' +
+    'lyon|lyon decines|ol|olympique lyon|olympique lyonnais;' +
     'mainz 05|1 fsv mainz 05|fsv mainz 05|mainz;mallorca|rcd mallorca;' +
     'manchester city|man city;manchester united|man united|man utd;' +
     'marseille|olympique de marseille|olympique marseille|om;minnesota|minnesota united;' +
     'molde|molde fk;new york city;new york red bulls;newcastle united|newcastle;' +
     'norwich city|norwich;nottingham forest|forest|nott m forest|nottingham|nottm forest;' +
     'olympiacos|olympiakos|olympiakos syndesmos filathlon peiraios;orlando|orlando city;' +
-    'paris saint germain|paris sg|psg;peterborough|peterborough united;' +
+    'paderborn 07|paderborn;paris saint germain|paris sg|psg;pescara|delfino pescara 1936;' +
+    'peterborough|peterborough united;pisa|pisa sporting;' +
     'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
     'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg|strasbourg alsace;' +
     'racing club;racing santander|real racing club de santander;' +
@@ -5895,18 +5967,20 @@ const VAR_CLUB_ALIASES_ = (() => {
     'real madrid|real madrid dep;real sociedad|r sociedad|real sociedad de futbol s a d;' +
     'recr huelva|recreativo de huelva|recreativo huelva;' +
     'red bull salzburg|fc red bull salzburg|fussballclub red bull salzburg|rb salzburg|salzburg;' +
-    'sabah|sabah fk;sampdoria|uc sampdoria;san martin san juan|san martin de san juan;' +
+    'royal charleroi sporting|charleroi;sabah|sabah fk;salernitana|salernitana 1919;' +
+    'sampdoria|uc sampdoria;san martin san juan|san martin de san juan;' +
     'schalke 04|fc schalke 04|schalke;sevilla|sevilla fc|sevilla s a d;' +
     'shakhtar d|fc shakhtar donetsk|shakhtar donetsk;sheffield united|sheff utd;' +
-    'shrewsbury|shrewsbury town;sl benfica|benfica;sporting cp|sporting|sporting lisbon;' +
-    'ss lazio|lazio|societa sportiva lazio s p a;ssc napoli|napoli;' +
+    'shrewsbury|shrewsbury town;sl benfica|benfica;spartak moscow|spartak moskva;' +
+    'sporting cp|sporting|sporting lisbon;ss lazio|lazio|societa sportiva lazio s p a;' +
+    'ssc napoli|napoli;stade brestois 29|stade brestois;stade reims|stade de reims;' +
     'stade rennais|rennes|stade rennais fc;stoke city|stoke;swansea city|swansea;' +
     'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;' +
     'tottenham hotspur|spurs|tottenham;' +
     'tsg hoffenheim|1899 hoffenheim|hoffenheim|tsg 1899 hoffenheim;' +
-    'u catolica|universidad catolica;valencia|valencia cf|valencia s a d;' +
-    'vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;viking fotballklubb|viking fk;' +
-    'villarreal|villarreal cf;' +
+    'u catolica|universidad catolica;union sg|union saint gilloise;' +
+    'valencia|valencia cf|valencia s a d;vfb stuttgart|stuttgart;vfl wolfsburg|wolfsburg;' +
+    'viking fotballklubb|viking fk;villarreal|villarreal cf;' +
     'vit guimaraes|vitoria de guimaraes|vitoria guimaraes|vitoria sc;' +
     'west brom|west bromwich albion;west ham united|west ham;willem ii|willem;' +
     'wolverhampton wanderers|wolverhampton|wolves;' +
@@ -6030,7 +6104,7 @@ const VAR_NATIONALITY_MAP_ = (() => {
  */
 function canonicalVarClub_(clubName) {
   if (!clubName) return '';
-  const raw = String(clubName).trim();
+  const raw = stripClubDisbandmentSuffix_(clubName);
   const norm = normalizeVarText_(raw);
   if (!norm) return '';
   if (VAR_CLUB_ALIASES_[norm]) return VAR_CLUB_ALIASES_[norm];
@@ -6053,12 +6127,14 @@ function canonicalVarClub_(clubName) {
  * (without unconstrained substring fallback).
  */
 function clubMatchesTheme_(clubName, themeName) {
-  const normClub = normalizeVarText_(clubName);
-  const normTheme = normalizeVarText_(themeName);
+  const cleanClub = stripClubDisbandmentSuffix_(clubName);
+  const cleanTheme = stripClubDisbandmentSuffix_(themeName);
+  const normClub = normalizeVarText_(cleanClub);
+  const normTheme = normalizeVarText_(cleanTheme);
   if (!normClub || !normTheme) return false;
   if (normClub === normTheme) return true;
-  const canonClub = canonicalVarClub_(clubName);
-  const canonTheme = canonicalVarClub_(themeName);
+  const canonClub = canonicalVarClub_(cleanClub);
+  const canonTheme = canonicalVarClub_(cleanTheme);
   if (canonClub && canonTheme && canonClub === canonTheme) return true;
   return false;
 }
@@ -6069,11 +6145,13 @@ function clubMatchesTheme_(clubName, themeName) {
  * multi-word clubs to prevent cross-club collisions (e.g. Inter Milan vs AC Milan).
  */
 function evidenceMentionsClub_(evidenceStr, requiredClub) {
-  const normEvidence = normalizeVarText_(evidenceStr);
-  const normClub = normalizeVarText_(requiredClub);
+  const cleanEvidence = stripClubDisbandmentSuffix_(evidenceStr);
+  const cleanClub = stripClubDisbandmentSuffix_(requiredClub);
+  const normEvidence = normalizeVarText_(cleanEvidence);
+  const normClub = normalizeVarText_(cleanClub);
   if (!normEvidence || !normClub) return false;
 
-  const targetCanon = canonicalVarClub_(requiredClub);
+  const targetCanon = canonicalVarClub_(cleanClub);
   let paddedEvidence = ' ' + normEvidence + ' ';
 
   const abbrevMatch = !VAR_CLUB_ALIASES_[normClub]
@@ -6082,33 +6160,7 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
   const abbrevPrefix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[1] : '';
   const abbrevSuffix = abbrevMatch && abbrevMatch[2].length >= 5 ? abbrevMatch[2] : '';
 
-  // Mask competing multi-word club aliases belonging to a different canonical group
-  // (longest first) so e.g. "Inter Milan" never matches AC Milan's "milan" alias,
-  // while skipping full-name expansions that match an unmapped abbreviated club prefix+suffix.
   const aliasKeys = Object.keys(VAR_CLUB_ALIASES_);
-  const competingMulti = [];
-  for (let i = 0; i < aliasKeys.length; i++) {
-    const k = aliasKeys[i];
-    if (k.indexOf(' ') !== -1 && VAR_CLUB_ALIASES_[k] !== targetCanon) {
-      if (
-        abbrevSuffix &&
-        k.indexOf(abbrevPrefix) === 0 &&
-        k.slice(-(abbrevSuffix.length + 1)) === ' ' + abbrevSuffix
-      ) {
-        continue;
-      }
-      if (paddedEvidence.indexOf(' ' + k + ' ') !== -1) {
-        competingMulti.push(k);
-      }
-    }
-  }
-  if (competingMulti.length > 0) {
-    competingMulti.sort((a, b) => b.length - a.length);
-    for (let i = 0; i < competingMulti.length; i++) {
-      paddedEvidence = paddedEvidence.split(' ' + competingMulti[i] + ' ').join(' ');
-    }
-  }
-
   const candidates = [normClub];
   if (targetCanon) {
     for (let i = 0; i < aliasKeys.length; i++) {
@@ -6127,6 +6179,47 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
       candidates.indexOf(coreClub) === -1
     ) {
       candidates.push(coreClub);
+    }
+  }
+
+  // Mask competing multi-word club aliases belonging to a different canonical group
+  // (longest first) so e.g. "Inter Milan" never matches AC Milan's "milan" alias,
+  // while skipping full-name expansions that match an unmapped abbreviated club prefix+suffix
+  // and skipping shorter competing keys contained in a longer target candidate present in evidence.
+  const competingMulti = [];
+  for (let i = 0; i < aliasKeys.length; i++) {
+    const k = aliasKeys[i];
+    if (k.indexOf(' ') !== -1 && VAR_CLUB_ALIASES_[k] !== targetCanon) {
+      if (
+        abbrevSuffix &&
+        k.indexOf(abbrevPrefix) === 0 &&
+        k.slice(-(abbrevSuffix.length + 1)) === ' ' + abbrevSuffix
+      ) {
+        continue;
+      }
+      if (paddedEvidence.indexOf(' ' + k + ' ') !== -1) {
+        let coveredByTarget = false;
+        for (let ci = 0; ci < candidates.length; ci++) {
+          const cand = candidates[ci];
+          if (
+            cand.length > k.length &&
+            (' ' + cand + ' ').indexOf(' ' + k + ' ') !== -1 &&
+            paddedEvidence.indexOf(' ' + cand + ' ') !== -1
+          ) {
+            coveredByTarget = true;
+            break;
+          }
+        }
+        if (!coveredByTarget) {
+          competingMulti.push(k);
+        }
+      }
+    }
+  }
+  if (competingMulti.length > 0) {
+    competingMulti.sort((a, b) => b.length - a.length);
+    for (let i = 0; i < competingMulti.length; i++) {
+      paddedEvidence = paddedEvidence.split(' ' + competingMulti[i] + ' ').join(' ');
     }
   }
 

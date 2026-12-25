@@ -236,7 +236,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 24,UEFA Europa League 2021/22,Daichi Kamada,Eintracht Frankfurt,5,13,Japan,356141
 24,UEFA Europa League 2021/22,Arkadiusz Milik,Marseille,4,5,Poland,191891
 24,UEFA Europa League 2021/22,Victor Osimhen,Napoli,4,5,Nigeria,401923
-24,UEFA Europa League 2021/22,Aleksandr Sobolev,Spartak Moskva,4,5,Russia,464259
+24,UEFA Europa League 2021/22,Aleksandr Sobolev,Spartak Moscow,4,5,Russia,464259
 24,UEFA Europa League 2021/22,Christopher Nkunku,RB Leipzig,4,6,France,344381
 24,UEFA Europa League 2021/22,Ciro Immobile,Lazio,4,7,Italy,105521
 25,UEFA Europa League 2014/15,Romelu Lukaku,Everton,8,9,Belgium,96341
@@ -320,7 +320,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 32,Eintracht Frankfurt (2012–2026),Hugo Ekitiké,Eintracht Frankfurt,23,59,France,709726
 32,Eintracht Frankfurt (2012–2026),Ansgar Knauff,Eintracht Frankfurt,23,157,Germany,429874
 33,Serie A 2014/15,Mauro Icardi,Inter,22,36,Argentina,68863
-33,Serie A 2014/15,Luca Toni,Hellas Verona,22,38,Italy,5980
+33,Serie A 2014/15,Luca Toni,Verona,22,38,Italy,5980
 33,Serie A 2014/15,Carlos Tevez,Juventus,20,32,Argentina,4276
 33,Serie A 2014/15,Gonzalo Higuaín,Napoli,18,37,Argentina,39153
 33,Serie A 2014/15,Jérémy Ménez,AC Milan,16,33,France,16993
@@ -570,7 +570,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 57,Nice (2012–2026),Terem Moffi,Nice,21,64,Nigeria,538874
 57,Nice (2012–2026),Evann Guessand,Nice,20,97,Ivory Coast,500689
 58,UEFA Europa League 2022/23,Marcus Rashford,Manchester United,6,9,England,258923
-58,UEFA Europa League 2022/23,Victor Boniface,Union Saint-Gilloise,6,10,Nigeria,656681
+58,UEFA Europa League 2022/23,Victor Boniface,Union SG,6,10,Nigeria,656681
 58,UEFA Europa League 2022/23,Santiago Gimenez,Feyenoord,5,9,Mexico,552955
 58,UEFA Europa League 2022/23,Paulo Dybala,Roma,5,11,Argentina,206050
 58,UEFA Europa League 2022/23,Vitinha,Braga,4,5,Portugal,586853
@@ -587,7 +587,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 59,La Liga 2024/25,Raphinha,Barcelona,18,36,Brazil,411295
 59,La Liga 2024/25,Julián Alvarez,Atletico Madrid,17,37,Argentina,576024
 59,La Liga 2024/25,Oihan Sancet,Athletic Club,15,29,Spain,571020
-59,La Liga 2024/25,Kike García,Deportivo Alavés,13,35,Spain,93936
+59,La Liga 2024/25,Kike García,Alavés,13,35,Spain,93936
 59,La Liga 2024/25,Javi Puado,Espanyol,12,35,Spain,408471
 60,UEFA Champions League 2020/21,Erling Haaland,Borussia Dortmund,10,8,Norway,418560
 60,UEFA Champions League 2020/21,Kylian Mbappé,Paris Saint-Germain,8,10,France,342229
@@ -687,7 +687,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 69,UEFA Europa League 2016/17,Kasper Dolberg,Ajax,6,13,Denmark,283196
 69,UEFA Europa League 2016/17,Nikola Kalinic,Fiorentina,5,7,Croatia,36371
 69,UEFA Europa League 2016/17,Zlatan Ibrahimović,Manchester United,5,11,Sweden,3455
-69,UEFA Europa League 2016/17,Lukasz Teodorczyk,RSC Anderlecht,5,11,Poland,157849
+69,UEFA Europa League 2016/17,Lukasz Teodorczyk,Anderlecht,5,11,Poland,157849
 69,UEFA Europa League 2016/17,Iago Aspas,Celta Vigo,5,12,Spain,72047
 70,Bundesliga 2022/23,Christopher Nkunku,RB Leipzig,16,25,France,344381
 70,Bundesliga 2022/23,Niclas Füllkrug,Werder Bremen,16,28,Germany,75489
@@ -710,7 +710,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 71,Cagliari (2012–2026),Radja Nainggolan,Cagliari,11,99,Belgium,41982
 71,Cagliari (2012–2026),Roberto Piccoli,Cagliari,10,37,Italy,432092
 72,Serie A 2013/14,Ciro Immobile,Torino,22,33,Italy,105521
-72,Serie A 2013/14,Luca Toni,Hellas Verona,20,34,Italy,5980
+72,Serie A 2013/14,Luca Toni,Verona,20,34,Italy,5980
 72,Serie A 2013/14,Carlos Tevez,Juventus,19,34,Argentina,4276
 72,Serie A 2013/14,Antonio Di Natale,Udinese,17,32,Italy,6031
 72,Serie A 2013/14,Gonzalo Higuaín,Napoli,17,32,Argentina,39153
@@ -718,7 +718,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 72,Serie A 2013/14,Giuseppe Rossi,Fiorentina,16,21,Italy,19104
 72,Serie A 2013/14,Domenico Berardi,Sassuolo,16,29,Italy,177843
 72,Serie A 2013/14,Fernando Llorente,Juventus,16,34,Spain,35564
-72,Serie A 2013/14,Paulinho,Livorno 1915,15,35,Brazil,29424
+72,Serie A 2013/14,Paulinho,Livorno,15,35,Brazil,29424
 73,Bayer Leverkusen (2012–2026),Patrik Schick,Bayer Leverkusen,93,190,Czech Republic,242086
 73,Bayer Leverkusen (2012–2026),Stefan Kießling,Bayer Leverkusen,62,189,Germany,6237
 73,Bayer Leverkusen (2012–2026),Florian Wirtz,Bayer Leverkusen,52,180,Germany,598577
@@ -851,7 +851,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 85,La Liga 2022/23,Nicolas Jackson,Villarreal,12,26,Senegal,776890
 86,Serie A 2022/23,Victor Osimhen,Napoli,26,32,Nigeria,401923
 86,Serie A 2022/23,Lautaro Martínez,Inter,21,38,Argentina,406625
-86,Serie A 2022/23,Boulaye Dia,Salernitana 1919,16,33,Senegal,626913
+86,Serie A 2022/23,Boulaye Dia,Salernitana,16,33,Senegal,626913
 86,Serie A 2022/23,Rafael Leão,AC Milan,15,35,Portugal,357164
 86,Serie A 2022/23,M'Bala Nzola,Spezia,13,31,Angola,354814
 86,Serie A 2022/23,Ademola Lookman,Atalanta,13,31,Nigeria,406040
@@ -992,7 +992,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 100,Serie A 2021/22,Ciro Immobile,Lazio,27,31,Italy,105521
 100,Serie A 2021/22,Dušan Vlahović,Fiorentina,24,36,Serbia,357498
 100,Serie A 2021/22,Lautaro Martínez,Inter,21,35,Argentina,406625
-100,Serie A 2021/22,Giovanni Simeone,Hellas Verona,17,36,Argentina,282388
+100,Serie A 2021/22,Giovanni Simeone,Verona,17,36,Argentina,282388
 100,Serie A 2021/22,Tammy Abraham,Roma,17,37,England,331726
 100,Serie A 2021/22,Gianluca Scamacca,Sassuolo,16,36,Italy,315867
 100,Serie A 2021/22,Domenico Berardi,Sassuolo,15,33,Italy,177843
@@ -1325,7 +1325,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 133,La Liga 2021/22,Vinicius Junior,Real Madrid,17,35,Brazil,371998
 133,La Liga 2021/22,Juanmi,Real Betis,16,33,Spain,126737
 133,La Liga 2021/22,Enes Ünal,Getafe,16,37,Turkey,251106
-133,La Liga 2021/22,Joselu,Deportivo Alavés,14,37,Spain,81999
+133,La Liga 2021/22,Joselu,Alavés,14,37,Spain,81999
 133,La Liga 2021/22,José Luis Morales,Levante,13,35,Spain,252677
 133,La Liga 2021/22,Memphis Depay,Barcelona,12,28,Netherlands,167850
 133,La Liga 2021/22,Ángel Correa,Atletico Madrid,12,36,Argentina,266807
@@ -1578,7 +1578,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 158,La Liga 2025/26,Mikel Oyarzabal,Real Sociedad,15,34,Spain,351478
 158,La Liga 2025/26,Robert Lewandowski,Barcelona,14,31,Poland,38253
 158,La Liga 2025/26,Borja Iglesias,Celta Vigo,14,35,Spain,278359
-158,La Liga 2025/26,Toni Martínez,Deportivo Alavés,14,37,Spain,302371
+158,La Liga 2025/26,Toni Martínez,Alavés,14,37,Spain,302371
 159,Serie A 2020/21,Cristiano Ronaldo,Juventus,29,33,Portugal,8198
 159,Serie A 2020/21,Romelu Lukaku,Inter,24,36,Belgium,96341
 159,Serie A 2020/21,Luis Muriel,Atalanta,22,36,Colombia,119228
@@ -1668,7 +1668,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 167,La Liga 2019/20,Iago Aspas,Celta Vigo,14,37,Spain,72047
 167,La Liga 2019/20,Ante Budimir,Mallorca,13,35,Croatia,46413
 167,La Liga 2019/20,Álvaro Morata,Atletico Madrid,12,34,Spain,128223
-167,La Liga 2019/20,Lucas Pérez,Deportivo Alavés,11,34,Spain,73185
+167,La Liga 2019/20,Lucas Pérez,Alavés,11,34,Spain,73185
 168,La Liga 2015/16,Luis Suárez,Barcelona,40,35,Uruguay,44352
 168,La Liga 2015/16,Cristiano Ronaldo,Real Madrid,35,36,Portugal,8198
 168,La Liga 2015/16,Lionel Messi,Barcelona,26,33,Argentina,28003
@@ -1909,16 +1909,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 191,Trabzonspor (2012–2026),Trezeguet,Trabzonspor,23,60,Egypt,234189
 191,Trabzonspor (2012–2026),Yusuf Yazıcı,Trabzonspor,23,104,Turkey,386726
 191,Trabzonspor (2012–2026),Olcan Adin,Trabzonspor,22,71,Turkey,8491
-192,Pisa Sporting (2012–2026),Stefano Moreo,Pisa Sporting,7,37,Italy,279823
-192,Pisa Sporting (2012–2026),M'Bala Nzola,Pisa Sporting,3,16,Angola,354814
-192,Pisa Sporting (2012–2026),Matteo Tramoni,Pisa Sporting,2,27,France,475410
-192,Pisa Sporting (2012–2026),Henrik Meister,Pisa Sporting,2,28,Denmark,914934
-192,Pisa Sporting (2012–2026),Mehdi Léris,Pisa Sporting,2,34,Algeria,348601
-192,Pisa Sporting (2012–2026),Antonio Caracciolo,Pisa Sporting,2,35,Italy,149525
-192,Pisa Sporting (2012–2026),Lorran,Pisa Sporting,1,9,Brazil,1009030
-192,Pisa Sporting (2012–2026),Felipe Loyola,Pisa Sporting,1,11,Chile,843286
-192,Pisa Sporting (2012–2026),Rafiu Durosinmi,Pisa Sporting,1,12,Nigeria,935760
-192,Pisa Sporting (2012–2026),Juan Cuadrado,Pisa Sporting,1,19,Colombia,91970
+192,Pisa Sporting (2012–2026),Stefano Moreo,Pisa,7,37,Italy,279823
+192,Pisa Sporting (2012–2026),M'Bala Nzola,Pisa,3,16,Angola,354814
+192,Pisa Sporting (2012–2026),Matteo Tramoni,Pisa,2,27,France,475410
+192,Pisa Sporting (2012–2026),Henrik Meister,Pisa,2,28,Denmark,914934
+192,Pisa Sporting (2012–2026),Mehdi Léris,Pisa,2,34,Algeria,348601
+192,Pisa Sporting (2012–2026),Antonio Caracciolo,Pisa,2,35,Italy,149525
+192,Pisa Sporting (2012–2026),Lorran,Pisa,1,9,Brazil,1009030
+192,Pisa Sporting (2012–2026),Felipe Loyola,Pisa,1,11,Chile,843286
+192,Pisa Sporting (2012–2026),Rafiu Durosinmi,Pisa,1,12,Nigeria,935760
+192,Pisa Sporting (2012–2026),Juan Cuadrado,Pisa,1,19,Colombia,91970
 193,Monza (2012–2026),Dany Mota,Monza,14,94,Portugal,347253
 193,Monza (2012–2026),Andrea Colpani,Monza,12,65,Italy,392959
 193,Monza (2012–2026),Matteo Pessina,Monza,11,83,Italy,332179
@@ -2089,16 +2089,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 209,Heart of Midlothian (2012–2026),Ryan Stevenson,Heart of Midlothian,13,55,Scotland,14678
 209,Heart of Midlothian (2012–2026),Liam Boyce,Heart of Midlothian,13,62,Northern Ireland,117793
 209,Heart of Midlothian (2012–2026),Arnaud Djoum,Heart of Midlothian,13,106,Cameroon,42539
-210,Delfino Pescara 1936 (2012–2026),Gianluca Caprari,Delfino Pescara 1936,11,59,Italy,146752
-210,Delfino Pescara 1936 (2012–2026),Ahmad Benali,Delfino Pescara 1936,6,33,Libya,121402
-210,Delfino Pescara 1936 (2012–2026),Jean-Christophe Bahebeck,Delfino Pescara 1936,4,15,France,164897
-210,Delfino Pescara 1936 (2012–2026),Vladimir Weiss,Delfino Pescara 1936,4,22,Slovakia,92701
-210,Delfino Pescara 1936 (2012–2026),Mervan Çelik,Delfino Pescara 1936,4,23,Sweden,72237
-210,Delfino Pescara 1936 (2012–2026),Gaetano D'Agostino,Delfino Pescara 1936,2,7,Italy,6157
-210,Delfino Pescara 1936 (2012–2026),Christian Terlizzi,Delfino Pescara 1936,2,11,Italy,20941
-210,Delfino Pescara 1936 (2012–2026),Rey Manaj,Delfino Pescara 1936,2,12,Albania,308278
-210,Delfino Pescara 1936 (2012–2026),Alberto Cerri,Delfino Pescara 1936,2,13,Italy,197751
-210,Delfino Pescara 1936 (2012–2026),Romulo Togni,Delfino Pescara 1936,2,17,Brazil,103004
+210,Delfino Pescara 1936 (2012–2026),Gianluca Caprari,Pescara,11,59,Italy,146752
+210,Delfino Pescara 1936 (2012–2026),Ahmad Benali,Pescara,6,33,Libya,121402
+210,Delfino Pescara 1936 (2012–2026),Jean-Christophe Bahebeck,Pescara,4,15,France,164897
+210,Delfino Pescara 1936 (2012–2026),Vladimir Weiss,Pescara,4,22,Slovakia,92701
+210,Delfino Pescara 1936 (2012–2026),Mervan Çelik,Pescara,4,23,Sweden,72237
+210,Delfino Pescara 1936 (2012–2026),Gaetano D'Agostino,Pescara,2,7,Italy,6157
+210,Delfino Pescara 1936 (2012–2026),Christian Terlizzi,Pescara,2,11,Italy,20941
+210,Delfino Pescara 1936 (2012–2026),Rey Manaj,Pescara,2,12,Albania,308278
+210,Delfino Pescara 1936 (2012–2026),Alberto Cerri,Pescara,2,13,Italy,197751
+210,Delfino Pescara 1936 (2012–2026),Romulo Togni,Pescara,2,17,Brazil,103004
 211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Yevgen Seleznyov,Dnipro Dnipropetrovsk (-2020),46,114,Ukraine,59908
 211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Nikola Kalinic,Dnipro Dnipropetrovsk (-2020),34,91,Croatia,36371
 211,Dnipro Dnipropetrovsk (-2020) (2012–2026),Matheus,Dnipro Dnipropetrovsk (-2020),33,113,Brazil,35245
@@ -2279,16 +2279,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 228,Inverness Caledonian Thistle (2012–2026),Gary Warren,Inverness Caledonian Thistle,11,159,England,191870
 228,Inverness Caledonian Thistle (2012–2026),Ryan Christie,Inverness Caledonian Thistle,10,63,Scotland,188077
 228,Inverness Caledonian Thistle (2012–2026),Liam Polworth,Inverness Caledonian Thistle,10,95,Scotland,132209
-229,Spartak Moskva (2012–2026),Quincy Promes,Spartak Moskva,98,205,Netherlands,182381
-229,Spartak Moskva (2012–2026),Aleksandr Sobolev,Spartak Moskva,47,118,Russia,464259
-229,Spartak Moskva (2012–2026),Zé Luís,Spartak Moskva,30,97,Cape Verde,134602
-229,Spartak Moskva (2012–2026),Yura Movsisyan,Spartak Moskva,25,62,Armenia,39280
-229,Spartak Moskva (2012–2026),Luiz Adriano,Spartak Moskva,23,70,Brazil,48974
-229,Spartak Moskva (2012–2026),Denis Glushakov,Spartak Moskva,23,157,Russia,55336
-229,Spartak Moskva (2012–2026),Jordan Larsson,Spartak Moskva,22,55,Sweden,308552
-229,Spartak Moskva (2012–2026),Manfred Ugalde,Spartak Moskva,22,70,Costa Rica,645173
-229,Spartak Moskva (2012–2026),Esequiel Barco,Spartak Moskva,20,56,Argentina,456623
-229,Spartak Moskva (2012–2026),Ezequiel Ponce,Spartak Moskva,19,61,Argentina,296783
+229,Spartak Moskva (2012–2026),Quincy Promes,Spartak Moscow,98,205,Netherlands,182381
+229,Spartak Moskva (2012–2026),Aleksandr Sobolev,Spartak Moscow,47,118,Russia,464259
+229,Spartak Moskva (2012–2026),Zé Luís,Spartak Moscow,30,97,Cape Verde,134602
+229,Spartak Moskva (2012–2026),Yura Movsisyan,Spartak Moscow,25,62,Armenia,39280
+229,Spartak Moskva (2012–2026),Luiz Adriano,Spartak Moscow,23,70,Brazil,48974
+229,Spartak Moskva (2012–2026),Denis Glushakov,Spartak Moscow,23,157,Russia,55336
+229,Spartak Moskva (2012–2026),Jordan Larsson,Spartak Moscow,22,55,Sweden,308552
+229,Spartak Moskva (2012–2026),Manfred Ugalde,Spartak Moscow,22,70,Costa Rica,645173
+229,Spartak Moskva (2012–2026),Esequiel Barco,Spartak Moscow,20,56,Argentina,456623
+229,Spartak Moskva (2012–2026),Ezequiel Ponce,Spartak Moscow,19,61,Argentina,296783
 230,Twente Enschede (2012–2026),Ricky van Wolfswinkel,Twente Enschede,58,165,Netherlands,41355
 230,Twente Enschede (2012–2026),Sem Steijn,Twente Enschede,49,103,Netherlands,593519
 230,Twente Enschede (2012–2026),Luc Castaignos,Twente Enschede,37,100,Netherlands,91915
@@ -2669,16 +2669,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 267,Watford (2012–2026),Ismaïla Sarr,Watford,10,50,Senegal,410225
 267,Watford (2012–2026),Étienne Capoue,Watford,9,156,France,63494
 267,Watford (2012–2026),Jose Cholevas,Watford,6,114,Greece,41112
-268,RSC Anderlecht (2012–2026),Lukasz Teodorczyk,RSC Anderlecht,35,69,Poland,157849
-268,RSC Anderlecht (2012–2026),Aleksandar Mitrović,RSC Anderlecht,30,63,Serbia,51152
-268,RSC Anderlecht (2012–2026),Kasper Dolberg,RSC Anderlecht,29,61,Denmark,283196
-268,RSC Anderlecht (2012–2026),Anders Dreyer,RSC Anderlecht,23,65,Denmark,342389
-268,RSC Anderlecht (2012–2026),Youri Tielemans,RSC Anderlecht,22,131,Belgium,249565
-268,RSC Anderlecht (2012–2026),Yari Verschaeren,RSC Anderlecht,22,172,Belgium,502302
-268,RSC Anderlecht (2012–2026),Massimo Bruno,RSC Anderlecht,21,112,Belgium,111376
-268,RSC Anderlecht (2012–2026),Francis Amuzu,RSC Anderlecht,21,181,Ghana,423604
-268,RSC Anderlecht (2012–2026),Dieumerci Mbokani,RSC Anderlecht,19,24,DR Congo,44624
-268,RSC Anderlecht (2012–2026),Thorgan Hazard,RSC Anderlecht,18,61,Belgium,102226
+268,RSC Anderlecht (2012–2026),Lukasz Teodorczyk,Anderlecht,35,69,Poland,157849
+268,RSC Anderlecht (2012–2026),Aleksandar Mitrović,Anderlecht,30,63,Serbia,51152
+268,RSC Anderlecht (2012–2026),Kasper Dolberg,Anderlecht,29,61,Denmark,283196
+268,RSC Anderlecht (2012–2026),Anders Dreyer,Anderlecht,23,65,Denmark,342389
+268,RSC Anderlecht (2012–2026),Youri Tielemans,Anderlecht,22,131,Belgium,249565
+268,RSC Anderlecht (2012–2026),Yari Verschaeren,Anderlecht,22,172,Belgium,502302
+268,RSC Anderlecht (2012–2026),Massimo Bruno,Anderlecht,21,112,Belgium,111376
+268,RSC Anderlecht (2012–2026),Francis Amuzu,Anderlecht,21,181,Ghana,423604
+268,RSC Anderlecht (2012–2026),Dieumerci Mbokani,Anderlecht,19,24,DR Congo,44624
+268,RSC Anderlecht (2012–2026),Thorgan Hazard,Anderlecht,18,61,Belgium,102226
 269,KV Mechelen (2012–2026),Nikola Storm,KV Mechelen,35,158,Belgium,183120
 269,KV Mechelen (2012–2026),Kerim Mrabti,KV Mechelen,31,151,Sweden,225569
 269,KV Mechelen (2012–2026),Rob Schoofs,KV Mechelen,30,199,Belgium,157396
@@ -2709,16 +2709,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 271,Caykur Rizespor (2012–2026),Fernando Boldrin,C. Rizespor,16,84,Brazil,144752
 271,Caykur Rizespor (2012–2026),Ibrahim Olawoyin,C. Rizespor,15,96,Nigeria,672597
 271,Caykur Rizespor (2012–2026),Dal Varesanovic,C. Rizespor,13,67,Bosnia and Herzegovina,433105
-272,Dinamo Moskva (2012–2026),Konstantin Tyukavin,Dinamo Moskva,50,144,Russia,532676
-272,Dinamo Moskva (2012–2026),Aleksandr Kokorin,Dinamo Moskva,34,87,Russia,89086
-272,Dinamo Moskva (2012–2026),Kevin Kuranyi,Dinamo Moskva,31,76,Germany,1331
-272,Dinamo Moskva (2012–2026),Daniil Fomin,Dinamo Moskva,29,164,Russia,400713
-272,Dinamo Moskva (2012–2026),Aleksey Ionov,Dinamo Moskva,21,91,Russia,55356
-272,Dinamo Moskva (2012–2026),Fedor Smolov,Dinamo Moskva,19,75,Russia,50355
-272,Dinamo Moskva (2012–2026),Nicolas Moumi Ngamaleu,Dinamo Moskva,18,92,Cameroon,266768
-272,Dinamo Moskva (2012–2026),Yaroslav Gladyshev,Dinamo Moskva,18,97,Russia,673114
-272,Dinamo Moskva (2012–2026),Vyacheslav Grulev,Dinamo Moskva,18,124,Russia,365261
-272,Dinamo Moskva (2012–2026),Bitello,Dinamo Moskva,17,76,Brazil,703497
+272,Dinamo Moskva (2012–2026),Konstantin Tyukavin,Dynamo Moscow,50,144,Russia,532676
+272,Dinamo Moskva (2012–2026),Aleksandr Kokorin,Dynamo Moscow,34,87,Russia,89086
+272,Dinamo Moskva (2012–2026),Kevin Kuranyi,Dynamo Moscow,31,76,Germany,1331
+272,Dinamo Moskva (2012–2026),Daniil Fomin,Dynamo Moscow,29,164,Russia,400713
+272,Dinamo Moskva (2012–2026),Aleksey Ionov,Dynamo Moscow,21,91,Russia,55356
+272,Dinamo Moskva (2012–2026),Fedor Smolov,Dynamo Moscow,19,75,Russia,50355
+272,Dinamo Moskva (2012–2026),Nicolas Moumi Ngamaleu,Dynamo Moscow,18,92,Cameroon,266768
+272,Dinamo Moskva (2012–2026),Yaroslav Gladyshev,Dynamo Moscow,18,97,Russia,673114
+272,Dinamo Moskva (2012–2026),Vyacheslav Grulev,Dynamo Moscow,18,124,Russia,365261
+272,Dinamo Moskva (2012–2026),Bitello,Dynamo Moscow,17,76,Brazil,703497
 273,Ajax (2012–2026),Davy Klaassen,Ajax,97,348,Netherlands,182932
 273,Ajax (2012–2026),Dušan Tadić,Ajax,90,207,Serbia,36139
 273,Ajax (2012–2026),Lasse Schöne,Ajax,57,250,Denmark,34784
@@ -2729,16 +2729,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 273,Ajax (2012–2026),Sébastien Haller,Ajax,43,58,Ivory Coast,181375
 273,Ajax (2012–2026),David Neres,Ajax,43,155,Brazil,469822
 273,Ajax (2012–2026),Arkadiusz Milik,Ajax,37,66,Poland,191891
-274,Paris FC (2012–2026),Ilan Kebbal,Paris FC,9,29,Algeria,739769
-274,Paris FC (2012–2026),Alimami Gory,Paris FC,5,24,France,435492
-274,Paris FC (2012–2026),Willem Geubbels,Paris FC,5,24,France,463620
-274,Paris FC (2012–2026),Marshall Munetsi,Paris FC,4,15,Zimbabwe,414908
-274,Paris FC (2012–2026),Luca Koleosho,Paris FC,3,16,Italy,745461
-274,Paris FC (2012–2026),Jonathan Ikoné,Paris FC,3,23,France,324690
-274,Paris FC (2012–2026),Moses Simon,Paris FC,3,29,Nigeria,274862
-274,Paris FC (2012–2026),Rudy Matondo,Paris FC,2,11,France,1241211
-274,Paris FC (2012–2026),Ciro Immobile,Paris FC,2,12,Italy,105521
-274,Paris FC (2012–2026),Vincent Marchetti,Paris FC,2,23,France,374040
+274,Paris FC (2012–2026),Ilan Kebbal,Paris,9,29,Algeria,739769
+274,Paris FC (2012–2026),Alimami Gory,Paris,5,24,France,435492
+274,Paris FC (2012–2026),Willem Geubbels,Paris,5,24,France,463620
+274,Paris FC (2012–2026),Marshall Munetsi,Paris,4,15,Zimbabwe,414908
+274,Paris FC (2012–2026),Luca Koleosho,Paris,3,16,Italy,745461
+274,Paris FC (2012–2026),Jonathan Ikoné,Paris,3,23,France,324690
+274,Paris FC (2012–2026),Moses Simon,Paris,3,29,Nigeria,274862
+274,Paris FC (2012–2026),Rudy Matondo,Paris,2,11,France,1241211
+274,Paris FC (2012–2026),Ciro Immobile,Paris,2,12,Italy,105521
+274,Paris FC (2012–2026),Vincent Marchetti,Paris,2,23,France,374040
 275,AJ Auxerre (2012–2026),Lassine Sinayoko,AJ Auxerre,18,99,Mali,569140
 275,AJ Auxerre (2012–2026),Gaëtan Perrin,AJ Auxerre,13,71,France,353404
 275,AJ Auxerre (2012–2026),Hamed Traoré,AJ Auxerre,10,26,Ivory Coast,391065
@@ -2949,16 +2949,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 295,Braga (2012–2026),Dyego Sousa,Braga,24,56,Portugal,157036
 295,Braga (2012–2026),Ahmed Hassan,Braga,24,87,Egypt,184816
 295,Braga (2012–2026),Iuri Medeiros,Braga,24,89,Portugal,193830
-296,Union Saint-Gilloise (2012–2026),Deniz Undav,Union Saint-Gilloise,25,33,Germany,339314
-296,Union Saint-Gilloise (2012–2026),Dante Vanzeir,Union Saint-Gilloise,24,54,Belgium,289648
-296,Union Saint-Gilloise (2012–2026),Promise David,Union Saint-Gilloise,23,57,Canada,888785
-296,Union Saint-Gilloise (2012–2026),Mohamed Amoura,Union Saint-Gilloise,19,29,Algeria,746910
-296,Union Saint-Gilloise (2012–2026),Gustaf Nilsson,Union Saint-Gilloise,19,62,Sweden,320440
-296,Union Saint-Gilloise (2012–2026),Teddy Teuma,Union Saint-Gilloise,18,73,Malta,409153
-296,Union Saint-Gilloise (2012–2026),Franjo Ivanović,Union Saint-Gilloise,15,34,Croatia,548028
-296,Union Saint-Gilloise (2012–2026),Victor Boniface,Union Saint-Gilloise,13,41,Nigeria,656681
-296,Union Saint-Gilloise (2012–2026),Ross Sykes,Union Saint-Gilloise,13,90,England,450958
-296,Union Saint-Gilloise (2012–2026),Kevin Rodríguez,Union Saint-Gilloise,12,77,Ecuador,684159
+296,Union Saint-Gilloise (2012–2026),Deniz Undav,Union SG,25,33,Germany,339314
+296,Union Saint-Gilloise (2012–2026),Dante Vanzeir,Union SG,24,54,Belgium,289648
+296,Union Saint-Gilloise (2012–2026),Promise David,Union SG,23,57,Canada,888785
+296,Union Saint-Gilloise (2012–2026),Mohamed Amoura,Union SG,19,29,Algeria,746910
+296,Union Saint-Gilloise (2012–2026),Gustaf Nilsson,Union SG,19,62,Sweden,320440
+296,Union Saint-Gilloise (2012–2026),Teddy Teuma,Union SG,18,73,Malta,409153
+296,Union Saint-Gilloise (2012–2026),Franjo Ivanović,Union SG,15,34,Croatia,548028
+296,Union Saint-Gilloise (2012–2026),Victor Boniface,Union SG,13,41,Nigeria,656681
+296,Union Saint-Gilloise (2012–2026),Ross Sykes,Union SG,13,90,England,450958
+296,Union Saint-Gilloise (2012–2026),Kevin Rodríguez,Union SG,12,77,Ecuador,684159
 297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Levi García,Athlitiki Enosi Konstantinoupoleos,36,98,Trinidad and Tobago,354587
 297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Sergio Araujo,Athlitiki Enosi Konstantinoupoleos,35,112,Argentina,110366
 297,Athlitiki Enosi Konstantinoupoleos (2012–2026),Petros Mantalos,Athlitiki Enosi Konstantinoupoleos,33,257,Greece,128011
@@ -3019,16 +3019,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 302,Shakhtar Donetsk (2012–2026),Eduardo,Shakhtar D.,32,92,Croatia,24633
 302,Shakhtar Donetsk (2012–2026),Artem Bondarenko,Shakhtar D.,31,139,Ukraine,537854
 302,Shakhtar Donetsk (2012–2026),Henrikh Mkhitaryan,Shakhtar D.,27,37,Armenia,55735
-303,Hellas Verona (2012–2026),Luca Toni,Hellas Verona,48,95,Italy,5980
-303,Hellas Verona (2012–2026),Antonín Barák,Hellas Verona,18,64,Czech Republic,272261
-303,Hellas Verona (2012–2026),Giovanni Simeone,Hellas Verona,17,35,Argentina,282388
-303,Hellas Verona (2012–2026),Darko Lazović,Hellas Verona,16,193,Serbia,70411
-303,Hellas Verona (2012–2026),Davide Faraoni,Hellas Verona,15,144,Italy,73926
-303,Hellas Verona (2012–2026),Giampaolo Pazzini,Hellas Verona,14,64,Italy,19447
-303,Hellas Verona (2012–2026),Gianluca Caprari,Hellas Verona,12,35,Italy,146752
-303,Hellas Verona (2012–2026),Juanito Gómez,Hellas Verona,12,89,Argentina,38592
-303,Hellas Verona (2012–2026),Cyril Ngonge,Hellas Verona,9,33,Belgium,358032
-303,Hellas Verona (2012–2026),Rômulo,Hellas Verona,9,78,Italy,121756
+303,Hellas Verona (2012–2026),Luca Toni,Verona,48,95,Italy,5980
+303,Hellas Verona (2012–2026),Antonín Barák,Verona,18,64,Czech Republic,272261
+303,Hellas Verona (2012–2026),Giovanni Simeone,Verona,17,35,Argentina,282388
+303,Hellas Verona (2012–2026),Darko Lazović,Verona,16,193,Serbia,70411
+303,Hellas Verona (2012–2026),Davide Faraoni,Verona,15,144,Italy,73926
+303,Hellas Verona (2012–2026),Giampaolo Pazzini,Verona,14,64,Italy,19447
+303,Hellas Verona (2012–2026),Gianluca Caprari,Verona,12,35,Italy,146752
+303,Hellas Verona (2012–2026),Juanito Gómez,Verona,12,89,Argentina,38592
+303,Hellas Verona (2012–2026),Cyril Ngonge,Verona,9,33,Belgium,358032
+303,Hellas Verona (2012–2026),Rômulo,Verona,9,78,Italy,121756
 304,Atromitos (2012–2026),Efthymios Koulouris,Atromitos,30,53,Greece,242638
 304,Atromitos (2012–2026),Javier Umbides,Atromitos,25,203,Argentina,87381
 304,Atromitos (2012–2026),Stefano Napoleoni,Atromitos,23,81,Italy,43518
@@ -3259,16 +3259,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 326,Carpi (2012–2026),Jerry Mbakogu,Carpi,2,24,Nigeria,130382
 326,Carpi (2012–2026),Jonathan de Guzmán,Carpi,1,5,Netherlands,31067
 326,Carpi (2012–2026),Stefano Sabelli,Carpi,1,7,Italy,167491
-327,Salernitana 1919 (2012–2026),Boulaye Dia,Salernitana 1919,20,50,Senegal,626913
-327,Salernitana 1919 (2012–2026),Antonio Candreva,Salernitana 1919,13,69,Italy,25488
-327,Salernitana 1919 (2012–2026),Federico Bonazzoli,Salernitana 1919,12,56,Italy,241527
-327,Salernitana 1919 (2012–2026),Grigoris Kastanos,Salernitana 1919,6,81,Cyprus,298635
-327,Salernitana 1919 (2012–2026),Simone Verdi,Salernitana 1919,5,15,Italy,130360
-327,Salernitana 1919 (2012–2026),Milan Djuric,Salernitana 1919,5,33,Bosnia and Herzegovina,67556
-327,Salernitana 1919 (2012–2026),Tonny Vilhena,Salernitana 1919,4,33,Netherlands,182581
-327,Salernitana 1919 (2012–2026),Krzysztof Piatek,Salernitana 1919,4,33,Poland,327757
-327,Salernitana 1919 (2012–2026),Loum Tchaouna,Salernitana 1919,4,33,France,607226
-327,Salernitana 1919 (2012–2026),Giulio Maggiore,Salernitana 1919,4,43,Italy,353796
+327,Salernitana 1919 (2012–2026),Boulaye Dia,Salernitana,20,50,Senegal,626913
+327,Salernitana 1919 (2012–2026),Antonio Candreva,Salernitana,13,69,Italy,25488
+327,Salernitana 1919 (2012–2026),Federico Bonazzoli,Salernitana,12,56,Italy,241527
+327,Salernitana 1919 (2012–2026),Grigoris Kastanos,Salernitana,6,81,Cyprus,298635
+327,Salernitana 1919 (2012–2026),Simone Verdi,Salernitana,5,15,Italy,130360
+327,Salernitana 1919 (2012–2026),Milan Djuric,Salernitana,5,33,Bosnia and Herzegovina,67556
+327,Salernitana 1919 (2012–2026),Tonny Vilhena,Salernitana,4,33,Netherlands,182581
+327,Salernitana 1919 (2012–2026),Krzysztof Piatek,Salernitana,4,33,Poland,327757
+327,Salernitana 1919 (2012–2026),Loum Tchaouna,Salernitana,4,33,France,607226
+327,Salernitana 1919 (2012–2026),Giulio Maggiore,Salernitana,4,43,Italy,353796
 328,Heracles Almelo (2012–2026),Samuel Armenteros,Heracles Almelo,29,56,Sweden,55751
 328,Heracles Almelo (2012–2026),Jizz Hornkamp,Heracles Almelo,28,57,Netherlands,185817
 328,Heracles Almelo (2012–2026),Thomas Bruns,Heracles Almelo,27,228,Netherlands,172202
@@ -3289,16 +3289,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 329,Clermont Foot 63 (2012–2026),Jodel Dossou,Clermont Foot 63,4,44,Benin,221151
 329,Clermont Foot 63 (2012–2026),Johan Gastien,Clermont Foot 63,4,91,France,72121
 329,Clermont Foot 63 (2012–2026),Jim Allevinah,Clermont Foot 63,4,95,Gabon,646733
-330,Deportivo Alavés (2012–2026),Joselu,Deportivo Alavés,36,110,Spain,81999
-330,Deportivo Alavés (2012–2026),Toni Martínez,Deportivo Alavés,18,65,Spain,302371
-330,Deportivo Alavés (2012–2026),Kike García,Deportivo Alavés,16,68,Spain,93936
-330,Deportivo Alavés (2012–2026),Lucas Pérez,Deportivo Alavés,15,62,Spain,73185
-330,Deportivo Alavés (2012–2026),Ibai Gómez,Deportivo Alavés,15,81,Spain,127837
-330,Deportivo Alavés (2012–2026),Carlos Vicente,Deportivo Alavés,12,76,Spain,540536
-330,Deportivo Alavés (2012–2026),Lucas Boyé,Deportivo Alavés,11,29,Argentina,334222
-330,Deportivo Alavés (2012–2026),Edgar Méndez,Deportivo Alavés,11,108,Spain,133794
-330,Deportivo Alavés (2012–2026),Munir El Haddadi,Deportivo Alavés,10,33,Morocco,223725
-330,Deportivo Alavés (2012–2026),Luis Rioja,Deportivo Alavés,10,138,Spain,278837
+330,Deportivo Alavés (2012–2026),Joselu,Alavés,36,110,Spain,81999
+330,Deportivo Alavés (2012–2026),Toni Martínez,Alavés,18,65,Spain,302371
+330,Deportivo Alavés (2012–2026),Kike García,Alavés,16,68,Spain,93936
+330,Deportivo Alavés (2012–2026),Lucas Pérez,Alavés,15,62,Spain,73185
+330,Deportivo Alavés (2012–2026),Ibai Gómez,Alavés,15,81,Spain,127837
+330,Deportivo Alavés (2012–2026),Carlos Vicente,Alavés,12,76,Spain,540536
+330,Deportivo Alavés (2012–2026),Lucas Boyé,Alavés,11,29,Argentina,334222
+330,Deportivo Alavés (2012–2026),Edgar Méndez,Alavés,11,108,Spain,133794
+330,Deportivo Alavés (2012–2026),Munir El Haddadi,Alavés,10,33,Morocco,223725
+330,Deportivo Alavés (2012–2026),Luis Rioja,Alavés,10,138,Spain,278837
 331,Amiens (2012–2026),Moussa Konaté,Amiens,22,72,Senegal,192774
 331,Amiens (2012–2026),Serhou Guirassy,Amiens,12,36,Guinea,270541
 331,Amiens (2012–2026),Stiven Mendoza,Amiens,9,53,Colombia,131101
@@ -3369,16 +3369,16 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality,pla
 337,Olympiacos (2012–2026),Brown Ideye,Olympiacos,24,55,Nigeria,64308
 337,Olympiacos (2012–2026),Daniel Podence,Olympiacos,21,109,Portugal,256977
 337,Olympiacos (2012–2026),Rafik Djebbour,Olympiacos,20,31,Algeria,20903
-338,Livorno 1915 (2012–2026),Paulinho,Livorno 1915,15,35,Brazil,29424
-338,Livorno 1915 (2012–2026),Luca Siligardi,Livorno 1915,5,26,Italy,86079
-338,Livorno 1915 (2012–2026),Innocent Emeghara,Livorno 1915,4,30,Switzerland,66022
-338,Livorno 1915 (2012–2026),Leandro Greco,Livorno 1915,4,32,Italy,39831
-338,Livorno 1915 (2012–2026),Marco Benassi,Livorno 1915,2,20,Italy,201040
-338,Livorno 1915 (2012–2026),Ibrahima Mbaye,Livorno 1915,2,25,Senegal,207715
-338,Livorno 1915 (2012–2026),Ramos Borges Emerson,Livorno 1915,2,31,Brazil,101913
-338,Livorno 1915 (2012–2026),Djamel Mesbah,Livorno 1915,1,14,Algeria,17735
-338,Livorno 1915 (2012–2026),Leandro Rinaudo,Livorno 1915,1,21,Italy,21988
-338,Livorno 1915 (2012–2026),Andrea Luci,Livorno 1915,1,22,Italy,43271
+338,Livorno 1915 (2012–2026),Paulinho,Livorno,15,35,Brazil,29424
+338,Livorno 1915 (2012–2026),Luca Siligardi,Livorno,5,26,Italy,86079
+338,Livorno 1915 (2012–2026),Innocent Emeghara,Livorno,4,30,Switzerland,66022
+338,Livorno 1915 (2012–2026),Leandro Greco,Livorno,4,32,Italy,39831
+338,Livorno 1915 (2012–2026),Marco Benassi,Livorno,2,20,Italy,201040
+338,Livorno 1915 (2012–2026),Ibrahima Mbaye,Livorno,2,25,Senegal,207715
+338,Livorno 1915 (2012–2026),Ramos Borges Emerson,Livorno,2,31,Brazil,101913
+338,Livorno 1915 (2012–2026),Djamel Mesbah,Livorno,1,14,Algeria,17735
+338,Livorno 1915 (2012–2026),Leandro Rinaudo,Livorno,1,21,Italy,21988
+338,Livorno 1915 (2012–2026),Andrea Luci,Livorno,1,22,Italy,43271
 339,EA Guingamp (2012–2026),Jimmy Briand,EA Guingamp,30,106,France,18909
 339,EA Guingamp (2012–2026),Claudio Beauvue,EA Guingamp,27,80,Guadeloupe,58818
 339,EA Guingamp (2012–2026),Yannis Salibur,EA Guingamp,18,93,France,79893

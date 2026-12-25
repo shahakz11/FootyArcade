@@ -1005,9 +1005,9 @@ console.log(
     '✓ Test 13 Passed: Pre-consent attribution persists across navigation, purges on decline, and backfills one webhook page_view on grant'
   );
 
-  // Test 14: RAM-only pre-consent queue buffers up to 20 events when consent=null, flushes on grant, clears on deny
+  // Test 14: Pre-consent queue buffers up to 20 events in sessionStorage when consent=null, flushes on grant, clears on deny
   {
-    // 14a: Pre-consent buffering, shallow copy isolation, zero storage writes, chronological flush on grant
+    // 14a: Pre-consent buffering, shallow copy isolation, zero localStorage writes, sessionStorage persistence cleared on grant
     const env = createConsentAttributionEnv({
       url: 'https://playmaker.best/games/anyone_but.html',
     });
@@ -1034,11 +1034,16 @@ console.log(
     );
     assert.deepStrictEqual(
       Object.keys(env.ssStore),
-      [],
-      'Pre-consent queue must not write queued events to sessionStorage'
+      ['fa_pre_consent_queue'],
+      'Pre-consent queue must persist queued events to sessionStorage until consent decision'
     );
 
     env.FootyUI.FootyConsent.setConsent('granted');
+    assert.strictEqual(
+      env.ssStore.fa_pre_consent_queue,
+      undefined,
+      'Pre-consent queue must be cleared from sessionStorage immediately on consent grant'
+    );
     const eventNames = env.fetchCalls.map((c) => c.body && c.body.eventName);
     assert.deepStrictEqual(
       eventNames,
@@ -1103,6 +1108,11 @@ console.log(
       duration_ms: 150,
     });
     denyEnv.FootyUI.FootyConsent.setConsent('denied');
+    assert.strictEqual(
+      denyEnv.ssStore.fa_pre_consent_queue,
+      undefined,
+      'Pre-consent queue must be cleared from sessionStorage immediately on consent denial'
+    );
     assert.strictEqual(denyEnv.fetchCalls.length, 0);
     assert.strictEqual(denyEnv.gtagCalls.filter((c) => c[0] === 'event').length, 0);
 
@@ -1128,12 +1138,13 @@ console.log(
         closest: (sel) => (sel === '#guess-input' ? { id: 'guess-input', disabled: false } : null),
       },
     });
-    const makeRevealClick = () => ({
+    const makeMoreOrLessClick = () => ({
       type: 'click',
       target: {
         closest: (sel) =>
-          sel === 'button[onclick*="reveal"]'
+          sel === '#btn-more, #btn-less'
             ? {
+                id: 'btn-more',
                 tagName: 'BUTTON',
                 disabled: false,
                 hasAttribute: () => false,
@@ -1143,14 +1154,14 @@ console.log(
       },
     });
 
-    // Repeated keydowns, reveal clicks, and page_view calls before consent must deduplicate
+    // Repeated keydowns, #btn-more clicks, and page_view calls before consent must deduplicate
     playEnv.setNowMs(baseMs + 500);
     playEnv.FootyUI.trackEvent('page_view');
     playEnv.setNowMs(baseMs + 1000);
     playEnv.doc.dispatchDocumentEvent('keydown', makeGuessKeydown());
     playEnv.setNowMs(baseMs + 2000);
     playEnv.doc.dispatchDocumentEvent('keydown', makeGuessKeydown());
-    playEnv.doc.dispatchDocumentEvent('click', makeRevealClick());
+    playEnv.doc.dispatchDocumentEvent('click', makeMoreOrLessClick());
 
     playEnv.setNowMs(baseMs + 5000);
     playEnv.FootyUI.trackGuess({ guess: 'Pedri', isCorrect: true });
@@ -1182,15 +1193,19 @@ console.log(
       [],
       'Pre-consent gameplay must not write to localStorage'
     );
-    assert.deepStrictEqual(
-      Object.keys(playEnv.ssStore),
-      [],
-      'Pre-consent gameplay must not write to sessionStorage'
+    assert.ok(
+      Object.prototype.hasOwnProperty.call(playEnv.ssStore, 'fa_pre_consent_queue'),
+      'Pre-consent gameplay must persist queued events in sessionStorage'
     );
 
     // Grant consent 60s later -> flush in capture order with original timestamps (page_view at load time), then cookie_consent_decision
     playEnv.setNowMs(baseMs + 60000);
     playEnv.FootyUI.FootyConsent.setConsent('granted');
+    assert.strictEqual(
+      playEnv.ssStore.fa_pre_consent_queue,
+      undefined,
+      'Pre-consent queue must be cleared from sessionStorage on consent grant'
+    );
     assert.deepStrictEqual(
       playEnv.fetchCalls.map((c) => c.body.eventName),
       [

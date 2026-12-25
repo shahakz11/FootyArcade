@@ -2122,7 +2122,7 @@ function testCanonicalClubAliasesExhaustive() {
     fs.readFileSync(path.join(REPO_ROOT, 'data', 'aliases_config.json'), 'utf8')
   );
   const groups = cfg.clubs.groups;
-  assert.strictEqual(groups.length, 110, 'Expected 110 club groups in aliases_config.json');
+  assert.strictEqual(groups.length, 131, 'Expected 131 club groups in aliases_config.json');
 
   let aliasCount = 0;
   for (const g of groups) {
@@ -2150,7 +2150,7 @@ function testCanonicalClubAliasesExhaustive() {
       );
     }
   }
-  assert.strictEqual(aliasCount, 184, 'Expected 184 club aliases in aliases_config.json');
+  assert.strictEqual(aliasCount, 205, 'Expected 205 club aliases in aliases_config.json');
 
   // Homonyms remain strictly distinct
   assert.notStrictEqual(
@@ -3344,6 +3344,125 @@ function testFootyUIIsNationalityMatch() {
   );
 }
 
+function testLiveClubAliasesAndDisbandmentStripping() {
+  const { sandbox } = loadGasSandbox();
+
+  const liveClubPairs = [
+    ['Dnipro Dnipropetrovsk', 'Dnipro Dnipropetrovsk (-2020)'],
+    ['Spartak Moscow', 'Spartak Moskva'],
+    ['Dynamo Moscow', 'Dinamo Moskva'],
+    ['Stade Brestois 29', 'Stade Brestois'],
+    ['Como 1907', 'Como'],
+    ['Salernitana 1919', 'Salernitana'],
+    ['Clermont Foot 63', 'Clermont'],
+    ['Delfino Pescara 1936', 'Pescara'],
+    ['Livorno 1915', 'Livorno'],
+    ['Hannover 96', 'Hannover'],
+    ['Darmstadt 98', 'Darmstadt'],
+    ['Paderborn 07', 'Paderborn'],
+    ['Ingolstadt 04', 'Ingolstadt'],
+    ['Stade de Reims', 'Stade Reims'],
+    ['Atlético Mineiro', 'Atlético-MG'],
+    ['Athletico Paranaense', 'Athletico-PR'],
+    ['Atlético Madrid B', 'Atl. Madrileño'],
+    ['Union Saint-Gilloise', 'Union SG'],
+    ['Deportivo Alavés', 'Alavés'],
+    ['Royal Charleroi Sporting', 'Charleroi'],
+    ['Pisa Sporting', 'Pisa'],
+    ['Guangzhou R&F', 'GZ R&F'],
+  ];
+
+  liveClubPairs.forEach(([canonicalName, aliasName]) => {
+    assert.strictEqual(
+      sandbox.clubMatchesTheme_(canonicalName, aliasName),
+      true,
+      `GAS clubMatchesTheme_ must match "${canonicalName}" against "${aliasName}"`
+    );
+    assert.strictEqual(
+      sandbox.clubMatchesTheme_(aliasName, canonicalName),
+      true,
+      `GAS clubMatchesTheme_ must match "${aliasName}" against "${canonicalName}"`
+    );
+    assert.strictEqual(
+      sandbox.evidenceMentionsClub_(`Played for ${canonicalName} in 2020.`, aliasName),
+      true,
+      `GAS evidenceMentionsClub_ must match "${aliasName}" in "${canonicalName}"`
+    );
+    assert.strictEqual(
+      sandbox.evidenceMentionsClub_(`Played for ${aliasName} in 2020.`, canonicalName),
+      true,
+      `GAS evidenceMentionsClub_ must match "${canonicalName}" in "${aliasName}"`
+    );
+    assert.strictEqual(
+      isClubMatch(canonicalName, aliasName),
+      true,
+      `Client isClubMatch must match "${canonicalName}" against "${aliasName}"`
+    );
+    assert.strictEqual(
+      isClubMatch(aliasName, canonicalName),
+      true,
+      `Client isClubMatch must match "${aliasName}" against "${canonicalName}"`
+    );
+    assert.strictEqual(
+      evidenceMentionsClub(`Played for ${canonicalName} in 2020.`, aliasName),
+      true,
+      `Client evidenceMentionsClub must match "${aliasName}" in "${canonicalName}"`
+    );
+    assert.strictEqual(
+      evidenceMentionsClub(`Played for ${aliasName} in 2020.`, canonicalName),
+      true,
+      `Client evidenceMentionsClub must match "${canonicalName}" in "${aliasName}"`
+    );
+  });
+
+  // Synthetic disbanded club (-2021) not listed in VAR_CLUB_ALIASES_
+  assert.strictEqual(sandbox.stripClubAffixes_('fc tosno (-2021)'), 'tosno');
+  assert.strictEqual(sandbox.canonicalVarClub_('Chievo Verona (-2021)'), 'chievo verona');
+  assert.strictEqual(sandbox.clubMatchesTheme_('Chievo Verona (-2021)', 'Chievo Verona'), true);
+  assert.strictEqual(sandbox.clubMatchesTheme_('Chievo Verona', 'Chievo Verona (-2021)'), true);
+  assert.strictEqual(
+    sandbox.evidenceMentionsClub_('Played for Chievo Verona in Serie A.', 'Chievo Verona (-2021)'),
+    true
+  );
+  assert.strictEqual(
+    sandbox.evidenceMentionsClub_('Played for Chievo Verona (-2021) in Serie A.', 'Chievo Verona'),
+    true
+  );
+
+  // Bare founding years on unmapped clubs must stay intact (never stripped)
+  assert.strictEqual(sandbox.canonicalVarClub_('Synthetic Club 1907'), 'synthetic club 1907');
+  assert.strictEqual(sandbox.clubMatchesTheme_('Synthetic Club 1907', 'Synthetic Club'), false);
+
+  // Homonym isolation & Brazilian state-suffix preservation
+  assert.strictEqual(sandbox.clubMatchesTheme_('Atl. Madrileño', 'Atlético Madrid'), false);
+  assert.strictEqual(sandbox.clubMatchesTheme_('Atlético Madrid B', 'Atlético Madrid'), false);
+  assert.strictEqual(
+    sandbox.evidenceMentionsClub_('Played for Atlético Madrid in La Liga.', 'Atl. Madrileño'),
+    false
+  );
+  assert.strictEqual(
+    sandbox.evidenceMentionsClub_('Played for Atlético Madrid B in Segunda.', 'Atlético Madrid'),
+    false
+  );
+  assert.strictEqual(sandbox.clubMatchesTheme_('Dinamo Moskva', 'Dinamo Zagreb'), false);
+  assert.strictEqual(sandbox.clubMatchesTheme_('Dynamo Moscow', 'Dinamo Zagreb'), false);
+  assert.strictEqual(
+    sandbox.evidenceMentionsClub_('Played for Dinamo Moskva in Russia.', 'Dinamo Zagreb'),
+    false
+  );
+  assert.strictEqual(
+    sandbox.evidenceMentionsClub_('Played for Atlético Mineiro in Brazil.', 'Atlético Madrid'),
+    false
+  );
+  assert.strictEqual(sandbox.clubMatchesTheme_('FC Barcelona', 'Barcelona SC'), false);
+  assert.strictEqual(sandbox.clubMatchesTheme_('AC Milan', 'Inter Milan'), false);
+  assert.strictEqual(sandbox.clubMatchesTheme_('Criciúma-SC', 'Criciúma'), false);
+
+  console.log(
+    '  ✓ All 22 live club aliases, synthetic (-2021) disbandment stripping, and homonym guards pass'
+  );
+}
+
 function runAll() {
   console.log('=== Testing Fail-Closed Server VAR Guards & Strict Client VAR Parsers ===');
   testFeeParsers();
@@ -3368,6 +3487,7 @@ function runAll() {
   testPlayerChainNationalityAndDottedTransferAliases();
   testTopScorersModeAwareCriteriaAndClubGuard();
   testFootyUIIsNationalityMatch();
+  testLiveClubAliasesAndDisbandmentStripping();
   console.log('\n✅ All VAR fail-closed guard & parser regression tests passed!');
 }
 
