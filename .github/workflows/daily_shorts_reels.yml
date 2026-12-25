@@ -186,7 +186,24 @@ jobs:
         run: |
           python3 scripts/ci_state_sync.py restore
 
+      - name: Check Publishing Slot Ledger
+        id: slot-guard
+        env:
+          INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
+          INPUT_LANG: ${{ steps.resolve-slot.outputs.lang }}
+          INPUT_FORCE: ${{ steps.resolve-slot.outputs.force }}
+          INPUT_DRY_RUN: ${{ steps.resolve-slot.outputs.dry_run }}
+        run: |
+          python3 scripts/ci_state_sync.py check-slot \
+            --mode "$INPUT_MODE" \
+            --lang "$INPUT_LANG" \
+            --force "$INPUT_FORCE" \
+            --dry-run "$INPUT_DRY_RUN" \
+            --github-output "$GITHUB_OUTPUT" \
+            --step-summary "$GITHUB_STEP_SUMMARY"
+
       - name: Restore API Secrets & Credentials
+        if: steps.slot-guard.outputs.skip != 'true'
         id: restore-credentials
         uses: ./.github/actions/restore-social-credentials
         with:
@@ -205,6 +222,7 @@ jobs:
           secrets-write-token: ${{ secrets.SECRETS_WRITE_TOKEN }}
 
       - name: Verify Credentials Health
+        if: steps.slot-guard.outputs.skip != 'true'
         run: |
           set -o pipefail
           DIAG_DIR="${RUNNER_TEMP:-/tmp}/ci_diagnostics"
@@ -261,10 +279,12 @@ jobs:
           fi
 
       - name: Verify B-Roll Library
+        if: steps.slot-guard.outputs.skip != 'true'
         run: |
           python3 scripts/fetch_broll.py --list --audit
 
       - name: Run Shorts & Reels Publisher
+        if: steps.slot-guard.outputs.skip != 'true'
         env:
           CI: "true"
           CI_DIAGNOSTICS_DIR: "${{ runner.temp }}/ci_diagnostics"
@@ -314,8 +334,24 @@ jobs:
           printf '\n'
           "${CMD[@]}" 2>&1 | tee "$DIAG_DIR/publisher.log"
 
+      - name: Record Completed Publishing Slot
+        if: steps.slot-guard.outputs.skip != 'true' && steps.resolve-slot.outputs.dry_run != 'true'
+        env:
+          INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
+          INPUT_LANG: ${{ steps.resolve-slot.outputs.lang }}
+          SLOT_UTC_DATE: ${{ steps.slot-guard.outputs.utc_date }}
+          RUN_ID: ${{ github.run_id }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python3 scripts/ci_state_sync.py record-slot \
+            --mode "$INPUT_MODE" \
+            --lang "$INPUT_LANG" \
+            --utc-date "$SLOT_UTC_DATE" \
+            --run-id "$RUN_ID" \
+            --event-name "$EVENT_NAME"
+
       - name: Auto-Reply to Correct Answers on Recent Reels
-        if: github.event.inputs.dry_run != 'true'
+        if: github.event.inputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'
         run: |
           python3 -u scripts/auto_reply_comments.py --limit 20
 
