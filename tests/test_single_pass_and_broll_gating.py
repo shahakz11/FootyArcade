@@ -571,6 +571,253 @@ class TestFetchBrollIngestValidation(unittest.TestCase):
         self.assertIn("PEXELS_API_KEY is not set", out)
         self.assertIn("PIXABAY_API_KEY is not set", out)
 
+    def test_fetch_broll_reuses_shared_cleanup_temp_file_helper(self):
+        from scripts import broll_ffmpeg as bf
+
+        self.assertIs(fb._cleanup_temp_file, bf._cleanup_temp_file)
+
+    def test_stock_fetchers_reject_off_brand_queries_without_api_calls(self):
+        cases = [
+            ("Pexels", fb.fetch_pexels_broll),
+            ("Pixabay", fb.fetch_pixabay_broll),
+        ]
+        for provider_name, fetcher in cases:
+            with self.subTest(provider=provider_name):
+                buf = io.StringIO()
+                with (
+                    patch.object(fb, "_fetch_json") as mock_fetch_json,
+                    redirect_stdout(buf),
+                ):
+                    saved = fetcher("beach soccer sunset", limit=2, api_key="test-key")
+                self.assertEqual(saved, 0)
+                mock_fetch_json.assert_not_called()
+                self.assertIn(f"Rejected off-brand {provider_name} query", buf.getvalue())
+
+    def test_stock_fetchers_skip_off_brand_metadata_download_trim_and_cleanup_temp_files(self):
+        pexels_payload = {
+            "videos": [
+                {
+                    "id": 101,
+                    "url": "https://www.pexels.com/video/beach-soccer-match-101/",
+                    "video_files": [
+                        {
+                            "width": 1080,
+                            "height": 1920,
+                            "file_type": "video/mp4",
+                            "link": "https://ex/pexels_offbrand.mp4",
+                        }
+                    ],
+                },
+                {
+                    "id": 202,
+                    "url": "https://www.pexels.com/video/football-pitch-training-202/",
+                    "video_files": [
+                        {
+                            "width": 1080,
+                            "height": 1920,
+                            "file_type": "video/mp4",
+                            "link": "https://ex/pexels_good.mp4",
+                        }
+                    ],
+                },
+            ]
+        }
+        pixabay_payload = {
+            "hits": [
+                {
+                    "id": 303,
+                    "tags": "beach, foosball, summer",
+                    "videos": {
+                        "large": {
+                            "width": 1080,
+                            "height": 1920,
+                            "url": "https://ex/pixabay_offbrand.mp4",
+                        }
+                    },
+                },
+                {
+                    "id": 404,
+                    "tags": "football, stadium, training",
+                    "videos": {
+                        "large": {
+                            "width": 1080,
+                            "height": 1920,
+                            "url": "https://ex/pixabay_good.mp4",
+                        }
+                    },
+                },
+            ]
+        }
+
+        cases = [
+            (
+                "Pexels",
+                "pexels",
+                fb.fetch_pexels_broll,
+                pexels_payload,
+                101,
+                202,
+                "https://ex/pexels_good.mp4",
+                {"Authorization": "secret-key"},
+            ),
+            (
+                "Pixabay",
+                "pixabay",
+                fb.fetch_pixabay_broll,
+                pixabay_payload,
+                303,
+                404,
+                "https://ex/pixabay_good.mp4",
+                None,
+            ),
+        ]
+
+        for (
+            provider_name,
+            prefix,
+            fetcher,
+            payload,
+            off_brand_id,
+            good_id,
+            expected_stream_url,
+            expected_headers,
+        ) in cases:
+            with self.subTest(provider=provider_name), tempfile.TemporaryDirectory() as tmpdir:
+                downloaded = []
+                trimmed = []
+
+                def _fake_download(url, dest_path, headers=None, timeout=60):
+                    downloaded.append((url, dest_path))
+                    with open(dest_path, "wb") as f:
+                        f.write(b"raw-video")
+
+                def _fake_trim(in_path, out_path, max_duration_sec=10):
+                    trimmed.append((in_path, out_path, max_duration_sec))
+                    self.assertTrue(os.path.exists(in_path))
+                    with open(out_path, "wb") as f:
+                        f.write(b"trimmed-video")
+                    return True
+
+                buf = io.StringIO()
+                with (
+                    patch.object(fb, "BROLL_DIR", tmpdir),
+                    patch.object(fb, "_fetch_json", return_value=payload) as mock_fetch_json,
+                    patch.object(fb, "_download_http_stream", side_effect=_fake_download),
+                    patch.object(fb, "trim_video_ffmpeg", side_effect=_fake_trim),
+                    redirect_stdout(buf),
+                ):
+                    saved = fetcher(
+                        "football training", limit=1, max_duration_sec=8, api_key="secret-key"
+                    )
+
+                self.assertEqual(saved, 1)
+                mock_fetch_json.assert_called_once()
+                if expected_headers is not None:
+                    self.assertEqual(mock_fetch_json.call_args.kwargs["headers"], expected_headers)
+                else:
+                    self.assertNotIn("headers", mock_fetch_json.call_args.kwargs)
+
+                expected_temp = os.path.join(tmpdir, f"temp_{prefix}_{good_id}.mp4")
+                expected_final = os.path.join(tmpdir, f"clip_{prefix}_{good_id}.mp4")
+                self.assertEqual(downloaded, [(expected_stream_url, expected_temp)])
+                self.assertEqual(trimmed, [(expected_temp, expected_final, 8)])
+                self.assertFalse(os.path.exists(expected_temp))
+                self.assertTrue(os.path.exists(expected_final))
+                self.assertEqual(os.listdir(tmpdir), [f"clip_{prefix}_{good_id}.mp4"])
+
+                out = buf.getvalue()
+                self.assertIn(f"Skipping off-brand {provider_name} clip {off_brand_id}", out)
+                self.assertIn(f"Downloading {provider_name} clip {good_id} (1080x1920)", out)
+                self.assertIn(f"Saved B-Roll clip: clip_{prefix}_{good_id}.mp4", out)
+
+    def test_stock_fetchers_clean_up_temp_files_on_trim_failure_and_download_error(self):
+        cases = [
+            (
+                "Pexels",
+                "pexels",
+                fb.fetch_pexels_broll,
+                {
+                    "videos": [
+                        {
+                            "id": 505,
+                            "video_files": [
+                                {
+                                    "width": 1080,
+                                    "height": 1920,
+                                    "file_type": "video/mp4",
+                                    "link": "https://ex/pexels_fail.mp4",
+                                }
+                            ],
+                        }
+                    ]
+                },
+            ),
+            (
+                "Pixabay",
+                "pixabay",
+                fb.fetch_pixabay_broll,
+                {
+                    "hits": [
+                        {
+                            "id": 606,
+                            "videos": {
+                                "large": {
+                                    "width": 1080,
+                                    "height": 1920,
+                                    "url": "https://ex/pixabay_fail.mp4",
+                                }
+                            },
+                        }
+                    ]
+                },
+            ),
+        ]
+
+        for provider_name, prefix, fetcher, payload in cases:
+            with self.subTest(provider=provider_name, mode="trim_fail"):
+                with tempfile.TemporaryDirectory() as tmpdir:
+
+                    def _fake_download(url, dest_path, headers=None, timeout=60):
+                        with open(dest_path, "wb") as f:
+                            f.write(b"raw-video")
+
+                    buf = io.StringIO()
+                    with (
+                        patch.object(fb, "BROLL_DIR", tmpdir),
+                        patch.object(fb, "_fetch_json", return_value=payload),
+                        patch.object(fb, "_download_http_stream", side_effect=_fake_download),
+                        patch.object(fb, "trim_video_ffmpeg", return_value=False),
+                        redirect_stdout(buf),
+                    ):
+                        saved = fetcher("football training", limit=1, api_key="secret-key")
+
+                    self.assertEqual(saved, 0)
+                    self.assertEqual(os.listdir(tmpdir), [])
+                    self.assertIn(f"Discarded temp download 'temp_{prefix}_", buf.getvalue())
+
+            with self.subTest(provider=provider_name, mode="download_error"):
+                with tempfile.TemporaryDirectory() as tmpdir:
+
+                    def _fake_failing_download(url, dest_path, headers=None, timeout=60):
+                        with open(dest_path, "wb") as f:
+                            f.write(b"partial-video")
+                        raise OSError("network interrupted")
+
+                    buf = io.StringIO()
+                    with (
+                        patch.object(fb, "BROLL_DIR", tmpdir),
+                        patch.object(fb, "_fetch_json", return_value=payload),
+                        patch.object(
+                            fb, "_download_http_stream", side_effect=_fake_failing_download
+                        ),
+                        redirect_stdout(buf),
+                    ):
+                        saved = fetcher("football training", limit=1, api_key="secret-key")
+
+                    self.assertEqual(saved, 0)
+                    self.assertEqual(os.listdir(tmpdir), [])
+                    self.assertIn(f"Failed to download {provider_name} clip", buf.getvalue())
+
     def test_list_available_broll_audit_reports_dimensions_and_hd_coverage(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             with open(os.path.join(tmpdir, "clip_hd.mp4"), "wb") as f:
