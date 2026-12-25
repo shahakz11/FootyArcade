@@ -1458,7 +1458,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         ]
-        expected_total_urls = 334 + 2 * len(dated_dirs)
+        expected_total_urls = 336 + 2 * len(dated_dirs)
         self.assertEqual(
             len(url_entries),
             expected_total_urls,
@@ -1893,7 +1893,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "answers", d, "index.html"))
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         ]
-        self.assertEqual(len(sitemap_urls), 334 + 2 * len(dated_dirs_now))
+        self.assertEqual(len(sitemap_urls), 336 + 2 * len(dated_dirs_now))
 
         with open(os.path.join(ROOT_DIR, "llms.txt"), encoding="utf-8") as f:
             llms_txt = f.read()
@@ -1933,7 +1933,7 @@ class TestGeoParity(unittest.TestCase):
             and os.path.isfile(os.path.join(ROOT_DIR, "es", "respuestas", d, "index.html"))
         )
         expected_dated_urls = len(dated_dirs) * 2
-        expected_core_urls = 334
+        expected_core_urls = 336
         expected_total_urls = expected_core_urls + expected_dated_urls
         total_urls, core_urls, dated_urls = build_geo_surfaces.compute_canonical_sitemap_counts(
             self.games, root_dir=ROOT_DIR
@@ -1965,7 +1965,7 @@ class TestGeoParity(unittest.TestCase):
             tot_tmp, core_tmp, dated_tmp = build_geo_surfaces.compute_canonical_sitemap_counts(
                 self.games, root_dir=tmpdir
             )
-            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (334 + 24, 334, 24))
+            self.assertEqual((tot_tmp, core_tmp, dated_tmp), (336 + 24, 336, 24))
 
         # Confirm multiplayer, Open Challenge, calendar reminders, PNG scorecards, and 2-player guide are surfaced
         for surface_name, surface_txt in (("llms.txt", llms_txt), ("llms-full.txt", llms_full_txt)):

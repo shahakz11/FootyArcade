@@ -1595,6 +1595,149 @@ class TestOutreachDiscoveryHardening(unittest.TestCase):
                 f"Expected football domain {domain} to remain relevant, got {res}",
             )
 
+    def test_discover_itunes_dedupes_rss_feed_urls_across_storefronts_and_terms(self):
+        norm = outreach_prospector.validate_and_normalize_domain
+        shared_feeds = [
+            {
+                "collectionName": f"Top Footy Pod {i}",
+                "collectionViewUrl": f"https://podcasts.apple.com/podcast/id{i}",
+                "feedUrl": f"https://feeds.example.org/shared-{i}.rss",
+            }
+            for i in range(1, 6)
+        ]
+        gb_extra_feed = {
+            "collectionName": "UK Exclusive Footy Pod",
+            "collectionViewUrl": "https://podcasts.apple.com/gb/podcast/id6",
+            "feedUrl": "https://feeds.example.org/uk-exclusive-6.rss",
+        }
+
+        def fake_http_get(url, **_kwargs):
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+            country = qs["country"][0]
+            if country == "GB":
+                return json.dumps({"results": shared_feeds + [gb_extra_feed]})
+            return json.dumps({"results": shared_feeds})
+
+        rss_fetch_log: list[str] = []
+
+        def fake_fetch_url(url, **_kwargs):
+            rss_fetch_log.append(url)
+            slug = url.rsplit("/", 1)[-1].replace(".rss", "")
+            return (
+                f"<rss><channel><link>https://{slug}.example/</link></channel></rss>",
+                url,
+            )
+
+        results = outreach_discovery.discover_itunes_podcast_domains(
+            "en",
+            norm,
+            fetch_url_fn=fake_fetch_url,
+            limit=12,
+            countries=("US", "GB"),
+            http_get=fake_http_get,
+            request_delay_seconds=0.0,
+            rotation_week=0,
+        )
+
+        # Each unique feedUrl is fetched at most once across all storefronts and search terms
+        self.assertEqual(len(rss_fetch_log), len(set(rss_fetch_log)))
+        self.assertIn("https://feeds.example.org/uk-exclusive-6.rss", rss_fetch_log)
+        self.assertEqual(len(rss_fetch_log), 6)
+        self.assertIn("uk-exclusive-6.example", {r["domain"] for r in results})
+
+    def test_score_football_relevance_collapses_leading_whitespace_and_large_head(self):
+        whitespace_html = (
+            "<html><body>"
+            + (" \n\t  " * 2500)
+            + "<p>Premier League football fixtures, Champions League tactics, and soccer quiz.</p>"
+            + "</body></html>"
+        )
+        ws_res = outreach_discovery.score_football_relevance(
+            "dailyhub.example",
+            "Daily Hub",
+            whitespace_html,
+            language="en",
+        )
+        self.assertGreater(ws_res["score"], 0)
+        self.assertTrue(ws_res["is_relevant"])
+
+        large_head_html = (
+            "<html><head>"
+            + ('<meta name="custom" content="value">\n' * 300)
+            + "<style>"
+            + ("body { color: #000; }\n" * 400)
+            + "</style>"
+            + "</head><body>"
+            + "<main>Alineaciones de LaLiga, fútbol, fichajes y goleadores de Champions.</main>"
+            + "</body></html>"
+        )
+        head_res = outreach_discovery.score_football_relevance(
+            "portaldiario.example",
+            "Portal Diario",
+            large_head_html,
+            language="es",
+        )
+        self.assertGreater(head_res["score"], 0)
+        self.assertTrue(head_res["is_relevant"])
+
+    def test_discover_candidate_domains_enforces_deadline_and_forwards_remaining_budget(self):
+        norm = outreach_prospector.validate_and_normalize_domain
+        clock = {"now": 100.0}
+        forwarded_budgets: dict[str, float | None] = {}
+
+        def fake_itunes(lang, _norm, **kwargs):
+            forwarded_budgets["itunes"] = kwargs.get("time_budget_seconds")
+            clock["now"] += 4.0
+            return [
+                {"domain": "itunes-budget.example", "language": lang, "source": "itunes_podcasts"}
+            ]
+
+        def fake_wikidata(lang, _norm, **kwargs):
+            forwarded_budgets["wikidata"] = kwargs.get("time_budget_seconds")
+            clock["now"] += 7.0
+            return [
+                {"domain": "wiki-budget.example", "language": lang, "source": "wikidata_sparql"}
+            ]
+
+        def fake_outbound(_seeds, lang, _norm, _fetch, **kwargs):
+            forwarded_budgets["outbound"] = kwargs.get("time_budget_seconds")
+            return [
+                {"domain": "outbound-budget.example", "language": lang, "source": "outbound:seed"}
+            ]
+
+        with (
+            mock.patch.object(
+                outreach_discovery.time, "monotonic", side_effect=lambda: clock["now"]
+            ),
+            mock.patch.object(
+                outreach_discovery, "discover_itunes_podcast_domains", side_effect=fake_itunes
+            ),
+            mock.patch.object(
+                outreach_discovery, "discover_wikidata_football_domains", side_effect=fake_wikidata
+            ),
+            mock.patch.object(
+                outreach_discovery, "discover_outbound_links", side_effect=fake_outbound
+            ),
+        ):
+            selected = outreach_discovery.discover_candidate_domains(
+                "en",
+                norm,
+                outreach_prospector.fetch_url,
+                max_candidates=10,
+                verified_seed_domains=["seed.example"],
+                sources=("itunes", "wikidata", "outbound"),
+                deadline=110.0,
+            )
+
+        self.assertAlmostEqual(forwarded_budgets["itunes"], 10.0)
+        self.assertAlmostEqual(forwarded_budgets["wikidata"], 6.0)
+        # Deadline (110.0) was exceeded during wikidata (now=111.0), so outbound was skipped
+        self.assertNotIn("outbound", forwarded_budgets)
+        self.assertEqual(
+            {c["domain"] for c in selected},
+            {"itunes-budget.example", "wiki-budget.example"},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
