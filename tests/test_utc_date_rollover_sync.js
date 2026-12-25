@@ -752,7 +752,11 @@ async function run() {
     const loaded = env.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
     await loaded.refreshPromise;
 
-    assert.strictEqual(fetchCalls, 1, 'Initial loadGames fetches games.json once');
+    assert.strictEqual(
+      fetchCalls,
+      0,
+      'Initial loadGames uses build-synced inline catalog without fetching games.json'
+    );
     assert.ok(
       env.elements.strip.innerHTML.includes('1 / 12'),
       'Lobby strip should show 1 / 12 before midnight'
