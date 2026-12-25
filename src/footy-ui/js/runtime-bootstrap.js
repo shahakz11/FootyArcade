@@ -20,6 +20,7 @@ import {
   applyDisplayPrefs,
   remapEmojiGrid,
 } from './core.js';
+import { setBootIsBackInTime } from './state.js';
 import { GAMES_REGISTRY, isNewGame, getGamePuzzleNum, getGamePuzzleDate } from './registry.js';
 import { FootyAnnouncer, FootyDialog, initBypassAndLandmarks } from './accessibility.js';
 import { toast, notifyLoadError, _bindLazy } from './notifications.js';
@@ -86,6 +87,7 @@ export function bootstrapFootyRuntime(
       toast,
       notifyLoadError,
       getActiveGameMetadata,
+      setBootIsBackInTime,
       flushAnalyticsBatch,
       trackEvent,
       getVisitorId,
