@@ -44,7 +44,6 @@
   overflow-x: auto;
   padding: 4px;
   scrollbar-width: none;
-  -ms-overflow-style: none;
 }
 .fa-filter-pills-cue {
   position: absolute;
