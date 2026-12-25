@@ -263,7 +263,7 @@ bootstrapFootyRuntime(
   [
     [
       _once(() => import('./share.js')),
-      'share,shareWhatsApp,shareImage,shareOpenChallengeImage,buildShareText,buildShareUrl',
+      'share,shareWhatsApp,shareX,shareImage,renderScorecardPreview,shareOpenChallengeImage,buildShareText,buildShareUrl',
     ],
     [_once(() => import('./var.js')), 'showFeedback,startVarReview'],
     [

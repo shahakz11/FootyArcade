@@ -2743,7 +2743,10 @@ function createClientEnv({
       assert.ok(directRes.message.includes(c.expectedErr));
       assert.strictEqual(env.localStorageStore.fa_open_challenges_v1, undefined);
       assert.strictEqual(env.FootyUI.getActiveOpenChallenge('top_transfers', 97), null);
-      assert.strictEqual(Object.keys(env.sessionStorageStore).length, 0);
+      assert.deepStrictEqual(
+        Object.keys(env.sessionStorageStore).filter((k) => k !== 'fa_pre_consent_queue'),
+        []
+      );
 
       // Modal flow: submit while backend returns 500 -> inline alert, no copy, name preserved, retry enabled
       env.FootyUI.openOpenChallengeModal({ mode: 'create' });

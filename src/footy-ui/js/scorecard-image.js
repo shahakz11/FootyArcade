@@ -860,7 +860,7 @@ export function renderDailyScorecardCanvas(data, canvasFactory) {
   return canvas;
 }
 
-function canvasToPngBlob(canvas) {
+export function canvasToPngBlob(canvas) {
   return new Promise((resolve, reject) => {
     if (!canvas || typeof canvas.toBlob !== 'function') {
       reject(new Error('Canvas toBlob is not supported'));
@@ -2558,6 +2558,190 @@ export function renderAndShareH2HScorecard(data, opts) {
   return renderAndShareScorecard(renderH2HScorecardCanvas, data, opts);
 }
 
+function buildImageFileSuffix(resolvedPuzzleNum) {
+  return Number.isInteger(Number(resolvedPuzzleNum)) && Number(resolvedPuzzleNum) > 0
+    ? `-${resolvedPuzzleNum}`
+    : `-${new Date().toISOString().slice(0, 10)}`;
+}
+
+export function buildScorecardRenderSpec({
+  opts = {},
+  meta,
+  resolvedGameId,
+  resolvedPuzzleNum,
+  lang,
+  shareUrl,
+  shareText,
+  displayPrefs,
+  resolveGameName,
+  resolveLeagueName,
+  challengeApi,
+  defaultPlayerName,
+  emojiGrid,
+  rarityTier,
+}) {
+  const isEs = lang === 'es';
+  const safeId = String(resolvedGameId).replace(/[^a-z0-9_-]/gi, '') || 'game';
+  const suffix = buildImageFileSuffix(resolvedPuzzleNum);
+  const numSuffix = resolvedPuzzleNum ? ` #${resolvedPuzzleNum}` : '';
+  const mkOpts = (filename, title, customText) => ({
+    filename,
+    title,
+    text: customText || shareText,
+    canvasFactory: opts.canvasFactory,
+    navigatorObj: opts.navigatorObj,
+    FileCtor: opts.FileCtor,
+    downloadImpl: opts.downloadImpl,
+  });
+
+  const h2hPayload =
+    !opts.passAndPlay && opts.h2h !== false
+      ? buildH2HScorecardPayload({
+          opts,
+          meta,
+          resolvedGameId,
+          resolvedPuzzleNum,
+          lang,
+          gameName: resolveGameName(resolvedGameId, opts.h2h?.gameName || opts.gameName, lang),
+          leagueName: resolveLeagueName(resolvedGameId, opts.h2h?.leagueName || opts.leagueName),
+          challengeApi,
+          defaultPlayerName,
+          displayPrefs,
+        })
+      : null;
+
+  if (opts.passAndPlay && typeof opts.passAndPlay === 'object') {
+    const gameName = resolveGameName(resolvedGameId, opts.gameName, lang);
+    const pnp = opts.passAndPlay;
+    const pnpData = {
+      ...pnp,
+      gameId: resolvedGameId,
+      gameName,
+      puzzleNum: resolvedPuzzleNum,
+      puzzleLabel: pnp.puzzleLabel || '',
+      leagueName: pnp.leagueName || opts.leagueName || '',
+      tiebreaker: pnp.tiebreaker || 'none',
+      series: pnp.series || null,
+      roundNumber: pnp.roundNumber || 1,
+      shotClockSeconds: Number(pnp.shotClockSeconds) || 0,
+      lang,
+      displayPrefs,
+    };
+    const exportOpts = mkOpts(
+      `playmaker-2p-${safeId}${suffix}.png`,
+      `Playmaker 2P · ${gameName}${numSuffix}`
+    );
+    return {
+      shareUrl,
+      renderCanvas: () => renderPassAndPlayScorecardCanvas(pnpData, opts.canvasFactory),
+      renderAndShare: () => renderAndSharePassAndPlayScorecard(pnpData, exportOpts),
+      exportOpts,
+    };
+  }
+
+  if (h2hPayload) {
+    const exportOpts = mkOpts(
+      `playmaker-h2h-${safeId}${suffix}.png`,
+      `Playmaker H2H · ${h2hPayload.gameName}${numSuffix}`,
+      buildH2HShareText(h2hPayload, shareUrl, isEs)
+    );
+    return {
+      shareUrl,
+      renderCanvas: () => renderH2HScorecardCanvas(h2hPayload, opts.canvasFactory),
+      renderAndShare: () => renderAndShareH2HScorecard(h2hPayload, exportOpts),
+      exportOpts,
+    };
+  }
+
+  const modeMeta = challengeApi?.getChallengeModeMeta?.(resolvedGameId);
+  const data = buildGameScorecardPayload({
+    opts,
+    resolvedGameId,
+    resolvedPuzzleNum,
+    lang,
+    gameName: resolveGameName(resolvedGameId, opts.gameName, lang),
+    leagueName: resolveLeagueName(resolvedGameId, opts.leagueName),
+    emojiGrid,
+    rarityTier,
+    hasLives: modeMeta?.hasLives,
+    lowerIsBetter: modeMeta?.lowerIsBetter,
+    displayPrefs,
+  });
+  const exportOpts = mkOpts(
+    `playmaker-${safeId}${suffix}.png`,
+    `Playmaker · ${data.gameName}${numSuffix}`
+  );
+  return {
+    shareUrl,
+    renderCanvas: () => renderGameScorecardCanvas(data, opts.canvasFactory),
+    renderAndShare: () => renderAndShareGameScorecard(data, exportOpts),
+    exportOpts,
+  };
+}
+
+export async function createScorecardPreview(specCtx, { onExport, onError }) {
+  const spec = buildScorecardRenderSpec(specCtx);
+  const canvas = spec.renderCanvas();
+  const dataUrl = typeof canvas?.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
+  const blob = await canvasToPngBlob(canvas);
+  const exportWith = async (forceDownload) => {
+    try {
+      const res = await exportScorecardBlob(blob, {
+        ...spec.exportOpts,
+        ...(forceDownload ? { navigatorObj: {} } : {}),
+      });
+      return onExport(res);
+    } catch (err) {
+      return onError(err);
+    }
+  };
+  return {
+    dataUrl,
+    blob,
+    filename: spec.exportOpts.filename,
+    title: spec.exportOpts.title,
+    savePng: () => exportWith(true),
+    sharePng: () => exportWith(false),
+  };
+}
+
+export async function executeOpenChallengeImageShare({
+  opts = {},
+  challenge,
+  resolvedGameId,
+  resolvedPuzzleNum,
+  lang,
+  gameName,
+  leagueName,
+  shareUrl,
+  challengeApi,
+  displayPrefs,
+}) {
+  const safeId = String(resolvedGameId).replace(/[^a-z0-9_-]/gi, '') || 'game';
+  const filename = `playmaker-oc-${safeId}${buildImageFileSuffix(resolvedPuzzleNum)}.png`;
+  const built = buildOpenChallengeScorecardPayload({
+    opts,
+    challenge,
+    resolvedGameId,
+    resolvedPuzzleNum,
+    lang,
+    gameName,
+    leagueName,
+    shareUrl,
+    challengeApi,
+    displayPrefs,
+  });
+  return renderAndShareOpenChallengeScorecard(built.payload, {
+    filename,
+    title: built.title,
+    text: built.text,
+    canvasFactory: opts.canvasFactory,
+    navigatorObj: opts.navigatorObj,
+    FileCtor: opts.FileCtor,
+    downloadImpl: opts.downloadImpl,
+  });
+}
+
 export function renderAndShareOpenChallengeScorecard(data, opts) {
   return renderAndShareScorecard(renderOpenChallengeScorecardCanvas, data, opts);
 }
@@ -2581,6 +2765,9 @@ if (typeof globalThis !== 'undefined') {
     buildH2HScorecardPayload,
     buildH2HShareText,
     buildOpenChallengeScorecardPayload,
+    buildScorecardRenderSpec,
+    createScorecardPreview,
+    executeOpenChallengeImageShare,
     canvasToPngBlob,
     exportScorecardBlob,
     renderAndShareGameScorecard,
