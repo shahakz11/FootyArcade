@@ -2,15 +2,7 @@ import '../css/header-overflow.css';
 import { $id, $el, isSpanishLocale, _tKey, createHeaderIconBtn } from './core.js';
 import { trackEvent } from './analytics.js';
 
-export function toggleHeaderOverflowMenu(btn, header, controls) {
-  if (!btn || !header || !controls) return;
-  if (typeof btn._faToggleOverflow === 'function') {
-    btn._faToggleOverflow();
-    return;
-  }
-
-  const isEs = isSpanishLocale();
-  const moreLabel = isEs ? 'Más opciones' : 'More options';
+function ensureHeaderOverflowMenu(controls, moreLabel) {
   let menu = $id('fa-header-overflow-menu');
   if (!menu) {
     menu = $el('div');
@@ -20,6 +12,19 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
     menu.setAttribute('aria-label', moreLabel);
     controls.appendChild(menu);
   }
+  return menu;
+}
+
+export function toggleHeaderOverflowMenu(btn, header, controls) {
+  if (!btn || !header || !controls) return;
+  if (typeof btn._faToggleOverflow === 'function') {
+    btn._faToggleOverflow();
+    return;
+  }
+
+  const isEs = isSpanishLocale();
+  const moreLabel = isEs ? 'Más opciones' : 'More options';
+  const menu = ensureHeaderOverflowMenu(controls, moreLabel);
 
   let isOpen = false;
   const close = (restoreFocus) => {
@@ -143,6 +148,14 @@ export function toggleHeaderOverflowMenu(btn, header, controls) {
     }
   });
 
+  menu.addEventListener('focusout', (e) => {
+    if (!isOpen) return;
+    const next = e?.relatedTarget;
+    if (!next || (!menu.contains?.(next) && next !== btn && !btn.contains?.(next))) {
+      close(false);
+    }
+  });
+
   document.addEventListener?.('click', (e) => {
     if (!isOpen) return;
     const t = e?.target;
@@ -249,8 +262,9 @@ export function mountHeaderOverflowMenu() {
   );
   btn.setAttribute('aria-haspopup', 'menu');
   btn.setAttribute('aria-expanded', 'false');
-  btn.setAttribute('aria-controls', 'fa-header-overflow-menu');
   controls.appendChild(btn);
+  ensureHeaderOverflowMenu(controls, moreLabel);
+  btn.setAttribute('aria-controls', 'fa-header-overflow-menu');
 }
 
 export const _mo = mountHeaderOverflowMenu;

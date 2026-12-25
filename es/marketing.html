@@ -61,9 +61,6 @@
     </noscript>
     <style>
         :root { --fa-accent-rgb: 57,255,20; }
-        .neon-glow {
-            text-shadow: 0 0 15px rgba(57, 255, 20, 0.45);
-        }
         .box-glow {
             box-shadow: 0 0 25px rgba(57, 255, 20, 0.2);
         }
@@ -81,6 +78,19 @@
             .press-hero-grid {
                 grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
                 gap: 2rem;
+            }
+        }
+        @media (min-width: 1024px) {
+            body.fa-feedback-static .fa-feedback-dock {
+                margin-top: 16px;
+                height: auto;
+            }
+            body.fa-feedback-static .fa-feedback-trigger,
+            body.fa-feedback-static.fa-consent-open .fa-feedback-trigger {
+                position: static;
+                bottom: auto;
+                left: auto;
+                z-index: auto;
             }
         }
     </style>
@@ -169,25 +179,39 @@
     }
     </script>
 </head>
-<body class="bg-background text-on-background font-body min-h-screen p-4 md:p-8">
-    <div class="max-w-5xl mx-auto space-y-8">
-
-        <!-- Encabezado compacto del Centro de Prensa y Alianzas -->
-        <header class="space-y-5">
-            <div id="lang-switcher" data-preserve="1" class="flex items-center justify-end gap-4">
-                <a href="/es/" class="text-xs font-mono uppercase tracking-wider text-on-surface-variant hover:text-accent transition-colors">
-                    Jugar Playmaker
-                </a>
-                <a href="../marketing.html" title="Cambiar a Inglés" aria-label="English (Cambiar a Inglés)" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface border border-white/10 text-xs font-mono uppercase tracking-wider text-on-surface-variant hover:text-accent hover:border-accent/30 transition-colors">
-                    <span lang="en">English</span>
-                </a>
+<body class="bg-background text-on-background font-body min-h-screen pb-24 fa-feedback-static">
+    <!-- Barra de navegación superior estándar -->
+    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-xl">
+        <div class="flex items-center">
+            <a href="/es/" class="text-on-surface-variant hover:text-accent transition-colors flex items-center mr-3 sm:mr-4" aria-label="Volver al lobby de juegos">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+            </a>
+            <a href="/es/" class="flex items-center">
+                <img loading="eager" src="../assets/playmaker_header_logo.png" alt="PLAYMAKER" width="465" height="127" class="h-7 md:h-8 w-auto object-contain"/>
+            </a>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-4">
+            <a href="/es/" class="hidden sm:inline-flex items-center text-xs font-mono uppercase tracking-wider text-on-surface-variant hover:text-accent transition-colors whitespace-nowrap">
+                Jugar Playmaker
+            </a>
+            <div id="lang-switcher" data-preserve="1" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
+                <a href="../marketing.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Cambiar a Inglés" hreflang="en"><span lang="en">EN</span></a>
+                <span class="text-white/20 text-[10px] select-none">|</span>
+                <a href="marketing.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español" hreflang="es">ES</a>
             </div>
+        </div>
+    </header>
+
+    <div class="max-w-5xl mx-auto px-4 md:px-8 space-y-8">
+        <main class="pt-24 space-y-10">
+        <!-- Portada del Centro de Prensa y Alianzas -->
+        <section aria-label="Presentación del Centro de Prensa y Alianzas" class="pb-2">
             <div class="press-hero-grid">
                 <div class="space-y-4">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/10 border border-accent/20 text-accent font-mono text-xs uppercase tracking-widest">
                         <span class="w-2 h-2 rounded-full bg-accent animate-pulse"></span> Centro de Prensa y Alianzas &bull; Kit 2026
                     </div>
-                    <h1 class="font-headline text-4xl md:text-5xl tracking-wide uppercase italic text-accent neon-glow leading-tight">
+                    <h1 class="font-headline text-4xl md:text-5xl tracking-wide uppercase italic text-accent neon-text-glow leading-tight">
                         CENTRO DE PRENSA Y ALIANZAS DE PLAYMAKER
                     </h1>
                     <p class="font-title text-base md:text-lg text-on-surface-variant leading-relaxed">
@@ -210,9 +234,7 @@
                     </div>
                 </div>
             </div>
-        </header>
-
-        <main class="space-y-10">
+        </section>
         <!-- Novedades destacadas: Clasificación, Referencias, Archivo y Multijugador -->
         <section id="feature-spotlight" class="space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -557,7 +579,7 @@
                 <div class="space-y-1.5">
                     <h3 class="font-headline text-xl text-accent uppercase italic">CONTACTO DE PRENSA Y ALIANZAS</h3>
                     <p class="text-sm text-on-surface-variant">
-                        Consultas editoriales, menciones para creadores, segmentos de podcast o pilotos co-brandeados: escríbenos a <a href="mailto:press@playmaker.best" class="text-accent font-mono hover:underline">press@playmaker.best</a> o usa el formulario directo de contacto.
+                        Consultas editoriales, menciones para creadores, segmentos de podcast o pilotos co-brandeados: escríbenos a <a href="mailto:press@playmaker.best" class="text-accent font-mono underline underline-offset-2">press@playmaker.best</a> o usa el formulario directo de contacto.
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">

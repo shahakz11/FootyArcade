@@ -693,6 +693,23 @@ FootyUI.bootGamePermalink(
       const list = document.getElementById(containerId);
       if (!list) return;
       list.innerHTML = '';
+      if (containerId === 'modal-breakdown-list') {
+        const isEmpty = roundResults.length === 0;
+        const heading = document.getElementById('modal-breakdown-heading');
+        const wrapper =
+          heading && heading.parentElement && heading.parentElement === list.parentElement
+            ? heading.parentElement
+            : null;
+        if (isEmpty) {
+          if (heading) heading.classList.add('hidden');
+          list.classList.add('hidden');
+          if (wrapper) wrapper.classList.add('hidden');
+        } else {
+          if (heading) heading.classList.remove('hidden');
+          list.classList.remove('hidden');
+          if (wrapper) wrapper.classList.remove('hidden');
+        }
+      }
       roundResults.forEach((r) => {
         const row = document.createElement('div');
         row.className =

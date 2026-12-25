@@ -45,21 +45,22 @@ runs:
           python3 -m playwright install --with-deps chromium
         else
           mapfile -t chrome_bins < <(find -L "$HOME/.cache/ms-playwright" -maxdepth 4 -path '*/chromium*' -type f \( -name chrome -o -name chrome-headless-shell -o -name headless_shell \) -executable 2>/dev/null || true)
-          missing_libs=0
           if [ "${#chrome_bins[@]}" -eq 0 ]; then
-            missing_libs=1
+            echo "⚠️ Cache hit reported, but no executable Chromium binary was found in $HOME/.cache/ms-playwright; running playwright install --with-deps chromium."
+            python3 -m playwright install --with-deps chromium
           else
+            missing_libs=0
             for bin in "${chrome_bins[@]}"; do
               if ! ldd_out="$(ldd "$bin" 2>&1)" || grep -q "not found" <<< "$ldd_out"; then
                 missing_libs=1
                 break
               fi
             done
-          fi
-          if [ "$missing_libs" -eq 0 ]; then
-            echo "✅ Cached Chromium binaries (${chrome_bins[*]}) have all shared libraries present; skipping playwright install-deps."
-          else
-            echo "ℹ️ Missing Chromium binary or shared libraries; running playwright install-deps chromium."
-            python3 -m playwright install-deps chromium
+            if [ "$missing_libs" -eq 0 ]; then
+              echo "✅ Cached Chromium binaries (${chrome_bins[*]}) have all shared libraries present; skipping playwright install-deps."
+            else
+              echo "ℹ️ Missing shared libraries for cached Chromium binary; running playwright install-deps chromium."
+              python3 -m playwright install-deps chromium
+            fi
           fi
         fi
