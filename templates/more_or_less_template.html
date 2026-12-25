@@ -81,6 +81,22 @@
             background: radial-gradient(circle at 50% 35%, rgba(var(--fa-accent-rgb, 6, 95, 70), 0.12), rgba(var(--fa-surface-container-rgb, 241, 245, 249), 0.95) 75%);
         }
 
+        :root:not([data-theme="dark"]) .mol-portrait-frame {
+            background: radial-gradient(circle at 50% 35%, rgba(var(--fa-accent-rgb, 6, 95, 70), 0.12), rgba(var(--fa-surface-low-rgb, 248, 250, 252), 0.96) 75%);
+        }
+
+        :root:not([data-theme="dark"]) #anchor-card .mol-portrait-frame {
+            border-color: var(--fa-border-default, rgba(15, 23, 42, 0.16));
+        }
+
+        :root:not([data-theme="dark"])[data-contrast="high"] .mol-portrait-frame {
+            background: radial-gradient(circle at 50% 35%, rgba(var(--fa-accent-rgb, 140, 45, 11), 0.16), rgba(var(--fa-surface-rgb, 255, 255, 255), 0.98) 75%);
+        }
+
+        :root:not([data-theme="dark"])[data-contrast="high"] #anchor-card .mol-portrait-frame {
+            border-color: var(--fa-border-strong, rgba(15, 23, 42, 0.3));
+        }
+
         .mol-card-slide {
             transition: transform 0.28s ease, opacity 0.28s ease, border-color 0.25s ease;
         }
