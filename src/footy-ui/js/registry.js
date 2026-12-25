@@ -149,6 +149,8 @@ export function getLaunchDaysDiff(launchStr, targetDate) {
   return Math.floor((targetUtc - launchUtc) / (86400 * 1000));
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 /**
  * Calculates the monotonic chronological puzzle number (1-based) for a given game.
  * Matches the Python schedule_resolver.py arithmetic: (target_date - launch_date).days + 1
@@ -166,6 +168,47 @@ export function getGamePuzzleNum(game, targetDate) {
   const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
   if (daysDiff === null || daysDiff < 0) return 0;
   return daysDiff + 1;
+}
+
+/**
+ * Derives a puzzle's canonical UTC release date (YYYY-MM-DD) from `launchDate + (puzzleNum - 1)` days,
+ * with an optional explicit `puzzleDate` or matching `window.PUZZLE_DATE` override.
+ */
+export function getGamePuzzleDate(game, puzzleNum, puzzleDate) {
+  const explicit = typeof puzzleDate === 'string' ? puzzleDate : puzzleDate?.puzzleDate;
+  if (typeof explicit === 'string' && ISO_DATE_RE.test(explicit)) return explicit;
+
+  const gameId = typeof game === 'string' ? game : game?.id || '';
+  const n = Number(puzzleNum);
+  const hasValidNum = Number.isFinite(n) && n >= 1;
+
+  const win = typeof window !== 'undefined' ? window : null;
+  const winDate =
+    (win && typeof win.PUZZLE_DATE === 'string' && win.PUZZLE_DATE) ||
+    (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '');
+  if (winDate && ISO_DATE_RE.test(winDate)) {
+    const winGameId = win?.GAME_ID || '';
+    const winPuzzleNum = Number(win?.PUZZLE_NUMBER);
+    const gameMatches = !winGameId || !gameId || winGameId === gameId;
+    const numMatches =
+      !Number.isFinite(winPuzzleNum) ||
+      winPuzzleNum <= 0 ||
+      !hasValidNum ||
+      Math.floor(n) === Math.floor(winPuzzleNum);
+    if (gameMatches && numMatches) return winDate;
+  }
+
+  if (!game || !hasValidNum) return null;
+  let entry = game;
+  if (typeof game === 'string') {
+    entry = GAMES_REGISTRY.find((g) => g.id === game);
+    if (!entry) return null;
+  }
+  const launchStr = entry.launchDate || DEFAULT_LAUNCH_DATE;
+  const parts = String(launchStr).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return null;
+  const utcMs = Date.UTC(parts[0], parts[1] - 1, parts[2] + (Math.floor(n) - 1));
+  return new Date(utcMs).toISOString().slice(0, 10);
 }
 
 /**
