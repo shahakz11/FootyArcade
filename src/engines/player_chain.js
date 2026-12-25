@@ -798,6 +798,11 @@ FootyUI.bootGamePermalink(
         if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
         if (meta?.puzzleId != null) activePuzzleId = meta.puzzleId;
         ensureTargetPlayerIndexed(activeGameData);
+      } else if (meta?.restoreInitial) {
+        activeGameData = initialGameData;
+        puzzleNum = initialPuzzleNum;
+        activePuzzleId = initialPuzzleId;
+        ensureTargetPlayerIndexed(activeGameData);
       }
       activeStepIndex = 0;
       guessedPlayers = [];
@@ -1432,6 +1437,14 @@ FootyUI.bootGamePermalink(
           guessed: matched,
           guessedId: resolvedObj && resolvedObj.player_id != null ? resolvedObj.player_id : null,
         };
+        const activePnpPlayer = pnpActive ? window.FootyPassAndPlay?.getActivePlayer?.() : null;
+        if (activePnpPlayer) {
+          record.pnpOwner = {
+            index: activePnpPlayer.index,
+            name: activePnpPlayer.name,
+            accent: activePnpPlayer.accent,
+          };
+        }
         stepRecords[activeStepIndex] = record;
         const pnpRes = pnpActive
           ? FootyEngineKit.onGuessResult({
@@ -1483,6 +1496,14 @@ FootyUI.bootGamePermalink(
           guessed: matched,
           guessedId: resolvedObj && resolvedObj.player_id != null ? resolvedObj.player_id : null,
         };
+        const activePnpPlayer = pnpActive ? window.FootyPassAndPlay?.getActivePlayer?.() : null;
+        if (activePnpPlayer) {
+          record.pnpOwner = {
+            index: activePnpPlayer.index,
+            name: activePnpPlayer.name,
+            accent: activePnpPlayer.accent,
+          };
+        }
         stepRecords[solvedIdx] = record;
         const pnpRes = pnpActive
           ? FootyEngineKit.onGuessResult({
