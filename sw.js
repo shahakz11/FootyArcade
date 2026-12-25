@@ -12,7 +12,6 @@
 
 const CACHE_NAME = 'playmaker-v76';
 const PRECACHE_ASSETS = [
-  './games.json',
   './offline.html',
   './es/offline.html',
   './manifest.json',
@@ -29,7 +28,7 @@ const PRECACHE_ASSETS = [
   './games/footy-lobby.min.js?v=76',
   './games/footy-sfx.min.js?v=76',
 ];
-const CRITICAL_PRECACHE_ASSETS = new Set(['./games.json', './offline.html', './es/offline.html']);
+const CRITICAL_PRECACHE_ASSETS = new Set(['./offline.html', './es/offline.html']);
 
 function getCanonicalHtmlPathname(pathname) {
   return pathname.replace(/^(\/(?:es\/)?games\/[a-z0-9_-]+)_p\d+\.html$/, '$1.html');
