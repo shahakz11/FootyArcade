@@ -416,6 +416,7 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
     home_urls = 2
     live_game_urls = len(live_games) * 2
     trust_legal_urls = len(TRUST_FOOTER_PAGES)
+    press_hub_urls = 2
     league_hub_urls = len(LLMS_FULL_LEAGUE_HUBS) * 2
     league_mode_urls = len(CURATED_LEAGUE_MODE_ROUTES) * 2
     entity_dir_urls = len(LLMS_FULL_ENTITY_DIRECTORY_HUBS) * 2
@@ -426,6 +427,7 @@ def compute_canonical_sitemap_counts(games, root_dir=None, build_date=None):
         home_urls
         + live_game_urls
         + trust_legal_urls
+        + press_hub_urls
         + league_hub_urls
         + league_mode_urls
         + entity_dir_urls
@@ -527,6 +529,8 @@ def render_llms_txt(games, root_dir=None, build_date=None):
         f"- **Acerca de y Metodología (ES):** {SITE_URL}/es/about.html",
         f"- **Contact & Support (EN):** {SITE_URL}/contact.html",
         f"- **Contacto y Soporte (ES):** {SITE_URL}/es/contact.html",
+        f"- **Press & Partner Hub (EN):** {SITE_URL}/marketing.html",
+        f"- **Centro de Prensa y Alianzas (ES):** {SITE_URL}/es/marketing.html",
         f"- **Report a Bug / Data Error (EN):** {SITE_URL}/report-bug.html",
         f"- **Reportar Error / Datos (ES):** {SITE_URL}/es/report-bug.html",
         f"- **Privacy Policy (EN / ES):** {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html",
@@ -1393,6 +1397,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
         "## Trust & Utility Pages (EN / ES)",
         f"- **About & Methodology:** {SITE_URL}/about.html | {SITE_URL}/es/about.html",
         f"- **Contact & Support:** {SITE_URL}/contact.html | {SITE_URL}/es/contact.html",
+        f"- **Press & Partner Hub:** {SITE_URL}/marketing.html | {SITE_URL}/es/marketing.html",
         f"- **Report a Bug / Data Error:** {SITE_URL}/report-bug.html | {SITE_URL}/es/report-bug.html",
         f"- **Privacy Policy:** {SITE_URL}/privacy.html | {SITE_URL}/es/privacy.html",
         f"- **Terms & Conditions:** {SITE_URL}/terms.html | {SITE_URL}/es/terms.html",
