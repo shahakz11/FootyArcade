@@ -1670,7 +1670,7 @@ def main():
 
     target_dt = None
     if args.date:
-        target_dt = datetime.datetime.strptime(args.date, "%Y-%m-%d").date()
+        target_dt = datetime.date.fromisoformat(args.date)
     elif args.days_back:
         target_dt = get_operational_date() - datetime.timedelta(days=args.days_back)
 

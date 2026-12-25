@@ -1713,6 +1713,278 @@ class TestOutreachProspector(unittest.TestCase):
                     summary_text = step_summary.read_text(encoding="utf-8")
                     self.assertTrue(summary_text.strip())
 
+    def test_extract_contacts_rejects_extended_asset_extensions(self):
+        html = """
+        <html>
+          <body>
+            <p>Assets: hero@2x.avif, favicon@2x.ico, font@2x.woff2, brochure@2026.pdf, manifest@1.json</p>
+            <a href="mailto:font@2x.woff2">Font</a>
+            <p>Real: editorial@footyhub.example</p>
+          </body>
+        </html>
+        """
+        extracted = outreach_prospector.extract_contacts_from_html(html, "https://footyhub.example")
+        self.assertEqual(extracted["emails"], ["editorial@footyhub.example"])
+
+        for asset_str in (
+            "hero@2x.avif",
+            "favicon@2x.ico",
+            "font@2x.woff2",
+            "brochure@2026.pdf",
+            "manifest@1.json",
+        ):
+            with self.subTest(asset_str=asset_str):
+                self.assertIsNone(outreach_prospector._is_accepted_email(asset_str))
+
+    def test_scan_continues_crawling_contact_pages_until_mx_verified_and_caches_mx(self):
+        # 1. Root email fails MX (False); /contact has MX-verified email (True)
+        fetched_urls: list[str] = []
+        mx_calls: list[str] = []
+
+        def fake_fetch(url, **_kwargs):
+            fetched_urls.append(url)
+            if url == "https://footysite.example":
+                return (
+                    "<html><head><title>Footy Site</title></head><body>"
+                    "<p>Premier League news: broken@dead-mx.example</p>"
+                    "<a href='/contact'>Contact</a></body></html>",
+                    "https://footysite.example",
+                )
+            if url == "https://footysite.example/contact":
+                return (
+                    "<html><body><p>Editorial: editorial@footysite.example</p></body></html>",
+                    "https://footysite.example/contact",
+                )
+            return None, "https://footysite.example"
+
+        def fake_mx(email: str) -> bool | None:
+            mx_calls.append(email)
+            if email.endswith("@dead-mx.example"):
+                return False
+            if email.endswith("@footysite.example"):
+                return True
+            return False
+
+        with (
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", side_effect=fake_mx),
+        ):
+            res = outreach_prospector.scan_prospect_domain("footysite.example", language="en")
+
+        self.assertEqual(res["primary_email"], "editorial@footysite.example")
+        self.assertEqual(res["verified_emails"], ["editorial@footysite.example"])
+        self.assertIn("broken@dead-mx.example", res["rejected_emails"])
+        self.assertTrue(res["mx_verified"])
+        self.assertEqual(
+            fetched_urls,
+            ["https://footysite.example", "https://footysite.example/contact"],
+        )
+        # Each unique domain was MX-checked exactly once (cached across crawl + final classification)
+        self.assertEqual(len(mx_calls), 2)
+
+        # 2. Root email has transient DNS error (None); crawling still continues to /contact
+        fetched_urls_2: list[str] = []
+
+        def fake_fetch_2(url, **_kwargs):
+            fetched_urls_2.append(url)
+            if url == "https://footysite2.example":
+                return (
+                    "<html><head><title>Footy Site 2</title></head><body>"
+                    "<p>Football trivia: maybe@dns-timeout.example</p>"
+                    "<a href='/contact'>Contact</a></body></html>",
+                    "https://footysite2.example",
+                )
+            if url == "https://footysite2.example/contact":
+                return (
+                    "<html><body><p>Partners: partners@footysite2.example</p></body></html>",
+                    "https://footysite2.example/contact",
+                )
+            return None, "https://footysite2.example"
+
+        def fake_mx_2(email: str) -> bool | None:
+            if email.endswith("@dns-timeout.example"):
+                return None
+            if email.endswith("@footysite2.example"):
+                return True
+            return False
+
+        with (
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch_2),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", side_effect=fake_mx_2),
+        ):
+            res2 = outreach_prospector.scan_prospect_domain("footysite2.example", language="en")
+
+        self.assertEqual(res2["primary_email"], "partners@footysite2.example")
+        self.assertEqual(res2["unverified_emails"], ["maybe@dns-timeout.example"])
+        self.assertTrue(res2["mx_verified"])
+        self.assertEqual(
+            fetched_urls_2,
+            ["https://footysite2.example", "https://footysite2.example/contact"],
+        )
+
+    def test_extract_contacts_excludes_youtube_shorts_embed_and_playlist_routes(self):
+        non_profile_html = """
+        <html>
+          <body>
+            <a href="https://www.youtube.com/shorts/abc123XYZ">Short</a>
+            <a href="https://www.youtube.com/embed/dQw4w9WgXcQ">Embed</a>
+            <a href="https://www.youtube.com/playlist?list=PL12345">Playlist Query</a>
+            <a href="https://www.youtube.com/playlist/PL12345">Playlist Path</a>
+            <a href="https://www.youtube.com/feed/subscriptions">Feed</a>
+            <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">Watch</a>
+          </body>
+        </html>
+        """
+        extracted = outreach_prospector.extract_contacts_from_html(
+            non_profile_html, "https://footyhub.example"
+        )
+        self.assertEqual(extracted["socials"], {})
+
+        for valid_yt in (
+            "https://www.youtube.com/@FootyShow",
+            "https://www.youtube.com/channel/UC12345abcde",
+            "https://www.youtube.com/c/FootyShow",
+            "https://www.youtube.com/user/FootyShow",
+        ):
+            with self.subTest(valid_yt=valid_yt):
+                res = outreach_prospector.extract_contacts_from_html(
+                    f'<html><body><a href="{valid_yt}">YT</a></body></html>',
+                    "https://footyhub.example",
+                )
+                self.assertEqual(res["socials"].get("youtube"), valid_yt)
+
+    def test_run_discovery_pipeline_partitions_budget_per_language_and_rolls_over_unused_time(self):
+        # 1. Exhausted EN partition still reserves remaining budget for ES discovery & scanning
+        clock = {"now": 100.0}
+        discovered_deadlines: dict[str, float | None] = {}
+        scanned_domains: list[str] = []
+
+        def fake_discover(lang, _norm, _fetch, **kwargs):
+            discovered_deadlines[lang] = kwargs.get("deadline")
+            if lang == "en":
+                return [
+                    {"domain": "en-1.example", "language": "en", "source": "itunes_podcasts"},
+                    {"domain": "en-2.example", "language": "en", "source": "itunes_podcasts"},
+                ]
+            return [
+                {"domain": "es-1.example", "language": "es", "source": "wikidata_sparql"},
+                {"domain": "es-2.example", "language": "es", "source": "wikidata_sparql"},
+            ]
+
+        def fake_scan(domain, *, language="en", source="manual"):
+            scanned_domains.append(domain)
+            if domain == "en-1.example":
+                # Exceed EN's 5s partition (105.0) while leaving 4s of the 10s overall budget
+                clock["now"] = 106.0
+            else:
+                clock["now"] += 1.0
+            return {
+                "domain": domain,
+                "company": domain.split(".")[0].title(),
+                "verified_emails": [f"partners@{domain}"],
+                "unverified_emails": [],
+                "rejected_emails": [],
+                "primary_email": f"partners@{domain}",
+                "mx_verified": True,
+                "reachable": True,
+                "parked": False,
+                "relevance_score": 6,
+                "is_relevant": True,
+                "language": language,
+                "source": source,
+                "contact_forms": [],
+                "socials": {},
+            }
+
+        with (
+            mock.patch.object(
+                outreach_prospector.time, "monotonic", side_effect=lambda: clock["now"]
+            ),
+            mock.patch.object(
+                outreach_prospector, "discover_candidate_domains", side_effect=fake_discover
+            ),
+            mock.patch.object(outreach_prospector, "scan_prospect_domain", side_effect=fake_scan),
+        ):
+            summary = outreach_prospector.run_discovery_pipeline(
+                languages=("en", "es"),
+                max_prospects=5,
+                dry_run=True,
+                time_budget_seconds=10.0,
+            )
+
+        self.assertAlmostEqual(discovered_deadlines["en"], 105.0)
+        self.assertAlmostEqual(discovered_deadlines["es"], 110.0)
+        # EN stopped after en-1.example (partition exhausted), while ES still discovered & scanned both
+        self.assertEqual(scanned_domains, ["en-1.example", "es-1.example", "es-2.example"])
+        self.assertTrue(summary["time_budget_exceeded"])
+        self.assertEqual(summary["accepted"], 3)
+
+        # 2. Unused EN budget rolls over to ES
+        clock2 = {"now": 200.0}
+        deadlines2: dict[str, float | None] = {}
+        scanned2: list[str] = []
+
+        def fake_discover_2(lang, _norm, _fetch, **kwargs):
+            deadlines2[lang] = kwargs.get("deadline")
+            if lang == "en":
+                return [
+                    {"domain": "en-fast.example", "language": "en", "source": "itunes_podcasts"}
+                ]
+            return [
+                {"domain": "es-slow-1.example", "language": "es", "source": "wikidata_sparql"},
+                {"domain": "es-slow-2.example", "language": "es", "source": "wikidata_sparql"},
+            ]
+
+        def fake_scan_2(domain, *, language="en", source="manual"):
+            scanned2.append(domain)
+            if domain == "en-fast.example":
+                clock2["now"] += 1.0  # Uses only 1s of 5s EN share
+            elif domain == "es-slow-1.example":
+                clock2["now"] += (
+                    7.0  # Uses 7s (>5s), allowed via rollover from EN (now=208.0 < 210.0)
+                )
+            else:
+                clock2["now"] += 1.0
+            return {
+                "domain": domain,
+                "company": domain.split(".")[0].title(),
+                "verified_emails": [f"partners@{domain}"],
+                "unverified_emails": [],
+                "rejected_emails": [],
+                "primary_email": f"partners@{domain}",
+                "mx_verified": True,
+                "reachable": True,
+                "parked": False,
+                "relevance_score": 6,
+                "is_relevant": True,
+                "language": language,
+                "source": source,
+                "contact_forms": [],
+                "socials": {},
+            }
+
+        with (
+            mock.patch.object(
+                outreach_prospector.time, "monotonic", side_effect=lambda: clock2["now"]
+            ),
+            mock.patch.object(
+                outreach_prospector, "discover_candidate_domains", side_effect=fake_discover_2
+            ),
+            mock.patch.object(outreach_prospector, "scan_prospect_domain", side_effect=fake_scan_2),
+        ):
+            summary2 = outreach_prospector.run_discovery_pipeline(
+                languages=("en", "es"),
+                max_prospects=5,
+                dry_run=True,
+                time_budget_seconds=10.0,
+            )
+
+        self.assertAlmostEqual(deadlines2["en"], 205.0)
+        self.assertAlmostEqual(deadlines2["es"], 210.0)
+        self.assertEqual(scanned2, ["en-fast.example", "es-slow-1.example", "es-slow-2.example"])
+        self.assertFalse(summary2["time_budget_exceeded"])
+        self.assertEqual(summary2["accepted"], 3)
+
 
 PLAYMAKER_URL_RE = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)
 OUTREACH_OPTOUT_EN = (

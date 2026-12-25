@@ -164,7 +164,7 @@ FootyUI.bootGamePermalink(
           },
         },
         modal: {
-          scoreId: null,
+          scoreId: 'modal-guessed-in',
           extraInfoId: 'modal-club-name',
         },
         dayNavigation: {
@@ -651,16 +651,14 @@ FootyUI.bootGamePermalink(
       }
 
       // "Guessed In" stat
+      const guessedInText = won
+        ? score === 1
+          ? FootyI18n.t('cc_one_card', '1 card')
+          : FootyI18n.t('cc_many_cards', { count: score })
+        : '—';
       const guessedInEl = document.getElementById('modal-guessed-in');
       if (guessedInEl) {
-        if (won) {
-          guessedInEl.textContent =
-            score === 1
-              ? FootyI18n.t('cc_one_card', '1 card')
-              : FootyI18n.t('cc_many_cards', { count: score });
-        } else {
-          guessedInEl.textContent = '—';
-        }
+        guessedInEl.textContent = guessedInText;
       }
 
       const bestEl = document.getElementById('modal-best');
@@ -712,10 +710,12 @@ FootyUI.bootGamePermalink(
           : FootyI18n.t('top10_game_over_title', 'GAME OVER'),
         message: modalMessage,
         score,
+        scoreText: guessedInText,
         maxScore: totalPlayers,
         lives: livesLeft,
         initialLives: INITIAL_LIVES,
         streak: stats.streak,
+        bestStreak: stats.bestStreak,
         targetName: activeGameData.club,
         targetType: 'club',
         extraText: activeGameData.club,
