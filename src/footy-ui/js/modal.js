@@ -50,7 +50,13 @@ const ICON_SPORTS_SOCCER =
 import { runtimeState } from './state.js';
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { GAMES_REGISTRY } from './registry.js';
-import { FootyStorage } from './storage.js';
+import {
+  FootyStorage,
+  STREAK_MILESTONES,
+  computeArcadeStreakMetrics,
+  readAllDailyGameRecords,
+  getLastArcadeStreakUpdate,
+} from './storage.js';
 import { getActiveGameMetadata, detachGameStartListeners, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
 
@@ -464,10 +470,130 @@ export function FootyModal(cfg, facade) {
       scoreEl.textContent = `${opts.score}/${opts.maxScore}`;
       scoreEl.className = `font-headline text-2xl sm:text-3xl ${isPartial ? 'text-amber-400' : isWin ? 'text-correct' : 'text-on-surface-variant'}`;
     }
-    if (streakEl) streakEl.textContent = opts.streak;
+    const statsBox = scoreEl?.parentElement?.parentElement;
+    if (streakEl) {
+      streakEl.textContent = opts.streak;
+      const streakLabelEl = streakEl.previousElementSibling;
+      if (
+        streakLabelEl &&
+        /^(streak|racha)$/i.test(String(streakLabelEl.textContent || '').trim())
+      ) {
+        streakLabelEl.textContent = uiT('win_streak', isEs ? 'Racha Ganada' : 'Win Streak');
+      }
+    }
+
+    // Arcade Streak, Freeze Count, & Milestone Celebration (3, 7, 14, 30, 50, 100 days)
+    if (modalCard) {
+      const lastUpdate = getLastArcadeStreakUpdate();
+      const metrics = computeArcadeStreakMetrics(readAllDailyGameRecords());
+      const curArcade = Number.isFinite(opts.arcadeStreak)
+        ? Number(opts.arcadeStreak)
+        : Math.max(metrics.currentArcadeStreak, lastUpdate?.current || 0);
+      const bestArcade = Math.max(metrics.bestArcadeStreak, curArcade);
+      const freezes = Number.isFinite(opts.streakFreezes)
+        ? Number(opts.streakFreezes)
+        : (lastUpdate?.freezes ?? metrics.freezes);
+      const maxFreezes = metrics.maxFreezes || 2;
+      const milestone =
+        Number.isFinite(opts.arcadeStreakMilestone) &&
+        STREAK_MILESTONES.includes(Number(opts.arcadeStreakMilestone))
+          ? Number(opts.arcadeStreakMilestone)
+          : lastUpdate &&
+              !lastUpdate.alreadyCounted &&
+              STREAK_MILESTONES.includes(lastUpdate.milestone)
+            ? lastUpdate.milestone
+            : STREAK_MILESTONES.includes(curArcade) && lastUpdate?.current === curArcade
+              ? curArcade
+              : null;
+
+      let arcadeRow = $id('modal-arcade-streak-row');
+      if (curArcade > 0 || freezes > 0 || lastUpdate?.repaired || lastUpdate?.freezeUsed) {
+        if (!arcadeRow && typeof document.createElement === 'function') {
+          arcadeRow = $el('div');
+          arcadeRow.id = 'modal-arcade-streak-row';
+          arcadeRow.className = 'fa-modal-arcade-streak';
+          const anchor = statsBox?.parentElement === modalCard ? statsBox.nextSibling : null;
+          if (anchor && modalCard.insertBefore) modalCard.insertBefore(arcadeRow, anchor);
+          else modalCard.appendChild?.(arcadeRow);
+        }
+        if (arcadeRow) {
+          arcadeRow.classList?.remove('hidden');
+          const playedStreakLbl = uiT('played_streak', isEs ? 'Racha Jugada' : 'Played Streak');
+          const bestShortLbl = uiT('best_short', isEs ? 'Mejor' : 'Best');
+          const freezeLbl = uiT('streak_freezes_label', isEs ? 'Escudos' : 'Freezes');
+          const statusTags = [];
+          if (lastUpdate?.freezeUsed) {
+            statusTags.push(
+              `<span class="fa-modal-streak-pill is-freeze">❄️ ${escapeStatsHtml(
+                uiT('streak_freeze_used', isEs ? 'Escudo aplicado' : 'Freeze applied')
+              )}</span>`
+            );
+          }
+          if (lastUpdate?.freezeEarned) {
+            statusTags.push(
+              `<span class="fa-modal-streak-pill is-earned">✨ ${escapeStatsHtml(
+                uiT('streak_freeze_earned', isEs ? '+1 Escudo ganado' : '+1 Freeze earned')
+              )}</span>`
+            );
+          }
+          if (lastUpdate?.repaired) {
+            statusTags.push(
+              `<span class="fa-modal-streak-pill is-repaired">🔧 ${escapeStatsHtml(
+                uiT('streak_repaired_msg', isEs ? 'Ayer reparado' : 'Yesterday repaired')
+              )}</span>`
+            );
+          }
+          arcadeRow.innerHTML =
+            `<div class="fa-modal-arcade-streak-main">` +
+            `<span class="fa-modal-arcade-streak-stat">🔥 <span class="fa-modal-arcade-streak-lbl">${escapeStatsHtml(playedStreakLbl)}</span> <strong id="modal-arcade-streak-val" class="font-headline">${curArcade}</strong> <span class="fa-modal-arcade-streak-best">(${escapeStatsHtml(bestShortLbl)} ${bestArcade})</span></span>` +
+            `<span id="modal-streak-freezes" class="fa-modal-freeze-badge" title="${escapeStatsHtml(freezeLbl)}">❄️ ${freezes}/${maxFreezes} ${escapeStatsHtml(freezeLbl)}</span>` +
+            `</div>` +
+            (statusTags.length
+              ? `<div class="fa-modal-streak-pills">${statusTags.join('')}</div>`
+              : '');
+        }
+      } else if (arcadeRow) {
+        arcadeRow.classList?.add('hidden');
+      }
+
+      let milestoneBox = $id('modal-streak-milestone');
+      if (milestone) {
+        if (!milestoneBox && typeof document.createElement === 'function') {
+          milestoneBox = $el('div');
+          milestoneBox.id = 'modal-streak-milestone';
+          milestoneBox.className = 'fa-modal-streak-milestone';
+          milestoneBox.setAttribute('role', 'status');
+          if (arcadeRow?.parentElement === modalCard && modalCard.insertBefore) {
+            modalCard.insertBefore(milestoneBox, arcadeRow.nextSibling);
+          } else {
+            modalCard.appendChild?.(milestoneBox);
+          }
+        }
+        if (milestoneBox) {
+          milestoneBox.classList?.remove('hidden');
+          const milestoneTitle = uiT(
+            'streak_milestone_title',
+            { count: milestone },
+            isEs ? `¡Hito de ${milestone} días!` : `${milestone}-Day Streak Milestone!`
+          );
+          const milestoneSub = uiT(
+            'streak_milestone_sub',
+            { count: milestone },
+            isEs
+              ? `Has jugado ${milestone} días seguidos en Playmaker.`
+              : `You've played ${milestone} consecutive days on Playmaker.`
+          );
+          milestoneBox.innerHTML =
+            `<span class="fa-modal-milestone-icon" aria-hidden="true">🏆</span>` +
+            `<div class="fa-modal-milestone-copy"><strong>${escapeStatsHtml(milestoneTitle)}</strong><span>${escapeStatsHtml(milestoneSub)}</span></div>`;
+          FootyAnnouncer.announce(`${milestoneTitle} ${milestoneSub}`, 'polite');
+        }
+      } else if (milestoneBox) {
+        milestoneBox.classList?.add('hidden');
+      }
+    }
 
     let timeWrap = $id('modal-time-wrap');
-    const statsBox = scoreEl?.parentElement?.parentElement;
     if (resolvedSolveTimeSec !== null && statsBox) {
       if (!timeWrap && typeof document.createElement === 'function') {
         timeWrap = $el('div');

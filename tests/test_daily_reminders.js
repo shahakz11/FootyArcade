@@ -435,10 +435,15 @@ function test(name, fn) {
 
 console.log('Running daily calendar reminders unit tests...');
 
-test('builds RFC 5545 .ics with CRLF endings, RRULE:FREQ=DAILY, VALARM, floating DTSTART/DTEND, and localized URL', () => {
+test('builds RFC 5545 .ics with CRLF endings, RRULE:FREQ=DAILY, VALARM, timezone-aware DTSTART/DTEND, and localized URL', () => {
   const h = createHarness('/games/top_transfers.html');
   const now = new Date(2026, 11, 22, 12, 0, 0);
-  const icsEn = h.FootyUI.buildDailyReminderIcs({ time: '09:30', isEs: false, now });
+  const icsEn = h.FootyUI.buildDailyReminderIcs({
+    time: '09:30',
+    isEs: false,
+    now,
+    timeZone: 'America/New_York',
+  });
 
   assert.ok(icsEn.endsWith('\r\n'), '.ics must end with CRLF');
   assert.strictEqual(
@@ -451,14 +456,15 @@ test('builds RFC 5545 .ics with CRLF endings, RRULE:FREQ=DAILY, VALARM, floating
     'https://playmaker.best/?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder&utm_content=ics';
   assert.ok(icsEn.includes('BEGIN:VCALENDAR\r\n'));
   assert.ok(icsEn.includes('VERSION:2.0\r\n'));
+  assert.ok(icsEn.includes('X-WR-TIMEZONE:America/New_York\r\n'));
   assert.ok(icsEn.includes('BEGIN:VEVENT\r\n'));
   assert.ok(
-    icsEn.includes('DTSTART:20261223T093000\r\n'),
-    'DTSTART must roll past reminder times forward to tomorrow in floating local time'
+    icsEn.includes('DTSTART;TZID=America/New_York:20261223T093000\r\n'),
+    'DTSTART must roll past reminder times forward to tomorrow with IANA TZID'
   );
   assert.ok(
-    icsEn.includes('DTEND:20261223T094500\r\n'),
-    'DTEND must be 15 minutes after rolled-over DTSTART'
+    icsEn.includes('DTEND;TZID=America/New_York:20261223T094500\r\n'),
+    'DTEND must be 15 minutes after rolled-over DTSTART with IANA TZID'
   );
   assert.ok(/DTSTAMP:\d{8}T\d{6}Z\r\n/.test(icsEn), 'DTSTAMP must be UTC with Z suffix');
   assert.ok(icsEn.includes('RRULE:FREQ=DAILY\r\n'));
@@ -481,12 +487,20 @@ test('builds RFC 5545 .ics with CRLF endings, RRULE:FREQ=DAILY, VALARM, floating
   assert.ok(icsEn.includes('END:VCALENDAR\r\n'));
 
   // Spanish locale uses /es/ UTM-tagged URL and Spanish title
-  const icsEs = h.FootyUI.buildDailyReminderIcs({ time: '23:50', isEs: true, now });
+  const icsEs = h.FootyUI.buildDailyReminderIcs({
+    time: '23:50',
+    isEs: true,
+    now,
+    timeZone: 'Europe/Madrid',
+  });
   const unfoldedEs = icsEs.replace(/\r\n /g, '');
   const expectedIcsEsUrl =
     'https://playmaker.best/es/?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder&utm_content=ics';
-  assert.ok(icsEs.includes('DTSTART:20261222T235000\r\n'));
-  assert.ok(icsEs.includes('DTEND:20261223T000500\r\n'), 'DTEND must roll over midnight cleanly');
+  assert.ok(icsEs.includes('DTSTART;TZID=Europe/Madrid:20261222T235000\r\n'));
+  assert.ok(
+    icsEs.includes('DTEND;TZID=Europe/Madrid:20261223T000500\r\n'),
+    'DTEND must roll over midnight cleanly'
+  );
   assert.ok(
     unfoldedEs.includes(`URL:${expectedIcsEsUrl}\r\n`),
     `Expected UTM-tagged ES URL in unfolded .ics, got:\n${unfoldedEs}`
@@ -558,10 +572,18 @@ test('constructs prefilled Google Calendar deep-link URLs in EN and ES', () => {
   const h = createHarness('/games/top_transfers.html');
   const now = new Date(2026, 11, 22, 12, 0, 0);
 
-  const enUrl = new URL(h.FootyUI.buildGoogleCalendarUrl({ time: '09:00', isEs: false, now }));
+  const enUrl = new URL(
+    h.FootyUI.buildGoogleCalendarUrl({
+      time: '09:00',
+      isEs: false,
+      now,
+      timeZone: 'America/New_York',
+    })
+  );
   assert.strictEqual(enUrl.origin + enUrl.pathname, 'https://calendar.google.com/calendar/render');
   assert.strictEqual(enUrl.searchParams.get('action'), 'TEMPLATE');
   assert.strictEqual(enUrl.searchParams.get('dates'), '20261223T090000/20261223T091500');
+  assert.strictEqual(enUrl.searchParams.get('ctz'), 'America/New_York');
   assert.strictEqual(enUrl.searchParams.get('recur'), 'RRULE:FREQ=DAILY');
   assert.strictEqual(enUrl.searchParams.get('text'), 'Playmaker Daily Football Trivia');
   assert.ok(
@@ -572,8 +594,16 @@ test('constructs prefilled Google Calendar deep-link URLs in EN and ES', () => {
       )
   );
 
-  const esUrl = new URL(h.FootyUI.buildGoogleCalendarUrl({ time: '20:45', isEs: true, now }));
+  const esUrl = new URL(
+    h.FootyUI.buildGoogleCalendarUrl({
+      time: '20:45',
+      isEs: true,
+      now,
+      timeZone: 'Europe/Madrid',
+    })
+  );
   assert.strictEqual(esUrl.searchParams.get('dates'), '20261222T204500/20261222T210000');
+  assert.strictEqual(esUrl.searchParams.get('ctz'), 'Europe/Madrid');
   assert.strictEqual(esUrl.searchParams.get('recur'), 'RRULE:FREQ=DAILY');
   assert.strictEqual(esUrl.searchParams.get('text'), 'Playmaker Trivia Diario de Fútbol');
   assert.ok(
@@ -607,13 +637,18 @@ test('rolls past or exact-minute reminder times to tomorrow while keeping future
 
   // 1. Future time today stays on today's date
   const midday = new Date(2026, 11, 22, 12, 0, 0);
-  const futureIcs = h.FootyUI.buildDailyReminderIcs({ time: '15:30', isEs: false, now: midday });
+  const futureIcs = h.FootyUI.buildDailyReminderIcs({
+    time: '15:30',
+    isEs: false,
+    now: midday,
+    timeZone: 'UTC',
+  });
   assert.ok(
-    futureIcs.includes('DTSTART:20261222T153000\r\n'),
+    futureIcs.includes('DTSTART;TZID=UTC:20261222T153000\r\n'),
     'Future time today must keep today as DTSTART'
   );
   assert.ok(
-    futureIcs.includes('DTEND:20261222T154500\r\n'),
+    futureIcs.includes('DTEND;TZID=UTC:20261222T154500\r\n'),
     'Future time today must keep today as DTEND'
   );
   const futureGcal = new URL(
@@ -623,13 +658,18 @@ test('rolls past or exact-minute reminder times to tomorrow while keeping future
 
   // 2. Exact-minute equality (start === base) rolls forward to tomorrow
   const exactNow = new Date(2026, 11, 22, 9, 0, 0, 0);
-  const exactIcs = h.FootyUI.buildDailyReminderIcs({ time: '09:00', isEs: false, now: exactNow });
+  const exactIcs = h.FootyUI.buildDailyReminderIcs({
+    time: '09:00',
+    isEs: false,
+    now: exactNow,
+    timeZone: 'UTC',
+  });
   assert.ok(
-    exactIcs.includes('DTSTART:20261223T090000\r\n'),
+    exactIcs.includes('DTSTART;TZID=UTC:20261223T090000\r\n'),
     'Exact-minute equality must roll DTSTART to tomorrow'
   );
   assert.ok(
-    exactIcs.includes('DTEND:20261223T091500\r\n'),
+    exactIcs.includes('DTEND;TZID=UTC:20261223T091500\r\n'),
     'Exact-minute equality must roll DTEND to tomorrow'
   );
   const exactGcal = new URL(
@@ -643,13 +683,14 @@ test('rolls past or exact-minute reminder times to tomorrow while keeping future
     time: '23:50',
     isEs: false,
     now: lateNightNow,
+    timeZone: 'UTC',
   });
   assert.ok(
-    lateNightIcs.includes('DTSTART:20261223T235000\r\n'),
+    lateNightIcs.includes('DTSTART;TZID=UTC:20261223T235000\r\n'),
     'Past 23:50 must roll DTSTART to tomorrow 23:50'
   );
   assert.ok(
-    lateNightIcs.includes('DTEND:20261224T000500\r\n'),
+    lateNightIcs.includes('DTEND;TZID=UTC:20261224T000500\r\n'),
     'Past 23:50 must roll DTEND cleanly past midnight into the following day'
   );
   const lateNightGcal = new URL(
@@ -663,13 +704,14 @@ test('rolls past or exact-minute reminder times to tomorrow while keeping future
     time: '09:00',
     isEs: false,
     now: yearEndNow,
+    timeZone: 'UTC',
   });
   assert.ok(
-    yearEndIcs.includes('DTSTART:20270101T090000\r\n'),
+    yearEndIcs.includes('DTSTART;TZID=UTC:20270101T090000\r\n'),
     'Dec 31 past reminder must roll DTSTART to Jan 1 next year'
   );
   assert.ok(
-    yearEndIcs.includes('DTEND:20270101T091500\r\n'),
+    yearEndIcs.includes('DTEND;TZID=UTC:20270101T091500\r\n'),
     'Dec 31 past reminder must roll DTEND to Jan 1 next year'
   );
   const yearEndGcal = new URL(

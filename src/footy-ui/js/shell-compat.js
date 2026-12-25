@@ -20,7 +20,32 @@ import {
   openStatsModal,
   initStatsModal,
 } from './stats.js';
-import { closeSettingsModal, openSettingsModal, initDisplaySettings } from './settings.js';
+import {
+  closeSettingsModal,
+  openSettingsModal,
+  initDisplaySettings,
+  formatLocalUtcResetTime,
+} from './settings.js';
+import {
+  ARCADE_STREAK_STORAGE_KEY,
+  STREAK_MILESTONES,
+  getArcadeStreakState,
+  computeArcadeStreakMetrics,
+  recordArcadeDailyPlay,
+  recordYesterdayRepair,
+  isStreakRiskDismissedToday,
+  dismissStreakRiskBanner,
+  clearStorageCache,
+} from './storage.js';
+import {
+  exportBackupPayload,
+  encodeBackupCode,
+  decodeBackupCode,
+  parseAndValidateBackup,
+  restoreBackup,
+  downloadBackupJson,
+  isAllowedBackupKey,
+} from './backup.js';
 import {
   getLeaderboardApiUrl,
   sanitizeLeaderboardNickname,
@@ -60,6 +85,23 @@ function initFootyShellRuntime(global) {
       initDisplaySettings,
       openSettingsModal,
       closeSettingsModal,
+      formatLocalUtcResetTime,
+      ARCADE_STREAK_STORAGE_KEY,
+      STREAK_MILESTONES,
+      getArcadeStreakState,
+      computeArcadeStreakMetrics,
+      recordArcadeDailyPlay,
+      recordYesterdayRepair,
+      isStreakRiskDismissedToday,
+      dismissStreakRiskBanner,
+      clearStorageCache,
+      exportBackupPayload,
+      encodeBackupCode,
+      decodeBackupCode,
+      parseAndValidateBackup,
+      restoreBackup,
+      downloadBackupJson,
+      isAllowedBackupKey,
       getLeaderboardApiUrl,
       sanitizeLeaderboardNickname,
       getLeaderboardParticipantId,

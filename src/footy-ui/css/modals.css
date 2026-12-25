@@ -452,3 +452,156 @@
     display: flex;
   }
 }
+
+/* ── Post-Game Modal Arcade Streak, Freezes & Milestones ──── */
+.fa-modal-arcade-streak {
+  width: 100%;
+  margin-top: 0.65rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--fa-border-default);
+  background: var(--fa-surface-subtle-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.fa-modal-arcade-streak.hidden,
+.fa-modal-streak-milestone.hidden {
+  display: none !important;
+}
+
+.fa-modal-arcade-streak-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  color: var(--fa-text-strong);
+}
+
+.fa-modal-arcade-streak-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.fa-modal-arcade-streak-lbl {
+  font-family: var(--fa-font-mono);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fa-text-muted);
+}
+
+.fa-modal-arcade-streak-best {
+  font-size: 0.7rem;
+  color: var(--fa-text-muted);
+}
+
+.fa-modal-freeze-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.18rem 0.55rem;
+  border-radius: 9999px;
+  font-family: var(--fa-font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #38bdf8;
+}
+
+:root[data-theme='light'] .fa-modal-freeze-badge {
+  color: #0369a1;
+  background: rgba(2, 132, 199, 0.12);
+  border-color: rgba(2, 132, 199, 0.35);
+}
+
+.fa-modal-streak-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.fa-modal-streak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 9999px;
+  font-family: var(--fa-font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.fa-modal-streak-pill.is-freeze {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+.fa-modal-streak-pill.is-earned,
+.fa-modal-streak-pill.is-repaired {
+  background: rgba(var(--fa-correct-rgb), 0.16);
+  color: var(--fa-correct-hex);
+}
+
+.fa-modal-streak-milestone {
+  width: 100%;
+  margin-top: 0.55rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.55);
+  background: linear-gradient(
+    135deg,
+    rgba(var(--fa-accent-rgb, 57, 255, 20), 0.16),
+    rgba(245, 158, 11, 0.14)
+  );
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-align: left;
+  animation: fa-milestone-pop 0.35s ease-out;
+}
+
+.fa-modal-milestone-icon {
+  font-size: 1.5rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.fa-modal-milestone-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.78rem;
+  color: var(--fa-text-strong);
+}
+
+.fa-modal-milestone-copy strong {
+  font-size: 0.86rem;
+  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+}
+
+:root[data-theme='light'] .fa-modal-milestone-copy strong {
+  color: var(--fa-correct-hex);
+}
+
+@keyframes fa-milestone-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fa-modal-streak-milestone {
+    animation: none;
+  }
+}

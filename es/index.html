@@ -52,13 +52,15 @@
     <noscript>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap"/>
     </noscript>
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=62"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=62"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=63"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=63"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-3WZILRAB.js"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-6TLNJBO2.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-CQ4OVYU3.js"/>
-    <link rel="modulepreload" href="../games/chunks/chunk-TPQIXWXQ.js"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=62" media="print" onload="this.media='all'"/>
+    <link rel="modulepreload" href="../games/chunks/chunk-HANTEJKU.js"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=63" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=62"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=63"/>
     </noscript>
     <style>
         :root { --fa-accent-rgb: 57,255,20; --fa-text-glow-color: rgba(57,255,20,0.4); }
@@ -425,22 +427,26 @@
                     </button>
                 </div>
             </div>
-            <div class="fa-standings-stats fa-standings-stats-4 grid grid-cols-2 gap-3 shrink-0 w-full md:w-auto">
-                <div class="bg-black/40 border border-white/5 px-5 py-3 rounded-xl text-center min-w-[110px]">
+            <div class="fa-standings-stats fa-standings-stats-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 shrink-0 w-full md:w-auto">
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px]">
                     <span id="global-played" class="block font-headline text-3xl text-accent">0</span>
                     <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Jugadas</span>
                 </div>
-                <div class="bg-black/40 border border-white/5 px-5 py-3 rounded-xl text-center min-w-[110px]">
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px]">
                     <span id="global-wins" class="block font-headline text-3xl text-accent">0</span>
                     <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Victorias</span>
                 </div>
-                <div class="bg-black/40 border border-white/5 px-5 py-3 rounded-xl text-center min-w-[110px]">
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px]">
                     <span id="global-arcade-streak" class="block font-headline text-3xl text-accent">0</span>
-                    <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Racha Arcade</span>
+                    <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Racha Jugada</span>
                 </div>
-                <div class="bg-black/40 border border-white/5 px-5 py-3 rounded-xl text-center min-w-[110px]">
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px]">
+                    <span id="global-best-arcade-streak" class="block font-headline text-3xl text-accent">0</span>
+                    <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Mejor Racha Jugada</span>
+                </div>
+                <div class="bg-black/40 border border-white/5 px-4 py-3 rounded-xl text-center min-w-[100px] col-span-2 sm:col-span-1">
                     <span id="global-streak" class="block font-headline text-3xl text-accent">0</span>
-                    <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Mejor Racha</span>
+                    <span class="text-[10px] uppercase text-on-surface-variant font-mono tracking-wider">Mejor Racha Ganada</span>
                 </div>
             </div>
         </section>
@@ -954,9 +960,9 @@
 <!-- GEO:HOME_FOOTER_LINKS_END -->
     </footer>
 
-    <script src="../games/footy-i18n.es.min.js?v=62"></script>
-    <script type="module" src="../games/footy-shell.min.js?v=62"></script>
-    <script src="../games/footy-lobby.min.js?v=62"></script>
+    <script src="../games/footy-i18n.es.min.js?v=63"></script>
+    <script type="module" src="../games/footy-shell.min.js?v=63"></script>
+    <script src="../games/footy-lobby.min.js?v=63"></script>
     <script>
         if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.init === 'function') {
             FootyLobby.init({

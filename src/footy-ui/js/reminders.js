@@ -80,6 +80,51 @@ export function foldIcsLine(line, maxOctets = 75) {
 }
 
 const _p2 = (n) => String(n).padStart(2, '0');
+const IANA_TZ_RE = /^[A-Za-z0-9_+-]+(?:\/[A-Za-z0-9_+-]+)*$/;
+
+export function resolveLocalTimeZone(explicitTz) {
+  if (typeof explicitTz === 'string') {
+    const t = explicitTz.trim();
+    return t && IANA_TZ_RE.test(t) ? t : '';
+  }
+  try {
+    const tz =
+      typeof Intl !== 'undefined' &&
+      typeof Intl.DateTimeFormat === 'function' &&
+      Intl.DateTimeFormat().resolvedOptions?.().timeZone;
+    return typeof tz === 'string' && IANA_TZ_RE.test(tz.trim()) ? tz.trim() : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+export function formatLocalUtcResetTime(opts = {}) {
+  const isEs = typeof opts.isEs === 'boolean' ? opts.isEs : isSpanishLocale();
+  const tz = resolveLocalTimeZone(opts.timeZone);
+  const now = opts.now instanceof Date && !Number.isNaN(opts.now.getTime()) ? opts.now : new Date();
+  const nextUtcMidnight = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0)
+  );
+  let localTime = '';
+  try {
+    if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+      const fmtOpts = { hour: '2-digit', minute: '2-digit' };
+      if (tz) fmtOpts.timeZone = tz;
+      localTime = new Intl.DateTimeFormat(isEs ? 'es-ES' : 'en-US', fmtOpts).format(
+        nextUtcMidnight
+      );
+    }
+  } catch (_) {
+    localTime = `${_p2(nextUtcMidnight.getHours())}:${_p2(nextUtcMidnight.getMinutes())}`;
+  }
+  const label = localTime
+    ? isEs
+      ? `00:00 UTC (${localTime} hora local)`
+      : `00:00 UTC (${localTime} local)`
+    : '00:00 UTC';
+  return { localTime, timeZone: tz, label };
+}
+
 function _fmtDt(d, utc) {
   const g = (k) => d[`get${utc ? 'UTC' : ''}${k}`]();
   return `${g('FullYear')}${_p2(g('Month') + 1)}${_p2(g('Date'))}T${_p2(g('Hours'))}${_p2(g('Minutes'))}${_p2(g('Seconds'))}${utc ? 'Z' : ''}`;
@@ -113,31 +158,48 @@ function _resolveReminderCopy(opts = {}, defaultUtmContent = '') {
     });
   const title =
     opts.title || (isEs ? 'Playmaker Trivia Diario de Fútbol' : 'Playmaker Daily Football Trivia');
+  const resetInfo = formatLocalUtcResetTime({
+    isEs,
+    timeZone: opts.timeZone,
+    now: opts.now,
+  });
   const description =
     opts.description ||
     (isEs
-      ? `Juega los 12 retos diarios antes de 00:00 UTC: ${url}`
-      : `Play today's 12 daily games before 00:00 UTC: ${url}`);
-  return { isEs, url, title, description };
+      ? `Juega los 12 retos diarios antes de ${resetInfo.label}: ${url}`
+      : `Play today's 12 daily games before ${resetInfo.label}: ${url}`);
+  return {
+    isEs,
+    url,
+    title,
+    description,
+    timeZone: resetInfo.timeZone,
+    resetLabel: resetInfo.label,
+  };
 }
 
 export function buildDailyReminderIcs(opts = {}) {
-  const { isEs, url, title, description } = _resolveReminderCopy(opts, 'ics');
+  const { isEs, url, title, description, timeZone } = _resolveReminderCopy(opts, 'ics');
   const { base, start, end } = _resolveReminderDates(
     opts.time ?? getReminderPrefs().time,
     opts.now
   );
+  const dtStartLine = timeZone
+    ? `DTSTART;TZID=${timeZone}:${_fmtDt(start)}`
+    : `DTSTART:${_fmtDt(start)}`;
+  const dtEndLine = timeZone ? `DTEND;TZID=${timeZone}:${_fmtDt(end)}` : `DTEND:${_fmtDt(end)}`;
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Playmaker//Daily Football Trivia Reminders//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
+    ...(timeZone ? [`X-WR-TIMEZONE:${timeZone}`] : []),
     'BEGIN:VEVENT',
     `UID:playmaker-daily-reminder-${isEs ? 'es' : 'en'}@playmaker.best`,
     `DTSTAMP:${_fmtDt(base, 1)}`,
-    `DTSTART:${_fmtDt(start)}`,
-    `DTEND:${_fmtDt(end)}`,
+    dtStartLine,
+    dtEndLine,
     'RRULE:FREQ=DAILY',
     `SUMMARY:${escapeIcsText(title)}`,
     `DESCRIPTION:${escapeIcsText(description)}`,
@@ -154,10 +216,11 @@ export function buildDailyReminderIcs(opts = {}) {
 }
 
 export function buildGoogleCalendarUrl(opts = {}) {
-  const { title, description } = _resolveReminderCopy(opts, 'gcal');
+  const { title, description, timeZone } = _resolveReminderCopy(opts, 'gcal');
   const { start, end } = _resolveReminderDates(opts.time ?? getReminderPrefs().time, opts.now);
   const enc = encodeURIComponent;
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${enc(title)}&details=${enc(description)}&dates=${enc(`${_fmtDt(start)}/${_fmtDt(end)}`)}&recur=${enc('RRULE:FREQ=DAILY')}`;
+  const ctzParam = timeZone ? `&ctz=${enc(timeZone)}` : '';
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${enc(title)}&details=${enc(description)}&dates=${enc(`${_fmtDt(start)}/${_fmtDt(end)}`)}&recur=${enc('RRULE:FREQ=DAILY')}${ctzParam}`;
 }
 
 function _resolveEntrySource(opts) {

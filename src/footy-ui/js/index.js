@@ -66,7 +66,27 @@ import {
   shakeElement,
   createSolveTimer,
 } from './lives.js';
-import { FootyStorage } from './storage.js';
+import {
+  FootyStorage,
+  ARCADE_STREAK_STORAGE_KEY,
+  STREAK_MILESTONES,
+  getArcadeStreakState,
+  computeArcadeStreakMetrics,
+  recordArcadeDailyPlay,
+  recordYesterdayRepair,
+  isStreakRiskDismissedToday,
+  dismissStreakRiskBanner,
+  clearStorageCache,
+} from './storage.js';
+import {
+  exportBackupPayload,
+  encodeBackupCode,
+  decodeBackupCode,
+  parseAndValidateBackup,
+  restoreBackup,
+  downloadBackupJson,
+  isAllowedBackupKey,
+} from './backup.js';
 import {
   getActiveGameMetadata,
   isPassAndPlayActive,
@@ -320,6 +340,22 @@ bootstrapFootyRuntime(
     initGameSuggestions,
     renderOutcomeBadge,
     playSfx,
+    ARCADE_STREAK_STORAGE_KEY,
+    STREAK_MILESTONES,
+    getArcadeStreakState,
+    computeArcadeStreakMetrics,
+    recordArcadeDailyPlay,
+    recordYesterdayRepair,
+    isStreakRiskDismissedToday,
+    dismissStreakRiskBanner,
+    clearStorageCache,
+    exportBackupPayload,
+    encodeBackupCode,
+    decodeBackupCode,
+    parseAndValidateBackup,
+    restoreBackup,
+    downloadBackupJson,
+    isAllowedBackupKey,
   },
   [
     [
@@ -336,7 +372,7 @@ bootstrapFootyRuntime(
       loadStats,
       'initStatsModal,openStatsModal,closeStatsModal,computeGameStatsData,computeLobbyStatsData',
     ],
-    [loadSettings, 'openSettingsModal,closeSettingsModal'],
+    [loadSettings, 'openSettingsModal,closeSettingsModal,formatLocalUtcResetTime'],
     [loadPwa, 'initPWAInstall,showIOSInstallSheet,renderPWABanner'],
     [
       loadLeaderboard,
