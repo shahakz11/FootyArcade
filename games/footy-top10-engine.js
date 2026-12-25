@@ -1201,6 +1201,7 @@
 
       global.FootyEngineKit?.bindPassAndPlay?.({
         gameId: GAME_ID,
+        anchorSelector: '#fa-guess-panel',
         initialLives: INITIAL_LIVES,
         getPuzzleNum: () => puzzleNum,
         tagSlot: tagRowOwner,
