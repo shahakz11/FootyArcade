@@ -1833,8 +1833,8 @@ input.fa-has-clear-btn {
     min-height: 44px;
     padding: 0.5rem 0.75rem;
     border-radius: 9999px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--fa-input-border-resting);
+    background: var(--fa-surface-subtle-bg);
     color: var(--fa-text-muted, #94a3b8);
     font-family:
       ui-monospace,
@@ -1848,6 +1848,9 @@ input.fa-has-clear-btn {
     cursor: pointer;
     max-width: 100%;
     box-sizing: border-box;
+  }
+  :root[data-contrast=high] #game-note-bar.fa-note-collapsible .fa-note-toggle {
+    border-width: 2px;
   }
   #game-note-bar.fa-note-collapsible > div {
     display: none;
