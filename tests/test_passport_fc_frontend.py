@@ -400,7 +400,7 @@ const esSurrender = runScenario({
 if (esSurrender.title !== 'TE RENDISTE') throw new Error(`Unexpected ES surrender title: ${esSurrender.title}`);
 if (esSurrender.message !== 'Terminaste la escalera antes de tiempo con 1 de 4 pasos para Leipzig.') throw new Error(`Unexpected ES surrender msg: ${esSurrender.message}`);
 
-// 3. Archive page (isBackInTime = true) keeps #bit-wrapper hidden
+// 3. Archive page (isBackInTime = true) shows #bit-wrapper with Today's Puzzle + adjacent archive links
 const archivePage = runScenario({
     pathname: '/games/passport_fc_d1.html',
     lang: 'en',
@@ -408,8 +408,8 @@ const archivePage = runScenario({
     puzzleNum: 94,
     stepRecords: [{ won: true }, { won: true }, { won: true }, { won: true }]
 });
-if (!archivePage.bitWrapperHidden || archivePage.bitLinkCount !== 0) {
-    throw new Error(`Archive page should keep #bit-wrapper hidden with 0 links, got hidden=${archivePage.bitWrapperHidden}, count=${archivePage.bitLinkCount}`);
+if (archivePage.bitWrapperHidden || archivePage.bitLinkCount < 1) {
+    throw new Error(`Archive page should unhide #bit-wrapper with Today's Puzzle and adjacent archive links, got hidden=${archivePage.bitWrapperHidden}, count=${archivePage.bitLinkCount}`);
 }
 
 // 4. Puzzle #1 keeps #bit-wrapper hidden

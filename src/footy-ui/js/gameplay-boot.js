@@ -10,27 +10,21 @@ export function hasSignal(searchRe, hashRe, prefixRe, globalObj = window, fallba
     const { hash = '', search = '' } = globalObj.location || {};
     if (searchRe.test(search) || hashRe.test(hash)) return true;
     const ss = globalObj.sessionStorage;
-    if (ss) {
-      if (typeof ss.length === 'number' && typeof ss.key === 'function') {
-        for (let i = 0; i < ss.length; i++) {
-          if (prefixRe.test(ss.key(i) || '')) return true;
-        }
-      } else if (fallback?.(prefixRe)) {
-        return true;
-      }
-    }
+    if (ss?.length >= 0 && ss.key) {
+      for (let i = 0; i < ss.length; i++) if (prefixRe.test(ss.key(i) || '')) return true;
+    } else if (ss && fallback?.(prefixRe)) return true;
   } catch (_) {}
   return false;
 }
 
-export function createAutoInitHowToPlay({
-  global: globalObj = window,
-  fallbackSignal,
+export function createAutoInitHowToPlay(
   resolveGameId,
   shouldAutoOpen,
   onAutoOpen,
-}) {
-  return function autoInitHowToPlay() {
+  globalObj = window,
+  fallbackSignal
+) {
+  return () => {
     const m = $id('how-to-play-modal');
     if (
       m &&
@@ -48,21 +42,17 @@ export function createAutoInitHowToPlay({
   };
 }
 
-export function createAutoInitChallenge({ global: globalObj = window, fallbackSignal, onInit }) {
-  return function autoInitChallenge() {
-    if (
-      hasSignal(
-        /[?&](?:oc=|c=|mode=open-challenge)/,
-        /[#&](?:oc|c)=/,
-        /^fa_(?:oc_scope|challenge)_/,
-        globalObj,
-        fallbackSignal
-      )
-    ) {
-      return onInit();
-    }
-    return null;
-  };
+export function createAutoInitChallenge(onInit, globalObj = window, fallbackSignal) {
+  return () =>
+    hasSignal(
+      /[?&](?:oc=|c=|mode=open-challenge)/,
+      /[#&](?:oc|c)=/,
+      /^fa_(?:oc_scope|challenge)_/,
+      globalObj,
+      fallbackSignal
+    )
+      ? onInit()
+      : null;
 }
 
 export function mountOpenChallengeTrigger(showLobbyBtn, gameId, onOpen) {

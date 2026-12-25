@@ -140,21 +140,21 @@ function initFootyUIRuntime(global) {
       (prefixRe.test('fa_challenge_') && getActiveChallenge()) ||
       (prefixRe.test('fa_oc_scope_') && getActiveOpenChallenge())
     );
-  const autoInitHowToPlay = createAutoInitHowToPlay({
+  const autoInitHowToPlay = createAutoInitHowToPlay(
+    resolveOnboardingGameId,
+    shouldAutoOpenHowToPlay,
+    () => global.FootyUI?.initHowToPlay?.(),
     global,
-    fallbackSignal,
-    resolveGameId: resolveOnboardingGameId,
-    shouldAutoOpen: shouldAutoOpenHowToPlay,
-    onAutoOpen: () => global.FootyUI?.initHowToPlay?.(),
-  });
-  const autoInitChallenge = createAutoInitChallenge({
-    global,
-    fallbackSignal,
-    onInit: () => {
+    fallbackSignal
+  );
+  const autoInitChallenge = createAutoInitChallenge(
+    () => {
       global.FootyUI?.initChallenge?.();
       global.FootyUI?.initOpenChallenge?.();
     },
-  });
+    global,
+    fallbackSignal
+  );
   const _challengeApi = {
     getChallengeModeMeta,
     formatChallengeStats,
