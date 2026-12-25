@@ -401,8 +401,9 @@
 
   .fa-title-stepper-row #nav-back-btn,
   .fa-title-stepper-row #nav-front-btn {
-    min-height: 30px;
-    padding: 4px 6px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px;
   }
 
   #fa-lives-bar {
@@ -415,8 +416,9 @@
   }
 
   #fa-lives-bar button {
-    min-height: 32px;
-    padding: 4px 8px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px 10px;
     font-size: 0.6875rem;
   }
 
@@ -429,7 +431,9 @@
     align-items: center;
     justify-content: center;
     gap: 0.375rem;
-    padding: 0.25rem 0.625rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
     border-radius: 9999px;
     border: 1px solid rgba(255, 255, 255, 0.12);
     background: rgba(255, 255, 255, 0.04);
@@ -439,6 +443,7 @@
     line-height: 1.2;
     cursor: pointer;
     max-width: 100%;
+    box-sizing: border-box;
   }
 
   #game-note-bar.fa-note-collapsible > div {
