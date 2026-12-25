@@ -965,6 +965,11 @@ async function runShareAttributionTests() {
     'Challenge ID',
     'Entry Source',
     'Shot Clock Seconds',
+    'First Visit Date',
+    'Days Since Last Visit',
+    'Is Returning Day',
+    'Arcade Streak',
+    'Session Games Completed',
   ]);
 
   // Verify ?c= query challenge link attributes to challenge_link / social_share

@@ -55,7 +55,7 @@ export function saveArcadeStreakState(state) {
   return { ...n, frozenDates: [...n.frozenDates], repairedDates: [...n.repairedDates] };
 }
 
-export function collectPlayedDatesFromRecord(data, dateSet) {
+function _collectArcadePlayedDates(data, dateSet) {
   if (!_streakIsPlainObj(data)) return;
   if (typeof data.lastPlayedDate === 'string' && _STREAK_UTC_RE.test(data.lastPlayedDate)) {
     dateSet.add(data.lastPlayedDate);
@@ -144,7 +144,7 @@ export function computeArcadeStreakMetrics(records, referenceDate, arcadeStateOv
     : getArcadeStreakState();
   const playedSet = new Set();
   if (Array.isArray(records)) {
-    for (const rec of records) collectPlayedDatesFromRecord(rec, playedSet);
+    for (const rec of records) _collectArcadePlayedDates(rec, playedSet);
   }
   for (const rd of state.repairedDates) playedSet.add(rd);
   const frozenSet = new Set(state.frozenDates.filter((d) => !playedSet.has(d)));

@@ -1,6 +1,6 @@
 // Lazy-only helpers and icon paths shared by dynamically loaded game chunks
 // (kept out of core.js so footy-shell.min.js and footy-ui.min.js stay under initial-graph budgets).
-import { FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, escapeStatsHtml } from './core.js';
+import { FEEDBACK_WEBHOOK_URL, isSpanishLocale, uiT, escapeStatsHtml, todayStr } from './core.js';
 import { GAMES_REGISTRY } from './registry.js';
 
 export const ICON_ARROW_BACK = 'M19 12H5m7 7-7-7 7-7';
@@ -197,4 +197,50 @@ export function fetchGiphyGif(query, callback) {
       console.warn('Giphy:', err);
       callback(null);
     });
+}
+
+const UTC_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const parseLazyUtcMs = (dateStr) => {
+  const m = typeof dateStr === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+};
+export const computeUtcDayDiff = (fromDateStr, toDateStr) => {
+  const fromMs = parseLazyUtcMs(fromDateStr);
+  const toMs = parseLazyUtcMs(toDateStr);
+  return fromMs !== null && toMs !== null ? Math.round((toMs - fromMs) / 86400000) : null;
+};
+const shiftLazyUtcDateStr = (dateStr, deltaDays) => {
+  const ms = parseLazyUtcMs(dateStr);
+  return ms !== null ? new Date(ms + deltaDays * 86400000).toISOString().slice(0, 10) : null;
+};
+
+export function collectPlayedDatesFromRecord(data, dateSet) {
+  if (!data || typeof data !== 'object') return;
+  if (typeof data.lastPlayedDate === 'string' && UTC_DATE_RE.test(data.lastPlayedDate)) {
+    dateSet.add(data.lastPlayedDate);
+  }
+  if (data.history && typeof data.history === 'object') {
+    for (const k of Object.keys(data.history)) {
+      if (k.startsWith('bit_')) continue;
+      const d = data.history[k]?.date;
+      if (typeof d === 'string' && UTC_DATE_RE.test(d)) dateSet.add(d);
+    }
+  }
+}
+
+export function computeArcadeStreakFromRecords(records, referenceDate) {
+  const dates = new Set();
+  for (const data of records) collectPlayedDatesFromRecord(data, dates);
+  const today =
+    typeof referenceDate === 'string' && UTC_DATE_RE.test(referenceDate)
+      ? referenceDate
+      : todayStr();
+  const yesterday = shiftLazyUtcDateStr(today, -1);
+  let cursor = dates.has(today) ? today : dates.has(yesterday) ? yesterday : null;
+  let streak = 0;
+  while (cursor && dates.has(cursor)) {
+    streak++;
+    cursor = shiftLazyUtcDateStr(cursor, -1);
+  }
+  return streak;
 }
