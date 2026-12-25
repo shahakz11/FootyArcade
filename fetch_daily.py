@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "73"
+ASSET_VERSION = "74"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 
@@ -2679,6 +2679,8 @@ OFFLINE_ESSENTIAL_CHUNK_PREFIXES = (
     "settings",
     "share",
     "stats",
+    "var",
+    "header-overflow",
 )
 
 
@@ -2751,6 +2753,15 @@ def get_static_footy_shell_chunks(root_dir=ROOT_DIR):
 def get_precache_footy_ui_chunks(root_dir=ROOT_DIR):
     """Extracts sorted static ESM chunks (with transitive static deps) for sw.js precaching."""
     return get_static_footy_ui_chunks(root_dir=root_dir, include_offline_essential=False)
+
+
+def get_daily_pack_lazy_chunks(root_dir=ROOT_DIR):
+    """Extracts sorted core offline lazy ESM chunks (and non-precached transitive deps) for daily pack caching."""
+    all_offline_chunks = get_static_footy_ui_chunks(
+        root_dir=root_dir, include_offline_essential=True
+    )
+    precache_set = set(get_precache_footy_ui_chunks(root_dir=root_dir))
+    return sorted(chunk for chunk in all_offline_chunks if chunk not in precache_set)
 
 
 def inject_static_chunk_modulepreloads(html_text, root_dir=ROOT_DIR, static_chunks=None):
