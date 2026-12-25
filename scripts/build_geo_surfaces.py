@@ -2058,6 +2058,7 @@ def inject_game_geo_blocks(html_content, game_cfg, lang="en", seo_metadata=None)
 
 def build_homepage_jsonld(games, lang="en", date_modified=None):
     live_games = get_live_games(games)
+    mode_count = len(live_games)
     is_es = lang == "es"
     resolved_date_modified = resolve_date_modified(date_modified)
 
@@ -2073,14 +2074,12 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
         hub_url = f"{SITE_URL}/"
         website_name = "Playmaker"
         website_desc = (
-            "Daily football and soccer trivia games — guess record transfers, career paths, "
-            "player chains, historic lineups, and single-season top scorers."
+            f"Play {mode_count} free daily football trivia games: transfers, lineups, "
+            "teammates & scorers. Play solo, Pass & Play, or Open Challenge instantly—no sign-up."
         )
         list_name = "Playmaker Daily Football Trivia Game Modes"
 
     faqs_src = build_homepage_faqs(games, lang="es" if is_es else "en")
-
-    mode_count = len(live_games)
     if is_es:
         feature_list = [
             f"{mode_count} modos diarios gratuitos de trivia de fútbol",
