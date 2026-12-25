@@ -103,7 +103,7 @@ def get_operational_date(date_override=None):
             return date_override.date()
         if isinstance(date_override, datetime.date):
             return date_override
-        return datetime.datetime.strptime(str(date_override), "%Y-%m-%d").date()
+        return datetime.date.fromisoformat(str(date_override))
     try:
         return datetime.datetime.now(PLAYMAKER_TZ).date()
     except Exception:
@@ -116,9 +116,7 @@ def to_playmaker_date_str(iso_timestamp):
         return ""
     raw = str(iso_timestamp).strip()
     try:
-        normalized = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
-        normalized = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", normalized)
-        dt = datetime.datetime.fromisoformat(normalized)
+        dt = datetime.datetime.fromisoformat(raw)
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=datetime.UTC)
         return dt.astimezone(PLAYMAKER_TZ).strftime("%Y-%m-%d")
