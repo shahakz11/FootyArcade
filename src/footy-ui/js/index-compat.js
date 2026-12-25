@@ -121,7 +121,9 @@ import {
   buildShareText,
   share,
   shareWhatsApp,
+  shareX,
   shareImage,
+  renderScorecardPreview,
   shareOpenChallengeImage,
 } from './share.js';
 import { showFeedback, startVarReview } from './var.js';
@@ -202,7 +204,9 @@ function initFootyUIRuntime(global) {
       shakeElement,
       share,
       shareWhatsApp,
+      shareX,
       shareImage,
+      renderScorecardPreview,
       shareOpenChallengeImage,
       buildShareText,
       buildShareUrl,
