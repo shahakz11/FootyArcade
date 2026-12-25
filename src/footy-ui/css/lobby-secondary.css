@@ -70,12 +70,15 @@
   cursor: default;
 }
 
-@media (max-width: 639px) {
+@media (max-width: 639px), (pointer: coarse) {
   .fa-offline-pill {
-    gap: 0.15rem;
-    padding: 0.1rem 0.35rem;
+    gap: 0.2rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.5rem 0.65rem;
     font-size: 0.5625rem;
     letter-spacing: 0.02em;
+    box-sizing: border-box;
   }
 }
 

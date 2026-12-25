@@ -112,6 +112,7 @@
 @media (max-width: 640px), (pointer: coarse) {
   .fa-filter-chip,
   .fa-filter-toggle {
+    min-width: 44px;
     min-height: 44px;
     box-sizing: border-box;
   }

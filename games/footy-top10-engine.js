@@ -34,7 +34,7 @@
 
     const $ = (id) => document.getElementById(id);
     const HINT_BTN_BASE =
-      'w-10 h-10 min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl border transition-colors';
+      'w-11 h-11 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border transition-colors';
     const HINT_BTN_USED = `${HINT_BTN_BASE} bg-correct/10 border-correct/20 text-correct/50 cursor-default`;
     const hideRowBtns = (i) => {
       ['row-actions-', 'hint-btn-', 'reveal-btn-'].forEach((p) =>
