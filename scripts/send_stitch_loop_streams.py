@@ -393,15 +393,16 @@ def _normalize_ga4_property_id(raw_property_id: str | None) -> str:
     return f"properties/{cleaned}" if cleaned.isdigit() else ""
 
 
+GA4_SHARE_EVENTS: frozenset[str] = frozenset(
+    {"share", "daily_scorecard_share", "open_challenge_shared"}
+)
+
+
 def _compute_ga4_funnel_rates(event_counts: dict[str, int], sessions: int) -> dict:
     """Compute Playmaker gameplay funnel ratios from GA4 event totals."""
     game_starts = int(event_counts.get("game_start", 0) or 0)
     game_ends = int(event_counts.get("game_end", 0) or 0)
-    shares = sum(
-        int(count or 0)
-        for name, count in event_counts.items()
-        if name == "share" or "share" in name
-    )
+    shares = sum(int(event_counts.get(name, 0) or 0) for name in GA4_SHARE_EVENTS)
     starts_per_session = round(game_starts / sessions, 4) if sessions > 0 else 0.0
     return {
         "game_starts": game_starts,
@@ -478,7 +479,7 @@ def _collect_ga4_window(
             "dimensions": [{"name": "eventName"}],
             "metrics": [{"name": "eventCount"}, {"name": "activeUsers"}],
             "orderBys": [{"metric": {"metricName": "eventCount"}, "desc": True}],
-            "limit": 25,
+            "limit": 100,
         },
     ).execute()
     top_events = []
@@ -487,7 +488,8 @@ def _collect_ga4_window(
         name = row["dimensionValues"][0]["value"]
         count = int(float(row["metricValues"][0]["value"]))
         users = int(float(row["metricValues"][1]["value"]))
-        top_events.append({"event": name, "count": count, "users": users})
+        if len(top_events) < 25:
+            top_events.append({"event": name, "count": count, "users": users})
         event_counts[name] = count
 
     top_pages = []
@@ -568,12 +570,16 @@ def _collect_ga4_report(
     analytics_service=None,
     *,
     start_date_7d_iso: str | None = None,
+    configured_via_env: bool | None = None,
 ) -> dict:
     """Fetch GA4 overview, top events, funnel ratios, retention, and top pages via GA4 Data API v1beta."""
     property_resource = _normalize_ga4_property_id(raw_property_id)
+    is_configured_via_env = (
+        bool(configured_via_env) if configured_via_env is not None else bool(property_resource)
+    )
     summary = {
         "available": False,
-        "configured_via_env": bool(property_resource),
+        "configured_via_env": is_configured_via_env,
         "property_id": property_resource.split("/", 1)[1] if property_resource else "unset",
     }
     if not property_resource:
@@ -718,12 +724,12 @@ def collect_gsc_and_ga4_performance() -> dict:
                         "startDate": start_date.isoformat(),
                         "endDate": end_date.isoformat(),
                         "dimensions": ["page"],
-                        "rowLimit": 25,
+                        "rowLimit": 250,
                     },
                 )
                 .execute()
             )
-            top_pages = [
+            all_pages = [
                 {
                     "page": r["keys"][0],
                     "clicks": r.get("clicks", 0),
@@ -733,6 +739,7 @@ def collect_gsc_and_ga4_performance() -> dict:
                 }
                 for r in page_resp.get("rows", [])
             ]
+            top_pages = all_pages[:25]
 
             gsc_summary = {
                 "available": True,
@@ -751,17 +758,19 @@ def collect_gsc_and_ga4_performance() -> dict:
                     for r in rows
                 ],
                 "top_pages": top_pages,
-                "high_impression_low_ctr_pages": _extract_low_ctr_pages(top_pages),
+                "high_impression_low_ctr_pages": _extract_low_ctr_pages(all_pages),
             }
         except Exception as e:
             gsc_summary["error"] = str(e)
 
+    env_property_id = (os.getenv("GA4_PROPERTY_ID") or "").strip()
     ga4_summary = _collect_ga4_report(
         sa_path=sa_path,
-        raw_property_id=os.getenv("GA4_PROPERTY_ID", DEFAULT_GA4_PROPERTY_ID),
+        raw_property_id=env_property_id or DEFAULT_GA4_PROPERTY_ID,
         start_date_iso=start_date.isoformat(),
         end_date_iso=end_date.isoformat(),
         start_date_7d_iso=start_date_7d.isoformat(),
+        configured_via_env=bool(env_property_id),
     )
 
     return {
