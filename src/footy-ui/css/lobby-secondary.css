@@ -293,6 +293,123 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
   color: rgb(var(--fa-accent-rgb, 57, 255, 20));
   background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.06);
 }
+.fa-bit-link--today {
+  border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.5);
+  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
+  color: var(--fa-text-strong);
+}
+.fa-bit-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 9999px;
+  font-family: var(--fa-font-mono);
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+}
+.fa-bit-status--won {
+  background: rgba(57, 255, 20, 0.14);
+  color: var(--fa-correct-hex, #39ff14);
+}
+.fa-bit-status--partial {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+}
+.fa-bit-status--loss {
+  background: rgba(255, 77, 77, 0.16);
+  color: #ff6b6b;
+}
+.fa-bit-status--in_progress {
+  background: rgba(249, 115, 22, 0.16);
+  color: var(--fa-in-progress-text, #fb923c);
+}
+html[data-theme='light'] .fa-bit-status--won {
+  color: #15803d;
+}
+html[data-theme='light'] .fa-bit-status--partial {
+  color: #b45309;
+}
+html[data-theme='light'] .fa-bit-status--loss {
+  color: #b91c1c;
+}
+html[data-theme='light'] .fa-bit-status--in_progress {
+  color: #c2410c;
+}
+
+/* ── Lobby Card Primary + Archive Sibling Layout ─────────── */
+.fa-lobby-game-card {
+  padding: 0;
+  overflow: hidden;
+}
+.fa-lobby-game-card[hidden],
+.fa-card-primary-link[hidden] {
+  display: none;
+}
+.fa-card-primary-link {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1 1 auto;
+  padding: 24px 24px 16px;
+  text-decoration: none;
+  color: inherit;
+}
+.fa-card-primary-link:focus-visible,
+.fa-card-archive-link:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline-offset: -2px;
+}
+.fa-card-archive-row {
+  border-top: 1px solid var(--fa-border-subtle, rgba(255, 255, 255, 0.06));
+  padding: 0 16px;
+}
+.fa-card-archive-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px;
+  border-radius: 10px;
+  font-family: var(--fa-font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fa-text-muted);
+  text-decoration: none;
+  transition:
+    color 0.2s,
+    background-color 0.2s;
+}
+.fa-card-archive-link:hover {
+  color: var(--fa-text-strong);
+  background: rgba(255, 255, 255, 0.05);
+}
+.fa-card-archive-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fa-card-archive-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+.fa-card-archive-progress {
+  padding: 2px 7px;
+  border-radius: 9999px;
+  border: 1px solid var(--fa-border-default);
+  background: var(--fa-surface-subtle-bg);
+  font-size: 0.65rem;
+  color: var(--fa-text-secondary);
+}
+.fa-card-archive-progress.is-complete {
+  border-color: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.4);
+  background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.12);
+  color: var(--fa-correct-hex, #39ff14);
+}
 
 /* ── Shared Post-Game Reopen Bar ──────────────────────────── */
 #fa-post-game-bar {

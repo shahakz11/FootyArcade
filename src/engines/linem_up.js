@@ -1267,9 +1267,7 @@ FootyUI.bootGamePermalink(
       const stats = storage.getStats();
       const isEs = FootyUI.isSpanishLocale();
 
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+      const bitLinks = FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
       const lineupsCompletedLabel =
         typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'

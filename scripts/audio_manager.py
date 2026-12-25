@@ -214,8 +214,8 @@ def select_audio_track(
     # Identify tracks already used today and the most recently selected track
     used_today = set()
     last_selected = ""
-    last_selected_ts = ""
-    for track_path in all_tracks:
+    last_selected_key = ("", -1, "")
+    for track_path in sorted(all_tracks):
         fname = os.path.basename(track_path)
         info = history.get(fname, {})
         if not isinstance(info, dict):
@@ -224,8 +224,8 @@ def select_audio_track(
         ts = str(info.get("last_used") or "")
         if cnt > 0 and ts.startswith(today_utc):
             used_today.add(fname)
-        if cnt > 0 and ts > last_selected_ts:
-            last_selected_ts = ts
+        if cnt > 0 and (ts, cnt, fname) > last_selected_key:
+            last_selected_key = (ts, cnt, fname)
             last_selected = fname
 
     pool = list(available)
