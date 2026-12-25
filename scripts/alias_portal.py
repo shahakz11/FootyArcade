@@ -1387,7 +1387,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
-            darkMode: 'class',
+            darkMode: 'selector',
             theme: {
                 extend: {
                     colors: {
