@@ -57,8 +57,9 @@ from scripts.nationality_utils import (
 )
 from scripts.player_catalog_cache import (
     load_canonical_player_indexes,
-    load_career_db_cached,
     load_json_cached,
+    load_merged_career_db_cached,
+    merge_career_db_with_shared_club_index,
 )
 
 
@@ -191,14 +192,14 @@ MAJOR_CLUBS = {clean_club_name(c) or c for c in RAW_MAJOR_CLUBS}
 
 
 def load_career_database():
-    """Load unified career database (.player_career_db.pkl)."""
+    """Load unified career database (.player_career_db.pkl) enriched with shared three-source clubs."""
     cache_path = os.path.join(ROOT_DIR, ".player_career_db.pkl")
     if os.path.exists(cache_path):
-        data = load_career_db_cached(cache_path)
+        data = load_merged_career_db_cached(base_dir=ROOT_DIR, pkl_path=cache_path)
         print(f"Loaded career database from {cache_path}")
         return data
     print("Building career database via build_player_career_database()...")
-    return build_player_career_database()
+    return merge_career_db_with_shared_club_index(build_player_career_database(), base_dir=ROOT_DIR)
 
 
 def load_player_whitelist_with_lookups(whitelist_file=None):
