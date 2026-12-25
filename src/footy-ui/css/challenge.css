@@ -7,9 +7,9 @@
   margin-bottom: 10px;
   padding: 9px 12px;
   border-radius: 12px;
-  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
-  border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.42);
-  box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 57, 255, 20), 0.14);
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.1);
+  border: 1px solid rgba(var(--fa-accent-rgb, 4, 120, 87), 0.42);
+  box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 4, 120, 87), 0.14);
 }
 #fa-challenge-banner.hidden,
 #fa-modal-h2h.hidden,
@@ -34,7 +34,7 @@
 .fa-challenge-banner-icon {
   font-size: 19px;
   line-height: 1;
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
   flex-shrink: 0;
 }
 .fa-challenge-banner-text {
@@ -91,7 +91,7 @@
   background: var(--fa-badge-missed-bg);
 }
 .fa-h2h-verdict {
-  font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   font-size: 1.05rem;
   font-weight: 900;
   font-style: italic;
@@ -133,7 +133,7 @@
   overflow-wrap: anywhere;
 }
 .fa-h2h-score {
-  font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   font-size: 1.25rem;
   font-weight: 800;
   color: var(--fa-text-strong);
@@ -145,7 +145,7 @@
   color: var(--fa-text-secondary);
 }
 .fa-h2h-vs {
-  font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   font-size: 0.75rem;
   font-weight: 900;
   letter-spacing: 0.08em;
@@ -162,7 +162,7 @@
   min-height: 38px;
   padding: 0.45rem 0.65rem;
   border-radius: 0.625rem;
-  font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   font-size: 0.875rem;
   font-weight: 900;
   text-transform: uppercase;
@@ -179,7 +179,7 @@
 }
 #fa-challenge-back-btn {
   border: none;
-  background: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  background: rgb(var(--fa-accent-rgb, 4, 120, 87));
   color: var(--fa-accent-btn-text);
   font-style: italic;
 }
@@ -204,7 +204,7 @@
 .fa-modal-oc-btn:focus-visible,
 .fa-modal-oc-create-btn:focus-visible,
 .fa-oc-action-btn:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
 }
 #fa-h2h-image-btn:disabled,
@@ -248,7 +248,7 @@
   color: var(--fa-text-placeholder);
 }
 #fa-challenge-name-input:focus {
-  border-color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
 }
 
 /* ── Open Challenge Banner Actions ────────────────────────── */
@@ -266,10 +266,10 @@
   min-height: 30px;
   padding: 4px 10px;
   border-radius: 8px;
-  border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.55);
-  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.16);
+  border: 1px solid rgba(var(--fa-accent-rgb, 4, 120, 87), 0.55);
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.16);
   color: var(--fa-text-strong);
-  font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -281,7 +281,7 @@
     filter 0.15s ease;
 }
 .fa-oc-banner-btn:hover {
-  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.26);
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.26);
 }
 .fa-oc-banner-btn--ghost {
   padding: 4px 7px;
@@ -302,8 +302,8 @@
 #fa-modal-open-challenge.is-active {
   padding: 0.7rem 0.85rem;
   border-radius: 0.875rem;
-  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.08);
-  border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.42);
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.08);
+  border: 1px solid rgba(var(--fa-accent-rgb, 4, 120, 87), 0.42);
 }
 .fa-modal-oc-head {
   display: flex;
@@ -317,13 +317,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   font-size: 0.95rem;
   font-weight: 900;
   font-style: italic;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
 }
 .fa-modal-oc-sub {
   font-family: var(--fa-font-mono);
@@ -350,7 +350,7 @@
   border: 1px solid var(--fa-border-default);
   background: var(--fa-surface-subtle-bg);
   color: var(--fa-text-strong);
-  font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -362,7 +362,7 @@
 }
 .fa-modal-oc-btn--primary {
   border-color: transparent;
-  background: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  background: rgb(var(--fa-accent-rgb, 4, 120, 87));
   color: var(--fa-accent-btn-text);
   font-style: italic;
 }
@@ -372,8 +372,8 @@
 }
 .fa-modal-oc-create-btn {
   width: 100%;
-  border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.48);
-  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
+  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.48);
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.1);
   color: var(--fa-text-strong);
 }
 
@@ -483,7 +483,7 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
 }
 .fa-oc-title {
   margin: 0;
-  font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   font-size: 1.55rem;
   line-height: 1.05;
   letter-spacing: 0.03em;
@@ -499,7 +499,7 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
 }
 .fa-oc-close-btn,
 .fa-oc-icon-btn {
@@ -555,8 +555,8 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   gap: 0.45rem;
   padding: 0.55rem 0.75rem;
   border-radius: 0.75rem;
-  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
-  border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.38);
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.1);
+  border: 1px solid rgba(var(--fa-accent-rgb, 4, 120, 87), 0.38);
   color: var(--fa-text-strong);
   font-size: 0.875rem;
   font-weight: 600;
@@ -591,7 +591,7 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   font-size: 0.9375rem;
 }
 .fa-oc-input:focus {
-  border-color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  border-color: rgb(var(--fa-accent-rgb, 4, 120, 87));
 }
 .fa-oc-input[aria-invalid='true'] {
   border-color: var(--fa-error-hex);
@@ -609,7 +609,7 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   cursor: pointer;
@@ -623,7 +623,7 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   min-height: 48px;
   padding: 0.65rem 1rem;
   border: none;
-  background: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  background: rgb(var(--fa-accent-rgb, 4, 120, 87));
   color: var(--fa-accent-btn-text);
   font-size: 1.1rem;
   font-weight: 900;
@@ -657,7 +657,7 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   gap: 0.5rem;
 }
 .fa-oc-share-toggle-icon {
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
   flex-shrink: 0;
 }
 .fa-oc-share-toggle-chevron {
@@ -713,7 +713,7 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
 }
 .fa-oc-action-btn--accent {
   border-color: transparent;
-  background: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  background: rgb(var(--fa-accent-rgb, 4, 120, 87));
   color: var(--fa-accent-btn-text);
 }
 .fa-oc-action-btn--wa {
@@ -739,7 +739,7 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   min-width: 0;
 }
 .fa-oc-metric-val {
-  font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   font-size: 1.45rem;
   line-height: 1.05;
   font-weight: 800;
@@ -766,7 +766,7 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   background: var(--fa-surface-subtle-bg);
 }
 .fa-oc-table-wrap:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
   border-radius: 0.75rem;
   box-shadow: 0 0 0 2px var(--fa-focus-ring-inner);
@@ -803,10 +803,10 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   border-bottom: none;
 }
 .fa-oc-row.is-current-player {
-  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.14);
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.14);
 }
 .fa-oc-row.is-current-player td:first-child {
-  box-shadow: inset 3px 0 0 rgb(var(--fa-accent-rgb, 57, 255, 20));
+  box-shadow: inset 3px 0 0 rgb(var(--fa-accent-rgb, 4, 120, 87));
 }
 .fa-oc-cell-rank {
   font-family: var(--fa-font-mono);
@@ -835,7 +835,7 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   vertical-align: middle;
 }
 .fa-oc-pill--you {
-  background: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  background: rgb(var(--fa-accent-rgb, 4, 120, 87));
   color: var(--fa-accent-btn-text);
 }
 .fa-oc-pill--host {
@@ -900,10 +900,10 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   gap: 0.55rem;
 }
 .fa-oc-empty-icon {
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
 }
 .fa-oc-empty-title {
-  font-family: 'Barlow Condensed', 'Space Grotesk', system-ui, sans-serif;
+  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
   font-size: 1.05rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -921,8 +921,8 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   border-radius: 0.625rem;
   font-size: 0.8125rem;
   line-height: 1.4;
-  background: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
-  border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.35);
+  background: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.1);
+  border: 1px solid rgba(var(--fa-accent-rgb, 4, 120, 87), 0.35);
   color: var(--fa-text-strong);
 }
 #fa-modal-open-challenge.is-pending-sync {

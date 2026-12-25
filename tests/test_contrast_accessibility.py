@@ -575,13 +575,13 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         icon_btn_block = re.search(r"\.fa-icon-action-btn\s*\{([^}]*)\}", css)
         self.assertIsNotNone(icon_btn_block, ".fa-icon-action-btn rule block not found")
         self.assertIn(
-            "color: rgb(var(--fa-accent-rgb, 57, 255, 20));",
+            "color: rgb(var(--fa-accent-rgb, 4, 120, 87));",
             icon_btn_block.group(1),
         )
         icon_btn_hover = re.search(r"\.fa-icon-action-btn:hover\s*\{([^}]*)\}", css)
         self.assertIsNotNone(icon_btn_hover, ".fa-icon-action-btn:hover rule block not found")
         self.assertIn(
-            "rgba(var(--fa-accent-rgb, 57, 255, 20), 0.15)",
+            "rgba(var(--fa-accent-rgb, 4, 120, 87), 0.15)",
             icon_btn_hover.group(1),
         )
         icon_btn_focus = re.search(r"\.fa-icon-action-btn:focus-visible\s*\{([^}]*)\}", css)
@@ -589,7 +589,7 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
             icon_btn_focus, ".fa-icon-action-btn:focus-visible rule block not found"
         )
         self.assertIn(
-            "outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));",
+            "outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));",
             icon_btn_focus.group(1),
         )
 
@@ -1241,8 +1241,13 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
         )
         self.assertRegex(
             min_css,
-            r":root\{[^}]*--fa-text-placeholder:#a3a3a3\b",
-            "games/footy-ui.min.css missing :root --fa-text-placeholder:#a3a3a3 token",
+            r":root\{[^}]*--fa-text-placeholder:#475569\b",
+            "games/footy-ui.min.css missing :root --fa-text-placeholder:#475569 token",
+        )
+        self.assertRegex(
+            min_css,
+            r":root\[data-theme=dark\]\{[^}]*--fa-text-placeholder:#a3a3a3\b",
+            "games/footy-ui.min.css missing :root[data-theme=dark] --fa-text-placeholder:#a3a3a3 token",
         )
         self.assertRegex(
             deferred_min_css,
@@ -1599,8 +1604,8 @@ class TestContrastAccessibilityCore(_ContrastAccessibilityMixin, unittest.TestCa
                 )
                 fr, fg, fb, fa = _parse_css_rgba(info["color"])
                 for bg_label, bg_rgb in (
-                    ("#201f1f", (32, 31, 31)),
-                    (".portrait-frame peak rgb(36,56,66)", (36, 56, 66)),
+                    ("#f1f5f9", (241, 245, 249)),
+                    (".portrait-frame light peak rgb(226,232,240)", (226, 232, 240)),
                 ):
                     fg_rgb = _composite_rgba_over_rgb((fr, fg, fb, fa * info["opacity"]), bg_rgb)
                     ratio = contrast_ratio(fg_rgb, bg_rgb)
@@ -2458,14 +2463,12 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             end = css.index("}", start)
             return css[start:end]
 
-        dark_block = extract_block(r":root\s*\{")
-        light_block = extract_block(r":root\[data-theme=['\"]light['\"]\]\s*\{")
-        light_hc_block = extract_block(
-            r":root\[data-theme=['\"]light['\"]\]\[data-contrast=['\"]high['\"]\]\s*\{"
-        )
+        light_block = extract_block(r":root\s*\{")
+        dark_block = extract_block(r":root\[data-theme=['\"]dark['\"]\]\s*\{")
+        light_hc_block = extract_block(r":root\[data-contrast=['\"]high['\"]\]\s*\{")
 
         white = hex_to_rgb("#ffffff")
-        surface_low = hex_to_rgb("#f1f4f8")
+        surface_low = hex_to_rgb("#f1f5f9")
 
         for hue in hues:
             self.assertRegex(
@@ -2620,20 +2623,20 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
     def test_light_and_high_contrast_light_token_ratios(self):
         """WCAG 2.2 SC 1.4.3 & SC 1.4.11: verify Light and High-Contrast Light tokens, HC >= Light invariant, and template/JS hygiene."""
         white = hex_to_rgb("#ffffff")
-        bg_light = hex_to_rgb("#f6f7f9")
-        surface_high = hex_to_rgb("#dee4ec")
+        bg_light = hex_to_rgb("#f8fafc")
+        surface_high = hex_to_rgb("#e2e8f0")
 
-        light_accent = hex_to_rgb("#0a5c2b")
+        light_accent = hex_to_rgb("#065f46")
         hc_light_accent = hex_to_rgb("#8c2d0b")
         hc_light_partial = hex_to_rgb("#075985")
         light_error = hex_to_rgb("#b91c1c")
         hc_light_error = hex_to_rgb("#075985")
 
         # Light Mode accent contrast >= 4.5:1 on white, surface-container-high, and 12%-tinted surface-container
-        self.assertGreaterEqual(contrast_ratio(light_accent, white), 8.0)
+        self.assertGreaterEqual(contrast_ratio(light_accent, white), 7.5)
         self.assertGreaterEqual(contrast_ratio(light_accent, surface_high), 6.0)
         self.assertGreaterEqual(
-            contrast_ratio(light_accent, composite_rgba("#0a5c2b", 0.12, "#eaeef4")), 5.5
+            contrast_ratio(light_accent, composite_rgba("#065f46", 0.12, "#f1f5f9")), 5.5
         )
 
         # High-Contrast Light accent strictly exceeds Light Mode on every shared surface
@@ -2646,10 +2649,10 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
         )
         self.assertGreaterEqual(contrast_ratio(hc_light_partial, white), 7.5)
         self.assertGreaterEqual(
-            contrast_ratio(hc_light_partial, composite_rgba("#075985", 0.16, "#eaeef4")), 5.0
+            contrast_ratio(hc_light_partial, composite_rgba("#075985", 0.16, "#f1f5f9")), 5.0
         )
         self.assertGreaterEqual(
-            contrast_ratio(light_error, composite_rgba("#b91c1c", 0.15, "#f6f7f9")), 4.5
+            contrast_ratio(light_error, composite_rgba("#b91c1c", 0.15, "#f8fafc")), 4.5
         )
         self.assertGreater(
             contrast_ratio(hc_light_error, bg_light), contrast_ratio(light_error, bg_light)
@@ -2660,7 +2663,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
 
         # CTA pill: white text on rgba(0,0,0,0.22) scrim over Light and HC-Light accents > 8.0:1
         self.assertGreaterEqual(
-            contrast_ratio(white, composite_rgba("#000000", 0.22, "#0a5c2b")), 8.0
+            contrast_ratio(white, composite_rgba("#000000", 0.22, "#065f46")), 8.0
         )
         self.assertGreaterEqual(
             contrast_ratio(white, composite_rgba("#000000", 0.22, "#8c2d0b")), 8.0
@@ -2671,7 +2674,7 @@ class TestContrastAccessibilityThemesAndOverlays(_ContrastAccessibilityMixin, un
             encoding="utf-8",
         ) as f:
             tokens_css = f.read()
-        self.assertIn("--fa-correct-hex: #0a5c2b;", tokens_css)
+        self.assertIn("--fa-correct-hex: #065f46;", tokens_css)
         self.assertIn("--fa-correct-hex: #8c2d0b;", tokens_css)
         self.assertIn("--fa-partial-text: #075985;", tokens_css)
         self.assertIn("color: var(--fa-text-muted);", tokens_css)

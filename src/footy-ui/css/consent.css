@@ -90,7 +90,7 @@
 #fa-consent-decline:focus-visible,
 #fa-consent-accept:focus-visible,
 .fa-feedback-trigger:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
 }
 @media (min-width: 640px) {

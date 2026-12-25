@@ -60,7 +60,7 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             self.assertIn(
                 f'<link rel="alternate" hreflang="x-default" href="{SITE_ORIGIN}{en_path}"/>', html
             )
-            self.assertIn(f'<html class="dark" lang="{lang}">', html)
+            self.assertIn(f'<html lang="{lang}">', html)
 
             # JSON-LD @graph contains CollectionPage, ItemList, BreadcrumbList, FAQPage
             graph = _extract_json_ld_graph(html)

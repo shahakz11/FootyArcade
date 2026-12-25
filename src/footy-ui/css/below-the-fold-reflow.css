@@ -24,12 +24,12 @@
 .fa-footer-links a:hover,
 .fa-footer-links button:hover {
   text-decoration: underline;
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
 }
 
 .fa-footer-links a:focus-visible,
 .fa-footer-links button:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
   outline-offset: 2px;
 }
 
@@ -186,7 +186,7 @@
 
 /* ── Visible Game Page FAQ Accordion ── */
 .fa-faq-item[open] {
-  border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.45);
+  border-color: rgba(var(--fa-accent-rgb, 4, 120, 87), 0.45);
 }
 
 .fa-faq-item summary::-webkit-details-marker {
