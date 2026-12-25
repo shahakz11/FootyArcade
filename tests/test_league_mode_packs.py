@@ -620,14 +620,20 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
                     f"{page_path.relative_to(REPO_ROOT)} must not statically include footy-league-mode.min.js",
                 )
 
-        # All 14 league hub pages must retain the static footy-league-mode.min.js script tag
+        # All 14 league hub pages must load standalone footy-league-hub.min.js and never footy-league-mode.min.js
         for cfg in build_content_hubs.LEAGUE_CONFIGS:
             for rel_dir in (cfg["en_path"].lstrip("/"), cfg["es_path"].lstrip("/")):
                 hub_path = REPO_ROOT / rel_dir / "index.html"
+                hub_html = hub_path.read_text(encoding="utf-8")
                 self.assertIn(
+                    "games/footy-league-hub.min.js",
+                    hub_html,
+                    f"{hub_path.relative_to(REPO_ROOT)} must load static games/footy-league-hub.min.js",
+                )
+                self.assertNotIn(
                     "footy-league-mode.min.js",
-                    hub_path.read_text(encoding="utf-8"),
-                    f"{hub_path.relative_to(REPO_ROOT)} must retain static footy-league-mode.min.js",
+                    hub_html,
+                    f"{hub_path.relative_to(REPO_ROOT)} must not include full footy-league-mode.min.js",
                 )
 
         # Verify games/footy-league-mode.js mode lists match built league packs
