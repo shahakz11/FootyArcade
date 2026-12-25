@@ -144,9 +144,12 @@ class TestOutreachProspector(unittest.TestCase):
 
     def test_verify_email_domain_falls_back_to_dig_on_doh_error(self):
         dig_ok = subprocess.CompletedProcess(
-            args=["dig", "+short", "MX", "fotmob.com"],
+            args=["dig", "+noall", "+comments", "+answer", "MX", "fotmob.com"],
             returncode=0,
-            stdout="10 aspmx.l.google.com.\n",
+            stdout=(
+                ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 12345\n"
+                "fotmob.com.\t300\tIN\tMX\t10 aspmx.l.google.com.\n"
+            ),
             stderr="",
         )
         with mock.patch.object(outreach_prospector, "DNS_AVAILABLE", False):
@@ -156,7 +159,10 @@ class TestOutreachProspector(unittest.TestCase):
             ):
                 self.assertTrue(outreach_prospector.verify_email_domain("press@fotmob.com"))
                 mock_run.assert_called_once()
-                self.assertEqual(mock_run.call_args.args[0], ["dig", "+short", "MX", "fotmob.com"])
+                self.assertEqual(
+                    mock_run.call_args.args[0],
+                    ["dig", "+noall", "+comments", "+answer", "MX", "fotmob.com"],
+                )
 
     def test_verify_email_domain_fails_closed_when_doh_and_dig_fail(self):
         with mock.patch.object(outreach_prospector, "DNS_AVAILABLE", False):

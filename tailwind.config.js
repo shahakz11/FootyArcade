@@ -50,8 +50,7 @@ module.exports = {
         'surface-container-highest':
           'rgba(var(--fa-surface-highest-rgb, 203, 213, 225), <alpha-value>)',
         'on-background': 'rgba(var(--fa-on-bg-rgb, 15, 23, 42), <alpha-value>)',
-        'on-surface-variant':
-          'rgba(var(--fa-on-surface-variant-rgb, 71, 85, 105), <alpha-value>)',
+        'on-surface-variant': 'rgba(var(--fa-on-surface-variant-rgb, 71, 85, 105), <alpha-value>)',
         primary: 'rgba(var(--fa-primary-rgb, 15, 23, 42), <alpha-value>)',
         accent: 'rgba(var(--fa-accent-rgb, 5, 150, 105), <alpha-value>)',
         'primary-container': 'rgba(var(--fa-accent-rgb, 5, 150, 105), <alpha-value>)',

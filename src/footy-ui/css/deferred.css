@@ -7,6 +7,13 @@
  * Bundled into games/footy-ui-deferred.css and games/footy-ui-deferred.min.css by `npm run build:runtime`.
  */
 
+@import './deferred-tokens.css';
+@import './dropdown.css';
+@import './gameplay.css';
+@import './notifications.css';
+@import './consent.css';
+@import './below-the-fold-reflow.css';
+@import './daily-progress.css';
 @import './modals.css';
 @import './lobby-secondary.css';
 @import './notifications-modal.css';

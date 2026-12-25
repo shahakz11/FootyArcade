@@ -689,6 +689,11 @@ FootyUI.bootGamePermalink(
         if (meta?.puzzleNum != null) puzzleNum = meta.puzzleNum;
         if (meta?.puzzleId != null) puzzleId = meta.puzzleId;
         syncActivePlayersToCatalog();
+      } else if (meta?.restoreInitial) {
+        activeGameData = initialGameData;
+        puzzleNum = initialPuzzleNum;
+        puzzleId = initialPuzzleId;
+        syncActivePlayersToCatalog();
       }
       solvedAnswers = {};
       slotOwners = {};

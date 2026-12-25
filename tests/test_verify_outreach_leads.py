@@ -252,9 +252,12 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             self.assertEqual(exch, [])
 
         dig_ok = subprocess.CompletedProcess(
-            args=["dig", "+short", "MX", "fallback.example"],
+            args=["dig", "+noall", "+comments", "+answer", "MX", "fallback.example"],
             returncode=0,
-            stdout="10 mail.fallback.example.\n",
+            stdout=(
+                ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 12345\n"
+                "fallback.example.\t300\tIN\tMX\t10 mail.fallback.example.\n"
+            ),
             stderr="",
         )
         with (
@@ -291,14 +294,14 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
 
         def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
             if url == "https://parkedsite.example":
-                return 200, url, '<link href="parking2.css">This domain is parked', None
+                return 200, url, '<link href="parking2.css">This domain is parked', None, {}
             if url == "https://redirectco.example/contact":
-                return 200, "https://redirectco.example/", "<html>Home</html>", None
+                return 200, "https://redirectco.example/", "<html>Home</html>", None, {}
             if url == "https://brokenfallback.example/page":
-                return 404, url, "", "HTTP 404"
+                return 404, url, "", "HTTP 404", {}
             if url.startswith("https://playmaker.best/es/"):
-                return 500, url, "", "HTTP 500"
-            return 200, url, "<html>OK</html>", None
+                return 500, url, "", "HTTP 500", {}
+            return 200, url, "<html>OK</html>", None, {}
 
         with (
             mock.patch.object(verifier, "resolve_mx_records", side_effect=fake_resolve_mx),
@@ -406,8 +409,8 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
 
         def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
             if url == "https://properes.example/contacto":
-                return 200, url, '<a href="mailto:hola@properes.example">Contacto</a>', None
-            return 200, url, "<html>OK</html>", None
+                return 200, url, '<a href="mailto:hola@properes.example">Contacto</a>', None, {}
+            return 200, url, "<html>OK</html>", None, {}
 
         with (
             mock.patch.object(verifier, "resolve_mx_records", side_effect=fake_resolve_mx),
@@ -475,26 +478,26 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
 
         def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
             if url in ("https://tlsfail.example", "http://tlsfail.example"):
-                return None, url, "", "URLError: certificate verify failed"
+                return None, url, "", "URLError: certificate verify failed", {}
             if url == "https://wafsite.example":
-                return 403, url, "Attention Required! Cloudflare", "HTTP 403"
+                return 403, url, "Attention Required! Cloudflare", "HTTP 403", {}
             if url == "https://wafsite.example/contact":
-                return 403, url, "Cloudflare challenge", "HTTP 403"
+                return 403, url, "Cloudflare challenge", "HTTP 403", {}
             if url == "https://acquired.example":
-                return 200, "https://parentcorp.example/", "<html>Parent</html>", None
+                return 200, "https://parentcorp.example/", "<html>Parent</html>", None, {}
             if url == "https://servererr.example":
-                return 502, url, "", "HTTP 502"
+                return 502, url, "", "HTTP 502", {}
             if url == "https://cleanes.example":
-                return 200, "https://www.cleanes.example/", "<html>Clean</html>", None
+                return 200, "https://www.cleanes.example/", "<html>Clean</html>", None, {}
             if url == "https://cleanes.example/contacto":
-                return 200, url, "<p>Email: hola@cleanes.example</p>", None
+                return 200, url, "<p>Email: hola@cleanes.example</p>", None, {}
             if url == "https://tlsfail.example/contact":
-                return 200, url, "<p>editor@tlsfail.example</p>", None
+                return 200, url, "<p>editor@tlsfail.example</p>", None, {}
             if url == "https://acquired.example/contact":
-                return 200, url, "<p>editor@acquired.example</p>", None
+                return 200, url, "<p>editor@acquired.example</p>", None, {}
             if url == "https://servererr.example/contact":
-                return 200, url, "<p>editor@servererr.example</p>", None
-            return 200, url, "<html>OK</html>", None
+                return 200, url, "<p>editor@servererr.example</p>", None, {}
+            return 200, url, "<html>OK</html>", None, {}
 
         with (
             mock.patch.object(verifier, "resolve_mx_records", side_effect=fake_resolve_mx),
@@ -560,12 +563,12 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
 
         def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
             if url == "https://matched.example/contact":
-                return 200, url, '<a href="mailto:editors@matched.example">Contact</a>', None
+                return 200, url, '<a href="mailto:editors@matched.example">Contact</a>', None, {}
             if url == "https://stale.example/contact":
-                return 200, url, "<p>Contact us at newdesk@stale.example</p>", None
+                return 200, url, "<p>Contact us at newdesk@stale.example</p>", None, {}
             if url == "https://jsform.example/contacto":
-                return 200, url, "<form><input type='text'></form>", None
-            return 200, url, "<html>OK</html>", None
+                return 200, url, "<form><input type='text'></form>", None, {}
+            return 200, url, "<html>OK</html>", None, {}
 
         with (
             mock.patch.object(verifier, "resolve_mx_records", side_effect=fake_resolve_mx),
@@ -619,13 +622,14 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             mock.patch("urllib.request.urlopen", side_effect=[err_502, ok_resp]) as m_open,
             mock.patch("time.sleep") as m_sleep,
         ):
-            status, final_url, body, err = verifier.fetch_http_status(
+            status, final_url, body, err, headers = verifier.fetch_http_status(
                 "https://planetsport.example/contact", retries=2, backoff_seconds=0.1
             )
             self.assertEqual(status, 200)
             self.assertEqual(final_url, "https://planetsport.example/contact")
             self.assertEqual(body, "<html>OK</html>")
             self.assertIsNone(err)
+            self.assertEqual(headers, {})
             self.assertEqual(m_open.call_count, 2)
             m_sleep.assert_called_once_with(0.1)
 
@@ -636,7 +640,7 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             ) as m_open,
             mock.patch("time.sleep") as m_sleep,
         ):
-            status, _final, _body, err = verifier.fetch_http_status(
+            status, _final, _body, err, _headers = verifier.fetch_http_status(
                 "https://planetsport.example/contact", retries=2, backoff_seconds=0.2
             )
             self.assertEqual(status, 200)
@@ -651,7 +655,7 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             mock.patch("urllib.request.urlopen", side_effect=[err_404]) as m_open,
             mock.patch("time.sleep") as m_sleep,
         ):
-            status, _final, _body, err = verifier.fetch_http_status(
+            status, _final, _body, err, _headers = verifier.fetch_http_status(
                 "https://planetsport.example/missing", retries=2, backoff_seconds=0.1
             )
             self.assertEqual(status, 404)
@@ -720,10 +724,10 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
 
         def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
             if url == "https://creators.spotify.com/pod/show/dead-show":
-                return 200, url, soft_404_html, None
+                return 200, url, soft_404_html, None, {}
             if url == "https://podcasters.spotify.com/pod/show/live-show":
-                return 200, "https://open.spotify.com/show/12345", live_show_html, None
-            return 200, url, "<html>OK</html>", None
+                return 200, "https://open.spotify.com/show/12345", live_show_html, None, {}
+            return 200, url, "<html>OK</html>", None, {}
 
         with (
             mock.patch.object(verifier, "resolve_mx_records", side_effect=fake_resolve_mx),
@@ -767,13 +771,14 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             fp=fp_429,
         )
         with mock.patch("urllib.request.urlopen", side_effect=[err_429]):
-            status, final_url, body, err = verifier.fetch_http_status(
+            status, final_url, body, err, headers = verifier.fetch_http_status(
                 "https://waf-target.example/contact", max_bytes=24, retries=2
             )
         self.assertEqual(status, 429)
         self.assertEqual(final_url, "https://waf-target.example/contact")
         self.assertEqual(body, "<html>Cloudflare Ray ID:")
         self.assertEqual(err, "HTTP 429")
+        self.assertEqual(headers, {})
         self.assertTrue(fp_429.was_closed)
 
         fp_503_retry = TrackedBytesIO(b"<html>Akamai temporary block</html>")
@@ -796,7 +801,7 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             mock.patch("urllib.request.urlopen", side_effect=[err_503_retry, err_503_final]),
             mock.patch("time.sleep") as m_sleep,
         ):
-            status, _final, body, err = verifier.fetch_http_status(
+            status, _final, body, err, _headers = verifier.fetch_http_status(
                 "https://waf-503.example/contact", retries=1, backoff_seconds=0.05
             )
         self.assertEqual(status, 503)
@@ -807,7 +812,13 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
         m_sleep.assert_called_once_with(0.05)
 
     def test_is_waf_challenge_and_live_checks_classify_429_503_406_challenges(self):
-        self.assertTrue(verifier.is_waf_challenge(403, ""))
+        self.assertFalse(verifier.is_waf_challenge(403, ""))
+        self.assertTrue(verifier.is_waf_challenge(403, "", {"CF-Ray": "8a1b2c-LHR"}))
+        self.assertTrue(verifier.is_waf_challenge(403, "", {"CF-Mitigated": "challenge"}))
+        self.assertTrue(verifier.is_waf_challenge(403, "", {"Server": "cloudflare"}))
+        self.assertTrue(verifier.is_waf_challenge(403, "", {"X-Sucuri-ID": "12345"}))
+        self.assertTrue(verifier.is_waf_challenge(403, "", {"X-Akamai-Transformed": "9 - 0"}))
+        self.assertTrue(verifier.is_waf_challenge(406, "", {"X-Varnish": "998877"}))
         self.assertTrue(verifier.is_waf_challenge(429, "Attention Required! Cloudflare"))
         self.assertTrue(verifier.is_waf_challenge(503, "Error cf-ray 8a1b2c"))
         self.assertTrue(verifier.is_waf_challenge(503, "Access Denied - Akamai"))
@@ -816,7 +827,7 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
         self.assertFalse(verifier.is_waf_challenge(406, "Not Acceptable"))
         self.assertFalse(verifier.is_waf_challenge(429, "Rate limit exceeded"))
         self.assertFalse(verifier.is_waf_challenge(503, "Scheduled maintenance"))
-        self.assertFalse(verifier.is_waf_challenge(404, "Cloudflare 404"))
+        self.assertFalse(verifier.is_waf_challenge(404, "Cloudflare 404", {"cf-ray": "abc"}))
 
         en = [
             _make_valid_row(
@@ -976,16 +987,16 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
 
         def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
             if url == "https://x.com/healthyx":
-                return 200, url, "<html><body>Healthy X profile (no email)</body></html>", None
+                return 200, url, "<html><body>Healthy X profile (no email)</body></html>", None, {}
             if url == "https://x.com/deadx":
-                return 200, url, "<html><body>This account doesn't exist</body></html>", None
+                return 200, url, "<html><body>This account doesn't exist</body></html>", None, {}
             if url == "https://www.youtube.com/@brokenyt":
-                return 404, url, "<html>Not Found</html>", "HTTP 404"
+                return 404, url, "<html>Not Found</html>", "HTTP 404", {}
             if url == "https://open.spotify.com/show/healthy":
-                return 200, url, "<html><body>Great podcast show</body></html>", None
+                return 200, url, "<html><body>Great podcast show</body></html>", None, {}
             if url == "https://creators.spotify.com/pod/show/missing":
-                return 200, url, "<html><title>Page not found</title></html>", None
-            return 200, url, "<html>OK</html>", None
+                return 200, url, "<html><title>Page not found</title></html>", None, {}
+            return 200, url, "<html>OK</html>", None, {}
 
         with (
             mock.patch.object(
@@ -1027,6 +1038,296 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
         self.assertFalse(verifier.is_football_trivia_directory(en_podcast))
         self.assertFalse(verifier.is_football_trivia_directory(es_podcast))
         self.assertFalse(verifier.is_football_trivia_directory(company_podcast))
+
+    def test_detect_soft_404_checks_generic_title_and_h1_without_body_false_positives(self):
+        self.assertEqual(
+            verifier.detect_soft_404(
+                "https://onesoccer.ca/contact",
+                "<html><head><title>ERROR 404 | OneSoccer</title></head><body>Oops</body></html>",
+            ),
+            "error 404",
+        )
+        self.assertEqual(
+            verifier.detect_soft_404(
+                "https://club.example/contacto",
+                "<html><body><h1>Página no encontrada</h1></body></html>",
+            ),
+            "pagina no encontrada",
+        )
+        self.assertEqual(
+            verifier.detect_soft_404(
+                "https://club.example/about",
+                "<html><body><h1><span>404</span> - Missing</h1></body></html>",
+            ),
+            "404",
+        )
+        self.assertEqual(
+            verifier.detect_soft_404(
+                "https://club.example/about",
+                "<html><head><title>Page Not Found</title></head></html>",
+            ),
+            "page not found",
+        )
+        # Body text mentioning 404 outside <title>/<h1> must not trigger false soft-404s.
+        self.assertIsNone(
+            verifier.detect_soft_404(
+                "https://club.example/article",
+                "<html><head><title>Striker scores 404th career goal</title></head>"
+                "<body><p>Error 404 is an HTTP status code, and page not found is common.</p></body></html>",
+            )
+        )
+
+    def test_fetch_http_status_headers_header_waf_and_non_waf_403_error(self):
+        class HeaderResponse(FakeResponse):
+            def __init__(self, payload: str, status: int, url: str, headers: dict[str, str]):
+                super().__init__(payload, status=status, url=url)
+                self.headers = headers
+
+        ok_resp = HeaderResponse(
+            "<html>OK</html>", 200, "https://headers.example/contact", {"Server": "Nginx"}
+        )
+        with mock.patch("urllib.request.urlopen", return_value=ok_resp):
+            status, _final, _body, err, headers = verifier.fetch_http_status(
+                "https://headers.example/contact"
+            )
+        self.assertEqual(status, 200)
+        self.assertIsNone(err)
+        self.assertEqual(headers, {"server": "Nginx"})
+
+        en = [
+            _make_valid_row(
+                "Varnish 406 Co",
+                "press@besoccer.example",
+                fallback_url="https://besoccer.example/contact",
+            ),
+            _make_valid_row(
+                "Non WAF 403 Co",
+                "press@forbidden.example",
+                fallback_url="https://forbidden.example/contact",
+            ),
+        ]
+        es = [
+            _make_valid_row(
+                "CF Header 403 ES",
+                "hola@cfheader.example",
+                fallback_url="https://cfheader.example/contacto",
+                is_spanish=True,
+            )
+        ]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertTrue(report.ok)
+
+        def fake_urlopen(req, timeout=10):
+            url = req.full_url
+            if url == "https://besoccer.example/contact":
+                raise urllib.error.HTTPError(
+                    url, 406, "Not Acceptable", {"X-Varnish": "123456"}, io.BytesIO(b"")
+                )
+            if url == "https://cfheader.example/contacto":
+                raise urllib.error.HTTPError(
+                    url, 403, "Forbidden", {"CF-Ray": "89abcdef-MAD"}, io.BytesIO(b"")
+                )
+            if url == "https://forbidden.example/contact":
+                raise urllib.error.HTTPError(
+                    url, 403, "Forbidden", {"Server": "Apache"}, io.BytesIO(b"Forbidden")
+                )
+            return FakeResponse("<html>OK</html>", status=200, url=url)
+
+        with (
+            mock.patch.object(
+                verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
+            ),
+            mock.patch("urllib.request.urlopen", side_effect=fake_urlopen),
+        ):
+            verifier.run_live_checks(en, es, report, max_workers=2)
+
+        self.assertFalse(report.ok)
+        joined_errors = "\n".join(report.errors)
+        joined_warnings = "\n".join(report.warnings)
+        self.assertIn(
+            "Fallback URL returned HTTP 403: https://forbidden.example/contact", joined_errors
+        )
+        self.assertNotIn("besoccer.example", joined_errors)
+        self.assertNotIn("cfheader.example", joined_errors)
+        self.assertIn("HTTP 406: https://besoccer.example/contact", joined_warnings)
+        self.assertIn("HTTP 403: https://cfheader.example/contacto", joined_warnings)
+
+    def test_apple_podcasts_tiktok_exclusions_and_parked_fallback_error(self):
+        self.assertTrue(
+            verifier.is_social_or_platform_url("https://podcasts.apple.com/us/podcast/foo/id123")
+        )
+        self.assertTrue(verifier.is_social_or_platform_url("https://www.tiktok.com/@footyclub"))
+        self.assertTrue(verifier.is_social_or_platform_url("https://tiktok.com/@footyclub"))
+
+        en = [
+            _make_valid_row(
+                "Apple Pod Co",
+                "host@applepod.example",
+                fallback_url="https://podcasts.apple.com/us/podcast/footy/id12345",
+            ),
+            _make_valid_row(
+                "Parked Fallback Co",
+                "team@parkedfb.example",
+                fallback_url="https://parkedfb.example/contact",
+            ),
+        ]
+        es = [
+            _make_valid_row(
+                "TikTok ES",
+                "hola@tiktokes.example",
+                fallback_url="https://www.tiktok.com/@futboles",
+                is_spanish=True,
+            )
+        ]
+        report = verifier.validate_offline_rows(en, es, min_en=1, min_es=1)
+        self.assertTrue(report.ok)
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
+            if url == "https://parkedfb.example/contact":
+                return 200, url, "<html><body>This domain is parked</body></html>", None, {}
+            return 200, url, "<html><body>No email here</body></html>", None, {}
+
+        with (
+            mock.patch.object(
+                verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
+            ),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks(en, es, report, max_workers=2)
+
+        self.assertFalse(report.ok)
+        joined_errors = "\n".join(report.errors)
+        joined_warnings = "\n".join(report.warnings)
+        self.assertIn(
+            "Fallback URL shows parked page signature 'this domain is parked'", joined_errors
+        )
+        self.assertNotIn("[LIVE FALLBACK EMAIL]", joined_warnings)
+
+    def test_extract_emails_decodes_cfemail_and_structured_json_scripts_safely(self):
+        def _encode_cfemail(email: str, key: int = 0x2A) -> str:
+            return f"{key:02x}" + "".join(f"{ord(ch) ^ key:02x}" for ch in email)
+
+        cf_hex = _encode_cfemail("editor@cfclub.example")
+        html = (
+            f'<a href="/cdn-cgi/l/email-protection" data-cfemail="{cf_hex}">[email]</a>'
+            '<span data-cfemail="abc">bad odd length</span>'
+            '<span data-cfemail="2a">too short</span>'
+            '<script type="application/ld+json">'
+            '{"@context":"https://schema.org","@type":"Organization","email":"mailto:press@ldclub.example"}'
+            "</script>"
+            '<script type="application/ld+json">{invalid json</script>'
+            '<script id="__NEXT_DATA__" type="application/json">'
+            '{"props":{"pageProps":{"contact":{"email":"hello@nextclub.example"}}}}'
+            "</script>"
+            '<script id="__NEXT_DATA__">not-json</script>'
+            '<script>window.__SENTRY__ = "abc@o123.ingest.sentry.io"; const x = "hidden@club.example";</script>'
+        )
+        extracted = verifier.extract_emails_from_html(html)
+        self.assertEqual(
+            extracted,
+            {
+                "editor@cfclub.example",
+                "press@ldclub.example",
+                "hello@nextclub.example",
+            },
+        )
+
+    def test_expanded_contact_redirect_detection_nested_and_locale_roots(self):
+        for orig, final in (
+            ("https://example.com/contact", "https://example.com/"),
+            ("https://example.com/en/about-us", "https://example.com/en/"),
+            ("https://example.com/es/contacto/", "https://example.com/es"),
+            ("https://example.com/info/redacci%C3%B3n", "https://example.com/es-es/"),
+            ("https://example.com/quienes-somos", "https://example.com/"),
+            ("https://example.com/editorial", "https://example.com/en-us"),
+        ):
+            with self.subTest(orig=orig, final=final):
+                self.assertTrue(verifier.is_contact_redirect_to_homepage(orig, final))
+
+        for orig, final in (
+            ("https://example.com/es/contacto", "https://example.com/es/contacto/"),
+            ("https://example.com/articles/match-report", "https://example.com/"),
+            ("https://example.com/en/about-us", "https://example.com/en/company"),
+        ):
+            with self.subTest(orig=orig, final=final):
+                self.assertFalse(verifier.is_contact_redirect_to_homepage(orig, final))
+
+    def test_trivia_directory_offline_domain_filter_and_live_relevance_warning(self):
+        unrelated_news = _make_valid_row(
+            "Football Trivia Section",
+            "editor@generalnews.example",
+            fallback_url="https://generalnews.example/contact",
+        )
+        unrelated_news["Category"] = "Football Trivia Directory"
+        social_only = _make_valid_row(
+            "Football Trivia Hub",
+            "owner@gmail.com",
+            fallback_url="https://x.com/footballtrivia",
+        )
+        social_only["Category"] = "Football Trivia Directory"
+        self.assertFalse(verifier.is_football_trivia_directory(unrelated_news))
+        self.assertFalse(verifier.is_football_trivia_directory(social_only))
+
+        relevant_row = _make_valid_row(
+            "Daily Football Quiz Hub",
+            "hello@footyquizhub.example",
+            fallback_url="https://footyquizhub.example/contact",
+        )
+        relevant_row["Category"] = "Football Trivia & Daily Football Game Directory"
+        off_topic_live = _make_valid_row(
+            "Football Game Directory",
+            "hello@footygamehub.example",
+            fallback_url="https://footygamehub.example/contact",
+        )
+        off_topic_live["Category"] = "Football Trivia & Daily Football Game Directory"
+        es_row = _make_valid_row(
+            "Medio ES",
+            "hola@medioes.example",
+            fallback_url="https://medioes.example/contacto",
+            is_spanish=True,
+        )
+        self.assertTrue(verifier.is_football_trivia_directory(relevant_row))
+        self.assertTrue(verifier.is_football_trivia_directory(off_topic_live))
+
+        report = verifier.validate_offline_rows(
+            [relevant_row, off_topic_live], [es_row], min_en=1, min_es=1
+        )
+        self.assertTrue(report.ok)
+
+        def fake_fetch_http(url: str, timeout: int = 10, max_bytes: int = 32768):
+            if "footyquizhub.example" in url:
+                return (
+                    200,
+                    url,
+                    "<html><body>Play daily football trivia and quiz games! hello@footyquizhub.example</body></html>",
+                    None,
+                    {},
+                )
+            if "footygamehub.example" in url:
+                return (
+                    200,
+                    url,
+                    "<html><body>Welcome to our cooking recipes blog. hello@footygamehub.example</body></html>",
+                    None,
+                    {},
+                )
+            return 200, url, "<html><body>hola@medioes.example</body></html>", None, {}
+
+        with (
+            mock.patch.object(
+                verifier, "resolve_mx_records", return_value=("ok", ["aspmx.l.google.com"])
+            ),
+            mock.patch.object(verifier, "fetch_http_status", side_effect=fake_fetch_http),
+        ):
+            verifier.run_live_checks(
+                [relevant_row, off_topic_live], [es_row], report, max_workers=2
+            )
+
+        self.assertTrue(report.ok)
+        joined_warnings = "\n".join(report.warnings)
+        self.assertIn("[LIVE TRIVIA RELEVANCE]", joined_warnings)
+        self.assertIn("Football Game Directory", joined_warnings)
+        self.assertNotIn("Daily Football Quiz Hub", joined_warnings)
 
 
 if __name__ == "__main__":

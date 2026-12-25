@@ -447,6 +447,7 @@
     [
       'footy-ui-deferred.min.css',
       'footy-engine-kit.min.js',
+      'footy-pass-and-play.min.js',
       'footy-top10-engine.min.js',
       'footy-permalink.min.js',
       `footy-i18n.${l}.min.js`,

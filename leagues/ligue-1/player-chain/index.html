@@ -52,15 +52,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=63"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=63"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=64"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=64"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-FWB7W25W.js"/>
 <link rel="modulepreload" href="../../../games/chunks/chunk-IPMIQQKR.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=63" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=64" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=63"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=64"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/ligue-1/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=63",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=fc20db58a53d",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/ligue-1/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=64",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=f3abfa729155",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -233,7 +233,7 @@
           "name": "How many French career puzzles are in Ligue 1 Player Chain?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "France's pack compiles 45 verified chains—headlined by Elye Wahi (Ivory Coast · Attack: Marseille → Montpellier → Lens → Ivory Coast) and Amine Gouiri (Marseille → Rennes → Lyon → Algeria)—using Transfermarkt career logs."
+            "text": "France's pack compiles 45 verified chains—headlined by Lucas Chevalier (France · Goalkeeper: Paris Saint-Germain → Lille → France → Valenciennes) and Elye Wahi (Marseille → Montpellier → Lens → Ivory Coast)—using Transfermarkt career logs."
           }
         },
         {
@@ -241,7 +241,7 @@
           "name": "How do Ligue 1 academy pipelines help you solve early chain steps?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Clubs like Lyon, Rennes, Monaco, Lille, and PSG export across Europe; pairing a French starter club with a Premier League or Serie A badge quickly exposes Lucas Chevalier (Paris Saint-Germain → Lille → France → Valenciennes)."
+            "text": "Clubs like Lyon, Rennes, Monaco, Lille, and PSG export across Europe; pairing a French starter club with a Premier League or Serie A badge quickly exposes Amine Gouiri (Marseille → Rennes → Lyon → Algeria)."
           }
         },
         {
@@ -249,7 +249,7 @@
           "name": "What bridge players work best in Ligue 1 Player Chain?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Experienced French midfielders, full-backs, and African internationals who played for multiple Ligue 1 rivals safely advance the board toward André Ayew (Ghana · Attack)."
+            "text": "Experienced French midfielders, full-backs, and African internationals who played for multiple Ligue 1 rivals safely advance the board toward Martin Terrier (France · Attack)."
           }
         },
         {
@@ -525,6 +525,12 @@ Roberto Baggio
                             </thead>
                             <tbody class="divide-y divide-white/5">
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lucas Chevalier</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France · Goalkeeper</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain → Lille → France → Valenciennes</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Elye Wahi</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Ivory Coast · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
@@ -537,10 +543,16 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Marseille → Rennes → Lyon → Algeria</td>
                             </tr>
                             <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lucas Chevalier</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Goalkeeper</td>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">André Ayew</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Ghana · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain → Lille → France → Valenciennes</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Marseille → Lorient → Le Havre → Ghana</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ferland Mendy</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Lyon → Le Havre → France → Real Madrid</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Thomas Lemar</td>
@@ -567,6 +579,12 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">Marseille → Rennes → West Ham United → Morocco</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Sacha Boey</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France → Dijon → Rennes → Bayern Munich</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Geoffrey Kondogbia</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Central African Republic · Midfield</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
@@ -591,16 +609,34 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">France → Toulouse → Nantes → Newcastle United</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">George Ilenikhena</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Nigeria · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Monaco → Amiens → Royal Antwerp → Nigeria</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mamadou Sakho</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">France · Defender</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain → France → Montpellier → Liverpool</td>
                             </tr>
                             <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lucas Tousart</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Lyon → France → Stade Brestois → Valenciennes</td>
+                            </tr>
+                            <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jean-Kévin Augustin</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">France · Attack</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain → Monaco → France → Leeds United</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Blaise Matuidi</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">France · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Juventus → France → Paris Saint-Germain → Troyes</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Mike Maignan</td>
@@ -620,42 +656,6 @@ Roberto Baggio
                                 <td class="py-2 pr-3 text-on-surface-variant">4</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Lyon → France → Rennes → Bayer Leverkusen</td>
                             </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jordan Veretout</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Marseille → France → Nantes → Fiorentina</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ismaïla Sarr</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Senegal · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Senegal → Metz → Génération Foot → Marseille</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jean Michaël Seri</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Ivory Coast · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">G. Bordeaux → Nice → Hull City → Ivory Coast</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Jeff Reine-Adélaïde</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Lyon → France → Nice → Salernitana</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Nordi Mukiele</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Paris Saint-Germain → France → Montpellier → Bayer Leverkusen</td>
-                            </tr>
-                            <tr>
-                                <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">André Ayew</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Ghana · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">4</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Marseille → Lorient → Le Havre → Ghana</td>
-                            </tr>
                             </tbody>
                         </table>
                     </div>
@@ -665,9 +665,9 @@ Roberto Baggio
                         Ligue 1 Career Trail Highlights
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Featured Ligue 1 trail: Elye Wahi spans 4 verified stops (Marseille → Montpellier → Lens → Ivory Coast).</li>
-                        <li class="leading-relaxed">Most frequent hub clubs in Ligue 1: France (21), Paris Saint-Germain (15), Monaco (10) link the highest share of bridge turns.</li>
-                        <li class="leading-relaxed">Top target nationalities in Ligue 1: France (21), Belgium (4), Brazil (4).</li>
+                        <li class="leading-relaxed">Featured Ligue 1 trail: Lucas Chevalier spans 4 verified stops (Paris Saint-Germain → Lille → France → Valenciennes).</li>
+                        <li class="leading-relaxed">Most frequent hub clubs in Ligue 1: France (25), Paris Saint-Germain (14), Marseille (9) link the highest share of bridge turns.</li>
+                        <li class="leading-relaxed">Top target nationalities in Ligue 1: France (25), Brazil (3), Portugal (3).</li>
                         <li class="leading-relaxed">Ligue 1 chain depth: 45 verified mystery players with official Transfermarkt club paths.</li>
                     </ul>
                 </div>
@@ -750,21 +750,21 @@ Roberto Baggio
                             <span>How many French career puzzles are in Ligue 1 Player Chain?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">France&#x27;s pack compiles 45 verified chains—headlined by Elye Wahi (Ivory Coast · Attack: Marseille → Montpellier → Lens → Ivory Coast) and Amine Gouiri (Marseille → Rennes → Lyon → Algeria)—using Transfermarkt career logs.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">France&#x27;s pack compiles 45 verified chains—headlined by Lucas Chevalier (France · Goalkeeper: Paris Saint-Germain → Lille → France → Valenciennes) and Elye Wahi (Marseille → Montpellier → Lens → Ivory Coast)—using Transfermarkt career logs.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>How do Ligue 1 academy pipelines help you solve early chain steps?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Clubs like Lyon, Rennes, Monaco, Lille, and PSG export across Europe; pairing a French starter club with a Premier League or Serie A badge quickly exposes Lucas Chevalier (Paris Saint-Germain → Lille → France → Valenciennes).</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Clubs like Lyon, Rennes, Monaco, Lille, and PSG export across Europe; pairing a French starter club with a Premier League or Serie A badge quickly exposes Amine Gouiri (Marseille → Rennes → Lyon → Algeria).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>What bridge players work best in Ligue 1 Player Chain?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Experienced French midfielders, full-backs, and African internationals who played for multiple Ligue 1 rivals safely advance the board toward André Ayew (Ghana · Attack).</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Experienced French midfielders, full-backs, and African internationals who played for multiple Ligue 1 rivals safely advance the board toward Martin Terrier (France · Attack).</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1206,10 +1206,10 @@ CLOSE
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=63"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=63"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=63"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=63"></script>
+<script defer src="../../../games/footy-i18n.en.min.js?v=64"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=64"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=64"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=64"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Transfer and career data updated to June 2026.";
@@ -1228,7 +1228,7 @@ CLOSE
         
         
     </script>
-<script defer src="../../../games/footy-engine-kit.min.js?v=63"></script>
-<script defer src="../../../games/engines/player_chain.min.js?v=63"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=64"></script>
+<script defer src="../../../games/engines/player_chain.min.js?v=64"></script>
 </body>
 </html>

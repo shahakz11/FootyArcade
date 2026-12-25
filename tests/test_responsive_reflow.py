@@ -44,6 +44,8 @@ class _ThreadedHTTPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
 class TestResponsiveReflow(unittest.TestCase):
     def test_footy_ui_css_reflow_rules(self):
         css = read_file("games/footy-ui.css")
+        deferred_css = read_file("games/footy-ui-deferred.css")
+        all_css = f"{css}\n{deferred_css}"
 
         # Requirement 1: #fa-lives-bar wraps cleanly (WCAG Technique C31)
         lives_match = re.search(r"#fa-lives-bar\s*\{([^}]+)\}", css)
@@ -52,12 +54,12 @@ class TestResponsiveReflow(unittest.TestCase):
         self.assertIn("gap:", lives_match.group(1))
 
         # Requirement 2: .fa-leaderboard-table mobile reflow (WCAG Technique C32)
-        self.assertIn("table.fa-leaderboard-table", css)
-        self.assertIn("table-layout: fixed", css)
-        self.assertIn("overflow-wrap: anywhere", css)
-        self.assertIn(".fa-leaderboard-table .redacted-box", css)
-        self.assertIn("max-width: 7rem", css)
-        self.assertIn(".fa-leaderboard-table button:focus-visible", css)
+        self.assertIn("table.fa-leaderboard-table", deferred_css)
+        self.assertIn("table-layout: fixed", deferred_css)
+        self.assertIn("overflow-wrap: anywhere", all_css)
+        self.assertIn(".fa-leaderboard-table .redacted-box", deferred_css)
+        self.assertIn("max-width: 7rem", deferred_css)
+        self.assertIn(".fa-leaderboard-table button:focus-visible", deferred_css)
 
         # Requirement 4: .fa-game-header mobile reflow
         self.assertIn("header.fa-game-header", css)
@@ -66,9 +68,9 @@ class TestResponsiveReflow(unittest.TestCase):
         self.assertIn(".fa-game-header-title", css)
 
         # Requirement 5: .fa-standings-stats fluid 3-column grid
-        self.assertIn("div.fa-standings-stats", css)
-        self.assertIn("grid-template-columns: repeat(3, minmax(0, 1fr))", css)
-        self.assertIn("min-width: 0", css)
+        self.assertIn("div.fa-standings-stats", deferred_css)
+        self.assertIn("grid-template-columns: repeat(3, minmax(0, 1fr))", deferred_css)
+        self.assertIn("min-width: 0", all_css)
 
     def test_leaderboard_templates_and_compiled_pages(self):
         engine_js = read_file("games/footy-top10-engine.js")

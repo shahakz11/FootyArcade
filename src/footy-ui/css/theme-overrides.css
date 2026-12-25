@@ -43,35 +43,6 @@
   box-shadow: 0 0 20px rgba(var(--fa-correct-rgb), 0.22);
 }
 
-:root[data-contrast='high'] .fa-daily-strip-seg--won {
-  background: var(--fa-correct-hex);
-  box-shadow: 0 0 6px rgba(var(--fa-correct-rgb), 0.45);
-}
-
-:root[data-contrast='high'] .fa-daily-strip-streak {
-  background: rgba(var(--fa-correct-rgb), 0.18);
-  border-color: var(--fa-correct-hex);
-  color: var(--fa-correct-hex);
-}
-
-:root[data-contrast='high'] .fa-daily-strip-share-btn {
-  border-color: var(--fa-border-strong);
-  color: var(--fa-text-strong);
-}
-
-:root[data-contrast='high'] .fa-daily-strip-share-btn--primary {
-  background: var(--fa-correct-hex);
-  border-color: transparent;
-  color: var(--fa-accent-btn-text);
-  box-shadow: none;
-}
-
-:root[data-contrast='high'] .fa-daily-strip-seg--partial,
-:root[data-contrast='high'] .fa-daily-strip-seg--in_progress {
-  background: var(--fa-partial-text);
-  border-color: var(--fa-partial-text);
-}
-
 :root[data-contrast='high'] #btn-more {
   border-color: rgb(var(--fa-positive-border-rgb));
 }
@@ -127,10 +98,6 @@
   color: var(--fa-text-strong);
 }
 
-:root:not([data-theme='dark']) .fa-daily-strip-seg--won {
-  box-shadow: none;
-}
-
 :root:not([data-theme='dark'])
   :is(.text-white\/60, .text-white\/70, .text-white\/80, .text-on-surface-variant\/80) {
   color: var(--fa-text-muted);
@@ -179,6 +146,7 @@
   color: var(--fa-partial-text);
 }
 
-:root:not([data-theme='dark']) :is(.text-\[\#00f0ff\], .text-\[\#a855f7\], main [style*='color:#']) {
+:root:not([data-theme='dark'])
+  :is(.text-\[\#00f0ff\], .text-\[\#a855f7\], main [style*='color:#']) {
   color: rgb(var(--fa-accent-rgb)) !important;
 }
