@@ -344,7 +344,10 @@ function createMiniDom(lang = 'en') {
       const fns = this.listeners.get(ev.type) || [];
       fns.forEach((fn) => fn(ev));
     }
-    focus() {}
+    focus() {
+      this._focused = true;
+      if (this._onFocus) this._onFocus(this);
+    }
     scrollIntoView() {}
     closest(sel) {
       const parts = sel.split(',').map((s) => s.trim());
@@ -352,8 +355,18 @@ function createMiniDom(lang = 'en') {
         for (const p of parts) {
           if (p.startsWith('#') && cur.id === p.slice(1)) return cur;
           if (p.startsWith('[') && p.endsWith(']')) {
-            const attr = p.slice(1, -1);
-            if (cur.hasAttribute(attr)) return cur;
+            const inner = p.slice(1, -1);
+            const eqIdx = inner.indexOf('=');
+            if (eqIdx === -1) {
+              if (cur.hasAttribute(inner)) return cur;
+            } else {
+              const attr = inner.slice(0, eqIdx).trim();
+              const val = inner
+                .slice(eqIdx + 1)
+                .trim()
+                .replace(/^["']|["']$/g, '');
+              if (cur.getAttribute(attr) === val) return cur;
+            }
           }
           if (p.startsWith('.') && cur.classList.contains(p.slice(1))) return cur;
         }
@@ -405,6 +418,7 @@ function createMiniDom(lang = 'en') {
     ['p', 'fa-lb-subtitle'],
     ['button', 'fa-lb-tab-daily'],
     ['button', 'fa-lb-tab-weekly'],
+    ['div', 'fa-lb-preview-panel'],
     ['div', 'fa-lb-preview-status'],
     ['div', 'fa-lb-preview-table-wrap'],
     ['tbody', 'fa-lb-preview-body'],
@@ -414,8 +428,20 @@ function createMiniDom(lang = 'en') {
   ids.forEach(([tag, id]) => {
     const el = new MiniElement(tag);
     el.id = id;
-    if (id === 'fa-lb-tab-daily') el.setAttribute('data-lb-period', 'daily');
-    if (id === 'fa-lb-tab-weekly') el.setAttribute('data-lb-period', 'weekly');
+    if (id === 'fa-lb-tab-daily') {
+      el.setAttribute('role', 'tab');
+      el.setAttribute('data-lb-period', 'daily');
+      el.setAttribute('tabindex', '0');
+    }
+    if (id === 'fa-lb-tab-weekly') {
+      el.setAttribute('role', 'tab');
+      el.setAttribute('data-lb-period', 'weekly');
+      el.setAttribute('tabindex', '-1');
+    }
+    if (id === 'fa-lb-preview-panel') {
+      el.setAttribute('role', 'tabpanel');
+      el.setAttribute('aria-labelledby', 'fa-lb-tab-daily');
+    }
     lbSection.appendChild(el);
     elMap[id] = el;
   });
@@ -1474,8 +1500,8 @@ async function run() {
     assert.strictEqual(snap.ranked[0].nickname, 'TzPlayer');
   });
 
-  await test('GAS: batches nickname updates across 20 historical rows and preserves updatedAt on unchanged scores', () => {
-    const { ctx, post, sheetWriteCounts } = createGasSandbox();
+  await test('GAS: skips historical row rewrites on nickname change, preserves updatedAt on unchanged scores, and resolves new nickname on daily & weekly reads', () => {
+    const { ctx, post, get, sheetWriteCounts } = createGasSandbox();
     const sheet = ctx.ensureDailyLeaderboardSheet_(ctx.SpreadsheetApp.getActiveSpreadsheet());
     const nowMs = Date.now();
     const todayUtc = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs));
@@ -1552,7 +1578,7 @@ async function run() {
     assert.strictEqual(sheet._rows[sheet._rows.length - 1][6], 80);
     assert.strictEqual(sheet._rows[sheet._rows.length - 1][7], earlierTs);
 
-    // 3. Update nickname across all 20 historical rows + today row -> batched writes (<= 2 calls), updatedAt preserved
+    // 3. Update nickname with today's score -> updates ONLY today's row (1 write, 0 historical rewrites)
     sheetWriteCounts.clear();
     const resNick = post({
       type: 'submit_daily_leaderboard_score',
@@ -1566,20 +1592,119 @@ async function run() {
     });
     assert.strictEqual(resNick.status, 'success');
     const writeCalls = sheetWriteCounts.get('Daily_Leaderboard_Entries') || 0;
-    assert.ok(
-      writeCalls >= 1 && writeCalls <= 2,
-      `Expected batched writes (<=2), got ${writeCalls}`
+    assert.strictEqual(
+      writeCalls,
+      1,
+      `Expected 1 write call for today row only, got ${writeCalls}`
     );
-    // Verify all 21 rows of p_batch_nick have NewBatchedNick and preserved updatedAt
-    let nickCount = 0;
+    // Historical rows remain untouched; today's row gets NewBatchedNick and refreshed updatedAt
+    let historicalOldNickCount = 0;
+    let updatedTodayNickCount = 0;
     for (let r = 1; r < sheet._rows.length; r++) {
       if (sheet._rows[r][1] === 'p_batch_nick') {
-        assert.strictEqual(sheet._rows[r][2], 'NewBatchedNick');
-        nickCount += 1;
+        if (sheet._rows[r][0] === "'" + todayUtc) {
+          assert.strictEqual(sheet._rows[r][2], 'NewBatchedNick');
+          assert.notStrictEqual(sheet._rows[r][7], earlierTs);
+          updatedTodayNickCount += 1;
+        } else {
+          assert.strictEqual(sheet._rows[r][2], 'OldNick');
+          historicalOldNickCount += 1;
+        }
       }
     }
-    assert.strictEqual(nickCount, 21);
-    assert.strictEqual(sheet._rows[sheet._rows.length - 1][7], earlierTs);
+    assert.strictEqual(historicalOldNickCount, 20);
+    assert.strictEqual(updatedTodayNickCount, 1);
+
+    // Both daily and weekly leaderboard reads display NewBatchedNick via latest Updated At resolution
+    const dailyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_batch_nick',
+    });
+    assert.strictEqual(dailyBoard.status, 'success');
+    assert.strictEqual(dailyBoard.me.nickname, 'NewBatchedNick');
+
+    const weeklyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      participantId: 'p_batch_nick',
+    });
+    assert.strictEqual(weeklyBoard.status, 'success');
+    assert.strictEqual(weeklyBoard.me.nickname, 'NewBatchedNick');
+  });
+
+  await test('GAS: updateNicknameOnly with 168 historical rows updates at most 1 row and displays new nickname on daily & weekly reads', () => {
+    const { ctx, post, get, sheetWriteCounts } = createGasSandbox();
+    const sheet = ctx.ensureDailyLeaderboardSheet_(ctx.SpreadsheetApp.getActiveSpreadsheet());
+    const nowMs = Date.now();
+    const games = [
+      'top_transfers',
+      'transfer_destination',
+      'top_scorers',
+      'club_connect',
+      'player_chain',
+      'played_with',
+      'passport_fc',
+      'this_and_that',
+      'anyone_but',
+      'linem_up',
+      'teammates',
+      'more_or_less',
+    ];
+    assert.strictEqual(games.length, 12);
+
+    // Seed 14 days * 12 games = 168 rows for p_nickonly_168
+    const seedRows = [];
+    for (let d = 13; d >= 0; d--) {
+      const dayStr = ctx.formatDailyLeaderboardUtcDate_(new Date(nowMs - d * 86400000));
+      for (let g = 0; g < games.length; g++) {
+        const ts = new Date(nowMs - (d * 24 + (12 - g)) * 3600 * 1000).toISOString();
+        seedRows.push(["'" + dayStr, 'p_nickonly_168', 'LegacyNick', games[g], 5, 10, 50, ts]);
+      }
+    }
+    assert.strictEqual(seedRows.length, 168);
+    sheet.getRange(2, 1, seedRows.length, 8).setValues(seedRows);
+
+    sheetWriteCounts.clear();
+    const res = post({
+      type: 'submit_daily_leaderboard_score',
+      url: 'https://playmaker.best/',
+      participantId: 'p_nickonly_168',
+      nickname: 'FreshNick168',
+      updateNicknameOnly: true,
+    });
+    assert.strictEqual(res.status, 'success');
+    assert.strictEqual(res.upserted, 0);
+    assert.strictEqual(
+      sheetWriteCounts.get('Daily_Leaderboard_Entries') || 0,
+      1,
+      'updateNicknameOnly must issue at most 1 write RPC'
+    );
+
+    let updatedRows = 0;
+    let untouchedRows = 0;
+    for (let r = 1; r < sheet._rows.length; r++) {
+      if (sheet._rows[r][2] === 'FreshNick168') updatedRows += 1;
+      else if (sheet._rows[r][2] === 'LegacyNick') untouchedRows += 1;
+    }
+    assert.strictEqual(updatedRows, 1, 'updateNicknameOnly must update exactly 1 row');
+    assert.strictEqual(untouchedRows, 167, 'Remaining 167 historical rows must stay untouched');
+
+    const dailyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      participantId: 'p_nickonly_168',
+    });
+    assert.strictEqual(dailyBoard.status, 'success');
+    assert.strictEqual(dailyBoard.me.nickname, 'FreshNick168');
+
+    const weeklyBoard = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      participantId: 'p_nickonly_168',
+    });
+    assert.strictEqual(weeklyBoard.status, 'success');
+    assert.strictEqual(weeklyBoard.me.nickname, 'FreshNick168');
   });
 
   await test('GAS: caches 1,000-player leaderboard under CACHE_MAX_BYTES and resolves player #850 on cache hit', () => {
@@ -1639,6 +1764,175 @@ async function run() {
     assert.strictEqual(r2.totalPlayers, 1000);
     assert.deepStrictEqual(r2.me, r1.me);
     assert.strictEqual(sheetReadCounts.get('Daily_Leaderboard_Entries') || 0, readsAfterFirst);
+  });
+
+  await test('Accessibility: lobby & modal ARIA contracts, keyboard tablist switching, light contrast, and setFieldInvalid', async () => {
+    // 1. Lobby HTML contracts (EN & ES structural parity)
+    for (const [label, html] of [
+      ['EN index.html', INDEX_HTML],
+      ['ES es/index.html', ES_INDEX_HTML],
+    ]) {
+      assert.ok(
+        html.includes('aria-controls="fa-lb-preview-panel"'),
+        `${label}: expected aria-controls="fa-lb-preview-panel"`
+      );
+      assert.ok(
+        html.includes('id="fa-lb-preview-panel" role="tabpanel" aria-labelledby="fa-lb-tab-daily"'),
+        `${label}: expected role="tabpanel" wrapper`
+      );
+      assert.ok(html.includes('tabindex="0" data-lb-period="daily"'), `${label}: daily tabindex=0`);
+      assert.ok(
+        html.includes('tabindex="-1" data-lb-period="weekly"'),
+        `${label}: weekly tabindex=-1`
+      );
+    }
+
+    // 2. Editorial Light contrast override for .fa-lb-jump-btn
+    const lbCss = fs.readFileSync(
+      path.join(ROOT, 'src', 'footy-ui', 'css', 'leaderboard.css'),
+      'utf8'
+    );
+    assert.ok(
+      /\[data-theme='light'\]\s+\.fa-lb-jump-btn\s*\{\s*color:\s*#166534;/m.test(lbCss),
+      'Expected [data-theme="light"] .fa-lb-jump-btn color to be #166534'
+    );
+
+    // 3. Modal source contracts: focusable scroll region, tablist/tabpanel wiring, table scope & aria-labelledby
+    const lbSrc = fs.readFileSync(
+      path.join(ROOT, 'src', 'footy-ui', 'js', 'leaderboard.js'),
+      'utf8'
+    );
+    assert.ok(lbSrc.includes("import { FootyDialog, setFieldInvalid } from './accessibility.js';"));
+    assert.ok(
+      lbSrc.includes(
+        'id="fa-lb-modal-body" class="fa-lb-modal-body fa-scroll-region" tabindex="0" role="region"'
+      )
+    );
+    assert.ok(lbSrc.includes("'Leaderboard standings'"));
+    assert.ok(lbSrc.includes("'Tabla de clasificación'"));
+    assert.ok(
+      lbSrc.includes('id="fa-lb-modal-tabpanel" class="fa-lb-modal-tabpanel" role="tabpanel"')
+    );
+    assert.ok(lbSrc.includes('aria-controls="fa-lb-modal-tabpanel"'));
+    assert.ok(lbSrc.includes('<table class="fa-lb-table" aria-labelledby="fa-lb-modal-heading">'));
+    assert.ok(
+      lbSrc.includes('<th scope="col" class="fa-lb-th fa-lb-th--rank">') &&
+        lbSrc.includes('<th scope="col" class="fa-lb-th">') &&
+        lbSrc.includes('<th scope="col" class="fa-lb-th fa-lb-th--right">')
+    );
+
+    // 4. Lobby keyboard tablist navigation (ArrowRight, ArrowLeft, End, Home)
+    const { ctx, elMap, lbSection, document } = createMiniDom('en');
+    const ui = ctx.FootyUI;
+    ui._resetDailyLeaderboardStateForTest();
+    let focusedId = null;
+    elMap['fa-lb-tab-daily']._onFocus = (el) => {
+      focusedId = el.id;
+    };
+    elMap['fa-lb-tab-weekly']._onFocus = (el) => {
+      focusedId = el.id;
+    };
+
+    const mockFetch = async (url) => ({
+      ok: true,
+      json: async () => ({
+        status: 'success',
+        period: url.includes('period=weekly') ? 'weekly' : 'daily',
+        maxGames: url.includes('period=weekly') ? 84 : 12,
+        totalPlayers: 1,
+        entries: [
+          { rank: 1, nickname: 'KeyNavPro', gamesCompleted: 5, totalPoints: 500, isMe: false },
+        ],
+        me: null,
+      }),
+    });
+
+    await ui.initLobbyLeaderboard({ lang: 'en', fetchImpl: mockFetch });
+    assert.strictEqual(elMap['fa-lb-tab-daily'].getAttribute('tabindex'), '0');
+    assert.strictEqual(elMap['fa-lb-tab-weekly'].getAttribute('tabindex'), '-1');
+    assert.strictEqual(
+      elMap['fa-lb-preview-panel'].getAttribute('aria-labelledby'),
+      'fa-lb-tab-daily'
+    );
+
+    const dispatchKey = (key, target) => {
+      let prevented = false;
+      lbSection.dispatchEvent({
+        type: 'keydown',
+        key,
+        target,
+        preventDefault: () => {
+          prevented = true;
+        },
+      });
+      return prevented;
+    };
+
+    assert.strictEqual(dispatchKey('ArrowRight', elMap['fa-lb-tab-daily']), true);
+    assert.strictEqual(focusedId, 'fa-lb-tab-weekly');
+    assert.strictEqual(elMap['fa-lb-tab-weekly'].getAttribute('aria-selected'), 'true');
+    assert.strictEqual(elMap['fa-lb-tab-weekly'].getAttribute('tabindex'), '0');
+    assert.strictEqual(elMap['fa-lb-tab-daily'].getAttribute('tabindex'), '-1');
+    assert.strictEqual(
+      elMap['fa-lb-preview-panel'].getAttribute('aria-labelledby'),
+      'fa-lb-tab-weekly'
+    );
+
+    assert.strictEqual(dispatchKey('Home', elMap['fa-lb-tab-weekly']), true);
+    assert.strictEqual(focusedId, 'fa-lb-tab-daily');
+    assert.strictEqual(elMap['fa-lb-tab-daily'].getAttribute('aria-selected'), 'true');
+    assert.strictEqual(
+      elMap['fa-lb-preview-panel'].getAttribute('aria-labelledby'),
+      'fa-lb-tab-daily'
+    );
+
+    assert.strictEqual(dispatchKey('End', elMap['fa-lb-tab-daily']), true);
+    assert.strictEqual(focusedId, 'fa-lb-tab-weekly');
+    assert.strictEqual(elMap['fa-lb-tab-weekly'].getAttribute('aria-selected'), 'true');
+
+    assert.strictEqual(dispatchKey('ArrowLeft', elMap['fa-lb-tab-weekly']), true);
+    assert.strictEqual(focusedId, 'fa-lb-tab-daily');
+    assert.strictEqual(elMap['fa-lb-tab-daily'].getAttribute('aria-selected'), 'true');
+
+    // 5. Post-game card invalid nickname sets aria-invalid & aria-describedby and clears on input
+    const container = document.createElement('div');
+    container.id = 'fa-modal-daily-lb';
+    const form = document.createElement('form');
+    form.className = 'fa-modal-lb-form';
+    const input = document.createElement('input');
+    input.className = 'fa-lb-nick-input';
+    const btn = document.createElement('button');
+    btn.textContent = 'Save & Sync';
+    const fb = document.createElement('p');
+    fb.className = 'fa-lb-nick-feedback hidden';
+    form.appendChild(input);
+    form.appendChild(btn);
+    container.appendChild(form);
+    container.appendChild(fb);
+
+    ui.renderPostGameLeaderboardCard(container, {
+      lang: 'en',
+      gameId: 'top_transfers',
+      score: 8,
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'success', nickname: 'ValidNick' }),
+      }),
+    });
+
+    assert.strictEqual(fb.id, 'fa-modal-daily-lb-feedback');
+    input.value = 'a';
+    await (form.listeners.get('submit') || [])[0]({ preventDefault: () => {} });
+    assert.strictEqual(input.getAttribute('aria-invalid'), 'true');
+    assert.strictEqual(input.getAttribute('aria-describedby'), 'fa-modal-daily-lb-feedback');
+    assert.ok(!fb.classList.contains('hidden'));
+
+    // Typing clears invalid state
+    input.value = 'ValidNick';
+    input.dispatchEvent({ type: 'input', target: input });
+    assert.strictEqual(input.getAttribute('aria-invalid'), null);
+    assert.strictEqual(input.getAttribute('aria-describedby'), null);
   });
 
   // ── Private Friend Leagues Tests ───────────────────────────────────────

@@ -127,6 +127,10 @@ class TestOfflinePagesParity(unittest.TestCase):
             en_html,
         )
 
+        self.assertNotIn("ca.match('/games.json')", en_html)
+        self.assertIn('"top_transfers":"Top Transfers"', en_html)
+        self.assertIn('"club_connect":"Club Connect"', en_html)
+
         es_html = (ROOT_DIR / "es" / "offline.html").read_text(encoding="utf-8")
         self.assertIn('<html lang="es">', es_html)
         self.assertIn('<link rel="manifest" href="/es/manifest.json"/>', es_html)
@@ -135,7 +139,9 @@ class TestOfflinePagesParity(unittest.TestCase):
             es_html,
         )
         self.assertIn("'es')", es_html)
-        self.assertIn("T[x.id]=x.name_es||x.name||'';", es_html)
+        self.assertNotIn("ca.match('/games.json')", es_html)
+        self.assertIn('"top_transfers":"Top Fichajes"', es_html)
+        self.assertIn('"club_connect":"Conexión de Clubes"', es_html)
         self.assertIn("if(p==='/es/'||p==='/es'||p==='/es/index.html')hl=1;", es_html)
         self.assertIn(
             r"const m=p.match(/^\/es\/games\/([a-z0-9_-]+?)(_d\d+)?(?:_p\d+)?\.html$/);",

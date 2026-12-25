@@ -437,17 +437,17 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-AZH2X2RR.js',
-    'chunk-EVMPRHGM.js',
+    'chunk-4H7VQTX3.js',
+    'chunk-4RLTBSS6.js',
     'chunk-OS7GAGEE.js',
-    'chunk-S5XDUG6F.js',
-    'header-overflow-QPFK7EXR.js',
-    'modal-BFAPPOHJ.js',
-    'onboarding-NRYZZM4O.js',
-    'settings-LTOXCWPZ.js',
-    'share-P2GPNUG4.js',
-    'stats-ULTNEVY2.js',
-    'var-GJ7YLJCX.js',
+    'chunk-V5FIKPHF.js',
+    'header-overflow-PAIGUUJ3.js',
+    'modal-KPNGYLTE.js',
+    'onboarding-L5E3GNQR.js',
+    'settings-KLOHWBPE.js',
+    'share-RWSFYS2C.js',
+    'stats-XGQTGISX.js',
+    'var-CULFRCCL.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -2212,6 +2212,7 @@
     const opts = config || {};
     const lang = opts.lang === 'es' ? 'es' : 'en';
     const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'es' ? '../games.json' : 'games.json');
+    const revalidateCatalog = opts.revalidateCatalog === true;
     const copy = LOCALE_STRINGS[lang] || LOCALE_STRINGS.en;
 
     const grid = document.getElementById('games-grid');
@@ -2407,8 +2408,9 @@
       });
     }
 
-    // Non-blocking background revalidation against canonical games.json URL (no ?t= cache-buster)
-    const refreshPromise = fetchAndRefreshCatalog();
+    // Default homepage boots render from build-synced inline FALLBACK_GAMES without fetching games.json.
+    // Callers can opt into background revalidation against canonical games.json via { revalidateCatalog: true }.
+    const refreshPromise = revalidateCatalog ? fetchAndRefreshCatalog() : Promise.resolve(false);
 
     // Live sync listeners: bfcache/Back navigation (pageshow), tab visibility return, and cross-tab storage writes
     const cleanups = [];
@@ -2522,7 +2524,13 @@
     let accentApplied = applyAccent();
     const startApp = () => {
       if (!accentApplied) accentApplied = applyAccent();
-      calculateGlobalStats(loadGames({ lang, gamesJsonUrl })?.statsByGameId);
+      calculateGlobalStats(
+        loadGames({
+          lang,
+          gamesJsonUrl,
+          ...(opts.revalidateCatalog === true ? { revalidateCatalog: true } : {}),
+        })?.statsByGameId
+      );
       ui()?.initLobbyLeaderboard?.({ lang });
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startApp);

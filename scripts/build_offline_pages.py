@@ -86,7 +86,6 @@ LOCALE_CONFIGS: dict[str, dict[str, str]] = {
         "FOOTER_HOME_LABEL": "Home",
         "ALT_HOME_HREF": "/es/",
         "FOOTER_ALT_LANG_LABEL": "Español",
-        "CATALOG_TITLE_EXPR": "x.name||''",
         "LOBBY_PATH_CHECK_EXPR": "p==='/'||p==='/index.html'",
         "GAME_PATH_REGEX": r"/^\/games\/([a-z0-9_-]+?)(_d\d+)?(?:_p\d+)?\.html$/",
         "GAME_PATH_PREFIX": "/games/",
@@ -118,7 +117,6 @@ LOCALE_CONFIGS: dict[str, dict[str, str]] = {
         "FOOTER_HOME_LABEL": "Inicio",
         "ALT_HOME_HREF": "/",
         "FOOTER_ALT_LANG_LABEL": "English",
-        "CATALOG_TITLE_EXPR": "x.name_es||x.name||''",
         "LOBBY_PATH_CHECK_EXPR": "p==='/es/'||p==='/es'||p==='/es/index.html'",
         "GAME_PATH_REGEX": r"/^\/es\/games\/([a-z0-9_-]+?)(_d\d+)?(?:_p\d+)?\.html$/",
         "GAME_PATH_PREFIX": "/es/games/",
@@ -137,6 +135,44 @@ def load_offline_template(root_dir: str | Path | None = None) -> str:
     return template_path.read_text(encoding="utf-8")
 
 
+def load_offline_game_titles(
+    locale: str,
+    root_dir: str | Path | None = None,
+) -> dict[str, str]:
+    """Read compact ``id`` -> localized title mapping from ``games.json``."""
+    if locale not in LOCALE_CONFIGS:
+        raise ValueError(f"Unsupported offline page locale: {locale!r}")
+
+    base_dir = Path(root_dir) if root_dir is not None else ROOT_DIR
+    games_path = base_dir / "games.json"
+    if not games_path.is_file():
+        games_path = ROOT_DIR / "games.json"
+
+    catalog = json.loads(games_path.read_text(encoding="utf-8"))
+    if not isinstance(catalog, list):
+        raise ValueError("games.json must contain a JSON array")
+
+    titles: dict[str, str] = {}
+    for entry in catalog:
+        if not isinstance(entry, dict):
+            continue
+        game_id = entry.get("id")
+        if not isinstance(game_id, str) or not game_id:
+            continue
+        if locale == "es":
+            title = entry.get("name_es") or entry.get("name") or ""
+        else:
+            title = entry.get("name") or ""
+        titles[game_id] = str(title)
+    return titles
+
+
+def serialize_offline_game_titles_js(titles: dict[str, str]) -> str:
+    """Serialize title map as compact inline JS object literal safe inside <script>."""
+    raw = json.dumps(titles, ensure_ascii=False, separators=(",", ":"))
+    return raw.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+
 def render_offline_page(
     locale: str,
     template_text: str | None = None,
@@ -149,7 +185,10 @@ def render_offline_page(
     source = (
         template_text if template_text is not None else load_offline_template(root_dir=root_dir)
     )
-    tokens = LOCALE_CONFIGS[locale]
+    tokens = dict(LOCALE_CONFIGS[locale])
+    tokens["CATALOG_TITLES_JSON"] = serialize_offline_game_titles_js(
+        load_offline_game_titles(locale, root_dir=root_dir)
+    )
 
     def _replace(match: re.Match[str]) -> str:
         key = match.group(1)
@@ -183,7 +222,7 @@ def generate_offline_pages(
     written: dict[str, str] = {}
 
     for locale, rel_output in LOCALE_OUTPUT_PATHS.items():
-        rendered = render_offline_page(locale, template_text=template_text)
+        rendered = render_offline_page(locale, template_text=template_text, root_dir=tpl_root)
         target_path = out_root / rel_output
         target_path.parent.mkdir(parents=True, exist_ok=True)
         with target_path.open("w", encoding="utf-8", newline="\n") as fh:
