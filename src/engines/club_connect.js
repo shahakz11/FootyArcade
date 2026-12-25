@@ -291,29 +291,32 @@ FootyUI.bootGamePermalink(
             ? FootyI18n.escapeAttr(lockedAriaRaw)
             : String(lockedAriaRaw).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
         const wrapper = document.createElement('div');
-        wrapper.className = 'player-card min-w-0' + (i === 0 ? ' card-current' : '');
+        wrapper.className =
+          'player-card min-w-0' +
+          (i === 0 ? ' card-current' : '') +
+          (i === 4 ? ' col-span-2 sm:col-span-1' : '');
         wrapper.id = `card-wrapper-${i}`;
         wrapper.innerHTML = `
             <div class="card-inner" id="card-inner-${i}">
                 <!-- Front: locked -->
-                <div class="card-face card-locked card-front flex flex-col items-center justify-center gap-1 p-1 sm:p-2 text-center" id="card-front-${i}">
+                <div class="card-face card-locked card-front flex flex-col items-center justify-center gap-1 p-2 text-center" id="card-front-${i}">
                     <span class="material-symbols-outlined lock-icon" aria-hidden="true">lock</span>
-                    <span class="text-[9px] sm:text-[10px] font-mono uppercase tracking-normal sm:tracking-widest leading-tight fa-locked-text text-center w-full block break-words">${playerLabel} ${i + 1}</span>
+                    <span class="text-[11px] sm:text-[10px] font-mono uppercase tracking-widest fa-locked-text text-center w-full block break-words">${playerLabel} ${i + 1}</span>
                 </div>
                 <!-- Back: revealed -->
-                <div class="card-face card-back card-revealed p-1.5 sm:p-3 flex flex-col items-center justify-between text-center" id="card-revealed-${i}" inert aria-hidden="true">
+                <div class="card-face card-back card-revealed p-3 flex flex-col items-center justify-between text-center" id="card-revealed-${i}" inert aria-hidden="true">
                     <div class="flex flex-col items-center gap-0.5 w-full">
-                        <span class="material-symbols-outlined text-accent text-sm sm:text-lg shrink-0" style="font-variation-settings:'FILL' 1" aria-hidden="true">person</span>
-                        <span class="font-bold text-[10px] sm:text-xs leading-snug text-on-background player-name-text w-full break-words text-center" id="card-name-${i}"></span>
+                        <span class="material-symbols-outlined text-accent text-base sm:text-lg shrink-0" style="font-variation-settings:'FILL' 1" aria-hidden="true">person</span>
+                        <span class="font-bold text-[13px] sm:text-xs leading-tight sm:leading-snug text-on-background player-name-text w-full break-normal sm:break-words text-center" id="card-name-${i}"></span>
                     </div>
 
                     <div class="flex flex-col items-center justify-center w-full my-1">
                         <button type="button" onclick="revealCardHint(${i})" id="btn-hint-${i}" class="card-hint-btn" aria-label="${lockedAriaEscaped}" disabled>
-                            <span class="material-symbols-outlined" style="font-size:10px" aria-hidden="true">lightbulb</span> ${hintBtnText}
+                            <span class="material-symbols-outlined" style="font-size:13px" aria-hidden="true">lightbulb</span> ${hintBtnText}
                         </button>
                         <div id="hint-details-${i}" class="hidden flex flex-col items-center gap-0.5 w-full">
-                            <span class="hint-cell hint-blur text-[8.5px] sm:text-[10px] font-mono text-on-surface-variant/80 leading-tight block break-words text-center w-full" id="card-from-${i}"></span>
-                            <span class="hint-cell hint-blur player-fee text-[9px] sm:text-[10px] font-mono font-bold leading-tight block fa-wrap-text text-center w-full" id="card-fee-${i}"></span>
+                            <span class="hint-cell hint-blur text-[11px] sm:text-[10px] font-mono text-on-surface-variant/80 leading-snug sm:leading-tight block break-normal sm:break-words text-center w-full" id="card-from-${i}"></span>
+                            <span class="hint-cell hint-blur player-fee text-xs sm:text-[10px] font-mono font-bold leading-tight block fa-wrap-text text-center w-full" id="card-fee-${i}"></span>
                         </div>
                     </div>
                 </div>
