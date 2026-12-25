@@ -3514,7 +3514,7 @@ function handleVarCheck(payload) {
           400
         );
         varResult.stat = sanitizeVarText(parsed.stat || '', 120);
-        varResult.fee_amount = parseNumericFee(parsed.fee_amount, '');
+        varResult.fee_amount = parseNumericFee(parsed.fee_amount, parsed.stat || '');
         varResult.year = sanitizeVarText(parsed.year ? parsed.year.toString() : '', 32);
         varResult.from_club = sanitizeVarText(parsed.from_club || '', 120);
         varResult.to_club = sanitizeVarText(parsed.to_club || '', 120);
@@ -3915,6 +3915,7 @@ function handleVarCheck(payload) {
 
   // Log to "VAR Reviews" tab in Google Sheet
   const sheetsStartMs = Date.now();
+  let overrideStagingOk = true;
   try {
     const sensitiveSecrets = [geminiApiKey];
     const safeErrorDetails = redactSensitiveText(errorDetails, sensitiveSecrets);
@@ -4109,6 +4110,7 @@ function handleVarCheck(payload) {
     const resolvedPlayerId = sanitizeVarText(String(rawPlayerId), 64);
 
     if (varResult.accepted && !varResult.isError) {
+      overrideStagingOk = false;
       let overrideLock = null;
       let acquiredOverrideLock = false;
       let stagedNewOverride = false;
@@ -4279,6 +4281,7 @@ function handleVarCheck(payload) {
                   );
                 }
                 stagedOverrideFast = true;
+                overrideStagingOk = true;
               }
             } catch (ovSheetsApiErr) {
               console.warn(
@@ -4358,6 +4361,7 @@ function handleVarCheck(payload) {
                 OVERRIDE_KEYS_CACHE_TTL_SECONDS
               );
             }
+            overrideStagingOk = true;
           }
         }
       } catch (ovErr) {
@@ -4379,6 +4383,9 @@ function handleVarCheck(payload) {
     }
   } catch (sheetErr) {
     // Non-blocking if sheet logging fails
+    if (varResult.accepted && !varResult.isError) {
+      overrideStagingOk = false;
+    }
     console.error('Sheet logging error:', sheetErr);
   }
   const sheetsElapsedMs = Date.now() - sheetsStartMs;
@@ -4420,7 +4427,7 @@ function handleVarCheck(payload) {
     isError: varResult.isError === true,
   };
 
-  if (rulingCacheKey && !responsePayload.isError) {
+  if (rulingCacheKey && !responsePayload.isError && overrideStagingOk) {
     safeCachePutJson_(rulingCacheKey, responsePayload, VAR_RULING_CACHE_TTL_SECONDS);
   }
 
@@ -5552,7 +5559,23 @@ function scaleMatchedFee_(match) {
  * Parses numeric transfer fee from number or string representation with units (e.g. 17500000, "€17.5M", "approx. €60,5M", "35m").
  */
 function parseNumericFee(feeVal, textFallback) {
-  if (typeof feeVal === 'number' && Number.isFinite(feeVal) && feeVal > 0) return feeVal;
+  const parseTextFallbackFee = (allowUnitWithoutEuro) => {
+    if (!textFallback || typeof textFallback !== 'string') return 0;
+    const cleanFallback = normalizeFeeCommas_(textFallback);
+    const mText =
+      cleanFallback.match(/€\s*(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i) ||
+      (allowUnitWithoutEuro
+        ? cleanFallback.match(/(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)\b/i)
+        : null);
+    return scaleMatchedFee_(mText);
+  };
+
+  if (typeof feeVal === 'number' && Number.isFinite(feeVal) && feeVal > 0) {
+    if (feeVal >= 1000) return feeVal;
+    const fallbackFee = parseTextFallbackFee(true);
+    if (fallbackFee > 0) return fallbackFee;
+    return feeVal * 1000000;
+  }
   if (typeof feeVal === 'string' && feeVal.trim() !== '') {
     const str = normalizeFeeCommas_(feeVal.trim().toLowerCase());
     const m =
@@ -5561,13 +5584,7 @@ function parseNumericFee(feeVal, textFallback) {
     const scaled = scaleMatchedFee_(m);
     if (scaled > 0) return scaled;
   }
-  if (textFallback && typeof textFallback === 'string') {
-    const cleanFallback = normalizeFeeCommas_(textFallback);
-    const mText = cleanFallback.match(/€\s*(\d+(?:\.\d+)?)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
-    const scaled = scaleMatchedFee_(mText);
-    if (scaled > 0) return scaled;
-  }
-  return 0;
+  return parseTextFallbackFee(false);
 }
 
 /**
@@ -5642,37 +5659,92 @@ function sanitizeVarStringArray_(arr, maxItems, maxItemLen) {
  */
 function parsePlayerChainClubsFromContext_(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return [];
-  const clubsMatch = contextStr.match(/played\s+for\s+(.+?)\.?$/i);
+  const clubsMatch = contextStr.match(/(?:played\s+for|active\s+clubs\s*:)\s*(.+?)\.?$/i);
   if (!clubsMatch || !clubsMatch[1]) return [];
   const rawList = clubsMatch[1].trim();
   if (!rawList) return [];
   const protectedAmpersandClubs = [
     {
-      re: /Brighton\s*&\s*Hove\s+Albion/gi,
+      re: /Brighton\s*(?:&|\band\b)\s*Hove\s+Albion/gi,
       token: '__AMP_BRIGHTON_HOVE_ALBION__',
       value: 'Brighton & Hove Albion',
     },
-    { re: /Brighton\s*&\s*Hove/gi, token: '__AMP_BRIGHTON_HOVE__', value: 'Brighton & Hove' },
     {
-      re: /Rushden\s*&\s*Diamonds/gi,
+      re: /Brighton\s*(?:&|\band\b)\s*Hove/gi,
+      token: '__AMP_BRIGHTON_HOVE__',
+      value: 'Brighton & Hove',
+    },
+    {
+      re: /Rushden\s*(?:&|\band\b)\s*Diamonds/gi,
       token: '__AMP_RUSHDEN_DIAMONDS__',
       value: 'Rushden & Diamonds',
     },
-    { re: /Tooting\s*&\s*Mitcham/gi, token: '__AMP_TOOTING_MITCHAM__', value: 'Tooting & Mitcham' },
-    { re: /Dagenham\s*&\s*Redbridge/gi, token: '__AMP_DAG_RED__', value: 'Dagenham & Redbridge' },
-    { re: /Dag\s*&\s*Red/gi, token: '__AMP_DAG_RED_SHORT__', value: 'Dag & Red' },
-    { re: /Hayes\s*&\s*Yeading/gi, token: '__AMP_HAYES_YEADING__', value: 'Hayes & Yeading' },
     {
-      re: /Havant\s*&\s*Water(?:looville)?/gi,
+      re: /Tooting\s*(?:&|\band\b)\s*Mitcham/gi,
+      token: '__AMP_TOOTING_MITCHAM__',
+      value: 'Tooting & Mitcham',
+    },
+    {
+      re: /Dagenham\s*(?:&|\band\b)\s*Redbridge/gi,
+      token: '__AMP_DAG_RED__',
+      value: 'Dagenham & Redbridge',
+    },
+    { re: /Dag\s*(?:&|\band\b)\s*Red/gi, token: '__AMP_DAG_RED_SHORT__', value: 'Dag & Red' },
+    {
+      re: /Hayes\s*(?:&|\band\b)\s*Yeading/gi,
+      token: '__AMP_HAYES_YEADING__',
+      value: 'Hayes & Yeading',
+    },
+    {
+      re: /Havant\s*(?:&|\band\b)\s*Water(?:looville)?/gi,
       token: '__AMP_HAVANT_WATER__',
       value: 'Havant & Waterlooville',
     },
     {
-      re: /Hampton\s*&\s*Rich(?:mond)?/gi,
+      re: /Hampton\s*(?:&|\band\b)\s*Rich(?:mond)?/gi,
       token: '__AMP_HAMPTON_RICH__',
       value: 'Hampton & Richmond',
     },
-    { re: /Bowers\s*&\s*Pitsea/gi, token: '__AMP_BOWERS_PITSEA__', value: 'Bowers & Pitsea' },
+    {
+      re: /Bowers\s*(?:&|\band\b)\s*Pitsea/gi,
+      token: '__AMP_BOWERS_PITSEA__',
+      value: 'Bowers & Pitsea',
+    },
+    {
+      re: /Bosnia\s*(?:&|\band\b)\s*Herzegovina/gi,
+      token: '__AND_BOSNIA_HERZEGOVINA__',
+      value: 'Bosnia and Herzegovina',
+    },
+    {
+      re: /Trinidad\s*(?:&|\band\b)\s*Tobago/gi,
+      token: '__AND_TRINIDAD_TOBAGO__',
+      value: 'Trinidad and Tobago',
+    },
+    {
+      re: /Antigua\s*(?:&|\band\b)\s*Barbuda/gi,
+      token: '__AND_ANTIGUA_BARBUDA__',
+      value: 'Antigua and Barbuda',
+    },
+    {
+      re: /(?:Saint|St\.?)\s+Kitts\s*(?:&|\band\b)\s*Nevis/gi,
+      token: '__AND_SAINT_KITTS_NEVIS__',
+      value: 'Saint Kitts and Nevis',
+    },
+    {
+      re: /(?:Saint|St\.?)\s+Vincent\s*(?:&|\band\b)\s*the\s+Grenadines/gi,
+      token: '__AND_SAINT_VINCENT_GRENADINES__',
+      value: 'Saint Vincent and the Grenadines',
+    },
+    {
+      re: /S[aã]o\s+Tom[eé]\s*(?:&|\band\b)\s*Pr[ií]ncipe/gi,
+      token: '__AND_SAO_TOME_PRINCIPE__',
+      value: 'São Tomé and Príncipe',
+    },
+    {
+      re: /Turks\s*(?:&|\band\b)\s*Caicos(?:\s+Islands)?/gi,
+      token: '__AND_TURKS_CAICOS__',
+      value: 'Turks and Caicos Islands',
+    },
   ];
   let masked = rawList;
   for (let i = 0; i < protectedAmpersandClubs.length; i++) {
@@ -5702,7 +5774,9 @@ function parsePlayerChainClubsFromContext_(contextStr) {
  */
 function parseClubConnectPlayersFromContext_(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return [];
-  const m = contextStr.match(/hint\s+players\s*\([^)]*\)\s*:\s*([^.]+)\./i);
+  const m = contextStr.match(
+    /hint\s+players\s*\([^)]*\)\s*:\s*(.+?)(?:(?<!\b(?:St|Atl|Apol|Bor|Din|Vit|Indep|Ph|Germ|Recr|[A-Za-z0-9]))\.(?=\s|$)|$)/i
+  );
   if (!m || !m[1]) return [];
   return m[1]
     .split(',')
