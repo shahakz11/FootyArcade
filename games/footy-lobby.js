@@ -13,12 +13,12 @@
 
   const CATEGORIES = [
     'all',
+    'open_challenge',
+    'two_player',
     'transfers',
     'connections',
     'records',
     'logic',
-    'two_player',
-    'open_challenge',
   ];
 
   // ── Fallback game list (matches games.json) ──────────────────
@@ -437,17 +437,17 @@
 
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
-    'chunk-36QKDB6X.js',
-    'chunk-3OBN7CM6.js',
-    'chunk-7GQ4IXHV.js',
+    'chunk-AZH2X2RR.js',
+    'chunk-EVMPRHGM.js',
     'chunk-OS7GAGEE.js',
-    'header-overflow-OOFTQFQ2.js',
-    'modal-IN4D3EZC.js',
-    'onboarding-CJTLCFZR.js',
-    'settings-4XO5OT35.js',
-    'share-AS4F545W.js',
-    'stats-V3GXOEUH.js',
-    'var-YS3CEAZ3.js',
+    'chunk-S5XDUG6F.js',
+    'header-overflow-QPFK7EXR.js',
+    'modal-BFAPPOHJ.js',
+    'onboarding-NRYZZM4O.js',
+    'settings-LTOXCWPZ.js',
+    'share-P2GPNUG4.js',
+    'stats-ULTNEVY2.js',
+    'var-GJ7YLJCX.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -2226,7 +2226,14 @@
     }
 
     const storageMap = new Map();
-    const filterState = { category: 'all', unplayedOnly: false };
+    let initialCategory = 'all';
+    try {
+      const catParam = new URLSearchParams(global.location?.search || '').get('cat');
+      if (catParam && CATEGORIES.includes(catParam)) {
+        initialCategory = catParam;
+      }
+    } catch (_) {}
+    const filterState = { category: initialCategory, unplayedOnly: false };
     let currentGames = FALLBACK_GAMES.map((g) => localizeGame(g, lang));
     let renderedSignature = getCatalogSignature(currentGames);
     let lastRenderedDate = getUtcTodayStr();
