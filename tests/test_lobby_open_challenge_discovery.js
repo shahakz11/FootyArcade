@@ -169,7 +169,7 @@ function findFirst(root, pred) {
   return null;
 }
 
-function loadLobbyRuntime({ minified = false, completedIds = [] } = {}) {
+function loadLobbyRuntime({ minified = false, completedIds = [], search = '' } = {}) {
   const srcPath = path.join(ROOT, 'games', minified ? 'footy-lobby.min.js' : 'footy-lobby.js');
   const src = fs.readFileSync(srcPath, 'utf8');
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'games', 'footy-i18n.js'), 'utf8');
@@ -224,7 +224,11 @@ function loadLobbyRuntime({ minified = false, completedIds = [] } = {}) {
   const trackedEvents = [];
   const windowObj = {
     document,
-    location: { pathname: '/index.html', search: '', href: 'https://playmaker.best/' },
+    location: {
+      pathname: '/index.html',
+      search: search || '',
+      href: 'https://playmaker.best/' + (search || ''),
+    },
     addEventListener() {},
     FootyUI: {
       FootyStorage: MockStorage,
@@ -258,11 +262,25 @@ function runTests() {
   for (const minified of [false, true]) {
     const label = minified ? 'minified' : 'source';
 
-    // 1. withOpenChallengeMode helper & CATEGORIES export
+    // 1. withOpenChallengeMode helper & CATEGORIES export & social-mode ordering
     const { lobby } = loadLobbyRuntime({ minified });
     assert.ok(
       lobby.CATEGORIES.includes('open_challenge'),
       `CATEGORIES (${label}) must include open_challenge`
+    );
+    assert.deepStrictEqual(
+      Array.from(lobby.CATEGORIES.slice(0, 3)),
+      ['all', 'open_challenge', 'two_player'],
+      `CATEGORIES (${label}) must place open_challenge and two_player immediately after all`
+    );
+
+    // 1b. ?cat=open_challenge URL param initializes category filter to open_challenge
+    const catRt = loadLobbyRuntime({ minified, search: '?cat=open_challenge' });
+    catRt.lobby.loadGames({ lang: 'en' });
+    const catOcChip = catRt.filterEl.querySelector('button[data-category="open_challenge"]');
+    assert.ok(
+      catOcChip && catOcChip.classList.contains('is-active'),
+      `?cat=open_challenge must activate open_challenge chip on load (${label})`
     );
     assert.strictEqual(
       lobby.withOpenChallengeMode('games/club_connect.html', true),
