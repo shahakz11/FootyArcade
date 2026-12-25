@@ -231,6 +231,7 @@ function loadClientNormalization() {
     `${normSrc}
 this.normalizeStr = normalizeStr;
 this.canonicalizeCountry = canonicalizeCountry;
+this.NATIONALITY_MAP = NATIONALITY_MAP;
 this.CLUB_ALIASES = CLUB_ALIASES;
 this.stripClubAffixes = stripClubAffixes;
 this.canonicalClub = canonicalClub;
@@ -2176,8 +2177,48 @@ function testCanonicalClubAliasesExhaustive() {
   assert.strictEqual(sandbox.clubMatchesTheme_('AC Milan', 'Inter Milan'), false);
   assert.strictEqual(sandbox.clubMatchesTheme_('FC Barcelona', 'Barcelona SC'), false);
 
+  // Ambiguous short-affix stems must not collapse distinct clubs into major European clubs
+  const isolatedClubPairs = [
+    ['Atlético CP', 'Atletico Madrid'],
+    ['Atletico CP', 'Atletico Madrid'],
+    ['FC Inter', 'Inter Milan'],
+    ['Sporting FC', 'Sporting CP'],
+    ['Athletic FC', 'Athletic Bilbao'],
+  ];
+  for (const [distinctClub, majorClub] of isolatedClubPairs) {
+    assert.notStrictEqual(
+      CLIENT_NORM.canonicalClub(distinctClub),
+      CLIENT_NORM.canonicalClub(majorClub),
+      `Client canonicalClub must keep "${distinctClub}" distinct from "${majorClub}"`
+    );
+    assert.strictEqual(
+      isClubMatch(distinctClub, majorClub),
+      false,
+      `Client isClubMatch must reject "${distinctClub}" vs "${majorClub}"`
+    );
+    assert.notStrictEqual(
+      sandbox.canonicalVarClub_(distinctClub),
+      sandbox.canonicalVarClub_(majorClub),
+      `GAS canonicalVarClub_ must keep "${distinctClub}" distinct from "${majorClub}"`
+    );
+    assert.strictEqual(
+      sandbox.clubMatchesTheme_(distinctClub, majorClub),
+      false,
+      `GAS clubMatchesTheme_ must reject "${distinctClub}" vs "${majorClub}"`
+    );
+  }
+  // Valid club aliases and Brazilian state suffixes must still resolve as expected
+  assert.strictEqual(CLIENT_NORM.canonicalClub('Arsenal FC'), 'arsenal');
+  assert.strictEqual(CLIENT_NORM.canonicalClub('Real Madrid CF'), 'real madrid');
+  assert.strictEqual(CLIENT_NORM.canonicalClub('FC Porto'), 'fc porto');
+  assert.strictEqual(CLIENT_NORM.canonicalClub('Sporting CP'), 'sporting cp');
+  assert.strictEqual(CLIENT_NORM.canonicalClub('Atletico de Madrid'), 'atletico madrid');
+  assert.strictEqual(CLIENT_NORM.canonicalClub('Porto-SC'), 'porto sc');
+  assert.strictEqual(sandbox.canonicalVarClub_('Real Madrid CF'), 'real madrid');
+  assert.strictEqual(sandbox.canonicalVarClub_('Porto-SC'), 'porto sc');
+
   console.log(
-    `  ✓ clubMatchesTheme_ and canonicalClub match 100% of ${aliasCount} club aliases across ${groups.length} groups while preserving homonyms`
+    `  ✓ clubMatchesTheme_ and canonicalClub match 100% of ${aliasCount} club aliases across ${groups.length} groups while preserving homonyms and affix guards`
   );
 }
 
@@ -3300,20 +3341,111 @@ function testTopScorersModeAwareCriteriaAndClubGuard() {
 }
 
 function testFootyUIIsNationalityMatch() {
-  // Exact matches (including case and diacritic normalization)
+  const tax = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, 'data', 'nationality_taxonomy.json'), 'utf8')
+  );
+  const nations = tax.nations;
+  assert.strictEqual(nations.length, 230, 'Expected 230 nations in nationality_taxonomy.json');
+
+  // 1. Exact matches (including case and diacritic normalization)
   assert.strictEqual(isNationalityMatch('Brazil', 'Brazil'), true);
   assert.strictEqual(isNationalityMatch('  brazil ', 'BRAZIL'), true);
   assert.strictEqual(isNationalityMatch('Côte d’Ivoire', 'cote d ivoire'), true);
   assert.strictEqual(isNationalityMatch('Türkiye', 'turkiye'), true);
 
-  // Substring matches (bidirectional)
+  // 2. Youth-team suffixes (trailing Uxx only) and official aliases
   assert.strictEqual(isNationalityMatch('Republic of Ireland', 'Ireland'), true);
   assert.strictEqual(isNationalityMatch('Ireland', 'Republic of Ireland'), true);
   assert.strictEqual(isNationalityMatch('Brazil U21', 'Brazil'), true);
+  assert.strictEqual(isNationalityMatch('Brazil', 'Brazil U21'), true);
+  assert.strictEqual(isNationalityMatch('Brazil U21', 'Brazilian'), true);
+  assert.strictEqual(isNationalityMatch('England U19', 'English'), true);
 
-  // Synonym groups (demonyms & aliases)
-  assert.strictEqual(isNationalityMatch('Brazilian', 'Brazil'), true);
-  assert.strictEqual(isNationalityMatch('Brazil', 'Brazilian'), true);
+  // 3. Zero false positives across all 230 x 229 distinct canonical nation pairs
+  let falsePositives = 0;
+  for (let i = 0; i < nations.length; i++) {
+    for (let j = i + 1; j < nations.length; j++) {
+      const a = nations[i].canonical_name;
+      const b = nations[j].canonical_name;
+      if (isNationalityMatch(a, b) || isNationalityMatch(b, a)) {
+        falsePositives++;
+        assert.fail(`Client false positive nationality collision: "${a}" <-> "${b}"`);
+      }
+    }
+  }
+  assert.strictEqual(falsePositives, 0);
+
+  // Explicitly verify all 11 previously colliding nation pairs fail closed
+  const collisionPairs = [
+    ['Oman', 'Romania'],
+    ['Mali', 'Somalia'],
+    ['Niger', 'Nigeria'],
+    ['Ireland', 'Northern Ireland'],
+    ['Congo', 'DR Congo'],
+    ['Dominica', 'Dominican Republic'],
+    ['Guinea', 'Guinea-Bissau'],
+    ['Guinea', 'Equatorial Guinea'],
+    ['Guinea', 'Papua New Guinea'],
+    ['Sudan', 'South Sudan'],
+    ['Samoa', 'American Samoa'],
+  ];
+  for (const [a, b] of collisionPairs) {
+    assert.strictEqual(isNationalityMatch(a, b), false, `${a} must not match ${b}`);
+    assert.strictEqual(isNationalityMatch(b, a), false, `${b} must not match ${a}`);
+  }
+
+  // 4. 100% match rate across all 96 aliases and 230 demonyms in nationality_taxonomy.json
+  let aliasCount = 0;
+  let demonymCount = 0;
+  for (const n of nations) {
+    assert.strictEqual(
+      isNationalityMatch(n.canonical_name, n.canonical_name),
+      true,
+      `Self-match failed for "${n.canonical_name}"`
+    );
+    if (n.demonym) {
+      demonymCount++;
+      assert.strictEqual(
+        isNationalityMatch(n.demonym, n.canonical_name),
+        true,
+        `Demonym "${n.demonym}" must match "${n.canonical_name}"`
+      );
+      assert.strictEqual(
+        isNationalityMatch(n.canonical_name, n.demonym),
+        true,
+        `"${n.canonical_name}" must match demonym "${n.demonym}"`
+      );
+    }
+    for (const alias of n.aliases || []) {
+      aliasCount++;
+      assert.strictEqual(
+        isNationalityMatch(alias, n.canonical_name),
+        true,
+        `Alias "${alias}" must match "${n.canonical_name}"`
+      );
+      assert.strictEqual(
+        isNationalityMatch(n.canonical_name, alias),
+        true,
+        `"${n.canonical_name}" must match alias "${alias}"`
+      );
+    }
+  }
+  assert.strictEqual(aliasCount, 96, 'Expected 96 aliases in nationality_taxonomy.json');
+  assert.strictEqual(demonymCount, 230, 'Expected 230 demonyms in nationality_taxonomy.json');
+
+  // Shared multi-valued demonym ("Dominican") matches both Dominica and Dominican Republic
+  assert.deepStrictEqual(Array.from(CLIENT_NORM.NATIONALITY_MAP.dominican).sort(), [
+    'dominica',
+    'dominican republic',
+  ]);
+  assert.strictEqual(isNationalityMatch('Dominican', 'Dominica'), true);
+  assert.strictEqual(isNationalityMatch('Dominican', 'Dominican Republic'), true);
+  assert.strictEqual(isNationalityMatch('Dominica', 'Dominican Republic'), false);
+
+  // Spot-check previously rejected aliases and demonyms
+  assert.strictEqual(isNationalityMatch('Cabo Verde', 'Cape Verde'), true);
+  assert.strictEqual(isNationalityMatch('Bosnian', 'Bosnia and Herzegovina'), true);
+  assert.strictEqual(isNationalityMatch('Finnish', 'Finland'), true);
   assert.strictEqual(isNationalityMatch('Dutch', 'Netherlands'), true);
   assert.strictEqual(isNationalityMatch('Holland', 'Dutch'), true);
   assert.strictEqual(isNationalityMatch('USA', 'United States'), true);
@@ -3322,9 +3454,16 @@ function testFootyUIIsNationalityMatch() {
   assert.strictEqual(isNationalityMatch('Czechia', 'Czech Republic'), true);
   assert.strictEqual(isNationalityMatch('Turkish', 'Turkiye'), true);
   assert.strictEqual(isNationalityMatch('Argentinian', 'Argentina'), true);
-  assert.strictEqual(isNationalityMatch('Korean', 'Korea Republic'), true);
+  assert.strictEqual(isNationalityMatch('South Korean', 'Korea Republic'), true);
 
-  // Empty, whitespace, punctuation-only, and null/undefined inputs fail closed
+  // canonicalizeCountry alignment with 230-nation taxonomy
+  assert.strictEqual(canonicalizeCountry('Cabo Verde'), 'cape verde');
+  assert.strictEqual(canonicalizeCountry("Côte d'Ivoire"), 'ivory coast');
+  assert.strictEqual(canonicalizeCountry('USA'), 'united states');
+  assert.strictEqual(canonicalizeCountry('Bosnian'), 'bosnia and herzegovina');
+  assert.strictEqual(canonicalizeCountry('Dominican'), 'Dominican');
+
+  // 5. Empty, whitespace, punctuation-only, and null/undefined inputs fail closed
   assert.strictEqual(isNationalityMatch('', 'Brazil'), false);
   assert.strictEqual(isNationalityMatch('Brazil', ''), false);
   assert.strictEqual(isNationalityMatch('', ''), false);
@@ -3333,14 +3472,14 @@ function testFootyUIIsNationalityMatch() {
   assert.strictEqual(isNationalityMatch('Brazil', undefined), false);
   assert.strictEqual(isNationalityMatch('---', 'Brazil'), false);
 
-  // Mismatches
+  // 6. Mismatches
   assert.strictEqual(isNationalityMatch('Brazil', 'Argentina'), false);
   assert.strictEqual(isNationalityMatch('French', 'England'), false);
   assert.strictEqual(isNationalityMatch('Dutch', 'Germany'), false);
   assert.strictEqual(isNationalityMatch('Spanish', 'Portugal'), false);
 
   console.log(
-    '  ✓ FootyUI.isNationalityMatch covers exact, substring, synonym, empty, and mismatch cases'
+    `  ✓ FootyUI.isNationalityMatch achieves 0 false positives across all ${nations.length} nations and 100% on ${aliasCount} aliases & ${demonymCount} demonyms`
   );
 }
 

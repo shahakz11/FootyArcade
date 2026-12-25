@@ -408,6 +408,9 @@ function buildClubAliasSpecFromConfig(rootDir = ROOT) {
     ['club brugge', 'cercle brugge'],
     ['atletico madrid', 'atletico madrid b'],
     ['dinamo zagreb', 'dynamo moscow'],
+    ['atletico cp', 'atletico madrid'],
+    ['fc inter', 'inter milan'],
+    ['sporting fc', 'sporting cp'],
   ];
   for (const [a, b] of mustDiffer) {
     if (termToGroupIdx.get(a) !== undefined && termToGroupIdx.get(a) === termToGroupIdx.get(b)) {
@@ -480,7 +483,7 @@ function replaceBoundedBlock(rawSource, beginMarker, endMarker, replacementBody,
   );
 }
 
-async function syncClubAliasesInNormalizationSource(rawSource, clubSpec) {
+async function syncClubAliasesInNormalizationSource(rawSource, clubSpec, natSpec) {
   const beginMarker =
     '// BEGIN GENERATED: CLUB_ALIASES (from data/aliases_config.json — run `npm run build:runtime`)';
   const endMarker = '// END GENERATED: CLUB_ALIASES';
@@ -488,13 +491,29 @@ async function syncClubAliasesInNormalizationSource(rawSource, clubSpec) {
     .map((line) => `  '${line.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
     .join(' +\n');
   const body = `export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(\n${chunks},\n  true\n);`;
-  const updated = replaceBoundedBlock(
+  let updated = replaceBoundedBlock(
     rawSource,
     beginMarker,
     endMarker,
     body,
     'src/footy-ui/js/normalization.js'
   );
+  if (typeof natSpec === 'string' && natSpec.length > 0) {
+    const natBegin =
+      '// BEGIN GENERATED: NATIONALITY_MAP (from data/nationality_taxonomy.json — run `npm run build:runtime`)';
+    const natEnd = '// END GENERATED: NATIONALITY_MAP';
+    const natChunks = formatSpecChunks(natSpec, 88)
+      .map((line) => `  '${line.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`)
+      .join(' +\n');
+    const natBody = `export const NATIONALITY_MAP = /* @__PURE__ */ _expandMultiMap(\n${natChunks}\n);`;
+    updated = replaceBoundedBlock(
+      updated,
+      natBegin,
+      natEnd,
+      natBody,
+      'src/footy-ui/js/normalization.js'
+    );
+  }
   return prettier.format(updated, {
     ...PRETTIER_CONFIG,
     parser: 'babel',
@@ -1902,7 +1921,7 @@ async function main() {
   const gasExisting = fs.readFileSync(gasPath, 'utf8');
   const aliasUtilsExisting = fs.readFileSync(aliasUtilsPath, 'utf8');
   const i18nExisting = fs.readFileSync(i18nPath, 'utf8');
-  const normSynced = await syncClubAliasesInNormalizationSource(normExisting, clubSpec);
+  const normSynced = await syncClubAliasesInNormalizationSource(normExisting, clubSpec, natSpec);
   const gasSynced = await syncTaxonomiesInGasSource(gasExisting, clubSpec, natSpec);
   const aliasUtilsSynced = syncClubAliasesInAliasUtilsSource(aliasUtilsExisting, clubSpec);
   const i18nSynced = await syncEsGlossaryInI18nSource(i18nExisting, esGlossary);

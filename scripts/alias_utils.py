@@ -962,6 +962,7 @@ _CLUB_SHORT_PREFIX_RE = re.compile(
     r"^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|krc|hnk|uc|kv)\s+"
 )
 _CLUB_SHORT_SUFFIX_RE = re.compile(r"\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|cfc|fk|kv)$")
+_AMBIGUOUS_CLUB_AFFIX_STEMS = frozenset({"atletico", "inter", "sporting", "athletic"})
 
 
 @lru_cache(maxsize=65536)
@@ -991,8 +992,15 @@ def _canonicalize_club_key_cached(raw):
     # Avoid collapsing generic amateur clubs ('Atletico Calcio') or distinct CSV primary names ('Spezia')
     if calcio_candidate and calcio_candidate not in ("atletico", "spezia"):
         stripped = calcio_candidate
-    stripped = _CLUB_SHORT_PREFIX_RE.sub("", stripped)
-    stripped = _CLUB_SHORT_SUFFIX_RE.sub("", stripped).strip()
+    short_stripped = _CLUB_SHORT_PREFIX_RE.sub("", stripped)
+    short_stripped = _CLUB_SHORT_SUFFIX_RE.sub("", short_stripped).strip()
+    if short_stripped != stripped and short_stripped in _AMBIGUOUS_CLUB_AFFIX_STEMS:
+        target = CLUB_CANONICAL_ALIASES.get(short_stripped) or _LEGAL_CLUB_ALIASES.get(
+            short_stripped
+        )
+        if target and target != short_stripped:
+            return norm
+    stripped = short_stripped
     if stripped in CLUB_CANONICAL_ALIASES:
         return CLUB_CANONICAL_ALIASES[stripped]
     if stripped in _LEGAL_CLUB_ALIASES:
