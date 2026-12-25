@@ -50,7 +50,6 @@ const OUTREACH_REFERRALS_SHEET_NAME = 'Outreach_Referrals';
 const OUTREACH_ROLLUP_SHEET_NAME = 'Outreach_Attribution_Rollup';
 const OUTREACH_ATTRIBUTION_CACHE_KEY = 'outreach_attribution_rollup_v1';
 const OUTREACH_ATTRIBUTION_CACHE_TTL_SECONDS = 300; // 5 minutes
-const OUTREACH_UTM_MEDIUM = 'outreach_email';
 const OUTREACH_UTM_MEDIUMS = {
   outreach_email: true,
   outreach_social_dm: true,
@@ -6237,21 +6236,6 @@ function isProductionOutreachPayload_(payload) {
   }
 
   return true;
-}
-
-/**
- * Converts a cell value (possibly a Date object from Sheets) into a YYYY-MM-DD UTC string.
- */
-function toUtcDateCellString_(val) {
-  if (val instanceof Date && !isNaN(val.getTime())) {
-    return val.toISOString().slice(0, 10);
-  }
-  const str = String(val || '').trim();
-  if (ISO_UTC_DATE_RE.test(str)) return str;
-  if (str.length >= 10 && ISO_UTC_DATE_RE.test(str.slice(0, 10))) {
-    return str.slice(0, 10);
-  }
-  return str;
 }
 
 /**
