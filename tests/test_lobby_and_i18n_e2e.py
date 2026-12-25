@@ -1295,6 +1295,131 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
 
         guard.assert_no_errors("lobby UTC rollover and live sync")
 
+    def test_mobile_lobby_cue_mask_and_mol_theme_breakdown_polish(self):
+        """Verify 390x844 EN/ES lobby cue opaque backdrop, light MoL portrait frames, and zero-guess breakdown hiding."""
+        themes = (
+            ("dark", "normal", "rgb(14, 14, 14)"),
+            ("light", "normal", "rgb(248, 250, 252)"),
+            ("light", "high", "rgb(248, 250, 252)"),
+        )
+        for theme, contrast, expected_bg_rgb in themes:
+            for lang, lobby_route, mol_route in (
+                ("en", "/", "/games/more_or_less.html"),
+                ("es", "/es/", "/es/games/more_or_less.html"),
+            ):
+                with self.subTest(theme=theme, contrast=contrast, lang=lang):
+                    page, guard = self._new_guarded_page(viewport={"width": 390, "height": 844})
+                    page.add_init_script(
+                        f"""
+                        localStorage.setItem('footy_theme', '{theme}');
+                        localStorage.setItem('footy_contrast', '{contrast}');
+                        localStorage.setItem('footy_v2_more_or_less_htp_seen', '1');
+                        """
+                    )
+                    # 1. Lobby filter pills scroll cue opaque backdrop
+                    page.goto(f"{self.base_url}{lobby_route}", wait_until="domcontentloaded")
+                    page.wait_for_selector(".fa-filter-pills-cue", timeout=5000)
+                    page.evaluate(
+                        """([t, c]) => {
+                            document.documentElement.setAttribute('data-theme', t);
+                            if (c === 'high') document.documentElement.setAttribute('data-contrast', 'high');
+                            else document.documentElement.removeAttribute('data-contrast');
+                        }""",
+                        [theme, contrast],
+                    )
+                    cue_info = page.evaluate(
+                        """() => {
+                            const wrap = document.querySelector('.fa-filter-pills-wrap');
+                            const cue = document.querySelector('.fa-filter-pills-cue');
+                            const st = getComputedStyle(cue);
+                            return {
+                                hasOverflowRight: wrap ? wrap.classList.contains('has-overflow-right') : false,
+                                bgImage: st.backgroundImage,
+                            };
+                        }"""
+                    )
+                    self.assertTrue(
+                        cue_info["hasOverflowRight"],
+                        f"{lobby_route}: expected horizontal pill overflow on 390px mobile",
+                    )
+                    self.assertIn(
+                        expected_bg_rgb,
+                        cue_info["bgImage"],
+                        f"{lobby_route} ({theme}/{contrast}): cue must use opaque {expected_bg_rgb}, got {cue_info['bgImage']}",
+                    )
+                    self.assertNotIn(
+                        "0.98)",
+                        cue_info["bgImage"],
+                        f"{lobby_route}: cue must not use translucent 0.98 outer stop",
+                    )
+
+                    # 2. More or Less portrait frame theme & zero-guess surrender breakdown hiding
+                    page.goto(f"{self.base_url}{mol_route}", wait_until="domcontentloaded")
+                    page.wait_for_selector("#anchor-card", timeout=5000)
+                    page.evaluate(
+                        """([t, c]) => {
+                            document.documentElement.setAttribute('data-theme', t);
+                            if (c === 'high') document.documentElement.setAttribute('data-contrast', 'high');
+                            else document.documentElement.removeAttribute('data-contrast');
+                            const htp = document.getElementById('how-to-play-modal');
+                            if (htp) htp.classList.add('hidden');
+                        }""",
+                        [theme, contrast],
+                    )
+                    frame_info = page.evaluate(
+                        """() => {
+                            const frame = document.querySelector('#anchor-card .mol-portrait-frame');
+                            const st = getComputedStyle(frame);
+                            return { bgImage: st.backgroundImage, borderColor: st.borderColor };
+                        }"""
+                    )
+                    self.assertNotIn(
+                        "rgba(19, 19, 19",
+                        frame_info["bgImage"],
+                        f"{mol_route}: .mol-portrait-frame must not hardcode dark rgba(19, 19, 19)",
+                    )
+                    if theme == "light":
+                        expected_outer = (
+                            "rgba(255, 255, 255, 0.98)"
+                            if contrast == "high"
+                            else "rgba(248, 250, 252, 0.96)"
+                        )
+                        self.assertIn(
+                            expected_outer,
+                            frame_info["bgImage"],
+                            f"{mol_route} ({theme}/{contrast}): unexpected frame bg {frame_info['bgImage']}",
+                        )
+                        self.assertIn(
+                            "rgba(15, 23, 42",
+                            frame_info["borderColor"],
+                            f"{mol_route} ({theme}/{contrast}): anchor frame must have visible light border, got {frame_info['borderColor']}",
+                        )
+
+                    page.locator("#give-up-btn").click()
+                    page.locator("#fa-confirm-ok").wait_for(state="visible", timeout=5000)
+                    page.locator("#fa-confirm-ok").click()
+                    page.wait_for_selector("#result-modal:not(.hidden)", timeout=5000)
+                    modal_info = page.evaluate(
+                        """() => {
+                            const h = document.getElementById('modal-breakdown-heading');
+                            const l = document.getElementById('modal-breakdown-list');
+                            return {
+                                headingHidden: h ? h.classList.contains('hidden') : false,
+                                headingDisplay: h ? getComputedStyle(h).display : '',
+                                listHidden: l ? l.classList.contains('hidden') : false,
+                            };
+                        }"""
+                    )
+                    self.assertTrue(
+                        modal_info["headingHidden"] and modal_info["headingDisplay"] == "none",
+                        f"{mol_route}: zero-guess surrender must hide #modal-breakdown-heading: {modal_info}",
+                    )
+                    self.assertTrue(
+                        modal_info["listHidden"],
+                        f"{mol_route}: zero-guess surrender must hide #modal-breakdown-list: {modal_info}",
+                    )
+                    guard.assert_no_errors(f"mobile polish {lang} {theme}/{contrast}")
+
 
 if __name__ == "__main__":
     unittest.main()

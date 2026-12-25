@@ -982,7 +982,7 @@ body.fa-consent-open {
   top: 0;
   right: 0;
   bottom: 0;
-  width: 44px;
+  width: 48px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -995,8 +995,8 @@ body.fa-consent-open {
     linear-gradient(
       90deg,
       rgba(var(--fa-bg-rgb, 248, 250, 252), 0) 0%,
-      rgba(var(--fa-bg-rgb, 248, 250, 252), 0.85) 55%,
-      rgba(var(--fa-bg-rgb, 248, 250, 252), 0.98) 100%);
+      rgb(var(--fa-bg-rgb, 248, 250, 252)) 52%,
+      rgb(var(--fa-bg-rgb, 248, 250, 252)) 100%);
 }
 .fa-filter-pills-wrap.has-overflow-right .fa-filter-pills-cue {
   opacity: 1;
