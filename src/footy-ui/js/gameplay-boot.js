@@ -59,8 +59,9 @@ export function createAutoInitChallenge({ global: globalObj = window, fallbackSi
         fallbackSignal
       )
     ) {
-      onInit();
+      return onInit();
     }
+    return null;
   };
 }
 

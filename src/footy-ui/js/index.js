@@ -194,11 +194,20 @@ const autoInitHowToPlay = createAutoInitHowToPlay({
 });
 
 const autoInitChallenge = createAutoInitChallenge({
-  onInit: () =>
-    _runLazy(loadChallenge, (m) => {
-      m.initChallenge();
-      m.initOpenChallenge();
-    }),
+  onInit: () => {
+    const initPromise = loadChallenge()
+      .then((m) =>
+        Promise.resolve(m.initChallenge())
+          .then(() => m.initOpenChallenge())
+          .then(() => {
+            runtimeState.refreshModalChallengeCards?.(m);
+            return m;
+          })
+      )
+      .catch(() => null);
+    runtimeState.challengeInitPromise = initPromise;
+    return initPromise;
+  },
 });
 
 const mountSettingsTrigger = () =>

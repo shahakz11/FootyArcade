@@ -3,7 +3,7 @@
 
 import { formatSolveTime, playSfx, isPendingLeagueLoad, buildEmojiGrid } from './core.js';
 import { mountHeaderOverflowMenu } from './header-overflow.js';
-import { varState, resetVarState } from './state.js';
+import { varState, resetVarState, runtimeState } from './state.js';
 import {
   normalizeStr,
   canonicalizeCountry,
@@ -327,8 +327,13 @@ function initFootyUIRuntime(global) {
       initDisplaySettings();
       mountHeaderOverflowMenu();
       if (daily) {
-        initOpenChallenge();
         initChallenge();
+        runtimeState.challengeInitPromise = Promise.resolve(initOpenChallenge())
+          .then(() => {
+            runtimeState.refreshModalChallengeCards?.(_challengeApi);
+            return _challengeApi;
+          })
+          .catch(() => _challengeApi);
         autoInitSuggestions();
       }
     },
