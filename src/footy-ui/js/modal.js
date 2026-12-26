@@ -2388,6 +2388,13 @@ export function FootyModal(cfg, facade) {
                 if (fb) fb.classList.add('hidden');
 
                 const showLoadFailure = () => {
+                  trackEvent('daily_leaderboard_error', {
+                    entry_source: 'post_game_modal',
+                    surface: 'post_game_modal',
+                    method: 'chunk_load',
+                    reason: 'chunk_load_failed',
+                    locale: lbLang,
+                  });
                   if (btn) {
                     btn.disabled = false;
                     btn.textContent = origBtnText;

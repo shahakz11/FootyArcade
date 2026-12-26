@@ -10122,6 +10122,186 @@ async function runSupportFormTests() {
     );
   }
 
+  // Test 37: Private league invite URL scrubbing (client + GAS), attribution fallback, and preConsentQueue protection
+  {
+    // 37a. EN lobby with ?league=AB12CD strips league from payload.url and sets private_league_invite + social_share
+    const inviteEn = createRuntimeEnv({
+      url: 'https://playmaker.best/?league=AB12CD',
+      consent: 'granted',
+    });
+    inviteEn.FootyUI.trackEvent('page_view');
+    const enPv = inviteEn.fetchCalls.find((c) => c.body?.eventName === 'page_view');
+    assert.ok(enPv, 'EN private league invite must emit page_view');
+    assert.strictEqual(
+      enPv.body.url,
+      'https://playmaker.best/',
+      '6-char private invite code must be stripped from payload.url'
+    );
+    assert.ok(!enPv.body.url.includes('AB12CD'), 'payload.url must never contain raw invite code');
+    assert.strictEqual(enPv.body.urlSource, 'private_league_invite');
+    assert.strictEqual(enPv.body.utmMedium, 'social_share');
+
+    // 37b. ES lobby with ?league=XY98ZW&foo=1#league=XY98ZW strips query & hash invite codes while preserving other params
+    const inviteEs = createRuntimeEnv({
+      url: 'https://playmaker.best/es/?league=XY98ZW&foo=1#league=XY98ZW',
+      consent: 'granted',
+    });
+    inviteEs.FootyUI.trackEvent('page_view');
+    const esPv = inviteEs.fetchCalls.find((c) => c.body?.eventName === 'page_view');
+    assert.ok(esPv, 'ES private league invite must emit page_view');
+    assert.strictEqual(esPv.body.url, 'https://playmaker.best/es/?foo=1');
+    assert.ok(!esPv.body.url.includes('XY98ZW'));
+    assert.strictEqual(esPv.body.urlSource, 'private_league_invite');
+    assert.strictEqual(esPv.body.utmMedium, 'social_share');
+
+    // 37c. Explicit UTM or external referrer takes precedence over private_league_invite fallback, while URL is still scrubbed
+    const inviteWithUtm = createRuntimeEnv({
+      url: 'https://playmaker.best/?league=AB12CD&utm_source=whatsapp&utm_medium=social',
+      consent: 'granted',
+    });
+    inviteWithUtm.FootyUI.trackEvent('page_view');
+    const utmPv = inviteWithUtm.fetchCalls.find((c) => c.body?.eventName === 'page_view');
+    assert.strictEqual(
+      utmPv.body.url,
+      'https://playmaker.best/?utm_source=whatsapp&utm_medium=social'
+    );
+    assert.strictEqual(utmPv.body.urlSource, 'whatsapp');
+    assert.strictEqual(utmPv.body.utmMedium, 'social');
+
+    // 37d. Public League Mode slugs (?league=premier-league, ?league=mundial) remain intact in payload.url and do not trigger private_league_invite
+    const pubEn = createRuntimeEnv({
+      url: 'https://playmaker.best/games/top_transfers.html?league=premier-league',
+      consent: 'granted',
+    });
+    pubEn.FootyUI.trackEvent('page_view');
+    const pubEnPv = pubEn.fetchCalls.find((c) => c.body?.eventName === 'page_view');
+    assert.strictEqual(
+      pubEnPv.body.url,
+      'https://playmaker.best/games/top_transfers.html?league=premier-league'
+    );
+    assert.strictEqual(pubEnPv.body.urlSource, '');
+    assert.strictEqual(pubEnPv.body.utmMedium, '');
+
+    const pubEs = createRuntimeEnv({
+      url: 'https://playmaker.best/es/games/top_transfers.html?league=mundial',
+      consent: 'granted',
+    });
+    pubEs.FootyUI.trackEvent('page_view');
+    const pubEsPv = pubEs.fetchCalls.find((c) => c.body?.eventName === 'page_view');
+    assert.strictEqual(
+      pubEsPv.body.url,
+      'https://playmaker.best/es/games/top_transfers.html?league=mundial'
+    );
+    assert.strictEqual(pubEsPv.body.urlSource, '');
+    assert.strictEqual(pubEsPv.body.utmMedium, '');
+
+    // 37e. preConsentQueue protects private_league_* events when queue reaches PRE_CONSENT_QUEUE_MAX (20)
+    const preEnv = createRuntimeEnv({
+      url: 'https://playmaker.best/?league=AB12CD',
+      consent: null,
+    });
+    for (let i = 0; i < 20; i++) {
+      preEnv.FootyUI.trackEvent('guess', { guess: `unprotected_${i}` });
+    }
+    preEnv.FootyUI.trackEvent('private_league_join', {
+      entry_source: 'deep_link',
+      locale: 'en',
+    });
+    assert.strictEqual(
+      preEnv.fetchCalls.length,
+      0,
+      'Pre-consent events must not send before grant'
+    );
+    preEnv.FootyConsent.setConsent('granted');
+    const flushedNames = preEnv.fetchCalls.map((c) => c.body?.eventName);
+    assert.ok(
+      flushedNames.includes('private_league_join'),
+      'private_league_join must survive 20-event pre-consent queue eviction and flush on grant'
+    );
+    const joinEv = preEnv.fetchCalls.find((c) => c.body?.eventName === 'private_league_join');
+    assert.strictEqual(joinEv.body.url, 'https://playmaker.best/');
+
+    // 37f. google-apps-script.js server-side URL scrubbing removes legacy ?league=AB12CD and preserves public slugs
+    const gasCtx = vm.createContext({
+      console,
+      Logger: { log: () => {} },
+      CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) },
+    });
+    vm.runInContext(
+      GAS_CODE +
+        '\nthis.ensureEventsHeaders = ensureEventsHeaders; this.buildEventsRow = buildEventsRow;',
+      gasCtx
+    );
+    const emptySheet = {
+      getLastColumn: () => 0,
+      appendRow: () => {},
+      getRange: () => ({
+        setFontWeight() {
+          return this;
+        },
+        setBackground() {
+          return this;
+        },
+        setFontColor() {
+          return this;
+        },
+      }),
+    };
+    const headers = Array.from(gasCtx.ensureEventsHeaders(emptySheet));
+    const urlIdx = headers.indexOf('URL');
+    assert.ok(urlIdx >= 0, 'Expected URL header column in Events sheet');
+
+    const rowScrubbed = gasCtx.buildEventsRow(
+      headers,
+      { eventName: 'page_view', url: 'https://playmaker.best/?league=AB12CD' },
+      '2026-12-26T12:00:00.000Z'
+    );
+    assert.strictEqual(rowScrubbed[urlIdx], 'https://playmaker.best/');
+
+    const rowScrubbedKeepUtm = gasCtx.buildEventsRow(
+      headers,
+      {
+        eventName: 'page_view',
+        url: 'https://playmaker.best/es/?utm_source=whatsapp&league=AB12CD&utm_medium=social_share#league=AB12CD',
+      },
+      '2026-12-26T12:00:00.000Z'
+    );
+    assert.strictEqual(
+      rowScrubbedKeepUtm[urlIdx],
+      'https://playmaker.best/es/?utm_source=whatsapp&utm_medium=social_share'
+    );
+
+    const rowPublicEn = gasCtx.buildEventsRow(
+      headers,
+      {
+        eventName: 'page_view',
+        url: 'https://playmaker.best/games/top_transfers.html?league=premier-league',
+      },
+      '2026-12-26T12:00:00.000Z'
+    );
+    assert.strictEqual(
+      rowPublicEn[urlIdx],
+      'https://playmaker.best/games/top_transfers.html?league=premier-league'
+    );
+
+    const rowPublicEs = gasCtx.buildEventsRow(
+      headers,
+      {
+        eventName: 'page_view',
+        url: 'https://playmaker.best/es/games/top_transfers.html?league=mundial#section',
+      },
+      '2026-12-26T12:00:00.000Z'
+    );
+    assert.strictEqual(
+      rowPublicEs[urlIdx],
+      'https://playmaker.best/es/games/top_transfers.html?league=mundial#section'
+    );
+
+    console.log(
+      '  ✓ Test 37 Passed: Private league URL scrubbing (client + GAS), private_league_invite attribution, and preConsentQueue protection'
+    );
+  }
+
   console.log('\n🎉 ALL ANALYTICS RUNTIME CONTRACT TESTS PASSED!\n');
 }
 
