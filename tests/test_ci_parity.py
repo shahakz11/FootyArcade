@@ -4638,9 +4638,9 @@ updates:
                         + auto_reply_next.start()
                     ]
                     self.assertIn(
-                        "if: steps.resolve-slot.outputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'",
+                        "if: (success() || (failure() && steps.record-slot.outputs.instagram_succeeded == 'true')) && steps.resolve-slot.outputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'",
                         auto_reply_block,
-                        f"{workflow_path.name} auto-reply step must gate on steps.resolve-slot.outputs.dry_run",
+                        f"{workflow_path.name} auto-reply step must gate on steps.resolve-slot.outputs.dry_run, slot-guard, and success/instagram_succeeded",
                     )
                     self.assertNotIn(
                         "github.event.inputs.dry_run",

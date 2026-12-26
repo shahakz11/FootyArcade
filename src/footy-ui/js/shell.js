@@ -56,6 +56,10 @@ bootstrapFootyRuntime(
   },
   [
     [
+      _once(() => import('./daily-scorecard-share.js')),
+      'buildDailyScorecardUrl,buildDailyScorecardText,copyScorecardText,shareDailyScorecard,resolveScorecardImageUrl,loadScorecardImageModule,shareDailyScorecardImage',
+    ],
+    [
       loadFeedback,
       'openFeedback,submitFeedbackPayload,initContactForm,initReportBugForm,initSupportForms,trackOutreachReferralLanding',
     ],
@@ -121,6 +125,12 @@ bootstrapFootyRuntime(
     mountSettingsTrigger();
     autoInitSuggestions();
     trackEvent('page_view');
-    bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]]);
+    const startDelegatedAnalytics = () =>
+      bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]]);
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(startDelegatedAnalytics, { timeout: 2000 });
+    } else {
+      setTimeout(startDelegatedAnalytics, 1);
+    }
   }
 );
