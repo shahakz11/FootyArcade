@@ -194,7 +194,7 @@ const OUTREACH_ROLLUP_HEADERS = [
 ];
 const DAILY_BENCHMARKS_SHEET_NAME = 'Daily_Puzzle_Benchmarks';
 const DAILY_BENCHMARKS_CACHE_PREFIX = 'daily_benchmark_v1_';
-const DAILY_BENCHMARKS_CACHE_TTL_SECONDS = 300; // 5 minutes
+const DAILY_BENCHMARKS_CACHE_TTL_SECONDS = 1200; // 20 minutes (covers 15-min rollup + jitter)
 const DAILY_BENCHMARKS_CACHE_WARM_RECENT_PER_GAME = 2; // Latest 2 puzzles per game to cover UTC rollover
 const DAILY_BENCHMARKS_MIN_SAMPLE = 20;
 const DAILY_BENCHMARKS_MAX_PUZZLE_NUM = 100000;
@@ -8529,9 +8529,227 @@ function installDailyBenchmarkRollupTrigger() {
 }
 
 /**
+ * Parses a single Daily_Puzzle_Benchmarks row using a lowercase header index map.
+ * Supports both the current 13-column layout and legacy 12-column rows without Slot Picks JSON.
+ */
+function parseDailyBenchmarkRow_(row, headerMap) {
+  if (!Array.isArray(row)) {
+    return null;
+  }
+  const scCol = headerMap['sample count'] !== undefined ? headerMap['sample count'] : 2;
+  const wCol = headerMap['win count'] !== undefined ? headerMap['win count'] : 3;
+  const ptCol = headerMap['partial count'] !== undefined ? headerMap['partial count'] : 4;
+  const lCol = headerMap['loss count'] !== undefined ? headerMap['loss count'] : 5;
+  const ssCol = headerMap['score sum'] !== undefined ? headerMap['score sum'] : 6;
+  const msCol = headerMap['max score'] !== undefined ? headerMap['max score'] : 7;
+  const stCol = headerMap['solve time sum'] !== undefined ? headerMap['solve time sum'] : 8;
+  const stcCol = headerMap['solve time count'] !== undefined ? headerMap['solve time count'] : 9;
+  const histCol =
+    headerMap['score histogram json'] !== undefined ? headerMap['score histogram json'] : 10;
+  const slotPicksJsonCol =
+    headerMap['slot picks json'] !== undefined ? headerMap['slot picks json'] : -1;
+  const updCol =
+    headerMap['updated at'] !== undefined
+      ? headerMap['updated at']
+      : slotPicksJsonCol >= 0
+        ? 12
+        : 11;
+
+  return {
+    sampleCount: Number(row[scCol]) || 0,
+    winCount: Number(row[wCol]) || 0,
+    partialCount: Number(row[ptCol]) || 0,
+    lossCount: Number(row[lCol]) || 0,
+    scoreSum: Number(row[ssCol]) || 0,
+    maxScore: Number(row[msCol]) || 0,
+    solveTimeSum: Number(row[stCol]) || 0,
+    solveTimeCount: Number(row[stcCol]) || 0,
+    scoreHistogram: row[histCol],
+    slotPicks: slotPicksJsonCol >= 0 ? row[slotPicksJsonCol] : null,
+    updatedAt: row[updCol],
+  };
+}
+
+/**
+ * Two-step Sheets API v4 lookup for Daily_Puzzle_Benchmarks:
+ * 1. batchGet row 1 headers and A2:B key columns (Game ID, Puzzle Number).
+ * 2. On key match at rowNum, fetch only A<rowNum>:M<rowNum> via Values.get.
+ * Returns { ok: true, record } on success or { ok: false } to trigger SpreadsheetApp fallback.
+ */
+function readDailyBenchmarkRecordViaSheetsV4_(spreadsheetId, gameId, puzzleNum) {
+  try {
+    const quotedSheet = "'" + DAILY_BENCHMARKS_SHEET_NAME + "'";
+    const batch = Sheets.Spreadsheets.Values.batchGet(spreadsheetId, {
+      ranges: [quotedSheet + '!1:1', quotedSheet + '!A2:B'],
+    });
+    if (!batch || !Array.isArray(batch.valueRanges) || batch.valueRanges.length < 2) {
+      return { ok: false };
+    }
+
+    const headerValues = Array.isArray(batch.valueRanges[0] && batch.valueRanges[0].values)
+      ? batch.valueRanges[0].values
+      : [];
+    if (
+      headerValues.length === 0 ||
+      !Array.isArray(headerValues[0]) ||
+      headerValues[0].length === 0
+    ) {
+      return { ok: true, record: null };
+    }
+
+    const headerRow = headerValues[0];
+    const headerMap = buildHeaderIndexMap_(headerRow);
+    const gCol = headerMap['game id'] !== undefined ? headerMap['game id'] : 0;
+    const pCol = headerMap['puzzle number'] !== undefined ? headerMap['puzzle number'] : 1;
+    if (gCol !== 0 || pCol !== 1) {
+      return { ok: false };
+    }
+
+    const keyRows = Array.isArray(batch.valueRanges[1] && batch.valueRanges[1].values)
+      ? batch.valueRanges[1].values
+      : [];
+    let matchedRowNum = -1;
+    for (let i = 0; i < keyRows.length; i++) {
+      const keyRow = keyRows[i];
+      if (!Array.isArray(keyRow)) continue;
+      const rowGame = String(keyRow[0] || '')
+        .trim()
+        .toLowerCase();
+      const rowPuzzle = parseInt(String(keyRow[1] || '').trim(), 10);
+      if (rowGame === gameId && rowPuzzle === puzzleNum) {
+        matchedRowNum = i + 2;
+        break;
+      }
+    }
+    if (matchedRowNum < 2) {
+      return { ok: true, record: null };
+    }
+
+    const endColLetter = columnIndexToA1Letter_(
+      Math.max(DAILY_BENCHMARKS_HEADERS.length, headerRow.length) - 1
+    );
+    const rowRes = Sheets.Spreadsheets.Values.get(
+      spreadsheetId,
+      quotedSheet + '!A' + matchedRowNum + ':' + endColLetter + matchedRowNum
+    );
+    const rowValues = rowRes && Array.isArray(rowRes.values) ? rowRes.values : [];
+    if (rowValues.length === 0 || !Array.isArray(rowValues[0])) {
+      return { ok: true, record: null };
+    }
+
+    return { ok: true, record: parseDailyBenchmarkRow_(rowValues[0], headerMap) };
+  } catch (sheetsReadErr) {
+    console.warn(
+      'Sheets v4 lookup failed for Daily_Puzzle_Benchmarks (' +
+        gameId +
+        ' #' +
+        puzzleNum +
+        '); falling back to SpreadsheetApp:',
+      sheetsReadErr
+    );
+    return { ok: false };
+  }
+}
+
+/**
+ * Targeted SpreadsheetApp fallback for Daily_Puzzle_Benchmarks:
+ * Reads header row 1 and key columns via getRange, then fetches only the single matched row.
+ * Falls back to getDataRange() only for minimal sheet objects lacking getRange/getLastRow.
+ */
+function readDailyBenchmarkRecordFromSheet_(sheet, gameId, puzzleNum) {
+  if (!sheet) {
+    return null;
+  }
+
+  if (typeof sheet.getRange === 'function' && typeof sheet.getLastRow === 'function') {
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) {
+      return null;
+    }
+    const lastCol =
+      typeof sheet.getLastColumn === 'function'
+        ? sheet.getLastColumn()
+        : DAILY_BENCHMARKS_HEADERS.length;
+    const numCols = Math.max(2, lastCol || DAILY_BENCHMARKS_HEADERS.length);
+    const headerGrid = sheet.getRange(1, 1, 1, numCols).getValues();
+    const headerRow =
+      Array.isArray(headerGrid) && Array.isArray(headerGrid[0]) ? headerGrid[0] : [];
+    const headerMap = buildHeaderIndexMap_(headerRow);
+    const gCol = headerMap['game id'] !== undefined ? headerMap['game id'] : 0;
+    const pCol = headerMap['puzzle number'] !== undefined ? headerMap['puzzle number'] : 1;
+
+    const dataRowCount = lastRow - 1;
+    let matchedRowNum = -1;
+    if (gCol === 0 && pCol === 1) {
+      const keyRows = sheet.getRange(2, 1, dataRowCount, 2).getValues();
+      for (let i = 0; i < keyRows.length; i++) {
+        const keyRow = keyRows[i];
+        if (!Array.isArray(keyRow)) continue;
+        const rowGame = String(keyRow[0] || '')
+          .trim()
+          .toLowerCase();
+        const rowPuzzle = parseInt(String(keyRow[1] || '').trim(), 10);
+        if (rowGame === gameId && rowPuzzle === puzzleNum) {
+          matchedRowNum = i + 2;
+          break;
+        }
+      }
+    } else {
+      const gameColVals = sheet.getRange(2, gCol + 1, dataRowCount, 1).getValues();
+      const puzzleColVals = sheet.getRange(2, pCol + 1, dataRowCount, 1).getValues();
+      for (let i = 0; i < dataRowCount; i++) {
+        const rowGame = String((gameColVals[i] && gameColVals[i][0]) || '')
+          .trim()
+          .toLowerCase();
+        const rowPuzzle = parseInt(
+          String((puzzleColVals[i] && puzzleColVals[i][0]) || '').trim(),
+          10
+        );
+        if (rowGame === gameId && rowPuzzle === puzzleNum) {
+          matchedRowNum = i + 2;
+          break;
+        }
+      }
+    }
+
+    if (matchedRowNum < 2) {
+      return null;
+    }
+
+    const matchedGrid = sheet.getRange(matchedRowNum, 1, 1, numCols).getValues();
+    const matchedRow =
+      Array.isArray(matchedGrid) && Array.isArray(matchedGrid[0]) ? matchedGrid[0] : null;
+    return matchedRow ? parseDailyBenchmarkRow_(matchedRow, headerMap) : null;
+  }
+
+  if (typeof sheet.getDataRange === 'function') {
+    const data = sheet.getDataRange().getValues();
+    if (Array.isArray(data) && data.length >= 2) {
+      const headerMap = buildHeaderIndexMap_(data[0]);
+      const gCol = headerMap['game id'] !== undefined ? headerMap['game id'] : 0;
+      const pCol = headerMap['puzzle number'] !== undefined ? headerMap['puzzle number'] : 1;
+
+      for (let i = 1; i < data.length; i++) {
+        const row = data[i];
+        const rowGame = String(row[gCol] || '')
+          .trim()
+          .toLowerCase();
+        const rowPuzzle = parseInt(String(row[pCol] || '').trim(), 10);
+        if (rowGame === gameId && rowPuzzle === puzzleNum) {
+          return parseDailyBenchmarkRow_(row, headerMap);
+        }
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
  * Handles doGet?action=get_daily_benchmarks&gameId=...&puzzleNum=...
- * Reads from ScriptCache (5-min TTL), falls back to Daily_Puzzle_Benchmarks sheet,
- * and returns ready: false when sampleCount < 20.
+ * Reads from ScriptCache (20-min TTL), falls back to Daily_Puzzle_Benchmarks via
+ * two-step Sheets v4 lookup (or targeted SpreadsheetApp getRange), and returns
+ * ready: false when sampleCount < 20.
  */
 function handleGetDailyBenchmarks_(params) {
   const gameId = String((params && params.gameId) || '')
@@ -8569,58 +8787,28 @@ function handleGetDailyBenchmarks_(params) {
   }
 
   let matchedRecord = null;
-  const doc = getActiveSpreadsheetAndPersistId_();
-  const sheet = doc ? doc.getSheetByName(DAILY_BENCHMARKS_SHEET_NAME) : null;
-  if (sheet && typeof sheet.getDataRange === 'function') {
-    const data = sheet.getDataRange().getValues();
-    if (Array.isArray(data) && data.length >= 2) {
-      const headerMap = buildHeaderIndexMap_(data[0]);
-      const gCol = headerMap['game id'] !== undefined ? headerMap['game id'] : 0;
-      const pCol = headerMap['puzzle number'] !== undefined ? headerMap['puzzle number'] : 1;
-      const scCol = headerMap['sample count'] !== undefined ? headerMap['sample count'] : 2;
-      const wCol = headerMap['win count'] !== undefined ? headerMap['win count'] : 3;
-      const ptCol = headerMap['partial count'] !== undefined ? headerMap['partial count'] : 4;
-      const lCol = headerMap['loss count'] !== undefined ? headerMap['loss count'] : 5;
-      const ssCol = headerMap['score sum'] !== undefined ? headerMap['score sum'] : 6;
-      const msCol = headerMap['max score'] !== undefined ? headerMap['max score'] : 7;
-      const stCol = headerMap['solve time sum'] !== undefined ? headerMap['solve time sum'] : 8;
-      const stcCol =
-        headerMap['solve time count'] !== undefined ? headerMap['solve time count'] : 9;
-      const histCol =
-        headerMap['score histogram json'] !== undefined ? headerMap['score histogram json'] : 10;
-      const slotPicksJsonCol =
-        headerMap['slot picks json'] !== undefined ? headerMap['slot picks json'] : -1;
-      const updCol =
-        headerMap['updated at'] !== undefined
-          ? headerMap['updated at']
-          : slotPicksJsonCol >= 0
-            ? 12
-            : 11;
-
-      for (let i = 1; i < data.length; i++) {
-        const row = data[i];
-        const rowGame = String(row[gCol] || '')
-          .trim()
-          .toLowerCase();
-        const rowPuzzle = parseInt(String(row[pCol] || '').trim(), 10);
-        if (rowGame === gameId && rowPuzzle === puzzleNum) {
-          matchedRecord = {
-            sampleCount: Number(row[scCol]) || 0,
-            winCount: Number(row[wCol]) || 0,
-            partialCount: Number(row[ptCol]) || 0,
-            lossCount: Number(row[lCol]) || 0,
-            scoreSum: Number(row[ssCol]) || 0,
-            maxScore: Number(row[msCol]) || 0,
-            solveTimeSum: Number(row[stCol]) || 0,
-            solveTimeCount: Number(row[stcCol]) || 0,
-            scoreHistogram: row[histCol],
-            slotPicks: slotPicksJsonCol >= 0 ? row[slotPicksJsonCol] : null,
-            updatedAt: row[updCol],
-          };
-          break;
-        }
-      }
+  let resolvedViaSheetsV4 = false;
+  const persistedSpreadsheetId = getPersistedSpreadsheetId_();
+  if (
+    persistedSpreadsheetId &&
+    hasSheetsValuesMethod_('batchGet') &&
+    hasSheetsValuesMethod_('get')
+  ) {
+    const v4Result = readDailyBenchmarkRecordViaSheetsV4_(
+      persistedSpreadsheetId,
+      gameId,
+      puzzleNum
+    );
+    if (v4Result && v4Result.ok) {
+      matchedRecord = v4Result.record;
+      resolvedViaSheetsV4 = true;
     }
+  }
+
+  if (!resolvedViaSheetsV4) {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const sheet = doc ? doc.getSheetByName(DAILY_BENCHMARKS_SHEET_NAME) : null;
+    matchedRecord = readDailyBenchmarkRecordFromSheet_(sheet, gameId, puzzleNum);
   }
 
   const responsePayload = buildDailyBenchmarkResponse_(gameId, puzzleNum, matchedRecord);
