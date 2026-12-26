@@ -2485,6 +2485,18 @@
           "Vasas SC"
         ],
         "hidden": false
+      },
+      {
+        "display_name": "Sporting Gijón",
+        "aliases": [
+          "Sporting de Gijón"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Queens Park Rangers",
+        "aliases": [],
+        "hidden": false
       }
     ],
     "hidden_standalone": [

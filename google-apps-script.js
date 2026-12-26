@@ -2072,7 +2072,9 @@ function parseNonNegativeIntStrict_(raw) {
  * Normalizes a VAR guess string for deterministic CacheService deduplication keys.
  */
 function normalizeVarGuessForCache_(guess) {
-  let str = String(guess || '');
+  let str = String(guess || '').replace(/[øØłŁßẞđĐðÐıİæÆœŒþÞ]/g, (ch) => {
+    return VAR_NON_DECOMPOSING_LATIN_MAP_[ch] || ch;
+  });
   if (typeof str.normalize === 'function') {
     str = str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
@@ -3089,7 +3091,7 @@ function getVarGameCriteria_(gameId, theme, guess) {
       "- For 'passport_fc':\n" +
       '   * The theme is the Anchor Club and the context specifies the nationality. The guessed player (' +
       guess +
-      ') MUST have represented that nationality internationally AND played for the anchor club in their senior career. If both true, set accepted=true, else false.',
+      ") MUST have represented that nationality internationally AND played for the anchor club in their senior career. If both true, set accepted=true, else false. Return exact 'club' (the anchor club) and 'nationality'.",
     transfer_destination:
       "- For 'transfer_destination':\n" +
       '   * The theme is the target footballer (' +
@@ -4228,6 +4230,26 @@ function handleVarCheck(payload) {
             Boolean(requiredDestClub) &&
             Boolean(varResult.to_club) &&
             clubMatchesTheme_(varResult.to_club, requiredDestClub);
+          const isSelfTransfer =
+            Boolean(varResult.from_club) &&
+            Boolean(varResult.to_club) &&
+            clubMatchesTheme_(varResult.from_club, varResult.to_club);
+          const reqYearMatch =
+            String(payloadTransferYear || '').match(/\b((?:19|20)\d{2})\b/) ||
+            String(context || '').match(/\b((?:19|20)\d{2})\b/);
+          const requiredYear = reqYearMatch ? reqYearMatch[1] : '';
+          const returnedYearMatch =
+            String(varResult.year || '').match(/\b((?:19|20)\d{2})\b/) ||
+            (!varResult.year ? String(rawParsedReason || '').match(/\b((?:19|20)\d{2})\b/) : null);
+          const returnedYear = returnedYearMatch ? returnedYearMatch[1] : '';
+          const yearMismatch = Boolean(
+            requiredYear && (!returnedYear || returnedYear !== requiredYear)
+          );
+          const transferEvidenceText = [varResult.stat || '', rawParsedReason || ''].join(' ');
+          const isLoanOrFreeTransfer =
+            /\b(?:loan(?:ed|s)?|free\s+transfer|free\s+agent|on\s+a\s+free|for\s+free)\b/i.test(
+              transferEvidenceText
+            );
           if (!requiredDestClub || !fromMatchesGuess || !toMatchesDest) {
             varResult.accepted = false;
             varResult.reason =
@@ -4236,6 +4258,18 @@ function handleVarCheck(payload) {
               ' to ' +
               (requiredDestClub || 'the destination club') +
               '.';
+          } else if (isSelfTransfer) {
+            varResult.accepted = false;
+            varResult.reason =
+              'Self-transfers within the same club are not valid in Transfer Destination.';
+          } else if (yearMismatch) {
+            varResult.accepted = false;
+            varResult.reason =
+              'VAR could not verify that the transfer occurred in ' + requiredYear + '.';
+          } else if (isLoanOrFreeTransfer) {
+            varResult.accepted = false;
+            varResult.reason =
+              'Only paid permanent senior transfers qualify in Transfer Destination (loans and free transfers are excluded).';
           }
         } else if (gameId === 'this_and_that') {
           const stmtAEv = String(varResult.statement_a_evidence || '').trim();
@@ -4301,7 +4335,7 @@ function handleVarCheck(payload) {
           const hiddenTokens = normHidden.split(' ');
           for (let ti = 0; ti < hiddenTokens.length; ti++) {
             const tok = hiddenTokens[ti];
-            if (tok.length >= 4 && !ignoredSpoilerParticles[tok]) {
+            if (tok.length >= 3 && !ignoredSpoilerParticles[tok]) {
               if (paddedNormReason.includes(' ' + tok + ' ')) {
                 leakedHiddenPlayer = true;
                 break;
@@ -5058,44 +5092,71 @@ function parseOverrideSheetRow_(row, headerMap, rowIndex) {
  * Shared helper for marking a human-approved row in a review/override sheet as applied.
  */
 function markSheetRowApplied_(payload, config) {
-  const doc = getActiveSpreadsheetAndPersistId_();
-  const sheet = doc.getSheetByName(config.sheetName);
-  if (!sheet) {
-    return jsonResponse_({
-      status: 'error',
-      message: config.sheetName + ' sheet not found',
-    });
+  let lock = null;
+  let lockAcquired = false;
+  if (
+    typeof LockService !== 'undefined' &&
+    LockService &&
+    typeof LockService.getScriptLock === 'function'
+  ) {
+    lock = LockService.getScriptLock();
+    if (!lock || typeof lock.tryLock !== 'function' || !lock.tryLock(10000)) {
+      return jsonResponse_({
+        status: 'error',
+        message: 'Could not acquire script lock. Please retry.',
+      });
+    }
+    lockAcquired = true;
   }
 
-  const sheetMeta = config.resolveColumns(sheet);
+  try {
+    const doc = getActiveSpreadsheetAndPersistId_();
+    const sheet = doc.getSheetByName(config.sheetName);
+    if (!sheet) {
+      return jsonResponse_({
+        status: 'error',
+        message: config.sheetName + ' sheet not found',
+      });
+    }
 
-  const rowIndex = parseInt(payload.rowIndex, 10);
-  const lastRow = sheet.getLastRow();
-  if (!rowIndex || rowIndex < 2 || rowIndex > lastRow) {
+    const sheetMeta = config.resolveColumns(sheet);
+
+    const rowIndex = parseInt(payload.rowIndex, 10);
+    const lastRow = sheet.getLastRow();
+    if (!rowIndex || rowIndex < 2 || rowIndex > lastRow) {
+      return jsonResponse_({
+        status: 'error',
+        message: 'Invalid rowIndex: ' + payload.rowIndex,
+      });
+    }
+
+    const rowValues = sheet.getRange(rowIndex, 1, 1, sheetMeta.readColCount).getValues()[0];
+    const validationResult = config.validateRow(rowValues, payload, rowIndex, sheetMeta);
+    if (validationResult && validationResult.error) {
+      return jsonResponse_({
+        status: 'error',
+        message: validationResult.error,
+      });
+    }
+
+    const appliedDate = payload.appliedDate || new Date().toISOString();
+    sheet.getRange(rowIndex, sheetMeta.appliedColNumber).setValue(sanitizeCellValue(appliedDate));
+    config.invalidateCaches(validationResult);
+
     return jsonResponse_({
-      status: 'error',
-      message: 'Invalid rowIndex: ' + payload.rowIndex,
+      status: 'success',
+      rowIndex: rowIndex,
+      appliedDate: appliedDate,
     });
+  } finally {
+    if (lockAcquired && lock && typeof lock.releaseLock === 'function') {
+      try {
+        lock.releaseLock();
+      } catch (releaseErr) {
+        console.warn('markSheetRowApplied_ releaseLock error:', releaseErr);
+      }
+    }
   }
-
-  const rowValues = sheet.getRange(rowIndex, 1, 1, sheetMeta.readColCount).getValues()[0];
-  const validationResult = config.validateRow(rowValues, payload, rowIndex, sheetMeta);
-  if (validationResult && validationResult.error) {
-    return jsonResponse_({
-      status: 'error',
-      message: validationResult.error,
-    });
-  }
-
-  const appliedDate = payload.appliedDate || new Date().toISOString();
-  sheet.getRange(rowIndex, sheetMeta.appliedColNumber).setValue(sanitizeCellValue(appliedDate));
-  config.invalidateCaches(validationResult);
-
-  return jsonResponse_({
-    status: 'success',
-    rowIndex: rowIndex,
-    appliedDate: appliedDate,
-  });
 }
 
 /**
@@ -6378,7 +6439,7 @@ const VAR_CLUB_ALIASES_ = (() => {
     'paris saint germain|paris sg|psg;parma|parma calcio 1913;pescara|delfino pescara 1936;' +
     'peterborough|peterborough united;pisa|pisa sporting;' +
     'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
-    'pune city|fc pune city;r charleroi|r charleroi sc;' +
+    'pune city|fc pune city;queens park rangers;r charleroi|r charleroi sc;' +
     'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg|strasbourg alsace;' +
     'racing club;racing santander|real racing club de santander;' +
     'rb leipzig|leipzig|rasenballsport leipzig;' +
@@ -6392,8 +6453,9 @@ const VAR_CLUB_ALIASES_ = (() => {
     'shakhtar d|fc shakhtar donetsk|shakhtar donetsk;sheffield united|sheff utd;' +
     'sheriff tiraspol|fc sheriff tiraspol;shrewsbury|shrewsbury town;sl benfica|benfica;' +
     'slavia prague|slavia praha;spartak moscow|spartak moskva;' +
-    'sporting cp|sporting|sporting lisbon;ss lazio|lazio|societa sportiva lazio s p a;' +
-    'ssc napoli|napoli;stade brestois 29|stade brestois;stade reims|stade de reims;' +
+    'sporting cp|sporting|sporting lisbon;sporting gijon|sporting de gijon;' +
+    'ss lazio|lazio|societa sportiva lazio s p a;ssc napoli|napoli;' +
+    'stade brestois 29|stade brestois;stade reims|stade de reims;' +
     'stade rennais|rennes|stade rennais fc;stal kamyanske 2018|pfk stal kamyanske 2018;' +
     'stoke city|stoke;swansea city|swansea;tambov 2021|pfk tambov 2021;' +
     'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;tijuana|club tijuana;' +
@@ -6542,10 +6604,10 @@ function canonicalVarClub_(clubName) {
   if (/-[A-Z]{2}$/.test(raw)) return norm;
   const stripped = norm
     .replace(
-      /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|ao|pfk|aps)\s+/,
+      /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv|ao|pfk|aps)\s+/,
       ''
     )
-    .replace(/\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$/, '')
+    .replace(/\s+(fc|cf|cfc|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|fk|kv)$/, '')
     .trim();
   if (
     stripped &&
@@ -6662,9 +6724,68 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
     }
   }
 
-  for (let i = 0; i < candidates.length; i++) {
-    if (paddedEvidence.indexOf(' ' + candidates[i] + ' ') !== -1) {
+  const clubQualifierTokens = [
+    'b',
+    'ii',
+    'castilla',
+    'atletic',
+    'u23',
+    'u21',
+    'u19',
+    'u18',
+    'youth',
+    'academy',
+    'reserves',
+    'juvenil',
+    'women',
+    'ladies',
+    'femenino',
+    'feminines',
+    'femminile',
+    'frauen',
+    'wfc',
+  ];
+  const paddedNormClub = ' ' + normClub + ' ';
+  const disallowedQualifiers = {};
+  for (let qi = 0; qi < clubQualifierTokens.length; qi++) {
+    const q = clubQualifierTokens[qi];
+    if (paddedNormClub.indexOf(' ' + q + ' ') === -1) {
+      disallowedQualifiers[q] = true;
+    }
+  }
+  const hasAdjacentDisallowedClubQualifier = (beforeText, afterText) => {
+    const beforeTrim = beforeText.trim();
+    const afterTrim = afterText.trim();
+    const prevTok = beforeTrim ? beforeTrim.slice(beforeTrim.lastIndexOf(' ') + 1) : '';
+    const nextSpace = afterTrim.indexOf(' ');
+    const nextTok = afterTrim ? (nextSpace === -1 ? afterTrim : afterTrim.slice(0, nextSpace)) : '';
+    if ((prevTok && disallowedQualifiers[prevTok]) || (nextTok && disallowedQualifiers[nextTok])) {
       return true;
+    }
+    const prevHyphenAge = beforeTrim.match(/(?:^|\s)u\s+(23|21|19|18)$/);
+    if (prevHyphenAge && disallowedQualifiers['u' + prevHyphenAge[1]]) {
+      return true;
+    }
+    const nextHyphenAge = afterTrim.match(/^u\s+(23|21|19|18)(?:\s|$)/);
+    if (nextHyphenAge && disallowedQualifiers['u' + nextHyphenAge[1]]) {
+      return true;
+    }
+    return false;
+  };
+
+  for (let i = 0; i < candidates.length; i++) {
+    const needle = ' ' + candidates[i] + ' ';
+    let pos = paddedEvidence.indexOf(needle, 0);
+    while (pos !== -1) {
+      if (
+        !hasAdjacentDisallowedClubQualifier(
+          paddedEvidence.slice(0, pos),
+          paddedEvidence.slice(pos + needle.length)
+        )
+      ) {
+        return true;
+      }
+      pos = paddedEvidence.indexOf(needle, pos + 1);
     }
   }
 
@@ -6672,8 +6793,17 @@ function evidenceMentionsClub_(evidenceStr, requiredClub) {
   // "F. Düsseldorf" -> "Fortuna Düsseldorf", "G. Bordeaux" -> "Girondins de Bordeaux",
   // "Vit. Guimarães" -> "Vitória Guimarães", "Indep. Santa Fe" -> "Independiente Santa Fe",
   // "Ph. Union Acad" -> "Philadelphia Union Academy".
-  if (abbrevSuffix && paddedEvidence.indexOf(' ' + abbrevSuffix) !== -1) {
-    return true;
+  if (abbrevSuffix) {
+    const abbrevNeedle = ' ' + abbrevSuffix;
+    let pos = paddedEvidence.indexOf(abbrevNeedle, 0);
+    while (pos !== -1) {
+      const afterStart = paddedEvidence.indexOf(' ', pos + abbrevNeedle.length);
+      const afterSlice = afterStart === -1 ? '' : paddedEvidence.slice(afterStart + 1);
+      if (!hasAdjacentDisallowedClubQualifier(paddedEvidence.slice(0, pos), afterSlice)) {
+        return true;
+      }
+      pos = paddedEvidence.indexOf(abbrevNeedle, pos + 1);
+    }
   }
   return false;
 }
@@ -6699,7 +6829,8 @@ function nationalityMatches_(returnedNat, requiredNat) {
 /**
  * Checks whether a free-text evidence string mentions a required nationality using
  * word-boundary token matching across canonical aliases and demonyms while masking
- * competing multi-word nationalities (e.g. Northern Ireland vs Ireland).
+ * competing multi-word nationalities (e.g. Northern Ireland vs Ireland) and ignoring
+ * youth age-group mentions (e.g. Spain U21) when a senior national team is required.
  */
 function evidenceMentionsNationality_(evidenceStr, requiredNat) {
   const normEvidence = normalizeVarText_(evidenceStr);
@@ -6734,12 +6865,35 @@ function evidenceMentionsNationality_(evidenceStr, requiredNat) {
     }
   }
 
-  if (paddedEvidence.indexOf(' ' + normNat + ' ') !== -1) {
+  const requireSeniorNat =
+    !/\b(?:u\s*(?:23|21|20|19|18|17)|under\s+(?:23|21|20|19|18|17)|youth)\b/.test(normNat);
+  const youthNatBeforeRe =
+    /(?:^|\s)(?:u\s*(?:23|21|20|19|18|17)|under\s+(?:23|21|20|19|18|17)|youth)$/;
+  const youthNatAfterRe =
+    /^(?:u\s*(?:23|21|20|19|18|17)|under\s+(?:23|21|20|19|18|17)|youth)(?:\s|$)/;
+  const hasSeniorNatMention = (phrase) => {
+    const needle = ' ' + phrase + ' ';
+    let pos = paddedEvidence.indexOf(needle, 0);
+    while (pos !== -1) {
+      if (!requireSeniorNat) {
+        return true;
+      }
+      const before = paddedEvidence.slice(0, pos).trim();
+      const after = paddedEvidence.slice(pos + needle.length).trim();
+      if (!youthNatBeforeRe.test(before) && !youthNatAfterRe.test(after)) {
+        return true;
+      }
+      pos = paddedEvidence.indexOf(needle, pos + 1);
+    }
+    return false;
+  };
+
+  if (hasSeniorNatMention(normNat)) {
     return true;
   }
   for (let i = 0; i < natKeys.length; i++) {
     const k = natKeys[i];
-    if (sharesCanon(VAR_NATIONALITY_MAP_[k]) && paddedEvidence.indexOf(' ' + k + ' ') !== -1) {
+    if (sharesCanon(VAR_NATIONALITY_MAP_[k]) && hasSeniorNatMention(k)) {
       return true;
     }
   }
@@ -10445,6 +10599,325 @@ function ensureDailyLeaderboardSheet_(doc) {
   return sheet;
 }
 
+function validateDailyLeaderboardEntries_(payload, todayUtc, options) {
+  const opts = options || {};
+  const allowEmpty = Boolean(opts.allowEmpty);
+  const allowSingleGame = Boolean(opts.allowSingleGame);
+  const ignoreStaleDate = Boolean(opts.ignoreStaleDate);
+
+  const suppliedDate =
+    payload.utcDate !== undefined && payload.utcDate !== null && String(payload.utcDate).trim()
+      ? String(payload.utcDate).trim()
+      : payload.date !== undefined && payload.date !== null && String(payload.date).trim()
+        ? String(payload.date).trim()
+        : '';
+
+  if (suppliedDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(suppliedDate)) {
+      return {
+        valid: false,
+        message: 'Backfilling past or future dates is not allowed',
+        entries: [],
+      };
+    }
+    if (suppliedDate !== todayUtc) {
+      if (ignoreStaleDate) {
+        return { valid: true, entries: [], skippedStaleDate: true };
+      }
+      return {
+        valid: false,
+        message: 'Backfilling past or future dates is not allowed',
+        entries: [],
+      };
+    }
+  }
+
+  const normalizedEntries = [];
+  if (Array.isArray(payload.entries)) {
+    if (payload.entries.length > 12) {
+      return { valid: false, message: 'Too many entries in batch', entries: [] };
+    }
+    const seenGames = new Set();
+    for (let i = 0; i < payload.entries.length; i++) {
+      const item = payload.entries[i] || {};
+      const gameId = String(item.gameId || '')
+        .trim()
+        .toLowerCase();
+      if (seenGames.has(gameId)) continue;
+      const check = normalizeDailyLeaderboardPoints_(gameId, item.score, item.maxScore, item.won);
+      if (!check.valid) {
+        return { valid: false, message: check.reason, entries: [] };
+      }
+      seenGames.add(gameId);
+      normalizedEntries.push({
+        gameId: gameId,
+        rawScore: check.rawScore,
+        maxScore: check.maxScore,
+        normalizedPoints: check.normalizedPoints,
+      });
+    }
+  } else if (allowSingleGame) {
+    const gameId = String(payload.gameId || '')
+      .trim()
+      .toLowerCase();
+    const check = normalizeDailyLeaderboardPoints_(
+      gameId,
+      payload.score,
+      payload.maxScore,
+      payload.won
+    );
+    if (!check.valid) {
+      return { valid: false, message: check.reason, entries: [] };
+    }
+    normalizedEntries.push({
+      gameId: gameId,
+      rawScore: check.rawScore,
+      maxScore: check.maxScore,
+      normalizedPoints: check.normalizedPoints,
+    });
+  }
+
+  if (!allowEmpty && normalizedEntries.length === 0) {
+    return { valid: false, message: 'At least one game entry is required', entries: [] };
+  }
+
+  return { valid: true, entries: normalizedEntries, skippedStaleDate: false };
+}
+
+function upsertDailyLeaderboardEntriesInLock_(params) {
+  let doc = params.doc || null;
+  const persistedSpreadsheetId = params.persistedSpreadsheetId || '';
+  const participantId = params.participantId;
+  const nickname = params.nickname;
+  const todayUtc = params.todayUtc;
+  const updatedAt = params.updatedAt;
+  const normalizedEntries = params.normalizedEntries || [];
+  const updateNicknameOnly = Boolean(params.updateNicknameOnly);
+
+  if (normalizedEntries.length === 0 && !updateNicknameOnly) {
+    return { doc: doc, upsertedCount: 0 };
+  }
+
+  const plainTodayUtc = formatSheetPlainTextDate_(todayUtc);
+  const sanitizedNickname = sanitizeCellValue(nickname);
+  const sanitizedUpdatedAt = sanitizeCellValue(updatedAt);
+  let upsertedCount = 0;
+
+  let sheet = null;
+  let sheetTz = null;
+  let existingRows = null;
+
+  if (!doc && persistedSpreadsheetId) {
+    const v4Read = readDailyLeaderboardRowsViaSheetsV4_(persistedSpreadsheetId);
+    if (v4Read.ok) {
+      existingRows = v4Read.rows;
+    }
+  }
+
+  if (existingRows === null) {
+    doc = doc || getActiveSpreadsheetAndPersistId_();
+    sheetTz = getSpreadsheetTimeZoneSafe_(doc);
+    sheet = ensureDailyLeaderboardSheet_(doc);
+    const lastRow = sheet.getLastRow();
+    existingRows =
+      lastRow >= 2
+        ? sheet.getRange(2, 1, lastRow - 1, DAILY_LEADERBOARD_HEADERS.length).getValues()
+        : [];
+  }
+
+  const existingIndexByKey = new Map();
+  const isNicknameOnlyMode = updateNicknameOnly && normalizedEntries.length === 0;
+  let latestParticipantRowIdx = -1;
+  let latestParticipantTs = -Infinity;
+
+  for (let i = 0; i < existingRows.length; i++) {
+    const row = existingRows[i];
+    if (!Array.isArray(row)) continue;
+    const rowPid = String(unquoteSheetCell_(row[1]) || '').trim();
+    if (rowPid === participantId) {
+      const rowDate = normalizeSheetDateString_(row[0], sheetTz);
+      const rowGame = String(unquoteSheetCell_(row[3]) || '')
+        .trim()
+        .toLowerCase();
+      if (rowDate === todayUtc && rowGame) {
+        existingIndexByKey.set(rowDate + '|' + rowPid + '|' + rowGame, i);
+      }
+      if (isNicknameOnlyMode) {
+        const tsMs = parseSheetTimestampMs_(row[7]);
+        const safeTs = Number.isFinite(tsMs) ? tsMs : 0;
+        if (safeTs >= latestParticipantTs) {
+          latestParticipantTs = safeTs;
+          latestParticipantRowIdx = i;
+        }
+      }
+    }
+  }
+
+  const updatedIndices = new Set();
+  const rowsToAppend = [];
+
+  for (let j = 0; j < normalizedEntries.length; j++) {
+    const entry = normalizedEntries[j];
+    const key = todayUtc + '|' + participantId + '|' + entry.gameId;
+    const newRow = sanitizeRow([
+      plainTodayUtc,
+      participantId,
+      nickname,
+      entry.gameId,
+      entry.rawScore,
+      entry.maxScore,
+      entry.normalizedPoints,
+      updatedAt,
+    ]);
+    if (existingIndexByKey.has(key)) {
+      const idx = existingIndexByKey.get(key);
+      const prevRow = existingRows[idx];
+      const prevPts = Number(prevRow[6]) || 0;
+      const prevNickname = String(unquoteSheetCell_(prevRow[2]) || '').trim();
+      if (entry.normalizedPoints > prevPts) {
+        existingRows[idx] = newRow;
+        updatedIndices.add(idx);
+      } else if (prevNickname !== nickname) {
+        existingRows[idx] = sanitizeRow([
+          plainTodayUtc,
+          participantId,
+          nickname,
+          entry.gameId,
+          Number(prevRow[4]) || 0,
+          Number(prevRow[5]) || entry.maxScore,
+          prevPts,
+          updatedAt,
+        ]);
+        updatedIndices.add(idx);
+      }
+    } else {
+      rowsToAppend.push(newRow);
+    }
+    upsertedCount += 1;
+  }
+
+  if (isNicknameOnlyMode && latestParticipantRowIdx >= 0) {
+    const srcRow = Array.isArray(existingRows[latestParticipantRowIdx])
+      ? existingRows[latestParticipantRowIdx]
+      : [];
+    const prevNickname = String(unquoteSheetCell_(srcRow[2]) || '').trim();
+    if (prevNickname !== nickname) {
+      const targetRow = srcRow.slice(0, DAILY_LEADERBOARD_HEADERS.length);
+      while (targetRow.length < DAILY_LEADERBOARD_HEADERS.length) {
+        targetRow.push('');
+      }
+      if (targetRow[0] instanceof Date) {
+        targetRow[0] = formatSheetPlainTextDate_(normalizeSheetDateString_(targetRow[0], sheetTz));
+      }
+      targetRow[2] = sanitizedNickname;
+      targetRow[7] = sanitizedUpdatedAt;
+      existingRows[latestParticipantRowIdx] = targetRow;
+      updatedIndices.add(latestParticipantRowIdx);
+    }
+  }
+
+  const activeSpreadsheetId = persistedSpreadsheetId || getPersistedSpreadsheetId_();
+
+  if (updatedIndices.size > 0) {
+    const rowNumbers = [];
+    updatedIndices.forEach((idx) => {
+      rowNumbers.push(idx + 2);
+    });
+    const contiguousRanges = groupContiguousRowNumbers_(rowNumbers);
+
+    let batchUpdatedV4 = false;
+    if (activeSpreadsheetId && hasSheetsValuesMethod_('batchUpdate')) {
+      try {
+        const batchData = [];
+        for (let r = 0; r < contiguousRanges.length; r++) {
+          const seg = contiguousRanges[r];
+          const rangeRows = [];
+          for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
+            rangeRows.push(sanitizeRow(existingRows[rowNum - 2]));
+          }
+          batchData.push({
+            range: "'" + DAILY_LEADERBOARD_SHEET_NAME + "'!A" + seg.start + ':H' + seg.end,
+            values: rangeRows,
+          });
+        }
+        Sheets.Spreadsheets.Values.batchUpdate(
+          {
+            valueInputOption: 'RAW',
+            data: batchData,
+          },
+          activeSpreadsheetId
+        );
+        batchUpdatedV4 = true;
+      } catch (batchErr) {
+        console.warn(
+          'Sheets v4 batchUpdate failed for ' +
+            DAILY_LEADERBOARD_SHEET_NAME +
+            '; falling back to SpreadsheetApp:',
+          batchErr
+        );
+      }
+    }
+
+    if (!batchUpdatedV4) {
+      doc = doc || getActiveSpreadsheetAndPersistId_();
+      sheet = sheet || ensureDailyLeaderboardSheet_(doc);
+      for (let r = 0; r < contiguousRanges.length; r++) {
+        const seg = contiguousRanges[r];
+        const count = seg.end - seg.start + 1;
+        const batchRows = [];
+        for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
+          batchRows.push(sanitizeRow(existingRows[rowNum - 2]));
+        }
+        sheet.getRange(seg.start, 1, count, DAILY_LEADERBOARD_HEADERS.length).setValues(batchRows);
+      }
+    }
+  }
+
+  if (rowsToAppend.length > 0) {
+    let appendedV4 = false;
+    if (
+      activeSpreadsheetId &&
+      hasSheetsValuesMethod_('append') &&
+      safeCacheGetJson_(SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD)
+    ) {
+      try {
+        Sheets.Spreadsheets.Values.append(
+          { values: rowsToAppend },
+          activeSpreadsheetId,
+          "'" + DAILY_LEADERBOARD_SHEET_NAME + "'!A1",
+          { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
+        );
+        appendedV4 = true;
+      } catch (appendErr) {
+        console.warn(
+          'Sheets v4 append failed for ' +
+            DAILY_LEADERBOARD_SHEET_NAME +
+            '; falling back to SpreadsheetApp:',
+          appendErr
+        );
+        safeCacheRemoveKeys_([SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD]);
+      }
+    }
+
+    if (!appendedV4) {
+      doc = doc || getActiveSpreadsheetAndPersistId_();
+      sheet = sheet || ensureDailyLeaderboardSheet_(doc);
+      const appendStart = Math.max(2, sheet.getLastRow() + 1);
+      sheet
+        .getRange(appendStart, 1, rowsToAppend.length, DAILY_LEADERBOARD_HEADERS.length)
+        .setValues(rowsToAppend);
+    }
+  }
+
+  const postWriteRows = rowsToAppend.length > 0 ? existingRows.concat(rowsToAppend) : existingRows;
+  return {
+    doc: doc,
+    upsertedCount: upsertedCount,
+    postWriteRows: postWriteRows,
+    postWriteSheetTz: sheetTz,
+  };
+}
+
 function handleSubmitDailyLeaderboardScore_(payload) {
   const rawParticipantId = payload.participantId;
   if (!isValidDailyLeaderboardParticipantId_(rawParticipantId)) {
@@ -10468,18 +10941,6 @@ function handleSubmitDailyLeaderboardScore_(payload) {
 
   const now = new Date();
   const todayUtc = formatDailyLeaderboardUtcDate_(now);
-  const suppliedDate =
-    payload.utcDate !== undefined && payload.utcDate !== null && String(payload.utcDate).trim()
-      ? String(payload.utcDate).trim()
-      : payload.date !== undefined && payload.date !== null && String(payload.date).trim()
-        ? String(payload.date).trim()
-        : '';
-  if (suppliedDate && suppliedDate !== todayUtc) {
-    return jsonResponse_({
-      status: 'error',
-      message: 'Backfilling past or future dates is not allowed',
-    });
-  }
 
   const rl = checkOpenChallengeRateLimit_('submit_daily_leaderboard_score', participantId);
   if (!rl.allowed) {
@@ -10487,55 +10948,15 @@ function handleSubmitDailyLeaderboardScore_(payload) {
   }
 
   const updateNicknameOnly = Boolean(payload.updateNicknameOnly);
-  const normalizedEntries = [];
-
-  if (Array.isArray(payload.entries)) {
-    if (payload.entries.length > 12) {
-      return jsonResponse_({ status: 'error', message: 'Too many entries in batch' });
-    }
-    const seenGames = new Set();
-    for (let i = 0; i < payload.entries.length; i++) {
-      const item = payload.entries[i] || {};
-      const gameId = String(item.gameId || '')
-        .trim()
-        .toLowerCase();
-      if (seenGames.has(gameId)) continue;
-      const check = normalizeDailyLeaderboardPoints_(gameId, item.score, item.maxScore, item.won);
-      if (!check.valid) {
-        return jsonResponse_({ status: 'error', message: check.reason });
-      }
-      seenGames.add(gameId);
-      normalizedEntries.push({
-        gameId: gameId,
-        rawScore: check.rawScore,
-        maxScore: check.maxScore,
-        normalizedPoints: check.normalizedPoints,
-      });
-    }
-  } else if (!updateNicknameOnly) {
-    const gameId = String(payload.gameId || '')
-      .trim()
-      .toLowerCase();
-    const check = normalizeDailyLeaderboardPoints_(
-      gameId,
-      payload.score,
-      payload.maxScore,
-      payload.won
-    );
-    if (!check.valid) {
-      return jsonResponse_({ status: 'error', message: check.reason });
-    }
-    normalizedEntries.push({
-      gameId: gameId,
-      rawScore: check.rawScore,
-      maxScore: check.maxScore,
-      normalizedPoints: check.normalizedPoints,
-    });
+  const validated = validateDailyLeaderboardEntries_(payload, todayUtc, {
+    allowEmpty: updateNicknameOnly,
+    allowSingleGame: !updateNicknameOnly,
+    ignoreStaleDate: false,
+  });
+  if (!validated.valid) {
+    return jsonResponse_({ status: 'error', message: validated.message });
   }
-
-  if (!updateNicknameOnly && normalizedEntries.length === 0) {
-    return jsonResponse_({ status: 'error', message: 'At least one game entry is required' });
-  }
+  const normalizedEntries = validated.entries;
 
   const persistedSpreadsheetId = getPersistedSpreadsheetId_();
   const canUseV4Read = Boolean(
@@ -10551,225 +10972,24 @@ function handleSubmitDailyLeaderboardScore_(payload) {
   }
 
   const updatedAt = now.toISOString();
-  const plainTodayUtc = formatSheetPlainTextDate_(todayUtc);
-  const sanitizedNickname = sanitizeCellValue(nickname);
-  const sanitizedUpdatedAt = sanitizeCellValue(updatedAt);
-  let upsertedCount = 0;
+  let upsertedCount;
   let postWriteRows;
   let postWriteSheetTz;
   try {
-    let sheet = null;
-    let sheetTz = null;
-    let existingRows = null;
-
-    if (!doc && persistedSpreadsheetId) {
-      const v4Read = readDailyLeaderboardRowsViaSheetsV4_(persistedSpreadsheetId);
-      if (v4Read.ok) {
-        existingRows = v4Read.rows;
-      }
-    }
-
-    if (existingRows === null) {
-      doc = doc || getActiveSpreadsheetAndPersistId_();
-      sheetTz = getSpreadsheetTimeZoneSafe_(doc);
-      sheet = ensureDailyLeaderboardSheet_(doc);
-      const lastRow = sheet.getLastRow();
-      existingRows =
-        lastRow >= 2
-          ? sheet.getRange(2, 1, lastRow - 1, DAILY_LEADERBOARD_HEADERS.length).getValues()
-          : [];
-    }
-
-    const existingIndexByKey = new Map();
-    const isNicknameOnlyMode = updateNicknameOnly && normalizedEntries.length === 0;
-    let latestParticipantRowIdx = -1;
-    let latestParticipantTs = -Infinity;
-
-    for (let i = 0; i < existingRows.length; i++) {
-      const row = existingRows[i];
-      if (!Array.isArray(row)) continue;
-      const rowPid = String(unquoteSheetCell_(row[1]) || '').trim();
-      if (rowPid === participantId) {
-        const rowDate = normalizeSheetDateString_(row[0], sheetTz);
-        const rowGame = String(unquoteSheetCell_(row[3]) || '')
-          .trim()
-          .toLowerCase();
-        if (rowDate === todayUtc && rowGame) {
-          existingIndexByKey.set(rowDate + '|' + rowPid + '|' + rowGame, i);
-        }
-        if (isNicknameOnlyMode) {
-          const tsMs = parseSheetTimestampMs_(row[7]);
-          const safeTs = Number.isFinite(tsMs) ? tsMs : 0;
-          if (safeTs >= latestParticipantTs) {
-            latestParticipantTs = safeTs;
-            latestParticipantRowIdx = i;
-          }
-        }
-      }
-    }
-
-    const updatedIndices = new Set();
-    const rowsToAppend = [];
-
-    for (let j = 0; j < normalizedEntries.length; j++) {
-      const entry = normalizedEntries[j];
-      const key = todayUtc + '|' + participantId + '|' + entry.gameId;
-      const newRow = sanitizeRow([
-        plainTodayUtc,
-        participantId,
-        nickname,
-        entry.gameId,
-        entry.rawScore,
-        entry.maxScore,
-        entry.normalizedPoints,
-        updatedAt,
-      ]);
-      if (existingIndexByKey.has(key)) {
-        const idx = existingIndexByKey.get(key);
-        const prevRow = existingRows[idx];
-        const prevPts = Number(prevRow[6]) || 0;
-        const prevNickname = String(unquoteSheetCell_(prevRow[2]) || '').trim();
-        if (entry.normalizedPoints > prevPts) {
-          existingRows[idx] = newRow;
-          updatedIndices.add(idx);
-        } else if (prevNickname !== nickname) {
-          existingRows[idx] = sanitizeRow([
-            plainTodayUtc,
-            participantId,
-            nickname,
-            entry.gameId,
-            Number(prevRow[4]) || 0,
-            Number(prevRow[5]) || entry.maxScore,
-            prevPts,
-            updatedAt,
-          ]);
-          updatedIndices.add(idx);
-        }
-      } else {
-        rowsToAppend.push(newRow);
-      }
-      upsertedCount += 1;
-    }
-
-    if (isNicknameOnlyMode && latestParticipantRowIdx >= 0) {
-      const srcRow = Array.isArray(existingRows[latestParticipantRowIdx])
-        ? existingRows[latestParticipantRowIdx]
-        : [];
-      const prevNickname = String(unquoteSheetCell_(srcRow[2]) || '').trim();
-      if (prevNickname !== nickname) {
-        const targetRow = srcRow.slice(0, DAILY_LEADERBOARD_HEADERS.length);
-        while (targetRow.length < DAILY_LEADERBOARD_HEADERS.length) {
-          targetRow.push('');
-        }
-        if (targetRow[0] instanceof Date) {
-          targetRow[0] = formatSheetPlainTextDate_(
-            normalizeSheetDateString_(targetRow[0], sheetTz)
-          );
-        }
-        targetRow[2] = sanitizedNickname;
-        targetRow[7] = sanitizedUpdatedAt;
-        existingRows[latestParticipantRowIdx] = targetRow;
-        updatedIndices.add(latestParticipantRowIdx);
-      }
-    }
-
-    const activeSpreadsheetId = persistedSpreadsheetId || getPersistedSpreadsheetId_();
-
-    if (updatedIndices.size > 0) {
-      const rowNumbers = [];
-      updatedIndices.forEach((idx) => {
-        rowNumbers.push(idx + 2);
-      });
-      const contiguousRanges = groupContiguousRowNumbers_(rowNumbers);
-
-      let batchUpdatedV4 = false;
-      if (activeSpreadsheetId && hasSheetsValuesMethod_('batchUpdate')) {
-        try {
-          const batchData = [];
-          for (let r = 0; r < contiguousRanges.length; r++) {
-            const seg = contiguousRanges[r];
-            const rangeRows = [];
-            for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
-              rangeRows.push(sanitizeRow(existingRows[rowNum - 2]));
-            }
-            batchData.push({
-              range: "'" + DAILY_LEADERBOARD_SHEET_NAME + "'!A" + seg.start + ':H' + seg.end,
-              values: rangeRows,
-            });
-          }
-          Sheets.Spreadsheets.Values.batchUpdate(
-            {
-              valueInputOption: 'RAW',
-              data: batchData,
-            },
-            activeSpreadsheetId
-          );
-          batchUpdatedV4 = true;
-        } catch (batchErr) {
-          console.warn(
-            'Sheets v4 batchUpdate failed for ' +
-              DAILY_LEADERBOARD_SHEET_NAME +
-              '; falling back to SpreadsheetApp:',
-            batchErr
-          );
-        }
-      }
-
-      if (!batchUpdatedV4) {
-        doc = doc || getActiveSpreadsheetAndPersistId_();
-        sheet = sheet || ensureDailyLeaderboardSheet_(doc);
-        for (let r = 0; r < contiguousRanges.length; r++) {
-          const seg = contiguousRanges[r];
-          const count = seg.end - seg.start + 1;
-          const batchRows = [];
-          for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
-            batchRows.push(sanitizeRow(existingRows[rowNum - 2]));
-          }
-          sheet
-            .getRange(seg.start, 1, count, DAILY_LEADERBOARD_HEADERS.length)
-            .setValues(batchRows);
-        }
-      }
-    }
-
-    if (rowsToAppend.length > 0) {
-      let appendedV4 = false;
-      if (
-        activeSpreadsheetId &&
-        hasSheetsValuesMethod_('append') &&
-        safeCacheGetJson_(SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD)
-      ) {
-        try {
-          Sheets.Spreadsheets.Values.append(
-            { values: rowsToAppend },
-            activeSpreadsheetId,
-            "'" + DAILY_LEADERBOARD_SHEET_NAME + "'!A1",
-            { valueInputOption: 'RAW', insertDataOption: 'INSERT_ROWS' }
-          );
-          appendedV4 = true;
-        } catch (appendErr) {
-          console.warn(
-            'Sheets v4 append failed for ' +
-              DAILY_LEADERBOARD_SHEET_NAME +
-              '; falling back to SpreadsheetApp:',
-            appendErr
-          );
-          safeCacheRemoveKeys_([SHEET_INIT_CACHE_KEY_DAILY_LEADERBOARD]);
-        }
-      }
-
-      if (!appendedV4) {
-        doc = doc || getActiveSpreadsheetAndPersistId_();
-        sheet = sheet || ensureDailyLeaderboardSheet_(doc);
-        const appendStart = Math.max(2, sheet.getLastRow() + 1);
-        sheet
-          .getRange(appendStart, 1, rowsToAppend.length, DAILY_LEADERBOARD_HEADERS.length)
-          .setValues(rowsToAppend);
-      }
-    }
-
-    postWriteRows = rowsToAppend.length > 0 ? existingRows.concat(rowsToAppend) : existingRows;
-    postWriteSheetTz = sheetTz;
+    const upsertResult = upsertDailyLeaderboardEntriesInLock_({
+      doc: doc,
+      persistedSpreadsheetId: persistedSpreadsheetId,
+      participantId: participantId,
+      nickname: nickname,
+      todayUtc: todayUtc,
+      updatedAt: updatedAt,
+      normalizedEntries: normalizedEntries,
+      updateNicknameOnly: updateNicknameOnly,
+    });
+    doc = upsertResult.doc;
+    upsertedCount = upsertResult.upsertedCount;
+    postWriteRows = upsertResult.postWriteRows;
+    postWriteSheetTz = upsertResult.postWriteSheetTz;
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Daily Leaderboard');
   }
@@ -11677,6 +11897,26 @@ function handleCreatePrivateLeague_(payload) {
     });
   }
 
+  const now = new Date();
+  const todayUtc = formatDailyLeaderboardUtcDate_(now);
+  const hasEntriesField = Array.isArray(payload.entries);
+  const validatedEntries = hasEntriesField
+    ? validateDailyLeaderboardEntries_(payload, todayUtc, {
+        allowEmpty: true,
+        allowSingleGame: false,
+        ignoreStaleDate: true,
+      })
+    : { valid: true, entries: [], skippedStaleDate: false };
+  if (!validatedEntries.valid) {
+    return jsonResponse_({ status: 'error', message: validatedEntries.message });
+  }
+  const normalizedEntries = validatedEntries.entries;
+
+  const rawSnapshotPeriod =
+    payload.includeSnapshotPeriod !== undefined && payload.includeSnapshotPeriod !== null
+      ? String(payload.includeSnapshotPeriod).trim().toLowerCase()
+      : '';
+
   const rl = checkOpenChallengeRateLimit_('create_private_league', participantId);
   if (!rl.allowed) {
     return buildOpenChallengeRateLimitResponse_(rl);
@@ -11697,8 +11937,9 @@ function handleCreatePrivateLeague_(payload) {
     return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
   }
 
-  const nowIso = new Date().toISOString();
+  const nowIso = now.toISOString();
   let leagueCode = '';
+  let upsertedCount = 0;
   let updatedParticipantCodes;
   let allActiveMembers;
   try {
@@ -11874,6 +12115,21 @@ function handleCreatePrivateLeague_(payload) {
         .setValues([memberRow]);
     }
 
+    if (normalizedEntries.length > 0) {
+      const upsertResult = upsertDailyLeaderboardEntriesInLock_({
+        doc: doc,
+        persistedSpreadsheetId: persistedSpreadsheetId,
+        participantId: participantId,
+        nickname: nickname,
+        todayUtc: todayUtc,
+        updatedAt: nowIso,
+        normalizedEntries: normalizedEntries,
+        updateNicknameOnly: false,
+      });
+      doc = upsertResult.doc;
+      upsertedCount = upsertResult.upsertedCount;
+    }
+
     allActiveMembers = buildActivePrivateLeaguesByParticipant_(memberRows);
     participantCodes.push(leagueCode);
     updatedParticipantCodes = participantCodes;
@@ -11881,16 +12137,30 @@ function handleCreatePrivateLeague_(payload) {
     releaseSheetWriteLock_(lockHandle, 'Create Private League');
   }
 
-  invalidatePrivateLeagueCache_(leagueCode);
-  if (updatedParticipantCodes !== null) {
+  if (Array.isArray(updatedParticipantCodes)) {
     updatePrivateLeagueParticipantMembershipCache_(
       participantId,
       updatedParticipantCodes,
       allActiveMembers
     );
   }
+  if (upsertedCount > 0) {
+    touchPrivateLeaguesLastActiveForParticipant_(
+      doc,
+      persistedSpreadsheetId,
+      participantId,
+      todayUtc,
+      nowIso
+    );
+    safeCacheRemoveKeys_([
+      getDailyLeaderboardCacheKey_('daily', todayUtc),
+      getDailyLeaderboardCacheKey_('weekly', todayUtc),
+    ]);
+    invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc);
+  }
+  invalidatePrivateLeagueCache_(leagueCode, todayUtc);
 
-  return jsonResponse_({
+  const responsePayload = {
     status: 'success',
     nickname: nickname,
     league: {
@@ -11899,7 +12169,27 @@ function handleCreatePrivateLeague_(payload) {
       memberCount: 1,
       createdAt: nowIso,
     },
-  });
+  };
+  if (hasEntriesField) {
+    responsePayload.upserted = upsertedCount;
+  }
+  if (rawSnapshotPeriod === 'daily' || rawSnapshotPeriod === 'weekly') {
+    try {
+      const formattedSnapshot = buildAndCachePrivateLeagueSnapshot_(
+        leagueCode,
+        rawSnapshotPeriod,
+        participantId,
+        todayUtc
+      );
+      if (formattedSnapshot) {
+        responsePayload.snapshot = formattedSnapshot;
+      }
+    } catch (err) {
+      console.error('Private league create snapshot build failed:', err);
+    }
+  }
+
+  return jsonResponse_(responsePayload);
 }
 
 function handleJoinPrivateLeague_(payload) {
@@ -11935,6 +12225,26 @@ function handleJoinPrivateLeague_(payload) {
     });
   }
 
+  const now = new Date();
+  const todayUtc = formatDailyLeaderboardUtcDate_(now);
+  const hasEntriesField = Array.isArray(payload.entries);
+  const validatedEntries = hasEntriesField
+    ? validateDailyLeaderboardEntries_(payload, todayUtc, {
+        allowEmpty: true,
+        allowSingleGame: false,
+        ignoreStaleDate: true,
+      })
+    : { valid: true, entries: [], skippedStaleDate: false };
+  if (!validatedEntries.valid) {
+    return jsonResponse_({ status: 'error', message: validatedEntries.message });
+  }
+  const normalizedEntries = validatedEntries.entries;
+
+  const rawSnapshotPeriod =
+    payload.includeSnapshotPeriod !== undefined && payload.includeSnapshotPeriod !== null
+      ? String(payload.includeSnapshotPeriod).trim().toLowerCase()
+      : '';
+
   const rl = checkOpenChallengeRateLimit_('join_private_league', participantId);
   if (!rl.allowed) {
     return buildOpenChallengeRateLimitResponse_(rl);
@@ -11955,10 +12265,11 @@ function handleJoinPrivateLeague_(payload) {
     return jsonResponse_({ status: 'error', message: 'Server busy, please retry' });
   }
 
-  const nowIso = new Date().toISOString();
+  const nowIso = now.toISOString();
   let leagueName = '';
   let alreadyMember = false;
   let memberCount;
+  let upsertedCount = 0;
   let updatedParticipantCodes;
   let allActiveMembers;
 
@@ -12202,22 +12513,51 @@ function handleJoinPrivateLeague_(payload) {
       }
     }
 
+    if (normalizedEntries.length > 0) {
+      const upsertResult = upsertDailyLeaderboardEntriesInLock_({
+        doc: doc,
+        persistedSpreadsheetId: persistedSpreadsheetId,
+        participantId: participantId,
+        nickname: nickname,
+        todayUtc: todayUtc,
+        updatedAt: nowIso,
+        normalizedEntries: normalizedEntries,
+        updateNicknameOnly: false,
+      });
+      doc = upsertResult.doc;
+      upsertedCount = upsertResult.upsertedCount;
+    }
+
     allActiveMembers = buildActivePrivateLeaguesByParticipant_(memberRows);
     updatedParticipantCodes = participantCodes;
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Join Private League');
   }
 
-  invalidatePrivateLeagueCache_(leagueCode);
-  if (updatedParticipantCodes !== null) {
+  if (Array.isArray(updatedParticipantCodes)) {
     updatePrivateLeagueParticipantMembershipCache_(
       participantId,
       updatedParticipantCodes,
       allActiveMembers
     );
   }
+  if (upsertedCount > 0) {
+    touchPrivateLeaguesLastActiveForParticipant_(
+      doc,
+      persistedSpreadsheetId,
+      participantId,
+      todayUtc,
+      nowIso
+    );
+    safeCacheRemoveKeys_([
+      getDailyLeaderboardCacheKey_('daily', todayUtc),
+      getDailyLeaderboardCacheKey_('weekly', todayUtc),
+    ]);
+    invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc);
+  }
+  invalidatePrivateLeagueCache_(leagueCode, todayUtc);
 
-  return jsonResponse_({
+  const responsePayload = {
     status: 'success',
     alreadyMember: alreadyMember,
     nickname: nickname,
@@ -12226,7 +12566,27 @@ function handleJoinPrivateLeague_(payload) {
       name: leagueName,
       memberCount: memberCount,
     },
-  });
+  };
+  if (hasEntriesField) {
+    responsePayload.upserted = upsertedCount;
+  }
+  if (rawSnapshotPeriod === 'daily' || rawSnapshotPeriod === 'weekly') {
+    try {
+      const formattedSnapshot = buildAndCachePrivateLeagueSnapshot_(
+        leagueCode,
+        rawSnapshotPeriod,
+        participantId,
+        todayUtc
+      );
+      if (formattedSnapshot) {
+        responsePayload.snapshot = formattedSnapshot;
+      }
+    } catch (err) {
+      console.error('Private league join snapshot build failed:', err);
+    }
+  }
+
+  return jsonResponse_(responsePayload);
 }
 
 function handleLeavePrivateLeague_(payload) {
@@ -12585,26 +12945,7 @@ function buildPrivateLeagueLeaderboardSnapshot_(leagueCode, period, todayUtc, me
   };
 }
 
-function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, todayUtc) {
-  const cacheKey = getPrivateLeagueCacheKey_(leagueCode, period, todayUtc);
-  let snapshot = safeCacheGetJson_(cacheKey);
-  let fromCache = true;
-  if (!snapshot || !Array.isArray(snapshot.ranked) || !snapshot.league) {
-    fromCache = false;
-    const membershipOut = {};
-    snapshot = buildPrivateLeagueLeaderboardSnapshot_(leagueCode, period, todayUtc, membershipOut);
-    if (!snapshot) {
-      return jsonResponse_({
-        status: 'error',
-        code: 'league_not_found',
-        message: 'League not found',
-      });
-    }
-    safeCachePutJson_(cacheKey, snapshot, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
-    const memberIds = snapshot.ranked.map((r) => r.participantId);
-    cachePrivateLeagueParticipantMemberships_(memberIds, membershipOut.allActiveMembers);
-  }
-
+function formatPrivateLeagueLeaderboardResponse_(snapshot, participantId, fromCache) {
   const entries = [];
   let me = null;
   for (let i = 0; i < snapshot.ranked.length; i++) {
@@ -12627,7 +12968,7 @@ function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, t
     });
   }
 
-  return jsonResponse_({
+  return {
     status: 'success',
     period: snapshot.period,
     utcDate: snapshot.utcDate,
@@ -12643,7 +12984,46 @@ function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, t
     },
     entries: entries,
     me: me,
-  });
+  };
+}
+
+function buildAndCachePrivateLeagueSnapshot_(leagueCode, period, participantId, todayUtc) {
+  const membershipOut = {};
+  const snapshot = buildPrivateLeagueLeaderboardSnapshot_(
+    leagueCode,
+    period,
+    todayUtc,
+    membershipOut
+  );
+  if (!snapshot) return null;
+  const cacheKey = getPrivateLeagueCacheKey_(leagueCode, period, todayUtc);
+  safeCachePutJson_(cacheKey, snapshot, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
+  const memberIds = snapshot.ranked.map((r) => r.participantId);
+  cachePrivateLeagueParticipantMemberships_(memberIds, membershipOut.allActiveMembers);
+  return formatPrivateLeagueLeaderboardResponse_(snapshot, participantId, false);
+}
+
+function handleGetPrivateLeagueLeaderboard_(leagueCode, period, participantId, todayUtc) {
+  const cacheKey = getPrivateLeagueCacheKey_(leagueCode, period, todayUtc);
+  let snapshot = safeCacheGetJson_(cacheKey);
+  let fromCache = true;
+  if (!snapshot || !Array.isArray(snapshot.ranked) || !snapshot.league) {
+    fromCache = false;
+    const membershipOut = {};
+    snapshot = buildPrivateLeagueLeaderboardSnapshot_(leagueCode, period, todayUtc, membershipOut);
+    if (!snapshot) {
+      return jsonResponse_({
+        status: 'error',
+        code: 'league_not_found',
+        message: 'League not found',
+      });
+    }
+    safeCachePutJson_(cacheKey, snapshot, PRIVATE_LEAGUE_CACHE_TTL_SECONDS);
+    const memberIds = snapshot.ranked.map((r) => r.participantId);
+    cachePrivateLeagueParticipantMemberships_(memberIds, membershipOut.allActiveMembers);
+  }
+
+  return jsonResponse_(formatPrivateLeagueLeaderboardResponse_(snapshot, participantId, fromCache));
 }
 
 function pruneInactivePrivateLeaguesInDoc_(doc, nowMs) {

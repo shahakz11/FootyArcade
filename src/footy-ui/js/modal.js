@@ -141,12 +141,38 @@ const ICON_SHARE =
   'M18 5a2 2 0 1 0 0 .1M6 12a2 2 0 1 0 0 .1M18 19a2 2 0 1 0 0 .1M8 13l8 5m0-12-8 5';
 const ICON_SPORTS_SOCCER =
   'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
-const ICON_FLAME =
-  'M12 2c.5 3.2-2.5 5.2-2.5 8.2 0 1.4.9 2.5 2.1 2.8-.4-1.3.3-2.6 1.4-3.4.5 2 2.5 3.3 2.5 5.7A5.5 5.5 0 0 1 10 21a5.5 5.5 0 0 1-5.5-5.5c0-3.7 3.2-6 4.7-9.6.6-1.4 1.6-2.8 2.8-3.9z';
 
 const STREAK_MILESTONE_TIERS = [30, 14, 7, 3];
 const CONFETTI_DURATION_MS = 1800;
 const COUNTUP_DURATION_MS = 550;
+const _trackedCelebrationKeys = new Set();
+
+function _claimCelebrationKey(key) {
+  let storageAvailable = false;
+  try {
+    if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
+      storageAvailable = true;
+      if (localStorage.getItem(key) === '1') return false;
+    }
+  } catch (_) {
+    storageAvailable = false;
+  }
+  if (!storageAvailable && _trackedCelebrationKeys.has(key)) return false;
+  let persisted = false;
+  if (storageAvailable) {
+    try {
+      localStorage.setItem(key, '1');
+      persisted = localStorage.getItem(key) === '1';
+    } catch (_) {
+      persisted = false;
+    }
+  }
+  if (!persisted) {
+    if (_trackedCelebrationKeys.has(key)) return false;
+    _trackedCelebrationKeys.add(key);
+  }
+  return true;
+}
 
 const CONFETTI_PIECES = [
   { x: -112, y: -26, r: -48, d: 0, c: '#059669', w: 9, h: 9, rad: 2 },
@@ -170,15 +196,6 @@ const CONFETTI_PIECES = [
   { x: -28, y: 42, r: 46, d: 80, c: '#10b981', w: 9, h: 4, rad: 99 },
   { x: 30, y: 44, r: -40, d: 75, c: '#F59E0B', w: 9, h: 4, rad: 99 },
 ];
-
-function getStreakMilestoneTier(streak) {
-  const n = Number(streak);
-  if (!Number.isFinite(n) || n < 3) return null;
-  for (const tier of STREAK_MILESTONE_TIERS) {
-    if (n >= tier) return tier;
-  }
-  return null;
-}
 
 function isCleanSheetWin(opts, isWin) {
   if (!isWin || !opts) return false;
@@ -206,6 +223,7 @@ import { GAMES_REGISTRY } from './registry.js';
 import { FootyStorage } from './storage.js';
 import {
   STREAK_MILESTONES,
+  getArcadeStreakState,
   computeArcadeStreakMetrics,
   readAllDailyGameRecords,
   getLastArcadeStreakUpdate,
@@ -219,6 +237,7 @@ import {
 import { FootyConsent } from './consent.js';
 import { getActiveGameMetadata, detachGameStartListeners, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
+import { shareDailyScorecard, shareDailyScorecardImage } from './daily-scorecard-share.js';
 
 // ────────────────────────────────────────────────────────
 // 3. FootyModal — End-game modal (success / failure)
@@ -778,6 +797,73 @@ export function FootyModal(cfg, facade) {
         extraDetails: opts.title,
         ..._extractModalRarityFields(opts, { includeSlotPicks, gameId: activeGameId }),
       });
+
+      const isPassAndPlaySession = Boolean(
+        opts.isPassAndPlay ||
+        opts.passAndPlay ||
+        (typeof window !== 'undefined' &&
+          (window.FootyPassAndPlay?.isActive?.() || window.FootyPassAndPlay?.active))
+      );
+      const canTrackDailyCelebration =
+        !isArchivePath &&
+        !activeLeague &&
+        !isLeagueReplay &&
+        !meta.leagueSlug &&
+        !leagueApi?.active?.slug &&
+        !isPassAndPlaySession;
+      if (canTrackDailyCelebration) {
+        const lastArcadeUpdate = getLastArcadeStreakUpdate();
+        const resolvedArcadeStreak = Number.isFinite(opts.arcadeStreak)
+          ? Number(opts.arcadeStreak)
+          : Math.max(arcadeStreak, lastArcadeUpdate?.current || 0);
+        if (dailySnapshot?.allCompleted) {
+          const sweepTrackKey = `fa_daily_sweep_tracked_${today}`;
+          if (_claimCelebrationKey(sweepTrackKey)) {
+            trackEvent('daily_sweep_completed', {
+              daily_completed: dailyCompleted ?? dailySnapshot.completed,
+              total_count: dailySnapshot.total,
+              arcade_streak: resolvedArcadeStreak,
+              date_key: today,
+            });
+          }
+        }
+        if (isWin && STREAK_MILESTONE_TIERS.includes(resolvedStreak)) {
+          const perGameMilestoneKey = `fa_streak_milestone_tracked_per_game_${activeGameId || 'game'}_${resolvedStreak}_${today}`;
+          if (_claimCelebrationKey(perGameMilestoneKey)) {
+            trackEvent('streak_milestone_reached', {
+              surface: 'per_game',
+              value: resolvedStreak,
+              streak: resolvedStreak,
+              arcade_streak: resolvedArcadeStreak,
+              date_key: today,
+            });
+          }
+        }
+        const arcadeMilestone =
+          Number.isFinite(opts.arcadeStreakMilestone) &&
+          STREAK_MILESTONES.includes(Number(opts.arcadeStreakMilestone))
+            ? Number(opts.arcadeStreakMilestone)
+            : lastArcadeUpdate &&
+                !lastArcadeUpdate.alreadyCounted &&
+                STREAK_MILESTONES.includes(lastArcadeUpdate.milestone)
+              ? lastArcadeUpdate.milestone
+              : STREAK_MILESTONES.includes(resolvedArcadeStreak) &&
+                  (!lastArcadeUpdate || lastArcadeUpdate.current === resolvedArcadeStreak)
+                ? resolvedArcadeStreak
+                : null;
+        if (arcadeMilestone) {
+          const arcadeMilestoneKey = `fa_streak_milestone_tracked_arcade_${arcadeMilestone}_${today}`;
+          if (_claimCelebrationKey(arcadeMilestoneKey)) {
+            trackEvent('streak_milestone_reached', {
+              surface: 'arcade',
+              value: arcadeMilestone,
+              streak: resolvedStreak,
+              arcade_streak: resolvedArcadeStreak,
+              date_key: today,
+            });
+          }
+        }
+      }
     }
 
     // opts: { won, outcome, isPartial, score, maxScore, streak, extraText, shareText, backInTimeLinks, playerName, targetName, targetType }
@@ -965,7 +1051,8 @@ export function FootyModal(cfg, facade) {
       runCountUp(countUpTargets, COUNTUP_DURATION_MS);
     }
 
-    // Arcade Streak, Freeze Count, & Milestone Celebration (3, 7, 14, 30, 50, 100 days)
+    // Arcade Streak, Freeze Count, & Milestone Detection (3, 7, 14, 30, 50, 100 days)
+    let arcadeStreakMilestone = null;
     if (modalCard) {
       const lastUpdate = getLastArcadeStreakUpdate();
       const metrics = computeArcadeStreakMetrics(readAllDailyGameRecords());
@@ -977,7 +1064,7 @@ export function FootyModal(cfg, facade) {
         ? Number(opts.streakFreezes)
         : (lastUpdate?.freezes ?? metrics.freezes);
       const maxFreezes = metrics.maxFreezes || 2;
-      const milestone =
+      arcadeStreakMilestone =
         Number.isFinite(opts.arcadeStreakMilestone) &&
         STREAK_MILESTONES.includes(Number(opts.arcadeStreakMilestone))
           ? Number(opts.arcadeStreakMilestone)
@@ -1039,41 +1126,8 @@ export function FootyModal(cfg, facade) {
         arcadeRow.classList?.add('hidden');
       }
 
-      let milestoneBox = $id('modal-streak-milestone');
-      if (milestone) {
-        if (!milestoneBox && typeof document.createElement === 'function') {
-          milestoneBox = $el('div');
-          milestoneBox.id = 'modal-streak-milestone';
-          milestoneBox.className = 'fa-modal-streak-milestone';
-          milestoneBox.setAttribute('role', 'status');
-          if (arcadeRow?.parentElement === modalCard && modalCard.insertBefore) {
-            modalCard.insertBefore(milestoneBox, arcadeRow.nextSibling);
-          } else {
-            modalCard.appendChild?.(milestoneBox);
-          }
-        }
-        if (milestoneBox) {
-          milestoneBox.classList?.remove('hidden');
-          const milestoneTitle = uiT(
-            'streak_milestone_title',
-            { count: milestone },
-            isEs ? `¡Hito de ${milestone} días!` : `${milestone}-Day Streak Milestone!`
-          );
-          const milestoneSub = uiT(
-            'streak_milestone_sub',
-            { count: milestone },
-            isEs
-              ? `Has jugado ${milestone} días seguidos en Playmaker.`
-              : `You've played ${milestone} consecutive days on Playmaker.`
-          );
-          milestoneBox.innerHTML =
-            `<span class="fa-modal-milestone-icon" aria-hidden="true">🏆</span>` +
-            `<div class="fa-modal-milestone-copy"><strong>${escapeStatsHtml(milestoneTitle)}</strong><span>${escapeStatsHtml(milestoneSub)}</span></div>`;
-          FootyAnnouncer.announce(`${milestoneTitle} ${milestoneSub}`, 'polite');
-        }
-      } else if (milestoneBox) {
-        milestoneBox.classList?.add('hidden');
-      }
+      // Legacy duplicate streak milestone node is consolidated into #fa-modal-milestone-banner
+      $id('modal-streak-milestone')?.remove?.();
     }
 
     const toFiniteNum = (v) => {
@@ -1112,33 +1166,8 @@ export function FootyModal(cfg, facade) {
       timeWrap.classList?.add('hidden');
     }
 
-    // Streak Milestone Callout Strip (3, 7, 14, 30 days)
-    const milestoneTier = isWin ? getStreakMilestoneTier(resolvedStreak) : null;
-    let milestoneEl = $id('fa-modal-streak-milestone');
-    if (milestoneTier && modalCard && typeof document.createElement === 'function') {
-      if (!milestoneEl) {
-        milestoneEl = $el('div');
-        milestoneEl.id = 'fa-modal-streak-milestone';
-        if (modalCard.insertBefore && statsBox && inCard(statsBox)) {
-          modalCard.insertBefore(milestoneEl, statsBox.nextSibling || null);
-        } else {
-          modalCard.appendChild?.(milestoneEl);
-        }
-      }
-      const isExactMilestone = STREAK_MILESTONE_TIERS.includes(resolvedStreak);
-      const milestoneLabel = isExactMilestone
-        ? isEs
-          ? `HITO DE RACHA · ${resolvedStreak} DÍAS`
-          : `${resolvedStreak}-DAY STREAK MILESTONE`
-        : isEs
-          ? `RACHA DE ${resolvedStreak} DÍAS · NIVEL ${milestoneTier}+`
-          : `${resolvedStreak}-DAY STREAK · ${milestoneTier}-DAY TIER`;
-      milestoneEl.className = `fa-streak-milestone fa-streak-milestone--tier-${milestoneTier}${suppressMotion ? ' is-static' : ''}`;
-      milestoneEl.setAttribute?.('data-milestone-tier', String(milestoneTier));
-      milestoneEl.innerHTML = `${faIconSvg(ICON_FLAME, 16, 'fa-streak-milestone-icon shrink-0')}<span>${escapeStatsHtml(milestoneLabel)}</span>`;
-    } else if (milestoneEl) {
-      milestoneEl.classList?.add?.('hidden');
-    }
+    // Legacy duplicate streak milestone strip is consolidated into #fa-modal-milestone-banner
+    $id('fa-modal-streak-milestone')?.remove?.();
 
     if (cfg.extraInfoId && opts.extraText) {
       const el = $id(cfg.extraInfoId);
@@ -2454,9 +2483,28 @@ export function FootyModal(cfg, facade) {
     };
 
     let pngPreviewSeq = 0;
-    const openPngPreviewSheet = (triggerEl, { refresh = false } = {}) => {
+    let pngPreviewOpenedAt = 0;
+    let pngPreviewEntrySource = '';
+    const openPngPreviewSheet = (triggerEl, openOpts) => {
+      const refresh = Boolean(openOpts && typeof openOpts === 'object' && openOpts.refresh);
+      const explicitEntrySource =
+        typeof openOpts === 'string'
+          ? openOpts
+          : openOpts && typeof openOpts === 'object'
+            ? openOpts.entrySource || ''
+            : '';
+      const resolvedEntrySource =
+        explicitEntrySource ||
+        (refresh && pngPreviewEntrySource) ||
+        (triggerEl === pngReadyBadgeBtn
+          ? 'result_modal_png_ready_badge'
+          : 'result_modal_image_btn');
       if (!modalCard || typeof document.createElement !== 'function') {
-        window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' });
+        window.FootyUI?.shareImage?.({
+          ...opts,
+          shareSurface: 'result_modal_image_btn',
+          entrySource: resolvedEntrySource,
+        });
         return;
       }
 
@@ -2473,11 +2521,31 @@ export function FootyModal(cfg, facade) {
       );
       const errLabel = uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.');
 
+      const trackPngPreviewClose = (reason) => {
+        const durationMs =
+          pngPreviewOpenedAt > 0 ? Math.max(0, Date.now() - pngPreviewOpenedAt) : 0;
+        trackEvent('png_preview_close', {
+          entry_source: pngPreviewEntrySource || resolvedEntrySource,
+          reason,
+          duration_ms: durationMs,
+        });
+        pngPreviewOpenedAt = 0;
+      };
+
       let sheet = $id('fa-png-preview-sheet');
       if (!refresh && sheet && !sheet.classList?.contains?.('hidden') && triggerEl === imageBtn) {
         sheet.classList?.add?.('hidden');
+        trackPngPreviewClose('toggle_btn');
         triggerEl?.focus?.();
         return;
+      }
+
+      if (!refresh) {
+        pngPreviewOpenedAt = Date.now();
+        pngPreviewEntrySource = resolvedEntrySource;
+        trackEvent('png_preview_open', {
+          entry_source: resolvedEntrySource,
+        });
       }
 
       if (!sheet) {
@@ -2519,19 +2587,32 @@ export function FootyModal(cfg, facade) {
         closeBtn.onclick = (e) => {
           e?.preventDefault?.();
           sheet.classList?.add?.('hidden');
+          trackPngPreviewClose('close_btn');
           triggerEl?.focus?.();
         };
       }
 
       if (typeof window.FootyUI?.renderScorecardPreview !== 'function') {
         sheet.setAttribute?.('aria-busy', 'false');
-        window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' });
+        trackEvent('png_preview_error', {
+          entry_source: resolvedEntrySource,
+          outcome_reason: 'renderer_unavailable',
+        });
+        window.FootyUI?.shareImage?.({
+          ...opts,
+          shareSurface: 'result_modal_image_btn',
+          entrySource: resolvedEntrySource,
+        });
         return;
       }
 
       const myPreviewSeq = ++pngPreviewSeq;
       Promise.resolve(
-        window.FootyUI.renderScorecardPreview({ ...opts, shareSurface: 'result_modal_image_btn' })
+        window.FootyUI.renderScorecardPreview({
+          ...opts,
+          shareSurface: 'result_modal_image_btn',
+          entrySource: resolvedEntrySource,
+        })
       )
         .then((preview) => {
           if (myPreviewSeq !== pngPreviewSeq) return;
@@ -2540,6 +2621,10 @@ export function FootyModal(cfg, facade) {
           const saveBtn = qId(sheet, 'fa-png-save-btn');
           const shareImgBtn = qId(sheet, 'fa-png-share-btn');
           if (!preview || !preview.dataUrl) {
+            trackEvent('png_preview_error', {
+              entry_source: resolvedEntrySource,
+              outcome_reason: 'empty_data_url',
+            });
             if (stage) {
               stage.innerHTML = `<div class="fa-png-preview-loading">${escapeStatsHtml(errLabel)}</div>`;
             }
@@ -2579,6 +2664,10 @@ export function FootyModal(cfg, facade) {
         .catch(() => {
           if (myPreviewSeq !== pngPreviewSeq) return;
           sheet.setAttribute?.('aria-busy', 'false');
+          trackEvent('png_preview_error', {
+            entry_source: resolvedEntrySource,
+            outcome_reason: 'render_exception',
+          });
           const stage = qId(sheet, 'fa-png-preview-stage');
           if (stage) {
             stage.innerHTML = `<div class="fa-png-preview-loading">${escapeStatsHtml(errLabel)}</div>`;
@@ -2592,7 +2681,7 @@ export function FootyModal(cfg, facade) {
       pngReadyBadgeBtn.onclick = (e) => {
         e?.preventDefault?.();
         e?.stopPropagation?.();
-        openPngPreviewSheet(pngReadyBadgeBtn);
+        openPngPreviewSheet(pngReadyBadgeBtn, 'result_modal_png_ready_badge');
       };
     }
 
@@ -2609,22 +2698,17 @@ export function FootyModal(cfg, facade) {
         shareSurface: 'result_modal_copy_btn',
       })
     );
-    bindShare(imageBtn, () => openPngPreviewSheet(imageBtn));
+    bindShare(imageBtn, () => openPngPreviewSheet(imageBtn, 'result_modal_image_btn'));
     bindShare(shareBtn, () =>
       window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_share_btn' })
     );
 
     // Daily Progress Bar + Primary Next-Game CTA (or League Pack Progress + Next League Puzzle CTA)
-    // Paired inside #fa-modal-action-zone directly after stats/rarity so both stay above the fold
+    // Always anchored directly after statsBox so CTA stays above the mobile fold on all 12 modes
     try {
       clearDailyCountdown();
       if (modal && modalCard && typeof document.createElement === 'function') {
-        const actionAnchor =
-          rarityRow && inCard(rarityRow) && !rarityRow.classList?.contains('hidden')
-            ? rarityRow
-            : statsBox && inCard(statsBox)
-              ? statsBox
-              : null;
+        const actionAnchor = statsBox && inCard(statsBox) ? statsBox : null;
         let actionZone = $id('fa-modal-action-zone');
         if (!actionZone) {
           actionZone = $el('section');
@@ -2662,10 +2746,31 @@ export function FootyModal(cfg, facade) {
         const explicitUnlocks = Array.isArray(opts.newlyUnlockedMilestones)
           ? opts.newlyUnlockedMilestones
           : null;
-        const pendingUnlocks =
-          explicitUnlocks ||
-          (!activeLeague && !opts.isBackInTime && !isRestore ? consumeLastMilestoneUnlocks() : []);
-        if (pendingUnlocks.length > 0 && !activeLeague) {
+        const pendingUnlocks = explicitUnlocks
+          ? [...explicitUnlocks]
+          : !activeLeague && !isArchivePath && !isRestore
+            ? consumeLastMilestoneUnlocks()
+            : [];
+        if (pendingUnlocks.length === 0 && !activeLeague && !isArchivePath) {
+          const exactStreakMilestone =
+            arcadeStreakMilestone &&
+            STREAK_MILESTONES.includes(arcadeStreakMilestone) &&
+            (explicitUnlocks === null || Number.isFinite(opts.arcadeStreakMilestone))
+              ? arcadeStreakMilestone
+              : explicitUnlocks === null && isWin && STREAK_MILESTONES.includes(resolvedStreak)
+                ? resolvedStreak
+                : null;
+          if (exactStreakMilestone) {
+            pendingUnlocks.push({
+              id: `streak_${exactStreakMilestone}`,
+              category: 'streak',
+              target: exactStreakMilestone,
+              accent: 'amber',
+              icon: 'flame',
+            });
+          }
+        }
+        if (pendingUnlocks.length > 0 && !activeLeague && !isArchivePath) {
           const primary = pendingUnlocks[0];
           const copy = getMilestoneCopy(primary, {
             lang: isEs ? 'es' : 'en',
@@ -2684,6 +2789,11 @@ export function FootyModal(cfg, facade) {
           milestoneEl.setAttribute?.('role', 'status');
           milestoneEl.setAttribute?.('aria-live', 'polite');
           milestoneEl.setAttribute?.('data-badge-id', primary.id);
+          if (primary.category === 'streak' && primary.target != null) {
+            milestoneEl.setAttribute?.('data-milestone-tier', String(primary.target));
+          } else {
+            milestoneEl.removeAttribute?.('data-milestone-tier');
+          }
           milestoneEl.className = `fa-modal-milestone-banner${accentCls}${suppressMotion ? ' is-static' : ''}`;
           milestoneEl.innerHTML =
             `<div class="fa-milestone-banner-main">` +
@@ -2696,6 +2806,9 @@ export function FootyModal(cfg, facade) {
             `<button id="fa-modal-milestone-share-btn" type="button" class="fa-milestone-banner-share-btn" data-share-badge="${escapeStatsHtml(primary.id)}">${escapeStatsHtml(shareBadgeLbl)}</button>`;
           if (milestoneEl.parentElement !== actionZone) {
             actionZone.insertBefore?.(milestoneEl, actionZone.firstChild || null);
+          }
+          if (!isRestore) {
+            FootyAnnouncer.announce(`${copy.title} ${copy.criteria}`, 'polite');
           }
           trackEvent('milestone_banner_shown', {
             ...(opts.gameId ? { gameId: opts.gameId } : {}),
@@ -2733,6 +2846,7 @@ export function FootyModal(cfg, facade) {
             };
           }
         } else if (milestoneEl) {
+          milestoneEl.classList?.add?.('hidden');
           milestoneEl.remove?.();
         }
 
@@ -2761,13 +2875,24 @@ export function FootyModal(cfg, facade) {
         }
         actionZone.appendChild?.(progressEl);
 
-        // Keep async community benchmark and GIF strictly below the action zone (zero shift on CTA)
+        // Keep arcade streak row, rarity breakdown, async community benchmark, and GIF strictly below the action zone
         if (inCard(actionZone)) {
+          let cursor = actionZone;
+          const arcadeRowNode = $id('modal-arcade-streak-row');
+          if (arcadeRowNode && arcadeRowNode !== modalCard) {
+            placeAfter(modalCard, arcadeRowNode, cursor);
+            cursor = arcadeRowNode;
+          }
+          if (rarityRow && rarityRow !== modalCard && !rarityRow.classList?.contains('hidden')) {
+            placeAfter(modalCard, rarityRow, cursor);
+            cursor = rarityRow;
+          }
           if (benchBox && benchBox !== modalCard) {
-            placeAfter(modalCard, benchBox, actionZone);
+            placeAfter(modalCard, benchBox, cursor);
+            cursor = benchBox;
           }
           if (gifContainer && gifContainer !== modalCard) {
-            placeAfter(modalCard, gifContainer, inCard(benchBox) ? benchBox : actionZone);
+            placeAfter(modalCard, gifContainer, cursor);
           }
         }
 
@@ -2946,6 +3071,8 @@ export function FootyModal(cfg, facade) {
             }
             const snapshot = initialSnap || FootyDailyProgress.getSnapshot(snapshotOpts());
             const isDailySweep = Boolean(snapshot.allCompleted);
+            const isBackInTimeModal = Boolean(opts.isBackInTime || meta.isBackInTime);
+            const showSweepShareCtas = isDailySweep && !isBackInTimeModal;
 
             const playedLabel = isDailySweep
               ? isEs
@@ -2967,11 +3094,20 @@ export function FootyModal(cfg, facade) {
             progressEl.classList?.[isDailySweep && suppressMotion ? 'add' : 'remove']?.(
               'is-daily-sweep-static'
             );
-            shareBtn?.classList?.[isDailySweep ? 'add' : 'remove']?.('is-daily-sweep-primary');
+            shareBtn?.classList?.remove?.('is-daily-sweep-primary');
 
-            const resetGroupHtml =
-              `<span class="fa-modal-reset-group">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span>` +
-              `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button></span>`;
+            // On 12/12 Daily Sweep (non-archive), elevate the sweep banner + scorecard share CTAs
+            // above the single-game share buttons so both stay above the fold on mobile.
+            if (showSweepShareCtas) {
+              if (actionZone.insertBefore && ctaWrap.parentElement === actionZone) {
+                actionZone.insertBefore(progressEl, ctaWrap);
+              }
+            } else if (actionZone.appendChild) {
+              actionZone.appendChild(progressEl);
+            }
+
+            const resetTimerHtml = `<span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span>`;
+            const reminderBtnHtml = `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button>`;
 
             if (isDailySweep) {
               const segCount = Math.max(1, snapshot.total || 12);
@@ -2981,18 +3117,19 @@ export function FootyModal(cfg, facade) {
               ).join('');
               progressEl.innerHTML =
                 `<div class="fa-modal-daily-progress-header fa-modal-sweep-header">` +
+                `<div class="fa-modal-daily-progress-meta">` +
                 `<span class="fa-modal-daily-progress-count fa-modal-sweep-title">${faIconSvg(ICON_EMOJI_EVENTS, 16, 'fa-daily-sweep-icon shrink-0')}<span>${escapeStatsHtml(playedLabel)}</span></span>` +
-                `<span class="fa-modal-daily-progress-reset">${resetGroupHtml}</span></div>` +
+                `${resetTimerHtml}</div>` +
+                `<span class="fa-modal-reset-group">${reminderBtnHtml}</span></div>` +
                 `<div class="fa-modal-sweep-segments" role="progressbar" aria-label="${escapeStatsHtml(playedLabel)}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${sweepSegmentsHtml}</div>`;
             } else {
-              progressEl.innerHTML = renderBar(
-                playedLabel,
-                resetGroupHtml,
-                playedLabel,
-                snapshot.total,
-                snapshot.completed,
-                snapshot.percent
-              );
+              progressEl.innerHTML =
+                `<div class="fa-modal-daily-progress-header">` +
+                `<div class="fa-modal-daily-progress-meta">` +
+                `<span class="fa-modal-daily-progress-count">${playedLabel}</span>` +
+                `${resetTimerHtml}</div>` +
+                `<span class="fa-modal-reset-group">${reminderBtnHtml}</span></div>` +
+                `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}" style="width: ${snapshot.percent}%;"></div></div>`;
             }
 
             const timerEl = qId(progressEl, 'fa-modal-reset-timer');
@@ -3049,8 +3186,74 @@ export function FootyModal(cfg, facade) {
               bindDailyCta('fa-modal-next-game-cta', 'next_game_cta_click', nextGame.id);
             } else if (snapshot.allCompleted) {
               const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
-              const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
-              ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
+              if (showSweepShareCtas) {
+                const shareScorecardLabel = uiT(
+                  'modal_share_daily_scorecard_btn',
+                  isEs ? 'COMPARTIR RESUMEN DIARIO' : 'SHARE DAILY SCORECARD'
+                );
+                const imageLabel = uiT('img_btn', isEs ? 'IMAGEN' : 'IMAGE');
+                const backToHubLabel = uiT(
+                  'modal_back_to_hub_cta',
+                  isEs ? 'IR AL INICIO' : 'BACK TO HUB'
+                );
+                const downloadIconHtml = faIconSvg(ICON_DOWNLOAD, 16, 'shrink-0');
+                ctaWrap.innerHTML =
+                  `<div class="fa-modal-sweep-cta-row">` +
+                  `<button id="fa-modal-share-scorecard-btn" type="button" class="fa-modal-share-scorecard-btn is-daily-sweep-primary">${faIconSvg(ICON_SHARE, 16, 'shrink-0')}<span>${escapeStatsHtml(shareScorecardLabel)}</span></button>` +
+                  `<button id="fa-modal-share-scorecard-image-btn" type="button" class="fa-modal-share-scorecard-image-btn">${downloadIconHtml}<span>${escapeStatsHtml(imageLabel)}</span></button>` +
+                  `</div>` +
+                  `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta fa-modal-all-done-cta--secondary">${faIconSvg(ICON_HOME, 15, 'shrink-0')}<span>${escapeStatsHtml(backToHubLabel)}</span></a>`;
+
+                const resolveSweepStreak = () => Number(getArcadeStreakState()?.current) || 0;
+
+                const sweepShareBtn = qId(ctaWrap, 'fa-modal-share-scorecard-btn');
+                sweepShareBtn?.addEventListener?.('click', () => {
+                  shareDailyScorecard({
+                    snapshot,
+                    arcadeStreak: resolveSweepStreak(),
+                    lang,
+                    shareSurface: 'modal_daily_sweep_scorecard',
+                  });
+                });
+
+                const sweepImageBtn = qId(ctaWrap, 'fa-modal-share-scorecard-image-btn');
+                sweepImageBtn?.addEventListener?.('click', () => {
+                  if (sweepImageBtn.disabled) return;
+                  const defaultHtml = sweepImageBtn.innerHTML;
+                  const waitLabel = uiT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
+                  const savedLabel = uiT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+                  const restore = () => {
+                    sweepImageBtn.innerHTML = defaultHtml;
+                    sweepImageBtn.disabled = false;
+                  };
+                  sweepImageBtn.disabled = true;
+                  sweepImageBtn.innerHTML = `${downloadIconHtml}<span>${escapeStatsHtml(waitLabel)}</span>`;
+                  Promise.resolve(
+                    shareDailyScorecardImage({
+                      snapshot,
+                      arcadeStreak: resolveSweepStreak(),
+                      lang,
+                      shareSurface: 'modal_daily_sweep_scorecard_image',
+                    })
+                  )
+                    .then((res) => {
+                      if (
+                        res &&
+                        (res.method === 'web_share_image' ||
+                          (res.method === 'image_download' && res.downloaded !== false))
+                      ) {
+                        sweepImageBtn.innerHTML = `${downloadIconHtml}<span>${escapeStatsHtml(savedLabel)}</span>`;
+                        setTimeout(restore, 1400);
+                      } else {
+                        restore();
+                      }
+                    })
+                    .catch(restore);
+                });
+              } else {
+                const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
+                ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
+              }
               bindDailyCta(
                 'fa-modal-all-done-cta',
                 'all_done_hub_cta_click',

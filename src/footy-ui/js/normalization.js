@@ -443,7 +443,7 @@ export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
     'paris saint germain|paris sg|psg;parma|parma calcio 1913;pescara|delfino pescara 1936;' +
     'peterborough|peterborough united;pisa|pisa sporting;' +
     'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
-    'pune city|fc pune city;r charleroi|r charleroi sc;' +
+    'pune city|fc pune city;queens park rangers;r charleroi|r charleroi sc;' +
     'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg|strasbourg alsace;' +
     'racing club;racing santander|real racing club de santander;' +
     'rb leipzig|leipzig|rasenballsport leipzig;' +
@@ -457,8 +457,9 @@ export const CLUB_ALIASES = /* @__PURE__ */ _expandMap(
     'shakhtar d|fc shakhtar donetsk|shakhtar donetsk;sheffield united|sheff utd;' +
     'sheriff tiraspol|fc sheriff tiraspol;shrewsbury|shrewsbury town;sl benfica|benfica;' +
     'slavia prague|slavia praha;spartak moscow|spartak moskva;' +
-    'sporting cp|sporting|sporting lisbon;ss lazio|lazio|societa sportiva lazio s p a;' +
-    'ssc napoli|napoli;stade brestois 29|stade brestois;stade reims|stade de reims;' +
+    'sporting cp|sporting|sporting lisbon;sporting gijon|sporting de gijon;' +
+    'ss lazio|lazio|societa sportiva lazio s p a;ssc napoli|napoli;' +
+    'stade brestois 29|stade brestois;stade reims|stade de reims;' +
     'stade rennais|rennes|stade rennais fc;stal kamyanske 2018|pfk stal kamyanske 2018;' +
     'stoke city|stoke;swansea city|swansea;tambov 2021|pfk tambov 2021;' +
     'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;tijuana|club tijuana;' +
@@ -482,7 +483,7 @@ const _ambiguousAffixStems = new Set(['atletico', 'inter', 'sporting', 'athletic
 const _stripClubAffixBase = (norm) =>
   norm
     .replace(
-      /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|krc|hnk|uc|kv|ao|pfk|aps)\s+/,
+      /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv|ao|pfk|aps)\s+/,
       ''
     )
     .replace(/\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|cfc|fk|kv)$/, '')

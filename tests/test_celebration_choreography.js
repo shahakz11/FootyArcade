@@ -429,9 +429,10 @@ test('adds .is-win, spawns finite confetti + cleans up at 1.8s, animates count-u
   assert.ok(delta && !delta.classList.contains('hidden') && delta.textContent === '+1');
 
   // 7-day milestone strip and milestone SFX
-  const milestone = env.document.getElementById('fa-modal-streak-milestone');
+  const milestone = env.document.getElementById('fa-modal-milestone-banner');
   assert.ok(milestone && milestone.getAttribute('data-milestone-tier') === '7');
-  assert.ok(milestone.innerHTML.includes('7-DAY STREAK MILESTONE'));
+  assert.ok(milestone.innerHTML.includes('7-Day Streak'));
+  assert.strictEqual(env.document.getElementById('fa-modal-streak-milestone'), null);
   assert.deepStrictEqual(env.sfxCalls, ['milestone']);
 
   // Confetti cleans up after timeout
@@ -465,7 +466,7 @@ test('suppresses confetti, count-up, and duplicate audio on skipConfetti or isRe
     const cleanSheet = env.document.getElementById('fa-modal-clean-sheet');
     assert.ok(cleanSheet && cleanSheet.textContent.includes('PORTERÍA A CERO'));
 
-    const milestone = env.document.getElementById('fa-modal-streak-milestone');
+    const milestone = env.document.getElementById('fa-modal-milestone-banner');
     assert.ok(milestone && milestone.getAttribute('data-milestone-tier') === '14');
     assert.ok(milestone.classList.contains('is-static'));
   }
@@ -498,7 +499,7 @@ test('respects prefers-reduced-motion: disables confetti and count-up while pres
 
   const cleanSheet = env.document.getElementById('fa-modal-clean-sheet');
   assert.ok(cleanSheet && !cleanSheet.classList.contains('hidden'));
-  const milestone = env.document.getElementById('fa-modal-streak-milestone');
+  const milestone = env.document.getElementById('fa-modal-milestone-banner');
   assert.ok(milestone && milestone.getAttribute('data-milestone-tier') === '30');
   assert.ok(milestone.classList.contains('is-static'));
 });
@@ -515,9 +516,10 @@ test('renders distinct milestone tiers (3, 7, 14, 30) in both end-game modal and
       streak: tier,
       isRestore: true,
     });
-    const mEl = env.document.getElementById('fa-modal-streak-milestone');
+    const mEl = env.document.getElementById('fa-modal-milestone-banner');
     assert.strictEqual(mEl.getAttribute('data-milestone-tier'), String(tier));
-    assert.ok(mEl.classList.contains(`fa-streak-milestone--tier-${tier}`));
+    assert.strictEqual(mEl.getAttribute('data-badge-id'), `streak_${tier}`);
+    assert.ok(mEl.classList.contains('fa-modal-milestone-banner'));
 
     env.FootyLobby.renderDailyProgressStrip({ lang: 'en', arcadeStreak: tier });
     assert.ok(
@@ -547,9 +549,19 @@ test('renders 12/12 Daily Sweep banner in modal and lobby (EN/ES) and plays dail
   modal1.show({ won: true, score: 10, maxScore: 10, streak: 7, gameId: 'top_transfers' });
 
   const dailyBox = enEnv.document.getElementById('fa-modal-daily-progress');
+  const ctaWrap = enEnv.document.getElementById('fa-modal-next-game-wrap');
   assert.ok(dailyBox.classList.contains('is-daily-sweep'));
   assert.ok(dailyBox.innerHTML.includes('DAILY SWEEP 12/12'));
-  assert.ok(enEnv.elements.shareBtn.classList.contains('is-daily-sweep-primary'));
+  assert.ok(
+    ctaWrap.innerHTML.includes('id="fa-modal-share-scorecard-btn"') &&
+      ctaWrap.innerHTML.includes('is-daily-sweep-primary'),
+    '12/12 modal must style #fa-modal-share-scorecard-btn with is-daily-sweep-primary'
+  );
+  assert.strictEqual(
+    enEnv.elements.shareBtn.classList.contains('is-daily-sweep-primary'),
+    false,
+    'Single-game #modal-share-btn must not receive is-daily-sweep-primary'
+  );
   assert.deepStrictEqual(enEnv.sfxCalls, ['dailySweep']);
 
   // Second live modal open on the same day must NOT replay dailySweep

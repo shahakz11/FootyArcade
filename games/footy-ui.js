@@ -1648,7 +1648,7 @@
       'paris saint germain|paris sg|psg;parma|parma calcio 1913;pescara|delfino pescara 1936;' +
       'peterborough|peterborough united;pisa|pisa sporting;' +
       'psv eindhoven|eindhovense voetbalvereniging philips sport vereniging|psv|psv 35;' +
-      'pune city|fc pune city;r charleroi|r charleroi sc;' +
+      'pune city|fc pune city;queens park rangers;r charleroi|r charleroi sc;' +
       'r strasbourg|racing club de strasbourg|racing strasbourg|rc strasbourg|rc strasbourg alsace|strasbourg|strasbourg alsace;' +
       'racing club;racing santander|real racing club de santander;' +
       'rb leipzig|leipzig|rasenballsport leipzig;' +
@@ -1662,8 +1662,9 @@
       'shakhtar d|fc shakhtar donetsk|shakhtar donetsk;sheffield united|sheff utd;' +
       'sheriff tiraspol|fc sheriff tiraspol;shrewsbury|shrewsbury town;sl benfica|benfica;' +
       'slavia prague|slavia praha;spartak moscow|spartak moskva;' +
-      'sporting cp|sporting|sporting lisbon;ss lazio|lazio|societa sportiva lazio s p a;' +
-      'ssc napoli|napoli;stade brestois 29|stade brestois;stade reims|stade de reims;' +
+      'sporting cp|sporting|sporting lisbon;sporting gijon|sporting de gijon;' +
+      'ss lazio|lazio|societa sportiva lazio s p a;ssc napoli|napoli;' +
+      'stade brestois 29|stade brestois;stade reims|stade de reims;' +
       'stade rennais|rennes|stade rennais fc;stal kamyanske 2018|pfk stal kamyanske 2018;' +
       'stoke city|stoke;swansea city|swansea;tambov 2021|pfk tambov 2021;' +
       'tianjin tianhai|tianjin quanjian|tj quanjian|tj tianhai;tijuana|club tijuana;' +
@@ -1687,7 +1688,7 @@
   const _stripClubAffixBase = (norm) =>
     norm
       .replace(
-        /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|krc|hnk|uc|kv|ao|pfk|aps)\s+/,
+        /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf|rsc|krc|hnk|uc|kv|ao|pfk|aps)\s+/,
         ''
       )
       .replace(/\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc|cfc|fk|kv)$/, '')
@@ -8429,7 +8430,7 @@
   const PRE_CONSENT_QUEUE_KEY = 'fa_pre_consent_queue';
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
     csv(
-      'page_view,game_start,game_end,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open,milestone_unlocked,milestone_badge_share,daily_scorecard_share,backup_export,backup_restore'
+      'page_view,game_start,game_end,daily_sweep_completed,streak_milestone_reached,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open,milestone_unlocked,milestone_badge_share,daily_scorecard_share,backup_export,backup_restore'
     )
   );
   const isProtectedPreConsent = (e) =>
@@ -11254,6 +11255,345 @@
 
   const autoInitSuggestions = () => initGameSuggestions();
 
+  // ── Module: src/footy-ui/js/daily-scorecard-share.js ──
+  // Shared 12-game Daily Scorecard text + lazy PNG sharing module
+
+  const _ui = () =>
+    typeof window !== 'undefined' && window.FootyUI
+      ? window.FootyUI
+      : typeof globalThis !== 'undefined'
+        ? globalThis.FootyUI
+        : null;
+
+  const _scTr = (key, fallback, params, lang) =>
+    typeof globalThis.FootyI18n !== 'undefined' && typeof globalThis.FootyI18n.tr === 'function'
+      ? globalThis.FootyI18n.tr(key, fallback, params, lang)
+      : fallback;
+
+  const _scTitle = (lang) =>
+    _scTr(
+      'daily_scorecard_title',
+      lang === 'es' ? 'Resumen Diario de Playmaker' : 'Playmaker Daily Scorecard',
+      null,
+      lang
+    );
+
+  function _resolveScorecardContext(cfg) {
+    const lang = cfg.lang === 'es' ? 'es' : 'en';
+    const dp = _ui()?.FootyDailyProgress || FootyDailyProgress;
+    const snapshot = cfg.snapshot ||
+      dp?.getSnapshot?.({ context: cfg.context || 'hub', lang }) || {
+        completed: 0,
+        total: 12,
+        games: [],
+      };
+    const arcadeStreak =
+      typeof cfg.arcadeStreak === 'number'
+        ? cfg.arcadeStreak
+        : Number(getArcadeStreakState()?.current) || 0;
+    return { lang, snapshot, arcadeStreak };
+  }
+
+  function _trackScorecardShare(
+    method,
+    shareChannel,
+    shareSurface,
+    shareUrl,
+    snapshot,
+    streak,
+    locale,
+    extra
+  ) {
+    const spy = _ui()?.trackEvent;
+    if (spy && spy !== trackEvent) {
+      return spy('daily_scorecard_share', {
+        method,
+        shareChannel,
+        share_surface: shareSurface,
+        shareUrl,
+        daily_completed: snapshot.completed,
+        streak,
+        locale,
+        ...extra,
+      });
+    }
+    return trackEvent('daily_scorecard_share', {
+      method,
+      shareChannel,
+      share_surface: shareSurface,
+      shareUrl,
+      daily_completed: snapshot.completed,
+      streak,
+      locale,
+      ...extra,
+    });
+  }
+
+  function buildDailyScorecardUrl(lang, utmSource) {
+    const base = lang === 'es' ? 'https://playmaker.best/es/' : 'https://playmaker.best/';
+    return `${base}?utm_source=${encodeURIComponent(utmSource || 'clipboard')}&utm_medium=social_share&utm_campaign=daily_scorecard`;
+  }
+
+  function buildDailyScorecardText(opts) {
+    const cfg = opts || {};
+    const { lang, snapshot, arcadeStreak } = _resolveScorecardContext(cfg);
+    const isEs = lang === 'es';
+    const dateStr =
+      typeof cfg.dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cfg.dateStr)
+        ? cfg.dateStr
+        : todayStr();
+    const title = _scTitle(lang);
+    const completedLine = _scTr(
+      'daily_scorecard_completed',
+      isEs
+        ? `${snapshot.completed}/${snapshot.total} Completados`
+        : `${snapshot.completed}/${snapshot.total} Completed`,
+      { completed: snapshot.completed, total: snapshot.total },
+      lang
+    );
+
+    const rawGrid = (snapshot.games || [])
+      .map((g) => ({ won: '🟩', partial: '🟨', loss: '🟥' })[g?.status] || '⬛')
+      .join('');
+    const remap = _ui()?.remapEmojiGrid || remapEmojiGrid;
+    const emojiGrid = remap ? remap(rawGrid) : rawGrid;
+
+    const lines = [`⚽ ${title} · ${dateStr}`, completedLine, emojiGrid];
+    if (arcadeStreak > 0) {
+      const streakLine =
+        arcadeStreak === 1
+          ? _scTr(
+              'daily_scorecard_streak_one',
+              isEs ? 'Racha Arcade de 1 día' : '1-day Arcade Streak',
+              null,
+              lang
+            )
+          : _scTr(
+              'daily_scorecard_streak',
+              isEs ? `Racha Arcade de ${arcadeStreak} días` : `${arcadeStreak}-day Arcade Streak`,
+              { count: arcadeStreak },
+              lang
+            );
+      lines.push(`🔥 ${streakLine}`);
+    }
+    if (cfg.includeUrl !== false) {
+      lines.push(buildDailyScorecardUrl(lang, cfg.utmSource || 'clipboard'));
+    }
+    return lines.join('\n');
+  }
+
+  function copyScorecardText(text) {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      return Promise.resolve(navigator.clipboard.writeText(text)).then(() => true);
+    }
+    try {
+      if (typeof document !== 'undefined' && document.body && document.createElement) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        if (ta.style) ta.style.cssText = 'position:fixed;opacity:0';
+        document.body.appendChild(ta);
+        ta.select?.();
+        const ok = document.execCommand ? Boolean(document.execCommand('copy')) : true;
+        ta.remove ? ta.remove() : document.body.removeChild?.(ta);
+        return Promise.resolve(ok);
+      }
+    } catch (_) {}
+    return Promise.resolve(false);
+  }
+
+  function shareDailyScorecard(opts) {
+    const cfg = opts || {};
+    const { lang, snapshot, arcadeStreak } = _resolveScorecardContext(cfg);
+    const isEs = lang === 'es';
+    const shareSurface = cfg.shareSurface || 'lobby_daily_scorecard';
+    const trackShare = (method, ch, url) =>
+      _trackScorecardShare(method, ch, shareSurface, url, snapshot, arcadeStreak, lang);
+    const copiedMsg = _scTr(
+      'daily_scorecard_copied',
+      isEs
+        ? '¡Resumen diario copiado al portapapeles! 📋'
+        : 'Daily scorecard copied to clipboard! 📋',
+      null,
+      lang
+    );
+    const mkText = (utmSource, includeUrl) =>
+      buildDailyScorecardText({
+        snapshot,
+        arcadeStreak,
+        lang,
+        dateStr: cfg.dateStr,
+        utmSource,
+        includeUrl,
+      });
+
+    const performClipboardFallback = () => {
+      const clipboardUrl = buildDailyScorecardUrl(lang, 'clipboard');
+      const text = mkText('clipboard', true);
+      return copyScorecardText(text).then((copied) => {
+        if (copied) {
+          (_ui()?.toast || toast)?.(copiedMsg, 'success');
+          trackShare('clipboard', 'clipboard', clipboardUrl);
+        }
+        return { method: 'clipboard', copied, text };
+      });
+    };
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      const shareUrl = buildDailyScorecardUrl(lang, 'web_share');
+      const shareBody = mkText('web_share', false);
+      return Promise.resolve()
+        .then(() => navigator.share({ title: _scTitle(lang), text: shareBody, url: shareUrl }))
+        .then(() => {
+          trackShare('web_share', 'web_share', shareUrl);
+          return { method: 'web_share', text: shareBody, url: shareUrl };
+        })
+        .catch((err) => {
+          if (err?.name === 'AbortError') {
+            trackShare('native_share_cancelled', 'web_share', shareUrl);
+            return { method: 'cancelled' };
+          }
+          return performClipboardFallback();
+        });
+    }
+
+    return performClipboardFallback();
+  }
+
+  let _dailyScorecardImagePromise = null;
+
+  function resolveScorecardImageUrl() {
+    const re = /footy-(?:lobby|shell|ui)(?:\.min)?\.js/i;
+    const scripts =
+      (typeof document !== 'undefined' && document.querySelectorAll?.('script[src]')) || [];
+    let baseUrl = '';
+    for (const s of scripts) {
+      const src = s.getAttribute?.('src') || s.src || '';
+      if (re.test(src)) {
+        baseUrl = src;
+        break;
+      }
+    }
+    if (!baseUrl && runtimeState.entryScriptUrl && re.test(runtimeState.entryScriptUrl)) {
+      baseUrl = runtimeState.entryScriptUrl;
+    }
+    const loc = typeof window !== 'undefined' ? window.location : globalThis.location;
+    if (baseUrl) {
+      const replaced = baseUrl.replace(re, 'footy-scorecard-image.min.js');
+      try {
+        return new URL(replaced, loc?.href || 'https://playmaker.best/').href;
+      } catch (_) {
+        return replaced;
+      }
+    }
+    const pathname = String(loc?.pathname || '');
+    const rel = pathname.includes('/es/games/')
+      ? '../../games/footy-scorecard-image.min.js'
+      : pathname.includes('/games/')
+        ? './footy-scorecard-image.min.js'
+        : pathname.includes('/es/')
+          ? '../games/footy-scorecard-image.min.js'
+          : 'games/footy-scorecard-image.min.js';
+    if (loc?.href) {
+      try {
+        return new URL(rel, loc.href).href;
+      } catch (_) {}
+    }
+    return rel;
+  }
+
+  function loadScorecardImageModule(customLoader) {
+    if (typeof customLoader === 'function') return Promise.resolve(customLoader());
+    if (typeof globalThis !== 'undefined' && globalThis.FootyScorecardImage) {
+      return Promise.resolve(globalThis.FootyScorecardImage);
+    }
+    return (_dailyScorecardImagePromise ??= import(resolveScorecardImageUrl()).catch((err) => {
+      _dailyScorecardImagePromise = null;
+      throw err;
+    }));
+  }
+
+  async function shareDailyScorecardImage(opts) {
+    const cfg = opts || {};
+    const { lang, snapshot, arcadeStreak } = _resolveScorecardContext(cfg);
+    const isEs = lang === 'es';
+    const dateStr =
+      typeof cfg.dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cfg.dateStr)
+        ? cfg.dateStr
+        : todayStr();
+    const shareUrl = buildDailyScorecardUrl(lang, 'image');
+    const shareSurface = cfg.shareSurface || 'lobby_daily_scorecard_image';
+    const trackShare = (method, extra) =>
+      _trackScorecardShare(
+        method,
+        'image',
+        shareSurface,
+        shareUrl,
+        snapshot,
+        arcadeStreak,
+        lang,
+        extra
+      );
+
+    const errToast = () =>
+      (_ui()?.toast || toast)?.(
+        _scTr('img_err', isEs ? 'Error PNG.' : 'PNG error.', null, lang),
+        'error'
+      );
+
+    try {
+      const renderer = await loadScorecardImageModule(cfg.loadRenderer);
+      const result = await renderer.renderAndShareDailyScorecard(
+        {
+          games: snapshot.games || [],
+          completed: snapshot.completed,
+          total: snapshot.total,
+          arcadeStreak,
+          dateStr,
+          lang,
+          displayPrefs: cfg.displayPrefs || (_ui()?.getDisplayPrefs || getDisplayPrefs)?.(),
+        },
+        {
+          filename: `playmaker-daily-${dateStr}.png`,
+          title: _scTitle(lang),
+          text: buildDailyScorecardText({
+            snapshot,
+            arcadeStreak,
+            lang,
+            dateStr,
+            utmSource: 'image',
+            includeUrl: true,
+          }),
+          canvasFactory: cfg.canvasFactory,
+          navigatorObj: cfg.navigatorObj,
+          FileCtor: cfg.FileCtor,
+          downloadImpl: cfg.downloadImpl,
+        }
+      );
+
+      if (result.method === 'web_share_image' || result.method === 'cancelled') {
+        trackShare(result.method === 'cancelled' ? 'native_share_cancelled' : result.method);
+      } else if (result.downloaded === false) {
+        errToast();
+        trackShare('image_download_failed', { outcome_reason: 'download_unavailable' });
+      } else {
+        (_ui()?.toast || toast)?.(
+          _scTr('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!', null, lang),
+          'success'
+        );
+        trackShare('image_download');
+      }
+      return result;
+    } catch (err) {
+      const outcome_reason =
+        String(err?.name || 'unknown_error')
+          .replace(/[^a-zA-Z0-9_-]/g, '_')
+          .slice(0, 48) || 'unknown_error';
+      errToast();
+      trackShare('image_error', { outcome_reason });
+      return { method: 'error', error: err };
+    }
+  }
+
   // ── Module: src/footy-ui/js/leaderboard.js ──
   // Global & Private Friend League Daily/Weekly Arcade Leaderboard (zero sign-up via fa_oc_participant_id)
 
@@ -11309,6 +11649,7 @@
     pendingInviteCode: '',
     pendingInviteMeta: null,
     pendingInviteError: null,
+    deferredLobbyLoad: null,
     confirmLeaveCode: '',
     inviteFeedback: '',
     inviteFeedbackError: false,
@@ -12407,6 +12748,22 @@
     }
   }
 
+  function _serializeLeaderboardEntries(entries) {
+    return entries.map((e) => {
+      const item = {
+        gameId: e.gameId,
+        score: e.score,
+      };
+      if (e.maxScore !== undefined && e.maxScore !== null) {
+        item.maxScore = e.maxScore;
+      }
+      if (typeof e.won === 'boolean') {
+        item.won = e.won;
+      }
+      return item;
+    });
+  }
+
   async function submitDailyLeaderboardScores(opts = {}) {
     const nickname = sanitizeLeaderboardNickname(
       opts.nickname !== undefined ? opts.nickname : getDailyLeaderboardNickname()
@@ -12434,19 +12791,7 @@
         opts.url || (typeof window !== 'undefined' && window.location ? window.location.href : ''),
       updateNicknameOnly,
       ...(includeSnapshotPeriod ? { includeSnapshotPeriod } : {}),
-      entries: entries.map((e) => {
-        const item = {
-          gameId: e.gameId,
-          score: e.score,
-        };
-        if (e.maxScore !== undefined && e.maxScore !== null) {
-          item.maxScore = e.maxScore;
-        }
-        if (typeof e.won === 'boolean') {
-          item.won = e.won;
-        }
-        return item;
-      }),
+      entries: _serializeLeaderboardEntries(entries),
     };
 
     const fetchFn = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
@@ -12485,6 +12830,15 @@
       return { status: 'error', code: 'invalid_nickname', message: 'Invalid nickname' };
     }
     const participantId = opts.participantId || getLeaderboardParticipantId();
+    const includeSnapshotPeriod =
+      opts.includeSnapshotPeriod === 'daily' || opts.includeSnapshotPeriod === 'weekly'
+        ? opts.includeSnapshotPeriod
+        : '';
+    const rawEntries = Array.isArray(opts.entries)
+      ? opts.entries
+      : opts.includeEntries
+        ? collectTodayDailyLeaderboardEntries()
+        : null;
     const payload = {
       type: 'create_private_league',
       participantId,
@@ -12492,6 +12846,13 @@
       leagueName,
       url:
         opts.url || (typeof window !== 'undefined' && window.location ? window.location.href : ''),
+      ...(includeSnapshotPeriod ? { includeSnapshotPeriod } : {}),
+      ...(rawEntries
+        ? {
+            utcDate: opts.utcDate || todayStr(),
+            entries: _serializeLeaderboardEntries(rawEntries),
+          }
+        : {}),
     };
 
     const fetchFn = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
@@ -12531,6 +12892,15 @@
       return { status: 'error', code: 'invalid_nickname', message: 'Invalid nickname' };
     }
     const participantId = opts.participantId || getLeaderboardParticipantId();
+    const includeSnapshotPeriod =
+      opts.includeSnapshotPeriod === 'daily' || opts.includeSnapshotPeriod === 'weekly'
+        ? opts.includeSnapshotPeriod
+        : '';
+    const rawEntries = Array.isArray(opts.entries)
+      ? opts.entries
+      : opts.includeEntries
+        ? collectTodayDailyLeaderboardEntries()
+        : null;
     const payload = {
       type: 'join_private_league',
       participantId,
@@ -12538,6 +12908,13 @@
       leagueCode,
       url:
         opts.url || (typeof window !== 'undefined' && window.location ? window.location.href : ''),
+      ...(includeSnapshotPeriod ? { includeSnapshotPeriod } : {}),
+      ...(rawEntries
+        ? {
+            utcDate: opts.utcDate || todayStr(),
+            entries: _serializeLeaderboardEntries(rawEntries),
+          }
+        : {}),
     };
 
     const fetchFn = opts.fetchImpl || (typeof fetch === 'function' ? fetch : null);
@@ -13346,6 +13723,7 @@
         _state.pendingInviteMeta = null;
         _state.pendingInviteError = null;
         _renderFullModalContent(curLang);
+        _flushDeferredLobbyLoad();
         return;
       }
       if (action === 'copy-code') {
@@ -13728,9 +14106,14 @@
     if (fb) fb.classList.add('hidden');
 
     const merged = _state.lobbyOpts || {};
+    const submitPeriod = _state.period;
+    const localEntries = collectTodayDailyLeaderboardEntries();
     const res = await createPrivateLeague({
       leagueName,
       nickname,
+      entries: localEntries,
+      utcDate: todayStr(),
+      includeSnapshotPeriod: submitPeriod,
       apiUrl: merged.apiUrl,
       fetchImpl: merged.fetchImpl,
     });
@@ -13742,6 +14125,7 @@
 
     if (res?.status === 'success' && res.league?.code) {
       trackEvent('private_league_create', { locale: curLang });
+      _state.deferredLobbyLoad = null;
       setSelectedLeaderboardScope(res.league.code);
       _state.modalView = 'standings';
       _state.inviteFeedback = _t(
@@ -13751,19 +14135,60 @@
         { code: res.league.code },
         curLang
       );
-      const loadKey = _scopeKey(res.league.code, _state.period);
-      _state.loading[loadKey] = true;
-      _renderLobbyCard(curLang);
-      _renderFullModalContent(curLang);
-      // Sync today's completed games before fetching standings so the first render reflects real points
-      try {
-        await syncOptedInDailyScores({
-          apiUrl: merged.apiUrl,
-          fetchImpl: merged.fetchImpl,
-          entrySource: 'private_league_create',
+
+      const returnedSnapshot = res.snapshot;
+      const snapshotPeriod =
+        returnedSnapshot?.period === 'weekly' || returnedSnapshot?.period === 'daily'
+          ? returnedSnapshot.period
+          : submitPeriod;
+      const hasValidSnapshot = Boolean(
+        returnedSnapshot?.status === 'success' && Array.isArray(returnedSnapshot.entries)
+      );
+      const serverUpsertedScores = typeof res.upserted === 'number' || hasValidSnapshot;
+
+      if (serverUpsertedScores && localEntries.length > 0) {
+        trackEvent('daily_leaderboard_sync', {
+          entry_source: 'private_league_create',
+          method: 'auto_sync',
+          daily_completed: localEntries.length,
+          locale: curLang,
         });
-      } catch (_) {}
-      await _loadPeriod(_state.period, { scope: res.league.code, lang: curLang });
+      }
+
+      if (hasValidSnapshot) {
+        const snapKey = _scopeKey(res.league.code, snapshotPeriod);
+        if (localEntries.length > 0) {
+          _state.snapshots = { [snapKey]: returnedSnapshot };
+          _state.fetchedAt = { [snapKey]: Date.now() };
+        } else {
+          delete _state.snapshots[_scopeKey(res.league.code, 'daily')];
+          delete _state.snapshots[_scopeKey(res.league.code, 'weekly')];
+          _state.snapshots[snapKey] = returnedSnapshot;
+          _state.fetchedAt[snapKey] = Date.now();
+        }
+        _state.loading[snapKey] = false;
+        _state.errors[snapKey] = null;
+        _renderLobbyCard(curLang);
+        _renderFullModalContent(curLang);
+        if (_state.period !== snapshotPeriod) {
+          await _loadPeriod(_state.period, { scope: res.league.code, lang: curLang, force: true });
+        }
+      } else {
+        const loadKey = _scopeKey(res.league.code, _state.period);
+        _state.loading[loadKey] = true;
+        _renderLobbyCard(curLang);
+        _renderFullModalContent(curLang);
+        if (!serverUpsertedScores && localEntries.length > 0) {
+          try {
+            await syncOptedInDailyScores({
+              apiUrl: merged.apiUrl,
+              fetchImpl: merged.fetchImpl,
+              entrySource: 'private_league_create',
+            });
+          } catch (_) {}
+        }
+        await _loadPeriod(_state.period, { scope: res.league.code, lang: curLang, force: true });
+      }
     } else {
       trackEvent('private_league_error', {
         method: 'create',
@@ -13844,9 +14269,14 @@
     if (fb) fb.classList.add('hidden');
 
     const merged = _state.lobbyOpts || {};
+    const submitPeriod = _state.period;
+    const localEntries = collectTodayDailyLeaderboardEntries();
     const res = await joinPrivateLeague({
       leagueCode,
       nickname,
+      entries: localEntries,
+      utcDate: todayStr(),
+      includeSnapshotPeriod: submitPeriod,
       apiUrl: merged.apiUrl,
       fetchImpl: merged.fetchImpl,
     });
@@ -13864,24 +14294,66 @@
       _state.pendingInviteCode = '';
       _state.pendingInviteMeta = null;
       _state.pendingInviteError = null;
+      _state.deferredLobbyLoad = null;
       setSelectedLeaderboardScope(res.league.code);
       _state.modalView = 'standings';
       _state.inviteFeedback = '';
-      delete _state.snapshots[_scopeKey(res.league.code, 'daily')];
-      delete _state.snapshots[_scopeKey(res.league.code, 'weekly')];
-      const loadKey = _scopeKey(res.league.code, _state.period);
-      _state.loading[loadKey] = true;
-      _renderLobbyCard(curLang);
-      _renderFullModalContent(curLang);
-      // Sync today's completed games before fetching standings so the first render reflects real points
-      try {
-        await syncOptedInDailyScores({
-          apiUrl: merged.apiUrl,
-          fetchImpl: merged.fetchImpl,
-          entrySource: 'private_league_join',
+
+      const returnedSnapshot = res.snapshot;
+      const snapshotPeriod =
+        returnedSnapshot?.period === 'weekly' || returnedSnapshot?.period === 'daily'
+          ? returnedSnapshot.period
+          : submitPeriod;
+      const hasValidSnapshot = Boolean(
+        returnedSnapshot?.status === 'success' && Array.isArray(returnedSnapshot.entries)
+      );
+      const serverUpsertedScores = typeof res.upserted === 'number' || hasValidSnapshot;
+
+      if (serverUpsertedScores && localEntries.length > 0) {
+        trackEvent('daily_leaderboard_sync', {
+          entry_source: 'private_league_join',
+          method: 'auto_sync',
+          daily_completed: localEntries.length,
+          locale: curLang,
         });
-      } catch (_) {}
-      await _loadPeriod(_state.period, { scope: res.league.code, lang: curLang });
+      }
+
+      if (hasValidSnapshot) {
+        const snapKey = _scopeKey(res.league.code, snapshotPeriod);
+        if (localEntries.length > 0) {
+          _state.snapshots = { [snapKey]: returnedSnapshot };
+          _state.fetchedAt = { [snapKey]: Date.now() };
+        } else {
+          delete _state.snapshots[_scopeKey(res.league.code, 'daily')];
+          delete _state.snapshots[_scopeKey(res.league.code, 'weekly')];
+          _state.snapshots[snapKey] = returnedSnapshot;
+          _state.fetchedAt[snapKey] = Date.now();
+        }
+        _state.loading[snapKey] = false;
+        _state.errors[snapKey] = null;
+        _renderLobbyCard(curLang);
+        _renderFullModalContent(curLang);
+        if (_state.period !== snapshotPeriod) {
+          await _loadPeriod(_state.period, { scope: res.league.code, lang: curLang, force: true });
+        }
+      } else {
+        delete _state.snapshots[_scopeKey(res.league.code, 'daily')];
+        delete _state.snapshots[_scopeKey(res.league.code, 'weekly')];
+        const loadKey = _scopeKey(res.league.code, _state.period);
+        _state.loading[loadKey] = true;
+        _renderLobbyCard(curLang);
+        _renderFullModalContent(curLang);
+        if (!serverUpsertedScores && localEntries.length > 0) {
+          try {
+            await syncOptedInDailyScores({
+              apiUrl: merged.apiUrl,
+              fetchImpl: merged.fetchImpl,
+              entrySource: 'private_league_join',
+            });
+          } catch (_) {}
+        }
+        await _loadPeriod(_state.period, { scope: res.league.code, lang: curLang, force: true });
+      }
     } else {
       trackEvent('private_league_error', {
         method: joinMethod,
@@ -14556,6 +15028,7 @@
             locale: _getLang(),
           });
         }
+        _flushDeferredLobbyLoad();
       },
     });
 
@@ -14580,6 +15053,15 @@
     return modal;
   }
 
+  function _flushDeferredLobbyLoad() {
+    const pending = _state.deferredLobbyLoad;
+    if (!pending) return null;
+    _state.deferredLobbyLoad = null;
+    const key = _scopeKey(_state.scope, _state.period);
+    if (_isSnapshotFresh(key) && !pending.opts?.force) return null;
+    return _loadPeriod(_state.period, pending.opts);
+  }
+
   function closeDailyLeaderboardModal() {
     const modal = $id('fa-daily-leaderboard-modal');
     if (!modal || modal.classList.contains('hidden')) return;
@@ -14591,6 +15073,7 @@
       value: _state.period,
       locale: _getLang(),
     });
+    _flushDeferredLobbyLoad();
   }
 
   function _readLeagueDeepLinkCode(opts = {}) {
@@ -14731,6 +15214,10 @@
       _state.pendingInviteCode = deepLinkCode;
       _state.pendingInviteMeta = null;
       _state.pendingInviteError = null;
+      _state.deferredLobbyLoad = {
+        period: _state.period,
+        opts: { ...opts, surface: 'lobby_card' },
+      };
       _renderLobbyCard(lang);
       openDailyLeaderboardModal({
         ...opts,
@@ -14738,14 +15225,14 @@
         lang,
         entrySource: opts.entrySource || 'private_league_deep_link',
       });
-      fetchDailyLeaderboard({
+      return fetchDailyLeaderboard({
         period: 'daily',
         leagueCode: deepLinkCode,
         apiUrl: opts.apiUrl,
         fetchImpl: opts.fetchImpl,
       })
         .then((res) => {
-          if (_state.pendingInviteCode !== deepLinkCode) return;
+          if (_state.pendingInviteCode !== deepLinkCode) return res;
           if (res?.status === 'success' && res.league) {
             _state.pendingInviteMeta = res.league;
             _state.pendingInviteError = null;
@@ -14760,9 +15247,10 @@
             });
           }
           _renderFullModalContent(_getLang());
+          return res;
         })
         .catch(() => {
-          if (_state.pendingInviteCode !== deepLinkCode) return;
+          if (_state.pendingInviteCode !== deepLinkCode) return null;
           const errRes = { status: 'error', code: 'network_error' };
           _state.pendingInviteError = errRes;
           trackEvent('private_league_error', {
@@ -14772,8 +15260,8 @@
             locale: _getLang(),
           });
           _renderFullModalContent(_getLang());
+          return errRes;
         });
-      return _loadPeriod(_state.period, opts);
     }
 
     _renderLobbyCard(lang);
@@ -14964,6 +15452,7 @@
     _state.pendingInviteCode = '';
     _state.pendingInviteMeta = null;
     _state.pendingInviteError = null;
+    _state.deferredLobbyLoad = null;
     _state.confirmLeaveCode = '';
     _state.inviteFeedback = '';
     _state.inviteFeedbackError = false;
@@ -23446,15 +23935,15 @@
     const canvas = spec.renderCanvas();
     const dataUrl = typeof canvas?.toDataURL === 'function' ? canvas.toDataURL('image/png') : '';
     const blob = await canvasToPngBlob(canvas);
-    const exportWith = async (forceDownload) => {
+    const exportWith = async (forceDownload, action) => {
       try {
         const res = await exportScorecardBlob(blob, {
           ...spec.exportOpts,
           ...(forceDownload ? { navigatorObj: {} } : {}),
         });
-        return onExport(res);
+        return onExport(res, action);
       } catch (err) {
-        return onError(err);
+        return onError(err, action);
       }
     };
     return {
@@ -23462,8 +23951,8 @@
       blob,
       filename: spec.exportOpts.filename,
       title: spec.exportOpts.title,
-      savePng: () => exportWith(true),
-      sharePng: () => exportWith(false),
+      savePng: () => exportWith(true, 'save_png'),
+      sharePng: () => exportWith(false, 'share_image'),
     };
   }
 
@@ -23963,21 +24452,16 @@
           : 0;
     if (resolvedGameId) payload.gameId = resolvedGameId;
     if (resolvedPuzzleNum > 0) payload.puzzleNum = resolvedPuzzleNum;
-    if (opts.rarityScore != null && Number.isFinite(Number(opts.rarityScore))) {
-      payload.rarityScore = Math.round(Number(opts.rarityScore));
-    }
-    if (
-      opts.solveTimeSec != null &&
-      Number.isFinite(Number(opts.solveTimeSec)) &&
-      Number(opts.solveTimeSec) > 0
-    ) {
-      payload.solveTimeSec = Math.round(Number(opts.solveTimeSec));
-    }
+    const rarity = opts.rarityScore != null ? Number(opts.rarityScore) : NaN;
+    if (Number.isFinite(rarity)) payload.rarityScore = Math.round(rarity);
+    const solveSec = opts.solveTimeSec != null ? Number(opts.solveTimeSec) : 0;
+    if (Number.isFinite(solveSec) && solveSec > 0) payload.solveTimeSec = Math.round(solveSec);
     return payload;
   }
 
   function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts, extraFields) {
     const shareSurface = opts?.shareSurface || opts?.share_surface;
+    const entrySource = opts?.entrySource || opts?.entry_source;
     trackEvent('share', {
       method,
       shareChannel,
@@ -23990,6 +24474,7 @@
       maxScore: opts.maxScore,
       lives: opts.lives,
       ...(shareSurface && { share_surface: shareSurface }),
+      ...(entrySource && { entry_source: entrySource }),
       ...extractRarityEventFields(opts),
       ...extraFields,
     });
@@ -24714,14 +25199,17 @@
     return typeof opts.loadRenderer === 'function' ? opts.loadRenderer() : _loadScorecardImage();
   }
 
-  function _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, lang) {
+  function _initScorecardShare(rawOpts) {
+    const opts = rawOpts || runtimeState.lastEndGameOpts || {};
+    const meta = getActiveGameMetadata();
+    const resolvedGameId = opts.gameId || meta.gameId || 'playmaker';
+    const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
+    const lang = isSpanishLocale() ? 'es' : 'en';
     const shareSource = opts.source || opts.shareSource || 'image';
     const shareUrl = _buildShareUrlForOpts(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
-    const score = opts.score ?? 0;
-    const maxScore = opts.maxScore ?? 10;
     const won = !!opts.won;
     const outcome = opts.outcome || (won ? 'win' : opts.isPartial ? 'partial' : 'loss');
-    return {
+    const ctx = {
       opts,
       meta,
       resolvedGameId,
@@ -24736,28 +25224,26 @@
       defaultPlayerName: getChallengeName(),
       emojiGrid: opts.customEmojiGrid
         ? remapEmojiGrid(opts.customEmojiGrid)
-        : buildEmojiGrid(score, maxScore, won, outcome === 'partial'),
+        : buildEmojiGrid(opts.score ?? 0, opts.maxScore ?? 10, won, outcome === 'partial'),
       rarityTier: opts.rarityTier || (opts.rarityTierKey ? _tKey(opts.rarityTierKey, '') : ''),
     };
+    const track = (m, extra) => _trackShareEvent(m, 'image', shareUrl, resolvedGameId, opts, extra);
+    return { opts, lang, ctx, track };
   }
 
   /**
    * Renders the Canvas 2D PNG scorecard for inline preview and returns dataUrl plus
    * explicit Save PNG (download) and Share Image (Web Share / download fallback) helpers.
    */
-  async function renderScorecardPreview(opts) {
-    opts = opts || runtimeState.lastEndGameOpts || {};
-    const meta = getActiveGameMetadata();
-    const resolvedGameId = opts.gameId || meta.gameId || 'playmaker';
-    const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
-    const lang = isSpanishLocale() ? 'es' : 'en';
+  async function renderScorecardPreview(rawOpts) {
+    const { opts, lang, ctx, track } = _initScorecardShare(rawOpts);
     const renderer = await _resolveRenderer(opts);
-    const ctx = _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, lang);
-    const track = (m, extra) =>
-      _trackShareEvent(m, 'image', ctx.shareUrl, resolvedGameId, opts, extra);
+    const surfaces = { save_png: 'png_preview_save_btn', share_image: 'png_preview_share_btn' };
+    const trackFor = (action) => (m, extra) =>
+      track(m, surfaces[action] ? { ...extra, share_surface: surfaces[action] } : extra);
     return renderer.createScorecardPreview(ctx, {
-      onExport: (res) => _finalizeImageExport(res, lang, track),
-      onError: (err) => _handleImageExportError(err, lang, track),
+      onExport: (res, action) => _finalizeImageExport(res, lang, trackFor(action)),
+      onError: (err, action) => _handleImageExportError(err, lang, trackFor(action)),
     });
   }
 
@@ -24765,20 +25251,15 @@
    * Lazily loads the Canvas 2D PNG generator, renders a 1080x1080 scorecard PNG,
    * and shares it via navigator.share({ files }) or falls back to a PNG download.
    */
-  async function shareImage(opts) {
-    opts = opts || runtimeState.lastEndGameOpts || {};
-    const meta = getActiveGameMetadata();
-    const resolvedGameId = opts.gameId || meta.gameId || 'playmaker';
-    const resolvedPuzzleNum = opts.puzzleNum ?? meta.puzzleNum;
-    const lang = isSpanishLocale() ? 'es' : 'en';
-    const ctx = _buildScorecardSpecCtx(opts, meta, resolvedGameId, resolvedPuzzleNum, lang);
-    const track = (m, extra) =>
-      _trackShareEvent(m, 'image', ctx.shareUrl, resolvedGameId, opts, extra);
-
+  async function shareImage(rawOpts) {
+    const { opts, lang, ctx, track } = _initScorecardShare(rawOpts);
     try {
       const renderer = await _resolveRenderer(opts);
-      const result = await renderer.buildScorecardRenderSpec(ctx).renderAndShare();
-      return _finalizeImageExport(result, lang, track);
+      return _finalizeImageExport(
+        await renderer.buildScorecardRenderSpec(ctx).renderAndShare(),
+        lang,
+        track
+      );
     } catch (err) {
       return _handleImageExportError(err, lang, track);
     }
@@ -25793,12 +26274,38 @@
     'M18 5a2 2 0 1 0 0 .1M6 12a2 2 0 1 0 0 .1M18 19a2 2 0 1 0 0 .1M8 13l8 5m0-12-8 5';
   const ICON_SPORTS_SOCCER =
     'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 5 4.5 3.2-1.7 5.3H9.2l-1.7-5.3zm0 0V2m4.5 8.2 4.7-1.5m-6.4 6.8 2.9 4.1m-8.5-4.1-2.9 4.1M7.5 10.2 2.8 8.7';
-  const ICON_FLAME =
-    'M12 2c.5 3.2-2.5 5.2-2.5 8.2 0 1.4.9 2.5 2.1 2.8-.4-1.3.3-2.6 1.4-3.4.5 2 2.5 3.3 2.5 5.7A5.5 5.5 0 0 1 10 21a5.5 5.5 0 0 1-5.5-5.5c0-3.7 3.2-6 4.7-9.6.6-1.4 1.6-2.8 2.8-3.9z';
 
   const STREAK_MILESTONE_TIERS = [30, 14, 7, 3];
   const CONFETTI_DURATION_MS = 1800;
   const COUNTUP_DURATION_MS = 550;
+  const _trackedCelebrationKeys = new Set();
+
+  function _claimCelebrationKey(key) {
+    let storageAvailable = false;
+    try {
+      if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
+        storageAvailable = true;
+        if (localStorage.getItem(key) === '1') return false;
+      }
+    } catch (_) {
+      storageAvailable = false;
+    }
+    if (!storageAvailable && _trackedCelebrationKeys.has(key)) return false;
+    let persisted = false;
+    if (storageAvailable) {
+      try {
+        localStorage.setItem(key, '1');
+        persisted = localStorage.getItem(key) === '1';
+      } catch (_) {
+        persisted = false;
+      }
+    }
+    if (!persisted) {
+      if (_trackedCelebrationKeys.has(key)) return false;
+      _trackedCelebrationKeys.add(key);
+    }
+    return true;
+  }
 
   const CONFETTI_PIECES = [
     { x: -112, y: -26, r: -48, d: 0, c: '#059669', w: 9, h: 9, rad: 2 },
@@ -25822,15 +26329,6 @@
     { x: -28, y: 42, r: 46, d: 80, c: '#10b981', w: 9, h: 4, rad: 99 },
     { x: 30, y: 44, r: -40, d: 75, c: '#F59E0B', w: 9, h: 4, rad: 99 },
   ];
-
-  function getStreakMilestoneTier(streak) {
-    const n = Number(streak);
-    if (!Number.isFinite(n) || n < 3) return null;
-    for (const tier of STREAK_MILESTONE_TIERS) {
-      if (n >= tier) return tier;
-    }
-    return null;
-  }
 
   function isCleanSheetWin(opts, isWin) {
     if (!isWin || !opts) return false;
@@ -26415,6 +26913,73 @@
           extraDetails: opts.title,
           ..._extractModalRarityFields(opts, { includeSlotPicks, gameId: activeGameId }),
         });
+
+        const isPassAndPlaySession = Boolean(
+          opts.isPassAndPlay ||
+          opts.passAndPlay ||
+          (typeof window !== 'undefined' &&
+            (window.FootyPassAndPlay?.isActive?.() || window.FootyPassAndPlay?.active))
+        );
+        const canTrackDailyCelebration =
+          !isArchivePath &&
+          !activeLeague &&
+          !isLeagueReplay &&
+          !meta.leagueSlug &&
+          !leagueApi?.active?.slug &&
+          !isPassAndPlaySession;
+        if (canTrackDailyCelebration) {
+          const lastArcadeUpdate = getLastArcadeStreakUpdate();
+          const resolvedArcadeStreak = Number.isFinite(opts.arcadeStreak)
+            ? Number(opts.arcadeStreak)
+            : Math.max(arcadeStreak, lastArcadeUpdate?.current || 0);
+          if (dailySnapshot?.allCompleted) {
+            const sweepTrackKey = `fa_daily_sweep_tracked_${today}`;
+            if (_claimCelebrationKey(sweepTrackKey)) {
+              trackEvent('daily_sweep_completed', {
+                daily_completed: dailyCompleted ?? dailySnapshot.completed,
+                total_count: dailySnapshot.total,
+                arcade_streak: resolvedArcadeStreak,
+                date_key: today,
+              });
+            }
+          }
+          if (isWin && STREAK_MILESTONE_TIERS.includes(resolvedStreak)) {
+            const perGameMilestoneKey = `fa_streak_milestone_tracked_per_game_${activeGameId || 'game'}_${resolvedStreak}_${today}`;
+            if (_claimCelebrationKey(perGameMilestoneKey)) {
+              trackEvent('streak_milestone_reached', {
+                surface: 'per_game',
+                value: resolvedStreak,
+                streak: resolvedStreak,
+                arcade_streak: resolvedArcadeStreak,
+                date_key: today,
+              });
+            }
+          }
+          const arcadeMilestone =
+            Number.isFinite(opts.arcadeStreakMilestone) &&
+            STREAK_MILESTONES.includes(Number(opts.arcadeStreakMilestone))
+              ? Number(opts.arcadeStreakMilestone)
+              : lastArcadeUpdate &&
+                  !lastArcadeUpdate.alreadyCounted &&
+                  STREAK_MILESTONES.includes(lastArcadeUpdate.milestone)
+                ? lastArcadeUpdate.milestone
+                : STREAK_MILESTONES.includes(resolvedArcadeStreak) &&
+                    (!lastArcadeUpdate || lastArcadeUpdate.current === resolvedArcadeStreak)
+                  ? resolvedArcadeStreak
+                  : null;
+          if (arcadeMilestone) {
+            const arcadeMilestoneKey = `fa_streak_milestone_tracked_arcade_${arcadeMilestone}_${today}`;
+            if (_claimCelebrationKey(arcadeMilestoneKey)) {
+              trackEvent('streak_milestone_reached', {
+                surface: 'arcade',
+                value: arcadeMilestone,
+                streak: resolvedStreak,
+                arcade_streak: resolvedArcadeStreak,
+                date_key: today,
+              });
+            }
+          }
+        }
       }
 
       // opts: { won, outcome, isPartial, score, maxScore, streak, extraText, shareText, backInTimeLinks, playerName, targetName, targetType }
@@ -26604,7 +27169,8 @@
         runCountUp(countUpTargets, COUNTUP_DURATION_MS);
       }
 
-      // Arcade Streak, Freeze Count, & Milestone Celebration (3, 7, 14, 30, 50, 100 days)
+      // Arcade Streak, Freeze Count, & Milestone Detection (3, 7, 14, 30, 50, 100 days)
+      let arcadeStreakMilestone = null;
       if (modalCard) {
         const lastUpdate = getLastArcadeStreakUpdate();
         const metrics = computeArcadeStreakMetrics(readAllDailyGameRecords());
@@ -26616,7 +27182,7 @@
           ? Number(opts.streakFreezes)
           : (lastUpdate?.freezes ?? metrics.freezes);
         const maxFreezes = metrics.maxFreezes || 2;
-        const milestone =
+        arcadeStreakMilestone =
           Number.isFinite(opts.arcadeStreakMilestone) &&
           STREAK_MILESTONES.includes(Number(opts.arcadeStreakMilestone))
             ? Number(opts.arcadeStreakMilestone)
@@ -26678,41 +27244,8 @@
           arcadeRow.classList?.add('hidden');
         }
 
-        let milestoneBox = $id('modal-streak-milestone');
-        if (milestone) {
-          if (!milestoneBox && typeof document.createElement === 'function') {
-            milestoneBox = $el('div');
-            milestoneBox.id = 'modal-streak-milestone';
-            milestoneBox.className = 'fa-modal-streak-milestone';
-            milestoneBox.setAttribute('role', 'status');
-            if (arcadeRow?.parentElement === modalCard && modalCard.insertBefore) {
-              modalCard.insertBefore(milestoneBox, arcadeRow.nextSibling);
-            } else {
-              modalCard.appendChild?.(milestoneBox);
-            }
-          }
-          if (milestoneBox) {
-            milestoneBox.classList?.remove('hidden');
-            const milestoneTitle = uiT(
-              'streak_milestone_title',
-              { count: milestone },
-              isEs ? `¡Hito de ${milestone} días!` : `${milestone}-Day Streak Milestone!`
-            );
-            const milestoneSub = uiT(
-              'streak_milestone_sub',
-              { count: milestone },
-              isEs
-                ? `Has jugado ${milestone} días seguidos en Playmaker.`
-                : `You've played ${milestone} consecutive days on Playmaker.`
-            );
-            milestoneBox.innerHTML =
-              `<span class="fa-modal-milestone-icon" aria-hidden="true">🏆</span>` +
-              `<div class="fa-modal-milestone-copy"><strong>${escapeStatsHtml(milestoneTitle)}</strong><span>${escapeStatsHtml(milestoneSub)}</span></div>`;
-            FootyAnnouncer.announce(`${milestoneTitle} ${milestoneSub}`, 'polite');
-          }
-        } else if (milestoneBox) {
-          milestoneBox.classList?.add('hidden');
-        }
+        // Legacy duplicate streak milestone node is consolidated into #fa-modal-milestone-banner
+        $id('modal-streak-milestone')?.remove?.();
       }
 
       const toFiniteNum = (v) => {
@@ -26751,33 +27284,8 @@
         timeWrap.classList?.add('hidden');
       }
 
-      // Streak Milestone Callout Strip (3, 7, 14, 30 days)
-      const milestoneTier = isWin ? getStreakMilestoneTier(resolvedStreak) : null;
-      let milestoneEl = $id('fa-modal-streak-milestone');
-      if (milestoneTier && modalCard && typeof document.createElement === 'function') {
-        if (!milestoneEl) {
-          milestoneEl = $el('div');
-          milestoneEl.id = 'fa-modal-streak-milestone';
-          if (modalCard.insertBefore && statsBox && inCard(statsBox)) {
-            modalCard.insertBefore(milestoneEl, statsBox.nextSibling || null);
-          } else {
-            modalCard.appendChild?.(milestoneEl);
-          }
-        }
-        const isExactMilestone = STREAK_MILESTONE_TIERS.includes(resolvedStreak);
-        const milestoneLabel = isExactMilestone
-          ? isEs
-            ? `HITO DE RACHA · ${resolvedStreak} DÍAS`
-            : `${resolvedStreak}-DAY STREAK MILESTONE`
-          : isEs
-            ? `RACHA DE ${resolvedStreak} DÍAS · NIVEL ${milestoneTier}+`
-            : `${resolvedStreak}-DAY STREAK · ${milestoneTier}-DAY TIER`;
-        milestoneEl.className = `fa-streak-milestone fa-streak-milestone--tier-${milestoneTier}${suppressMotion ? ' is-static' : ''}`;
-        milestoneEl.setAttribute?.('data-milestone-tier', String(milestoneTier));
-        milestoneEl.innerHTML = `${faIconSvg(ICON_FLAME, 16, 'fa-streak-milestone-icon shrink-0')}<span>${escapeStatsHtml(milestoneLabel)}</span>`;
-      } else if (milestoneEl) {
-        milestoneEl.classList?.add?.('hidden');
-      }
+      // Legacy duplicate streak milestone strip is consolidated into #fa-modal-milestone-banner
+      $id('fa-modal-streak-milestone')?.remove?.();
 
       if (cfg.extraInfoId && opts.extraText) {
         const el = $id(cfg.extraInfoId);
@@ -28111,9 +28619,28 @@
       };
 
       let pngPreviewSeq = 0;
-      const openPngPreviewSheet = (triggerEl, { refresh = false } = {}) => {
+      let pngPreviewOpenedAt = 0;
+      let pngPreviewEntrySource = '';
+      const openPngPreviewSheet = (triggerEl, openOpts) => {
+        const refresh = Boolean(openOpts && typeof openOpts === 'object' && openOpts.refresh);
+        const explicitEntrySource =
+          typeof openOpts === 'string'
+            ? openOpts
+            : openOpts && typeof openOpts === 'object'
+              ? openOpts.entrySource || ''
+              : '';
+        const resolvedEntrySource =
+          explicitEntrySource ||
+          (refresh && pngPreviewEntrySource) ||
+          (triggerEl === pngReadyBadgeBtn
+            ? 'result_modal_png_ready_badge'
+            : 'result_modal_image_btn');
         if (!modalCard || typeof document.createElement !== 'function') {
-          window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' });
+          window.FootyUI?.shareImage?.({
+            ...opts,
+            shareSurface: 'result_modal_image_btn',
+            entrySource: resolvedEntrySource,
+          });
           return;
         }
 
@@ -28130,11 +28657,31 @@
         );
         const errLabel = uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.');
 
+        const trackPngPreviewClose = (reason) => {
+          const durationMs =
+            pngPreviewOpenedAt > 0 ? Math.max(0, Date.now() - pngPreviewOpenedAt) : 0;
+          trackEvent('png_preview_close', {
+            entry_source: pngPreviewEntrySource || resolvedEntrySource,
+            reason,
+            duration_ms: durationMs,
+          });
+          pngPreviewOpenedAt = 0;
+        };
+
         let sheet = $id('fa-png-preview-sheet');
         if (!refresh && sheet && !sheet.classList?.contains?.('hidden') && triggerEl === imageBtn) {
           sheet.classList?.add?.('hidden');
+          trackPngPreviewClose('toggle_btn');
           triggerEl?.focus?.();
           return;
+        }
+
+        if (!refresh) {
+          pngPreviewOpenedAt = Date.now();
+          pngPreviewEntrySource = resolvedEntrySource;
+          trackEvent('png_preview_open', {
+            entry_source: resolvedEntrySource,
+          });
         }
 
         if (!sheet) {
@@ -28176,19 +28723,32 @@
           closeBtn.onclick = (e) => {
             e?.preventDefault?.();
             sheet.classList?.add?.('hidden');
+            trackPngPreviewClose('close_btn');
             triggerEl?.focus?.();
           };
         }
 
         if (typeof window.FootyUI?.renderScorecardPreview !== 'function') {
           sheet.setAttribute?.('aria-busy', 'false');
-          window.FootyUI?.shareImage?.({ ...opts, shareSurface: 'result_modal_image_btn' });
+          trackEvent('png_preview_error', {
+            entry_source: resolvedEntrySource,
+            outcome_reason: 'renderer_unavailable',
+          });
+          window.FootyUI?.shareImage?.({
+            ...opts,
+            shareSurface: 'result_modal_image_btn',
+            entrySource: resolvedEntrySource,
+          });
           return;
         }
 
         const myPreviewSeq = ++pngPreviewSeq;
         Promise.resolve(
-          window.FootyUI.renderScorecardPreview({ ...opts, shareSurface: 'result_modal_image_btn' })
+          window.FootyUI.renderScorecardPreview({
+            ...opts,
+            shareSurface: 'result_modal_image_btn',
+            entrySource: resolvedEntrySource,
+          })
         )
           .then((preview) => {
             if (myPreviewSeq !== pngPreviewSeq) return;
@@ -28197,6 +28757,10 @@
             const saveBtn = qId(sheet, 'fa-png-save-btn');
             const shareImgBtn = qId(sheet, 'fa-png-share-btn');
             if (!preview || !preview.dataUrl) {
+              trackEvent('png_preview_error', {
+                entry_source: resolvedEntrySource,
+                outcome_reason: 'empty_data_url',
+              });
               if (stage) {
                 stage.innerHTML = `<div class="fa-png-preview-loading">${escapeStatsHtml(errLabel)}</div>`;
               }
@@ -28236,6 +28800,10 @@
           .catch(() => {
             if (myPreviewSeq !== pngPreviewSeq) return;
             sheet.setAttribute?.('aria-busy', 'false');
+            trackEvent('png_preview_error', {
+              entry_source: resolvedEntrySource,
+              outcome_reason: 'render_exception',
+            });
             const stage = qId(sheet, 'fa-png-preview-stage');
             if (stage) {
               stage.innerHTML = `<div class="fa-png-preview-loading">${escapeStatsHtml(errLabel)}</div>`;
@@ -28249,7 +28817,7 @@
         pngReadyBadgeBtn.onclick = (e) => {
           e?.preventDefault?.();
           e?.stopPropagation?.();
-          openPngPreviewSheet(pngReadyBadgeBtn);
+          openPngPreviewSheet(pngReadyBadgeBtn, 'result_modal_png_ready_badge');
         };
       }
 
@@ -28266,22 +28834,17 @@
           shareSurface: 'result_modal_copy_btn',
         })
       );
-      bindShare(imageBtn, () => openPngPreviewSheet(imageBtn));
+      bindShare(imageBtn, () => openPngPreviewSheet(imageBtn, 'result_modal_image_btn'));
       bindShare(shareBtn, () =>
         window.FootyUI?.share?.({ ...opts, shareSurface: 'result_modal_share_btn' })
       );
 
       // Daily Progress Bar + Primary Next-Game CTA (or League Pack Progress + Next League Puzzle CTA)
-      // Paired inside #fa-modal-action-zone directly after stats/rarity so both stay above the fold
+      // Always anchored directly after statsBox so CTA stays above the mobile fold on all 12 modes
       try {
         clearDailyCountdown();
         if (modal && modalCard && typeof document.createElement === 'function') {
-          const actionAnchor =
-            rarityRow && inCard(rarityRow) && !rarityRow.classList?.contains('hidden')
-              ? rarityRow
-              : statsBox && inCard(statsBox)
-                ? statsBox
-                : null;
+          const actionAnchor = statsBox && inCard(statsBox) ? statsBox : null;
           let actionZone = $id('fa-modal-action-zone');
           if (!actionZone) {
             actionZone = $el('section');
@@ -28319,12 +28882,31 @@
           const explicitUnlocks = Array.isArray(opts.newlyUnlockedMilestones)
             ? opts.newlyUnlockedMilestones
             : null;
-          const pendingUnlocks =
-            explicitUnlocks ||
-            (!activeLeague && !opts.isBackInTime && !isRestore
+          const pendingUnlocks = explicitUnlocks
+            ? [...explicitUnlocks]
+            : !activeLeague && !isArchivePath && !isRestore
               ? consumeLastMilestoneUnlocks()
-              : []);
-          if (pendingUnlocks.length > 0 && !activeLeague) {
+              : [];
+          if (pendingUnlocks.length === 0 && !activeLeague && !isArchivePath) {
+            const exactStreakMilestone =
+              arcadeStreakMilestone &&
+              STREAK_MILESTONES.includes(arcadeStreakMilestone) &&
+              (explicitUnlocks === null || Number.isFinite(opts.arcadeStreakMilestone))
+                ? arcadeStreakMilestone
+                : explicitUnlocks === null && isWin && STREAK_MILESTONES.includes(resolvedStreak)
+                  ? resolvedStreak
+                  : null;
+            if (exactStreakMilestone) {
+              pendingUnlocks.push({
+                id: `streak_${exactStreakMilestone}`,
+                category: 'streak',
+                target: exactStreakMilestone,
+                accent: 'amber',
+                icon: 'flame',
+              });
+            }
+          }
+          if (pendingUnlocks.length > 0 && !activeLeague && !isArchivePath) {
             const primary = pendingUnlocks[0];
             const copy = getMilestoneCopy(primary, {
               lang: isEs ? 'es' : 'en',
@@ -28343,6 +28925,11 @@
             milestoneEl.setAttribute?.('role', 'status');
             milestoneEl.setAttribute?.('aria-live', 'polite');
             milestoneEl.setAttribute?.('data-badge-id', primary.id);
+            if (primary.category === 'streak' && primary.target != null) {
+              milestoneEl.setAttribute?.('data-milestone-tier', String(primary.target));
+            } else {
+              milestoneEl.removeAttribute?.('data-milestone-tier');
+            }
             milestoneEl.className = `fa-modal-milestone-banner${accentCls}${suppressMotion ? ' is-static' : ''}`;
             milestoneEl.innerHTML =
               `<div class="fa-milestone-banner-main">` +
@@ -28355,6 +28942,9 @@
               `<button id="fa-modal-milestone-share-btn" type="button" class="fa-milestone-banner-share-btn" data-share-badge="${escapeStatsHtml(primary.id)}">${escapeStatsHtml(shareBadgeLbl)}</button>`;
             if (milestoneEl.parentElement !== actionZone) {
               actionZone.insertBefore?.(milestoneEl, actionZone.firstChild || null);
+            }
+            if (!isRestore) {
+              FootyAnnouncer.announce(`${copy.title} ${copy.criteria}`, 'polite');
             }
             trackEvent('milestone_banner_shown', {
               ...(opts.gameId ? { gameId: opts.gameId } : {}),
@@ -28395,6 +28985,7 @@
               };
             }
           } else if (milestoneEl) {
+            milestoneEl.classList?.add?.('hidden');
             milestoneEl.remove?.();
           }
 
@@ -28423,13 +29014,24 @@
           }
           actionZone.appendChild?.(progressEl);
 
-          // Keep async community benchmark and GIF strictly below the action zone (zero shift on CTA)
+          // Keep arcade streak row, rarity breakdown, async community benchmark, and GIF strictly below the action zone
           if (inCard(actionZone)) {
+            let cursor = actionZone;
+            const arcadeRowNode = $id('modal-arcade-streak-row');
+            if (arcadeRowNode && arcadeRowNode !== modalCard) {
+              placeAfter(modalCard, arcadeRowNode, cursor);
+              cursor = arcadeRowNode;
+            }
+            if (rarityRow && rarityRow !== modalCard && !rarityRow.classList?.contains('hidden')) {
+              placeAfter(modalCard, rarityRow, cursor);
+              cursor = rarityRow;
+            }
             if (benchBox && benchBox !== modalCard) {
-              placeAfter(modalCard, benchBox, actionZone);
+              placeAfter(modalCard, benchBox, cursor);
+              cursor = benchBox;
             }
             if (gifContainer && gifContainer !== modalCard) {
-              placeAfter(modalCard, gifContainer, inCard(benchBox) ? benchBox : actionZone);
+              placeAfter(modalCard, gifContainer, cursor);
             }
           }
 
@@ -28608,6 +29210,8 @@
               }
               const snapshot = initialSnap || FootyDailyProgress.getSnapshot(snapshotOpts());
               const isDailySweep = Boolean(snapshot.allCompleted);
+              const isBackInTimeModal = Boolean(opts.isBackInTime || meta.isBackInTime);
+              const showSweepShareCtas = isDailySweep && !isBackInTimeModal;
 
               const playedLabel = isDailySweep
                 ? isEs
@@ -28629,11 +29233,20 @@
               progressEl.classList?.[isDailySweep && suppressMotion ? 'add' : 'remove']?.(
                 'is-daily-sweep-static'
               );
-              shareBtn?.classList?.[isDailySweep ? 'add' : 'remove']?.('is-daily-sweep-primary');
+              shareBtn?.classList?.remove?.('is-daily-sweep-primary');
 
-              const resetGroupHtml =
-                `<span class="fa-modal-reset-group">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span>` +
-                `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button></span>`;
+              // On 12/12 Daily Sweep (non-archive), elevate the sweep banner + scorecard share CTAs
+              // above the single-game share buttons so both stay above the fold on mobile.
+              if (showSweepShareCtas) {
+                if (actionZone.insertBefore && ctaWrap.parentElement === actionZone) {
+                  actionZone.insertBefore(progressEl, ctaWrap);
+                }
+              } else if (actionZone.appendChild) {
+                actionZone.appendChild(progressEl);
+              }
+
+              const resetTimerHtml = `<span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span>`;
+              const reminderBtnHtml = `<button type="button" id="fa-modal-reminder-btn" class="fa-modal-reminder-btn">${faIconSvg(ICON_BELL, 12, 'shrink-0')}<span>${escapeStatsHtml(reminderLabel)}</span></button>`;
 
               if (isDailySweep) {
                 const segCount = Math.max(1, snapshot.total || 12);
@@ -28643,18 +29256,19 @@
                 ).join('');
                 progressEl.innerHTML =
                   `<div class="fa-modal-daily-progress-header fa-modal-sweep-header">` +
+                  `<div class="fa-modal-daily-progress-meta">` +
                   `<span class="fa-modal-daily-progress-count fa-modal-sweep-title">${faIconSvg(ICON_EMOJI_EVENTS, 16, 'fa-daily-sweep-icon shrink-0')}<span>${escapeStatsHtml(playedLabel)}</span></span>` +
-                  `<span class="fa-modal-daily-progress-reset">${resetGroupHtml}</span></div>` +
+                  `${resetTimerHtml}</div>` +
+                  `<span class="fa-modal-reset-group">${reminderBtnHtml}</span></div>` +
                   `<div class="fa-modal-sweep-segments" role="progressbar" aria-label="${escapeStatsHtml(playedLabel)}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${sweepSegmentsHtml}</div>`;
               } else {
-                progressEl.innerHTML = renderBar(
-                  playedLabel,
-                  resetGroupHtml,
-                  playedLabel,
-                  snapshot.total,
-                  snapshot.completed,
-                  snapshot.percent
-                );
+                progressEl.innerHTML =
+                  `<div class="fa-modal-daily-progress-header">` +
+                  `<div class="fa-modal-daily-progress-meta">` +
+                  `<span class="fa-modal-daily-progress-count">${playedLabel}</span>` +
+                  `${resetTimerHtml}</div>` +
+                  `<span class="fa-modal-reset-group">${reminderBtnHtml}</span></div>` +
+                  `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}" style="width: ${snapshot.percent}%;"></div></div>`;
               }
 
               const timerEl = qId(progressEl, 'fa-modal-reset-timer');
@@ -28711,8 +29325,74 @@
                 bindDailyCta('fa-modal-next-game-cta', 'next_game_cta_click', nextGame.id);
               } else if (snapshot.allCompleted) {
                 const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
-                const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
-                ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
+                if (showSweepShareCtas) {
+                  const shareScorecardLabel = uiT(
+                    'modal_share_daily_scorecard_btn',
+                    isEs ? 'COMPARTIR RESUMEN DIARIO' : 'SHARE DAILY SCORECARD'
+                  );
+                  const imageLabel = uiT('img_btn', isEs ? 'IMAGEN' : 'IMAGE');
+                  const backToHubLabel = uiT(
+                    'modal_back_to_hub_cta',
+                    isEs ? 'IR AL INICIO' : 'BACK TO HUB'
+                  );
+                  const downloadIconHtml = faIconSvg(ICON_DOWNLOAD, 16, 'shrink-0');
+                  ctaWrap.innerHTML =
+                    `<div class="fa-modal-sweep-cta-row">` +
+                    `<button id="fa-modal-share-scorecard-btn" type="button" class="fa-modal-share-scorecard-btn is-daily-sweep-primary">${faIconSvg(ICON_SHARE, 16, 'shrink-0')}<span>${escapeStatsHtml(shareScorecardLabel)}</span></button>` +
+                    `<button id="fa-modal-share-scorecard-image-btn" type="button" class="fa-modal-share-scorecard-image-btn">${downloadIconHtml}<span>${escapeStatsHtml(imageLabel)}</span></button>` +
+                    `</div>` +
+                    `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta fa-modal-all-done-cta--secondary">${faIconSvg(ICON_HOME, 15, 'shrink-0')}<span>${escapeStatsHtml(backToHubLabel)}</span></a>`;
+
+                  const resolveSweepStreak = () => Number(getArcadeStreakState()?.current) || 0;
+
+                  const sweepShareBtn = qId(ctaWrap, 'fa-modal-share-scorecard-btn');
+                  sweepShareBtn?.addEventListener?.('click', () => {
+                    shareDailyScorecard({
+                      snapshot,
+                      arcadeStreak: resolveSweepStreak(),
+                      lang,
+                      shareSurface: 'modal_daily_sweep_scorecard',
+                    });
+                  });
+
+                  const sweepImageBtn = qId(ctaWrap, 'fa-modal-share-scorecard-image-btn');
+                  sweepImageBtn?.addEventListener?.('click', () => {
+                    if (sweepImageBtn.disabled) return;
+                    const defaultHtml = sweepImageBtn.innerHTML;
+                    const waitLabel = uiT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
+                    const savedLabel = uiT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+                    const restore = () => {
+                      sweepImageBtn.innerHTML = defaultHtml;
+                      sweepImageBtn.disabled = false;
+                    };
+                    sweepImageBtn.disabled = true;
+                    sweepImageBtn.innerHTML = `${downloadIconHtml}<span>${escapeStatsHtml(waitLabel)}</span>`;
+                    Promise.resolve(
+                      shareDailyScorecardImage({
+                        snapshot,
+                        arcadeStreak: resolveSweepStreak(),
+                        lang,
+                        shareSurface: 'modal_daily_sweep_scorecard_image',
+                      })
+                    )
+                      .then((res) => {
+                        if (
+                          res &&
+                          (res.method === 'web_share_image' ||
+                            (res.method === 'image_download' && res.downloaded !== false))
+                        ) {
+                          sweepImageBtn.innerHTML = `${downloadIconHtml}<span>${escapeStatsHtml(savedLabel)}</span>`;
+                          setTimeout(restore, 1400);
+                        } else {
+                          restore();
+                        }
+                      })
+                      .catch(restore);
+                  });
+                } else {
+                  const allDoneText = uiT('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
+                  ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">${faIconSvg(ICON_HOME, 16)}<span>${allDoneText}</span></a>`;
+                }
                 bindDailyCta(
                   'fa-modal-all-done-cta',
                   'all_done_hub_cta_click',
@@ -29243,6 +29923,13 @@
         _challengeApi,
         _loadChallenge: () => Promise.resolve(_challengeApi),
         initGameSuggestions,
+        buildDailyScorecardUrl,
+        buildDailyScorecardText,
+        copyScorecardText,
+        shareDailyScorecard,
+        resolveScorecardImageUrl,
+        loadScorecardImageModule,
+        shareDailyScorecardImage,
         renderOutcomeBadge,
         playSfx,
         syncOptedInDailyScores,

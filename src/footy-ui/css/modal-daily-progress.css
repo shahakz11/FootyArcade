@@ -53,12 +53,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
+  flex-wrap: nowrap;
+  gap: 0.35rem 0.5rem;
   font-family: var(--fa-font-mono);
   font-size: 0.6875rem;
   line-height: 1.3;
   margin-bottom: 0.45rem;
+}
+
+.fa-modal-daily-progress-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  min-width: 0;
 }
 
 .fa-modal-daily-progress-count {
@@ -83,8 +91,8 @@
 .fa-modal-reset-group {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.45rem 0.625rem;
+  flex-shrink: 0;
+  gap: 0.35rem 0.5rem;
   max-width: 100%;
 }
 
@@ -92,10 +100,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
   min-height: 44px;
   max-width: 100%;
-  padding: 0.5rem 0.875rem;
+  padding: 0.45rem 0.75rem;
   border-radius: 9999px;
   border: 1px solid rgba(var(--fa-correct-rgb), 0.5);
   background: rgba(var(--fa-correct-rgb), 0.12);
@@ -111,6 +119,38 @@
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease;
+}
+
+@media (max-width: 480px) {
+  .fa-modal-daily-progress {
+    padding: 0.5rem 0.7rem;
+  }
+
+  .fa-modal-daily-progress-header {
+    gap: 0.35rem;
+    font-size: 0.625rem;
+    line-height: 1.2;
+    margin-bottom: 0.35rem;
+  }
+
+  .fa-modal-reminder-btn {
+    min-height: 44px;
+    padding: 0.35rem 0.6rem;
+    font-size: 0.625rem;
+    letter-spacing: 0.03em;
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 359px) {
+  .fa-modal-daily-progress-header {
+    flex-wrap: wrap;
+  }
+
+  .fa-modal-reset-group {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }
 
 .fa-modal-reminder-btn:hover {
@@ -185,13 +225,91 @@
   background: linear-gradient(90deg, #059669 0%, #10b981 100%);
   box-shadow: 0 0 6px rgba(5, 150, 105, 0.4);
 }
-.fa-modal-share-actions > #modal-share-btn.is-daily-sweep-primary {
+.fa-modal-sweep-cta-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  width: 100%;
+  align-items: stretch;
+}
+#fa-modal-share-scorecard-btn.is-daily-sweep-primary {
+  min-height: 44px;
+  padding: 0.55rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(245, 158, 11, 0.65);
   background: linear-gradient(90deg, var(--fa-cta-start) 0%, var(--fa-cta-end) 100%) !important;
   color: var(--fa-cta-text) !important;
-  border-color: rgba(245, 158, 11, 0.65) !important;
   box-shadow:
     0 6px 20px rgba(var(--fa-cta-rgb), 0.35),
-    0 0 0 1px rgba(245, 158, 11, 0.35) !important;
+    0 0 0 1px rgba(245, 158, 11, 0.35);
+  font-family: var(--fa-font-display, 'Barlow Condensed', sans-serif);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  min-width: 0;
+  text-align: center;
+  transition:
+    filter 0.15s ease,
+    transform 0.12s ease,
+    box-shadow 0.15s ease;
+}
+#fa-modal-share-scorecard-btn.is-daily-sweep-primary:hover {
+  filter: brightness(1.06);
+}
+#fa-modal-share-scorecard-btn.is-daily-sweep-primary:active {
+  transform: scale(0.98);
+}
+#fa-modal-share-scorecard-btn.is-daily-sweep-primary:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+}
+#fa-modal-share-scorecard-image-btn {
+  min-height: 44px;
+  padding: 0.55rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(var(--fa-cta-rgb, 5, 150, 105), 0.6);
+  background: var(--fa-surface-subtle-bg);
+  color: var(--fa-positive-text);
+  font-family: var(--fa-font-display, 'Barlow Condensed', sans-serif);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.05em;
+  line-height: 1.15;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.12s ease;
+}
+#fa-modal-share-scorecard-image-btn:hover {
+  background: var(--fa-surface-subtle-hover-bg);
+  border-color: var(--fa-cta-start);
+}
+#fa-modal-share-scorecard-image-btn:active {
+  transform: scale(0.98);
+}
+#fa-modal-share-scorecard-image-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+#fa-modal-share-scorecard-image-btn:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
 }
 @keyframes fa-modal-sweep-pulse {
   0%,
@@ -217,12 +335,26 @@
   background: #0b6e4f;
   box-shadow: none;
 }
+:root[data-theme='light'] #fa-modal-share-scorecard-image-btn {
+  background: var(--fa-badge-solved-bg);
+  border-color: var(--fa-correct-hex);
+  color: var(--fa-correct-hex);
+}
 :root[data-contrast='high'] .fa-modal-daily-progress.is-daily-sweep {
+  border-width: 2px;
+}
+:root[data-contrast='high'] #fa-modal-share-scorecard-btn.is-daily-sweep-primary,
+:root[data-contrast='high'] #fa-modal-share-scorecard-image-btn {
   border-width: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
   .fa-modal-daily-progress.is-daily-sweep {
     animation: none !important;
+  }
+  #fa-modal-share-scorecard-btn.is-daily-sweep-primary:active,
+  #fa-modal-share-scorecard-image-btn:active {
+    transform: none !important;
+    transition: none !important;
   }
 }
 
@@ -312,6 +444,37 @@
 
 .fa-modal-all-done-cta:hover {
   filter: brightness(1.06);
+}
+
+.fa-modal-all-done-cta--secondary {
+  margin-top: 0.35rem;
+  min-height: 36px;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.625rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--fa-text-secondary);
+  font-family: var(--fa-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  gap: 0.35rem;
+}
+
+.fa-modal-all-done-cta--secondary:hover {
+  background: var(--fa-surface-subtle-bg);
+  color: var(--fa-text-strong);
+  filter: none;
+}
+
+.fa-modal-all-done-cta--secondary:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+}
+
+:root[data-contrast='high'] .fa-modal-all-done-cta--secondary {
+  border: 1px solid var(--fa-border-strong);
+  color: var(--fa-text-strong);
 }
 
 .fa-modal-league-hub-link {
@@ -1001,6 +1164,27 @@ html[data-contrast='high'] .fa-png-preview-btn {
 :root[data-theme='light'] .fa-milestone-banner-emblem.is-amber,
 :root[data-theme='light'] .fa-modal-milestone-banner.is-amber .fa-milestone-banner-eyebrow {
   color: #b45309;
+}
+
+@media (max-width: 480px) {
+  .fa-modal-milestone-banner {
+    padding: 0.5rem 0.65rem;
+    gap: 0.5rem;
+  }
+
+  .fa-milestone-banner-emblem {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .fa-milestone-banner-title {
+    font-size: 0.92rem;
+  }
+
+  .fa-milestone-banner-share-btn {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.625rem;
+  }
 }
 
 :root[data-contrast='high'] .fa-modal-milestone-banner {
