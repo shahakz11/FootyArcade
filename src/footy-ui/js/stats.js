@@ -634,9 +634,28 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
 
   const showBanner =
     (isComebackActive || lobbyData.isStreakAtRisk) && !isStreakRiskDismissedToday();
+  const bannerStreak = isComebackActive ? lobbyData.displayArcadeStreak : lobbyData.arcadeStreak;
+  const bannerFreezes = Number.isFinite(lobbyData.streakFreezes) ? lobbyData.streakFreezes : 0;
   const resetInfo = showBanner ? formatLocalUtcResetTime({ isEs }) : null;
   let riskBannerHtml = '';
   if (showBanner) {
+    const todayKey = todayStr();
+    const bannerViewKey = 'fa_streak_risk_banner_viewed_stats_modal';
+    let alreadyViewedToday = false;
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        alreadyViewedToday = sessionStorage.getItem(bannerViewKey) === todayKey;
+        if (!alreadyViewedToday) sessionStorage.setItem(bannerViewKey, todayKey);
+      }
+    } catch (_) {}
+    if (!alreadyViewedToday) {
+      trackEvent('streak_risk_banner_view', {
+        surface: 'stats_modal',
+        arcade_streak: bannerStreak,
+        streak_freezes_remaining: bannerFreezes,
+        date_key: todayKey,
+      });
+    }
     const dismissAria = statsT(
       'streak_risk_dismiss_aria',
       isEs ? 'Ocultar aviso de racha' : 'Dismiss streak alert'
@@ -885,6 +904,12 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
   modal.querySelector('#stats-lobby-back-btn')?.addEventListener('click', returnToOverview);
   modal.querySelector('#stats-streak-risk-dismiss-btn')?.addEventListener('click', () => {
     dismissStreakRiskBanner();
+    trackEvent('streak_risk_banner_dismiss', {
+      surface: 'stats_modal',
+      arcade_streak: bannerStreak,
+      streak_freezes_remaining: bannerFreezes,
+      date_key: todayStr(),
+    });
     modal.querySelector('#stats-streak-risk-banner')?.remove?.();
     $id('fa-streak-risk-banner')?.remove?.();
   });

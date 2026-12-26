@@ -3114,6 +3114,7 @@ class PuzzleVerifier:
         # 2. Audit all_clubs.json
         seen_club_ids = {}
         seen_club_norms = {}
+        seen_club_canon_names = {}
         numeric_clubs_by_norm = {}
         numeric_clubs_by_canon = {}
         custom_clubs = []
@@ -3236,6 +3237,16 @@ class PuzzleVerifier:
                     cname,
                 )
 
+            if isinstance(cname, str) and is_youth_or_reserve_club_name(cname):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ({cid}): youth, reserve, academy, or school club name {cname!r}",
+                    "club",
+                    cname,
+                )
+
             if isinstance(cid, str) and cid.startswith("custom:club:") and cname:
                 expected_custom_cid = make_custom_club_id(cname)
                 if cid != expected_custom_cid:
@@ -3251,6 +3262,22 @@ class PuzzleVerifier:
 
             norm_c = normalize_search_text(cname)
             canon_c = canonicalize_club_key(cname)
+            canon_display_c = canonical_club_name(cname) if isinstance(cname, str) else ""
+            if canon_display_c:
+                if canon_display_c in seen_club_canon_names:
+                    first_idx, first_cid, first_name = seen_club_canon_names[canon_display_c]
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_clubs.json[{idx}] ('{cname}', club_id={cid!r}): duplicate canonical "
+                        f"club '{canon_display_c}' (collides with [{first_idx}] '{first_name}', "
+                        f"club_id={first_cid!r})",
+                        "club",
+                        cname,
+                    )
+                else:
+                    seen_club_canon_names[canon_display_c] = (idx, cid, cname)
             if norm_c:
                 if norm_c in seen_club_norms:
                     first_idx, first_cid, first_name = seen_club_norms[norm_c]
@@ -3313,6 +3340,51 @@ class PuzzleVerifier:
                     f"numeric Transfermarkt club_id(s) {num_ids}",
                     "club",
                     cname,
+                )
+
+        # 2a. Verify .player_career_db.pkl contains zero youth, reserve, academy, or school clubs
+        explicit_career_db_path = getattr(self, "_career_db_path", None)
+        career_db_audit_path = (
+            explicit_career_db_path
+            if explicit_career_db_path is not None
+            else os.path.join(PROJECT_ROOT, ".player_career_db.pkl")
+        )
+        if os.path.exists(career_db_audit_path) and (
+            explicit_career_db_path is not None or len(self.all_clubs) >= 100
+        ):
+            try:
+                career_db_tuple = load_career_db_cached(career_db_audit_path)
+                if isinstance(career_db_tuple, tuple) and len(career_db_tuple) >= 3:
+                    cdb_club_to_entities = career_db_tuple[2]
+                    youth_cdb_clubs = sorted(
+                        (club_name, len(eids))
+                        for club_name, eids in cdb_club_to_entities.items()
+                        if isinstance(club_name, str)
+                        and eids
+                        and is_youth_or_reserve_club_name(club_name)
+                    )
+                    if youth_cdb_clubs:
+                        sample_desc = ", ".join(
+                            f"{name!r} ({cnt})" for name, cnt in youth_cdb_clubs[:10]
+                        )
+                        total_edges = sum(cnt for _, cnt in youth_cdb_clubs)
+                        self.log_issue(
+                            "master_entities",
+                            0,
+                            "ERROR",
+                            f".player_career_db.pkl contains {len(youth_cdb_clubs)} youth, reserve, "
+                            f"academy, or school club(s) ({total_edges} edges); sample: {sample_desc}",
+                            "club",
+                            ".player_career_db.pkl",
+                        )
+            except Exception as exc:
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"Failed to audit .player_career_db.pkl for non-senior clubs: {exc}",
+                    "club",
+                    ".player_career_db.pkl",
                 )
 
         # 2b. Verify games/catalog/clubs/*.json shard parity with all_clubs.json
@@ -7310,6 +7382,188 @@ class PuzzleVerifier:
                                     "ERROR",
                                     f"data/league_membership_index.json[{comp_id}]: {len(missing_pids) - 25} additional player_id(s) missing from all_players.json",
                                 )
+                            if comp_id == "GB1":
+                                pid_set = {
+                                    pid
+                                    for pid in player_ids
+                                    if isinstance(pid, int) and not isinstance(pid, bool)
+                                }
+                                forbidden_lower_div_gb1 = {
+                                    136581: "Aaron Martin (Southampton 2009-2012 lower division)",
+                                    84781: "Oscar Gobern (Southampton 2008-2011 lower division)",
+                                    31555: "Dan Harding (Southampton/Reading 2008-2012 lower division)",
+                                }
+                                for bad_pid, desc in forbidden_lower_div_gb1.items():
+                                    if bad_pid in pid_set:
+                                        self.log_issue(
+                                            "league_membership_index",
+                                            0,
+                                            "ERROR",
+                                            f"data/league_membership_index.json[GB1]: lower-division-only player_id={bad_pid} ({desc}) must not be indexed",
+                                            "player",
+                                            str(bad_pid),
+                                        )
+
+        # 2e. Audit data/top5_club_seasons.json
+        t5_path = os.path.join(root_dir, "data", "top5_club_seasons.json")
+        if os.path.exists(t5_path):
+            try:
+                with open(t5_path, encoding="utf-8") as f:
+                    t5_data = json.load(f)
+            except Exception as exc:
+                self.log_issue(
+                    "top5_club_seasons",
+                    0,
+                    "ERROR",
+                    f"data/top5_club_seasons.json: failed to parse JSON ({exc})",
+                )
+                t5_data = None
+
+            if t5_data is not None:
+                t5_comps = t5_data.get("competitions") if isinstance(t5_data, dict) else None
+                required_top5 = ("GB1", "ES1", "L1", "IT1", "FR1")
+                if not isinstance(t5_comps, dict) or not t5_comps:
+                    self.log_issue(
+                        "top5_club_seasons",
+                        0,
+                        "ERROR",
+                        "data/top5_club_seasons.json: 'competitions' must be a non-empty object",
+                    )
+                else:
+                    numeric_club_ids = {
+                        c["club_id"]
+                        for c in self.all_clubs
+                        if isinstance(c, dict)
+                        and isinstance(c.get("club_id"), int)
+                        and not isinstance(c.get("club_id"), bool)
+                        and c["club_id"] > 0
+                    }
+                    for req_comp in required_top5:
+                        if req_comp not in t5_comps:
+                            self.log_issue(
+                                "top5_club_seasons",
+                                0,
+                                "ERROR",
+                                f"data/top5_club_seasons.json: missing required Top-5 competition '{req_comp}'",
+                            )
+
+                    excluded_relegated_checks = {
+                        ("GB1", 180): ("Southampton", set(range(2005, 2012))),
+                        ("GB1", 512): ("Stoke City", set(range(1985, 2008))),
+                        ("GB1", 1071): ("Wigan Athletic", set(range(1950, 2005))),
+                        ("GB1", 399): ("Leeds United", set(range(2004, 2012))),
+                        ("GB1", 762): ("Newcastle United", {2009}),
+                        ("ES1", 3709): ("Getafe", set(range(1950, 2004))),
+                        ("ES1", 681): ("Real Sociedad", {2007, 2008, 2009}),
+                        ("ES1", 13): ("Atletico Madrid", {2000, 2001}),
+                        ("L1", 533): ("TSG Hoffenheim", set(range(1950, 2008))),
+                        ("IT1", 6195): ("Napoli", set(range(2001, 2007))),
+                        ("IT1", 506): ("Juventus", {2006}),
+                        ("FR1", 162): ("AS Monaco", {2011}),
+                    }
+
+                    for comp_id, comp_entry in t5_comps.items():
+                        if comp_id not in required_top5:
+                            self.log_issue(
+                                "top5_club_seasons",
+                                0,
+                                "ERROR",
+                                f"data/top5_club_seasons.json: unexpected competition key '{comp_id}'",
+                            )
+                            continue
+                        if not isinstance(comp_entry, dict):
+                            self.log_issue(
+                                "top5_club_seasons",
+                                0,
+                                "ERROR",
+                                f"data/top5_club_seasons.json[{comp_id}]: entry must be an object",
+                            )
+                            continue
+                        clubs_map = comp_entry.get("clubs")
+                        if not isinstance(clubs_map, dict) or not clubs_map:
+                            self.log_issue(
+                                "top5_club_seasons",
+                                0,
+                                "ERROR",
+                                f"data/top5_club_seasons.json[{comp_id}]: 'clubs' must be a non-empty object",
+                            )
+                            continue
+
+                        missing_cids = []
+                        for cid_key, seasons in clubs_map.items():
+                            if not (
+                                isinstance(cid_key, str) and cid_key.isdigit() and int(cid_key) > 0
+                            ):
+                                self.log_issue(
+                                    "top5_club_seasons",
+                                    0,
+                                    "ERROR",
+                                    f"data/top5_club_seasons.json[{comp_id}]: non-numeric or invalid club_id key={cid_key!r}",
+                                )
+                                continue
+                            cid_int = int(cid_key)
+                            if numeric_club_ids and cid_int not in numeric_club_ids:
+                                missing_cids.append(cid_int)
+                            if not isinstance(seasons, list) or not seasons:
+                                self.log_issue(
+                                    "top5_club_seasons",
+                                    0,
+                                    "ERROR",
+                                    f"data/top5_club_seasons.json[{comp_id}][{cid_int}]: seasons must be a non-empty list",
+                                )
+                                continue
+                            invalid_years = [
+                                y
+                                for y in seasons
+                                if not (
+                                    isinstance(y, int)
+                                    and not isinstance(y, bool)
+                                    and 1950 <= y <= 2011
+                                )
+                            ]
+                            if invalid_years:
+                                self.log_issue(
+                                    "top5_club_seasons",
+                                    0,
+                                    "ERROR",
+                                    f"data/top5_club_seasons.json[{comp_id}][{cid_int}]: invalid season year(s) {invalid_years[:10]} (expected 1950..2011)",
+                                )
+                                continue
+                            if seasons != sorted(set(seasons)):
+                                self.log_issue(
+                                    "top5_club_seasons",
+                                    0,
+                                    "ERROR",
+                                    f"data/top5_club_seasons.json[{comp_id}][{cid_int}]: season list must be strictly sorted and deduplicated",
+                                )
+                            check_entry = excluded_relegated_checks.get((comp_id, cid_int))
+                            if check_entry:
+                                club_label, forbidden_years = check_entry
+                                bad_overlap = sorted(set(seasons) & forbidden_years)
+                                if bad_overlap:
+                                    self.log_issue(
+                                        "top5_club_seasons",
+                                        0,
+                                        "ERROR",
+                                        f"data/top5_club_seasons.json[{comp_id}][{cid_int}]: {club_label} includes relegated/lower-division season(s) {bad_overlap}",
+                                    )
+
+                        for cid in missing_cids[:25]:
+                            self.log_issue(
+                                "top5_club_seasons",
+                                0,
+                                "ERROR",
+                                f"data/top5_club_seasons.json[{comp_id}]: club_id={cid} missing from all_clubs.json",
+                                "club",
+                                str(cid),
+                            )
+                        if len(missing_cids) > 25:
+                            self.log_issue(
+                                "top5_club_seasons",
+                                0,
+                                "ERROR",
+                                f"data/top5_club_seasons.json[{comp_id}]: {len(missing_cids) - 25} additional club_id(s) missing from all_clubs.json",
+                            )
 
         # 3. Audit all static League Mode packs under games/league-packs/ for player_id -> Name parity
         self.audit_league_packs(root_dir=root_dir)
@@ -13653,6 +13907,16 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
                     errors.append(
                         f".player_career_db.pkl (club_to_entities): Non-canonical country key '{bad_label}'"
                     )
+            youth_pkl_clubs = sorted(
+                club_key
+                for club_key, eids in club_to_entities.items()
+                if isinstance(club_key, str) and eids and is_youth_or_reserve_club_name(club_key)
+            )
+            if youth_pkl_clubs:
+                errors.append(
+                    f".player_career_db.pkl (club_to_entities): Found {len(youth_pkl_clubs)} "
+                    f"youth/reserve/school club(s) (sample: {youth_pkl_clubs[:5]})"
+                )
 
     # 3. Simple daily CSVs
     csv_checks = [

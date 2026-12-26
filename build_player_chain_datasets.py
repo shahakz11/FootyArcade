@@ -42,14 +42,15 @@ from scripts.name_normalization import (
 )
 from scripts.alias_utils import (
     CLUB_DISAMBIGUATION_MAP,
-    CLUB_YOUTH_PATTERNS,
     NON_CLUB_STATUS_NAMES,
+    YOUTH_OR_RESERVE_CLUB_RE,
     build_normalized_club_alias_map,
     canonicalize_club_name,
     canonicalize_country,
     filter_and_canonicalize_players,
     get_canonical_player_resolver,
     get_club_alias_map,
+    is_youth_or_reserve_club_name,
     load_aliases_config,
     normalize_entity_id,
     normalize_search_text,
@@ -75,7 +76,7 @@ from scripts.player_scores_utils import (
 )
 from scripts.transfermarkt_club_aliases import PLAYER_CHAIN_CLUB_ALIASES
 
-YOUTH_PATTERNS = CLUB_YOUTH_PATTERNS
+YOUTH_PATTERNS = YOUTH_OR_RESERVE_CLUB_RE
 
 ALIASES = PLAYER_CHAIN_CLUB_ALIASES
 
@@ -1404,7 +1405,7 @@ def reconcile_cached_career_db(cache_path=None):
                                 strip_clubs.add(cc)
             eid_nat = entity_nationality.get(eid, "")
             for tok in old_entity_clubs.get(eid, set()):
-                if tok in strip_clubs:
+                if tok in strip_clubs or is_youth_or_reserve_club_name(tok):
                     continue
                 # Strip stale country tokens from cached clubs:
                 # - For entities with a known canonical nationality in all_players.json, drop any
@@ -1425,7 +1426,11 @@ def reconcile_cached_career_db(cache_path=None):
                     club_to_entities[tok].add(eid)
                     continue
                 canon_tok = clean_club_name(tok)
-                if not canon_tok or canon_tok in strip_clubs:
+                if (
+                    not canon_tok
+                    or canon_tok in strip_clubs
+                    or is_youth_or_reserve_club_name(canon_tok)
+                ):
                     continue
                 entity_clubs[eid].add(canon_tok)
                 club_to_entities[canon_tok].add(eid)

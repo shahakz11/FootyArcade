@@ -734,11 +734,11 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         try:
             with patch("builtins.__import__", side_effect=_guarded_import):
                 reloaded = importlib.import_module("scripts.transfermarkt_club_aliases")
-            self.assertEqual(len(reloaded.TRANSFERMARKT_COMMON_CLUB_ALIASES), 221)
-            self.assertEqual(len(reloaded.PLAYER_CHAIN_EXTRA_CLUB_ALIASES), 37)
-            self.assertEqual(len(reloaded.TRANSFER_DATASET_EXTRA_CLUB_ALIASES), 41)
-            self.assertEqual(len(reloaded.PLAYER_CHAIN_CLUB_ALIASES), 258)
-            self.assertEqual(len(reloaded.TRANSFER_DATASET_DEFAULT_ALIASES), 262)
+            self.assertEqual(len(reloaded.TRANSFERMARKT_COMMON_CLUB_ALIASES), 223)
+            self.assertEqual(len(reloaded.PLAYER_CHAIN_EXTRA_CLUB_ALIASES), 38)
+            self.assertEqual(len(reloaded.TRANSFER_DATASET_EXTRA_CLUB_ALIASES), 34)
+            self.assertEqual(len(reloaded.PLAYER_CHAIN_CLUB_ALIASES), 261)
+            self.assertEqual(len(reloaded.TRANSFER_DATASET_DEFAULT_ALIASES), 257)
             self.assertTrue(callable(reloaded.strip_club_affixes))
             self.assertTrue(callable(reloaded.normalize_al_prefix))
         finally:
@@ -750,9 +750,9 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
         pc_extra_keys = set(tca.PLAYER_CHAIN_EXTRA_CLUB_ALIASES)
         td_extra_keys = set(tca.TRANSFER_DATASET_EXTRA_CLUB_ALIASES)
 
-        self.assertEqual(len(common_keys), 221)
-        self.assertEqual(len(pc_extra_keys), 37)
-        self.assertEqual(len(td_extra_keys), 41)
+        self.assertEqual(len(common_keys), 223)
+        self.assertEqual(len(pc_extra_keys), 38)
+        self.assertEqual(len(td_extra_keys), 34)
         self.assertEqual(common_keys & pc_extra_keys, set())
         self.assertEqual(common_keys & td_extra_keys, set())
         self.assertEqual(pc_extra_keys & td_extra_keys, set())

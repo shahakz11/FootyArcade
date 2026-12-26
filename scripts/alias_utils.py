@@ -29,23 +29,6 @@ try:
 except ImportError:
     from nationality_utils import normalize_nationality
 
-try:
-    from scripts.transfermarkt_club_aliases import (
-        PLAYER_CHAIN_EXTRA_CLUB_ALIASES,
-        TRANSFER_DATASET_EXTRA_CLUB_ALIASES,
-        TRANSFERMARKT_COMMON_CLUB_ALIASES,
-        normalize_al_prefix,
-        strip_club_affixes,
-    )
-except ImportError:
-    from transfermarkt_club_aliases import (
-        PLAYER_CHAIN_EXTRA_CLUB_ALIASES,
-        TRANSFER_DATASET_EXTRA_CLUB_ALIASES,
-        TRANSFERMARKT_COMMON_CLUB_ALIASES,
-        normalize_al_prefix,
-        strip_club_affixes,
-    )
-
 CONFIG_RELATIVE_PATH = os.path.join("data", "aliases_config.json")
 LEGACY_CONFIG_RELATIVE_PATH = os.path.join("private", "aliases_config.json")
 
@@ -1466,11 +1449,18 @@ def get_hidden_players(config):
 
 YOUTH_OR_RESERVE_CLUB_RE = re.compile(
     r"(?:^|\s)(?:"
-    r"U-?\d{2}|Under-?\s*\d{2}|Sub-?\s*\d{2}|S(?:1[5-9]|2[0-3])|"
-    r"Youth|Yth|Academy|Junioren|Juvenil|Primavera|Next\s+Gen|Futuro|"
-    r"Reserves|Res\.?|Castilla|Atl[eé]tico\s+B|Amateure|Amateurs|Amat\.?|Am\.\s*\d+|"
-    r"II|III|B"
-    r")(?:\s|$|\.)"
+    r"U-?\s*(?:1[0-9]|2[0-3]|[7-9])|Under-?\s*(?:1[0-9]|2[0-3]|[7-9])|"
+    r"Sub-?\s*(?:1[0-9]|2[0-3]|[7-9])|S(?:1[5-9]|2[0-3])|"
+    r"Youth|Yth|Yout|Academy|Aca|Junioren|Juniores|Jugend|Jgd|Juvenil|Primavera|Next\s+Gen|Futuro|"
+    r"Reserves?|Res\.?|Castilla|Atl[eé]tico\s+B|Amateure|Amateurs|Amat\.?|Am\.\s*\d+|"
+    r"EDS|Berretti|Allievi|Infantil|Cadete|Promesas|Mestalla|Vetusta|Fabril|Sanse|Mirandilla|"
+    r"B[- ]Team|Polvor[ií]n|FC\s+Barcelona\s+Atl[eè]tic|Chertanovo\s+2|CJ|"
+    r"High\s+School|University|College|School\s+Team"
+    r")(?:\s|$|\.|\)|-)"
+    r"|\s+(?:II|III|IV|B)(?:\s*\([^)]*\))?\.?$"
+    r"|^B$"
+    r"|\s+(?:HS|MS)(?:\s*\([^)]*\))?(?:\s+[BC])?\.?$"
+    r"|\s+(?:Univ|Uni)\.?$"
     r"|(?<!S\.\sA\.)(?<!S\.A\.)\s+(?:C|D)$"
     r"|\s+(?:Atl[eè]tic|Atlco|Atl\.?|You|Yo|Y\.?|2)$"
     r"|^(?:Jong|U\d{2})\s+"
@@ -1496,6 +1486,11 @@ SENIOR_CLUB_ALLOWLIST = {
     "b sad",
     "shakhtar d",
     "shakhtar d.",
+    "metalurg d",
+    "metalurg d.",
+    "paris fc",
+    "club brugge",
+    "toronto fc",
 }
 
 
@@ -2461,9 +2456,10 @@ KNOWN_CANONICAL_CLUBS = {
     "milan": "AC Milan",
     "ac milan": "AC Milan",
     "rm": "Real Madrid",
-    "real madrid castilla": "Real Madrid",
-    "castilla": "Real Madrid",
-    "real madrid b": "Real Madrid",
+    "athletic club": "Athletic Club",
+    "athletic bilbao": "Athletic Club",
+    "club brugge": "Club Brugge",
+    "toronto fc": "Toronto FC",
     "atletico pr": "Athletico-PR",
     "athletico pr": "Athletico-PR",
     "atletico paranaense": "Athletico-PR",
@@ -2503,9 +2499,7 @@ NON_CLUB_STATUS_NAMES = DUMMY_STATUS_CLUBS | {
     "special olympics",
 }
 
-CLUB_YOUTH_PATTERNS = re.compile(
-    r"(?i)U\d+|Sub-\d+|Sub\s+\d+|Youth|\bYth\b|Academy|Junioren|Jugend|Under-|Sub\s+1|Sub\s+2|Castilla|(?<!Willem )\bII\s*$|\bB\s*$|\bCJ\b"
-)
+CLUB_YOUTH_PATTERNS = YOUTH_OR_RESERVE_CLUB_RE
 
 CLUB_DISAMBIGUATION_MAP = {
     # Liverpool (Uruguay)
@@ -2555,7 +2549,6 @@ CLUB_DISAMBIGUATION_MAP = {
     "Juventus de São Paulo": "Juventus-SP",
     "Juve Pergamino": "Juve Pergamino",
     "Juve Stabia": "Juve Stabia",
-    "Juve Stabia Y": "Juve Stabia",
     # Valencia homonyms
     "Gran Valencia": "Gran Valencia",
     "FCM Valencia": "FCM Valencia",
@@ -2639,7 +2632,7 @@ CLUB_PREFIX_RE = re.compile(
     re.I,
 )
 CLUB_SUFFIX_RE = re.compile(
-    r"\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD|Res|Reserves|Youth|Yth|Academy|Junioren|Castilla|(?<!Willem )II|B|U-?\d+|Sub-?\d+|Sub\s*\d+|Under-?\d+|Under\s*\d+)\b",
+    r"\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD)\b",
     re.I,
 )
 
@@ -2652,6 +2645,24 @@ def build_normalized_club_alias_map(alias_map):
     for k, v in alias_map.items():
         normalized.setdefault(normalize_search_text(k), v)
     return normalized
+
+
+try:
+    from scripts.transfermarkt_club_aliases import (
+        PLAYER_CHAIN_EXTRA_CLUB_ALIASES,
+        TRANSFER_DATASET_EXTRA_CLUB_ALIASES,
+        TRANSFERMARKT_COMMON_CLUB_ALIASES,
+        normalize_al_prefix,
+        strip_club_affixes,
+    )
+except ImportError:
+    from transfermarkt_club_aliases import (
+        PLAYER_CHAIN_EXTRA_CLUB_ALIASES,
+        TRANSFER_DATASET_EXTRA_CLUB_ALIASES,
+        TRANSFERMARKT_COMMON_CLUB_ALIASES,
+        normalize_al_prefix,
+        strip_club_affixes,
+    )
 
 
 _UNIFIED_DEFAULT_CLUB_ALIASES = {
@@ -2784,7 +2795,7 @@ def canonicalize_club_name(
     c_lower = c_clean.lower()
     if filter_non_clubs and c_lower in NON_CLUB_STATUS_NAMES:
         return ""
-    if filter_youth and CLUB_YOUTH_PATTERNS.search(c_clean):
+    if filter_youth and is_youth_or_reserve_club_name(c_clean):
         return ""
 
     # Caller-provided explicit alias_map overrides (exact then normalized)
@@ -2821,6 +2832,8 @@ def canonicalize_club_name(
     # Strip club prefixes & suffixes (e.g. LOSC Lille -> Lille, UD Almería -> Almería)
     stripped = strip_club_affixes(c_clean)
     if filter_non_clubs and (not stripped or stripped.lower() in NON_CLUB_STATUS_NAMES):
+        return ""
+    if filter_youth and stripped and len(stripped) >= 2 and is_youth_or_reserve_club_name(stripped):
         return ""
 
     if stripped and len(stripped) >= 2:
@@ -2872,12 +2885,12 @@ def canonicalize_club_name(
 
 
 def canonical_club_name(c, alias_map=None, normalized_alias_map=None):
-    """Returns canonical display name for a club, delegating to canonicalize_club_name()."""
+    """Returns canonical display name for a senior club, rejecting youth/reserve squads with ''."""
     return canonicalize_club_name(
         c,
         alias_map=alias_map,
         normalized_alias_map=normalized_alias_map,
-        filter_youth=False,
+        filter_youth=True,
         filter_non_clubs=True,
         use_config_aliases=True,
     )
