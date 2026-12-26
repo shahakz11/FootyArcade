@@ -13,7 +13,7 @@ inputs:
   allow-es-fallback:
     description: Whether lang=es may fall back to primary credentials when *_ES secrets are unset.
     required: false
-    default: 'true'
+    default: 'false'
   enable-tiktok:
     description: Whether to restore optional TikTok credentials, enforce SECRETS_WRITE_TOKEN, and record the TikTok hash.
     required: false
@@ -103,6 +103,7 @@ runs:
         fi
 
         ACTIVE_TIKTOK_SECRET_NAME="TIKTOK_CONFIG"
+        ES_FALLBACK_PLATFORMS=()
         if [ "$INPUT_LANG" = "es" ]; then
           if [ -n "$YOUTUBE_TOKEN_JSON_ES" ]; then
             YOUTUBE_TOKEN_JSON="$YOUTUBE_TOKEN_JSON_ES"
@@ -112,7 +113,7 @@ runs:
             YOUTUBE_TOKEN_JSON=""
             YOUTUBE_TOKEN_BASE64="$YOUTUBE_TOKEN_BASE64_ES"
             echo "🇪🇸 Routing YouTube credentials to YOUTUBE_TOKEN_BASE64_ES."
-          elif [ "$ALLOW_ES_FALLBACK" != "true" ]; then
+          elif [ "${ALLOW_ES_FALLBACK:-false}" != "true" ]; then
             YOUTUBE_TOKEN_JSON=""
             YOUTUBE_TOKEN_BASE64=""
             if [ "$INPUT_PLATFORM" = "all" ] || [ "$INPUT_PLATFORM" = "youtube" ]; then
@@ -120,19 +121,27 @@ runs:
               exit 1
             fi
           else
+            if [ "$INPUT_PLATFORM" = "all" ] || [ "$INPUT_PLATFORM" = "youtube" ]; then
+              echo "::warning title=Spanish YouTube Credential Fallback::YOUTUBE_TOKEN_JSON_ES and YOUTUBE_TOKEN_BASE64_ES are unset; falling back to primary English YouTube credentials for lang='es' (ALLOW_ES_CREDENTIAL_FALLBACK=true)."
+              ES_FALLBACK_PLATFORMS+=("YouTube (\`YOUTUBE_TOKEN_JSON_ES\` / \`YOUTUBE_TOKEN_BASE64_ES\` → primary YouTube secret)")
+            fi
             echo "ℹ️ YOUTUBE_TOKEN_JSON_ES not set; falling back to primary YouTube credentials for lang='es'."
           fi
 
           if [ -n "$INSTAGRAM_CONFIG_ES" ]; then
             INSTAGRAM_CONFIG="$INSTAGRAM_CONFIG_ES"
             echo "🇪🇸 Routing Instagram credentials to INSTAGRAM_CONFIG_ES."
-          elif [ "$ALLOW_ES_FALLBACK" != "true" ]; then
+          elif [ "${ALLOW_ES_FALLBACK:-false}" != "true" ]; then
             INSTAGRAM_CONFIG=""
             if [ "$INPUT_PLATFORM" = "all" ] || [ "$INPUT_PLATFORM" = "instagram" ]; then
               echo "❌ Error: INSTAGRAM_CONFIG_ES is missing for lang='es' and ALLOW_ES_CREDENTIAL_FALLBACK is disabled!" >&2
               exit 1
             fi
           else
+            if [ "$INPUT_PLATFORM" = "all" ] || [ "$INPUT_PLATFORM" = "instagram" ]; then
+              echo "::warning title=Spanish Instagram Credential Fallback::INSTAGRAM_CONFIG_ES is unset; falling back to primary English Instagram credentials for lang='es' (ALLOW_ES_CREDENTIAL_FALLBACK=true)."
+              ES_FALLBACK_PLATFORMS+=("Instagram (\`INSTAGRAM_CONFIG_ES\` → \`INSTAGRAM_CONFIG\`)")
+            fi
             echo "ℹ️ INSTAGRAM_CONFIG_ES not set; falling back to primary Instagram credentials for lang='es'."
           fi
 
@@ -141,13 +150,27 @@ runs:
               TIKTOK_CONFIG="$TIKTOK_CONFIG_ES"
               ACTIVE_TIKTOK_SECRET_NAME="TIKTOK_CONFIG_ES"
               echo "🇪🇸 Routing TikTok credentials to TIKTOK_CONFIG_ES."
-            elif [ "$ALLOW_ES_FALLBACK" != "true" ]; then
+            elif [ "${ALLOW_ES_FALLBACK:-false}" != "true" ]; then
               TIKTOK_CONFIG=""
               ACTIVE_TIKTOK_SECRET_NAME="TIKTOK_CONFIG_ES"
               echo "ℹ️ TIKTOK_CONFIG_ES not set and ALLOW_ES_CREDENTIAL_FALLBACK is disabled; skipping primary TIKTOK_CONFIG fallback."
             elif [ -n "$TIKTOK_CONFIG" ]; then
+              echo "::warning title=Spanish TikTok Credential Fallback::TIKTOK_CONFIG_ES is unset; falling back to primary English TikTok credentials for lang='es' (ALLOW_ES_CREDENTIAL_FALLBACK=true)."
+              ES_FALLBACK_PLATFORMS+=("TikTok (\`TIKTOK_CONFIG_ES\` → \`TIKTOK_CONFIG\`)")
               echo "ℹ️ TIKTOK_CONFIG_ES not set; falling back to primary TIKTOK_CONFIG for lang='es'."
             fi
+          fi
+
+          if [ "${#ES_FALLBACK_PLATFORMS[@]}" -gt 0 ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "### ⚠️ Spanish Credential Fallback Active (\`ALLOW_ES_CREDENTIAL_FALLBACK=true\`)"
+              echo ""
+              echo "One or more \`*_ES\` secrets are unset; falling back to primary English credentials for \`lang=es\`:"
+              for fb in "${ES_FALLBACK_PLATFORMS[@]}"; do
+                echo "- ${fb}"
+              done
+              echo ""
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
         fi
 

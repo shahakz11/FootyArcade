@@ -149,7 +149,12 @@ def build_competition_quiz_questions(
         wc_matches = _load_world_cup_linem_matches(root_dir) if root_dir else []
         scores_pool = ["3-3", "4-2", "1-0", "2-1", "2-0", "3-1", "1-1", "3-0"]
         for i, m in enumerate(wc_matches[:3]):
-            clash = m.get("clash_name") or f"{m.get('home_club_name')} vs {m.get('away_club_name')}"
+            home_n = m.get("home_club_name", "")
+            away_n = m.get("away_club_name", "")
+            if is_es and home_n and away_n:
+                clash = f"{translate_nationality_es(home_n)} vs {translate_nationality_es(away_n)}"
+            else:
+                clash = m.get("clash_name") or f"{home_n} vs {away_n}"
             score_str = f"{m.get('home_club_score', 0)}-{m.get('away_club_score', 0)}"
             opts, cidx = _deterministic_options(
                 score_str, [s for s in scores_pool if s != score_str], f"wc-match-{i}-{slug}"

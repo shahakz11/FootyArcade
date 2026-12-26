@@ -13,11 +13,11 @@
   },
   "touch_targets": {
     "min_size_px": 44,
-    "max_total_undersized": 2,
+    "max_total_undersized": 0,
     "max_hitbox_overlaps": 0,
     "per_route_max_undersized": {
-      "/": 1,
-      "/es/": 1,
+      "/": 0,
+      "/es/": 0,
       "/games/top_transfers.html": 0,
       "/games/transfer_destination.html": 0,
       "/games/top_scorers.html": 0,
