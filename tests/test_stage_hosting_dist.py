@@ -23,147 +23,448 @@ from scripts.stage_hosting_dist import (
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-class TestStageHostingDist(unittest.TestCase):
-    def test_stage_real_repo_and_verify(self):
-        """Staging the real repository populates only allowlisted public files and passes verification."""
-        with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+def _synthetic_html_page(
+    manifest_href: str,
+    icon_href: str,
+    *,
+    head_extra: str = "",
+    body: str = "ok",
+) -> str:
+    return (
+        "<!DOCTYPE html><html><head>"
+        f'<link rel="manifest" href="{manifest_href}"/>'
+        '<meta name="theme-color" content="#0e0e0e"/>'
+        f'<link rel="apple-touch-icon" sizes="180x180" href="{icon_href}"/>'
+        f"{head_extra}"
+        f"</head><body>{body}</body></html>"
+    )
 
-            errors, stats = verify_staged_dist(dist_dir)
-            self.assertEqual(errors, [], f"Unexpected verification errors: {errors}")
-            self.assertGreater(stats["files"], 100)
-            self.assertGreater(stats["bytes"], 0)
-            self.assertLessEqual(stats["bytes"], MAX_DIST_BYTES)
-            self.assertGreater(stats["sitemap_routes"], 20)
-            self.assertGreater(stats["sw_assets"], 5)
-            self.assertGreaterEqual(stats["active_games"], 11)
-            self.assertEqual(stats["league_pack_files"], EXPECTED_LEAGUE_PACK_COUNT)
 
-            # Confirm all core root files exist
-            for fname in ALLOWED_ROOT_FILES:
-                self.assertTrue((dist_dir / fname).is_file(), f"Missing {fname} in dist/")
-            self.assertTrue(
-                (dist_dir / "llms-full.txt").is_file(), "Missing llms-full.txt in dist/"
+def _build_synthetic_staged_dist(base_dir: Path, *, include_league_pack: bool = True) -> Path:
+    """Create a minimal, clean staged dist/ tree for fast isolated negative verification tests."""
+    dist_dir = base_dir / "dist"
+    dist_dir.mkdir(parents=True, exist_ok=True)
+
+    games_entries = [
+        {
+            "id": "top_transfers",
+            "category": "Transfers",
+            "name": "Top Transfers",
+            "name_es": "Fichajes Top",
+            "description": "Name the ten most expensive football transfers for the daily club or league challenge.",
+            "description_es": "Nombra los diez fichajes mas caros del futbol para el reto diario del club o liga.",
+            "link": "games/top_transfers.html",
+            "link_es": "es/games/top_transfers.html",
+            "icon": "swap_horiz",
+            "accentHex": "#059669",
+            "initialLives": 5,
+            "launchDate": "2026-07-27",
+            "cycleDays": 360,
+        },
+        {
+            "id": "club_connect",
+            "category": "Clubs",
+            "name": "Club Connect",
+            "name_es": "Conecta Clubes",
+            "description": "Guess football players who played for every club shown in the daily connection puzzle.",
+            "description_es": "Adivina futbolistas que jugaron en cada club mostrado en el reto diario.",
+            "link": "games/club_connect.html",
+            "link_es": "es/games/club_connect.html",
+            "icon": "hub",
+            "accentHex": "#2563eb",
+            "initialLives": 5,
+            "launchDate": "2026-07-27",
+            "cycleDays": 360,
+        },
+        {
+            "id": "more_or_less",
+            "category": "Stats",
+            "name": "More or Less",
+            "name_es": "Mas o Menos",
+            "description": "Compare two football legends across goals, appearances, or transfer fees in each daily round.",
+            "description_es": "Compara dos leyendas del futbol en goles, partidos o traspasos en cada ronda diaria.",
+            "link": "games/more_or_less.html",
+            "link_es": "es/games/more_or_less.html",
+            "icon": "compare_arrows",
+            "accentHex": "#d97706",
+            "initialLives": 3,
+            "launchDate": "2026-07-27",
+            "cycleDays": 360,
+        },
+        {
+            "id": "anyone_but",
+            "category": "Trivia",
+            "name": "Anyone But",
+            "name_es": "Cualquiera Menos",
+            "description": "Find a valid footballer matching every clue while avoiding the excluded star player.",
+            "description_es": "Encuentra un futbolista valido que cumpla todas las pistas evitando al jugador excluido.",
+            "link": "games/anyone_but.html",
+            "link_es": "es/games/anyone_but.html",
+            "icon": "block",
+            "accentHex": "#dc2626",
+            "initialLives": 5,
+            "launchDate": "2026-07-27",
+            "cycleDays": 360,
+        },
+    ]
+
+    sitemap_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        "<url><loc>https://playmaker.best/</loc></url>"
+        "</urlset>"
+    )
+
+    for fname in ALLOWED_ROOT_FILES:
+        if fname in ("sitemap.xml", "sitemap-core.xml", "sitemap-archive.xml"):
+            (dist_dir / fname).write_text(sitemap_xml, encoding="utf-8")
+        elif fname == "sw.js":
+            (dist_dir / fname).write_text(
+                "const PRECACHE_ASSETS = ['./', './index.html', './assets/favicon.png', './assets/favicon-192.png'];",
+                encoding="utf-8",
+            )
+        elif fname == "games.json":
+            (dist_dir / fname).write_text(
+                json.dumps(games_entries, separators=(",", ":"), ensure_ascii=False),
+                encoding="utf-8",
+            )
+        elif fname == "manifest.json":
+            (dist_dir / fname).write_text(
+                json.dumps({"name": "Playmaker", "short_name": "Playmaker", "start_url": "/"}),
+                encoding="utf-8",
+            )
+        elif fname == "index.html":
+            (dist_dir / fname).write_text(
+                _synthetic_html_page(
+                    "manifest.json",
+                    "assets/apple-touch-icon.png",
+                    head_extra=(
+                        '<link rel="stylesheet" href="games/footy-ui.min.css"/>'
+                        '<link rel="modulepreload" href="games/chunks/chunk-shell.js"/>'
+                        '<script type="module" src="games/footy-shell.min.js"></script>'
+                    ),
+                ),
+                encoding="utf-8",
+            )
+        elif fname.endswith(".html"):
+            (dist_dir / fname).write_text(
+                _synthetic_html_page("manifest.json", "assets/apple-touch-icon.png"),
+                encoding="utf-8",
+            )
+        else:
+            (dist_dir / fname).write_text("ok", encoding="utf-8")
+
+    for dname in ALLOWED_PUBLIC_DIRS:
+        d = dist_dir / dname
+        d.mkdir(parents=True, exist_ok=True)
+        if dname == "assets":
+            for icon_name in ("favicon.png", "favicon-192.png", "apple-touch-icon.png"):
+                (d / icon_name).write_bytes(b"png")
+            for subdir in ALLOWED_ASSET_SUBDIRS:
+                sd = d / subdir
+                sd.mkdir(parents=True, exist_ok=True)
+                (sd / "badge.png").write_bytes(b"png")
+        elif dname == "games":
+            chunks_dir = d / "chunks"
+            chunks_dir.mkdir(parents=True, exist_ok=True)
+            (chunks_dir / "chunk-ui.js").write_text(
+                "export const uiChunk = true;\n", encoding="utf-8"
+            )
+            (chunks_dir / "chunk-shell.js").write_text(
+                "export const shellChunk = true;\n", encoding="utf-8"
+            )
+            (d / "footy-ui.min.js").write_text("import './chunks/chunk-ui.js';\n", encoding="utf-8")
+            (d / "footy-shell.min.js").write_text(
+                "import './chunks/chunk-shell.js';\n", encoding="utf-8"
+            )
+            (d / "footy-ui.min.css").write_text("body{margin:0;}\n", encoding="utf-8")
+            for entry in games_entries:
+                gid = entry["id"]
+                body = (
+                    "<script>const PUZZLE_NUMBER = 42;</script>" if gid == "more_or_less" else "ok"
+                )
+                (d / f"{gid}.html").write_text(
+                    _synthetic_html_page(
+                        "../manifest.json",
+                        "../assets/apple-touch-icon.png",
+                        head_extra=(
+                            '<link rel="stylesheet" href="../games/footy-ui.min.css"/>'
+                            '<link rel="modulepreload" href="../games/chunks/chunk-ui.js"/>'
+                            '<script type="module" src="../games/footy-ui.min.js"></script>'
+                        ),
+                        body=body,
+                    ),
+                    encoding="utf-8",
+                )
+            if include_league_pack:
+                (d / "footy-league-mode.min.js").write_text(
+                    "export const leagueMode = true;\n", encoding="utf-8"
+                )
+                pools_dir = d / "league-packs" / "_pools"
+                pools_dir.mkdir(parents=True, exist_ok=True)
+                (pools_dir / "premier_league_pool.json").write_text(
+                    json.dumps(
+                        {"valid_players": [f"Premier League Player {i:03d}" for i in range(1, 50)]}
+                    ),
+                    encoding="utf-8",
+                )
+                pack_dir = d / "league-packs" / "premier-league" / "top_scorers"
+                pack_dir.mkdir(parents=True, exist_ok=True)
+                (pack_dir / "index.json").write_text(
+                    json.dumps(
+                        {
+                            "version": "1",
+                            "game_id": "top_scorers",
+                            "count": 1,
+                            "chunk_size": 10,
+                            "chunks": ["c0.json"],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                (pack_dir / "c0.json").write_text(
+                    json.dumps(
+                        {
+                            "puzzles": [
+                                {
+                                    "id": 1,
+                                    "data": {
+                                        "steps": [
+                                            {"valid_players_pool": {"id": "premier_league_pool"}}
+                                        ]
+                                    },
+                                }
+                            ]
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+        elif dname == "es":
+            (d / "manifest.json").write_text(
+                json.dumps(
+                    {"name": "Playmaker ES", "short_name": "Playmaker", "start_url": "/es/"}
+                ),
+                encoding="utf-8",
+            )
+            es_games_dir = d / "games"
+            es_games_dir.mkdir(parents=True, exist_ok=True)
+            for entry in games_entries:
+                gid = entry["id"]
+                (es_games_dir / f"{gid}.html").write_text(
+                    _synthetic_html_page(
+                        "../manifest.json",
+                        "../../assets/apple-touch-icon.png",
+                        head_extra=(
+                            '<link rel="stylesheet" href="../../games/footy-ui.min.css"/>'
+                            '<link rel="modulepreload" href="../../games/chunks/chunk-ui.js"/>'
+                            '<script type="module" src="../../games/footy-ui.min.js"></script>'
+                        ),
+                    ),
+                    encoding="utf-8",
+                )
+            es_resp_dir = d / "respuestas"
+            es_resp_dir.mkdir(parents=True, exist_ok=True)
+            (es_resp_dir / "index.html").write_text(
+                _synthetic_html_page(
+                    "../manifest.json",
+                    "../../assets/apple-touch-icon.png",
+                    body="<main></main>",
+                ),
+                encoding="utf-8",
+            )
+        elif dname == "answers":
+            (d / "index.html").write_text(
+                _synthetic_html_page(
+                    "../manifest.json",
+                    "../assets/apple-touch-icon.png",
+                    body="<main></main>",
+                ),
+                encoding="utf-8",
+            )
+        elif dname == "guides":
+            how_to_dir = d / "how-to-play"
+            how_to_dir.mkdir(parents=True, exist_ok=True)
+            (how_to_dir / "index.html").write_text(
+                _synthetic_html_page(
+                    "../../manifest.json",
+                    "../../assets/apple-touch-icon.png",
+                    head_extra=(
+                        '<link rel="stylesheet" href="../../games/footy-ui.min.css"/>'
+                        '<link rel="modulepreload" href="../../games/chunks/chunk-shell.js"/>'
+                        '<script type="module" src="../../games/footy-shell.min.js"></script>'
+                    ),
+                ),
+                encoding="utf-8",
+            )
+        else:
+            (d / "index.html").write_text(
+                _synthetic_html_page("../manifest.json", "../assets/apple-touch-icon.png"),
+                encoding="utf-8",
             )
 
-            # Confirm all public directories exist
-            for dname in ALLOWED_PUBLIC_DIRS:
-                self.assertTrue((dist_dir / dname).is_dir(), f"Missing {dname}/ in dist/")
+    return dist_dir
 
-            # Confirm allowlisted assets subdirectories and root icons exist
-            for subdir in ALLOWED_ASSET_SUBDIRS:
-                self.assertTrue(
-                    (dist_dir / "assets" / subdir).is_dir(),
-                    f"Missing assets/{subdir}/ in dist/",
-                )
-            for root_icon in ("favicon.png", "favicon-192.png", "social_share.png", "logo.png"):
-                self.assertTrue(
-                    (dist_dir / "assets" / root_icon).is_file(),
-                    f"Missing assets/{root_icon} in dist/",
-                )
 
-            # Confirm non-web assets subdirectories and media files are absent
-            forbidden_asset_entries = [
-                "broll",
-                "avatar_clips",
-                "audio",
-                "players",
-                "fonts",
-                "map",
-                "portraits",
-                "preview_short.mp4",
-            ]
-            for entry_name in forbidden_asset_entries:
-                self.assertFalse(
-                    (dist_dir / "assets" / entry_name).exists(),
-                    f"Leaked non-web asset in dist/assets/: {entry_name}",
-                )
+class TestStageHostingDist(unittest.TestCase):
+    _real_dist_tmp: tempfile.TemporaryDirectory | None = None
+    _real_dist_dir: Path | None = None
 
-            # Confirm internal directories and root files are absent
-            forbidden_dirs = [
-                "scripts",
-                "gas",
-                "gas_outreach",
-                "video_engine",
-                "mockups",
-                "docs",
-                "supabase",
-                ".github",
-                ".stitch",
-                ".firebase",
-                "templates",
-                "tests",
-                "data",
-                "private",
-                "reports",
-                "src",
-            ]
-            for dname in forbidden_dirs:
-                self.assertFalse((dist_dir / dname).exists(), f"Leaked directory in dist/: {dname}")
+    @classmethod
+    def _get_real_dist_dir(cls) -> Path:
+        if cls._real_dist_dir is None:
+            cls._real_dist_tmp = tempfile.TemporaryDirectory()
+            cls._real_dist_dir = Path(cls._real_dist_tmp.name) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=cls._real_dist_dir)
+        return cls._real_dist_dir
 
-            forbidden_root_files = [
-                "admin_tiktok.html",
-                "tight_header_stadium.html",
-                "appsscript.json",
-                "package.json",
-                "package-lock.json",
-                "requirements.txt",
-                "puzzle_calendar_ledger.json",
-                "google-apps-script.js",
-                "all_players.json",
-                "all_clubs.json",
-                "historical_careers.json",
-            ]
-            for fname in forbidden_root_files:
-                self.assertFalse((dist_dir / fname).exists(), f"Leaked root file in dist/: {fname}")
+    @classmethod
+    def tearDownClass(cls) -> None:
+        if cls._real_dist_tmp is not None:
+            cls._real_dist_tmp.cleanup()
+            cls._real_dist_tmp = None
+            cls._real_dist_dir = None
+        super().tearDownClass()
 
-            for entry in dist_dir.iterdir():
-                self.assertFalse(
-                    entry.name.startswith("preview_career_flight_"),
-                    f"Leaked preview image in dist/: {entry.name}",
-                )
+    def test_stage_real_repo_and_verify(self):
+        """Staging the real repository populates only allowlisted public files and passes verification."""
+        dist_dir = self._get_real_dist_dir()
 
-            # Confirm minified runtime bundles are staged and unminified/legacy sources are excluded
-            for min_name in (
-                "footy-ui.min.js",
-                "footy-shell.min.js",
-                "footy-i18n.en.min.js",
-                "footy-i18n.es.min.js",
-                "footy-lobby.min.js",
-                "footy-top10-engine.min.js",
-                "footy-consent-init.min.js",
-                "footy-route-prefetch.min.js",
-                "footy-ui.min.css",
-                "footy-ui-deferred.min.css",
-                "footy-lobby-deferred.min.css",
-            ):
-                self.assertTrue(
-                    (dist_dir / "games" / min_name).is_file(), f"Missing games/{min_name} in dist/"
-                )
-            for src_name in (
-                "footy-ui.js",
-                "footy-shell.js",
-                "footy-i18n.js",
-                "footy-i18n.min.js",
-                "footy-lobby.js",
-                "footy-top10-engine.js",
-                "footy-consent-init.js",
-                "footy-route-prefetch.js",
-                "footy-ui.css",
-                "footy-ui-deferred.css",
-                "footy-lobby-deferred.css",
-            ):
-                self.assertFalse(
-                    (dist_dir / "games" / src_name).exists(),
-                    f"Leaked unminified/legacy games/{src_name} in dist/",
-                )
+        errors, stats = verify_staged_dist(dist_dir)
+        self.assertEqual(errors, [], f"Unexpected verification errors: {errors}")
+        self.assertGreater(stats["files"], 100)
+        self.assertGreater(stats["bytes"], 0)
+        self.assertLessEqual(stats["bytes"], MAX_DIST_BYTES)
+        self.assertGreater(stats["sitemap_routes"], 20)
+        self.assertGreater(stats["sw_assets"], 5)
+        self.assertGreaterEqual(stats["active_games"], 11)
+        self.assertEqual(stats["league_pack_files"], EXPECTED_LEAGUE_PACK_COUNT)
+        self.assertGreaterEqual(stats["html_pwa_checked"], 250)
+        self.assertFalse((dist_dir / "firebase.json").exists())
 
-            # Confirm verify_staged_dist rejects unminified consent/prefetch scripts if leaked
+        # Confirm all core root files exist
+        for fname in ALLOWED_ROOT_FILES:
+            self.assertTrue((dist_dir / fname).is_file(), f"Missing {fname} in dist/")
+        self.assertTrue((dist_dir / "llms-full.txt").is_file(), "Missing llms-full.txt in dist/")
+
+        # Confirm all public directories exist
+        for dname in ALLOWED_PUBLIC_DIRS:
+            self.assertTrue((dist_dir / dname).is_dir(), f"Missing {dname}/ in dist/")
+
+        # Confirm allowlisted assets subdirectories and root icons exist
+        for subdir in ALLOWED_ASSET_SUBDIRS:
+            self.assertTrue(
+                (dist_dir / "assets" / subdir).is_dir(),
+                f"Missing assets/{subdir}/ in dist/",
+            )
+        for root_icon in ("favicon.png", "favicon-192.png", "social_share.png", "logo.png"):
+            self.assertTrue(
+                (dist_dir / "assets" / root_icon).is_file(),
+                f"Missing assets/{root_icon} in dist/",
+            )
+
+        # Confirm non-web assets subdirectories and media files are absent
+        forbidden_asset_entries = [
+            "broll",
+            "avatar_clips",
+            "audio",
+            "players",
+            "fonts",
+            "map",
+            "portraits",
+            "preview_short.mp4",
+        ]
+        for entry_name in forbidden_asset_entries:
+            self.assertFalse(
+                (dist_dir / "assets" / entry_name).exists(),
+                f"Leaked non-web asset in dist/assets/: {entry_name}",
+            )
+
+        # Confirm internal directories and root files are absent
+        forbidden_dirs = [
+            "scripts",
+            "gas",
+            "gas_outreach",
+            "video_engine",
+            "mockups",
+            "docs",
+            "supabase",
+            ".github",
+            ".stitch",
+            ".firebase",
+            "templates",
+            "tests",
+            "data",
+            "private",
+            "reports",
+            "src",
+        ]
+        for dname in forbidden_dirs:
+            self.assertFalse((dist_dir / dname).exists(), f"Leaked directory in dist/: {dname}")
+
+        forbidden_root_files = [
+            "admin_tiktok.html",
+            "tight_header_stadium.html",
+            "appsscript.json",
+            "package.json",
+            "package-lock.json",
+            "requirements.txt",
+            "puzzle_calendar_ledger.json",
+            "google-apps-script.js",
+            "all_players.json",
+            "all_clubs.json",
+            "historical_careers.json",
+        ]
+        for fname in forbidden_root_files:
+            self.assertFalse((dist_dir / fname).exists(), f"Leaked root file in dist/: {fname}")
+
+        for entry in dist_dir.iterdir():
+            self.assertFalse(
+                entry.name.startswith("preview_career_flight_"),
+                f"Leaked preview image in dist/: {entry.name}",
+            )
+
+        # Confirm minified runtime bundles are staged and unminified/legacy sources are excluded
+        for min_name in (
+            "footy-ui.min.js",
+            "footy-shell.min.js",
+            "footy-i18n.en.min.js",
+            "footy-i18n.es.min.js",
+            "footy-lobby.min.js",
+            "footy-top10-engine.min.js",
+            "footy-consent-init.min.js",
+            "footy-route-prefetch.min.js",
+            "footy-ui.min.css",
+            "footy-ui-deferred.min.css",
+            "footy-lobby-deferred.min.css",
+        ):
+            self.assertTrue(
+                (dist_dir / "games" / min_name).is_file(), f"Missing games/{min_name} in dist/"
+            )
+        for src_name in (
+            "footy-ui.js",
+            "footy-shell.js",
+            "footy-i18n.js",
+            "footy-i18n.min.js",
+            "footy-lobby.js",
+            "footy-top10-engine.js",
+            "footy-consent-init.js",
+            "footy-route-prefetch.js",
+            "footy-ui.css",
+            "footy-ui-deferred.css",
+            "footy-lobby-deferred.css",
+        ):
+            self.assertFalse(
+                (dist_dir / "games" / src_name).exists(),
+                f"Leaked unminified/legacy games/{src_name} in dist/",
+            )
+
+        # Confirm verify_staged_dist rejects unminified consent/prefetch scripts if leaked
+        with tempfile.TemporaryDirectory() as tmp:
+            synth_dist = _build_synthetic_staged_dist(Path(tmp))
             for leaked_src in ("footy-consent-init.js", "footy-route-prefetch.js"):
-                leaked_path = dist_dir / "games" / leaked_src
+                leaked_path = synth_dist / "games" / leaked_src
                 leaked_path.write_text("// unminified", encoding="utf-8")
-                leaked_errors, _ = verify_staged_dist(dist_dir)
+                leaked_errors, _ = verify_staged_dist(synth_dist, expected_league_pack_count=1)
                 self.assertTrue(
                     any(leaked_src in err for err in leaked_errors),
                     f"Expected verification error for leaked games/{leaked_src}, got {leaked_errors}",
@@ -173,8 +474,8 @@ class TestStageHostingDist(unittest.TestCase):
     def test_verify_fails_when_required_file_missing(self):
         """Verification exits non-zero when a required public root file is missing."""
         with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            dist_dir = _build_synthetic_staged_dist(Path(tmp), include_league_pack=False)
+            self.assertEqual(main(["--output", str(dist_dir), "--verify-only"]), 0)
             (dist_dir / "games.json").unlink()
 
             exit_code = main(["--output", str(dist_dir), "--verify-only"])
@@ -183,14 +484,13 @@ class TestStageHostingDist(unittest.TestCase):
     def test_verify_fails_when_sw_precache_or_active_game_missing(self):
         """Verification fails if a sw.js precache asset or an active game page is missing."""
         with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
 
             # Remove a sw.js precached asset
             favicon_png = dist_dir / "assets" / "favicon-192.png"
             favicon_bytes = favicon_png.read_bytes()
             favicon_png.unlink()
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     "Service worker precache asset missing" in err
@@ -204,7 +504,7 @@ class TestStageHostingDist(unittest.TestCase):
             # Remove an active game HTML page declared in games.json
             game_page = dist_dir / "games" / "top_transfers.html"
             game_page.unlink()
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     "Active game page missing" in err and "games/top_transfers.html" in err
@@ -216,13 +516,12 @@ class TestStageHostingDist(unittest.TestCase):
     def test_verify_fails_when_non_web_asset_dir_or_file_staged(self):
         """Verification fails if a non-web directory or media file is staged into dist/assets/."""
         with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
 
             broll_dir = dist_dir / "assets" / "broll"
             broll_dir.mkdir()
             (broll_dir / "clip.mp4").write_bytes(b"fake-video")
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     "Unexpected asset directory" in err and "assets/broll/" in err for err in errors
@@ -234,7 +533,7 @@ class TestStageHostingDist(unittest.TestCase):
 
             preview_mp4 = dist_dir / "assets" / "preview_short.mp4"
             preview_mp4.write_bytes(b"fake-video")
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any("assets/preview_short.mp4" in err for err in errors),
                 f"Expected error for assets/preview_short.mp4, got {errors}",
@@ -243,8 +542,7 @@ class TestStageHostingDist(unittest.TestCase):
     def test_verify_fails_when_dist_exceeds_max_bytes(self):
         """Verification fails if staged dist/ exceeds the configured byte-size ceiling."""
         with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            dist_dir = _build_synthetic_staged_dist(Path(tmp), include_league_pack=False)
 
             errors, stats = verify_staged_dist(dist_dir, max_dist_bytes=1024)
             self.assertGreater(stats["bytes"], 1024)
@@ -258,13 +556,12 @@ class TestStageHostingDist(unittest.TestCase):
     def test_verify_fails_on_forbidden_extensions_and_dotfiles(self):
         """Verification rejects every forbidden extension and hidden dotfile in dist/."""
         with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
 
             for ext in sorted(FORBIDDEN_EXTENSIONS):
                 leaked = dist_dir / "games" / f"leaked{ext}"
                 leaked.write_text("secret", encoding="utf-8")
-                errors, _ = verify_staged_dist(dist_dir)
+                errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
                 self.assertTrue(
                     any(ext in err for err in errors),
                     f"Expected verification error for forbidden extension {ext}, got {errors}",
@@ -273,7 +570,7 @@ class TestStageHostingDist(unittest.TestCase):
 
             ds_store = dist_dir / "assets" / ".DS_Store"
             ds_store.write_text("junk", encoding="utf-8")
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(".DS_Store" in err for err in errors),
                 f"Expected verification error for .DS_Store, got {errors}",
@@ -391,8 +688,7 @@ class TestStageHostingDist(unittest.TestCase):
         from scripts.stage_hosting_dist import _compute_live_today_puzzle_num
 
         with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
 
             games_list = json.loads((dist_dir / "games.json").read_text(encoding="utf-8"))
             club_cfg = next(g for g in games_list if g["id"] == "club_connect")
@@ -411,7 +707,7 @@ class TestStageHostingDist(unittest.TestCase):
                     ),
                     encoding="utf-8",
                 )
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertEqual(
                 errors,
                 [],
@@ -424,7 +720,7 @@ class TestStageHostingDist(unittest.TestCase):
                 json.dumps({"puzzleNum": 9999, "puzzleId": 9999, "data": {"clubs": []}}),
                 encoding="utf-8",
             )
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     "Future/unpublished puzzle JSON" in err and "p9999.json" in err
@@ -440,7 +736,7 @@ class TestStageHostingDist(unittest.TestCase):
                 json.dumps({"puzzleNum": 3, "puzzleId": 3, "data": {}}),
                 encoding="utf-8",
             )
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any("Mismatched puzzleNum" in err for err in errors),
                 f"Expected mismatched puzzleNum error, got: {errors}",
@@ -481,47 +777,43 @@ class TestStageHostingDist(unittest.TestCase):
         }
 
         source_games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+        dist_dir = self._get_real_dist_dir()
 
-        with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+        staged_path = dist_dir / "games.json"
+        staged_bytes = staged_path.read_bytes()
+        staged_gzip_bytes = gzip.compress(staged_bytes)
+        staged_games = json.loads(staged_bytes.decode("utf-8"))
 
-            staged_path = dist_dir / "games.json"
-            staged_bytes = staged_path.read_bytes()
-            staged_gzip_bytes = gzip.compress(staged_bytes)
-            staged_games = json.loads(staged_bytes.decode("utf-8"))
+        self.assertEqual(len(staged_games), len(source_games))
+        self.assertEqual(
+            [g["id"] for g in staged_games],
+            [g["id"] for g in source_games],
+        )
+        self.assertLessEqual(len(staged_bytes), 7000)
+        self.assertLessEqual(len(staged_bytes), MAX_STAGED_GAMES_JSON_BYTES)
+        self.assertLessEqual(len(staged_gzip_bytes), 2500)
 
-            self.assertEqual(len(staged_games), len(source_games))
-            self.assertEqual(
-                [g["id"] for g in staged_games],
-                [g["id"] for g in source_games],
+        for src_entry, staged_entry in zip(source_games, staged_games):
+            staged_keys = set(staged_entry.keys())
+            self.assertTrue(
+                staged_keys.issubset(ALLOWED_RUNTIME_GAMES_JSON_KEYS),
+                f"Unexpected keys in staged entry {staged_entry.get('id')}: "
+                f"{sorted(staged_keys - ALLOWED_RUNTIME_GAMES_JSON_KEYS)}",
             )
-            self.assertLessEqual(len(staged_bytes), 7000)
-            self.assertLessEqual(len(staged_bytes), MAX_STAGED_GAMES_JSON_BYTES)
-            self.assertLessEqual(len(staged_gzip_bytes), 2500)
-
-            for src_entry, staged_entry in zip(source_games, staged_games):
-                staged_keys = set(staged_entry.keys())
-                self.assertTrue(
-                    staged_keys.issubset(ALLOWED_RUNTIME_GAMES_JSON_KEYS),
-                    f"Unexpected keys in staged entry {staged_entry.get('id')}: "
-                    f"{sorted(staged_keys - ALLOWED_RUNTIME_GAMES_JSON_KEYS)}",
-                )
-                self.assertEqual(staged_keys & build_only_keys, set())
-                for key in expected_runtime_keys:
-                    self.assertIn(key, staged_entry)
-                    self.assertEqual(staged_entry[key], src_entry[key])
-                for optional_key in ("livesLabel", "livesLabel_es"):
-                    if optional_key in src_entry:
-                        self.assertEqual(staged_entry.get(optional_key), src_entry[optional_key])
+            self.assertEqual(staged_keys & build_only_keys, set())
+            for key in expected_runtime_keys:
+                self.assertIn(key, staged_entry)
+                self.assertEqual(staged_entry[key], src_entry[key])
+            for optional_key in ("livesLabel", "livesLabel_es"):
+                if optional_key in src_entry:
+                    self.assertEqual(staged_entry.get(optional_key), src_entry[optional_key])
 
     def test_stage_games_json_is_idempotent(self):
         """Re-running stage_hosting_dist() on already-staged output produces byte-identical games.json."""
+        first_dist = self._get_real_dist_dir()
         with tempfile.TemporaryDirectory() as tmp:
-            first_dist = Path(tmp) / "dist_pass1"
             second_dist = Path(tmp) / "dist_pass2"
 
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=first_dist)
             stage_hosting_dist(repo_root=first_dist, dist_dir=second_dist)
 
             self.assertEqual(
@@ -534,8 +826,7 @@ class TestStageHostingDist(unittest.TestCase):
     def test_verify_rejects_leaked_build_only_fields_and_oversized_games_json(self):
         """Verification fails if build-only SEO fields leak into dist/games.json or size exceeds ceiling."""
         with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            dist_dir = _build_synthetic_staged_dist(Path(tmp), include_league_pack=False)
 
             games_path = dist_dir / "games.json"
             original_bytes = games_path.read_bytes()
@@ -570,8 +861,7 @@ class TestStageHostingDist(unittest.TestCase):
         import shutil
 
         with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
 
             sample_dir = dist_dir / "games" / "league-packs" / "premier-league" / "top_scorers"
             manifest_path = sample_dir / "index.json"
@@ -579,11 +869,11 @@ class TestStageHostingDist(unittest.TestCase):
             orig_manifest = manifest_path.read_bytes()
             orig_chunk0 = chunk0_path.read_bytes()
 
-            # 1. Missing pack directory (EXPECTED_LEAGUE_PACK_COUNT - 1)
+            # 1. Missing pack directory / pack count mismatch against EXPECTED_LEAGUE_PACK_COUNT
             backup_dir = Path(tmp) / "backup_top_scorers"
             shutil.move(str(sample_dir), str(backup_dir))
             errors, stats = verify_staged_dist(dist_dir)
-            self.assertEqual(stats["league_pack_files"], EXPECTED_LEAGUE_PACK_COUNT - 1)
+            self.assertEqual(stats["league_pack_files"], 0)
             self.assertTrue(
                 any(
                     "games/league-packs" in err
@@ -596,7 +886,7 @@ class TestStageHostingDist(unittest.TestCase):
 
             # 2. Malformed manifest JSON
             manifest_path.write_text("{not valid json", encoding="utf-8")
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any("Invalid JSON in staged league pack manifest" in err for err in errors),
                 f"Expected malformed manifest JSON error, got: {errors}",
@@ -605,7 +895,7 @@ class TestStageHostingDist(unittest.TestCase):
 
             # 3. Empty puzzles array in chunk
             chunk0_path.write_text(json.dumps({"puzzles": []}), encoding="utf-8")
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any("Empty or missing 'puzzles' array" in err for err in errors),
                 f"Expected empty chunk puzzles error, got: {errors}",
@@ -617,7 +907,7 @@ class TestStageHostingDist(unittest.TestCase):
                 dist_dir / "games" / "league-packs" / "premier-league" / "top_scorers.json"
             )
             legacy_file.write_text("{}", encoding="utf-8")
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any("Unexpected entry in dist/games/league-packs/" in err for err in errors),
                 f"Expected legacy monolithic file error, got: {errors}",
@@ -629,7 +919,7 @@ class TestStageHostingDist(unittest.TestCase):
             first_pool = sorted(pools_dir.glob("*.json"))[0]
             first_pool_bytes = first_pool.read_bytes()
             first_pool.unlink()
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any("Missing shared pool" in err for err in errors),
                 f"Expected missing shared pool error, got: {errors}",
@@ -637,7 +927,9 @@ class TestStageHostingDist(unittest.TestCase):
             first_pool.write_bytes(first_pool_bytes)
 
             # 6. Oversized league packs
-            errors, _ = verify_staged_dist(dist_dir, max_league_packs_bytes=1024)
+            errors, _ = verify_staged_dist(
+                dist_dir, expected_league_pack_count=1, max_league_packs_bytes=1024
+            )
             self.assertTrue(
                 any("games/league-packs" in err and "exceeds ceiling" in err for err in errors),
                 f"Expected league-packs size ceiling error, got: {errors}",
@@ -645,7 +937,7 @@ class TestStageHostingDist(unittest.TestCase):
 
             # 7. Missing games/league-packs directory when footy-league-mode.min.js is staged
             shutil.rmtree(dist_dir / "games" / "league-packs")
-            errors, stats = verify_staged_dist(dist_dir)
+            errors, stats = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertEqual(stats["league_pack_files"], 0)
             self.assertTrue(
                 any("Missing required league packs directory" in err for err in errors),
@@ -657,12 +949,11 @@ class TestStageHostingDist(unittest.TestCase):
         import re
 
         with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
 
-            errors, stats = verify_staged_dist(dist_dir)
+            errors, stats = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertEqual(errors, [], f"Expected clean staged dist, got: {errors}")
-            self.assertGreaterEqual(stats["html_pwa_checked"], 250)
+            self.assertGreater(stats["html_pwa_checked"], 10)
 
             target_html = dist_dir / "about.html"
             original = target_html.read_text(encoding="utf-8")
@@ -672,7 +963,7 @@ class TestStageHostingDist(unittest.TestCase):
                 re.sub(r'<meta\b[^>]*name=["\']theme-color["\'][^>]*>', "", original, flags=re.I),
                 encoding="utf-8",
             )
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     'missing <meta name="theme-color">' in err and "about.html" in err
@@ -686,7 +977,7 @@ class TestStageHostingDist(unittest.TestCase):
                 re.sub(r'<link\b[^>]*rel=["\']manifest["\'][^>]*>', "", original, flags=re.I),
                 encoding="utf-8",
             )
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     'missing <link rel="manifest">' in err and "about.html" in err for err in errors
@@ -704,7 +995,7 @@ class TestStageHostingDist(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     "does not resolve to a staged manifest.json" in err and "about.html" in err
@@ -720,7 +1011,7 @@ class TestStageHostingDist(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     'missing <link rel="apple-touch-icon">' in err and "about.html" in err
@@ -734,8 +1025,7 @@ class TestStageHostingDist(unittest.TestCase):
         import re
 
         with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
 
             en_hub = dist_dir / "answers" / "index.html"
             es_hub = dist_dir / "es" / "respuestas" / "index.html"
@@ -750,7 +1040,7 @@ class TestStageHostingDist(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     "Broken internal link in answers/index.html" in err
@@ -769,7 +1059,7 @@ class TestStageHostingDist(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     "Broken internal link in es/respuestas/index.html" in err
@@ -795,7 +1085,7 @@ class TestStageHostingDist(unittest.TestCase):
                 orig_en.replace("</main>", f"{spoiler_card}</main>"),
                 encoding="utf-8",
             )
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     "Live puzzle spoiler in answers/index.html" in err
@@ -808,8 +1098,7 @@ class TestStageHostingDist(unittest.TestCase):
     def test_verify_answers_hubs_validates_permalinks_and_excludes_firebase_json(self):
         """Staging excludes firebase.json from dist/ and validates _p{N}.html permalink targets."""
         with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
 
             # firebase.json must never be staged as a public file inside dist/
             self.assertFalse((dist_dir / "firebase.json").exists())
@@ -835,7 +1124,7 @@ class TestStageHostingDist(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertEqual(
                 [err for err in errors if "/games/top_transfers_p1.html" in err],
                 [],
@@ -850,7 +1139,7 @@ class TestStageHostingDist(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     "Broken internal link in answers/index.html" in err
@@ -870,7 +1159,7 @@ class TestStageHostingDist(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     "Broken internal link in es/respuestas/index.html" in err
@@ -886,8 +1175,7 @@ class TestStageHostingDist(unittest.TestCase):
         import re
 
         with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
 
             game_page = dist_dir / "games" / "anyone_but.html"
             orig_html = game_page.read_text(encoding="utf-8")
@@ -899,7 +1187,7 @@ class TestStageHostingDist(unittest.TestCase):
                 orig_html,
             )
             game_page.write_text(stripped_html, encoding="utf-8")
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     "games/anyone_but.html missing modulepreload for static footy-ui.min.js chunk"
@@ -915,7 +1203,7 @@ class TestStageHostingDist(unittest.TestCase):
                 '<link rel="modulepreload" href="../games/chunks/chunk-NONEXISTENT.js"/>\n</head>',
             )
             game_page.write_text(drifted_html, encoding="utf-8")
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     "Missing modulepreload chunk referenced by games/anyone_but.html: games/chunks/chunk-NONEXISTENT.js"
@@ -930,8 +1218,7 @@ class TestStageHostingDist(unittest.TestCase):
         import re
 
         with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
 
             index_page = dist_dir / "index.html"
             orig_index = index_page.read_text(encoding="utf-8")
@@ -943,7 +1230,7 @@ class TestStageHostingDist(unittest.TestCase):
                 orig_index,
             )
             index_page.write_text(stripped_index, encoding="utf-8")
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     "index.html missing modulepreload for static footy-shell.min.js chunk" in err
@@ -962,7 +1249,7 @@ class TestStageHostingDist(unittest.TestCase):
                 1,
             )
             guide_page.write_text(wrong_prefix_guide, encoding="utf-8")
-            errors, _ = verify_staged_dist(dist_dir)
+            errors, _ = verify_staged_dist(dist_dir, expected_league_pack_count=1)
             self.assertTrue(
                 any(
                     "guides/how-to-play/index.html modulepreload href" in err
@@ -987,15 +1274,16 @@ class TestStageHostingDist(unittest.TestCase):
         """_verify_entity_hubs detects missing pages, raw JSON array leaks, raw competition slugs, and English positions on ES nation hubs."""
         from scripts.stage_hosting_dist import _verify_entity_hubs
 
-        with tempfile.TemporaryDirectory() as tmp:
-            dist_dir = Path(tmp) / "dist"
-            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+        dist_dir = self._get_real_dist_dir()
+        milan_en = dist_dir / "clubs" / "ac-milan" / "index.html"
+        alemania_es = dist_dir / "es" / "selecciones" / "alemania" / "index.html"
+        orig_milan = milan_en.read_text(encoding="utf-8")
+        orig_alemania = alemania_es.read_text(encoding="utf-8")
 
+        try:
             self.assertEqual(_verify_entity_hubs(dist_dir), [])
 
             # 1. Raw JSON array artifact '[&quot;'
-            milan_en = dist_dir / "clubs" / "ac-milan" / "index.html"
-            orig_milan = milan_en.read_text(encoding="utf-8")
             milan_en.write_text(
                 orig_milan.replace("Luka Modrić", "[&quot;Luka Modrić&quot;]", 1),
                 encoding="utf-8",
@@ -1021,8 +1309,6 @@ class TestStageHostingDist(unittest.TestCase):
             milan_en.write_text(orig_milan, encoding="utf-8")
 
             # 3. Untranslated English position on /es/selecciones/*/
-            alemania_es = dist_dir / "es" / "selecciones" / "alemania" / "index.html"
-            orig_alemania = alemania_es.read_text(encoding="utf-8")
             alemania_es.write_text(
                 orig_alemania.replace("Defensa</td>", "Defender</td>", 1),
                 encoding="utf-8",
@@ -1047,6 +1333,9 @@ class TestStageHostingDist(unittest.TestCase):
                 ),
                 f"Expected missing entity hub page error, got: {errors}",
             )
+        finally:
+            milan_en.write_text(orig_milan, encoding="utf-8")
+            alemania_es.write_text(orig_alemania, encoding="utf-8")
 
     def test_verify_puzzle_archive_requires_today_puzzle_and_allows_prelaunch(self):
         """_verify_puzzle_archive_dir rejects missing today's live puzzle after rollover and allows today_puzzle_num == 0."""
