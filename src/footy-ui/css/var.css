@@ -171,7 +171,7 @@
   text-align: left;
 }
 .fa-var-box--ok {
-  --var-box-accent: var(--fa-correct-hex);
+  --var-box-accent: var(--fa-positive-text);
   background: rgba(var(--fa-correct-rgb), 0.12);
   border: 1px solid rgba(var(--fa-correct-rgb), 0.35);
 }
@@ -181,7 +181,7 @@
   border: 1px solid rgba(var(--fa-partial-rgb), 0.4);
 }
 .fa-var-box--rej {
-  --var-box-accent: var(--fa-error-hex);
+  --var-box-accent: var(--fa-error-text);
   background: rgba(var(--fa-error-rgb), 0.1);
   border: 1px solid rgba(var(--fa-error-rgb), 0.3);
 }
@@ -220,7 +220,7 @@
   font-weight: 700;
   text-transform: uppercase;
   font-size: 0.68rem;
-  color: var(--fa-correct-hex);
+  color: var(--fa-positive-text);
   letter-spacing: 0.05em;
 }
 .fa-var-actions {

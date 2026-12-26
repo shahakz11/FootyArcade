@@ -352,8 +352,10 @@ class TestSocialCaptionsAndBrandAlignment(unittest.TestCase):
             encoding="utf-8"
         )
         theme_ts = (REPO_ROOT / "video_engine/src/theme.ts").read_text(encoding="utf-8")
-        for token in ("Anton", "Space Grotesk", "Archivo Narrow", "#39FF14", "#0E0E0E", "#131313"):
+        for token in ("Anton", "Space Grotesk", "Archivo Narrow", "#10B981", "#0F172A", "#1E293B"):
             self.assertIn(token, carousel, f"Missing token {token!r} in h2h_carousel_template.html")
+        self.assertNotIn("#39FF14", carousel, "Retired neon #39FF14 must not appear in carousel")
+        for token in ("Anton", "Space Grotesk", "Archivo Narrow", "#39FF14", "#0E0E0E", "#131313"):
             self.assertIn(token, theme_ts, f"Missing token {token!r} in video_engine/src/theme.ts")
 
     def test_marketing_en_and_es_pages_showcase_all_active_modes_and_metadata(self):

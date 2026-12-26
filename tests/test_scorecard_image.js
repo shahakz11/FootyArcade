@@ -87,13 +87,27 @@ async function runTests() {
     pathToFileURL(path.join(ROOT, 'src', 'footy-ui', 'js', 'scorecard-image.js')).href
   );
 
-  // 1. Palette verification (Dark, Light, High Contrast)
+  // 1. Palette verification (Default Light, Dark, Light, High Contrast)
+  const defaultPal = scorecardMod.getScorecardPalette();
   const darkPal = scorecardMod.getScorecardPalette({ theme: 'dark', contrast: 'default' });
   const lightPal = scorecardMod.getScorecardPalette({ theme: 'light', contrast: 'default' });
   const hcDarkPal = scorecardMod.getScorecardPalette({ theme: 'dark', contrast: 'high' });
   const hcLightPal = scorecardMod.getScorecardPalette({ theme: 'light', contrast: 'high' });
 
+  assert.strictEqual(
+    defaultPal.theme,
+    'light',
+    'Default scorecard palette must be Editorial Light'
+  );
+  assert.strictEqual(
+    defaultPal.accent,
+    '#059669',
+    'Default light palette must use Editorial Emerald'
+  );
   assert.strictEqual(darkPal.theme, 'dark');
+  assert.strictEqual(darkPal.accent, '#10b981', 'Dark palette must use Editorial Dark emerald');
+  assert.strictEqual(darkPal.bgTop, '#0f172a', 'Dark palette must use Deep Slate background');
+  assert.strictEqual(darkPal.cardBg, '#1e293b', 'Dark palette must use Slate card surface');
   assert.strictEqual(lightPal.theme, 'light');
   assert.notStrictEqual(darkPal.cardBg, lightPal.cardBg, 'Light mode must use light card surface');
   assert.strictEqual(hcDarkPal.tileWin, '#f97316', 'High Contrast must swap green tile to orange');
@@ -1792,147 +1806,147 @@ async function runTests() {
     const GOLDEN_COMMAND_LOGS = {
       game_league_rarity__en_dark: {
         count: 70,
-        hash: '6c7cc756d7748c76d937973e1a143207702a44de0d3ff3975ecc19634fef3d19',
+        hash: 'bdeaff531672662d7794790622f6ae9cd0c8c58740a09ce0db459f68baf68c7a',
       },
       game_plain__en_dark: {
         count: 60,
-        hash: '2e15eed981c6a57179285ee0f373365ad5d7e9c10211d6abb94ae3e014c903bc',
+        hash: 'b13a83e0d02ed01dd4ae5f5eb4a225695121825b1c195ac0e4c1e33a0d6fca55',
       },
       daily__en_dark: {
         count: 109,
-        hash: '5118761fb3416048f3235d1cebb1984079f57fb6ad213c9722af2b68e2b5910e',
+        hash: '6c1d5fcff3cdb3772093637075297c617bd2e6e581f5c1e2f0975e5a480dead6',
       },
       pass_and_play_full__en_dark: {
         count: 49,
-        hash: 'c7565fa77bba620d7ca15b16220eead3c566851835461cf8d52e7949d4d2537a',
+        hash: '603a692e498d12d62741767a0ae5462640683b772c4efa590a7bf55a0c05c811',
       },
       pass_and_play_draw__en_dark: {
         count: 42,
-        hash: 'b36ff0082e1163201c6d3c3603cfc3680f02dc437e67d0f7d990b5eeea9f2327',
+        hash: 'aa7b19d9428c08f39435b18f8ee05a8cd462dcdcdf76c6fb15c894a4a453ee2a',
       },
       h2h_win_rarity__en_dark: {
         count: 52,
-        hash: '3c31dcf58072c4f51e6ba719865d3a598040366cd9ff1879b0f7c6fe9b167eea',
+        hash: '2f4ef3dd236b0e74b2ff2f47ff039ceb220d07f164e34443faa762a62433b65e',
       },
       h2h_loss_time__en_dark: {
         count: 47,
-        hash: '02af7982f6c8a27893611c3e6cc19ca9e8a0bf30a7d66ea979b53b60f71528b7',
+        hash: '84d782c045ca73da86b5f609acf5a8fa9e37a451de1e4d125c2d479f957f037f',
       },
       open_challenge_top5_pinned__en_dark: {
         count: 101,
-        hash: '63bc2fa498e2c132e0a477e5eadb42906dc0c03d32b0030578697d6839d32b0f',
+        hash: '655d25b91ff57ee077069b8abf6b490ed3b5386ca068ae1759bbebcdb3ae4d8b',
       },
       open_challenge_empty__en_dark: {
         count: 42,
-        hash: 'dec87593d87608e7962aa3901558a89b7e6a4cbb9af4110bbeb01f0287db0cbd',
+        hash: 'c8548917fdeca9ebcd437b24f4353576fc65d2707fad9e88f5c6412f130eeabc',
       },
       game_league_rarity__es_light: {
         count: 70,
-        hash: '60590fad48bd8584676ad522b7bd8968bafc6e9b5b04c7fb0480e62c49c4c295',
+        hash: 'b7de786a39c3caef785bd3102600c240c712d16fdf347c7d026e85699bec203f',
       },
       game_plain__es_light: {
         count: 60,
-        hash: 'c541a62eb8bd13adba53b3de893a2ae3915a08c14d39c7a79cac2f1390f5298d',
+        hash: '57074e25adbe52c86c09524b8e1c520639a6f42e91db40fdb611484c5fd92a06',
       },
       daily__es_light: {
         count: 109,
-        hash: 'abd96a7fc2483684caf88a1e76fcb4e229d1fbb228ed31ad894e8734814df46e',
+        hash: 'fe13394aaeab1025fd3e341129fdfe0fc278ed02265fa83f5fe4489dda1e420f',
       },
       pass_and_play_full__es_light: {
         count: 49,
-        hash: '998ebc8caeceda1c4d6c45e0fa79e3d3a8d5a794dc1178e41b55ec7aab6111f5',
+        hash: 'a00cbbb61ba7a587de6600f2c1365f266f0f722a71e9a11485393ce4f2e5eb34',
       },
       pass_and_play_draw__es_light: {
         count: 42,
-        hash: 'bc2dc685624a569b1870cebf7bd381e9ed76b7472bfa16aad5fb8d1fbbd8e702',
+        hash: 'a5864c1bbb2ccc7bf8470033a551855505b140b4cc6485f5695d0ea94e0ff7cb',
       },
       h2h_win_rarity__es_light: {
         count: 52,
-        hash: '049ce4bcebc0088ed507d01a90ed3e609a837eed4eeac4d27d943bfb69cbc2ad',
+        hash: '461718082e0005e014cbf39d428c9c1fb62a8661b55b255d09e1834820325cdd',
       },
       h2h_loss_time__es_light: {
         count: 47,
-        hash: '63c5550473c71a3213ba0e4f1fd54b81a60717bffed375afc118c23e078e4825',
+        hash: '93045c489c76096898a63d4932ff2ae4634fecb6ecc4d0e3401e1b4918508c2e',
       },
       open_challenge_top5_pinned__es_light: {
         count: 101,
-        hash: 'ca2e072587e5377dc0755939f8aa244f937830c084ddb421f3464724f116b652',
+        hash: '41d3e61090c2876245a19d534c8332bfaeebe229f8f4e2faf233ff2ebf56f820',
       },
       open_challenge_empty__es_light: {
         count: 42,
-        hash: 'b28c5b0dff71690d98dfc67cd02d53c4a419f0e29d7aec74d2b44bf98675a7dd',
+        hash: '67ce6656d39722b43ba13d26f97a80cf7d0c1e3a9f3ed9dd06283b5c480c8c84',
       },
       game_league_rarity__en_hc_dark: {
         count: 70,
-        hash: 'c064100408a583ed8e231edd1f47aa02cd30dda0cff8e7e4cec32214f06eea27',
+        hash: 'e3bcd4a0a864ee6cbecc7a3afe4a6f806adbd034fa39ac7197d12bf2273052a8',
       },
       game_plain__en_hc_dark: {
         count: 60,
-        hash: 'c8e9aa15cfa56a0bca7429ba364871533471fa8325413dcb54a7795c36da6e2c',
+        hash: '089152fb73da036e2ac9dff39bbb537d22957ba02edaafa63a13fb34fd988d98',
       },
       daily__en_hc_dark: {
         count: 109,
-        hash: '02d382be125a2a8dd29e93a81fc6ab9206ab7b3d386d6ce327e0d165295f1424',
+        hash: 'b5f484bc1ab55908bbf02a83c8b7ef84b1f18f9dfa0e7170bb9abcd04614a3cd',
       },
       pass_and_play_full__en_hc_dark: {
         count: 49,
-        hash: 'ad70207e3a1dbc5305f2774e55fd94f8b1dea0461c2e4d2dbd1c802d5c382f1f',
+        hash: '26124989b700ae513990736bfcaf28d5726aa476789fd0735ac4bf3330111682',
       },
       pass_and_play_draw__en_hc_dark: {
         count: 42,
-        hash: 'd28aa1767bfe68844f6af0a297a2ee5ed0c27538357323c63b2574ac42709e52',
+        hash: '22a86aff1c058d1f3f51cd04de4447e249e273fce0a103f8f97512a21fc5e2df',
       },
       h2h_win_rarity__en_hc_dark: {
         count: 52,
-        hash: '62e2d9734018caa85568772548d3ef5421d221da71386adaa467c5c83591d89f',
+        hash: 'dc686a8d4e77c3c9ae514599710b618c0367f26b9459d68a3c0d835300dba18b',
       },
       h2h_loss_time__en_hc_dark: {
         count: 47,
-        hash: '0b024a7b7be9fb5896e23a1c6516768f7a8879320b44eda56db7605d39c8192c',
+        hash: 'b6139a4872704c7fae1552b94434b6e6210524e254181c7afd02588a3df120ec',
       },
       open_challenge_top5_pinned__en_hc_dark: {
         count: 101,
-        hash: '0dc8fbdefa177fba9a83bc742cc8605c6a2c95dc3bd1b1cf45a4c8f35eca0c77',
+        hash: 'ccb97d7c5c0262f69406ccc30c1ecef5d2b73996a8747b49271d0e703bb3d361',
       },
       open_challenge_empty__en_hc_dark: {
         count: 42,
-        hash: '304d59750c7dd1b8641f6e398f2f5c44783ae2590ee7a508ffd6a096f038ad9d',
+        hash: 'b03bc46374bb4fdf007233f785e22e6d444602e28c00b91819a77d384575ca66',
       },
       game_league_rarity__es_hc_light: {
         count: 70,
-        hash: '2d67f2a19c35f3f6fa8bd91fb74c428c83af89eb09e918d3d98e5010c1491618',
+        hash: 'ffe28e744bcc42edf59b798635bd6135fd130f4b3792cb6a8bda942c0192f0c4',
       },
       game_plain__es_hc_light: {
         count: 60,
-        hash: '11e9cf12dc6a203d76cf85c4d2032a33d42428e1fda032ba934b3b5de2dd44ec',
+        hash: '834165b2546e8b41cfb028273da19debae998f2f9876ab3e825b6a3713a3c050',
       },
       daily__es_hc_light: {
         count: 109,
-        hash: 'eff86bc5030f4fae603459bb9eda3c77a097814da429c6aa63aa0d2ffc24385c',
+        hash: 'f0d350834c4119bd618a307430ce045453e3413f8eb0292e1e5f19a676aeef34',
       },
       pass_and_play_full__es_hc_light: {
         count: 49,
-        hash: '5488dada72436824cb6f40663c7d51d1041df7fc25edd40dab87ea1247c8e15c',
+        hash: '310339ce56c1386895cbddf32190bcbac424e4d560e6d7b249eb494843824452',
       },
       pass_and_play_draw__es_hc_light: {
         count: 42,
-        hash: 'f2561c5837428ce7403f0881b6565d34a93e4e7364b382e817795c0390208d10',
+        hash: '771ae53f5e23e9e144278c64e54be1fe72ebdf254d893fb33387e50b14ae1908',
       },
       h2h_win_rarity__es_hc_light: {
         count: 52,
-        hash: '122195f22d5ed57ec4a42dcb26e43a3664a142836987cb243d8abe7afb36d60b',
+        hash: '6afb8125bcc9df33b9057373be7329edf92c739ba40a859048282bc786eef43f',
       },
       h2h_loss_time__es_hc_light: {
         count: 47,
-        hash: '1c861c944460f250915459197b028ec2954968eb747e944371dd69e9db51079c',
+        hash: 'fcfa5a318bc80c54d12f4e0d8e3c7a0028a56f8add02d3e78d99baa3af68613b',
       },
       open_challenge_top5_pinned__es_hc_light: {
         count: 101,
-        hash: '9aca2e723c39c0ded5f5705e3aecf54ae7d03759a39cab941e02c515fc8aaec9',
+        hash: '130aefa5630288b9b64750999e93f1d1ff36eec14b42523c70f94d1fbe727686',
       },
       open_challenge_empty__es_hc_light: {
         count: 42,
-        hash: 'a18840440f88e39f3de828718f57f55338d57032f29e238ace751c597e0461cf',
+        hash: '60449b7ef4eaefc2fe26cbdd9bfc31dd5546831f23cbb0197fb045ce501b6a8a',
       },
     };
 

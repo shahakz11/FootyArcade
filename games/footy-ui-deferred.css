@@ -24,29 +24,25 @@
   --fa-toast-info-glow: rgba(146, 64, 14, 0.25);
 }
 :root[data-theme=dark] {
-  --fa-surface-hover-bg: #1a1a1a;
-  --fa-surface-subtle-hover-bg: rgba(255, 255, 255, 0.1);
-  --fa-strip-bg:
-    linear-gradient(
-      180deg,
-      rgba(20, 28, 30, 0.92) 0%,
-      rgba(12, 16, 18, 0.96) 100%);
-  --fa-strip-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.7);
-  --fa-dropdown-bg: #131313;
-  --fa-dropdown-text: #e5e2e1;
-  --fa-dropdown-hover-bg: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.1);
-  --fa-dropdown-active-bg: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.18);
-  --fa-dropdown-border: rgba(255, 255, 255, 0.05);
-  --fa-dropdown-badge-bg: rgba(255, 255, 255, 0.05);
-  --fa-dropdown-badge-text: #a3a3a3;
-  --fa-dropdown-badge-active-bg: rgba(255, 255, 255, 0.12);
-  --fa-dropdown-retry-color: #00e5ff;
-  --fa-dropdown-retry-hover-bg: rgba(0, 229, 255, 0.12);
-  --fa-badge-new-bg: rgba(0, 240, 255, 0.14);
-  --fa-badge-new-border: rgba(0, 240, 255, 0.4);
-  --fa-badge-new-text: #00f0ff;
-  --fa-cta-pill-bg: rgba(0, 0, 0, 0.18);
-  --fa-cta-shadow: 0 4px 18px rgba(0, 255, 135, 0.24);
+  --fa-surface-hover-bg: #334155;
+  --fa-surface-subtle-hover-bg: rgba(148, 163, 184, 0.14);
+  --fa-strip-bg: #1e293b;
+  --fa-strip-shadow: 0 10px 26px -12px rgba(2, 6, 23, 0.65);
+  --fa-dropdown-bg: #1e293b;
+  --fa-dropdown-text: #f8fafc;
+  --fa-dropdown-hover-bg: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.12);
+  --fa-dropdown-active-bg: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.2);
+  --fa-dropdown-border: rgba(148, 163, 184, 0.18);
+  --fa-dropdown-badge-bg: rgba(148, 163, 184, 0.12);
+  --fa-dropdown-badge-text: #cbd5e1;
+  --fa-dropdown-badge-active-bg: rgba(148, 163, 184, 0.2);
+  --fa-dropdown-retry-color: #38bdf8;
+  --fa-dropdown-retry-hover-bg: rgba(56, 189, 248, 0.14);
+  --fa-badge-new-bg: rgba(56, 189, 248, 0.14);
+  --fa-badge-new-border: rgba(56, 189, 248, 0.4);
+  --fa-badge-new-text: #38bdf8;
+  --fa-cta-pill-bg: rgba(2, 6, 23, 0.2);
+  --fa-cta-shadow: 0 4px 16px rgba(16, 185, 129, 0.22);
   --fa-toast-info-color: #ffd700;
   --fa-toast-info-glow: rgba(255, 215, 0, 0.3);
 }
@@ -935,6 +931,12 @@ html[data-contrast=high] .fa-oc-lobby-btn {
 }
 :root:not([data-theme=dark]) .fa-suggestion-title {
   color: var(--fa-text-strong) !important;
+}
+:root[data-theme=dark]:not([data-contrast=high]) .fa-suggestion-card[data-game-id=transfer_destination] .fa-suggestion-title {
+  color: #10b981 !important;
+}
+:root[data-theme=dark][data-contrast=high] .fa-suggestion-card[data-game-id=transfer_destination] .fa-suggestion-title {
+  color: var(--fa-positive-text, #ffcfb3) !important;
 }
 :root:not([data-theme=dark]) .fa-suggestion-card:hover .fa-suggestion-title {
   filter: none;

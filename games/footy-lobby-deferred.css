@@ -604,7 +604,7 @@ html[data-theme=light][data-contrast=high] .fa-filter-chip-2p.is-active {
 }
 .fa-bit-status--won {
   background: rgba(var(--fa-correct-rgb, 4, 120, 87), 0.14);
-  color: var(--fa-correct-hex, #065f46);
+  color: var(--fa-positive-text, #065f46);
 }
 .fa-bit-status--partial {
   background: rgba(245, 158, 11, 0.16);

@@ -5,8 +5,8 @@
 }
 
 :root[data-theme='dark'] {
-  --fa-htp-surface: #0c0d10;
-  --fa-htp-card-bg: #14161b;
+  --fa-htp-surface: #0f172a;
+  --fa-htp-card-bg: #1e293b;
 }
 
 /* ── Centralized Visual How-To-Play Onboarding Modal ────── */

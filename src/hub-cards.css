@@ -40,8 +40,8 @@
 }
 
 .fa-qbadge-easy {
-  background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.09);
-  border-color: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.34);
+  background: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.09);
+  border-color: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.34);
   color: var(--fa-correct-hex, #047857);
 }
 
@@ -482,13 +482,13 @@ details[open] > summary .fa-chev {
 }
 
 .fa-cta-acc {
-  background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.15);
-  border-color: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.4);
+  background: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.15);
+  border-color: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.4);
   color: var(--fa-correct-hex, #047857);
 }
 
 .fa-cta-acc:hover {
-  background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.25);
+  background: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.25);
 }
 
 .fa-cta-cyan {
@@ -508,7 +508,7 @@ details[open] > summary .fa-chev {
 }
 
 .fa-cta-mut:hover {
-  border-color: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.4);
+  border-color: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.4);
 }
 
 @media (min-width: 640px) {
@@ -564,9 +564,9 @@ details[open] > summary .fa-chev {
 }
 
 .fa-mdates a:hover {
-  border-color: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.45);
+  border-color: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.45);
   color: var(--fa-text-strong, #ffffff);
-  background: rgba(var(--fa-correct-rgb, 57, 255, 20), 0.08);
+  background: rgba(var(--fa-correct-rgb, 16, 185, 129), 0.08);
 }
 
 /* ── Light Mode Surfaces & Borders (matches .glass-card treatment) ── */
