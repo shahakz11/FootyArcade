@@ -819,6 +819,138 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
         self.assertEqual(players_by_id["100"]["MarketValue"], 25000000)
         self.assertEqual(players_by_id["200"]["MarketValue"], 18000000)
 
+    def test_apply_player_metadata_override_replaces_non_empty_metadata(self):
+        from scripts.enrich_player_market_values import apply_player_metadata_override
+
+        overrides = {
+            "15445": {"Nationality": "Brazil", "Position": "Midfield"},
+            "214104": {"Nationality": "England", "Position": "Attack"},
+        }
+        nat, pos, applied = apply_player_metadata_override(15445, "Italy", "Goalkeeper", overrides)
+        self.assertTrue(applied)
+        self.assertEqual(nat, "Brazil")
+        self.assertEqual(pos, "Midfield")
+
+        nat2, pos2, applied2 = apply_player_metadata_override(
+            214104, "Wales", "Defender", overrides
+        )
+        self.assertTrue(applied2)
+        self.assertEqual(nat2, "England")
+        self.assertEqual(pos2, "Attack")
+
+        nat3, pos3, applied3 = apply_player_metadata_override(999999, "Spain", "Attack", overrides)
+        self.assertFalse(applied3)
+        self.assertEqual((nat3, pos3), ("Spain", "Attack"))
+
+    def test_attach_homonym_disambiguators_uses_overrides_and_extra_clubs(self):
+        from scripts.enrich_player_market_values import attach_homonym_disambiguators
+
+        players = [
+            {
+                "player_id": 147094,
+                "Name": "José Izquierdo",
+                "Nationality": "Colombia",
+                "Position": "Attack",
+                "MarketValue": 14000000,
+            },
+            {
+                "player_id": 7725,
+                "Name": "José Izquierdo",
+                "Nationality": "Colombia",
+                "Position": "Attack",
+                "MarketValue": 0,
+            },
+            {
+                "player_id": 84481,
+                "Name": "Éder",
+                "Nationality": "Portugal",
+                "Position": "Attack",
+                "MarketValue": 0,
+            },
+            {
+                "player_id": 149452,
+                "Name": "Éder",
+                "Nationality": "Portugal",
+                "Position": "Attack",
+                "MarketValue": 8000000,
+            },
+        ]
+        attach_homonym_disambiguators(
+            players,
+            pkl_clubs_by_id={7725: {"Osasuna"}, 149452: {"Ponte Preta"}},
+            club_mv_by_norm={"club brugge": 150000000, "ponte preta": 10000000},
+            country_norms={"colombia", "portugal"},
+            metadata_overrides_by_id={"84481": {"Disambiguator": "Lille"}},
+            extra_clubs_by_id={"147094": ["Club Brugge", "Brighton"]},
+        )
+        by_id = {p["player_id"]: p for p in players}
+        self.assertEqual(by_id[147094]["Disambiguator"], "Club Brugge")
+        self.assertEqual(by_id[7725]["Disambiguator"], "Osasuna")
+        self.assertEqual(by_id[84481]["Disambiguator"], "Lille")
+        self.assertEqual(by_id[149452]["Disambiguator"], "Ponte Preta")
+
+    def test_all_players_repaired_homonyms_felix_and_zero_raw_id_disambiguators(self):
+        import re
+
+        with open(os.path.join(ROOT_DIR, "all_players.json"), encoding="utf-8") as f:
+            players = json.load(f)
+        by_id = {str(p.get("player_id")): p for p in players}
+
+        raw_id_disambigs = [
+            (p.get("player_id"), p.get("Name"), p.get("Disambiguator"))
+            for p in players
+            if re.match(r"^#\d+$", str(p.get("Disambiguator") or "").strip())
+        ]
+        self.assertEqual(
+            raw_id_disambigs, [], f"Found raw #<id> disambiguators: {raw_id_disambigs}"
+        )
+
+        felix = by_id["custom:player:felix-brazil-defender"]
+        self.assertEqual(felix["Nationality"], "Brazil")
+        self.assertEqual(felix["Position"], "Goalkeeper")
+
+        expected = {
+            "15445": ("Brazil", "Midfield"),
+            "214104": ("England", "Attack"),
+            "1396": ("Brazil", "Attack"),
+            "42352": ("Brazil", "Midfield"),
+            "190185": ("Brazil", "Defender"),
+            "187828": ("Uruguay", "Attack"),
+        }
+        for pid, (exp_nat, exp_pos) in expected.items():
+            self.assertEqual(
+                (by_id[pid]["Nationality"], by_id[pid]["Position"]),
+                (exp_nat, exp_pos),
+                f"Unexpected metadata for player_id={pid}: {by_id[pid]}",
+            )
+
+    def test_this_and_that_days_47_65_189_repaired(self):
+        import csv
+
+        csv_path = os.path.join(ROOT_DIR, "daily_this_and_that_games.csv")
+        rows_by_day = {}
+        with open(csv_path, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                if row["game_day"] in ("47", "65", "189"):
+                    rows_by_day[row["game_day"]] = row
+
+        for day, excluded_pid, expected_count in (("47", 15445, 7), ("65", 214104, 5)):
+            row = rows_by_day[day]
+            names = json.loads(row["answer_names"])
+            vids = json.loads(row["valid_player_ids"])
+            details = json.loads(row["answer_details"])
+            self.assertEqual(int(row["total_answers"]), expected_count)
+            self.assertEqual(len(names), expected_count)
+            self.assertEqual(len(vids), expected_count)
+            self.assertEqual(len(details), expected_count)
+            self.assertNotIn(excluded_pid, vids)
+            self.assertFalse(any(d.get("player_id") == excluded_pid for d in details))
+
+        day189_details = json.loads(rows_by_day["189"]["answer_details"])
+        ewerthon = [d for d in day189_details if d.get("player_id") == 1396]
+        self.assertEqual(len(ewerthon), 1)
+        self.assertEqual(ewerthon[0]["position"], "Attack")
+
 
 if __name__ == "__main__":
     unittest.main()
