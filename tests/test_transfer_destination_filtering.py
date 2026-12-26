@@ -618,20 +618,20 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         # Legitimate return to origin club before repeating (A->B) is preserved
         legit_return = [
             {
-                "from_club_name": "Club A",
-                "to_club_name": "Club B",
+                "from_club_name": "Alpha FC",
+                "to_club_name": "Beta FC",
                 "transfer_date": "2018-07-01",
                 "transfer_fee": 5000000,
             },
             {
-                "from_club_name": "Club B",
-                "to_club_name": "Club A",
+                "from_club_name": "Beta FC",
+                "to_club_name": "Alpha FC",
                 "transfer_date": "2020-07-01",
                 "transfer_fee": 6000000,
             },
             {
-                "from_club_name": "Club A",
-                "to_club_name": "Club B",
+                "from_club_name": "Alpha FC",
+                "to_club_name": "Beta FC",
                 "transfer_date": "2022-07-01",
                 "transfer_fee": 7000000,
             },
