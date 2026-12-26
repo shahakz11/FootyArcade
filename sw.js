@@ -130,7 +130,7 @@ async function handleCacheDailyPack(data, event) {
       const batch = normalized.slice(i, i + DAILY_PACK_BATCH_SIZE);
       const results = await Promise.allSettled(
         batch.map(async (urlObj) => {
-          const isHtml = urlObj.pathname.endsWith('.html');
+          const isHtml = urlObj.pathname.endsWith('.html') || urlObj.pathname.endsWith('/');
           const isImmutableChunk =
             urlObj.pathname.includes('/games/chunks/') && urlObj.pathname.endsWith('.js');
           const cacheKey = isHtml

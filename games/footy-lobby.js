@@ -464,6 +464,7 @@
     const urls = [];
     const seen = new Set();
     const add = (u) => u && !seen.has(u) && (seen.add(u), urls.push(u));
+    add(l === 'es' ? '/es/' : '/');
     (Array.isArray(games) && games.length ? games : FALLBACK_GAMES).forEach((g) => {
       if (!g?.id || g.status === 'coming_soon') return;
       add(`${l === 'es' ? '/es' : ''}/games/${g.id}.html`);
