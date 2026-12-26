@@ -420,13 +420,20 @@ FootyUI.bootGamePermalink(
           giveUpBtn.disabled = true;
         }
         if (inlineSummary) {
-          if (FootyEngineKit.isPassAndPlayActive()) {
-            inlineSummary.classList.add('hidden');
-          } else {
-            inlineSummary.classList.remove('hidden');
-            document.getElementById('inline-score-display').textContent = `${score}/${totalRounds}`;
-            renderBreakdown('inline-breakdown-list');
+          inlineSummary.classList.remove('hidden');
+          const pnpActive = FootyEngineKit.isPassAndPlayActive();
+          const shareBtn = document.getElementById('inline-share-btn');
+          const modalBtn = document.getElementById('inline-modal-btn');
+          if (shareBtn) {
+            if (pnpActive) shareBtn.classList.add('hidden');
+            else shareBtn.classList.remove('hidden');
           }
+          if (modalBtn) {
+            if (pnpActive) modalBtn.classList.add('hidden');
+            else modalBtn.classList.remove('hidden');
+          }
+          document.getElementById('inline-score-display').textContent = `${score}/${totalRounds}`;
+          renderBreakdown('inline-breakdown-list');
         }
         return;
       }

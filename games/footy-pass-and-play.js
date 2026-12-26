@@ -1886,8 +1886,15 @@
     setTriggerActive(true);
   }
 
+  function restoreGuessPanelVisibility() {
+    if (typeof document === 'undefined') return;
+    const gp = document.getElementById('fa-guess-panel');
+    if (gp) gp.style.display = '';
+  }
+
   function restoreSoloControls() {
     resetHiddenSoloNodes();
+    restoreGuessPanelVisibility();
     if (typeof document === 'undefined') return;
     const promptEl =
       document.getElementById('active-step-label') ||
@@ -3007,6 +3014,7 @@
     };
 
     hideSoloControls();
+    restoreGuessPanelVisibility();
     captureSoloVarState();
     resetVarStateForMatch();
     if (typeof activeAdapter.resetBoardForMatch === 'function') {
@@ -3498,6 +3506,7 @@
       }
 
       closeResultModal({ restoreFocus: false });
+      restoreGuessPanelVisibility();
       resetVarStateForMatch();
 
       activeAdapter.resetBoardForMatch?.(next ? next.puzzleData : null, {
