@@ -1143,6 +1143,7 @@ def record_slot_completion(
     force: bool | str = False,
     private_dir: str | None = None,
     repo_dir: str = BASE_DIR,
+    github_output: str | None = None,
 ) -> dict:
     """
     Records a completed or partial `(utc_date, mode, lang[, game])` publishing slot in
@@ -1191,6 +1192,10 @@ def record_slot_completion(
             f.write("\n")
 
         print(f"📝 Recorded completed slot {slot_label} in {SLOT_LEDGER_FILENAME}.")
+        if github_output and str(github_output).strip():
+            with open(github_output, "a", encoding="utf-8") as f:
+                f.write("slot_status=completed\n")
+                f.write("instagram_succeeded=true\n")
         return entry
 
     outcome_path = str(outcome_json).strip()
@@ -1200,6 +1205,10 @@ def record_slot_completion(
             f"skipping slot ledger update for {slot_label}.",
             file=sys.stderr,
         )
+        if github_output and str(github_output).strip():
+            with open(github_output, "a", encoding="utf-8") as f:
+                f.write("slot_status=\n")
+                f.write("instagram_succeeded=false\n")
         return dict(existing) if isinstance(existing, dict) else {}
 
     try:
@@ -1211,9 +1220,17 @@ def record_slot_completion(
             f"skipping slot ledger update.",
             file=sys.stderr,
         )
+        if github_output and str(github_output).strip():
+            with open(github_output, "a", encoding="utf-8") as f:
+                f.write("slot_status=\n")
+                f.write("instagram_succeeded=false\n")
         return dict(existing) if isinstance(existing, dict) else {}
 
     if not isinstance(outcome_data, dict):
+        if github_output and str(github_output).strip():
+            with open(github_output, "a", encoding="utf-8") as f:
+                f.write("slot_status=\n")
+                f.write("instagram_succeeded=false\n")
         return dict(existing) if isinstance(existing, dict) else {}
 
     raw_platforms = outcome_data.get("platforms")
@@ -1234,6 +1251,9 @@ def record_slot_completion(
             p_entry["completed_at"] = now_iso
         else:
             p_entry["updated_at"] = now_iso
+            p_reason = str(p_raw.get("reason") or "").strip().lower()
+            if p_status == "skipped" and p_reason and re.fullmatch(r"[a-z0-9_]{1,64}", p_reason):
+                p_entry["reason"] = p_reason
         if run_id and str(run_id).strip():
             p_entry["run_id"] = str(run_id).strip()
         incoming_platforms[platform] = p_entry
@@ -1285,6 +1305,11 @@ def record_slot_completion(
         f.write("\n")
 
     print(f"📝 Recorded {slot_status} slot {slot_label} in {SLOT_LEDGER_FILENAME}.")
+    if github_output and str(github_output).strip():
+        ig_succeeded = final_platforms.get("instagram", {}).get("status") == "completed"
+        with open(github_output, "a", encoding="utf-8") as f:
+            f.write(f"slot_status={slot_status}\n")
+            f.write(f"instagram_succeeded={'true' if ig_succeeded else 'false'}\n")
     return entry
 
 
@@ -1362,6 +1387,7 @@ def main(argv: list[str] | None = None) -> int:
     record_slot_p.add_argument("--force", default="false")
     record_slot_p.add_argument("--private-dir", default=None)
     record_slot_p.add_argument("--repo-dir", default=BASE_DIR)
+    record_slot_p.add_argument("--github-output", default=None)
 
     args = parser.parse_args(argv)
 
@@ -1433,6 +1459,7 @@ def main(argv: list[str] | None = None) -> int:
             force=args.force,
             private_dir=args.private_dir,
             repo_dir=args.repo_dir,
+            github_output=args.github_output,
         )
         return 0
     return 1

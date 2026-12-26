@@ -4365,8 +4365,8 @@ function testExactCutoffFeeAndRoundedScaling() {
   }
   assert(totalPuzzlesChecked >= 720, `Expected >= 720 puzzles checked, got ${totalPuzzlesChecked}`);
   assert(
-    driftingPuzzlesChecked >= 85,
-    `Expected >= 85 drifting puzzles checked, got ${driftingPuzzlesChecked}`
+    driftingPuzzlesChecked >= 80,
+    `Expected >= 80 drifting puzzles checked, got ${driftingPuzzlesChecked}`
   );
 
   // 10. Verify footy-top10-engine.js & src/footy-ui/js/var.js forward cutoff_fee

@@ -63,6 +63,61 @@ DEFAULT_CHUNK_SIZE = (
     10 * 1024 * 1024
 )  # 10 MB per chunk (TikTok minimum is 5MB, max 64MB; total size is allowed for small files)
 
+TIKTOK_INBOX_FULL_ERROR_CODE = "spam_risk_too_many_pending_share"
+
+
+class TikTokInboxFullError(RuntimeError):
+    """Raised when TikTok Creator Inbox has reached its pending-draft limit."""
+
+    def __init__(
+        self,
+        message=None,
+        *,
+        error_code=TIKTOK_INBOX_FULL_ERROR_CODE,
+        http_status=None,
+        log_id="",
+        raw_response="",
+    ):
+        self.error_code = error_code or TIKTOK_INBOX_FULL_ERROR_CODE
+        self.http_status = http_status
+        self.log_id = log_id
+        self.raw_response = raw_response
+        if message is None:
+            message = (
+                "TikTok Creator Inbox is full (spam_risk_too_many_pending_share): "
+                "the unaudited TikTok app has reached its pending-draft limit. "
+                "Open the TikTok mobile app to publish or clear pending drafts in "
+                "the Creator Inbox, or complete TikTok app audit for Direct Post."
+            )
+        super().__init__(message)
+
+
+def _parse_tiktok_error_payload(raw_body):
+    """Extracts (error_code, error_message, log_id) from a TikTok API JSON response body."""
+    if not raw_body:
+        return "", "", ""
+    try:
+        parsed = json.loads(raw_body)
+    except Exception:
+        return "", "", ""
+    if not isinstance(parsed, dict):
+        return "", "", ""
+    err = parsed.get("error")
+    if isinstance(err, dict):
+        return (
+            str(err.get("code") or "").strip(),
+            str(err.get("message") or "").strip(),
+            str(err.get("log_id") or "").strip(),
+        )
+    return "", "", ""
+
+
+def _is_inbox_full_error(error_code="", raw_body=""):
+    """Returns True when a TikTok API error indicates the Creator Inbox pending-draft limit."""
+    if str(error_code or "").strip().lower() == TIKTOK_INBOX_FULL_ERROR_CODE:
+        return True
+    return TIKTOK_INBOX_FULL_ERROR_CODE in str(raw_body or "").lower()
+
 
 def log_message(msg):
     """Logs message with timestamp to stdout and private/tiktok_uploader.log."""
@@ -339,7 +394,7 @@ def init_video_publish(
         with urllib.request.urlopen(req, timeout=30) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        err_msg = e.read().decode("utf-8")
+        err_msg = e.read().decode("utf-8", errors="replace")
         if "unaudited_client" in err_msg or "unaudited" in err_msg.lower():
             log_message(
                 "ℹ️ Direct public post requires app audit. Falling back to Creator Inbox / Draft mode..."
@@ -366,17 +421,46 @@ def init_video_publish(
                 with urllib.request.urlopen(inbox_req, timeout=30) as inbox_resp:
                     data = json.loads(inbox_resp.read().decode("utf-8"))
             except urllib.error.HTTPError as inbox_err:
-                inbox_err_msg = inbox_err.read().decode("utf-8")
+                inbox_err_msg = inbox_err.read().decode("utf-8", errors="replace")
+                inbox_err_code, _, inbox_log_id = _parse_tiktok_error_payload(inbox_err_msg)
+                if _is_inbox_full_error(inbox_err_code, inbox_err_msg):
+                    log_message(
+                        f"⚠️ TikTok Creator Inbox pending-draft limit reached ({TIKTOK_INBOX_FULL_ERROR_CODE})."
+                    )
+                    raise TikTokInboxFullError(
+                        http_status=inbox_err.code,
+                        log_id=inbox_log_id,
+                        raw_response=inbox_err_msg,
+                    )
                 raise RuntimeError(f"TikTok inbox init HTTP {inbox_err.code}: {inbox_err_msg}")
         else:
+            err_code, _, err_log_id = _parse_tiktok_error_payload(err_msg)
+            if _is_inbox_full_error(err_code, err_msg):
+                log_message(
+                    f"⚠️ TikTok Creator Inbox pending-draft limit reached ({TIKTOK_INBOX_FULL_ERROR_CODE})."
+                )
+                raise TikTokInboxFullError(
+                    http_status=e.code,
+                    log_id=err_log_id,
+                    raw_response=err_msg,
+                )
             raise RuntimeError(f"TikTok init_video_publish HTTP {e.code}: {err_msg}")
     except Exception as e:
         raise RuntimeError(f"TikTok init_video_publish failed: {e}")
 
     error_info = data.get("error", {})
-    if error_info.get("code") and error_info.get("code") != "ok":
+    err_code = str(error_info.get("code") or "").strip()
+    if _is_inbox_full_error(err_code):
+        log_message(
+            f"⚠️ TikTok Creator Inbox pending-draft limit reached ({TIKTOK_INBOX_FULL_ERROR_CODE})."
+        )
+        raise TikTokInboxFullError(
+            log_id=str(error_info.get("log_id") or "").strip(),
+            raw_response=json.dumps(data),
+        )
+    if err_code and err_code != "ok":
         raise RuntimeError(
-            f"TikTok init video error: {error_info.get('message')} (code: {error_info.get('code')})"
+            f"TikTok init video error: {error_info.get('message')} (code: {err_code})"
         )
 
     res_data = data.get("data", {})
