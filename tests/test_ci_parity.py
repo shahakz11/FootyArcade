@@ -113,7 +113,6 @@ PACKAGE_RECOMMENDED_JOBS: dict[str, str] = {
 JOB_INSTALLED_PACKAGES: dict[str, set[str]] = {
     "python-stdlib-tests": set(),
     "compile_and_stage": set(),
-    "verify_puzzles": set(),
     "verify_daily_puzzles": set(),
     "verify_puzzle_integrity": set(),
     "detect_changes": set(),
@@ -1220,19 +1219,13 @@ class TestCiParity(unittest.TestCase):
         self.assertIn("--strict-league-data", verify_daily_args)
         self.assertNotIn("--offsets", verify_daily_args)
 
-        # Confirm the consolidated verify_puzzles job in deploy.yml runs both puzzle stages
-        # sequentially with no continue-on-error: true and no redundant advisory --all-days step.
-        deploy_blocks = _parse_workflow_job_blocks(workflow_text)
-        self.assertIn("verify_puzzles", deploy_blocks)
-        self.assertNotIn("verify_daily_puzzles", deploy_blocks)
-        self.assertNotIn("verify_puzzle_integrity", deploy_blocks)
-        verify_puzzles_job_block = deploy_blocks["verify_puzzles"]
-        self.assertNotIn("continue-on-error: true", verify_puzzles_job_block)
-        self.assertNotIn("scripts/verify_daily_puzzles.py --all-days", verify_puzzles_job_block)
-        self.assertIn("scripts/verify_ci.py --stage verify_daily_puzzles", verify_puzzles_job_block)
-        self.assertIn(
-            "scripts/verify_ci.py --stage verify_puzzle_integrity", verify_puzzles_job_block
-        )
+        # Confirm the verify_daily_puzzles job in deploy.yml has no continue-on-error: true
+        # and no redundant advisory --all-days step.
+        job_start = workflow_text.index("  verify_daily_puzzles:")
+        job_end = workflow_text.index("  verify_puzzle_integrity:", job_start)
+        verify_daily_job_block = workflow_text[job_start:job_end]
+        self.assertNotIn("continue-on-error: true", verify_daily_job_block)
+        self.assertNotIn("scripts/verify_daily_puzzles.py --all-days", verify_daily_job_block)
 
     def test_proactive_ai_fact_check_decoupled_into_daily_workflow(self):
         deploy_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -1246,10 +1239,9 @@ class TestCiParity(unittest.TestCase):
             deploy_text,
             "deploy.yml must not trigger Gemini API calls on push to main",
         )
-        # Blocking deterministic gates remain intact in deploy.yml under verify_puzzles
-        self.assertIn("  verify_puzzles:", deploy_text)
-        self.assertIn("scripts/verify_ci.py --stage verify_daily_puzzles", deploy_text)
-        self.assertIn("scripts/verify_ci.py --stage verify_puzzle_integrity", deploy_text)
+        # Blocking deterministic gates remain intact in deploy.yml
+        self.assertIn("  verify_daily_puzzles:", deploy_text)
+        self.assertIn("  verify_puzzle_integrity:", deploy_text)
 
         self.assertTrue(
             DAILY_PUZZLE_AI_AUDIT_WORKFLOW_PATH.is_file(),
@@ -2989,7 +2981,7 @@ jobs:
         attest_start = workflow_text.index("  attest_site:", compile_start)
         compile_block = workflow_text[compile_start:attest_start]
 
-        attest_end = workflow_text.index("  verify_puzzles:", attest_start)
+        attest_end = workflow_text.index("  verify_daily_puzzles:", attest_start)
         attest_block = workflow_text[attest_start:attest_end]
 
         deploy_start = workflow_text.index("  deploy:")
@@ -4123,7 +4115,8 @@ updates:
             "detect_changes",
             "compile_and_stage",
             "attest_site",
-            "verify_puzzles",
+            "verify_daily_puzzles",
+            "verify_puzzle_integrity",
         )
 
         def _extract_job_needs(job_block: str) -> set[str]:
