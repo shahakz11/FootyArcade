@@ -488,7 +488,7 @@
     'onboarding-C77WPZUA.js',
     'settings-CUNTPOML.js',
     'share-ZXVVIP6K.js',
-    'stats-AY2QCFWZ.js',
+    'stats-6U2RB6DI.js',
     'var-PERZBR3N.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
