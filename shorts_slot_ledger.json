@@ -124,6 +124,32 @@
     "updated_at": "2026-12-26T09:52:46Z",
     "utc_date": "2026-12-26"
   },
+  "2026-12-26|played_with|en": {
+    "event_name": "workflow_dispatch",
+    "lang": "en",
+    "mode": "played_with",
+    "platforms": {
+      "instagram": {
+        "completed_at": "2026-12-26T14:04:02Z",
+        "run_id": "51958078548",
+        "status": "completed"
+      },
+      "tiktok": {
+        "run_id": "51958078548",
+        "status": "failed",
+        "updated_at": "2026-12-26T14:04:02Z"
+      },
+      "youtube": {
+        "completed_at": "2026-12-26T14:04:02Z",
+        "run_id": "51958078548",
+        "status": "completed"
+      }
+    },
+    "run_id": "51958078548",
+    "status": "partial",
+    "updated_at": "2026-12-26T14:04:02Z",
+    "utc_date": "2026-12-26"
+  },
   "2026-12-26|this_and_that|en": {
     "completed_at": "2026-12-26T06:33:21Z",
     "event_name": "schedule",

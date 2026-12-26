@@ -98,10 +98,11 @@
       "clip_wikimedia_uefa_euro_qualifiers_sweden_vs_spain_20191015_al.mp4",
       "clip_wikimedia_alexander_isak_france_v_sweden_6_30_26_043.mp4",
       "clip_procedural_tunnel_glow_rise.mp4",
-      "clip_hd_fans_cheering.mp4"
+      "clip_hd_fans_cheering.mp4",
+      "clip_procedural_tactical_turf_drift.mp4"
     ],
-    "last_selected": "clip_hd_fans_cheering.mp4",
-    "last_selected_at": "2026-12-25T23:10:14.428451+00:00"
+    "last_selected": "clip_procedural_tactical_turf_drift.mp4",
+    "last_selected_at": "2026-12-26T14:02:50.833144+00:00"
   },
   "clip_hd_goalkeeper.mp4": {
     "use_count": 1,
@@ -198,6 +199,17 @@
     "history": [
       {
         "date": "2026-12-25T23:10:14.428451+00:00",
+        "game": "played_with"
+      }
+    ]
+  },
+  "clip_procedural_tactical_turf_drift.mp4": {
+    "use_count": 1,
+    "last_used": "2026-12-26T14:02:50.833144+00:00",
+    "last_game": "played_with",
+    "history": [
+      {
+        "date": "2026-12-26T14:02:50.833144+00:00",
         "game": "played_with"
       }
     ]
