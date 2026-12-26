@@ -437,13 +437,78 @@ def _load_player_metadata_overrides(base_dir):
                     continue
                 nat = canonicalize_country(str(rec.get("Nationality") or "").strip())
                 pos = to_macro_pos(str(rec.get("Position") or "").strip(), log_missing=False)
+                disambig = collapse_whitespace(str(rec.get("Disambiguator") or ""))
                 out[str(pid_str).strip()] = {
                     "Nationality": nat,
                     "Position": pos if pos != "Player" else "",
+                    "Disambiguator": disambig,
                 }
     except Exception:
         pass
     return out
+
+
+def apply_player_metadata_override(pid, nationality, macro_pos, metadata_overrides_by_id):
+    """Applies ID-keyed overrides from player_metadata_overrides.json over existing non-empty metadata."""
+    if pid is None or not metadata_overrides_by_id:
+        return nationality, macro_pos, False
+    orec = metadata_overrides_by_id.get(str(pid).strip())
+    if not isinstance(orec, dict):
+        return nationality, macro_pos, False
+    applied = False
+    o_nat = canonicalize_country(str(orec.get("Nationality") or "").strip())
+    if o_nat:
+        nationality = o_nat
+        applied = True
+    o_pos = to_macro_pos(str(orec.get("Position") or "").strip(), log_missing=False)
+    if o_pos and o_pos != "Player":
+        macro_pos = o_pos
+        applied = True
+    return nationality, macro_pos, applied
+
+
+def _load_extra_clubs_by_id(base_dir, hist_careers=None):
+    """Loads fallback senior clubs keyed by str(player_id) from historical_careers.json and player_career_stats_summary.json."""
+    extra_clubs = collections.defaultdict(list)
+
+    def _add_clubs(pid_val, clubs_iter):
+        norm_pid = normalize_entity_id(pid_val)
+        if norm_pid is None:
+            return
+        pk = str(norm_pid)
+        seen = {normalize_name(c) for c in extra_clubs[pk]}
+        for club in clubs_iter or ():
+            cname = collapse_whitespace(str(club or ""))
+            cnorm = normalize_name(cname)
+            if cname and cnorm and cnorm not in seen:
+                extra_clubs[pk].append(cname)
+                seen.add(cnorm)
+
+    if isinstance(hist_careers, dict):
+        for _name, info in hist_careers.items():
+            if isinstance(info, dict) and info.get("player_id") is not None:
+                _add_clubs(info.get("player_id"), info.get("clubs"))
+
+    stats_path = os.path.join(base_dir, "data", "player_career_stats_summary.json")
+    if os.path.exists(stats_path):
+        try:
+            with open(stats_path, encoding="utf-8") as f:
+                stats_data = json.load(f)
+            for pid_str, prof in (stats_data.get("profiles") or {}).items():
+                if not isinstance(prof, dict):
+                    continue
+                club_info = prof.get("club") or {}
+                if not isinstance(club_info, dict):
+                    continue
+                clubs_list = list(club_info.get("clubs") or [])
+                primary_club = club_info.get("primary_club")
+                if primary_club and primary_club not in clubs_list:
+                    clubs_list.insert(0, primary_club)
+                _add_clubs(prof.get("player_id", pid_str), clubs_list)
+        except Exception:
+            pass
+
+    return dict(extra_clubs)
 
 
 YOUTH_OR_RESERVE_CLUB_RE = re.compile(
@@ -794,12 +859,18 @@ def attach_homonym_disambiguators(
     pkl_clubs_by_id,
     club_mv_by_norm,
     country_norms,
+    metadata_overrides_by_id=None,
+    extra_clubs_by_id=None,
 ):
     """
-    Computes a concise, distinct 'Disambiguator' string (most prominent unique senior club,
-    falling back to '#<player_id>') ONLY for players belonging to colliding
-    (Name, Nationality, Position) groups. Removes 'Disambiguator' from non-colliding players.
+    Computes a concise, distinct 'Disambiguator' string (explicit override, then most prominent
+    unique senior club from .player_career_db.pkl, historical_careers.json, or
+    player_career_stats_summary.json, falling back to '#<player_id>') ONLY for players belonging
+    to colliding (Name, Nationality, Position) groups. Removes 'Disambiguator' from non-colliding
+    players.
     """
+    metadata_overrides_by_id = metadata_overrides_by_id or {}
+    extra_clubs_by_id = extra_clubs_by_id or {}
     for p in players:
         p.pop("Disambiguator", None)
 
@@ -818,12 +889,19 @@ def attach_homonym_disambiguators(
         if len(group) < 2:
             continue
         disambiguated_groups += 1
-        # Collect each player's non-national-team clubs
+        # Collect each player's non-national-team clubs (pkl first, then fallback sources)
         member_clubs = {}
         club_freq = collections.Counter()
         for p in group:
             pid = p.get("player_id")
             clubs = _player_senior_clubs(pid, pkl_clubs_by_id, country_norms)
+            if not clubs:
+                fallback_clubs = extra_clubs_by_id.get(str(pid)) or []
+                clubs = [
+                    c
+                    for c in fallback_clubs
+                    if normalize_name(c) and normalize_name(c) not in country_norms
+                ]
             member_clubs[str(pid)] = clubs
             for c_norm in {normalize_name(c) for c in clubs}:
                 club_freq[c_norm] += 1
@@ -836,23 +914,29 @@ def attach_homonym_disambiguators(
         )
         for p in ordered:
             pid = p.get("player_id")
-            clubs = member_clubs.get(str(pid), [])
-            ranked_clubs = sorted(
-                clubs,
-                key=lambda c: (
-                    0 if club_freq[normalize_name(c)] == 1 else 1,
-                    1 if YOUTH_OR_RESERVE_CLUB_RE.search(c) else 0,
-                    -club_mv_by_norm.get(normalize_name(c), 0),
-                    len(c),
-                    c.lower(),
-                ),
-            )
+            override_rec = metadata_overrides_by_id.get(str(pid).strip()) or {}
+            override_disambig = collapse_whitespace(str(override_rec.get("Disambiguator") or ""))
             chosen = ""
-            for c in ranked_clubs:
-                if normalize_name(c) not in used_labels:
-                    chosen = c
-                    used_labels.add(normalize_name(c))
-                    break
+            if override_disambig and normalize_name(override_disambig) not in used_labels:
+                chosen = override_disambig
+                used_labels.add(normalize_name(chosen))
+            else:
+                clubs = member_clubs.get(str(pid), [])
+                ranked_clubs = sorted(
+                    clubs,
+                    key=lambda c: (
+                        0 if club_freq[normalize_name(c)] == 1 else 1,
+                        1 if YOUTH_OR_RESERVE_CLUB_RE.search(c) else 0,
+                        -club_mv_by_norm.get(normalize_name(c), 0),
+                        len(c),
+                        c.lower(),
+                    ),
+                )
+                for c in ranked_clubs:
+                    if normalize_name(c) not in used_labels:
+                        chosen = c
+                        used_labels.add(normalize_name(c))
+                        break
             if not chosen:
                 fallback = f"#{pid}"
                 chosen = fallback
@@ -1333,6 +1417,9 @@ def main(argv=None):
             position = restored["Position"]
 
         macro_pos = to_macro_pos(position, context=f"player_id={orig_pid}, name={raw_name}")
+        nationality, macro_pos, _override_applied = apply_player_metadata_override(
+            orig_pid, nationality, macro_pos, metadata_overrides_by_id
+        )
         mv = int(float(p.get("MarketValue") or p.get("market_value") or 0))
         if is_numeric_entity_id(orig_pid) and orig_pid in hijacked_modern_ids and mv >= 50000000:
             mv = int(market_val_by_id.get(orig_pid, 0))
@@ -1341,19 +1428,13 @@ def main(argv=None):
         if not nationality:
             nationality = _resolve_blank_nationality(orig_pid)
         if not macro_pos or macro_pos == "Player":
-            o_pos = (
-                (metadata_overrides_by_id.get(str(orig_pid).strip()) or {}).get("Position")
-                if orig_pid is not None
-                else ""
-            )
             w_pos = (
                 (wikidata_meta_by_id.get(orig_pid) or {}).get("Position")
                 if is_numeric_entity_id(orig_pid)
                 else ""
             )
-            resolved_pos = o_pos or w_pos
-            if resolved_pos and resolved_pos != "Player":
-                macro_pos = resolved_pos
+            if w_pos and w_pos != "Player":
+                macro_pos = w_pos
                 norm_pos = normalize_name(macro_pos)
         norm_nat = normalize_name(nationality)
         existing_aliases = list(p.get("Aliases") or p.get("aliases") or [])
@@ -1391,7 +1472,10 @@ def main(argv=None):
             if matched_pid is not None:
                 pid = matched_pid
             else:
-                base_custom = make_custom_player_id(raw_name, nationality, macro_pos)
+                if isinstance(orig_pid, str) and orig_pid.startswith("custom:player:"):
+                    base_custom = orig_pid
+                else:
+                    base_custom = make_custom_player_id(raw_name, nationality, macro_pos)
                 pid = base_custom
                 # Ensure distinct rows with same custom slug (rare) never silently collide
                 if str(pid) in players_by_id:
@@ -1418,6 +1502,20 @@ def main(argv=None):
             incoming_is_numeric=orig_is_numeric,
             authoritative_mv=False,
         )
+
+    # Enforce explicit ID-keyed overrides from data/player_metadata_overrides.json over any
+    # pre-existing non-empty Nationality/Position seeded in steps 4a-4c.
+    for pk, rec in players_by_id.items():
+        ov_nat, ov_pos, ov_applied = apply_player_metadata_override(
+            rec.get("player_id"),
+            rec.get("Nationality", ""),
+            rec.get("Position", ""),
+            metadata_overrides_by_id,
+        )
+        if ov_applied:
+            rec["Nationality"] = ov_nat
+            rec["Position"] = ov_pos
+            authoritative_meta_pids.add(pk)
 
     country_norms = _build_country_norm_set(players_by_id.values())
     legend_pids = set()
@@ -1602,13 +1700,17 @@ def main(argv=None):
             incoming_is_numeric=is_numeric_entity_id(target_pid),
             authoritative_mv=True,
         )
-        # Enforce verified crosswalk nationality & position on existing numeric records
-        # (e.g. Aílton 516 / Cris 3165 previously carrying another namesake's metadata),
-        # without contradicting authoritative per-ID metadata already seeded in step 4a/4b.
+        # Enforce verified crosswalk nationality & position on custom IDs (e.g. Felix) and
+        # non-authoritative numeric records (e.g. Aílton 516 / Cris 3165 previously carrying
+        # another namesake's metadata), without contradicting authoritative per-ID metadata
+        # already seeded in step 4a/4b/overrides.
         if (
             explicit_pid is not None
             and str(target_pid) in players_by_id
-            and str(target_pid) not in authoritative_meta_pids
+            and (
+                not is_numeric_entity_id(target_pid)
+                or str(target_pid) not in authoritative_meta_pids
+            )
         ):
             if nat:
                 players_by_id[str(target_pid)]["Nationality"] = nat
@@ -1632,11 +1734,14 @@ def main(argv=None):
     clean_players = list(players_by_id.values())
 
     # 4f. Attach concise, distinct club disambiguators ONLY to colliding (Name, Nationality, Position) groups
+    extra_clubs_by_id = _load_extra_clubs_by_id(base_dir, hist_careers=hist_careers)
     disambig_groups = attach_homonym_disambiguators(
         clean_players,
         pkl_clubs_by_id=pkl_clubs_by_id,
         club_mv_by_norm=club_mv_by_norm,
         country_norms=country_norms,
+        metadata_overrides_by_id=metadata_overrides_by_id,
+        extra_clubs_by_id=extra_clubs_by_id,
     )
     print(f"Attached distinct disambiguators to {disambig_groups} colliding homonym group(s).")
 
