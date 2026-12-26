@@ -1235,6 +1235,215 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
   console.log(
     '✓ 10. Archive modal 11/12 routing (no false ALL DONE) and Lobby 7-day archive shortcuts verified'
   );
+
+  // 11. Shared daily-scorecard-share module + 12/12 modal inline share CTAs (EN/ES, analytics, BIT/league guards)
+  {
+    const expectedSharedHelpers = [
+      'buildDailyScorecardUrl',
+      'buildDailyScorecardText',
+      'copyScorecardText',
+      'shareDailyScorecard',
+      'resolveScorecardImageUrl',
+      'loadScorecardImageModule',
+      'shareDailyScorecardImage',
+    ];
+
+    // Route resolution check across hub & game routes (EN/ES)
+    const routeCases = [
+      ['https://playmaker.best/', 'https://playmaker.best/games/footy-scorecard-image.min.js'],
+      ['https://playmaker.best/es/', 'https://playmaker.best/games/footy-scorecard-image.min.js'],
+      [
+        'https://playmaker.best/games/top_transfers.html',
+        'https://playmaker.best/games/footy-scorecard-image.min.js',
+      ],
+      [
+        'https://playmaker.best/es/games/top_transfers.html',
+        'https://playmaker.best/games/footy-scorecard-image.min.js',
+      ],
+    ];
+    for (const [routeUrl, expectedResolved] of routeCases) {
+      const rEnv = createEnv({ url: routeUrl });
+      for (const fnName of expectedSharedHelpers) {
+        assert.strictEqual(
+          typeof rEnv.FootyUI[fnName],
+          'function',
+          `FootyUI.${fnName} must be exported on ${routeUrl}`
+        );
+      }
+      assert.strictEqual(
+        rEnv.FootyUI.resolveScorecardImageUrl(),
+        expectedResolved,
+        `resolveScorecardImageUrl() failed for ${routeUrl}`
+      );
+    }
+
+    // 12/12 Daily Sweep modal in EN & ES
+    for (const cfg of [
+      {
+        lang: 'en',
+        url: 'https://playmaker.best/games/top_transfers.html',
+        shareLabel: 'SHARE DAILY SCORECARD',
+        imageLabel: 'IMAGE',
+        hubLabel: 'BACK TO HUB',
+        savedLabel: 'SAVED!',
+      },
+      {
+        lang: 'es',
+        url: 'https://playmaker.best/es/games/top_transfers.html',
+        shareLabel: 'COMPARTIR RESUMEN DIARIO',
+        imageLabel: 'IMAGEN',
+        hubLabel: 'IR AL INICIO',
+        savedLabel: '¡LISTO!',
+      },
+    ]) {
+      const env = createEnv({ url: cfg.url });
+      const todayIso = new Date().toISOString().slice(0, 10);
+      env.FootyUI.GAMES_REGISTRY.forEach((g) => {
+        new env.FootyUI.FootyStorage(g.id).recordResult(10, true, 10, 10, false, 'win', {
+          puzzleDate: todayIso,
+        });
+      });
+      env.store.footy_v2_arcade_streak = JSON.stringify({
+        version: 1,
+        current: 9,
+        best: 12,
+        freezes: 0,
+        lastPlayedDate: todayIso,
+        lastEarnedAtStreak: 0,
+        frozenDates: [],
+        repairedDates: [],
+      });
+
+      const tracked = [];
+      const toasts = [];
+      env.FootyUI.trackEvent = (name, params) => tracked.push({ name, params });
+      env.FootyUI.toast = (msg, type) => toasts.push({ msg, type });
+
+      const copiedTexts = [];
+      env.sandbox.navigator.clipboard = {
+        writeText: (txt) => {
+          copiedTexts.push(txt);
+          return Promise.resolve();
+        },
+      };
+
+      let renderArgs = null;
+      env.sandbox.FootyScorecardImage = {
+        renderAndShareDailyScorecard: async (payload, exportOpts) => {
+          renderArgs = { payload, exportOpts };
+          return { method: 'image_download', downloaded: true };
+        },
+      };
+
+      const modal = new env.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        scoreId: 'modal-score',
+        streakId: 'modal-streak',
+      });
+      modal.show({
+        gameId: 'top_transfers',
+        puzzleNum: 10,
+        won: true,
+        outcome: 'win',
+        score: 10,
+        maxScore: 10,
+        streak: 5,
+      });
+
+      const actionZone = env.doc.getElementById('fa-modal-action-zone');
+      const progressEl = env.doc.getElementById('fa-modal-daily-progress');
+      const ctaWrap = env.doc.getElementById('fa-modal-next-game-wrap');
+      const shareBtn = env.doc.getElementById('modal-share-btn');
+
+      const progressIdx = actionZone.children.indexOf(progressEl);
+      const ctaIdx = actionZone.children.indexOf(ctaWrap);
+      assert.ok(
+        progressIdx >= 0 && ctaIdx > progressIdx,
+        `${cfg.lang}: 12/12 sweep banner must precede scorecard share CTAs inside #fa-modal-action-zone`
+      );
+      assert.strictEqual(
+        shareBtn.classList.contains('is-daily-sweep-primary'),
+        false,
+        `${cfg.lang}: Single-game #modal-share-btn must not have is-daily-sweep-primary`
+      );
+      assert.ok(
+        ctaWrap.innerHTML.includes('id="fa-modal-share-scorecard-btn"') &&
+          ctaWrap.innerHTML.includes(cfg.shareLabel),
+        `${cfg.lang}: Must render #fa-modal-share-scorecard-btn with "${cfg.shareLabel}"`
+      );
+      assert.ok(
+        ctaWrap.innerHTML.includes('id="fa-modal-share-scorecard-image-btn"') &&
+          ctaWrap.innerHTML.includes(cfg.imageLabel),
+        `${cfg.lang}: Must render #fa-modal-share-scorecard-image-btn with "${cfg.imageLabel}"`
+      );
+      assert.ok(
+        ctaWrap.innerHTML.includes('id="fa-modal-all-done-cta"') &&
+          ctaWrap.innerHTML.includes(cfg.hubLabel),
+        `${cfg.lang}: Must render secondary #fa-modal-all-done-cta with "${cfg.hubLabel}"`
+      );
+
+      // Click text share CTA -> clipboard fallback + modal_daily_sweep_scorecard analytics
+      const modalShareBtn = ctaWrap.querySelector('#fa-modal-share-scorecard-btn');
+      modalShareBtn.dispatchClick();
+      await new Promise((r) => setImmediate(r));
+      assert.strictEqual(copiedTexts.length, 1, `${cfg.lang}: Text share CTA must copy scorecard`);
+      assert.ok(
+        copiedTexts[0].includes('12/12') && copiedTexts[0].includes('9'),
+        `${cfg.lang}: Copied scorecard must include 12/12 and arcade streak from getArcadeStreakState()`
+      );
+      const textEv = tracked.find(
+        (e) =>
+          e.name === 'daily_scorecard_share' &&
+          e.params.share_surface === 'modal_daily_sweep_scorecard'
+      );
+      assert.ok(textEv, `${cfg.lang}: Must emit modal_daily_sweep_scorecard analytics`);
+      assert.strictEqual(textEv.params.streak, 9);
+
+      // Click image share CTA -> lazy-loads FootyScorecardImage + modal_daily_sweep_scorecard_image analytics
+      const modalImageBtn = ctaWrap.querySelector('#fa-modal-share-scorecard-image-btn');
+      modalImageBtn.dispatchClick();
+      await new Promise((r) => setImmediate(r));
+      assert.ok(renderArgs, `${cfg.lang}: Image share CTA must invoke scorecard image renderer`);
+      assert.strictEqual(renderArgs.payload.completed, 12);
+      assert.strictEqual(renderArgs.payload.arcadeStreak, 9);
+      assert.strictEqual(renderArgs.exportOpts.filename, `playmaker-daily-${todayIso}.png`);
+      assert.ok(
+        modalImageBtn.innerHTML.includes(cfg.savedLabel),
+        `${cfg.lang}: Image button must flash "${cfg.savedLabel}" after save`
+      );
+      const imgEv = tracked.find(
+        (e) =>
+          e.name === 'daily_scorecard_share' &&
+          e.params.share_surface === 'modal_daily_sweep_scorecard_image'
+      );
+      assert.ok(imgEv, `${cfg.lang}: Must emit modal_daily_sweep_scorecard_image analytics`);
+      assert.ok(
+        toasts.some((t) => t.type === 'success'),
+        `${cfg.lang}: Must show success toast`
+      );
+
+      // Back-in-Time modal restore must NOT show 12/12 Daily Scorecard share row
+      modal.show({
+        gameId: 'top_transfers',
+        puzzleNum: 9,
+        won: true,
+        outcome: 'win',
+        score: 10,
+        maxScore: 10,
+        streak: 5,
+        isBackInTime: true,
+      });
+      assert.ok(
+        !ctaWrap.innerHTML.includes('fa-modal-share-scorecard-btn') &&
+          !ctaWrap.innerHTML.includes('fa-modal-share-scorecard-image-btn'),
+        `${cfg.lang}: Back-in-Time modal must not render 12/12 Daily Scorecard share buttons`
+      );
+    }
+  }
+
+  console.log(
+    '✓ 11. Shared daily-scorecard-share module & 12/12 modal inline share CTAs (EN/ES, analytics, BIT guard) verified'
+  );
   console.log('\n✅ All Daily Progress & Next-Game CTA tests passed!');
 })().catch((err) => {
   console.error('❌ Async daily scorecard test failed:', err);
