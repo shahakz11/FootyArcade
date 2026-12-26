@@ -3025,11 +3025,11 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     assert.strictEqual(dailyStorage.getStats().played, 7);
   }
 
-  // 25. Sequential getPackProgress in replay mode + PLAY NEXT with &replay=1 + context bar REPLAY/REPETICION badge
+  // 25. Sequential getPackProgress in replay mode + PLAY NEXT with &replay=1 + context bar REPLAY/REPETICIÓN badge
   {
     for (const tc of [
       { lang: 'en', pathname: '/games/linem_up.html', expectedBadge: 'REPLAY' },
-      { lang: 'es', pathname: '/es/games/linem_up.html', expectedBadge: 'REPETICION' },
+      { lang: 'es', pathname: '/es/games/linem_up.html', expectedBadge: 'REPETICIÓN' },
     ]) {
       const mockPack = {
         league: 'premier-league',
@@ -5316,6 +5316,121 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       }
     );
     assert.strictEqual(dailyStartOpts.puzzleId, 63);
+  }
+
+  // Test: Spanish ?league=mundial resolves to world-cup and renders accented REPETICIÓN replay badge
+  {
+    const wcPack = {
+      league: 'world-cup',
+      name_en: 'World Cup',
+      name_es: 'Mundial',
+      hub_en: '/leagues/world-cup/',
+      hub_es: '/es/ligas/mundial/',
+      game_id: 'top_scorers',
+      puzzles: [
+        {
+          id: 'fifa-world-cup-2022',
+          puzzle_num: 1,
+          data: {
+            name: 'FIFA World Cup 2022',
+            scorers: [{ player_name: 'Kylian Mbappé', goals: 8 }],
+          },
+        },
+        {
+          id: 'fifa-world-cup-2018',
+          puzzle_num: 2,
+          data: { name: 'FIFA World Cup 2018', scorers: [{ player_name: 'Harry Kane', goals: 6 }] },
+        },
+      ],
+    };
+
+    const { sandbox, main } = createSandbox({
+      pathname: '/es/games/top_scorers.html',
+      search: '?league=mundial&replay=1',
+      lang: 'es',
+      fetchImpl: makeChunkedPackResponder(wcPack),
+    });
+
+    // hasPendingLeagueParam must also accept ?league=mundial so footy-league-mode.min.js is lazy-loaded
+    assert.strictEqual(
+      sandbox.FootyUI.hasPendingLeagueParam(
+        '?league=mundial&replay=1',
+        '/es/games/top_scorers.html',
+        'top_scorers'
+      ),
+      true,
+      'hasPendingLeagueParam should return true for ?league=mundial on top_scorers'
+    );
+    assert.strictEqual(
+      sandbox.FootyUI.hasPendingLeagueParam(
+        '?league=mundial',
+        '/es/games/club_connect.html',
+        'club_connect'
+      ),
+      false,
+      'hasPendingLeagueParam must return false for ?league=mundial on club_connect'
+    );
+
+    // parseLeagueParams normalizes ?league=mundial -> world-cup for allowed modes
+    const parsedAllowed = sandbox.FootyLeagueMode.parseLeagueParams(
+      '?league=mundial&replay=1',
+      '/es/games/top_scorers.html',
+      'top_scorers'
+    );
+    assert.ok(parsedAllowed, 'parseLeagueParams should resolve ?league=mundial for top_scorers');
+    assert.strictEqual(parsedAllowed.league, 'world-cup');
+    assert.strictEqual(parsedAllowed.replay, true);
+
+    // parseLeagueParams still rejects disallowed game modes on mundial (club_connect is excluded for world-cup)
+    const parsedDisallowed = sandbox.FootyLeagueMode.parseLeagueParams(
+      '?league=mundial',
+      '/es/games/club_connect.html',
+      'club_connect'
+    );
+    assert.strictEqual(
+      parsedDisallowed,
+      null,
+      'parseLeagueParams must still return null for club_connect on mundial'
+    );
+
+    // parseLeagueParams still returns null for unsupported league slugs
+    const parsedUnknown = sandbox.FootyLeagueMode.parseLeagueParams(
+      '?league=copa-inventada',
+      '/es/games/top_scorers.html',
+      'top_scorers'
+    );
+    assert.strictEqual(parsedUnknown, null, 'parseLeagueParams must return null for unknown slugs');
+
+    // Booting with ?league=mundial&replay=1 in Spanish renders the League Mode bar with REPETICIÓN
+    let startedOpts = null;
+    await sandbox.FootyUI.bootGamePermalink(
+      {
+        gameId: 'top_scorers',
+        embeddedData: { name: 'Daily Fallback', scorers: [] },
+        embeddedPuzzleNum: 99,
+        embeddedPuzzleId: 99,
+      },
+      (opts) => {
+        startedOpts = opts;
+      }
+    );
+
+    assert.ok(sandbox.FootyLeagueMode.active, 'League mode should activate for ?league=mundial');
+    assert.strictEqual(sandbox.FootyLeagueMode.active.slug, 'world-cup');
+    assert.strictEqual(sandbox.FootyLeagueMode.active.isReplay, true);
+    assert.strictEqual(startedOpts.gameData.name, 'FIFA World Cup 2022');
+
+    const bar = main.children.find((c) => c.id === 'fa-league-mode-bar');
+    assert.ok(bar, 'League mode top bar should be rendered for ?league=mundial');
+    assert.strictEqual(bar.getAttribute('data-league'), 'world-cup');
+    assert.ok(
+      bar.innerHTML.includes('>REPETICIÓN<'),
+      `Expected accented REPETICIÓN badge in Spanish replay bar, got: ${bar.innerHTML}`
+    );
+    assert.ok(
+      !bar.innerHTML.includes('>REPETICION<'),
+      'Spanish replay bar must not render unaccented REPETICION'
+    );
   }
 
   console.log('✓ All league mode runtime tests passed');
