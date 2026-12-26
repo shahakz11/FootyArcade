@@ -597,13 +597,17 @@ test('keeps all new celebration CSS out of critical stylesheet (0 bytes added to
     path.join(REPO_ROOT, 'games', 'footy-ui-deferred.min.css'),
     'utf8'
   );
+  const lobbyDeferredCss = fs.readFileSync(
+    path.join(REPO_ROOT, 'games', 'footy-lobby-deferred.min.css'),
+    'utf8'
+  );
   const chunksDir = path.join(REPO_ROOT, 'games', 'chunks');
   const lazyChunksCss = fs
     .readdirSync(chunksDir)
     .filter((name) => name.endsWith('.js'))
     .map((name) => fs.readFileSync(path.join(chunksDir, name), 'utf8'))
     .join('\n');
-  const nonCriticalCss = `${deferredCss}\n${lazyChunksCss}`;
+  const nonCriticalCss = `${deferredCss}\n${lobbyDeferredCss}\n${lazyChunksCss}`;
   for (const token of [
     '.fa-modal-card.is-win',
     '.fa-win-confetti',

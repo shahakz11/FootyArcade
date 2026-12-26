@@ -566,8 +566,9 @@ test('remaps share emoji grids for High Contrast Mode and Light Mode (standard a
 test('defines semantic CSS theme tokens across all 4 theme states and legible Light Mode language switcher', () => {
   const cssPath = path.resolve(__dirname, '../games/footy-ui.css');
   const deferredCssPath = path.resolve(__dirname, '../games/footy-ui-deferred.css');
+  const onboardingCssPath = path.resolve(__dirname, '../src/footy-ui/css/onboarding.css');
   const css = fs.readFileSync(cssPath, 'utf8');
-  const allCss = `${css}\n${fs.readFileSync(deferredCssPath, 'utf8')}`;
+  const allCss = `${css}\n${fs.readFileSync(deferredCssPath, 'utf8')}\n${fs.readFileSync(onboardingCssPath, 'utf8')}`;
 
   const requiredSelectorPatterns = [
     /:root\s*\{/,

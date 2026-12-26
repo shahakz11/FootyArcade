@@ -112,6 +112,32 @@ STUB_SYNC_SCRIPT = textwrap.dedent(
             print(classic_warning, file=sys.stderr, end="")
         sys.exit(0)
 
+    if "--retire-classic" in args:
+        if scenario == "retire_auth_403":
+            print(
+                "❌ Failed to delete legacy classic branch protection on 'main' for "
+                "shahakz11/FootyArcade: gh: Forbidden (HTTP 403)",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        if scenario == "retire_error":
+            print(
+                "❌ Refusing to retire legacy classic branch protection on 'main': "
+                "live ruleset is drifted.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        print(
+            "✅ Retired legacy classic branch protection on 'main' for shahakz11/FootyArcade "
+            "(verified active ruleset 'Main Branch Protection' id=77 in sync and "
+            "protection.enabled=false)."
+        )
+        sys.exit(0)
+
+    if "--sync-alert-issue" in args:
+        print("✅ Branch protection alert issue reconciled.")
+        sys.exit(0)
+
     print(f"Unexpected args: {args}", file=sys.stderr)
     sys.exit(2)
     """
@@ -119,18 +145,38 @@ STUB_SYNC_SCRIPT = textwrap.dedent(
 
 
 def _extract_run_script(workflow_text: str) -> str:
-    """Extract the `run: |` block from sync_branch_protection.yml."""
+    """Extract the first `run: |` block from sync_branch_protection.yml."""
+    return _extract_run_script_by_step_name(
+        workflow_text, "Run branch protection ruleset diff or opt-in apply"
+    )
+
+
+def _extract_run_script_by_step_name(workflow_text: str, step_name: str) -> str:
+    """Extract the `run: |` block belonging to a specific step name."""
     lines = workflow_text.splitlines()
+    step_idx = None
+    for idx, line in enumerate(lines):
+        if line.strip() == f"- name: {step_name}":
+            step_idx = idx
+            break
+    if step_idx is None:
+        raise AssertionError(f"Could not locate step {step_name!r} in sync_branch_protection.yml")
+
     start_idx = None
     run_indent = None
-    for idx, line in enumerate(lines):
+    for idx in range(step_idx + 1, len(lines)):
+        line = lines[idx]
         stripped = line.lstrip(" ")
+        if stripped.startswith("- name:"):
+            break
         if stripped == "run: |":
             start_idx = idx + 1
             run_indent = len(line) - len(stripped)
             break
     if start_idx is None or run_indent is None:
-        raise AssertionError("Could not locate `run: |` block in sync_branch_protection.yml")
+        raise AssertionError(
+            f"Could not locate `run: |` block for step {step_name!r} in sync_branch_protection.yml"
+        )
 
     script_lines: list[str] = []
     block_indent: int | None = None
@@ -474,6 +520,417 @@ class TestSyncBranchProtection(unittest.TestCase):
             "Legacy classic branch protection is still enabled on 'main'", stderr.getvalue()
         )
 
+    def test_cli_retire_classic_refuses_when_ruleset_missing(self):
+        calls: list[list[str]] = []
+
+        def fake_run(cmd, input=None, text=None, capture_output=None, check=None):
+            calls.append(cmd)
+            endpoint = cmd[-1]
+            if endpoint.endswith("/rulesets"):
+                return subprocess.CompletedProcess(cmd, 0, stdout="[]", stderr="")
+            raise AssertionError(f"Should not call {cmd!r} when ruleset is missing")
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(sbp.subprocess, "run", side_effect=fake_run),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            rc = sbp.main(["--retire-classic"])
+
+        self.assertEqual(rc, 1)
+        self.assertIn("Refusing to retire legacy classic branch protection", stderr.getvalue())
+        self.assertIn("is missing", stderr.getvalue())
+        self.assertFalse(any("DELETE" in cmd for cmd in calls))
+
+    def test_cli_retire_classic_refuses_when_ruleset_drifted(self):
+        spec = sbp.load_ruleset_spec(sbp.DEFAULT_SPEC_PATH)
+        live_summary = [{"id": 55, "name": spec["name"], "target": "branch"}]
+        live_drifted = copy.deepcopy(spec)
+        live_drifted["id"] = 55
+        live_drifted["rules"][0]["parameters"]["required_status_checks"].pop()
+        calls: list[list[str]] = []
+
+        def fake_run(cmd, input=None, text=None, capture_output=None, check=None):
+            calls.append(cmd)
+            endpoint = cmd[-1]
+            if endpoint.endswith("/rulesets"):
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout=json.dumps(live_summary), stderr=""
+                )
+            if endpoint.endswith("/rulesets/55"):
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout=json.dumps(live_drifted), stderr=""
+                )
+            raise AssertionError(f"Should not call {cmd!r} when ruleset is drifted")
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(sbp.subprocess, "run", side_effect=fake_run),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            rc = sbp.main(["--retire-classic"])
+
+        self.assertEqual(rc, 1)
+        self.assertIn("Refusing to retire legacy classic branch protection", stderr.getvalue())
+        self.assertIn("is drifted", stderr.getvalue())
+        self.assertFalse(any("DELETE" in cmd for cmd in calls))
+
+    def test_cli_retire_classic_refuses_when_ruleset_inactive(self):
+        spec = sbp.load_ruleset_spec(sbp.DEFAULT_SPEC_PATH)
+        live_summary = [{"id": 55, "name": spec["name"], "target": "branch"}]
+        live_inactive = copy.deepcopy(spec)
+        live_inactive["id"] = 55
+        live_inactive["enforcement"] = "evaluate"
+        calls: list[list[str]] = []
+
+        def fake_run(cmd, input=None, text=None, capture_output=None, check=None):
+            calls.append(cmd)
+            endpoint = cmd[-1]
+            if endpoint.endswith("/rulesets"):
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout=json.dumps(live_summary), stderr=""
+                )
+            if endpoint.endswith("/rulesets/55"):
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout=json.dumps(live_inactive), stderr=""
+                )
+            raise AssertionError(f"Should not call {cmd!r} when ruleset is inactive")
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(sbp.subprocess, "run", side_effect=fake_run),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            rc = sbp.main(["--retire-classic"])
+
+        self.assertEqual(rc, 1)
+        self.assertIn("is not active", stderr.getvalue())
+        self.assertFalse(any("DELETE" in cmd for cmd in calls))
+
+    def test_cli_retire_classic_rejects_validate_and_diff_combinations(self):
+        for argv in (["--validate", "--retire-classic"], ["--diff", "--retire-classic"]):
+            with self.subTest(argv=argv):
+                stderr = io.StringIO()
+                with redirect_stderr(stderr):
+                    with self.assertRaises(SystemExit) as ctx:
+                        sbp.main(argv)
+                self.assertEqual(ctx.exception.code, 2)
+                self.assertIn("--retire-classic cannot be combined", stderr.getvalue())
+
+    def test_cli_retire_classic_deletes_and_verifies_when_active_and_in_sync(self):
+        spec = sbp.load_ruleset_spec(sbp.DEFAULT_SPEC_PATH)
+        live_summary = [{"id": 55, "name": spec["name"], "target": "branch"}]
+        live_detail = copy.deepcopy(spec)
+        live_detail["id"] = 55
+        classic_deleted = False
+        calls: list[list[str]] = []
+
+        def fake_run(cmd, input=None, text=None, capture_output=None, check=None):
+            nonlocal classic_deleted
+            calls.append(cmd)
+            endpoint = cmd[-1]
+            if endpoint.endswith("/rulesets"):
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout=json.dumps(live_summary), stderr=""
+                )
+            if endpoint.endswith("/rulesets/55"):
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout=json.dumps(live_detail), stderr=""
+                )
+            if endpoint.endswith("/branches/main"):
+                return subprocess.CompletedProcess(
+                    cmd,
+                    0,
+                    stdout=json.dumps(
+                        {
+                            "name": "main",
+                            "protected": True,
+                            "protection": {"enabled": not classic_deleted},
+                        }
+                    ),
+                    stderr="",
+                )
+            if endpoint.endswith("/branches/main/protection") and "DELETE" in cmd:
+                classic_deleted = True
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+            raise AssertionError(f"Unexpected gh api call: {cmd}")
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(sbp.subprocess, "run", side_effect=fake_run),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            rc = sbp.main(["--retire-classic"])
+
+        self.assertEqual(rc, 0, stderr.getvalue())
+        self.assertTrue(classic_deleted)
+        self.assertIn("Retired legacy classic branch protection", stdout.getvalue())
+        self.assertIn("protection.enabled=false", stdout.getvalue())
+
+    def test_cli_retire_classic_is_idempotent_when_already_disabled(self):
+        spec = sbp.load_ruleset_spec(sbp.DEFAULT_SPEC_PATH)
+        live_summary = [{"id": 55, "name": spec["name"], "target": "branch"}]
+        live_detail = copy.deepcopy(spec)
+        live_detail["id"] = 55
+        calls: list[list[str]] = []
+
+        def fake_run(cmd, input=None, text=None, capture_output=None, check=None):
+            calls.append(cmd)
+            endpoint = cmd[-1]
+            if endpoint.endswith("/rulesets"):
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout=json.dumps(live_summary), stderr=""
+                )
+            if endpoint.endswith("/rulesets/55"):
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout=json.dumps(live_detail), stderr=""
+                )
+            if endpoint.endswith("/branches/main"):
+                return subprocess.CompletedProcess(
+                    cmd,
+                    0,
+                    stdout=json.dumps({"name": "main", "protection": {"enabled": False}}),
+                    stderr="",
+                )
+            raise AssertionError(f"Unexpected gh api call: {cmd}")
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(sbp.subprocess, "run", side_effect=fake_run),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            rc = sbp.main(["--retire-classic"])
+
+        self.assertEqual(rc, 0, stderr.getvalue())
+        self.assertIn("already disabled", stdout.getvalue())
+        self.assertFalse(any("DELETE" in cmd for cmd in calls))
+
+    def test_cli_apply_with_retire_classic_verifies_fresh_diff_before_deleting(self):
+        spec = sbp.load_ruleset_spec(sbp.DEFAULT_SPEC_PATH)
+        live_detail = copy.deepcopy(spec)
+        live_detail["id"] = 77
+        created = False
+        classic_deleted = False
+
+        def fake_run(cmd, input=None, text=None, capture_output=None, check=None):
+            nonlocal created, classic_deleted
+            endpoint = cmd[-1] if "--input" not in cmd else cmd[-3]
+            if endpoint.endswith("/rulesets") and "-X" not in cmd:
+                payload = [{"id": 77, "name": spec["name"], "target": "branch"}] if created else []
+                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(payload), stderr="")
+            if endpoint.endswith("/rulesets") and "POST" in cmd:
+                created = True
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout=json.dumps({"id": 77, "name": spec["name"]}), stderr=""
+                )
+            if endpoint.endswith("/rulesets/77") and "-X" not in cmd:
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout=json.dumps(live_detail), stderr=""
+                )
+            if endpoint.endswith("/branches/main"):
+                return subprocess.CompletedProcess(
+                    cmd,
+                    0,
+                    stdout=json.dumps(
+                        {"name": "main", "protection": {"enabled": not classic_deleted}}
+                    ),
+                    stderr="",
+                )
+            if endpoint.endswith("/branches/main/protection") and "DELETE" in cmd:
+                classic_deleted = True
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+            raise AssertionError(f"Unexpected gh api call: {cmd}")
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(sbp.subprocess, "run", side_effect=fake_run),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            rc = sbp.main(["--apply", "--retire-classic"])
+
+        self.assertEqual(rc, 0, stderr.getvalue())
+        self.assertTrue(created)
+        self.assertTrue(classic_deleted)
+        self.assertIn("created ruleset", stdout.getvalue())
+        self.assertIn("Retired legacy classic branch protection", stdout.getvalue())
+
+    def test_reconcile_alert_issue_creates_updates_and_closes_without_duplicates(self):
+        api_calls: list[tuple[str, str, dict | None]] = []
+
+        # 1. Create issue when none exists
+        def fake_api_create(endpoint, *, method="GET", payload=None):
+            api_calls.append((method, endpoint, payload))
+            if method == "GET" and endpoint.startswith("repos/shahakz11/FootyArcade/issues"):
+                return [
+                    {"number": 10, "title": "Unrelated PR", "pull_request": {}},
+                    {"number": 11, "title": "Unrelated issue", "body": "hello", "labels": []},
+                ]
+            if method == "POST" and endpoint.endswith("/labels"):
+                return {"name": sbp.ALERT_ISSUE_LABEL}
+            if method == "POST" and endpoint.endswith("/issues"):
+                return {"number": 42}
+            raise AssertionError(f"Unexpected call: {method} {endpoint}")
+
+        with mock.patch.object(sbp, "run_gh_api", side_effect=fake_api_create):
+            action, numbers = sbp.reconcile_alert_issue(
+                "shahakz11/FootyArcade",
+                status="alert",
+                event_name="schedule",
+                mode="diff",
+                failure_kind="drift",
+                outcome="Failed: ruleset missing or drifted",
+                remediation="Run workflow_dispatch with action: apply",
+                run_url="https://github.com/shahakz11/FootyArcade/actions/runs/123",
+                diff_text="--- live (missing)\n+++ desired\n",
+            )
+        self.assertEqual(action, "created")
+        self.assertEqual(numbers, [42])
+        create_payload = next(p for m, e, p in api_calls if m == "POST" and e.endswith("/issues"))
+        assert create_payload is not None
+        self.assertEqual(create_payload["title"], sbp.ALERT_ISSUE_TITLE)
+        self.assertEqual(create_payload["labels"], [sbp.ALERT_ISSUE_LABEL])
+        self.assertIn(sbp.ALERT_ISSUE_MARKER, create_payload["body"])
+        self.assertIn("--- live (missing)", create_payload["body"])
+
+        # 2. Update existing issue in place without creating duplicates
+        api_calls.clear()
+
+        def fake_api_update(endpoint, *, method="GET", payload=None):
+            api_calls.append((method, endpoint, payload))
+            if method == "GET" and endpoint.startswith("repos/shahakz11/FootyArcade/issues"):
+                return [
+                    {
+                        "number": 42,
+                        "title": sbp.ALERT_ISSUE_TITLE,
+                        "body": f"{sbp.ALERT_ISSUE_MARKER}\nold body",
+                        "labels": [{"name": sbp.ALERT_ISSUE_LABEL}],
+                    }
+                ]
+            if method == "POST" and endpoint.endswith("/labels"):
+                raise RuntimeError("HTTP 422: already_exists")
+            if method == "PATCH" and endpoint.endswith("/issues/42"):
+                return {"number": 42}
+            raise AssertionError(f"Unexpected call: {method} {endpoint}")
+
+        with mock.patch.object(sbp, "run_gh_api", side_effect=fake_api_update):
+            action, numbers = sbp.reconcile_alert_issue(
+                "shahakz11/FootyArcade",
+                status="alert",
+                event_name="schedule",
+                mode="diff",
+                failure_kind="auth",
+                outcome="Failed: ADMIN_RULESET_TOKEN rejected (HTTP 401/403)",
+                remediation="Rotate ADMIN_RULESET_TOKEN",
+            )
+        self.assertEqual(action, "updated")
+        self.assertEqual(numbers, [42])
+        self.assertFalse(any(m == "POST" and e.endswith("/issues") for m, e, _ in api_calls))
+        patch_payload = next(
+            p for m, e, p in api_calls if m == "PATCH" and e.endswith("/issues/42")
+        )
+        assert patch_payload is not None
+        self.assertIn("HTTP 401/403", patch_payload["body"])
+
+        # 3. Close open issue when clean --diff succeeds
+        api_calls.clear()
+
+        def fake_api_close(endpoint, *, method="GET", payload=None):
+            api_calls.append((method, endpoint, payload))
+            if method == "GET" and endpoint.startswith("repos/shahakz11/FootyArcade/issues"):
+                return [
+                    {
+                        "number": 42,
+                        "title": sbp.ALERT_ISSUE_TITLE,
+                        "body": f"{sbp.ALERT_ISSUE_MARKER}\nold body",
+                        "labels": [{"name": sbp.ALERT_ISSUE_LABEL}],
+                    }
+                ]
+            if method == "POST" and endpoint.endswith("/issues/42/comments"):
+                return {"id": 999}
+            if method == "PATCH" and endpoint.endswith("/issues/42"):
+                return {"number": 42, "state": "closed"}
+            raise AssertionError(f"Unexpected call: {method} {endpoint}")
+
+        with mock.patch.object(sbp, "run_gh_api", side_effect=fake_api_close):
+            action, numbers = sbp.reconcile_alert_issue(
+                "shahakz11/FootyArcade",
+                status="ok",
+                run_url="https://github.com/shahakz11/FootyArcade/actions/runs/456",
+            )
+        self.assertEqual(action, "closed")
+        self.assertEqual(numbers, [42])
+        close_payload = next(
+            p for m, e, p in api_calls if m == "PATCH" and e.endswith("/issues/42")
+        )
+        assert close_payload is not None
+        self.assertEqual(close_payload["state"], "closed")
+
+        # 4. No-op when clean and no open issue exists
+        with mock.patch.object(sbp, "run_gh_api", return_value=[]):
+            action, numbers = sbp.reconcile_alert_issue("shahakz11/FootyArcade", status="ok")
+        self.assertEqual(action, "noop")
+        self.assertEqual(numbers, [])
+
+    def test_cli_sync_alert_issue_reads_diff_and_classic_files(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            diff_file = tmp / "diff.txt"
+            classic_file = tmp / "classic.txt"
+            diff_file.write_text("--- live (missing)\n+++ desired\n", encoding="utf-8")
+            classic_file.write_text("Legacy classic warning\n", encoding="utf-8")
+
+            stdout = io.StringIO()
+            stderr = io.StringIO()
+            with (
+                mock.patch.object(
+                    sbp, "reconcile_alert_issue", return_value=("created", [88])
+                ) as mock_reconcile,
+                redirect_stdout(stdout),
+                redirect_stderr(stderr),
+            ):
+                rc = sbp.main(
+                    [
+                        "--sync-alert-issue",
+                        "--alert-status",
+                        "alert",
+                        "--alert-event",
+                        "schedule",
+                        "--alert-mode",
+                        "diff",
+                        "--alert-failure-kind",
+                        "drift",
+                        "--alert-outcome",
+                        "Failed: ruleset missing",
+                        "--alert-remediation",
+                        "Run apply",
+                        "--alert-diff-file",
+                        str(diff_file),
+                        "--alert-classic-file",
+                        str(classic_file),
+                    ]
+                )
+
+            self.assertEqual(rc, 0, stderr.getvalue())
+            self.assertIn("created", stdout.getvalue())
+            self.assertIn("#88", stdout.getvalue())
+            mock_reconcile.assert_called_once()
+            kwargs = mock_reconcile.call_args.kwargs
+            self.assertEqual(kwargs["status"], "alert")
+            self.assertIn("--- live (missing)", kwargs["diff_text"])
+            self.assertIn("Legacy classic warning", kwargs["classic_warning"])
+
 
 class TestSyncBranchProtectionWorkflowRouting(unittest.TestCase):
     """Executes the extracted sync_branch_protection.yml shell script against a stub script."""
@@ -482,26 +939,54 @@ class TestSyncBranchProtectionWorkflowRouting(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.workflow_text = WORKFLOW_PATH.read_text(encoding="utf-8")
         cls.run_script = _extract_run_script(cls.workflow_text)
+        cls.alert_script = _extract_run_script_by_step_name(
+            cls.workflow_text, "Reconcile branch protection drift tracking issue"
+        )
 
     def test_run_script_passes_bash_syntax_check(self) -> None:
-        proc = subprocess.run(
-            ["bash", "-n"],
-            input=self.run_script,
-            text=True,
-            capture_output=True,
-        )
-        self.assertEqual(proc.returncode, 0, f"bash -n failed:\n{proc.stderr}")
+        for label, script in (("sync", self.run_script), ("drift-alert", self.alert_script)):
+            with self.subTest(script=label):
+                proc = subprocess.run(
+                    ["bash", "-n"],
+                    input=script,
+                    text=True,
+                    capture_output=True,
+                )
+                self.assertEqual(proc.returncode, 0, f"bash -n failed for {label}:\n{proc.stderr}")
 
     def _run_workflow_step(
         self,
         *,
         event_name: str,
         input_action: str = "",
+        input_retire_classic: str = "",
         admin_token: str | None = "TEST_ADMIN_RULESET_TOKEN_999",
         github_token: str | None = "TEST_DEFAULT_GITHUB_TOKEN_111",
         scenario: str = "in_sync",
         classic_active: bool = False,
     ) -> tuple[subprocess.CompletedProcess[str], list[str], list[str], str]:
+        proc, calls, tokens, summary, _outputs = self._run_workflow_step_with_outputs(
+            event_name=event_name,
+            input_action=input_action,
+            input_retire_classic=input_retire_classic,
+            admin_token=admin_token,
+            github_token=github_token,
+            scenario=scenario,
+            classic_active=classic_active,
+        )
+        return proc, calls, tokens, summary
+
+    def _run_workflow_step_with_outputs(
+        self,
+        *,
+        event_name: str,
+        input_action: str = "",
+        input_retire_classic: str = "",
+        admin_token: str | None = "TEST_ADMIN_RULESET_TOKEN_999",
+        github_token: str | None = "TEST_DEFAULT_GITHUB_TOKEN_111",
+        scenario: str = "in_sync",
+        classic_active: bool = False,
+    ) -> tuple[subprocess.CompletedProcess[str], list[str], list[str], str, dict[str, str]]:
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp_path = Path(tmpdir)
             scripts_dir = tmp_path / "scripts"
@@ -513,12 +998,15 @@ class TestSyncBranchProtectionWorkflowRouting(unittest.TestCase):
             tokens_file = tmp_path / "tokens.txt"
             state_file = tmp_path / "applied.flag"
             summary_file = tmp_path / "step_summary.md"
+            output_file = tmp_path / "github_output.txt"
 
             env = {
                 "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
                 "EVENT_NAME": event_name,
                 "INPUT_ACTION": input_action,
+                "INPUT_RETIRE_CLASSIC": input_retire_classic,
                 "GITHUB_STEP_SUMMARY": str(summary_file),
+                "GITHUB_OUTPUT": str(output_file),
                 "STUB_CALLS_FILE": str(calls_file),
                 "STUB_TOKENS_FILE": str(tokens_file),
                 "STUB_STATE_FILE": str(state_file),
@@ -552,15 +1040,81 @@ class TestSyncBranchProtectionWorkflowRouting(unittest.TestCase):
                 else []
             )
             summary = summary_file.read_text(encoding="utf-8") if summary_file.exists() else ""
+            outputs: dict[str, str] = {}
+            if output_file.exists():
+                for line in output_file.read_text(encoding="utf-8").splitlines():
+                    if "=" in line:
+                        key, value = line.split("=", 1)
+                        outputs[key] = value
 
-            # Guardrail: tokens must never leak into stdout, stderr, or step summary
+            # Guardrail: tokens must never leak into stdout, stderr, step summary, or outputs
+            output_text = output_file.read_text(encoding="utf-8") if output_file.exists() else ""
             for secret in (admin_token, github_token):
                 if secret:
                     self.assertNotIn(secret, proc.stdout)
                     self.assertNotIn(secret, proc.stderr)
                     self.assertNotIn(secret, summary)
+                    self.assertNotIn(secret, output_text)
 
-            return proc, calls, tokens, summary
+            return proc, calls, tokens, summary, outputs
+
+    def _run_alert_step(
+        self,
+        outputs: dict[str, str],
+        *,
+        github_token: str = "TEST_DEFAULT_GITHUB_TOKEN_111",
+    ) -> tuple[subprocess.CompletedProcess[str], list[str], list[str]]:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            scripts_dir = tmp_path / "scripts"
+            scripts_dir.mkdir(parents=True, exist_ok=True)
+            stub_path = scripts_dir / "sync_branch_protection.py"
+            stub_path.write_text(STUB_SYNC_SCRIPT, encoding="utf-8")
+
+            calls_file = tmp_path / "calls.txt"
+            tokens_file = tmp_path / "tokens.txt"
+            state_file = tmp_path / "applied.flag"
+
+            env = {
+                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                "GH_TOKEN": github_token,
+                "ALERT_STATUS": outputs.get("alert_status", ""),
+                "ALERT_FAILURE_KIND": outputs.get("failure_kind", ""),
+                "ALERT_EVENT": outputs.get("event_name", ""),
+                "ALERT_MODE": outputs.get("mode", ""),
+                "ALERT_OUTCOME": outputs.get("outcome", ""),
+                "ALERT_REMEDIATION": outputs.get("remediation", ""),
+                "ALERT_DIFF_B64": outputs.get("diff_b64", ""),
+                "ALERT_CLASSIC_B64": outputs.get("classic_b64", ""),
+                "ALERT_RUN_URL": "https://github.com/shahakz11/FootyArcade/actions/runs/999",
+                "STUB_CALLS_FILE": str(calls_file),
+                "STUB_TOKENS_FILE": str(tokens_file),
+                "STUB_STATE_FILE": str(state_file),
+            }
+            proc = subprocess.run(
+                ["bash", "-c", self.alert_script],
+                cwd=tmp_path,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            calls = (
+                [
+                    line.strip()
+                    for line in calls_file.read_text(encoding="utf-8").splitlines()
+                    if line
+                ]
+                if calls_file.exists()
+                else []
+            )
+            tokens = (
+                [line.strip() for line in tokens_file.read_text(encoding="utf-8").splitlines()]
+                if tokens_file.exists()
+                else []
+            )
+            self.assertNotIn(github_token, proc.stdout)
+            self.assertNotIn(github_token, proc.stderr)
+            return proc, calls, tokens
 
     def test_push_and_schedule_always_run_read_only_diff_and_never_apply(self) -> None:
         for event_name in ("push", "schedule"):
@@ -670,6 +1224,109 @@ class TestSyncBranchProtectionWorkflowRouting(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertIn("::error::Unsupported action 'delete_all'", proc.stderr)
         self.assertIn("Failed: unsupported action 'delete_all'", summary)
+
+    def test_apply_mode_with_retire_classic_runs_after_post_apply_diff(self) -> None:
+        proc, calls, tokens, summary, outputs = self._run_workflow_step_with_outputs(
+            event_name="workflow_dispatch",
+            input_action="apply",
+            input_retire_classic="true",
+            scenario="drift_then_fixed",
+            classic_active=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(calls, ["--validate", "--apply", "--diff", "--retire-classic"])
+        self.assertEqual(tokens, ["TEST_ADMIN_RULESET_TOKEN_999"] * 4)
+        self.assertIn("| Retire classic protection | `true` |", summary)
+        self.assertIn("Applied, verified in sync, and retired legacy classic protection", summary)
+        self.assertIn("| Classic branch protection | Disabled (retired) |", summary)
+        self.assertEqual(outputs["alert_status"], "ok")
+        self.assertEqual(outputs["failure_kind"], "none")
+
+    def test_apply_mode_never_retires_classic_when_post_apply_diff_fails(self) -> None:
+        proc, calls, _tokens, summary, outputs = self._run_workflow_step_with_outputs(
+            event_name="workflow_dispatch",
+            input_action="apply",
+            input_retire_classic="true",
+            scenario="apply_then_still_drifted",
+            classic_active=True,
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(calls, ["--validate", "--apply", "--diff"])
+        self.assertNotIn("--retire-classic", calls)
+        self.assertIn("Failed: drift remains after apply", summary)
+        self.assertEqual(outputs["alert_status"], "alert")
+        self.assertEqual(outputs["failure_kind"], "drift")
+
+    def test_retire_classic_ignored_on_push_schedule_and_diff(self) -> None:
+        for event_name, input_action in (
+            ("push", "apply"),
+            ("schedule", "apply"),
+            ("workflow_dispatch", "diff"),
+        ):
+            with self.subTest(event_name=event_name, input_action=input_action):
+                proc, calls, _tokens, summary, outputs = self._run_workflow_step_with_outputs(
+                    event_name=event_name,
+                    input_action=input_action,
+                    input_retire_classic="true",
+                    scenario="in_sync",
+                )
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(calls, ["--diff"])
+                self.assertIn("| Retire classic protection | `false` |", summary)
+                self.assertEqual(outputs["alert_status"], "ok")
+
+    def test_workflow_alerting_paths_for_drift_auth_error_and_recovery(self) -> None:
+        # 1. Drift on schedule emits alert_status=alert, failure_kind=drift, and diff_b64
+        proc, _calls, _tokens, _summary, drift_outputs = self._run_workflow_step_with_outputs(
+            event_name="schedule",
+            admin_token="",
+            scenario="missing_or_drifted",
+            classic_active=True,
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(drift_outputs["alert_status"], "alert")
+        self.assertEqual(drift_outputs["failure_kind"], "drift")
+        self.assertTrue(drift_outputs["diff_b64"])
+        self.assertTrue(drift_outputs["classic_b64"])
+
+        alert_proc, alert_calls, alert_tokens = self._run_alert_step(drift_outputs)
+        self.assertEqual(alert_proc.returncode, 0, alert_proc.stderr)
+        self.assertEqual(alert_tokens, ["TEST_DEFAULT_GITHUB_TOKEN_111"])
+        self.assertEqual(len(alert_calls), 1)
+        self.assertIn("--sync-alert-issue", alert_calls[0])
+        self.assertIn("--alert-status alert", alert_calls[0])
+        self.assertIn("--alert-failure-kind drift", alert_calls[0])
+        self.assertIn("--alert-diff-file", alert_calls[0])
+        self.assertIn("--alert-classic-file", alert_calls[0])
+
+        # 2. HTTP 403 on diff emits alert_status=alert, failure_kind=auth
+        proc, _calls, _tokens, _summary, auth_outputs = self._run_workflow_step_with_outputs(
+            event_name="schedule",
+            scenario="diff_auth_403",
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertEqual(auth_outputs["alert_status"], "alert")
+        self.assertEqual(auth_outputs["failure_kind"], "auth")
+
+        alert_proc, alert_calls, alert_tokens = self._run_alert_step(auth_outputs)
+        self.assertEqual(alert_proc.returncode, 0, alert_proc.stderr)
+        self.assertEqual(alert_tokens, ["TEST_DEFAULT_GITHUB_TOKEN_111"])
+        self.assertIn("--alert-status alert", alert_calls[0])
+        self.assertIn("--alert-failure-kind auth", alert_calls[0])
+
+        # 3. Clean diff emits alert_status=ok so open tracking issue closes automatically
+        proc, _calls, _tokens, _summary, ok_outputs = self._run_workflow_step_with_outputs(
+            event_name="schedule",
+            scenario="in_sync",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(ok_outputs["alert_status"], "ok")
+        self.assertEqual(ok_outputs["failure_kind"], "none")
+
+        alert_proc, alert_calls, alert_tokens = self._run_alert_step(ok_outputs)
+        self.assertEqual(alert_proc.returncode, 0, alert_proc.stderr)
+        self.assertEqual(alert_tokens, ["TEST_DEFAULT_GITHUB_TOKEN_111"])
+        self.assertIn("--alert-status ok", alert_calls[0])
 
 
 if __name__ == "__main__":

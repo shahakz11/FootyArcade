@@ -43,7 +43,7 @@ runs:
 
     - name: Cache static FFmpeg binaries
       id: ffmpeg-cache
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: ./.github/actions/pr-safe-cache
       with:
         path: ~/.cache/static-ffmpeg/bin
         key: ${{ runner.os }}-${{ runner.arch }}-static-ffmpeg-${{ steps.ffmpeg-meta.outputs.version }}-${{ steps.ffmpeg-meta.outputs.sha256 }}

@@ -2033,6 +2033,16 @@ def compute_league_records(
         if matches
         else f"{cfg['name_en']} classics"
     )
+    if matches:
+        m0 = matches[0]
+        home_es = translate_nationality_es(m0.get("home_club_name", ""))
+        away_es = translate_nationality_es(m0.get("away_club_name", ""))
+        clash_es = f"{home_es} vs {away_es}" if home_es and away_es else m0["clash_name"]
+        sample_match_es = (
+            f"{clash_es} ({m0['home_club_score']}–{m0['away_club_score']}, {m0['date'][:4]})"
+        )
+    else:
+        sample_match_es = f"clásicos de {cfg['name_es']}"
 
     return {
         "is_international": False,
@@ -2045,6 +2055,7 @@ def compute_league_records(
         "linem_count": len(matches),
         "linem_matches": matches,
         "sample_match": sample_match,
+        "sample_match_es": sample_match_es,
     }
 
 
@@ -2561,7 +2572,11 @@ def render_league_hub(cfg, records, lang, games=None, date_modified=None):
         "top_transfer_nation": top_transfer_nation,
         "top_transfer_nation_es": translate_nationality_es(top_transfer_nation),
         "linem_count": records["linem_count"],
-        "sample_match": records["sample_match"],
+        "sample_match": (
+            records.get("sample_match_es", records["sample_match"])
+            if is_es
+            else records["sample_match"]
+        ),
         "nationality_transfer_rows_count": f"{records.get('nationality_transfer_rows_count', 0):,}",
         "nationality_count": records.get("nationality_count", 0),
         "passport_total_rows": records.get("passport_total_rows", 0),

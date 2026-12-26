@@ -2185,10 +2185,10 @@ def build_homepage_jsonld(games, lang="en", date_modified=None):
 
     if is_es:
         hub_url = f"{SITE_URL}/es/"
-        website_name = "Playmaker Español"
+        website_name = "Playmaker"
         website_desc = (
-            "Juegos diarios de trivia de fútbol — adivina fichajes, trayectorias, "
-            "cadenas de compañeros, alineaciones y máximos goleadores."
+            f"Juega gratis a {mode_count} juegos diarios de fútbol sin registro: fichajes, "
+            "trayectorias, goleadores y alineaciones. Solo, Pasar y Jugar o Desafío Abierto."
         )
         list_name = "Modos de Juego Diarios de Playmaker"
     else:

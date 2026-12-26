@@ -84,31 +84,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up FFmpeg
-        uses: ./.github/actions/setup-ffmpeg
-
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: '.python-version'
-
-      - name: Prepare pipeline requirements (exclude playwright and greenlet)
-        id: pipeline-reqs
-        run: |
-          PIPELINE_REQS="${RUNNER_TEMP}/requirements-pipeline.txt"
-          grep -ivE '^(playwright|greenlet)==' requirements.txt > "$PIPELINE_REQS"
-          REQS_SHA="$(sha256sum "$PIPELINE_REQS" | awk '{print $1}')"
-          echo "path=${PIPELINE_REQS}" >> "$GITHUB_OUTPUT"
-          echo "sha=${REQS_SHA}" >> "$GITHUB_OUTPUT"
-
-      - name: Cache pip packages (pipeline)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}
-          restore-keys: |
-            ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-
-            ${{ runner.os }}-pip-pipeline-
 
       - name: Resolve Publishing Slot
         id: resolve-slot
@@ -160,28 +139,6 @@ jobs:
             echo "force=${RESOLVED_FORCE}"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Install Python dependencies
-        env:
-          PIPELINE_REQS: ${{ steps.pipeline-reqs.outputs.path }}
-        run: |
-          pip install --disable-pip-version-check -r "$PIPELINE_REQS"
-          pip install --disable-pip-version-check --no-cache-dir -c requirements.txt playwright
-
-      - name: Set up Playwright Chromium
-        uses: ./.github/actions/setup-playwright-chromium
-
-      - name: Set up Node.js for Remotion Video Engine
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: 'video_engine/package-lock.json'
-
-      - name: Install Video Engine Dependencies
-        uses: ./.github/actions/setup-video-engine
-        with:
-          build: 'true'
-
       - name: Restore Automation State
         run: |
           python3 scripts/ci_state_sync.py restore
@@ -201,6 +158,56 @@ jobs:
             --dry-run "$INPUT_DRY_RUN" \
             --github-output "$GITHUB_OUTPUT" \
             --step-summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up FFmpeg
+        if: steps.slot-guard.outputs.skip != 'true'
+        uses: ./.github/actions/setup-ffmpeg
+
+      - name: Prepare pipeline requirements (exclude playwright and greenlet)
+        if: steps.slot-guard.outputs.skip != 'true'
+        id: pipeline-reqs
+        run: |
+          PIPELINE_REQS="${RUNNER_TEMP}/requirements-pipeline.txt"
+          grep -ivE '^(playwright|greenlet)==' requirements.txt > "$PIPELINE_REQS"
+          REQS_SHA="$(sha256sum "$PIPELINE_REQS" | awk '{print $1}')"
+          echo "path=${PIPELINE_REQS}" >> "$GITHUB_OUTPUT"
+          echo "sha=${REQS_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pip packages (pipeline)
+        if: steps.slot-guard.outputs.skip != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}
+          restore-keys: |
+            ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-
+            ${{ runner.os }}-pip-pipeline-
+
+      - name: Install Python dependencies
+        if: steps.slot-guard.outputs.skip != 'true'
+        env:
+          PIPELINE_REQS: ${{ steps.pipeline-reqs.outputs.path }}
+        run: |
+          pip install --disable-pip-version-check -r "$PIPELINE_REQS"
+          pip install --disable-pip-version-check --no-cache-dir -c requirements.txt playwright
+
+      - name: Set up Playwright Chromium
+        if: steps.slot-guard.outputs.skip != 'true'
+        uses: ./.github/actions/setup-playwright-chromium
+
+      - name: Set up Node.js for Remotion Video Engine
+        if: steps.slot-guard.outputs.skip != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'video_engine/package-lock.json'
+
+      - name: Install Video Engine Dependencies
+        if: steps.slot-guard.outputs.skip != 'true'
+        uses: ./.github/actions/setup-video-engine
+        with:
+          build: 'true'
 
       - name: Restore API Secrets & Credentials
         if: steps.slot-guard.outputs.skip != 'true'
@@ -284,16 +291,21 @@ jobs:
           python3 scripts/fetch_broll.py --list --audit
 
       - name: Run Shorts & Reels Publisher
+        id: publish-shorts
         if: steps.slot-guard.outputs.skip != 'true'
         env:
           CI: "true"
           CI_DIAGNOSTICS_DIR: "${{ runner.temp }}/ci_diagnostics"
+          OUTCOME_JSON: "${{ runner.temp }}/ci_diagnostics/publisher_outcome.json"
           INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
           INPUT_GAME: ${{ steps.resolve-slot.outputs.game }}
           INPUT_LANG: ${{ steps.resolve-slot.outputs.lang }}
           INPUT_DRY_RUN: ${{ steps.resolve-slot.outputs.dry_run }}
           INPUT_FAST: ${{ steps.resolve-slot.outputs.fast }}
           INPUT_FORCE: ${{ steps.resolve-slot.outputs.force }}
+          SKIP_YOUTUBE: ${{ steps.slot-guard.outputs.skip_youtube }}
+          SKIP_INSTAGRAM: ${{ steps.slot-guard.outputs.skip_instagram }}
+          SKIP_TIKTOK: ${{ steps.slot-guard.outputs.skip_tiktok }}
         run: |
           CMD=(python3 -u scripts/upload_daily_shorts.py)
           if [ -n "$INPUT_MODE" ]; then
@@ -326,6 +338,16 @@ jobs:
           if [ "$INPUT_FORCE" = "true" ]; then
             CMD+=(--force)
           fi
+          if [ "$SKIP_YOUTUBE" = "true" ]; then
+            CMD+=(--no-youtube)
+          fi
+          if [ "$SKIP_INSTAGRAM" = "true" ]; then
+            CMD+=(--no-instagram)
+          fi
+          if [ "$SKIP_TIKTOK" = "true" ]; then
+            CMD+=(--no-tiktok)
+          fi
+          CMD+=(--outcome-json "$OUTCOME_JSON")
           set -o pipefail
           DIAG_DIR="${RUNNER_TEMP:-/tmp}/ci_diagnostics"
           mkdir -p "$DIAG_DIR"
@@ -335,20 +357,24 @@ jobs:
           "${CMD[@]}" 2>&1 | tee "$DIAG_DIR/publisher.log"
 
       - name: Record Completed Publishing Slot
-        if: steps.slot-guard.outputs.skip != 'true' && steps.resolve-slot.outputs.dry_run != 'true'
+        if: always() && steps.slot-guard.outputs.skip != 'true' && steps.resolve-slot.outputs.dry_run != 'true' && steps.publish-shorts.outcome != 'skipped'
         env:
           INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
           INPUT_LANG: ${{ steps.resolve-slot.outputs.lang }}
+          INPUT_FORCE: ${{ steps.resolve-slot.outputs.force }}
           SLOT_UTC_DATE: ${{ steps.slot-guard.outputs.utc_date }}
           RUN_ID: ${{ github.run_id }}
           EVENT_NAME: ${{ github.event_name }}
+          OUTCOME_JSON: "${{ runner.temp }}/ci_diagnostics/publisher_outcome.json"
         run: |
           python3 scripts/ci_state_sync.py record-slot \
             --mode "$INPUT_MODE" \
             --lang "$INPUT_LANG" \
             --utc-date "$SLOT_UTC_DATE" \
             --run-id "$RUN_ID" \
-            --event-name "$EVENT_NAME"
+            --event-name "$EVENT_NAME" \
+            --outcome-json "$OUTCOME_JSON" \
+            --force "$INPUT_FORCE"
 
       - name: Auto-Reply to Correct Answers on Recent Reels
         if: github.event.inputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'
@@ -372,7 +398,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Sync Rotated TikTok Secret
-        if: always()
+        if: always() && steps.slot-guard.outputs.skip != 'true'
         env:
           SECRETS_WRITE_TOKEN: ${{ secrets.SECRETS_WRITE_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -383,7 +409,7 @@ jobs:
             --secret-name "$TIKTOK_SECRET_NAME"
 
       - name: Save Automation State
-        if: always()
+        if: always() && steps.slot-guard.outputs.skip != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
