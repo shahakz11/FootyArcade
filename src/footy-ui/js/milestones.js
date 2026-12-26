@@ -4,7 +4,7 @@ import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { computeArcadeStreakMetrics } from './arcade-streak.js';
 import { toast } from './notifications.js';
-import { trackEvent } from './analytics.js';
+import { trackEvent, isPassAndPlayActive } from './analytics.js';
 
 export const MILESTONES_STORAGE_KEY = 'footy_v2_milestones';
 
@@ -351,7 +351,13 @@ export function ensureMilestonesBackfilled(referenceDate, opts = {}) {
 }
 
 export function evaluateMilestonesAfterPlay(referenceDate, opts = {}) {
-  if (opts?.archiveMode || opts?.isPersistentPack || opts?.passAndPlay || _isPassAndPlayUrl()) {
+  if (
+    opts?.archiveMode ||
+    opts?.isPersistentPack ||
+    opts?.passAndPlay ||
+    _isPassAndPlayUrl() ||
+    isPassAndPlayActive()
+  ) {
     return [];
   }
   const today =
@@ -390,6 +396,16 @@ export function evaluateMilestonesAfterPlay(referenceDate, opts = {}) {
   if (newlyUnlocked.length > 0) {
     newlyUnlocked.sort((a, b) => b.priority - a.priority);
     _lastMilestoneUnlocks = newlyUnlocked.map((b) => ({ ...b }));
+    const totalUnlocked = Object.keys(state.unlocked).length;
+    const gameId = opts?.preSaveRecord?.gameId;
+    for (const badge of newlyUnlocked) {
+      trackEvent('milestone_unlocked', {
+        ...(gameId ? { gameId } : {}),
+        target: badge.id,
+        total_count: totalUnlocked,
+        extraDetails: `category: ${badge.category}`,
+      });
+    }
   }
   return newlyUnlocked;
 }
@@ -639,23 +655,47 @@ export async function shareMilestoneCard(badgeOrId, opts = {}) {
       FileCtor: opts.FileCtor,
       downloadImpl: opts.downloadImpl,
     });
-    if (result.method === 'web_share_image' || result.downloaded !== false) {
-      if (result.method !== 'cancelled') {
-        toast(uiT('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!'), 'success');
-      }
+    const shareSurface = opts.shareSurface || 'trophy_shelf';
+    const baseTelemetry = {
+      target: resolved.id,
+      extraDetails: `category: ${resolved.category}`,
+      share_surface: shareSurface,
+      locale: lang,
+    };
+    if (result.method === 'cancelled') {
+      trackEvent('native_share_cancelled', {
+        ...baseTelemetry,
+        method: 'cancelled',
+      });
+    } else if (result.method === 'web_share_image' || result.downloaded !== false) {
+      toast(uiT('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!'), 'success');
       trackEvent('milestone_badge_share', {
-        target: resolved.id,
-        extraDetails: `category: ${resolved.category}`,
-        method: result.method,
-        share_surface: opts.shareSurface || 'trophy_shelf',
-        locale: lang,
+        ...baseTelemetry,
+        method: result.method || 'image_download',
       });
     } else {
       toast(uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.'), 'error');
+      trackEvent('image_download_failed', {
+        ...baseTelemetry,
+        method: result.method || 'image_download',
+        outcome_reason: 'download_unavailable',
+      });
     }
     return result;
   } catch (err) {
+    const outcome_reason =
+      String(err?.name || 'unknown_error')
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(0, 48) || 'unknown_error';
     toast(uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.'), 'error');
+    trackEvent('image_error', {
+      target: resolved.id,
+      extraDetails: `category: ${resolved.category}`,
+      method: 'image_error',
+      outcome_reason,
+      share_surface: opts.shareSurface || 'trophy_shelf',
+      locale: lang,
+    });
     return { method: 'error', error: err };
   }
 }

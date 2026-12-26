@@ -2671,6 +2671,13 @@ export function FootyModal(cfg, facade) {
           if (milestoneEl.parentElement !== actionZone) {
             actionZone.insertBefore?.(milestoneEl, actionZone.firstChild || null);
           }
+          trackEvent('milestone_banner_shown', {
+            ...(opts.gameId ? { gameId: opts.gameId } : {}),
+            target: primary.id,
+            total_count: pendingUnlocks.length,
+            ...(primary.category ? { extraDetails: `category: ${primary.category}` } : {}),
+            locale: isEs ? 'es' : 'en',
+          });
           const msShareBtn = qId(milestoneEl, 'fa-modal-milestone-share-btn');
           if (msShareBtn) {
             msShareBtn.onclick = () => {

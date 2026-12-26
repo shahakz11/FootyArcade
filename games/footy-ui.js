@@ -7337,7 +7337,13 @@
   }
 
   function evaluateMilestonesAfterPlay(referenceDate, opts = {}) {
-    if (opts?.archiveMode || opts?.isPersistentPack || opts?.passAndPlay || _isPassAndPlayUrl()) {
+    if (
+      opts?.archiveMode ||
+      opts?.isPersistentPack ||
+      opts?.passAndPlay ||
+      _isPassAndPlayUrl() ||
+      isPassAndPlayActive()
+    ) {
       return [];
     }
     const today =
@@ -7376,6 +7382,16 @@
     if (newlyUnlocked.length > 0) {
       newlyUnlocked.sort((a, b) => b.priority - a.priority);
       _lastMilestoneUnlocks = newlyUnlocked.map((b) => ({ ...b }));
+      const totalUnlocked = Object.keys(state.unlocked).length;
+      const gameId = opts?.preSaveRecord?.gameId;
+      for (const badge of newlyUnlocked) {
+        trackEvent('milestone_unlocked', {
+          ...(gameId ? { gameId } : {}),
+          target: badge.id,
+          total_count: totalUnlocked,
+          extraDetails: `category: ${badge.category}`,
+        });
+      }
     }
     return newlyUnlocked;
   }
@@ -7626,23 +7642,47 @@
         FileCtor: opts.FileCtor,
         downloadImpl: opts.downloadImpl,
       });
-      if (result.method === 'web_share_image' || result.downloaded !== false) {
-        if (result.method !== 'cancelled') {
-          toast(uiT('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!'), 'success');
-        }
+      const shareSurface = opts.shareSurface || 'trophy_shelf';
+      const baseTelemetry = {
+        target: resolved.id,
+        extraDetails: `category: ${resolved.category}`,
+        share_surface: shareSurface,
+        locale: lang,
+      };
+      if (result.method === 'cancelled') {
+        trackEvent('native_share_cancelled', {
+          ...baseTelemetry,
+          method: 'cancelled',
+        });
+      } else if (result.method === 'web_share_image' || result.downloaded !== false) {
+        toast(uiT('img_ok', isEs ? '¡PNG listo!' : 'PNG saved!'), 'success');
         trackEvent('milestone_badge_share', {
-          target: resolved.id,
-          extraDetails: `category: ${resolved.category}`,
-          method: result.method,
-          share_surface: opts.shareSurface || 'trophy_shelf',
-          locale: lang,
+          ...baseTelemetry,
+          method: result.method || 'image_download',
         });
       } else {
         toast(uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.'), 'error');
+        trackEvent('image_download_failed', {
+          ...baseTelemetry,
+          method: result.method || 'image_download',
+          outcome_reason: 'download_unavailable',
+        });
       }
       return result;
     } catch (err) {
+      const outcome_reason =
+        String(err?.name || 'unknown_error')
+          .replace(/[^a-zA-Z0-9_-]/g, '_')
+          .slice(0, 48) || 'unknown_error';
       toast(uiT('img_err', isEs ? 'Error PNG.' : 'PNG error.'), 'error');
+      trackEvent('image_error', {
+        target: resolved.id,
+        extraDetails: `category: ${resolved.category}`,
+        method: 'image_error',
+        outcome_reason,
+        share_surface: opts.shareSurface || 'trophy_shelf',
+        locale: lang,
+      });
       return { method: 'error', error: err };
     }
   }
@@ -8267,12 +8307,12 @@
   const PRE_CONSENT_QUEUE_KEY = 'fa_pre_consent_queue';
   const PROTECTED_PRE_CONSENT_EVENTS = new Set(
     csv(
-      'page_view,game_start,game_end,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'
+      'page_view,game_start,game_end,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open,milestone_unlocked,milestone_badge_share,daily_scorecard_share,backup_export,backup_restore'
     )
   );
   const isProtectedPreConsent = (e) =>
     PROTECTED_PRE_CONSENT_EVENTS.has(e) ||
-    /^(?:open_challenge|pass_and_play|daily_leaderboard|private_league)_/.test(e);
+    /^(?:open_challenge|pass_and_play|daily_leaderboard|private_league|daily_reminder)_/.test(e);
   const BATCH_MAX_COUNT = 10;
   const BATCH_FLUSH_DELAY_MS = 5000;
   const BATCH_MAX_BYTES = 50000;
@@ -15789,9 +15829,16 @@
       onRequestClose: closeStatsModal,
     });
     const entrySource =
-      opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+      opts?.entrySource ||
+      opts?.entry_source ||
+      triggerEl?._faEntrySourceOverride ||
+      triggerEl?.dataset?.entrySource ||
+      triggerEl?.getAttribute?.('data-entry-source') ||
+      (triggerEl?.id && triggerEl.id !== 'stats-btn' ? triggerEl.id : '') ||
+      '';
     trackEvent('stats_modal_open', {
       game_id: 'lobby',
+      target: initialView,
       ...(entrySource ? { entry_source: entrySource } : {}),
     });
   }
@@ -27936,6 +27983,13 @@
             if (milestoneEl.parentElement !== actionZone) {
               actionZone.insertBefore?.(milestoneEl, actionZone.firstChild || null);
             }
+            trackEvent('milestone_banner_shown', {
+              ...(opts.gameId ? { gameId: opts.gameId } : {}),
+              target: primary.id,
+              total_count: pendingUnlocks.length,
+              ...(primary.category ? { extraDetails: `category: ${primary.category}` } : {}),
+              locale: isEs ? 'es' : 'en',
+            });
             const msShareBtn = qId(milestoneEl, 'fa-modal-milestone-share-btn');
             if (msShareBtn) {
               msShareBtn.onclick = () => {

@@ -1007,9 +1007,16 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
     onRequestClose: closeStatsModal,
   });
   const entrySource =
-    opts?.entrySource || opts?.entry_source || triggerEl?._faEntrySourceOverride || '';
+    opts?.entrySource ||
+    opts?.entry_source ||
+    triggerEl?._faEntrySourceOverride ||
+    triggerEl?.dataset?.entrySource ||
+    triggerEl?.getAttribute?.('data-entry-source') ||
+    (triggerEl?.id && triggerEl.id !== 'stats-btn' ? triggerEl.id : '') ||
+    '';
   trackEvent('stats_modal_open', {
     game_id: 'lobby',
+    target: initialView,
     ...(entrySource ? { entry_source: entrySource } : {}),
   });
 }
