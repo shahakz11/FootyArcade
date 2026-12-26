@@ -1025,6 +1025,13 @@ function buildEventsRow(headers, payload, timestamp) {
       return payload.p2_score !== undefined && payload.p2_score !== null ? payload.p2_score : '';
     }
     if (h === 'score') return payload.score !== undefined ? payload.score : '';
+    if (h === 'is live rarity' || h === 'is_live_rarity') {
+      return payload.is_live_rarity !== undefined && payload.is_live_rarity !== null
+        ? payload.is_live_rarity
+        : payload.isLiveRarity !== undefined && payload.isLiveRarity !== null
+          ? payload.isLiveRarity
+          : '';
+    }
     if (h === 'lives per player' || h === 'lives_per_player') {
       return payload.lives_per_player !== undefined && payload.lives_per_player !== null
         ? payload.lives_per_player
@@ -1079,6 +1086,21 @@ function buildEventsRow(headers, payload, timestamp) {
           ? payload.correct
           : '';
     if (h.includes('guess')) return payload.guess !== undefined ? payload.guess : '';
+    if (h === 'slot picks' || h === 'slot_picks') {
+      const sp =
+        payload.slot_picks !== undefined && payload.slot_picks !== null
+          ? payload.slot_picks
+          : payload.slotPicks !== undefined && payload.slotPicks !== null
+            ? payload.slotPicks
+            : '';
+      if (!sp) return '';
+      if (typeof sp === 'string') return sp;
+      try {
+        return JSON.stringify(sp);
+      } catch (_) {
+        return '';
+      }
+    }
     if (h.includes('step') || h.includes('slot'))
       return payload.step !== undefined
         ? payload.step
@@ -1184,21 +1206,6 @@ function buildEventsRow(headers, payload, timestamp) {
         : payload.rarestPick !== undefined && payload.rarestPick !== null
           ? payload.rarestPick
           : '';
-    }
-    if (h === 'slot picks' || h === 'slot_picks') {
-      const sp =
-        payload.slot_picks !== undefined && payload.slot_picks !== null
-          ? payload.slot_picks
-          : payload.slotPicks !== undefined && payload.slotPicks !== null
-            ? payload.slotPicks
-            : '';
-      if (!sp) return '';
-      if (typeof sp === 'string') return sp;
-      try {
-        return JSON.stringify(sp);
-      } catch (_) {
-        return '';
-      }
     }
     if (h === 'display mode' || h === 'display_mode') {
       return payload.display_mode !== undefined && payload.display_mode !== null
@@ -1620,6 +1627,7 @@ function ensureEventsHeaders(sheet) {
       'Slot Picks',
       'Streak Freezes Remaining',
       'Backup Source',
+      'Is Live Rarity',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1641,7 +1649,7 @@ function ensureEventsHeaders(sheet) {
       },
       { name: 'Is Correct', includes: ['correct'] },
       { name: 'Guess', includes: ['guess'] },
-      { name: 'Step', includes: ['step', 'slot'] },
+      { name: 'Step', includes: ['step', 'slot'], excludeExact: ['slot picks', 'slot_picks'] },
       {
         name: 'Target',
         includes: ['target'],
@@ -1740,6 +1748,7 @@ function ensureEventsHeaders(sheet) {
         exact: ['streak freezes remaining', 'streak_freezes_remaining'],
       },
       { name: 'Backup Source', exact: ['backup source', 'backup_source'] },
+      { name: 'Is Live Rarity', exact: ['is live rarity', 'is_live_rarity'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {
