@@ -5556,7 +5556,12 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
         company = label.charAt(0).toUpperCase() + label.slice(1);
       }
 
-      const category = resolveCategoryFromKey(item.categoryKey, domain, company, isSpanish);
+      const sourceTag = String(item.source || 'discovery').trim();
+      const explicitCategoryKey = String(item.categoryKey || '').trim();
+      const effectiveCategoryKey =
+        explicitCategoryKey ||
+        (sourceTag.toLowerCase().indexOf('itunes_podcasts') !== -1 ? 'creator' : '');
+      const category = resolveCategoryFromKey(effectiveCategoryKey, domain, company, isSpanish);
       const pitch = buildDynamicOutreachPitch({
         company: company,
         domain: domain,
@@ -5578,7 +5583,6 @@ function ingestVerifiedProspects(prospects, defaultIsSpanish) {
 
       const relevanceScore = Number(item.relevanceScore || 0);
       const mxVerified = item.mxVerified === true;
-      const sourceTag = String(item.source || 'discovery').trim();
 
       let initialStatus;
       let notesLog;

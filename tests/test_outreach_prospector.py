@@ -2180,6 +2180,178 @@ class TestOutreachProspector(unittest.TestCase):
         self.assertEqual(default_calls, [("https://fastclub.example", {})])
         self.assertEqual(res_default["verified_emails"], ["partners@fastclub.example"])
 
+    def test_scan_prospect_domain_enforces_html_language_and_treats_missing_as_neutral(self):
+        # 1. German .com page rejected during EN run without crawling subpages
+        de_fetches: list[str] = []
+
+        def fake_fetch_de(url, **_kwargs):
+            de_fetches.append(url)
+            return (
+                '<html lang="de"><head><title>Bundesliga Fussball</title></head>'
+                "<body><p>Football soccer Premier League news. Contact info@bundesligafans.com</p>"
+                '<a href="/contact">Contact</a></body></html>',
+                "https://bundesligafans.com",
+            )
+
+        with (
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch_de),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            res_de = outreach_prospector.scan_prospect_domain("bundesligafans.com", language="en")
+
+        self.assertEqual(res_de["detected_language"], "de")
+        self.assertTrue(res_de["language_mismatch"])
+        self.assertFalse(res_de["is_relevant"])
+        self.assertFalse(res_de["mx_verified"])
+        self.assertEqual(de_fetches, ["https://bundesligafans.com"])
+
+        # 2. og:locale and Content-Language fallbacks catch wrong language when <html lang> is absent
+        og_fr_html = (
+            '<html><head><meta property="og:locale" content="fr_FR">'
+            "<title>Foot Ligue 1</title></head>"
+            "<body><p>Football Premier League news partners@footfr.com</p></body></html>"
+        )
+        cl_de_html = (
+            '<html><head><meta content="de-AT" http-equiv="Content-Language">'
+            "<title>Fussball News</title></head>"
+            "<body><p>Football Premier League news partners@footat.com</p></body></html>"
+        )
+        self.assertEqual(outreach_prospector.extract_html_language(og_fr_html), "fr")
+        self.assertEqual(outreach_prospector.extract_html_language(cl_de_html), "de")
+
+        # 3. <html lang="en-GB"> accepted during EN run
+        en_gb_html = (
+            '<html lang="en-GB"><head><title>Footy Daily</title></head>'
+            "<body><p>Premier League football news and quiz. partners@footydaily.com</p></body></html>"
+        )
+        with (
+            mock.patch.object(
+                outreach_prospector,
+                "fetch_url",
+                return_value=(en_gb_html, "https://footydaily.com"),
+            ),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            res_en_gb = outreach_prospector.scan_prospect_domain("footydaily.com", language="en")
+
+        self.assertEqual(res_en_gb["detected_language"], "en")
+        self.assertFalse(res_en_gb["language_mismatch"])
+        self.assertTrue(res_en_gb["is_relevant"])
+        self.assertTrue(res_en_gb["mx_verified"])
+
+        # 4. Missing lang attribute treated as neutral and accepted
+        no_lang_html = (
+            "<html><head><title>Footy Daily</title></head>"
+            "<body><p>Premier League football news and quiz. partners@footynolang.com</p></body></html>"
+        )
+        with (
+            mock.patch.object(
+                outreach_prospector,
+                "fetch_url",
+                return_value=(no_lang_html, "https://footynolang.com"),
+            ),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            res_no_lang = outreach_prospector.scan_prospect_domain("footynolang.com", language="en")
+
+        self.assertEqual(res_no_lang["detected_language"], "")
+        self.assertFalse(res_no_lang["language_mismatch"])
+        self.assertTrue(res_no_lang["is_relevant"])
+        self.assertTrue(res_no_lang["mx_verified"])
+
+    def test_run_discovery_pipeline_tracks_rejected_wrong_language(self):
+        def fake_discover(_lang, _norm, _fetch, **_kwargs):
+            return [
+                {
+                    "domain": "germanfooty.com",
+                    "source": "itunes_podcasts",
+                    "region": "GLOBAL",
+                    "category_bucket": "football_media",
+                },
+                {
+                    "domain": "careerwego.com",
+                    "source": "itunes_podcasts",
+                    "region": "GB",
+                    "category_bucket": "football_media",
+                },
+            ]
+
+        def fake_fetch(url, **_kwargs):
+            if "germanfooty.com" in url:
+                return (
+                    '<html lang="de"><head><title>German Footy</title></head>'
+                    "<body><p>Premier League football podcast kontakt@germanfooty.com</p></body></html>",
+                    "https://germanfooty.com",
+                )
+            return (
+                '<html lang="en-GB"><head><title>Career We Go</title></head>'
+                "<body><p>Premier League football trivia show hello@careerwego.com</p></body></html>",
+                "https://careerwego.com",
+            )
+
+        with (
+            mock.patch.object(
+                outreach_prospector, "discover_candidate_domains", side_effect=fake_discover
+            ),
+            mock.patch.object(outreach_prospector, "fetch_url", side_effect=fake_fetch),
+            mock.patch.object(outreach_prospector, "_check_email_domain_mx", return_value=True),
+        ):
+            summary = outreach_prospector.run_discovery_pipeline(
+                languages=("en",), max_prospects=5, dry_run=True
+            )
+
+        self.assertEqual(summary["rejected_wrong_language"], 1)
+        self.assertEqual(summary["rejected_low_relevance"], 0)
+        self.assertEqual(summary["accepted"], 1)
+        self.assertEqual(summary["prospects"][0]["domain"], "careerwego.com")
+        self.assertEqual(summary["prospects"][0]["categoryKey"], "creator")
+
+    def test_build_verified_prospect_payload_emits_canonical_category_key(self):
+        # Podcast discovered via itunes_podcasts without 'podcast' in domain/company
+        podcast_payload = outreach_prospector.build_verified_prospect_payload(
+            {
+                "domain": "careerwego.com",
+                "company": "Career We Go",
+                "primary_email": "hello@careerwego.com",
+                "mx_verified": True,
+                "parked": False,
+                "relevance_score": 6,
+                "language": "en",
+                "source": "itunes_podcasts",
+                "contact_forms": [],
+                "socials": {},
+            }
+        )
+        self.assertEqual(podcast_payload["categoryKey"], "creator")
+
+        # Fantasy, scores, and editorial derivation
+        fantasy_payload = outreach_prospector.build_verified_prospect_payload(
+            {
+                "domain": "fplhub.example",
+                "company": "FPL Hub",
+                "source": "curated_directory",
+            }
+        )
+        self.assertEqual(fantasy_payload["categoryKey"], "fantasy")
+
+        scores_payload = outreach_prospector.build_verified_prospect_payload(
+            {
+                "domain": "livefixtures.example",
+                "company": "Live Fixtures & Standings",
+                "source": "wikidata",
+            }
+        )
+        self.assertEqual(scores_payload["categoryKey"], "enterprise_scores")
+
+        editorial_payload = outreach_prospector.build_verified_prospect_payload(
+            {
+                "domain": "footyjournal.example",
+                "company": "Footy Journal",
+                "source": "wikidata",
+            }
+        )
+        self.assertEqual(editorial_payload["categoryKey"], "editorial")
+
 
 PLAYMAKER_URL_RE = re.compile(r"https?://playmaker\.best[^\s)\"'<>]*", re.IGNORECASE)
 OUTREACH_OPTOUT_EN = (
