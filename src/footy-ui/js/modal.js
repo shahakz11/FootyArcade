@@ -1,4 +1,5 @@
 // End-game modal (win / partial / loss) & post-game reopen bar
+import '../css/lazy-tokens.css';
 import '../css/modals.css';
 import '../css/notifications-modal.css';
 import '../css/modal-daily-progress.css';

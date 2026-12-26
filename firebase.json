@@ -136,7 +136,7 @@
         ]
       },
       {
-        "source": "/sitemap.xml",
+        "source": "/sitemap*.xml",
         "headers": [
           {
             "key": "Cache-Control",
@@ -306,8 +306,8 @@
           }
         ]
       },
-        {
-          "source": "/nations/**",
+      {
+        "source": "/nations/**",
         "headers": [
           {
             "key": "Cache-Control",
@@ -553,6 +553,36 @@
         "type": 301
       },
       {
+        "source": "/marketing",
+        "destination": "/marketing.html",
+        "type": 301
+      },
+      {
+        "source": "/es/marketing",
+        "destination": "/es/marketing.html",
+        "type": 301
+      },
+      {
+        "source": "/play",
+        "destination": "/play/pass-and-play/",
+        "type": 301
+      },
+      {
+        "source": "/play/",
+        "destination": "/play/pass-and-play/",
+        "type": 301
+      },
+      {
+        "source": "/es/jugar",
+        "destination": "/es/jugar/pasa-y-juega/",
+        "type": 301
+      },
+      {
+        "source": "/es/jugar/",
+        "destination": "/es/jugar/pasa-y-juega/",
+        "type": 301
+      },
+      {
         "source": "/games/top_transfers",
         "destination": "/games/top_transfers.html",
         "type": 301
@@ -673,12 +703,12 @@
         "type": 301
       },
       {
-        "regex": "^/answers/(?:(?:[01]\\d{3}|20[01]\\d|202[0-5])-\\d{2}-\\d{2}|2026-(?:0[1-8]-\\d{2}|09-(?:0[1-9]|1\\d|2[0-4])))/?$",
+        "regex": "^/answers/(?:(?:[01]\\d{3}|20[01]\\d|202[0-5])-\\d{2}-\\d{2}|2026-(?:0[1-8]-\\d{2}|09-(?:0[1-9]|1\\d|2[0-5])))/?$",
         "destination": "/answers/",
         "type": 301
       },
       {
-        "regex": "^/es/respuestas/(?:(?:[01]\\d{3}|20[01]\\d|202[0-5])-\\d{2}-\\d{2}|2026-(?:0[1-8]-\\d{2}|09-(?:0[1-9]|1\\d|2[0-4])))/?$",
+        "regex": "^/es/respuestas/(?:(?:[01]\\d{3}|20[01]\\d|202[0-5])-\\d{2}-\\d{2}|2026-(?:0[1-8]-\\d{2}|09-(?:0[1-9]|1\\d|2[0-5])))/?$",
         "destination": "/es/respuestas/",
         "type": 301
       },

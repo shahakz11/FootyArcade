@@ -1,4 +1,5 @@
 // VAR (Video Assistant Referee) Review System & Wrong Guess Badge Renderer
+import '../css/lazy-tokens.css';
 import '../css/modals.css';
 import '../css/notifications-modal.css';
 import '../css/var.css';

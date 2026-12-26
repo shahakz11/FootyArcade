@@ -16,20 +16,9 @@ runs:
         echo "version=${PLAYWRIGHT_VERSION}" >> "$GITHUB_OUTPUT"
         echo "Pinned Playwright version: ${PLAYWRIGHT_VERSION}"
 
-    - name: Restore Playwright Chromium browser cache (pull request)
-      id: playwright-cache-pr
-      if: ${{ github.event_name == 'pull_request' }}
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.cache/ms-playwright
-        key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}
-        restore-keys: |
-          ${{ runner.os }}-playwright-chromium-
-
     - name: Cache Playwright Chromium browser
       id: playwright-cache
-      if: ${{ github.event_name != 'pull_request' }}
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: ./.github/actions/pr-safe-cache
       with:
         path: ~/.cache/ms-playwright
         key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}
@@ -39,7 +28,7 @@ runs:
     - name: Install Playwright Chromium dependencies
       shell: bash
       env:
-        CACHE_HIT: ${{ steps.playwright-cache-pr.outputs.cache-hit || steps.playwright-cache.outputs.cache-hit }}
+        CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
       run: |
         if [ "$CACHE_HIT" != "true" ]; then
           python3 -m playwright install --with-deps chromium

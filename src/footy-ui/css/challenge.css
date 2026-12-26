@@ -1,3 +1,14 @@
+/* ── Challenge Outcome Badge Tokens ── */
+:root {
+  --fa-badge-missed-bg: #fef2f2;
+  --fa-badge-missed-border: rgba(239, 68, 68, 0.42);
+}
+
+:root[data-theme='dark'] {
+  --fa-badge-missed-bg: rgba(239, 68, 68, 0.16);
+  --fa-badge-missed-border: rgba(248, 113, 113, 0.48);
+}
+
 /* ── Stateless Challenge Arrival Banner, H2H Card & Name Input ── */
 #fa-challenge-banner {
   display: flex;

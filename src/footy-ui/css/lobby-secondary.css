@@ -1,4 +1,4 @@
-/* ── Secondary Lobby Empty State, Back-in-Time Links & Post-Game Reopen Bar (Deferred) ── */
+/* ── Secondary Lobby Empty State, Back-in-Time Links & Tactile Motion (Lobby Deferred) ── */
 .fa-daily-strip-share-image-btn {
   border-color: rgba(var(--fa-cta-rgb, 5, 150, 105), 0.45);
 }
@@ -49,27 +49,73 @@
   line-height: 1 !important;
 }
 .fa-daily-strip-streak.fa-streak-tier-3 {
+  background: #ecfdf5;
+  border-color: rgba(5, 150, 105, 0.55);
+  color: #065f46;
+}
+.fa-daily-strip-streak.fa-streak-tier-7 {
+  background: #fef3c7;
+  border-color: rgba(217, 119, 6, 0.6);
+  color: #78350f;
+}
+.fa-daily-strip-streak.fa-streak-tier-14,
+.fa-daily-strip-streak.fa-streak-tier-30 {
+  background: linear-gradient(90deg, #d1fae5 0%, #fde68a 100%);
+  border-color: #d97706;
+  color: #451a03;
+}
+.fa-daily-strip.is-daily-sweep {
+  border-color: #d97706;
+  background: linear-gradient(
+    90deg,
+    rgba(209, 250, 229, 0.78) 0%,
+    rgba(255, 255, 255, 0.98) 52%,
+    rgba(254, 243, 199, 0.82) 100%
+  );
+  box-shadow: 0 8px 22px -8px rgba(123, 89, 0, 0.2);
+}
+.fa-daily-sweep-banner {
+  border-color: #d97706;
+  background: linear-gradient(90deg, rgba(159, 244, 204, 0.45) 0%, rgba(255, 222, 164, 0.75) 100%);
+  color: #451a03;
+  animation: fa-lobby-milestone-pulse 1.4s ease-in-out 2;
+}
+.fa-daily-sweep-badge-icon {
+  font-size: 17px !important;
+  line-height: 1 !important;
+  color: #7b5900;
+}
+@keyframes fa-lobby-milestone-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 rgba(245, 158, 11, 0);
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(245, 158, 11, 0.3);
+  }
+}
+:root[data-theme='dark'] .fa-daily-strip-streak.fa-streak-tier-3 {
   background: rgba(5, 150, 105, 0.2);
   border-color: rgba(5, 150, 105, 0.65);
   color: #a7f3d0;
 }
-.fa-daily-strip-streak.fa-streak-tier-7 {
+:root[data-theme='dark'] .fa-daily-strip-streak.fa-streak-tier-7 {
   background: rgba(245, 158, 11, 0.2);
   border-color: rgba(245, 158, 11, 0.68);
   color: #fde68a;
 }
-.fa-daily-strip-streak.fa-streak-tier-14 {
+:root[data-theme='dark'] .fa-daily-strip-streak.fa-streak-tier-14 {
   background: linear-gradient(90deg, rgba(5, 150, 105, 0.25) 0%, rgba(245, 158, 11, 0.28) 100%);
   border-color: rgba(245, 158, 11, 0.78);
   color: #fef3c7;
 }
-.fa-daily-strip-streak.fa-streak-tier-30 {
+:root[data-theme='dark'] .fa-daily-strip-streak.fa-streak-tier-30 {
   background: linear-gradient(90deg, rgba(245, 158, 11, 0.32) 0%, rgba(5, 150, 105, 0.3) 100%);
   border-color: #f59e0b;
   color: #fef9c3;
   box-shadow: 0 0 12px rgba(245, 158, 11, 0.28);
 }
-.fa-daily-strip.is-daily-sweep {
+:root[data-theme='dark'] .fa-daily-strip.is-daily-sweep {
   border-color: rgba(245, 158, 11, 0.68);
   background: linear-gradient(
     135deg,
@@ -81,59 +127,13 @@
     0 12px 30px -14px rgba(0, 0, 0, 0.75),
     0 0 22px rgba(245, 158, 11, 0.14);
 }
-.fa-daily-sweep-banner {
+:root[data-theme='dark'] .fa-daily-sweep-banner {
   border-color: rgba(245, 158, 11, 0.72);
   background: linear-gradient(90deg, rgba(5, 150, 105, 0.26) 0%, rgba(245, 158, 11, 0.24) 100%);
   color: #fef3c7;
-  animation: fa-lobby-milestone-pulse 1.4s ease-in-out 2;
 }
-.fa-daily-sweep-badge-icon {
-  font-size: 17px !important;
-  line-height: 1 !important;
+:root[data-theme='dark'] .fa-daily-sweep-badge-icon {
   color: #f59e0b;
-}
-@keyframes fa-lobby-milestone-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 rgba(245, 158, 11, 0);
-  }
-  50% {
-    box-shadow: 0 0 14px rgba(245, 158, 11, 0.3);
-  }
-}
-:root[data-theme='light'] .fa-daily-strip-streak.fa-streak-tier-3 {
-  background: #ecfdf5;
-  border-color: rgba(5, 150, 105, 0.55);
-  color: #065f46;
-}
-:root[data-theme='light'] .fa-daily-strip-streak.fa-streak-tier-7 {
-  background: #fef3c7;
-  border-color: rgba(217, 119, 6, 0.6);
-  color: #78350f;
-}
-:root[data-theme='light'] .fa-daily-strip-streak.fa-streak-tier-14,
-:root[data-theme='light'] .fa-daily-strip-streak.fa-streak-tier-30 {
-  background: linear-gradient(90deg, #d1fae5 0%, #fde68a 100%);
-  border-color: #d97706;
-  color: #451a03;
-}
-:root[data-theme='light'] .fa-daily-strip.is-daily-sweep {
-  border-color: #d97706;
-  background: linear-gradient(
-    90deg,
-    rgba(209, 250, 229, 0.78) 0%,
-    rgba(255, 255, 255, 0.98) 52%,
-    rgba(254, 243, 199, 0.82) 100%
-  );
-  box-shadow: 0 8px 22px -8px rgba(123, 89, 0, 0.2);
-}
-:root[data-theme='light'] .fa-daily-sweep-banner {
-  border-color: #d97706;
-  background: linear-gradient(90deg, rgba(159, 244, 204, 0.45) 0%, rgba(255, 222, 164, 0.75) 100%);
-  color: #451a03;
-}
-:root[data-theme='light'] .fa-daily-sweep-badge-icon {
-  color: #7b5900;
 }
 :root[data-contrast='high'] .fa-daily-strip-streak--milestone,
 :root[data-contrast='high'] .fa-daily-sweep-banner {
@@ -403,93 +403,6 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
   color: var(--fa-correct-hex, #047857);
 }
 
-/* ── Shared Post-Game Reopen Bar ──────────────────────────── */
-#fa-post-game-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 10px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--fa-surface-elevated-bg);
-  border: 1px solid rgba(var(--fa-accent-rgb, 4, 120, 87), 0.4);
-  box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 4, 120, 87), 0.16);
-}
-.fa-post-game-status-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.fa-post-game-icon {
-  font-size: 19px;
-  line-height: 1;
-  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
-  font-variation-settings: 'FILL' 1;
-  flex-shrink: 0;
-}
-.fa-post-game-status {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--fa-text-primary);
-  white-space: nowrap;
-}
-#fa-reopen-modal-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 12px;
-  border: none;
-  border-radius: 10px;
-  background: rgb(var(--fa-accent-rgb, 4, 120, 87));
-  color: var(--fa-accent-btn-text);
-  font-family: 'Barlow Condensed', 'Barlow Condensed Fallback', system-ui, sans-serif;
-  font-size: 0.875rem;
-  font-weight: 800;
-  font-style: italic;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  line-height: 1.15;
-  cursor: pointer;
-  box-shadow: 0 4px 14px rgba(var(--fa-accent-rgb, 4, 120, 87), 0.22);
-  transition:
-    filter 0.18s ease,
-    transform 0.12s ease;
-  white-space: nowrap;
-}
-#fa-reopen-modal-btn:hover {
-  filter: brightness(1.08);
-}
-#fa-reopen-modal-btn:active {
-  transform: scale(0.97);
-}
-#fa-reopen-modal-btn:focus-visible {
-  outline: 2px solid var(--fa-text-strong);
-  outline-offset: 2px;
-}
-.fa-post-game-btn-icon {
-  font-size: 17px;
-  line-height: 1;
-  flex-shrink: 0;
-}
-@media (max-width: 480px) {
-  #fa-post-game-bar {
-    padding: 10px 12px;
-    gap: 8px 10px;
-  }
-  #fa-reopen-modal-btn {
-    width: 100%;
-    font-size: 0.875rem;
-    padding: 9px 12px;
-  }
-}
-
 /* ── Lobby Tactile Motion & Finite Reveal Animations (Deferred) ── */
 .glass-card:active {
   transform: scale(0.985);
@@ -511,43 +424,7 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
 #fa-daily-progress-strip .fa-daily-strip-seg {
   transform-origin: left center;
   animation: fa-seg-reveal 260ms cubic-bezier(0.22, 1, 0.36, 1) 1 both;
-}
-
-#fa-daily-progress-strip .fa-daily-strip-seg:nth-child(1) {
-  animation-delay: 0ms;
-}
-#fa-daily-progress-strip .fa-daily-strip-seg:nth-child(2) {
-  animation-delay: 35ms;
-}
-#fa-daily-progress-strip .fa-daily-strip-seg:nth-child(3) {
-  animation-delay: 70ms;
-}
-#fa-daily-progress-strip .fa-daily-strip-seg:nth-child(4) {
-  animation-delay: 105ms;
-}
-#fa-daily-progress-strip .fa-daily-strip-seg:nth-child(5) {
-  animation-delay: 140ms;
-}
-#fa-daily-progress-strip .fa-daily-strip-seg:nth-child(6) {
-  animation-delay: 175ms;
-}
-#fa-daily-progress-strip .fa-daily-strip-seg:nth-child(7) {
-  animation-delay: 210ms;
-}
-#fa-daily-progress-strip .fa-daily-strip-seg:nth-child(8) {
-  animation-delay: 245ms;
-}
-#fa-daily-progress-strip .fa-daily-strip-seg:nth-child(9) {
-  animation-delay: 280ms;
-}
-#fa-daily-progress-strip .fa-daily-strip-seg:nth-child(10) {
-  animation-delay: 315ms;
-}
-#fa-daily-progress-strip .fa-daily-strip-seg:nth-child(11) {
-  animation-delay: 350ms;
-}
-#fa-daily-progress-strip .fa-daily-strip-seg:nth-child(12) {
-  animation-delay: 385ms;
+  animation-delay: calc(var(--fa-seg-idx, 0) * 35ms);
 }
 
 #fa-hub-next-game-cta .fa-daily-strip-cta-arrow {
@@ -594,5 +471,32 @@ html[data-theme='light'][data-contrast='high'] .fa-filter-chip-2p.is-active {
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
+  }
+}
+
+/* ── Shared Lobby Standings Fluid Grid (WCAG 2.2 SC 1.4.10 / C32) ── */
+@media (max-width: 400px) {
+  div.fa-standings-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  div.fa-standings-stats.fa-standings-stats-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  div.fa-standings-stats > div {
+    min-width: 0;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  div.fa-standings-stats > div > span:last-child {
+    display: block;
+    font-size: 9px;
+    letter-spacing: 0.03em;
+    overflow-wrap: anywhere;
   }
 }

@@ -204,6 +204,10 @@ PLAY_MODIFIER_CONFIGS = [
                 "Can I share Online Challenges on WhatsApp and iMessage?",
                 "Yes. Every Online Challenge includes one-tap WhatsApp sharing, copy-link, and spoiler-free result cards.",
             ),
+            (
+                "Can friends also compete in Private Friend Leagues with Live Pick Rarity and a Trophy Shelf?",
+                "Yes. Alongside 1v1 seeded links, Playmaker includes zero-sign-up Private Friend Leagues with 6-character join codes, ?league=CODE invite links, and daily or weekly standings, Live Per-Slot Pick Rarity badges and score tiers comparing each guess against live community picks, and a browser-saved Trophy Shelf with 18 Milestone Badges across 5 categories (Arcade Streak, Total Wins, Clean Sweep, Precision Master, and Mode Explorer).",
+            ),
         ],
         "faqs_es": [
             (
@@ -221,6 +225,10 @@ PLAY_MODIFIER_CONFIGS = [
             (
                 "¿Puedo compartir el reto por WhatsApp?",
                 "Sí. Todos los retos incluyen botón directo de WhatsApp, copia rápida de enlace y tarjeta de resultados sin spoilers.",
+            ),
+            (
+                "¿Podemos competir también en Ligas Privadas de Amigos con Rareza de Elección en vivo y Vitrina de Trofeos?",
+                "Sí. Además de enlaces 1v1, Playmaker ofrece Ligas Privadas de Amigos sin registro con códigos de 6 caracteres, enlaces ?league=CODE y clasificaciones diarias o semanales, Rareza de Elección en vivo por casilla con porcentajes y niveles de rareza frente a la comunidad, y una Vitrina de Trofeos guardada en el navegador con 18 insignias de hitos en 5 categorías (Racha del Arcade, Victorias Totales, Pleno Diario, Maestro de Precisión y Explorador de Modos).",
             ),
         ],
     },

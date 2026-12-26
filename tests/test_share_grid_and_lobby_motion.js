@@ -396,7 +396,10 @@ async function run() {
       critBytes <= 34437,
       `games/footy-ui.min.css grew beyond 34437 B baseline: ${critBytes} B`
     );
-    const defCss = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui-deferred.css'), 'utf8');
+    const lobbyDefCss = fs.readFileSync(
+      path.join(ROOT, 'games', 'footy-lobby-deferred.css'),
+      'utf8'
+    );
     const modalProgressCss = fs.readFileSync(
       path.join(ROOT, 'src', 'footy-ui', 'css', 'modal-daily-progress.css'),
       'utf8'
@@ -408,7 +411,7 @@ async function run() {
       'fa-card-reveal-in',
       'prefers-reduced-motion: reduce',
     ]) {
-      assert.ok(defCss.includes(token), `Deferred CSS missing expected token: ${token}`);
+      assert.ok(lobbyDefCss.includes(token), `Lobby deferred CSS missing expected token: ${token}`);
     }
     for (const token of ['#modal-copy-btn.is-copied', '#modal-x-btn', '.fa-png-preview-sheet']) {
       assert.ok(
