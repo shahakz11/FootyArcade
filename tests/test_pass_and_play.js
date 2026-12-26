@@ -1025,8 +1025,10 @@ async function runTests() {
       'teammates',
       'player_chain',
       'transfer_destination',
+      'club_connect',
+      'played_with',
     ];
-    const ineligible = ['club_connect', 'played_with'];
+    const ineligible = [];
 
     let archivePagesChecked = 0;
     for (const mode of eligible) {
@@ -1078,8 +1080,8 @@ async function runTests() {
       }
     }
     assert.ok(
-      archivePagesChecked >= 120 && archivePagesChecked <= 140,
-      `Expected 120-140 _d1.._d7 archive pages, checked ${archivePagesChecked}`
+      archivePagesChecked >= 140 && archivePagesChecked <= 168,
+      `Expected 140-168 _d1.._d7 archive pages, checked ${archivePagesChecked}`
     );
 
     const promotedPages = [

@@ -1076,13 +1076,13 @@ LLMS_FULL_PLAY_MODIFIER_HUBS = [
         "Pass & Play (2-Player Local Mode) / Pasa y Juega",
         "/play/pass-and-play/",
         "/es/jugar/pasa-y-juega/",
-        "Instant zero-sign-up 2-player local football trivia launcher across 6 turn-based modes on one device.",
+        "Instant zero-sign-up 2-player local football trivia launcher across {pnp_count} turn-based modes on one device.",
     ),
     (
         "Online Challenge (Seeded 1v1 Links) / Reto Online",
         "/play/online-challenge/",
         "/es/jugar/reto-online/",
-        "Async online football trivia challenge launcher across all 12 daily modes with identical puzzle seeds.",
+        "Async online football trivia challenge launcher across all {mode_count} daily modes with identical puzzle seeds.",
     ),
     (
         "Unlimited Practice (83 League Packs) / Práctica Ilimitada",
@@ -1566,7 +1566,7 @@ def render_llms_full_txt(games, root_dir=None, build_date=None):
             f"## Playable Modifier Hubs ({len(LLMS_FULL_PLAY_MODIFIER_HUBS)} Bilingual Pairs)",
             "",
             *[
-                f"- **{title}:** {SITE_URL}{en_path} | {SITE_URL}{es_path} — {summary}"
+                f"- **{title}:** {SITE_URL}{en_path} | {SITE_URL}{es_path} — {summary.format(pnp_count=len(pnp_games), mode_count=mode_count)}"
                 for title, en_path, es_path, summary in LLMS_FULL_PLAY_MODIFIER_HUBS
             ],
             "",

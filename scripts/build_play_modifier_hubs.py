@@ -16,7 +16,12 @@ from __future__ import annotations
 
 import html as html_lib
 
-from scripts.build_geo_surfaces import accent_hue_from_hex
+from scripts.build_geo_surfaces import (
+    accent_hue_from_hex,
+    format_localized_list,
+    get_live_games,
+    get_pass_and_play_mode_lists,
+)
 from scripts.jsonld_graph import (
     SITE_URL,
     build_breadcrumb_node,
@@ -46,28 +51,28 @@ PLAY_MODIFIER_CONFIGS = [
         "title_es": "Trivia de Fútbol 2 Jugadores: Pasa y Juega | Playmaker",
         "desc_en": (
             "Play free 2-player football trivia on one phone or laptop with Pass & Play. "
-            "Turn-based lives, optional shot clock, 10 Pass & Play modes, and zero sign-up."
+            "Turn-based lives, optional shot clock, {pnp_count} Pass & Play modes, and zero sign-up."
         ),
         "desc_es": (
             "Juega trivia de fútbol para 2 jugadores en un mismo móvil o portátil con Pasa y "
-            "Juega. Turnos alternos, vidas, 10 modos de pasar y jugar y cero registro."
+            "Juega. Turnos alternos, vidas, {pnp_count} modos de pasar y jugar y cero registro."
         ),
         "badge_en": "2-PLAYER LOCAL DUEL · ONE DEVICE · ZERO SIGN-UP",
         "badge_es": "DUELO LOCAL 2 JUGADORES · UN DISPOSITIVO · SIN REGISTRO",
         "h1_en": 'PASS &amp; PLAY <span class="text-primary-container neon-text-glow">2-PLAYER TRIVIA</span>',
         "h1_es": 'PASA Y JUEGA <span class="text-primary-container neon-text-glow">TRIVIA 2 JUGADORES</span>',
         "subtitle_en": (
-            "Pick any of the 10 Pass & Play turn-based football trivia boards below to launch a local "
+            "Pick any of the {pnp_count} Pass & Play turn-based football trivia boards below to launch a local "
             "1v1 match immediately—complete with shared board ownership, lives, and series tracking."
         ),
         "subtitle_es": (
-            "Elige cualquiera de los 10 modos de pasar y jugar por turnos para lanzar un duelo 1v1 al "
+            "Elige cualquiera de los {pnp_count} modos de pasar y jugar por turnos para lanzar un duelo 1v1 al "
             "instante en el mismo dispositivo, con vidas, marcador de serie y cero registro."
         ),
         "steps_en": [
             (
                 "1. Pick a Board",
-                "Choose any of the 10 Pass & Play modes below—including Top Transfers, Transfer Destination, Top Scorers, Player Chain, Passport FC, This & That, Anyone But, Lin'em Up, Teammates, and More or Less.",
+                "Choose any of the {pnp_count} Pass & Play modes below—including {pnp_modes_en}.",
             ),
             (
                 "2. Set Names & Clock",
@@ -81,7 +86,7 @@ PLAY_MODIFIER_CONFIGS = [
         "steps_es": [
             (
                 "1. Elige un Tablero",
-                "Selecciona cualquiera de los 10 modos de pasar y jugar: Top Fichajes, Destino de Fichaje, Máximos Goleadores, Cadena de Jugadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos, Once Inicial, Compañeros y Más o Menos.",
+                "Selecciona cualquiera de los {pnp_count} modos de pasar y jugar: {pnp_modes_es}.",
             ),
             (
                 "2. Configura Nombres y Reloj",
@@ -95,7 +100,7 @@ PLAY_MODIFIER_CONFIGS = [
         "faqs_en": [
             (
                 "Which Playmaker games support 2-player Pass & Play?",
-                "All 10 Pass & Play modes support turn-based duels on a single device: Top Transfers, Transfer Destination, Top Scorers, Player Chain, Passport FC, This & That, Anyone But, Lin'em Up, Teammates, and More or Less.",
+                "All {pnp_count} Pass & Play modes support turn-based duels on a single device: {pnp_modes_en}.",
             ),
             (
                 "Do both players need an account or app download?",
@@ -113,7 +118,7 @@ PLAY_MODIFIER_CONFIGS = [
         "faqs_es": [
             (
                 "¿Qué juegos de Playmaker admiten Pasa y Juega para 2 jugadores?",
-                "Los 10 modos de pasar y jugar admiten duelos por turnos en un solo dispositivo: Top Fichajes, Destino de Fichaje, Máximos Goleadores, Cadena de Jugadores, Pasaporte FC, Esto y Aquello, Cualquiera Menos, Once Inicial, Compañeros y Más o Menos.",
+                "Los {pnp_count} modos de pasar y jugar admiten duelos por turnos en un solo dispositivo: {pnp_modes_es}.",
             ),
             (
                 "¿Hace falta crear cuenta o descargar una app?",
@@ -332,7 +337,7 @@ PLAY_MODIFIER_CONFIGS = [
 PLAY_MODIFIER_ROUTES = [(c["en_path"], c["es_path"]) for c in PLAY_MODIFIER_CONFIGS]
 
 
-def _render_comparison_table(is_es: bool) -> str:
+def _render_comparison_table(is_es: bool, pnp_count: int, total_modes: int) -> str:
     if is_es:
         headers = ("Característica", "Pasa y Juega", "Reto Online", "Práctica Ilimitada")
         rows = [
@@ -350,8 +355,8 @@ def _render_comparison_table(is_es: bool) -> str:
             ),
             (
                 "Modos Disponibles",
-                "6 modos por turnos",
-                "Los 12 modos diarios",
+                f"{pnp_count} modos por turnos",
+                f"Los {total_modes} modos diarios",
                 "83 packs en 7 ligas",
             ),
             (
@@ -369,8 +374,8 @@ def _render_comparison_table(is_es: bool) -> str:
             ("Device", "One shared phone/laptop", "Separate devices via link", "Any browser"),
             (
                 "Available Modes",
-                "6 turn-based modes",
-                "All 12 daily modes",
+                f"{pnp_count} turn-based modes",
+                f"All {total_modes} daily modes",
                 "83 packs across 7 leagues",
             ),
             (
@@ -417,15 +422,33 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
     home_href = "/es/" if is_es else "/"
     game_prefix = "/es/games/" if is_es else "/games/"
 
+    live_games = get_live_games(games)
+    pnp_en, _ = get_pass_and_play_mode_lists(live_games, lang="en")
+    pnp_es, _ = get_pass_and_play_mode_lists(live_games, lang="es")
+    pnp_count = len(pnp_en)
+    total_modes = len(live_games)
+    fmt_vars = {
+        "pnp_count": pnp_count,
+        "total_modes": total_modes,
+        "pnp_modes_en": format_localized_list(pnp_en, lang="en"),
+        "pnp_modes_es": format_localized_list(pnp_es, lang="es"),
+    }
+
     title = cfg["title_es"] if is_es else cfg["title_en"]
-    description = cfg["desc_es"] if is_es else cfg["desc_en"]
+    description = (cfg["desc_es"] if is_es else cfg["desc_en"]).format(**fmt_vars)
     h1_html = cfg["h1_es"] if is_es else cfg["h1_en"]
-    subtitle = cfg["subtitle_es"] if is_es else cfg["subtitle_en"]
+    subtitle = (cfg["subtitle_es"] if is_es else cfg["subtitle_en"]).format(**fmt_vars)
     badge = cfg["badge_es"] if is_es else cfg["badge_en"]
     name = cfg["name_es"] if is_es else cfg["name_en"]
     accent_hue = accent_hue_from_hex(cfg["accent"])
-    steps = cfg["steps_es"] if is_es else cfg["steps_en"]
-    faqs = cfg["faqs_es"] if is_es else cfg["faqs_en"]
+    steps = [
+        (st_title.format(**fmt_vars), st_body.format(**fmt_vars))
+        for st_title, st_body in (cfg["steps_es"] if is_es else cfg["steps_en"])
+    ]
+    faqs = [
+        (q.format(**fmt_vars), a.format(**fmt_vars))
+        for q, a in (cfg["faqs_es"] if is_es else cfg["faqs_en"])
+    ]
 
     # Build primary above-the-fold playable launcher cards
     launcher_items = []
@@ -740,7 +763,7 @@ def render_play_modifier_hub(hubs_mod, cfg, games, lang, date_modified=None):
                 <h2 id="modifier-compare-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{"COMPARATIVA DE MODOS DE JUEGO" if is_es else "PLAY MODES COMPARISON"}</h2>
                 <span class="font-mono text-xs fa-accent-lime uppercase tracking-wider">{"100% GRATIS · SIN REGISTRO" if is_es else "100% FREE · ZERO SIGN-UP"}</span>
             </div>
-{hubs_mod.render_scrollable_table_wrapper(_render_comparison_table(is_es), "modifier-compare-heading")}
+{hubs_mod.render_scrollable_table_wrapper(_render_comparison_table(is_es, pnp_count, total_modes), "modifier-compare-heading")}
         </section>
 
         <section class="space-y-6">

@@ -416,6 +416,10 @@
           {
             "question": "How are players ordered in Club Connect?",
             "answer": "The five signings are ordered from least expensive to most expensive transfer fee using Transfermarkt records updated to June 2026."
+          },
+          {
+            "question": "Can I play Club Connect in 2-Player Pass & Play mode?",
+            "answer": "Yes. Tap Pass & Play in Club Connect for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard."
           }
         ]
       },
@@ -472,6 +476,10 @@
           {
             "question": "¿Cómo se ordenan los jugadores en Conexión de Clubes?",
             "answer": "Los cinco fichajes se ordenan del traspaso más barato al más caro según datos de Transfermarkt actualizados a junio de 2026."
+          },
+          {
+            "question": "¿Se puede jugar Conexión de Clubes en modo Pasar y Jugar para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasar y Jugar en Conexión de Clubes para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
           }
         ]
       },
@@ -653,6 +661,10 @@
           {
             "question": "Which matches count in Played With?",
             "answer": "Played With counts post-2012 competitive senior club co-appearances in top domestic and European competitions sourced from Transfermarkt, updated to June 2026."
+          },
+          {
+            "question": "Can I play Played With in 2-Player Pass & Play mode?",
+            "answer": "Yes. Tap Pass & Play in Played With for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard."
           }
         ]
       },
@@ -710,6 +722,10 @@
           {
             "question": "¿Qué partidos cuentan en Jugó Con?",
             "answer": "Jugó Con contabiliza partidos oficiales sénior juntos en clubes desde 2012 en grandes ligas y competiciones europeas de Transfermarkt, actualizados a junio de 2026."
+          },
+          {
+            "question": "¿Se puede jugar Jugó Con en modo Pasar y Jugar para 2 jugadores?",
+            "answer": "Sí. Pulsa Pasar y Jugar en Jugó Con para un duelo local para 2 jugadores en un dispositivo con vidas configurables (3, 5 o 7) y reloj de turno opcional, o comparte un Desafío Abierto en vivo."
           }
         ]
       },

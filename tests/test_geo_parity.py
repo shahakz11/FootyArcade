@@ -2463,7 +2463,7 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
         live_games = [g for g in games if g.get("status") != "coming_soon"]
         pnp_games = [g for g in live_games if g.get("supportsPassAndPlay")]
         pnp_count = len(pnp_games)
-        self.assertGreaterEqual(pnp_count, 10)
+        self.assertGreaterEqual(pnp_count, 12)
 
         # 1. Every supportsPassAndPlay mode emits a Pass & Play / Pasar y Jugar Q&A in FAQPage JSON-LD
         for g in pnp_games:
@@ -2491,14 +2491,14 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
                     f"{rel} FAQPage JSON-LD must include a '{needle}' Q&A entry",
                 )
 
-        # 2. All 13 GEO surfaces reflect pnp_count with zero stale 6-mode Pass & Play claims
-        stale_six_pnp_re = re.compile(
-            r"\b(?:6\s+(?:supported\s+)?(?:2-player\s+)?(?:turn-based\s+)?(?:2p\s+)?modes"
-            r"|6\s+modos(?:\s+(?:2p|por\s+turnos|compatibles|verificados))?"
+        # 2. All 19 GEO + Play Modifier Hub surfaces reflect pnp_count with zero stale 6/10-mode Pass & Play claims
+        stale_pnp_count_re = re.compile(
+            r"\b(?:(?:6|10)\s+(?:supported\s+)?(?:2-player\s+)?(?:turn-based\s+)?(?:2p\s+)?(?:pass\s+(?:&amp;|&)\s+play\s+)?modes"
+            r"|(?:6|10)\s+modos(?:\s+(?:2p|por\s+turnos|de\s+pasar\s+y\s+jugar|compatibles|verificados))?"
             r"|six\s+modes|seis\s+modos)\b",
             re.IGNORECASE,
         )
-        all_13_surfaces = [
+        all_surfaces = [
             "index.html",
             "es/index.html",
             "about.html",
@@ -2509,24 +2509,32 @@ class TestJsonldGraphNodeBuilders(unittest.TestCase):
             "es/guias/alternativas-trivia-futbol-diaria/index.html",
             "guides/2-player-football-trivia/index.html",
             "es/guias/trivia-futbol-2-jugadores/index.html",
+            "play/pass-and-play/index.html",
+            "es/jugar/pasa-y-juega/index.html",
+            "play/online-challenge/index.html",
+            "es/jugar/reto-online/index.html",
+            "play/practice/index.html",
+            "es/jugar/practica/index.html",
             "llms.txt",
             "llms-full.txt",
             "GEO-ANALYSIS.md",
         ]
-        for rel in all_13_surfaces:
+        for rel in all_surfaces:
             text = open(os.path.join(ROOT_DIR, rel), encoding="utf-8").read()
             self.assertIn(
                 str(pnp_count),
                 text,
                 f"{rel} must reference the {pnp_count}-mode Pass & Play count",
             )
-            # Check around every Pass & Play / Pasar y Jugar mention for stale 6-mode counts
-            for m in re.finditer(r"pass\s+(?:&amp;|&)\s+play|pasar\s+y\s+jugar", text, re.I):
-                window = text[max(0, m.start() - 120) : min(len(text), m.end() + 180)]
-                stale = stale_six_pnp_re.search(window)
+            # Check around every Pass & Play / Pasar y Jugar / Pasa y Juega mention for stale 6/10-mode counts
+            for m in re.finditer(
+                r"pass\s+(?:&amp;|&)\s+play|pasar\s+y\s+jugar|pasa\s+y\s+juega", text, re.I
+            ):
+                window = text[max(0, m.start() - 120) : min(len(text), m.end() + 260)]
+                stale = stale_pnp_count_re.search(window)
                 self.assertIsNone(
                     stale,
-                    f"{rel} has stale 6-mode Pass & Play claim '{stale.group(0) if stale else ''}' near: {window!r}",
+                    f"{rel} has stale Pass & Play count claim '{stale.group(0) if stale else ''}' near: {window!r}",
                 )
 
         # 3. All 5 flagship GEO surfaces document PR #601 features

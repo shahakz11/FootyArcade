@@ -3932,6 +3932,18 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "5 solo lives (3/5/7 in P&P) · June 2026",
                 "Compare stat ceilings carefully—career appearances and minutes scale differently from goals or trophies.",
             ),
+            (
+                "Club Connect (/games/club_connect.html)",
+                "Alternate guessing the mystery buying club across 5 progressive footballer signing cards for remaining-clue bonus points.",
+                "3 solo lives (3/5/7 in P&P) · June 2026",
+                "Save your 1 transfer-fee hint for Clue 1 or 2 to snipe the mystery club early for maximum 5-point bonus.",
+            ),
+            (
+                "Played With (/games/played_with.html)",
+                "Alternate deducing the mystery star across 5 escalating teammates (20th to #1 most matches together) with optional clue skips.",
+                "5 solo lives (3/5/7 in P&P) · June 2026",
+                "Use your 1 nationality, position, or shared-matches hint wisely to solve before Clue 4 or 5 unlocks.",
+            ),
         ],
         "sections": [
             {
@@ -4100,6 +4112,18 @@ TWO_PLAYER_GUIDE_SPEC: dict[str, dict] = {
                 "5 vidas solo (3/5/7 en P&P) · Junio 2026",
                 "Compara el techo de cada métrica: partidos y minutos crecen de forma muy distinta a goles o títulos.",
             ),
+            (
+                "Conexión de Clubes (/es/games/club_connect.html)",
+                "Alterna intentos adivinando el club comprador misterioso a través de 5 cartas progresivas de fichajes con puntos extra por pistas restantes.",
+                "3 vidas solo (3/5/7 en P&P) · Junio 2026",
+                "Guarda tu pista de coste de traspaso para la Carta 1 o 2 y remata el club misterioso antes que tu rival.",
+            ),
+            (
+                "Jugó Con (/es/games/played_with.html)",
+                "Alterna turnos deduciendo al futbolista misterioso mediante 5 compañeros progresivos (del 20.º al #1 con más partidos juntos) con opción de saltar pista.",
+                "5 vidas solo (3/5/7 en P&P) · Junio 2026",
+                "Aprovecha tu única pista de nacionalidad, posición o partidos compartidos antes de que se destape la Carta 4 o 5.",
+            ),
         ],
         "sections": [
             {
@@ -4215,11 +4239,18 @@ def get_two_player_guide_spec(games: list[dict], lang: str) -> dict:
                 "el botón Pasar y Jugar en la cabecera superior (o entra con ?mode=pass-and-play)."
             )
             if len(spec["sections"]) >= 2 and len(spec["sections"][1].get("paragraphs", [])) >= 3:
-                spec["sections"][1]["paragraphs"][2] = (
-                    f"Como Desafío Abierto funciona en los {live_count} modos de Playmaker —incluidos favoritos "
-                    f"individuales como {solo_only_list_str}—, tu grupo puede organizar una liga diaria completa "
-                    "combinando tablas remotas y duelos presenciales de Pasar y Jugar."
-                )
+                if solo_only_modes:
+                    spec["sections"][1]["paragraphs"][2] = (
+                        f"Como Desafío Abierto funciona en los {live_count} modos de Playmaker —incluidos favoritos "
+                        f"individuales como {solo_only_list_str}—, tu grupo puede organizar una liga diaria completa "
+                        "combinando tablas remotas y duelos presenciales de Pasar y Jugar."
+                    )
+                else:
+                    spec["sections"][1]["paragraphs"][2] = (
+                        f"Como Desafío Abierto funciona en los {live_count} modos de Playmaker —junto con Pasar y "
+                        "Jugar local en cada tablero—, tu grupo puede organizar una liga diaria completa "
+                        "combinando tablas remotas y duelos presenciales de Pasar y Jugar."
+                    )
         if spec.get("faqs"):
             spec["faqs"][0] = (
                 "¿Qué juegos de Playmaker admiten Pasar y Jugar para 2 jugadores?",
@@ -4260,11 +4291,18 @@ def get_two_player_guide_spec(games: list[dict], lang: str) -> dict:
                 "button in the top header (or open the page with ?mode=pass-and-play)."
             )
             if len(spec["sections"]) >= 2 and len(spec["sections"][1].get("paragraphs", [])) >= 3:
-                spec["sections"][1]["paragraphs"][2] = (
-                    f"Because Open Challenge links work across all {live_count} Playmaker modes—including solo-only "
-                    f"favorites {solo_only_list_str}—your group can run a full daily league combining solo "
-                    "leaderboards and in-person 2-Player Pass & Play duels."
-                )
+                if solo_only_modes:
+                    spec["sections"][1]["paragraphs"][2] = (
+                        f"Because Open Challenge links work across all {live_count} Playmaker modes—including solo-only "
+                        f"favorites {solo_only_list_str}—your group can run a full daily league combining solo "
+                        "leaderboards and in-person 2-Player Pass & Play duels."
+                    )
+                else:
+                    spec["sections"][1]["paragraphs"][2] = (
+                        f"Because Open Challenge links work across all {live_count} Playmaker modes—alongside local "
+                        "2-Player Pass & Play on every board—your group can run a full daily league combining remote "
+                        "leaderboards and in-person 2-Player Pass & Play duels."
+                    )
         if spec.get("faqs"):
             spec["faqs"][0] = (
                 "Which Playmaker games support 2-Player Pass & Play?",

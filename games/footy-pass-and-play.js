@@ -2,9 +2,9 @@
  * FootyPassAndPlay — Standalone lazy-loaded local 2-player Pass & Play controller.
  *
  * Loaded on demand when the user clicks "Pass & Play" or visits ?mode=pass-and-play
- * on any of the 10 turn-friendly modes:
+ * on any of the 12 turn-friendly modes:
  *   this_and_that, anyone_but, passport_fc, top_transfers, top_scorers, more_or_less,
- *   linem_up, teammates, player_chain, transfer_destination
+ *   linem_up, teammates, player_chain, transfer_destination, club_connect, played_with
  *
  * Holds all match state strictly in memory — never mutates FootyStorage / localStorage.
  */
@@ -29,6 +29,8 @@
     { id: 'teammates', en: 'Teammates', es: 'Compañeros' },
     { id: 'player_chain', en: 'Player Chain', es: 'Cadena de Jugadores' },
     { id: 'transfer_destination', en: 'Transfer Destination', es: 'Destino de Fichaje' },
+    { id: 'club_connect', en: 'Club Connect', es: 'Conexión de Clubes' },
+    { id: 'played_with', en: 'Played With', es: 'Jugó Con' },
   ];
   const LEAGUE_PACKS = [
     ['', 'Current Puzzle', 'Reto Actual'],
