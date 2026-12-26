@@ -447,7 +447,7 @@
     'chunk-OS7GAGEE.js',
     'chunk-QNPURRNW.js',
     'chunk-WBZD5W2V.js',
-    'modal-TFOWQBI7.js',
+    'modal-Y7LKX7WJ.js',
     'onboarding-5SJ2EKQK.js',
     'settings-FS6NJYM6.js',
     'share-EDHGOQG2.js',
