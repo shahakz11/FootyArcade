@@ -1309,9 +1309,71 @@ function buildEventsRow(headers, payload, timestamp) {
     }
     if (h.includes('visitor')) return payload.visitorId || '';
     if (h.includes('session')) return payload.sessionId || '';
-    if (h === 'url' || h.includes('page')) return payload.url || '';
+    if (h === 'url' || h.includes('page')) return scrubEventUrl_(payload.url || '');
     return '';
   });
+}
+
+const PUBLIC_EVENT_URL_LEAGUE_SLUGS_ = {
+  'premier-league': true,
+  'la-liga': true,
+  'champions-league': true,
+  'serie-a': true,
+  bundesliga: true,
+  'ligue-1': true,
+  'world-cup': true,
+  mundial: true,
+};
+
+function scrubLeagueParamSegment_(segment) {
+  if (!segment) return '';
+  const kept = [];
+  const parts = segment.split('&');
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (!part) continue;
+    const eqIdx = part.indexOf('=');
+    const rawKey = eqIdx >= 0 ? part.slice(0, eqIdx) : part;
+    let key = rawKey;
+    try {
+      key = decodeURIComponent(rawKey.replace(/\+/g, ' '));
+    } catch (_) {}
+    if (key === 'league') {
+      const rawVal = eqIdx >= 0 ? part.slice(eqIdx + 1) : '';
+      let decodedVal = rawVal;
+      try {
+        decodedVal = decodeURIComponent(rawVal.replace(/\+/g, ' '));
+      } catch (_) {}
+      const normVal = String(decodedVal || '')
+        .trim()
+        .toLowerCase();
+      if (!PUBLIC_EVENT_URL_LEAGUE_SLUGS_[normVal]) {
+        continue;
+      }
+    }
+    kept.push(part);
+  }
+  return kept.join('&');
+}
+
+function scrubEventUrl_(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const hashIdx = rawUrl.indexOf('#');
+  let baseAndQuery = hashIdx >= 0 ? rawUrl.slice(0, hashIdx) : rawUrl;
+  let hashPart = hashIdx >= 0 ? rawUrl.slice(hashIdx + 1) : '';
+
+  const qIdx = baseAndQuery.indexOf('?');
+  if (qIdx >= 0) {
+    const base = baseAndQuery.slice(0, qIdx);
+    const cleanedQuery = scrubLeagueParamSegment_(baseAndQuery.slice(qIdx + 1));
+    baseAndQuery = cleanedQuery ? base + '?' + cleanedQuery : base;
+  }
+
+  if (hashPart && /(?:^|&)league(?:=|&|$)/.test(hashPart)) {
+    hashPart = scrubLeagueParamSegment_(hashPart);
+  }
+
+  return hashPart ? baseAndQuery + '#' + hashPart : baseAndQuery;
 }
 
 /**
@@ -9685,12 +9747,17 @@ function handleSubmitOpenChallengeEntry_(payload) {
       Array.isArray(challenge.entries) && challenge.entries.length > 0
         ? Number(challenge.entries[0].maxScore)
         : NaN;
+    const candidateEntryMaxScore = Number(entry.maxScore);
     const pinnedMaxScore =
       Number.isInteger(initialMaxScore) &&
       initialMaxScore >= 1 &&
       initialMaxScore <= gameRules.maxScore
         ? initialMaxScore
-        : gameRules.maxScore;
+        : Number.isInteger(candidateEntryMaxScore) &&
+            candidateEntryMaxScore >= 1 &&
+            candidateEntryMaxScore <= gameRules.maxScore
+          ? candidateEntryMaxScore
+          : gameRules.maxScore;
     if (entry.score > pinnedMaxScore) {
       return jsonResponse_({ status: 'error', message: 'Invalid challenge entry payload' });
     }
