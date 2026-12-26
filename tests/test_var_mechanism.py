@@ -952,14 +952,30 @@ class TestVarOverrideCsvApplierSync(_SharedReadOnlyCatalogMixin, unittest.TestCa
             apply_approved_override_to_csv,
         )
 
-        # 1) Reject over-cap answer at apply time (puzzle #93 already has 10 answers, matching its category cap)
+        # 1) Reject over-cap answer at apply time (select a puzzle already at its category cap)
         def _case_reject_10th(csv_path):
+            from build_this_and_that_datasets import max_answers_for_category
+
+            capped_row = None
+            with open(csv_path, encoding="utf-8", newline="") as f:
+                for row in csv.DictReader(f):
+                    cap = max_answers_for_category(row.get("category", ""))
+                    answers = json.loads(row.get("answer_names") or "[]")
+                    if len(answers) == cap and "Casemiro" not in answers:
+                        capped_row = (row["game_day"], cap)
+                        break
+            self.assertIsNotNone(
+                capped_row,
+                "Expected at least one daily_this_and_that_games.csv puzzle at its category cap",
+            )
+            capped_puzzle_id, category_cap = capped_row
+
             with open(csv_path, "rb") as f:
                 before_bytes = f.read()
             ok, msg = apply_approved_override_to_csv(
                 {
                     "gameId": "this_and_that",
-                    "puzzleId": "93",
+                    "puzzleId": str(capped_puzzle_id),
                     "player_name": "Casemiro",
                     "player_id": "16306",
                     "rowIndex": 21,
@@ -967,7 +983,7 @@ class TestVarOverrideCsvApplierSync(_SharedReadOnlyCatalogMixin, unittest.TestCa
                 recompile=False,
             )
             self.assertFalse(ok, "Over-cap answer must be rejected at apply time")
-            self.assertIn("[4, 10]", msg)
+            self.assertIn(f"[4, {category_cap}]", msg)
             with open(csv_path, "rb") as f:
                 self.assertEqual(f.read(), before_bytes, "CSV must remain untouched on fast fail")
 

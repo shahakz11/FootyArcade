@@ -837,9 +837,158 @@ def reconcile_legend_records(
 
 CAREER_DB_INPUT_FILES = (
     "all_players.json",
+    "all_clubs.json",
     "historical_careers.json",
     os.path.join("data", "aliases_config.json"),
 )
+
+# Consolidated Transfermarkt numeric club_id overrides shared by both
+# Davidcariboo (transfers.csv) and Salimt (transfer_history.csv).
+# Prevents non-European / lower-league homonym clubs from collapsing into major
+# clubs and preserves legitimate historical/secondary European Transfermarkt IDs.
+TRANSFERMARKT_CLUB_ID_OVERRIDES: dict[int, str] = {
+    # Major European vs South American / Australian / Brazilian homonyms
+    2199: "Liverpool Montevideo",
+    10663: "Liverpool Montevideo",
+    2210: "Barcelona Guayaquil",
+    3523: "Barcelona Guayaquil",
+    4673: "Arsenal de Sarandí",
+    9789: "Everton de Viña",
+    7020: "Everton de Viña",
+    4662: "Newcastle Jets",
+    5551: "Newcastle Jets",
+    76228: "Athletic-MG",
+    64918: "Athletic-MG",
+    # Lower-league homonyms sharing identical names in Salimt transfers
+    # 34546: Inter Playa del Carmen (NOT Inter Milan id 46)
+    # 30923: Juventus (UD Almería affiliate, NOT Juventus id 506)
+    # 67760: AC Milan (SV Neresheim affiliate, NOT AC Milan id 5)
+    34546: "Inter Playa del Carmen",
+    30923: "Juventus Almería",
+    67760: "AC Milan Neresheim",
+    # Al-Ahli homonyms
+    18487: "Al-Ahli Saudi",
+    15541: "Al-Ahli (UAE)",
+    3612: "Al-Ahli Doha",
+    7: "Al-Ahli Cairo",
+    13504: "Al-Ahli Tripoli",
+    13503: "Al-Ahli Benghazi",
+    22722: "Al-Ahli Amman",
+    15933: "Al-Ahli Manama",
+    13678: "Al-Ahli Khartoum",
+    # Al-Ittihad homonyms (8023 aligned to "Al-Ittihad" per all_clubs.json & DISAMBIGUATED_CLUBS)
+    8023: "Al-Ittihad",
+    3963: "Al-Ittihad Alexandria",
+    13505: "Al-Ittihad Tripoli",
+    6297: "Al-Gharafa",
+    86721: "Al-Ittihad Club",
+    # Miami homonyms
+    69261: "Inter Miami",
+    42814: "Miami FC",
+    9713: "Miami FC",
+    1145: "Miami Fusion",
+    50175: "Miami Fusion NPSL",
+    # Al-Faisaly (Saudi vs Jordan) & Al-Taawon (UAE) homonyms
+    28848: "Al-Faisaly",
+    13592: "Al-Faisaly Amman",
+    5381: "Al-Taawon (UAE)",
+    # Legitimate secondary/historical European Transfermarkt IDs audited against all_clubs.json
+    566: "Beerschot",  # Predecessor Beerschot AC (-2013) of Beerschot VA (41274)
+    855: "EA Guingamp",  # Senior EA Guingamp (FR1/FR2) vs B-team entry 12749 in all_clubs.json
+}
+
+# Verified upstream Transfermarkt (player_id, club_id) mis-tagging overrides:
+# - Dario Baccin (15453) played for Al-Ittihad Tripoli (Libya, 13505) in 2001-02,
+#   not Al-Ittihad Jeddah (Saudi Arabia, 8023).
+TRANSFERMARKT_PLAYER_CLUB_OVERRIDES: dict[tuple[int, int], str] = {
+    (15453, 8023): "Al-Ittihad Tripoli",
+}
+
+
+def _load_authoritative_club_id_index(base_dir=None) -> dict[str, int]:
+    """Load canonical_name -> authoritative Transfermarkt club_id from all_clubs.json.
+
+    Reads numeric integer club_id entries from all_clubs.json (567 authoritative
+    clubs). When two numeric entries normalize to the same canonical name via
+    clean_club_name() (e.g. RSC Anderlecht id=58 vs RSCA Futures id=30857, or
+    Hellas Verona id=276 vs Primavera id=16996), the entry with higher
+    market_value wins ownership so senior European clubs are never split.
+    """
+    candidates = []
+    if base_dir:
+        candidates.append(os.path.join(base_dir, "all_clubs.json"))
+    default_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "all_clubs.json")
+    if default_path not in candidates:
+        candidates.append(default_path)
+
+    clubs_path = next((p for p in candidates if os.path.exists(p)), None)
+    if not clubs_path:
+        return {}
+
+    with open(clubs_path, encoding="utf-8") as f:
+        raw_clubs = json.load(f)
+
+    authoritative: dict[str, int] = {}
+    best_mv: dict[str, float] = {}
+    for entry in raw_clubs:
+        if not isinstance(entry, dict):
+            continue
+        cid = entry.get("club_id")
+        raw_name = entry.get("name")
+        if not (isinstance(cid, int) and not isinstance(cid, bool) and isinstance(raw_name, str)):
+            continue
+        raw_name = raw_name.strip()
+        if not raw_name:
+            continue
+        mv = float(entry.get("market_value") or 0)
+        cleaned = clean_club_name(raw_name)
+        keys = {raw_name}
+        if cleaned:
+            keys.add(cleaned)
+        for key in keys:
+            if key not in authoritative or mv > best_mv[key]:
+                authoritative[key] = cid
+                best_mv[key] = mv
+    return authoritative
+
+
+def resolve_transfer_club_name(
+    club_id,
+    raw_name,
+    *,
+    player_id: int | None = None,
+    club_overrides: dict[int, str] | None = None,
+    authoritative_club_ids: dict[str, int] | None = None,
+) -> str:
+    """Resolve a transfer's club name with deterministic numeric club-ID collision isolation.
+
+    1. Verified (player_id, club_id) upstream mis-tagging overrides win first.
+    2. Explicit Transfermarkt club_id overrides win next.
+    3. Otherwise normalize raw_name via clean_club_name().
+    4. If club_id is a numeric integer and the normalized canonical name is
+       owned by a DIFFERENT authoritative club_id in all_clubs.json, emit
+       `<name> (TM:<club_id>)` instead of silently collapsing into the major club.
+    """
+    overrides = TRANSFERMARKT_CLUB_ID_OVERRIDES if club_overrides is None else club_overrides
+    valid_cid = isinstance(club_id, int) and not isinstance(club_id, bool)
+    valid_pid = isinstance(player_id, int) and not isinstance(player_id, bool)
+    if valid_pid and valid_cid and (player_id, club_id) in TRANSFERMARKT_PLAYER_CLUB_OVERRIDES:
+        return TRANSFERMARKT_PLAYER_CLUB_OVERRIDES[(player_id, club_id)]
+    if valid_cid and club_id in overrides:
+        return overrides[club_id]
+
+    cleaned = clean_club_name(str(raw_name) if raw_name is not None else "")
+    if not cleaned:
+        return ""
+    if cleaned != "Monaco" and is_known_nationality(cleaned):
+        return ""
+
+    if valid_cid and authoritative_club_ids:
+        owner_id = authoritative_club_ids.get(cleaned)
+        if owner_id is not None and owner_id != club_id:
+            return f"{cleaned} (TM:{club_id})"
+
+    return cleaned
 
 
 def _career_db_fingerprint_path(cache_path):
@@ -1001,9 +1150,16 @@ def build_player_career_database(cache_path=None):
                 print(f"[build_player_career_database] Note: Cache load error, rebuilding: {e}")
 
     print("Loading all_players.json...")
-    with open("all_players.json", encoding="utf-8") as f:
+    ap_candidates = [
+        os.path.join(cache_base_dir, "all_players.json"),
+        os.path.join(base_dir, "all_players.json"),
+        "all_players.json",
+    ]
+    ap_path = next((p for p in ap_candidates if os.path.exists(p)), "all_players.json")
+    with open(ap_path, encoding="utf-8") as f:
         raw_players = json.load(f)
     all_players = filter_and_canonicalize_players(raw_players, load_aliases_config())
+    authoritative_club_ids = _load_authoritative_club_id_index(cache_base_dir)
 
     player_metadata = {}
     catalog_id_to_name = {}
@@ -1024,6 +1180,13 @@ def build_player_career_database(cache_path=None):
     entity_nationality = {}
     entity_position = {}
     club_to_entities = defaultdict(set)
+
+    for p in all_players:
+        pid_val = p.get("player_id")
+        if isinstance(pid_val, int) and not isinstance(pid_val, bool):
+            ap_nat = normalize_nationality(p.get("Nationality", ""))
+            if ap_nat:
+                entity_nationality[pid_val] = ap_nat
 
     resolver = get_canonical_player_resolver()
     KNOWN_HOMONYM_ENTITIES = {
@@ -1062,35 +1225,7 @@ def build_player_career_database(cache_path=None):
 
         # Deterministic Transfermarkt club_id overrides for homonym clubs across
         # transfers.csv (many homonyms are absent from top-flight clubs.csv).
-        TRANSFERMARKT_HOMONYM_CLUB_OVERRIDES = {
-            # Al-Ahli homonyms
-            18487: "Al-Ahli Saudi",
-            15541: "Al-Ahli (UAE)",
-            3612: "Al-Ahli Doha",
-            7: "Al-Ahli Cairo",
-            13504: "Al-Ahli Tripoli",
-            13503: "Al-Ahli Benghazi",
-            22722: "Al-Ahli Amman",
-            15933: "Al-Ahli Manama",
-            13678: "Al-Ahli Khartoum",
-            # Al-Ittihad homonyms
-            8023: "Al-Ittihad Jeddah",
-            3963: "Al-Ittihad Alexandria",
-            13505: "Al-Ittihad Tripoli",
-            6297: "Al-Gharafa",
-            86721: "Al-Ittihad Club",
-            # Miami homonyms
-            69261: "Inter Miami",
-            42814: "Miami FC",
-            9713: "Miami FC",
-            1145: "Miami Fusion",
-            50175: "Miami Fusion NPSL",
-            # Al-Faisaly (Saudi vs Jordan) & Al-Taawon (UAE) homonyms
-            28848: "Al-Faisaly",
-            13592: "Al-Faisaly Amman",
-            5381: "Al-Taawon (UAE)",
-        }
-        dc_club_map = dict(TRANSFERMARKT_HOMONYM_CLUB_OVERRIDES)
+        dc_club_map = dict(TRANSFERMARKT_CLUB_ID_OVERRIDES)
         clubs_csv = os.path.join(dc_path, "clubs.csv")
         if os.path.exists(clubs_csv):
             df_dc_clubs = pd.read_csv(clubs_csv, low_memory=False)
@@ -1197,15 +1332,19 @@ def build_player_career_database(cache_path=None):
                     if (hasattr(row, "to_club_id") and pd.notna(row.to_club_id))
                     else None
                 )
-                c1 = (
-                    dc_club_map.get(fcid)
-                    if fcid in dc_club_map
-                    else clean_club_name(str(row.from_club_name))
+                c1 = resolve_transfer_club_name(
+                    fcid,
+                    row.from_club_name,
+                    player_id=pid,
+                    club_overrides=dc_club_map,
+                    authoritative_club_ids=authoritative_club_ids,
                 )
-                c2 = (
-                    dc_club_map.get(tcid)
-                    if tcid in dc_club_map
-                    else clean_club_name(str(row.to_club_name))
+                c2 = resolve_transfer_club_name(
+                    tcid,
+                    row.to_club_name,
+                    player_id=pid,
+                    club_overrides=dc_club_map,
+                    authoritative_club_ids=authoritative_club_ids,
                 )
                 if c1:
                     entity_clubs[pid].add(c1)
@@ -1249,42 +1388,6 @@ def build_player_career_database(cache_path=None):
             (salimt_tr["parsed_date"].isna()) | (salimt_tr["parsed_date"] <= today_str)
         ]
 
-        # Specific lower-league homonyms sharing identical names in Salimt transfers
-        # e.g., 34546 is "Inter" (Inter Playa del Carmen, Mexico Liga Premier) - NOT Inter Milan (id 46)
-        # e.g., 30923 is "Juventus" (UD Almería affiliate) - NOT Juventus (id 506)
-        # e.g., 67760 is "AC Milan" (SV Neresheim affiliate) - NOT AC Milan (id 5)
-        SALIMT_TEAM_OVERRIDES = {
-            34546: "Inter Playa del Carmen",
-            30923: "Juventus Almería",
-            67760: "AC Milan Neresheim",
-            # Al-Ahli homonyms
-            18487: "Al-Ahli Saudi",
-            15541: "Al-Ahli (UAE)",
-            3612: "Al-Ahli Doha",
-            7: "Al-Ahli Cairo",
-            13504: "Al-Ahli Tripoli",
-            13503: "Al-Ahli Benghazi",
-            22722: "Al-Ahli Amman",
-            15933: "Al-Ahli Manama",
-            13678: "Al-Ahli Khartoum",
-            # Al-Ittihad homonyms
-            8023: "Al-Ittihad Jeddah",
-            3963: "Al-Ittihad Alexandria",
-            13505: "Al-Ittihad Tripoli",
-            6297: "Al-Gharafa",
-            86721: "Al-Ittihad Club",
-            # Miami homonyms
-            69261: "Inter Miami",
-            42814: "Miami FC",
-            9713: "Miami FC",
-            1145: "Miami Fusion",
-            50175: "Miami Fusion NPSL",
-            # Al-Faisaly (Saudi vs Jordan) & Al-Taawon (UAE) homonyms
-            28848: "Al-Faisaly",
-            13592: "Al-Faisaly Amman",
-            5381: "Al-Taawon (UAE)",
-        }
-
         for row in salimt_tr.itertuples(index=False):
             pid = int(row.player_id) if pd.notna(row.player_id) else None
             name = (
@@ -1304,8 +1407,20 @@ def build_player_career_database(cache_path=None):
                     if (hasattr(row, "to_team_id") and pd.notna(row.to_team_id))
                     else None
                 )
-                c1 = SALIMT_TEAM_OVERRIDES.get(fid) or clean_club_name(str(row.from_team_name))
-                c2 = SALIMT_TEAM_OVERRIDES.get(tid) or clean_club_name(str(row.to_team_name))
+                c1 = resolve_transfer_club_name(
+                    fid,
+                    row.from_team_name,
+                    player_id=pid,
+                    club_overrides=TRANSFERMARKT_CLUB_ID_OVERRIDES,
+                    authoritative_club_ids=authoritative_club_ids,
+                )
+                c2 = resolve_transfer_club_name(
+                    tid,
+                    row.to_team_name,
+                    player_id=pid,
+                    club_overrides=TRANSFERMARKT_CLUB_ID_OVERRIDES,
+                    authoritative_club_ids=authoritative_club_ids,
+                )
                 if c1:
                     entity_clubs[pid].add(c1)
                     club_to_entities[c1].add(pid)

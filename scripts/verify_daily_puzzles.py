@@ -7252,6 +7252,209 @@ class PuzzleVerifier:
         # 3. Audit all static League Mode packs under games/league-packs/ for player_id -> Name parity
         self.audit_league_packs(root_dir=root_dir)
 
+        # 4. Deterministic Tier 1 club-homonym collision regression checks
+        self.audit_club_homonym_regressions(root_dir=root_dir)
+
+        return len(self.issues) - issues_before
+
+    def audit_club_homonym_regressions(self, root_dir=PROJECT_ROOT):
+        """
+        Deterministic Tier 1 regression guard rejecting known club-homonym false
+        positives across .player_career_db.pkl, daily puzzle CSVs, and static
+        league packs under games/league-packs/.
+        """
+        issues_before = len(self.issues)
+
+        # Known homonym false-positive (player_id, club_name, description) edges
+        forbidden_club_edges = (
+            (15453, "Al-Ittihad", "Dario Baccin (Al-Ittihad Tripoli != Al-Ittihad Jeddah)"),
+            (856143, "Liverpool", "Luciano Rodríguez (Liverpool Montevideo != Liverpool FC)"),
+            (468174, "Barcelona", "Félix Torres (Barcelona SC Guayaquil != FC Barcelona)"),
+            (37834, "Barcelona", "Felipe Caicedo (Barcelona SC Guayaquil != FC Barcelona)"),
+        )
+        forbidden_pfc_pairs = {
+            ("Barcelona", "Ecuador"),
+            ("Everton", "Chile"),
+        }
+
+        # 1. Career DB checks (when present in root_dir)
+        career_db_path = os.path.join(root_dir, ".player_career_db.pkl")
+        if os.path.isfile(career_db_path):
+            try:
+                _, _, c2e, _en, ec = load_career_db_cached(career_db_path)
+            except Exception as exc:
+                self.log_issue(
+                    "club_homonym_guard",
+                    0,
+                    "ERROR",
+                    f".player_career_db.pkl: failed to load for homonym audit ({exc})",
+                )
+            else:
+                for pid, club_name, reason in forbidden_club_edges:
+                    if club_name in ec.get(pid, set()) or pid in c2e.get(club_name, set()):
+                        self.log_issue(
+                            "club_homonym_guard",
+                            0,
+                            "ERROR",
+                            f".player_career_db.pkl: forbidden homonym edge player_id={pid} -> '{club_name}' ({reason})",
+                            "player",
+                            str(pid),
+                        )
+                for club_name, nat in sorted(forbidden_pfc_pairs):
+                    overlap = c2e.get(club_name, set()) & c2e.get(nat, set())
+                    if overlap:
+                        self.log_issue(
+                            "club_homonym_guard",
+                            0,
+                            "ERROR",
+                            f".player_career_db.pkl: unexpected homonym overlap for {club_name} + {nat} ({len(overlap)} entity/entities)",
+                            "club",
+                            club_name,
+                        )
+
+        # 2. Daily Passport FC CSV checks
+        pfc_csv = os.path.join(root_dir, "daily_passport_fc_games.csv")
+        if os.path.isfile(pfc_csv):
+            with open(pfc_csv, newline="", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    day = int(row.get("game_day") or 0)
+                    club = (row.get("club") or "").strip()
+                    nat = (row.get("nationality") or "").strip()
+                    if (club, nat) in forbidden_pfc_pairs:
+                        self.log_issue(
+                            "passport_fc",
+                            day,
+                            "ERROR",
+                            f"Homonym false-positive Passport FC pair ({club} + {nat}) in daily_passport_fc_games.csv",
+                            "club",
+                            club,
+                        )
+                    try:
+                        pids = set(json.loads(row.get("valid_player_ids") or "[]"))
+                    except Exception:
+                        pids = set()
+                    for pid, bad_club, reason in forbidden_club_edges:
+                        if club == bad_club and (pid in pids or str(pid) in pids):
+                            self.log_issue(
+                                "passport_fc",
+                                day,
+                                "ERROR",
+                                f"Homonym false-positive player_id={pid} in {club} pool ({reason})",
+                                "player",
+                                str(pid),
+                            )
+
+        # 3. Daily This & That CSV checks
+        tat_csv = os.path.join(root_dir, "daily_this_and_that_games.csv")
+        if os.path.isfile(tat_csv):
+            with open(tat_csv, newline="", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    day = int(row.get("game_day") or 0)
+                    st_a = row.get("statement_a") or ""
+                    st_b = row.get("statement_b") or ""
+                    combined = f"{st_a} | {st_b}"
+                    try:
+                        pids = set(json.loads(row.get("valid_player_ids") or "[]"))
+                    except Exception:
+                        pids = set()
+                    if "Saudi Pro League" in combined and (15453 in pids or "15453" in pids):
+                        self.log_issue(
+                            "this_and_that",
+                            day,
+                            "ERROR",
+                            "Homonym false-positive Dario Baccin (15453) in Saudi Pro League pool",
+                            "player",
+                            "15453",
+                        )
+                    if "Liverpool" in combined and (856143 in pids or "856143" in pids):
+                        self.log_issue(
+                            "this_and_that",
+                            day,
+                            "ERROR",
+                            "Homonym false-positive Luciano Rodríguez (856143) in Liverpool pool",
+                            "player",
+                            "856143",
+                        )
+
+        # 4. Daily Player Chain CSV checks
+        pc_csv = os.path.join(root_dir, "daily_player_chain_games.csv")
+        if os.path.isfile(pc_csv):
+            with open(pc_csv, newline="", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    day = int(row.get("game_day") or 0)
+                    try:
+                        active_clubs = set(json.loads(row.get("active_clubs") or "[]"))
+                        pids = set(json.loads(row.get("valid_player_ids") or "[]"))
+                    except Exception:
+                        continue
+                    for pid, bad_club, reason in forbidden_club_edges:
+                        if bad_club in active_clubs and (pid in pids or str(pid) in pids):
+                            self.log_issue(
+                                "player_chain",
+                                day,
+                                "ERROR",
+                                f"Homonym false-positive player_id={pid} in Player Chain '{bad_club}' pool ({reason})",
+                                "player",
+                                str(pid),
+                            )
+
+        # 5. Static league packs under games/league-packs/
+        lp_root = os.path.join(root_dir, "games", "league-packs")
+        if os.path.isdir(lp_root):
+            for dirpath, _dirnames, filenames in os.walk(lp_root):
+                for fn in sorted(filenames):
+                    if not (fn.startswith("c") and fn.endswith(".json")):
+                        continue
+                    fpath = os.path.join(dirpath, fn)
+                    rel = os.path.relpath(fpath, root_dir)
+                    try:
+                        payload = load_json_cached(fpath)
+                    except Exception:
+                        continue
+                    for puzzle in payload.get("puzzles", []):
+                        pz_id = puzzle.get("id", fn)
+                        data = puzzle.get("data") or {}
+                        # Passport FC pack
+                        if "steps" in data and "club" in data:
+                            club = (data.get("club") or "").strip()
+                            for step in data.get("steps", []):
+                                nat = (step.get("nationality") or "").strip()
+                                if (club, nat) in forbidden_pfc_pairs:
+                                    self.log_issue(
+                                        "league_packs",
+                                        0,
+                                        "ERROR",
+                                        f"{rel} ({pz_id}): homonym false-positive Passport FC pair ({club} + {nat})",
+                                        "club",
+                                        club,
+                                    )
+                        # This & That pack
+                        if "statement_a" in data and "statement_b" in data:
+                            combined = (
+                                f"{data.get('statement_a', '')} | {data.get('statement_b', '')}"
+                            )
+                            pids = set(data.get("valid_player_ids") or [])
+                            if "Saudi Pro League" in combined and (
+                                15453 in pids or "15453" in pids
+                            ):
+                                self.log_issue(
+                                    "league_packs",
+                                    0,
+                                    "ERROR",
+                                    f"{rel} ({pz_id}): homonym false-positive Dario Baccin (15453) in Saudi Pro League pool",
+                                    "player",
+                                    "15453",
+                                )
+                            if "Liverpool" in combined and (856143 in pids or "856143" in pids):
+                                self.log_issue(
+                                    "league_packs",
+                                    0,
+                                    "ERROR",
+                                    f"{rel} ({pz_id}): homonym false-positive Luciano Rodríguez (856143) in Liverpool pool",
+                                    "player",
+                                    "856143",
+                                )
+
         return len(self.issues) - issues_before
 
     def _load_peak_market_values(self, root_dir=PROJECT_ROOT):
