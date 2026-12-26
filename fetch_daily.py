@@ -1965,10 +1965,14 @@ _CACHED_PROCESSED_PLAYERS = None
 _CACHED_PROCESSED_PLAYERS_KEY = None
 
 
+def _get_club_catalog_cache_sig():
+    return (_get_file_signature("all_clubs.json"), _get_file_signature(get_config_path()))
+
+
 def get_processed_all_clubs_list():
     """Returns the cached canonicalized club list directly (no JSON round-trip)."""
     global _CACHED_PROCESSED_CLUBS_LIST, _CACHED_PROCESSED_CLUBS_LIST_SIG
-    file_sig = _get_file_signature("all_clubs.json")
+    file_sig = _get_club_catalog_cache_sig()
     if _CACHED_PROCESSED_CLUBS_LIST is not None and _CACHED_PROCESSED_CLUBS_LIST_SIG == file_sig:
         return _CACHED_PROCESSED_CLUBS_LIST
     if not os.path.exists("all_clubs.json"):
@@ -1991,7 +1995,7 @@ def get_processed_all_clubs_list():
 
 def get_processed_all_clubs():
     global _CACHED_PROCESSED_CLUBS, _CACHED_PROCESSED_CLUBS_SIG
-    file_sig = _get_file_signature("all_clubs.json")
+    file_sig = _get_club_catalog_cache_sig()
     if _CACHED_PROCESSED_CLUBS is not None and _CACHED_PROCESSED_CLUBS_SIG == file_sig:
         return _CACHED_PROCESSED_CLUBS
     filtered = get_processed_all_clubs_list()
@@ -2205,7 +2209,7 @@ _CACHED_CLUB_INDEX_SIG = None
 def _get_club_catalog_index():
     """Returns lookup maps from normalized name / canonical club key -> processed club dict."""
     global _CACHED_CLUB_INDEX, _CACHED_CLUB_INDEX_SIG
-    file_sig = _get_file_signature("all_clubs.json")
+    file_sig = _get_club_catalog_cache_sig()
     if _CACHED_CLUB_INDEX is not None and _CACHED_CLUB_INDEX_SIG == file_sig:
         return _CACHED_CLUB_INDEX
     clubs = get_processed_all_clubs_list()
@@ -2993,21 +2997,22 @@ def _get_file_signature(path):
     return (abs_path, st.st_mtime_ns, st.st_size, st.st_ino)
 
 
-def clear_csv_loader_cache():
-    """Clears all cached daily CSV row indexes and derived loader caches."""
+def clear_csv_loader_cache(*, include_catalog=True):
+    """Clears cached daily CSV row indexes and (optionally) derived club/alias catalog caches."""
     global _CACHED_PROCESSED_CLUBS, _CACHED_PROCESSED_CLUBS_SIG
     global _CACHED_PROCESSED_CLUBS_LIST, _CACHED_PROCESSED_CLUBS_LIST_SIG
     global _CACHED_CLUB_INDEX, _CACHED_CLUB_INDEX_SIG
     _CSV_ROW_INDEX_CACHE.clear()
     _CLUB_CONNECT_ANSWER_CLUBS_CACHE.clear()
-    _ALIASES_CONFIG_CACHE.clear()
-    _CLUB_ALIAS_MAP_CACHE.clear()
-    _CACHED_PROCESSED_CLUBS = None
-    _CACHED_PROCESSED_CLUBS_SIG = None
-    _CACHED_PROCESSED_CLUBS_LIST = None
-    _CACHED_PROCESSED_CLUBS_LIST_SIG = None
-    _CACHED_CLUB_INDEX = None
-    _CACHED_CLUB_INDEX_SIG = None
+    if include_catalog:
+        _ALIASES_CONFIG_CACHE.clear()
+        _CLUB_ALIAS_MAP_CACHE.clear()
+        _CACHED_PROCESSED_CLUBS = None
+        _CACHED_PROCESSED_CLUBS_SIG = None
+        _CACHED_PROCESSED_CLUBS_LIST = None
+        _CACHED_PROCESSED_CLUBS_LIST_SIG = None
+        _CACHED_CLUB_INDEX = None
+        _CACHED_CLUB_INDEX_SIG = None
 
 
 def _get_cached_aliases_config():

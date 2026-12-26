@@ -5287,6 +5287,7 @@ updates:
         )
         post_staging_args = post_staging_unittest_checks[0].args
         self.assertIn("--fail-on-skip", post_staging_args)
+        self.assertIn("--shard-tests", post_staging_args)
         self.assertIn("tests/test_stage_hosting_dist.py", post_staging_args)
         self.assertIn("tests/test_pwa_manifest_and_metadata.py", post_staging_args)
         self.assertTrue(
@@ -5599,11 +5600,27 @@ class TestB(unittest.TestCase):
         self.assertTrue(parsed.shard_tests)
         self.assertTrue(parsed.fail_on_skip)
 
-        # verify_puzzle_integrity stage must enable --shard-tests alongside --fail-on-skip
+        # verify_puzzle_integrity and compile_and_stage post-staging guardrails
+        # must enable --shard-tests alongside --fail-on-skip
         vpi_checks = STAGES["verify_puzzle_integrity"]
         self.assertEqual(len(vpi_checks), 1)
         self.assertIn("--fail-on-skip", vpi_checks[0].args)
         self.assertIn("--shard-tests", vpi_checks[0].args)
+
+        compile_checks = STAGES["compile_and_stage"]
+        stage_idx = next(
+            idx
+            for idx, check in enumerate(compile_checks)
+            if check.args == ("scripts/stage_hosting_dist.py",)
+        )
+        post_staging_unittest_checks = [
+            check
+            for check in compile_checks[stage_idx + 1 :]
+            if check.args and check.args[0] == "scripts/run_unittest.py"
+        ]
+        self.assertEqual(len(post_staging_unittest_checks), 1)
+        self.assertIn("--fail-on-skip", post_staging_unittest_checks[0].args)
+        self.assertIn("--shard-tests", post_staging_unittest_checks[0].args)
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
