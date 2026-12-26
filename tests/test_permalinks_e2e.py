@@ -10,6 +10,7 @@ import socketserver
 import threading
 import time
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -121,6 +122,15 @@ def _get_embedded_puzzle_num(game_rel_path: str) -> int:
     if not m:
         raise AssertionError(f"Could not find PUZZLE_NUMBER in {game_rel_path}")
     return int(m.group(1))
+
+
+def _get_puzzle_utc_date(game_id: str, puzzle_num: int) -> str:
+    games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+    for entry in games:
+        if entry.get("id") == game_id and entry.get("launchDate"):
+            launch = date.fromisoformat(entry["launchDate"])
+            return (launch + timedelta(days=puzzle_num - 1)).isoformat()
+    raise AssertionError(f"Could not resolve launchDate for {game_id!r} in games.json")
 
 
 def _find_oldest_archive_day_offset(prefix_dir: str, game_id: str) -> int:
@@ -577,6 +587,95 @@ class TestPermalinksE2E(unittest.TestCase):
                     f"Oldest archive {route} #nav-front-btn must point to {expected_front}",
                 )
                 guard.assert_no_errors(f"oldest-day boundary {route}")
+
+    def test_same_day_permalink_utc_rollover_stays_latched_in_daily_mode(self):
+        """A same-day _p<today>.html permalink loaded at 23:59:58Z stays latched in daily mode across 00:00:00Z."""
+        today_num = _get_embedded_puzzle_num("games/played_with.html")
+        puzzle_date = _get_puzzle_utc_date("played_with", today_num)
+        next_utc_date = (date.fromisoformat(puzzle_date) + timedelta(days=1)).isoformat()
+
+        for lang, route in (
+            ("en", f"/games/played_with_p{today_num}.html"),
+            ("es", f"/es/games/played_with_p{today_num}.html"),
+        ):
+            with self.subTest(lang=lang, route=route):
+                page, guard = self._new_page()
+                page.clock.install(time=f"{puzzle_date}T23:59:58Z")
+                page.clock.pause_at(f"{puzzle_date}T23:59:58Z")
+
+                page.goto(
+                    f"http://127.0.0.1:{self.port}{route}",
+                    wait_until="domcontentloaded",
+                )
+                page.wait_for_selector("#clue-cards-section > div", timeout=5000)
+
+                pre_rollover = page.evaluate(
+                    """() => ({
+                        utcDate: new Date().toISOString().slice(0, 10),
+                        isBackInTime: window.FootyUI.getActiveGameMetadata().isBackInTime,
+                        puzzleNum: window.FootyUI.getGamePuzzleNum('played_with'),
+                    })"""
+                )
+                self.assertEqual(pre_rollover["utcDate"], puzzle_date)
+                self.assertFalse(pre_rollover["isBackInTime"])
+                self.assertEqual(pre_rollover["puzzleNum"], today_num)
+
+                # Cross UTC midnight to next day while session stays open on _p<today>.html
+                page.clock.fast_forward(4000)
+
+                post_rollover = page.evaluate(
+                    """(pNum) => {
+                        const storage = new window.FootyUI.FootyStorage('played_with');
+                        storage.saveInProgress(pNum, { probe: true }, true);
+                        return {
+                            utcDate: new Date().toISOString().slice(0, 10),
+                            liveTodayNum: window.FootyUI.getGamePuzzleNum('played_with'),
+                            isBackInTime: window.FootyUI.getActiveGameMetadata().isBackInTime,
+                            dailyInProgress: localStorage.getItem('footy_v2_played_with_inprogress'),
+                            bitInProgress: localStorage.getItem('footy_v2_played_with_inprogress_bit'),
+                        };
+                    }""",
+                    today_num,
+                )
+                self.assertEqual(post_rollover["utcDate"], next_utc_date)
+                self.assertEqual(post_rollover["liveTodayNum"], today_num + 1)
+                self.assertFalse(
+                    post_rollover["isBackInTime"],
+                    f"{route}: boot-time latch must keep isBackInTime=false after UTC midnight",
+                )
+                self.assertIsNotNone(
+                    post_rollover["dailyInProgress"],
+                    f"{route}: saveInProgress(..., true) after UTC rollover must still write daily in-progress key",
+                )
+                self.assertIsNone(
+                    post_rollover["bitInProgress"],
+                    f"{route}: saveInProgress(..., true) after UTC rollover must NOT write bit in-progress key",
+                )
+
+                # Finish the game through the real UI after midnight and verify daily storage persistence
+                page.locator("#give-up-btn").click()
+                page.locator("#fa-confirm-ok").wait_for(state="visible", timeout=5000)
+                page.locator("#fa-confirm-ok").click()
+                page.wait_for_selector("#result-modal:not(.hidden)", timeout=5000)
+
+                saved = page.evaluate(
+                    """() => JSON.parse(localStorage.getItem('footy_v2_played_with') || 'null')"""
+                )
+                self.assertIsNotNone(saved, f"{route}: expected persisted footy_v2_played_with")
+                history = saved.get("history", {})
+                self.assertIn(
+                    str(today_num),
+                    history,
+                    f"{route}: expected daily history key {today_num!r}, got {list(history.keys())}",
+                )
+                self.assertNotIn(
+                    f"bit_{today_num}",
+                    history,
+                    f"{route}: same-day permalink must NOT record under bit_{today_num}",
+                )
+                self.assertEqual(history[str(today_num)].get("date"), puzzle_date)
+                self.assertEqual(saved.get("played"), 1)
+                guard.assert_no_errors(f"same-day permalink UTC rollover latch {route}")
 
 
 if __name__ == "__main__":

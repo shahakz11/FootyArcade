@@ -257,35 +257,89 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
             context.close()
 
     def test_en_and_es_offline_fallback_pages(self) -> None:
-        """Uncached EN and ES archive navigations offline serve localized offline.html / es/offline.html."""
+        """Uncached EN and ES archive navigations offline serve localized offline.html / es/offline.html in light and dark modes."""
+        from tests._playwright_e2e_helpers import create_service_worker_context
+
         cases = (
             ("/games/club_connect_d1.html", "en", "You're Offline"),
             ("/es/games/club_connect_d1.html", "es", "Estás Sin Conexión"),
         )
+        theme_cases = (
+            ("light", None, "#f8fafc", "#047857"),
+            ("dark", '{"theme":"dark","contrast":"default"}', "#0f172a", "#10b981"),
+        )
         for route, expected_lang, expected_heading in cases:
-            with self.subTest(route=route):
-                context = self._new_context()
-                try:
-                    page, guard = self._open_page(context)
-                    self._wait_for_sw_controller(page)
+            for expected_theme, prefs_json, expected_bg, expected_accent in theme_cases:
+                with self.subTest(route=route, theme=expected_theme):
+                    if prefs_json is None:
+                        context = self._new_context()
+                    else:
+                        context = create_service_worker_context(
+                            self.browser,
+                            viewport={"width": 1280, "height": 800},
+                            init_script=f"""(() => {{
+                                try {{
+                                    localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({{
+                                        essential: true, analytics: false, timestamp: Date.now()
+                                    }}));
+                                    localStorage.setItem('playmaker_cookie_consent', 'denied');
+                                    localStorage.setItem('footy_v2_display_prefs', '{prefs_json}');
+                                }} catch (e) {{}}
+                            }})();""",
+                        )
+                    try:
+                        page, guard = self._open_page(context)
+                        delegated_analytics_events: list[str] = []
+                        page.on(
+                            "requestfailed",
+                            lambda req: (
+                                delegated_analytics_events.append(f"failed:{req.url}")
+                                if "delegated-analytics" in req.url
+                                else None
+                            ),
+                        )
+                        page.on(
+                            "response",
+                            lambda resp: (
+                                delegated_analytics_events.append(f"http_{resp.status}:{resp.url}")
+                                if resp.status >= 400 and "delegated-analytics" in resp.url
+                                else None
+                            ),
+                        )
+                        self._wait_for_sw_controller(page)
 
-                    context.set_offline(True)
-                    page.wait_for_function("() => navigator.onLine === false", timeout=5000)
-                    page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+                        context.set_offline(True)
+                        page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+                        page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
 
-                    fallback = page.evaluate(
-                        """() => ({
-                            lang: document.documentElement.lang,
-                            heading: document.getElementById('offline-heading')?.textContent.trim() || '',
-                            hasRetryBtn: Boolean(document.getElementById('retry-btn')),
-                        })"""
-                    )
-                    self.assertEqual(fallback["lang"], expected_lang)
-                    self.assertEqual(fallback["heading"], expected_heading)
-                    self.assertTrue(fallback["hasRetryBtn"])
-                    guard.assert_no_errors(f"offline fallback {route}")
-                finally:
-                    context.close()
+                        fallback = page.evaluate(
+                            """() => {
+                                const root = document.documentElement;
+                                const styles = getComputedStyle(root);
+                                return {
+                                    lang: root.lang,
+                                    theme: root.dataset.theme || '',
+                                    bgToken: styles.getPropertyValue('--bg').trim().toLowerCase(),
+                                    accentToken: styles.getPropertyValue('--accent').trim().toLowerCase(),
+                                    heading: document.getElementById('offline-heading')?.textContent.trim() || '',
+                                    hasRetryBtn: Boolean(document.getElementById('retry-btn')),
+                                };
+                            }"""
+                        )
+                        self.assertEqual(fallback["lang"], expected_lang)
+                        self.assertEqual(fallback["heading"], expected_heading)
+                        self.assertTrue(fallback["hasRetryBtn"])
+                        self.assertEqual(fallback["theme"], expected_theme)
+                        self.assertEqual(fallback["bgToken"], expected_bg)
+                        self.assertEqual(fallback["accentToken"], expected_accent)
+                        self.assertEqual(
+                            delegated_analytics_events,
+                            [],
+                            f"Offline fallback {route} ({expected_theme}) must emit zero delegated-analytics network errors",
+                        )
+                        guard.assert_no_errors(f"offline fallback {route} ({expected_theme})")
+                    finally:
+                        context.close()
 
     def test_manifest_fetch_and_icon_http_200_responses(self) -> None:
         """EN and ES pages link valid manifests whose declared PNG icons all return HTTP 200."""
@@ -1204,6 +1258,158 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
         finally:
             _QuietStaticHandler.clear_fail_once_paths()
             context.close()
+
+    def test_offline_pill_utc_midnight_rollover_and_duplicate_click_guard(self) -> None:
+        """EN and ES lobbies guard duplicate clicks while ready, reset #fa-hub-offline-pill at 00:00:00Z, and re-stamp footy_offline_pack_v1."""
+        from tests._playwright_e2e_helpers import create_service_worker_context
+
+        locale_cases = (
+            ("en", "/index.html", "SAVE OFFLINE", "OFFLINE READY"),
+            ("es", "/es/index.html", "GUARDAR OFFLINE", "LISTO SIN CONEXIÓN"),
+        )
+        for locale, lobby_path, expected_save_label, expected_ready_label in locale_cases:
+            with self.subTest(locale=locale, lobby_path=lobby_path):
+                context = create_service_worker_context(
+                    self.browser,
+                    viewport={"width": 1280, "height": 800},
+                    init_script="""(() => {
+                        try {
+                            localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
+                                essential: true, analytics: false, timestamp: Date.now()
+                            }));
+                            localStorage.setItem('playmaker_cookie_consent', 'denied');
+                            window.__testSaveData = false;
+                            Object.defineProperty(Navigator.prototype, 'connection', {
+                                configurable: true,
+                                get: () => ({
+                                    saveData: Boolean(window.__testSaveData),
+                                    effectiveType: '4g',
+                                }),
+                            });
+                            window.__cacheDailyPackCalls = [];
+                            if (typeof ServiceWorker !== 'undefined' && ServiceWorker.prototype?.postMessage) {
+                                const origPostMessage = ServiceWorker.prototype.postMessage;
+                                ServiceWorker.prototype.postMessage = function (message, ...rest) {
+                                    if (message && message.type === 'CACHE_DAILY_PACK') {
+                                        window.__cacheDailyPackCalls.push({
+                                            dateKey: message.dateKey || '',
+                                            urlCount: Array.isArray(message.urls) ? message.urls.length : 0,
+                                        });
+                                    }
+                                    return origPostMessage.call(this, message, ...rest);
+                                };
+                            }
+                        } catch (e) {}
+                    })();""",
+                )
+                try:
+                    page, guard = self._open_page(context)
+                    page.clock.install(time="2026-12-23T23:59:58Z")
+                    page.clock.set_fixed_time("2026-12-23T23:59:58Z")
+
+                    self._wait_for_sw_controller(page, path=lobby_path)
+                    page.wait_for_function(
+                        """() => {
+                            const pill = document.getElementById('fa-hub-offline-pill');
+                            return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
+                        }""",
+                        timeout=15000,
+                    )
+
+                    before_dup_click = page.evaluate(
+                        """() => ({
+                            calls: (window.__cacheDailyPackCalls || []).slice(),
+                            packStamp: localStorage.getItem('footy_offline_pack_v1'),
+                        })"""
+                    )
+                    self.assertEqual(
+                        len(before_dup_click["calls"]),
+                        1,
+                        f"Initial auto-prefetch must send exactly 1 CACHE_DAILY_PACK ({locale})",
+                    )
+                    self.assertEqual(before_dup_click["calls"][0]["dateKey"], "2026-12-23")
+                    self.assertTrue(
+                        (before_dup_click["packStamp"] or "").startswith(f"2026-12-23|{locale}|"),
+                        f"Expected 2026-12-23|{locale}| pack stamp, got {before_dup_click['packStamp']!r}",
+                    )
+
+                    # Clicking while 'ready' must NOT post another CACHE_DAILY_PACK message
+                    page.locator("#fa-hub-offline-pill").click()
+                    page.locator("#fa-hub-offline-pill").click()
+                    after_dup_click = page.evaluate(
+                        """() => ({
+                            state: document.getElementById('fa-hub-offline-pill')?.getAttribute('data-offline-state'),
+                            text: document.getElementById('fa-hub-offline-pill')?.textContent.trim().toUpperCase() || '',
+                            callCount: (window.__cacheDailyPackCalls || []).length,
+                        })"""
+                    )
+                    self.assertEqual(after_dup_click["state"], "ready")
+                    self.assertIn(expected_ready_label, after_dup_click["text"])
+                    self.assertEqual(
+                        after_dup_click["callCount"],
+                        1,
+                        f"Clicking #fa-hub-offline-pill while ready must not post extra CACHE_DAILY_PACK ({locale})",
+                    )
+
+                    # Suppress post-rollover auto-prefetch so the pill stays deterministically in 'save' until clicked
+                    page.evaluate("() => { window.__testSaveData = true; }")
+                    page.clock.set_fixed_time("2026-12-24T00:00:02Z")
+                    page.clock.fast_forward(1500)
+
+                    page.wait_for_function(
+                        """() => {
+                            const pill = document.getElementById('fa-hub-offline-pill');
+                            return Boolean(pill && pill.getAttribute('data-offline-state') === 'save');
+                        }""",
+                        timeout=10000,
+                    )
+                    rolled_state = page.evaluate(
+                        """() => ({
+                            state: document.getElementById('fa-hub-offline-pill')?.getAttribute('data-offline-state'),
+                            text: document.getElementById('fa-hub-offline-pill')?.textContent.trim().toUpperCase() || '',
+                            callCount: (window.__cacheDailyPackCalls || []).length,
+                        })"""
+                    )
+                    self.assertEqual(rolled_state["state"], "save")
+                    self.assertIn(expected_save_label, rolled_state["text"])
+                    self.assertEqual(rolled_state["callCount"], 1)
+
+                    # Clicking after rollover caches the new UTC date and updates footy_offline_pack_v1
+                    page.locator("#fa-hub-offline-pill").click()
+                    page.wait_for_function(
+                        """() => {
+                            const pill = document.getElementById('fa-hub-offline-pill');
+                            return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
+                        }""",
+                        timeout=15000,
+                    )
+                    after_rollover_save = page.evaluate(
+                        """() => ({
+                            state: document.getElementById('fa-hub-offline-pill')?.getAttribute('data-offline-state'),
+                            text: document.getElementById('fa-hub-offline-pill')?.textContent.trim().toUpperCase() || '',
+                            calls: (window.__cacheDailyPackCalls || []).slice(),
+                            packStamp: localStorage.getItem('footy_offline_pack_v1'),
+                        })"""
+                    )
+                    self.assertEqual(after_rollover_save["state"], "ready")
+                    self.assertIn(expected_ready_label, after_rollover_save["text"])
+                    self.assertEqual(
+                        len(after_rollover_save["calls"]),
+                        2,
+                        f"Post-rollover manual click must post 1 new CACHE_DAILY_PACK ({locale})",
+                    )
+                    self.assertEqual(after_rollover_save["calls"][1]["dateKey"], "2026-12-24")
+                    self.assertTrue(
+                        (after_rollover_save["packStamp"] or "").startswith(
+                            f"2026-12-24|{locale}|"
+                        ),
+                        f"Expected 2026-12-24|{locale}| pack stamp, got {after_rollover_save['packStamp']!r}",
+                    )
+                    guard.assert_no_errors(
+                        f"offline pill UTC rollover and duplicate-click guard ({locale})"
+                    )
+                finally:
+                    context.close()
 
 
 if __name__ == "__main__":
