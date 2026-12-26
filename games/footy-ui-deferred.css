@@ -1429,6 +1429,7 @@ html[data-theme=light][data-contrast=high] .fa-filter-chip-2p.is-active {
 .fa-bit-link {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: 6px;
   padding: 8px 16px;
   border-radius: 9999px;

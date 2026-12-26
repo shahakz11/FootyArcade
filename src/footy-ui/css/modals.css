@@ -520,6 +520,67 @@
 }
 
 /* ── Semantic Result Modal Rarity Breakdown Table ────────── */
+#modal-close-btn {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.fa-rarity-breakdown-details {
+  margin-top: 0.35rem;
+  border-top: 1px solid var(--fa-border-subtle);
+}
+.fa-rarity-breakdown-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.45rem 0.25rem;
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--fa-text-primary);
+  border-radius: 0.5rem;
+  transition: color 0.15s ease;
+}
+.fa-rarity-breakdown-summary::-webkit-details-marker {
+  display: none;
+}
+.fa-rarity-breakdown-summary::marker {
+  content: '';
+}
+.fa-rarity-breakdown-summary:hover {
+  color: var(--fa-text-strong);
+}
+.fa-rarity-breakdown-summary:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+}
+.fa-rarity-breakdown-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--fa-text-muted);
+  transition: transform 0.2s ease;
+}
+.fa-rarity-breakdown-details[open] .fa-rarity-breakdown-chevron {
+  transform: rotate(180deg);
+}
+.fa-rarity-breakdown-body {
+  padding-top: 0.375rem;
+  border-top: 1px solid var(--fa-border-subtle);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fa-rarity-breakdown-summary,
+  .fa-rarity-breakdown-chevron {
+    transition: none !important;
+  }
+}
 .fa-rarity-breakdown-scroll {
   max-height: 11rem;
   overflow-y: auto;
@@ -803,7 +864,8 @@
 #fa-challenge-name-input {
   flex: 1 1 auto;
   min-width: 0;
-  height: 36px;
+  min-height: 44px;
+  height: 44px;
   padding: 0.35rem 0.65rem;
   border-radius: 0.625rem;
   background: var(--fa-surface-input-bg);

@@ -865,13 +865,27 @@
 
     const breakdown = isArr(opts.pickBreakdown) ? opts.pickBreakdown : [];
     if (breakdown.length > 0) {
-      const tableWrap = mk(
-        'div',
-        'mt-2 pt-2 border-t border-white/10 text-[11px]',
+      const detailsWrap = mk(
+        'details',
+        'fa-rarity-breakdown-details',
         null,
         rarityRow,
         'modal-rarity-breakdown'
       );
+
+      const summaryEl = mk('summary', 'fa-rarity-breakdown-summary', null, detailsWrap);
+      mk(
+        'span',
+        'fa-rarity-breakdown-summary-label',
+        loc('rarity_breakdown_toggle', 'View pick breakdown'),
+        summaryEl
+      );
+      const chevronEl = mk('span', 'fa-rarity-breakdown-chevron', '', summaryEl);
+      chevronEl.setAttribute?.('aria-hidden', 'true');
+      chevronEl.innerHTML =
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+
+      const tableWrap = mk('div', 'fa-rarity-breakdown-body text-[11px]', null, detailsWrap);
 
       const rowsWrap = mk('div', 'fa-rarity-breakdown-scroll', null, tableWrap);
       rowsWrap.setAttribute('tabindex', '0');
