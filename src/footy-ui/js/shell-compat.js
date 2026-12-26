@@ -2,6 +2,7 @@
 // Concatenated after all synchronous modules in FOOTY_SHELL_JS_MODULES by scripts/build_runtime.js.
 
 import { trackEvent } from './analytics.js';
+import { runtimeState } from './state.js';
 import { trackOutreachReferralLanding } from './outreach-referral.js';
 import {
   submitFeedbackPayload,
@@ -125,7 +126,30 @@ function initFootyShellRuntime(global) {
       _resetDailyLeaderboardStateForTest,
     },
     null,
-    null,
+    () => {
+      if (!runtimeState.delegatedTriggers && typeof document !== 'undefined') {
+        runtimeState.delegatedTriggers = true;
+        document.addEventListener?.('click', (e) => {
+          const t = e?.target;
+          const el = (t?.closest ? t : t?.parentNode)?.closest?.(
+            '#lobby-stats-btn,[data-action="open-lobby-stats"],[data-action="open-trophy-shelf"]'
+          );
+          if (!el) return;
+          const action = el.getAttribute?.('data-action');
+          e.preventDefault?.();
+          const view = action === 'open-trophy-shelf' ? 'trophies' : el.dataset?.view || undefined;
+          const entrySource =
+            el.dataset?.entrySource ||
+            el.getAttribute?.('data-entry-source') ||
+            (action === 'open-trophy-shelf'
+              ? 'trophy_shelf_trigger'
+              : el.id === 'lobby-stats-btn'
+                ? 'lobby_stats_btn'
+                : 'lobby_stats_trigger');
+          openStatsModal('lobby', el, { ...(view ? { view } : {}), entrySource });
+        });
+      }
+    },
     null,
     () => trackOutreachReferralLanding(),
     initFeedbackSystem,
