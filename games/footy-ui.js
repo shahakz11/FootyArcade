@@ -19362,7 +19362,8 @@
         const entrySource =
           opts.pendingEntry && opts.pendingEntry.score !== undefined
             ? opts.pendingEntry
-            : runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id &&
+            : challenge?.id &&
+                runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id &&
                 runtimeState.pendingOpenChallengeEntry?.entry?.score !== undefined
               ? runtimeState.pendingOpenChallengeEntry.entry
               : runtimeState.lastEndGameOpts && runtimeState.lastEndGameOpts.score !== undefined
@@ -19389,7 +19390,10 @@
             subRes?.status === 'pending_sync' ||
             subRes?.terminal
           ) {
-            if (runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id) {
+            if (
+              challenge?.id &&
+              runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id
+            ) {
               runtimeState.pendingOpenChallengeEntry = null;
             }
           }
@@ -19989,8 +19993,8 @@
     const pendingEntry =
       opts.pendingEntry && opts.pendingEntry.score !== undefined
         ? opts.pendingEntry
-        : active && runtimeState.pendingOpenChallengeEntry?.challengeId === active.id
-          ? runtimeState.pendingOpenChallengeEntry.entry
+        : active?.id && runtimeState.pendingOpenChallengeEntry?.challengeId === active.id
+          ? runtimeState.pendingOpenChallengeEntry?.entry || null
           : null;
 
     if (mode === 'join' && active) {

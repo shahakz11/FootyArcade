@@ -1866,7 +1866,8 @@ function _renderJoinView(card, challenge, opts = {}) {
       const entrySource =
         opts.pendingEntry && opts.pendingEntry.score !== undefined
           ? opts.pendingEntry
-          : runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id &&
+          : challenge?.id &&
+              runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id &&
               runtimeState.pendingOpenChallengeEntry?.entry?.score !== undefined
             ? runtimeState.pendingOpenChallengeEntry.entry
             : runtimeState.lastEndGameOpts && runtimeState.lastEndGameOpts.score !== undefined
@@ -1889,7 +1890,10 @@ function _renderJoinView(card, challenge, opts = {}) {
           Object.assign({}, entrySource, { playerName: cleaned })
         );
         if (subRes?.status === 'success' || subRes?.status === 'pending_sync' || subRes?.terminal) {
-          if (runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id) {
+          if (
+            challenge?.id &&
+            runtimeState.pendingOpenChallengeEntry?.challengeId === challenge.id
+          ) {
             runtimeState.pendingOpenChallengeEntry = null;
           }
         }
@@ -2483,8 +2487,8 @@ export function openOpenChallengeModal(opts = {}) {
   const pendingEntry =
     opts.pendingEntry && opts.pendingEntry.score !== undefined
       ? opts.pendingEntry
-      : active && runtimeState.pendingOpenChallengeEntry?.challengeId === active.id
-        ? runtimeState.pendingOpenChallengeEntry.entry
+      : active?.id && runtimeState.pendingOpenChallengeEntry?.challengeId === active.id
+        ? runtimeState.pendingOpenChallengeEntry?.entry || null
         : null;
 
   if (mode === 'join' && active) {
