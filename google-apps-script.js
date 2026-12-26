@@ -10427,6 +10427,8 @@ function handleSubmitDailyLeaderboardScore_(payload) {
   const sanitizedNickname = sanitizeCellValue(nickname);
   const sanitizedUpdatedAt = sanitizeCellValue(updatedAt);
   let upsertedCount = 0;
+  let postWriteRows;
+  let postWriteSheetTz;
   try {
     let sheet = null;
     let sheetTz = null;
@@ -10637,6 +10639,9 @@ function handleSubmitDailyLeaderboardScore_(payload) {
           .setValues(rowsToAppend);
       }
     }
+
+    postWriteRows = rowsToAppend.length > 0 ? existingRows.concat(rowsToAppend) : existingRows;
+    postWriteSheetTz = sheetTz;
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Daily Leaderboard');
   }
@@ -10670,7 +10675,10 @@ function handleSubmitDailyLeaderboardScore_(payload) {
   };
   if (rawSnapshotPeriod === 'daily' || rawSnapshotPeriod === 'weekly') {
     try {
-      const fullSnapshot = buildDailyLeaderboardSnapshot_(rawSnapshotPeriod, todayUtc);
+      const fullSnapshot = buildDailyLeaderboardSnapshot_(rawSnapshotPeriod, todayUtc, {
+        rows: postWriteRows,
+        sheetTz: postWriteSheetTz,
+      });
       const cachedSnapshot = cacheDailyLeaderboardSnapshot_(
         rawSnapshotPeriod,
         todayUtc,
@@ -10712,7 +10720,7 @@ function normalizeSheetDateString_(raw, timeZone) {
   return '';
 }
 
-function buildDailyLeaderboardSnapshot_(period, todayUtc) {
+function buildDailyLeaderboardSnapshot_(period, todayUtc, preloaded) {
   const windowDates =
     period === 'weekly'
       ? getDailyLeaderboardWindowDates_(todayUtc, DAILY_LEADERBOARD_WEEKLY_DAYS)
@@ -10720,23 +10728,30 @@ function buildDailyLeaderboardSnapshot_(period, todayUtc) {
 
   let sheetTz = null;
   let dataRows = null;
-  const persistedSpreadsheetId = getPersistedSpreadsheetId_();
-  if (persistedSpreadsheetId) {
-    const v4Read = readDailyLeaderboardRowsViaSheetsV4_(persistedSpreadsheetId);
-    if (v4Read.ok) {
-      dataRows = v4Read.rows;
+  if (preloaded && Array.isArray(preloaded.rows)) {
+    dataRows = preloaded.rows;
+    if (preloaded.sheetTz) {
+      sheetTz = preloaded.sheetTz;
     }
-  }
+  } else {
+    const persistedSpreadsheetId = getPersistedSpreadsheetId_();
+    if (persistedSpreadsheetId) {
+      const v4Read = readDailyLeaderboardRowsViaSheetsV4_(persistedSpreadsheetId);
+      if (v4Read.ok) {
+        dataRows = v4Read.rows;
+      }
+    }
 
-  if (dataRows === null) {
-    const doc = getActiveSpreadsheetAndPersistId_();
-    sheetTz = getSpreadsheetTimeZoneSafe_(doc);
-    const sheet = doc.getSheetByName(DAILY_LEADERBOARD_SHEET_NAME);
-    if (sheet && sheet.getLastRow() >= 2) {
-      markDailyLeaderboardSheetInitialized_();
-      dataRows = sheet.getDataRange().getValues().slice(1);
-    } else {
-      dataRows = [];
+    if (dataRows === null) {
+      const doc = getActiveSpreadsheetAndPersistId_();
+      sheetTz = getSpreadsheetTimeZoneSafe_(doc);
+      const sheet = doc.getSheetByName(DAILY_LEADERBOARD_SHEET_NAME);
+      if (sheet && sheet.getLastRow() >= 2) {
+        markDailyLeaderboardSheetInitialized_();
+        dataRows = sheet.getDataRange().getValues().slice(1);
+      } else {
+        dataRows = [];
+      }
     }
   }
 
