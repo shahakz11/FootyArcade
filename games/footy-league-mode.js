@@ -208,7 +208,7 @@
 
     if (
       hasBootSignal(
-        /[?&](?:oc=|c=|mode=open-challenge)/,
+        /[?&](?:oc(?:_rematch=1\b|=)|c=|mode=open-challenge)/,
         /[#&](?:oc|c)=/,
         /^fa_(?:oc_scope|challenge)_/
       )
@@ -230,7 +230,7 @@
         htpModal &&
         !htpModal.dataset?.htp &&
         !hasBootSignal(
-          /[?&](?:oc=|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
+          /[?&](?:oc(?:_rematch=1\b|=)|mode=(?:open-challenge|pass-and-play(?:&|$)))/,
           /[#&]oc=/,
           /^fa_oc_scope_/
         ) &&
