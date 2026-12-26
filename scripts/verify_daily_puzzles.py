@@ -31,6 +31,7 @@ Key Capabilities:
    - Live audit logging to Google Sheet via Apps Script webhook (Puzzle Audits tab).
 """
 
+import hashlib
 import os
 import sys
 import json
@@ -9565,6 +9566,22 @@ def load_approved_override_ledger(ledger_path=None):
     return {"version": 1, "entries": []}
 
 
+_LEAGUE_PUZZLE_ID_RE = re.compile(r"^league:([a-z0-9-]+):(.+)$")
+
+
+def parse_league_mode_puzzle_id(puzzle_id):
+    """Parse namespaced 'league:<slug>:<raw_id>' -> (slug, raw_id), or (None, None)."""
+    raw = str(puzzle_id or "").strip()
+    m = _LEAGUE_PUZZLE_ID_RE.match(raw)
+    if not m:
+        return None, None
+    slug = m.group(1).strip()
+    raw_id = m.group(2).strip()
+    if not slug or not raw_id:
+        return None, None
+    return slug, raw_id
+
+
 def load_approved_override_index(ledger_path=None):
     ledger = load_approved_override_ledger(ledger_path=ledger_path)
     index = set()
@@ -9577,6 +9594,15 @@ def load_approved_override_index(ledger_path=None):
         norm_name = _normalize_override_ledger_name(raw_norm)
         raw_canon = entry.get("normalized_canonical_name") or entry.get("canonical_name") or ""
         norm_canon = _normalize_override_ledger_name(raw_canon)
+        raw_pid = str(entry.get("puzzleId") or "").strip()
+        slug, _ = parse_league_mode_puzzle_id(raw_pid)
+        if slug is not None:
+            if gid and target_slot:
+                if norm_name:
+                    index.add((gid, raw_pid, target_slot, norm_name))
+                if norm_canon:
+                    index.add((gid, raw_pid, target_slot, norm_canon))
+            continue
         try:
             pnum = int(entry.get("puzzleNum"))
         except (TypeError, ValueError):
@@ -9590,13 +9616,42 @@ def load_approved_override_index(ledger_path=None):
 
 
 def _override_ledger_entry_key(entry):
+    gid = str(entry.get("gameId") or "").strip()
+    target_slot = str(entry.get("target_slot") or "").strip()
+    norm_name = _normalize_override_ledger_name(
+        entry.get("normalized_player_name") or entry.get("player_name") or ""
+    )
+    raw_pid = str(entry.get("puzzleId") or "").strip()
+    slug, _ = parse_league_mode_puzzle_id(raw_pid)
+    if slug is not None:
+        return (gid, raw_pid, target_slot, norm_name)
+    return (gid, int(entry.get("puzzleNum")), target_slot, norm_name)
+
+
+def _override_ledger_sort_key(entry):
+    gid = str(entry.get("gameId") or "")
+    raw_pid = str(entry.get("puzzleId") or "").strip()
+    slug, _ = parse_league_mode_puzzle_id(raw_pid)
+    if slug is not None:
+        return (
+            gid,
+            1,
+            0,
+            raw_pid,
+            str(entry.get("target_slot") or ""),
+            str(entry.get("normalized_player_name") or ""),
+        )
+    try:
+        pnum = int(entry.get("puzzleNum") or 0)
+    except (TypeError, ValueError):
+        pnum = 0
     return (
-        str(entry.get("gameId") or "").strip(),
-        int(entry.get("puzzleNum")),
-        str(entry.get("target_slot") or "").strip(),
-        _normalize_override_ledger_name(
-            entry.get("normalized_player_name") or entry.get("player_name") or ""
-        ),
+        gid,
+        0,
+        pnum,
+        raw_pid,
+        str(entry.get("target_slot") or ""),
+        str(entry.get("normalized_player_name") or ""),
     )
 
 
@@ -9638,6 +9693,8 @@ def record_approved_override_ledger_entries(new_entries, ledger_path=None):
                 updated["normalized_canonical_name"] = entry.get(
                     "normalized_canonical_name"
                 ) or _normalize_override_ledger_name(entry["canonical_name"])
+            if entry.get("override_data") and not updated.get("override_data"):
+                updated["override_data"] = entry["override_data"]
             if updated != existing:
                 entries[by_key[key]] = updated
                 changed = True
@@ -9649,14 +9706,7 @@ def record_approved_override_ledger_entries(new_entries, ledger_path=None):
     if not changed:
         return False, original_bytes
 
-    entries.sort(
-        key=lambda e: (
-            str(e.get("gameId") or ""),
-            int(e.get("puzzleNum") or 0),
-            str(e.get("target_slot") or ""),
-            str(e.get("normalized_player_name") or ""),
-        )
-    )
+    entries.sort(key=_override_ledger_sort_key)
     payload = {"version": 1, "entries": entries}
     parent_dir = os.path.dirname(os.path.abspath(path))
     if parent_dir and not os.path.exists(parent_dir):
@@ -11576,6 +11626,1365 @@ def apply_approved_override_to_csv(item, games_by_id=None, recompile=True, ledge
     return True, f"Applied override '{player_name}' to {csv_path} [{gid} #{pnum}]"
 
 
+def _short_sha256_pack(raw_bytes, length=12):
+    """Matches scripts.build_league_packs._short_sha256 exactly."""
+    return hashlib.sha256(raw_bytes).hexdigest()[:length]
+
+
+def _serialize_compact_pack_json(obj):
+    """Matches scripts.build_league_packs._serialize_compact_json exactly."""
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def _get_valid_league_slugs():
+    from scripts import build_content_hubs
+
+    return {cfg["slug"] for cfg in build_content_hubs.LEAGUE_CONFIGS}
+
+
+def _dedupe_pack_pool_list(existing_names, existing_ids, add_name, add_pid, *, sort_pairs=False):
+    """(player_id, normalized_name)-aware dedupe for league pack JSON arrays.
+
+    Returns (new_names, new_ids_or_None).
+    """
+    has_ids = isinstance(existing_ids, list)
+    seen_keys = set()
+    seen_norms = set()
+    pairs = []
+
+    def _clean(raw):
+        return INVISIBLE_UNICODE_RE.sub("", str(raw or "")).strip()
+
+    for idx, raw_name in enumerate(existing_names or []):
+        clean = _clean(raw_name)
+        if not clean:
+            continue
+        norm_name = normalize_str(clean)
+        if not norm_name:
+            continue
+        pid = None
+        if has_ids:
+            raw_id = existing_ids[idx] if idx < len(existing_ids) else None
+            pid = normalize_entity_id(raw_id)
+            if pid is None:
+                pid = normalize_entity_id(_resolve_catalog_player_id(clean))
+        key = ("id", str(pid)) if (has_ids and pid is not None) else ("name", norm_name)
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        seen_norms.add(norm_name)
+        pairs.append((clean, pid))
+
+    clean_add = _clean(add_name)
+    norm_add = normalize_str(clean_add) if clean_add else ""
+    if clean_add and norm_add:
+        norm_add_pid = normalize_entity_id(add_pid) if has_ids else None
+        if has_ids and norm_add_pid is not None:
+            add_key = ("id", str(norm_add_pid))
+            if add_key not in seen_keys:
+                seen_keys.add(add_key)
+                seen_norms.add(norm_add)
+                pairs.append((clean_add, norm_add_pid))
+        else:
+            if norm_add not in seen_norms:
+                seen_keys.add(("name", norm_add))
+                seen_norms.add(norm_add)
+                pairs.append((clean_add, None))
+
+    if sort_pairs:
+        if has_ids:
+            pairs.sort(key=lambda pair: (pair[0], str(pair[1])))
+        else:
+            pairs.sort(key=lambda pair: pair[0])
+
+    new_names = [p[0] for p in pairs]
+    new_ids = [p[1] for p in pairs] if has_ids else None
+    return new_names, new_ids
+
+
+def _patch_compact_player_chain_pool(pool_payload, existing_names, add_name, add_pid):
+    """Patches a compact player_chain step-0 pool and its lazy name pool identically
+    to fetch_daily.build_compact_player_chain_step.
+
+    Returns (changed, pool_id, pool_hash, pool_bytes, name_pool_id, name_pool_hash, name_pool_bytes).
+    """
+    from fetch_daily import normalize_player_name
+
+    # Decode delta-encoded sorted numeric IDs
+    numeric_ids = []
+    acc = 0
+    for delta in pool_payload.get("valid_id_deltas") or []:
+        acc += int(delta)
+        numeric_ids.append(acc)
+    custom_ids = [str(c) for c in (pool_payload.get("valid_custom_ids") or []) if str(c)]
+    no_id_names = [str(n) for n in (pool_payload.get("valid_names_no_id") or []) if str(n)]
+
+    if isinstance(existing_names, dict):
+        names_list = list(existing_names.get("names") or [])
+    elif isinstance(existing_names, list):
+        names_list = list(existing_names)
+    else:
+        names_list = []
+
+    clean_add = INVISIBLE_UNICODE_RE.sub("", str(add_name or "")).strip()
+    norm_add_pid = normalize_entity_id(add_pid)
+    norm_add_name = normalize_player_name(clean_add) or clean_add.lower()
+
+    changed = False
+    if norm_add_pid is not None:
+        pid_str = str(norm_add_pid).strip()
+        if pid_str.isdigit():
+            num_id = int(pid_str)
+            if num_id not in set(numeric_ids):
+                numeric_ids.append(num_id)
+                changed = True
+        elif pid_str:
+            if pid_str not in set(custom_ids):
+                custom_ids.append(pid_str)
+                changed = True
+    else:
+        existing_no_id_norms = {normalize_player_name(n) or n.lower() for n in no_id_names}
+        if clean_add and norm_add_name not in existing_no_id_norms:
+            no_id_names.append(clean_add)
+            changed = True
+
+    existing_display_norms = {normalize_player_name(n) or n.lower() for n in names_list}
+    if clean_add and norm_add_name not in existing_display_norms:
+        names_list.append(clean_add)
+        names_list.sort()
+        changed = True
+
+    if not changed:
+        old_bytes = _serialize_compact_pack_json(pool_payload)
+        old_hash = _short_sha256_pack(old_bytes)
+        old_name_ref = pool_payload.get("valid_names_pool") or {}
+        old_name_bytes = _serialize_compact_pack_json(existing_names)
+        return (
+            False,
+            f"pc_{old_hash}",
+            old_hash,
+            old_bytes,
+            old_name_ref.get("id"),
+            old_name_ref.get("v"),
+            old_name_bytes,
+        )
+
+    numeric_ids.sort()
+    custom_ids.sort()
+    no_id_names.sort()
+
+    valid_id_deltas = []
+    prev_id = 0
+    for num_id in numeric_ids:
+        valid_id_deltas.append(num_id - prev_id)
+        prev_id = num_id
+
+    name_pool_bytes = _serialize_compact_pack_json(names_list)
+    name_pool_hash = _short_sha256_pack(name_pool_bytes)
+    name_pool_id = f"pc_names_{name_pool_hash}"
+
+    compact_fields = {
+        "valid_id_deltas": valid_id_deltas,
+        "valid_players_count": len(names_list),
+        "valid_names_pool": {"id": name_pool_id, "v": name_pool_hash},
+    }
+    if custom_ids:
+        compact_fields["valid_custom_ids"] = custom_ids
+    if no_id_names:
+        compact_fields["valid_names_no_id"] = no_id_names
+
+    pool_bytes = _serialize_compact_pack_json(compact_fields)
+    pool_hash = _short_sha256_pack(pool_bytes)
+    pool_id = f"pc_{pool_hash}"
+    return True, pool_id, pool_hash, pool_bytes, name_pool_id, name_pool_hash, name_pool_bytes
+
+
+def apply_override_to_league_puzzle_data(
+    gid,
+    pdata,
+    item,
+    *,
+    canonical_player_name=None,
+    resolved_override_pid=None,
+    canonical_club=None,
+    override_ledger_index=None,
+    puzzle_id="",
+    target_slot=None,
+):
+    """Apply a single validated override to a canonicalized league pack puzzle `data` dict.
+
+    Shared by both in-place patching (`apply_approved_override_to_league_pack`) and full
+    rebuilds (`scripts/build_league_packs.py:build_all_league_pack_files`) so both paths
+    produce byte-identical chunk and manifest hashes.
+
+    Returns `(ok: bool, changed: bool, message: str, ledger_slots: list[str], replay_data: dict)`.
+    """
+    if not isinstance(pdata, dict):
+        return False, False, f"Malformed puzzle data for [{gid} {puzzle_id}]", [], {}
+
+    raw_player_name = str(item.get("player_name") or "").strip()
+    if not raw_player_name and gid == "club_connect":
+        raw_player_name = str(
+            item.get("club") or item.get("to_club") or item.get("from_club") or ""
+        ).strip()
+    elif not raw_player_name and gid == "transfer_destination":
+        raw_player_name = str(item.get("from_club") or item.get("club") or "").strip()
+
+    is_club_override = gid in ("club_connect", "transfer_destination")
+    if is_club_override:
+        if canonical_club is None:
+            canonical_club = _resolve_verified_club_name(
+                item.get("canonical_name") or raw_player_name
+            )
+        if not canonical_club:
+            return (
+                False,
+                False,
+                f"Unknown club '{raw_player_name}' not found in all_clubs.json for [{gid} {puzzle_id}]",
+                [],
+                {},
+            )
+    else:
+        if canonical_player_name is None:
+            canonical_player_name, resolved_override_pid = _canonicalize_override_player(
+                item, raw_player_name
+            )
+        if not canonical_player_name:
+            return False, False, f"Empty player_name for [{gid} {puzzle_id}]", [], {}
+
+    norm_override_names = {
+        n for n in (normalize_str(raw_player_name), normalize_str(canonical_player_name or "")) if n
+    }
+    norm_incoming_pid = normalize_entity_id(resolved_override_pid)
+    replay_data = {}
+
+    def _is_protected(entry_name, slot):
+        if not override_ledger_index or not puzzle_id:
+            return False
+        rn = _normalize_override_ledger_name(entry_name)
+        return bool(rn and (gid, puzzle_id, slot, rn) in override_ledger_index)
+
+    if gid == "top_transfers":
+        try:
+            fee_val = float(item.get("fee_amount") or 0)
+        except (TypeError, ValueError):
+            fee_val = 0.0
+        if fee_val <= 0:
+            return (
+                False,
+                False,
+                f"Invalid fee_amount '{item.get('fee_amount')}' for [{gid} {puzzle_id}]",
+                [],
+                {},
+            )
+
+        transfers = pdata.get("transfers")
+        if not isinstance(transfers, list) or not transfers:
+            return False, False, f"Missing transfers list for [{gid} {puzzle_id}]", [], {}
+
+        already_present = any(
+            _row_matches_override_player(t, norm_incoming_pid, norm_override_names)
+            for t in transfers
+            if isinstance(t, dict)
+        )
+        year_raw = str(item.get("year") or "").strip()
+        if re.fullmatch(r"\d{4}", year_raw):
+            transfer_date = f"{year_raw}-07-01"
+        elif re.fullmatch(r"\d{4}-\d{2}-\d{2}", year_raw):
+            transfer_date = year_raw
+        else:
+            transfer_date = "2020-07-01"
+
+        from_club = _canonicalize_override_club(item.get("from_club"), fallback="Unknown")
+        mode = str(pdata.get("mode") or "club").strip()
+        default_to_club = str(pdata.get("name") or "").strip() if mode == "club" else ""
+        to_club = _canonicalize_override_club(
+            item.get("to_club") or item.get("club"),
+            fallback=default_to_club or "Unknown",
+        )
+        replay_data = {
+            "fee_amount": fee_val,
+            "from_club": from_club,
+            "to_club": to_club,
+            "year": transfer_date,
+        }
+        if already_present:
+            return (
+                True,
+                False,
+                f"Already present in [{gid} {puzzle_id}]",
+                ["transfers"],
+                replay_data,
+            )
+
+        existing_fees = []
+        for t in transfers:
+            try:
+                existing_fees.append(float(t.get("transfer_fee", 0) or 0))
+            except (TypeError, ValueError):
+                existing_fees.append(0.0)
+        if len(transfers) >= 10 and existing_fees and fee_val < min(existing_fees):
+            return (
+                False,
+                False,
+                f"Transfer fee {fee_val} for '{canonical_player_name}' is below cutoff {min(existing_fees)}",
+                [],
+                {},
+            )
+
+        new_entry = {}
+        if norm_incoming_pid is not None:
+            new_entry["player_id"] = norm_incoming_pid
+        new_entry["player_name"] = canonical_player_name
+        new_entry["from_club_name"] = from_club
+        new_entry["to_club_name"] = to_club
+        new_entry["transfer_fee"] = str(fee_val)
+        new_entry["transfer_date"] = transfer_date
+
+        def _tt_sort_key(t):
+            try:
+                metric = float(t.get("transfer_fee", 0) or 0)
+            except (TypeError, ValueError):
+                metric = 0.0
+            if t is new_entry:
+                priority = 1
+            elif _is_protected(t.get("player_name", ""), "transfers"):
+                priority = 2
+            else:
+                priority = 0
+            return (metric, priority)
+
+        combined = list(transfers) + [new_entry]
+        combined.sort(key=_tt_sort_key, reverse=True)
+        trimmed = combined[: len(transfers)]
+        if not any(
+            _row_matches_override_player(t, norm_incoming_pid, norm_override_names) for t in trimmed
+        ):
+            return (
+                False,
+                False,
+                f"Override '{canonical_player_name}' did not survive top-{len(transfers)} cutoff for [{gid} {puzzle_id}]",
+                [],
+                {},
+            )
+        pdata["transfers"] = trimmed
+        return True, True, "Applied top_transfers override", ["transfers"], replay_data
+
+    if gid == "top_scorers":
+        goals_val = _parse_positive_int(item.get("goals"))
+        if goals_val is None:
+            return (
+                False,
+                False,
+                f"Invalid goals '{item.get('goals')}' for [{gid} {puzzle_id}]",
+                [],
+                {},
+            )
+
+        scorers = pdata.get("scorers")
+        if not isinstance(scorers, list) or not scorers:
+            return False, False, f"Missing scorers list for [{gid} {puzzle_id}]", [], {}
+
+        club_name = _canonicalize_override_club(
+            item.get("club") or item.get("to_club") or item.get("from_club"),
+            fallback="Unknown",
+        )
+        try:
+            apps_val = int(str(item.get("appearances") or "0").strip() or "0")
+        except (TypeError, ValueError):
+            apps_val = 0
+        nat_raw = str(item.get("nationality") or "").strip()
+        if not nat_raw and norm_incoming_pid is not None:
+            cat_rec = _resolve_catalog_player_record(norm_incoming_pid)
+            if isinstance(cat_rec, dict):
+                nat_raw = normalize_nationality(str(cat_rec.get("Nationality") or "").strip())
+        elif nat_raw:
+            nat_raw = normalize_nationality(nat_raw)
+
+        replay_data = {
+            "goals": goals_val,
+            "club": club_name,
+            "appearances": apps_val,
+            "nationality": nat_raw,
+        }
+        already_present = any(
+            _row_matches_override_player(s, norm_incoming_pid, norm_override_names)
+            for s in scorers
+            if isinstance(s, dict)
+        )
+        if already_present:
+            return True, False, f"Already present in [{gid} {puzzle_id}]", ["scorers"], replay_data
+
+        existing_goals = []
+        for s in scorers:
+            try:
+                existing_goals.append(int(s.get("goals", 0) or 0))
+            except (TypeError, ValueError):
+                existing_goals.append(0)
+        if len(scorers) >= 10 and existing_goals and goals_val < min(existing_goals):
+            return (
+                False,
+                False,
+                f"Goals {goals_val} for '{canonical_player_name}' is below cutoff {min(existing_goals)}",
+                [],
+                {},
+            )
+
+        new_entry = {}
+        if norm_incoming_pid is not None:
+            new_entry["player_id"] = norm_incoming_pid
+        new_entry["player_name"] = canonical_player_name
+        new_entry["club_name"] = club_name
+        new_entry["goals"] = goals_val
+        new_entry["appearances"] = apps_val
+        new_entry["nationality"] = nat_raw
+
+        def _ts_sort_key(s):
+            try:
+                metric = int(s.get("goals", 0) or 0)
+            except (TypeError, ValueError):
+                metric = 0
+            if s is new_entry:
+                priority = 1
+            elif _is_protected(s.get("player_name", ""), "scorers"):
+                priority = 2
+            else:
+                priority = 0
+            return (metric, priority)
+
+        combined = list(scorers) + [new_entry]
+        combined.sort(key=_ts_sort_key, reverse=True)
+        trimmed = combined[: len(scorers)]
+        if not any(
+            _row_matches_override_player(s, norm_incoming_pid, norm_override_names) for s in trimmed
+        ):
+            return (
+                False,
+                False,
+                f"Override '{canonical_player_name}' did not survive top-{len(scorers)} cutoff for [{gid} {puzzle_id}]",
+                [],
+                {},
+            )
+        pdata["scorers"] = trimmed
+        return True, True, "Applied top_scorers override", ["scorers"], replay_data
+
+    if gid == "passport_fc":
+        step_num = None
+        if target_slot and str(target_slot).startswith("step:"):
+            step_num = _parse_positive_int(str(target_slot).split(":", 1)[1])
+        if step_num is None:
+            step_num = _parse_positive_int(item.get("step_number") or item.get("stepNumber"))
+        if step_num is None:
+            return (
+                False,
+                False,
+                f"Missing required step_number for [{gid} {puzzle_id}] '{canonical_player_name}'",
+                [],
+                {},
+            )
+
+        steps = pdata.get("steps")
+        if not isinstance(steps, list):
+            return False, False, f"Missing steps list for [{gid} {puzzle_id}]", [], {}
+
+        target_steps = [
+            st
+            for st in steps
+            if isinstance(st, dict) and _parse_positive_int(st.get("step_number")) == step_num
+        ]
+        if not target_steps:
+            return False, False, f"No step {step_num} found for [{gid} {puzzle_id}]", [], {}
+
+        changed = False
+        for st in target_steps:
+            existing_vp = st.get("valid_players")
+            if not isinstance(existing_vp, list):
+                return (
+                    False,
+                    False,
+                    f"Malformed valid_players in [{gid} {puzzle_id}] step {step_num}",
+                    [],
+                    {},
+                )
+            existing_ids = (
+                st.get("valid_player_ids") if isinstance(st.get("valid_player_ids"), list) else None
+            )
+            new_vp, new_ids = _dedupe_pack_pool_list(
+                existing_vp, existing_ids, canonical_player_name, norm_incoming_pid
+            )
+            if new_vp != existing_vp or (new_ids is not None and new_ids != existing_ids):
+                st["valid_players"] = new_vp
+                if new_ids is not None:
+                    st["valid_player_ids"] = new_ids
+                st["pool_size"] = len(new_vp)
+                changed = True
+        return (
+            True,
+            changed,
+            "Applied passport_fc override",
+            [f"step:{step_num}"],
+            {"step_number": step_num},
+        )
+
+    if gid == "player_chain":
+        exact_slot_step = None
+        if target_slot and str(target_slot).startswith("step:"):
+            exact_slot_step = _parse_positive_int(str(target_slot).split(":", 1)[1])
+        step_num = exact_slot_step or _parse_positive_int(
+            item.get("step_number") or item.get("stepNumber")
+        )
+        if step_num is None:
+            return (
+                False,
+                False,
+                f"Missing required step_number for [{gid} {puzzle_id}] '{canonical_player_name}'",
+                [],
+                {},
+            )
+
+        steps = pdata.get("steps")
+        if not isinstance(steps, list) or not steps:
+            return False, False, f"Missing steps list for [{gid} {puzzle_id}]", [], {}
+
+        step_by_num = {}
+        for st in steps:
+            if isinstance(st, dict):
+                snum = _parse_positive_int(st.get("step_number"))
+                if snum is not None:
+                    step_by_num[snum] = st
+        if step_num not in step_by_num:
+            return False, False, f"No step {step_num} found for [{gid} {puzzle_id}]", [], {}
+
+        if exact_slot_step is not None:
+            target_step_nums = [exact_slot_step]
+        else:
+            target_step_nums = [s for s in sorted(step_by_num.keys()) if 1 <= s <= step_num]
+
+        changed = False
+        for snum in target_step_nums:
+            st = step_by_num[snum]
+            if isinstance(st.get("valid_players"), list):
+                existing_vp = st["valid_players"]
+                existing_ids = (
+                    st.get("valid_player_ids")
+                    if isinstance(st.get("valid_player_ids"), list)
+                    else None
+                )
+                new_vp, new_ids = _dedupe_pack_pool_list(
+                    existing_vp,
+                    existing_ids,
+                    canonical_player_name,
+                    norm_incoming_pid,
+                    sort_pairs=True,
+                )
+                if new_vp != existing_vp or (new_ids is not None and new_ids != existing_ids):
+                    st["valid_players"] = new_vp
+                    if new_ids is not None:
+                        st["valid_player_ids"] = new_ids
+                    changed = True
+            elif isinstance(st.get("valid_players_pool"), dict):
+                # Externalized step-0 pool is patched by apply_approved_override_to_league_pack
+                continue
+            else:
+                return (
+                    False,
+                    False,
+                    f"Malformed valid_players in [{gid} {puzzle_id}] step {snum}",
+                    [],
+                    {},
+                )
+
+        slots = [f"step:{s}" for s in target_step_nums]
+        return True, changed, "Applied player_chain override", slots, {"step_number": step_num}
+
+    if gid == "this_and_that":
+        existing_names = pdata.get("answer_names")
+        if not isinstance(existing_names, list):
+            return False, False, f"Malformed answer_names list in [{gid} {puzzle_id}]", [], {}
+        existing_ids = (
+            pdata.get("valid_player_ids")
+            if isinstance(pdata.get("valid_player_ids"), list)
+            else None
+        )
+        new_names, new_ids = _dedupe_pack_pool_list(
+            existing_names, existing_ids, canonical_player_name, norm_incoming_pid
+        )
+        from build_this_and_that_datasets import max_answers_for_category
+
+        max_tat_answers = max_answers_for_category(pdata.get("category", ""))
+        if not (4 <= len(new_names) <= max_tat_answers):
+            return (
+                False,
+                False,
+                f"This & That pool size {len(new_names)} outside allowed [4, {max_tat_answers}] range for [{gid} {puzzle_id}]",
+                [],
+                {},
+            )
+
+        changed = False
+        if new_names != existing_names or (new_ids is not None and new_ids != existing_ids):
+            pdata["answer_names"] = new_names
+            if new_ids is not None:
+                pdata["valid_player_ids"] = new_ids
+            pdata["total_answers"] = len(new_names)
+            changed = True
+
+        details = pdata.get("answer_details")
+        detail_nat = str(item.get("nationality") or "").strip()
+        if isinstance(details, list):
+            has_detail = any(
+                isinstance(d, dict)
+                and (
+                    (
+                        norm_incoming_pid is not None
+                        and d.get("player_id") is not None
+                        and str(normalize_entity_id(d.get("player_id"))) == str(norm_incoming_pid)
+                    )
+                    or (
+                        (norm_incoming_pid is None or d.get("player_id") is None)
+                        and normalize_str(str(d.get("name", ""))) in norm_override_names
+                    )
+                )
+                for d in details
+            )
+            if not has_detail:
+                detail_pos = ""
+                detail_mv = 0
+                cat_rec = _resolve_catalog_player_record(norm_incoming_pid)
+                if isinstance(cat_rec, dict):
+                    from scripts.enrich_player_market_values import to_macro_pos as _to_macro_pos
+
+                    cat_nat = normalize_nationality(str(cat_rec.get("Nationality") or "").strip())
+                    if cat_nat:
+                        detail_nat = cat_nat
+                    raw_cat_pos = str(cat_rec.get("Position") or "").strip()
+                    cat_pos = _to_macro_pos(raw_cat_pos)
+                    detail_pos = cat_pos if cat_pos and cat_pos != "Player" else raw_cat_pos
+                    try:
+                        detail_mv = int(cat_rec.get("MarketValue") or 0)
+                    except (TypeError, ValueError):
+                        detail_mv = 0
+                detail_entry = {
+                    "name": canonical_player_name,
+                    "nationality": detail_nat,
+                    "position": detail_pos,
+                    "market_value": detail_mv,
+                    "detail_a": pdata.get("statement_a", ""),
+                    "detail_b": pdata.get("statement_b", ""),
+                    "detail_a_es": pdata.get("statement_a_es", ""),
+                    "detail_b_es": pdata.get("statement_b_es", ""),
+                }
+                if norm_incoming_pid is not None:
+                    detail_entry["player_id"] = norm_incoming_pid
+                details.append(detail_entry)
+                changed = True
+
+        if detail_nat:
+            replay_data["nationality"] = detail_nat
+        return True, changed, "Applied this_and_that override", ["answer_names"], replay_data
+
+    if gid == "anyone_but":
+        target_tables = []
+        if target_slot and str(target_slot).startswith("table:"):
+            tnum = _parse_positive_int(str(target_slot).split(":", 1)[1])
+            if tnum is not None:
+                target_tables = [tnum]
+        if not target_tables:
+            target_tables = _parse_override_table_numbers(
+                item.get("table_numbers"), item.get("table_number")
+            )
+        if not target_tables:
+            return (
+                False,
+                False,
+                f"Missing required table_number/table_numbers for [{gid} {puzzle_id}] '{canonical_player_name}'",
+                [],
+                {},
+            )
+
+        tables = pdata.get("tables")
+        if not isinstance(tables, list):
+            return False, False, f"Missing tables list for [{gid} {puzzle_id}]", [], {}
+
+        table_map = {}
+        for tbl in tables:
+            if isinstance(tbl, dict):
+                tnum = _parse_positive_int(tbl.get("table_number"))
+                if tnum is not None:
+                    table_map[tnum] = tbl
+        missing = [t for t in target_tables if t not in table_map]
+        if missing:
+            return (
+                False,
+                False,
+                f"Table number(s) {missing} not found for [{gid} {puzzle_id}]",
+                [],
+                {},
+            )
+
+        changed = False
+        for tnum in target_tables:
+            tbl = table_map[tnum]
+            existing_ans = tbl.get("answers")
+            if not isinstance(existing_ans, list):
+                return (
+                    False,
+                    False,
+                    f"Malformed answers list in [{gid} {puzzle_id}] table {tnum}",
+                    [],
+                    {},
+                )
+            existing_ids = (
+                tbl.get("answer_player_ids")
+                if isinstance(tbl.get("answer_player_ids"), list)
+                else None
+            )
+            new_ans, new_ids = _dedupe_pack_pool_list(
+                existing_ans, existing_ids, canonical_player_name, norm_incoming_pid
+            )
+            if new_ans != existing_ans or (new_ids is not None and new_ids != existing_ids):
+                tbl["answers"] = new_ans
+                if new_ids is not None:
+                    tbl["answer_player_ids"] = new_ids
+                tbl["answer_count"] = len(new_ans)
+                changed = True
+
+        slots = [f"table:{t}" for t in target_tables]
+        return True, changed, "Applied anyone_but override", slots, {"table_numbers": target_tables}
+
+    if gid == "club_connect":
+        existing_clubs = pdata.get("accepted_clubs")
+        if existing_clubs is None:
+            existing_clubs = []
+        elif not isinstance(existing_clubs, list):
+            return False, False, f"Malformed accepted_clubs list in [{gid} {puzzle_id}]", [], {}
+        norm_canon = normalize_str(canonical_club)
+        already_has = any(normalize_str(str(c)) == norm_canon for c in existing_clubs)
+        if already_has:
+            return True, False, f"Already present in [{gid} {puzzle_id}]", ["accepted_clubs"], {}
+        new_clubs = list(existing_clubs) + [canonical_club]
+        pdata["accepted_clubs"] = new_clubs
+        return True, True, "Applied club_connect override", ["accepted_clubs"], {}
+
+    if gid == "transfer_destination":
+        step_num = None
+        if target_slot and str(target_slot).startswith("step:"):
+            step_num = _parse_positive_int(str(target_slot).split(":", 1)[1])
+        if step_num is None:
+            step_num = _parse_positive_int(item.get("step_number") or item.get("stepNumber"))
+        if step_num is None:
+            return (
+                False,
+                False,
+                f"Missing required step_number for [{gid} {puzzle_id}] '{canonical_club}'",
+                [],
+                {},
+            )
+        transfers = pdata.get("transfers")
+        if not isinstance(transfers, list) or not transfers:
+            return False, False, f"Missing transfers list for [{gid} {puzzle_id}]", [], {}
+        if step_num > len(transfers):
+            return (
+                False,
+                False,
+                f"Invalid step_number {step_num} for [{gid} {puzzle_id}] (only {len(transfers)} transfer step(s))",
+                [],
+                {},
+            )
+        tr = transfers[step_num - 1]
+        if not isinstance(tr, dict):
+            return (
+                False,
+                False,
+                f"Malformed transfer entry at step {step_num} for [{gid} {puzzle_id}]",
+                [],
+                {},
+            )
+        existing_clubs = tr.get("accepted_clubs")
+        if existing_clubs is None:
+            existing_clubs = []
+        elif not isinstance(existing_clubs, list):
+            return (
+                False,
+                False,
+                f"Malformed accepted_clubs list in [{gid} {puzzle_id}] step {step_num}",
+                [],
+                {},
+            )
+        norm_canon = normalize_str(canonical_club)
+        already_has = any(normalize_str(str(c)) == norm_canon for c in existing_clubs)
+        if already_has:
+            return (
+                True,
+                False,
+                f"Already present in [{gid} {puzzle_id}]",
+                [f"step:{step_num}"],
+                {"step_number": step_num},
+            )
+        tr["accepted_clubs"] = list(existing_clubs) + [canonical_club]
+        return (
+            True,
+            True,
+            "Applied transfer_destination override",
+            [f"step:{step_num}"],
+            {"step_number": step_num},
+        )
+
+    return False, False, f"Unsupported VAR override gameId '{gid}'", [], {}
+
+
+def validate_patched_league_pack_entry(
+    gid,
+    slug,
+    raw_id,
+    chunk_path,
+    manifest_path,
+    chunk_idx,
+    puzzle_idx_in_chunk,
+    global_puzzle_idx,
+    *,
+    league_packs_root,
+    name_pools_dir,
+    is_club_override,
+    resolved_override_pid,
+):
+    """Deterministic validation of a patched league pack chunk, manifest, and shared pool(s).
+
+    Returns a list of error strings (empty list means valid).
+    """
+    errors = []
+    if not is_club_override:
+        if (
+            resolved_override_pid is None
+            or _resolve_catalog_player_record(resolved_override_pid) is None
+        ):
+            errors.append(
+                f"Override player not found in all_players.json catalog for [{gid} league:{slug}:{raw_id}]"
+            )
+            return errors
+
+    try:
+        with open(chunk_path, "rb") as cf:
+            chunk_bytes = cf.read()
+        chunk_data = json.loads(chunk_bytes.decode("utf-8"))
+        with open(manifest_path, "rb") as mf:
+            manifest = json.loads(mf.read().decode("utf-8"))
+    except Exception as exc:
+        return [f"Failed to read patched chunk or manifest: {exc}"]
+
+    chunks_list = manifest.get("chunks")
+    if not isinstance(chunks_list, list) or chunk_idx >= len(chunks_list):
+        errors.append("Manifest chunks list missing or out of bounds")
+        return errors
+    actual_chunk_hash = _short_sha256_pack(chunk_bytes)
+    if chunks_list[chunk_idx] != actual_chunk_hash:
+        errors.append(
+            f"Manifest chunk hash mismatch: expected {actual_chunk_hash}, got {chunks_list[chunk_idx]}"
+        )
+
+    manifest_core = {k: v for k, v in manifest.items() if k != "version"}
+    expected_version = _short_sha256_pack(_serialize_compact_pack_json(manifest_core))
+    if manifest.get("version") != expected_version:
+        errors.append(
+            f"Manifest version hash mismatch: expected {expected_version}, got {manifest.get('version')}"
+        )
+
+    puzzles = chunk_data.get("puzzles")
+    if not isinstance(puzzles, list) or puzzle_idx_in_chunk >= len(puzzles):
+        errors.append("Patched puzzle entry missing from chunk")
+        return errors
+
+    entry = puzzles[puzzle_idx_in_chunk]
+    pdata = entry.get("data") if isinstance(entry, dict) else None
+    if not isinstance(pdata, dict):
+        errors.append("Patched puzzle entry has invalid data dict")
+        return errors
+
+    if gid == "top_transfers":
+        transfers = pdata.get("transfers")
+        if not isinstance(transfers, list) or not transfers:
+            errors.append("top_transfers missing transfers list")
+        else:
+            prev_fee = None
+            for idx, tr in enumerate(transfers):
+                try:
+                    fee = float(tr.get("transfer_fee", 0) or 0)
+                except (TypeError, ValueError):
+                    fee = 0.0
+                if fee <= 0:
+                    errors.append(f"top_transfers[{idx}] has non-positive fee")
+                if prev_fee is not None and fee > prev_fee:
+                    errors.append("top_transfers not sorted descending by transfer_fee")
+                prev_fee = fee
+                if not str(tr.get("player_name") or "").strip():
+                    errors.append(f"top_transfers[{idx}] missing player_name")
+
+    elif gid == "top_scorers":
+        scorers = pdata.get("scorers")
+        if not isinstance(scorers, list) or not scorers:
+            errors.append("top_scorers missing scorers list")
+        else:
+            prev_goals = None
+            for idx, sc in enumerate(scorers):
+                try:
+                    goals = int(sc.get("goals", 0) or 0)
+                except (TypeError, ValueError):
+                    goals = 0
+                if goals <= 0:
+                    errors.append(f"top_scorers[{idx}] has non-positive goals")
+                if prev_goals is not None and goals > prev_goals:
+                    errors.append("top_scorers not sorted descending by goals")
+                prev_goals = goals
+                if not str(sc.get("player_name") or "").strip():
+                    errors.append(f"top_scorers[{idx}] missing player_name")
+
+    elif gid == "passport_fc":
+        for st in pdata.get("steps") or []:
+            vp = st.get("valid_players")
+            if not isinstance(vp, list) or not vp:
+                errors.append(f"passport_fc step {st.get('step_number')} has empty valid_players")
+            elif st.get("pool_size") != len(vp):
+                errors.append(f"passport_fc step {st.get('step_number')} pool_size mismatch")
+            if isinstance(st.get("valid_player_ids"), list) and len(st["valid_player_ids"]) != len(
+                vp
+            ):
+                errors.append(
+                    f"passport_fc step {st.get('step_number')} valid_player_ids length mismatch"
+                )
+
+    elif gid == "player_chain":
+        steps = pdata.get("steps") or []
+        if not steps:
+            errors.append("player_chain missing steps")
+        else:
+            st0 = steps[0]
+            pool_ref = st0.get("valid_players_pool")
+            if not isinstance(pool_ref, dict) or not pool_ref.get("id") or not pool_ref.get("v"):
+                errors.append("player_chain step 0 missing valid_players_pool reference")
+            else:
+                pool_id = pool_ref["id"]
+                pool_path = os.path.join(league_packs_root, "_pools", f"{pool_id}.json")
+                if not os.path.isfile(pool_path):
+                    errors.append(f"Missing player_chain pool file {pool_path}")
+                else:
+                    with open(pool_path, "rb") as pf:
+                        p_bytes = pf.read()
+                    if _short_sha256_pack(p_bytes) != pool_ref["v"]:
+                        errors.append(f"Pool hash mismatch for {pool_id}")
+                    p_obj = json.loads(p_bytes.decode("utf-8"))
+                    if p_obj.get("valid_players_count", 0) <= 0:
+                        errors.append(f"Empty compact pool {pool_id}")
+                    n_ref = p_obj.get("valid_names_pool")
+                    if not isinstance(n_ref, dict) or not n_ref.get("id"):
+                        errors.append(f"Missing valid_names_pool in {pool_id}")
+                    else:
+                        np_path = os.path.join(name_pools_dir, f"{n_ref['id']}.json")
+                        if not os.path.isfile(np_path):
+                            errors.append(f"Missing lazy name pool {np_path}")
+                        else:
+                            with open(np_path, "rb") as npf:
+                                np_bytes = npf.read()
+                            if _short_sha256_pack(np_bytes) != n_ref.get("v"):
+                                errors.append(f"Lazy name pool hash mismatch for {n_ref['id']}")
+                puzzle_pools = manifest.get("puzzle_pools") or []
+                if (
+                    global_puzzle_idx >= len(puzzle_pools)
+                    or puzzle_pools[global_puzzle_idx] != pool_id
+                ):
+                    errors.append("Manifest puzzle_pools mismatch for patched player_chain entry")
+                if (manifest.get("pools") or {}).get(pool_id) != pool_ref["v"]:
+                    errors.append("Manifest pools map missing patched pool hash")
+
+            # Verify steps 1+ alignment
+            for st in steps[1:]:
+                vp = st.get("valid_players")
+                if not isinstance(vp, list) or not vp:
+                    errors.append(
+                        f"player_chain step {st.get('step_number')} has empty valid_players"
+                    )
+                elif isinstance(st.get("valid_player_ids"), list) and len(
+                    st["valid_player_ids"]
+                ) != len(vp):
+                    errors.append(
+                        f"player_chain step {st.get('step_number')} valid_player_ids length mismatch"
+                    )
+
+    elif gid == "this_and_that":
+        from build_this_and_that_datasets import max_answers_for_category
+
+        ans = pdata.get("answer_names")
+        max_tat = max_answers_for_category(pdata.get("category", ""))
+        if not isinstance(ans, list) or not (4 <= len(ans) <= max_tat):
+            errors.append(f"this_and_that answer_names count out of bounds [4, {max_tat}]")
+        elif pdata.get("total_answers") != len(ans):
+            errors.append("this_and_that total_answers mismatch")
+        if isinstance(pdata.get("valid_player_ids"), list) and len(
+            pdata["valid_player_ids"]
+        ) != len(ans):
+            errors.append("this_and_that valid_player_ids length mismatch")
+
+    elif gid == "anyone_but":
+        excl_name = normalize_str(str(pdata.get("excluded_player") or ""))
+        excl_pid = normalize_entity_id(pdata.get("excluded_player_id"))
+        for tbl in pdata.get("tables") or []:
+            ans = tbl.get("answers")
+            if not isinstance(ans, list) or not ans:
+                errors.append(f"anyone_but table {tbl.get('table_number')} has empty answers")
+                continue
+            if tbl.get("answer_count") != len(ans):
+                errors.append(f"anyone_but table {tbl.get('table_number')} answer_count mismatch")
+            ans_ids = tbl.get("answer_player_ids")
+            if isinstance(ans_ids, list) and len(ans_ids) != len(ans):
+                errors.append(
+                    f"anyone_but table {tbl.get('table_number')} answer_player_ids length mismatch"
+                )
+            for idx, name in enumerate(ans):
+                pid = (
+                    normalize_entity_id(ans_ids[idx])
+                    if isinstance(ans_ids, list) and idx < len(ans_ids)
+                    else None
+                )
+                if (excl_pid is not None and pid is not None and str(pid) == str(excl_pid)) or (
+                    excl_pid is None and excl_name and normalize_str(str(name)) == excl_name
+                ):
+                    errors.append(
+                        f"anyone_but table {tbl.get('table_number')} contains excluded player '{pdata.get('excluded_player')}'"
+                    )
+
+    elif gid == "club_connect":
+        if not str(pdata.get("club") or "").strip():
+            errors.append("club_connect missing club")
+        for c in pdata.get("accepted_clubs") or []:
+            if not _resolve_verified_club_name(c):
+                errors.append(f"club_connect unverified accepted_club '{c}'")
+
+    elif gid == "transfer_destination":
+        transfers = pdata.get("transfers")
+        if not isinstance(transfers, list) or not transfers:
+            errors.append("transfer_destination missing transfers")
+        else:
+            for idx, tr in enumerate(transfers):
+                for c in tr.get("accepted_clubs") or []:
+                    if not _resolve_verified_club_name(c):
+                        errors.append(
+                            f"transfer_destination step {idx + 1} unverified accepted_club '{c}'"
+                        )
+
+    return errors
+
+
+def apply_approved_override_to_league_pack(
+    item,
+    games_by_id=None,
+    recompile=False,
+    ledger_path=None,
+    league_packs_root=None,
+    name_pools_dir=None,
+):
+    """Validates an approved League Mode (`league:<slug>:<raw_id>`) Puzzle Overrides row,
+    patches `games/league-packs/<slug>/<game_id>/c{N}.json` (plus shared pools for
+    `player_chain` step 0), recomputes chunk & manifest hashes, upserts into
+    `data/approved_override_ledger.json`, and rolls back atomically on any validation error.
+
+    Returns (success: bool, message: str).
+    """
+    applied_date = str(item.get("appliedDate") or item.get("applied_date") or "").strip()
+    if applied_date:
+        return False, f"Override already applied on {applied_date}; refusing to replay"
+
+    gid = str(item.get("gameId") or "").strip()
+    if gid not in VAR_OVERRIDE_ALLOWED_GAMES:
+        return False, f"Unsupported VAR override gameId '{gid}'"
+
+    raw_puzzle_id = str(item.get("puzzleId") or "").strip()
+    slug, raw_id = parse_league_mode_puzzle_id(raw_puzzle_id)
+    if slug is None or raw_id is None:
+        return False, f"Invalid League Mode puzzleId '{raw_puzzle_id}'"
+
+    valid_slugs = _get_valid_league_slugs()
+    if slug not in valid_slugs:
+        return False, f"Unknown league slug '{slug}' in puzzleId '{raw_puzzle_id}'"
+
+    packs_root = league_packs_root or os.path.join(PROJECT_ROOT, "games", "league-packs")
+    pools_root = name_pools_dir or os.path.join(PROJECT_ROOT, "games", "pools")
+    pack_dir = os.path.join(packs_root, slug, gid)
+    manifest_path = os.path.join(pack_dir, "index.json")
+    if not os.path.isfile(manifest_path):
+        return False, f"League pack manifest '{manifest_path}' does not exist"
+
+    with open(manifest_path, "rb") as mf:
+        original_manifest_bytes = mf.read()
+    manifest = json.loads(original_manifest_bytes.decode("utf-8"))
+    chunk_hashes = list(manifest.get("chunks") or [])
+    if not chunk_hashes:
+        return False, f"League pack manifest '{manifest_path}' has no chunks"
+
+    # Locate the matching puzzle entry across chunks
+    found_chunk_idx = None
+    found_puzzle_idx = None
+    found_global_idx = None
+    found_chunk_path = None
+    original_chunk_bytes = None
+    chunk_payload = None
+    global_offset = 0
+
+    for c_idx in range(len(chunk_hashes)):
+        c_path = os.path.join(pack_dir, f"c{c_idx}.json")
+        if not os.path.isfile(c_path):
+            return False, f"Missing chunk file '{c_path}'"
+        with open(c_path, "rb") as cf:
+            c_bytes = cf.read()
+        c_obj = json.loads(c_bytes.decode("utf-8"))
+        c_puzzles = c_obj.get("puzzles") or []
+        for p_idx, entry in enumerate(c_puzzles):
+            if not isinstance(entry, dict):
+                continue
+            entry_raw_id = str(entry.get("id") or entry.get("puzzle_num") or "").strip()
+            if entry_raw_id == raw_id:
+                found_chunk_idx = c_idx
+                found_puzzle_idx = p_idx
+                found_global_idx = global_offset + p_idx
+                found_chunk_path = c_path
+                original_chunk_bytes = c_bytes
+                chunk_payload = c_obj
+                break
+        if found_chunk_idx is not None:
+            break
+        global_offset += len(c_puzzles)
+
+    if found_chunk_idx is None:
+        return False, f"Puzzle '{raw_id}' not found in league pack '{slug}/{gid}'"
+
+    player_name = str(item.get("player_name") or "").strip()
+    if not player_name and gid == "club_connect":
+        player_name = str(
+            item.get("club") or item.get("to_club") or item.get("from_club") or ""
+        ).strip()
+    elif not player_name and gid == "transfer_destination":
+        player_name = str(item.get("from_club") or item.get("club") or "").strip()
+    if not player_name:
+        return False, f"Empty player_name for [{gid} {raw_puzzle_id}]"
+
+    is_club_override = gid in ("club_connect", "transfer_destination")
+    if is_club_override:
+        canonical_club = _resolve_verified_club_name(player_name)
+        if not canonical_club:
+            return (
+                False,
+                f"Unknown club '{player_name}' not found in all_clubs.json for [{gid} {raw_puzzle_id}]",
+            )
+        canonical_player_name = canonical_club
+        resolved_override_pid = None
+    else:
+        canonical_club = None
+        canonical_player_name, resolved_override_pid = _canonicalize_override_player(
+            item, player_name
+        )
+
+    effective_ledger_path = _resolve_override_ledger_path(ledger_path=ledger_path)
+    override_ledger_index = load_approved_override_index(ledger_path=effective_ledger_path)
+
+    entry = chunk_payload["puzzles"][found_puzzle_idx]
+    pdata = entry.get("data")
+
+    ok, data_changed, msg, ledger_slots, replay_data = apply_override_to_league_puzzle_data(
+        gid,
+        pdata,
+        item,
+        canonical_player_name=canonical_player_name,
+        resolved_override_pid=resolved_override_pid,
+        canonical_club=canonical_club,
+        override_ledger_index=override_ledger_index,
+        puzzle_id=raw_puzzle_id,
+    )
+    if not ok:
+        return False, msg
+
+    # Handle externalized player_chain step-0 pool patching
+    pool_writes = []  # list of (path, new_bytes, orig_bytes_or_None)
+    pool_changed = False
+    if gid == "player_chain":
+        steps = pdata.get("steps") or []
+        if (
+            steps
+            and isinstance(steps[0], dict)
+            and isinstance(steps[0].get("valid_players_pool"), dict)
+        ):
+            old_pool_ref = steps[0]["valid_players_pool"]
+            old_pool_id = old_pool_ref.get("id")
+            old_pool_path = os.path.join(packs_root, "_pools", f"{old_pool_id}.json")
+            if not os.path.isfile(old_pool_path):
+                return False, f"Missing player_chain pool file '{old_pool_path}'"
+            with open(old_pool_path, encoding="utf-8") as pf:
+                old_pool_payload = json.load(pf)
+            old_name_ref = old_pool_payload.get("valid_names_pool") or {}
+            old_name_id = old_name_ref.get("id")
+            old_name_path = os.path.join(pools_root, f"{old_name_id}.json")
+            if not os.path.isfile(old_name_path):
+                return False, f"Missing player_chain lazy name pool '{old_name_path}'"
+            with open(old_name_path, encoding="utf-8") as npf:
+                old_names = json.load(npf)
+
+            (
+                p_changed,
+                new_pool_id,
+                new_pool_hash,
+                new_pool_bytes,
+                new_name_pool_id,
+                new_name_pool_hash,
+                new_name_pool_bytes,
+            ) = _patch_compact_player_chain_pool(
+                old_pool_payload, old_names, canonical_player_name, resolved_override_pid
+            )
+            if p_changed:
+                pool_changed = True
+                steps[0]["valid_players_pool"] = {"id": new_pool_id, "v": new_pool_hash}
+
+                new_pool_path = os.path.join(packs_root, "_pools", f"{new_pool_id}.json")
+                orig_new_pool = None
+                if os.path.isfile(new_pool_path):
+                    with open(new_pool_path, "rb") as f_existing:
+                        orig_new_pool = f_existing.read()
+                pool_writes.append((new_pool_path, new_pool_bytes, orig_new_pool))
+
+                new_name_path = os.path.join(pools_root, f"{new_name_pool_id}.json")
+                orig_new_name = None
+                if os.path.isfile(new_name_path):
+                    with open(new_name_path, "rb") as f_existing:
+                        orig_new_name = f_existing.read()
+                pool_writes.append((new_name_path, new_name_pool_bytes, orig_new_name))
+
+                # Update manifest puzzle_pools & pools map
+                puzzle_pools = list(manifest.get("puzzle_pools") or [])
+                if found_global_idx < len(puzzle_pools):
+                    puzzle_pools[found_global_idx] = new_pool_id
+                manifest["puzzle_pools"] = puzzle_pools
+
+                pools_map = dict(manifest.get("pools") or {})
+                pools_map[new_pool_id] = new_pool_hash
+                if old_pool_id and old_pool_id != new_pool_id and old_pool_id not in puzzle_pools:
+                    pools_map.pop(old_pool_id, None)
+                manifest["pools"] = dict(sorted(pools_map.items()))
+
+    if not data_changed and not pool_changed:
+        return (
+            True,
+            f"Already present in {found_chunk_path} [{gid} {raw_puzzle_id}] '{player_name}'",
+        )
+
+    # Recompute compact chunk bytes, chunk hash, and manifest version hash
+    new_chunk_bytes = _serialize_compact_pack_json(chunk_payload)
+    new_chunk_hash = _short_sha256_pack(new_chunk_bytes)
+    chunk_hashes[found_chunk_idx] = new_chunk_hash
+    manifest["chunks"] = chunk_hashes
+
+    manifest_core = {k: v for k, v in manifest.items() if k != "version"}
+    new_version = _short_sha256_pack(_serialize_compact_pack_json(manifest_core))
+    new_manifest = {**manifest_core, "version": new_version}
+    new_manifest_bytes = _serialize_compact_pack_json(new_manifest)
+
+    # Prepare ledger entries
+    raw_item_pid = str(item.get("player_id") or "").strip()
+    if raw_item_pid == "0":
+        raw_item_pid = ""
+    ledger_player_id = raw_item_pid
+    if not ledger_player_id and not is_club_override and resolved_override_pid is not None:
+        ledger_player_id = str(resolved_override_pid).strip()
+
+    now_iso = datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    parsed_pnum = _parse_positive_int(item.get("puzzleNum"))
+    ledger_entries = []
+    for slot in ledger_slots:
+        l_entry = {
+            "gameId": gid,
+            "puzzleId": raw_puzzle_id,
+            "target_slot": slot,
+            "player_name": player_name,
+            "normalized_player_name": _normalize_override_ledger_name(player_name),
+            "canonical_name": canonical_player_name,
+            "normalized_canonical_name": _normalize_override_ledger_name(canonical_player_name),
+            "applied_at": now_iso,
+        }
+        if parsed_pnum is not None:
+            l_entry["puzzleNum"] = parsed_pnum
+        if ledger_player_id:
+            l_entry["player_id"] = ledger_player_id
+        if item.get("rowIndex") is not None:
+            l_entry["rowIndex"] = item.get("rowIndex")
+        if replay_data:
+            l_entry["override_data"] = dict(replay_data)
+        ledger_entries.append(l_entry)
+
+    ledger_changed = False
+    original_ledger_bytes = None
+    written_pool_records = []
+
+    def _rollback_league_writes():
+        _atomic_write_bytes(found_chunk_path, original_chunk_bytes)
+        _atomic_write_bytes(manifest_path, original_manifest_bytes)
+        for p_path, orig_bytes in written_pool_records:
+            if orig_bytes is None:
+                if os.path.exists(p_path):
+                    try:
+                        os.unlink(p_path)
+                    except OSError:
+                        pass
+            else:
+                _atomic_write_bytes(p_path, orig_bytes)
+        if ledger_changed:
+            if original_ledger_bytes is None:
+                if os.path.exists(effective_ledger_path):
+                    try:
+                        os.unlink(effective_ledger_path)
+                    except OSError:
+                        pass
+            else:
+                _atomic_write_bytes(effective_ledger_path, original_ledger_bytes)
+
+    try:
+        for p_path, p_bytes, orig_bytes in pool_writes:
+            os.makedirs(os.path.dirname(os.path.abspath(p_path)), exist_ok=True)
+            _atomic_write_bytes(p_path, p_bytes)
+            written_pool_records.append((p_path, orig_bytes))
+        _atomic_write_bytes(found_chunk_path, new_chunk_bytes)
+        _atomic_write_bytes(manifest_path, new_manifest_bytes)
+        ledger_changed, original_ledger_bytes = record_approved_override_ledger_entries(
+            ledger_entries, ledger_path=effective_ledger_path
+        )
+        errors = validate_patched_league_pack_entry(
+            gid,
+            slug,
+            raw_id,
+            found_chunk_path,
+            manifest_path,
+            found_chunk_idx,
+            found_puzzle_idx,
+            found_global_idx,
+            league_packs_root=packs_root,
+            name_pools_dir=pools_root,
+            is_club_override=is_club_override,
+            resolved_override_pid=resolved_override_pid,
+        )
+    except Exception as exc:
+        _rollback_league_writes()
+        return (
+            False,
+            f"Deterministic re-validation crashed after League Mode override (rolled back): {type(exc).__name__}: {exc}",
+        )
+
+    if errors:
+        _rollback_league_writes()
+        return (
+            False,
+            f"Deterministic re-validation failed after League Mode override (rolled back): {errors[0]}",
+        )
+
+    return (
+        True,
+        f"Applied League Mode override '{player_name}' to {found_chunk_path} [{gid} {raw_puzzle_id}]",
+    )
+
+
 def _write_applied_manifest(manifest_path, applied_items):
     if not manifest_path:
         return
@@ -11609,17 +13018,39 @@ def mark_overrides_applied_from_manifest(manifest_path, require_non_empty=False)
 
 
 def sync_approved_overrides(recompile=True, mark_applied=True, manifest_path=None):
-    """Syncs approved Puzzle Overrides rows from Google Sheets to daily CSVs."""
+    """Syncs approved Puzzle Overrides rows from Google Sheets to daily CSVs and static league packs."""
 
-    def _skip_league_mode(item):
-        _, is_league_mode = _resolve_override_daily_puzzle_num(item)
-        if is_league_mode:
-            print(
-                f"  ⏭️ Skipping League Mode override [{item.get('gameId')} {item.get('puzzleId')}] (served via GAS)"
+    def _skip_unscoped_non_numeric(item):
+        _, is_non_numeric = _resolve_override_daily_puzzle_num(item)
+        if not is_non_numeric:
+            return False
+        slug, _ = parse_league_mode_puzzle_id(item.get("puzzleId"))
+        if slug is not None:
+            return False
+        print(
+            f"  ⏭️ Skipping unscoped non-numeric override [{item.get('gameId')} {item.get('puzzleId')}]"
+        )
+        return True
+
+    def _apply_daily_or_league(item, games_by_id=None, recompile=True):
+        slug, _ = parse_league_mode_puzzle_id(item.get("puzzleId"))
+        if slug is not None:
+            return apply_approved_override_to_league_pack(
+                item, games_by_id=games_by_id, recompile=recompile
             )
-        return is_league_mode
+        return apply_approved_override_to_csv(item, games_by_id=games_by_id, recompile=recompile)
 
     def _build_entry(item):
+        slug, _ = parse_league_mode_puzzle_id(item.get("puzzleId"))
+        if slug is not None:
+            pnum = _parse_positive_int(item.get("puzzleNum"))
+            return {
+                "rowIndex": item.get("rowIndex"),
+                "gameId": str(item.get("gameId") or "").strip(),
+                "puzzleId": str(item.get("puzzleId") or "").strip(),
+                "puzzleNum": pnum,
+                "player_name": str(item.get("player_name") or "").strip(),
+            }
         pnum, _ = _resolve_override_daily_puzzle_num(item)
         return {
             "rowIndex": item.get("rowIndex"),
@@ -11631,7 +13062,7 @@ def sync_approved_overrides(recompile=True, mark_applied=True, manifest_path=Non
 
     return _sync_approved_sheet_items(
         "override",
-        apply_approved_override_to_csv,
+        _apply_daily_or_league,
         _build_entry,
         lambda e: mark_override_applied(
             e["rowIndex"],
@@ -11643,7 +13074,7 @@ def sync_approved_overrides(recompile=True, mark_applied=True, manifest_path=Non
         recompile=recompile,
         mark_applied=mark_applied,
         manifest_path=manifest_path,
-        pre_filter=_skip_league_mode,
+        pre_filter=_skip_unscoped_non_numeric,
     )
 
 

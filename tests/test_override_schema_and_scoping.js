@@ -1411,6 +1411,113 @@ async function runTests() {
     );
   }
 
+  // 9. GAS doGet(get_overrides) omits rows whose Applied Date is older than 48 hours so baked overrides drain out of OVERRIDES_CACHE_KEY_ALL
+  {
+    const { sandbox: gasSandbox, sheets: gasSheets, mockCache } = loadGasSandbox();
+    const headers = [
+      'Timestamp',
+      'Game ID',
+      'Puzzle Number',
+      'Player Name',
+      'Stat',
+      'Fee Amount',
+      'Year',
+      'From Club',
+      'To Club',
+      'Goals',
+      'Reason',
+      'Status',
+      'Puzzle ID',
+      'Table Number',
+      'Table Numbers',
+      'Nationality',
+      'Club',
+      'Appearances',
+      'Step Number',
+      'Player ID',
+      'Applied Date',
+    ];
+    const nowMs = Date.now();
+    const withinGraceIso = new Date(nowMs - 12 * 60 * 60 * 1000).toISOString(); // 12h ago (<48h)
+    const expiredIso = new Date(nowMs - 49 * 60 * 60 * 1000).toISOString(); // 49h ago (>48h)
+    const expiredDateObj = new Date(nowMs - 72 * 60 * 60 * 1000); // 72h ago Date instance (>48h)
+
+    const makeRow = (gid, pnum, pid, pname, appliedDate) => {
+      const r = new Array(headers.length).fill('');
+      r[1] = gid;
+      r[2] = pnum;
+      r[3] = pname;
+      r[11] = 'Approved';
+      r[12] = pid;
+      r[20] = appliedDate;
+      return r;
+    };
+
+    gasSheets['Puzzle Overrides'] = createMockSheet([
+      headers,
+      makeRow('passport_fc', 1, 'league:premier-league:arsenal-1', 'Unapplied Player', ''),
+      makeRow(
+        'passport_fc',
+        1,
+        'league:premier-league:arsenal-1',
+        'Recent Baked Player',
+        withinGraceIso
+      ),
+      makeRow(
+        'passport_fc',
+        1,
+        'league:premier-league:arsenal-1',
+        'Expired ISO Player',
+        expiredIso
+      ),
+      makeRow(
+        'passport_fc',
+        1,
+        'league:premier-league:arsenal-1',
+        'Expired DateObj Player',
+        expiredDateObj
+      ),
+      makeRow(
+        'passport_fc',
+        1,
+        'league:premier-league:arsenal-1',
+        'Malformed Date Player',
+        'not-a-valid-date'
+      ),
+    ]);
+
+    const resp = JSON.parse(
+      gasSandbox
+        .doGet({
+          parameter: {
+            action: 'get_overrides',
+            gameId: 'passport_fc',
+            puzzleId: 'league:premier-league:arsenal-1',
+          },
+        })
+        .getContent()
+    );
+    assert.strictEqual(resp.status, 'success');
+    const returnedNames = resp.overrides.map((o) => o.player_name).sort();
+    assert.deepStrictEqual(returnedNames, [
+      'Malformed Date Player',
+      'Recent Baked Player',
+      'Unapplied Player',
+    ]);
+
+    // Verify OVERRIDES_CACHE_KEY_ALL excludes the >48h expired rows
+    const cachedAll = JSON.parse(mockCache.get('overrides_v1_all') || '[]');
+    assert.strictEqual(cachedAll.length, 3);
+    assert.ok(
+      !cachedAll.some((o) => o.player_name.startsWith('Expired')),
+      'Expired (>48h) applied rows must be omitted from OVERRIDES_CACHE_KEY_ALL'
+    );
+
+    console.log(
+      '  ✓ GAS get_overrides omits Applied Date > 48h rows from response and OVERRIDES_CACHE_KEY_ALL while keeping unapplied, <48h, and malformed-date rows'
+    );
+  }
+
   console.log('\n✅ All override schema, scoping, dedup, admin sync, and engine tests passed!');
 }
 

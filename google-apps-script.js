@@ -33,6 +33,7 @@ const CACHE_MAX_BYTES = 95 * 1024; // Safety margin below Apps Script CacheServi
 const CACHE_PUT_ALL_MAX_KEYS = 50; // Bounded batch size per CacheService.putAll RPC
 const CACHE_PUT_ALL_MAX_BATCH_BYTES = 512 * 1024; // Bounded total serialized bytes per CacheService.putAll RPC
 const OVERRIDES_CACHE_TTL_SECONDS = 600; // 10 minutes
+const OVERRIDES_APPLIED_GRACE_MS = 48 * 60 * 60 * 1000; // 48 hours post-bake deploy grace window
 const APPROVED_REVIEWS_CACHE_TTL_SECONDS = 300; // 5 minutes
 const SHEET_HEADERS_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
 const OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
@@ -5365,6 +5366,30 @@ function handleGetApprovedOverrides() {
   });
 }
 
+/**
+ * Returns true when a Puzzle Overrides row has a valid Applied Date strictly older than cutoffMs.
+ * Empty or unparseable Applied Date values return false (fail-safe: keep serving override).
+ */
+function isOverrideAppliedExpired_(rawAppliedDate, cutoffMs) {
+  if (rawAppliedDate === null || rawAppliedDate === undefined) {
+    return false;
+  }
+  let appliedMs;
+  if (rawAppliedDate instanceof Date) {
+    appliedMs = rawAppliedDate.getTime();
+  } else {
+    const trimmed = String(rawAppliedDate).trim();
+    if (!trimmed) {
+      return false;
+    }
+    appliedMs = Date.parse(trimmed);
+  }
+  if (Number.isNaN(appliedMs)) {
+    return false;
+  }
+  return appliedMs < cutoffMs;
+}
+
 function doGet(e) {
   try {
     const params = e ? e.parameter : {};
@@ -5449,11 +5474,20 @@ function doGet(e) {
         const headerRow = data.length > 0 ? data[0] : [];
         const headerMap = buildHeaderIndexMap_(headerRow);
         const statusColIdx = headerMap['status'] !== undefined ? headerMap['status'] : -1;
+        const appliedColIdx =
+          headerMap['applied date'] !== undefined ? headerMap['applied date'] : -1;
+        const graceCutoffMs = Date.now() - OVERRIDES_APPLIED_GRACE_MS;
 
         for (let i = 1; i < data.length; i++) {
           const row = data[i];
           const rowStatus = statusColIdx >= 0 ? (row[statusColIdx] || '').toString().trim() : '';
           if (rowStatus !== 'Approved') {
+            continue;
+          }
+
+          const rawAppliedDate =
+            appliedColIdx >= 0 && appliedColIdx < row.length ? row[appliedColIdx] : '';
+          if (isOverrideAppliedExpired_(rawAppliedDate, graceCutoffMs)) {
             continue;
           }
 

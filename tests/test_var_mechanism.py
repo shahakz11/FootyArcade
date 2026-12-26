@@ -1730,5 +1730,399 @@ class TestVarOverrideCsvApplierSync(_SharedReadOnlyCatalogMixin, unittest.TestCa
             self.assertEqual(by_row[52]["gameId"], "transfer_destination")
 
 
+class TestLeagueModeOverrideSync(_SharedReadOnlyCatalogMixin, unittest.TestCase):
+    """Tests for baking League Mode (`league:<slug>:<raw_id>`) overrides into static packs."""
+
+    def _copy_league_pack_subset(self, tmpdir, slug, game_ids):
+        packs_root = os.path.join(tmpdir, "games", "league-packs")
+        pools_root = os.path.join(tmpdir, "games", "pools")
+        os.makedirs(packs_root, exist_ok=True)
+        os.makedirs(pools_root, exist_ok=True)
+
+        src_packs = os.path.join(REPO_ROOT, "games", "league-packs")
+        src_pools = os.path.join(REPO_ROOT, "games", "pools")
+        for gid in game_ids:
+            shutil.copytree(
+                os.path.join(src_packs, slug, gid),
+                os.path.join(packs_root, slug, gid),
+            )
+            if gid == "player_chain":
+                shutil.copytree(
+                    os.path.join(src_packs, "_pools"),
+                    os.path.join(packs_root, "_pools"),
+                    dirs_exist_ok=True,
+                )
+                shutil.copytree(src_pools, pools_root, dirs_exist_ok=True)
+        ledger_path = os.path.join(tmpdir, "approved_override_ledger.json")
+        return packs_root, pools_root, ledger_path
+
+    def test_all_eight_var_allowed_games_league_mode_override_apply_and_hash_update(self):
+        from scripts import verify_daily_puzzles as vdp
+
+        all_8 = sorted(vdp.VAR_OVERRIDE_ALLOWED_GAMES)
+        self.assertEqual(len(all_8), 8)
+
+        with tempfile.TemporaryDirectory(prefix="test_league_ov_8_") as tmpdir:
+            packs_root, pools_root, ledger_path = self._copy_league_pack_subset(
+                tmpdir, "premier-league", all_8
+            )
+
+            # Pick real puzzle IDs from each copied pack and a real catalog player/club not already present
+            cases = [
+                (
+                    "top_transfers",
+                    {
+                        "rowIndex": 101,
+                        "gameId": "top_transfers",
+                        "puzzleId": "league:premier-league:liverpool",
+                        "player_name": "Casemiro",
+                        "player_id": "16306",
+                        "from_club": "Real Madrid",
+                        "to_club": "Liverpool",
+                        "fee_amount": 99000000,
+                        "year": "2024",
+                    },
+                ),
+                (
+                    "top_scorers",
+                    {
+                        "rowIndex": 102,
+                        "gameId": "top_scorers",
+                        "puzzleId": "league:premier-league:premier-league-2025-26",
+                        "player_name": "Casemiro",
+                        "player_id": "16306",
+                        "club": "Manchester United",
+                        "goals": 25,
+                        "appearances": 30,
+                        "nationality": "Brazil",
+                    },
+                ),
+                (
+                    "passport_fc",
+                    {
+                        "rowIndex": 103,
+                        "gameId": "passport_fc",
+                        "puzzleId": "league:premier-league:arsenal-1",
+                        "player_name": "Casemiro",
+                        "player_id": "16306",
+                        "step_number": 1,
+                    },
+                ),
+                (
+                    "player_chain",
+                    {
+                        "rowIndex": 104,
+                        "gameId": "player_chain",
+                        "puzzleId": "league:premier-league:gylfi-sigurdsson-1",
+                        "player_name": "Casemiro",
+                        "player_id": "16306",
+                        "step_number": 2,
+                    },
+                ),
+                (
+                    "this_and_that",
+                    {
+                        "rowIndex": 105,
+                        "gameId": "this_and_that",
+                        "puzzleId": "league:premier-league:premier-league-tat-1",
+                        "player_name": "Casemiro",
+                        "player_id": "16306",
+                    },
+                ),
+                (
+                    "anyone_but",
+                    {
+                        "rowIndex": 106,
+                        "gameId": "anyone_but",
+                        "puzzleId": "league:premier-league:3238",
+                        "player_name": "Casemiro",
+                        "player_id": "16306",
+                        "table_numbers": [1],
+                    },
+                ),
+                (
+                    "club_connect",
+                    {
+                        "rowIndex": 107,
+                        "gameId": "club_connect",
+                        "puzzleId": "league:premier-league:liverpool",
+                        "player_name": "Bayern Munich",
+                    },
+                ),
+                (
+                    "transfer_destination",
+                    {
+                        "rowIndex": 108,
+                        "gameId": "transfer_destination",
+                        "puzzleId": "league:premier-league:134425",
+                        "player_name": "Bayern Munich",
+                        "step_number": 1,
+                    },
+                ),
+            ]
+
+            for gid, item in cases:
+                manifest_path = os.path.join(packs_root, "premier-league", gid, "index.json")
+                c0_path = os.path.join(packs_root, "premier-league", gid, "c0.json")
+                before_manifest = json.loads(open(manifest_path, encoding="utf-8").read())
+                before_c0_bytes = open(c0_path, "rb").read()
+
+                ok, msg = vdp.apply_approved_override_to_league_pack(
+                    item,
+                    ledger_path=ledger_path,
+                    league_packs_root=packs_root,
+                    name_pools_dir=pools_root,
+                )
+                self.assertTrue(ok, f"Expected {gid} League Mode override to succeed: {msg}")
+
+                after_manifest = json.loads(open(manifest_path, encoding="utf-8").read())
+                after_c0_bytes = open(c0_path, "rb").read()
+                self.assertNotEqual(after_c0_bytes, before_c0_bytes, f"{gid} c0.json must change")
+                self.assertEqual(
+                    after_manifest["chunks"][0],
+                    vdp._short_sha256_pack(after_c0_bytes),
+                    f"{gid} manifest chunk hash must match c0.json",
+                )
+                self.assertNotEqual(
+                    after_manifest["version"],
+                    before_manifest["version"],
+                    f"{gid} manifest version hash must change",
+                )
+
+                if gid == "player_chain":
+                    c0_obj = json.loads(after_c0_bytes.decode("utf-8"))
+                    p0 = c0_obj["puzzles"][0]["data"]
+                    new_pool_ref = p0["steps"][0]["valid_players_pool"]
+                    new_pool_path = os.path.join(packs_root, "_pools", f"{new_pool_ref['id']}.json")
+                    self.assertTrue(os.path.isfile(new_pool_path))
+                    pool_obj = json.loads(open(new_pool_path, encoding="utf-8").read())
+                    name_pool_ref = pool_obj["valid_names_pool"]
+                    name_pool_path = os.path.join(pools_root, f"{name_pool_ref['id']}.json")
+                    self.assertTrue(os.path.isfile(name_pool_path))
+                    self.assertIn(
+                        "Casemiro", json.loads(open(name_pool_path, encoding="utf-8").read())
+                    )
+                    self.assertIn("Casemiro", p0["steps"][1]["valid_players"])
+                    self.assertEqual(after_manifest["puzzle_pools"][0], new_pool_ref["id"])
+                    self.assertEqual(after_manifest["pools"][new_pool_ref["id"]], new_pool_ref["v"])
+
+                # Idempotent re-apply returns Already present
+                ok_dup, msg_dup = vdp.apply_approved_override_to_league_pack(
+                    item,
+                    ledger_path=ledger_path,
+                    league_packs_root=packs_root,
+                    name_pools_dir=pools_root,
+                )
+                self.assertTrue(
+                    ok_dup, f"Duplicate {gid} apply should succeed idempotently: {msg_dup}"
+                )
+                self.assertTrue(msg_dup.startswith("Already present"), msg_dup)
+
+            # Verify ledger recorded entries with string puzzleId keys and coexists with daily numeric keys
+            ledger = vdp.load_approved_override_ledger(ledger_path=ledger_path)
+            self.assertGreaterEqual(
+                len(ledger["entries"]), 9
+            )  # player_chain writes step:1 + step:2
+            keys = [vdp._override_ledger_entry_key(e) for e in ledger["entries"]]
+            self.assertIn(
+                ("top_transfers", "league:premier-league:liverpool", "transfers", "casemiro"), keys
+            )
+            self.assertIn(
+                ("player_chain", "league:premier-league:gylfi-sigurdsson-1", "step:1", "casemiro"),
+                keys,
+            )
+            self.assertIn(
+                ("player_chain", "league:premier-league:gylfi-sigurdsson-1", "step:2", "casemiro"),
+                keys,
+            )
+
+            # Verify extract_applied_manifest_from_merge picks up League Mode entries cleanly
+            extracted = vdp.extract_applied_manifest_from_merge(
+                ledger_path=ledger_path,
+                base_ledger_json='{"version": 1, "entries": []}',
+                pr_body="",
+            )
+            self.assertEqual(len(extracted), 8)
+            by_row = {e["rowIndex"]: e for e in extracted}
+            self.assertEqual(by_row[104]["puzzleId"], "league:premier-league:gylfi-sigurdsson-1")
+
+    def test_league_mode_override_rejects_unknown_targets_and_rolls_back_atomically(self):
+        from scripts import verify_daily_puzzles as vdp
+
+        with tempfile.TemporaryDirectory(prefix="test_league_ov_rb_") as tmpdir:
+            packs_root, pools_root, ledger_path = self._copy_league_pack_subset(
+                tmpdir, "premier-league", ["anyone_but", "player_chain"]
+            )
+
+            # 1. Reject unknown league slug, unknown puzzle ID, non-allowlisted game without touching ledger
+            for bad_item in (
+                {
+                    "gameId": "top_scorers",
+                    "puzzleId": "league:unknown-slug:foo-1",
+                    "player_name": "Casemiro",
+                    "goals": 20,
+                },
+                {
+                    "gameId": "anyone_but",
+                    "puzzleId": "league:premier-league:does-not-exist-999",
+                    "player_name": "Casemiro",
+                    "table_numbers": [1],
+                },
+                {
+                    "gameId": "linem_up",
+                    "puzzleId": "league:premier-league:1",
+                    "player_name": "Casemiro",
+                },
+            ):
+                ok, _ = vdp.apply_approved_override_to_league_pack(
+                    bad_item,
+                    ledger_path=ledger_path,
+                    league_packs_root=packs_root,
+                    name_pools_dir=pools_root,
+                )
+                self.assertFalse(ok, f"Expected rejection for {bad_item}")
+            self.assertFalse(os.path.exists(ledger_path))
+
+            # 2. Ghost/non-catalog player on player_chain rolls back chunk, manifest, new pools, and ledger
+            pc_manifest = os.path.join(packs_root, "premier-league", "player_chain", "index.json")
+            pc_c0 = os.path.join(packs_root, "premier-league", "player_chain", "c0.json")
+            before_manifest = open(pc_manifest, "rb").read()
+            before_c0 = open(pc_c0, "rb").read()
+            before_pools = set(os.listdir(os.path.join(packs_root, "_pools")))
+            before_name_pools = set(os.listdir(pools_root))
+
+            ok_ghost, msg_ghost = vdp.apply_approved_override_to_league_pack(
+                {
+                    "gameId": "player_chain",
+                    "puzzleId": "league:premier-league:gylfi-sigurdsson-1",
+                    "player_name": "Nonexistent Ghost Player 99999",
+                    "step_number": 2,
+                },
+                ledger_path=ledger_path,
+                league_packs_root=packs_root,
+                name_pools_dir=pools_root,
+            )
+            self.assertFalse(ok_ghost)
+            self.assertIn("rolled back", msg_ghost.lower())
+            self.assertEqual(open(pc_manifest, "rb").read(), before_manifest)
+            self.assertEqual(open(pc_c0, "rb").read(), before_c0)
+            self.assertEqual(set(os.listdir(os.path.join(packs_root, "_pools"))), before_pools)
+            self.assertEqual(set(os.listdir(pools_root)), before_name_pools)
+            self.assertFalse(os.path.exists(ledger_path))
+
+            # 3. Adding excluded_player to anyone_but fails deterministic validation and rolls back
+            ab_manifest = os.path.join(packs_root, "premier-league", "anyone_but", "index.json")
+            ab_c0 = os.path.join(packs_root, "premier-league", "anyone_but", "c0.json")
+            before_ab_manifest = open(ab_manifest, "rb").read()
+            before_ab_c0 = open(ab_c0, "rb").read()
+
+            ok_excl, msg_excl = vdp.apply_approved_override_to_league_pack(
+                {
+                    "gameId": "anyone_but",
+                    "puzzleId": "league:premier-league:3238",
+                    "player_name": "Andy Cole",
+                    "player_id": "3238",
+                    "table_numbers": [1],
+                },
+                ledger_path=ledger_path,
+                league_packs_root=packs_root,
+                name_pools_dir=pools_root,
+            )
+            self.assertFalse(ok_excl)
+            self.assertIn("rolled back", msg_excl.lower())
+            self.assertEqual(open(ab_manifest, "rb").read(), before_ab_manifest)
+            self.assertEqual(open(ab_c0, "rb").read(), before_ab_c0)
+            self.assertFalse(os.path.exists(ledger_path))
+
+    def test_sync_approved_overrides_routes_league_mode_with_deferred_mark_applied(self):
+        """sync_approved_overrides(--defer-mark-applied) patches league pack, updates ledger, writes manifest, and does NOT stamp Applied Date before merge."""
+        from unittest.mock import patch
+
+        from scripts import verify_daily_puzzles as vdp
+
+        with tempfile.TemporaryDirectory(prefix="test_league_sync_e2e_") as tmpdir:
+            packs_root, pools_root, ledger_path = self._copy_league_pack_subset(
+                tmpdir, "premier-league", ["club_connect"]
+            )
+            manifest_path = os.path.join(tmpdir, "applied_overrides.json")
+            mock_resp = {
+                "status": "success",
+                "approved": [
+                    {
+                        "rowIndex": 301,
+                        "gameId": "club_connect",
+                        "puzzleId": "league:premier-league:liverpool",
+                        "player_name": "Bayern Munich",
+                    },
+                    {
+                        "rowIndex": 302,
+                        "gameId": "top_scorers",
+                        "puzzleId": "premier-league-2025-26",
+                        "player_name": "Unscoped Legacy Player",
+                        "goals": 30,
+                    },
+                ],
+            }
+            post_calls = []
+
+            class _FakeResp:
+                def __init__(self, payload):
+                    self._body = json.dumps(payload).encode("utf-8")
+
+                def read(self):
+                    return self._body
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *args):
+                    return False
+
+            def _fake_urlopen(req, timeout=10):
+                body = json.loads(req.data.decode("utf-8"))
+                post_calls.append(body)
+                return _FakeResp(mock_resp)
+
+            orig_apply = vdp.apply_approved_override_to_league_pack
+
+            def _scoped_apply(item, games_by_id=None, recompile=False):
+                return orig_apply(
+                    item,
+                    games_by_id=games_by_id,
+                    recompile=recompile,
+                    ledger_path=ledger_path,
+                    league_packs_root=packs_root,
+                    name_pools_dir=pools_root,
+                )
+
+            with (
+                patch.dict(os.environ, {"ADMIN_API_TOKEN": "test-admin-token"}),
+                patch("urllib.request.urlopen", side_effect=_fake_urlopen),
+                patch.object(
+                    vdp, "apply_approved_override_to_league_pack", side_effect=_scoped_apply
+                ),
+            ):
+                count = vdp.sync_approved_overrides(
+                    recompile=False, mark_applied=False, manifest_path=manifest_path
+                )
+
+            self.assertEqual(count, 1)
+            # Only get_approved_overrides was called — NO mark_override_applied before merge!
+            self.assertEqual([c["type"] for c in post_calls], ["get_approved_overrides"])
+
+            manifest_entries = json.loads(open(manifest_path, encoding="utf-8").read())
+            self.assertEqual(len(manifest_entries), 1)
+            self.assertEqual(manifest_entries[0]["rowIndex"], 301)
+            self.assertEqual(manifest_entries[0]["puzzleId"], "league:premier-league:liverpool")
+
+            c0_obj = json.loads(
+                open(
+                    os.path.join(packs_root, "premier-league", "club_connect", "c0.json"),
+                    encoding="utf-8",
+                ).read()
+            )
+            self.assertIn("Bayern Munich", c0_obj["puzzles"][0]["data"].get("accepted_clubs", []))
+
+
 if __name__ == "__main__":
     unittest.main()
