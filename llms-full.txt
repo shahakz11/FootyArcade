@@ -5,10 +5,13 @@
 - **Canonical Site:** https://playmaker.best/ (English) | https://playmaker.best/es/ (Spanish)
 - **Summary Index:** https://playmaker.best/llms.txt
 - **Full Knowledge Base:** https://playmaker.best/llms-full.txt
-- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml; 516 canonical EN/ES URLs: 336 core pages + 180 rolling dated answer archives; zero playable archive URL leaks)
+- **Sitemap:** https://playmaker.best/sitemap.xml (index: https://playmaker.best/sitemap-core.xml + https://playmaker.best/sitemap-archive.xml — 516 canonical EN/ES URLs: 336 core pages + 180 rolling dated answer archives; zero playable archive URL leaks)
 - **Access & Privacy:** 100% free browser play with zero account creation, zero downloads, and local-only streak/progress persistence (localStorage).
 - **Global Daily & Weekly Leaderboard:** Zero-sign-up arcade leaderboard combining 12-mode normalized scoring (up to 1,200 points per day across all 12 daily games) with Daily and Weekly standings views.
 - **Daily Community Benchmarks:** Real-time daily puzzle benchmarks in the post-game stats modal showing today's community win rate, average score, and each player's Top X% percentile rank.
+- **Private Friend Leagues:** Zero-sign-up private groups with 6-character join codes, `?league=CODE` invite links, and daily or weekly standings synced across completed daily puzzles.
+- **Live Per-Slot Pick Rarity:** Real-time per-slot rarity percentage badges and rarity score tiers (Unicorn, Deep Cut, Cult Hero, Crowd Favorite, Household Name) showing how rare each guess is against live community picks.
+- **18 Milestone Badges & Trophy Shelf:** 18 browser-saved badges (`localStorage`) across 5 categories (Arcade Streak, Total Wins, Clean Sweep, Precision Master, and Mode Explorer) displayed in the Trophy Shelf.
 - **2-Player Pass & Play (10 Modes):** Local same-device 2-Player Pass & Play (Pasar y Jugar) is supported on Top Transfers (Top Fichajes), Transfer Destination (Destino de Fichaje), Top Scorers (Máximos Goleadores), Player Chain (Cadena de Jugadores), Passport FC (Pasaporte FC), This & That (Esto y Aquello), Anyone But (Cualquiera Menos), Lin'em Up (Once Inicial), Teammates (Compañeros), and More or Less (Más o Menos) with in-memory turn state, configurable lives (3, 5, or 7), 1 hint per player per round, optional turn shot clock (Off, 15s, 30s, or 45s), deterministic tie-breakers (more lives left, then fewer hints used), cumulative session series counter, result-modal cross-game switcher, and optional league packs.
 - **Open Challenge Live Leaderboards:** Players can generate shareable Open Challenge links for any daily board with live group leaderboards supporting up to 200 entries per challenge without requiring accounts.
 - **Daily Calendar Reminders & PNG Scorecards:** Built-in recurring RFC 5545 `.ics` file download and Google Calendar deep links remind players of daily resets, while Canvas 2D PNG scorecards and emoji grids support instant social sharing.
@@ -59,7 +62,7 @@
 - **2-Player Football Trivia & Pass & Play Guide / Guía de Trivia de Fútbol para 2 Jugadores:** https://playmaker.best/guides/2-player-football-trivia/ | https://playmaker.best/es/guias/trivia-futbol-2-jugadores/ — Complete rules and strategy guide for Playmaker's 2-Player Pass & Play local multiplayer across 10 modes (Top Transfers, Transfer Destination, Top Scorers, Player Chain, Passport FC, This & That, Anyone But, Lin'em Up, Teammates, and More or Less), optional turn shot clock (Off/15s/30s/45s), deterministic tie-breakers, cumulative session series counter, result-modal cross-game switcher, Open Challenge live leaderboards (up to 200 entries), .ics reminders, and PNG scorecards.
 - **Football Trivia Mistakes & VAR Traps / Errores y Trampas de Trivia de Fútbol:** https://playmaker.best/guides/football-trivia-mistakes/ | https://playmaker.best/es/guias/errores-trivia-futbol/ — VAR-backed guide covering the 5 most frequent football trivia near-misses (loan vs. permanent fees, Euro vs. Pound conversions, academy vs. senior appearances, dual-nationality caps, and competition-era cutoffs) with Transfermarkt-verified benchmarks.
 - **Football Trivia Bank / Banco de Preguntas de Trivia:** https://playmaker.best/trivia/ | https://playmaker.best/es/trivia/ — Curated evergreen football trivia Q&A bank grounded in verified Transfermarkt transfer, goalscoring, and appearance records.
-- **Yesterday's Answers & 7-Day Archive / Respuestas de Ayer:** https://playmaker.best/answers/ | https://playmaker.best/es/respuestas/ — Daily updated recap of yesterday's verified Playmaker puzzle answers and direct links to the 7-day playable archive.
+- **Yesterday's Answers & Dated Answer Archives / Respuestas de Ayer y Archivo por Fecha:** https://playmaker.best/answers/ | https://playmaker.best/es/respuestas/ — Daily updated recap of yesterday's verified Playmaker puzzle answers, links to dated answer archives, and direct access to the playable 7-day game archive.
 
 ## Curated Playable League x Mode Pages (83 Bilingual Pairs)
 
@@ -193,7 +196,7 @@
 - **Online Challenge (Seeded 1v1 Links) / Reto Online:** https://playmaker.best/play/online-challenge/ | https://playmaker.best/es/jugar/reto-online/ — Async online football trivia challenge launcher across all 12 daily modes with identical puzzle seeds.
 - **Unlimited Practice (83 League Packs) / Práctica Ilimitada:** https://playmaker.best/play/practice/ | https://playmaker.best/es/jugar/practica/ — Unlimited practice launcher across 7 competitions and 83 Transfermarkt-verified league-mode packs.
 
-## Rolling 7-Day Dated Answer Archives (90 Bilingual Pairs)
+## Dated Answer Archives (90 Bilingual Pairs)
 
 - **2026-12-23 UTC:** https://playmaker.best/answers/2026-12-23/ | https://playmaker.best/es/respuestas/2026-12-23/
 - **2026-12-22 UTC:** https://playmaker.best/answers/2026-12-22/ | https://playmaker.best/es/respuestas/2026-12-22/

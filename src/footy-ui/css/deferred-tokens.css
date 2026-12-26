@@ -1,16 +1,11 @@
-/* ── Deferred-Only Theme Tokens (Dropdown, Modals, Onboarding, Toasts & Rarity Badges) ── */
+/* ── Deferred-Only Theme Tokens (Dropdown, Suggestions, Toasts & Shared Strip Surfaces) ── */
 /* Default theme: Playmaker Editorial Sports (Light) */
 :root {
-  /* WhatsApp & surface accents used only in deferred CSS */
-  --fa-whatsapp-bg: #15803d;
-  --fa-whatsapp-rgb: 21, 128, 61;
-  --fa-whatsapp-text: #ffffff;
+  /* Surface accents used in deferred & hub strip CSS */
   --fa-surface-hover-bg: #f8fafc;
   --fa-surface-subtle-hover-bg: rgba(15, 23, 42, 0.09);
-  --fa-card-shadow: 0 20px 44px -12px rgba(15, 23, 42, 0.16);
   --fa-strip-bg: #ffffff;
   --fa-strip-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.1);
-  --fa-scrollbar-thumb: rgba(15, 23, 42, 0.22);
 
   /* Dropdown & autocomplete tokens */
   --fa-dropdown-bg: #ffffff;
@@ -24,39 +19,12 @@
   --fa-dropdown-retry-color: #0369a1;
   --fa-dropdown-retry-hover-bg: rgba(3, 105, 161, 0.1);
 
-  /* Deferred outcome & status badges */
-  --fa-badge-missed-bg: #fef2f2;
-  --fa-badge-missed-border: rgba(239, 68, 68, 0.42);
-  --fa-badge-missed-text: #991b1b;
+  /* Deferred status badges */
   --fa-badge-new-bg: #e0f2fe;
   --fa-badge-new-border: rgba(3, 105, 161, 0.38);
   --fa-badge-new-text: #0369a1;
 
-  /* Rarity badges (WCAG 2.2 SC 1.4.3 / G18: >= 4.5:1 across all game accents) */
-  --fa-rarity-pick-bg: #ecfdf5;
-  --fa-rarity-pick-border: rgba(5, 150, 105, 0.45);
-  --fa-rarity-pick-text: #065f46;
-  --fa-rarity-rarest-bg: #dcfce7;
-  --fa-rarity-rarest-border: rgba(4, 120, 87, 0.58);
-  --fa-rarity-rarest-text: #064e3b;
-  --fa-rarity-popular-bg: #f1f5f9;
-  --fa-rarity-popular-border: rgba(15, 23, 42, 0.24);
-  --fa-rarity-popular-text: #334155;
-  --fa-rarity-missed-bg: #fef2f2;
-  --fa-rarity-missed-border: rgba(239, 68, 68, 0.45);
-  --fa-rarity-missed-text: #991b1b;
-
-  /* Info & onboarding surfaces */
-  --fa-info-banner-bg: #f0f9ff;
-  --fa-info-banner-border: rgba(3, 105, 161, 0.35);
-  --fa-info-banner-text: #075985;
-  --fa-htp-surface: #f1f5f9;
-  --fa-htp-card-bg: #ffffff;
-
-  /* Switch, stats bars, CTA & interactive controls */
-  --fa-switch-bg: #cbd5e1;
-  --fa-switch-thumb-bg: #334155;
-  --fa-stats-bar-bg: #e2e8f0;
+  /* CTA & toast controls */
   --fa-cta-pill-bg: rgba(0, 0, 0, 0.22);
   --fa-cta-shadow: 0 4px 14px rgba(5, 150, 105, 0.18);
   --fa-toast-info-color: #92400e;
@@ -64,17 +32,11 @@
 }
 
 :root[data-theme='dark'] {
-  /* WhatsApp & surface accents (Opt-in Dark mode) */
-  --fa-whatsapp-bg: #10b981;
-  --fa-whatsapp-rgb: 16, 185, 129;
-  --fa-whatsapp-text: #020617;
+  /* Surface accents (Opt-in Dark mode) */
   --fa-surface-hover-bg: #334155;
   --fa-surface-subtle-hover-bg: rgba(148, 163, 184, 0.14);
-  --fa-card-shadow:
-    0 20px 44px -12px rgba(2, 6, 23, 0.72), inset 0 1px 0 0 rgba(148, 163, 184, 0.14);
   --fa-strip-bg: #1e293b;
   --fa-strip-shadow: 0 10px 26px -12px rgba(2, 6, 23, 0.65);
-  --fa-scrollbar-thumb: rgba(148, 163, 184, 0.28);
 
   /* Dropdown & autocomplete tokens */
   --fa-dropdown-bg: #1e293b;
@@ -88,39 +50,12 @@
   --fa-dropdown-retry-color: #38bdf8;
   --fa-dropdown-retry-hover-bg: rgba(56, 189, 248, 0.14);
 
-  /* Deferred outcome & status badges */
-  --fa-badge-missed-bg: rgba(239, 68, 68, 0.16);
-  --fa-badge-missed-border: rgba(248, 113, 113, 0.48);
-  --fa-badge-missed-text: #fca5a5;
+  /* Deferred status badges */
   --fa-badge-new-bg: rgba(56, 189, 248, 0.14);
   --fa-badge-new-border: rgba(56, 189, 248, 0.4);
   --fa-badge-new-text: #38bdf8;
 
-  /* Rarity badges (Dark mode) */
-  --fa-rarity-pick-bg: #0f172a;
-  --fa-rarity-pick-border: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.55);
-  --fa-rarity-pick-text: rgb(var(--fa-accent-rgb, 16, 185, 129));
-  --fa-rarity-rarest-bg: #0f172a;
-  --fa-rarity-rarest-border: rgba(var(--fa-accent-rgb, 16, 185, 129), 0.72);
-  --fa-rarity-rarest-text: rgb(var(--fa-accent-rgb, 16, 185, 129));
-  --fa-rarity-popular-bg: #1e293b;
-  --fa-rarity-popular-border: rgba(148, 163, 184, 0.28);
-  --fa-rarity-popular-text: #cbd5e1;
-  --fa-rarity-missed-bg: #261215;
-  --fa-rarity-missed-border: rgba(248, 113, 113, 0.55);
-  --fa-rarity-missed-text: #fca5a5;
-
-  /* Info & onboarding surfaces */
-  --fa-info-banner-bg: rgba(56, 189, 248, 0.12);
-  --fa-info-banner-border: rgba(56, 189, 248, 0.4);
-  --fa-info-banner-text: #e0f2fe;
-  --fa-htp-surface: #0f172a;
-  --fa-htp-card-bg: #1e293b;
-
-  /* Switch, stats bars, CTA & interactive controls */
-  --fa-switch-bg: #334155;
-  --fa-switch-thumb-bg: #ffffff;
-  --fa-stats-bar-bg: #334155;
+  /* CTA & toast controls */
   --fa-cta-pill-bg: rgba(2, 6, 23, 0.2);
   --fa-cta-shadow: 0 4px 16px rgba(16, 185, 129, 0.22);
   --fa-toast-info-color: #ffd700;
@@ -129,39 +64,5 @@
 
 /* High Contrast Mode (Light default) */
 :root[data-contrast='high'] {
-  --fa-whatsapp-bg: #075985;
-  --fa-whatsapp-rgb: 7, 89, 133;
-  --fa-whatsapp-text: #ffffff;
   --fa-dropdown-active-bg: #fff7ed;
-  --fa-rarity-pick-bg: #fff7ed;
-  --fa-rarity-pick-border: rgba(140, 45, 11, 0.55);
-  --fa-rarity-pick-text: #7c2d12;
-  --fa-rarity-rarest-bg: #ffedd5;
-  --fa-rarity-rarest-border: #8c2d0b;
-  --fa-rarity-rarest-text: #7c2d12;
-  --fa-rarity-popular-bg: #f1f5f9;
-  --fa-rarity-popular-border: rgba(15, 23, 42, 0.4);
-  --fa-rarity-popular-text: #1e293b;
-  --fa-rarity-missed-bg: #e0f2fe;
-  --fa-rarity-missed-border: #075985;
-  --fa-rarity-missed-text: #0c4a6e;
-}
-
-/* High Contrast Mode (Opt-in Dark) */
-:root[data-theme='dark'][data-contrast='high'] {
-  --fa-whatsapp-bg: #85c0f9;
-  --fa-whatsapp-rgb: 133, 192, 249;
-  --fa-whatsapp-text: #0b0d0e;
-  --fa-rarity-pick-bg: #18110c;
-  --fa-rarity-pick-border: rgba(245, 121, 58, 0.72);
-  --fa-rarity-pick-text: #ffcfb3;
-  --fa-rarity-rarest-bg: #1d130b;
-  --fa-rarity-rarest-border: #f5793a;
-  --fa-rarity-rarest-text: #ffcfb3;
-  --fa-rarity-popular-bg: #1b1e22;
-  --fa-rarity-popular-border: rgba(255, 255, 255, 0.35);
-  --fa-rarity-popular-text: #e5e7eb;
-  --fa-rarity-missed-bg: #0c1b29;
-  --fa-rarity-missed-border: rgba(56, 189, 248, 0.65);
-  --fa-rarity-missed-text: #bae6fd;
 }

@@ -21,6 +21,12 @@ from __future__ import annotations
 
 from collections import Counter
 
+from scripts.i18n_es import (
+    localize_anyone_but_label_es,
+    translate_nationality_es,
+    translate_position_es,
+)
+
 WAVE_1_MODES: tuple[str, ...] = (
     "transfer_destination",
     "played_with",
@@ -153,6 +159,10 @@ _STAT_KEY_LABELS_EN = {
     "ucl.goals": "UCL Goals",
     "transfers.total_fees": "Cumulative Fees",
     "transfers.count": "Paid Transfers",
+    "international.caps": "International Caps",
+    "international.goals": "International Goals",
+    "overall.total_appearances": "Overall Total Appearances",
+    "overall.total_goals": "Overall Total Goals",
 }
 
 _STAT_KEY_LABELS_ES = {
@@ -166,6 +176,10 @@ _STAT_KEY_LABELS_ES = {
     "ucl.goals": "Goles UCL",
     "transfers.total_fees": "Coste Acumulado",
     "transfers.count": "Traspasos Pagados",
+    "international.caps": "Partidos Internacionales",
+    "international.goals": "Goles Internacionales",
+    "overall.total_appearances": "Partidos Totales",
+    "overall.total_goals": "Goles Totales",
 }
 
 
@@ -821,6 +835,9 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
             seen.add(name)
             nat = d.get("nationality", "")
             pos = d.get("position", "")
+            if is_es:
+                nat = translate_nationality_es(nat)
+                pos = translate_position_es(pos)
             transfers = d.get("transfers") or []
             if not transfers:
                 continue
@@ -862,6 +879,9 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
             seen.add(name)
             nat = d.get("mystery_nationality", "")
             pos = d.get("mystery_position", "")
+            if is_es:
+                nat = translate_nationality_es(nat)
+                pos = translate_position_es(pos)
             peak = _fmt_eur(d.get("mystery_peak_value"))
             steps = d.get("steps") or []
             mates = [s.get("teammate_name", "") for s in steps[-3:] if s.get("teammate_name")]
@@ -898,6 +918,9 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
             seen.add(name)
             nat = mp.get("nationality", "")
             pos = mp.get("position", "")
+            if is_es:
+                nat = translate_nationality_es(nat)
+                pos = translate_position_es(pos)
             peak = _fmt_eur(mp.get("peak_value_eur"))
             mates = [
                 f"{t.get('name', '')} ({t.get('matches_together', 0)})"
@@ -939,9 +962,18 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
             if key in seen:
                 continue
             seen.add(key)
-            easy_s = f"{steps[0].get('nationality', '')} ({steps[0].get('pool_size', 0)})"
-            mid_hard = f"{steps[1].get('nationality', '')} · {steps[2].get('nationality', '')}"
-            rows.append((club, easy_s, mid_hard, unicorn))
+            n0 = steps[0].get("nationality", "")
+            n1 = steps[1].get("nationality", "")
+            n2 = steps[2].get("nationality", "")
+            n_uni = unicorn
+            if is_es:
+                n0 = translate_nationality_es(n0)
+                n1 = translate_nationality_es(n1)
+                n2 = translate_nationality_es(n2)
+                n_uni = translate_nationality_es(n_uni)
+            easy_s = f"{n0} ({steps[0].get('pool_size', 0)})"
+            mid_hard = f"{n1} · {n2}"
+            rows.append((club, easy_s, mid_hard, n_uni))
             if len(rows) >= 20:
                 break
         return title, headers, rows
@@ -966,11 +998,13 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
                 continue
             seen.add(excl)
             t0 = tables[0]
+            raw_label = str(t0.get("label", ""))
+            prompt_label = localize_anyone_but_label_es(raw_label) if is_es else raw_label
             rows.append(
                 (
                     excl,
                     str(len(tables)),
-                    str(t0.get("label", ""))[:72],
+                    prompt_label[:72],
                     str(t0.get("answer_count", len(t0.get("answers") or []))),
                 )
             )
@@ -1002,6 +1036,9 @@ def build_expansion_record_table(puzzles, league_slug, lmeta, game_id, is_es):
         seen.add(name0)
         nat = c0.get("nationality", "")
         pos = c0.get("position", "")
+        if is_es:
+            nat = translate_nationality_es(nat)
+            pos = translate_position_es(pos)
         stat_str = f"{_stat_label(c0.get('stat_key', ''), is_es)}: {c0.get('stat_value', 0)}"
         next_str = f"{c1.get('name', '')} ({_stat_label(c1.get('stat_key', ''), is_es)}: {c1.get('stat_value', 0)})"
         rows.append(
@@ -1785,7 +1822,9 @@ def build_expansion_factoids(puzzles, league_slug, lmeta, game_id, is_es):
                 else f"Longest career timeline in {lname}: {most_moves[1]} spans {most_moves[0]} verified paid permanent moves."
             )
         if top_nat:
-            nat_txt = ", ".join(f"{n} ({c})" for n, c in top_nat)
+            nat_txt = ", ".join(
+                f"{translate_nationality_es(n) if is_es else n} ({c})" for n, c in top_nat
+            )
             factoids.append(
                 f"Nacionalidades más representadas en {lname}: {nat_txt} sobre {len(puzzles)} trayectorias."
                 if is_es
@@ -1817,7 +1856,9 @@ def build_expansion_factoids(puzzles, league_slug, lmeta, game_id, is_es):
                 else f"Highest peak market value in {lname}: {top_peak[1]} ({_fmt_eur(top_peak[0])}) headlines the {len(puzzles)}-puzzle pack."
             )
         if top_nat:
-            nat_txt = ", ".join(f"{n} ({c})" for n, c in top_nat)
+            nat_txt = ", ".join(
+                f"{translate_nationality_es(n) if is_es else n} ({c})" for n, c in top_nat
+            )
             factoids.append(
                 f"Países líderes en Jugó Con {prep_es} {lname}: {nat_txt}."
                 if is_es
@@ -1886,10 +1927,11 @@ def build_expansion_factoids(puzzles, league_slug, lmeta, game_id, is_es):
             else f"Verified {lname} volume: {len(puzzles)} exclusion boards spanning {total_tables} Transfermarkt prompt tables."
         )
         if widest[0] > 0:
+            widest_label = localize_anyone_but_label_es(widest[2]) if is_es else widest[2]
             factoids.append(
-                f"Lista más amplia en {lname}: {widest[0]} respuestas válidas en «{widest[2]}» (sin {widest[1]})."
+                f"Lista más amplia en {lname}: {widest[0]} respuestas válidas en «{widest_label}» (sin {widest[1]})."
                 if is_es
-                else f"Deepest eligible pool in {lname}: {widest[0]} verified answers for '{widest[2]}' (excluding {widest[1]})."
+                else f"Deepest eligible pool in {lname}: {widest[0]} verified answers for '{widest_label}' (excluding {widest[1]})."
             )
         return heading, factoids
 

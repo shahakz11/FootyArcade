@@ -154,74 +154,10 @@
   justify-content: flex-end;
 }
 
-.fa-suggestion-badge-new {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-family: 'Plus Jakarta Sans', monospace, sans-serif;
-  font-size: 0.62rem;
-  font-weight: 700;
-  color: var(--fa-badge-new-text);
-  background: var(--fa-badge-new-bg);
-  border: 1px solid var(--fa-badge-new-border);
-  border-radius: 9999px;
-  padding: 1px 7px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  flex-shrink: 0;
-}
-
-.fa-suggestion-badge-solved {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-family: 'Plus Jakarta Sans', monospace, sans-serif;
-  font-size: 0.62rem;
-  font-weight: 700;
-  color: var(--fa-correct-hex);
-  background: rgba(var(--fa-correct-rgb), 0.12);
-  border: 1px solid rgba(var(--fa-correct-rgb), 0.35);
-  border-radius: 9999px;
-  padding: 1px 7px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  flex-shrink: 0;
-}
-
-.fa-suggestion-badge-partial {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-family: 'Plus Jakarta Sans', monospace, sans-serif;
-  font-size: 0.62rem;
-  font-weight: 700;
-  color: var(--fa-partial-text);
-  background: rgba(var(--fa-partial-rgb), 0.12);
-  border: 1px solid rgba(var(--fa-partial-rgb), 0.35);
-  border-radius: 9999px;
-  padding: 1px 7px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  flex-shrink: 0;
-}
-
-.fa-suggestion-badge-inprogress {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-family: 'Plus Jakarta Sans', monospace, sans-serif;
-  font-size: 0.62rem;
-  font-weight: 700;
-  color: var(--fa-in-progress-text);
-  background: rgba(var(--fa-in-progress-rgb), 0.12);
-  border: 1px solid rgba(var(--fa-in-progress-rgb), 0.35);
-  border-radius: 9999px;
-  padding: 1px 7px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  flex-shrink: 0;
-}
-
+.fa-suggestion-badge-new,
+.fa-suggestion-badge-solved,
+.fa-suggestion-badge-partial,
+.fa-suggestion-badge-inprogress,
 .fa-suggestion-badge-failed,
 .fa-suggestion-badge-played {
   display: inline-flex;
@@ -230,14 +166,42 @@
   font-family: 'Plus Jakarta Sans', monospace, sans-serif;
   font-size: 0.62rem;
   font-weight: 700;
-  color: var(--fa-error-hex);
-  background: rgba(var(--fa-error-rgb), 0.12);
-  border: 1px solid rgba(var(--fa-error-rgb), 0.35);
   border-radius: 9999px;
   padding: 1px 7px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   flex-shrink: 0;
+}
+
+.fa-suggestion-badge-new {
+  color: var(--fa-badge-new-text);
+  background: var(--fa-badge-new-bg);
+  border: 1px solid var(--fa-badge-new-border);
+}
+
+.fa-suggestion-badge-solved {
+  color: var(--fa-correct-hex);
+  background: rgba(var(--fa-correct-rgb), 0.12);
+  border: 1px solid rgba(var(--fa-correct-rgb), 0.35);
+}
+
+.fa-suggestion-badge-partial {
+  color: var(--fa-partial-text);
+  background: rgba(var(--fa-partial-rgb), 0.12);
+  border: 1px solid rgba(var(--fa-partial-rgb), 0.35);
+}
+
+.fa-suggestion-badge-inprogress {
+  color: var(--fa-in-progress-text);
+  background: rgba(var(--fa-in-progress-rgb), 0.12);
+  border: 1px solid rgba(var(--fa-in-progress-rgb), 0.35);
+}
+
+.fa-suggestion-badge-failed,
+.fa-suggestion-badge-played {
+  color: var(--fa-error-hex);
+  background: rgba(var(--fa-error-rgb), 0.12);
+  border: 1px solid rgba(var(--fa-error-rgb), 0.35);
 }
 
 .fa-suggestions-back {

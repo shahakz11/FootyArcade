@@ -438,21 +438,22 @@
   // BEGIN GENERATED: DAILY_PACK_LAZY_CHUNKS (from games/footy-ui.min.js — run `npm run build:runtime`)
   const DAILY_PACK_LAZY_CHUNKS = [
     'chunk-6OYP2PE6.js',
+    'chunk-CRPCMQCL.js',
     'chunk-D5AEM6ST.js',
     'chunk-EEPQL6DR.js',
-    'chunk-GRQVDC6F.js',
     'chunk-HHMCCGHL.js',
+    'chunk-NWOGPJ3Z.js',
     'chunk-OS7GAGEE.js',
     'chunk-SGVMZ66V.js',
     'chunk-UAT77U4I.js',
     'chunk-W6CXWXHT.js',
     'header-overflow-A44BFVDT.js',
-    'modal-EIWK6Z45.js',
-    'onboarding-OTBW2YIS.js',
-    'settings-2YR7B7ZO.js',
+    'modal-QX5D4I4S.js',
+    'onboarding-KAM7FVGI.js',
+    'settings-7SJEXGFD.js',
     'share-MARYZ7AK.js',
-    'stats-K7ZBEQ53.js',
-    'var-CNLMRMYB.js',
+    'stats-LO4CNVN4.js',
+    'var-LNASAXFF.js',
   ];
   // END GENERATED: DAILY_PACK_LAZY_CHUNKS
 
@@ -470,6 +471,7 @@
     });
     [
       'footy-ui-deferred.min.css',
+      'footy-lobby-deferred.min.css',
       'footy-engine-kit.min.js',
       'footy-pass-and-play.min.js',
       'footy-top10-engine.min.js',
@@ -1388,8 +1390,8 @@
 
     const segmentsHtml = snapshot.games
       .map(
-        (g) =>
-          `<span class="fa-daily-strip-seg fa-daily-strip-seg--${g.status || 'unplayed'}" title="${g.title}"></span>`
+        (g, idx) =>
+          `<span class="fa-daily-strip-seg fa-daily-strip-seg--${g.status || 'unplayed'}" style="--fa-seg-idx:${idx}" title="${g.title}"></span>`
       )
       .join('');
 

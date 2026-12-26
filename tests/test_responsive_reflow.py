@@ -45,7 +45,8 @@ class TestResponsiveReflow(unittest.TestCase):
     def test_footy_ui_css_reflow_rules(self):
         css = read_file("games/footy-ui.css")
         deferred_css = read_file("games/footy-ui-deferred.css")
-        all_css = f"{css}\n{deferred_css}"
+        lobby_deferred_css = read_file("games/footy-lobby-deferred.css")
+        all_css = f"{css}\n{deferred_css}\n{lobby_deferred_css}"
 
         # Requirement 1: #fa-lives-bar wraps cleanly (WCAG Technique C31)
         lives_match = re.search(r"#fa-lives-bar\s*\{([^}]+)\}", css)
@@ -68,8 +69,8 @@ class TestResponsiveReflow(unittest.TestCase):
         self.assertIn(".fa-game-header-title", css)
 
         # Requirement 5: .fa-standings-stats fluid 3-column grid
-        self.assertIn("div.fa-standings-stats", deferred_css)
-        self.assertIn("grid-template-columns: repeat(3, minmax(0, 1fr))", deferred_css)
+        self.assertIn("div.fa-standings-stats", lobby_deferred_css)
+        self.assertIn("grid-template-columns: repeat(3, minmax(0, 1fr))", lobby_deferred_css)
         self.assertIn("min-width: 0", all_css)
 
     def test_leaderboard_templates_and_compiled_pages(self):

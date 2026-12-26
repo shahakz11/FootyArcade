@@ -24,6 +24,11 @@ on:
         options:
           - diff
           - apply
+      retire_classic:
+        description: 'Retire legacy classic branch protection on main after apply and verification succeed (apply mode only)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -37,6 +42,15 @@ jobs:
     name: Audit or Apply Main Branch Protection Ruleset
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      alert_status: ${{ steps.sync.outputs.alert_status }}
+      failure_kind: ${{ steps.sync.outputs.failure_kind }}
+      event_name: ${{ steps.sync.outputs.event_name }}
+      mode: ${{ steps.sync.outputs.mode }}
+      outcome: ${{ steps.sync.outputs.outcome }}
+      remediation: ${{ steps.sync.outputs.remediation }}
+      diff_b64: ${{ steps.sync.outputs.diff_b64 }}
+      classic_b64: ${{ steps.sync.outputs.classic_b64 }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,29 +63,39 @@ jobs:
           python-version-file: '.python-version'
 
       - name: Run branch protection ruleset diff or opt-in apply
+        id: sync
         env:
           ADMIN_RULESET_TOKEN: ${{ secrets.ADMIN_RULESET_TOKEN }}
           DEFAULT_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_ACTION: ${{ github.event.inputs.action }}
+          INPUT_RETIRE_CLASSIC: ${{ github.event.inputs.retire_classic }}
         run: |
           set -euo pipefail
 
           SUMMARY_FILE="${GITHUB_STEP_SUMMARY:-/dev/null}"
+          OUTPUT_FILE="${GITHUB_OUTPUT:-/dev/null}"
           TMP_DIR="$(mktemp -d)"
           trap 'rm -rf "$TMP_DIR"' EXIT
 
           EVENT_NAME="${EVENT_NAME:-workflow_dispatch}"
           case "$EVENT_NAME" in
             push|schedule)
-              # Never auto-apply ruleset mutations on push or schedule runs.
+              # Never auto-apply ruleset mutations or retire classic protection on push or schedule runs.
               MODE="diff"
+              RETIRE_CLASSIC="false"
               ;;
             workflow_dispatch)
               MODE="${INPUT_ACTION:-diff}"
+              if [ "$MODE" = "apply" ] && [ "${INPUT_RETIRE_CLASSIC:-false}" = "true" ]; then
+                RETIRE_CLASSIC="true"
+              else
+                RETIRE_CLASSIC="false"
+              fi
               ;;
             *)
               MODE="diff"
+              RETIRE_CLASSIC="false"
               ;;
           esac
 
@@ -101,6 +125,39 @@ jobs:
             awk '/^--- /{flag=1} /Legacy classic branch protection is still enabled/{flag=0} flag{print}' "$log_file"
           }
 
+          encode_b64() {
+            local raw="${1:-}"
+            if [ -z "$raw" ]; then
+              printf ''
+              return
+            fi
+            printf '%s' "$raw" | head -c 12000 | base64 | tr -d '\n'
+          }
+
+          emit_alert_outputs() {
+            local alert_status="$1"
+            local failure_kind="$2"
+            local outcome="$3"
+            local remediation="${4:-}"
+            local diff_block="${5:-}"
+            local classic_block="${6:-}"
+            local clean_outcome clean_remediation diff_b64 classic_b64
+            clean_outcome="$(printf '%s' "$outcome" | tr '\r\n' '  ')"
+            clean_remediation="$(printf '%s' "$remediation" | tr '\r\n' '  ')"
+            diff_b64="$(encode_b64 "$diff_block")"
+            classic_b64="$(encode_b64 "$classic_block")"
+            {
+              printf 'alert_status=%s\n' "$alert_status"
+              printf 'failure_kind=%s\n' "$failure_kind"
+              printf 'event_name=%s\n' "$EVENT_NAME"
+              printf 'mode=%s\n' "$MODE"
+              printf 'outcome=%s\n' "$clean_outcome"
+              printf 'remediation=%s\n' "$clean_remediation"
+              printf 'diff_b64=%s\n' "$diff_b64"
+              printf 'classic_b64=%s\n' "$classic_b64"
+            } >> "$OUTPUT_FILE"
+          }
+
           write_summary() {
             local outcome="$1"
             local classic_status="$2"
@@ -114,6 +171,7 @@ jobs:
               echo "| --- | --- |"
               echo "| Trigger event | \`${EVENT_NAME}\` |"
               echo "| Operation mode | \`${MODE}\` |"
+              echo "| Retire classic protection | \`${RETIRE_CLASSIC}\` |"
               echo "| Ruleset spec | \`.github/rulesets/main-branch-protection.json\` |"
               echo "| Outcome | ${outcome} |"
               echo "| Classic branch protection | ${classic_status} |"
@@ -165,6 +223,7 @@ jobs:
             local drift_outcome="$6"
             local drift_remediation="$7"
             local success_outcome="$8"
+            local defer_success="${9:-false}"
 
             local diff_rc=0
             if run_cli_logged "$log_file" python3 scripts/sync_branch_protection.py --diff; then
@@ -178,7 +237,9 @@ jobs:
             if has_classic_warning "$log_file"; then
               classic_status="Active (cleanup recommended)"
               classic_block="$(extract_classic_warning "$log_file")"
-              echo "::warning::Legacy classic branch protection is still enabled on 'main'. Retire it after verifying the active ruleset." >&2
+              if [ "$defer_success" != "true" ]; then
+                echo "::warning::Legacy classic branch protection is still enabled on 'main'. Retire it after verifying the active ruleset." >&2
+              fi
             fi
 
             if [ "$diff_rc" -ne 0 ]; then
@@ -192,6 +253,13 @@ jobs:
                   "$auth_remediation" \
                   "$diff_block" \
                   "$classic_block"
+                emit_alert_outputs \
+                  "alert" \
+                  "auth" \
+                  "$auth_outcome" \
+                  "$auth_remediation" \
+                  "$diff_block" \
+                  "$classic_block"
               else
                 echo "::error::${drift_error_msg}" >&2
                 write_summary \
@@ -200,13 +268,31 @@ jobs:
                   "$drift_remediation" \
                   "$diff_block" \
                   "$classic_block"
+                emit_alert_outputs \
+                  "alert" \
+                  "drift" \
+                  "$drift_outcome" \
+                  "$drift_remediation" \
+                  "$diff_block" \
+                  "$classic_block"
               fi
               exit 1
+            fi
+
+            if [ "$defer_success" = "true" ]; then
+              return 0
             fi
 
             write_summary \
               "$success_outcome" \
               "$classic_status" \
+              "" \
+              "" \
+              "$classic_block"
+            emit_alert_outputs \
+              "ok" \
+              "none" \
+              "$success_outcome" \
               "" \
               "" \
               "$classic_block"
@@ -218,16 +304,26 @@ jobs:
               "Failed: unsupported action '${MODE}'" \
               "Not checked" \
               "Re-run this workflow via \`workflow_dispatch\` with \`action\` set to \`diff\` or \`apply\`."
+            emit_alert_outputs \
+              "skip" \
+              "invalid_input" \
+              "Failed: unsupported action '${MODE}'"
             exit 1
           fi
 
           if [ "$MODE" = "apply" ]; then
             if [ -z "${ADMIN_RULESET_TOKEN:-}" ]; then
+              missing_remediation="Create a fine-grained GitHub PAT scoped to this repository with **Administration: Read and write**, store it in **Settings -> Secrets and variables -> Actions -> \`ADMIN_RULESET_TOKEN\`**, and re-run **Sync & Audit Branch Protection Ruleset** via \`workflow_dispatch\` with \`action: apply\`."
               echo "::error::ADMIN_RULESET_TOKEN secret is required to apply branch protection rulesets." >&2
               write_summary \
                 "Failed: missing ADMIN_RULESET_TOKEN" \
                 "Not checked" \
-                "Create a fine-grained GitHub PAT scoped to this repository with **Administration: Read and write**, store it in **Settings -> Secrets and variables -> Actions -> \`ADMIN_RULESET_TOKEN\`**, and re-run **Sync & Audit Branch Protection Ruleset** via \`workflow_dispatch\` with \`action: apply\`."
+                "$missing_remediation"
+              emit_alert_outputs \
+                "alert" \
+                "missing_token" \
+                "Failed: missing ADMIN_RULESET_TOKEN" \
+                "$missing_remediation"
               exit 1
             fi
 
@@ -235,11 +331,17 @@ jobs:
 
             VALIDATE_LOG="${TMP_DIR}/validate.log"
             if ! run_cli_logged "$VALIDATE_LOG" python3 scripts/sync_branch_protection.py --validate; then
+              validate_remediation="Fix the validation errors in \`.github/rulesets/main-branch-protection.json\` or workflow aggregator job names, verify with \`python3 scripts/sync_branch_protection.py --validate\`, and re-run."
               echo "::error::Local ruleset specification validation failed before apply." >&2
               write_summary \
                 "Failed: ruleset spec validation failed" \
                 "Not checked" \
-                "Fix the validation errors in \`.github/rulesets/main-branch-protection.json\` or workflow aggregator job names, verify with \`python3 scripts/sync_branch_protection.py --validate\`, and re-run."
+                "$validate_remediation"
+              emit_alert_outputs \
+                "alert" \
+                "validation" \
+                "Failed: ruleset spec validation failed" \
+                "$validate_remediation"
               exit 1
             fi
 
@@ -251,17 +353,29 @@ jobs:
             fi
             if [ "$apply_rc" -ne 0 ]; then
               if is_auth_error "$APPLY_LOG"; then
+                auth_remediation="Verify or rotate \`ADMIN_RULESET_TOKEN\` in **Settings -> Secrets and variables -> Actions** so it is an active fine-grained PAT for this repository with **Administration: Read and write** permission, then re-run with \`action: apply\`."
                 echo "::error::ADMIN_RULESET_TOKEN was rejected by GitHub API (HTTP 401/403) during apply. Verify it has Administration: Read and write scope." >&2
                 write_summary \
                   "Failed: ADMIN_RULESET_TOKEN rejected (HTTP 401/403)" \
                   "Not checked" \
-                  "Verify or rotate \`ADMIN_RULESET_TOKEN\` in **Settings -> Secrets and variables -> Actions** so it is an active fine-grained PAT for this repository with **Administration: Read and write** permission, then re-run with \`action: apply\`."
+                  "$auth_remediation"
+                emit_alert_outputs \
+                  "alert" \
+                  "auth" \
+                  "Failed: ADMIN_RULESET_TOKEN rejected (HTTP 401/403)" \
+                  "$auth_remediation"
               else
+                apply_remediation="Inspect the \`--apply\` output above, verify \`ADMIN_RULESET_TOKEN\` permissions, and re-run with \`workflow_dispatch\` (\`action: apply\`)."
                 echo "::error::Ruleset apply failed (exit code ${apply_rc})." >&2
                 write_summary \
                   "Failed: apply error (exit ${apply_rc})" \
                   "Not checked" \
-                  "Inspect the \`--apply\` output above, verify \`ADMIN_RULESET_TOKEN\` permissions, and re-run with \`workflow_dispatch\` (\`action: apply\`)."
+                  "$apply_remediation"
+                emit_alert_outputs \
+                  "alert" \
+                  "apply_error" \
+                  "Failed: apply error (exit ${apply_rc})" \
+                  "$apply_remediation"
               fi
               exit 1
             fi
@@ -274,7 +388,54 @@ jobs:
               "Post-apply ruleset verification (--diff) failed." \
               "Failed: drift remains after apply" \
               "Inspect the unified diff below and re-run **Sync & Audit Branch Protection Ruleset** with \`action: apply\`." \
-              "Applied and verified in sync"
+              "Applied and verified in sync" \
+              "$RETIRE_CLASSIC"
+
+            if [ "$RETIRE_CLASSIC" = "true" ]; then
+              RETIRE_LOG="${TMP_DIR}/retire.log"
+              if run_cli_logged "$RETIRE_LOG" python3 scripts/sync_branch_protection.py --retire-classic; then
+                retire_rc=0
+              else
+                retire_rc=$?
+              fi
+              if [ "$retire_rc" -ne 0 ]; then
+                if is_auth_error "$RETIRE_LOG"; then
+                  retire_auth_remediation="Verify \`ADMIN_RULESET_TOKEN\` has **Administration: Read and write** permission, then re-run with \`action: apply\` and \`retire_classic: true\`."
+                  echo "::error::ADMIN_RULESET_TOKEN was rejected by GitHub API (HTTP 401/403) while retiring legacy classic branch protection." >&2
+                  write_summary \
+                    "Failed: ADMIN_RULESET_TOKEN rejected during classic retirement (HTTP 401/403)" \
+                    "Active (retirement failed)" \
+                    "$retire_auth_remediation"
+                  emit_alert_outputs \
+                    "alert" \
+                    "auth" \
+                    "Failed: ADMIN_RULESET_TOKEN rejected during classic retirement (HTTP 401/403)" \
+                    "$retire_auth_remediation"
+                else
+                  retire_err_remediation="Inspect the \`--retire-classic\` output above and re-run **Sync & Audit Branch Protection Ruleset** with \`action: apply\` and \`retire_classic: true\`."
+                  echo "::error::Retiring legacy classic branch protection failed (exit code ${retire_rc})." >&2
+                  write_summary \
+                    "Failed: classic branch protection retirement error (exit ${retire_rc})" \
+                    "Active (retirement failed)" \
+                    "$retire_err_remediation"
+                  emit_alert_outputs \
+                    "alert" \
+                    "retire_classic_error" \
+                    "Failed: classic branch protection retirement error (exit ${retire_rc})" \
+                    "$retire_err_remediation"
+                fi
+                exit 1
+              fi
+
+              write_summary \
+                "Applied, verified in sync, and retired legacy classic protection" \
+                "Disabled (retired)" \
+                ""
+              emit_alert_outputs \
+                "ok" \
+                "none" \
+                "Applied, verified in sync, and retired legacy classic protection"
+            fi
             exit 0
           fi
 
@@ -286,11 +447,17 @@ jobs:
             export GH_TOKEN="$DEFAULT_GITHUB_TOKEN"
             TOKEN_SOURCE="GITHUB_TOKEN"
           else
+            no_token_remediation="Ensure \`GITHUB_TOKEN\` or \`ADMIN_RULESET_TOKEN\` is available in the workflow environment and re-run."
             echo "::error::Neither ADMIN_RULESET_TOKEN nor GITHUB_TOKEN is available for read-only ruleset diff." >&2
             write_summary \
               "Failed: missing GitHub API token" \
               "Not checked" \
-              "Ensure \`GITHUB_TOKEN\` or \`ADMIN_RULESET_TOKEN\` is available in the workflow environment and re-run."
+              "$no_token_remediation"
+            emit_alert_outputs \
+              "alert" \
+              "missing_token" \
+              "Failed: missing GitHub API token" \
+              "$no_token_remediation"
             exit 1
           fi
 
@@ -303,3 +470,71 @@ jobs:
             "Failed: ruleset missing or drifted" \
             "Trigger **Sync & Audit Branch Protection Ruleset** via \`workflow_dispatch\` with \`action: apply\` (requires \`ADMIN_RULESET_TOKEN\` with **Administration: Read and write**), or run \`python3 scripts/sync_branch_protection.py --apply\` locally as a repository admin." \
             "In sync (no drift detected)"
+
+  drift-alert:
+    name: Sync Branch Protection Drift Alert Issue
+    needs:
+      - branch-protection-sync
+    if: ${{ !cancelled() && (needs.branch-protection-sync.outputs.alert_status == 'alert' || needs.branch-protection-sync.outputs.alert_status == 'ok') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Reconcile branch protection drift tracking issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALERT_STATUS: ${{ needs.branch-protection-sync.outputs.alert_status }}
+          ALERT_FAILURE_KIND: ${{ needs.branch-protection-sync.outputs.failure_kind }}
+          ALERT_EVENT: ${{ needs.branch-protection-sync.outputs.event_name }}
+          ALERT_MODE: ${{ needs.branch-protection-sync.outputs.mode }}
+          ALERT_OUTCOME: ${{ needs.branch-protection-sync.outputs.outcome }}
+          ALERT_REMEDIATION: ${{ needs.branch-protection-sync.outputs.remediation }}
+          ALERT_DIFF_B64: ${{ needs.branch-protection-sync.outputs.diff_b64 }}
+          ALERT_CLASSIC_B64: ${{ needs.branch-protection-sync.outputs.classic_b64 }}
+          ALERT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+
+          TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$TMP_DIR"' EXIT
+
+          DIFF_FILE="${TMP_DIR}/diff.txt"
+          CLASSIC_FILE="${TMP_DIR}/classic.txt"
+
+          if [ -n "${ALERT_DIFF_B64:-}" ]; then
+            printf '%s' "$ALERT_DIFF_B64" | base64 --decode > "$DIFF_FILE"
+          fi
+          if [ -n "${ALERT_CLASSIC_B64:-}" ]; then
+            printf '%s' "$ALERT_CLASSIC_B64" | base64 --decode > "$CLASSIC_FILE"
+          fi
+
+          ARGS=(
+            --sync-alert-issue
+            --alert-status "${ALERT_STATUS}"
+            --alert-event "${ALERT_EVENT:-workflow_dispatch}"
+            --alert-mode "${ALERT_MODE:-diff}"
+            --alert-failure-kind "${ALERT_FAILURE_KIND:-none}"
+            --alert-outcome "${ALERT_OUTCOME:-}"
+            --alert-remediation "${ALERT_REMEDIATION:-}"
+            --alert-run-url "${ALERT_RUN_URL:-}"
+          )
+          if [ -s "$DIFF_FILE" ]; then
+            ARGS+=(--alert-diff-file "$DIFF_FILE")
+          fi
+          if [ -s "$CLASSIC_FILE" ]; then
+            ARGS+=(--alert-classic-file "$CLASSIC_FILE")
+          fi
+
+          python3 scripts/sync_branch_protection.py "${ARGS[@]}"

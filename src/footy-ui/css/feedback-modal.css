@@ -1,3 +1,16 @@
+/* ── Info Banner Theme Tokens ── */
+:root {
+  --fa-info-banner-bg: #f0f9ff;
+  --fa-info-banner-border: rgba(3, 105, 161, 0.35);
+  --fa-info-banner-text: #075985;
+}
+
+:root[data-theme='dark'] {
+  --fa-info-banner-bg: rgba(56, 189, 248, 0.12);
+  --fa-info-banner-border: rgba(56, 189, 248, 0.4);
+  --fa-info-banner-text: #e0f2fe;
+}
+
 /* ── Feedback Modal & Report Issue Controls (Deferred) ──── */
 .fa-feedback-modal-backdrop {
   position: fixed;

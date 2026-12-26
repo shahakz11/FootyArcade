@@ -1,3 +1,14 @@
+/* ── Settings Switch Control Theme Tokens ── */
+:root {
+  --fa-switch-bg: #cbd5e1;
+  --fa-switch-thumb-bg: #334155;
+}
+
+:root[data-theme='dark'] {
+  --fa-switch-bg: #334155;
+  --fa-switch-thumb-bg: #ffffff;
+}
+
 /* ── Shared Display Settings Modal (#fa-settings-modal) (Deferred) ── */
 #fa-settings-modal {
   position: fixed;
