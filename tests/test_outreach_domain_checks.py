@@ -357,6 +357,21 @@ class TestSharedHtmlEmailExtractor(unittest.TestCase):
             },
         )
 
+    def test_extract_emails_from_application_json_preloads_and_json_ld_contact_point(self):
+        html = (
+            '<script type="application/json" id="preloads-json">'
+            '{"pub":{"description":"Email: graceonfootball@gmail.com.","owner":"Grace"}}'
+            "</script>"
+            '<script type="application/ld+json">'
+            '{"@context":"https://schema.org","contactPoint":[{"@type":"ContactPoint",'
+            '"contactType":"Contacto","email":"infolibero@glr.pe"}]}'
+            "</script>"
+        )
+        self.assertEqual(
+            odc.extract_emails_from_html(html),
+            {"graceonfootball@gmail.com", "infolibero@glr.pe"},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

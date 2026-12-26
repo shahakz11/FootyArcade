@@ -448,7 +448,7 @@
     'chunk-W6CXWXHT.js',
     'chunk-WBZD5W2V.js',
     'header-overflow-QH23RNTG.js',
-    'modal-GPYGMR3K.js',
+    'modal-VMGEYTTS.js',
     'onboarding-LKLPTDRH.js',
     'settings-HIKEJSPB.js',
     'share-24T4NKE7.js',
