@@ -340,6 +340,7 @@ jobs:
           "${CMD[@]}" 2>&1 | tee "$DIAG_DIR/publisher.log"
 
       - name: Record Completed Publishing Slot
+        id: record-slot
         if: always() && steps.slot-guard.outputs.skip != 'true' && steps.resolve-slot.outputs.dry_run != 'true' && steps.publish-shorts.outcome != 'skipped'
         env:
           INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
@@ -358,10 +359,11 @@ jobs:
             --run-id "$RUN_ID" \
             --event-name "$EVENT_NAME" \
             --outcome-json "$OUTCOME_JSON" \
-            --force "$INPUT_FORCE"
+            --force "$INPUT_FORCE" \
+            --github-output "$GITHUB_OUTPUT"
 
       - name: Auto-Reply to Correct Answers on Recent Reels
-        if: steps.resolve-slot.outputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'
+        if: (success() || (failure() && steps.record-slot.outputs.instagram_succeeded == 'true')) && steps.resolve-slot.outputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'
         env:
           REQUIRE_TIKTOK_AUTO_REPLY: ${{ vars.REQUIRE_TIKTOK_AUTO_REPLY == 'true' && 'true' || 'false' }}
         run: python3 -u scripts/auto_reply_comments.py --limit 20
