@@ -285,7 +285,20 @@ FootyUI.bootGamePermalink(
         ) {
           return null;
         }
+        const normOvPid =
+          ov.player_id !== undefined && ov.player_id !== null && String(ov.player_id).trim() !== ''
+            ? String(ov.player_id).trim()
+            : null;
         const poolPlayer =
+          (normOvPid !== null
+            ? allPlayersPool.find(
+                (p) =>
+                  p &&
+                  p.player_id !== undefined &&
+                  p.player_id !== null &&
+                  String(p.player_id).trim() === normOvPid
+              )
+            : null) ||
           allPlayersPool.find(
             (p) => FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(playerName)
           ) ||
@@ -295,9 +308,15 @@ FootyUI.bootGamePermalink(
         const natDisplay = ov.nationality || poolPlayer?.Nationality || '—';
         const clubDisplay = ov.club || ov.to_club || ov.from_club || activeGameData.name || '—';
         const resolvedPlayerId =
-          ov.player_id != null && ov.player_id !== ''
-            ? ov.player_id
-            : (poolPlayer?.player_id ?? null);
+          normOvPid !== null ? ov.player_id : (poolPlayer?.player_id ?? null);
+        const poolEntry = { Name: playerName, Nationality: natDisplay, Position: 'Player', Age: 0 };
+        if (
+          resolvedPlayerId !== null &&
+          resolvedPlayerId !== undefined &&
+          String(resolvedPlayerId).trim() !== ''
+        ) {
+          poolEntry.player_id = resolvedPlayerId;
+        }
 
         return {
           sortValue: goalsNum,
@@ -311,7 +330,7 @@ FootyUI.bootGamePermalink(
             is_var: true,
             var_reason: ov.reason,
           },
-          poolEntry: { Name: playerName, Nationality: natDisplay, Position: 'Player', Age: 0 },
+          poolEntry,
         };
       },
 

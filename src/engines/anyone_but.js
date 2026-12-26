@@ -76,7 +76,7 @@ FootyUI.bootGamePermalink(
     syncActivePlayersToCatalog();
 
     // Game State
-    // solvedAnswers: { tableIndex: Set(playerNames) }
+    // solvedAnswers: { tableIndex: Set(slotIndex) }
     let solvedAnswers = {};
     let slotOwners = {};
     let guessedPlayers = new Set();
@@ -112,10 +112,16 @@ FootyUI.bootGamePermalink(
           hints: Array.from(revealedHints),
           lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
           wrongGuesses: wrongGuessesCtrl ? wrongGuessesCtrl.getAll() : [],
-          tables: (activeGameData.tables || []).map((t) => ({
-            label: t.label,
-            answers: t.answers,
-          })),
+          tables: (activeGameData.tables || []).map((t) => {
+            const entry = {
+              label: t.label,
+              answers: t.answers,
+            };
+            if (Array.isArray(t.answer_player_ids)) {
+              entry.answer_player_ids = t.answer_player_ids.slice();
+            }
+            return entry;
+          }),
         };
       },
       onRestoreInProgress: (saved) => {
@@ -338,16 +344,16 @@ FootyUI.bootGamePermalink(
       return `${initial}...`;
     }
 
-    function revealSlotHint(tIdx, ans) {
+    function revealSlotHint(tIdx, sIdx, ans) {
       if (gameOver) return;
-      const key = `${tIdx}_${ans}`;
-      if (revealedHints.has(key)) return;
+      const key = `${tIdx}_${sIdx}`;
+      const legacyKey = `${tIdx}_${ans}`;
+      if (revealedHints.has(key) || revealedHints.has(legacyKey)) return;
       if (FootyEngineKit.isPassAndPlayActive()) {
         const hintRes = FootyEngineKit.consumePassAndPlayHint();
         if (hintRes && !hintRes.allowed) return;
       }
       revealedHints.add(key);
-      revealedHints.add(ans);
       if (typeof FootyUI.trackHint === 'function') {
         FootyUI.trackHint({
           step: tIdx + 1,
@@ -437,9 +443,11 @@ FootyUI.bootGamePermalink(
             : '';
 
         tbl.answers.forEach((ans, sIdx) => {
-          const isSolved = solvedSet.has(ans);
-          const hintKey = `${tIdx}_${ans}`;
-          const isHinted = revealedHints.has(hintKey) || revealedHints.has(ans);
+          const isSolved = solvedSet.has(sIdx);
+          const slotKey = `${tIdx}_${sIdx}`;
+          const legacyKey = `${tIdx}_${ans}`;
+          const isHinted =
+            revealedHints.has(slotKey) || revealedHints.has(legacyKey) || revealedHints.has(ans);
           const slotEl = document.createElement('div');
           const slotWeight =
             (isSolved || gameOver) && hasKit
@@ -459,7 +467,7 @@ FootyUI.bootGamePermalink(
           const isPopSlot = Boolean(gameOver && popNorm && normAns === popNorm && !isRarestSlot);
 
           if (isSolved) {
-            const owner = slotOwners[hintKey] || null;
+            const owner = slotOwners[slotKey] || slotOwners[legacyKey] || null;
             slotEl.className =
               'slot-solved px-3 py-2 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between gap-2 font-bold animate-fadeIn';
             if (owner) {
@@ -553,7 +561,7 @@ FootyUI.bootGamePermalink(
             hintBtn.title = slotHintTitle;
             hintBtn.setAttribute('aria-label', slotHintAria);
             hintBtn.setAttribute('data-pnp-hint-btn', 'true');
-            hintBtn.addEventListener('click', () => revealSlotHint(tIdx, ans));
+            hintBtn.addEventListener('click', () => revealSlotHint(tIdx, sIdx, ans));
 
             const iconSpan = document.createElement('span');
             iconSpan.className = 'material-symbols-outlined text-base';
@@ -970,6 +978,7 @@ FootyUI.bootGamePermalink(
       (activeGameData.tables || []).forEach((tbl, tIdx) => {
         const ansIds = Array.isArray(tbl.answer_player_ids) ? tbl.answer_player_ids : null;
         const matchIdx = tbl.answers.findIndex((a, aIdx) => {
+          if (solvedAnswers[tIdx] && solvedAnswers[tIdx].has(aIdx)) return false;
           const aid = ansIds && aIdx < ansIds.length ? ansIds[aIdx] : null;
           return isSamePlayer(matchCandidate, a, aid);
         });
@@ -977,9 +986,9 @@ FootyUI.bootGamePermalink(
           const match = tbl.answers[matchIdx];
           const matchId = ansIds && matchIdx < ansIds.length ? ansIds[matchIdx] : null;
           matchedTableIndices.push(tIdx);
-          claimedKeys.push(`${tIdx}_${match}`);
+          claimedKeys.push(`${tIdx}_${matchIdx}`);
           if (!solvedAnswers[tIdx]) solvedAnswers[tIdx] = new Set();
-          solvedAnswers[tIdx].add(match);
+          solvedAnswers[tIdx].add(matchIdx);
           const matchKey = getPlayerKey(match, matchId);
           if (matchKey) guessedPlayers.add(matchKey);
         }
@@ -1341,23 +1350,23 @@ FootyUI.bootGamePermalink(
             return isSamePlayer(matched, a, aid);
           });
           if (existingIdx !== -1) {
-            const existing = targetTable.answers[existingIdx];
             if (matchedPid && ansIds && !normPid(ansIds[existingIdx])) {
               ansIds[existingIdx] = matchedRawPid;
             }
             if (!solvedAnswers[tIdx]) solvedAnswers[tIdx] = new Set();
-            solvedAnswers[tIdx].add(existing);
+            solvedAnswers[tIdx].add(existingIdx);
           } else {
             // Append new approved player to table answers rather than replacing
             if (!ansIds && matchedPid) {
               ansIds = targetTable.answer_player_ids = targetTable.answers.map(() => null);
             }
             if (ansIds) while (ansIds.length < targetTable.answers.length) ansIds.push(null);
+            const newIdx = targetTable.answers.length;
             targetTable.answers.push(matchedName);
             if (ansIds) ansIds.push(matchedPid ? matchedRawPid : null);
             targetTable.answer_count = targetTable.answers.length;
             if (!solvedAnswers[tIdx]) solvedAnswers[tIdx] = new Set();
-            solvedAnswers[tIdx].add(matchedName);
+            solvedAnswers[tIdx].add(newIdx);
           }
         });
 
@@ -1434,9 +1443,15 @@ FootyUI.bootGamePermalink(
                     tbl.rarity_weights,
                     buckets
                   );
-          solvedSet.forEach((name) => {
-            if (name) tablePicks.push(name);
-            const w = lookupWeight(name);
+          solvedSet.forEach((slotEntry) => {
+            const name = typeof slotEntry === 'number' ? answers[slotEntry] : slotEntry;
+            if (!name) return;
+            tablePicks.push(name);
+            const w =
+              typeof slotEntry === 'number' &&
+              typeof FootyEngineKit.getRarityWeightAtIndex === 'function'
+                ? FootyEngineKit.getRarityWeightAtIndex(slotEntry, tbl.rarity_weights, buckets)
+                : lookupWeight(name);
             picks.push({
               slotKey: String(idx),
               name,
@@ -1518,10 +1533,16 @@ FootyUI.bootGamePermalink(
         hints: Array.from(revealedHints),
         lives: livesCtrl ? livesCtrl.get() : 0,
         wrongGuesses: wrongGuessesCtrl ? wrongGuessesCtrl.getAll() : [],
-        tables: (activeGameData.tables || []).map((t) => ({
-          label: t.label,
-          answers: t.answers,
-        })),
+        tables: (activeGameData.tables || []).map((t) => {
+          const entry = {
+            label: t.label,
+            answers: t.answers,
+          };
+          if (Array.isArray(t.answer_player_ids)) {
+            entry.answer_player_ids = t.answer_player_ids.slice();
+          }
+          return entry;
+        }),
         outcome: outcome,
         totalSolved: totalSolved,
         totalTarget: totalTarget,
@@ -1565,12 +1586,45 @@ FootyUI.bootGamePermalink(
             if (activeGameData.tables[i] && Array.isArray(t.answers)) {
               activeGameData.tables[i].answers = t.answers;
               activeGameData.tables[i].answer_count = t.answers.length;
+              if (Array.isArray(t.answer_player_ids)) {
+                activeGameData.tables[i].answer_player_ids = t.answer_player_ids.slice();
+              }
             }
           });
         }
         if (saved.solvedAnswers) {
           for (const key in saved.solvedAnswers) {
-            solvedAnswers[key] = new Set(saved.solvedAnswers[key]);
+            const tblIdx = Number(key);
+            const tbl =
+              activeGameData && Array.isArray(activeGameData.tables)
+                ? activeGameData.tables[tblIdx]
+                : null;
+            const answers = tbl && Array.isArray(tbl.answers) ? tbl.answers : [];
+            const restoredSet = new Set();
+            const rawEntries = Array.isArray(saved.solvedAnswers[key])
+              ? saved.solvedAnswers[key]
+              : [];
+            rawEntries.forEach((entry) => {
+              if (typeof entry === 'number' && Number.isInteger(entry)) {
+                if (entry >= 0 && entry < answers.length) {
+                  restoredSet.add(entry);
+                }
+              } else if (typeof entry === 'string') {
+                let matchIdx = answers.findIndex(
+                  (a, sIdx) => !restoredSet.has(sIdx) && a === entry
+                );
+                if (matchIdx === -1) {
+                  const normEntry = normalizePlayerName(entry);
+                  matchIdx = answers.findIndex(
+                    (a, sIdx) => !restoredSet.has(sIdx) && normalizePlayerName(a) === normEntry
+                  );
+                }
+                if (matchIdx !== -1) {
+                  restoredSet.add(matchIdx);
+                }
+              }
+            });
+            solvedAnswers[key] = restoredSet;
           }
         }
         if (Array.isArray(saved.guessedPlayers)) {
