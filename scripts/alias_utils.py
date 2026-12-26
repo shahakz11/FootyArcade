@@ -25,14 +25,17 @@ except ImportError:  # pragma: no cover - non-POSIX platforms
     fcntl = None
 
 try:
+    from scripts.name_normalization import INVISIBLE_CHARS_RE, SPECIAL_LATIN_MAP
+except ImportError:
+    from name_normalization import INVISIBLE_CHARS_RE, SPECIAL_LATIN_MAP
+
+try:
     from scripts.nationality_utils import normalize_nationality
 except ImportError:
     from nationality_utils import normalize_nationality
 
 CONFIG_RELATIVE_PATH = os.path.join("data", "aliases_config.json")
 LEGACY_CONFIG_RELATIVE_PATH = os.path.join("private", "aliases_config.json")
-
-INVISIBLE_CHARS_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
 
 
 def has_invisible_format_chars(text):
@@ -207,26 +210,7 @@ def is_placeholder_or_punctuation_club_name(name):
 
 
 LATIN_MAPS = {
-    "canonical": {
-        "ı": "i",
-        "İ": "i",
-        "ł": "l",
-        "Ł": "l",
-        "æ": "ae",
-        "Æ": "ae",
-        "ð": "d",
-        "Ð": "d",
-        "þ": "th",
-        "Þ": "th",
-        "ø": "o",
-        "Ø": "o",
-        "đ": "d",
-        "Đ": "d",
-        "œ": "oe",
-        "Œ": "oe",
-        "ß": "ss",
-        "ẞ": "ss",
-    },
+    "canonical": dict(SPECIAL_LATIN_MAP),
     "auto_reply": {
         "Ø": "O",
         "ø": "o",
