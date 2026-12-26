@@ -344,6 +344,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Is Returning Day",
             "Arcade Streak",
             "Session Games Completed",
+            "Slot Picks",
         ]
 
         gas_rel = "google-apps-script.js"
@@ -357,7 +358,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
-        self.assertIn("sheet_headers_v14_events", gas_content)
+        self.assertIn("sheet_headers_v16_events", gas_content)
         self.assertIn("payload.display_mode", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
@@ -2540,6 +2541,449 @@ console.log('SHELL_HUB_ARCHIVE_TRACKING_OK');
             f"footy-shell hub/archive tracking test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
         )
         self.assertIn("SHELL_HUB_ARCHIVE_TRACKING_OK", proc.stdout)
+
+    def test_bilingual_hub_taxonomy_entity_explore_es_modes_and_marketing_controls(self):
+        """Verify 122 bilingual hub routes, hub CTAs, #explore-entities/#explora-entidades, 12 ES mode slugs, and marketing controls."""
+        hub_dirs = [
+            ("clubs", "clubs"),
+            (os.path.join("es", "clubes"), "clubs"),
+            ("nations", "nations"),
+            (os.path.join("es", "selecciones"), "nations"),
+            ("play", "play"),
+            (os.path.join("es", "jugar"), "play"),
+        ]
+        hub_routes = []
+        for rel_dir, expected_game_id in hub_dirs:
+            full_dir = os.path.join(REPO_ROOT, rel_dir)
+            for root_dir, _dirs, files in os.walk(full_dir):
+                for fname in sorted(files):
+                    if not fname.endswith(".html"):
+                        continue
+                    rel_path = os.path.relpath(os.path.join(root_dir, fname), REPO_ROOT).replace(
+                        os.sep, "/"
+                    )
+                    route_path = "/" + re.sub(r"(?:^|/)index\.html$", "/", rel_path).lstrip("/")
+                    hub_routes.append([route_path, expected_game_id])
+        hub_routes.sort()
+        self.assertEqual(
+            len(hub_routes),
+            122,
+            f"Expected 122 bilingual club/nation/play hub pages, found {len(hub_routes)}",
+        )
+
+        def _extract_section_hrefs(html_rel_path, section_id):
+            with open(os.path.join(REPO_ROOT, html_rel_path), encoding="utf-8") as fh:
+                html = fh.read()
+            m = re.search(
+                rf'<section[^>]+id="{re.escape(section_id)}"[^>]*>(.*?)</section>',
+                html,
+                flags=re.S,
+            )
+            self.assertIsNotNone(m, f"Missing #{section_id} in {html_rel_path}")
+            return re.findall(r'<a[^>]+href="([^"]+)"', m.group(1))
+
+        en_entity_hrefs = _extract_section_hrefs("index.html", "explore-entities")
+        es_entity_hrefs = _extract_section_hrefs("es/index.html", "explora-entidades")
+        self.assertEqual(len(en_entity_hrefs), 18, "Expected 18 links in #explore-entities")
+        self.assertEqual(len(es_entity_hrefs), 18, "Expected 18 links in #explora-entidades")
+
+        node_script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = process.env.REPO_ROOT;
+const SHELL_SRC = fs.readFileSync(path.join(ROOT, 'games/footy-shell.js'), 'utf8');
+const HUB_ROUTES = JSON.parse(process.env.HUB_ROUTES_JSON);
+const EN_ENTITY_HREFS = JSON.parse(process.env.EN_ENTITY_HREFS_JSON);
+const ES_ENTITY_HREFS = JSON.parse(process.env.ES_ENTITY_HREFS_JSON);
+
+function makeNode(tag, { id = '', className = '', attrs = {} } = {}) {
+  const classes = new Set(className.split(/\s+/).filter(Boolean));
+  const attrMap = Object.assign({}, attrs);
+  const listeners = {};
+  const node = {
+    tagName: tag.toUpperCase(),
+    id,
+    className,
+    classList: {
+      contains: (c) => classes.has(c),
+      add: (...cs) => cs.forEach((c) => classes.add(c)),
+      remove: (...cs) => cs.forEach((c) => classes.delete(c)),
+      toggle: (c, f) =>
+        f === undefined
+          ? classes.has(c)
+            ? classes.delete(c)
+            : classes.add(c)
+          : f
+            ? classes.add(c)
+            : classes.delete(c),
+    },
+    innerHTML: '',
+    textContent: '',
+    parentNode: null,
+    parentElement: null,
+    children: [],
+    style: { setProperty() {} },
+    getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrMap, k) ? attrMap[k] : null),
+    setAttribute: (k, v) => {
+      attrMap[k] = String(v);
+    },
+    removeAttribute: (k) => {
+      delete attrMap[k];
+    },
+    hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrMap, k),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: (ev, fn) => {
+      (listeners[ev] ||= []).push(fn);
+    },
+    removeEventListener: (ev, fn) => {
+      if (listeners[ev]) listeners[ev] = listeners[ev].filter((f) => f !== fn);
+    },
+    dispatchEvent: (ev, obj = {}) => {
+      (listeners[ev] || []).forEach((fn) => fn(Object.assign({ type: ev, target: node }, obj)));
+    },
+    appendChild(child) {
+      child.parentNode = this;
+      child.parentElement = this;
+      this.children.push(child);
+      return child;
+    },
+  };
+  if (attrs.href) node.href = attrs.href;
+  return node;
+}
+
+function bootShell(url, consent = 'granted') {
+  const u = new URL(url);
+  const store = new Map(consent === null ? [] : [['playmaker_cookie_consent', consent]]);
+  const sess = new Map();
+  const makeStorage = (m) => ({
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+  });
+  const body = makeNode('body');
+  const fetchCalls = [];
+  const beaconCalls = [];
+  const doc = {
+    readyState: 'complete',
+    referrer: '',
+    documentElement: { lang: u.pathname.startsWith('/es/') ? 'es' : 'en', style: { setProperty() {} } },
+    head: makeNode('head'),
+    body,
+    getElementById: (id) => (id === 'fa-feedback-modal' ? makeNode('div') : null),
+    createElement: (t) => makeNode(t),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const sb = {
+    URL,
+    URLSearchParams,
+    Date,
+    Math,
+    JSON,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    Set,
+    Map,
+    RegExp,
+    Promise,
+    parseInt,
+    parseFloat,
+    isNaN,
+    encodeURIComponent,
+    decodeURIComponent,
+    setTimeout: (fn, ms) => {
+      if (ms === 5000 && typeof fn === 'function') {
+        fn();
+        return null;
+      }
+      return 0;
+    },
+    clearTimeout() {},
+    console: { log() {}, warn() {}, error() {} },
+    localStorage: makeStorage(store),
+    sessionStorage: makeStorage(sess),
+    navigator: {
+      sendBeacon: (_targetUrl, bodyStr) => {
+        const parsed = JSON.parse(bodyStr);
+        if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+          parsed.events.forEach((ev) => beaconCalls.push(ev));
+        } else {
+          beaconCalls.push(parsed);
+        }
+        return true;
+      },
+    },
+    fetch: (_targetUrl, opts) => {
+      if (opts && opts.body) {
+        const parsed = JSON.parse(opts.body);
+        if (parsed && parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+          parsed.events.forEach((ev) => fetchCalls.push(ev));
+        } else {
+          fetchCalls.push(parsed);
+        }
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    },
+    location: {
+      href: u.href,
+      origin: u.origin,
+      hostname: u.hostname,
+      pathname: u.pathname,
+      search: u.search,
+      hash: u.hash,
+    },
+    document: doc,
+    addEventListener() {},
+    removeEventListener() {},
+    gtag() {},
+  };
+  sb.window = sb;
+  sb.self = sb;
+  vm.runInContext(SHELL_SRC, vm.createContext(sb));
+  return { sb, body, fetchCalls, beaconCalls };
+}
+
+// 1. All 122 bilingual club, nation, and play hub routes classify cleanly (never lobby), while / and /es/ stay lobby
+for (const [routePath, expectedGameId] of HUB_ROUTES) {
+  const { sb } = bootShell(`https://playmaker.best${routePath}`);
+  const meta = sb.FootyUI.getActiveGameMetadata();
+  assert.strictEqual(
+    meta.gameId,
+    expectedGameId,
+    `Expected ${routePath} to classify as ${expectedGameId}, got ${meta.gameId}`
+  );
+  assert.notStrictEqual(meta.gameId, 'lobby', `${routePath} must never fall through to lobby`);
+}
+for (const lobbyPath of ['/', '/index.html', '/es', '/es/', '/es/index.html']) {
+  const { sb } = bootShell(`https://playmaker.best${lobbyPath}`);
+  assert.strictEqual(sb.FootyUI.getActiveGameMetadata().gameId, 'lobby', `${lobbyPath} must remain lobby`);
+}
+
+// 2. Outbound daily game CTAs, league-mode CTAs, main lobby CTAs, and breadcrumb/suggestion exclusions on clubs/nations/play
+const hubCtaCases = [
+  ['https://playmaker.best/clubs/real-madrid/', 'clubs', '/games/passport_fc.html', 'passport_fc', undefined],
+  ['https://playmaker.best/es/clubes/real-madrid/', 'clubs', '/es/ligas/la-liga/esto-y-aquello/', 'this_and_that', 'la-liga'],
+  ['https://playmaker.best/nations/brazil/', 'nations', '/games/passport_fc.html', 'passport_fc', undefined],
+  ['https://playmaker.best/es/selecciones/brasil/', 'nations', '/es/ligas/mundial/cadena-de-jugadores/', 'player_chain', 'world-cup'],
+  ['https://playmaker.best/play/online-challenge/', 'play', '/games/top_transfers.html?mode=open-challenge', 'top_transfers', undefined],
+  ['https://playmaker.best/es/jugar/reto-online/', 'play', '/es/games/more_or_less.html?mode=open-challenge', 'more_or_less', undefined],
+];
+for (const [pageUrl, expectedFrom, href, expectedTo, expectedLeague] of hubCtaCases) {
+  const { body, beaconCalls } = bootShell(pageUrl);
+  const main = makeNode('main');
+  const gameLink = makeNode('a', { attrs: { href } });
+  main.appendChild(gameLink);
+  const lobbyCta = makeNode('a', { attrs: { href: pageUrl.includes('/es/') ? '/es/' : '/' } });
+  main.appendChild(lobbyCta);
+  const crumbNav = makeNode('nav', {
+    attrs: { 'aria-label': pageUrl.includes('/es/') ? 'Ruta de navegación' : 'Breadcrumb' },
+  });
+  const crumbHome = makeNode('a', { attrs: { href: pageUrl.includes('/es/') ? '/es/' : '/' } });
+  crumbNav.appendChild(crumbHome);
+  main.appendChild(crumbNav);
+  const suggestionCard = makeNode('a', {
+    className: 'fa-suggestion-card',
+    attrs: { href: '/games/top_scorers.html' },
+  });
+  main.appendChild(suggestionCard);
+
+  beaconCalls.length = 0;
+  body.dispatchEvent('click', { target: gameLink });
+  assert.strictEqual(beaconCalls.length, 1, `Game CTA ${href} on ${pageUrl} must emit 1 event`);
+  assert.strictEqual(beaconCalls[0].eventName, 'content_cta_click');
+  assert.strictEqual(beaconCalls[0].from_game, expectedFrom);
+  assert.strictEqual(beaconCalls[0].to_game, expectedTo);
+  assert.strictEqual(beaconCalls[0].target, expectedTo);
+  if (expectedLeague) {
+    assert.strictEqual(beaconCalls[0].league_id, expectedLeague);
+  }
+
+  beaconCalls.length = 0;
+  body.dispatchEvent('click', { target: lobbyCta });
+  assert.strictEqual(beaconCalls.length, 1, `Main lobby CTA on ${pageUrl} must emit 1 event`);
+  assert.strictEqual(beaconCalls[0].eventName, 'content_cta_click');
+  assert.strictEqual(beaconCalls[0].from_game, expectedFrom);
+  assert.strictEqual(beaconCalls[0].to_game, 'lobby');
+  assert.ok(beaconCalls[0].extraDetails.includes('cta: lobby_hero'));
+
+  beaconCalls.length = 0;
+  body.dispatchEvent('click', { target: crumbHome });
+  body.dispatchEvent('click', { target: suggestionCard });
+  assert.strictEqual(beaconCalls.length, 0, `Breadcrumb and suggestion card must not emit content_cta_click on ${pageUrl}`);
+}
+
+// 3. All 18 links in #explore-entities (EN) and #explora-entidades (ES) emit lobby_explore_grid with normalized target
+const expectedNormalizedTargets = [
+  'clubs',
+  'nations',
+  'real-madrid',
+  'barcelona',
+  'arsenal',
+  'manchester-united',
+  'liverpool',
+  'bayern-munich',
+  'ac-milan',
+  'juventus',
+  'brazil',
+  'france',
+  'england',
+  'germany',
+  'argentina',
+  'uruguay',
+  'spain',
+  'italy',
+];
+for (const [pageUrl, sectionId, hrefs] of [
+  ['https://playmaker.best/', 'explore-entities', EN_ENTITY_HREFS],
+  ['https://playmaker.best/es/', 'explora-entidades', ES_ENTITY_HREFS],
+]) {
+  const { body, beaconCalls } = bootShell(pageUrl);
+  assert.strictEqual(hrefs.length, expectedNormalizedTargets.length);
+  hrefs.forEach((href, idx) => {
+    const section = makeNode('section', { id: sectionId });
+    const a = makeNode('a', { attrs: { href } });
+    const span = makeNode('span');
+    a.appendChild(span);
+    section.appendChild(a);
+    beaconCalls.length = 0;
+    body.dispatchEvent('click', { target: span });
+    assert.strictEqual(beaconCalls.length, 1, `Entity explore link ${href} in #${sectionId} must emit 1 event`);
+    assert.strictEqual(beaconCalls[0].eventName, 'content_cta_click');
+    assert.strictEqual(beaconCalls[0].from_game, 'lobby');
+    assert.strictEqual(beaconCalls[0].method, 'lobby_explore_grid');
+    assert.strictEqual(beaconCalls[0].target, expectedNormalizedTargets[idx]);
+    assert.ok(beaconCalls[0].extraDetails.includes('surface: lobby_explore'));
+  });
+}
+
+// 4. All 12 Spanish league-mode slugs resolve in ES_MODE_SLUGS without data-game-id
+const esModeSlugCases = [
+  ['cadena-de-jugadores', 'player_chain'],
+  ['companeros', 'teammates'],
+  ['conexion-de-clubes', 'club_connect'],
+  ['cualquiera-menos', 'anyone_but'],
+  ['destino-de-fichaje', 'transfer_destination'],
+  ['esto-y-aquello', 'this_and_that'],
+  ['jugo-con', 'played_with'],
+  ['mas-o-menos', 'more_or_less'],
+  ['maximos-goleadores', 'top_scorers'],
+  ['once-inicial', 'linem_up'],
+  ['pasaporte-fc', 'passport_fc'],
+  ['top-fichajes', 'top_transfers'],
+];
+{
+  const { body, beaconCalls } = bootShell('https://playmaker.best/es/ligas/');
+  for (const [esSlug, expectedGameId] of esModeSlugCases) {
+    const href = `/es/ligas/premier-league/${esSlug}/`;
+    const anchor = makeNode('a', { attrs: { href } });
+    beaconCalls.length = 0;
+    body.dispatchEvent('click', { target: anchor });
+    assert.strictEqual(beaconCalls.length, 1, `ES league mode link ${href} must emit 1 league_hub_game_click`);
+    assert.strictEqual(beaconCalls[0].eventName, 'league_hub_game_click');
+    assert.strictEqual(beaconCalls[0].from_game, 'leagues');
+    assert.strictEqual(beaconCalls[0].to_game, expectedGameId);
+    assert.strictEqual(beaconCalls[0].league_id, 'premier-league');
+  }
+}
+
+// 5. Marketing press hub hero CTA and [data-copy-target] buttons (EN & ES, granted & denied consent)
+const marketingCases = [
+  [
+    'https://playmaker.best/marketing.html',
+    'play/online-challenge/',
+    ['backlink-html-en', 'backlink-md-en', 'boilerplate-short-en', 'boilerplate-long-en'],
+  ],
+  [
+    'https://playmaker.best/es/marketing.html',
+    'jugar/reto-online/',
+    ['backlink-html-es', 'backlink-md-es', 'boilerplate-short-es', 'boilerplate-long-es'],
+  ],
+];
+for (const [pageUrl, heroHref, copyIds] of marketingCases) {
+  const { body, beaconCalls, fetchCalls } = bootShell(pageUrl, 'granted');
+  let prevented = false;
+  const heroAnchor = makeNode('a', { attrs: { href: heroHref } });
+  beaconCalls.length = 0;
+  body.dispatchEvent('click', {
+    target: heroAnchor,
+    preventDefault: () => {
+      prevented = true;
+    },
+  });
+  assert.strictEqual(prevented, false, 'Marketing hero CTA tracking must not prevent navigation');
+  assert.strictEqual(beaconCalls.length, 1, `Hero CTA ${heroHref} on ${pageUrl} must emit 1 beacon event`);
+  assert.strictEqual(beaconCalls[0].eventName, 'content_cta_click');
+  assert.strictEqual(beaconCalls[0].from_game, 'marketing');
+  assert.strictEqual(beaconCalls[0].to_game, 'play');
+  assert.strictEqual(beaconCalls[0].target, 'open_challenge');
+  assert.strictEqual(beaconCalls[0].method, 'marketing_hero_cta');
+
+  for (const copyId of copyIds) {
+    const btn = makeNode('button', { attrs: { 'data-copy-target': copyId } });
+    const label = makeNode('span', { className: 'copy-label' });
+    btn.appendChild(label);
+    fetchCalls.length = 0;
+    let copyPrevented = false;
+    body.dispatchEvent('click', {
+      target: label,
+      preventDefault: () => {
+        copyPrevented = true;
+      },
+    });
+    assert.strictEqual(copyPrevented, false, `Copy button ${copyId} tracking must not prevent default`);
+    assert.strictEqual(fetchCalls.length, 1, `Copy button ${copyId} on ${pageUrl} must emit 1 event`);
+    assert.strictEqual(fetchCalls[0].eventName, 'press_snippet_copy');
+    assert.strictEqual(fetchCalls[0].from_game, 'marketing');
+    assert.strictEqual(fetchCalls[0].target, copyId);
+    assert.strictEqual(fetchCalls[0].method, 'copy_button');
+    assert.ok(fetchCalls[0].extraDetails.includes(`snippet: ${copyId}`));
+  }
+
+  // Consent denied: zero events dispatched and no exceptions thrown
+  const denied = bootShell(pageUrl, 'denied');
+  denied.fetchCalls.length = 0;
+  denied.beaconCalls.length = 0;
+  denied.body.dispatchEvent('click', { target: makeNode('a', { attrs: { href: heroHref } }) });
+  denied.body.dispatchEvent('click', {
+    target: makeNode('button', { attrs: { 'data-copy-target': copyIds[0] } }),
+  });
+  assert.strictEqual(denied.beaconCalls.length, 0);
+  assert.strictEqual(denied.fetchCalls.length, 0);
+}
+
+console.log('BILINGUAL_HUB_ENTITY_ES_MODES_MARKETING_OK');
+"""
+        env = dict(
+            os.environ,
+            REPO_ROOT=REPO_ROOT,
+            HUB_ROUTES_JSON=json.dumps(hub_routes),
+            EN_ENTITY_HREFS_JSON=json.dumps(en_entity_hrefs),
+            ES_ENTITY_HREFS_JSON=json.dumps(es_entity_hrefs),
+        )
+        proc = subprocess.run(
+            ["node", "-e", node_script],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"Bilingual hub/entity/ES-mode/marketing analytics test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+        self.assertIn("BILINGUAL_HUB_ENTITY_ES_MODES_MARKETING_OK", proc.stdout)
 
 
 INTERNAL_ANALYTICS_CONTROL_FLAGS = frozenset({"useBeacon", "keepalive"})

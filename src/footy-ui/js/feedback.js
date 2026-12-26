@@ -1,4 +1,7 @@
 // User feedback modal and webhook submission
+import '../css/lazy-tokens.css';
+import '../css/modals.css';
+import '../css/feedback-modal.css';
 import {
   $id,
   $el,
@@ -138,12 +141,12 @@ export async function submitFeedbackPayload(rawPayload) {
   return { ok: true, data, payload };
 }
 
-export function openFeedback(prefill) {
+export function openFeedback(prefill, opts) {
   if (typeof openFeedbackModalHandler !== 'function') {
     initFeedbackSystem();
   }
   if (typeof openFeedbackModalHandler === 'function') {
-    openFeedbackModalHandler(prefill || {});
+    openFeedbackModalHandler(prefill || {}, opts);
   }
 }
 
@@ -345,7 +348,7 @@ export function initFeedbackSystem() {
   closeBtn?.addEventListener('click', closeModal);
 
   // Open modal helper
-  const openFeedbackModal = (prefillOrTrigger) => {
+  const openFeedbackModal = (prefillOrTrigger, opts) => {
     const isEl = prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number';
     const attrCat = isEl && prefillOrTrigger.getAttribute?.('data-feedback-category');
     const prefill = isEl
@@ -361,7 +364,15 @@ export function initFeedbackSystem() {
       triggerEl: prefill.triggerEl || trigger,
       onRequestClose: closeModal,
     });
+    const entrySource =
+      opts?.entrySource ||
+      opts?.entry_source ||
+      prefill.entrySource ||
+      prefill.entry_source ||
+      prefill.triggerEl?._faEntrySourceOverride ||
+      '';
     trackEvent('feedback_open', {
+      ...(entrySource ? { entry_source: entrySource } : {}),
       extraDetails: activeFeedbackContext.gameId !== 'lobby' ? activeFeedbackContext.gameId : '',
     });
   };

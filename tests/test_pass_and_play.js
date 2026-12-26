@@ -210,6 +210,16 @@ function createTestEnv(opts = {}) {
     querySelector: (sel) => {
       if (sel === '#fa-guess-panel') return guessPanel;
       if (sel === 'main') return main;
+      if (sel === 'link[href*="footy-ui.min.css"]') {
+        return (
+          collectMatchingNodes(
+            head,
+            (el) =>
+              el.tagName === 'LINK' &&
+              String(el.getAttribute?.('href') || '').includes('footy-ui.min.css')
+          )[0] || null
+        );
+      }
       if (sel.startsWith('#')) return findById(body, sel.slice(1)) || findById(head, sel.slice(1));
       return null;
     },
@@ -5068,6 +5078,425 @@ async function runTests() {
     assert.ok(
       !esNoClock.includes('Reloj de turno') && !esNoClock.includes('⏱️'),
       `ES Pass & Play share text must omit shot clock when 0: ${esNoClock}`
+    );
+  }
+
+  // 28. HUD anchorSelector precedence (#arena-section, #active-round-card), invalid selector fallback,
+  //     <main> prepend fallback, and #give-up-btn / #pnp-trigger-btn hide & restore
+  {
+    // 28a. More or Less: anchorSelector '#arena-section' mounts HUD as direct child of <main>
+    //      before #arena-section even when #fa-guess-panel is nested inside #challenger-card
+    {
+      const env = createTestEnv();
+      const main = env.document.querySelector('main');
+      const existingGuess = env.document.getElementById('fa-guess-panel');
+      main.removeChild(existingGuess);
+
+      const arena = createFakeElement('section');
+      arena.id = 'arena-section';
+      const challengerCard = createFakeElement('div');
+      challengerCard.id = 'challenger-card';
+      challengerCard.appendChild(existingGuess);
+      arena.appendChild(challengerCard);
+      main.appendChild(arena);
+
+      const pnp = env.window.FootyPassAndPlay;
+      pnp.startMatch(
+        {
+          gameId: 'more_or_less',
+          anchorSelector: '#arena-section',
+          initialLives: 5,
+          getPuzzleNum: () => 6,
+          resetBoardForMatch() {},
+          exitToSolo() {},
+        },
+        { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 }
+      );
+
+      const hud = env.document.getElementById('fa-pnp-hud');
+      assert.ok(hud, 'HUD must mount for More or Less');
+      assert.strictEqual(hud.parentNode, main, 'More or Less HUD must be a direct child of <main>');
+      assert.strictEqual(
+        main.children.indexOf(hud) + 1,
+        main.children.indexOf(arena),
+        'More or Less HUD must mount immediately before #arena-section'
+      );
+      assert.strictEqual(
+        challengerCard.children.includes(hud),
+        false,
+        'More or Less HUD must not mount inside #challenger-card'
+      );
+    }
+
+    // 28b. Teammates: anchorSelector '#active-round-card' mounts HUD as direct child of <main>
+    //      before #active-round-card even when #fa-guess-panel is nested inside #active-round-card
+    {
+      const env = createTestEnv();
+      const main = env.document.querySelector('main');
+      const existingGuess = env.document.getElementById('fa-guess-panel');
+      main.removeChild(existingGuess);
+
+      const roundCard = createFakeElement('section');
+      roundCard.id = 'active-round-card';
+      roundCard.appendChild(existingGuess);
+      main.appendChild(roundCard);
+
+      const pnp = env.window.FootyPassAndPlay;
+      pnp.startMatch(
+        {
+          gameId: 'teammates',
+          anchorSelector: '#active-round-card',
+          initialLives: 5,
+          getPuzzleNum: () => 9,
+          resetBoardForMatch() {},
+          exitToSolo() {},
+        },
+        { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 }
+      );
+
+      const hud = env.document.getElementById('fa-pnp-hud');
+      assert.ok(hud, 'HUD must mount for Teammates');
+      assert.strictEqual(hud.parentNode, main, 'Teammates HUD must be a direct child of <main>');
+      assert.strictEqual(
+        main.children.indexOf(hud) + 1,
+        main.children.indexOf(roundCard),
+        'Teammates HUD must mount immediately before #active-round-card'
+      );
+      assert.strictEqual(
+        roundCard.children.includes(hud),
+        false,
+        'Teammates HUD must not mount inside #active-round-card'
+      );
+    }
+
+    // 28c. Invalid anchorSelector safely falls back to #fa-guess-panel
+    {
+      const env = createTestEnv();
+      const main = env.document.querySelector('main');
+      const guessPanel = env.document.getElementById('fa-guess-panel');
+      const origQs = env.document.querySelector;
+      env.document.querySelector = (sel) => {
+        if (sel === '###invalid[selector') {
+          throw new SyntaxError('Failed to execute querySelector');
+        }
+        return origQs(sel);
+      };
+
+      const pnp = env.window.FootyPassAndPlay;
+      pnp.startMatch(
+        {
+          gameId: 'top_transfers',
+          anchorSelector: '###invalid[selector',
+          initialLives: 5,
+          getPuzzleNum: () => 1,
+          resetBoardForMatch() {},
+          exitToSolo() {},
+        },
+        { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 }
+      );
+
+      const hud = env.document.getElementById('fa-pnp-hud');
+      assert.ok(hud, 'HUD must still mount when anchorSelector is invalid');
+      assert.strictEqual(hud.parentNode, main, 'Fallback HUD must mount inside <main>');
+      assert.strictEqual(
+        main.children.indexOf(hud) + 1,
+        main.children.indexOf(guessPanel),
+        'Invalid anchorSelector must fall back to inserting before #fa-guess-panel'
+      );
+    }
+
+    // 28d. When anchor resolves to <main>, HUD prepends as first child of <main>
+    {
+      const env = createTestEnv();
+      const main = env.document.querySelector('main');
+      const existingGuess = env.document.getElementById('fa-guess-panel');
+      main.removeChild(existingGuess);
+      const firstContent = createFakeElement('div');
+      firstContent.id = 'existing-content';
+      main.appendChild(firstContent);
+      env.document.querySelector = (sel) => (sel === 'main' ? main : null);
+
+      const pnp = env.window.FootyPassAndPlay;
+      pnp.startMatch(
+        {
+          gameId: 'top_transfers',
+          anchorSelector: '#does-not-exist',
+          initialLives: 5,
+          getPuzzleNum: () => 1,
+          resetBoardForMatch() {},
+          exitToSolo() {},
+        },
+        { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 }
+      );
+
+      const hud = env.document.getElementById('fa-pnp-hud');
+      assert.ok(hud, 'HUD must mount when falling back to <main>');
+      assert.strictEqual(hud.parentNode, main, '<main> fallback must mount inside <main>');
+      assert.strictEqual(
+        main.children[0],
+        hud,
+        '<main> fallback must prepend HUD as the first child of <main>'
+      );
+      assert.strictEqual(
+        main.children[1],
+        firstContent,
+        'Existing <main> child must remain after prepended HUD'
+      );
+    }
+
+    // 28e. hideSoloControls hides #give-up-btn and #pnp-trigger-btn and restoreSoloControls restores display
+    {
+      const env = createTestEnv();
+      const main = env.document.querySelector('main');
+      const giveUpBtn = createFakeElement('button');
+      giveUpBtn.id = 'give-up-btn';
+      giveUpBtn.style.display = 'inline-flex';
+      const triggerBtn = createFakeElement('button');
+      triggerBtn.id = 'pnp-trigger-btn';
+      triggerBtn.style.display = '';
+      main.appendChild(giveUpBtn);
+      main.appendChild(triggerBtn);
+
+      const pnp = env.window.FootyPassAndPlay;
+      pnp.startMatch(
+        {
+          gameId: 'more_or_less',
+          anchorSelector: '#fa-guess-panel',
+          initialLives: 5,
+          getPuzzleNum: () => 6,
+          resetBoardForMatch() {},
+          exitToSolo() {},
+        },
+        { p1Name: 'Alex', p2Name: 'Sam', livesPerPlayer: 5 }
+      );
+
+      assert.strictEqual(
+        giveUpBtn.style.display,
+        'none',
+        '#give-up-btn must be hidden during active Pass & Play match'
+      );
+      assert.strictEqual(
+        triggerBtn.style.display,
+        'none',
+        '#pnp-trigger-btn must be hidden during active Pass & Play match'
+      );
+
+      pnp.exitToSolo();
+      assert.strictEqual(
+        giveUpBtn.style.display,
+        'inline-flex',
+        'exitToSolo must restore #give-up-btn prior inline display value'
+      );
+      assert.strictEqual(
+        triggerBtn.style.display,
+        '',
+        'exitToSolo must restore #pnp-trigger-btn prior inline display value'
+      );
+    }
+
+    // 28f. Shared Top 10 engine explicitly declares anchorSelector: '#fa-guess-panel'
+    {
+      const top10Src = fs.readFileSync(path.join(ROOT, 'games', 'footy-top10-engine.js'), 'utf8');
+      assert.ok(
+        /bindPassAndPlay\?\.\(\{[\s\S]*?anchorSelector:\s*'#fa-guess-panel'/.test(top10Src),
+        'games/footy-top10-engine.js must declare explicit anchorSelector: "#fa-guess-panel"'
+      );
+    }
+  }
+
+  // Manifest-hashed chunk loading (no speculative asset-versioned chunk fetch)
+  {
+    // A. Versioned stylesheet link (?v=66) + manifest with content-hashed chunks:
+    //    must fetch index.json?v=66 and c0.json?v=<chunkHash>, with zero c0.json?v=66 requests.
+    const env = createTestEnv({
+      pathname: '/games/top_transfers.html',
+      fetch: async (url) => {
+        if (url === '../games/league-packs/champions-league/top_transfers/index.json?v=66') {
+          return {
+            ok: true,
+            json: async () => ({
+              count: 2,
+              chunk_size: 10,
+              version: 'pack_v2',
+              chunks: ['chunkHash9a8b'],
+            }),
+          };
+        }
+        if (
+          url === '../games/league-packs/champions-league/top_transfers/c0.json?v=chunkHash9a8b'
+        ) {
+          return {
+            ok: true,
+            json: async () => ({
+              puzzles: [
+                {
+                  id: 'cl-tt-1',
+                  puzzle_num: 1,
+                  data: { target_club: 'Real Madrid', answers: ['Jude Bellingham'] },
+                },
+              ],
+            }),
+          };
+        }
+        return { ok: false, status: 404 };
+      },
+    });
+    const cssLink = env.document.createElement('link');
+    cssLink.setAttribute('href', '../games/footy-ui.min.css?v=66');
+    env.document.head.appendChild(cssLink);
+
+    const loaded = await env.pnp.loadLeaguePackPuzzle('champions-league', 'top_transfers', 0);
+    assert.strictEqual(loaded.meta.puzzleId, 'cl-tt-1');
+    assert.deepStrictEqual(
+      env.fetchedUrls,
+      [
+        '../games/league-packs/champions-league/top_transfers/index.json?v=66',
+        '../games/league-packs/champions-league/top_transfers/c0.json?v=chunkHash9a8b',
+      ],
+      'loadLeaguePackPuzzle must wait for index.json?v=66 and fetch c0.json?v=<chunkHash> with zero c0.json?v=66 requests'
+    );
+    assert.strictEqual(
+      env.fetchedUrls.some((u) => u.includes('c0.json?v=66')),
+      false,
+      'Must never issue a speculative c0.json?v=66 request'
+    );
+  }
+
+  {
+    // B. Manifest without chunks hashes falls back to m.version or unversioned c{chunkIdx}.json
+    //    and keeps parallel _pools prefetching working.
+    let releaseChunk;
+    const chunkGate = new Promise((resolve) => {
+      releaseChunk = resolve;
+    });
+    let chunkResolved = false;
+    let poolStartedBeforeChunkResolved = false;
+
+    const envVersionFallback = createTestEnv({
+      pathname: '/games/player_chain.html',
+      fetch: async (url) => {
+        if (url === '../games/league-packs/la-liga/player_chain/index.json?v=66') {
+          return {
+            ok: true,
+            json: async () => ({
+              count: 1,
+              chunk_size: 10,
+              version: 'legacy_v3',
+              pools: { pc_ll: 'pool_hash_1' },
+              puzzle_pools: ['pc_ll'],
+            }),
+          };
+        }
+        if (url === '../games/league-packs/la-liga/player_chain/c0.json?v=legacy_v3') {
+          await chunkGate;
+          chunkResolved = true;
+          return {
+            ok: true,
+            json: async () => ({
+              puzzles: [
+                {
+                  id: 'll-pc-1',
+                  puzzle_num: 1,
+                  data: {
+                    target_player: 'Xavi',
+                    steps: [
+                      {
+                        step_number: 1,
+                        club: 'Barcelona',
+                        valid_players_pool: { id: 'pc_ll', v: 'pool_hash_1' },
+                      },
+                    ],
+                  },
+                },
+              ],
+            }),
+          };
+        }
+        if (url === '../games/league-packs/_pools/pc_ll.json?v=pool_hash_1') {
+          if (!chunkResolved) poolStartedBeforeChunkResolved = true;
+          releaseChunk();
+          return {
+            ok: true,
+            json: async () => ({
+              valid_players: ['Xavi'],
+              valid_player_ids: [7607],
+            }),
+          };
+        }
+        return { ok: false, status: 404 };
+      },
+    });
+    const cssLink = envVersionFallback.document.createElement('link');
+    cssLink.setAttribute('href', '../games/footy-ui.min.css?v=66');
+    envVersionFallback.document.head.appendChild(cssLink);
+
+    const loadedVersioned = await envVersionFallback.pnp.loadLeaguePackPuzzle(
+      'la-liga',
+      'player_chain',
+      0
+    );
+    assert.strictEqual(loadedVersioned.meta.puzzleId, 'll-pc-1');
+    assert.strictEqual(
+      poolStartedBeforeChunkResolved,
+      true,
+      '_pools prefetch must still run in parallel with chunk fetch when chunks hashes are omitted'
+    );
+    assert.ok(
+      envVersionFallback.fetchedUrls.includes(
+        '../games/league-packs/la-liga/player_chain/c0.json?v=legacy_v3'
+      ),
+      'Must fall back to m.version when m.chunks is absent'
+    );
+    assert.strictEqual(
+      envVersionFallback.fetchedUrls.some((u) => u.includes('c0.json?v=66')),
+      false,
+      'Must not fetch c0.json?v=66 when falling back to m.version'
+    );
+
+    // Unversioned fallback when neither m.chunks nor m.version is present
+    const envUnversioned = createTestEnv({
+      pathname: '/games/top_transfers.html',
+      fetch: async (url) => {
+        if (url === '../games/league-packs/bundesliga/top_transfers/index.json?v=66') {
+          return {
+            ok: true,
+            json: async () => ({ count: 1, chunk_size: 10 }),
+          };
+        }
+        if (url === '../games/league-packs/bundesliga/top_transfers/c0.json') {
+          return {
+            ok: true,
+            json: async () => ({
+              puzzles: [
+                {
+                  id: 'bl-tt-1',
+                  puzzle_num: 1,
+                  data: { target_club: 'Bayern Munich', answers: ['Harry Kane'] },
+                },
+              ],
+            }),
+          };
+        }
+        return { ok: false, status: 404 };
+      },
+    });
+    const cssLink2 = envUnversioned.document.createElement('link');
+    cssLink2.setAttribute('href', '../games/footy-ui.min.css?v=66');
+    envUnversioned.document.head.appendChild(cssLink2);
+
+    const loadedUnversioned = await envUnversioned.pnp.loadLeaguePackPuzzle(
+      'bundesliga',
+      'top_transfers',
+      0
+    );
+    assert.strictEqual(loadedUnversioned.meta.puzzleId, 'bl-tt-1');
+    assert.deepStrictEqual(
+      envUnversioned.fetchedUrls,
+      [
+        '../games/league-packs/bundesliga/top_transfers/index.json?v=66',
+        '../games/league-packs/bundesliga/top_transfers/c0.json',
+      ],
+      'Must fall back to unversioned c0.json when neither m.chunks nor m.version is present'
     );
   }
 

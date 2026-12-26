@@ -52,15 +52,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../games/tailwind.min.css?v=72"/>
-<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=72"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-37YDJCXP.js"/>
-<link rel="modulepreload" href="../../../games/chunks/chunk-632GLGNO.js"/>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=72" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../games/tailwind.min.css?v=78"/>
+<link rel="stylesheet" href="../../../games/footy-ui.min.css?v=78"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-JV4Q3ZN3.js"/>
+<link rel="modulepreload" href="../../../games/chunks/chunk-PFG6J7CL.js"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=72"/>
+<link rel="stylesheet" href="../../../games/footy-ui-deferred.min.css?v=78"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/bundesliga/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=72",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=1a74b2465596",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../games/league-packs",d=b+"/bundesliga/player_chain",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=78",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=1a74b2465596",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -167,7 +167,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-player_chain-en.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-25"
+      "dateModified": "2026-12-26"
     },
     {
       "@type": "BreadcrumbList",
@@ -492,6 +492,7 @@ Roberto Baggio
 </div>
 </section>
 
+<section class="max-w-2xl mx-auto mt-16 space-y-8" aria-label="Game Guide and More Challenges">
 <!-- GEO:ARTICLE_START -->
             <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/" class="hover:text-on-background transition-colors">Home</a>
@@ -776,86 +777,13 @@ Roberto Baggio
                 </div>
             </section>
 <!-- GEO:HOWTO_FAQ_END -->
+
+
+</section>
 </main>
 
-<div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-<div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
-<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Close how to play modal">
-<span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
-</button>
-<h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">HOW TO PLAY</h2>
-<div class="space-y-3 text-sm text-on-surface-variant leading-relaxed font-body">
-<p><strong class="text-on-background font-title">Goal:</strong> Unmask the mystery <strong class="text-on-background font-title">Player of the Day</strong> by identifying footballers across an expanding chain of career clubs.</p>
-<p><strong class="text-on-background font-title">1. Chain Progression:</strong> Start with 1 club. Each step adds another club to the chain—name any player who represented all active clubs in the chain to advance.</p>
-<p><strong class="text-on-background font-title">2. 🎯 Instant Win:</strong> Guess the Player of the Day at <em>any</em> stage to end the game immediately in victory!</p>
-<p><strong class="text-on-background font-title">3. Clues &amp; Skip:</strong> Reveal Nationality or Position hints for the mystery player, or skip a tricky club combination without penalty.</p>
-<p><strong class="text-on-background font-title">4. Lives &amp; VAR:</strong> Guessing an invalid player who does not match all active clubs deducts 1 life. Appeal disputed answers via official VAR review.</p>
-<p><strong class="text-on-background font-title">5. No Repeat Guesses:</strong> Once a footballer is submitted, they cannot be reused in that session.</p>
-<p><strong class="text-on-background font-title">6. Database Scope:</strong> Includes official senior club appearances and transfers since 1990 alongside verified historic legends throughout football history.</p>
-
-</div>
-<button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">
-GOT IT
-</button>
-</div>
-</div>
-
-<div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
-<div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
-<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Close modal">
-<span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
-</button>
-<span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
-<div class="space-y-1 sm:space-y-2">
-<h2 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">COMPLETED</h2>
-<p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
-</div>
-
-<div class="bg-background/50 border border-white/5 rounded-2xl p-3 sm:p-4 text-center">
-<span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">THE MYSTERY PLAYER WAS</span>
-<span id="modal-player-name" class="font-headline text-xl sm:text-2xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">...</span>
-</div>
-
-<div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
-<img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="Player celebration GIF" />
-</div>
-
-<div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Steps</span>
-<span id="modal-score" class="font-headline text-2xl sm:text-3xl text-accent">0/0</span>
-</div>
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Streak</span>
-<span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-white">0</span>
-</div>
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Best</span>
-<span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
-</div>
-</div>
-
-<div id="bit-wrapper" class="hidden space-y-2">
-<p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Play Past Puzzles</p>
-<div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
-</div>
-
-<div class="flex gap-3 pt-1">
-<button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer">
-<span class="material-symbols-outlined text-md" aria-hidden="true">share</span> SHARE
-</button>
-<button id="modal-close-btn2" class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all cursor-pointer">
-CLOSE
-</button>
-</div>
-</div>
-</div>
-
-<section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Game Guide and More Challenges">
-
-
-
-<div id="fa-game-suggestions" data-current-game="player_chain">
+    <aside class="max-w-2xl mx-auto px-4 mt-8" aria-label="More Daily Challenges">
+        <div id="fa-game-suggestions" data-current-game="player_chain">
 <!-- GEO:SUGGESTIONS_START -->
 <section class="fa-suggestions-wrapper">
 <div class="fa-suggestions-header">
@@ -1011,7 +939,7 @@ CLOSE
 </section>
 <!-- GEO:SUGGESTIONS_END -->
 </div>
-</section>
+    </aside>
 
 <footer class="mt-20 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4">
 <div class="flex items-center justify-center gap-4 text-on-surface-variant">
@@ -1206,10 +1134,83 @@ CLOSE
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../games/footy-i18n.en.min.js?v=72"></script>
-<script type="module" src="../../../games/footy-ui.min.js?v=72"></script>
-<script defer src="../../../games/footy-permalink.min.js?v=72"></script>
-<script defer src="../../../games/footy-league-mode.min.js?v=72"></script>
+<div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+<div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
+<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Close how to play modal">
+<span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
+</button>
+<h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">HOW TO PLAY</h2>
+<div class="space-y-3 text-sm text-on-surface-variant leading-relaxed font-body">
+<p><strong class="text-on-background font-title">Goal:</strong> Unmask the mystery <strong class="text-on-background font-title">Player of the Day</strong> by identifying footballers across an expanding chain of career clubs.</p>
+<p><strong class="text-on-background font-title">1. Chain Progression:</strong> Start with 1 club. Each step adds another club to the chain—name any player who represented all active clubs in the chain to advance.</p>
+<p><strong class="text-on-background font-title">2. 🎯 Instant Win:</strong> Guess the Player of the Day at <em>any</em> stage to end the game immediately in victory!</p>
+<p><strong class="text-on-background font-title">3. Clues &amp; Skip:</strong> Reveal Nationality or Position hints for the mystery player, or skip a tricky club combination without penalty.</p>
+<p><strong class="text-on-background font-title">4. Lives &amp; VAR:</strong> Guessing an invalid player who does not match all active clubs deducts 1 life. Appeal disputed answers via official VAR review.</p>
+<p><strong class="text-on-background font-title">5. No Repeat Guesses:</strong> Once a footballer is submitted, they cannot be reused in that session.</p>
+<p><strong class="text-on-background font-title">6. Database Scope:</strong> Includes official senior club appearances and transfers since 1990 alongside verified historic legends throughout football history.</p>
+
+</div>
+<button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">
+GOT IT
+</button>
+</div>
+</div>
+
+<div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
+<div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
+<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Close modal">
+<span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
+</button>
+<span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
+<div class="space-y-1 sm:space-y-2">
+<h2 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">COMPLETED</h2>
+<p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
+</div>
+
+<div class="bg-background/50 border border-white/5 rounded-2xl p-3 sm:p-4 text-center">
+<span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">THE MYSTERY PLAYER WAS</span>
+<span id="modal-player-name" class="font-headline text-xl sm:text-2xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">...</span>
+</div>
+
+<div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
+<img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="Player celebration GIF" />
+</div>
+
+<div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Steps</span>
+<span id="modal-score" class="font-headline text-2xl sm:text-3xl text-accent">0/0</span>
+</div>
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Streak</span>
+<span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-white">0</span>
+</div>
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Best</span>
+<span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
+</div>
+</div>
+
+<div id="bit-wrapper" class="hidden space-y-2">
+<p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Play Past Puzzles</p>
+<div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
+</div>
+
+<div class="flex gap-3 pt-1">
+<button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer">
+<span class="material-symbols-outlined text-md" aria-hidden="true">share</span> SHARE
+</button>
+<button id="modal-close-btn2" class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all cursor-pointer">
+CLOSE
+</button>
+</div>
+</div>
+</div>
+
+<script defer src="../../../games/footy-i18n.en.min.js?v=78"></script>
+<script type="module" src="../../../games/footy-ui.min.js?v=78"></script>
+<script defer src="../../../games/footy-permalink.min.js?v=78"></script>
+<script defer src="../../../games/footy-league-mode.min.js?v=78"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Transfer and career data updated to June 2026.";
@@ -1228,7 +1229,7 @@ CLOSE
         
         
     </script>
-<script defer src="../../../games/footy-engine-kit.min.js?v=72"></script>
-<script defer src="../../../games/engines/player_chain.min.js?v=72"></script>
+<script defer src="../../../games/footy-engine-kit.min.js?v=78"></script>
+<script defer src="../../../games/engines/player_chain.min.js?v=78"></script>
 </body>
 </html>

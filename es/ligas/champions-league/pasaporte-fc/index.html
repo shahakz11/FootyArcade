@@ -52,15 +52,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=72"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=72"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-37YDJCXP.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-632GLGNO.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=72" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=78"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=78"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-JV4Q3ZN3.js"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-PFG6J7CL.js"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=72"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=78"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/champions-league/passport_fc",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=72",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=47e43d059bd8",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/champions-league/passport_fc",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=78",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=47e43d059bd8",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 16, 185, 129;
@@ -172,7 +172,7 @@
       },
       "image": "https://playmaker.best/assets/og/game-passport_fc-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-25"
+      "dateModified": "2026-12-26"
     },
     {
       "@type": "BreadcrumbList",
@@ -238,7 +238,7 @@
           "name": "¿Cómo avanza la escalera de Pasaporte FC de la Champions League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "En los 60 retos de la UEFA Champions League —como Barcelona (Unicornio: Iceland) y Juventus (Unicornio: Venezuela)— pasas de Fácil hasta una nacionalidad única."
+            "text": "En los 60 retos de la UEFA Champions League —como Barcelona (Unicornio: Islandia) y Juventus (Unicornio: Venezuela)— pasas de Fácil hasta una nacionalidad única."
           }
         },
         {
@@ -254,7 +254,7 @@
           "name": "¿Qué equipos protagonizan Pasaporte FC de la Champions League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "El paquete reúne a gigantes continentales de las cinco grandes ligas —incluidos Real Madrid (France (13)) y Liverpool (Germany · Senegal)— con debutantes oficiales desde 1990."
+            "text": "El paquete reúne a gigantes continentales de las cinco grandes ligas —incluidos Real Madrid (Francia (13)) y Liverpool (Alemania · Senegal)— con debutantes oficiales desde 1990."
           }
         },
         {
@@ -448,6 +448,7 @@ Por favor selecciona un futbolista de la lista desplegable.
 </div>
 </section>
 
+<section class="max-w-2xl mx-auto mt-16 space-y-8" aria-label="Guía del juego y más desafíos">
 <!-- GEO:ARTICLE_START -->
             <nav aria-label="Ruta de navegación" class="flex flex-wrap items-center gap-2 font-mono text-xs text-on-surface-variant/80">
                 <a href="/es/" class="hover:text-on-background transition-colors">Inicio</a>
@@ -482,9 +483,9 @@ Por favor selecciona un futbolista de la lista desplegable.
                             <tbody class="divide-y divide-white/5">
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Barcelona</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France (14)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Argentina · Ivory Coast</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Iceland</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia (14)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Argentina · Costa de Marfil</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Islandia</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Juventus</td>
@@ -494,110 +495,110 @@ Por favor selecciona un futbolista de la lista desplegable.
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Real Madrid</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France (13)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Portugal · Croatia</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia (13)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Portugal · Croacia</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Colombia</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Liverpool</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England (77)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Senegal</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Egypt</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra (77)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Alemania · Senegal</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Egipto</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Chelsea</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Belgium (10)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Bélgica (10)</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Senegal · Ecuador</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Egypt</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Egipto</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Manchester City</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England (80)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Belgium · Portugal</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Bosnia and Herzegovina</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra (80)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Bélgica · Portugal</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Bosnia y Herzegovina</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Liverpool</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brazil (11)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Scotland · Uruguay</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Sweden</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brasil (11)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Escocia · Uruguay</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Suecia</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Chelsea</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England (73)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Croatia · Colombia</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Gabon</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra (73)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Croacia · Colombia</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Gabón</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Manchester City</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain (20)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Norway · Algeria</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Egypt</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">España (20)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Noruega · Argelia</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Egipto</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Barcelona</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brazil (26)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Chile · Poland</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Bosnia and Herzegovina</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brasil (26)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Chile · Polonia</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Bosnia y Herzegovina</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Juventus</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France (25)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Bosnia and Herzegovina</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Canada</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia (25)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">España · Bosnia y Herzegovina</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Canadá</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Real Madrid</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brazil (19)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Uruguay</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Norway</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brasil (19)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Uruguay</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Noruega</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Chelsea</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France (22)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · United States</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Morocco</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia (22)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Alemania · Estados Unidos</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Marruecos</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Manchester City</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Argentina (13)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Croatia</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Ukraine</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Alemania · Croacia</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Ucrania</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Barcelona</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain (97)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Cameroon · Uruguay</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Gabon</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">España (97)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Camerún · Uruguay</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Gabón</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Juventus</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Italy (222)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Netherlands · Colombia</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Lithuania</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italia (222)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Países Bajos · Colombia</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Lituania</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Real Madrid</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain (96)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Belgium</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">España (96)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Alemania · Bélgica</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Costa Rica</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Liverpool</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Netherlands (10)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Hungary · Argentina</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Países Bajos (10)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Hungría · Argentina</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Colombia</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Barcelona</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Netherlands (17)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Croatia</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Belgium</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Países Bajos (17)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Croacia</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Bélgica</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Juventus</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brazil (18)</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Uruguay · Wales</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brasil (18)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Uruguay · Gales</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Kosovo</td>
                             </tr>
                             </tbody>
@@ -610,7 +611,7 @@ Por favor selecciona un futbolista de la lista desplegable.
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
                         <li class="leading-relaxed">Clubes principales en Pasaporte FC de la Champions League: Barcelona (6), Juventus (6), Real Madrid (6).</li>
-                        <li class="leading-relaxed">Diversidad de El Unicornio en Champions League: 36 nacionalidades FIFA únicas de 1 solo jugador en 60 tableros.</li>
+                        <li class="leading-relaxed">Diversidad de El Unicornio en Champions League: 37 nacionalidades FIFA únicas de 1 solo jugador en 60 tableros.</li>
                     </ul>
                 </div>
                 <h3 class="font-headline text-base uppercase italic text-on-background tracking-wide pt-1">
@@ -692,7 +693,7 @@ Por favor selecciona un futbolista de la lista desplegable.
                             <span>¿Cómo avanza la escalera de Pasaporte FC de la Champions League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">En los 60 retos de la UEFA Champions League —como Barcelona (Unicornio: Iceland) y Juventus (Unicornio: Venezuela)— pasas de Fácil hasta una nacionalidad única.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">En los 60 retos de la UEFA Champions League —como Barcelona (Unicornio: Islandia) y Juventus (Unicornio: Venezuela)— pasas de Fácil hasta una nacionalidad única.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -706,7 +707,7 @@ Por favor selecciona un futbolista de la lista desplegable.
                             <span>¿Qué equipos protagonizan Pasaporte FC de la Champions League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">El paquete reúne a gigantes continentales de las cinco grandes ligas —incluidos Real Madrid (France (13)) y Liverpool (Germany · Senegal)— con debutantes oficiales desde 1990.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">El paquete reúne a gigantes continentales de las cinco grandes ligas —incluidos Real Madrid (Francia (13)) y Liverpool (Alemania · Senegal)— con debutantes oficiales desde 1990.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -718,81 +719,13 @@ Por favor selecciona un futbolista de la lista desplegable.
                 </div>
             </section>
 <!-- GEO:HOWTO_FAQ_END -->
+
+
+</section>
 </main>
 
-<div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-<div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
-<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
-<span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
-</button>
-<h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">CÓMO JUGAR</h2>
-<div class="space-y-3 text-sm text-on-surface-variant leading-relaxed font-body">
-<p><strong class="text-on-background font-title">Objetivo:</strong> Completa el pasaporte del club reuniendo los 4 sellos de nacionalidad para el <strong class="text-on-background font-title">Club Ancla</strong> destacado.</p>
-<p><strong class="text-on-background font-title">1. Sellos Progresivos:</strong> Nombra a cualquier futbolista válido que haya jugado en el club ancla representando a la nacionalidad indicada. ¡Cada país se desbloquea al acertar el anterior!</p>
-<p><strong class="text-on-background font-title">2. Dificultad Creciente:</strong> El pasaporte empieza con grandes potencias futbolísticas y asciende hasta <em>El Unicornio</em> — un país insólito con solo 1 o 2 leyendas en la historia del club.</p>
-<p><strong class="text-on-background font-title">3. Cualquier Jugador Válido Sirve:</strong> Si el reto es Barcelona y Francia, puedes nombrar a cualquier francés que haya vestido la camiseta blaugrana (ej. Henry, Griezmann, Dembélé, Thuram, Umtiti o Koundé).</p>
-<p><strong class="text-on-background font-title">4. Vidas y VAR:</strong> Los fallos restan 1 vida. Si crees que tu jugador es válido, apela la decisión mediante la revisión oficial del VAR.</p>
-<p><strong class="text-on-background font-title">5. Pistas y Saltar:</strong> Revela pistas de posición si necesitas ayuda, o salta al siguiente país sin perder vidas.</p>
-<p><strong class="text-on-background font-title">6. Base de Datos:</strong> Incluye partidos y fichajes oficiales del primer equipo desde 1990 más leyendas históricas verificadas (actualizado a junio de 2026).</p>
-
-</div>
-<button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">ENTENDIDO</button>
-</div>
-</div>
-
-<div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
-<div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
-<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
-<span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
-</button>
-<span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
-<div class="space-y-1 sm:space-y-2">
-<h2 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">¡COMPLETADO!</h2>
-<p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
-</div>
-
-<div class="bg-background/50 border border-white/5 rounded-2xl p-3 sm:p-4 text-center">
-<span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">CLUB ANCLA</span>
-<span id="modal-club-name" class="font-headline text-xl sm:text-2xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">...</span>
-</div>
-
-<div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
-<img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="GIF de celebración del jugador" />
-</div>
-
-<div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Pasos</span>
-<span id="modal-score" class="font-headline text-2xl sm:text-3xl text-accent">0/4</span>
-</div>
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Racha</span>
-<span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-white">0</span>
-</div>
-<div>
-<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Récord</span>
-<span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
-</div>
-</div>
-
-<div id="bit-wrapper" class="hidden space-y-2">
-<p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Jugar Puzzles Anteriores</p>
-<div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
-</div>
-
-<div class="flex gap-3 pt-1">
-<button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer">
-<span class="material-symbols-outlined text-md" aria-hidden="true">share</span>COMPARTIR</button>
-<button id="modal-close-btn2" class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all cursor-pointer">CERRAR</button>
-</div>
-</div>
-</div>
-
-<section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Guía del juego y más desafíos">
-
-
-
-<div id="fa-game-suggestions" data-current-game="passport_fc">
+    <aside class="max-w-2xl mx-auto px-4 mt-8" aria-label="Más desafíos diarios">
+        <div id="fa-game-suggestions" data-current-game="passport_fc">
 <!-- GEO:SUGGESTIONS_START -->
 <section class="fa-suggestions-wrapper">
 <div class="fa-suggestions-header">
@@ -948,7 +881,7 @@ Por favor selecciona un futbolista de la lista desplegable.
 </section>
 <!-- GEO:SUGGESTIONS_END -->
 </div>
-</section>
+    </aside>
 
 <footer class="mt-20 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4">
 <div class="flex items-center justify-center gap-4 text-on-surface-variant">
@@ -1143,10 +1076,78 @@ Por favor selecciona un futbolista de la lista desplegable.
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=72"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=72"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=72"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=72"></script>
+<div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+<div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
+<button id="close-how-to-play-btn" class="absolute top-2 right-2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Cerrar ventana de cómo jugar">
+<span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
+</button>
+<h2 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">CÓMO JUGAR</h2>
+<div class="space-y-3 text-sm text-on-surface-variant leading-relaxed font-body">
+<p><strong class="text-on-background font-title">Objetivo:</strong> Completa el pasaporte del club reuniendo los 4 sellos de nacionalidad para el <strong class="text-on-background font-title">Club Ancla</strong> destacado.</p>
+<p><strong class="text-on-background font-title">1. Sellos Progresivos:</strong> Nombra a cualquier futbolista válido que haya jugado en el club ancla representando a la nacionalidad indicada. ¡Cada país se desbloquea al acertar el anterior!</p>
+<p><strong class="text-on-background font-title">2. Dificultad Creciente:</strong> El pasaporte empieza con grandes potencias futbolísticas y asciende hasta <em>El Unicornio</em> — un país insólito con solo 1 o 2 leyendas en la historia del club.</p>
+<p><strong class="text-on-background font-title">3. Cualquier Jugador Válido Sirve:</strong> Si el reto es Barcelona y Francia, puedes nombrar a cualquier francés que haya vestido la camiseta blaugrana (ej. Henry, Griezmann, Dembélé, Thuram, Umtiti o Koundé).</p>
+<p><strong class="text-on-background font-title">4. Vidas y VAR:</strong> Los fallos restan 1 vida. Si crees que tu jugador es válido, apela la decisión mediante la revisión oficial del VAR.</p>
+<p><strong class="text-on-background font-title">5. Pistas y Saltar:</strong> Revela pistas de posición si necesitas ayuda, o salta al siguiente país sin perder vidas.</p>
+<p><strong class="text-on-background font-title">6. Base de Datos:</strong> Incluye partidos y fichajes oficiales del primer equipo desde 1990 más leyendas históricas verificadas (actualizado a junio de 2026).</p>
+
+</div>
+<button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">ENTENDIDO</button>
+</div>
+</div>
+
+<div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
+<div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl w-full max-w-md p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
+<button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
+<span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
+</button>
+<span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
+<div class="space-y-1 sm:space-y-2">
+<h2 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">¡COMPLETADO!</h2>
+<p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
+</div>
+
+<div class="bg-background/50 border border-white/5 rounded-2xl p-3 sm:p-4 text-center">
+<span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">CLUB ANCLA</span>
+<span id="modal-club-name" class="font-headline text-xl sm:text-2xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">...</span>
+</div>
+
+<div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
+<img loading="lazy" id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="GIF de celebración del jugador" />
+</div>
+
+<div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Pasos</span>
+<span id="modal-score" class="font-headline text-2xl sm:text-3xl text-accent">0/4</span>
+</div>
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Racha</span>
+<span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-white">0</span>
+</div>
+<div>
+<span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Récord</span>
+<span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
+</div>
+</div>
+
+<div id="bit-wrapper" class="hidden space-y-2">
+<p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Jugar Puzzles Anteriores</p>
+<div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
+</div>
+
+<div class="flex gap-3 pt-1">
+<button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer">
+<span class="material-symbols-outlined text-md" aria-hidden="true">share</span>COMPARTIR</button>
+<button id="modal-close-btn2" class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all cursor-pointer">CERRAR</button>
+</div>
+</div>
+</div>
+
+<script defer src="../../../../games/footy-i18n.es.min.js?v=78"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=78"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=78"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=78"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Fichajes y partidos oficiales desde 1990 + leyendas históricas verificadas (junio 2026).";
@@ -1165,7 +1166,7 @@ Por favor selecciona un futbolista de la lista desplegable.
         
         
     </script>
-<script defer src="../../../../games/footy-engine-kit.min.js?v=72"></script>
-<script defer src="../../../../games/engines/passport_fc.min.js?v=72"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=78"></script>
+<script defer src="../../../../games/engines/passport_fc.min.js?v=78"></script>
 </body>
 </html>

@@ -31,10 +31,13 @@ jobs:
           python-version-file: '.python-version'
 
       - name: Cache pip packages (Ruff)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/pr-safe-cache
         with:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-ruff-${{ hashFiles('.python-version') }}-0.17.6
+          restore-keys: |
+            ${{ runner.os }}-pip-ruff-${{ hashFiles('.python-version') }}-
+            ${{ runner.os }}-pip-ruff-
 
       - name: Install pinned Ruff
         run: python -m pip install --disable-pip-version-check ruff==0.17.6
@@ -59,7 +62,14 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-          cache: 'npm'
+
+      - name: Cache root npm dependencies
+        uses: ./.github/actions/pr-safe-cache
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-root-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-root-
 
       - name: Install root Node dependencies
         run: npm ci --no-audit --no-fund
@@ -84,8 +94,14 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: video_engine/package-lock.json
+
+      - name: Cache video_engine npm dependencies
+        uses: ./.github/actions/pr-safe-cache
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-video-engine-${{ hashFiles('video_engine/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-video-engine-
 
       - name: Install video_engine dependencies
         run: npm --prefix video_engine ci --no-audit --no-fund
@@ -109,16 +125,21 @@ jobs:
           python-version-file: '.python-version'
 
       - name: Cache pip packages (pre-commit)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/pr-safe-cache
         with:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-pre-commit-${{ hashFiles('.python-version') }}-4.7.0
+          restore-keys: |
+            ${{ runner.os }}-pip-pre-commit-${{ hashFiles('.python-version') }}-
+            ${{ runner.os }}-pip-pre-commit-
 
       - name: Cache pre-commit environments
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/pr-safe-cache
         with:
           path: ~/.cache/pre-commit
           key: ${{ runner.os }}-pre-commit-${{ hashFiles('.python-version', '.pre-commit-config.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pre-commit-
 
       - name: Install pinned actionlint
         env:
@@ -137,7 +158,7 @@ jobs:
           echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
 
       - name: Run actionlint
-        run: actionlint .github/workflows/*.yml
+        run: actionlint
 
       - name: Run shell syntax check
         run: |

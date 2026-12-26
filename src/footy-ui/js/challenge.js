@@ -1,4 +1,7 @@
 // Stateless URL challenge links, arrival banner, head-to-head comparison, and display-name storage
+import '../css/lazy-tokens.css';
+import '../css/modals.css';
+import '../css/challenge.css';
 import {
   $id,
   $el,
@@ -30,6 +33,7 @@ import {
   readRawOpenChallengeParam,
   trackEvent,
 } from './analytics.js';
+import { FootyDailyProgress } from './daily-progress.js';
 
 import {
   isValidStats,
@@ -318,15 +322,40 @@ function _focusOpenChallengeView(target) {
 
 export function dismissChallengeBanner() {
   const b = $id('fa-challenge-banner');
-  const wasInvalidBanner = Boolean(
-    b && !b.classList?.contains('hidden') && b.classList?.contains('fa-challenge-banner--invalid')
+  const isVisible = Boolean(b && !b.classList?.contains('hidden'));
+  const wasOpenBanner = Boolean(isVisible && b.classList?.contains('fa-challenge-banner--open'));
+  const wasMismatchBanner = Boolean(
+    isVisible && b.classList?.contains('fa-challenge-banner--mismatch')
   );
+  const wasInvalidBanner = Boolean(
+    isVisible && !wasMismatchBanner && b.classList?.contains('fa-challenge-banner--invalid')
+  );
+  const bannerChallengeId =
+    b?.getAttribute?.('data-challenge-id') ||
+    (wasOpenBanner ? runtimeState.activeOpenChallenge?.id : '') ||
+    '';
   if (b) {
-    if (wasInvalidBanner) b.classList?.remove('fa-challenge-banner--invalid');
+    if (wasInvalidBanner || wasMismatchBanner) {
+      b.classList?.remove('fa-challenge-banner--invalid');
+    }
+    if (wasOpenBanner) b.classList?.remove('fa-challenge-banner--open');
+    if (wasMismatchBanner) b.classList?.remove('fa-challenge-banner--mismatch');
+    b.removeAttribute?.('data-challenge-id');
     _removeChallengeBanner(b);
   }
-  const active = runtimeState.activeChallenge;
   const meta = getActiveGameMetadata();
+  if (wasOpenBanner || wasMismatchBanner) {
+    trackEvent('challenge_banner_dismissed', {
+      gameId: meta.gameId,
+      puzzleNum: meta.puzzleNum,
+      ...(bannerChallengeId ? { challenge_id: bannerChallengeId } : {}),
+      extraDetails: wasMismatchBanner
+        ? `invalid: true | mismatch: true${bannerChallengeId ? ` | challenge_id: ${bannerChallengeId}` : ''}`
+        : `link_type: open_challenge${bannerChallengeId ? ` | challenge_id: ${bannerChallengeId}` : ''}`,
+    });
+    return;
+  }
+  const active = runtimeState.activeChallenge;
   if (!active) {
     if (wasInvalidBanner) {
       trackEvent('challenge_banner_dismissed', {
@@ -402,8 +431,9 @@ export function renderInvalidChallengeBanner() {
     banner.id = 'fa-challenge-banner';
     mount.anchorParent.insertBefore(banner, mount.anchorBefore || null);
   }
-  banner.classList?.remove('hidden', 'fa-challenge-banner--open');
+  banner.classList?.remove('hidden', 'fa-challenge-banner--open', 'fa-challenge-banner--mismatch');
   banner.classList?.add('fa-challenge-banner--invalid');
+  banner.removeAttribute?.('data-challenge-id');
   banner.setAttribute?.('role', 'status');
   banner.setAttribute?.('aria-live', 'polite');
   banner.setAttribute?.('aria-label', bannerLabel);
@@ -481,7 +511,13 @@ export function renderChallengeBanner(challenge) {
     banner.id = 'fa-challenge-banner';
     mount.anchorParent.insertBefore(banner, mount.anchorBefore || null);
   }
-  banner.classList?.remove('hidden', 'fa-challenge-banner--invalid', 'fa-challenge-banner--open');
+  banner.classList?.remove(
+    'hidden',
+    'fa-challenge-banner--invalid',
+    'fa-challenge-banner--open',
+    'fa-challenge-banner--mismatch'
+  );
+  banner.removeAttribute?.('data-challenge-id');
   banner.setAttribute?.('role', 'region');
   banner.removeAttribute?.('aria-live');
   banner.setAttribute?.('aria-label', bannerLabel);
@@ -1504,6 +1540,7 @@ export function renderOpenChallengeBanner(challenge) {
     'fa-challenge-banner--mismatch'
   );
   banner.classList?.add('fa-challenge-banner--open');
+  banner.setAttribute?.('data-challenge-id', challenge.id);
   banner.setAttribute?.('role', 'region');
   banner.setAttribute?.('aria-label', _ocT('oc_title', 'Open Challenge', 'Reto Abierto'));
   banner.innerHTML =
@@ -1529,9 +1566,7 @@ export function renderOpenChallengeBanner(challenge) {
   }
   const dismissBtn = _ocQ(banner, 'fa-challenge-dismiss-btn');
   if (dismissBtn) {
-    dismissBtn.onclick = () => {
-      _removeChallengeBanner(banner);
-    };
+    dismissBtn.onclick = dismissChallengeBanner;
   }
   const lobbyBtn = $id('fa-oc-lobby-btn');
   if (lobbyBtn) {
@@ -2026,6 +2061,37 @@ function _renderDashboardView(card, challenge, opts = {}) {
   const playCtaHtml = needsPlayCta
     ? `<button id="fa-oc-play-now-btn" type="button" class="fa-oc-primary-btn fa-oc-play-cta">${escapeStatsHtml(joined?.playerName ? playLabel : _ocT('oc_join_cta', 'Join & Play', 'Unirme y Jugar'))}</button>`
     : '';
+  const rematchTarget = myEntry ? resolveOpenChallengeRematchTarget(challenge, { lang }) : null;
+  let rematchCtaHtml = '';
+  if (rematchTarget) {
+    const rematchLabel =
+      rematchTarget.type === 'game'
+        ? _ocT(
+            'oc_rematch_next_cta',
+            `Next Puzzle Rematch: ${rematchTarget.title}`,
+            `Revancha Siguiente Reto: ${rematchTarget.title}`,
+            { game: rematchTarget.title }
+          )
+        : _ocT(
+            'oc_rematch_all_done_cta',
+            'All Done! Browse Open Challenges',
+            '¡Todo Completado! Ver Retos Abiertos'
+          );
+    const rematchAria =
+      rematchTarget.type === 'game'
+        ? _ocT(
+            'oc_rematch_next_aria',
+            `Start an Open Challenge rematch on ${rematchTarget.title}`,
+            `Iniciar una revancha de Reto Abierto en ${rematchTarget.title}`,
+            { game: rematchTarget.title }
+          )
+        : _ocT(
+            'oc_rematch_all_done_aria',
+            'All daily games completed. Return to lobby Open Challenges',
+            'Todos los juegos diarios completados. Volver a Retos Abiertos en el lobby'
+          );
+    rematchCtaHtml = `<button id="fa-oc-rematch-btn" type="button" class="fa-oc-primary-btn fa-oc-rematch-btn" data-rematch-type="${escapeStatsHtml(rematchTarget.type)}" data-rematch-url="${escapeStatsHtml(rematchTarget.url)}" aria-label="${escapeStatsHtml(rematchAria)}">${faIconSvg(ICON_EMOJI_EVENTS, 16)}<span>${escapeStatsHtml(rematchLabel)}</span></button>`;
+  }
   const shareExpanded =
     typeof opts.shareExpanded === 'boolean'
       ? opts.shareExpanded
@@ -2062,7 +2128,7 @@ function _renderDashboardView(card, challenge, opts = {}) {
       boardHtml,
     {
       headerActionsHtml: refreshHeaderBtnHtml,
-      footerHtml: playCtaHtml + shareDrawerHtml,
+      footerHtml: playCtaHtml + rematchCtaHtml + shareDrawerHtml,
     }
   );
 
@@ -2079,6 +2145,13 @@ function _renderDashboardView(card, challenge, opts = {}) {
         shareDrawer.classList?.add?.('hidden');
         shareDrawer.setAttribute?.('hidden', '');
       }
+      trackEvent('open_challenge_share_drawer_toggled', {
+        gameId: challenge.gameId,
+        puzzleNum: challenge.puzzleNum,
+        challenge_id: challenge.id,
+        share_surface: 'oc_dashboard',
+        value: nextExpanded ? 'open' : 'close',
+      });
     };
   }
 
@@ -2268,6 +2341,67 @@ function _renderDashboardView(card, challenge, opts = {}) {
       }
     };
   }
+
+  const rematchBtn = _ocQ(card, 'fa-oc-rematch-btn');
+  if (rematchBtn && rematchTarget) {
+    rematchBtn.onclick = () => {
+      trackEvent('open_challenge_rematch_clicked', {
+        gameId: challenge.gameId,
+        puzzleNum: challenge.puzzleNum,
+        challenge_id: challenge.id,
+        from_game: challenge.gameId,
+        to_game: rematchTarget.gameId,
+        locale: lang,
+        useBeacon: true,
+        extraDetails: `challenge_id: ${challenge.id} | from_game: ${challenge.gameId} | to_game: ${rematchTarget.gameId} | target_type: ${rematchTarget.type}`,
+      });
+      if (typeof opts.onNavigate === 'function') {
+        opts.onNavigate(rematchTarget.url, rematchTarget);
+      } else if (typeof window !== 'undefined' && window.location) {
+        if (typeof window.location.assign === 'function') {
+          window.location.assign(rematchTarget.url);
+        } else {
+          window.location.href = rematchTarget.url;
+        }
+      }
+    };
+  }
+}
+
+export function resolveOpenChallengeRematchTarget(challenge, opts = {}) {
+  const lang =
+    opts.lang === 'es' || opts.lang === 'en' ? opts.lang : isSpanishLocale() ? 'es' : 'en';
+  const excludeGameId =
+    opts.excludeGameId !== undefined ? opts.excludeGameId : challenge?.gameId || '';
+  const snap = FootyDailyProgress.getSnapshot({
+    context: 'game',
+    lang,
+    excludeGameId,
+    ...(opts.snapshotOpts || {}),
+  });
+  if (snap?.nextGame?.url) {
+    const baseUrl = snap.nextGame.url;
+    const sep = baseUrl.includes('?') ? '&' : '?';
+    return {
+      type: 'game',
+      game: snap.nextGame,
+      gameId: snap.nextGame.id || '',
+      title: snap.nextGame.title || snap.nextGame.id || '',
+      url: `${baseUrl}${sep}oc_rematch=1`,
+      locale: lang,
+      league: snap.league || '',
+    };
+  }
+  const lobbyBase = lang === 'es' ? '/es/' : '/';
+  return {
+    type: 'lobby',
+    game: null,
+    gameId: 'lobby',
+    title: '',
+    url: `${lobbyBase}?cat=open_challenge`,
+    locale: lang,
+    league: snap?.league || '',
+  };
 }
 
 export function openOpenChallengeModal(opts = {}) {
@@ -2379,6 +2513,7 @@ function renderOpenChallengeMismatchBanner(challenge) {
   }
   banner.classList?.remove('hidden', 'fa-challenge-banner--open');
   banner.classList?.add('fa-challenge-banner--invalid', 'fa-challenge-banner--mismatch');
+  banner.setAttribute?.('data-challenge-id', challenge.id);
   banner.setAttribute?.('role', 'status');
   banner.setAttribute?.('aria-live', 'polite');
   banner.setAttribute?.('aria-label', bannerLabel);
@@ -2396,15 +2531,23 @@ function renderOpenChallengeMismatchBanner(challenge) {
   if (goBtn) {
     goBtn.onclick = () => {
       if (targetUrl && typeof window !== 'undefined' && window.location) {
+        const meta = getActiveGameMetadata();
+        trackEvent('open_challenge_mismatch_redirect', {
+          gameId: meta.gameId,
+          puzzleNum: meta.puzzleNum,
+          challenge_id: challenge.id,
+          from_game: meta.gameId,
+          to_game: challenge.gameId,
+          useBeacon: true,
+          extraDetails: `challenge_id: ${challenge.id} | from_game: ${meta.gameId} | to_game: ${challenge.gameId}`,
+        });
         window.location.href = targetUrl;
       }
     };
   }
   const dismissBtn = _ocQ(banner, 'fa-challenge-dismiss-btn');
   if (dismissBtn) {
-    dismissBtn.onclick = () => {
-      _removeChallengeBanner(banner);
-    };
+    dismissBtn.onclick = dismissChallengeBanner;
   }
   return banner;
 }
@@ -2429,6 +2572,7 @@ export async function initOpenChallenge() {
       trackEvent('challenge_link_invalid', {
         gameId: meta.gameId,
         puzzleNum: meta.puzzleNum,
+        reason: 'malformed_id',
         extraDetails: 'reason: malformed_id | link_type: open_challenge',
       });
       renderInvalidChallengeBanner();
@@ -2439,6 +2583,7 @@ export async function initOpenChallenge() {
         gameId: meta.gameId,
         puzzleNum: meta.puzzleNum,
         challenge_id: id,
+        reason,
         extraDetails: `challenge_id: ${id} | reason: ${reason} | link_type: open_challenge`,
       });
       const banner = renderInvalidChallengeBanner();
@@ -2490,6 +2635,7 @@ export async function initOpenChallenge() {
         gameId: meta.gameId,
         puzzleNum: meta.puzzleNum,
         challenge_id: challenge.id,
+        reason: scopeCheck.reason,
         extraDetails: `challenge_id: ${challenge.id} | reason: ${scopeCheck.reason} | link_type: open_challenge`,
       });
       renderOpenChallengeMismatchBanner(challenge);
@@ -2538,7 +2684,9 @@ export async function initOpenChallenge() {
   }
 
   let existing = getActiveOpenChallenge(meta.gameId, meta.puzzleNum, meta.leagueSlug);
-  const wantsOc = /[?&]mode=open-challenge(?:&|$)/.test(window.location.search || '');
+  const searchStr = window.location.search || '';
+  const wantsOc = /[?&]mode=open-challenge(?:&|$)/.test(searchStr);
+  const wantsRematch = /[?&]oc_rematch=1(?:&|$)/.test(searchStr);
   if (existing) {
     if (getOpenChallengeSyncState(existing.id)?.status === 'pending_sync') {
       const retryRes = await retryPendingOpenChallengeSync(existing.id, {
@@ -2552,7 +2700,10 @@ export async function initOpenChallenge() {
     }
     renderOpenChallengeBanner(existing);
   }
-  if (wantsOc) {
+  if (wantsRematch) {
+    openOpenChallengeModal({ mode: 'create', entrySource: 'oc_rematch' });
+    _focusOpenChallengeView(getChallengeName() ? '#fa-oc-submit-create-btn' : '#fa-oc-name-input');
+  } else if (wantsOc) {
     openOpenChallengeModal(
       existing
         ? { mode: 'dashboard', challenge: existing, shareSurface: 'lobby_deeplink' }

@@ -53,16 +53,16 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=72" />
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=72" />
-<link rel="modulepreload" href="../../../../games/chunks/chunk-37YDJCXP.js"/>
-<link rel="modulepreload" href="../../../../games/chunks/chunk-632GLGNO.js"/>
-<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=72"/>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=72" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../../../games/tailwind.min.css?v=78" />
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=78" />
+<link rel="modulepreload" href="../../../../games/chunks/chunk-JV4Q3ZN3.js"/>
+<link rel="modulepreload" href="../../../../games/chunks/chunk-PFG6J7CL.js"/>
+<link rel="stylesheet" href="../../../../games/footy-ui.min.css?v=78"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=72"/>
+<link rel="stylesheet" href="../../../../games/footy-ui-deferred.min.css?v=78"/>
 </noscript>
-<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/premier-league/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=72",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=e2e2f706ce75",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
+<script data-footy-route-prefetch>(()=>{try{let q=new URLSearchParams(location.search),m=q.get("match")?.trim(),p=parseInt(q.get("p")||q.get("idx"),10),b="../../../../games/league-packs",d=b+"/premier-league/more_or_less",_=()=>{},$=encodeURIComponent,g=(x,y)=>x+(y?"?v="+$(y):""),f=u=>(u=fetch(u).then(o=>o.ok?o.json():Promise.reject()),u.catch(_),u),I=d+"/index.json?v=78",U=f(I),e={type:"league",manifestUrl:I,manifestPromise:U},S=(c,u)=>{e.chunkUrl=c,e.chunkPromise=f(c),e.poolUrl=u,e.poolPromise=u?f(u):Promise.resolve(null)};!m&&!(p>10)?S(d+"/c0.json?v=e2e2f706ce75",""):U.then(M=>{let t=+M?.count,i=Math.min(t-1,(p>0?p:1)-1),k;if(t>0){if(m&&(k=M.match_ids?.findIndex(x=>x!=null&&x+""==m))>=0)i=k;let c=i/(+M.chunk_size||10)|0,w=M.puzzle_pools?.[i];S(g(d+"/c"+c+".json",M.chunks?.[c]||M.version),w?g(b+"/_pools/"+$(w)+".json",M.pools?.[w]):"")}}).catch(_),window.__faRoutePrefetch=e}catch{}})();</script>
 <style>
         :root {
             --fa-accent-rgb: 251, 113, 133;
@@ -73,6 +73,22 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
 
         .mol-portrait-frame {
             background: radial-gradient(circle at 50% 35%, rgba(var(--fa-accent-rgb, 6, 95, 70), 0.12), rgba(var(--fa-surface-container-rgb, 241, 245, 249), 0.95) 75%);
+        }
+
+        :root:not([data-theme="dark"]) .mol-portrait-frame {
+            background: radial-gradient(circle at 50% 35%, rgba(var(--fa-accent-rgb, 6, 95, 70), 0.12), rgba(var(--fa-surface-low-rgb, 248, 250, 252), 0.96) 75%);
+        }
+
+        :root:not([data-theme="dark"]) #anchor-card .mol-portrait-frame {
+            border-color: var(--fa-border-default, rgba(15, 23, 42, 0.16));
+        }
+
+        :root:not([data-theme="dark"])[data-contrast="high"] .mol-portrait-frame {
+            background: radial-gradient(circle at 50% 35%, rgba(var(--fa-accent-rgb, 140, 45, 11), 0.16), rgba(var(--fa-surface-rgb, 255, 255, 255), 0.98) 75%);
+        }
+
+        :root:not([data-theme="dark"])[data-contrast="high"] #anchor-card .mol-portrait-frame {
+            border-color: var(--fa-border-strong, rgba(15, 23, 42, 0.3));
         }
 
         .mol-card-slide {
@@ -184,7 +200,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
       },
       "image": "https://playmaker.best/assets/og/game-more_or_less-es.png",
       "datePublished": "2026-06-01",
-      "dateModified": "2026-12-25"
+      "dateModified": "2026-12-26"
     },
     {
       "@type": "BreadcrumbList",
@@ -258,7 +274,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
           "name": "¿Cómo funciona la cadena de 10 duelos en Más o Menos de la Premier League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Stefan Savic ante Kyle Walker (Overall Total Appearances: 775)— suma más o menos dentro de tus 5 Vidas."
+            "text": "Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Stefan Savic ante Kyle Walker (Partidos Totales: 775)— suma más o menos dentro de tus 5 Vidas."
           }
         },
         {
@@ -266,7 +282,7 @@ content="más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia
           "name": "¿Por qué hay sorpresas en Más o Menos de la Premier League?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Cruza cada ventana con las pugnas por el título del Big Six: las carreras completas en el Big Six y clubes de media tabla en Inglaterra (traspasos ingleses convertidos a euros (€)) hacen que veteranos como Scott McTominay (International Caps: 61) superen a fichajes recientes."
+            "text": "Cruza cada ventana con las pugnas por el título del Big Six: las carreras completas en el Big Six y clubes de media tabla en Inglaterra (traspasos ingleses convertidos a euros (€)) hacen que veteranos como Scott McTominay (Partidos Internacionales: 61) superen a fichajes recientes."
           }
         },
         {
@@ -547,122 +563,122 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                             <tbody class="divide-y divide-white/5">
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Robinho</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Brazil · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Brasil · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 123</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Matthijs de Ligt (Overall Total Appearances: 412)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Matthijs de Ligt (Partidos Totales: 412)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Bernd Leno</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Goalkeeper</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Alemania · Portero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 3</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Joshua Zirkzee (International Caps: 6)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Joshua Zirkzee (Partidos Internacionales: 6)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Stefan Savic</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Montenegro · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Montenegro · Defensa</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 519</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Kyle Walker (Overall Total Appearances: 775)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Kyle Walker (Partidos Totales: 775)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Scott McTominay</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Scotland · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 61</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Escocia · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Internacionales: 61</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Loïc Badé (Partidos de Club: 185)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Çağlar Söyüncü</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Turkey · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 2</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Taylor Harwood-Bellis (International Caps: 1)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Turquía · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Internacionales: 2</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Taylor Harwood-Bellis (Partidos Internacionales: 1)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kevin Schade</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Germany · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 27</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Alemania · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 27</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Declan Rice (Goles de Club: 36)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Hugo Ekitiké</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 176</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Renan Lodi (Overall Total Appearances: 300)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Renan Lodi (Partidos Totales: 300)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Moise Kean</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Italy · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 23</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Italia · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Internacionales: 23</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Benjamin Mendy (Asistencias de Club: 41)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Daley Blind</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Netherlands · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 26</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Marcus Rashford (International Goals: 18)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Países Bajos · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 26</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Marcus Rashford (Goles Internacionales: 18)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Héctor Bellerín</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">España · Defensa</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 12</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Fábio Vieira (Asistencias de Club: 39)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Kevin De Bruyne</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Belgium · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 34</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Bélgica · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Internacionales: 34</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Caoimhín Kelleher (Partidos de Club: 102)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lucas Torreira</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Uruguay · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Caps: 40</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Uruguay · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Internacionales: 40</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Sasa Kalajdzic (Asistencias de Club: 27)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Donyell Malen</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Netherlands · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Países Bajos · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 49</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Daley Blind (Overall Total Goals: 26)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Daley Blind (Goles Totales: 26)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Ferran Torres</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 110</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">España · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 110</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Estêvão (Partidos de Club: 114)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Junior Kroupi</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">France · Attack</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Goals: 40</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Hee-chan Hwang (International Caps: 71)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Francia · Delantero</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Totales: 40</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Hee-chan Hwang (Partidos Internacionales: 71)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Cristiano Ronaldo</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Portugal · Attack</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Portugal · Delantero</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Partidos de Club: 1060</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Thomas Partey (Overall Total Appearances: 505)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Thomas Partey (Partidos Totales: 505)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Lutsharel Geertruida</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Netherlands · Defender</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Países Bajos · Defensa</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Goles de Club: 25</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Shkodran Mustafi (Asistencias de Club: 10)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Elliot Anderson</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Midfield</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Centrocampista</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Asistencias de Club: 20</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Moussa Diaby (International Caps: 11)</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Moussa Diaby (Partidos Internacionales: 11)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">Taylor Harwood-Bellis</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">England · Defender</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Overall Total Appearances: 194</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Inglaterra · Defensa</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Partidos Totales: 194</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Paul Scholes (Goles de Club: 155)</td>
                             </tr>
                             <tr>
                                 <td class="py-2 pr-3 font-semibold text-on-background whitespace-nowrap">David Silva</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">Spain · Midfield</td>
-                                <td class="py-2 pr-3 text-on-surface-variant">International Goals: 35</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">España · Centrocampista</td>
+                                <td class="py-2 pr-3 text-on-surface-variant">Goles Internacionales: 35</td>
                                 <td class="py-2 pr-3 text-on-surface-variant">Kurt Zouma (Goles de Club: 24)</td>
                             </tr>
                             </tbody>
@@ -674,7 +690,7 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                         Datos Verificados del Paquete de la Premier League (Transfermarkt)
                     </h3>
                     <ul class="list-disc pl-5 space-y-1.5 font-body text-sm text-on-surface-variant">
-                        <li class="leading-relaxed">Métricas líderes en Premier League: Overall Total Goals, Asistencias de Club, Goles de Club a lo largo de 30 cadenas de 10 rondas.</li>
+                        <li class="leading-relaxed">Métricas líderes en Premier League: Goles Totales, Asistencias de Club, Goles de Club a lo largo de 30 cadenas de 10 rondas.</li>
                         <li class="leading-relaxed">Marca más alta en Premier League: Cristiano Ronaldo registra 1060 en Partidos de Club.</li>
                     </ul>
                 </div>
@@ -764,14 +780,14 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
                             <span>¿Cómo funciona la cadena de 10 duelos en Más o Menos de la Premier League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Stefan Savic ante Kyle Walker (Overall Total Appearances: 775)— suma más o menos dentro de tus 5 Vidas.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cada paso mantiene en pantalla al jugador previo para decidir si el siguiente —como Stefan Savic ante Kyle Walker (Partidos Totales: 775)— suma más o menos dentro de tus 5 Vidas.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
                             <span>¿Por qué hay sorpresas en Más o Menos de la Premier League?</span>
                             <span class="text-accent font-mono text-xs shrink-0 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
                         </summary>
-                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cruza cada ventana con las pugnas por el título del Big Six: las carreras completas en el Big Six y clubes de media tabla en Inglaterra (traspasos ingleses convertidos a euros (€)) hacen que veteranos como Scott McTominay (International Caps: 61) superen a fichajes recientes.</p>
+                        <p class="mt-2.5 text-sm text-on-surface-variant leading-relaxed font-body">Cruza cada ventana con las pugnas por el título del Big Six: las carreras completas en el Big Six y clubes de media tabla en Inglaterra (traspasos ingleses convertidos a euros (€)) hacen que veteranos como Scott McTominay (Partidos Internacionales: 61) superen a fichajes recientes.</p>
                     </details>
                     <details class="group bg-black/20 border border-white/10 rounded-xl px-4 py-3">
                         <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-title font-bold text-sm text-on-background">
@@ -1198,10 +1214,10 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../../../games/footy-i18n.es.min.js?v=72"></script>
-<script type="module" src="../../../../games/footy-ui.min.js?v=72"></script>
-<script defer src="../../../../games/footy-permalink.min.js?v=72"></script>
-<script defer src="../../../../games/footy-league-mode.min.js?v=72"></script>
+<script defer src="../../../../games/footy-i18n.es.min.js?v=78"></script>
+<script type="module" src="../../../../games/footy-ui.min.js?v=78"></script>
+<script defer src="../../../../games/footy-permalink.min.js?v=78"></script>
+<script defer src="../../../../games/footy-league-mode.min.js?v=78"></script>
 
 <script id="daily-game-data">
         const GAME_NOTE = "Estadísticas oficiales de clubes, selección y carrera basadas en registros de Transfermarkt y Wikidata CC0 (actualizado a junio de 2026).";
@@ -1221,7 +1237,7 @@ class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-x
         
     </script>
 
-<script defer src="../../../../games/footy-engine-kit.min.js?v=72"></script>
-<script defer src="../../../../games/engines/more_or_less.min.js?v=72"></script>
+<script defer src="../../../../games/footy-engine-kit.min.js?v=78"></script>
+<script defer src="../../../../games/engines/more_or_less.min.js?v=78"></script>
 </body>
 </html>

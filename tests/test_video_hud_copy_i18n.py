@@ -38,10 +38,13 @@ from scripts.nationality_utils import (
 )
 from scripts.social_config import build_utm_url
 from scripts.video_copy_i18n import (
+    SURNAME_PARTICLES,
+    extract_player_surname,
     format_competition_name,
     format_fifa_code,
     format_linem_up_subtitle,
     format_player_fifa_badge,
+    format_this_and_that_youtube_title,
     format_ugc_nationality_caption_lead,
     format_ugc_nationality_prompt_lines,
     format_ugc_youtube_description,
@@ -51,6 +54,7 @@ from scripts.video_copy_i18n import (
     get_ugc_country_flag,
     is_ugc_country_entity,
     localize_country_name,
+    normalize_player_chain_entities,
 )
 
 FORBIDDEN_OFFENSIVE_FIFA_CODES = frozenset({"NIG", "JAP", "DR ", "THE", "SPA", "NET", "IVO"})
@@ -363,6 +367,200 @@ class TestCtaAndStaticGuardrails(unittest.TestCase):
 
         ugc_src = (ROOT_DIR / "render_ugc_short.py").read_text(encoding="utf-8")
         self.assertNotIn("COUNTRY_FLAGS", ugc_src)
+
+    def test_no_raw_split_last_token_surname_extraction_in_video_pipeline(self):
+        split_last_re = re.compile(r"\.split\(\)\[-1\]")
+        for rel_path in VIDEO_RENDERER_FILES:
+            full_path = ROOT_DIR / rel_path
+            src = full_path.read_text(encoding="utf-8")
+            self.assertIsNone(
+                split_last_re.search(src),
+                f"Forbidden raw .split()[-1] surname extraction found in {rel_path}",
+            )
+
+
+class TestThisAndThatTitles360Days(unittest.TestCase):
+    def test_all_360_days_bilingual_titles_grammar_and_length(self):
+        with open(ROOT_DIR / "daily_this_and_that_games.csv", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+
+        self.assertEqual(len(rows), 360, "Expected 360 This & That puzzles")
+
+        forbidden_en = ("for Played", "for Won", "for Represented")
+        forbidden_es = ("de Jugó", "de Ganó", "de Representó")
+        en_concise_count = 0
+        es_concise_count = 0
+
+        for row in rows:
+            day = int(row["game_day"])
+            sa_en = row["statement_a"].strip()
+            sb_en = row["statement_b"].strip()
+            sa_es = row["statement_a_es"].strip()
+            sb_es = row["statement_b_es"].strip()
+
+            title_en = format_this_and_that_youtube_title(sa_en, sb_en, lang="en")
+            title_es = format_this_and_that_youtube_title(sa_es, sb_es, lang="es")
+
+            self.assertLessEqual(
+                len(title_en), 100, f"Day {day} EN title > 100 chars ({len(title_en)}): {title_en}"
+            )
+            self.assertLessEqual(
+                len(title_es), 100, f"Day {day} ES title > 100 chars ({len(title_es)}): {title_es}"
+            )
+            self.assertTrue(
+                title_en.startswith(("Name ONE player who ", "Who ")),
+                f"Day {day} unexpected EN prefix: {title_en}",
+            )
+            self.assertTrue(
+                title_es.startswith(("Nombra UN jugador que ", "¿Quién ")),
+                f"Day {day} unexpected ES prefix: {title_es}",
+            )
+            if title_en.startswith("Who "):
+                en_concise_count += 1
+            if title_es.startswith("¿Quién "):
+                es_concise_count += 1
+
+            for bad in forbidden_en:
+                self.assertNotIn(bad, title_en, f"Day {day} EN collision {bad!r}: {title_en}")
+            for bad in forbidden_es:
+                self.assertNotIn(bad, title_es, f"Day {day} ES collision {bad!r}: {title_es}")
+
+        self.assertGreaterEqual(en_concise_count, 1)
+        self.assertGreaterEqual(es_concise_count, 50)
+
+
+class TestPlayerChainEntityNormalization360Days(unittest.TestCase):
+    def test_all_360_step2_rows_normalize_country_first_pairs(self):
+        csv.field_size_limit(max(csv.field_size_limit(), 10 * 1024 * 1024))
+        with open(ROOT_DIR / "daily_player_chain_games.csv", encoding="utf-8") as fh:
+            step2_rows = [r for r in csv.DictReader(fh) if int(r["step_number"]) == 2]
+
+        self.assertEqual(len(step2_rows), 360, "Expected 360 Player Chain step-2 rows")
+
+        country_first_count = 0
+        two_club_count = 0
+        day43_norm = None
+
+        for row in step2_rows:
+            day = int(row["game_day"])
+            clubs = json.loads(row["active_clubs"])
+            is_c0 = is_ugc_country_entity(clubs[0])
+            is_c1 = len(clubs) > 1 and is_ugc_country_entity(clubs[1])
+
+            norm = normalize_player_chain_entities(clubs)
+            if day == 43:
+                day43_norm = norm
+
+            if is_c0 and not is_c1:
+                country_first_count += 1
+                self.assertTrue(norm["is_country"], f"Day {day} country-first missed: {clubs}")
+                self.assertEqual(norm["entity_1"], clubs[1])
+                self.assertEqual(norm["entity_2"], clubs[0])
+                self.assertTrue(norm["flag"])
+                self.assertNotEqual(norm["flag"], "🌐")
+                self.assertFalse(str(norm["flag"]).isascii())
+
+                l1_en, l2_en = format_ugc_nationality_prompt_lines(
+                    str(norm["entity_1"]), str(norm["entity_2"]), lang="en", strict=True
+                )
+                self.assertTrue(l1_en.startswith("Name ONE "))
+                self.assertEqual(l2_en, f"who played for {norm['entity_1']}")
+
+                yt_en = format_ugc_youtube_title(
+                    str(norm["entity_1"]),
+                    str(norm["entity_2"]),
+                    is_nationality=True,
+                    lang="en",
+                    strict=True,
+                )
+                yt_es = format_ugc_youtube_title(
+                    str(norm["entity_1"]),
+                    str(norm["entity_2"]),
+                    is_nationality=True,
+                    lang="es",
+                    strict=True,
+                )
+                self.assertIn(str(norm["entity_1"]), yt_en)
+                self.assertIn(f"en {norm['entity_1']}", yt_es)
+            elif not is_c0 and not is_c1:
+                two_club_count += 1
+                self.assertFalse(norm["is_country"])
+                self.assertEqual(norm["flag"], "")
+
+        self.assertEqual(country_first_count, 90)
+        self.assertGreater(two_club_count, 0)
+        self.assertEqual(
+            day43_norm,
+            {
+                "entity_1": "Manchester City",
+                "entity_2": "Brazil",
+                "is_country": True,
+                "flag": "🇧🇷",
+            },
+        )
+
+
+class TestPlayedWithCompoundSurnames365Days(unittest.TestCase):
+    def test_extract_player_surname_compound_and_edge_cases(self):
+        cases = {
+            "David de Gea": "de Gea",
+            "Virgil van Dijk": "van Dijk",
+            "Kevin De Bruyne": "De Bruyne",
+            "Frenkie de Jong": "de Jong",
+            "Ángel Di María": "Di María",
+            "Wissam Ben Yedder": "Ben Yedder",
+            "Donny van de Beek": "van de Beek",
+            "Ignace Van der Brempt": "Van der Brempt",
+            "Micky van de Ven": "van de Ven",
+            "Marc-André ter Stegen": "ter Stegen",
+            "Robin Le Normand": "Le Normand",
+            "Lucas Da Cunha": "Da Cunha",
+            "Ben White": "White",
+            "Neymar": "Neymar",
+            "": "",
+        }
+        for full_name, expected in cases.items():
+            with self.subTest(full_name=full_name):
+                self.assertEqual(extract_player_surname(full_name), expected)
+
+    def test_all_365_played_with_days_preserve_compound_surnames_under_95_chars(self):
+        with open(ROOT_DIR / "daily_played_with_games.csv", encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+
+        by_day: dict[int, list[dict[str, str]]] = {}
+        for row in rows:
+            by_day.setdefault(int(row["game_day"]), []).append(row)
+
+        self.assertEqual(len(by_day), 365, "Expected 365 Played With puzzles")
+
+        compound_days = 0
+        for day, day_rows in sorted(by_day.items()):
+            day_rows.sort(key=lambda r: int(r["step_number"]))
+            name4 = day_rows[3]["teammate_name"].strip()
+            name5 = day_rows[4]["teammate_name"].strip()
+            s4 = extract_player_surname(name4)
+            s5 = extract_player_surname(name5)
+
+            has_compound = any(
+                len(n.split()) >= 3 and n.split()[-2].lower() in SURNAME_PARTICLES
+                for n in (name4, name5)
+            )
+            if has_compound:
+                compound_days += 1
+                for n, s in ((name4, s4), (name5, s5)):
+                    if len(n.split()) >= 3 and n.split()[-2].lower() in SURNAME_PARTICLES:
+                        self.assertIn(
+                            " ", s, f"Day {day}: compound surname truncated for {n!r}: {s!r}"
+                        )
+
+            title_en = (
+                f"WHO AM I? #{day} | I played with {s4} & {s5}... Can you guess me? ⚽️ #Shorts"
+            )
+            title_es = f"¿QUIÉN SOY? #{day} | Jugué con {s4} y {s5}... ¿Me adivinas? ⚽️ #Shorts"
+            self.assertLess(len(title_en), 95, f"Day {day} EN title >= 95 chars: {title_en}")
+            self.assertLess(len(title_es), 95, f"Day {day} ES title >= 95 chars: {title_es}")
+
+        self.assertEqual(compound_days, 41)
 
 
 if __name__ == "__main__":

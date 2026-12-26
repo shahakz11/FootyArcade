@@ -9,6 +9,7 @@ const ROOT = path.resolve(__dirname, '..');
 const STORAGE_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
 const PERMALINK_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-permalink.js'), 'utf8');
 const LEAGUE_MODE_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-league-mode.js'), 'utf8');
+const LEAGUE_HUB_CODE = fs.readFileSync(path.join(ROOT, 'games', 'footy-league-hub.js'), 'utf8');
 const SW_CODE = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 
 function makeChunkedPackResponder(pack, { chunkSize = 10, pools = {} } = {}) {
@@ -637,6 +638,22 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
     const styleEl = sandbox.document.getElementById('fa-league-mode-styles');
     assert.ok(styleEl && typeof styleEl.textContent === 'string', 'Injected style tag must exist');
     const css = styleEl.textContent;
+    assert.ok(
+      css.includes('var(--fa-strip-bg)') &&
+        css.includes('var(--fa-strip-shadow)') &&
+        css.includes('var(--fa-input-border-resting)') &&
+        css.includes('var(--fa-text-primary)') &&
+        css.includes('var(--fa-error-banner-bg)') &&
+        css.includes('var(--fa-error-banner-border)') &&
+        css.includes('var(--fa-error-banner-text)') &&
+        css.includes('var(--fa-cta-start)') &&
+        css.includes('var(--fa-cta-text)'),
+      'League mode styles must use semantic --fa-* tokens'
+    );
+    assert.ok(
+      !css.includes('#fa-league-hub-progress') && !css.includes('.fa-lm-card-progress'),
+      'League mode styles must omit hub-only CSS rules'
+    );
     const mobileIdx = css.indexOf('@media(max-width:639px){');
     assert.ok(mobileIdx !== -1, 'Mobile media query must use @media(max-width:639px)');
     assert.strictEqual(
@@ -1102,7 +1119,8 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       return [];
     };
 
-    const summary = sandbox.FootyLeagueMode.hydrateLeagueHub();
+    vm.runInContext(LEAGUE_HUB_CODE, sandbox, { filename: 'games/footy-league-hub.js' });
+    const summary = sandbox.FootyLeagueHub.hydrateLeagueHub();
     assert.strictEqual(summary.totalSolved, 5);
     assert.strictEqual(summary.totalPuzzles, 66);
     assert.strictEqual(strip.classList.contains('hidden'), false);
@@ -1191,7 +1209,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       if (sel.includes('data-league-slug')) return [cUnknown.card, cClassAccent.card];
       return [];
     };
-    sandbox.FootyLeagueMode.hydrateLeagueHub();
+    sandbox.FootyLeagueHub.hydrateLeagueHub();
     const unknownBadge = cUnknown.topRow.children.find((ch) => ch.className === 'fa-lm-badge-group')
       .children[0];
     assert.strictEqual(
@@ -1208,22 +1226,19 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       'Existing .fa-accent-* class must resolve semantic hue'
     );
 
-    const injectedStyle = sandbox.document.getElementById('fa-league-mode-styles');
-    assert.ok(injectedStyle && injectedStyle.textContent, 'Injected styles must be present');
+    const injectedStyle = sandbox.document.getElementById('fa-league-hub-styles');
+    assert.ok(injectedStyle && injectedStyle.textContent, 'Injected hub styles must be present');
     assert.ok(
       injectedStyle.textContent.includes('var(--fa-strip-bg)') &&
         injectedStyle.textContent.includes('var(--fa-strip-shadow)') &&
-        injectedStyle.textContent.includes('var(--fa-stats-bar-bg)') &&
+        injectedStyle.textContent.includes('var(--fa-stats-bar-bg') &&
         injectedStyle.textContent.includes('var(--fa-input-border-resting)') &&
-        injectedStyle.textContent.includes('var(--fa-text-primary)') &&
+        injectedStyle.textContent.includes('var(--fa-text-strong)') &&
         injectedStyle.textContent.includes('var(--fa-text-muted)') &&
-        injectedStyle.textContent.includes('var(--fa-error-banner-bg)') &&
-        injectedStyle.textContent.includes('var(--fa-error-banner-border)') &&
-        injectedStyle.textContent.includes('var(--fa-error-banner-text)') &&
         injectedStyle.textContent.includes('var(--fa-cta-start)') &&
         injectedStyle.textContent.includes('var(--fa-cta-text)') &&
         injectedStyle.textContent.includes('border-color:currentColor'),
-      'Injected styles must use semantic --fa-* tokens and currentColor badge borders'
+      'Injected hub styles must use semantic --fa-* tokens and currentColor badge borders'
     );
     assert.ok(
       /\.fa-lm-hub-cta\{[^}]*min-height:36px/.test(injectedStyle.textContent),
@@ -2874,7 +2889,8 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       sandbox.document.body.appendChild(strip);
       sandbox.document.querySelectorAll = (sel) => (sel.includes('data-league-slug') ? [card] : []);
 
-      sandbox.FootyLeagueMode.hydrateLeagueHub();
+      vm.runInContext(LEAGUE_HUB_CODE, sandbox, { filename: 'games/footy-league-hub.js' });
+      sandbox.FootyLeagueHub.hydrateLeagueHub();
       assert.strictEqual(
         card.getAttribute('data-base-href'),
         '/leagues/premier-league/top-scorers/'
@@ -2895,7 +2911,7 @@ function createSandbox({ pathname, search, hash = '', lang = 'en', fetchImpl }) 
       );
 
       // Re-hydrating must stay idempotent and never duplicate p or replay params
-      sandbox.FootyLeagueMode.hydrateLeagueHub();
+      sandbox.FootyLeagueHub.hydrateLeagueHub();
       assert.strictEqual(
         card.getAttribute('href'),
         '/leagues/premier-league/top-scorers/?p=1&replay=1'

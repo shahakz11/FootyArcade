@@ -226,11 +226,13 @@ FootyUI.bootGamePermalink(
           if (pid == null && n && seenLocal.has(n)) return;
           if (pid != null) seenIds.add(String(pid));
           if (n) seenLocal.add(n);
+          const rawMv = !isStr ? (sp.market_value ?? sp.MarketValue) : null;
+          const parsedMv = rawMv != null && rawMv !== '' ? Number(rawMv) : NaN;
           const entry = {
             Name: name,
             Nationality: (!isStr && (sp.nationality || sp.Nationality)) || '',
             Position: (!isStr && (sp.position || sp.Position)) || '',
-            MarketValue: (!isStr && Number(sp.market_value || sp.MarketValue)) || 0,
+            MarketValue: Number.isFinite(parsedMv) && parsedMv > 0 ? parsedMv : null,
           };
           if (pid != null) entry.player_id = pid;
           playersData.push(entry);

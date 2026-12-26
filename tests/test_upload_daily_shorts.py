@@ -546,68 +546,6 @@ class TestTikTokStatusMapping(unittest.IsolatedAsyncioTestCase):
                 os.remove(fake_video)
 
 
-class TestSpanishUploadPipeline(unittest.IsolatedAsyncioTestCase):
-    """Verifies --lang es routing through process_all_games for preview and dry-run modes."""
-
-    @patch("scripts.upload_daily_shorts.upload_short")
-    @patch("scripts.upload_daily_shorts.upload_reel_now")
-    async def test_process_all_games_spanish_preview_fast(self, mock_ig, mock_yt):
-        results = await process_all_games(
-            mode="played_with",
-            selected_game="played_with",
-            dry_run=True,
-            preview=True,
-            day=1,
-            no_youtube=True,
-            no_instagram=True,
-            no_tiktok=True,
-            lang="es",
-        )
-        self.assertEqual(len(results), 1)
-        item = results[0]
-        self.assertEqual(item["yt_status"], "Preview Generated")
-        self.assertTrue(item["yt_url"].endswith("_es.jpg"))
-        self.assertTrue(os.path.exists(item["yt_url"]))
-        if os.path.exists(item["yt_url"]):
-            os.remove(item["yt_url"])
-        mock_yt.assert_not_called()
-        mock_ig.assert_not_called()
-
-    @patch("scripts.upload_daily_shorts.upload_short")
-    @patch("scripts.upload_daily_shorts.upload_reel_now")
-    @patch("render_played_with_short.render_played_with_video")
-    async def test_process_all_games_spanish_dry_run_passes_lang_es(
-        self, mock_render, mock_ig, mock_yt
-    ):
-        def fake_render(*args, **kwargs):
-            out = kwargs.get("output_path")
-            self.assertEqual(kwargs.get("lang"), "es")
-            os.makedirs(os.path.dirname(out), exist_ok=True)
-            with open(out, "w") as f:
-                f.write("mock es video")
-            return out
-
-        mock_render.side_effect = fake_render
-        results = await process_all_games(
-            mode="played_with",
-            selected_game="played_with",
-            dry_run=True,
-            day=1,
-            no_youtube=True,
-            no_instagram=True,
-            no_tiktok=True,
-            lang="es",
-        )
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["yt_status"], "Rendered (Dry Run)")
-        out_path = mock_render.call_args.kwargs["output_path"]
-        self.assertTrue(out_path.endswith("_es.mp4"))
-        if os.path.exists(out_path):
-            os.remove(out_path)
-        mock_yt.assert_not_called()
-        mock_ig.assert_not_called()
-
-
 class TestFailClosedAuthChecks(unittest.IsolatedAsyncioTestCase):
     """Verifies fail-closed credential checks for YouTube, Instagram, and TikTok."""
 
@@ -1216,14 +1154,14 @@ class TestSpanishEndToEndLocalization(unittest.IsolatedAsyncioTestCase):
             patch("urllib.request.urlopen", side_effect=fake_urlopen),
             patch("time.sleep", return_value=None),
         ):
-            # First run: creates all jobs (including Job 7 [ES]: UGC Trivia Short)
+            # First run: creates all English jobs (zero [ES] duplicate jobs)
             deploy_via_cronjob_api("test-cron-key", "test-gh-pat")
             self.assertEqual(len(stored_jobs), len(JOB_SPECS))
             titles = [j["title"] for j in stored_jobs]
-            self.assertTrue(any("[ES]" in t and "UGC" in t for t in titles))
+            self.assertFalse(any("[ES]" in t for t in titles))
             self.assertTrue(any("UGC" in t and "[ES]" not in t for t in titles))
 
-            # Second consecutive run: must skip all jobs (including Job 7) with zero duplicates
+            # Second consecutive run: must skip all jobs with zero duplicates
             deploy_via_cronjob_api("test-cron-key", "test-gh-pat")
             self.assertEqual(len(stored_jobs), len(JOB_SPECS))
 
@@ -1262,194 +1200,11 @@ class TestSpanishEndToEndLocalization(unittest.IsolatedAsyncioTestCase):
             self.assertIn("CAN YOU GUESS", payload_en["outro_cta"]["headline"])
             self.assertNotIn("/es/", payload_en["outro_cta"]["url"])
 
-    async def test_process_all_games_forwards_lang_es_to_all_six_renderers(self):
-        from unittest.mock import AsyncMock
 
-        # 1. this_and_that -> render_video(lang="es")
-        fake_tat = os.path.join(BASE_DIR, "output_shorts", "mock_tat_es.mp4")
-        os.makedirs(os.path.dirname(fake_tat), exist_ok=True)
-        with open(fake_tat, "w") as f:
-            f.write("mock")
-        try:
-            with (
-                patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None),
-                patch(
-                    "render_this_and_that_final_video.render_video",
-                    new_callable=AsyncMock,
-                    return_value=fake_tat,
-                ) as mock_tat_render,
-            ):
-                await process_all_games(
-                    mode="this_and_that",
-                    selected_game="this_and_that",
-                    dry_run=True,
-                    day=1,
-                    no_youtube=True,
-                    no_instagram=True,
-                    no_tiktok=True,
-                    lang="es",
-                )
-            self.assertEqual(mock_tat_render.call_args.kwargs.get("lang"), "es")
-        finally:
-            if os.path.exists(fake_tat):
-                os.remove(fake_tat)
+class TestFiveModeCronParityAndLocalization(unittest.IsolatedAsyncioTestCase):
+    """Tests 5-mode English cron parity, --check/--sync drift logic, and copy helpers."""
 
-        # 2. linem_up -> render_linemup_short(lang="es")
-        def fake_linemup_render(*args, **kwargs):
-            out = kwargs.get("output")
-            os.makedirs(os.path.dirname(out), exist_ok=True)
-            with open(out, "w") as f:
-                f.write("mock")
-            return 0
-
-        with (
-            patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None),
-            patch(
-                "scripts.render_linemup_short.render_linemup_short",
-                side_effect=fake_linemup_render,
-            ) as mock_lm_render,
-        ):
-            results_lm = await process_all_games(
-                mode="linem_up",
-                selected_game="linem_up",
-                dry_run=True,
-                day=1,
-                no_youtube=True,
-                no_instagram=True,
-                no_tiktok=True,
-                lang="es",
-            )
-        self.assertEqual(mock_lm_render.call_args.kwargs.get("lang"), "es")
-        self.assertEqual(results_lm[0]["yt_status"], "Rendered (Dry Run)")
-
-        # 3. top_transfers, transfer_destination, club_connect, top_scorers -> record_short_video(lang="es")
-        for gid in ("top_transfers", "transfer_destination", "club_connect", "top_scorers"):
-            fake_vid = os.path.join(BASE_DIR, "output_shorts", f"mock_{gid}_es.mp4")
-            with open(fake_vid, "w") as f:
-                f.write("mock")
-            try:
-                with (
-                    patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None),
-                    patch(
-                        "scripts.upload_daily_shorts.record_short_video",
-                        new_callable=AsyncMock,
-                        return_value=(fake_vid, "Real Madrid"),
-                    ) as mock_rec,
-                ):
-                    res = await process_all_games(
-                        mode=gid,
-                        selected_game=gid,
-                        dry_run=True,
-                        day=1,
-                        no_youtube=True,
-                        no_instagram=True,
-                        no_tiktok=True,
-                        lang="es",
-                    )
-                self.assertEqual(mock_rec.call_args.kwargs.get("lang"), "es")
-                self.assertEqual(res[0]["yt_status"], "Rendered (Dry Run)")
-            finally:
-                if os.path.exists(fake_vid):
-                    os.remove(fake_vid)
-
-    async def test_spanish_player_chain_youtube_sets_custom_desc_with_utm_and_jugo_en_ambos(self):
-        """Spanish 2-club player_chain YouTube upload sets custom_yt_desc with jugó en AMBOS and UTM URL."""
-        from scripts.auto_reply_comments import extract_pool_from_caption
-
-        fake_vid = os.path.join(BASE_DIR, "output_shorts", "mock_player_chain_es.mp4")
-        os.makedirs(os.path.dirname(fake_vid), exist_ok=True)
-        with open(fake_vid, "w") as f:
-            f.write("mock")
-
-        fake_ugc_data = {
-            "mode": "player_chain",
-            "entity_1": "Atlético de Madrid",
-            "entity_2": "Barcelona",
-            "seed_player": "David Villa",
-            "is_country": False,
-        }
-
-        try:
-            with (
-                patch.dict(os.environ, {"TESTING": "true"}),
-                patch("scripts.upload_daily_shorts.ensure_server_running", return_value=None),
-                patch("scripts.upload_daily_shorts.extract_ugc_data", return_value=fake_ugc_data),
-                patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None),
-                patch(
-                    "scripts.upload_daily_shorts.render_ugc_video",
-                    return_value=(fake_vid, None),
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.prepare_youtube_video",
-                    side_effect=lambda p, **k: p,
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.get_channel_info",
-                    return_value=("Playmaker ES", "UC_ES"),
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.is_youtube_already_uploaded",
-                    return_value=(False, ""),
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.load_matchday_context_for_date",
-                    return_value=None,
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.upload_short",
-                    return_value="https://youtube.com/shorts/mock123",
-                ) as mock_yt_upload,
-            ):
-                results = await process_all_games(
-                    mode="player_chain",
-                    selected_game="player_chain",
-                    dry_run=False,
-                    day=1,
-                    no_youtube=False,
-                    no_instagram=True,
-                    no_tiktok=True,
-                    lang="es",
-                )
-
-            self.assertEqual(len(results), 1)
-            mock_yt_upload.assert_called_once()
-            yt_kwargs = mock_yt_upload.call_args.kwargs
-            yt_title = yt_kwargs.get("title") or mock_yt_upload.call_args.args[1]
-            yt_desc = yt_kwargs.get("description") or mock_yt_upload.call_args.args[2]
-
-            self.assertIn("Nombra UN jugador de Atlético de Madrid y Barcelona", yt_title)
-            self.assertIn("jugó en AMBOS Atlético de Madrid y Barcelona", yt_desc)
-            self.assertIn("/es/games/player_chain.html", yt_desc)
-            self.assertIn("utm_source=youtube", yt_desc)
-            self.assertIn("utm_medium=shorts", yt_desc)
-            self.assertIn("utm_content=es", yt_desc)
-            self.assertNotIn("enlace en la bio", yt_desc.lower())
-
-            pools = [
-                {
-                    "type": "player_chain",
-                    "entity_1": "Atlético de Madrid",
-                    "entity_2": "Barcelona",
-                    "players": ["David Villa", "Luis Suárez"],
-                }
-            ]
-            self.assertEqual(
-                extract_pool_from_caption(f"{yt_title}\n{yt_desc}", pools),
-                ["David Villa", "Luis Suárez"],
-            )
-            self.assertEqual(
-                extract_pool_from_caption(yt_desc, pools),
-                ["David Villa", "Luis Suárez"],
-            )
-        finally:
-            if os.path.exists(fake_vid):
-                os.remove(fake_vid)
-
-
-class TestSpanishFiveModeCronParityAndLocalization(unittest.IsolatedAsyncioTestCase):
-    """Tests 5-mode EN/ES cron parity, --check/--sync drift logic, and Spanish copy localization."""
-
-    def test_job_specs_five_mode_en_es_parity_and_60min_spacing(self):
+    def test_job_specs_five_mode_english_only_and_60min_spacing(self):
         from scripts.setup_cronjob_org import JOB_SPECS
 
         expected_modes = {"played_with", "career_flight", "short", "this_and_that", "linem_up"}
@@ -1465,7 +1220,6 @@ class TestSpanishFiveModeCronParityAndLocalization(unittest.IsolatedAsyncioTestC
             lang = inputs.get("lang", "en")
             if lang == "es":
                 es_modes.add(mode)
-                self.assertIn("[ES]", spec["title"])
             else:
                 en_modes.add(mode)
                 self.assertNotIn("[ES]", spec["title"])
@@ -1477,8 +1231,8 @@ class TestSpanishFiveModeCronParityAndLocalization(unittest.IsolatedAsyncioTestC
             slots_minutes.append((hours[0] * 60 + minutes[0], spec["title"]))
 
         self.assertEqual(en_modes, expected_modes)
-        self.assertEqual(es_modes, expected_modes)
-        self.assertEqual(len(slots_minutes), 10)
+        self.assertEqual(es_modes, set())
+        self.assertEqual(len(slots_minutes), 5)
 
         # Verify no UTC collisions and >= 60-minute spacing across 24h cycle (including midnight wrap)
         slots_minutes.sort()
@@ -1554,23 +1308,19 @@ class TestSpanishFiveModeCronParityAndLocalization(unittest.IsolatedAsyncioTestC
             self.assertNotIn(api_secret, buf.getvalue())
             self.assertNotIn(gh_secret, buf.getvalue())
 
-            # 3. --check now succeeds with all 10 daily video jobs enabled
+            # 3. --check now succeeds with all 5 daily video jobs enabled
             self.assertTrue(cron.check_cronjob_api(api_secret))
 
-            # 4. Introduce schedule drift + disabled state on Spanish slots
-            es_tat = next(
-                j for j in stored_jobs if "[ES]" in j["title"] and "This & That" in j["title"]
-            )
-            es_tat["enabled"] = False
-            es_lu = next(
-                j for j in stored_jobs if "[ES]" in j["title"] and "Lin'em Up" in j["title"]
-            )
-            es_lu["schedule"]["hours"] = [9]
+            # 4. Introduce schedule drift + disabled state on English slots
+            en_tat = next(j for j in stored_jobs if "This & That" in j["title"])
+            en_tat["enabled"] = False
+            en_lu = next(j for j in stored_jobs if "Lin'em Up" in j["title"])
+            en_lu["schedule"]["hours"] = [9]
 
             # --check must detect drift and fail
             self.assertFalse(cron.check_cronjob_api(api_secret))
 
-            # --sync must PATCH both drifted jobs (never delete [ES] Lin'em Up!)
+            # --sync must PATCH both drifted jobs (never delete Lin'em Up!)
             methods_seen.clear()
             buf = io.StringIO()
             with redirect_stdout(buf), redirect_stderr(buf):
@@ -1653,140 +1403,6 @@ class TestSpanishFiveModeCronParityAndLocalization(unittest.IsolatedAsyncioTestC
         pc_cap_es = rugc.generate_social_copy(pc_country, lang="es")
         self.assertIn("Nombra UN jugador de Países Bajos que jugó en Barcelona", pc_cap_es)
         self.assertNotIn("Netherlands", pc_cap_es)
-
-    async def test_upload_daily_shorts_spanish_this_and_that_and_passport_fc_metadata(self):
-        from unittest.mock import AsyncMock
-
-        import pandas as pd
-
-        # 1. Spanish this_and_that uses statement_a_es / statement_b_es
-        tat_df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
-        row1 = tat_df[tat_df["game_day"] == 1].iloc[0]
-        expected_a_es = str(row1["statement_a_es"]).strip()
-        expected_b_es = str(row1["statement_b_es"]).strip()
-        raw_a_en = str(row1["statement_a"]).strip()
-        raw_b_en = str(row1["statement_b"]).strip()
-
-        fake_tat = os.path.join(BASE_DIR, "output_shorts", "mock_tat_es_meta.mp4")
-        os.makedirs(os.path.dirname(fake_tat), exist_ok=True)
-        with open(fake_tat, "wb") as f:
-            f.write(b"mock")
-        try:
-            with (
-                patch(
-                    "render_this_and_that_final_video.render_video",
-                    new=AsyncMock(return_value=fake_tat),
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.get_channel_info",
-                    return_value=("Playmaker ES", "UC_ES"),
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.is_youtube_already_uploaded",
-                    return_value=(False, ""),
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.load_matchday_context_for_date", return_value=None
-                ),
-                patch("scripts.upload_daily_shorts.is_ig_already_posted", return_value=False),
-                patch(
-                    "scripts.upload_daily_shorts.check_ig_connection",
-                    return_value=(True, "playmaker_es"),
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.mark_ig_as_posted",
-                    return_value=None,
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.upload_short",
-                    return_value="https://youtube.com/shorts/mock_tat_es",
-                ) as mock_yt,
-                patch(
-                    "scripts.upload_daily_shorts.upload_reel_now",
-                    return_value="ig_media_123",
-                ) as mock_ig,
-            ):
-                await process_all_games(
-                    mode="this_and_that",
-                    selected_game="this_and_that",
-                    dry_run=False,
-                    day=1,
-                    no_youtube=False,
-                    no_instagram=False,
-                    no_tiktok=True,
-                    lang="es",
-                )
-
-            yt_title = mock_yt.call_args.kwargs.get("title") or mock_yt.call_args.args[1]
-            yt_desc = mock_yt.call_args.kwargs.get("description") or mock_yt.call_args.args[2]
-            ig_caption = mock_ig.call_args.kwargs.get("caption") or mock_ig.call_args.args[1]
-
-            for text in (yt_title, yt_desc, ig_caption):
-                self.assertIn(expected_a_es, text)
-                self.assertIn(expected_b_es, text)
-                if raw_a_en != expected_a_es:
-                    self.assertNotIn(raw_a_en, text)
-                if raw_b_en != expected_b_es:
-                    self.assertNotIn(raw_b_en, text)
-        finally:
-            if os.path.exists(fake_tat):
-                os.remove(fake_tat)
-
-        # 2. Spanish passport_fc YouTube title localizes entity_2 via translate_nationality_es
-        fake_pf = os.path.join(BASE_DIR, "output_shorts", "mock_passport_es_meta.mp4")
-        with open(fake_pf, "wb") as f:
-            f.write(b"mock")
-        try:
-            mock_ugc_data = {
-                "mode": "passport_fc",
-                "entity_1": "Barcelona",
-                "entity_2": "France",
-                "seed_player": "Thierry Henry",
-                "pool_size": 25,
-                "game_day": 1,
-            }
-            with (
-                patch("scripts.upload_daily_shorts.extract_ugc_data", return_value=mock_ugc_data),
-                patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None),
-                patch(
-                    "scripts.upload_daily_shorts.render_ugc_video",
-                    return_value=(fake_pf, None),
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.get_channel_info",
-                    return_value=("Playmaker ES", "UC_ES"),
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.is_youtube_already_uploaded",
-                    return_value=(False, ""),
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.load_matchday_context_for_date", return_value=None
-                ),
-                patch(
-                    "scripts.upload_daily_shorts.upload_short",
-                    return_value="https://youtube.com/shorts/mock_pf_es",
-                ) as mock_yt_pf,
-            ):
-                await process_all_games(
-                    mode="passport_fc",
-                    selected_game="passport_fc",
-                    dry_run=False,
-                    day=1,
-                    no_youtube=False,
-                    no_instagram=True,
-                    no_tiktok=True,
-                    lang="es",
-                )
-
-            pf_yt_title = mock_yt_pf.call_args.kwargs.get("title") or mock_yt_pf.call_args.args[1]
-            self.assertEqual(
-                pf_yt_title,
-                "Nombra UN jugador de Francia en Barcelona (Nadie más lo dirá) ⚽️ #Shorts",
-            )
-        finally:
-            if os.path.exists(fake_pf):
-                os.remove(fake_pf)
 
 
 if __name__ == "__main__":

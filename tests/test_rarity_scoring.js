@@ -543,6 +543,21 @@ function getAllText(el) {
   });
   const enBreakdown = enDoc.getElementById('modal-rarity-breakdown');
   assert.ok(enBreakdown, 'Expected #modal-rarity-breakdown to be rendered');
+  assert.strictEqual(
+    enBreakdown.tagName,
+    'DETAILS',
+    'Expected #modal-rarity-breakdown to be a native <details> disclosure element'
+  );
+  assert.ok(
+    !enBreakdown.hasAttribute('open'),
+    'Expected #modal-rarity-breakdown <details> to be collapsed by default'
+  );
+  const enSummaries = findAllByTag(enBreakdown, 'summary');
+  assert.strictEqual(enSummaries.length, 1, 'Expected native <summary> inside breakdown <details>');
+  assert.ok(
+    getAllText(enSummaries[0]).includes('View pick breakdown'),
+    'Expected English disclosure summary label'
+  );
 
   // Keyboard-focusable scroll region (WCAG 2.2 SC 2.1.1 / ARIA20)
   const enScrollRegion = findByClass(enBreakdown, 'fa-rarity-breakdown-scroll');
@@ -843,6 +858,185 @@ function getAllText(el) {
     95
   );
   assert.strictEqual(lookupReads, 16, 'Repeat call after length change must hit cache');
+}
+
+// 8. Test live per-slot pick rarity computation, static fallback, and EN/ES modal rendering
+{
+  const { sandbox: enSb, document: enDoc } = createRuntime('en', 'passport_fc');
+  const enKit = enSb.FootyEngineKit;
+  const buckets = [5, 10, 15, 25, 35, 50, 65, 75, 85, 95];
+
+  const basePicks = [
+    {
+      slotKey: '0',
+      name: 'Kieran Tierney',
+      weight: 35,
+      label: '🏴󠁧󠁢󠁳󠁣󠁴󠁿 Scotland',
+      candidates: ['Andy Robertson', 'Kieran Tierney', 'Scott McTominay'],
+      weightStr: '842',
+    },
+    {
+      slotKey: '1',
+      name: 'José Gayà',
+      weight: 65,
+      label: '🇪🇸 Spain',
+      candidates: ['David Silva', 'José Gayà', 'Carlos Soler'],
+      weightStr: '962',
+    },
+    {
+      slotKey: '2',
+      name: 'Obscure Outside Top25',
+      weight: 25,
+      label: '🇫🇷 France',
+      candidates: ['Karim Benzema', 'Obscure Outside Top25'],
+      weightStr: '92',
+    },
+    {
+      slotKey: '3',
+      name: null,
+      solved: false,
+      label: '🇧🇷 Brazil',
+      candidates: ['Jonas', 'Neto'],
+      weightStr: '60',
+    },
+  ];
+
+  // 8a. Static summary without liveSlotPicks retains static weights and sets isLiveRarity: false
+  const staticSummary = enKit.computeRaritySummary(basePicks, 4, { buckets });
+  assert.strictEqual(staticSummary.isLiveRarity, false);
+  assert.strictEqual(staticSummary.liveSampleCount, 0);
+  assert.strictEqual(staticSummary.rarityScore, 35 + 65 + 25 + 100);
+  assert.strictEqual(staticSummary.pickBreakdown[0].slotKey, '0');
+  assert.strictEqual(staticSummary.pickBreakdown[0].weight, 35);
+  assert.strictEqual(staticSummary.pickBreakdown[0].staticWeight, 35);
+
+  // 8b. Live summary with liveSlotPicks updates percentages, total score, tier, rarestPick, and benchmarks
+  const liveSlotPicks = {
+    0: {
+      total: 184,
+      top: { name: 'Andy Robertson', pct: 68 },
+      rates: { 'Andy Robertson': 68, 'Kieran Tierney': 4, 'Scott McTominay': 28 },
+    },
+    1: {
+      total: 180,
+      top: { name: 'David Silva', pct: 55 },
+      // Diacritic-stripped key should still match 'José Gayà'
+      rates: { 'David Silva': 55, 'Jose Gaya': 18, 'Carlos Soler': 27 },
+    },
+    2: {
+      total: 120,
+      top: { name: 'Karim Benzema', pct: 74 },
+      rates: { 'Karim Benzema': 74 },
+    },
+    3: {
+      total: 150,
+      top: { name: 'Jonas', pct: 61 },
+      rates: { Jonas: 61, Neto: 9 },
+    },
+  };
+
+  const liveSummary = enKit.computeRaritySummary(staticSummary.pickBreakdown, 4, {
+    buckets,
+    liveSlotPicks,
+    liveSampleCount: 184,
+  });
+  assert.strictEqual(liveSummary.isLiveRarity, true);
+  assert.strictEqual(liveSummary.liveSampleCount, 184);
+  // Slot 0: 4, Slot 1: 18, Slot 2 (outside top-25 fallback: max(1, round(100/120)) = 1), Slot 3 (missed): 100
+  assert.strictEqual(liveSummary.pickBreakdown[0].weight, 4);
+  assert.strictEqual(liveSummary.pickBreakdown[0].mostPopular.name, 'Andy Robertson');
+  assert.strictEqual(liveSummary.pickBreakdown[0].mostPopular.weight, 68);
+  assert.strictEqual(liveSummary.pickBreakdown[0].rarestPossible.name, 'Kieran Tierney');
+  assert.strictEqual(liveSummary.pickBreakdown[0].rarestPossible.weight, 4);
+  assert.strictEqual(liveSummary.pickBreakdown[1].weight, 18);
+  assert.strictEqual(liveSummary.pickBreakdown[2].weight, 1);
+  assert.strictEqual(liveSummary.pickBreakdown[3].solved, false);
+  assert.strictEqual(liveSummary.pickBreakdown[3].mostPopular.name, 'Jonas');
+  assert.strictEqual(liveSummary.pickBreakdown[3].mostPopular.weight, 61);
+  assert.strictEqual(liveSummary.pickBreakdown[3].rarestPossible.name, 'Neto');
+  assert.strictEqual(liveSummary.pickBreakdown[3].rarestPossible.weight, 9);
+  assert.strictEqual(liveSummary.rarityScore, 4 + 18 + 1 + 100);
+  assert.strictEqual(liveSummary.rarestPick.name, 'Obscure Outside Top25');
+  assert.strictEqual(liveSummary.rarestPick.weight, 1);
+
+  // 8c. Empty/null liveSlotPicks falls back cleanly to static weights
+  const fallbackSummary = enKit.computeRaritySummary(staticSummary.pickBreakdown, 4, {
+    buckets,
+    liveSlotPicks: {},
+    liveSampleCount: 0,
+  });
+  assert.strictEqual(fallbackSummary.isLiveRarity, false);
+  assert.strictEqual(fallbackSummary.rarityScore, staticSummary.rarityScore);
+  assert.strictEqual(fallbackSummary.pickBreakdown[0].weight, 35);
+
+  // 8d. Modal rendering in EN for live vs estimated states
+  const enModal = new enSb.FootyUI.FootyModal('result-modal');
+  enModal.show({
+    gameId: 'passport_fc',
+    won: false,
+    isPartial: true,
+    score: 3,
+    maxScore: 4,
+    streak: 2,
+    ...staticSummary,
+  });
+  const enRowStatic = enDoc.getElementById('modal-rarity-row');
+  assert.strictEqual(enRowStatic.getAttribute('data-rarity-source'), 'estimated');
+  const enStatusStatic = enDoc.getElementById('modal-rarity-status');
+  assert.ok(enStatusStatic && getAllText(enStatusStatic).includes('Estimated'));
+  assert.ok(!getAllText(enDoc.getElementById('modal-rarest-pick')).includes('%'));
+
+  // Now render live state in same modal
+  enKit.renderModalRarityRow(enRowStatic, liveSummary);
+  const enRowLive = enDoc.getElementById('modal-rarity-row');
+  assert.strictEqual(enRowLive.getAttribute('data-rarity-source'), 'live');
+  assert.ok(enRowLive.title.includes('1%–99%'));
+  const enStatusLive = enDoc.getElementById('modal-rarity-status');
+  assert.ok(enStatusLive && enStatusLive.className.includes('fa-rarity-status--live'));
+  assert.ok(getAllText(enStatusLive).includes('Live community picks'));
+  assert.ok(getAllText(enStatusLive).includes('184'));
+  assert.strictEqual(enDoc.getElementById('modal-rarity-score').textContent, '123');
+  assert.ok(
+    getAllText(enDoc.getElementById('modal-rarest-pick')).includes('Obscure Outside Top25 (1%)')
+  );
+  const enLiveBreakdownText = getAllText(enDoc.getElementById('modal-rarity-breakdown'));
+  assert.ok(enLiveBreakdownText.includes('4%'));
+  assert.ok(enLiveBreakdownText.includes('68%'));
+  assert.ok(enLiveBreakdownText.includes('Picked by 4% of players today'));
+
+  // Live badge HTML includes % and live SR text
+  const liveBadgeHtml = enKit.renderRarityBadgeHtml(4, { isLive: true });
+  assert.ok(liveBadgeHtml.includes('Picked by 4% of players today'));
+  assert.ok(liveBadgeHtml.includes('aria-hidden="true">4%</span>'));
+
+  // 8e. Spanish localization for live vs estimated status and badges
+  const { sandbox: esSb, document: esDoc } = createRuntime('es', 'passport_fc');
+  const esKit = esSb.FootyEngineKit;
+  const esLiveSummary = esKit.computeRaritySummary(basePicks, 4, {
+    buckets,
+    liveSlotPicks,
+    liveSampleCount: 184,
+  });
+  const esModal = new esSb.FootyUI.FootyModal('result-modal');
+  esModal.show({
+    gameId: 'passport_fc',
+    won: false,
+    isPartial: true,
+    score: 3,
+    maxScore: 4,
+    streak: 2,
+    ...esLiveSummary,
+  });
+  const esStatusLive = esDoc.getElementById('modal-rarity-status');
+  assert.ok(getAllText(esStatusLive).includes('Elecciones en vivo'));
+  assert.ok(getAllText(esStatusLive).includes('184'));
+  const esLiveBreakdownText = getAllText(esDoc.getElementById('modal-rarity-breakdown'));
+  assert.ok(esLiveBreakdownText.includes('Elegido por el 4% de los jugadores hoy'));
+
+  const esStaticSummary = esKit.computeRaritySummary(basePicks, 4, { buckets });
+  esKit.renderModalRarityRow(esDoc.getElementById('modal-rarity-row'), esStaticSummary);
+  const esStatusStatic = esDoc.getElementById('modal-rarity-status');
+  assert.ok(getAllText(esStatusStatic).includes('Estimado'));
 }
 
 console.log('test_rarity_scoring.js: all assertions passed');

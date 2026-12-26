@@ -133,40 +133,18 @@
     min-width: 44px;
     min-height: 44px;
   }
+}
 
-  #cards-grid .card-revealed {
-    padding-left: 2px;
-    padding-right: 2px;
-  }
-
-  #cards-grid .card-hint-btn {
-    min-width: 44px;
-    padding-left: 2px;
-    padding-right: 2px;
-  }
-
-  /* ── Shared Lobby Standings Fluid Grid (WCAG 2.2 SC 1.4.10 / C32) ── */
-  div.fa-standings-stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    width: 100%;
-  }
-
-  div.fa-standings-stats.fa-standings-stats-4 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  div.fa-standings-stats > div {
+@media (max-width: 380px) {
+  .grid.grid-cols-2 > a.inline-flex {
     min-width: 0;
-    padding-left: 6px;
-    padding-right: 6px;
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+    gap: 0.25rem;
   }
 
-  div.fa-standings-stats > div > span:last-child {
-    display: block;
-    font-size: 9px;
-    letter-spacing: 0.03em;
+  .grid.grid-cols-2 > a.inline-flex > span:first-child {
+    min-width: 0;
     overflow-wrap: anywhere;
   }
 }

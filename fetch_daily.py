@@ -120,7 +120,7 @@ CATALOG_DIR = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "72"
+ASSET_VERSION = "78"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 800
 
@@ -222,6 +222,9 @@ def compact_compiled_game_html(html_text):
             out.append(cleaned)
     return "".join(out)
 
+
+if __name__ == "__main__":
+    sys.modules.setdefault("fetch_daily", sys.modules[__name__])
 
 from scripts import build_content_hubs
 from scripts.i18n_es import DEMONYM_EN_TO_ES, localize_anyone_but_label_es  # noqa: F401
@@ -2679,6 +2682,8 @@ OFFLINE_ESSENTIAL_CHUNK_PREFIXES = (
     "settings",
     "share",
     "stats",
+    "var",
+    "header-overflow",
 )
 
 
@@ -2753,6 +2758,15 @@ def get_precache_footy_ui_chunks(root_dir=ROOT_DIR):
     return get_static_footy_ui_chunks(root_dir=root_dir, include_offline_essential=False)
 
 
+def get_daily_pack_lazy_chunks(root_dir=ROOT_DIR):
+    """Extracts sorted core offline lazy ESM chunks (and non-precached transitive deps) for daily pack caching."""
+    all_offline_chunks = get_static_footy_ui_chunks(
+        root_dir=root_dir, include_offline_essential=True
+    )
+    precache_set = set(get_precache_footy_ui_chunks(root_dir=root_dir))
+    return sorted(chunk for chunk in all_offline_chunks if chunk not in precache_set)
+
+
 def inject_static_chunk_modulepreloads(html_text, root_dir=ROOT_DIR, static_chunks=None):
     """Idempotently syncs <link rel="modulepreload"> tags for static footy-ui.min.js or footy-shell.min.js chunks."""
     if "footy-ui.min.js" in html_text:
@@ -2800,7 +2814,7 @@ def inject_static_chunk_modulepreloads(html_text, root_dir=ROOT_DIR, static_chun
 def inject_asset_version(html_text, version=ASSET_VERSION):
     """Normalizes the ?v=<version> query string on shared UI, engine, lobby, and CSS assets."""
     pattern = re.compile(
-        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
+        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
     )
     updated = pattern.sub(rf"\1?v={version}\2", html_text)
     inline_i18n_pattern = re.compile(
@@ -2895,7 +2909,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             count=1,
         )
         sw_updated = re.sub(
-            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-pass-and-play\.min\.js|footy-sfx\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
+            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui-deferred\.min\.css|footy-lobby-deferred\.min\.css|footy-shell\.min\.js|footy-ui\.min\.js|footy-permalink\.min\.js|footy-league-mode\.min\.js|footy-league-hub\.min\.js|footy-engine-kit\.min\.js|footy-i18n\.(?:en|es)\.min\.js|footy-lobby\.min\.js|footy-pass-and-play\.min\.js|footy-sfx\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js|fonts/material-symbols-outlined\.woff2))(?:\?v=[^'\"]*)?(['\"])",
             rf"\1?v={version}\2",
             sw_updated,
         )
@@ -3488,6 +3502,8 @@ def build_compact_player_chain_step(
         raw_pid = valid_player_ids[idx] if idx < len(valid_player_ids) else None
         pid = normalize_entity_id(raw_pid)
 
+        norm_name = normalize_player_name(name) or name.lower()
+
         if pid is not None:
             pid_str = str(pid).strip()
             if pid_str.isdigit():
@@ -3500,14 +3516,12 @@ def build_compact_player_chain_step(
                     seen_custom_ids.add(pid_str)
                     custom_entries.append((pid_str, name, w_char))
         else:
-            norm_no_id = normalize_player_name(name) or name.lower()
-            if norm_no_id not in seen_no_id_names:
-                seen_no_id_names.add(norm_no_id)
+            if norm_name not in seen_no_id_names:
+                seen_no_id_names.add(norm_name)
                 no_id_entries.append((name, w_char))
 
-        norm_disp = normalize_player_name(name) or name.lower()
-        if norm_disp not in seen_display_norms:
-            seen_display_norms.add(norm_disp)
+        if norm_name not in seen_display_norms:
+            seen_display_norms.add(norm_name)
             deduped_names.append(name)
             if has_weights:
                 deduped_weight_chars.append(w_char)

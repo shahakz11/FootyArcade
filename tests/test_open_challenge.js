@@ -946,8 +946,16 @@ function createClientEnv({
     });
     assert.strictEqual(created.status, 'success');
     assert.strictEqual(gas.lockCalls.scriptLock, 0, 'create must never acquire ScriptLock');
-    assert.strictEqual(gas.lockCalls.documentLock, 1, 'create must acquire DocumentLock');
-    assert.strictEqual(gas.lockCalls.documentRelease, 1, 'create must release DocumentLock');
+    assert.strictEqual(
+      gas.lockCalls.documentLock,
+      2,
+      'create must acquire DocumentLock for rate limit and sheet write'
+    );
+    assert.strictEqual(
+      gas.lockCalls.documentRelease,
+      2,
+      'create must release DocumentLock after rate limit and sheet write'
+    );
 
     const submitted = gas.post({
       type: 'submit_open_challenge_entry',
@@ -961,16 +969,24 @@ function createClientEnv({
     });
     assert.strictEqual(submitted.status, 'success');
     assert.strictEqual(gas.lockCalls.scriptLock, 0, 'submit must never acquire ScriptLock');
-    assert.strictEqual(gas.lockCalls.documentLock, 2, 'submit must acquire DocumentLock');
-    assert.strictEqual(gas.lockCalls.documentRelease, 2, 'submit must release DocumentLock');
+    assert.strictEqual(
+      gas.lockCalls.documentLock,
+      4,
+      'submit must acquire DocumentLock for rate limit and sheet write'
+    );
+    assert.strictEqual(
+      gas.lockCalls.documentRelease,
+      4,
+      'submit must release DocumentLock after rate limit and sheet write'
+    );
 
     const pruned = gas.sandbox.pruneExpiredOpenChallenges();
     assert.strictEqual(pruned.prunedChallenges, 0);
     assert.strictEqual(gas.lockCalls.scriptLock, 0, 'prune must never acquire ScriptLock');
-    assert.strictEqual(gas.lockCalls.documentLock, 3, 'prune must acquire DocumentLock');
-    assert.strictEqual(gas.lockCalls.documentRelease, 3, 'prune must release DocumentLock');
+    assert.strictEqual(gas.lockCalls.documentLock, 5, 'prune must acquire DocumentLock');
+    assert.strictEqual(gas.lockCalls.documentRelease, 5, 'prune must release DocumentLock');
 
-    // Busy DocumentLock returns server busy cleanly without touching ScriptLock
+    // Busy DocumentLock fails closed on rate limit cleanly without touching ScriptLock
     const busyGas = createGasSandbox({ documentLockBusy: true });
     const busyRes = busyGas.post({
       type: 'create_open_challenge',
@@ -979,9 +995,37 @@ function createClientEnv({
       gameId: 'top_transfers',
       puzzleNum: 97,
     });
-    assert.strictEqual(busyRes.status, 'error');
+    assert.strictEqual(busyRes.status, 'rate_limited');
+    assert.strictEqual(busyRes.scope, 'error');
+    assert.strictEqual(busyRes.retryAfterSec, 60);
     assert.strictEqual(busyGas.lockCalls.scriptLock, 0);
     assert.strictEqual(busyGas.lockCalls.documentLock, 1);
+
+    // Busy DocumentLock during sheet write (after rate-limit lock succeeds) returns error cleanly
+    const busyWriteGas = createGasSandbox();
+    let docLockAttempt = 0;
+    const origDocLock = busyWriteGas.sandbox.LockService.getDocumentLock;
+    busyWriteGas.sandbox.LockService.getDocumentLock = () => {
+      docLockAttempt += 1;
+      const inner = origDocLock();
+      if (docLockAttempt === 2) {
+        return {
+          tryLock: () => false,
+          releaseLock: () => {},
+        };
+      }
+      return inner;
+    };
+    const busyWriteRes = busyWriteGas.post({
+      type: 'create_open_challenge',
+      creatorName: 'Alex',
+      participantId: 'p_busy_write',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+    });
+    assert.strictEqual(busyWriteRes.status, 'error');
+    assert.strictEqual(busyWriteGas.lockCalls.scriptLock, 0);
+    assert.strictEqual(busyWriteGas.lockCalls.documentLock, 2);
   });
 
   await test('GAS: rate limits enforce per-participant and global minute buckets across all 3 endpoints', () => {
@@ -1071,6 +1115,142 @@ function createClientEnv({
     });
     assert.strictEqual(globalLimited.status, 'rate_limited');
     assert.strictEqual(globalLimited.scope, 'global');
+  });
+
+  await test('GAS Hardening: checkOpenChallengeRateLimit_ fails closed on CacheService/LockService errors, acquires DocumentLock, and batches cache.getAll/putAll', () => {
+    // 1. Throwing CacheService.getScriptCache fails closed
+    const throwingCacheGas = createGasSandbox();
+    throwingCacheGas.sandbox.CacheService.getScriptCache = () => {
+      throw new Error('CacheService unavailable');
+    };
+    const rlThrowingCache = throwingCacheGas.sandbox.checkOpenChallengeRateLimit_(
+      'submit_daily_leaderboard_score',
+      'test_actor_1'
+    );
+    assert.strictEqual(rlThrowingCache.allowed, false);
+    assert.strictEqual(rlThrowingCache.scope, 'error');
+    assert.strictEqual(rlThrowingCache.retryAfterSec, 60);
+
+    // 2. Missing CacheService fails closed
+    const missingCacheGas = createGasSandbox();
+    missingCacheGas.sandbox.CacheService = undefined;
+    const rlMissingCache = missingCacheGas.sandbox.checkOpenChallengeRateLimit_(
+      'submit_daily_leaderboard_score',
+      'test_actor_1'
+    );
+    assert.strictEqual(rlMissingCache.allowed, false);
+    assert.strictEqual(rlMissingCache.scope, 'error');
+    assert.strictEqual(rlMissingCache.retryAfterSec, 60);
+
+    // 3. Missing LockService fails closed
+    const missingLockGas = createGasSandbox();
+    missingLockGas.sandbox.LockService = undefined;
+    const rlMissingLock = missingLockGas.sandbox.checkOpenChallengeRateLimit_(
+      'submit_daily_leaderboard_score',
+      'test_actor_1'
+    );
+    assert.strictEqual(rlMissingLock.allowed, false);
+    assert.strictEqual(rlMissingLock.scope, 'error');
+    assert.strictEqual(rlMissingLock.retryAfterSec, 60);
+
+    // 4. Busy / timed-out DocumentLock fails closed without touching ScriptLock
+    const busyLockGas = createGasSandbox({ documentLockBusy: true });
+    const rlBusyLock = busyLockGas.sandbox.checkOpenChallengeRateLimit_(
+      'submit_daily_leaderboard_score',
+      'test_actor_1'
+    );
+    assert.strictEqual(rlBusyLock.allowed, false);
+    assert.strictEqual(rlBusyLock.scope, 'error');
+    assert.strictEqual(rlBusyLock.retryAfterSec, 60);
+    assert.strictEqual(busyLockGas.lockCalls.documentLock, 1);
+    assert.strictEqual(busyLockGas.lockCalls.documentRelease, 0);
+    assert.strictEqual(busyLockGas.lockCalls.scriptLock, 0);
+
+    // 5. Throwing LockService.tryLock fails closed
+    const throwingLockGas = createGasSandbox();
+    throwingLockGas.sandbox.LockService.getDocumentLock = () => ({
+      tryLock: () => {
+        throw new Error('LockService timeout');
+      },
+      releaseLock: () => {},
+    });
+    const rlThrowLock = throwingLockGas.sandbox.checkOpenChallengeRateLimit_(
+      'get_daily_benchmarks',
+      'test_actor_1'
+    );
+    assert.strictEqual(rlThrowLock.allowed, false);
+    assert.strictEqual(rlThrowLock.scope, 'error');
+    assert.strictEqual(rlThrowLock.retryAfterSec, 60);
+
+    // 6. Corrupted cached counter fails closed and still releases DocumentLock
+    const corruptGas = createGasSandbox();
+    const minuteBucket = Math.floor(Date.now() / 60000);
+    corruptGas.cacheStore.set(
+      `oc_rl_v1_p_submit_daily_leaderboard_score_${minuteBucket}_corrupt_actor`,
+      'not-a-number'
+    );
+    const rlCorrupt = corruptGas.sandbox.checkOpenChallengeRateLimit_(
+      'submit_daily_leaderboard_score',
+      'corrupt_actor'
+    );
+    assert.strictEqual(rlCorrupt.allowed, false);
+    assert.strictEqual(rlCorrupt.scope, 'error');
+    assert.strictEqual(corruptGas.lockCalls.documentLock, 1);
+    assert.strictEqual(corruptGas.lockCalls.documentRelease, 1);
+
+    // 7. Normal check acquires/releases DocumentLock around batched cache.getAll / cache.putAll
+    const batchGas = createGasSandbox();
+    const opTrace = [];
+    const origGetCache = batchGas.sandbox.CacheService.getScriptCache;
+    batchGas.sandbox.CacheService.getScriptCache = () => {
+      const inner = origGetCache();
+      return Object.assign({}, inner, {
+        getAll: (keys) => {
+          opTrace.push('cache.getAll');
+          const out = {};
+          for (const k of keys) {
+            const v = inner.get(k);
+            if (v !== null) out[k] = v;
+          }
+          return out;
+        },
+        putAll: (map, ttl) => {
+          opTrace.push('cache.putAll');
+          for (const [k, v] of Object.entries(map)) {
+            inner.put(k, v, ttl);
+          }
+        },
+      });
+    };
+    const origGetDocLock = batchGas.sandbox.LockService.getDocumentLock;
+    batchGas.sandbox.LockService.getDocumentLock = () => {
+      const innerLock = origGetDocLock();
+      return {
+        tryLock: (ms) => {
+          opTrace.push(`lock.acquire:${ms}`);
+          return innerLock.tryLock(ms);
+        },
+        releaseLock: () => {
+          opTrace.push('lock.release');
+          return innerLock.releaseLock();
+        },
+      };
+    };
+
+    const rlOk = batchGas.sandbox.checkOpenChallengeRateLimit_(
+      'submit_daily_leaderboard_score',
+      'batch_actor_1'
+    );
+    assert.strictEqual(rlOk.allowed, true);
+    assert.strictEqual(batchGas.lockCalls.scriptLock, 0, 'rate limit must never touch ScriptLock');
+    assert.strictEqual(batchGas.lockCalls.documentLock, 1);
+    assert.strictEqual(batchGas.lockCalls.documentRelease, 1);
+    assert.deepStrictEqual(opTrace, [
+      'lock.acquire:3000',
+      'cache.getAll',
+      'cache.putAll',
+      'lock.release',
+    ]);
   });
 
   await test('GAS: domain guard and puzzleUrl validation reject non-production, off-host, and template URLs', () => {
@@ -4656,6 +4836,162 @@ function createClientEnv({
     }
   });
 
+  await test('Client UI: Next Puzzle Rematch CTA resolves unplayed/league/fallback targets, tracks analytics, and ?oc_rematch=1 auto-opens Create modal', async () => {
+    // 1. resolveOpenChallengeRematchTarget: daily unplayed target
+    const env = createClientEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html',
+      lang: 'en',
+    });
+    const challengeApi = await env.FootyUI._loadChallenge();
+    const dailyTarget = challengeApi.resolveOpenChallengeRematchTarget(
+      { id: 'oc_rematch1', gameId: 'top_transfers', puzzleNum: 97 },
+      { lang: 'en' }
+    );
+    assert.strictEqual(dailyTarget.type, 'game');
+    assert.ok(dailyTarget.gameId && dailyTarget.gameId !== 'top_transfers');
+    assert.ok(
+      dailyTarget.url.includes('oc_rematch=1'),
+      `Daily rematch URL must include oc_rematch=1, got ${dailyTarget.url}`
+    );
+
+    // 2. League pack rematch preserves league slug & appends oc_rematch=1
+    const leagueEnv = createClientEnv({
+      url: 'https://playmaker.best/games/top_transfers.html?league=premier-league&p=3',
+      lang: 'en',
+    });
+    leagueEnv.window.FootyLeagueMode = {
+      active: { slug: 'premier-league', hubUrl: '/leagues/premier-league/' },
+      LEAGUE_MODES: { 'premier-league': ['top_transfers', 'club_connect'] },
+    };
+    const leagueChallengeApi = await leagueEnv.FootyUI._loadChallenge();
+    const leagueTarget = leagueChallengeApi.resolveOpenChallengeRematchTarget(
+      {
+        id: 'oc_rematch2',
+        gameId: 'top_transfers',
+        leagueSlug: 'premier-league',
+        puzzleNum: 3,
+      },
+      { lang: 'en' }
+    );
+    assert.strictEqual(leagueTarget.type, 'game');
+    assert.strictEqual(leagueTarget.league, 'premier-league');
+    assert.ok(leagueTarget.url.includes('league=premier-league'));
+    assert.ok(leagueTarget.url.includes('oc_rematch=1'));
+
+    // 3. All games completed fallback -> EN /?cat=open_challenge and ES /es/?cat=open_challenge
+    const allWonStatus = Object.fromEntries(
+      env.FootyUI.GAMES_REGISTRY.map((g) => [g.id, { status: 'won', score: 10, maxScore: 10 }])
+    );
+    const enFallback = challengeApi.resolveOpenChallengeRematchTarget(
+      { id: 'oc_rematch3', gameId: 'top_transfers', puzzleNum: 97 },
+      { lang: 'en', snapshotOpts: { statusByGameId: allWonStatus } }
+    );
+    assert.strictEqual(enFallback.type, 'lobby');
+    assert.strictEqual(enFallback.url, '/?cat=open_challenge');
+
+    const esFallback = challengeApi.resolveOpenChallengeRematchTarget(
+      { id: 'oc_rematch4', gameId: 'top_transfers', puzzleNum: 97 },
+      { lang: 'es', snapshotOpts: { statusByGameId: allWonStatus } }
+    );
+    assert.strictEqual(esFallback.type, 'lobby');
+    assert.strictEqual(esFallback.url, '/es/?cat=open_challenge');
+
+    // 4. Dashboard renders #fa-oc-rematch-btn ONLY when myEntry exists, and click emits open_challenge_rematch_clicked
+    const gas = createGasSandbox();
+    const created = gas.post({
+      type: 'create_open_challenge',
+      creatorName: 'RematchHost',
+      participantId: 'p_rematch_host',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      initialEntry: { score: 9, maxScore: 10, lives: 4, outcome: 'partial', solveTimeSec: 55 },
+    });
+    const ocId = created.challenge.id;
+    const gtagEvents = [];
+
+    const dashEnv = createClientEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      localStore: {
+        fa_oc_participant_id: 'p_rematch_host',
+        fa_oc_player_name: 'RematchHost',
+        playmaker_cookie_consent: 'granted',
+      },
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST') {
+          const parsed = JSON.parse(opts.body);
+          if (parsed.type === 'event' || parsed.type === 'analytics_batch') {
+            return Promise.resolve({
+              ok: true,
+              json: () => Promise.resolve({ status: 'success' }),
+            });
+          }
+          const res = gas.post(parsed);
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        }
+        const u = new URL(url);
+        const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+      },
+    });
+    dashEnv.window.gtag = (cmd, name, params) => {
+      if (cmd === 'event') gtagEvents.push({ name, params });
+    };
+    await new Promise((r) => setImmediate(r));
+
+    const rematchBtn = dashEnv.document.getElementById('fa-oc-rematch-btn');
+    assert.ok(rematchBtn, '#fa-oc-rematch-btn must render when current player has submitted');
+    rematchBtn.onclick();
+    const rematchEv = gtagEvents.find((e) => e.name === 'open_challenge_rematch_clicked');
+    assert.ok(rematchEv, 'Clicking #fa-oc-rematch-btn must emit open_challenge_rematch_clicked');
+    assert.strictEqual(rematchEv.params.challenge_id, ocId);
+    assert.strictEqual(rematchEv.params.from_game, 'top_transfers');
+    assert.strictEqual(rematchEv.params.locale, 'en');
+
+    // Unsubmitted viewer should NOT see #fa-oc-rematch-btn on dashboard
+    const viewerEnv = createClientEnv({
+      url: `https://playmaker.best/games/top_transfers_p97.html?oc=${ocId}`,
+      localStore: { fa_oc_participant_id: 'p_unsubmitted_viewer' },
+      fetchImpl: (url, opts) => {
+        if (opts && opts.method === 'POST') {
+          const res = gas.post(JSON.parse(opts.body));
+          return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+        }
+        const u = new URL(url);
+        const res = gas.get(Object.fromEntries(u.searchParams.entries()));
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(res) });
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    const viewerFetched = gas.get({
+      action: 'get_open_challenge',
+      id: ocId,
+      participantId: 'p_unsubmitted_viewer',
+    });
+    viewerEnv.FootyUI.openOpenChallengeModal({
+      mode: 'dashboard',
+      challenge: viewerFetched.challenge,
+    });
+    assert.strictEqual(
+      Boolean(viewerEnv.document.getElementById('fa-oc-rematch-btn')),
+      false,
+      'Unsubmitted viewer must not see #fa-oc-rematch-btn'
+    );
+
+    // 5. ?oc_rematch=1 auto-opens Create modal with saved display name prefilled
+    const rematchAutoEnv = createClientEnv({
+      url: 'https://playmaker.best/games/club_connect.html?oc_rematch=1',
+      localStore: { fa_challenge_name: 'RematchHost' },
+    });
+    await new Promise((r) => setImmediate(r));
+    const createForm = rematchAutoEnv.document.getElementById('fa-oc-create-form');
+    const createCard = rematchAutoEnv.document.getElementById('fa-oc-card');
+    assert.ok(createForm, '?oc_rematch=1 must auto-open Create Open Challenge modal');
+    assert.ok(
+      createCard.innerHTML.includes('value="RematchHost"'),
+      '?oc_rematch=1 Create modal must prefill saved display name'
+    );
+  });
+
   await test('Open Challenge dashboard BEST TIME excludes losses/surrenders and falls back cleanly', () => {
     const mixedEnv = createClientEnv({
       url: 'https://playmaker.best/games/top_transfers.html',
@@ -4975,11 +5311,15 @@ function createClientEnv({
     });
     assert.strictEqual(created.status, 'success');
     const createOps = trace.map((t) => t.op);
-    const createAcquireIdx = createOps.indexOf('lock.acquire');
     const createPutIdx = createOps.indexOf('cache.put');
-    const createReleaseIdx = createOps.indexOf('lock.release');
+    const createAcquireIdx = createOps.lastIndexOf('lock.acquire', createPutIdx);
+    const createPrevReleaseIdx = createOps.lastIndexOf('lock.release', createPutIdx);
+    const createReleaseIdx = createOps.indexOf('lock.release', createPutIdx);
     assert.ok(
-      createAcquireIdx >= 0 && createPutIdx > createAcquireIdx && createPutIdx < createReleaseIdx,
+      createPutIdx >= 0 &&
+        createAcquireIdx >= 0 &&
+        createAcquireIdx > createPrevReleaseIdx &&
+        createReleaseIdx > createPutIdx,
       `Expected cache.put between lock.acquire and lock.release in create, got: ${JSON.stringify(createOps)}`
     );
 
@@ -4997,11 +5337,15 @@ function createClientEnv({
     });
     assert.strictEqual(sub.status, 'success');
     const submitOps = trace.map((t) => t.op);
-    const submitAcquireIdx = submitOps.indexOf('lock.acquire');
     const submitPutIdx = submitOps.indexOf('cache.put');
-    const submitReleaseIdx = submitOps.indexOf('lock.release');
+    const submitAcquireIdx = submitOps.lastIndexOf('lock.acquire', submitPutIdx);
+    const submitPrevReleaseIdx = submitOps.lastIndexOf('lock.release', submitPutIdx);
+    const submitReleaseIdx = submitOps.indexOf('lock.release', submitPutIdx);
     assert.ok(
-      submitAcquireIdx >= 0 && submitPutIdx > submitAcquireIdx && submitPutIdx < submitReleaseIdx,
+      submitPutIdx >= 0 &&
+        submitAcquireIdx >= 0 &&
+        submitAcquireIdx > submitPrevReleaseIdx &&
+        submitReleaseIdx > submitPutIdx,
       `Expected cache.put between lock.acquire and lock.release in submit, got: ${JSON.stringify(submitOps)}`
     );
   });
@@ -5593,6 +5937,265 @@ function createClientEnv({
       'synced',
       'Sync state must be synced after Refresh retry'
     );
+  });
+
+  await test('Client UI: structured reason on challenge_link_invalid, banner dismiss, mismatch redirect, and share drawer toggle events', async () => {
+    const webhookEvents = [];
+    const gtagEvents = [];
+    const beaconFlags = [];
+
+    const makeTelemetryEnv = ({ url, fetchImpl }) => {
+      const env = createClientEnv({
+        url,
+        localStore: { playmaker_cookie_consent: 'granted' },
+        fetchImpl: (fetchUrl, opts) => {
+          if (opts && opts.method === 'POST') {
+            const parsed = JSON.parse(opts.body);
+            if (parsed.type === 'analytics_batch' && Array.isArray(parsed.events)) {
+              for (const ev of parsed.events) {
+                webhookEvents.push(ev);
+                beaconFlags.push({ eventName: ev.eventName, keepalive: Boolean(opts.keepalive) });
+              }
+              return Promise.resolve({
+                ok: true,
+                json: () => Promise.resolve({ status: 'success' }),
+              });
+            }
+            if (parsed.type === 'event') {
+              webhookEvents.push(parsed);
+              beaconFlags.push({ eventName: parsed.eventName, keepalive: Boolean(opts.keepalive) });
+              return Promise.resolve({
+                ok: true,
+                json: () => Promise.resolve({ status: 'success' }),
+              });
+            }
+          }
+          return fetchImpl
+            ? fetchImpl(fetchUrl, opts)
+            : Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        },
+      });
+      env.window.gtag = (cmd, name, params) => {
+        if (cmd === 'event') gtagEvents.push({ name, params });
+      };
+      return env;
+    };
+
+    // 1. malformed_id -> top-level reason + legacy extraDetails
+    const malformedEnv = makeTelemetryEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html?oc=bad!',
+    });
+    await malformedEnv.FootyUI.initOpenChallenge();
+    await new Promise((r) => setImmediate(r));
+    const malformedEv = webhookEvents.find(
+      (e) => e.eventName === 'challenge_link_invalid' && e.reason === 'malformed_id'
+    );
+    assert.ok(malformedEv, 'challenge_link_invalid must include top-level reason: malformed_id');
+    assert.ok(malformedEv.extraDetails.includes('reason: malformed_id'));
+    assert.ok(
+      gtagEvents.some(
+        (e) => e.name === 'challenge_link_invalid' && e.params.reason === 'malformed_id'
+      ),
+      'GA4 challenge_link_invalid must receive reason: malformed_id'
+    );
+
+    // 2. not_found -> top-level reason + legacy extraDetails
+    makeTelemetryEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html?oc=oc_missing42',
+      fetchImpl: () =>
+        Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ status: 'not_found' }),
+        }),
+    });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    const notFoundEv = webhookEvents.find(
+      (e) =>
+        e.eventName === 'challenge_link_invalid' &&
+        e.challenge_id === 'oc_missing42' &&
+        e.reason === 'not_found'
+    );
+    assert.ok(notFoundEv, 'challenge_link_invalid must include top-level reason: not_found');
+    assert.ok(notFoundEv.extraDetails.includes('reason: not_found'));
+
+    // 3. network_error -> top-level reason + legacy extraDetails
+    makeTelemetryEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html?oc=oc_neterr42',
+      fetchImpl: () => Promise.reject(new Error('offline')),
+    });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    const netErrEv = webhookEvents.find(
+      (e) =>
+        e.eventName === 'challenge_link_invalid' &&
+        e.challenge_id === 'oc_neterr42' &&
+        e.reason === 'network_error'
+    );
+    assert.ok(netErrEv, 'challenge_link_invalid must include top-level reason: network_error');
+    assert.ok(netErrEv.extraDetails.includes('reason: network_error'));
+
+    // 4. Scope mismatch -> top-level reason, mismatch CTA redirect with beacon, and mismatch banner dismiss (no duplicate)
+    const mismatchRoom = {
+      id: 'oc_mism77',
+      gameId: 'top_scorers',
+      puzzleNum: 88,
+      creatorName: 'Rival',
+      creatorParticipantId: 'p_rival77',
+      lang: 'en',
+      entries: [],
+    };
+    const mismatchEnv = makeTelemetryEnv({
+      url: 'https://playmaker.best/games/played_with_p89.html?oc=oc_mism77',
+      fetchImpl: (fetchUrl) => {
+        if (String(fetchUrl).includes('action=get_open_challenge')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ status: 'success', challenge: mismatchRoom }),
+          });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+
+    const mismatchInvalidEv = webhookEvents.find(
+      (e) =>
+        e.eventName === 'challenge_link_invalid' &&
+        e.challenge_id === 'oc_mism77' &&
+        e.reason === 'game_mismatch'
+    );
+    assert.ok(
+      mismatchInvalidEv,
+      'challenge_link_invalid must include top-level reason from scopeCheck.reason'
+    );
+    assert.ok(mismatchInvalidEv.extraDetails.includes('reason: game_mismatch'));
+
+    // Click #fa-oc-mismatch-go-btn -> emits beacon event with challenge_id, from_game, to_game
+    const mismatchBanner = mismatchEnv.document.getElementById('fa-challenge-banner');
+    assert.ok(mismatchBanner, 'Mismatch banner must render');
+    const goBtn = mismatchBanner.querySelector('#fa-oc-mismatch-go-btn');
+    assert.ok(goBtn, '#fa-oc-mismatch-go-btn must exist');
+    goBtn.onclick();
+
+    const redirectEv = webhookEvents.find(
+      (e) => e.eventName === 'open_challenge_mismatch_redirect' && e.challenge_id === 'oc_mism77'
+    );
+    assert.ok(redirectEv, 'Clicking #fa-oc-mismatch-go-btn must emit redirect event');
+    assert.strictEqual(redirectEv.from_game, 'played_with');
+    assert.strictEqual(redirectEv.to_game, 'top_scorers');
+    assert.ok(
+      gtagEvents.some(
+        (e) =>
+          e.name === 'open_challenge_mismatch_redirect' &&
+          e.params.challenge_id === 'oc_mism77' &&
+          e.params.from_game === 'played_with' &&
+          e.params.to_game === 'top_scorers' &&
+          e.params.transport_type === 'beacon'
+      ),
+      'Mismatch redirect must use beacon transport in GA4'
+    );
+    assert.ok(
+      beaconFlags.some(
+        (b) => b.eventName === 'open_challenge_mismatch_redirect' && b.keepalive === true
+      ),
+      'Mismatch redirect must send with keepalive/beacon'
+    );
+
+    // Dismiss mismatch banner -> emits challenge_banner_dismissed once (no duplicates on repeat)
+    const mismatchDismissCountBefore = webhookEvents.filter(
+      (e) => e.eventName === 'challenge_banner_dismissed' && e.challenge_id === 'oc_mism77'
+    ).length;
+    const mismatchDismissBtn = mismatchBanner.querySelector('#fa-challenge-dismiss-btn');
+    assert.ok(mismatchDismissBtn, 'Mismatch banner dismiss button must exist');
+    mismatchDismissBtn.onclick();
+    mismatchEnv.FootyUI.dismissChallengeBanner();
+    const mismatchDismissEvents = webhookEvents.filter(
+      (e) => e.eventName === 'challenge_banner_dismissed' && e.challenge_id === 'oc_mism77'
+    );
+    assert.strictEqual(
+      mismatchDismissEvents.length - mismatchDismissCountBefore,
+      1,
+      'Dismissing mismatch banner must emit challenge_banner_dismissed exactly once'
+    );
+    assert.strictEqual(mismatchDismissEvents[0].gameId, 'played_with');
+    assert.strictEqual(mismatchDismissEvents[0].puzzleNum, 89);
+
+    // 5. Active Open Challenge banner dismiss + dashboard share drawer toggle open/close
+    const activeRoom = {
+      id: 'oc_active55',
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      creatorName: 'HostFive',
+      creatorParticipantId: 'p_host55',
+      lang: 'en',
+      entries: [
+        {
+          participantId: 'p_host55',
+          playerName: 'HostFive',
+          score: 8,
+          maxScore: 10,
+          lives: 3,
+          outcome: 'partial',
+          submittedAt: '2026-12-24T12:00:00Z',
+        },
+      ],
+    };
+    const activeEnv = makeTelemetryEnv({
+      url: 'https://playmaker.best/games/top_transfers_p97.html?oc=oc_active55',
+      fetchImpl: (fetchUrl) => {
+        if (String(fetchUrl).includes('action=get_open_challenge')) {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ status: 'success', challenge: activeRoom }),
+          });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      },
+    });
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+
+    const openBanner = activeEnv.document.getElementById('fa-challenge-banner');
+    assert.ok(
+      openBanner && openBanner.classList.contains('fa-challenge-banner--open'),
+      'Open Challenge banner must render with fa-challenge-banner--open'
+    );
+    const openDismissBtn = openBanner.querySelector('#fa-challenge-dismiss-btn');
+    assert.ok(openDismissBtn, 'Open Challenge banner dismiss button must exist');
+    openDismissBtn.onclick();
+    activeEnv.FootyUI.dismissChallengeBanner();
+    const openDismissEvents = webhookEvents.filter(
+      (e) => e.eventName === 'challenge_banner_dismissed' && e.challenge_id === 'oc_active55'
+    );
+    assert.strictEqual(
+      openDismissEvents.length,
+      1,
+      'Dismissing Open Challenge banner must emit challenge_banner_dismissed exactly once'
+    );
+    assert.strictEqual(openDismissEvents[0].gameId, 'top_transfers');
+    assert.strictEqual(openDismissEvents[0].puzzleNum, 97);
+
+    // Open dashboard and toggle share drawer open -> close
+    activeEnv.FootyUI.openOpenChallengeModal({
+      mode: 'dashboard',
+      challenge: activeRoom,
+    });
+    const shareToggleBtn = activeEnv.document.getElementById('fa-oc-share-toggle-btn');
+    assert.ok(shareToggleBtn, '#fa-oc-share-toggle-btn must exist on dashboard');
+    shareToggleBtn.onclick();
+    shareToggleBtn.onclick();
+
+    const toggleEvents = webhookEvents.filter(
+      (e) =>
+        e.eventName === 'open_challenge_share_drawer_toggled' && e.challenge_id === 'oc_active55'
+    );
+    assert.strictEqual(toggleEvents.length, 2, 'Share drawer toggle must emit on open and close');
+    assert.strictEqual(toggleEvents[0].share_surface, 'oc_dashboard');
+    assert.strictEqual(toggleEvents[0].value, 'open');
+    assert.strictEqual(toggleEvents[1].share_surface, 'oc_dashboard');
+    assert.strictEqual(toggleEvents[1].value, 'close');
   });
 
   console.log(`\n✓ All ${passed} Open Challenge tests passed!`);

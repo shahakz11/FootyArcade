@@ -149,121 +149,6 @@ JOB_SPECS = [
             "wdays": [-1],
         },
     },
-    {
-        "title": "⚽ Playmaker 5 [ES]: Played With — ¿QUIÉN SOY? (18:30 UTC)",
-        "description": "Publishes Spanish Played With vertical Short/Reel timed for Spain evening & LATAM afternoon peak",
-        "workflow": "daily_shorts_reels.yml",
-        "body": {
-            "ref": "main",
-            "inputs": {
-                "mode": "played_with",
-                "lang": "es",
-            },
-        },
-        "cron_display": "Every day at 18:30 UTC (20:30 CEST / 15:30 ART / 12:30 CST)",
-        "utc_hour": 18,
-        "utc_minute": 30,
-        "schedule": {
-            "timezone": "UTC",
-            "hours": [18],
-            "minutes": [30],
-            "mdays": [-1],
-            "months": [-1],
-            "wdays": [-1],
-        },
-    },
-    {
-        "title": "⚽ Playmaker 6 [ES]: Career Flight — ¿ADÓNDE FUE? (20:30 UTC)",
-        "description": "Publishes Spanish Career Flight vertical Short/Reel timed for Spain & LATAM prime time",
-        "workflow": "daily_shorts_reels.yml",
-        "body": {
-            "ref": "main",
-            "inputs": {
-                "mode": "career_flight",
-                "lang": "es",
-            },
-        },
-        "cron_display": "Every day at 20:30 UTC (22:30 CEST / 17:30 ART / 14:30 CST)",
-        "utc_hour": 20,
-        "utc_minute": 30,
-        "schedule": {
-            "timezone": "UTC",
-            "hours": [20],
-            "minutes": [30],
-            "mdays": [-1],
-            "months": [-1],
-            "wdays": [-1],
-        },
-    },
-    {
-        "title": "⚽ Playmaker 7 [ES]: UGC Trivia Short — LATAM Prime (01:30 UTC)",
-        "description": "Publishes Spanish UGC vertical Short/Reel timed for Mexico/Colombia/Argentina evening prime time",
-        "workflow": "daily_shorts_reels.yml",
-        "body": {
-            "ref": "main",
-            "inputs": {
-                "mode": "short",
-                "lang": "es",
-            },
-        },
-        "cron_display": "Every day at 01:30 UTC (22:30 ART / 20:30 COT / 19:30 CST)",
-        "utc_hour": 1,
-        "utc_minute": 30,
-        "schedule": {
-            "timezone": "UTC",
-            "hours": [1],
-            "minutes": [30],
-            "mdays": [-1],
-            "months": [-1],
-            "wdays": [-1],
-        },
-    },
-    {
-        "title": "⚽ Playmaker 8 [ES]: This & That — ESTO Y AQUELLO (15:30 UTC)",
-        "description": "Publishes Spanish This & That 3D stadium lineup Short/Reel timed for Spain afternoon & LATAM midday peak",
-        "workflow": "daily_shorts_reels.yml",
-        "body": {
-            "ref": "main",
-            "inputs": {
-                "mode": "this_and_that",
-                "lang": "es",
-            },
-        },
-        "cron_display": "Every day at 15:30 UTC (17:30 CEST / 12:30 ART / 09:30 CST)",
-        "utc_hour": 15,
-        "utc_minute": 30,
-        "schedule": {
-            "timezone": "UTC",
-            "hours": [15],
-            "minutes": [30],
-            "mdays": [-1],
-            "months": [-1],
-            "wdays": [-1],
-        },
-    },
-    {
-        "title": "⚽ Playmaker 9 [ES]: Lin'em Up — ALINÉALOS (12:30 UTC)",
-        "description": "Publishes Spanish Lin'em Up 8-round avatar comparison Short/Reel timed for Spain lunch & LATAM morning peak",
-        "workflow": "daily_shorts_reels.yml",
-        "body": {
-            "ref": "main",
-            "inputs": {
-                "mode": "linem_up",
-                "lang": "es",
-            },
-        },
-        "cron_display": "Every day at 12:30 UTC (14:30 CEST / 09:30 ART / 06:30 CST)",
-        "utc_hour": 12,
-        "utc_minute": 30,
-        "schedule": {
-            "timezone": "UTC",
-            "hours": [12],
-            "minutes": [30],
-            "mdays": [-1],
-            "months": [-1],
-            "wdays": [-1],
-        },
-    },
 ]
 
 
@@ -443,16 +328,52 @@ def _compute_job_drift(
     return drifts
 
 
-def _match_existing_job(spec: dict, existing_jobs_by_id: dict, existing_job_keys: dict):
+def _is_daily_shorts_job(job: dict) -> bool:
+    """Return True if a cron-job.org job dispatches this repo's daily_shorts_reels.yml workflow."""
+    url_str = str(job.get("url") or "").strip()
+    if not url_str:
+        return False
+    expected_url = _build_dispatch_url("daily_shorts_reels.yml")
+    if url_str.rstrip("/") == expected_url:
+        return True
+    return (
+        f"/repos/{GITHUB_OWNER}/{GITHUB_REPO}/actions/workflows/daily_shorts_reels.yml/" in url_str
+    )
+
+
+def _find_orphaned_daily_shorts_jobs(
+    existing_jobs_by_id: dict,
+    matched_ids: set,
+) -> list[tuple]:
+    """Return sorted (job_id, job) pairs for unmatched daily_shorts_reels.yml jobs."""
+    orphans: list[tuple] = []
+    for jid, job in existing_jobs_by_id.items():
+        if jid in matched_ids:
+            continue
+        if _is_daily_shorts_job(job):
+            orphans.append((jid, job))
+    orphans.sort(key=lambda item: str(item[0]))
+    return orphans
+
+
+def _match_existing_job(
+    spec: dict,
+    existing_jobs_by_id: dict,
+    existing_job_keys: dict,
+    excluded_ids: set | None = None,
+):
+    excluded = excluded_ids or set()
     title = spec["title"]
     spec_dispatch_url = _build_dispatch_url(spec["workflow"])
     spec_key = _extract_job_key(spec_dispatch_url, spec.get("body"), title)
 
     already_id = existing_job_keys.get(spec_key) if spec_key is not None else None
-    if already_id is not None and already_id in existing_jobs_by_id:
+    if already_id is not None and already_id in existing_jobs_by_id and already_id not in excluded:
         return already_id, existing_jobs_by_id[already_id]
 
     for ejid, ejob in existing_jobs_by_id.items():
+        if ejid in excluded:
+            continue
         etitle = ejob.get("title", "")
         if ("[ES]" in title) != ("[ES]" in etitle):
             continue
@@ -598,14 +519,21 @@ def check_cronjob_api(api_key: str, github_token: str | None = None) -> bool:
         return False
 
     issues = 0
+    matched_ids: set = set()
     for spec in JOB_SPECS:
         title = spec["title"]
-        matched_id, matched_job = _match_existing_job(spec, existing_jobs_by_id, existing_job_keys)
+        matched_id, matched_job = _match_existing_job(
+            spec,
+            existing_jobs_by_id,
+            existing_job_keys,
+            excluded_ids=matched_ids,
+        )
         if matched_id is None or matched_job is None:
             print(f"  ❌ MISSING: '{title}'")
             issues += 1
             continue
 
+        matched_ids.add(matched_id)
         drifts = _compute_job_drift(spec, matched_job, github_token=github_token)
         if drifts:
             print(f"  ❌ DRIFT: '{title}' (Job ID: {matched_id}) -> {', '.join(drifts)}")
@@ -613,8 +541,20 @@ def check_cronjob_api(api_key: str, github_token: str | None = None) -> bool:
         else:
             print(f"  ✅ OK: '{title}' (Job ID: {matched_id})")
 
+    for orphan_id, orphan_job in _find_orphaned_daily_shorts_jobs(existing_jobs_by_id, matched_ids):
+        orphan_title = orphan_job.get("title") or "<untitled>"
+        orphan_sched = orphan_job.get("schedule") or {}
+        print(
+            f"  ❌ DRIFT: Unexpected orphaned daily_shorts_reels.yml job '{orphan_title}' "
+            f"(Job ID: {orphan_id}, hours={orphan_sched.get('hours')!r}, "
+            f"minutes={orphan_sched.get('minutes')!r})"
+        )
+        issues += 1
+
     if issues:
-        print(f"\n❌ Drift check failed: {issues} job(s) missing, disabled, or misconfigured.")
+        print(
+            f"\n❌ Drift check failed: {issues} job(s) missing, disabled, misconfigured, or orphaned."
+        )
         return False
 
     print(f"\n✨ All {len(JOB_SPECS)} Playmaker jobs are present, enabled, and in sync!")
@@ -664,12 +604,19 @@ def deploy_via_cronjob_api(api_key, github_token, *, force: bool = False) -> boo
 
     # 2. Create missing jobs or update drifted/disabled jobs with rate-limit protection
     errors = 0
+    matched_ids: set = set()
     for spec in JOB_SPECS:
         title = spec["title"]
-        matched_id, matched_job = _match_existing_job(spec, existing_jobs_by_id, existing_job_keys)
+        matched_id, matched_job = _match_existing_job(
+            spec,
+            existing_jobs_by_id,
+            existing_job_keys,
+            excluded_ids=matched_ids,
+        )
         job_payload = _build_job_payload(spec, github_token)
 
         if matched_id is not None and matched_job is not None:
+            matched_ids.add(matched_id)
             drifts = _compute_job_drift(spec, matched_job, github_token=github_token)
             if not drifts and not force:
                 print(f"  ℹ️ '{title}' already in sync (Job ID: {matched_id}). Skipping update.")
@@ -710,6 +657,27 @@ def deploy_via_cronjob_api(api_key, github_token, *, force: bool = False) -> boo
         except Exception as e:
             print(f"  ❌ Error creating '{title}': {e}")
             errors += 1
+
+    # 3. Delete any unmatched or orphaned daily_shorts_reels.yml jobs (e.g. legacy 23:00 UTC slot)
+    for orphan_id, orphan_job in _find_orphaned_daily_shorts_jobs(existing_jobs_by_id, matched_ids):
+        orphan_title = orphan_job.get("title") or "<untitled>"
+        print(
+            f"  🗑️ Removing orphaned daily_shorts_reels.yml job: '{orphan_title}' (ID: {orphan_id})..."
+        )
+        try:
+            _api_request_json(
+                f"https://api.cron-job.org/jobs/{orphan_id}",
+                api_key,
+                method="DELETE",
+                label=orphan_title,
+                max_attempts=2,
+            )
+            print(f"     ✅ Deleted orphaned job '{orphan_title}' (ID: {orphan_id}).")
+            existing_jobs_by_id.pop(orphan_id, None)
+        except Exception as e:
+            print(f"     ❌ Error deleting orphaned job '{orphan_title}' (ID: {orphan_id}): {e}")
+            errors += 1
+        time.sleep(2.0)
 
     if errors:
         print(f"\n❌ Synchronization completed with {errors} error(s).")

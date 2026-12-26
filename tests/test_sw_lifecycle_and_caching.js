@@ -8,11 +8,12 @@
  *  2. activate: deletes all stale caches != CACHE_NAME, keeps CACHE_NAME, and calls clients.claim().
  *  3. HTML navigation: Network-First caching with canonical key, offline cache replay,
  *     EN/ES offline fallback pages, and HTTP 503 when fallback is unavailable.
- *  4. Dynamic JSON/CSV & games.json: SWR for games.json/league-pack index.json, Network-First
- *     with cache fallback and structured HTTP 503 responses for dynamic .json and .csv.
+ *  4. Dynamic JSON/CSV, games.json, league-pack manifests & puzzle JSONs: Network-First for
+ *     games.json and dynamic .json/.csv, canonical-pathname SWR for league-pack index.json and
+ *     /games/puzzles/*.json (both versioned and unversioned), and structured HTTP 503 misses.
  *  5. Static assets: Cache-First with background revalidation for unversioned assets,
- *     no background revalidation for versioned (?v=...) or catalog/puzzle shards, and HTTP 503
- *     offline miss handling.
+ *     no background revalidation for versioned (?v=...) or immutable catalog/pool/chunk assets,
+ *     and HTTP 503 offline miss handling.
  *  6. Request filtering: ignores non-GET and non-HTTP requests.
  */
 
@@ -478,8 +479,87 @@ async function runTests() {
       'League-pack index.json SWR must revalidate and update cache in background'
     );
 
-    // Go offline: cached dynamic JSON and CSV replay from canonical cache key
+    // puzzle JSON (/games/puzzles/*/*.json) canonical-pathname SWR:
+    // versioned (?v=66) and unversioned requests share a single canonical cache entry, serve cached immediately, and revalidate in background
+    const puzzleCanonical = 'https://playmaker.best/games/puzzles/played_with/p42.json';
+    const puzzleVersionedUrl = `${puzzleCanonical}?v=66`;
+    const puzzleFirst = await harness.dispatchFetch(puzzleVersionedUrl);
+    assert.strictEqual(puzzleFirst.response.status, 200);
+    const puzzleFirstBody = puzzleFirst.response._body;
+    const cacheStore = harness.cachesByName.get(activeCacheName);
+    assert.ok(
+      cacheStore.has(puzzleCanonical),
+      'Versioned puzzle JSON must cache under canonical pathname without query string'
+    );
+    assert.ok(
+      !cacheStore.has(puzzleVersionedUrl),
+      'Versioned puzzle JSON must not fragment cache with ?v= query key'
+    );
+
+    // Warm hit with versioned URL serves cached response immediately and revalidates in background
+    const callsBeforeVersionedWarm = fetchCounter;
+    const puzzleSecondVersioned = await harness.dispatchFetch(puzzleVersionedUrl);
+    assert.strictEqual(
+      puzzleSecondVersioned.response._body,
+      puzzleFirstBody,
+      'Versioned puzzle JSON SWR must serve cached response immediately'
+    );
+    assert.strictEqual(
+      fetchCounter,
+      callsBeforeVersionedWarm + 1,
+      'Versioned (?v=66) puzzle JSON warm hit must trigger background revalidation'
+    );
+    assert.ok(
+      puzzleSecondVersioned.waitUntilCount >= 1,
+      'Versioned (?v=66) puzzle JSON warm hit must register background revalidation via event.waitUntil'
+    );
+    const puzzleUpdatedAfterVersioned = cacheStore.get(puzzleCanonical)._body;
+    assert.notStrictEqual(
+      puzzleUpdatedAfterVersioned,
+      puzzleFirstBody,
+      'Versioned (?v=66) puzzle JSON SWR must update canonical cache entry in background'
+    );
+
+    // Warm hit with unversioned URL shares the same canonical cache entry, receives the updated payload, and also revalidates
+    const callsBeforeUnversionedWarm = fetchCounter;
+    const puzzleThirdUnversioned = await harness.dispatchFetch(puzzleCanonical);
+    assert.strictEqual(
+      puzzleThirdUnversioned.response._body,
+      puzzleUpdatedAfterVersioned,
+      'Unversioned puzzle JSON must share canonical cache entry and receive background-updated payload'
+    );
+    assert.strictEqual(
+      fetchCounter,
+      callsBeforeUnversionedWarm + 1,
+      'Unversioned puzzle JSON warm hit must trigger background revalidation'
+    );
+    assert.ok(
+      puzzleThirdUnversioned.waitUntilCount >= 1,
+      'Unversioned puzzle JSON warm hit must register background revalidation via event.waitUntil'
+    );
+    const puzzleLatestBody = cacheStore.get(puzzleCanonical)._body;
+    assert.notStrictEqual(
+      puzzleLatestBody,
+      puzzleUpdatedAfterVersioned,
+      'Unversioned puzzle JSON SWR must update canonical cache entry in background'
+    );
+
+    // Go offline: cached dynamic JSON, CSV, and puzzle JSON replay from canonical cache key
     online = false;
+    const puzzleOfflineVersioned = await harness.dispatchFetch(`${puzzleCanonical}?v=66`);
+    assert.strictEqual(puzzleOfflineVersioned.response.status, 200);
+    assert.strictEqual(
+      puzzleOfflineVersioned.response._body,
+      puzzleLatestBody,
+      'Offline versioned puzzle JSON request must replay from canonical cache key'
+    );
+    const puzzleOfflineUnversioned = await harness.dispatchFetch(puzzleCanonical);
+    assert.strictEqual(puzzleOfflineUnversioned.response.status, 200);
+    assert.strictEqual(
+      puzzleOfflineUnversioned.response._body,
+      puzzleLatestBody,
+      'Offline unversioned puzzle JSON request must replay from canonical cache key'
+    );
     const jsonCached = await harness.dispatchFetch(
       'https://playmaker.best/data/daily_puzzle.json?cb=999'
     );
@@ -522,8 +602,25 @@ async function runTests() {
       error: 'offline',
       message: 'Network unavailable and no cached data found.',
     });
+
+    for (const [label, missingPuzzleUrl] of [
+      ['versioned puzzle JSON', 'https://playmaker.best/games/puzzles/played_with/p9999.json?v=66'],
+      ['unversioned puzzle JSON', 'https://playmaker.best/games/puzzles/played_with/p9999.json'],
+    ]) {
+      const puzzleMiss = await harness.dispatchFetch(missingPuzzleUrl);
+      assert.strictEqual(puzzleMiss.response.status, 503, `${label}: expected HTTP 503 offline`);
+      assert.strictEqual(
+        puzzleMiss.response.headers['Content-Type'],
+        'application/json; charset=utf-8',
+        `${label}: expected JSON Content-Type offline`
+      );
+      assert.deepStrictEqual(JSON.parse(puzzleMiss.response._body), {
+        error: 'offline',
+        message: 'Network unavailable and no cached data found.',
+      });
+    }
     console.log(
-      '✓ 4. sw.js handles dynamic JSON/CSV caching, games.json & league-pack manifest SWR, and HTTP 503 misses'
+      '✓ 4. sw.js handles dynamic JSON/CSV caching, games.json, league-pack manifest & puzzle JSON SWR, and HTTP 503 misses'
     );
   }
 
@@ -609,43 +706,6 @@ async function runTests() {
       );
     }
 
-    // Versioned puzzle JSON (?v=...): Cache-First warm hit skips background revalidation
-    const versionedPuzzleUrl = 'https://playmaker.best/games/puzzles/played_with/p42.json?v=60';
-    const vPuzzleFirst = await harness.dispatchFetch(versionedPuzzleUrl);
-    assert.strictEqual(vPuzzleFirst.response.status, 200);
-    const callsAfterVPuzzleMiss = fetchCalls;
-
-    const vPuzzleSecond = await harness.dispatchFetch(versionedPuzzleUrl);
-    assert.strictEqual(vPuzzleSecond.response._body, vPuzzleFirst.response._body);
-    assert.strictEqual(
-      fetchCalls,
-      callsAfterVPuzzleMiss,
-      'Versioned (?v=...) puzzle JSON must skip background revalidation'
-    );
-
-    // Unversioned puzzle JSON: Cache-First warm hit serves cached response AND revalidates in background
-    const unversionedPuzzleUrl = 'https://playmaker.best/games/puzzles/played_with/p42.json';
-    const uvPuzzleFirst = await harness.dispatchFetch(unversionedPuzzleUrl);
-    assert.strictEqual(uvPuzzleFirst.response.status, 200);
-    const callsAfterUvPuzzleMiss = fetchCalls;
-
-    const uvPuzzleSecond = await harness.dispatchFetch(unversionedPuzzleUrl);
-    assert.strictEqual(
-      uvPuzzleSecond.response._body,
-      uvPuzzleFirst.response._body,
-      'Unversioned puzzle JSON must immediately return cached response'
-    );
-    assert.strictEqual(
-      fetchCalls,
-      callsAfterUvPuzzleMiss + 1,
-      'Unversioned puzzle JSON must revalidate in background'
-    );
-    assert.strictEqual(
-      harness.cachesByName.get(activeCacheName).get(unversionedPuzzleUrl)._body,
-      `asset-${fetchCalls}:${unversionedPuzzleUrl}`,
-      'Background revalidation must update cached unversioned puzzle JSON'
-    );
-
     // Versioned league-pack JSON (?v=...): Cache-First warm hit skips background revalidation
     const versionedPackUrl =
       'https://playmaker.best/games/league-packs/premier-league/club_connect/c0.json?v=abc123';
@@ -712,12 +772,11 @@ async function runTests() {
       'Immutable /games/chunks/*.js lazy modal chunk must skip background revalidation'
     );
 
-    // Offline misses on static assets and all four shard prefixes return HTTP 503
+    // Offline misses on static assets and Cache-First shard prefixes return HTTP 503
     online = false;
     for (const [label, missingUrl] of [
       ['catalog shard', 'https://playmaker.best/games/catalog/missing_shard.json'],
       ['pool shard', 'https://playmaker.best/games/pools/missing_pool.json'],
-      ['puzzle shard', 'https://playmaker.best/games/puzzles/played_with/p9999.json'],
       [
         'versioned league-pack shard',
         'https://playmaker.best/games/league-packs/premier-league/club_connect/c9.json?v=abc123',
@@ -747,7 +806,7 @@ async function runTests() {
     assert.strictEqual(assetOffline.response.status, 503);
     assert.strictEqual(assetOffline.response._body, 'Offline');
     console.log(
-      '✓ 5. sw.js static Cache-First revalidates unversioned assets/league-packs and skips versioned/catalog/pools/puzzles/chunks'
+      '✓ 5. sw.js static Cache-First revalidates unversioned assets/league-packs and skips versioned/catalog/pools/chunks'
     );
   }
 
@@ -791,6 +850,7 @@ async function runTests() {
       '/games/engines/club_connect.min.js?v=41',
       '/games/footy-engine-kit.min.js?v=41',
       '/games/catalog/players/_seed.json?v=41',
+      '/games/chunks/modal-IKRWIHBK.js',
       'https://evil.example/steal.js',
     ];
     const res = await harness.dispatchMessage({
@@ -802,8 +862,8 @@ async function runTests() {
     assert.strictEqual(res.replies.length, 1, 'CACHE_DAILY_PACK must reply with DAILY_PACK_STATUS');
     assert.deepStrictEqual(JSON.parse(JSON.stringify(res.replies[0])), {
       type: 'DAILY_PACK_STATUS',
-      cachedCount: 6,
-      totalCount: 6,
+      cachedCount: 7,
+      totalCount: 7,
       ready: true,
       dateKey: '2026-12-24',
     });
@@ -825,6 +885,30 @@ async function runTests() {
     assert.ok(
       cacheMap.has('https://playmaker.best/games/catalog/players/_seed.json?v=41'),
       'Versioned catalog seed JSON must be stored under exact query key'
+    );
+    assert.ok(
+      cacheMap.has('https://playmaker.best/games/chunks/modal-IKRWIHBK.js'),
+      'Immutable lazy chunk must be stored under bare URL key without ?v='
+    );
+
+    // Repeat CACHE_DAILY_PACK for already-cached immutable /games/chunks/*.js must skip network fetch
+    const fetchedBeforeRepeat = fetchedUrls.length;
+    const repeatRes = await harness.dispatchMessage({
+      type: 'CACHE_DAILY_PACK',
+      urls: ['/games/chunks/modal-IKRWIHBK.js', '/games/engines/top_transfers.min.js?v=41'],
+      dateKey: '2026-12-25',
+    });
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(repeatRes.replies[0])), {
+      type: 'DAILY_PACK_STATUS',
+      cachedCount: 2,
+      totalCount: 2,
+      ready: true,
+      dateKey: '2026-12-25',
+    });
+    assert.strictEqual(
+      fetchedUrls.length,
+      fetchedBeforeRepeat,
+      'Already-cached immutable /games/chunks/*.js and ?v= assets must not trigger redundant network fetches'
     );
 
     // Partial failure must not block caching remaining assets and reports ready: false

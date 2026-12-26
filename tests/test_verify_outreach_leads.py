@@ -1284,6 +1284,39 @@ class TestVerifyOutreachLeadsLiveMocked(unittest.TestCase):
             },
         )
 
+    def test_extract_emails_reexports_and_parity_with_outreach_prospector(self):
+        import outreach_domain_checks as odc
+        import outreach_prospector
+
+        self.assertIs(verifier.extract_emails_from_html, odc.extract_emails_from_html)
+        self.assertIs(verifier.is_blocked_email_domain, odc.is_blocked_email_domain)
+        self.assertIs(verifier.BLOCKED_EMAIL_DOMAIN_SUFFIXES, odc.BLOCKED_EMAIL_DOMAIN_SUFFIXES)
+
+        key = 0x2A
+        cf_hex = f"{key:02x}" + "".join(f"{ord(ch) ^ key:02x}" for ch in "cf@parityclub.football")
+        html = (
+            f'<span data-cfemail="{cf_hex}"></span>'
+            '<script type="application/ld+json">{"email":"ld@parityclub.football"}</script>'
+            '<script id="__NEXT_DATA__">{"email":"next@parityclub.football"}</script>'
+            r"<p>uni\u0040parityclub.football and test@email.com</p>"
+        )
+        verifier_emails = verifier.extract_emails_from_html(html)
+        prospector_emails = set(
+            outreach_prospector.extract_contacts_from_html(html, "https://parityclub.football")[
+                "emails"
+            ]
+        )
+        self.assertEqual(verifier_emails, prospector_emails)
+        self.assertEqual(
+            verifier_emails,
+            {
+                "cf@parityclub.football",
+                "ld@parityclub.football",
+                "next@parityclub.football",
+                "uni@parityclub.football",
+            },
+        )
+
     def test_expanded_contact_redirect_detection_nested_and_locale_roots(self):
         for orig, final in (
             ("https://example.com/contact", "https://example.com/"),

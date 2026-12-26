@@ -119,7 +119,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
         return create_service_worker_context(
             self.browser,
             viewport={"width": 1280, "height": 800},
-            init_script="""() => {
+            init_script="""(() => {
                 try {
                     localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
                         essential: true, analytics: false, timestamp: Date.now()
@@ -128,7 +128,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
                     localStorage.setItem('footy_v2_club_connect_htp_seen', '1');
                 } catch (e) {}
-            }""",
+            })()""",
         )
 
     def _open_page(self, context, **guard_kwargs):
@@ -232,7 +232,7 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
             self._wait_for_sw_controller(page)
 
             game_url = f"{self.base_url}/games/top_transfers.html"
-            page.goto(game_url, wait_until="load")
+            page.goto(game_url, wait_until="networkidle")
             self._wait_for_cached_url(page, game_url)
 
             context.set_offline(True)
@@ -780,6 +780,147 @@ class TestPwaOfflineAndInstallabilityE2E(unittest.TestCase):
                     )
                 finally:
                     context.close()
+
+    def test_lobby_daily_pack_renders_unvisited_game_local_menus_and_result_modal_offline_without_503(
+        self,
+    ) -> None:
+        """Saving the daily pack from the lobby caches core offline lazy chunks so an unvisited game opens local menus, renders #result-modal, and builds share text offline with zero HTTP 503 responses."""
+        context = self._new_context()
+        try:
+            page, guard = self._open_page(context)
+            self._wait_for_sw_controller(page, path="/index.html")
+
+            # Wait for the lobby daily pack to finish caching
+            page.wait_for_function(
+                """() => {
+                    const pill = document.getElementById('fa-hub-offline-pill');
+                    return Boolean(pill && pill.getAttribute('data-offline-state') === 'ready');
+                }""",
+                timeout=20000,
+            )
+
+            # Verify core offline lazy chunks are cached under bare /games/chunks/<file> URLs (no ?v=)
+            chunk_cache_check = page.evaluate(
+                """async (cacheName) => {
+                    const cache = await caches.open(cacheName);
+                    const urls = (await cache.keys()).map((r) => r.url);
+                    const chunkUrls = urls.filter((u) => u.includes('/games/chunks/'));
+                    const requiredPrefixes = [
+                        'modal-',
+                        'onboarding-',
+                        'settings-',
+                        'share-',
+                        'stats-',
+                        'var-',
+                        'header-overflow-',
+                    ];
+                    const missing = requiredPrefixes.filter(
+                        (prefix) => !chunkUrls.some((u) => u.includes(`/games/chunks/${prefix}`))
+                    );
+                    const withVersionQuery = chunkUrls.filter((u) => u.includes('?v='));
+                    return { missing, withVersionQuery };
+                }""",
+                self.cache_name,
+            )
+            self.assertEqual(
+                chunk_cache_check["missing"],
+                [],
+                f"Expected all core offline lazy chunks cached in daily pack, missing: {chunk_cache_check['missing']}",
+            )
+            self.assertEqual(
+                chunk_cache_check["withVersionQuery"],
+                [],
+                f"Cached /games/chunks/ URLs must not include ?v= query string: {chunk_cache_check['withVersionQuery']}",
+            )
+
+            # Skip consent & initial HTP overlay on an unvisited daily game
+            page.evaluate(
+                """() => {
+                    localStorage.setItem('playmaker_cookie_consent', 'denied');
+                    localStorage.setItem('footy_consent', 'declined');
+                    localStorage.setItem('footy_v2_top_transfers_htp_seen', '1');
+                }"""
+            )
+
+            status_503_urls: list[str] = []
+            page.on(
+                "response",
+                lambda res: status_503_urls.append(res.url) if res.status == 503 else None,
+            )
+
+            # Go offline and open an unvisited daily game directly from the daily pack
+            context.set_offline(True)
+            page.wait_for_function("() => navigator.onLine === false", timeout=5000)
+            page.goto(f"{self.base_url}/games/top_transfers.html", wait_until="load")
+            page.wait_for_function(
+                "() => Boolean(window.__footyTop10Instance && window.FootyUI)",
+                timeout=10000,
+            )
+
+            # 1. Open How To Play (onboarding chunk) offline
+            page.locator("#how-to-play-btn").click()
+            page.wait_for_function(
+                "() => { const m = document.getElementById('how-to-play-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
+                timeout=5000,
+            )
+            page.locator("#close-how-to-play-btn").click()
+
+            # 2. Open Settings (settings chunk) offline
+            page.locator("#fa-settings-btn").click()
+            page.wait_for_function(
+                "() => { const m = document.getElementById('fa-settings-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
+                timeout=5000,
+            )
+            page.locator("#fa-settings-close-btn").click()
+
+            # 3. Open Stats (stats chunk) offline
+            page.locator("#stats-btn").click()
+            page.wait_for_function(
+                "() => { const m = document.getElementById('stats-modal'); return Boolean(m && !m.classList.contains('hidden')); }",
+                timeout=5000,
+            )
+            page.keyboard.press("Escape")
+
+            # 4. Finish the game offline and verify #result-modal renders
+            page.evaluate("() => window.__footyTop10Instance.endGame(false)")
+            page.wait_for_function(
+                """() => {
+                    const modal = document.getElementById('result-modal');
+                    return Boolean(modal && !modal.classList.contains('hidden') && modal.getBoundingClientRect().height > 100);
+                }""",
+                timeout=5000,
+            )
+            modal_title = page.evaluate(
+                "() => document.getElementById('modal-title')?.textContent?.trim() || ''"
+            )
+            self.assertTrue(modal_title, "#result-modal must render a non-empty title offline")
+
+            # 5. Build local share text (share chunk + transitive static deps) offline
+            share_text = page.evaluate(
+                """async () => {
+                    if (typeof window.FootyUI?.buildShareText !== 'function') return '';
+                    return String(
+                        (await window.FootyUI.buildShareText({
+                            gameId: 'top_transfers',
+                            score: 0,
+                            maxScore: 10,
+                            puzzleNum: 1,
+                        })) || ''
+                    );
+                }"""
+            )
+            self.assertTrue(
+                bool(share_text.strip()),
+                "FootyUI.buildShareText must load share chunk and return share text offline",
+            )
+            self.assertEqual(
+                status_503_urls,
+                [],
+                f"Expected zero HTTP 503 responses offline on unvisited daily-pack game, got: {status_503_urls}",
+            )
+            guard.assert_no_errors("lobby daily pack unvisited game offline end-to-end")
+        finally:
+            context.close()
 
     def test_save_data_skips_auto_prefetch_until_pill_clicked(self) -> None:
         """Under saveData=true or effectiveType=2g on EN/ES lobbies, auto-prefetch is suppressed until the pill is clicked."""

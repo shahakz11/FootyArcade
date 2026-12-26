@@ -2,17 +2,12 @@ name: Daily Social Auto-Publisher (Carousels & Shorts)
 
 on:
   schedule:
-    # 10 daily bilingual publishing slots (1-to-1 parity with JOB_SPECS in scripts/setup_cronjob_org.py)
-    - cron: '30 0 * * *'   # 00:30 UTC — This & That (EN)
-    - cron: '30 1 * * *'   # 01:30 UTC — UGC Trivia Short (ES)
-    - cron: '0 3 * * *'    # 03:00 UTC — Lin'em Up (EN)
-    - cron: '0 7 * * *'    # 07:00 UTC — Career Flight (EN)
-    - cron: '30 12 * * *'  # 12:30 UTC — Lin'em Up (ES)
-    - cron: '0 14 * * *'   # 14:00 UTC — Played With (EN)
-    - cron: '30 15 * * *'  # 15:30 UTC — This & That (ES)
-    - cron: '0 17 * * *'   # 17:00 UTC — UGC Short (EN)
-    - cron: '30 18 * * *'  # 18:30 UTC — Played With (ES)
-    - cron: '30 20 * * *'  # 20:30 UTC — Career Flight (ES)
+    # 5 daily publishing slots (1-to-1 parity with JOB_SPECS in scripts/setup_cronjob_org.py)
+    - cron: '30 0 * * *'   # 00:30 UTC — This & That
+    - cron: '0 3 * * *'    # 03:00 UTC — Lin'em Up
+    - cron: '0 7 * * *'    # 07:00 UTC — Career Flight
+    - cron: '0 14 * * *'   # 14:00 UTC — Played With
+    - cron: '0 17 * * *'   # 17:00 UTC — UGC Short
   workflow_dispatch:
     inputs:
       mode:
@@ -34,14 +29,6 @@ on:
         required: false
         default: ''
         type: string
-      lang:
-        description: 'Content language (en or es)'
-        required: false
-        default: 'en'
-        type: choice
-        options:
-          - en
-          - es
       dry_run:
         description: 'Dry run (render only, do not upload)'
         required: false
@@ -84,15 +71,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up FFmpeg
-        uses: ./.github/actions/setup-ffmpeg
-
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: '.python-version'
-          cache: 'pip'
-          cache-dependency-path: 'requirements.txt'
 
       - name: Resolve Publishing Slot
         id: resolve-slot
@@ -101,7 +83,6 @@ jobs:
           EVENT_SCHEDULE: ${{ github.event.schedule }}
           INPUT_MODE: ${{ github.event.inputs.mode }}
           INPUT_GAME: ${{ github.event.inputs.game }}
-          INPUT_LANG: ${{ github.event.inputs.lang }}
           INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
           INPUT_FAST: ${{ github.event.inputs.fast }}
           INPUT_FORCE: ${{ github.event.inputs.force }}
@@ -110,48 +91,93 @@ jobs:
           if [ "$EVENT_NAME" = "schedule" ]; then
             SLOT_OUTPUT="$(python3 scripts/setup_cronjob_org.py --resolve-schedule "$EVENT_SCHEDULE")"
             RESOLVED_MODE=""
-            RESOLVED_LANG=""
             while IFS='=' read -r key val; do
               case "$key" in
                 mode) RESOLVED_MODE="$val" ;;
-                lang) RESOLVED_LANG="$val" ;;
               esac
             done <<< "$SLOT_OUTPUT"
-            if [ -z "$RESOLVED_MODE" ] || [ -z "$RESOLVED_LANG" ]; then
-              echo "❌ Failed to resolve mode/lang for schedule '$EVENT_SCHEDULE'." >&2
+            if [ -z "$RESOLVED_MODE" ]; then
+              echo "❌ Failed to resolve mode for schedule '$EVENT_SCHEDULE'." >&2
               exit 1
             fi
             RESOLVED_GAME=""
             RESOLVED_DRY_RUN="false"
             RESOLVED_FAST="false"
             RESOLVED_FORCE="false"
-            echo "🕒 Native schedule '${EVENT_SCHEDULE}' resolved to mode='${RESOLVED_MODE}', lang='${RESOLVED_LANG}'."
+            echo "🕒 Native schedule '${EVENT_SCHEDULE}' resolved to mode='${RESOLVED_MODE}'."
           else
             RESOLVED_MODE="${INPUT_MODE:-auto}"
-            RESOLVED_LANG="${INPUT_LANG:-en}"
             RESOLVED_GAME="${INPUT_GAME:-}"
             RESOLVED_DRY_RUN="${INPUT_DRY_RUN:-false}"
             RESOLVED_FAST="${INPUT_FAST:-false}"
             RESOLVED_FORCE="${INPUT_FORCE:-false}"
-            echo "🎯 Event '${EVENT_NAME}' using mode='${RESOLVED_MODE}', lang='${RESOLVED_LANG}'."
+            echo "🎯 Event '${EVENT_NAME}' using mode='${RESOLVED_MODE}'."
           fi
           {
             echo "mode=${RESOLVED_MODE}"
-            echo "lang=${RESOLVED_LANG}"
             echo "game=${RESOLVED_GAME}"
             echo "dry_run=${RESOLVED_DRY_RUN}"
             echo "fast=${RESOLVED_FAST}"
             echo "force=${RESOLVED_FORCE}"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Install Python dependencies
+      - name: Restore Automation State
         run: |
-          pip install --disable-pip-version-check -r requirements.txt
+          python3 scripts/ci_state_sync.py restore
+
+      - name: Check Publishing Slot Ledger
+        id: slot-guard
+        env:
+          INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
+          INPUT_FORCE: ${{ steps.resolve-slot.outputs.force }}
+          INPUT_DRY_RUN: ${{ steps.resolve-slot.outputs.dry_run }}
+        run: |
+          python3 scripts/ci_state_sync.py check-slot \
+            --mode "$INPUT_MODE" \
+            --lang en \
+            --force "$INPUT_FORCE" \
+            --dry-run "$INPUT_DRY_RUN" \
+            --github-output "$GITHUB_OUTPUT" \
+            --step-summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up FFmpeg
+        if: steps.slot-guard.outputs.skip != 'true'
+        uses: ./.github/actions/setup-ffmpeg
+
+      - name: Prepare pipeline requirements (exclude playwright and greenlet)
+        if: steps.slot-guard.outputs.skip != 'true'
+        id: pipeline-reqs
+        run: |
+          PIPELINE_REQS="${RUNNER_TEMP}/requirements-pipeline.txt"
+          grep -ivE '^(playwright|greenlet)==' requirements.txt > "$PIPELINE_REQS"
+          REQS_SHA="$(sha256sum "$PIPELINE_REQS" | awk '{print $1}')"
+          echo "path=${PIPELINE_REQS}" >> "$GITHUB_OUTPUT"
+          echo "sha=${REQS_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pip packages (pipeline)
+        if: steps.slot-guard.outputs.skip != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}
+          restore-keys: |
+            ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-
+            ${{ runner.os }}-pip-pipeline-
+
+      - name: Install Python dependencies
+        if: steps.slot-guard.outputs.skip != 'true'
+        env:
+          PIPELINE_REQS: ${{ steps.pipeline-reqs.outputs.path }}
+        run: |
+          pip install --disable-pip-version-check -r "$PIPELINE_REQS"
+          pip install --disable-pip-version-check --no-cache-dir -c requirements.txt playwright
 
       - name: Set up Playwright Chromium
+        if: steps.slot-guard.outputs.skip != 'true'
         uses: ./.github/actions/setup-playwright-chromium
 
       - name: Set up Node.js for Remotion Video Engine
+        if: steps.slot-guard.outputs.skip != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
@@ -159,33 +185,26 @@ jobs:
           cache-dependency-path: 'video_engine/package-lock.json'
 
       - name: Install Video Engine Dependencies
+        if: steps.slot-guard.outputs.skip != 'true'
         uses: ./.github/actions/setup-video-engine
         with:
           build: 'true'
 
-      - name: Restore Automation State
-        run: |
-          python3 scripts/ci_state_sync.py restore
-
       - name: Restore API Secrets & Credentials
+        if: steps.slot-guard.outputs.skip != 'true'
         id: restore-credentials
         uses: ./.github/actions/restore-social-credentials
         with:
           platform: 'all'
-          lang: ${{ steps.resolve-slot.outputs.lang }}
-          allow-es-fallback: ${{ vars.ALLOW_ES_CREDENTIAL_FALLBACK || 'true' }}
           enable-tiktok: 'true'
           youtube-token-json: ${{ secrets.YOUTUBE_TOKEN_JSON }}
           youtube-token-base64: ${{ secrets.YOUTUBE_TOKEN_BASE64 }}
-          youtube-token-json-es: ${{ secrets.YOUTUBE_TOKEN_JSON_ES }}
-          youtube-token-base64-es: ${{ secrets.YOUTUBE_TOKEN_BASE64_ES }}
           instagram-config: ${{ secrets.INSTAGRAM_CONFIG }}
-          instagram-config-es: ${{ secrets.INSTAGRAM_CONFIG_ES }}
           tiktok-config: ${{ secrets.TIKTOK_CONFIG }}
-          tiktok-config-es: ${{ secrets.TIKTOK_CONFIG_ES }}
           secrets-write-token: ${{ secrets.SECRETS_WRITE_TOKEN }}
 
       - name: Verify Credentials Health
+        if: steps.slot-guard.outputs.skip != 'true'
         run: |
           set -o pipefail
           DIAG_DIR="${RUNNER_TEMP:-/tmp}/ci_diagnostics"
@@ -242,19 +261,25 @@ jobs:
           fi
 
       - name: Verify B-Roll Library
+        if: steps.slot-guard.outputs.skip != 'true'
         run: |
           python3 scripts/fetch_broll.py --list --audit
 
       - name: Run Shorts & Reels Publisher
+        id: publish-shorts
+        if: steps.slot-guard.outputs.skip != 'true'
         env:
           CI: "true"
           CI_DIAGNOSTICS_DIR: "${{ runner.temp }}/ci_diagnostics"
+          OUTCOME_JSON: "${{ runner.temp }}/ci_diagnostics/publisher_outcome.json"
           INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
           INPUT_GAME: ${{ steps.resolve-slot.outputs.game }}
-          INPUT_LANG: ${{ steps.resolve-slot.outputs.lang }}
           INPUT_DRY_RUN: ${{ steps.resolve-slot.outputs.dry_run }}
           INPUT_FAST: ${{ steps.resolve-slot.outputs.fast }}
           INPUT_FORCE: ${{ steps.resolve-slot.outputs.force }}
+          SKIP_YOUTUBE: ${{ steps.slot-guard.outputs.skip_youtube }}
+          SKIP_INSTAGRAM: ${{ steps.slot-guard.outputs.skip_instagram }}
+          SKIP_TIKTOK: ${{ steps.slot-guard.outputs.skip_tiktok }}
         run: |
           CMD=(python3 -u scripts/upload_daily_shorts.py)
           if [ -n "$INPUT_MODE" ]; then
@@ -271,13 +296,6 @@ jobs:
             fi
             CMD+=(--game "$INPUT_GAME")
           fi
-          if [ -n "$INPUT_LANG" ]; then
-            if [[ ! "$INPUT_LANG" =~ ^(en|es)$ ]]; then
-              echo "❌ Invalid lang: must be 'en' or 'es'." >&2
-              exit 1
-            fi
-            CMD+=(--lang "$INPUT_LANG")
-          fi
           if [ "$INPUT_DRY_RUN" = "true" ]; then
             CMD+=(--dry-run)
           fi
@@ -287,6 +305,16 @@ jobs:
           if [ "$INPUT_FORCE" = "true" ]; then
             CMD+=(--force)
           fi
+          if [ "$SKIP_YOUTUBE" = "true" ]; then
+            CMD+=(--no-youtube)
+          fi
+          if [ "$SKIP_INSTAGRAM" = "true" ]; then
+            CMD+=(--no-instagram)
+          fi
+          if [ "$SKIP_TIKTOK" = "true" ]; then
+            CMD+=(--no-tiktok)
+          fi
+          CMD+=(--outcome-json "$OUTCOME_JSON")
           set -o pipefail
           DIAG_DIR="${RUNNER_TEMP:-/tmp}/ci_diagnostics"
           mkdir -p "$DIAG_DIR"
@@ -295,10 +323,28 @@ jobs:
           printf '\n'
           "${CMD[@]}" 2>&1 | tee "$DIAG_DIR/publisher.log"
 
-      - name: Auto-Reply to Correct Answers on Recent Reels
-        if: github.event.inputs.dry_run != 'true'
+      - name: Record Completed Publishing Slot
+        if: always() && steps.slot-guard.outputs.skip != 'true' && steps.resolve-slot.outputs.dry_run != 'true' && steps.publish-shorts.outcome != 'skipped'
+        env:
+          INPUT_MODE: ${{ steps.resolve-slot.outputs.mode }}
+          INPUT_FORCE: ${{ steps.resolve-slot.outputs.force }}
+          SLOT_UTC_DATE: ${{ steps.slot-guard.outputs.utc_date }}
+          RUN_ID: ${{ github.run_id }}
+          EVENT_NAME: ${{ github.event_name }}
+          OUTCOME_JSON: "${{ runner.temp }}/ci_diagnostics/publisher_outcome.json"
         run: |
-          python3 -u scripts/auto_reply_comments.py --limit 20
+          python3 scripts/ci_state_sync.py record-slot \
+            --mode "$INPUT_MODE" \
+            --lang en \
+            --utc-date "$SLOT_UTC_DATE" \
+            --run-id "$RUN_ID" \
+            --event-name "$EVENT_NAME" \
+            --outcome-json "$OUTCOME_JSON" \
+            --force "$INPUT_FORCE"
+
+      - name: Auto-Reply to Correct Answers on Recent Reels
+        if: github.event.inputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'
+        run: python3 -u scripts/auto_reply_comments.py --limit 20
 
       - name: Prepare Sanitized Failure Diagnostics
         if: failure()
@@ -317,7 +363,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Sync Rotated TikTok Secret
-        if: always()
+        if: always() && steps.slot-guard.outputs.skip != 'true'
         env:
           SECRETS_WRITE_TOKEN: ${{ secrets.SECRETS_WRITE_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -328,7 +374,7 @@ jobs:
             --secret-name "$TIKTOK_SECRET_NAME"
 
       - name: Save Automation State
-        if: always()
+        if: always() && steps.slot-guard.outputs.skip != 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

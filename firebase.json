@@ -136,7 +136,7 @@
         ]
       },
       {
-        "source": "/sitemap.xml",
+        "source": "/sitemap*.xml",
         "headers": [
           {
             "key": "Cache-Control",
@@ -306,8 +306,8 @@
           }
         ]
       },
-        {
-          "source": "/nations/**",
+      {
+        "source": "/nations/**",
         "headers": [
           {
             "key": "Cache-Control",
@@ -550,6 +550,36 @@
       {
         "source": "/es/terms",
         "destination": "/es/terms.html",
+        "type": 301
+      },
+      {
+        "source": "/marketing",
+        "destination": "/marketing.html",
+        "type": 301
+      },
+      {
+        "source": "/es/marketing",
+        "destination": "/es/marketing.html",
+        "type": 301
+      },
+      {
+        "source": "/play",
+        "destination": "/play/pass-and-play/",
+        "type": 301
+      },
+      {
+        "source": "/play/",
+        "destination": "/play/pass-and-play/",
+        "type": 301
+      },
+      {
+        "source": "/es/jugar",
+        "destination": "/es/jugar/pasa-y-juega/",
+        "type": 301
+      },
+      {
+        "source": "/es/jugar/",
+        "destination": "/es/jugar/pasa-y-juega/",
         "type": 301
       },
       {

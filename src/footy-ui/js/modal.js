@@ -1,4 +1,9 @@
 // End-game modal (win / partial / loss) & post-game reopen bar
+import '../css/lazy-tokens.css';
+import '../css/modals.css';
+import '../css/notifications-modal.css';
+import '../css/modal-daily-progress.css';
+import '../css/modal-leaderboard-card.css';
 import {
   $id,
   $el,
@@ -13,6 +18,7 @@ import {
   formatSolveTime,
   playSfx,
   prefersReducedMotion,
+  scrollToElement,
   todayStr,
 } from './core.js';
 import {
@@ -27,16 +33,100 @@ import {
   ICON_ROTATE_RIGHT,
   ICON_WARNING,
   ICON_ARROW_BACK,
+  sanitizeLeaderboardNickname,
+  getDailyLeaderboardNickname,
+  trLeaderboard,
+  renderPostGameLeaderboardSyncedView,
+  renderPostGameLeaderboardFormView,
 } from './lazy-utils.js';
 
-function _extractModalRarityFields(opts) {
+const OPEN_ANSWER_RARITY_MODES = new Set([
+  'passport_fc',
+  'anyone_but',
+  'player_chain',
+  'this_and_that',
+]);
+
+function _serializeCompactSlotPicks(opts) {
+  if (!opts || typeof opts !== 'object') return '';
+  const raw = opts.slotPicks;
+  const out = {};
+  let slotCount = 0;
+
+  const pushClean = (slotKey, val) => {
+    const k = String(slotKey == null ? '' : slotKey).trim();
+    if (!k || k.length > 24) return;
+    if (typeof val === 'string') {
+      const clean = val.trim().slice(0, 120);
+      if (clean) {
+        out[k] = clean;
+        slotCount++;
+      }
+      return;
+    }
+    if (Array.isArray(val)) {
+      const seen = new Set();
+      const arr = [];
+      for (let i = 0; i < val.length && arr.length < 60; i++) {
+        const clean = typeof val[i] === 'string' ? val[i].trim().slice(0, 120) : '';
+        if (clean && !seen.has(clean)) {
+          seen.add(clean);
+          arr.push(clean);
+        }
+      }
+      if (arr.length > 0) {
+        out[k] = arr;
+        slotCount++;
+      }
+    }
+  };
+
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const keys = Object.keys(raw);
+    for (let i = 0; i < keys.length && slotCount < 32; i++) {
+      pushClean(keys[i], raw[keys[i]]);
+    }
+  } else if (Array.isArray(opts.pickBreakdown)) {
+    const grouped = new Map();
+    opts.pickBreakdown.forEach((entry, idx) => {
+      if (!entry || !entry.name || entry.solved === false) return;
+      const k =
+        entry.slotKey !== undefined && entry.slotKey !== null ? String(entry.slotKey) : String(idx);
+      const clean = String(entry.name).trim().slice(0, 120);
+      if (!clean) return;
+      if (!grouped.has(k)) grouped.set(k, []);
+      const list = grouped.get(k);
+      if (!list.includes(clean) && list.length < 60) list.push(clean);
+    });
+    grouped.forEach((list, k) => {
+      if (slotCount >= 32) return;
+      pushClean(k, list.length === 1 ? list[0] : list);
+    });
+  }
+
+  if (slotCount === 0) return '';
+  try {
+    return JSON.stringify(out);
+  } catch (_) {
+    return '';
+  }
+}
+
+function _extractModalRarityFields(opts, ctx) {
   if (!opts || !Number.isFinite(opts.rarityScore)) return;
   const tier = opts.rarityTierKey || opts.rarityTier;
   const pick = typeof opts.rarestPick === 'string' ? opts.rarestPick : opts.rarestPick?.name;
+  const includeSlotPicks = Boolean(
+    ctx &&
+    ctx.includeSlotPicks &&
+    OPEN_ANSWER_RARITY_MODES.has(String(ctx.gameId || opts.gameId || '').toLowerCase())
+  );
+  const slotPicksJson = includeSlotPicks ? _serializeCompactSlotPicks(opts) : '';
   return {
     rarity_score: Math.round(opts.rarityScore),
     ...(tier && { rarity_tier: tier }),
     ...(pick && { rarest_pick: pick }),
+    ...(slotPicksJson && { slot_picks: slotPicksJson }),
   };
 }
 
@@ -112,7 +202,7 @@ function isCleanSheetWin(opts, isWin) {
   return false;
 }
 import { runtimeState } from './state.js';
-import { FootyAnnouncer, FootyDialog } from './accessibility.js';
+import { FootyAnnouncer, FootyDialog, setFieldInvalid } from './accessibility.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { FootyStorage } from './storage.js';
 import {
@@ -121,6 +211,12 @@ import {
   readAllDailyGameRecords,
   getLastArcadeStreakUpdate,
 } from './arcade-streak.js';
+import {
+  consumeLastMilestoneUnlocks,
+  getMilestoneCopy,
+  getMilestoneIconSvg,
+  shareMilestoneCard,
+} from './milestones.js';
 import { FootyConsent } from './consent.js';
 import { getActiveGameMetadata, detachGameStartListeners, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
@@ -431,9 +527,16 @@ export function FootyModal(cfg, facade) {
     }
     const meta = getActiveGameMetadata();
     const activeGameId = opts.gameId || meta.gameId || '';
-    const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
-      (typeof window !== 'undefined' && window.location?.pathname) || ''
-    );
+    const isArchivePath =
+      typeof opts.isBackInTime === 'boolean'
+        ? opts.isBackInTime
+        : typeof window !== 'undefined' && typeof window.IS_BACK_IN_TIME === 'boolean'
+          ? window.IS_BACK_IN_TIME
+          : typeof meta.isBackInTime === 'boolean'
+            ? meta.isBackInTime
+            : /_(?:p|d)\d+\.html$/i.test(
+                (typeof window !== 'undefined' && window.location?.pathname) || ''
+              );
     const leagueApi = typeof window !== 'undefined' ? window.FootyLeagueMode : null;
     const activeLeague =
       !isArchivePath &&
@@ -649,6 +752,9 @@ export function FootyModal(cfg, facade) {
           sessionStorage.setItem('fa_session_games_completed', String(sessionGamesCompleted));
         }
       } catch (_) {}
+      const includeSlotPicks = Boolean(
+        !isArchivePath && !activeLeague && !isLeagueReplay && !opts.isReplay
+      );
       trackEvent('game_end', {
         won: opts.won,
         outcome,
@@ -666,7 +772,7 @@ export function FootyModal(cfg, facade) {
         session_games_completed: sessionGamesCompleted,
         solve_time_sec: resolvedSolveTimeSec ?? undefined,
         extraDetails: opts.title,
-        ..._extractModalRarityFields(opts),
+        ..._extractModalRarityFields(opts, { includeSlotPicks, gameId: activeGameId }),
       });
     }
 
@@ -1088,9 +1194,51 @@ export function FootyModal(cfg, facade) {
         );
         benchBox.classList?.add('hidden');
         benchBox.innerHTML = '';
-        if (!activeLeague && !isArchivePath && activeGameId && resolvedPuzzleNum > 0) {
-          fetchDailyBenchmark(activeGameId, resolvedPuzzleNum).then((bench) => {
+        if (
+          !activeLeague &&
+          !isArchivePath &&
+          !opts.isPassAndPlay &&
+          !window.FootyPassAndPlay?.isActive?.() &&
+          activeGameId &&
+          resolvedPuzzleNum > 0
+        ) {
+          fetchDailyBenchmark(activeGameId, resolvedPuzzleNum, {
+            surface: 'post_game_modal',
+          }).then((bench) => {
             if (benchReqSeq !== benchmarkSeq || !bench) return;
+            if (
+              bench.ready &&
+              bench.slotPicks &&
+              typeof bench.slotPicks === 'object' &&
+              rarityRow &&
+              !rarityRow.classList?.contains('hidden') &&
+              Number.isFinite(opts.rarityScore) &&
+              Array.isArray(opts.pickBreakdown) &&
+              opts.pickBreakdown.length > 0 &&
+              OPEN_ANSWER_RARITY_MODES.has(String(activeGameId).toLowerCase())
+            ) {
+              const kit = typeof window !== 'undefined' && window.FootyEngineKit;
+              if (kit?.computeRaritySummary && kit?.renderModalRarityRow) {
+                const liveSummary = kit.computeRaritySummary(
+                  opts.pickBreakdown,
+                  opts.totalSlots || opts.maxScore || opts.pickBreakdown.length,
+                  {
+                    instantWin: Boolean(opts.instantWin || opts.didInstantWin),
+                    liveSlotPicks: bench.slotPicks,
+                    liveSampleCount: bench.sampleCount,
+                  }
+                );
+                if (liveSummary && liveSummary.isLiveRarity) {
+                  opts.rarityScore = liveSummary.rarityScore;
+                  opts.rarityTierKey = liveSummary.rarityTierKey;
+                  opts.rarityTier = liveSummary.rarityTier;
+                  opts.rarestPick = liveSummary.rarestPick;
+                  opts.isLiveRarity = true;
+                  opts.liveSampleCount = liveSummary.liveSampleCount;
+                  kit.renderModalRarityRow(rarityRow, liveSummary);
+                }
+              }
+            }
             const html = renderCommunityBenchmarkHtml(bench, {
               gameId: activeGameId,
               puzzleNum: resolvedPuzzleNum,
@@ -1100,6 +1248,14 @@ export function FootyModal(cfg, facade) {
             if (!html) return;
             benchBox.innerHTML = html;
             benchBox.classList?.remove('hidden');
+            trackEvent('community_benchmark_render', {
+              gameId: activeGameId,
+              puzzleNum: resolvedPuzzleNum,
+              surface: 'post_game_modal',
+              reason: bench.ready ? 'ready' : 'low_sample',
+              method: bench._fromCache ? 'cache_hit' : 'network',
+              locale: isEs ? 'es' : 'en',
+            });
           });
         }
       }
@@ -1341,22 +1497,10 @@ export function FootyModal(cfg, facade) {
       shareActionRow.classList?.remove('fa-modal-secondary-actions');
       shareActionRow.classList?.add('fa-modal-share-actions');
 
-      // Position share action row directly below #modal-emoji-preview and above #bit-wrapper
-      if (modalCard?.insertBefore && inCard(shareActionRow)) {
-        if (inCard(bitWrapper)) {
-          modalCard.insertBefore(shareActionRow, bitWrapper);
-        } else if (inCard(emojiPreviewEl)) {
-          modalCard.insertBefore(shareActionRow, emojiPreviewEl.nextSibling || null);
-        }
-      }
-
       // Optional Display Name input stored in localStorage for outgoing challenge links
       if (modalCard && typeof document.createElement === 'function') {
-        const nameWrap = ensureBox(
-          'fa-challenge-name-wrap',
-          'fa-challenge-name-wrap',
-          inCard(shareActionRow) ? shareActionRow : null
-        );
+        const nameAnchor = inCard(bitWrapper) ? bitWrapper : null;
+        const nameWrap = ensureBox('fa-challenge-name-wrap', 'fa-challenge-name-wrap', nameAnchor);
         const nameLabel = uiT('challenge_name_label', isEs ? 'Tu nombre' : 'Your name');
         const namePlaceholder = uiT(
           'challenge_name_placeholder',
@@ -1365,8 +1509,12 @@ export function FootyModal(cfg, facade) {
         nameWrap.innerHTML =
           `<label for="fa-challenge-name-input" class="fa-challenge-name-label">${escapeStatsHtml(nameLabel)}</label>` +
           `<input id="fa-challenge-name-input" type="text" maxlength="16" autocomplete="nickname" placeholder="${escapeStatsHtml(namePlaceholder)}" />`;
-        if (modalCard.insertBefore && inCard(shareActionRow)) {
-          modalCard.insertBefore(nameWrap, shareActionRow);
+        if (modalCard.insertBefore) {
+          if (inCard(emojiPreviewEl)) {
+            modalCard.insertBefore(nameWrap, emojiPreviewEl.nextSibling || null);
+          } else if (inCard(bitWrapper)) {
+            modalCard.insertBefore(nameWrap, bitWrapper);
+          }
         }
         const nameInput = qId(nameWrap, 'fa-challenge-name-input');
         if (nameInput) {
@@ -1928,6 +2076,7 @@ export function FootyModal(cfg, facade) {
         !meta.leagueSlug &&
         !window.FootyLeagueMode?.active &&
         !opts.isPassAndPlay &&
+        !window.FootyPassAndPlay?.isActive?.() &&
         !window.FootyPassAndPlay?.active &&
         Boolean(activeGameId && activeGameId !== 'lobby');
       if (isEligibleDaily && modal) {
@@ -1945,15 +2094,120 @@ export function FootyModal(cfg, facade) {
           }
         }
         if (lbEl) {
-          lbEl.classList?.remove?.('hidden');
-          window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
-            lang,
-            gameId: activeGameId,
-            score: opts.score,
-            maxScore: opts.maxScore,
-            won: Boolean(opts.won || outcome === 'win'),
-            isRestore,
-          });
+          const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+          if (isOnline) {
+            lbEl.classList?.remove?.('hidden');
+            const lbLang = lang === 'es' || lang === 'en' ? lang : isEs ? 'es' : 'en';
+            const lbOpts = {
+              lang: lbLang,
+              gameId: activeGameId,
+              score: opts.score,
+              maxScore: opts.maxScore,
+              won: Boolean(opts.won || outcome === 'win'),
+              isRestore,
+            };
+            const savedNick = getDailyLeaderboardNickname();
+            if (savedNick) {
+              renderPostGameLeaderboardSyncedView(lbEl, savedNick, lbLang);
+              if (!isRestore) {
+                Promise.resolve(
+                  window.FootyUI?.syncOptedInDailyScores?.({
+                    lang: lbLang,
+                    entrySource: 'post_game_modal',
+                  })
+                ).catch(() => {});
+              }
+            } else {
+              const { form, input, btn, fb, feedbackId } = renderPostGameLeaderboardFormView(
+                lbEl,
+                lbLang
+              );
+              input?.addEventListener('input', () => {
+                setFieldInvalid(input, feedbackId, false);
+              });
+              let submitting = false;
+              form?.addEventListener('submit', (e) => {
+                e.preventDefault();
+                if (submitting) return;
+                const clean = sanitizeLeaderboardNickname(input?.value || '');
+                if (clean.length < 2) {
+                  trackEvent('daily_leaderboard_error', {
+                    entry_source: 'post_game_modal',
+                    surface: 'post_game_modal',
+                    method: 'manual_submit',
+                    reason: 'invalid_nickname',
+                    locale: lbLang,
+                  });
+                  if (fb) {
+                    fb.textContent = trLeaderboard(
+                      'lb_nickname_invalid',
+                      'Enter a nickname (2–16 characters).',
+                      'Introduce un apodo (2–16 caracteres).',
+                      null,
+                      lbLang
+                    );
+                    fb.classList.remove('hidden', 'is-ok');
+                    fb.classList.add('is-error');
+                  }
+                  setFieldInvalid(input, feedbackId, true);
+                  input?.focus?.();
+                  return;
+                }
+
+                setFieldInvalid(input, feedbackId, false);
+                submitting = true;
+                const origBtnText = btn?.textContent || '';
+                if (btn) {
+                  btn.disabled = true;
+                  btn.textContent = trLeaderboard(
+                    'lb_saving',
+                    'Syncing...',
+                    'Sincronizando...',
+                    null,
+                    lbLang
+                  );
+                }
+                if (fb) fb.classList.add('hidden');
+
+                const showLoadFailure = () => {
+                  if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = origBtnText;
+                  }
+                  if (fb) {
+                    fb.textContent = trLeaderboard(
+                      'lb_offline_error',
+                      'Could not load global standings right now.',
+                      'No se pudo cargar la clasificación global ahora mismo.',
+                      null,
+                      lbLang
+                    );
+                    fb.classList.remove('hidden', 'is-ok');
+                    fb.classList.add('is-error');
+                  }
+                  setFieldInvalid(input, feedbackId, true);
+                };
+
+                Promise.resolve(
+                  window.FootyUI?.renderPostGameLeaderboardCard?.(lbEl, {
+                    ...lbOpts,
+                    submitNickname: clean,
+                    _submitUi: { btn, fb, input, feedbackId, origBtnText },
+                  })
+                )
+                  .then((res) => {
+                    if (res === undefined) showLoadFailure();
+                  })
+                  .catch(showLoadFailure)
+                  .finally(() => {
+                    submitting = false;
+                  });
+              });
+            }
+          } else {
+            lbEl.classList?.add?.('hidden');
+            lbEl.innerHTML = '';
+          }
         }
       } else if (existingLbEl) {
         existingLbEl.classList?.add?.('hidden');
@@ -2022,6 +2276,10 @@ export function FootyModal(cfg, facade) {
         `<button id="fa-png-share-btn" type="button" class="fa-png-preview-btn fa-png-preview-btn--share" disabled>${escapeStatsHtml(shareImgLabel)}</button>` +
         `</div>` +
         `</div>`;
+      scrollToElement(sheet, {
+        behavior: suppressMotion ? 'auto' : 'smooth',
+        block: 'nearest',
+      });
 
       const closeBtn = qId(sheet, 'fa-png-close-btn');
       if (closeBtn) {
@@ -2164,14 +2422,75 @@ export function FootyModal(cfg, facade) {
           }
         }
 
-        let progressEl = $id('fa-modal-daily-progress');
-        if (!progressEl) {
-          progressEl = $el('div');
-          progressEl.id = 'fa-modal-daily-progress';
-          progressEl.className = 'fa-modal-daily-progress';
-        }
-        if (progressEl.parentElement !== actionZone) {
-          actionZone.appendChild?.(progressEl);
+        let milestoneEl = $id('fa-modal-milestone-banner');
+        const explicitUnlocks = Array.isArray(opts.newlyUnlockedMilestones)
+          ? opts.newlyUnlockedMilestones
+          : null;
+        const pendingUnlocks =
+          explicitUnlocks ||
+          (!activeLeague && !opts.isBackInTime && !isRestore ? consumeLastMilestoneUnlocks() : []);
+        if (pendingUnlocks.length > 0 && !activeLeague) {
+          const primary = pendingUnlocks[0];
+          const copy = getMilestoneCopy(primary, {
+            lang: isEs ? 'es' : 'en',
+            cleanSweepCount: primary.cleanSweepCount,
+          });
+          const eyebrow = uiT('m_eb', isEs ? 'LOGRO DESBLOQUEADO' : 'MILESTONE UNLOCKED');
+          const shareBadgeLbl = uiT('m_sb', isEs ? 'Compartir Logro' : 'Share Badge');
+          const moreCount = pendingUnlocks.length - 1;
+          const morePillHtml =
+            moreCount > 0 ? `<span class="fa-milestone-more-pill">+${moreCount}</span>` : '';
+          const accentCls = primary.accent === 'amber' ? ' is-amber' : ' is-green';
+          if (!milestoneEl) {
+            milestoneEl = $el('div');
+            milestoneEl.id = 'fa-modal-milestone-banner';
+          }
+          milestoneEl.setAttribute?.('role', 'status');
+          milestoneEl.setAttribute?.('aria-live', 'polite');
+          milestoneEl.setAttribute?.('data-badge-id', primary.id);
+          milestoneEl.className = `fa-modal-milestone-banner${accentCls}${suppressMotion ? ' is-static' : ''}`;
+          milestoneEl.innerHTML =
+            `<div class="fa-milestone-banner-main">` +
+            `<div class="fa-milestone-banner-emblem${accentCls}">${getMilestoneIconSvg(primary.icon, 22)}</div>` +
+            `<div class="fa-milestone-banner-copy">` +
+            `<span class="fa-milestone-banner-eyebrow">${escapeStatsHtml(eyebrow)}${morePillHtml}</span>` +
+            `<strong class="font-headline fa-milestone-banner-title">${escapeStatsHtml(copy.title)}</strong>` +
+            `<span class="fa-milestone-banner-sub">${escapeStatsHtml(copy.criteria)}</span>` +
+            `</div></div>` +
+            `<button id="fa-modal-milestone-share-btn" type="button" class="fa-milestone-banner-share-btn" data-share-badge="${escapeStatsHtml(primary.id)}">${escapeStatsHtml(shareBadgeLbl)}</button>`;
+          if (milestoneEl.parentElement !== actionZone) {
+            actionZone.insertBefore?.(milestoneEl, actionZone.firstChild || null);
+          }
+          const msShareBtn = qId(milestoneEl, 'fa-modal-milestone-share-btn');
+          if (msShareBtn) {
+            msShareBtn.onclick = () => {
+              if (msShareBtn.disabled) return;
+              const prevText = msShareBtn.textContent;
+              msShareBtn.disabled = true;
+              msShareBtn.textContent = uiT('img_wait', isEs ? 'CREANDO...' : 'CREATING...');
+              Promise.resolve(
+                shareMilestoneCard(primary, { lang: isEs ? 'es' : 'en', shareSurface: 'end_modal' })
+              )
+                .then((res) => {
+                  if (res && res.method !== 'error' && res.method !== 'cancelled') {
+                    msShareBtn.textContent = uiT('img_saved', isEs ? '¡LISTO!' : 'SAVED!');
+                    setTimeout(() => {
+                      msShareBtn.textContent = prevText;
+                      msShareBtn.disabled = false;
+                    }, 1400);
+                  } else {
+                    msShareBtn.textContent = prevText;
+                    msShareBtn.disabled = false;
+                  }
+                })
+                .catch(() => {
+                  msShareBtn.textContent = prevText;
+                  msShareBtn.disabled = false;
+                });
+            };
+          }
+        } else if (milestoneEl) {
+          milestoneEl.remove?.();
         }
 
         let ctaWrap = $id('fa-modal-next-game-wrap');
@@ -2180,9 +2499,24 @@ export function FootyModal(cfg, facade) {
           ctaWrap.id = 'fa-modal-next-game-wrap';
           ctaWrap.className = 'fa-modal-next-cta-wrap';
         }
-        if (ctaWrap.parentElement !== actionZone) {
-          actionZone.appendChild?.(ctaWrap);
+        actionZone.appendChild?.(ctaWrap);
+
+        if (
+          shareActionRow &&
+          shareActionRow !== actionZone &&
+          shareActionRow !== modalCard &&
+          shareActionRow !== modal
+        ) {
+          actionZone.appendChild?.(shareActionRow);
         }
+
+        let progressEl = $id('fa-modal-daily-progress');
+        if (!progressEl) {
+          progressEl = $el('div');
+          progressEl.id = 'fa-modal-daily-progress';
+          progressEl.className = 'fa-modal-daily-progress';
+        }
+        actionZone.appendChild?.(progressEl);
 
         // Keep async community benchmark and GIF strictly below the action zone (zero shift on CTA)
         if (inCard(actionZone)) {
@@ -2438,6 +2772,7 @@ export function FootyModal(cfg, facade) {
                 from_game: activeGameId || 'unknown',
                 daily_completed: snapshot.completed,
                 locale: snapshot.locale,
+                entry_source: 'result_modal_reminder_cta',
               });
               window.FootyUI?.openSettingsModal?.(reminderBtn);
             });
@@ -2523,11 +2858,18 @@ export function FootyModal(cfg, facade) {
           a.setAttribute?.('data-bit-status', status);
           if (isToday) a.setAttribute?.('data-bit-today', 'true');
           a.addEventListener?.('click', () => {
-            trackEvent('archive_replay_click', {
-              game_id: archiveGameId,
-              days_ago: daysAgo,
-              extraDetails: 'surface: end_modal',
-            });
+            if (isToday) {
+              trackEvent('daily_return_click', {
+                game_id: archiveGameId,
+                extraDetails: 'surface: end_modal',
+              });
+            } else {
+              trackEvent('archive_replay_click', {
+                game_id: archiveGameId,
+                days_ago: daysAgo,
+                extraDetails: 'surface: end_modal',
+              });
+            }
           });
           container.appendChild(a);
         });

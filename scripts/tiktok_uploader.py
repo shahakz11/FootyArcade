@@ -599,18 +599,32 @@ def is_already_posted(game_id, date_str, target_name="", lang="en"):
     return False, ""
 
 
-def mark_as_posted(game_id, date_str, publish_id, target_name="", post_data=None, lang="en"):
+def mark_as_posted(
+    game_id,
+    date_str,
+    publish_id,
+    target_name="",
+    post_data=None,
+    lang="en",
+    account_handle=None,
+    account_id=None,
+):
     """Records an uploaded video in private/tiktok_ledger.json."""
+    extra_fields = {
+        "publish_id": publish_id,
+        "target_name": target_name,
+        "post_data": post_data or {},
+    }
+    if account_handle:
+        extra_fields["account_handle"] = str(account_handle)
+    if account_id:
+        extra_fields["account_id"] = str(account_id)
     record_posted_ledger_entry(
         _load_ledger,
         _save_ledger,
         game_id,
         date_str,
-        {
-            "publish_id": publish_id,
-            "target_name": target_name,
-            "post_data": post_data or {},
-        },
+        extra_fields,
         lang=lang,
     )
 
