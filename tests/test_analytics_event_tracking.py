@@ -345,6 +345,8 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Arcade Streak",
             "Session Games Completed",
             "Slot Picks",
+            "Streak Freezes Remaining",
+            "Backup Source",
         ]
 
         gas_rel = "google-apps-script.js"
@@ -358,7 +360,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
-        self.assertIn("sheet_headers_v16_events", gas_content)
+        self.assertIn("sheet_headers_v17_events", gas_content)
         self.assertIn("payload.display_mode", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
@@ -419,6 +421,8 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "payload.challenge_id",
             "payload.entry_source",
             "payload.shot_clock_seconds",
+            "payload.streak_freezes_remaining",
+            "payload.backup_source",
         ):
             self.assertIn(payload_key, gas_content, f"Missing {payload_key} in {gas_rel}")
 

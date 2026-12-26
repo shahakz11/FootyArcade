@@ -39,7 +39,7 @@ const OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 const OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 const APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 const APPROVED_OVERRIDES_CACHE_KEY = 'approved_overrides_v1';
-const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v16_events';
+const SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v17_events';
 const SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 const SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 const SHEET_SPREADSHEET_ID_CACHE_KEY = 'sheet_spreadsheet_id_v1';
@@ -936,6 +936,13 @@ function resolveEventTimestamp(rawTimestamp, nowDate, eventName) {
 function buildEventsRow(headers, payload, timestamp) {
   return headers.map((header) => {
     const h = (header || '').toString().trim().toLowerCase();
+    if (h === 'backup source' || h === 'backup_source') {
+      return payload.backup_source !== undefined && payload.backup_source !== null
+        ? payload.backup_source
+        : payload.backupSource !== undefined && payload.backupSource !== null
+          ? payload.backupSource
+          : '';
+    }
     if (h.includes('back')) return payload.isBackInTime !== undefined ? payload.isBackInTime : '';
     if (h === 'solve time sec' || h === 'solve_time_sec') {
       return payload.solve_time_sec !== undefined && payload.solve_time_sec !== null
@@ -1286,6 +1293,14 @@ function buildEventsRow(headers, payload, timestamp) {
         ? payload.trigger_source
         : '';
     }
+    if (h === 'streak freezes remaining' || h === 'streak_freezes_remaining') {
+      return payload.streak_freezes_remaining !== undefined &&
+        payload.streak_freezes_remaining !== null
+        ? payload.streak_freezes_remaining
+        : payload.streakFreezesRemaining !== undefined && payload.streakFreezesRemaining !== null
+          ? payload.streakFreezesRemaining
+          : '';
+    }
     if (h.includes('detail') || h.includes('extra')) return payload.extraDetails || '';
     if (h.includes('utm medium') || h === 'utm_medium' || h === 'medium') {
       return payload.utmMedium || payload.utm_medium || '';
@@ -1598,6 +1613,8 @@ function ensureEventsHeaders(sheet) {
       'Trigger Source',
       'Surface',
       'Slot Picks',
+      'Streak Freezes Remaining',
+      'Backup Source',
     ],
     expectedCols: [
       { name: 'Puzzle ID', exact: ['puzzle_id'], includes: ['puzzle id'] },
@@ -1612,7 +1629,11 @@ function ensureEventsHeaders(sheet) {
         includes: ['locale', 'language'],
         excludeExact: ['source locale', 'source_locale', 'target locale', 'target_locale'],
       },
-      { name: 'Is Back In Time', includes: ['back'] },
+      {
+        name: 'Is Back In Time',
+        includes: ['back'],
+        excludeExact: ['backup source', 'backup_source'],
+      },
       { name: 'Is Correct', includes: ['correct'] },
       { name: 'Guess', includes: ['guess'] },
       { name: 'Step', includes: ['step', 'slot'] },
@@ -1630,7 +1651,16 @@ function ensureEventsHeaders(sheet) {
       {
         name: 'URL Source',
         includes: ['source', 'traffic', 'referrer'],
-        excludeExact: ['source locale', 'source_locale', 'entry source', 'entry_source'],
+        excludeExact: [
+          'source locale',
+          'source_locale',
+          'entry source',
+          'entry_source',
+          'trigger source',
+          'trigger_source',
+          'backup source',
+          'backup_source',
+        ],
       },
       { name: 'Consent Status', exact: ['consent status', 'consent_status'] },
       { name: 'From Game', exact: ['from game', 'from_game'] },
@@ -1700,6 +1730,11 @@ function ensureEventsHeaders(sheet) {
       { name: 'Trigger Source', exact: ['trigger source', 'trigger_source'] },
       { name: 'Surface', exact: ['surface'] },
       { name: 'Slot Picks', exact: ['slot picks', 'slot_picks'] },
+      {
+        name: 'Streak Freezes Remaining',
+        exact: ['streak freezes remaining', 'streak_freezes_remaining'],
+      },
+      { name: 'Backup Source', exact: ['backup source', 'backup_source'] },
     ],
   };
   if (sheet === RETURN_HEADER_CONFIG_SENTINEL_) {

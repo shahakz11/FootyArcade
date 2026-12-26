@@ -1319,8 +1319,8 @@ async function runTests() {
       'success'
     );
     assert.strictEqual(eventsSheet.stats.row1HeaderReads, 1);
-    assert.strictEqual(mockCache.ttls.get('sheet_headers_v16_events'), 21600);
-    const cachedEventHeaders = JSON.parse(mockCache.store.get('sheet_headers_v16_events'));
+    assert.strictEqual(mockCache.ttls.get('sheet_headers_v17_events'), 21600);
+    const cachedEventHeaders = JSON.parse(mockCache.store.get('sheet_headers_v17_events'));
     const writtenEventRow = eventsSheet._rows[eventsSheet._rows.length - 1];
     assert.strictEqual(writtenEventRow[cachedEventHeaders.indexOf('Rarity Score')], 64);
     assert.strictEqual(
