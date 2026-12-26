@@ -187,6 +187,8 @@ TRANSFERMARKT_COMMON_CLUB_ALIASES: dict[str, str] = {
     "Stade Rennais": "Rennes",
     "Stade Rennais FC": "Rennes",
     "Rennes": "Rennes",
+    "Paris FC": "Paris FC",
+    "Paris FC.": "Paris FC",
     # Portugal / Netherlands / Turkey
     "Sporting CP": "Sporting CP",
     "Sporting Lisbon": "Sporting CP",
@@ -284,6 +286,7 @@ PLAYER_CHAIN_EXTRA_CLUB_ALIASES: dict[str, str] = {
     "LA Galaxy": "LA Galaxy",
     "New York City FC": "New York City",
     "New York City": "New York City",
+    "Toronto FC": "Toronto FC",
 }
 
 TRANSFER_DATASET_EXTRA_CLUB_ALIASES: dict[str, str] = {
@@ -292,7 +295,6 @@ TRANSFER_DATASET_EXTRA_CLUB_ALIASES: dict[str, str] = {
     "Slavia Praha": "Slavia Prague",
     "Univ. Craiova": "U Craiova",
     "R. Sociedad": "Real Sociedad",
-    "Real Sociedad B": "Real Sociedad",
     "Bologna Football Club 1909": "Bologna",
     "Cagliari Calcio": "Cagliari",
     "Benevento Calcio": "Benevento",
@@ -304,12 +306,6 @@ TRANSFER_DATASET_EXTRA_CLUB_ALIASES: dict[str, str] = {
     "AC Ajaccio": "Ajaccio",
     "AS Ajaccio": "Ajaccio",
     "Ajaccio": "Ajaccio",
-    "Paris FC": "Paris FC",
-    "Paris FC.": "Paris FC",
-    "Paris FC B": "Paris FC",
-    "Paris FC U19": "Paris FC",
-    "Paris FC U17": "Paris FC",
-    "Paris FC Yth.": "Paris FC",
     # Saudi / Gulf
     "Al-Ahly": "Al-Ahli",
     "Al-Ettifaq": "Al-Ettifaq",
@@ -343,8 +339,20 @@ TRANSFER_DATASET_DEFAULT_ALIASES: dict[str, str] = {
 }
 
 
+_PROTECTED_SENIOR_CLUB_NAMES: dict[str, str] = {
+    "paris fc": "Paris FC",
+    "athletic club": "Athletic Club",
+    "club brugge": "Club Brugge",
+    "toronto fc": "Toronto FC",
+}
+
+
 def strip_club_affixes(name: str) -> str:
     """Strip up to two layers of club prefixes/suffixes, whitespace, and trailing dots."""
+    stripped_input = name.strip().strip(".")
+    protected = _PROTECTED_SENIOR_CLUB_NAMES.get(stripped_input.lower())
+    if protected is not None:
+        return protected
     cleaned = CLUB_PREFIX_PATTERN.sub("", name)
     cleaned = CLUB_SUFFIX_PATTERN.sub("", cleaned)
     cleaned = CLUB_PREFIX_PATTERN.sub("", cleaned)

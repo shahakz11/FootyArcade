@@ -343,6 +343,7 @@ class TestTransferDestinationFiltering(unittest.TestCase):
             build_normalized_club_alias_map,
             canonical_club_name,
             get_club_alias_map,
+            is_youth_or_reserve_club_name,
             load_aliases_config,
             normalize_search_text,
         )
@@ -352,6 +353,8 @@ class TestTransferDestinationFiltering(unittest.TestCase):
                 return ""
             c_clean = c.strip().strip(".").strip('"').strip("'")
             if not c_clean or c_clean.lower() in DUMMY_STATUS_CLUBS:
+                return ""
+            if is_youth_or_reserve_club_name(c_clean):
                 return ""
             if alias_map and c_clean in alias_map:
                 return alias_map[c_clean]
@@ -425,10 +428,14 @@ class TestTransferDestinationFiltering(unittest.TestCase):
             "Second Club",
         )
 
-        # Stripped normalized match also uses first-key-wins
+        # Stripped normalized match also uses first-key-wins (for senior affixes), while youth squads are rejected
+        self.assertEqual(
+            canonical_club_name("FC sao paulo", alias_map, normalized_alias_map=normalized_map),
+            "First Stripped",
+        )
         self.assertEqual(
             canonical_club_name("FC sao paulo U19", alias_map, normalized_alias_map=normalized_map),
-            "First Stripped",
+            "",
         )
 
     def test_custom_mutable_alias_map_is_not_stale_cached(self):
