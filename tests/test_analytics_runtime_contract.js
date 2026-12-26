@@ -4813,6 +4813,72 @@ async function runSupportFormTests() {
       assert.strictEqual(gtagDl[2].transport_type, 'beacon');
     }
 
+    // 15b-2. Press kit mailto:press@playmaker.best clicks (granted & denied consent)
+    for (const pageUrl of [
+      'https://playmaker.best/marketing.html',
+      'https://playmaker.best/es/marketing.html',
+    ]) {
+      const beaconCalls = [];
+      const env = createRuntimeEnv({
+        url: pageUrl,
+        consent: 'granted',
+        sendBeacon: (u, b) => {
+          beaconCalls.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      env.gtagCalls.length = 0;
+      env.doc.body.dispatchEvent('click', {
+        target: makeAnchor('mailto:press@playmaker.best'),
+      });
+
+      assert.strictEqual(
+        beaconCalls.length,
+        1,
+        `Press email mailto on ${pageUrl} must send via sendBeacon`
+      );
+      assert.strictEqual(beaconCalls[0].body.eventName, 'press_contact_click');
+      assert.strictEqual(beaconCalls[0].body.from_game, 'marketing');
+      assert.strictEqual(beaconCalls[0].body.target, 'press_email');
+      assert.strictEqual(beaconCalls[0].body.method, 'mailto');
+      assert.ok(
+        !JSON.stringify(beaconCalls[0].body).includes('press@playmaker.best'),
+        'press_contact_click payload must stay PII-free (no raw email address)'
+      );
+
+      const gtagMail = env.gtagCalls.find(
+        (c) => c[0] === 'event' && c[1] === 'press_contact_click'
+      );
+      assert.ok(gtagMail, 'GA4 must receive press_contact_click');
+      assert.strictEqual(gtagMail[2].target, 'press_email');
+      assert.strictEqual(gtagMail[2].method, 'mailto');
+      assert.strictEqual(gtagMail[2].transport_type, 'beacon');
+
+      const deniedBeacons = [];
+      const deniedEnv = createRuntimeEnv({
+        url: pageUrl,
+        consent: 'denied',
+        sendBeacon: (u, b) => {
+          deniedBeacons.push({ url: u, body: JSON.parse(b) });
+          return true;
+        },
+      });
+      deniedEnv.gtagCalls.length = 0;
+      deniedEnv.doc.body.dispatchEvent('click', {
+        target: makeAnchor('mailto:press@playmaker.best'),
+      });
+      assert.strictEqual(
+        deniedBeacons.length,
+        0,
+        `Press email mailto on ${pageUrl} must not emit when consent denied`
+      );
+      assert.strictEqual(
+        deniedEnv.gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'press_contact_click')
+          .length,
+        0
+      );
+    }
+
     // 15c. Outbound Instagram, TikTok, and YouTube clicks across lobbies, guides, and hubs
     for (const [pageUrl, socialHref, expectedPlatform, expectedSurface] of [
       [

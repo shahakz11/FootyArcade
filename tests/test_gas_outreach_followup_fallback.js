@@ -921,6 +921,16 @@ function runTests() {
         'EN follow-up must contain full UTM-tagged Playmaker URL'
       );
       assert.ok(
+        enFollowUp.body.includes(
+          'https://playmaker.best/marketing.html?utm_source=due_en_partner&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=followup_7d_press_kit'
+        ),
+        'EN follow-up must contain UTM-tagged English press kit URL'
+      );
+      assert.ok(
+        /Private Friend Leagues/i.test(enFollowUp.body),
+        'EN follow-up must include a 2026 second-touch feature hook'
+      );
+      assert.ok(
         enFollowUp.body.includes('reply with "unsubscribe"'),
         'EN follow-up must include OUTREACH_OPTOUT_EN'
       );
@@ -942,6 +952,16 @@ function runTests() {
           'https://playmaker.best/es/?utm_source=socio_es&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=followup_7d'
         ),
         'ES follow-up must contain full UTM-tagged Playmaker /es/ URL'
+      );
+      assert.ok(
+        esFollowUp.body.includes(
+          'https://playmaker.best/es/marketing.html?utm_source=socio_es&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=followup_7d_press_kit'
+        ),
+        'ES follow-up must contain UTM-tagged Spanish press kit URL'
+      );
+      assert.ok(
+        /Ligas Privadas/i.test(esFollowUp.body),
+        'ES follow-up must include a 2026 second-touch feature hook'
       );
       assert.ok(
         esFollowUp.body.includes('Si les encaja') && esFollowUp.body.includes('con su comunidad'),
