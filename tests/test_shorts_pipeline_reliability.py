@@ -432,8 +432,16 @@ class TestDailyShortsWorkflowGuards(unittest.TestCase):
         marker = "- name: Auto-Reply to Correct Answers on Recent Reels"
         idx = self.workflow_text.find(marker)
         self.assertNotEqual(idx, -1, "Auto-Reply step must exist in daily_shorts_reels.yml")
-        step_block = self.workflow_text[idx : idx + 250]
-        self.assertIn("if: github.event.inputs.dry_run != 'true'", step_block)
+        next_step_idx = self.workflow_text.find("\n      - name:", idx + len(marker))
+        step_block = (
+            self.workflow_text[idx:next_step_idx]
+            if next_step_idx != -1
+            else self.workflow_text[idx:]
+        )
+        self.assertIn(
+            "if: steps.resolve-slot.outputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'",
+            step_block,
+        )
         self.assertIn("scripts/auto_reply_comments.py", step_block)
 
     def test_publisher_step_exports_ci_diagnostics_dir_and_timeout_headroom(self):
