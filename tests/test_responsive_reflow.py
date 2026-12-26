@@ -591,6 +591,183 @@ class TestResponsiveReflow(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_static_footer_social_reflow_guardrail_and_markup(self):
+        css = read_file("games/footy-ui.css")
+        tailwind_css = read_file("games/tailwind.min.css")
+
+        guardrail_match = re.search(
+            r"\.fa-footer-social,\s*footer div:has\(> \.fa-social-link\)\s*\{([^}]+)\}",
+            css,
+        )
+        self.assertIsNotNone(
+            guardrail_match,
+            "games/footy-ui.css missing shared .fa-footer-social / footer div:has(> .fa-social-link) reflow guardrail",
+        )
+        guardrail_body = guardrail_match.group(1)
+        self.assertIn("flex-wrap: wrap", guardrail_body)
+        self.assertIn("max-width: 100%", guardrail_body)
+        self.assertIn("row-gap: 0.5rem", guardrail_body)
+
+        mobile_gap_match = re.search(
+            r"@media\s*\(max-width:\s*640px\)\s*\{\s*\.fa-footer-social,\s*footer div:has\(> \.fa-social-link\)\s*\{([^}]+)\}",
+            css,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(
+            mobile_gap_match,
+            "games/footy-ui.css missing @media (max-width: 640px) column-gap guardrail for footer social links",
+        )
+        self.assertIn("column-gap: 1rem", mobile_gap_match.group(1))
+
+        for utility in (".flex-wrap{", ".gap-x-4{", ".gap-y-2{", r"sm\:gap-x-6"):
+            self.assertIn(
+                utility,
+                tailwind_css,
+                f"games/tailwind.min.css missing compiled {utility} utility",
+            )
+
+        expected_container = (
+            'class="fa-footer-social flex flex-wrap items-center justify-center '
+            'gap-x-4 gap-y-2 sm:gap-x-6 text-on-surface-variant"'
+        )
+        legacy_container = 'class="flex items-center justify-center gap-6 text-on-surface-variant"'
+        for rel in (
+            "contact.html",
+            "es/contact.html",
+            "report-bug.html",
+            "es/report-bug.html",
+            "about.html",
+            "es/about.html",
+        ):
+            html = read_file(rel)
+            self.assertIn(
+                expected_container,
+                html,
+                f"{rel} missing .fa-footer-social wrapping container classes",
+            )
+            self.assertNotIn(
+                legacy_container,
+                html,
+                f"{rel} still has unwrapped gap-6 footer social link container",
+            )
+
+    @unittest.skipUnless(HAS_PLAYWRIGHT, "playwright is not installed")
+    def test_320px_reflow_on_static_footer_pages(self):
+        server = _ThreadedHTTPServer(("127.0.0.1", 0), _QuietHandler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-gpu"])
+                try:
+                    routes = (
+                        "/contact.html",
+                        "/es/contact.html",
+                        "/report-bug.html",
+                        "/es/report-bug.html",
+                        "/about.html",
+                        "/es/about.html",
+                    )
+                    from tests._playwright_e2e_helpers import (
+                        install_external_route_blocker,
+                        open_guarded_page,
+                    )
+
+                    for route in routes:
+                        for theme in ("light", "dark"):
+                            ctx = browser.new_context(
+                                viewport={"width": 320, "height": 568},
+                                service_workers="block",
+                            )
+                            try:
+                                install_external_route_blocker(ctx)
+                                ctx.add_init_script(
+                                    f"""
+                                    localStorage.setItem('playmaker_cookie_consent', 'accepted');
+                                    localStorage.setItem(
+                                        'footy_v2_display_prefs',
+                                        JSON.stringify({{theme: '{theme}', contrast: 'default'}})
+                                    );
+                                    """
+                                )
+                                page, guard = open_guarded_page(ctx)
+                                page.goto(
+                                    f"http://127.0.0.1:{port}{route}", wait_until="networkidle"
+                                )
+                                page.wait_for_selector("footer .fa-social-link")
+
+                                metrics = page.evaluate(
+                                    """() => {
+                                        const links = Array.from(
+                                            document.querySelectorAll('footer .fa-social-link')
+                                        ).map((el) => {
+                                            const r = el.getBoundingClientRect();
+                                            const cs = getComputedStyle(el);
+                                            return {
+                                                ariaLabel: el.getAttribute('aria-label') || '',
+                                                visible: cs.display !== 'none' && cs.visibility !== 'hidden',
+                                                left: r.left,
+                                                right: r.right,
+                                                width: r.width,
+                                                height: r.height,
+                                            };
+                                        });
+                                        return {
+                                            scrollWidth: document.documentElement.scrollWidth,
+                                            links,
+                                        };
+                                    }"""
+                                )
+                                guard.assert_no_errors(f"{route} ({theme})")
+                            finally:
+                                ctx.close()
+
+                            self.assertLessEqual(
+                                metrics["scrollWidth"],
+                                320,
+                                f"{route} ({theme}) overflows 320px viewport (scrollWidth={metrics['scrollWidth']})",
+                            )
+                            self.assertEqual(
+                                len(metrics["links"]),
+                                3,
+                                f"{route} ({theme}) expected 3 footer .fa-social-link anchors",
+                            )
+                            for link in metrics["links"]:
+                                self.assertTrue(
+                                    link["visible"],
+                                    f"{route} ({theme}) footer link {link['ariaLabel']!r} is hidden",
+                                )
+                                self.assertTrue(
+                                    bool(link["ariaLabel"].strip()),
+                                    f"{route} ({theme}) footer .fa-social-link missing aria-label",
+                                )
+                                self.assertGreaterEqual(
+                                    link["width"],
+                                    44.0,
+                                    f"{route} ({theme}) {link['ariaLabel']!r} width below 44px ({link['width']}px)",
+                                )
+                                self.assertGreaterEqual(
+                                    link["height"],
+                                    44.0,
+                                    f"{route} ({theme}) {link['ariaLabel']!r} height below 44px ({link['height']}px)",
+                                )
+                                self.assertGreaterEqual(
+                                    link["left"],
+                                    0.0,
+                                    f"{route} ({theme}) {link['ariaLabel']!r} clips left edge (left={link['left']})",
+                                )
+                                self.assertLessEqual(
+                                    link["right"],
+                                    320.0,
+                                    f"{route} ({theme}) {link['ariaLabel']!r} overflows right edge (right={link['right']})",
+                                )
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
