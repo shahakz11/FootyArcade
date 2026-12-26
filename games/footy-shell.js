@@ -2865,6 +2865,16 @@
       }
       const resolvedOutcome = outcome || (won ? 'win' : 'loss');
       const isPartial = resolvedOutcome === 'partial';
+      const preSaveMilestoneOpts =
+        !isPersistentPack && !archiveMode
+          ? {
+              preSaveRecord: {
+                gameId: scopedGameId,
+                record: cloneMain(d),
+                arcadeStreak: getArcadeStreakState(),
+              },
+            }
+          : null;
 
       let arcadeStreakUpdate = null;
 
@@ -2914,7 +2924,7 @@
       }
       const result = withActiveStreak(d);
       if (!isPersistentPack && !archiveMode) {
-        const u = runMilestoneHook((m) => m.e?.(recordDate));
+        const u = runMilestoneHook((m) => m.e?.(recordDate, preSaveMilestoneOpts));
         if (u?.length) result.newlyUnlockedMilestones = u;
       }
       if (arcadeStreakUpdate) result.arcadeStreakUpdate = arcadeStreakUpdate;
@@ -3271,11 +3281,16 @@
     };
   }
 
-  function _readDailyRecordsMap() {
+  function _readDailyRecordsMap(preSaveRecord) {
     const { readCached: rc, normalizeMain: nm } = _msSt();
     const map = new Map();
     if (typeof localStorage === 'undefined') return map;
+    const overrideId = _msIsPlainObj(preSaveRecord) ? preSaveRecord.gameId : null;
     for (const id of _MS_DAILY_GAME_IDS) {
+      if (overrideId && id === overrideId) {
+        if (_msIsPlainObj(preSaveRecord.record)) map.set(id, preSaveRecord.record);
+        continue;
+      }
       const key = `footy_v2_${id}`;
       let rec = null;
       if (rc) {
@@ -3307,16 +3322,17 @@
     return Number.isFinite(score) && Number.isFinite(maxScore) && maxScore > 0 && score >= maxScore;
   }
 
-  function computeMilestoneMetrics(referenceDate) {
+  function computeMilestoneMetrics(referenceDate, opts = {}) {
     const today =
       typeof referenceDate === 'string' && _MS_UTC_DATE_RE.test(referenceDate)
         ? referenceDate
         : referenceDate instanceof Date && !Number.isNaN(referenceDate.getTime())
           ? referenceDate.toISOString().slice(0, 10)
           : todayStr();
-    const recordsMap = _readDailyRecordsMap();
+    const preSave = _msIsPlainObj(opts?.preSaveRecord) ? opts.preSaveRecord : null;
+    const recordsMap = _readDailyRecordsMap(preSave);
     const recordsArr = Array.from(recordsMap.values());
-    const streakMetrics = computeArcadeStreakMetrics(recordsArr, today);
+    const streakMetrics = computeArcadeStreakMetrics(recordsArr, today, preSave?.arcadeStreak);
 
     let totalWins = 0;
     let maxGameBestStreak = 0;
@@ -3399,7 +3415,7 @@
     }
   }
 
-  function ensureMilestonesBackfilled(referenceDate) {
+  function ensureMilestonesBackfilled(referenceDate, opts = {}) {
     const existing = _readRawStoredState();
     if (existing && existing.backfilledAt) {
       return {
@@ -3414,7 +3430,7 @@
         ? referenceDate
         : todayStr();
     const state = existing ? normalizeMilestonesState(existing) : normalizeMilestonesState(null);
-    const metrics = computeMilestoneMetrics(today);
+    const metrics = computeMilestoneMetrics(today, opts);
 
     const sweepSet = new Set([...state.cleanSweepDates, ...metrics.derivedSweepDates]);
     state.cleanSweepDates = Array.from(sweepSet).sort();
@@ -3444,7 +3460,7 @@
         ? referenceDate
         : todayStr();
     const hadStored = Boolean(_readRawStoredState()?.backfilledAt);
-    const state = hadStored ? getMilestonesState() : ensureMilestonesBackfilled(today);
+    const state = hadStored ? getMilestonesState() : ensureMilestonesBackfilled(today, opts);
     const metrics = computeMilestoneMetrics(today);
 
     const sweepSet = new Set([...state.cleanSweepDates, ...metrics.derivedSweepDates]);
