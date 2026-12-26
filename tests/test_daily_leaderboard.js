@@ -4585,7 +4585,15 @@ async function run() {
     );
     assert.ok(previewErr, 'Expected private_league_error on deep-link preview failure');
     assert.strictEqual(previewErr.params.reason, 'league_not_found');
-    const fetchErr = previewEvents.find((e) => e.eventName === 'daily_leaderboard_error');
+    assert.strictEqual(
+      previewEvents.filter((e) => e.eventName === 'daily_leaderboard_error').length,
+      0,
+      'Lobby _loadPeriod must stay deferred while unjoined deep-link modal is open'
+    );
+    ui.closeDailyLeaderboardModal();
+    await new Promise((r) => setTimeout(r, 10));
+    const postCloseEvents = trackedEvents.slice(trackedBeforePreview);
+    const fetchErr = postCloseEvents.find((e) => e.eventName === 'daily_leaderboard_error');
     assert.ok(String(fetchErr?.params.extra_details || '').includes('scope:'));
   });
 
@@ -4689,6 +4697,552 @@ async function run() {
       assert.strictEqual(ev.params.reason, 'chunk_load_failed');
       assert.strictEqual(ev.params.locale, 'en');
     }
+  });
+
+  await test('GAS Private Leagues: atomic create & join upsert daily scores under 1 write lock, warm 60s cache, match get snapshot, and handle midnight rollover & snapshot errors safely', () => {
+    const sb = createGasSandbox();
+    const { ctx, post, get, sheets } = sb;
+    const today = new Date().toISOString().slice(0, 10);
+
+    let lockCalls = 0;
+    const origAcquire = ctx.acquireSheetWriteLock_;
+    ctx.acquireSheetWriteLock_ = (...args) => {
+      lockCalls += 1;
+      return origAcquire(...args);
+    };
+
+    // 1. Atomic create with entries + includeSnapshotPeriod='daily' uses 1 write lock
+    const created = post({
+      type: 'create_private_league',
+      participantId: 'p_atomic_creator',
+      nickname: 'AtomicOne',
+      leagueName: 'Atomic FC',
+      utcDate: today,
+      includeSnapshotPeriod: 'daily',
+      entries: [
+        { gameId: 'top_transfers', score: 9, maxScore: 10 },
+        { gameId: 'club_connect', score: 1, maxScore: 5, won: true },
+      ],
+      url: 'https://playmaker.best/',
+    });
+    assert.strictEqual(created.status, 'success');
+    assert.strictEqual(lockCalls, 1, 'create_private_league must acquire write lock exactly once');
+    assert.strictEqual(created.upserted, 2);
+    assert.ok(created.snapshot, 'Expected inline snapshot on create_private_league');
+    assert.strictEqual(created.snapshot.status, 'success');
+    assert.strictEqual(created.snapshot.period, 'daily');
+    assert.strictEqual(created.snapshot.cached, false);
+    assert.strictEqual(created.snapshot.league.code, created.league.code);
+    assert.strictEqual(created.snapshot.league.memberCount, 1);
+    assert.strictEqual(created.snapshot.entries.length, 1);
+    assert.strictEqual(created.snapshot.me.nickname, 'AtomicOne');
+    assert.strictEqual(created.snapshot.me.gamesCompleted, 2);
+    assert.strictEqual(created.snapshot.me.totalPoints, 190);
+
+    // Subsequent GET hits warmed 60s cache and matches snapshot shape
+    const cachedGet = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: created.league.code,
+      participantId: 'p_atomic_creator',
+    });
+    assert.strictEqual(cachedGet.status, 'success');
+    assert.strictEqual(cachedGet.cached, true);
+    assert.deepStrictEqual(cachedGet.entries, created.snapshot.entries);
+    assert.deepStrictEqual(cachedGet.me, created.snapshot.me);
+    assert.deepStrictEqual(cachedGet.league, created.snapshot.league);
+
+    // 2. Atomic join with entries + includeSnapshotPeriod='weekly' uses 1 write lock
+    lockCalls = 0;
+    const joined = post({
+      type: 'join_private_league',
+      participantId: 'p_atomic_joiner',
+      nickname: 'AtomicTwo',
+      leagueCode: created.league.code,
+      utcDate: today,
+      includeSnapshotPeriod: 'weekly',
+      entries: [{ gameId: 'top_scorers', score: 8, maxScore: 10 }],
+      url: 'https://playmaker.best/',
+    });
+    assert.strictEqual(joined.status, 'success');
+    assert.strictEqual(lockCalls, 1, 'join_private_league must acquire write lock exactly once');
+    assert.strictEqual(joined.upserted, 1);
+    assert.ok(joined.snapshot, 'Expected inline snapshot on join_private_league');
+    assert.strictEqual(joined.snapshot.period, 'weekly');
+    assert.strictEqual(joined.snapshot.league.memberCount, 2);
+    assert.strictEqual(joined.snapshot.entries.length, 2);
+    assert.strictEqual(joined.snapshot.me.nickname, 'AtomicTwo');
+    assert.strictEqual(joined.snapshot.me.totalPoints, 80);
+    assert.strictEqual(joined.snapshot.me.rank, 2);
+
+    const cachedWeeklyGet = get({
+      action: 'get_daily_leaderboard',
+      period: 'weekly',
+      leagueCode: created.league.code,
+      participantId: 'p_atomic_joiner',
+    });
+    assert.strictEqual(cachedWeeklyGet.cached, true);
+    assert.deepStrictEqual(cachedWeeklyGet.me, joined.snapshot.me);
+
+    // 3. Invalid score entry is rejected BEFORE acquiring write lock
+    lockCalls = 0;
+    const badScore = post({
+      type: 'create_private_league',
+      participantId: 'p_atomic_bad',
+      nickname: 'BadScore',
+      leagueName: 'Reject FC',
+      utcDate: today,
+      entries: [{ gameId: 'top_transfers', score: 999, maxScore: 10 }],
+    });
+    assert.strictEqual(badScore.status, 'error');
+    assert.strictEqual(lockCalls, 0, 'Invalid entries must be rejected before write lock');
+
+    // 4. Stale utcDate (midnight rollover) does not block league creation and writes 0 stale rows
+    lockCalls = 0;
+    const rowsBefore = sheets.get('Daily_Leaderboard_Entries')._rows.length;
+    const rollover = post({
+      type: 'create_private_league',
+      participantId: 'p_atomic_rollover',
+      nickname: 'Midnight',
+      leagueName: 'Midnight FC',
+      utcDate: '2020-01-01',
+      includeSnapshotPeriod: 'daily',
+      entries: [{ gameId: 'top_transfers', score: 10, maxScore: 10 }],
+    });
+    assert.strictEqual(rollover.status, 'success');
+    assert.strictEqual(lockCalls, 1);
+    assert.strictEqual(rollover.upserted, 0);
+    assert.strictEqual(sheets.get('Daily_Leaderboard_Entries')._rows.length, rowsBefore);
+    assert.ok(rollover.snapshot && rollover.snapshot.me.totalPoints === 0);
+
+    // 5. Snapshot build exception after write lock succeeds does not fail create or join
+    const origBuild = ctx.buildPrivateLeagueLeaderboardSnapshot_;
+    ctx.buildPrivateLeagueLeaderboardSnapshot_ = () => {
+      throw new Error('Simulated snapshot failure');
+    };
+    const createResilient = post({
+      type: 'create_private_league',
+      participantId: 'p_atomic_resilient',
+      nickname: 'Resilient1',
+      leagueName: 'Resilient FC',
+      utcDate: today,
+      includeSnapshotPeriod: 'daily',
+      entries: [{ gameId: 'top_transfers', score: 7, maxScore: 10 }],
+    });
+    assert.strictEqual(createResilient.status, 'success');
+    assert.strictEqual(createResilient.upserted, 1);
+    assert.strictEqual(createResilient.snapshot, undefined);
+
+    const joinResilient = post({
+      type: 'join_private_league',
+      participantId: 'p_atomic_resilient2',
+      nickname: 'Resilient2',
+      leagueCode: createResilient.league.code,
+      utcDate: today,
+      includeSnapshotPeriod: 'daily',
+      entries: [{ gameId: 'top_scorers', score: 6, maxScore: 10 }],
+    });
+    assert.strictEqual(joinResilient.status, 'success');
+    assert.strictEqual(joinResilient.upserted, 1);
+    assert.strictEqual(joinResilient.snapshot, undefined);
+    ctx.buildPrivateLeagueLeaderboardSnapshot_ = origBuild;
+
+    // 6. Older client omitting entries & includeSnapshotPeriod preserves metadata-only response
+    const legacy = post({
+      type: 'create_private_league',
+      participantId: 'p_atomic_legacy',
+      nickname: 'LegacyOne',
+      leagueName: 'Legacy FC',
+    });
+    assert.strictEqual(legacy.status, 'success');
+    assert.strictEqual(legacy.snapshot, undefined);
+    assert.strictEqual(legacy.upserted, undefined);
+  });
+
+  await test('Client Private Leagues: create & join complete in 1 POST with 0 follow-up requests when snapshot is returned, and fall back cleanly when omitted', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+
+    async function runAtomicClientFlow(mode, { omitSnapshot = false } = {}) {
+      const { ctx, document, localStorage } = createMiniDom('en');
+      const tracked = [];
+      ctx.gtag = (cmd, eventName, params) => {
+        if (cmd === 'event') tracked.push({ eventName, params });
+      };
+      localStorage.setItem('playmaker_cookie_consent', 'granted');
+      const ui = ctx.FootyUI;
+      ui._resetDailyLeaderboardStateForTest();
+
+      localStorage.setItem(
+        'footy_v2_top_transfers',
+        JSON.stringify({
+          played: 1,
+          won: 1,
+          streak: 1,
+          maxStreak: 1,
+          lastPlayedDate: today,
+          lastPuzzleNum: 100,
+          history: { 100: { date: today, won: true, outcome: 'win', score: 9, maxScore: 10 } },
+        })
+      );
+
+      const requests = [];
+      const leagueCode = mode === 'create' ? 'ATM001' : 'ATM002';
+      const leagueName = mode === 'create' ? 'Atomic Squad' : 'Joined Atomic';
+
+      const fetchImpl = async (url, init) => {
+        const method = init && init.method === 'POST' ? 'POST' : 'GET';
+        const body = method === 'POST' && init.body ? JSON.parse(init.body) : null;
+        requests.push({ method, url: String(url), type: body?.type || null, body });
+
+        if (
+          method === 'POST' &&
+          (body.type === 'create_private_league' || body.type === 'join_private_league')
+        ) {
+          const snapshot = {
+            status: 'success',
+            period: body.includeSnapshotPeriod || 'daily',
+            utcDate: today,
+            maxPoints: 1200,
+            maxGames: 12,
+            totalPlayers: 1,
+            league: { code: leagueCode, name: leagueName, memberCount: 1 },
+            entries: [
+              { rank: 1, nickname: body.nickname, gamesCompleted: 1, totalPoints: 90, isMe: true },
+            ],
+            me: { rank: 1, nickname: body.nickname, gamesCompleted: 1, totalPoints: 90 },
+          };
+          return {
+            ok: true,
+            json: async () => ({
+              status: 'success',
+              nickname: body.nickname,
+              league: { code: leagueCode, name: leagueName, memberCount: 1 },
+              upserted: Array.isArray(body.entries) ? body.entries.length : 0,
+              ...(omitSnapshot ? {} : { snapshot }),
+            }),
+          };
+        }
+
+        return {
+          ok: true,
+          json: async () => ({
+            status: 'success',
+            period: 'daily',
+            maxGames: 12,
+            totalPlayers: 1,
+            league: { code: leagueCode, name: leagueName, memberCount: 1 },
+            entries: [
+              { rank: 1, nickname: 'Alex', gamesCompleted: 1, totalPoints: 90, isMe: true },
+            ],
+            me: { rank: 1, nickname: 'Alex', gamesCompleted: 1, totalPoints: 90 },
+          }),
+        };
+      };
+
+      const modal = ui.openDailyLeaderboardModal({ lang: 'en', view: 'manage', fetchImpl });
+      const preBody = document.createElement('div');
+      preBody.id = 'fa-lb-modal-body';
+      modal.appendChild(preBody);
+      requests.length = 0; // Reset after modal open (manage view makes 0 requests)
+
+      const form = document.createElement('form');
+      form.id = mode === 'create' ? 'fa-lb-create-league-form' : 'fa-lb-join-league-form';
+      if (mode === 'create') {
+        const nameInput = document.createElement('input');
+        nameInput.id = 'fa-lb-create-name';
+        nameInput.value = leagueName;
+        const nickInput = document.createElement('input');
+        nickInput.id = 'fa-lb-create-nick';
+        nickInput.value = 'Alex';
+        form.appendChild(nameInput);
+        form.appendChild(nickInput);
+      } else {
+        const codeInput = document.createElement('input');
+        codeInput.id = 'fa-lb-join-code';
+        codeInput.value = leagueCode;
+        const nickInput = document.createElement('input');
+        nickInput.id = 'fa-lb-join-nick';
+        nickInput.value = 'Alex';
+        form.appendChild(codeInput);
+        form.appendChild(nickInput);
+      }
+      modal.appendChild(form);
+      const submitListeners = modal.listeners.get('submit') || [];
+      await submitListeners[submitListeners.length - 1]({
+        type: 'submit',
+        target: form,
+        preventDefault: () => {},
+      });
+
+      const bodyHtml = document.getElementById('fa-lb-modal-body')?.innerHTML || '';
+      return { requests, bodyHtml, tracked };
+    }
+
+    // 1. Atomic create: 1 POST, 0 follow-up GETs, 0 submit_daily_leaderboard_score POSTs
+    const createRes = await runAtomicClientFlow('create');
+    assert.strictEqual(
+      createRes.requests.length,
+      1,
+      'Create with snapshot must issue exactly 1 request'
+    );
+    assert.strictEqual(createRes.requests[0].method, 'POST');
+    assert.strictEqual(createRes.requests[0].type, 'create_private_league');
+    assert.strictEqual(createRes.requests[0].body.includeSnapshotPeriod, 'daily');
+    assert.strictEqual(createRes.requests[0].body.entries.length, 1);
+    assert.ok(createRes.bodyHtml.includes('Alex'));
+    assert.ok(createRes.bodyHtml.includes('90'));
+
+    // 2. Atomic join: 1 POST, 0 follow-up GETs, 0 submit_daily_leaderboard_score POSTs
+    const joinRes = await runAtomicClientFlow('join');
+    assert.strictEqual(
+      joinRes.requests.length,
+      1,
+      'Join with snapshot must issue exactly 1 request'
+    );
+    assert.strictEqual(joinRes.requests[0].method, 'POST');
+    assert.strictEqual(joinRes.requests[0].type, 'join_private_league');
+    assert.strictEqual(joinRes.requests[0].body.includeSnapshotPeriod, 'daily');
+    assert.strictEqual(joinRes.requests[0].body.entries.length, 1);
+    assert.ok(joinRes.bodyHtml.includes('Alex'));
+    assert.ok(joinRes.bodyHtml.includes('90'));
+
+    // 3. Fallback when snapshot is omitted after server upserted scores: 1 POST + 1 GET, 0 extra score POSTs
+    const createFallback = await runAtomicClientFlow('create', { omitSnapshot: true });
+    assert.strictEqual(createFallback.requests.length, 2);
+    assert.strictEqual(createFallback.requests[0].type, 'create_private_league');
+    assert.strictEqual(createFallback.requests[1].method, 'GET');
+    assert.ok(createFallback.bodyHtml.includes('90'));
+
+    const joinFallback = await runAtomicClientFlow('join', { omitSnapshot: true });
+    assert.strictEqual(joinFallback.requests.length, 2);
+    assert.strictEqual(joinFallback.requests[0].type, 'join_private_league');
+    assert.strictEqual(joinFallback.requests[1].method, 'GET');
+    assert.ok(joinFallback.bodyHtml.includes('90'));
+  });
+
+  await test('Client Private Leagues: unjoined ?league=CODE deep link issues 1 initial GET and defers lobby fetch until dismissal', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+
+    // Case A: Dismiss without joining -> 1 GET on open, deferred global GET on close
+    {
+      const { ctx } = createMiniDom('en');
+      const ui = ctx.FootyUI;
+      ui._resetDailyLeaderboardStateForTest();
+      const urls = [];
+      const fetchImpl = async (url) => {
+        urls.push(String(url));
+        return {
+          ok: true,
+          json: async () => ({
+            status: 'success',
+            period: 'daily',
+            league: String(url).includes('leagueCode=INV001')
+              ? { code: 'INV001', name: 'Invite Crew', memberCount: 4 }
+              : undefined,
+            entries: [],
+            totalPlayers: 0,
+            me: null,
+          }),
+        };
+      };
+
+      await ui.initLobbyLeaderboard({ lang: 'en', search: '?league=INV001', fetchImpl });
+      assert.strictEqual(urls.length, 1, 'Expected only 1 preview GET while invite modal is open');
+      assert.ok(urls[0].includes('leagueCode=INV001'));
+
+      ui.closeDailyLeaderboardModal();
+      await new Promise((r) => setTimeout(r, 10));
+      assert.strictEqual(urls.length, 2, 'Expected deferred lobby GET after modal dismissal');
+      assert.ok(!urls[1].includes('leagueCode='));
+    }
+
+    // Case B: Join from deep link with atomic snapshot -> 1 preview GET + 1 join POST, 0 global GETs even after close
+    {
+      const { ctx, document } = createMiniDom('en');
+      const ui = ctx.FootyUI;
+      ui._resetDailyLeaderboardStateForTest();
+      const calls = [];
+      const fetchImpl = async (url, init) => {
+        const method = init && init.method === 'POST' ? 'POST' : 'GET';
+        const body = method === 'POST' && init.body ? JSON.parse(init.body) : null;
+        calls.push({ method, url: String(url), type: body?.type || null });
+        if (method === 'POST' && body.type === 'join_private_league') {
+          return {
+            ok: true,
+            json: async () => ({
+              status: 'success',
+              nickname: body.nickname,
+              league: { code: 'INV002', name: 'Invite Crew 2', memberCount: 5 },
+              upserted: 0,
+              snapshot: {
+                status: 'success',
+                period: 'daily',
+                utcDate: today,
+                maxPoints: 1200,
+                maxGames: 12,
+                totalPlayers: 5,
+                league: { code: 'INV002', name: 'Invite Crew 2', memberCount: 5 },
+                entries: [
+                  {
+                    rank: 1,
+                    nickname: body.nickname,
+                    gamesCompleted: 0,
+                    totalPoints: 0,
+                    isMe: true,
+                  },
+                ],
+                me: { rank: 1, nickname: body.nickname, gamesCompleted: 0, totalPoints: 0 },
+              },
+            }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            status: 'success',
+            period: 'daily',
+            league: { code: 'INV002', name: 'Invite Crew 2', memberCount: 4 },
+            entries: [],
+            me: null,
+          }),
+        };
+      };
+
+      await ui.initLobbyLeaderboard({ lang: 'en', search: '?league=INV002', fetchImpl });
+      assert.strictEqual(calls.length, 1);
+      assert.strictEqual(calls[0].method, 'GET');
+
+      const modal = document.getElementById('fa-daily-leaderboard-modal');
+      const form = document.createElement('form');
+      form.id = 'fa-lb-deeplink-join-form';
+      const nickInput = document.createElement('input');
+      nickInput.id = 'fa-lb-deeplink-nick';
+      nickInput.value = 'DeepJoiner';
+      form.appendChild(nickInput);
+      modal.appendChild(form);
+      const submitListeners = modal.listeners.get('submit') || [];
+      await submitListeners[submitListeners.length - 1]({
+        type: 'submit',
+        target: form,
+        preventDefault: () => {},
+      });
+
+      ui.closeDailyLeaderboardModal();
+      await new Promise((r) => setTimeout(r, 10));
+      assert.strictEqual(calls.length, 2, 'Expected 1 preview GET + 1 atomic join POST total');
+      assert.strictEqual(calls[1].type, 'join_private_league');
+    }
+  });
+
+  await test('Benchmark: private league create & join round-trip count drops from 3 requests (2 sequential + 1 score POST) to 1 request', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+
+    async function measureRoundTrips(mode, atomicBackend) {
+      const { ctx, document, localStorage } = createMiniDom('en');
+      const ui = ctx.FootyUI;
+      ui._resetDailyLeaderboardStateForTest();
+      localStorage.setItem(
+        'footy_v2_top_transfers',
+        JSON.stringify({
+          played: 1,
+          won: 1,
+          streak: 1,
+          maxStreak: 1,
+          lastPlayedDate: today,
+          lastPuzzleNum: 100,
+          history: { 100: { date: today, won: true, outcome: 'win', score: 10, maxScore: 10 } },
+        })
+      );
+
+      let requestCount = 0;
+      const code = mode === 'create' ? 'BNCH01' : 'BNCH02';
+      const fetchImpl = async (_url, init) => {
+        requestCount += 1;
+        const body = init?.method === 'POST' && init.body ? JSON.parse(init.body) : null;
+        if (
+          body &&
+          (body.type === 'create_private_league' || body.type === 'join_private_league')
+        ) {
+          return {
+            ok: true,
+            json: async () => ({
+              status: 'success',
+              nickname: body.nickname,
+              league: { code, name: 'Bench FC', memberCount: 1 },
+              ...(atomicBackend
+                ? {
+                    upserted: body.entries.length,
+                    snapshot: {
+                      status: 'success',
+                      period: 'daily',
+                      utcDate: today,
+                      maxPoints: 1200,
+                      maxGames: 12,
+                      totalPlayers: 1,
+                      league: { code, name: 'Bench FC', memberCount: 1 },
+                      entries: [
+                        {
+                          rank: 1,
+                          nickname: body.nickname,
+                          gamesCompleted: 1,
+                          totalPoints: 100,
+                          isMe: true,
+                        },
+                      ],
+                      me: { rank: 1, nickname: body.nickname, gamesCompleted: 1, totalPoints: 100 },
+                    },
+                  }
+                : {}),
+            }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            status: 'success',
+            period: 'daily',
+            league: { code, name: 'Bench FC', memberCount: 1 },
+            entries: [
+              { rank: 1, nickname: 'BenchUser', gamesCompleted: 1, totalPoints: 100, isMe: true },
+            ],
+            me: { rank: 1, nickname: 'BenchUser', gamesCompleted: 1, totalPoints: 100 },
+          }),
+        };
+      };
+
+      const modal = ui.openDailyLeaderboardModal({ lang: 'en', view: 'manage', fetchImpl });
+      requestCount = 0;
+
+      const form = document.createElement('form');
+      form.id = mode === 'create' ? 'fa-lb-create-league-form' : 'fa-lb-join-league-form';
+      const firstInput = document.createElement('input');
+      firstInput.id = mode === 'create' ? 'fa-lb-create-name' : 'fa-lb-join-code';
+      firstInput.value = mode === 'create' ? 'Bench FC' : code;
+      const nickInput = document.createElement('input');
+      nickInput.id = mode === 'create' ? 'fa-lb-create-nick' : 'fa-lb-join-nick';
+      nickInput.value = 'BenchUser';
+      form.appendChild(firstInput);
+      form.appendChild(nickInput);
+      modal.appendChild(form);
+
+      const submitListeners = modal.listeners.get('submit') || [];
+      await submitListeners[submitListeners.length - 1]({
+        type: 'submit',
+        target: form,
+        preventDefault: () => {},
+      });
+      return requestCount;
+    }
+
+    const legacyCreateRtts = await measureRoundTrips('create', false);
+    const atomicCreateRtts = await measureRoundTrips('create', true);
+    const legacyJoinRtts = await measureRoundTrips('join', false);
+    const atomicJoinRtts = await measureRoundTrips('join', true);
+
+    assert.strictEqual(legacyCreateRtts, 3, 'Legacy create waterfall baseline is 3 requests');
+    assert.strictEqual(atomicCreateRtts, 1, 'Atomic create must complete in 1 request');
+    assert.strictEqual(legacyJoinRtts, 3, 'Legacy join waterfall baseline is 3 requests');
+    assert.strictEqual(atomicJoinRtts, 1, 'Atomic join must complete in 1 request');
   });
 
   await test('GAS Private Leagues Sheets v4: warm cache miss uses 1 batchGet and 0 SpreadsheetApp calls, with clean fallback on cold start or v4 error', () => {
