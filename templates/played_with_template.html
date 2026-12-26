@@ -60,15 +60,15 @@
     </noscript>
 
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=78"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=78" />
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=79"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=79" />
     <link rel="modulepreload" href="../games/chunks/chunk-HFAXBBW4.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-JV4Q3ZN3.js"/>
     <link rel="modulepreload" href="../games/chunks/chunk-KP7XLG6Z.js"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=78"/>
-    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=78" media="print" onload="this.media='all'"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=79"/>
+    <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=79" media="print" onload="this.media='all'"/>
     <noscript>
-        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=78"/>
+        <link rel="stylesheet" href="../games/footy-ui-deferred.min.css?v=79"/>
     </noscript>
     <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 
@@ -155,8 +155,8 @@
 
         <!-- Lives & Clue Counter Bar -->
         <section class="max-w-md mx-auto w-full">
-            <div id="fa-lives-bar" class="flex items-center justify-between">
-                <div class="flex items-center gap-3">
+            <div id="fa-lives-bar" class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2.5">
                     <div class="flex items-center gap-1.5 text-error" data-fa-heart>
                         <span class="material-symbols-outlined fill-current text-lg" id="fa-heart-icon" aria-hidden="true">favorite</span>
                         <span class="font-mono text-xs sm:text-sm font-bold uppercase tracking-wider">Lives:&nbsp;<span
@@ -169,6 +169,11 @@
                     <button id="give-up-btn"
                         class="flex items-center gap-1 px-2.5 py-1 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
                         <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> Give Up
+                    </button>
+                    <button id="pnp-trigger-btn" type="button"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 bg-accent/15 border border-accent/35 text-accent hover:bg-accent/25 hover:border-accent/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
+                        title="Local 2-Player Pass &amp; Play">
+                        <span class="material-symbols-outlined text-xs" aria-hidden="true">group</span> Pass &amp; Play
                     </button>
                 </div>
                 <div class="text-accent font-mono text-xs sm:text-sm font-bold uppercase tracking-wider">
@@ -392,6 +397,15 @@
                             <p>Played With counts post-2012 competitive senior club co-appearances in top domestic and European competitions sourced from Transfermarkt, updated to June 2026.</p>
                         </div>
                     </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>Can I play Played With in 2-Player Pass &amp; Play mode?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>Yes. Tap Pass &amp; Play in Played With for a 2-Player local duel on one device with configurable lives (3, 5, or 7), an optional turn shot clock, or share an Open Challenge live leaderboard.</p>
+                        </div>
+                    </details>
                 </div>
             </section>
             <section class="bg-surface/60 border border-accent/25 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4" aria-labelledby="strategy-guide-heading">
@@ -477,9 +491,9 @@
     <!-- PARTIAL:game_footer -->
 
     <!-- Shared component libraries -->
-    <script defer src="../games/footy-i18n.en.min.js?v=78"></script>
-    <script type="module" src="../games/footy-ui.min.js?v=78"></script>
-    <script defer src="../games/footy-permalink.min.js?v=78"></script>
+    <script defer src="../games/footy-i18n.en.min.js?v=79"></script>
+    <script type="module" src="../games/footy-ui.min.js?v=79"></script>
+    <script defer src="../games/footy-permalink.min.js?v=79"></script>
 
     <!-- Micro-interaction Script -->
     <script id="daily-game-data">
@@ -506,8 +520,8 @@
     </script>
 
     <!-- Game Engine Logic -->
-    <script defer src="../games/footy-engine-kit.min.js?v=78"></script>
-    <script defer src="../games/engines/played_with.min.js?v=78"></script>
+    <script defer src="../games/footy-engine-kit.min.js?v=79"></script>
+    <script defer src="../games/engines/played_with.min.js?v=79"></script>
 </body>
 
 </html>

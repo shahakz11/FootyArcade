@@ -568,7 +568,10 @@ function run() {
   );
   console.log("  ✓ Verified firebase.json keeps X-Frame-Options: DENY and frame-ancestors 'none'");
 
-  // 6. Verify Pass & Play capability check rejects unsupported modes (played_with, club_connect)
+  // 6. Verify Pass & Play capability check rejects modes lacking supportsPassAndPlay
+  const syntheticSoloGames = games.map((g) =>
+    g.id === 'played_with' || g.id === 'club_connect' ? { ...g, supportsPassAndPlay: false } : g
+  );
   assert.throws(
     () =>
       auditPitch(
@@ -576,10 +579,10 @@ function run() {
         'Test Pass & Play Pitch',
         'Go head-to-head with 2-Player Pass & Play on Played With:\nhttps://playmaker.best/games/played_with.html?utm_source=test_pod&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_played_with',
         false,
-        games
+        syntheticSoloGames
       ),
     /supportsPassAndPlay/,
-    'Expected auditPitch to reject EN Pass & Play pitch linking to played_with.html'
+    'Expected auditPitch to reject EN Pass & Play pitch linking to a mode without supportsPassAndPlay'
   );
   assert.throws(
     () =>
@@ -588,10 +591,10 @@ function run() {
         'Prueba Pasar y Jugar',
         'Compite en directo con Pasar y Jugar en Jugó Con:\nhttps://playmaker.best/es/games/played_with.html?utm_source=test_pod&utm_medium=outreach_email&utm_campaign=partner_outreach_es&utm_content=game_played_with',
         true,
-        games
+        syntheticSoloGames
       ),
     /supportsPassAndPlay/,
-    'Expected auditPitch to reject ES Pasar y Jugar pitch linking to played_with.html'
+    'Expected auditPitch to reject ES Pasar y Jugar pitch linking to a mode without supportsPassAndPlay'
   );
   assert.throws(
     () =>
@@ -600,10 +603,10 @@ function run() {
         'Test Club Connect Pass & Play',
         'Try Pass & Play on Club Connect:\nhttps://playmaker.best/games/club_connect.html?utm_source=test_pod&utm_medium=outreach_email&utm_campaign=partner_outreach_en&utm_content=game_club_connect',
         false,
-        games
+        syntheticSoloGames
       ),
     /supportsPassAndPlay/,
-    'Expected auditPitch to reject Pass & Play pitch linking to club_connect.html'
+    'Expected auditPitch to reject Pass & Play pitch linking to a mode without supportsPassAndPlay'
   );
   auditPitch(
     'SYNTHETIC:EN:played_with_no_pass_and_play',
