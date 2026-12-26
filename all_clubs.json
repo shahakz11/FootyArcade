@@ -564,7 +564,10 @@
   {
     "club_id": 58,
     "name": "RSC Anderlecht",
-    "market_value": 220905000
+    "market_value": 220905000,
+    "aliases": [
+      "Anderlecht"
+    ]
   },
   {
     "club_id": 3,
@@ -19441,11 +19444,6 @@
   {
     "club_id": "custom:club:andenneevelette",
     "name": "AndenneEvelette",
-    "market_value": 0
-  },
-  {
-    "club_id": 30857,
-    "name": "Anderlecht",
     "market_value": 0
   },
   {
@@ -44429,7 +44427,10 @@
   {
     "club_id": "custom:club:chatelet",
     "name": "Chatelet",
-    "market_value": 0
+    "market_value": 0,
+    "aliases": [
+      "RSC Chatelet"
+    ]
   },
   {
     "club_id": "custom:club:chatham",
@@ -140598,7 +140599,8 @@
     "club_id": "custom:club:royal-charleroi-sporting",
     "name": "Royal Charleroi Sporting",
     "aliases": [
-      "Charleroi"
+      "Charleroi",
+      "RSC Charleroi"
     ],
     "market_value": 0
   },
@@ -140840,16 +140842,6 @@
   {
     "club_id": "custom:club:rsc-andenne",
     "name": "RSC Andenne",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:rsc-charleroi",
-    "name": "RSC Charleroi",
-    "market_value": 0
-  },
-  {
-    "club_id": "custom:club:rsc-chatelet",
-    "name": "RSC Chatelet",
     "market_value": 0
   },
   {
