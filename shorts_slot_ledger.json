@@ -69,5 +69,31 @@
     "status": "partial",
     "updated_at": "2026-12-26T00:24:39Z",
     "utc_date": "2026-12-26"
+  },
+  "2026-12-26|linem_up|en": {
+    "event_name": "workflow_dispatch",
+    "lang": "en",
+    "mode": "linem_up",
+    "platforms": {
+      "instagram": {
+        "completed_at": "2026-12-26T03:11:03Z",
+        "run_id": "51887444101",
+        "status": "completed"
+      },
+      "tiktok": {
+        "run_id": "51887444101",
+        "status": "failed",
+        "updated_at": "2026-12-26T03:11:03Z"
+      },
+      "youtube": {
+        "completed_at": "2026-12-26T03:11:03Z",
+        "run_id": "51887444101",
+        "status": "completed"
+      }
+    },
+    "run_id": "51887444101",
+    "status": "partial",
+    "updated_at": "2026-12-26T03:11:03Z",
+    "utc_date": "2026-12-26"
   }
 }
