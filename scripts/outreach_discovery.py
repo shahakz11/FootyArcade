@@ -445,7 +445,45 @@ _TLD_REGION_MAP: dict[str, str] = {
     ".com.uy": "UY",
     ".ec": "EC",
     ".es": "ES",
+    ".de": "DE",
+    ".fr": "FR",
+    ".it": "IT",
+    ".nl": "NL",
+    ".br": "BR",
+    ".com.br": "BR",
+    ".pt": "PT",
+    ".pl": "PL",
+    ".ru": "RU",
+    ".jp": "JP",
+    ".co.jp": "JP",
+    ".kr": "KR",
+    ".se": "SE",
+    ".no": "NO",
+    ".dk": "DK",
+    ".fi": "FI",
+    ".tr": "TR",
+    ".com.tr": "TR",
 }
+
+EXCLUDED_NON_TARGET_CCTLDS = frozenset(
+    {
+        ".de",
+        ".fr",
+        ".it",
+        ".nl",
+        ".br",
+        ".pt",
+        ".pl",
+        ".ru",
+        ".jp",
+        ".kr",
+        ".se",
+        ".no",
+        ".dk",
+        ".fi",
+        ".tr",
+    }
+)
 
 
 def classify_candidate_region_and_bucket(
@@ -462,12 +500,13 @@ def classify_candidate_region_and_bucket(
     if dom in CURATED_DIRECTORY_SEED_META:
         return CURATED_DIRECTORY_SEED_META[dom]
 
-    region = str(country_hint or "").strip().upper()
+    region = ""
+    for suffix, reg in sorted(_TLD_REGION_MAP.items(), key=lambda kv: len(kv[0]), reverse=True):
+        if dom.endswith(suffix):
+            region = reg
+            break
     if not region:
-        for suffix, reg in sorted(_TLD_REGION_MAP.items(), key=lambda kv: len(kv[0]), reverse=True):
-            if dom.endswith(suffix):
-                region = reg
-                break
+        region = str(country_hint or "").strip().upper()
     if not region:
         region = "GLOBAL"
 
@@ -499,16 +538,12 @@ FOOTBALL_CORE_KEYWORDS_EN = (
     "world cup",
     "fantasy football",
     "fpl",
-    "transfers",
     "transfermarkt",
-    "lineup",
     "starting xi",
     "striker",
     "midfielder",
     "goalkeeper",
     "matchday",
-    "fixtures",
-    "standings",
     "footy",
     "football quiz",
     "soccer trivia",
@@ -521,6 +556,10 @@ FOOTBALL_AMBIGUOUS_KEYWORDS_EN = (
     "quiz",
     "club",
     "fc",
+    "lineup",
+    "transfers",
+    "fixtures",
+    "standings",
 )
 
 FOOTBALL_KEYWORDS_EN = FOOTBALL_CORE_KEYWORDS_EN + FOOTBALL_AMBIGUOUS_KEYWORDS_EN
@@ -530,7 +569,6 @@ FOOTBALL_CORE_KEYWORDS_ES = (
     "fútbol",
     "laliga",
     "la liga",
-    "champions",
     "liga espanola",
     "liga española",
     "mundial",
@@ -562,6 +600,7 @@ FOOTBALL_AMBIGUOUS_KEYWORDS_ES = (
     "fantasy",
     "trivia",
     "quiz",
+    "champions",
 )
 
 FOOTBALL_KEYWORDS_ES = FOOTBALL_CORE_KEYWORDS_ES + FOOTBALL_AMBIGUOUS_KEYWORDS_ES
@@ -606,12 +645,15 @@ META_DESC_RE = re.compile(
 
 
 def is_excluded_discovery_domain(domain: str) -> bool:
-    """Returns True if domain is a generic hosting, social, CDN, webmail, or known parked domain."""
+    """Returns True if domain is a generic hosting, social, CDN, webmail, non-target ccTLD, or known parked domain."""
     normalized = str(domain or "").strip().lower().rstrip(".")
     if not normalized:
         return True
     if normalized in KNOWN_PARKED_OR_MISMATCHED_DOMAINS:
         return True
+    for cctld in EXCLUDED_NON_TARGET_CCTLDS:
+        if normalized.endswith(cctld):
+            return True
     for excluded in EXCLUDED_DISCOVERY_DOMAINS:
         if normalized == excluded or normalized.endswith(f".{excluded}"):
             return True
