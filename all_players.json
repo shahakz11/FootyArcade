@@ -759609,5 +759609,341 @@
     "Nationality": "Romania",
     "Position": "Defender",
     "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:oleg-salenko-russia-attack",
+    "Name": "Oleg Salenko",
+    "Nationality": "Russia",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:kennet-andersson-sweden-attack",
+    "Name": "Kennet Andersson",
+    "Nationality": "Sweden",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:florin-raducioiu-romania-attack",
+    "Name": "Florin Răducioiu",
+    "Nationality": "Romania",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:martin-dahlin-sweden-attack",
+    "Name": "Martin Dahlin",
+    "Nationality": "Sweden",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:salvatore-schillaci-italy-attack",
+    "Name": "Salvatore Schillaci",
+    "Nationality": "Italy",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:tomas-skuhravy-czech-republic-attack",
+    "Name": "Tomáš Skuhravý",
+    "Nationality": "Czech Republic",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:rudi-voller-germany-attack",
+    "Name": "Rudi Völler",
+    "Nationality": "Germany",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:david-platt-england-midfield",
+    "Name": "David Platt",
+    "Nationality": "England",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:emilio-butragueno-spain-attack",
+    "Name": "Emilio Butragueño",
+    "Nationality": "Spain",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:jorge-valdano-argentina-attack",
+    "Name": "Jorge Valdano",
+    "Nationality": "Argentina",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:preben-elkjaer-denmark-attack",
+    "Name": "Preben Elkjær",
+    "Nationality": "Denmark",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:alessandro-altobelli-italy-attack",
+    "Name": "Alessandro Altobelli",
+    "Nationality": "Italy",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:igor-belanov-ukraine-attack",
+    "Name": "Igor Belanov",
+    "Nationality": "Ukraine",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:jan-ceulemans-belgium-midfield",
+    "Name": "Jan Ceulemans",
+    "Nationality": "Belgium",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:zico-brazil-midfield",
+    "Name": "Zico",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:zbigniew-boniek-poland-midfield",
+    "Name": "Zbigniew Boniek",
+    "Nationality": "Poland",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:paulo-roberto-falcao-brazil-midfield",
+    "Name": "Paulo Roberto Falcão",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:alain-giresse-france-midfield",
+    "Name": "Alain Giresse",
+    "Nationality": "France",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:laszlo-kiss-hungary-attack",
+    "Name": "László Kiss",
+    "Nationality": "Hungary",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:gerry-armstrong-northern-ireland-attack",
+    "Name": "Gerry Armstrong",
+    "Nationality": "Northern Ireland",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:socrates-brazil-midfield",
+    "Name": "Sócrates",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:mario-kempes-argentina-attack",
+    "Name": "Mario Kempes",
+    "Nationality": "Argentina",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:rob-rensenbrink-netherlands-attack",
+    "Name": "Rob Rensenbrink",
+    "Nationality": "Netherlands",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:teofilo-cubillas-peru-midfield",
+    "Name": "Teófilo Cubillas",
+    "Nationality": "Peru",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:leopoldo-luque-argentina-attack",
+    "Name": "Leopoldo Luque",
+    "Nationality": "Argentina",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:hans-krankl-austria-attack",
+    "Name": "Hans Krankl",
+    "Nationality": "Austria",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:johnny-rep-netherlands-attack",
+    "Name": "Johnny Rep",
+    "Nationality": "Netherlands",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:roberto-dinamite-brazil-attack",
+    "Name": "Roberto Dinamite",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:roberto-bettega-italy-attack",
+    "Name": "Roberto Bettega",
+    "Nationality": "Italy",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:grzegorz-lato-poland-attack",
+    "Name": "Grzegorz Lato",
+    "Nationality": "Poland",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:johan-neeskens-netherlands-midfield",
+    "Name": "Johan Neeskens",
+    "Nationality": "Netherlands",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:andrzej-szarmach-poland-attack",
+    "Name": "Andrzej Szarmach",
+    "Nationality": "Poland",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:ralf-edstrom-sweden-attack",
+    "Name": "Ralf Edström",
+    "Nationality": "Sweden",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:kazimierz-deyna-poland-midfield",
+    "Name": "Kazimierz Deyna",
+    "Nationality": "Poland",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:roberto-rivellino-brazil-midfield",
+    "Name": "Roberto Rivellino",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:jairzinho-brazil-attack",
+    "Name": "Jairzinho",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:anatoliy-byshovets-russia-attack",
+    "Name": "Anatoliy Byshovets",
+    "Nationality": "Russia",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:uwe-seeler-germany-attack",
+    "Name": "Uwe Seeler",
+    "Nationality": "Germany",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:luigi-riva-italy-attack",
+    "Name": "Luigi Riva",
+    "Nationality": "Italy",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:tostao-brazil-attack",
+    "Name": "Tostão",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:gianni-rivera-italy-midfield",
+    "Name": "Gianni Rivera",
+    "Nationality": "Italy",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:helmut-haller-germany-midfield",
+    "Name": "Helmut Haller",
+    "Nationality": "Germany",
+    "Position": "Midfield",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:geoff-hurst-england-attack",
+    "Name": "Geoff Hurst",
+    "Nationality": "England",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:ferenc-bene-hungary-attack",
+    "Name": "Ferenc Bene",
+    "Nationality": "Hungary",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:valeriy-porkuyan-ukraine-attack",
+    "Name": "Valeriy Porkuyan",
+    "Nationality": "Ukraine",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:roger-hunt-england-attack",
+    "Name": "Roger Hunt",
+    "Nationality": "England",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:jose-augusto-portugal-attack",
+    "Name": "José Augusto",
+    "Nationality": "Portugal",
+    "Position": "Attack",
+    "MarketValue": 0
+  },
+  {
+    "player_id": "custom:player:tim-borowski-germany-midfield",
+    "Name": "Tim Borowski",
+    "Nationality": "Germany",
+    "Position": "Midfield",
+    "MarketValue": 0
   }
 ]

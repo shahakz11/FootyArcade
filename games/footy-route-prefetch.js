@@ -45,7 +45,8 @@
     if (mode === 'd' || !search) return;
 
     const params = new URLSearchParams(search);
-    const slug = (params.get('league') || '').trim().toLowerCase();
+    const rawSlug = (params.get('league') || '').trim().toLowerCase();
+    const slug = rawSlug === 'mundial' ? 'world-cup' : rawSlug;
     if (
       !slug ||
       !/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(
