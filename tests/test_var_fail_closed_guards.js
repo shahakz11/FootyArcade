@@ -3602,6 +3602,400 @@ function testLiveClubAliasesAndDisbandmentStripping() {
   );
 }
 
+function testExactCutoffFeeAndRoundedScaling() {
+  const { sandbox } = loadGasSandbox({});
+
+  // 1. IEEE-754 float scaling & rounding in GAS helpers
+  assert.strictEqual(
+    sandbox.parseNumericFee('€16.4M', ''),
+    16400000,
+    'parseNumericFee("€16.4M") must round to exact integer 16400000'
+  );
+  assert.strictEqual(
+    sandbox.parseNumericFee(16.4, ''),
+    16400000,
+    'parseNumericFee(16.4) must round to exact integer 16400000'
+  );
+  assert.strictEqual(
+    sandbox.scaleMatchedFee_(['€16.4M', '16.4', 'M']),
+    16400000,
+    'scaleMatchedFee_ must round 16.4M to exact integer 16400000'
+  );
+  assert.strictEqual(
+    sandbox.parseCutoffFeeFromContext('10th-place cutoff fee is €16.4M.'),
+    16400000,
+    'parseCutoffFeeFromContext must round 16.4M to exact integer 16400000'
+  );
+  assert.strictEqual(
+    sandbox.parseCutoffFeeFromContext('10th-place cutoff fee is €41.25M.'),
+    41250000
+  );
+  assert.strictEqual(
+    sandbox.parseCutoffFeeFromContext('10th-place cutoff fee is €7.29M.'),
+    7290000
+  );
+  assert.strictEqual(
+    sandbox.parseCutoffFeeFromContext('10th-place cutoff fee is €9.34M.'),
+    9340000
+  );
+
+  // 2. handleVarCheck exact tie with €16.4M against 16400000 passes
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 901,
+        theme: 'Arsenal',
+        guess: 'Exact Float Tie',
+        cutoff_fee: 16400000,
+        context:
+          'Top record signings / incoming transfers TO Arsenal (club mode). 10th-place cutoff fee is €16.4M.',
+      },
+      {
+        accepted: true,
+        reason: 'Signed for €16.4M.',
+        stat: '€16.4M Transfer',
+        fee_amount: '€16.4M',
+        year: '2024',
+        from_club: 'Bologna',
+        to_club: 'Arsenal',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      '€16.4M transfer against 16400000 cutoff_fee must pass server check'
+    );
+  }
+
+  // 3. handleVarCheck prefers payload.cutoff_fee over 1-decimal rounded context (UP_FALSE_REJECT fix)
+  {
+    const { response, sheets } = invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 902,
+        theme: 'Juventus',
+        guess: 'Exact Upward Tie',
+        cutoff_fee: 41250000,
+        context:
+          'Top record signings / incoming transfers TO Juventus (club mode). 10th-place cutoff fee is €41.3M.',
+      },
+      {
+        accepted: true,
+        reason: 'Signed for €41.25M.',
+        stat: '€41.25M Transfer',
+        fee_amount: '€41.25M',
+        year: '2024',
+        from_club: 'Atalanta',
+        to_club: 'Juventus',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'Exact tie 41250000 must pass when payload.cutoff_fee=41250000 even if context says €41.3M'
+    );
+    assert.strictEqual(sheets['Puzzle Overrides']._rows.length, 2);
+  }
+
+  // 4. handleVarCheck rejects below-cutoff on downward-rounded puzzle with distinct formatted fees
+  {
+    const res = invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 903,
+        theme: 'Genoa',
+        guess: 'Below Downward Cutoff',
+        cutoff_fee: 9340000,
+        context:
+          'Top record signings / incoming transfers TO Genoa (club mode). 10th-place cutoff fee is €9.3M.',
+      },
+      {
+        accepted: true,
+        reason: 'Signed for €9.3M.',
+        stat: '€9.3M Transfer',
+        fee_amount: 9300000,
+        year: '2023',
+        from_club: 'Empoli',
+        to_club: 'Genoa',
+      }
+    );
+    assertRejectedCleanly('server downward-rounded cutoff_fee 9300000 < 9340000', res);
+    assert(
+      res.response.reason.includes('€9.3M') && res.response.reason.includes('€9.34M'),
+      `Rejection reason must show distinct precision (€9.3M vs €9.34M), got: ${res.response.reason}`
+    );
+  }
+
+  // 5. Backward compatibility: omitting cutoff_fee falls back to parseCutoffFeeFromContext
+  {
+    const { response } = invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 904,
+        theme: 'Arsenal',
+        guess: 'Legacy Client Player',
+        context:
+          'Top record signings / incoming transfers TO Arsenal (club mode). 10th-place cutoff fee is €25.0M.',
+      },
+      {
+        accepted: true,
+        reason: 'Signed for €25.0M.',
+        stat: '€25.0M Transfer',
+        fee_amount: 25000000,
+        year: '2023',
+        from_club: 'Ajax',
+        to_club: 'Arsenal',
+      }
+    );
+    assert.strictEqual(
+      response.accepted,
+      true,
+      'Legacy client omitting cutoff_fee must still succeed via parseCutoffFeeFromContext fallback'
+    );
+  }
+
+  // 6. Fail-closed security: invalid/zero/negative/non-integer/non-finite cutoff_fee must fail closed
+  for (const badCutoff of [0, -100, 'abc', 16.4, true]) {
+    const res = invokeVarCheck(
+      {
+        gameId: 'top_transfers',
+        puzzleNum: 905,
+        theme: 'Arsenal',
+        guess: 'Bad Cutoff Player',
+        cutoff_fee: badCutoff,
+        context:
+          'Top record signings / incoming transfers TO Arsenal (club mode). 10th-place cutoff fee is €25.0M.',
+      },
+      {
+        accepted: true,
+        reason: 'Signed for €50M.',
+        stat: '€50M Transfer',
+        fee_amount: 50000000,
+        year: '2024',
+        from_club: 'Ajax',
+        to_club: 'Arsenal',
+      }
+    );
+    assertRejectedCleanly(`invalid payload.cutoff_fee=${JSON.stringify(badCutoff)}`, res);
+  }
+
+  // 7. buildVarRulingCacheKey_ produces distinct keys when cutoff_fee differs
+  const baseKeyNoCutoff = sandbox.buildVarRulingCacheKey_(
+    'top_transfers',
+    42,
+    'Declan Rice',
+    'Arsenal',
+    'context',
+    {}
+  );
+  const baseKeyZeroCutoff = sandbox.buildVarRulingCacheKey_(
+    'top_transfers',
+    42,
+    'Declan Rice',
+    'Arsenal',
+    'context',
+    { cutoff_fee: 0 }
+  );
+  const keyA = sandbox.buildVarRulingCacheKey_(
+    'top_transfers',
+    42,
+    'Declan Rice',
+    'Arsenal',
+    'context',
+    { cutoff_fee: 41250000 }
+  );
+  const keyB = sandbox.buildVarRulingCacheKey_(
+    'top_transfers',
+    42,
+    'Declan Rice',
+    'Arsenal',
+    'context',
+    { cutoff_fee: 41300000 }
+  );
+  assert.strictEqual(
+    baseKeyNoCutoff,
+    baseKeyZeroCutoff,
+    'Cache key without cutoff_fee must match cutoff_fee=0 for backward compatibility'
+  );
+  assert.notStrictEqual(
+    keyA,
+    keyB,
+    'buildVarRulingCacheKey_ must produce distinct cache keys when cutoff_fee differs'
+  );
+  assert.notStrictEqual(
+    keyA,
+    baseKeyNoCutoff,
+    'buildVarRulingCacheKey_ must distinguish requests with cutoff_fee from requests without it'
+  );
+
+  // 8. Client top_transfers.js: buildVarPayload, buildVarContext, parseVarApproval, parseCloudOverride
+  const ttConfig = extractTop10Config('src/engines/top_transfers.js');
+  const floatGame = {
+    name: 'Arsenal',
+    mode: 'club',
+    transfers: [{ player_name: 'Cutoff', transfer_fee: '16400000.0' }],
+  };
+  assert.deepStrictEqual(
+    { ...ttConfig.buildVarPayload('Test Player', floatGame) },
+    { cutoff_fee: 16400000 },
+    'buildVarPayload must return exact integer cutoff_fee'
+  );
+  assert(
+    ttConfig.buildVarContext('Test Player', floatGame).includes('cutoff fee is €16.4M.'),
+    'buildVarContext must emit exact cutoff fee €16.4M'
+  );
+
+  const clientVar164 = ttConfig.parseVarApproval(
+    'Float Tie Player',
+    { fee_amount: '€16.4M', year: '2024', from_club: 'Bologna', to_club: 'Arsenal' },
+    floatGame
+  );
+  assert(
+    clientVar164 && clientVar164.sortValue === 16400000,
+    'parseVarApproval must round €16.4M to 16400000'
+  );
+
+  const clientOv164 = ttConfig.parseCloudOverride(
+    {
+      player_name: 'Float Tie Player',
+      fee_amount: '€16.4M',
+      year: '2024',
+      from_club: 'Bologna',
+      to_club: 'Arsenal',
+    },
+    floatGame,
+    []
+  );
+  assert(
+    clientOv164 && clientOv164.sortValue === 16400000,
+    'parseCloudOverride must round €16.4M to 16400000'
+  );
+
+  // 9. Zero client-server cutoff disagreements across all puzzles in both live CSVs (including all 85 drifting puzzles)
+  const csvSpecs = [
+    { file: 'daily_transfer_games.csv', mode: 'club', targetCol: 'selected_club' },
+    {
+      file: 'daily_nationality_transfer_games.csv',
+      mode: 'nationality',
+      targetCol: 'selected_nationality',
+    },
+  ];
+  let totalPuzzlesChecked = 0;
+  let driftingPuzzlesChecked = 0;
+  for (const spec of csvSpecs) {
+    const lines = fs.readFileSync(path.join(REPO_ROOT, spec.file), 'utf8').trim().split('\n');
+    const headers = lines[0].split(',');
+    const dayIdx = headers.indexOf('game_day');
+    const feeIdx = headers.indexOf('transfer_fee');
+    const targetIdx = headers.indexOf(spec.targetCol);
+    const byDay = new Map();
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(',');
+      const day = cols[dayIdx];
+      const fee = parseFloat(cols[feeIdx]);
+      const target = cols[targetIdx];
+      if (!byDay.has(day)) byDay.set(day, { target, fees: [] });
+      byDay.get(day).fees.push(fee);
+    }
+    for (const [day, entry] of byDay.entries()) {
+      totalPuzzlesChecked++;
+      const minFee = Math.round(Math.min(...entry.fees));
+      const oneDecimalRounded =
+        minFee >= 1e6
+          ? Math.round(parseFloat((minFee / 1e6).toFixed(1)) * 1e6)
+          : Math.round(parseFloat((minFee / 1e3).toFixed(0)) * 1e3);
+      if (oneDecimalRounded !== minFee) driftingPuzzlesChecked++;
+
+      const gameData = {
+        name: entry.target,
+        mode: spec.mode,
+        transfers: [{ player_name: 'Cutoff', transfer_fee: String(minFee) }],
+      };
+      const payloadHook = ttConfig.buildVarPayload('Test Player', gameData);
+      assert.strictEqual(
+        payloadHook.cutoff_fee,
+        minFee,
+        `${spec.file} day ${day}: buildVarPayload cutoff_fee mismatch`
+      );
+      const ctx = ttConfig.buildVarContext('Test Player', gameData);
+      const parsedCtxCutoff = sandbox.parseCutoffFeeFromContext(ctx);
+      assert.strictEqual(
+        parsedCtxCutoff,
+        minFee,
+        `${spec.file} day ${day}: context cutoff "${ctx}" must parse to exact ${minFee}`
+      );
+
+      // Exact tie passes both server (parseNumericFee >= cutoff) and client (parseVarApproval & parseCloudOverride)
+      const exactFeeStr = `€${(minFee / 1e6).toFixed(6).replace(/\.?0+$/, '')}M`;
+      const serverExact = sandbox.parseNumericFee(exactFeeStr, '');
+      assert.strictEqual(serverExact, minFee);
+      assert.strictEqual(serverExact < minFee, false);
+
+      const approvalPayload =
+        spec.mode === 'club'
+          ? { fee_amount: exactFeeStr, year: '2024', from_club: 'Other FC', to_club: entry.target }
+          : {
+              fee_amount: exactFeeStr,
+              year: '2024',
+              from_club: 'Club A',
+              to_club: 'Club B',
+              nationality: entry.target,
+            };
+      const clientApproved = ttConfig.parseVarApproval('Test Player', approvalPayload, gameData);
+      assert(
+        clientApproved && clientApproved.sortValue === minFee,
+        `${spec.file} day ${day}: client parseVarApproval must accept exact tie ${exactFeeStr}`
+      );
+      const clientOverride = ttConfig.parseCloudOverride(
+        { player_name: 'Test Player', ...approvalPayload },
+        gameData,
+        []
+      );
+      assert(
+        clientOverride && clientOverride.sortValue === minFee,
+        `${spec.file} day ${day}: client parseCloudOverride must accept exact tie ${exactFeeStr}`
+      );
+
+      // Strictly below cutoff fails both server and client
+      const belowFee = minFee - 10000;
+      assert.strictEqual(belowFee < minFee, true);
+      const belowPayload = { ...approvalPayload, fee_amount: belowFee };
+      assert.strictEqual(
+        ttConfig.parseVarApproval('Test Player', belowPayload, gameData),
+        null,
+        `${spec.file} day ${day}: client parseVarApproval must reject below-cutoff fee ${belowFee}`
+      );
+      assert.strictEqual(
+        ttConfig.parseCloudOverride({ player_name: 'Test Player', ...belowPayload }, gameData, []),
+        null,
+        `${spec.file} day ${day}: client parseCloudOverride must reject below-cutoff fee ${belowFee}`
+      );
+    }
+  }
+  assert(totalPuzzlesChecked >= 720, `Expected >= 720 puzzles checked, got ${totalPuzzlesChecked}`);
+  assert(
+    driftingPuzzlesChecked >= 85,
+    `Expected >= 85 drifting puzzles checked, got ${driftingPuzzlesChecked}`
+  );
+
+  // 10. Verify footy-top10-engine.js & src/footy-ui/js/var.js forward cutoff_fee
+  const top10Src = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-top10-engine.js'), 'utf8');
+  assert(
+    top10Src.includes('config.buildVarPayload?.('),
+    'footy-top10-engine.js must invoke config.buildVarPayload'
+  );
+  const varJsSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'var.js'), 'utf8');
+  assert(
+    varJsSrc.includes('payload.cutoff_fee = Math.round(cf)'),
+    'src/footy-ui/js/var.js must forward positive integer payload.cutoff_fee'
+  );
+
+  console.log(
+    `  ✓ Exact integer cutoff_fee, Math.round fee scaling, cache keys, and all ${totalPuzzlesChecked} puzzles (${driftingPuzzlesChecked} previously drifting) pass`
+  );
+}
+
 function runAll() {
   console.log('=== Testing Fail-Closed Server VAR Guards & Strict Client VAR Parsers ===');
   testFeeParsers();
@@ -3627,6 +4021,7 @@ function runAll() {
   testTopScorersModeAwareCriteriaAndClubGuard();
   testFootyUIIsNationalityMatch();
   testLiveClubAliasesAndDisbandmentStripping();
+  testExactCutoffFeeAndRoundedScaling();
   console.log('\n✅ All VAR fail-closed guard & parser regression tests passed!');
 }
 

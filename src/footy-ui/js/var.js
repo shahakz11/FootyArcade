@@ -443,6 +443,12 @@ export function startVarReview(opts) {
   if (dest) payload.destination_club = dest;
   const yr = cleanStr(opts.transfer_year);
   if (yr) payload.transfer_year = yr;
+  if (opts.cutoff_fee != null && opts.cutoff_fee !== '') {
+    const cf = Number(opts.cutoff_fee);
+    if (Number.isFinite(cf) && cf > 0) {
+      payload.cutoff_fee = Math.round(cf);
+    }
+  }
   if (hasConsent) {
     payload.visitorId = getVisitorId();
     payload.sessionId = getSessionId();
