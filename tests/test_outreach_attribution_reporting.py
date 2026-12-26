@@ -1305,6 +1305,255 @@ class TestDailyOutreachAttributionRollupWorkflowContract(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_retry_defaults_mirror_outreach_prospector_bounds(self):
+        script = self._extract_inline_python()
+        self.assertIn('os.environ.get("ROLLUP_MAX_RETRIES", "4")', script)
+        self.assertIn('os.environ.get("ROLLUP_INITIAL_BACKOFF_SECONDS", "2.0")', script)
+        self.assertIn('os.environ.get("ROLLUP_MAX_BACKOFF_SECONDS", "30.0")', script)
+        self.assertIn('os.environ.get("ROLLUP_MAX_TOTAL_BACKOFF_SECONDS", "60.0")', script)
+
+    def test_retries_transient_lock_timeout_locked_sync_and_http_429_503_until_success(self):
+        responses = [
+            (
+                200,
+                json.dumps(
+                    {
+                        "status": "error",
+                        "code": "lock_timeout",
+                        "retryable": True,
+                        "message": "Server busy, please retry",
+                        "rollup": {"skipped": True, "reason": "lock_timeout"},
+                    }
+                ),
+            ),
+            (
+                200,
+                json.dumps(
+                    {
+                        "status": "success",
+                        "rollup": {
+                            "partnerCount": 2,
+                            "segmentCount": 3,
+                            "totals": {"cookieless_landings": 5},
+                            "sync": {
+                                "synced": False,
+                                "code": "locked",
+                                "retryable": True,
+                                "statusCode": 200,
+                                "error": "Outreach sheet lock held",
+                            },
+                        },
+                    }
+                ),
+            ),
+            (429, "Too Many Requests"),
+            (503, "Service Unavailable"),
+            (
+                200,
+                json.dumps(
+                    {
+                        "status": "success",
+                        "rollup": {
+                            "partnerCount": 2,
+                            "segmentCount": 3,
+                            "totals": {
+                                "cookieless_landings": 5,
+                                "consented_visits": 2,
+                                "game_starts": 1,
+                                "press_kit_downloads": 0,
+                            },
+                            "sync": {"synced": True, "attempts": 1},
+                        },
+                    }
+                ),
+            ),
+        ]
+        request_count = {"n": 0}
+
+        class _Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                _ = self.rfile.read(length)
+                idx = min(request_count["n"], len(responses) - 1)
+                request_count["n"] += 1
+                status, raw_body = responses[idx]
+                body = raw_body.encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, format, *args):  # noqa: A002
+                return
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/exec"
+            result = self._run_workflow_script(
+                {
+                    "GITHUB_EVENT_NAME": "schedule",
+                    "ADMIN_API_TOKEN": "super-secret-admin-tok",
+                    "PLAYMAKER_ANALYTICS_WEBHOOK_URL": url,
+                    "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/secret-app/exec",
+                    "OUTREACH_API_TOKEN": "super-secret-outreach-tok",
+                    "ROLLUP_INITIAL_BACKOFF_SECONDS": "0.005",
+                    "ROLLUP_MAX_BACKOFF_SECONDS": "0.02",
+                    "ROLLUP_MAX_TOTAL_BACKOFF_SECONDS": "1.0",
+                }
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(request_count["n"], 5)
+            self.assertIn("synced=True", result.stdout)
+            self.assertIn("::warning::Transient outreach rollup failure", result.stdout)
+            self.assertNotIn("super-secret-admin-tok", result.stdout)
+            self.assertNotIn("super-secret-admin-tok", result.stderr)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_retry_exhaustion_exits_nonzero(self):
+        request_count = {"n": 0}
+
+        class _Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                _ = self.rfile.read(length)
+                request_count["n"] += 1
+                body = json.dumps(
+                    {
+                        "status": "success",
+                        "rollup": {
+                            "partnerCount": 1,
+                            "segmentCount": 1,
+                            "totals": {"cookieless_landings": 1},
+                            "sync": {
+                                "synced": False,
+                                "code": "busy",
+                                "retryable": True,
+                                "statusCode": 200,
+                                "error": "Busy",
+                            },
+                        },
+                    }
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, format, *args):  # noqa: A002
+                return
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/exec"
+            result = self._run_workflow_script(
+                {
+                    "GITHUB_EVENT_NAME": "schedule",
+                    "ADMIN_API_TOKEN": "admin-tok",
+                    "PLAYMAKER_ANALYTICS_WEBHOOK_URL": url,
+                    "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/app/exec",
+                    "OUTREACH_API_TOKEN": "outreach-tok",
+                    "ROLLUP_MAX_RETRIES": "2",
+                    "ROLLUP_INITIAL_BACKOFF_SECONDS": "0.005",
+                    "ROLLUP_MAX_BACKOFF_SECONDS": "0.02",
+                    "ROLLUP_MAX_TOTAL_BACKOFF_SECONDS": "1.0",
+                }
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(request_count["n"], 3)
+            self.assertIn(
+                "::error::Daily outreach attribution rollup failed after 3 attempt(s)",
+                result.stderr,
+            )
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_non_retryable_errors_fail_fast_without_retrying(self):
+        cases = [
+            ("http_400", 400, json.dumps({"status": "error", "message": "Bad Request"})),
+            ("http_401", 401, json.dumps({"status": "error", "message": "Unauthorized"})),
+            ("http_403", 403, "Forbidden"),
+            ("invalid_json_200", 200, "<html>Login required</html>"),
+            (
+                "unauthorized_payload",
+                200,
+                json.dumps({"status": "error", "message": "Unauthorized"}),
+            ),
+            (
+                "non_retryable_sync_401",
+                200,
+                json.dumps(
+                    {
+                        "status": "success",
+                        "rollup": {
+                            "partnerCount": 1,
+                            "segmentCount": 1,
+                            "totals": {"cookieless_landings": 1},
+                            "sync": {
+                                "synced": False,
+                                "statusCode": 401,
+                                "retryable": False,
+                                "error": "Unauthorized",
+                            },
+                        },
+                    }
+                ),
+            ),
+        ]
+
+        state = {"status": 200, "body": "", "count": 0}
+
+        class _Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                _ = self.rfile.read(length)
+                state["count"] += 1
+                body = state["body"].encode("utf-8")
+                self.send_response(state["status"])
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, format, *args):  # noqa: A002
+                return
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}/exec"
+            for label, http_status, raw_body in cases:
+                with self.subTest(case=label):
+                    state["status"] = http_status
+                    state["body"] = raw_body
+                    state["count"] = 0
+                    result = self._run_workflow_script(
+                        {
+                            "GITHUB_EVENT_NAME": "schedule",
+                            "ADMIN_API_TOKEN": "admin-tok",
+                            "PLAYMAKER_ANALYTICS_WEBHOOK_URL": url,
+                            "OUTREACH_WEBAPP_URL": "https://script.google.com/macros/s/app/exec",
+                            "OUTREACH_API_TOKEN": "outreach-tok",
+                            "ROLLUP_INITIAL_BACKOFF_SECONDS": "0.005",
+                            "ROLLUP_MAX_TOTAL_BACKOFF_SECONDS": "1.0",
+                        }
+                    )
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(state["count"], 1, f"{label} must not retry")
+                    self.assertIn("::error::", result.stderr)
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()
