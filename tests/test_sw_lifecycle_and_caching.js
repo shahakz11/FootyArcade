@@ -933,6 +933,130 @@ async function runTests() {
     );
   }
 
+  // 8. CACHE_DAILY_PACK treats directory routes ('/' and '/es/') as HTML, strips query params into canonical keys,
+  //    replays them offline for manifest start_url navigations, and FootyLobby.buildDailyPackUrls includes the active locale lobby route
+  {
+    let offline = false;
+    const harness = createSwHarness(
+      async (url) => {
+        if (offline) {
+          throw new Error('Network offline');
+        }
+        return createMockResponse(`<html>lobby:${url}</html>`, { status: 200 });
+      },
+      {
+        initialCaches: {
+          [activeCacheName]: {
+            './offline.html': createMockResponse('<html>EN OFFLINE FALLBACK</html>', {
+              status: 200,
+            }),
+            './es/offline.html': createMockResponse('<html>ES OFFLINE FALLBACK</html>', {
+              status: 200,
+            }),
+          },
+        },
+      }
+    );
+
+    // Cache both bare directory routes and query-parameterized manifest start_url variants
+    const lobbyRes = await harness.dispatchMessage({
+      type: 'CACHE_DAILY_PACK',
+      urls: ['/?utm_source=pwa&utm_medium=homescreen', '/es/?utm_source=pwa&utm_medium=homescreen'],
+      dateKey: '2026-12-26',
+    });
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(lobbyRes.replies[0])), {
+      type: 'DAILY_PACK_STATUS',
+      cachedCount: 2,
+      totalCount: 2,
+      ready: true,
+      dateKey: '2026-12-26',
+    });
+
+    const cacheMap = harness.cachesByName.get(activeCacheName);
+    assert.ok(
+      cacheMap.has('https://playmaker.best/'),
+      'EN lobby route must be stored under canonical key https://playmaker.best/'
+    );
+    assert.ok(
+      cacheMap.has('https://playmaker.best/es/'),
+      'ES lobby route must be stored under canonical key https://playmaker.best/es/'
+    );
+    assert.ok(
+      !cacheMap.has('https://playmaker.best/?utm_source=pwa&utm_medium=homescreen'),
+      'EN lobby route cache key must strip query parameters'
+    );
+    assert.ok(
+      !cacheMap.has('https://playmaker.best/es/?utm_source=pwa&utm_medium=homescreen'),
+      'ES lobby route cache key must strip query parameters'
+    );
+
+    // Go offline and verify manifest start_url and bare directory navigations replay the cached lobbies
+    offline = true;
+    const enStartNav = await harness.dispatchFetch(
+      'https://playmaker.best/?utm_source=pwa&utm_medium=homescreen',
+      { mode: 'navigate', destination: 'document' }
+    );
+    assert.strictEqual(enStartNav.response.status, 200);
+    assert.ok(
+      enStartNav.response._body.includes('lobby:https://playmaker.best/'),
+      `Expected cached EN lobby HTML for offline start_url, got ${enStartNav.response._body}`
+    );
+
+    const esStartNav = await harness.dispatchFetch(
+      'https://playmaker.best/es/?utm_source=pwa&utm_medium=homescreen',
+      { mode: 'navigate', destination: 'document' }
+    );
+    assert.strictEqual(esStartNav.response.status, 200);
+    assert.ok(
+      esStartNav.response._body.includes('lobby:https://playmaker.best/es/'),
+      `Expected cached ES lobby HTML for offline start_url, got ${esStartNav.response._body}`
+    );
+
+    // Verify both source and minified FootyLobby.buildDailyPackUrls include only the active localized lobby route (52 URLs)
+    for (const relPath of ['games/footy-lobby.js', 'games/footy-lobby.min.js']) {
+      const lobbyCode = fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
+      const lobbySandbox = {
+        window: {},
+        globalThis: {},
+        URL,
+        URLSearchParams,
+        console,
+        setTimeout,
+        clearTimeout,
+      };
+      lobbySandbox.window = lobbySandbox;
+      lobbySandbox.globalThis = lobbySandbox;
+      vm.runInNewContext(lobbyCode, lobbySandbox, { filename: relPath });
+
+      const enPack = lobbySandbox.FootyLobby.buildDailyPackUrls(
+        lobbySandbox.FootyLobby.FALLBACK_GAMES,
+        'en'
+      );
+      const esPack = lobbySandbox.FootyLobby.buildDailyPackUrls(
+        lobbySandbox.FootyLobby.FALLBACK_GAMES,
+        'es'
+      );
+      assert.ok(enPack.includes('/'), `${relPath}: EN daily pack must include '/'`);
+      assert.ok(!enPack.includes('/es/'), `${relPath}: EN daily pack must not include '/es/'`);
+      assert.strictEqual(
+        enPack.length,
+        52,
+        `${relPath}: EN daily pack must contain 52 URLs, got ${enPack.length}`
+      );
+      assert.ok(esPack.includes('/es/'), `${relPath}: ES daily pack must include '/es/'`);
+      assert.ok(!esPack.includes('/'), `${relPath}: ES daily pack must not include '/'`);
+      assert.strictEqual(
+        esPack.length,
+        52,
+        `${relPath}: ES daily pack must contain 52 URLs, got ${esPack.length}`
+      );
+    }
+
+    console.log(
+      '✓ 8. sw.js CACHE_DAILY_PACK caches / and /es/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 52 localized URLs'
+    );
+  }
+
   console.log('\nAll Service Worker lifecycle and caching tests passed.');
 }
 
