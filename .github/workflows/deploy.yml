@@ -470,7 +470,7 @@ jobs:
           fi
           printf '%s  %s\n' "$EXPECTED_SHA256" /tmp/compiled-site/compiled-site.tar.gz | sha256sum -c -
           printf '%s  %s\n' "$EXPECTED_FIREBASE_SHA256" /tmp/compiled-site/firebase.json | sha256sum -c -
-          rm -rf games es leagues guides trivia answers
+          rm -rf games es leagues guides trivia answers clubs nations awards play
           tar -xzf /tmp/compiled-site/compiled-site.tar.gz -C .
           cp /tmp/compiled-site/firebase.json ./firebase.json
           python scripts/stage_hosting_dist.py

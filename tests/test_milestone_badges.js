@@ -617,6 +617,124 @@ async function runTests() {
     '✓ 5. CSS reduced-motion, Trophy Shelf, unlock banner, and lobby badge chip hooks verified'
   );
 
+  // -------------------------------------------------------------------------
+  // 6. shareMilestoneCard UTM parameters & download-only toast gating
+  // -------------------------------------------------------------------------
+  {
+    const toasts = [];
+    const tracked = [];
+    const origWindow = globalThis.window;
+    const origDoc = globalThis.document;
+    let toastContainer = null;
+    const makeEl = () => {
+      const el = {
+        id: '',
+        className: '',
+        textContent: '',
+        style: {},
+        classList: { add() {}, remove() {}, contains: () => false },
+        setAttribute() {},
+        remove() {},
+        appendChild(child) {
+          if (el.id === 'fa-toast-container') {
+            toasts.push({ msg: child.textContent, className: child.className });
+          }
+          return child;
+        },
+      };
+      return el;
+    };
+    globalThis.window = {
+      location: { pathname: '/' },
+      FootyUI: {
+        trackEvent: (ev, data) => tracked.push({ ev, data }),
+      },
+    };
+    globalThis.document = {
+      documentElement: { lang: 'en', getAttribute: () => null },
+      getElementById: (id) => (id === 'fa-toast-container' ? toastContainer : null),
+      createElement: () => makeEl(),
+      body: {
+        appendChild(el) {
+          if (el.id === 'fa-toast-container') toastContainer = el;
+          return el;
+        },
+      },
+    };
+
+    try {
+      const captured = [];
+      const mockRenderer =
+        (method, downloaded = true) =>
+        async () => ({
+          renderAndShareMilestoneCard: async (_cardData, exportOpts) => {
+            captured.push(exportOpts);
+            return { method, downloaded };
+          },
+        });
+
+      // 6a. Web Share (EN): appends UTM params, does NOT show "PNG saved!" toast
+      toasts.length = 0;
+      captured.length = 0;
+      const webShareRes = await milestonesMod.shareMilestoneCard('streak_7', {
+        lang: 'en',
+        loadRenderer: mockRenderer('web_share_image', true),
+      });
+      assert.strictEqual(webShareRes.method, 'web_share_image');
+      assert.ok(
+        captured[0].text.includes(
+          'https://playmaker.best/?utm_source=milestone_badge&utm_medium=social_share&utm_campaign=streak_7'
+        ),
+        `Expected EN UTM share URL, got: ${captured[0].text}`
+      );
+      assert.strictEqual(
+        toasts.filter((t) => /PNG saved|¡PNG listo/i.test(t.msg)).length,
+        0,
+        'Web Share must NOT show a false PNG saved! toast'
+      );
+
+      // 6b. File Download (ES): appends Spanish UTM params, DOES show "¡PNG listo!" toast
+      toasts.length = 0;
+      captured.length = 0;
+      const dlRes = await milestonesMod.shareMilestoneCard('sweep_1', {
+        lang: 'es',
+        loadRenderer: mockRenderer('image_download', true),
+      });
+      assert.strictEqual(dlRes.method, 'image_download');
+      assert.ok(
+        captured[0].text.includes(
+          'https://playmaker.best/es/?utm_source=milestone_badge&utm_medium=social_share&utm_campaign=sweep_1'
+        ),
+        `Expected ES UTM share URL, got: ${captured[0].text}`
+      );
+      assert.strictEqual(
+        toasts.filter((t) => t.className.includes('fa-toast-success')).length,
+        1,
+        'File download must show success toast'
+      );
+
+      // 6c. Cancelled share: does NOT show toast
+      toasts.length = 0;
+      await milestonesMod.shareMilestoneCard('streak_7', {
+        lang: 'en',
+        loadRenderer: mockRenderer('cancelled', false),
+      });
+      assert.strictEqual(
+        toasts.filter((t) => t.className.includes('fa-toast-success')).length,
+        0,
+        'Cancelled share must NOT show success toast'
+      );
+    } finally {
+      if (origWindow !== undefined) globalThis.window = origWindow;
+      else delete globalThis.window;
+      if (origDoc !== undefined) globalThis.document = origDoc;
+      else delete globalThis.document;
+    }
+    console.log(
+      '✓ 6. shareMilestoneCard UTM attribution & download-only PNG toast verified (EN/ES)'
+    );
+  }
+
   console.log('\n✅ ALL MILESTONE BADGES & TROPHY SHELF TESTS PASSED!');
 }
 
