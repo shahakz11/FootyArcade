@@ -839,17 +839,51 @@ FootyUI.bootGamePermalink(
         return;
       }
 
-      // Resolve player: 1) dropdown selection, 2) exact name/alias match, 3) exact async catalog match
+      // Resolve player: 1) dropdown selection, 2) unsolved step targets, 3) catalog fallback
+      const currentStep = activeGameData.steps[activeStepIndex];
       const selected =
         dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
+      const isAlreadyUsedPlayer = (cand) =>
+        guessedPlayers.some((p) => {
+          if (typeof p === 'object' && p && p.player_id != null && cand && cand.player_id != null) {
+            return String(p.player_id) === String(cand.player_id);
+          }
+          return FootyUI.isPlayerMatch(p, cand);
+        });
+      const boardTargets = [];
+      if (!selected && currentStep && Array.isArray(currentStep.valid_players)) {
+        const validIds = Array.isArray(currentStep.valid_player_ids)
+          ? currentStep.valid_player_ids
+          : null;
+        for (let i = 0; i < currentStep.valid_players.length; i++) {
+          const vp = currentStep.valid_players[i];
+          if (!vp) continue;
+          const vid = validIds && i < validIds.length ? validIds[i] : null;
+          const cand =
+            typeof vp === 'string'
+              ? vid != null && String(vid).trim() !== ''
+                ? { Name: vp, player_id: vid }
+                : { Name: vp }
+              : vp;
+          if (!isAlreadyUsedPlayer(cand)) boardTargets.push(cand);
+        }
+      }
       const matchedPlayer =
         selected ||
-        allPlayersList.find(
-          (p) => FootyUI.isPlayerMatch(p, rawVal) || FootyUI.normalizeStr(p.Name) === normVal
-        ) ||
-        (dropdown && typeof dropdown.resolveMatch === 'function'
-          ? await dropdown.resolveMatch(rawVal, { exactOnly: true })
-          : null);
+        (await FootyUI.resolveBoardAwarePlayer({
+          rawGuess: rawVal,
+          selected,
+          targets: boardTargets,
+          secondaryTargets: guessedPlayers,
+          pools: [allPlayersList],
+          fallback: async () =>
+            allPlayersList.find(
+              (p) => FootyUI.isPlayerMatch(p, rawVal) || FootyUI.normalizeStr(p.Name) === normVal
+            ) ||
+            (dropdown && typeof dropdown.resolveMatch === 'function'
+              ? await dropdown.resolveMatch(rawVal, { exactOnly: true })
+              : null),
+        }));
 
       if (!matchedPlayer) {
         FootyUI.reportCatalogError(dropdown, {
@@ -871,7 +905,6 @@ FootyUI.bootGamePermalink(
       }
 
       const playerName = matchedPlayer.Name;
-      const currentStep = activeGameData.steps[activeStepIndex];
       const currentScore = stepRecords.filter((r) => r && r.won).length;
 
       // Check if player was already guessed in an earlier step (by player_id when available, else name)

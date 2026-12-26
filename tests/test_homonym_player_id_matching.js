@@ -34,6 +34,9 @@ const thisAndThatCode = fs.readFileSync(
   path.join(ROOT, 'src', 'engines', 'this_and_that.js'),
   'utf8'
 );
+const passportFcCode = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'passport_fc.js'), 'utf8');
+const linemUpCode = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'linem_up.js'), 'utf8');
+const playedWithCode = fs.readFileSync(path.join(ROOT, 'src', 'engines', 'played_with.js'), 'utf8');
 
 function createMockElement(id, tagName = 'div', registry = {}) {
   const classes = new Set();
@@ -115,6 +118,7 @@ function createMockElement(id, tagName = 'div', registry = {}) {
     removeEventListener() {},
     remove() {},
     focus() {},
+    blur() {},
     scrollIntoView() {},
     click() {
       (listeners.click || []).forEach((fn) =>
@@ -301,6 +305,15 @@ function createHarness({ globals = {}, preseedLocalStorage = {}, pathname = '/ga
       input.value = playerObj.Name;
       capturedDropdown.getSelected = () => playerObj;
       getEl(btnId).click();
+      await new Promise((r) => setImmediate(r));
+    },
+    submitTyped: async (rawText, btnId = 'submit-btn', inputId = 'guess-input') => {
+      if (!capturedDropdown) throw new Error('FootyDropdown not initialized');
+      const input = getEl(inputId);
+      input.value = rawText;
+      capturedDropdown.getSelected = () => null;
+      getEl(btnId).click();
+      await new Promise((r) => setImmediate(r));
       await new Promise((r) => setImmediate(r));
     },
     isUsed: (playerObj) => {
@@ -968,6 +981,513 @@ async function testMixedCustomVsNumericNamesakesAcrossEngines() {
   );
 }
 
+// =========================================================================
+// 7. SHARED RESOLVE BOARD-AWARE PLAYER HELPER UNIT TESTS
+// =========================================================================
+async function testResolveBoardAwarePlayerHelper() {
+  console.log('▶ Testing FootyUI.resolveBoardAwarePlayer helper contract...');
+  const h = createHarness({ globals: {}, pathname: '/games/player_chain.html' });
+  const FootyUI = h.sandbox.FootyUI;
+  assert.strictEqual(
+    typeof FootyUI.resolveBoardAwarePlayer,
+    'function',
+    'FootyUI.resolveBoardAwarePlayer must be exported'
+  );
+
+  const highVal = { Name: 'Ederson', player_id: 238223, Nationality: 'Brazil', Position: 'GK' };
+  const lowVal = {
+    Name: 'Ederson',
+    player_id: 29035,
+    Nationality: 'Brazil',
+    Position: 'Midfield',
+    Aliases: ['Ederson Honorato Campos'],
+  };
+  const idMap = new Map([
+    ['238223', highVal],
+    ['29035', lowVal],
+  ]);
+
+  // 1. Explicit dropdown selection is returned immediately without override
+  const explicit = await FootyUI.resolveBoardAwarePlayer({
+    rawGuess: 'Ederson',
+    selected: highVal,
+    targets: [{ Name: 'Ederson', player_id: 29035 }],
+    pools: [idMap],
+    fallback: () => {
+      throw new Error('Fallback must not be called when selected exists');
+    },
+  });
+  assert.strictEqual(explicit.player_id, 238223, 'Explicit dropdown pick must never be overridden');
+
+  // 2. Unclicked typed guess matches target and hydrates full catalog record from Map pool
+  const hydrated = await FootyUI.resolveBoardAwarePlayer({
+    rawGuess: 'Ederson',
+    selected: null,
+    targets: [{ Name: 'Ederson', player_id: 29035 }],
+    pools: [idMap],
+    fallback: () => highVal,
+  });
+  assert.strictEqual(hydrated.player_id, 29035, 'Typed guess must resolve to unsolved target ID');
+  assert.strictEqual(hydrated.Position, 'Midfield', 'Matched target must hydrate from pool');
+
+  // 3. Alias typed guess matches hydrated catalog alias for unsolved target
+  const aliasHit = await FootyUI.resolveBoardAwarePlayer({
+    rawGuess: 'Ederson Honorato Campos',
+    selected: null,
+    targets: [{ Name: 'Ederson', player_id: 29035 }],
+    pools: [[highVal, lowVal]],
+    fallback: () => null,
+  });
+  assert.strictEqual(aliasHit.player_id, 29035, 'Typed alias must match hydrated target');
+
+  // 4. Target not in any pool returns minimal canonical { Name, player_id } object
+  const minimal = await FootyUI.resolveBoardAwarePlayer({
+    rawGuess: 'Ederson',
+    selected: null,
+    targets: [{ player_name: 'Ederson', player_id: 29035 }],
+    pools: [[highVal]],
+    fallback: () => highVal,
+  });
+  assert.strictEqual(minimal.player_id, 29035);
+  assert.strictEqual(minimal.Name, 'Ederson');
+
+  // 5. Fallback callback used when no target or secondaryTarget matches
+  let fallbackCalled = false;
+  const fb = await FootyUI.resolveBoardAwarePlayer({
+    rawGuess: 'Unknown Target',
+    selected: null,
+    targets: [{ Name: 'Ederson', player_id: 29035 }],
+    secondaryTargets: [{ Name: 'Fred', player_id: 191614 }],
+    pools: [idMap],
+    fallback: async () => {
+      fallbackCalled = true;
+      return highVal;
+    },
+  });
+  assert.strictEqual(fallbackCalled, true, 'Fallback callback must run when no target matches');
+  assert.strictEqual(fb.player_id, 238223);
+
+  console.log('  ✓ FootyUI.resolveBoardAwarePlayer helper contract passed');
+}
+
+// =========================================================================
+// 8. TYPED HOMONYM RESOLUTION ACROSS ALL SIX DAILY GAME ENGINES
+// =========================================================================
+async function testTypedHomonymResolutionAcrossSixEngines() {
+  console.log(
+    '▶ Testing unclicked typed homonyms, explicit wrong picks & duplicates across all 6 engines...'
+  );
+
+  // ── 8A. Player Chain (Ederson 29035 shadowed by GK Ederson 238223) ──
+  {
+    const allPlayers = [
+      { Name: 'Ederson', player_id: 238223, Nationality: 'Brazil', Position: 'Goalkeeper' },
+      { Name: 'Ederson', player_id: 29035, Nationality: 'Brazil', Position: 'Midfield' },
+      { Name: 'Fred', player_id: 31005, Nationality: 'Brazil', Position: 'Attack' },
+      { Name: 'Fred', player_id: 191614, Nationality: 'Brazil', Position: 'Midfield' },
+    ];
+    const gameData = {
+      target_player: 'Ederson',
+      target_player_id: 29035,
+      target_nationality: 'Brazil',
+      target_position: 'Midfield',
+      steps: [
+        {
+          step_number: 1,
+          club: 'Olympique Lyonnais',
+          active_clubs: ['Olympique Lyonnais'],
+          valid_players: ['Ederson', 'Fred'],
+          valid_player_ids: [29035, 191614],
+        },
+        {
+          step_number: 2,
+          club: 'SS Lazio',
+          active_clubs: ['Olympique Lyonnais', 'SS Lazio'],
+          valid_players: ['Ederson'],
+          valid_player_ids: [29035],
+        },
+      ],
+    };
+
+    const h = createHarness({
+      globals: { DAILY_CHAIN_GAME: gameData, ALL_PLAYERS: allPlayers, PUZZLE_NUMBER: 53 },
+      pathname: '/games/player_chain.html',
+    });
+    vm.runInContext(playerChainCode, h.sandbox);
+    await h.fireDOMContentLoaded();
+
+    // Explicit wrong dropdown pick (GK Ederson 238223) loses 1 life and does not win
+    await h.submitPlayer(allPlayers[0]);
+    assert.strictEqual(h.modalShows.length, 0, 'Player Chain: wrong dropdown Ederson must not win');
+    assert.strictEqual(h.getEl('lives-counter').textContent, '4');
+
+    // Unclicked typed step target ("Fred" -> 191614, shadowed by 31005) advances step without life loss
+    await h.submitTyped('Fred');
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'Player Chain: unclicked typed shadowed step player Fred (191614) must not lose a life'
+    );
+
+    // Re-typing already-guessed shadowed "Fred" triggers duplicate notice without life loss
+    const toastsBeforeDup = h.toasts.length;
+    await h.submitTyped('Fred');
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'Player Chain: duplicate typed shadowed Fred must not lose a life'
+    );
+    assert(h.toasts.length > toastsBeforeDup, 'Player Chain: duplicate typed Fred must toast');
+
+    // Unclicked typed mystery target ("Ederson" -> 29035) triggers Instant Win
+    await h.submitTyped('Ederson');
+    assert(
+      h.modalShows.some((m) => m && m.won === true),
+      'Player Chain: unclicked typed mystery target Ederson (29035) must trigger Instant Win'
+    );
+  }
+
+  // ── 8B. Passport FC (Nico González 486031 shadowed by higher-value homonym) ──
+  {
+    const allPlayers = [
+      { Name: 'Nico González', player_id: 999486, Nationality: 'Argentina', Position: 'Attack' },
+      { Name: 'Nico González', player_id: 486031, Nationality: 'Spain', Position: 'Midfield' },
+      { Name: 'Rodri', player_id: 357565, Nationality: 'Spain', Position: 'Midfield' },
+    ];
+    const gameData = {
+      club: 'FC Porto',
+      total_steps: 2,
+      steps: [
+        {
+          step: 1,
+          club: 'FC Porto',
+          nationality: 'Spain',
+          valid_players: ['Nico González'],
+          valid_player_ids: [486031],
+        },
+        {
+          step: 2,
+          club: 'Manchester City',
+          nationality: 'Spain',
+          valid_players: ['Nico González', 'Rodri'],
+          valid_player_ids: [486031, 357565],
+        },
+      ],
+    };
+
+    const h = createHarness({
+      globals: { DAILY_PASSPORT_GAME: gameData, ALL_PLAYERS: allPlayers, PUZZLE_NUMBER: 12 },
+      pathname: '/games/passport_fc.html',
+    });
+    vm.runInContext(passportFcCode, h.sandbox);
+    await h.fireDOMContentLoaded();
+
+    // Explicit wrong dropdown pick (999486) loses 1 life
+    await h.submitPlayer(allPlayers[0]);
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'Passport FC: explicit wrong dropdown Nico González must lose 1 life'
+    );
+
+    // Unclicked typed "Nico González" resolves to 486031 and solves step 1 without life loss
+    await h.submitTyped('Nico González');
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'Passport FC: unclicked typed shadowed Nico González (486031) must succeed'
+    );
+
+    // Re-typing "Nico González" on step 2 triggers duplicate error without losing a life
+    await h.submitTyped('Nico González');
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'Passport FC: duplicate typed shadowed Nico González must not lose a life'
+    );
+  }
+
+  // ── 8C. Anyone But (Luis Suárez 424784 shadowed by 44352 + excluded trap) ──
+  {
+    const allPlayers = [
+      { Name: 'Luis Suárez', player_id: 44352, Nationality: 'Uruguay', Position: 'Attack' },
+      { Name: 'Luis Suárez', player_id: 424784, Nationality: 'Colombia', Position: 'Attack' },
+      { Name: 'Rodri', player_id: 1004017, Nationality: 'Spain', Position: 'Defender' },
+      { Name: 'Rodri', player_id: 357565, Nationality: 'Spain', Position: 'Midfield' },
+      { Name: 'Raúl Albiol', player_id: 15452, Nationality: 'Spain', Position: 'Defender' },
+    ];
+    const gameData = {
+      excluded_player: 'Rodri',
+      excluded_player_id: 357565,
+      tables: [
+        {
+          table_number: 1,
+          label: 'Played in La Liga',
+          quota: 2,
+          answers: ['Luis Suárez', 'Raúl Albiol'],
+          answer_player_ids: [424784, 15452],
+        },
+      ],
+    };
+
+    const h = createHarness({
+      globals: { DAILY_ANYONEBUT_GAME: gameData, ALL_PLAYERS: allPlayers, PUZZLE_NUMBER: 149 },
+      pathname: '/games/anyone_but.html',
+    });
+    vm.runInContext(anyoneButCode, h.sandbox);
+    await h.fireDOMContentLoaded();
+
+    // Explicit wrong dropdown pick (Uruguay Luis Suárez 44352) loses 1 life
+    await h.submitPlayer(allPlayers[0]);
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'Anyone But: wrong dropdown Luis Suárez (44352) must lose 1 life'
+    );
+
+    // Unclicked typed "Luis Suárez" resolves to Colombia 424784 and solves slot without life loss
+    await h.submitTyped('Luis Suárez');
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'Anyone But: unclicked typed shadowed Luis Suárez (424784) must succeed'
+    );
+    assert.strictEqual(h.isUsed(allPlayers[1]), true);
+
+    // Re-typing "Luis Suárez" shows duplicate notice without losing a life
+    const toastsBeforeDup = h.toasts.length;
+    await h.submitTyped('Luis Suárez');
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'Anyone But: duplicate typed shadowed Luis Suárez must not lose a life'
+    );
+    assert(h.toasts.length > toastsBeforeDup);
+
+    // Unclicked typed "Rodri" (excluded 357565, shadowed by 1004017) triggers excluded trap with no life loss
+    await h.submitTyped('Rodri');
+    assert(
+      h.toasts.some((t) => /player of the day|Anyone but/i.test(`${t.msg}`)),
+      'Anyone But: unclicked typed excluded player must trigger trap notice'
+    );
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'Anyone But: excluded player trap must not lose a life'
+    );
+  }
+
+  // ── 8D. This & That (Rafinha 33947 shadowed by higher-value homonym) ──
+  {
+    const allPlayers = [
+      { Name: 'Rafinha', player_id: 129473, Nationality: 'Brazil', Position: 'Midfield' },
+      { Name: 'Rafinha', player_id: 33947, Nationality: 'Brazil', Position: 'Defender' },
+      { Name: 'Raúl Albiol', player_id: 15452, Nationality: 'Spain', Position: 'Defender' },
+    ];
+    const gameData = {
+      statement_a: 'Played for Bayern Munich',
+      statement_b: 'Brazilian International',
+      quota: 2,
+      answer_names: ['Rafinha', 'Raúl Albiol'],
+      valid_player_ids: [33947, 15452],
+      answer_details: [
+        {
+          name: 'Rafinha',
+          player_id: 33947,
+          nationality: 'Brazil',
+          detail_a: 'Bayern Munich',
+          detail_b: 'Brazil',
+        },
+        {
+          name: 'Raúl Albiol',
+          player_id: 15452,
+          nationality: 'Spain',
+          detail_a: 'Other',
+          detail_b: 'Spain',
+        },
+      ],
+    };
+
+    const h = createHarness({
+      globals: { DAILY_THISANDTHAT_GAME: gameData, ALL_PLAYERS: allPlayers, PUZZLE_NUMBER: 15 },
+      pathname: '/games/this_and_that.html',
+    });
+    vm.runInContext(thisAndThatCode, h.sandbox);
+    await h.fireDOMContentLoaded();
+
+    // Explicit wrong dropdown pick (129473) loses 1 life
+    await h.submitPlayer(allPlayers[0]);
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'This & That: wrong dropdown Rafinha (129473) must lose 1 life'
+    );
+
+    // Unclicked typed "Rafinha" resolves to 33947 and solves slot without life loss
+    await h.submitTyped('Rafinha');
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'This & That: unclicked typed shadowed Rafinha (33947) must succeed'
+    );
+    assert.strictEqual(h.isUsed(allPlayers[1]), true);
+
+    // Duplicate typed "Rafinha" triggers duplicate notice without losing a life
+    await h.submitTyped('Rafinha');
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'This & That: duplicate typed shadowed Rafinha must not lose a life'
+    );
+  }
+
+  // ── 8E. Linem Up (Fred 191614 shadowed by 31005 + visible/found starter non-shadowing) ──
+  {
+    const allPlayers = [
+      { Name: 'Fred', player_id: 31005, Nationality: 'Brazil', Position: 'Attack' },
+      { Name: 'Fred', player_id: 191614, Nationality: 'Brazil', Position: 'Midfield' },
+      { Name: 'Danilo', player_id: 145707, Nationality: 'Brazil', Position: 'Defender' },
+      { Name: 'Danilo', player_id: 500001, Nationality: 'Brazil', Position: 'Midfield' },
+    ];
+    const gameData = {
+      clash_name: 'Test Derby',
+      home_team: 'Home FC',
+      away_team: 'Away FC',
+      total_missing: 2,
+      home_lineup: [
+        {
+          player_id: 191614,
+          player_name: 'Fred',
+          autocomplete_name: 'Fred',
+          is_hidden: true,
+          x: 50,
+          y: 50,
+        },
+        {
+          player_id: 145707,
+          player_name: 'Danilo',
+          autocomplete_name: 'Danilo',
+          is_hidden: false,
+          x: 30,
+          y: 70,
+        },
+      ],
+      away_lineup: [
+        {
+          player_id: 500001,
+          player_name: 'Danilo',
+          autocomplete_name: 'Danilo',
+          is_hidden: true,
+          x: 50,
+          y: 50,
+        },
+      ],
+    };
+
+    const h = createHarness({
+      globals: { DAILY_LINEMUP_GAME: gameData, ALL_PLAYERS: allPlayers, PUZZLE_NUMBER: 25 },
+      pathname: '/games/linem_up.html',
+    });
+    vm.runInContext(linemUpCode, h.sandbox);
+    await h.fireDOMContentLoaded();
+
+    // Explicit wrong dropdown pick (Fred 31005) loses 1 life
+    await h.submitPlayer(allPlayers[0]);
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'Linem Up: explicit wrong dropdown Fred (31005) must lose 1 life'
+    );
+
+    // Unclicked typed "Fred" resolves to hidden starter 191614 without life loss
+    await h.submitTyped('Fred');
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'Linem Up: unclicked typed shadowed Fred (191614) must unlock hidden starter'
+    );
+
+    // Re-typing already-found "Fred" shows already-solved notice without life loss
+    const toastsBeforeDup = h.toasts.length;
+    await h.submitTyped('Fred');
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'Linem Up: duplicate typed shadowed Fred must not lose a life'
+    );
+    assert(
+      h.toasts.slice(toastsBeforeDup).some((t) => /already solved|ya fue resuelto/i.test(t.msg)),
+      'Linem Up: duplicate typed Fred must show already solved notice'
+    );
+
+    // Already-visible Danilo (145707) must NOT shadow hidden unsolved Danilo (500001)
+    await h.submitTyped('Danilo');
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '4',
+      'Linem Up: visible starter Danilo (145707) must not shadow hidden unsolved Danilo (500001)'
+    );
+    assert(
+      h.modalShows.some((m) => m && m.won === true),
+      'Linem Up: unlocking second hidden starter Danilo (500001) must win game'
+    );
+  }
+
+  // ── 8F. Played With (Ederson 29035 shadowed by GK Ederson 238223) ──
+  {
+    const allPlayers = [
+      { Name: 'Ederson', player_id: 238223, Nationality: 'Brazil', Position: 'Goalkeeper' },
+      { Name: 'Ederson', player_id: 29035, Nationality: 'Brazil', Position: 'Midfield' },
+      { Name: 'Fred', player_id: 31005, Nationality: 'Brazil', Position: 'Attack' },
+    ];
+    const gameData = {
+      mystery_player: 'Ederson',
+      mystery_id: 29035,
+      mystery_nationality: 'Brazil',
+      teammates: [
+        { name: 'Teammate 1', club: 'Club A', seasons: '2010-2012', shared_matches: 30 },
+        { name: 'Teammate 2', club: 'Club A', seasons: '2010-2012', shared_matches: 25 },
+        { name: 'Teammate 3', club: 'Club B', seasons: '2012-2014', shared_matches: 20 },
+        { name: 'Teammate 4', club: 'Club B', seasons: '2012-2014', shared_matches: 15 },
+        { name: 'Teammate 5', club: 'Club C', seasons: '2014-2015', shared_matches: 10 },
+      ],
+    };
+
+    const h = createHarness({
+      globals: { DAILY_PLAYEDWITH_GAME: gameData, ALL_PLAYERS: allPlayers, PUZZLE_NUMBER: 8 },
+      pathname: '/games/played_with.html',
+    });
+    vm.runInContext(playedWithCode, h.sandbox);
+    await h.fireDOMContentLoaded();
+
+    // Explicit wrong dropdown pick (GK Ederson 238223) loses 1 life and does not win
+    await h.submitPlayer(allPlayers[0]);
+    assert.strictEqual(h.modalShows.length, 0, 'Played With: wrong dropdown Ederson must not win');
+    assert.strictEqual(h.getEl('lives-counter').textContent, '4');
+
+    // Duplicate wrong guess (Fred 31005 typed twice) loses 1 life once, then duplicate notice
+    await h.submitTyped('Fred');
+    assert.strictEqual(h.getEl('lives-counter').textContent, '3');
+    await h.submitTyped('Fred');
+    assert.strictEqual(
+      h.getEl('lives-counter').textContent,
+      '3',
+      'Played With: duplicate wrong typed guess must not lose a second life'
+    );
+
+    // Unclicked typed mystery target ("Ederson" -> 29035) wins without life loss
+    await h.submitTyped('Ederson');
+    assert(
+      h.modalShows.some((m) => m && m.won === true),
+      'Played With: unclicked typed shadowed mystery Ederson (29035) must win'
+    );
+  }
+
+  console.log(
+    '  ✓ Typed homonym resolution, explicit wrong picks & duplicates passed for all 6 engines'
+  );
+}
+
 (async () => {
   await testTopTransfers();
   await testPlayerChain();
@@ -975,6 +1495,8 @@ async function testMixedCustomVsNumericNamesakesAcrossEngines() {
   await testThisAndThat();
   await testAllCatalogMixedAndCustomHomonyms();
   await testMixedCustomVsNumericNamesakesAcrossEngines();
+  await testResolveBoardAwarePlayerHelper();
+  await testTypedHomonymResolutionAcrossSixEngines();
   console.log('\n✅ ALL HOMONYM PLAYER_ID MATCHING TESTS PASSED!');
 })().catch((err) => {
   console.error(err);
