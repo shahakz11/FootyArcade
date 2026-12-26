@@ -347,12 +347,12 @@ const PRE_CONSENT_QUEUE_MAX = 20;
 const PRE_CONSENT_QUEUE_KEY = 'fa_pre_consent_queue';
 const PROTECTED_PRE_CONSENT_EVENTS = new Set(
   csv(
-    'page_view,game_start,game_end,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open'
+    'page_view,game_start,game_end,challenge_link_opened,challenge_completed,challenge_link_invalid,share,var_appeal,var_decision,var_error,give_up,how_to_play_auto_open,milestone_unlocked,milestone_badge_share,daily_scorecard_share,backup_export,backup_restore'
   )
 );
 const isProtectedPreConsent = (e) =>
   PROTECTED_PRE_CONSENT_EVENTS.has(e) ||
-  /^(?:open_challenge|pass_and_play|daily_leaderboard|private_league)_/.test(e);
+  /^(?:open_challenge|pass_and_play|daily_leaderboard|private_league|daily_reminder)_/.test(e);
 const BATCH_MAX_COUNT = 10;
 const BATCH_FLUSH_DELAY_MS = 5000;
 const BATCH_MAX_BYTES = 50000;
