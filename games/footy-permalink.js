@@ -43,6 +43,7 @@
     } catch (_) {
       return false;
     }
+    if (slug === 'mundial') slug = 'world-cup';
     const isWc = slug === 'world-cup';
     const isUel = slug === 'europa-league';
     if (!isWc && !isUel && !DOMESTIC_LEAGUES.includes(slug)) return false;

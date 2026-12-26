@@ -1029,9 +1029,9 @@ class TestLeagueModePacksAndHubs(unittest.TestCase):
 
         for label, matches in (
             ("data/world_cup_linem_up.json", raw_matches),
-            ("world-cup/linem_up/c0.json", pack_matches),
+            ("world-cup/linem_up pack", pack_matches),
         ):
-            self.assertEqual(len(matches), 8, f"{label} expected 8 World Cup matches")
+            self.assertGreaterEqual(len(matches), 20, f"{label} expected >= 20 World Cup matches")
             for match in matches:
                 for crest_key in ("home_club_crest", "away_club_crest"):
                     crest = str(match.get(crest_key) or "")
