@@ -9748,6 +9748,167 @@ class TestHistoricalClubsAndLinemUpMarketValueGates(unittest.TestCase):
             f"Unprofiled synthetic threshold guard should remain active for 5813, got: {mv_errors}",
         )
 
+    def test_audit_supporting_datasets_flags_martj42_silent_drop_nationality_and_rate(self):
+        """Tier 1 audit_supporting_datasets flags 100%-dropped nationalities (>=5 scorers) and silent-drop rate regressions."""
+        # 1. Committed dataset must pass with zero silent-drop errors
+        real_verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        real_verifier.audit_supporting_datasets(root_dir=PROJECT_ROOT)
+        real_drop_errors = [
+            i["message"]
+            for i in real_verifier.issues
+            if i["severity"] == "ERROR"
+            and i["game_id"] == "player_career_stats_summary"
+            and (
+                "100% all-zero international tournament breakdowns" in i["message"]
+                or "silent-drop rate" in i["message"]
+            )
+        ]
+        self.assertEqual(
+            real_drop_errors,
+            [],
+            f"Committed summary failed silent-drop guard: {real_drop_errors}",
+        )
+
+        # 2. Synthetic fixture: 5 Irish scorers with all-zero tournament breakdowns must fail Tier 1
+        with tempfile.TemporaryDirectory() as tmpdir:
+            data_dir = os.path.join(tmpdir, "data")
+            os.makedirs(data_dir, exist_ok=True)
+            shutil.copy2(
+                os.path.join(PROJECT_ROOT, "data", "nationality_taxonomy.json"),
+                os.path.join(data_dir, "nationality_taxonomy.json"),
+            )
+            all_players = []
+            profiles = {}
+            for idx in range(1, 6):
+                pid = 70000 + idx
+                name = f"Irish Scorer {idx}"
+                all_players.append({"player_id": pid, "Name": name, "Nationality": "Ireland"})
+                profiles[str(pid)] = {
+                    "player_id": pid,
+                    "name": name,
+                    "nationality": "Ireland",
+                    "image_url": f"https://img.a.transfermarkt.technology/portrait/header/{pid}-1700000000.jpg?lm=1",
+                    "club": {
+                        "appearances": 150,
+                        "goals": 40,
+                        "assists": 15,
+                        "distinct_clubs_count": 1,
+                        "primary_club": "Arsenal",
+                        "clubs": ["Arsenal"],
+                    },
+                    "international": {
+                        "caps": 40,
+                        "goals": 10,
+                        "world_cup_goals": 0,
+                        "euro_goals": 0,
+                        "copa_america_goals": 0,
+                        "qualifier_goals": 0,
+                        "friendly_goals": 0,
+                        "penalties_scored": 0,
+                    },
+                    "overall": {
+                        "total_appearances": 190,
+                        "total_goals": 50,
+                        "total_assists": 15,
+                        "total_ga": 65,
+                    },
+                }
+            with open(os.path.join(tmpdir, "all_players.json"), "w", encoding="utf-8") as f:
+                json.dump(all_players, f)
+            with open(
+                os.path.join(data_dir, "player_career_stats_summary.json"),
+                "w",
+                encoding="utf-8",
+            ) as f:
+                json.dump(
+                    {"as_of_date": "2026-06-30", "count": len(profiles), "profiles": profiles},
+                    f,
+                )
+
+            verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier.audit_supporting_datasets(root_dir=tmpdir)
+            errs = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any(
+                    "nationality 'Ireland' has 100% all-zero international tournament breakdowns (5/5"
+                    in m
+                    for m in errs
+                ),
+                f"Expected 100%-dropped Ireland error, got: {errs}",
+            )
+
+        # 3. Synthetic fixture: 20 scorers (4 per nation) with 4/20 (20%) silent drops must fail rate ceiling
+        with tempfile.TemporaryDirectory() as tmpdir:
+            data_dir = os.path.join(tmpdir, "data")
+            os.makedirs(data_dir, exist_ok=True)
+            shutil.copy2(
+                os.path.join(PROJECT_ROOT, "data", "nationality_taxonomy.json"),
+                os.path.join(data_dir, "nationality_taxonomy.json"),
+            )
+            nations = ["Spain", "France", "Germany", "Italy", "Brazil"]
+            all_players = []
+            profiles = {}
+            pid_seq = 80000
+            for nat in nations:
+                for idx in range(4):
+                    pid_seq += 1
+                    name = f"{nat} Scorer {idx}"
+                    all_players.append({"player_id": pid_seq, "Name": name, "Nationality": nat})
+                    is_dropped = idx == 0 and nat != "Brazil"  # 4/20 = 20% > 12.5%
+                    profiles[str(pid_seq)] = {
+                        "player_id": pid_seq,
+                        "name": name,
+                        "nationality": nat,
+                        "image_url": f"https://img.a.transfermarkt.technology/portrait/header/{pid_seq}-1700000000.jpg?lm=1",
+                        "club": {
+                            "appearances": 150,
+                            "goals": 40,
+                            "assists": 15,
+                            "distinct_clubs_count": 1,
+                            "primary_club": "Arsenal",
+                            "clubs": ["Arsenal"],
+                        },
+                        "international": {
+                            "caps": 40,
+                            "goals": 10,
+                            "world_cup_goals": 0 if is_dropped else 2,
+                            "euro_goals": 0,
+                            "copa_america_goals": 0,
+                            "qualifier_goals": 0 if is_dropped else 5,
+                            "friendly_goals": 0,
+                            "penalties_scored": 0,
+                        },
+                        "overall": {
+                            "total_appearances": 190,
+                            "total_goals": 50,
+                            "total_assists": 15,
+                            "total_ga": 65,
+                        },
+                    }
+            with open(os.path.join(tmpdir, "all_players.json"), "w", encoding="utf-8") as f:
+                json.dump(all_players, f)
+            with open(
+                os.path.join(data_dir, "player_career_stats_summary.json"),
+                "w",
+                encoding="utf-8",
+            ) as f:
+                json.dump(
+                    {"as_of_date": "2026-06-30", "count": len(profiles), "profiles": profiles},
+                    f,
+                )
+
+            verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+            verifier.audit_supporting_datasets(root_dir=tmpdir)
+            errs = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any(
+                    "international tournament silent-drop rate 20.0% (4/20" in m
+                    and "exceeds regression ceiling" in m
+                    for m in errs
+                ),
+                f"Expected silent-drop rate ceiling error, got: {errs}",
+            )
+
     def test_audit_master_entities_rejects_raw_id_disambiguator_and_hc_metadata_mismatch(self):
         """audit_master_entities must reject ^#\\d+$ Disambiguators and historical_careers position/nationality mismatches."""
         verifier = PuzzleVerifier(fix_mode=False, dry_run=True)

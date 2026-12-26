@@ -473,6 +473,7 @@ MANUAL_LEGENDS = {
         "clubs": {"Fluminense", "AC Milan", "Paris Saint-Germain", "Chelsea"},
     },
     "Luis Figo": {
+        "player_id": 3446,
         "nationality": "Portugal",
         "position": "Attack",
         "clubs": {"Sporting CP", "Barcelona", "Real Madrid", "Inter"},
@@ -1427,9 +1428,9 @@ def build_player_career_database(cache_path=None):
                     entity_clubs[pid].add(c2)
                     club_to_entities[c2].add(pid)
 
-    # 3. Load offline historical careers first so crosswalk player_ids can be attached to
-    #    MANUAL_LEGENDS entries (preventing duplicate synthetic legend_* entities such as
-    #    legend_roberto_baggio alongside verified numeric ID 4153).
+    # 3. Load offline historical careers first so explicit crosswalk player_ids can be attached
+    # to MANUAL_LEGENDS entries (preventing duplicate synthetic legend_* entities alongside
+    # verified numeric Transfermarkt IDs like Roberto Baggio 4153).
     hist_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "historical_careers.json")
     hist_data = {}
     if os.path.exists(hist_file):
@@ -1437,12 +1438,17 @@ def build_player_career_database(cache_path=None):
         with open(hist_file, encoding="utf-8") as f_h:
             hist_data = json.load(f_h)
 
+    hist_pid_by_norm = {
+        normalize_player_name(hname): hinfo.get("player_id")
+        for hname, hinfo in hist_data.items()
+        if hinfo.get("player_id") is not None
+    }
     if isinstance(MANUAL_LEGENDS, dict):
         manual_with_pids = {}
         for mname, minfo in MANUAL_LEGENDS.items():
             merged_info = dict(minfo)
-            if not merged_info.get("player_id") and mname in hist_data:
-                h_pid = hist_data[mname].get("player_id")
+            if not merged_info.get("player_id"):
+                h_pid = hist_pid_by_norm.get(normalize_player_name(mname))
                 if h_pid is not None:
                     merged_info["player_id"] = h_pid
             manual_with_pids[mname] = merged_info
