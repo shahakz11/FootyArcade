@@ -5502,12 +5502,19 @@
   function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzleNum) {
     const isEs = isSpanishLocale();
     const win = getWin();
-    const m = (win?.location?.pathname || '').match(/_(?:(d)|p)(\d+)\.html$/i);
-    const isArchive = !!(m || win?.IS_BACK_IN_TIME);
+    const pathname = win?.location?.pathname || '';
+    const m = pathname.match(/_(?:(d)|p)(\d+)\.html$/i);
     const curNum =
       typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
         ? currentPuzzleNum
         : getActiveGameMetadata().puzzleNum;
+    const isArchive = m?.[1]
+      ? true
+      : m
+        ? typeof win?.IS_BACK_IN_TIME === 'boolean'
+          ? win.IS_BACK_IN_TIME
+          : resolveIsBackInTime(pathname, gameId, curNum)
+        : !!win?.IS_BACK_IN_TIME;
     const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
     const readStatus = (n, arch, today) => {
       try {
@@ -25119,9 +25126,16 @@
       }
       const meta = getActiveGameMetadata();
       const activeGameId = opts.gameId || meta.gameId || '';
-      const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
-        (typeof window !== 'undefined' && window.location?.pathname) || ''
-      );
+      const isArchivePath =
+        typeof opts.isBackInTime === 'boolean'
+          ? opts.isBackInTime
+          : typeof window !== 'undefined' && typeof window.IS_BACK_IN_TIME === 'boolean'
+            ? window.IS_BACK_IN_TIME
+            : typeof meta.isBackInTime === 'boolean'
+              ? meta.isBackInTime
+              : /_(?:p|d)\d+\.html$/i.test(
+                  (typeof window !== 'undefined' && window.location?.pathname) || ''
+                );
       const leagueApi = typeof window !== 'undefined' ? window.FootyLeagueMode : null;
       const activeLeague =
         !isArchivePath &&
@@ -25788,8 +25802,6 @@
           if (
             !activeLeague &&
             !isArchivePath &&
-            !opts.isBackInTime &&
-            !meta.isBackInTime &&
             !opts.isPassAndPlay &&
             !window.FootyPassAndPlay?.isActive?.() &&
             activeGameId &&

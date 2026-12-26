@@ -22,18 +22,6 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 VALID_DISPLAY_MODES = frozenset({"fullscreen", "standalone", "minimal-ui", "browser"})
 
-# Active game families whose templates emit <meta name="theme-color" content="#f8fafc"/>.
-THEME_COLOR_GAME_IDS = (
-    "anyone_but",
-    "linem_up",
-    "more_or_less",
-    "passport_fc",
-    "played_with",
-    "player_chain",
-    "teammates",
-    "this_and_that",
-)
-
 
 def read_png_dimensions(png_path: Path) -> tuple[int, int]:
     """Read (width, height) from a PNG file's IHDR chunk using stdlib struct."""
@@ -260,31 +248,23 @@ class TestPwaManifestAndMetadata(unittest.TestCase):
                 tc_tag = re.search(
                     r'<meta\b[^>]*name=["\']theme-color["\'][^>]*>', html_text, re.IGNORECASE
                 )
-                if tc_tag is not None:
-                    tc_content = re.search(
-                        r'content=["\']([^"\']+)["\']', tc_tag.group(0), re.IGNORECASE
-                    )
-                    self.assertIsNotNone(
-                        tc_content, f"Staged {rel_html} theme-color tag missing content attribute"
-                    )
-                    self.assertEqual(
-                        tc_content.group(1).strip().lower(),
-                        expected_theme_color,
-                        f"Staged {rel_html} theme-color {tc_content.group(1)!r} != manifest {expected_theme_color!r}",
-                    )
-                    theme_color_checked += 1
+                self.assertIsNotNone(
+                    tc_tag, f"Staged page {rel_html} is missing <meta name='theme-color'>"
+                )
+                tc_content = re.search(
+                    r'content=["\']([^"\']+)["\']', tc_tag.group(0), re.IGNORECASE
+                )
+                self.assertIsNotNone(
+                    tc_content, f"Staged {rel_html} theme-color tag missing content attribute"
+                )
+                self.assertEqual(
+                    tc_content.group(1).strip().lower(),
+                    expected_theme_color,
+                    f"Staged {rel_html} theme-color {tc_content.group(1)!r} != manifest {expected_theme_color!r}",
+                )
+                theme_color_checked += 1
 
-            # Ensure all game families that already emit theme-color keep it in staged EN & ES HTML
-            for game_id in THEME_COLOR_GAME_IDS:
-                for rel_html in (f"games/{game_id}.html", f"es/games/{game_id}.html"):
-                    html_text = (dist_dir / rel_html).read_text(encoding="utf-8", errors="ignore")
-                    self.assertRegex(
-                        html_text,
-                        r'<meta\b[^>]*name=["\']theme-color["\'][^>]*>',
-                        f"Expected staged {rel_html} to retain <meta name='theme-color'>",
-                    )
-
-            self.assertGreaterEqual(theme_color_checked, len(THEME_COLOR_GAME_IDS) * 2)
+            self.assertEqual(theme_color_checked, len(staged_pages))
 
 
 if __name__ == "__main__":
