@@ -1710,16 +1710,22 @@ const OFFLINE_ESSENTIAL_CHUNK_PREFIXES = [
   'share',
   'stats',
   'var',
-  'header-overflow',
 ];
+
+const PRECACHE_BOOT_CHUNK_PREFIXES = ['delegated-analytics', 'header-overflow'];
 
 function isOfflineEssentialChunkName(chunkName) {
   return OFFLINE_ESSENTIAL_CHUNK_PREFIXES.some((prefix) => chunkName.startsWith(`${prefix}-`));
 }
 
+function isPrecacheBootChunkName(chunkName) {
+  return PRECACHE_BOOT_CHUNK_PREFIXES.some((prefix) => chunkName.startsWith(`${prefix}-`));
+}
+
 function extractStaticEntryChunks(outputsOrRoot = ROOT, options = {}) {
   const entryRelPath = (options && options.entryRelPath) || 'games/footy-ui.min.js';
   const includeOfflineEssential = Boolean(options && options.includeOfflineEssential);
+  const includePrecacheBoot = Boolean(options && options.includePrecacheBoot);
   const byRel = new Map();
   if (Array.isArray(outputsOrRoot)) {
     for (const item of outputsOrRoot) {
@@ -1754,12 +1760,15 @@ function extractStaticEntryChunks(outputsOrRoot = ROOT, options = {}) {
     }
   }
 
-  if (includeOfflineEssential) {
+  if (includeOfflineEssential || includePrecacheBoot) {
     for (const match of entryContent.matchAll(
       /\bimport\s*\(\s*["']\.\/chunks\/([^"']+\.js)["']\s*\)/g
     )) {
       const chunkName = match[1];
-      if (isOfflineEssentialChunkName(chunkName) && !visited.has(chunkName)) {
+      const matchesDynamic =
+        (includeOfflineEssential && isOfflineEssentialChunkName(chunkName)) ||
+        (includePrecacheBoot && isPrecacheBootChunkName(chunkName));
+      if (matchesDynamic && !visited.has(chunkName)) {
         visited.add(chunkName);
         queue.push(chunkName);
       }
@@ -1797,7 +1806,9 @@ function extractStaticFootyShellChunks(outputsOrRoot = ROOT, options = {}) {
 }
 
 function extractPrecacheFootyUiChunks(outputsOrRoot = ROOT) {
-  return extractStaticFootyUiChunks(outputsOrRoot);
+  return extractStaticFootyUiChunks(outputsOrRoot, {
+    includePrecacheBoot: true,
+  });
 }
 
 function extractDailyPackLazyChunks(outputsOrRoot = ROOT) {
@@ -2281,6 +2292,7 @@ module.exports = {
   RUNTIME_CACHE_MANIFEST_REL,
   RUNTIME_CACHE_TRACKED_BUNDLES,
   OFFLINE_ESSENTIAL_CHUNK_PREFIXES,
+  PRECACHE_BOOT_CHUNK_PREFIXES,
   extractStaticEntryChunks,
   extractStaticFootyUiChunks,
   extractStaticFootyShellChunks,

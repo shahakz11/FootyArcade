@@ -338,11 +338,15 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             1,
             "Expected at least one static ESM chunk imported by games/footy-ui.min.js",
         )
-        self.assertEqual(
-            precache_ui_chunks,
-            static_ui_chunks,
-            "Precached footy-ui ESM chunks must match only static entry chunks (no lazy UI chunks)",
+        self.assertTrue(
+            set(static_ui_chunks).issubset(set(precache_ui_chunks)),
+            "Precached footy-ui ESM chunks must include all static entry chunks",
         )
+        for boot_prefix in fetch_daily.PRECACHE_BOOT_CHUNK_PREFIXES:
+            self.assertTrue(
+                any(chunk.startswith(f"{boot_prefix}-") for chunk in precache_ui_chunks),
+                f"Boot chunk {boot_prefix}-*.js must be in precache_ui_chunks",
+            )
         for lazy_prefix in fetch_daily.OFFLINE_ESSENTIAL_CHUNK_PREFIXES:
             self.assertFalse(
                 any(chunk.startswith(f"{lazy_prefix}-") for chunk in precache_ui_chunks),
@@ -477,7 +481,6 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "share",
             "stats",
             "var",
-            "header-overflow",
         )
         for prefix in expected_core_prefixes:
             self.assertIn(
