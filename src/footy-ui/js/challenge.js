@@ -2505,7 +2505,6 @@ function _renderDashboardView(card, challenge, opts = {}) {
         gameId: challenge.gameId,
         puzzleNum: challenge.puzzleNum,
         challenge_id: challenge.id,
-        next_challenge_id: nextChallengeId,
         locale: lang,
         useBeacon: true,
         extraDetails: `challenge_id: ${challenge.id} | next_challenge_id: ${nextChallengeId}`,
