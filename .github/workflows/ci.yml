@@ -450,12 +450,13 @@ jobs:
           python3 scripts/run_unittest.py --fail-on-skip "${target_list[@]}"
 
       - name: Upload visual rubric screenshots and report
-        if: ${{ always() && matrix.upload_visual_artifacts }}
+        if: ${{ !cancelled() && matrix.upload_visual_artifacts && (github.event_name == 'pull_request' || failure()) }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: visual-rubric-screenshots-pr-${{ github.event.pull_request.number || github.run_id }}
+          name: visual-rubric-screenshots-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/visual-rubric
-          retention-days: 14
+          retention-days: 5
+          if-no-files-found: ignore
 
   playwright-e2e-tests:
     name: Playwright E2E Tests

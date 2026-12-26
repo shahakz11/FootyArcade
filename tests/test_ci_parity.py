@@ -3018,9 +3018,9 @@ jobs:
             "AXE_CORE_PATH must not be set unconditionally in step env",
         )
         self.assertIn(
-            "if: ${{ always() && matrix.upload_visual_artifacts }}",
+            "if: ${{ !cancelled() && matrix.upload_visual_artifacts && (github.event_name == 'pull_request' || failure()) }}",
             steps_block,
-            "Visual rubric artifact upload must run with always() && matrix.upload_visual_artifacts",
+            "Visual rubric artifact upload must run with !cancelled() && matrix.upload_visual_artifacts && (github.event_name == 'pull_request' || failure())",
         )
         self.assertIn(
             "uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
@@ -3028,9 +3028,19 @@ jobs:
             "Visual rubric artifact upload must use the pinned actions/upload-artifact SHA",
         )
         self.assertIn(
-            "retention-days: 14",
+            "name: visual-rubric-screenshots-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}-attempt-${{ github.run_attempt }}",
             steps_block,
-            "Visual rubric artifact upload must set retention-days: 14",
+            "Visual rubric artifact upload must version by github.run_attempt and disambiguate PR vs non-PR runs",
+        )
+        self.assertIn(
+            "retention-days: 5",
+            steps_block,
+            "Visual rubric artifact upload must set retention-days: 5",
+        )
+        self.assertIn(
+            "if-no-files-found: ignore",
+            steps_block,
+            "Visual rubric artifact upload must set if-no-files-found: ignore",
         )
 
         # Verify lightweight aggregator job preserves the required Playwright E2E Tests check name
