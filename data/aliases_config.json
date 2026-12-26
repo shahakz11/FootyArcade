@@ -2471,6 +2471,20 @@
           "PFK Zvyagel"
         ],
         "hidden": false
+      },
+      {
+        "display_name": "Logroñés",
+        "aliases": [
+          "CD Logroñés"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Vasas",
+        "aliases": [
+          "Vasas SC"
+        ],
+        "hidden": false
       }
     ],
     "hidden_standalone": [

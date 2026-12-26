@@ -1319,16 +1319,16 @@ Sofyan Amrabat,287579,Fiorentina,Fenerbahçe,12000000.0,2025-07-01,132,Fenerbah�
 Diego Carlos,329145,Aston Villa,Fenerbahçe,11470000.0,2025-01-23,132,Fenerbahçe
 Ederson,238223,Manchester City,Fenerbahçe,11000000.0,2025-09-02,132,Fenerbahçe
 Raúl Meireles,13168,Chelsea,Fenerbahçe,10000000.0,2012-09-03,132,Fenerbahçe
-Omari Hutchinson,741238,Ipswich Town,Nottingham Forest,43400000.0,2025-08-16,133,Nottingham Forest
-Dan Ndoye,365108,Bologna,Nottingham Forest,42000000.0,2025-07-31,133,Nottingham Forest
-Elliot Anderson,567576,Newcastle United,Nottingham Forest,41200000.0,2024-07-01,133,Nottingham Forest
-Ibrahim Sangaré,375885,PSV Eindhoven,Nottingham Forest,35000000.0,2023-09-01,133,Nottingham Forest
-Dilane Bakwa,540664,R. Strasbourg,Nottingham Forest,35000000.0,2025-09-01,133,Nottingham Forest
-Arnaud Kalimuendo,585959,Rennes,Nottingham Forest,30000000.0,2025-08-18,133,Nottingham Forest
-Morgan Gibbs-White,429014,Wolves,Nottingham Forest,29500000.0,2022-08-19,133,Nottingham Forest
-James McAtee,583199,Manchester City,Nottingham Forest,25500000.0,2025-08-16,133,Nottingham Forest
-Anthony Elanga,583189,Manchester United,Nottingham Forest,22930000.0,2023-07-25,133,Nottingham Forest
-Taiwo Awoniyi,295313,Union Berlin,Nottingham Forest,20500000.0,2022-07-01,133,Nottingham Forest
+Aron Dønnum,476836,Standard Liège,Toulouse,6500000.0,2023-09-01,133,Toulouse
+Charlie Cresswell,597659,Leeds United,Toulouse,6500000.0,2024-07-08,133,Toulouse
+Thijs Dallinga,538964,Excelsior,Toulouse,6500000.0,2022-07-01,133,Toulouse
+Yann Gboho,463613,Cercle Brugge,Toulouse,6500000.0,2024-01-08,133,Toulouse
+Frank Magri,807689,Bastia,Toulouse,6000000.0,2023-07-21,133,Toulouse
+Zakaria Aboukhlal,393238,AZ Alkmaar,Toulouse,6000000.0,2022-07-01,133,Toulouse
+Gabriel Suazo,385105,Colo-Colo,Toulouse,6000000.0,2023-01-16,133,Toulouse
+Cristian Cásseres Jr.,467632,New York Red Bulls,Toulouse,6000000.0,2023-07-07,133,Toulouse
+Shavy Babicka,916920,Aris Limassol,Toulouse,6000000.0,2024-01-18,133,Toulouse
+Mark McKenzie,429259,KRC Genk,Toulouse,6000000.0,2024-08-16,133,Toulouse
 Jackson Martínez,74418,Atletico Madrid,GZ Evergrande,42000000.0,2016-02-03,134,GZ Evergrande
 Paulinho,57229,Barcelona,GZ Evergrande,42000000.0,2019-01-01,134,GZ Evergrande
 Talisca,258626,Benfica,GZ Evergrande,19200000.0,2019-01-01,134,GZ Evergrande
@@ -1379,96 +1379,96 @@ Mbaye Diagne,271966,Kasimpasa,Galatasaray,13000000.0,2019-01-31,138,Galatasaray
 Younès Belhanda,118022,Dynamo Kyiv,Galatasaray,10000000.0,2017-07-03,138,Galatasaray
 Mauro Icardi,68863,Paris Saint-Germain,Galatasaray,10000000.0,2023-07-26,138,Galatasaray
 Davinson Sánchez,341429,Tottenham,Galatasaray,9500000.0,2023-09-04,138,Galatasaray
-Xavi Simons,566931,RB Leipzig,Tottenham,65000000.0,2025-08-29,139,Tottenham
-Dominic Solanke,258889,Bournemouth,Tottenham,64300000.0,2024-08-10,139,Tottenham
-Mohammed Kudus,543499,West Ham United,Tottenham,63800000.0,2025-07-10,139,Tottenham
-Tanguy Ndombélé,450936,Lyon,Tottenham,62000000.0,2019-07-02,139,Tottenham
-Richarlison,378710,Everton,Tottenham,58000000.0,2022-07-01,139,Tottenham
-Brennan Johnson,470607,Nottingham Forest,Tottenham,55000000.0,2023-09-01,139,Tottenham
-Cristian Romero,355915,Atalanta,Tottenham,53800000.0,2022-08-30,139,Tottenham
-James Maddison,294057,Leicester City,Tottenham,46300000.0,2023-07-01,139,Tottenham
-Davinson Sánchez,341429,Ajax,Tottenham,42000000.0,2017-08-23,139,Tottenham
-Archie Gray,922693,Leeds United,Tottenham,41250000.0,2024-07-02,139,Tottenham
-Diego Valdés,249776,Santos Laguna,Amèrica,10600000.0,2022-01-01,140,Amèrica
-Allan Saint-Maximin,272642,Al-Ahli Saudi,Amèrica,10300000.0,2025-08-12,140,Amèrica
-Kevin Álvarez,572705,Pachuca,Amèrica,10250000.0,2023-07-01,140,Amèrica
-Julián Quiñones,416090,Atlas,Amèrica,9170000.0,2023-07-03,140,Amèrica
-Darwin Quintero,55666,Santos Laguna,Amèrica,9000000.0,2015-01-01,140,Amèrica
-Érick Sánchez,370875,Pachuca,Amèrica,9000000.0,2024-07-01,140,Amèrica
-Roger Martínez,285771,Villarreal,Amèrica,8500000.0,2018-07-02,140,Amèrica
-Víctor Dávila,366143,CSKA Moscow,Amèrica,7500000.0,2024-09-15,140,Amèrica
-Rubens Sambueza,26268,Tecos,Amèrica,7430000.0,2012-07-01,140,Amèrica
-Oribe Peralta,53563,Santos Laguna,Amèrica,7290000.0,2014-07-01,140,Amèrica
-Ruben van Bommel,735701,AZ Alkmaar,PSV Eindhoven,15800000.0,2025-07-11,141,PSV Eindhoven
-Hirving Lozano,316889,Napoli,PSV Eindhoven,15000000.0,2023-09-01,141,PSV Eindhoven
-Paul Wanner,900909,Bayern Munich,PSV Eindhoven,15000000.0,2025-08-22,141,PSV Eindhoven
-Noa Lang,339332,Club Brugge,PSV Eindhoven,12500000.0,2023-07-08,141,PSV Eindhoven
-Jerdy Schouten,347900,Bologna,PSV Eindhoven,12350000.0,2023-08-16,141,PSV Eindhoven
-Bruma,139396,RB Leipzig,PSV Eindhoven,12000000.0,2019-07-01,141,PSV Eindhoven
-Malik Tillman,467437,Bayern Munich,PSV Eindhoven,12000000.0,2024-07-01,141,PSV Eindhoven
-Timo Baumgartl,187491,Stuttgart,PSV Eindhoven,12000000.0,2019-07-26,141,PSV Eindhoven
-Ricardo Pepi,627207,Augsburg,PSV Eindhoven,11000000.0,2023-07-07,141,PSV Eindhoven
-Maximiliano Romero,365758,Vélez Sarsfield,PSV Eindhoven,10000000.0,2018-01-01,141,PSV Eindhoven
-Georginio Rutter,538977,Hoffenheim,Leeds United,40500000.0,2023-01-14,142,Leeds United
-Brenden Aaronson,393323,Salzburg,Leeds United,32840000.0,2022-07-01,142,Leeds United
-Rodrigo,131505,Valencia,Leeds United,30000000.0,2020-08-29,142,Leeds United
-Daniel James,319301,Manchester United,Leeds United,29100000.0,2021-08-31,142,Leeds United
-Rio Ferdinand,3235,West Ham United,Leeds United,26000000.0,2000-11-26,142,Leeds United
-Luis Sinisterra,512385,Feyenoord,Leeds United,25000000.0,2022-07-07,142,Leeds United
-Jean-Kévin Augustin,264956,RB Leipzig,Leeds United,21000000.0,2020-07-01,142,Leeds United
-Diego Llorente,246291,Real Sociedad,Leeds United,20000000.0,2020-09-24,142,Leeds United
-Anton Stach,344069,Hoffenheim,Leeds United,20000000.0,2025-07-22,142,Leeds United
-Noah Okafor,346890,AC Milan,Leeds United,19000000.0,2025-08-21,142,Leeds United
-James Rodríguez,88103,Porto,AS Monaco,45000000.0,2013-07-01,143,AS Monaco
-Radamel Falcao,39152,Atletico Madrid,AS Monaco,43000000.0,2013-07-01,143,AS Monaco
-Wissam Ben Yedder,146854,Sevilla,AS Monaco,40000000.0,2019-08-14,143,AS Monaco
-Gelson Martins,257448,Atletico Madrid,AS Monaco,30000000.0,2019-07-01,143,AS Monaco
-Keita Baldé,238752,Lazio,AS Monaco,30000000.0,2017-08-29,143,AS Monaco
-Folarin Balogun,503770,Arsenal,AS Monaco,30000000.0,2023-08-30,143,AS Monaco
-Aleksandr Golovin,263918,CSKA Moscow,AS Monaco,30000000.0,2018-07-27,143,AS Monaco
-Youri Tielemans,249565,Anderlecht,AS Monaco,25000000.0,2017-07-01,143,AS Monaco
-João Moutinho,29364,Porto,AS Monaco,25000000.0,2013-07-01,143,AS Monaco
-Pietro Pellegri,364133,Genoa,AS Monaco,20900000.0,2018-01-27,143,AS Monaco
-Abakar Sylla,962555,Club Brugge,R. Strasbourg,20000000.0,2023-07-15,144,R. Strasbourg
-Joaquín Panichelli,1064871,Alavés,R. Strasbourg,17000000.0,2025-07-27,144,R. Strasbourg
-Lucas Høgsberg,926978,Nordsjaelland,R. Strasbourg,15000000.0,2025-08-09,144,R. Strasbourg
-Mathis Amougou,1010854,Chelsea,R. Strasbourg,14500000.0,2025-07-12,144,R. Strasbourg
-Emmanuel Emegha,559328,Sturm Graz,R. Strasbourg,13000000.0,2023-07-22,144,R. Strasbourg
-Sékou Mara,557612,Southampton,R. Strasbourg,12000000.0,2024-08-21,144,R. Strasbourg
-Sebastian Nanasi,579928,Malmö,R. Strasbourg,11000000.0,2024-08-23,144,R. Strasbourg
-Andrew Omobamidele,621993,Nottingham Forest,R. Strasbourg,10500000.0,2025-07-01,144,R. Strasbourg
-Valentín Barco,849410,Brighton,R. Strasbourg,10000000.0,2025-07-02,144,R. Strasbourg
-Mamadou Sarr,910905,Lyon,R. Strasbourg,10000000.0,2024-08-22,144,R. Strasbourg
-Jarell Quansah,632349,Liverpool,Bayer Leverkusen,35000000.0,2025-07-02,145,Bayer Leverkusen
-Malik Tillman,467437,PSV Eindhoven,Bayer Leverkusen,35000000.0,2025-07-12,145,Bayer Leverkusen
-Eliesse Ben Seghir,810895,AS Monaco,Bayer Leverkusen,32000000.0,2025-08-31,145,Bayer Leverkusen
-Kerem Demirbay,125858,Hoffenheim,Bayer Leverkusen,32000000.0,2019-07-01,145,Bayer Leverkusen
-Patrik Schick,242086,Roma,Bayer Leverkusen,26500000.0,2020-09-08,145,Bayer Leverkusen
-Loïc Badé,730581,Sevilla,Bayer Leverkusen,25000000.0,2025-08-21,145,Bayer Leverkusen
-Equi Fernández,664708,Al-Qadsiah,Bayer Leverkusen,25000000.0,2025-09-01,145,Bayer Leverkusen
-Nathan Tella,340322,Southampton,Bayer Leverkusen,23300000.0,2023-08-27,145,Bayer Leverkusen
-Odilon Kossounou,644771,Club Brugge,Bayer Leverkusen,23000000.0,2021-07-22,145,Bayer Leverkusen
-Victor Boniface,656681,Union SG,Bayer Leverkusen,22600000.0,2023-07-22,145,Bayer Leverkusen
-Emil Audero,256339,Juventus,Sampdoria,20000000.0,2019-07-01,146,Sampdoria
-Duván Zapata,73794,Napoli,Sampdoria,18500000.0,2018-07-01,146,Sampdoria
-Gianluca Caprari,146752,Inter,Sampdoria,15000000.0,2017-07-01,146,Sampdoria
-Jakub Jankto,319160,Udinese,Sampdoria,14500000.0,2019-07-01,146,Sampdoria
-Jeison Murillo,131102,Valencia,Sampdoria,13300000.0,2020-01-14,146,Sampdoria
-Luis Muriel,119228,Udinese,Sampdoria,12000000.0,2015-07-01,146,Sampdoria
-Manolo Gabbiadini,112343,Southampton,Sampdoria,11900000.0,2019-01-11,146,Sampdoria
-Omar Colley,174733,KRC Genk,Sampdoria,9250000.0,2018-07-01,146,Sampdoria
-Giampaolo Pazzini,19447,Fiorentina,Sampdoria,9000000.0,2009-01-15,146,Sampdoria
-Nicola Murru,171399,Cagliari,Sampdoria,9000000.0,2017-07-01,146,Sampdoria
-Jude Bellingham,581678,Borussia Dortmund,Real Madrid,127000000.0,2023-07-01,147,Real Madrid
-Eden Hazard,50202,Chelsea,Real Madrid,120800000.0,2019-07-01,147,Real Madrid
-Gareth Bale,39381,Tottenham,Real Madrid,101000000.0,2013-09-01,147,Real Madrid
-Cristiano Ronaldo,8198,Manchester United,Real Madrid,94000000.0,2009-07-06,147,Real Madrid
-Aurélien Tchouaméni,413112,AS Monaco,Real Madrid,80000000.0,2022-07-01,147,Real Madrid
-Zinedine Zidane,custom:player:zinedine-zidane-france-midfield,Juventus,Real Madrid,77500000.0,2001-07-09,147,Real Madrid
-James Rodríguez,88103,AS Monaco,Real Madrid,75000000.0,2014-07-22,147,Real Madrid
-Kaká,3366,AC Milan,Real Madrid,67000000.0,2009-07-01,147,Real Madrid
-Luka Jović,257462,Eintracht Frankfurt,Real Madrid,63000000.0,2019-07-02,147,Real Madrid
-Dean Huijsen,890290,Bournemouth,Real Madrid,62500000.0,2025-06-01,147,Real Madrid
+Matthis Abline,659543,Rennes,Nantes,10000000.0,2024-07-03,139,Nantes
+Anthony Limbombe,140803,Club Brugge,Nantes,8250000.0,2018-08-23,139,Nantes
+Ludovic Blas,288225,Guingamp,Nantes,8000000.0,2020-07-01,139,Nantes
+Alban Lafont,357117,Fiorentina,Nantes,7500000.0,2021-07-01,139,Nantes
+Moses Simon,274862,Levante,Nantes,6000000.0,2020-07-01,139,Nantes
+Mostafa Mohamed,462348,Galatasaray,Nantes,6000000.0,2023-07-01,139,Nantes
+Douglas Augusto,393621,PAOK,Nantes,6000000.0,2023-08-12,139,Nantes
+Johann Lepenant,585973,Lyon,Nantes,6000000.0,2024-08-10,139,Nantes
+Pedro Chirivella,242273,Liverpool,Nantes,6000000.0,2020-07-01,139,Nantes
+Jean-Charles Castelletto,182875,Stade Brestois 29,Nantes,6000000.0,2020-07-01,139,Nantes
+Téji Savanier,127156,Nîmes Olympique,Montpellier HSC,9500000.0,2019-07-02,140,Montpellier HSC
+Akor Adams,607034,Lillestrøm,Montpellier HSC,6500000.0,2023-08-07,140,Montpellier HSC
+Stephy Mavididi,340328,Juventus,Montpellier HSC,6300000.0,2020-07-01,140,Montpellier HSC
+Andy Delort,122797,Toulouse,Montpellier HSC,6000000.0,2019-07-01,140,Montpellier HSC
+Gaëtan Laborde,181378,G. Bordeaux,Montpellier HSC,6000000.0,2018-08-16,140,Montpellier HSC
+Florent Mollet,222859,Metz,Montpellier HSC,6000000.0,2018-07-11,140,Montpellier HSC
+Becir Omeragic,507344,Zürich,Montpellier HSC,6000000.0,2023-07-01,140,Montpellier HSC
+Mousa Tamari,551505,OH Leuven,Montpellier HSC,6000000.0,2023-07-01,140,Montpellier HSC
+Jordan Ferri,118284,Lyon,Montpellier HSC,6000000.0,2019-07-01,140,Montpellier HSC
+Benjamin Lecomte,127181,AS Monaco,Montpellier HSC,6000000.0,2023-01-26,140,Montpellier HSC
+Adrian Grbic,167342,Clermont Foot 63,Lorient,9000000.0,2020-07-08,141,Lorient
+Terem Moffi,538874,KV Kortrijk,Lorient,8000000.0,2020-10-01,141,Lorient
+Isaak Touré,708678,Marseille,Lorient,8000000.0,2023-09-01,141,Lorient
+Formose Mendy,649023,Amiens,Lorient,7500000.0,2023-07-20,141,Lorient
+Mohamed Bamba,1178475,Wolfsberg,Lorient,6000000.0,2024-01-26,141,Lorient
+Romain Faivre,555076,Lyon,Lorient,6000000.0,2023-01-28,141,Lorient
+Montassar Talbi,496706,Rubin Kazan,Lorient,6000000.0,2022-07-18,141,Lorient
+Yvon Mvogo,147051,RB Leipzig,Lorient,6000000.0,2022-07-13,141,Lorient
+Laurent Abergel,238626,Nancy,Lorient,6000000.0,2019-07-26,141,Lorient
+Aiyegun Tosin,239647,Zürich,Lorient,6000000.0,2023-07-25,141,Lorient
+Mohamed Daramy,574385,Ajax,Stade Reims,12000000.0,2023-08-11,142,Stade Reims
+Keito Nakamura,405397,LASK,Stade Reims,12000000.0,2023-08-10,142,Stade Reims
+Joseph Okumu,453376,KAA Gent,Stade Reims,12000000.0,2023-07-22,142,Stade Reims
+Junya Ito,348791,KRC Genk,Stade Reims,10000000.0,2022-07-29,142,Stade Reims
+Oumar Diakité,847279,Salzburg,Stade Reims,6000000.0,2023-07-01,142,Stade Reims
+Reda Khadra,405686,Brighton,Stade Reims,6000000.0,2023-07-21,142,Stade Reims
+Sergio Akieme,355627,Almería,Stade Reims,6000000.0,2024-02-01,142,Stade Reims
+Teddy Teuma,409153,Union SG,Stade Reims,6000000.0,2023-07-07,142,Stade Reims
+Marshall Munetsi,414908,Orlando Pirates,Stade Reims,6000000.0,2019-07-01,142,Stade Reims
+Emmanuel Agbadou,683895,KAS Eupen,Stade Reims,6000000.0,2022-07-01,142,Stade Reims
+Mama Baldé,325223,Lyon,Stade Brestois 29,6000000.0,2024-08-30,143,Stade Brestois 29
+Romain Del Castillo,353399,Rennes,Stade Brestois 29,6000000.0,2021-08-31,143,Stade Brestois 29
+Pierre Lees-Melou,377393,Norwich City,Stade Brestois 29,6000000.0,2022-07-23,143,Stade Brestois 29
+Mahdi Camara,324795,Saint-Étienne,Stade Brestois 29,6000000.0,2023-07-01,143,Stade Brestois 29
+Ludovic Ajorque,283994,Mainz 05,Stade Brestois 29,6000000.0,2024-07-25,143,Stade Brestois 29
+Bradley Locko,805908,Stade Reims,Stade Brestois 29,6000000.0,2023-07-27,143,Stade Brestois 29
+Kenny Lala,174196,Olympiacos,Stade Brestois 29,6000000.0,2023-01-01,143,Stade Brestois 29
+Marco Bizot,124884,AZ Alkmaar,Stade Brestois 29,6000000.0,2021-08-04,143,Stade Brestois 29
+Jonas Martin,127142,Lille,Stade Brestois 29,6000000.0,2023-07-20,143,Stade Brestois 29
+Lilian Brassier,485960,Rennes,Stade Brestois 29,6000000.0,2021-07-01,143,Stade Brestois 29
+Paul Bernardoni,318507,G. Bordeaux,Angers SCO,7500000.0,2020-07-01,144,Angers SCO
+Sofiane Boufal,232271,Southampton,Angers SCO,6000000.0,2020-10-05,144,Angers SCO
+Batista Mendy,395234,Nantes,Angers SCO,6000000.0,2021-07-19,144,Angers SCO
+Himad Abdelli,592979,Le Havre,Angers SCO,6000000.0,2022-07-01,144,Angers SCO
+Yahia Fofana,418651,Le Havre,Angers SCO,6000000.0,2022-07-01,144,Angers SCO
+Nabil Bentaleb,245537,Schalke,Angers SCO,6000000.0,2022-01-06,144,Angers SCO
+Azzedine Ounahi,593482,Avranches,Angers SCO,6000000.0,2021-07-14,144,Angers SCO
+Loïs Diony,126552,Saint-Étienne,Angers SCO,6000000.0,2020-09-10,144,Angers SCO
+Angelo Fulgini,250013,Valenciennes,Angers SCO,6000000.0,2017-07-06,144,Angers SCO
+Jeff Reine-Adélaïde,326300,Arsenal,Angers SCO,6000000.0,2018-07-26,144,Angers SCO
+Georges Mikautadze,729814,Ajax,Metz,13000000.0,2024-07-01,145,Metz
+Kévin N'Doram,342209,AS Monaco,Metz,6000000.0,2020-07-01,145,Metz
+Habib Maïga,293944,Saint-Étienne,Metz,6000000.0,2019-07-01,145,Metz
+Lamine Camara,918969,Génération Foot,Metz,6000000.0,2023-02-01,145,Metz
+Pape Matar Sarr,568693,Génération Foot,Metz,6000000.0,2020-09-15,145,Metz
+Ismaïla Sarr,410225,Génération Foot,Metz,6000000.0,2016-07-13,145,Metz
+Kevin Van Den Kerkhof,400680,Bastia,Metz,6000000.0,2023-08-31,145,Metz
+Fabien Centonze,384859,Lens,Metz,6000000.0,2019-07-01,145,Metz
+Matthieu Udol,344886,RFC Seraing,Metz,6000000.0,2016-01-31,145,Metz
+Alexandre Oukidja,56809,R. Strasbourg,Metz,6000000.0,2018-07-01,145,Metz
+Ado Onaiwu,308133,Toulouse,AJ Auxerre,6000000.0,2023-08-28,146,AJ Auxerre
+Gaëtan Perrin,353404,Orléans,AJ Auxerre,6000000.0,2021-07-01,146,AJ Auxerre
+Gideon Mensah,397171,Salzburg,AJ Auxerre,6000000.0,2022-08-12,146,AJ Auxerre
+Jubal,149928,Vitória Setúbal,AJ Auxerre,6000000.0,2020-09-02,146,AJ Auxerre
+Hamed Traoré,391065,Bournemouth,AJ Auxerre,6000000.0,2024-08-27,146,AJ Auxerre
+Donovan Léon,170911,Stade Brestois 29,AJ Auxerre,6000000.0,2020-07-01,146,AJ Auxerre
+Elisha Owusu,395695,KAA Gent,AJ Auxerre,6000000.0,2023-01-16,146,AJ Auxerre
+Sinaly Diomandé,702441,Lyon,AJ Auxerre,6000000.0,2024-08-30,146,AJ Auxerre
+Clément Akpa,806793,Orléans,AJ Auxerre,6000000.0,2021-07-01,146,AJ Auxerre
+Theo Bair,501709,Motherwell,AJ Auxerre,6000000.0,2024-07-16,146,AJ Auxerre
+Marc Cucurella,284857,Barcelona,Getafe,11800000.0,2020-07-01,147,Getafe
+Borja Mayoral,298976,Real Madrid,Getafe,10000000.0,2022-08-01,147,Getafe
+Nemanja Maksimovic,273152,Valencia,Getafe,10000000.0,2018-07-16,147,Getafe
+Enes Ünal,251106,Villarreal,Getafe,9000000.0,2020-08-12,147,Getafe
+Omar Alderete,353032,Hertha Berlin,Getafe,6000000.0,2023-07-01,147,Getafe
+Mauro Arambarri,290249,Boston River,Getafe,6000000.0,2018-07-01,147,Getafe
+Luis Milla,281989,Granada,Getafe,6000000.0,2022-07-25,147,Getafe
+Carles Aleñá,284854,Barcelona,Getafe,6000000.0,2021-07-10,147,Getafe
+David Soria,226012,Sevilla,Getafe,6000000.0,2018-07-13,147,Getafe
+Dakonam Djené,221150,Sint-Truiden,Getafe,6000000.0,2017-07-24,147,Getafe
 Declan Rice,357662,West Ham United,Arsenal,116600000.0,2023-07-15,148,Arsenal
 Nicolas Pépé,343052,Lille,Arsenal,80000000.0,2019-08-01,148,Arsenal
 Kai Havertz,309400,Chelsea,Arsenal,75000000.0,2023-07-01,148,Arsenal
@@ -1479,46 +1479,46 @@ Pierre-Emerick Aubameyang,58864,Borussia Dortmund,Arsenal,63750000.0,2018-01-31,
 Ben White,335721,Brighton,Arsenal,58500000.0,2021-07-30,148,Arsenal
 Noni Madueke,503987,Chelsea,Arsenal,56000000.0,2025-07-18,148,Arsenal
 Alexandre Lacazette,93720,Lyon,Arsenal,53000000.0,2017-07-05,148,Arsenal
-Moussa Niakhaté,291200,Nottingham Forest,Lyon,31900000.0,2024-07-04,149,Lyon
-Ernest Nuamah,955070,RWDM,Lyon,28500000.0,2024-07-07,149,Lyon
-Jeff Reine-Adélaïde,326300,Angers SCO,Lyon,25000000.0,2019-08-14,149,Lyon
-Joachim Andersen,260827,Sampdoria,Lyon,24000000.0,2019-07-12,149,Lyon
-Lisandro López,27661,Porto,Lyon,24000000.0,2009-07-07,149,Lyon
-Orel Mangala,289592,Nottingham Forest,Lyon,23400000.0,2024-07-02,149,Lyon
-Lucas Paquetá,444523,AC Milan,Lyon,23000000.0,2020-09-30,149,Lyon
-Thiago Mendes,135617,Lille,Lyon,22000000.0,2019-07-03,149,Lyon
-Yoann Gourcuff,18912,G. Bordeaux,Lyon,22000000.0,2010-08-25,149,Lyon
-Moussa Dembélé,229004,Celtic,Lyon,22000000.0,2018-08-31,149,Lyon
-Benedict Hollerbach,453870,Union Berlin,Mainz 05,10000000.0,2025-07-01,150,Mainz 05
-Aarón Martín,251878,Espanyol,Mainz 05,8000000.0,2019-07-01,150,Mainz 05
-Jeremiah St. Juste,288253,Feyenoord,Mainz 05,8000000.0,2019-08-07,150,Mainz 05
-Jean-Philippe Mateta,420002,Lyon,Mainz 05,8000000.0,2018-07-01,150,Mainz 05
-Pierre Kunde,339829,Atletico Madrid,Mainz 05,7500000.0,2018-07-06,150,Mainz 05
-Edimilson Fernandes,247555,West Ham United,Mainz 05,7500000.0,2019-07-01,150,Mainz 05
-Jhon Córdoba,185245,Granada,Mainz 05,6500000.0,2016-07-01,150,Mainz 05
-Angelo Fulgini,250013,Angers SCO,Mainz 05,6000000.0,2022-07-12,150,Mainz 05
-Ludovic Ajorque,283994,R. Strasbourg,Mainz 05,6000000.0,2023-01-24,150,Mainz 05
-Moussa Niakhaté,291200,Metz,Mainz 05,6000000.0,2018-07-07,150,Mainz 05
-Borja Iglesias,278359,Espanyol,Real Betis,28000000.0,2019-08-14,151,Real Betis
-Antony,602105,Manchester United,Real Betis,22000000.0,2025-09-01,151,Real Betis
-Giovani Lo Celso,348795,Paris Saint-Germain,Real Betis,22000000.0,2019-07-01,151,Real Betis
-Nabil Fekir,203496,Lyon,Real Betis,19750000.0,2019-07-23,151,Real Betis
-William Carvalho,100131,Sporting CP,Real Betis,18500000.0,2018-07-13,151,Real Betis
-Diego Lainez,371174,Amèrica,Real Betis,14000000.0,2019-01-10,151,Real Betis
-Cucho Hernández,459463,Columbus,Real Betis,13000000.0,2025-02-03,151,Real Betis
-Nelson Deossa,907559,Monterrey,Real Betis,11700000.0,2025-08-04,151,Real Betis
-Marc Bartra,99922,Borussia Dortmund,Real Betis,10500000.0,2018-01-30,151,Real Betis
-Luiz Henrique,800175,Fluminense,Real Betis,10400000.0,2022-07-01,151,Real Betis
-Adam Hlozek,552057,Bayer Leverkusen,Hoffenheim,18000000.0,2024-08-17,152,Hoffenheim
-Mergim Berisha,307924,Augsburg,Hoffenheim,14000000.0,2023-08-30,152,Hoffenheim
-Diadié Samassékou,315604,Salzburg,Hoffenheim,12500000.0,2019-08-15,152,Hoffenheim
-Attila Szalai,263380,Fenerbahçe,Hoffenheim,12300000.0,2023-07-24,152,Hoffenheim
-Anton Stach,344069,Mainz 05,Hoffenheim,12000000.0,2023-09-01,152,Hoffenheim
-Alexander Prass,434116,Sturm Graz,Hoffenheim,12000000.0,2024-08-05,152,Hoffenheim
-Stanley Nsoki,371141,Club Brugge,Hoffenheim,12000000.0,2022-08-03,152,Hoffenheim
-Munas Dabbur,145866,Sevilla,Hoffenheim,12000000.0,2020-01-07,152,Hoffenheim
-Andrej Kramaric,46580,Leicester City,Hoffenheim,11000000.0,2016-07-01,152,Hoffenheim
-Bazoumana Touré,1067904,Hammarby,Hoffenheim,10000000.0,2025-02-01,152,Hoffenheim
+Vedat Muriqi,256267,Lazio,Mallorca,8000000.0,2022-07-22,149,Mallorca
+Sergi Darder,142021,Espanyol,Mallorca,8000000.0,2023-08-11,149,Mallorca
+Cyle Larin,343463,Real Valladolid,Mallorca,7500000.0,2023-08-03,149,Mallorca
+Samú Costa,657430,Almería,Mallorca,6000000.0,2023-08-10,149,Mallorca
+Pablo Maffeo,251876,Stuttgart,Mallorca,6000000.0,2022-07-01,149,Mallorca
+Predrag Rajković,190263,Stade Reims,Mallorca,6000000.0,2022-07-22,149,Mallorca
+Kang-in Lee,557149,Valencia,Mallorca,6000000.0,2021-08-30,149,Mallorca
+Antonio Raíllo,278296,Espanyol,Mallorca,6000000.0,2016-07-01,149,Mallorca
+Martin Valjent,277384,Chievo Verona,Mallorca,6000000.0,2019-07-01,149,Mallorca
+Dani Rodríguez,139435,Albacete,Mallorca,6000000.0,2018-07-01,149,Mallorca
+Ante Budimir,46413,Mallorca,Osasuna,8000000.0,2021-07-01,150,Osasuna
+Raúl García,34601,Real Betis,Osasuna,6500000.0,2023-08-10,150,Osasuna
+Moi Gómez,175449,Villarreal,Osasuna,6000000.0,2022-07-28,150,Osasuna
+Enzo Boyomo,541555,Real Valladolid,Osasuna,6000000.0,2024-08-29,150,Osasuna
+Lucas Torró,213670,Eintracht Frankfurt,Osasuna,6000000.0,2020-08-05,150,Osasuna
+Rubén García,213260,Levante,Osasuna,6000000.0,2019-07-01,150,Osasuna
+Chimy Ávila,167721,San Lorenzo,Osasuna,6000000.0,2019-07-01,150,Osasuna
+Sergio Herrera,248738,Huesca,Osasuna,6000000.0,2017-07-12,150,Osasuna
+Bryan Zaragoza,713644,Bayern Munich,Osasuna,6000000.0,2024-08-09,150,Osasuna
+Alejandro Catena,449796,Rayo Vallecano,Osasuna,6000000.0,2023-07-01,150,Osasuna
+Luis Suárez,44352,Watford,Granada,10000000.0,2020-10-02,151,Granada
+Lucas Boyé,334222,Elche,Granada,7000000.0,2023-08-30,151,Granada
+Myrto Uzuni,315289,Ferencváros,Granada,6000000.0,2022-01-31,151,Granada
+Darwin Machís,211251,Udinese,Granada,6000000.0,2019-07-28,151,Granada
+Yangel Herrera,378293,Manchester City,Granada,6000000.0,2019-07-26,151,Granada
+Domingos Duarte,257376,Sporting CP,Granada,6000000.0,2019-07-14,151,Granada
+Maxime Gonalons,60542,Roma,Granada,6000000.0,2020-07-01,151,Granada
+Rui Silva,234811,Nacional,Granada,6000000.0,2017-01-27,151,Granada
+Gonzalo Villar,398163,Roma,Granada,6000000.0,2023-08-04,151,Granada
+Antonio Puertas,262365,Almería,Granada,6000000.0,2017-07-01,151,Granada
+Santi Cazorla,15799,Villarreal,Málaga,23000000.0,2011-07-26,152,Málaga
+Jérémy Toulalan,5513,Lyon,Málaga,11000000.0,2011-06-17,152,Málaga
+Isco,85288,Valencia,Málaga,6000000.0,2011-07-11,152,Málaga
+Nacho Monreal,43003,Osasuna,Málaga,6000000.0,2011-06-10,152,Málaga
+Joaquín,7663,Valencia,Málaga,6000000.0,2011-06-24,152,Málaga
+Júlio Baptista,15952,Roma,Málaga,6000000.0,2011-01-03,152,Málaga
+Salomón Rondón,80197,Las Palmas,Málaga,6000000.0,2010-07-19,152,Málaga
+Ignacio Camacho,58874,Atletico Madrid,Málaga,6000000.0,2011-01-01,152,Málaga
+Willy Caballero,19948,Elche,Málaga,6000000.0,2011-02-10,152,Málaga
+Martín Demichelis,2963,Bayern Munich,Málaga,6000000.0,2011-07-01,152,Málaga
 Cristiano Ronaldo,8198,Real Madrid,Juventus,117000000.0,2018-07-10,153,Juventus
 Gonzalo Higuaín,39153,Napoli,Juventus,90000000.0,2016-07-26,153,Juventus
 Matthijs de Ligt,326031,Ajax,Juventus,85500000.0,2019-07-18,153,Juventus
@@ -1529,16 +1529,16 @@ Gianluigi Buffon,5023,Parma,Juventus,52880000.0,2001-07-03,153,Juventus
 Douglas Luiz,447661,Aston Villa,Juventus,51500000.0,2024-07-01,153,Juventus
 Bremer,516716,Torino,Juventus,51300000.0,2022-07-20,153,Juventus
 Pavel Nedved,3603,Lazio,Juventus,45000000.0,2001-07-01,153,Juventus
-Rolando Mandragora,308279,Juventus,Udinese,20000000.0,2018-07-26,154,Udinese
-Hassane Kamara,290017,Watford,Udinese,19000000.0,2022-08-22,154,Udinese
-Gerard Deulofeu,129476,Watford,Udinese,17000000.0,2021-01-30,154,Udinese
-Beto,595809,Portimonense,Udinese,15000000.0,2022-07-01,154,Udinese
-David Di Michele,6076,Salernitana,Udinese,12000000.0,2001-07-01,154,Udinese
-Brenner,412366,Cincinnati,Udinese,10000000.0,2023-07-01,154,Udinese
-Rodrigo De Paul,255901,Valencia,Udinese,10000000.0,2016-07-20,154,Udinese
-Roberto Muzzi,5900,Cagliari,Udinese,10000000.0,1999-07-10,154,Udinese
-Mirko Pieri,5894,Perugia,Udinese,9800000.0,2001-07-01,154,Udinese
-Arthur Atta,855308,Metz,Udinese,8000000.0,2025-07-01,154,Udinese
+Matuzalém,5974,Shakhtar D.,Real Zaragoza,14000000.0,2007-07-18,154,Real Zaragoza
+Pablo Aimar,3411,Valencia,Real Zaragoza,11000000.0,2006-07-29,154,Real Zaragoza
+Ricardo Oliveira,1072535,AC Milan,Real Zaragoza,10000000.0,2008-07-01,154,Real Zaragoza
+Gabi,22969,Atletico Madrid,Real Zaragoza,9000000.0,2007-07-01,154,Real Zaragoza
+Diego Milito,22202,Genoa,Real Zaragoza,6000000.0,2005-08-30,154,Real Zaragoza
+Gabriel Milito,7968,Independiente,Real Zaragoza,6000000.0,2003-07-23,154,Real Zaragoza
+Shinji Kagawa,81785,Borussia Dortmund,Real Zaragoza,6000000.0,2019-08-09,154,Real Zaragoza
+Fernando Morientes,7531,Albacete,Real Zaragoza,6000000.0,1995-07-01,154,Real Zaragoza
+Sávio,1113969,Real Madrid,Real Zaragoza,6000000.0,2003-07-22,154,Real Zaragoza
+David Villa,7980,Sporting Gijón,Real Zaragoza,6000000.0,2003-07-01,154,Real Zaragoza
 Patrik Schick,242086,Sampdoria,Roma,42000000.0,2018-07-01,155,Roma
 Artem Dovbyk,343537,Girona,Roma,41100000.0,2024-08-02,155,Roma
 Tammy Abraham,331726,Chelsea,Roma,41000000.0,2021-08-17,155,Roma
@@ -1549,16 +1549,16 @@ Steven Nzonzi,73734,Sevilla,Roma,26650000.0,2018-08-14,155,Roma
 Marash Kumbulla,371371,Verona,Roma,26500000.0,2021-07-01,155,Roma
 Vincenzo Montella,5960,Sampdoria,Roma,25820000.0,1999-07-01,155,Roma
 Wesley,964580,Flamengo,Roma,25000000.0,2025-07-28,155,Roma
-Lucas Paquetá,444523,West Ham United,Flamengo,42000000.0,2026-01-28,156,Flamengo
-Samuel Lino,694928,Atletico Madrid,Flamengo,22000000.0,2025-07-29,156,Flamengo
-Carlos Alcaraz,748319,Southampton,Flamengo,18000000.0,2024-08-28,156,Flamengo
-Gabriel Barbosa,244275,Inter,Flamengo,17500000.0,2020-01-31,156,Flamengo
-Everton,321239,Benfica,Flamengo,16500000.0,2022-07-18,156,Flamengo
-Giorgian de Arrascaeta,248410,Cruzeiro,Flamengo,15000000.0,2019-01-12,156,Flamengo
-Gerson,341705,Marseille,Flamengo,15000000.0,2023-01-01,156,Flamengo
-Nicolás de la Cruz,397458,River Plate,Flamengo,14500000.0,2024-01-01,156,Flamengo
-Pedro,432895,Fiorentina,Flamengo,14000000.0,2021-01-01,156,Flamengo
-Jorge Carrascal,354145,Dynamo Moscow,Flamengo,12500000.0,2025-08-02,156,Flamengo
+Jhon Córdoba,185245,Mainz 05,Köln,17000000.0,2017-07-01,156,Köln
+Sebastian Andersson,147573,Union Berlin,Köln,6500000.0,2020-09-15,156,Köln
+Anthony Modeste,50512,Hoffenheim,Köln,6000000.0,2015-07-01,156,Köln
+Ellyes Skhiri,290587,Montpellier HSC,Köln,6000000.0,2019-07-29,156,Köln
+Sebastiaan Bornauw,338629,Anderlecht,Köln,6000000.0,2019-08-06,156,Köln
+Florian Kainz,106270,Werder Bremen,Köln,6000000.0,2019-01-18,156,Köln
+Dejan Ljubicic,287188,Rapid Vienna,Köln,6000000.0,2021-07-01,156,Köln
+Timo Hübers,236981,Hannover 96,Köln,6000000.0,2021-07-01,156,Köln
+Eric Martel,597000,RB Leipzig,Köln,6000000.0,2022-07-01,156,Köln
+Marvin Schwäbe,160929,Brøndby Idrætsforening,Köln,6000000.0,2021-07-01,156,Köln
 Jesús Rodríguez,1190411,Real Betis,Como 1907,22500000.0,2025-07-02,157,Como 1907
 Nicolas Kühn,336012,Celtic,Como 1907,19000000.0,2025-07-11,157,Como 1907
 Martin Baturina,580451,Dinamo Zagreb,Como 1907,18000000.0,2025-07-01,157,Como 1907
@@ -1579,66 +1579,66 @@ Artur,440658,Zenit S-Pb,Botafogo,10000000.0,2025-01-20,158,Botafogo
 Matheus Martins,668228,Udinese,Botafogo,10000000.0,2024-07-30,158,Botafogo
 Rwan Cruz,973569,Ludogorets,Botafogo,10000000.0,2025-02-07,158,Botafogo
 Vitinho,213605,Burnley,Botafogo,8000000.0,2024-08-30,158,Botafogo
-Raúl de Tomás,162038,Benfica,Espanyol,22500000.0,2020-01-09,159,Espanyol
-Mario Hermoso,281769,Real Madrid,Espanyol,12500000.0,2017-07-12,159,Espanyol
-Matías Vargas,376211,Vélez Sarsfield,Espanyol,10500000.0,2019-07-14,159,Espanyol
-Adrián Embarba,288318,Rayo Vallecano,Espanyol,10000000.0,2020-01-23,159,Espanyol
-Borja Iglesias,278359,Celta Vigo,Espanyol,10000000.0,2018-07-09,159,Espanyol
-Leandro Cabrera,102423,Getafe,Espanyol,9000000.0,2020-01-20,159,Espanyol
-Fernando Calero,357884,Real Valladolid,Espanyol,8000000.0,2019-08-09,159,Espanyol
-César Montes,387687,Monterrey,Espanyol,8000000.0,2023-01-01,159,Espanyol
-Sergi Darder,142021,Lyon,Espanyol,8000000.0,2018-07-01,159,Espanyol
-Léo Baptistão,221899,Atletico Madrid,Espanyol,7000000.0,2016-07-09,159,Espanyol
-Sébastien Haller,181375,Eintracht Frankfurt,West Ham United,50000000.0,2019-07-17,160,West Ham United
-Maximilian Kilman,525247,Wolves,West Ham United,47500000.0,2024-07-06,160,West Ham United
-Mateus Fernandes,880245,Southampton,West Ham United,44000000.0,2025-08-29,160,West Ham United
-Mohammed Kudus,543499,Ajax,West Ham United,43000000.0,2023-08-27,160,West Ham United
-Lucas Paquetá,444523,Lyon,West Ham United,42950000.0,2022-08-29,160,West Ham United
-Jean-Clair Todibo,605184,Nice,West Ham United,40000000.0,2025-07-01,160,West Ham United
-Gianluca Scamacca,315867,Sassuolo,West Ham United,38600000.0,2022-07-26,160,West Ham United
-Felipe Anderson,159372,Lazio,West Ham United,38000000.0,2018-07-15,160,West Ham United
-Edson Álvarez,401356,Ajax,West Ham United,38000000.0,2023-08-10,160,West Ham United
-Nayef Aguerd,361914,Rennes,West Ham United,35000000.0,2022-07-01,160,West Ham United
-Breel Embolo,237662,Basel,Schalke,26500000.0,2016-07-01,161,Schalke
-Nabil Bentaleb,245537,Tottenham,Schalke,19000000.0,2017-07-01,161,Schalke
-Sebastian Rudy,57051,Bayern Munich,Schalke,16000000.0,2018-08-27,161,Schalke
-Ozan Kabak,361260,Stuttgart,Schalke,15000000.0,2019-07-01,161,Schalke
-Klaas-Jan Huntelaar,4357,AC Milan,Schalke,14000000.0,2010-08-30,161,Schalke
-Yevgen Konoplyanka,58949,Sevilla,Schalke,12500000.0,2017-07-01,161,Schalke
-Suat Serdar,261905,Mainz 05,Schalke,11000000.0,2018-07-01,161,Schalke
-José Manuel Jurado,28261,Atletico Madrid,Schalke,11000000.0,2010-08-31,161,Schalke
-Johannes Geis,89650,Mainz 05,Schalke,10500000.0,2015-07-01,161,Schalke
-Omar Mascarell,142031,Real Madrid,Schalke,10000000.0,2018-07-02,161,Schalke
-Hernán Crespo,3410,Parma,Lazio,56810000.0,2000-07-11,162,Lazio
-Juan Sebastián Verón,3143,Parma,Lazio,30000000.0,1999-07-01,162,Lazio
-Christian Vieri,5797,Atletico Madrid,Lazio,28410000.0,1998-08-28,162,Lazio
-Jaap Stam,3557,Manchester United,Lazio,25750000.0,2001-08-26,162,Lazio
-Claudio López,3418,Valencia,Lazio,23000000.0,2000-07-01,162,Lazio
-Vedat Muriqi,256267,Fenerbahçe,Lazio,21000000.0,2020-09-15,162,Lazio
-Mauro Zárate,26456,Al-Sadd,Lazio,20200000.0,2009-07-01,162,Lazio
-Taty Castellanos,522784,New York City,Lazio,18600000.0,2023-07-21,162,Lazio
-Joaquín Correa,227081,Sevilla,Lazio,17850000.0,2018-08-01,162,Lazio
-Marcelo Salas,3415,River Plate,Lazio,17500000.0,1998-07-01,162,Lazio
-Rhian Brewster,406560,Liverpool,Sheffield United,26000000.0,2020-10-02,163,Sheffield United
-Sander Berge,333014,KRC Genk,Sheffield United,25000000.0,2020-01-30,163,Sheffield United
-Cameron Archer,533662,Aston Villa,Sheffield United,21550000.0,2023-08-27,163,Sheffield United
-Aaron Ramsdale,427568,Bournemouth,Sheffield United,20500000.0,2020-08-19,163,Sheffield United
-Oli McBurnie,298477,Swansea City,Sheffield United,19100000.0,2019-08-02,163,Sheffield United
-Gustavo Hamer,322985,Coventry,Sheffield United,17300000.0,2023-08-12,163,Sheffield United
-Vini Souza,663581,Lommel,Sheffield United,12500000.0,2023-08-09,163,Sheffield United
-Tom Cannon,669366,Leicester City,Sheffield United,11850000.0,2025-01-23,163,Sheffield United
-Lys Mousset,291422,Bournemouth,Sheffield United,11100000.0,2019-07-21,163,Sheffield United
-Callum Robinson,183299,Preston,Sheffield United,7800000.0,2019-07-12,163,Sheffield United
-Lesley Ugochukwu,711999,Chelsea,Burnley,28700000.0,2025-08-06,164,Burnley
-Armando Broja,571743,Chelsea,Burnley,23000000.0,2025-08-08,164,Burnley
-Zeki Amdouni,548729,Basel,Burnley,18600000.0,2023-07-19,164,Burnley
-Mike Tresor,381963,KRC Genk,Burnley,18000000.0,2024-07-01,164,Burnley
-Wout Weghorst,228645,Wolfsburg,Burnley,17500000.0,2022-01-31,164,Burnley
-James Trafford,566799,Manchester City,Burnley,17300000.0,2023-07-20,164,Burnley
-Ben Gibson,128904,Middlesbrough,Burnley,16900000.0,2018-08-05,164,Burnley
-Aaron Ramsey,646658,Aston Villa,Burnley,16450000.0,2023-08-22,164,Burnley
-Chris Wood,108725,Leeds United,Burnley,16400000.0,2017-08-21,164,Burnley
-Loum Tchaouna,607226,Lazio,Burnley,15150000.0,2025-07-02,164,Burnley
+Robin Gosens,273132,Inter,Union Berlin,13000000.0,2023-08-15,159,Union Berlin
+Josip Juranovic,362977,Celtic,Union Berlin,8550000.0,2023-01-22,159,Union Berlin
+Taiwo Awoniyi,295313,Liverpool,Union Berlin,8500000.0,2021-07-20,159,Union Berlin
+Diogo Leite,357156,Porto,Union Berlin,7500000.0,2023-07-01,159,Union Berlin
+Lucas Tousart,353948,Hertha Berlin,Union Berlin,6000000.0,2023-07-19,159,Union Berlin
+Rani Khedira,124410,Augsburg,Union Berlin,6000000.0,2021-07-01,159,Union Berlin
+Danilho Doekhi,387047,Vitesse,Union Berlin,6000000.0,2022-07-01,159,Union Berlin
+Yorbe Vertessen,409517,PSV Eindhoven,Union Berlin,6000000.0,2024-02-01,159,Union Berlin
+Kevin Volland,82009,AS Monaco,Union Berlin,6000000.0,2023-08-17,159,Union Berlin
+Benedict Hollerbach,453870,Wehen Wiesbaden,Union Berlin,6000000.0,2023-07-27,159,Union Berlin
+Ricardo Pepi,627207,Dallas,Augsburg,16360000.0,2022-01-03,160,Augsburg
+Martin Hinteregger,85789,Salzburg,Augsburg,10500000.0,2016-08-31,160,Augsburg
+Felix Uduokhai,278343,Wolfsburg,Augsburg,7000000.0,2020-07-01,160,Augsburg
+Niklas Dorsch,251302,KAA Gent,Augsburg,7000000.0,2021-07-08,160,Augsburg
+Phillip Tietz,288340,Darmstadt 98,Augsburg,6000000.0,2023-07-12,160,Augsburg
+Mergim Berisha,307924,Fenerbahçe,Augsburg,6000000.0,2023-07-01,160,Augsburg
+Arne Maier,296397,Hertha Berlin,Augsburg,6000000.0,2022-07-01,160,Augsburg
+Ermedin Demirovic,335457,Freiburg,Augsburg,6000000.0,2022-07-08,160,Augsburg
+Jeffrey Gouweleeuw,106405,AZ Alkmaar,Augsburg,6000000.0,2016-01-09,160,Augsburg
+Rubén Vargas,345886,Luzern,Augsburg,6000000.0,2019-07-01,160,Augsburg
+Jonathas,58345,Rubin Kazan,Hannover 96,9000000.0,2017-08-22,161,Hannover 96
+Ihlas Bebou,237164,Fortuna Düsseldorf,Hannover 96,6000000.0,2017-08-31,161,Hannover 96
+Joselu,81999,Hoffenheim,Hannover 96,6000000.0,2014-07-01,161,Hannover 96
+Hiroshi Kiyotake,86175,Nuremberg,Hannover 96,6000000.0,2014-07-25,161,Hannover 96
+Walace,323954,Hamburger,Hannover 96,6000000.0,2018-07-01,161,Hannover 96
+Niclas Füllkrug,75489,Nuremberg,Hannover 96,6000000.0,2016-07-18,161,Hannover 96
+Martin Harnik,31159,Stuttgart,Hannover 96,6000000.0,2016-07-18,161,Hannover 96
+Salif Sané,126534,Nancy,Hannover 96,6000000.0,2013-07-01,161,Hannover 96
+Ron-Robert Zieler,21327,Stuttgart,Hannover 96,6000000.0,2019-07-01,161,Hannover 96
+Lars Stindl,48298,Karlsruher,Hannover 96,6000000.0,2010-07-01,161,Hannover 96
+Angelos Charisteas,1519,Feyenoord,Nuremberg,6000000.0,2007-07-06,162,Nuremberg
+Matheus Pereira,225984,Sporting CP,Nuremberg,6000000.0,2018-08-31,162,Nuremberg
+Virgil Misidjan,214346,Ludogorets,Nuremberg,6000000.0,2018-08-31,162,Nuremberg
+Eduard Löwen,260655,Saarbrücken,Nuremberg,6000000.0,2016-07-01,162,Nuremberg
+Robin Hack,284010,Hoffenheim,Nuremberg,6000000.0,2019-07-01,162,Nuremberg
+Josip Drmic,140579,Zürich,Nuremberg,6000000.0,2013-07-05,162,Nuremberg
+Daniel Ginczek,79501,Borussia Dortmund,Nuremberg,6000000.0,2013-07-01,162,Nuremberg
+Tim Matavz,50303,Augsburg,Nuremberg,6000000.0,2016-08-30,162,Nuremberg
+Guido Burgstaller,49239,Cardiff City,Nuremberg,6000000.0,2015-01-30,162,Nuremberg
+Jens Castrop,613192,Köln,Nuremberg,6000000.0,2023-07-01,162,Nuremberg
+Juan Iturbe,81455,Porto,Verona,15000000.0,2014-07-01,163,Verona
+Giovanni Simeone,282388,Cagliari,Verona,10500000.0,2022-07-01,163,Verona
+Ivan Ilić,470794,Manchester City,Verona,7500000.0,2021-08-12,163,Verona
+Kevin Lasagna,131951,Udinese,Verona,6500000.0,2022-07-01,163,Verona
+Antonín Barák,272261,Udinese,Verona,6000000.0,2021-07-01,163,Verona
+Thomas Henry,412513,Venezia,Verona,6000000.0,2022-07-16,163,Verona
+Ondrej Duda,232418,Köln,Verona,6000000.0,2023-07-01,163,Verona
+Lorenzo Montipò,241923,Benevento,Verona,6000000.0,2022-07-01,163,Verona
+Paweł Dawidowicz,248732,Benfica,Verona,6000000.0,2019-07-01,163,Verona
+Darko Lazović,70411,Genoa,Verona,6000000.0,2019-08-06,163,Verona
+Matteo Pessina,332179,Atalanta,Monza,12000000.0,2023-07-01,164,Monza
+Andrea Petagna,199258,Napoli,Monza,10000000.0,2023-07-01,164,Monza
+Gianluca Caprari,146752,Verona,Monza,7500000.0,2023-07-01,164,Monza
+Pablo Marí,210178,Arsenal,Monza,6000000.0,2023-07-01,164,Monza
+Daniel Maldini,539134,AC Milan,Monza,6000000.0,2024-07-31,164,Monza
+Georgios Kyriakopoulos,311178,Sassuolo,Monza,6000000.0,2024-07-01,164,Monza
+Armando Izzo,32113,Torino,Monza,6000000.0,2023-07-05,164,Monza
+Michele Di Gregorio,301238,Inter,Monza,6000000.0,2022-07-01,164,Monza
+Dany Mota,347253,Juventus,Monza,6000000.0,2020-07-01,164,Monza
+Andrea Colpani,392959,Atalanta,Monza,6000000.0,2022-07-01,164,Monza
 Deniz Undav,339314,Brighton,Stuttgart,26700000.0,2024-08-09,165,Stuttgart
 Ermedin Demirovic,335457,Augsburg,Stuttgart,23000000.0,2024-07-16,165,Stuttgart
 Badredine Bouanani,707242,Nice,Stuttgart,15000000.0,2025-08-31,165,Stuttgart
