@@ -1947,6 +1947,223 @@ Object.defineProperty(navigator, 'clipboard', {
         self.assertEqual(page.locator("#fa-lb-modal-heading").inner_text().strip(), "LIGA AMIGOS")
         self.assert_no_page_errors(guard, context="ES localization and HTTP 500/offline recovery")
 
+    def test_private_league_mobile_hidden_chrome_and_layout_guard_en_and_es(self) -> None:
+        """At 390x844 (EN light & ES dark), hidden modal chrome collapses to display:none/0px with native hidden."""
+        cases = [
+            {
+                "route": "/",
+                "theme": "light",
+                "league_name": "Sunday 5-a-Side",
+                "invite_name": "Weekend XI",
+                "label": "EN light 390x844",
+            },
+            {
+                "route": "/es/",
+                "theme": "dark",
+                "league_name": "Liga del Domingo",
+                "invite_name": "Peña Fin de Semana",
+                "label": "ES dark 390x844",
+            },
+        ]
+
+        inspect_script = """() => {
+            const ids = [
+                'fa-lb-modal-toolbar',
+                'fa-lb-invite-bar',
+                'fa-lb-nickname-form',
+                'fa-lb-modal-footer',
+            ];
+            const containers = {};
+            for (const id of ids) {
+                const el = document.getElementById(id);
+                const rect = el ? el.getBoundingClientRect() : null;
+                const focusableVisible = el
+                    ? Array.from(el.querySelectorAll('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+                        .filter((node) => node.getClientRects().length > 0).length
+                    : 0;
+                containers[id] = el ? {
+                    hiddenProp: Boolean(el.hidden),
+                    hasHiddenAttr: el.hasAttribute('hidden'),
+                    hasHiddenClass: el.classList.contains('hidden'),
+                    display: getComputedStyle(el).display,
+                    height: rect ? rect.height : -1,
+                    focusableVisible,
+                } : null;
+            }
+            const tabpanel = document.getElementById('fa-lb-modal-tabpanel');
+            const footer = document.getElementById('fa-lb-modal-footer');
+            const createSubmit = document.querySelector('#fa-lb-create-league-form button[type="submit"]');
+            const firstRow = document.querySelector('#fa-lb-modal-body tbody tr');
+            return {
+                theme: document.documentElement.getAttribute('data-theme'),
+                containers,
+                tabpanelRect: tabpanel ? tabpanel.getBoundingClientRect().toJSON() : null,
+                footerRect: footer ? footer.getBoundingClientRect().toJSON() : null,
+                createSubmitRect: createSubmit ? createSubmit.getBoundingClientRect().toJSON() : null,
+                firstRowRect: firstRow ? firstRow.getBoundingClientRect().toJSON() : null,
+            };
+        }"""
+
+        def assert_hidden(info: dict[str, Any], elem_id: str, ctx: str) -> None:
+            st = info["containers"][elem_id]
+            self.assertIsNotNone(st, f"{ctx}: missing #{elem_id}")
+            self.assertTrue(st["hiddenProp"], f"{ctx}: #{elem_id}.hidden should be True")
+            self.assertTrue(st["hasHiddenAttr"], f"{ctx}: #{elem_id} missing hidden attribute")
+            self.assertTrue(st["hasHiddenClass"], f"{ctx}: #{elem_id} missing .hidden class")
+            self.assertEqual(st["display"], "none", f"{ctx}: #{elem_id} display must be none")
+            self.assertEqual(st["height"], 0, f"{ctx}: #{elem_id} height must be 0px")
+            self.assertEqual(
+                st["focusableVisible"],
+                0,
+                f"{ctx}: #{elem_id} must not expose focusable controls when hidden",
+            )
+
+        def assert_visible(info: dict[str, Any], elem_id: str, ctx: str) -> None:
+            st = info["containers"][elem_id]
+            self.assertIsNotNone(st, f"{ctx}: missing #{elem_id}")
+            self.assertFalse(st["hiddenProp"], f"{ctx}: #{elem_id}.hidden should be False")
+            self.assertFalse(st["hasHiddenAttr"], f"{ctx}: #{elem_id} should not have hidden attr")
+            self.assertFalse(st["hasHiddenClass"], f"{ctx}: #{elem_id} should not have .hidden")
+            self.assertNotEqual(st["display"], "none", f"{ctx}: #{elem_id} should be visible")
+            self.assertGreater(st["height"], 0, f"{ctx}: #{elem_id} height should be > 0")
+
+        for case in cases:
+            with self.subTest(case=case["label"]):
+                backend = _MockLeaderboardBackend()
+                backend.add_league(
+                    "K7P9M2",
+                    case["league_name"],
+                    member_count=4,
+                    daily_entries=[
+                        {
+                            "rank": 1,
+                            "nickname": "CaptainClub",
+                            "gamesCompleted": 12,
+                            "totalPoints": 1120,
+                            "isMe": False,
+                        },
+                        {
+                            "rank": 2,
+                            "nickname": "MidfieldAce",
+                            "gamesCompleted": 11,
+                            "totalPoints": 980,
+                            "isMe": False,
+                        },
+                        {
+                            "rank": 3,
+                            "nickname": "GoalPoacher",
+                            "gamesCompleted": 10,
+                            "totalPoints": 890,
+                            "isMe": True,
+                        },
+                    ],
+                    me_daily={
+                        "rank": 3,
+                        "nickname": "GoalPoacher",
+                        "gamesCompleted": 10,
+                        "totalPoints": 890,
+                    },
+                )
+                backend.add_league("INV999", case["invite_name"], member_count=5)
+
+                seed_script = f"""
+                localStorage.setItem(
+                  'footy_v2_display_prefs',
+                  JSON.stringify({{ theme: {case["theme"]!r}, contrast: 'default' }})
+                );
+                localStorage.setItem('fa_daily_lb_nickname', 'GoalPoacher');
+                localStorage.setItem(
+                  'fa_private_leagues_v1',
+                  JSON.stringify([
+                    {{ code: 'K7P9M2', name: {case["league_name"]!r}, joinedAt: '2026-01-01T00:00:00Z' }}
+                  ])
+                );
+                """
+                page, guard = self._open_page_with_backend(
+                    backend,
+                    viewport={"width": 390, "height": 844},
+                    extra_init_script=seed_script,
+                )
+                page.goto(self.url_for(case["route"]), wait_until="domcontentloaded")
+                page.locator("#fa-daily-leaderboard-section").scroll_into_view_if_needed()
+                page.locator("#fa-lb-preview-table-wrap").wait_for(state="visible", timeout=10000)
+
+                # 1. Global standings: toolbar & nickname form visible, invite bar hidden
+                page.locator('#fa-lb-personal-bar [data-lb-action="open-modal"]').click()
+                page.locator("#fa-daily-leaderboard-modal").wait_for(state="visible", timeout=5000)
+                global_info = page.evaluate(inspect_script)
+                self.assertEqual(global_info["theme"], case["theme"])
+                assert_visible(global_info, "fa-lb-modal-toolbar", f"{case['label']} global")
+                assert_visible(global_info, "fa-lb-nickname-form", f"{case['label']} global")
+                assert_hidden(global_info, "fa-lb-invite-bar", f"{case['label']} global")
+
+                # 2. Private League manage view: toolbar, invite bar, nickname form, footer hidden
+                page.locator('#fa-lb-modal-scope-bar [data-lb-action="open-league-manage"]').click()
+                page.locator("#fa-lb-create-league-form").wait_for(state="visible", timeout=5000)
+                manage_info = page.evaluate(inspect_script)
+                for hidden_id in (
+                    "fa-lb-modal-toolbar",
+                    "fa-lb-invite-bar",
+                    "fa-lb-nickname-form",
+                    "fa-lb-modal-footer",
+                ):
+                    assert_hidden(manage_info, hidden_id, f"{case['label']} manage")
+                self.assertIsNotNone(manage_info["createSubmitRect"])
+                self.assertLessEqual(
+                    manage_info["createSubmitRect"]["bottom"],
+                    844,
+                    f"{case['label']} manage: Create League submit button must fit within 844px mobile viewport",
+                )
+
+                # 3. Private standings view: nickname form hidden; toolbar & invite bar visible; rows unclipped
+                page.locator('#fa-lb-modal-scope-bar [data-lb-scope="K7P9M2"]').click()
+                page.locator("#fa-lb-invite-bar").wait_for(state="visible", timeout=5000)
+                page.locator("#fa-lb-modal-body .fa-lb-table").wait_for(
+                    state="visible", timeout=5000
+                )
+                private_info = page.evaluate(inspect_script)
+                assert_hidden(private_info, "fa-lb-nickname-form", f"{case['label']} private")
+                assert_visible(private_info, "fa-lb-modal-toolbar", f"{case['label']} private")
+                assert_visible(private_info, "fa-lb-invite-bar", f"{case['label']} private")
+                self.assertIsNotNone(private_info["firstRowRect"])
+                self.assertGreater(private_info["firstRowRect"]["height"], 0)
+                if private_info["containers"]["fa-lb-modal-footer"]["height"] > 0:
+                    self.assertLessEqual(
+                        private_info["tabpanelRect"]["bottom"],
+                        private_info["footerRect"]["top"] + 1,
+                        f"{case['label']} private: standings tabpanel must not overlap footer",
+                    )
+
+                self.assert_no_page_errors(guard, context=f"{case['label']} manage & standings")
+
+                # 4. Deep-link join view: all 4 chrome containers hidden
+                dl_page, dl_guard = self._open_page_with_backend(
+                    backend,
+                    viewport={"width": 390, "height": 844},
+                    extra_init_script=f"""
+                    localStorage.setItem(
+                      'footy_v2_display_prefs',
+                      JSON.stringify({{ theme: {case["theme"]!r}, contrast: 'default' }})
+                    );
+                    """,
+                )
+                dl_page.goto(
+                    self.url_for(f"{case['route']}?league=INV999"), wait_until="domcontentloaded"
+                )
+                dl_page.locator("#fa-lb-deeplink-join-form").wait_for(
+                    state="visible", timeout=10000
+                )
+                dl_info = dl_page.evaluate(inspect_script)
+                self.assertEqual(dl_info["theme"], case["theme"])
+                for hidden_id in (
+                    "fa-lb-modal-toolbar",
+                    "fa-lb-invite-bar",
+                    "fa-lb-nickname-form",
+                    "fa-lb-modal-footer",
+                ):
+                    assert_hidden(dl_info, hidden_id, f"{case['label']} deep-link")
+                self.assert_no_page_errors(dl_guard, context=f"{case['label']} deep-link join")
+
 
 if __name__ == "__main__":
     unittest.main()

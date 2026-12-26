@@ -9284,6 +9284,18 @@
     return Promise.resolve(_state.snapshots[key]);
   }
 
+  function _setHidden(el, hidden) {
+    if (!el) return;
+    const shouldHide = Boolean(hidden);
+    el.classList?.toggle?.('hidden', shouldHide);
+    el.hidden = shouldHide;
+    if (shouldHide) {
+      el.setAttribute?.('hidden', '');
+    } else {
+      el.removeAttribute?.('hidden');
+    }
+  }
+
   function _ensureFullModalEl(lang) {
     let modal = $id('fa-daily-leaderboard-modal');
     if (modal) return modal;
@@ -9324,7 +9336,7 @@
       `<button type="button" id="fa-lb-jump-me-btn" class="fa-lb-jump-btn hidden"></button>` +
       `</div>` +
       `</div>` +
-      `<div id="fa-lb-invite-bar" class="fa-lb-invite-bar hidden"></div>` +
+      `<div id="fa-lb-invite-bar" class="fa-lb-invite-bar hidden" hidden></div>` +
       `<form id="fa-lb-nickname-form" class="fa-lb-nick-form" novalidate>` +
       `<label for="fa-lb-nickname-input" id="fa-lb-nickname-label" class="fa-lb-nick-label"></label>` +
       `<div class="fa-lb-nick-row"><input type="text" id="fa-lb-nickname-input" class="fa-lb-nick-input" maxlength="16" autocomplete="nickname" /><button type="submit" id="fa-lb-nickname-submit" class="fa-lb-cta-btn fa-lb-cta-btn--sm"></button></div>` +
@@ -9333,9 +9345,13 @@
       `<div id="fa-lb-modal-tabpanel" class="fa-lb-modal-tabpanel" role="tabpanel" aria-labelledby="fa-lb-modal-tab-daily">` +
       `<div id="fa-lb-modal-body" class="fa-lb-modal-body fa-scroll-region" tabindex="0" role="region" aria-label="${escapeStatsHtml(standingsRegionAria)}"></div>` +
       `</div>` +
-      `<div id="fa-lb-modal-footer" class="fa-lb-modal-footer hidden"></div>` +
+      `<div id="fa-lb-modal-footer" class="fa-lb-modal-footer hidden" hidden></div>` +
       `</div>`;
     document.body?.appendChild?.(modal);
+    _setHidden($id('fa-lb-modal-toolbar'), false);
+    _setHidden($id('fa-lb-invite-bar'), true);
+    _setHidden($id('fa-lb-nickname-form'), false);
+    _setHidden($id('fa-lb-modal-footer'), true);
 
     const selectModalPeriod = (nextPeriod) => {
       if (_state.period !== nextPeriod) {
@@ -10349,24 +10365,24 @@
       modalScopeBar.innerHTML = _renderScopePillsHtml(lang, true);
     }
 
-    if (toolbar) toolbar.classList.toggle('hidden', !isStandings);
+    _setHidden(toolbar, !isStandings);
     if (inviteBar) {
       if (isStandings && isPrivate && activeLeague) {
-        inviteBar.classList.remove('hidden');
+        _setHidden(inviteBar, false);
         inviteBar.innerHTML = _renderInviteBarHtml(
           activeLeague.code,
           snapshot?.league?.name || activeLeague.name,
           lang
         );
       } else {
-        inviteBar.classList.add('hidden');
+        _setHidden(inviteBar, true);
         inviteBar.innerHTML = '';
       }
     }
     if (nickForm) {
       // Keep nickname form visible on Global standings (preserves existing UX & E2E tests),
       // and hide during private league standings (matching mockup) or create/join views.
-      nickForm.classList.toggle('hidden', !isStandings || isPrivate);
+      _setHidden(nickForm, !isStandings || isPrivate);
     }
 
     if (heading) {
@@ -10620,9 +10636,9 @@
 
     if (footerEl) {
       if (!isStandings || (isPrivate && !snapshot?.me)) {
-        footerEl.classList.add('hidden');
+        _setHidden(footerEl, true);
       } else {
-        footerEl.classList.remove('hidden');
+        _setHidden(footerEl, false);
         if (snapshot?.me) {
           const me = snapshot.me;
           const youLabel = _t(
