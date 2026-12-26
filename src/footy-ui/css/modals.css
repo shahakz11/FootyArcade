@@ -446,6 +446,31 @@
 }
 
 /* ── Result Modal Rarity Score Row & Rarity Badges ───────── */
+:root {
+  --fa-rarity-missed-bg: #fef2f2;
+  --fa-rarity-missed-border: rgba(239, 68, 68, 0.45);
+  --fa-rarity-missed-text: #991b1b;
+}
+:root[data-theme='dark'] {
+  --fa-rarity-missed-bg: #261215;
+  --fa-rarity-missed-border: rgba(248, 113, 113, 0.55);
+  --fa-rarity-missed-text: #fca5a5;
+}
+:root[data-contrast='high'] {
+  --fa-rarity-missed-bg: #e0f2fe;
+  --fa-rarity-missed-border: #075985;
+  --fa-rarity-missed-text: #0c4a6e;
+}
+:root[data-theme='dark'][data-contrast='high'] {
+  --fa-rarity-missed-bg: #0c1b29;
+  --fa-rarity-missed-border: rgba(56, 189, 248, 0.65);
+  --fa-rarity-missed-text: #bae6fd;
+}
+.fa-pick-rarity-badge--missed {
+  background-color: var(--fa-rarity-missed-bg);
+  border-color: var(--fa-rarity-missed-border);
+  color: var(--fa-rarity-missed-text);
+}
 #modal-rarity-row {
   overflow-wrap: anywhere;
 }
@@ -482,44 +507,69 @@
   border: 1px solid var(--fa-rarity-pick-border);
   color: var(--fa-rarity-pick-text);
 }
-.fa-pick-rarity-badge {
+
+/* ── Semantic Result Modal Rarity Breakdown Table ────────── */
+#modal-close-btn {
+  min-width: 44px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--fa-font-mono);
-  font-size: 11px;
-  line-height: 1.2;
-  font-weight: 700;
-  padding: 0.125rem 0.375rem;
-  border-radius: 0.25rem;
-  border: 1px solid transparent;
+}
+.fa-rarity-breakdown-details {
+  margin-top: 0.35rem;
+  border-top: 1px solid var(--fa-border-subtle);
+}
+.fa-rarity-breakdown-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.45rem 0.25rem;
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--fa-text-primary);
+  border-radius: 0.5rem;
+  transition: color 0.15s ease;
+}
+.fa-rarity-breakdown-summary::-webkit-details-marker {
+  display: none;
+}
+.fa-rarity-breakdown-summary::marker {
+  content: '';
+}
+.fa-rarity-breakdown-summary:hover {
+  color: var(--fa-text-strong);
+}
+.fa-rarity-breakdown-summary:focus-visible {
+  outline: 2px solid rgb(var(--fa-accent-rgb, 4, 120, 87));
+  outline-offset: 2px;
+}
+.fa-rarity-breakdown-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  color: var(--fa-text-muted);
+  transition: transform 0.2s ease;
 }
-.fa-pick-rarity-badge--compact {
-  font-size: 10px;
+.fa-rarity-breakdown-details[open] .fa-rarity-breakdown-chevron {
+  transform: rotate(180deg);
 }
-.fa-pick-rarity-badge--pick {
-  background-color: var(--fa-rarity-pick-bg);
-  border-color: var(--fa-rarity-pick-border);
-  color: var(--fa-rarity-pick-text);
+.fa-rarity-breakdown-body {
+  padding-top: 0.375rem;
+  border-top: 1px solid var(--fa-border-subtle);
 }
-.fa-pick-rarity-badge--popular {
-  background-color: var(--fa-rarity-popular-bg);
-  border-color: var(--fa-rarity-popular-border);
-  color: var(--fa-rarity-popular-text);
+@media (prefers-reduced-motion: reduce) {
+  .fa-rarity-breakdown-summary,
+  .fa-rarity-breakdown-chevron {
+    transition: none !important;
+  }
 }
-.fa-pick-rarity-badge--rarest {
-  background-color: var(--fa-rarity-rarest-bg);
-  border-color: var(--fa-rarity-rarest-border);
-  color: var(--fa-rarity-rarest-text);
-}
-.fa-pick-rarity-badge--missed {
-  background-color: var(--fa-rarity-missed-bg);
-  border-color: var(--fa-rarity-missed-border);
-  color: var(--fa-rarity-missed-text);
-}
-
-/* ── Semantic Result Modal Rarity Breakdown Table ────────── */
 .fa-rarity-breakdown-scroll {
   max-height: 11rem;
   overflow-y: auto;
@@ -713,10 +763,10 @@
   margin-top: 0.55rem;
   padding: 0.7rem 0.85rem;
   border-radius: 0.9rem;
-  border: 1px solid rgba(var(--fa-accent-rgb, 57, 255, 20), 0.55);
+  border: 1px solid rgba(var(--fa-accent-rgb, 16, 185, 129), 0.55);
   background: linear-gradient(
     135deg,
-    rgba(var(--fa-accent-rgb, 57, 255, 20), 0.16),
+    rgba(var(--fa-accent-rgb, 16, 185, 129), 0.16),
     rgba(245, 158, 11, 0.14)
   );
   display: flex;
@@ -742,7 +792,7 @@
 
 .fa-modal-milestone-copy strong {
   font-size: 0.86rem;
-  color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+  color: rgb(var(--fa-accent-rgb, 16, 185, 129));
 }
 
 :root[data-theme='light'] .fa-modal-milestone-copy strong {
@@ -803,7 +853,8 @@
 #fa-challenge-name-input {
   flex: 1 1 auto;
   min-width: 0;
-  height: 36px;
+  min-height: 44px;
+  height: 44px;
   padding: 0.35rem 0.65rem;
   border-radius: 0.625rem;
   background: var(--fa-surface-input-bg);

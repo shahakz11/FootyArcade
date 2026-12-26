@@ -15,6 +15,7 @@ gas/Code.js
 games/chunks/
 games/footy-ui.css
 games/footy-ui-deferred.css
+games/footy-lobby-deferred.css
 games/catalog/
 games/league-packs/
 games/pools/

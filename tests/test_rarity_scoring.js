@@ -543,6 +543,21 @@ function getAllText(el) {
   });
   const enBreakdown = enDoc.getElementById('modal-rarity-breakdown');
   assert.ok(enBreakdown, 'Expected #modal-rarity-breakdown to be rendered');
+  assert.strictEqual(
+    enBreakdown.tagName,
+    'DETAILS',
+    'Expected #modal-rarity-breakdown to be a native <details> disclosure element'
+  );
+  assert.ok(
+    !enBreakdown.hasAttribute('open'),
+    'Expected #modal-rarity-breakdown <details> to be collapsed by default'
+  );
+  const enSummaries = findAllByTag(enBreakdown, 'summary');
+  assert.strictEqual(enSummaries.length, 1, 'Expected native <summary> inside breakdown <details>');
+  assert.ok(
+    getAllText(enSummaries[0]).includes('View pick breakdown'),
+    'Expected English disclosure summary label'
+  );
 
   // Keyboard-focusable scroll region (WCAG 2.2 SC 2.1.1 / ARIA20)
   const enScrollRegion = findByClass(enBreakdown, 'fa-rarity-breakdown-scroll');
@@ -1022,6 +1037,23 @@ function getAllText(el) {
   esKit.renderModalRarityRow(esDoc.getElementById('modal-rarity-row'), esStaticSummary);
   const esStatusStatic = esDoc.getElementById('modal-rarity-status');
   assert.ok(getAllText(esStatusStatic).includes('Estimado'));
+
+  // 8f. Non-daily routes (liveBenchmarkEligible: false) show static-estimate copy without 20-play unlock text
+  enKit.renderModalRarityRow(enRowStatic, {
+    ...staticSummary,
+    liveBenchmarkEligible: false,
+  });
+  const enNonDailyStatus = getAllText(enDoc.getElementById('modal-rarity-status')).trim();
+  assert.strictEqual(enNonDailyStatus, 'Estimated rarity');
+  assert.ok(!enNonDailyStatus.includes('20 plays'));
+
+  esKit.renderModalRarityRow(esDoc.getElementById('modal-rarity-row'), {
+    ...esStaticSummary,
+    liveBenchmarkEligible: false,
+  });
+  const esNonDailyStatus = getAllText(esDoc.getElementById('modal-rarity-status')).trim();
+  assert.strictEqual(esNonDailyStatus, 'Rareza estimada');
+  assert.ok(!esNonDailyStatus.includes('20 partidas'));
 }
 
 console.log('test_rarity_scoring.js: all assertions passed');

@@ -2805,8 +2805,11 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     const FootyUI = mockWin.FootyUI;
 
     // Complete all daily games so #fa-modal-all-done-cta renders
+    const todayIso = new Date().toISOString().slice(0, 10);
     FootyUI.GAMES_REGISTRY.forEach((g) => {
-      new FootyUI.FootyStorage(g.id).recordResult(10, true, 5, 5, false, 'win');
+      new FootyUI.FootyStorage(g.id).recordResult(10, true, 5, 5, false, 'win', {
+        puzzleDate: todayIso,
+      });
     });
 
     const resultModal = new FootyUI.FootyModal({

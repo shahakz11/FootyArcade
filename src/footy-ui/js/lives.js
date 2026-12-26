@@ -5,7 +5,7 @@ import { activeWrongGuessesInstances, canAppealGuessWithVar, runtimeState } from
 import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { toast } from './notifications.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
-import { getGamePuzzleNum } from './registry.js';
+import { getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 
 const isFn = (v) => typeof v === 'function';
 const isBool = (v) => !!(isFn(v) ? v() : v);
@@ -551,12 +551,19 @@ export async function syncPuzzleOverrides(gameId, puzzleIdOrNum, onApply) {
 export function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzleNum) {
   const isEs = isSpanishLocale();
   const win = getWin();
-  const m = (win?.location?.pathname || '').match(/_(?:(d)|p)(\d+)\.html$/i);
-  const isArchive = !!(m || win?.IS_BACK_IN_TIME);
+  const pathname = win?.location?.pathname || '';
+  const m = pathname.match(/_(?:(d)|p)(\d+)\.html$/i);
   const curNum =
     typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
       ? currentPuzzleNum
       : getActiveGameMetadata().puzzleNum;
+  const isArchive = m?.[1]
+    ? true
+    : m
+      ? typeof win?.IS_BACK_IN_TIME === 'boolean'
+        ? win.IS_BACK_IN_TIME
+        : resolveIsBackInTime(pathname, gameId, curNum)
+      : !!win?.IS_BACK_IN_TIME;
   const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
   const readStatus = (n, arch, today) => {
     try {

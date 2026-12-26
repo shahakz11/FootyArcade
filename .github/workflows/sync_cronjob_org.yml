@@ -225,9 +225,9 @@ jobs:
 
           if [ -z "${CRONJOB_API_KEY:-}" ]; then
             if [ "${DISABLE_NATIVE_SHORTS_SCHEDULE:-false}" = "true" ]; then
-              NATIVE_NOTE="Native GitHub Actions scheduling in \`daily_shorts_reels.yml\` is currently **disabled** (\`DISABLE_NATIVE_SHORTS_SCHEDULE=true\`). Unset \`DISABLE_NATIVE_SHORTS_SCHEDULE\` or provision \`CRONJOB_API_KEY\` to ensure bilingual shorts run."
+              NATIVE_NOTE="Native GitHub Actions scheduling in \`daily_shorts_reels.yml\` is currently **disabled** (\`DISABLE_NATIVE_SHORTS_SCHEDULE=true\`). Unset \`DISABLE_NATIVE_SHORTS_SCHEDULE\` or provision \`CRONJOB_API_KEY\` to ensure daily shorts run."
             else
-              NATIVE_NOTE="Native GitHub Actions scheduling in \`daily_shorts_reels.yml\` is **active** for all 10 bilingual publishing slots while \`CRONJOB_API_KEY\` is unconfigured."
+              NATIVE_NOTE="Native GitHub Actions scheduling in \`daily_shorts_reels.yml\` is **active** for all 5 daily publishing slots while \`CRONJOB_API_KEY\` is unconfigured."
             fi
             if is_automated_event && [ "${DISABLE_NATIVE_SHORTS_SCHEDULE:-false}" != "true" ]; then
               echo "::warning::CRONJOB_API_KEY secret is not configured; skipping automated cron-job.org ${MODE} on ${EVENT_NAME}. Native shorts schedule: ${NATIVE_SHORTS_SCHEDULE_STATUS}."

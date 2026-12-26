@@ -51,6 +51,13 @@ ALLOWED_STATE_FILES: tuple[str, ...] = (
 )
 
 SLOT_LEDGER_FILENAME = "shorts_slot_ledger.json"
+SLOT_PLATFORMS: tuple[str, ...] = ("youtube", "instagram", "tiktok")
+_PLATFORM_STATUS_RANK: dict[str, int] = {
+    "completed": 3,
+    "failed": 2,
+    "skipped": 1,
+    "dry_run": 0,
+}
 
 FORBIDDEN_CREDENTIAL_FILES: frozenset[str] = frozenset(
     {
@@ -306,14 +313,126 @@ def _merge_history_dicts(remote_obj: dict, local_obj: dict) -> dict:
     return merged
 
 
-def _slot_entry_sort_key(entry: object) -> tuple[int, str, str]:
-    """Deterministic ordering key for concurrent shorts_slot_ledger.json entries."""
+def _platform_entry_sort_key(entry: object) -> tuple[int, str, str]:
+    """Deterministic, monotonic ordering key for a single platform entry in shorts_slot_ledger.json."""
     if not isinstance(entry, dict):
         return (0, "", json.dumps(entry, sort_keys=True, ensure_ascii=False))
-    is_completed = 1 if entry.get("status") == "completed" else 0
-    completed_at = str(entry.get("completed_at") or "")
+    status = str(entry.get("status") or "").strip().lower()
+    rank = _PLATFORM_STATUS_RANK.get(status, 0)
+    ts = str(entry.get("completed_at") or entry.get("updated_at") or "")
     canonical = json.dumps(entry, sort_keys=True, ensure_ascii=False)
-    return (is_completed, completed_at, canonical)
+    return (rank, ts, canonical)
+
+
+def _extract_platform_map(entry: object) -> dict[str, dict]:
+    """
+    Extracts normalized per-platform status entries from a slot ledger entry.
+    Legacy binary `"status": "completed"` entries without `"platforms"` are treated as
+    having all SLOT_PLATFORMS completed.
+    """
+    if not isinstance(entry, dict):
+        return {}
+    raw_platforms = entry.get("platforms")
+    if isinstance(raw_platforms, dict):
+        result: dict[str, dict] = {}
+        for platform, p_val in raw_platforms.items():
+            if isinstance(p_val, dict):
+                result[str(platform).strip().lower()] = dict(p_val)
+        return result
+    if entry.get("status") == "completed":
+        completed_at = str(entry.get("completed_at") or "")
+        run_id = str(entry.get("run_id") or "")
+        synthesized: dict[str, dict] = {}
+        for platform in SLOT_PLATFORMS:
+            p_entry: dict[str, str] = {"status": "completed"}
+            if completed_at:
+                p_entry["completed_at"] = completed_at
+            if run_id:
+                p_entry["run_id"] = run_id
+            synthesized[platform] = p_entry
+        return synthesized
+    return {}
+
+
+def _slot_entry_sort_key(entry: object) -> tuple[int, int, str, str]:
+    """Deterministic ordering key for concurrent shorts_slot_ledger.json entries."""
+    if not isinstance(entry, dict):
+        return (0, 0, "", json.dumps(entry, sort_keys=True, ensure_ascii=False))
+    is_completed = 1 if entry.get("status") == "completed" else 0
+    platforms = _extract_platform_map(entry)
+    completed_count = sum(1 for p_val in platforms.values() if p_val.get("status") == "completed")
+    timestamp = str(entry.get("completed_at") or entry.get("updated_at") or "")
+    canonical = json.dumps(entry, sort_keys=True, ensure_ascii=False)
+    return (is_completed, completed_count, timestamp, canonical)
+
+
+def _merge_slot_ledger_entry(r_val: object, l_val: object) -> object:
+    """
+    Deterministically and monotonically merges two concurrent entries for the same slot key.
+    Guarantees commutativity and never overwrites a completed platform with an incomplete one.
+    """
+    if not isinstance(r_val, dict) or not isinstance(l_val, dict):
+        return l_val if _slot_entry_sort_key(l_val) >= _slot_entry_sort_key(r_val) else r_val
+
+    r_has_platforms = isinstance(r_val.get("platforms"), dict) and bool(r_val.get("platforms"))
+    l_has_platforms = isinstance(l_val.get("platforms"), dict) and bool(l_val.get("platforms"))
+    if not r_has_platforms and not l_has_platforms:
+        return l_val if _slot_entry_sort_key(l_val) >= _slot_entry_sort_key(r_val) else r_val
+
+    r_platforms = _extract_platform_map(r_val)
+    l_platforms = _extract_platform_map(l_val)
+    merged_platforms: dict[str, dict] = {}
+    for platform in sorted(set(r_platforms) | set(l_platforms)):
+        in_r = platform in r_platforms
+        in_l = platform in l_platforms
+        if in_r and not in_l:
+            merged_platforms[platform] = dict(r_platforms[platform])
+        elif in_l and not in_r:
+            merged_platforms[platform] = dict(l_platforms[platform])
+        else:
+            if _platform_entry_sort_key(l_platforms[platform]) >= _platform_entry_sort_key(
+                r_platforms[platform]
+            ):
+                merged_platforms[platform] = dict(l_platforms[platform])
+            else:
+                merged_platforms[platform] = dict(r_platforms[platform])
+
+    base = dict(l_val if _slot_entry_sort_key(l_val) >= _slot_entry_sort_key(r_val) else r_val)
+    any_failed = any(p_val.get("status") == "failed" for p_val in merged_platforms.values())
+    any_completed = any(p_val.get("status") == "completed" for p_val in merged_platforms.values())
+    either_completed = r_val.get("status") == "completed" or l_val.get("status") == "completed"
+
+    if not any_failed and (either_completed or any_completed):
+        merged_status = "completed"
+    else:
+        merged_status = "partial"
+
+    timestamps = [
+        str(r_val.get("completed_at") or ""),
+        str(r_val.get("updated_at") or ""),
+        str(l_val.get("completed_at") or ""),
+        str(l_val.get("updated_at") or ""),
+    ]
+    for p_val in merged_platforms.values():
+        timestamps.append(str(p_val.get("completed_at") or ""))
+        timestamps.append(str(p_val.get("updated_at") or ""))
+    latest_ts = max(timestamps) if timestamps else ""
+
+    base["status"] = merged_status
+    base["platforms"] = merged_platforms
+    if latest_ts:
+        base["updated_at"] = latest_ts
+    if merged_status == "completed":
+        completed_ts = max(
+            str(r_val.get("completed_at") or ""),
+            str(l_val.get("completed_at") or ""),
+            latest_ts,
+        )
+        if completed_ts:
+            base["completed_at"] = completed_ts
+    else:
+        base.pop("completed_at", None)
+    return base
 
 
 def _merge_slot_ledger_dicts(remote_obj: dict, local_obj: dict) -> dict:
@@ -327,12 +446,7 @@ def _merge_slot_ledger_dicts(remote_obj: dict, local_obj: dict) -> dict:
         elif in_local and not in_remote:
             merged[slot_key] = local_obj[slot_key]
         else:
-            r_val = remote_obj[slot_key]
-            l_val = local_obj[slot_key]
-            if _slot_entry_sort_key(l_val) >= _slot_entry_sort_key(r_val):
-                merged[slot_key] = l_val
-            else:
-                merged[slot_key] = r_val
+            merged[slot_key] = _merge_slot_ledger_entry(remote_obj[slot_key], local_obj[slot_key])
     return merged
 
 
@@ -890,8 +1004,10 @@ def check_slot_ledger(
     step_summary: str | None = None,
 ) -> dict[str, str | bool]:
     """
-    Checks whether `(utc_date, mode, lang)` already succeeded today in `shorts_slot_ledger.json`.
-    Returns a dict with `skip`, `utc_date`, `slot_key`, and `already_completed`.
+    Checks whether `(utc_date, mode, lang)` already succeeded (fully or partially) today
+    in `shorts_slot_ledger.json`.
+    Returns a dict with `skip`, `skip_youtube`, `skip_instagram`, `skip_tiktok`,
+    `utc_date`, `slot_key`, and `already_completed`.
     """
     if private_dir is None:
         private_dir = os.path.join(repo_dir, "private")
@@ -909,11 +1025,33 @@ def check_slot_ledger(
 
     ledger = _load_slot_ledger(private_dir)
     existing = ledger.get(slot_key)
-    already_completed = isinstance(existing, dict) and existing.get("status") == "completed"
+    existing_status = (
+        str(existing.get("status") or "").strip().lower() if isinstance(existing, dict) else ""
+    )
+    existing_platforms = _extract_platform_map(existing)
+
+    all_platforms_completed = bool(existing_platforms) and all(
+        existing_platforms.get(p, {}).get("status") == "completed" for p in SLOT_PLATFORMS
+    )
+    already_completed = isinstance(existing, dict) and (
+        existing_status == "completed" or all_platforms_completed
+    )
+    is_partial = (
+        isinstance(existing, dict) and existing_status == "partial" and not already_completed
+    )
 
     skip = already_completed and not force_flag and not dry_run_flag
+    skip_platforms: dict[str, bool] = {p: False for p in SLOT_PLATFORMS}
     if skip:
-        completed_at = str(existing.get("completed_at") or "earlier today")
+        skip_platforms = {p: True for p in SLOT_PLATFORMS}
+    elif is_partial and not force_flag and not dry_run_flag:
+        for p in SLOT_PLATFORMS:
+            skip_platforms[p] = existing_platforms.get(p, {}).get("status") == "completed"
+
+    if skip:
+        completed_at = str(
+            existing.get("completed_at") or existing.get("updated_at") or "earlier today"
+        )
         print(
             f"⏭️ Slot ({resolved_date}, {norm_mode}, {norm_lang}) already completed at "
             f"{completed_at}; skipping render and publish (pass force=true to override)."
@@ -937,17 +1075,43 @@ def check_slot_ledger(
             f"🧪 Slot ({resolved_date}, {norm_mode}, {norm_lang}) already completed today, "
             "but dry_run=true was requested; proceeding with dry run."
         )
+    elif is_partial and not force_flag and not dry_run_flag:
+        skipped_names = [p for p in SLOT_PLATFORMS if skip_platforms[p]]
+        retry_names = [p for p in SLOT_PLATFORMS if not skip_platforms[p]]
+        print(
+            f"🔁 Slot ({resolved_date}, {norm_mode}, {norm_lang}) is partial; "
+            f"skipping completed platforms {skipped_names or '[]'}, retrying {retry_names}."
+        )
+        if step_summary and str(step_summary).strip():
+            with open(step_summary, "a", encoding="utf-8") as f:
+                f.write(
+                    "### Publishing Slot Partial Retry\n\n"
+                    f"- **Status:** Partial retry\n"
+                    f"- **Slot:** `({resolved_date}, {norm_mode}, {norm_lang})`\n"
+                    f"- **Skipping completed platforms:** `{', '.join(skipped_names) or 'none'}`\n"
+                    f"- **Retrying platforms:** `{', '.join(retry_names) or 'none'}`\n\n"
+                )
+    elif is_partial and force_flag:
+        print(
+            f"⚡ Slot ({resolved_date}, {norm_mode}, {norm_lang}) is partial, "
+            "but force=true was requested; clearing per-platform skips and running all platforms."
+        )
     else:
         print(f"✅ Slot ({resolved_date}, {norm_mode}, {norm_lang}) not yet completed; proceeding.")
 
     if github_output and str(github_output).strip():
         with open(github_output, "a", encoding="utf-8") as f:
             f.write(f"skip={'true' if skip else 'false'}\n")
+            for p in SLOT_PLATFORMS:
+                f.write(f"skip_{p}={'true' if skip_platforms[p] else 'false'}\n")
             f.write(f"utc_date={resolved_date}\n")
             f.write(f"slot_key={slot_key}\n")
 
     return {
         "skip": skip,
+        "skip_youtube": skip_platforms["youtube"],
+        "skip_instagram": skip_platforms["instagram"],
+        "skip_tiktok": skip_platforms["tiktok"],
         "utc_date": resolved_date,
         "slot_key": slot_key,
         "already_completed": already_completed,
@@ -961,12 +1125,14 @@ def record_slot_completion(
     utc_date: str | None = None,
     run_id: str | None = None,
     event_name: str | None = None,
+    outcome_json: str | None = None,
+    force: bool | str = False,
     private_dir: str | None = None,
     repo_dir: str = BASE_DIR,
 ) -> dict:
     """
-    Records a completed `(utc_date, mode, lang)` publishing slot in `private/shorts_slot_ledger.json`.
-    Never stores tokens or secrets.
+    Records a completed or partial `(utc_date, mode, lang)` publishing slot in
+    `private/shorts_slot_ledger.json`. Never stores tokens or secrets.
     """
     if private_dir is None:
         private_dir = os.path.join(repo_dir, "private")
@@ -980,15 +1146,115 @@ def record_slot_completion(
     norm_mode = str(mode or "auto").strip().lower() or "auto"
     norm_lang = str(lang or "en").strip().lower() or "en"
     slot_key = _format_slot_key(resolved_date, norm_mode, norm_lang)
+    now_iso = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    force_flag = _parse_bool_flag(force)
 
     ledger = _load_slot_ledger(private_dir)
-    entry: dict[str, str] = {
+    existing = ledger.get(slot_key)
+
+    # Legacy binary completion mode when --outcome-json is not provided
+    if not outcome_json or not str(outcome_json).strip():
+        entry: dict = {
+            "utc_date": resolved_date,
+            "mode": norm_mode,
+            "lang": norm_lang,
+            "status": "completed",
+            "completed_at": now_iso,
+        }
+        if run_id and str(run_id).strip():
+            entry["run_id"] = str(run_id).strip()
+        if event_name and str(event_name).strip():
+            entry["event_name"] = str(event_name).strip()
+
+        ledger[slot_key] = entry
+        ledger_path = os.path.join(private_dir, SLOT_LEDGER_FILENAME)
+        with open(ledger_path, "w", encoding="utf-8") as f:
+            json.dump(ledger, f, indent=2, sort_keys=True, ensure_ascii=False)
+            f.write("\n")
+
+        print(
+            f"📝 Recorded completed slot ({resolved_date}, {norm_mode}, {norm_lang}) in {SLOT_LEDGER_FILENAME}."
+        )
+        return entry
+
+    outcome_path = str(outcome_json).strip()
+    if not os.path.isfile(outcome_path) or os.path.islink(outcome_path):
+        print(
+            f"⚠️ Publisher outcome JSON not found at '{outcome_path}'; "
+            f"skipping slot ledger update for ({resolved_date}, {norm_mode}, {norm_lang}).",
+            file=sys.stderr,
+        )
+        return dict(existing) if isinstance(existing, dict) else {}
+
+    try:
+        with open(outcome_path, encoding="utf-8") as f:
+            outcome_data = json.load(f)
+    except Exception as exc:
+        print(
+            f"⚠️ Failed to parse publisher outcome JSON at '{outcome_path}': {exc}; "
+            f"skipping slot ledger update.",
+            file=sys.stderr,
+        )
+        return dict(existing) if isinstance(existing, dict) else {}
+
+    if not isinstance(outcome_data, dict):
+        return dict(existing) if isinstance(existing, dict) else {}
+
+    raw_platforms = outcome_data.get("platforms")
+    if not isinstance(raw_platforms, dict):
+        raw_platforms = {}
+    has_failures = bool(outcome_data.get("has_failures", False))
+
+    incoming_platforms: dict[str, dict[str, str]] = {}
+    for platform in SLOT_PLATFORMS:
+        p_raw = raw_platforms.get(platform)
+        if not isinstance(p_raw, dict):
+            continue
+        p_status = str(p_raw.get("status") or "").strip().lower()
+        if p_status not in _PLATFORM_STATUS_RANK:
+            continue
+        p_entry: dict[str, str] = {"status": p_status}
+        if p_status == "completed":
+            p_entry["completed_at"] = now_iso
+        else:
+            p_entry["updated_at"] = now_iso
+        if run_id and str(run_id).strip():
+            p_entry["run_id"] = str(run_id).strip()
+        incoming_platforms[platform] = p_entry
+
+    if force_flag or not isinstance(existing, dict):
+        final_platforms: dict[str, dict] = incoming_platforms
+    else:
+        prior_platforms = _extract_platform_map(existing)
+        final_platforms = {}
+        for platform in sorted(set(prior_platforms) | set(incoming_platforms)):
+            in_prior = platform in prior_platforms
+            in_incoming = platform in incoming_platforms
+            if in_prior and not in_incoming:
+                final_platforms[platform] = dict(prior_platforms[platform])
+            elif in_incoming and not in_prior:
+                final_platforms[platform] = dict(incoming_platforms[platform])
+            else:
+                prior_p = prior_platforms[platform]
+                inc_p = incoming_platforms[platform]
+                if _platform_entry_sort_key(inc_p) >= _platform_entry_sort_key(prior_p):
+                    final_platforms[platform] = dict(inc_p)
+                else:
+                    final_platforms[platform] = dict(prior_p)
+
+    any_failed = any(p_val.get("status") == "failed" for p_val in final_platforms.values())
+    slot_status = "partial" if (has_failures or any_failed) else "completed"
+
+    entry = {
         "utc_date": resolved_date,
         "mode": norm_mode,
         "lang": norm_lang,
-        "status": "completed",
-        "completed_at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "status": slot_status,
+        "updated_at": now_iso,
+        "platforms": final_platforms,
     }
+    if slot_status == "completed":
+        entry["completed_at"] = now_iso
     if run_id and str(run_id).strip():
         entry["run_id"] = str(run_id).strip()
     if event_name and str(event_name).strip():
@@ -1001,7 +1267,8 @@ def record_slot_completion(
         f.write("\n")
 
     print(
-        f"📝 Recorded completed slot ({resolved_date}, {norm_mode}, {norm_lang}) in {SLOT_LEDGER_FILENAME}."
+        f"📝 Recorded {slot_status} slot ({resolved_date}, {norm_mode}, {norm_lang}) "
+        f"in {SLOT_LEDGER_FILENAME}."
     )
     return entry
 
@@ -1067,13 +1334,15 @@ def main(argv: list[str] | None = None) -> int:
 
     record_slot_p = subparsers.add_parser(
         "record-slot",
-        help="Record a completed (utc_date, mode, lang) slot in shorts_slot_ledger.json.",
+        help="Record a completed or partial (utc_date, mode, lang) slot in shorts_slot_ledger.json.",
     )
     record_slot_p.add_argument("--mode", required=True)
     record_slot_p.add_argument("--lang", default="en")
     record_slot_p.add_argument("--utc-date", default=None)
     record_slot_p.add_argument("--run-id", default=None)
     record_slot_p.add_argument("--event-name", default=None)
+    record_slot_p.add_argument("--outcome-json", default=None)
+    record_slot_p.add_argument("--force", default="false")
     record_slot_p.add_argument("--private-dir", default=None)
     record_slot_p.add_argument("--repo-dir", default=BASE_DIR)
 
@@ -1141,6 +1410,8 @@ def main(argv: list[str] | None = None) -> int:
             utc_date=args.utc_date,
             run_id=args.run_id,
             event_name=args.event_name,
+            outcome_json=args.outcome_json,
+            force=args.force,
             private_dir=args.private_dir,
             repo_dir=args.repo_dir,
         )

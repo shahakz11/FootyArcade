@@ -1,4 +1,5 @@
 // PWA Service Worker registration & install prompt UI
+import '../css/lazy-tokens.css';
 import '../css/pwa.css';
 import { $id, $el, uiT, faIconSvg, getDisplayMode, ICON_CLOSE } from './core.js';
 

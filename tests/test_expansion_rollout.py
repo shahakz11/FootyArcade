@@ -145,9 +145,10 @@ class TestExpansionRollout(unittest.TestCase):
                 )
 
     def test_32_entity_hubs_and_4_parent_directory_indexes(self):
-        """16 clubs + 16 nations + 4 parent indexes exist with required JSON-LD and parent links."""
-        self.assertEqual(len(build_entity_hubs.CLUB_HUB_CONFIGS), 16)
+        """40 clubs + 16 nations + Europa League + Ballon d'Or + 4 parent indexes exist with required JSON-LD and parent links."""
+        self.assertEqual(len(build_entity_hubs.CLUB_HUB_CONFIGS), 40)
         self.assertEqual(len(build_entity_hubs.NATION_HUB_CONFIGS), 16)
+        self.assertEqual(len(build_entity_hubs.SPECIAL_ENTITY_HUB_CONFIGS), 2)
         self.assertEqual(len(build_entity_hubs.ENTITY_DIRECTORY_ROUTES), 2)
 
         for en_path, es_path in build_entity_hubs.ENTITY_DIRECTORY_ROUTES:
@@ -163,13 +164,128 @@ class TestExpansionRollout(unittest.TestCase):
 
         # Every entity hub must link back to its parent directory
         for en_path, es_path in build_entity_hubs.ENTITY_HUB_ROUTES:
-            en_parent = "/clubs/" if en_path.startswith("/clubs/") else "/nations/"
-            es_parent = "/es/clubes/" if es_path.startswith("/es/clubes/") else "/es/selecciones/"
+            if en_path.startswith("/clubs/"):
+                en_parent, es_parent = "/clubs/", "/es/clubes/"
+            elif en_path.startswith("/nations/"):
+                en_parent, es_parent = "/nations/", "/es/selecciones/"
+            elif en_path.startswith("/leagues/"):
+                en_parent, es_parent = "/leagues/", "/es/ligas/"
+            else:
+                en_parent, es_parent = "/", "/es/"
             for p, parent in ((en_path, en_parent), (es_path, es_parent)):
                 fpath = REPO_ROOT / p.lstrip("/") / "index.html"
                 self.assertTrue(fpath.is_file(), f"Missing entity hub: {fpath}")
                 html = fpath.read_text(encoding="utf-8")
                 self.assertIn(f'href="{parent}"', html, f"{p} missing parent link to {parent}")
+
+    def test_club_hub_quality_gate_rejects_below_threshold_and_synthetic_clubs(self):
+        """Verified-data quality gate accepts all 40 published clubs and rejects synthetic/under-threshold clubs (Boca Juniors, Santos)."""
+        datasets = build_entity_hubs.load_entity_datasets(str(REPO_ROOT))
+        for cfg in build_entity_hubs.CLUB_HUB_CONFIGS:
+            rec = build_entity_hubs.compute_club_records(cfg, datasets)
+            passed, reasons = build_entity_hubs.evaluate_club_hub_gate(cfg, rec, datasets)
+            self.assertTrue(
+                passed,
+                f"Published club '{cfg['slug']}' must pass quality gate, got reasons={reasons}",
+            )
+
+        synthetic_club = {
+            "slug": "synthetic-thin-fc",
+            "name_en": "Synthetic Thin FC",
+            "name_es": "Synthetic Thin FC",
+            "en_path": "/clubs/synthetic-thin-fc/",
+            "es_path": "/es/clubes/synthetic-thin-fc/",
+            "transfer_club": "Synthetic Thin FC",
+            "passport_club": "Synthetic Thin FC",
+            "linem_club": "Synthetic Thin FC",
+            "linem_aliases": ["Synthetic Thin FC"],
+            "legends_club": "Synthetic Thin FC",
+            "all_clubs_name": "Synthetic Thin FC",
+            "league_slug": "premier-league",
+            "league_es_slug": "premier-league",
+            "league_en": "Premier League",
+            "league_es": "Premier League",
+            "accent": "#39ff14",
+            "icon": "shield",
+            "blurb_en": "Synthetic test club.",
+            "blurb_es": "Club sintético de prueba.",
+        }
+        boca_cfg = {
+            **synthetic_club,
+            "slug": "boca-juniors",
+            "name_en": "Boca Juniors",
+            "name_es": "Boca Juniors",
+            "en_path": "/clubs/boca-juniors/",
+            "es_path": "/es/clubes/boca-juniors/",
+            "transfer_club": "Boca Juniors",
+            "passport_club": "Boca Juniors",
+            "linem_club": "Boca Juniors",
+            "linem_aliases": ["Boca Juniors", "CA Boca Juniors"],
+            "legends_club": "Boca Juniors",
+            "all_clubs_name": "Boca Juniors",
+        }
+        santos_cfg = {
+            **synthetic_club,
+            "slug": "santos",
+            "name_en": "Santos FC",
+            "name_es": "Santos FC",
+            "en_path": "/clubs/santos/",
+            "es_path": "/es/clubes/santos/",
+            "transfer_club": "Santos FC",
+            "passport_club": "Santos FC",
+            "linem_club": "Santos FC",
+            "linem_aliases": ["Santos FC", "Santos"],
+            "legends_club": "Santos FC",
+            "all_clubs_name": "Santos FC",
+        }
+
+        qualified, rejected, _ = build_entity_hubs.filter_qualified_club_configs(
+            [synthetic_club, boca_cfg, santos_cfg], datasets
+        )
+        self.assertEqual(qualified, [])
+        rejected_slugs = {r["slug"] for r in rejected}
+        self.assertEqual(rejected_slugs, {"synthetic-thin-fc", "boca-juniors", "santos"})
+
+        # Verify rejected clubs are excluded from routes and sitemap-core.xml
+        routes = build_entity_hubs.get_entity_routes(club_configs=qualified)
+        route_paths = {p for pair in routes for p in pair}
+        sitemap_core = (REPO_ROOT / "sitemap-core.xml").read_text(encoding="utf-8")
+        for blocked_slug in ("synthetic-thin-fc", "boca-juniors", "santos"):
+            self.assertNotIn(f"/clubs/{blocked_slug}/", route_paths)
+            self.assertNotIn(f"/clubs/{blocked_slug}/", sitemap_core)
+            self.assertNotIn(f"/es/clubes/{blocked_slug}/", sitemap_core)
+
+    def test_europa_league_and_ballon_dor_hubs_verified_data_and_schema(self):
+        """UEFA Europa League and Ballon d'Or EN/ES hubs exist with verified tables, zero empty tbodies, JSON-LD, and sitemap/llms-full parity."""
+        sitemap_core = (REPO_ROOT / "sitemap-core.xml").read_text(encoding="utf-8")
+        llms_txt = (REPO_ROOT / "llms.txt").read_text(encoding="utf-8")
+        llms_full_txt = (REPO_ROOT / "llms-full.txt").read_text(encoding="utf-8")
+        self.assertLess(len(llms_txt.encode("utf-8")), 10240)
+        self.assertIn(f"{SITE_ORIGIN}/llms-full.txt", llms_txt)
+        for rel_path, expected_token in (
+            ("/leagues/europa-league/", "140"),
+            ("/es/ligas/europa-league/", "140"),
+            ("/awards/ballon-dor/", "1956"),
+            ("/es/premios/balon-de-oro/", "1956"),
+        ):
+            fpath = REPO_ROOT / rel_path.lstrip("/") / "index.html"
+            self.assertTrue(fpath.is_file(), f"Missing special entity hub: {fpath}")
+            html = fpath.read_text(encoding="utf-8")
+            self.assertIn(
+                expected_token,
+                html,
+                f"{rel_path} missing expected verified metric {expected_token}",
+            )
+            self.assertNotRegex(html, r"<tbody\b[^>]*>\s*</tbody>", f"{rel_path} has empty <tbody>")
+            types = {n.get("@type") for n in _extract_jsonld_nodes(html)}
+            self.assertTrue(
+                {"CollectionPage", "Article", "Dataset", "BreadcrumbList", "FAQPage"}.issubset(
+                    types
+                ),
+                f"{rel_path} missing required JSON-LD types; got {types}",
+            )
+            self.assertIn(rel_path, sitemap_core, f"{rel_path} missing from sitemap-core.xml")
+            self.assertIn(rel_path, llms_full_txt, f"{rel_path} missing from llms-full.txt")
 
     def test_6_playable_modifier_hubs_and_crosslinks(self):
         """All 6 EN/ES playable modifier hubs exist with instant launchers and cross-links."""

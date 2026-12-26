@@ -352,6 +352,7 @@ function createModalEnv({
   const actionZone = env.doc.getElementById('fa-modal-action-zone');
   const progressEl = env.doc.getElementById('fa-modal-daily-progress');
   const ctaWrap = env.doc.getElementById('fa-modal-next-game-wrap');
+  const shareRow = env.doc.getElementById('modal-action-buttons');
   const benchEl = env.doc.getElementById('modal-community-benchmark');
   const gifEl = env.doc.getElementById('modal-gif-container');
   const lbEl = env.doc.getElementById('fa-modal-daily-lb');
@@ -364,24 +365,34 @@ function createModalEnv({
     'EN action zone should have English aria-label'
   );
   assert.strictEqual(
-    progressEl.parentElement,
-    actionZone,
-    '#fa-modal-daily-progress must be inside #fa-modal-action-zone'
-  );
-  assert.strictEqual(
     ctaWrap.parentElement,
     actionZone,
     '#fa-modal-next-game-wrap must be inside #fa-modal-action-zone'
   );
   assert.strictEqual(
-    actionZone.children[0],
-    progressEl,
-    'Progress bar must precede CTA inside #fa-modal-action-zone'
+    shareRow.parentElement,
+    actionZone,
+    'Share action row must be inside #fa-modal-action-zone'
   );
   assert.strictEqual(
-    actionZone.children[1],
-    ctaWrap,
-    'CTA wrap must follow progress bar inside #fa-modal-action-zone'
+    progressEl.parentElement,
+    actionZone,
+    '#fa-modal-daily-progress must be inside #fa-modal-action-zone'
+  );
+  assert.strictEqual(
+    actionZone.children[0].id,
+    ctaWrap.id,
+    'CTA wrap must be first inside #fa-modal-action-zone'
+  );
+  assert.strictEqual(
+    actionZone.children[1].id,
+    shareRow.id,
+    'Share action row must follow CTA inside #fa-modal-action-zone'
+  );
+  assert.strictEqual(
+    actionZone.children[2].id,
+    progressEl.id,
+    'Progress bar must follow share actions inside #fa-modal-action-zone'
   );
 
   const ids = env.modalCard.children.map((c) => c.id);

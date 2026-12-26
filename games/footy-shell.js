@@ -885,7 +885,7 @@
     {
       id: 'transfer_destination',
       icon: 'alt_route',
-      color: '#39ff14',
+      color: '#059669',
       defaultName: 'Transfer Destination',
       defaultTagline: "Guess a player's career path",
       launchDate: '2026-07-27',
@@ -6496,7 +6496,7 @@
           id: game.id,
           title: getLocalizedGameTitle(game, lang),
           icon: game.icon || 'sports_soccer',
-          color: game.color || game.accentHex || '#39ff14',
+          color: game.color || game.accentHex || '#059669',
           file: extractGameFile(game),
           url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
           status,
@@ -8758,10 +8758,6 @@
 
     if (res?.status === 'success' && res.league?.code) {
       trackEvent('private_league_create', { locale: curLang });
-      // Sync today's completed games in the background if any exist
-      syncOptedInDailyScores({ apiUrl: merged.apiUrl, fetchImpl: merged.fetchImpl }).catch(
-        () => {}
-      );
       setSelectedLeaderboardScope(res.league.code);
       _state.modalView = 'standings';
       _state.inviteFeedback = _t(
@@ -8771,8 +8767,14 @@
         { code: res.league.code },
         curLang
       );
+      const loadKey = _scopeKey(res.league.code, _state.period);
+      _state.loading[loadKey] = true;
       _renderLobbyCard(curLang);
       _renderFullModalContent(curLang);
+      // Sync today's completed games before fetching standings so the first render reflects real points
+      try {
+        await syncOptedInDailyScores({ apiUrl: merged.apiUrl, fetchImpl: merged.fetchImpl });
+      } catch (_) {}
       await _loadPeriod(_state.period, { scope: res.league.code, lang: curLang });
     } else if (fb) {
       fb.textContent = _formatErrorMessage(res, curLang);
@@ -8850,9 +8852,6 @@
         entry_source: isDeepLink ? 'deep_link' : 'modal',
         locale: curLang,
       });
-      syncOptedInDailyScores({ apiUrl: merged.apiUrl, fetchImpl: merged.fetchImpl }).catch(
-        () => {}
-      );
       _state.pendingInviteCode = '';
       _state.pendingInviteMeta = null;
       _state.pendingInviteError = null;
@@ -8861,8 +8860,14 @@
       _state.inviteFeedback = '';
       delete _state.snapshots[_scopeKey(res.league.code, 'daily')];
       delete _state.snapshots[_scopeKey(res.league.code, 'weekly')];
+      const loadKey = _scopeKey(res.league.code, _state.period);
+      _state.loading[loadKey] = true;
       _renderLobbyCard(curLang);
       _renderFullModalContent(curLang);
+      // Sync today's completed games before fetching standings so the first render reflects real points
+      try {
+        await syncOptedInDailyScores({ apiUrl: merged.apiUrl, fetchImpl: merged.fetchImpl });
+      } catch (_) {}
       await _loadPeriod(_state.period, { scope: res.league.code, lang: curLang });
     } else if (fb) {
       fb.textContent = _formatErrorMessage(res, curLang);

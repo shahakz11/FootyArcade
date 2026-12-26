@@ -119,3 +119,123 @@ html[data-contrast='high'] .fa-oc-lobby-btn {
   justify-content: center;
   flex-shrink: 0;
 }
+
+/* ── Shared Post-Game Reopen Bar ──────────────────────────── */
+#fa-post-game-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--fa-surface-elevated-bg);
+  border: 1px solid rgba(var(--fa-accent-rgb, 4, 120, 87), 0.4);
+  box-shadow: 0 0 16px rgba(var(--fa-accent-rgb, 4, 120, 87), 0.16);
+}
+.fa-post-game-status-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.fa-post-game-icon {
+  font-size: 19px;
+  line-height: 1;
+  color: rgb(var(--fa-accent-rgb, 4, 120, 87));
+  font-variation-settings: 'FILL' 1;
+  flex-shrink: 0;
+}
+.fa-post-game-status {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fa-text-primary);
+  white-space: nowrap;
+}
+#fa-reopen-modal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 10px;
+  background: rgb(var(--fa-accent-rgb, 4, 120, 87));
+  color: var(--fa-accent-btn-text);
+  font-family: var(--fa-font-display);
+  font-size: 0.875rem;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.15;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(var(--fa-accent-rgb, 4, 120, 87), 0.22);
+  transition:
+    filter 0.18s ease,
+    transform 0.12s ease;
+  white-space: nowrap;
+}
+#fa-reopen-modal-btn:hover {
+  filter: brightness(1.08);
+}
+#fa-reopen-modal-btn:active {
+  transform: scale(0.97);
+}
+#fa-reopen-modal-btn:focus-visible {
+  outline: 2px solid var(--fa-text-strong);
+  outline-offset: 2px;
+}
+.fa-post-game-btn-icon {
+  font-size: 17px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+@media (max-width: 480px) {
+  #fa-post-game-bar {
+    padding: 10px 12px;
+    gap: 8px 10px;
+  }
+  #fa-reopen-modal-btn {
+    width: 100%;
+    font-size: 0.875rem;
+    padding: 9px 12px;
+  }
+}
+
+/* ── In-game & Breakdown Pick Rarity Badges ──────────────── */
+.fa-pick-rarity-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--fa-font-mono);
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 700;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  border: 1px solid transparent;
+  flex-shrink: 0;
+}
+.fa-pick-rarity-badge--compact {
+  font-size: 10px;
+}
+.fa-pick-rarity-badge--pick {
+  background-color: var(--fa-rarity-pick-bg);
+  border-color: var(--fa-rarity-pick-border);
+  color: var(--fa-rarity-pick-text);
+}
+.fa-pick-rarity-badge--popular {
+  background-color: var(--fa-rarity-popular-bg);
+  border-color: var(--fa-rarity-popular-border);
+  color: var(--fa-rarity-popular-text);
+}
+.fa-pick-rarity-badge--rarest {
+  background-color: var(--fa-rarity-rarest-bg);
+  border-color: var(--fa-rarity-rarest-border);
+  color: var(--fa-rarity-rarest-text);
+}

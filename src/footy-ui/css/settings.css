@@ -1,3 +1,14 @@
+/* ── Settings Switch Control Theme Tokens ── */
+:root {
+  --fa-switch-bg: #cbd5e1;
+  --fa-switch-thumb-bg: #334155;
+}
+
+:root[data-theme='dark'] {
+  --fa-switch-bg: #334155;
+  --fa-switch-thumb-bg: #ffffff;
+}
+
 /* ── Shared Display Settings Modal (#fa-settings-modal) (Deferred) ── */
 #fa-settings-modal {
   position: fixed;
@@ -67,10 +78,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 36px;
-  min-height: 36px;
-  padding: 0.375rem;
-  margin: -0.25rem -0.375rem 0 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem;
+  margin: -0.5rem -0.5rem 0 0;
   border-radius: 0.5rem;
   border: none;
   background: transparent;
@@ -130,19 +141,26 @@
 /* ── Accessible Toggle Switch (role="switch") ─────────────── */
 .fa-switch {
   position: relative;
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   width: 48px;
-  height: 28px;
-  padding: 3px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 3px 4px;
   border-radius: 9999px;
-  border: 1px solid var(--fa-border-strong);
-  background: var(--fa-switch-bg);
+  border: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  background-color: var(--fa-switch-bg);
+  background-clip: padding-box;
+  box-shadow: inset 0 0 0 1px var(--fa-border-strong);
   cursor: pointer;
   flex-shrink: 0;
   transition:
     background-color 0.18s ease,
-    border-color 0.18s ease;
+    box-shadow 0.18s ease;
 }
 
 .fa-switch-thumb {
@@ -157,8 +175,8 @@
 }
 
 .fa-switch[aria-checked='true'] {
-  background: rgb(var(--fa-correct-rgb));
-  border-color: transparent;
+  background-color: rgb(var(--fa-correct-rgb));
+  box-shadow: none;
 }
 
 .fa-switch[aria-checked='true'] .fa-switch-thumb {
@@ -310,7 +328,7 @@
 }
 
 .fa-backup-textarea:focus-visible {
-  outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+  outline: 2px solid rgb(var(--fa-accent-rgb, 16, 185, 129));
   outline-offset: 2px;
 }
 
@@ -326,7 +344,10 @@
 .fa-backup-mode-opt {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.45rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.25rem 0;
   cursor: pointer;
   color: var(--fa-text-strong);
 }

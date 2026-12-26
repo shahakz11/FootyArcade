@@ -6606,17 +6606,79 @@ function isProductionOutreachPayload_(payload) {
   return true;
 }
 
+const SERIAL_DATE_TZ_FORMATTERS_ = {};
+
+function getSerialDateTzFormatter_(timeZone) {
+  if (Object.prototype.hasOwnProperty.call(SERIAL_DATE_TZ_FORMATTERS_, timeZone)) {
+    return SERIAL_DATE_TZ_FORMATTERS_[timeZone];
+  }
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    SERIAL_DATE_TZ_FORMATTERS_[timeZone] = formatter;
+    return formatter;
+  } catch (_) {
+    SERIAL_DATE_TZ_FORMATTERS_[timeZone] = null;
+    return null;
+  }
+}
+
+function getTimeZoneOffsetMs_(utcMs, formatter) {
+  const parts = formatter.formatToParts(new Date(utcMs));
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  let hour = 0;
+  let minute = 0;
+  let second = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (p.type === 'year') year = parseInt(p.value, 10);
+    else if (p.type === 'month') month = parseInt(p.value, 10);
+    else if (p.type === 'day') day = parseInt(p.value, 10);
+    else if (p.type === 'hour') hour = parseInt(p.value, 10) % 24;
+    else if (p.type === 'minute') minute = parseInt(p.value, 10);
+    else if (p.type === 'second') second = parseInt(p.value, 10);
+  }
+  const msRemainder = ((utcMs % 1000) + 1000) % 1000;
+  const utcWholeSecMs = utcMs - msRemainder;
+  const localAsUtcMs = Date.UTC(year, month - 1, day, hour, minute, second);
+  return localAsUtcMs - utcWholeSecMs;
+}
+
 /**
  * Converts a cell value (Date object, numeric Google Sheets serial date, or string)
  * into an ISO-8601 UTC timestamp string.
+ * Numeric Sheets serial dates represent wall-clock time in the spreadsheet timezone.
  */
-function toIsoTimestampCellString_(val) {
+function toIsoTimestampCellString_(val, timeZone) {
   if (val instanceof Date && !isNaN(val.getTime())) {
     return val.toISOString();
   }
   if (typeof val === 'number') {
     if (!Number.isFinite(val) || val <= 0) return '';
-    const serialDate = new Date(Math.round((val - 25569) * 86400000));
+    const wallMs = Math.round((val - 25569) * 86400000);
+    if (!Number.isFinite(wallMs)) return '';
+    const tz = String(timeZone || getSpreadsheetTimeZoneSafe_() || 'UTC').trim() || 'UTC';
+    let utcMs = wallMs;
+    if (tz !== 'UTC' && tz !== 'Etc/UTC' && tz !== 'GMT' && typeof Intl !== 'undefined') {
+      const formatter = getSerialDateTzFormatter_(tz);
+      if (formatter) {
+        const offset1 = getTimeZoneOffsetMs_(wallMs, formatter);
+        const guess1 = wallMs - offset1;
+        const offset2 = getTimeZoneOffsetMs_(guess1, formatter);
+        utcMs = wallMs - offset2;
+      }
+    }
+    const serialDate = new Date(utcMs);
     if (!isNaN(serialDate.getTime())) {
       return serialDate.toISOString();
     }
@@ -6943,6 +7005,7 @@ function isValidOutreachAttributionRollup_(value) {
  */
 function computeOutreachAttributionRollup(doc) {
   const spreadsheet = doc || getActiveSpreadsheetAndPersistId_();
+  const sheetTz = getSpreadsheetTimeZoneSafe_(spreadsheet);
   const generatedAt = new Date().toISOString();
   const partnerMap = {};
   const segmentMap = {};
@@ -7019,7 +7082,8 @@ function computeOutreachAttributionRollup(doc) {
       if (landings <= 0) continue;
 
       const ts =
-        toIsoTimestampCellString_(row[updatedIdx]) || toIsoTimestampCellString_(row[dateIdx]);
+        toIsoTimestampCellString_(row[updatedIdx], sheetTz) ||
+        toIsoTimestampCellString_(row[dateIdx], sheetTz);
 
       const partner = ensurePartner(source);
       partner.cookieless_landings += landings;
@@ -7107,7 +7171,7 @@ function computeOutreachAttributionRollup(doc) {
 
         const campaign = campaignCol ? normalizeOutreachSlug_(campaignCol[i]) : '';
         const content = contentCol ? normalizeOutreachSlug_(contentCol[i]) : '';
-        const ts = toIsoTimestampCellString_(tsCol[i]);
+        const ts = toIsoTimestampCellString_(tsCol[i], sheetTz);
 
         const partner = ensurePartner(source);
         partner[metricField] += 1;
@@ -9369,7 +9433,9 @@ function pruneExpiredOpenChallenges(nowMsOverride) {
       remainingChallenges = keptRows.length;
       if (prunedChallenges > 0) {
         if (keptRows.length > 0) {
-          challengesSheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows);
+          challengesSheet
+            .getRange(2, 1, keptRows.length, numCols)
+            .setValues(keptRows.map(sanitizeRow));
         }
         challengesSheet.deleteRows(2 + keptRows.length, prunedChallenges);
       }
@@ -9400,7 +9466,9 @@ function pruneExpiredOpenChallenges(nowMsOverride) {
       remainingEntries = keptEntryRows.length;
       if (prunedEntries > 0) {
         if (keptEntryRows.length > 0) {
-          entriesSheet.getRange(2, 1, keptEntryRows.length, numCols).setValues(keptEntryRows);
+          entriesSheet
+            .getRange(2, 1, keptEntryRows.length, numCols)
+            .setValues(keptEntryRows.map(sanitizeRow));
         }
         entriesSheet.deleteRows(2 + keptEntryRows.length, prunedEntries);
       }
@@ -9831,7 +9899,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
             const seg = contiguousRanges[r];
             const rangeRows = [];
             for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
-              rangeRows.push(existingRows[rowNum - 2]);
+              rangeRows.push(sanitizeRow(existingRows[rowNum - 2]));
             }
             batchData.push({
               range: "'" + DAILY_LEADERBOARD_SHEET_NAME + "'!A" + seg.start + ':H' + seg.end,
@@ -9864,7 +9932,7 @@ function handleSubmitDailyLeaderboardScore_(payload) {
           const count = seg.end - seg.start + 1;
           const batchRows = [];
           for (let rowNum = seg.start; rowNum <= seg.end; rowNum++) {
-            batchRows.push(existingRows[rowNum - 2]);
+            batchRows.push(sanitizeRow(existingRows[rowNum - 2]));
           }
           sheet
             .getRange(seg.start, 1, count, DAILY_LEADERBOARD_HEADERS.length)
@@ -9910,6 +9978,16 @@ function handleSubmitDailyLeaderboardScore_(payload) {
     }
   } finally {
     releaseSheetWriteLock_(lockHandle, 'Daily Leaderboard');
+  }
+
+  if (normalizedEntries.length > 0) {
+    touchPrivateLeaguesLastActiveForParticipant_(
+      doc,
+      persistedSpreadsheetId,
+      participantId,
+      todayUtc,
+      updatedAt
+    );
   }
 
   safeCacheRemoveKeys_([
@@ -10352,7 +10430,7 @@ function pruneExpiredDailyLeaderboardEntries(nowMsOverride) {
       remainingEntries = keptRows.length;
       if (prunedEntries > 0) {
         if (keptRows.length > 0) {
-          sheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows);
+          sheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows.map(sanitizeRow));
         }
         sheet.deleteRows(2 + keptRows.length, prunedEntries);
       }
@@ -10489,6 +10567,121 @@ function invalidatePrivateLeagueCachesForParticipant_(participantId, todayUtc) {
       safeCacheRemoveKeys_(keys);
     }
   } catch (_) {}
+}
+
+function touchPrivateLeaguesLastActiveForParticipant_(
+  doc,
+  activeSpreadsheetId,
+  participantId,
+  todayUtc,
+  updatedAt
+) {
+  if (!participantId || !todayUtc || !updatedAt) return;
+  try {
+    let activeDoc = doc;
+    let memberRows = null;
+    const spreadsheetId = activeSpreadsheetId || getPersistedSpreadsheetId_();
+    if (!activeDoc && spreadsheetId && hasSheetsValuesMethod_('get')) {
+      const resp = Sheets.Spreadsheets.Values.get(
+        spreadsheetId,
+        "'" + PRIVATE_LEAGUE_MEMBERS_SHEET_NAME + "'!A2:E"
+      );
+      memberRows = resp && Array.isArray(resp.values) ? resp.values : [];
+    } else {
+      activeDoc = activeDoc || getActiveSpreadsheetAndPersistId_();
+      const membersSheet = activeDoc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+      if (!membersSheet || membersSheet.getLastRow() < 2) return;
+      memberRows = membersSheet
+        .getRange(2, 1, membersSheet.getLastRow() - 1, PRIVATE_LEAGUE_MEMBERS_HEADERS.length)
+        .getValues();
+    }
+
+    const activeCodes = new Set();
+    for (let i = 0; i < memberRows.length; i++) {
+      const row = memberRows[i];
+      if (!row || row.length < 5) continue;
+      const pid = String(unquoteSheetCell_(row[1]) || '').trim();
+      const status = String(unquoteSheetCell_(row[4]) || '')
+        .trim()
+        .toLowerCase();
+      if (pid === participantId && status === 'active') {
+        const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[0]));
+        if (code) activeCodes.add(code);
+      }
+    }
+    if (activeCodes.size === 0) return;
+
+    let leagueRows = null;
+    let leaguesSheet = null;
+    if (!activeDoc && spreadsheetId && hasSheetsValuesMethod_('get')) {
+      const resp = Sheets.Spreadsheets.Values.get(
+        spreadsheetId,
+        "'" + PRIVATE_LEAGUES_SHEET_NAME + "'!A2:E"
+      );
+      leagueRows = resp && Array.isArray(resp.values) ? resp.values : [];
+    } else {
+      activeDoc = activeDoc || getActiveSpreadsheetAndPersistId_();
+      leaguesSheet = activeDoc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
+      if (!leaguesSheet || leaguesSheet.getLastRow() < 2) return;
+      leagueRows = leaguesSheet
+        .getRange(2, 1, leaguesSheet.getLastRow() - 1, PRIVATE_LEAGUE_HEADERS.length)
+        .getValues();
+    }
+
+    const rowsToUpdate = [];
+    for (let i = 0; i < leagueRows.length; i++) {
+      const row = leagueRows[i];
+      if (!row || row.length === 0) continue;
+      const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[0]));
+      if (!code || !activeCodes.has(code)) continue;
+      const lastActiveMs = parseSheetTimestampMs_(row[4]);
+      if (
+        Number.isFinite(lastActiveMs) &&
+        formatDailyLeaderboardUtcDate_(new Date(lastActiveMs)) >= todayUtc
+      ) {
+        continue;
+      }
+      rowsToUpdate.push(i + 2);
+    }
+    if (rowsToUpdate.length === 0) return;
+
+    const sanitizedUpdatedAt = sanitizeCellValue(updatedAt);
+    let updatedViaV4 = false;
+    if (spreadsheetId && hasSheetsValuesMethod_('batchUpdate')) {
+      try {
+        const batchData = rowsToUpdate.map((rowNum) => ({
+          range: "'" + PRIVATE_LEAGUES_SHEET_NAME + "'!E" + rowNum,
+          values: [[sanitizedUpdatedAt]],
+        }));
+        Sheets.Spreadsheets.Values.batchUpdate(
+          {
+            valueInputOption: 'RAW',
+            data: batchData,
+          },
+          spreadsheetId
+        );
+        updatedViaV4 = true;
+      } catch (batchErr) {
+        console.warn(
+          'Sheets v4 batchUpdate failed for ' +
+            PRIVATE_LEAGUES_SHEET_NAME +
+            ' Last Active At; falling back to SpreadsheetApp:',
+          batchErr
+        );
+      }
+    }
+
+    if (!updatedViaV4) {
+      activeDoc = activeDoc || getActiveSpreadsheetAndPersistId_();
+      leaguesSheet = leaguesSheet || activeDoc.getSheetByName(PRIVATE_LEAGUES_SHEET_NAME);
+      if (!leaguesSheet) return;
+      for (let r = 0; r < rowsToUpdate.length; r++) {
+        leaguesSheet.getRange(rowsToUpdate[r], 5, 1, 1).setValues([[sanitizedUpdatedAt]]);
+      }
+    }
+  } catch (touchErr) {
+    console.warn('Private league Last Active At touch failed:', touchErr);
+  }
 }
 
 function handleCreatePrivateLeague_(payload) {
@@ -10730,8 +10923,8 @@ function handleJoinPrivateLeague_(payload) {
       const prevNick = String(unquoteSheetCell_(memberRows[existingRowIndex][2]) || '').trim();
       if (prevNick !== nickname) {
         membersSheet
-          .getRange(existingRowIndex + 2, 3, 1, 1)
-          .setValues([[sanitizeCellValue(nickname)]]);
+          .getRange(existingRowIndex + 2, 3, 1, 2)
+          .setValues([[sanitizeCellValue(nickname), sanitizeCellValue(nowIso)]]);
       }
       leaguesSheet.getRange(leagueRowIndex + 2, 5, 1, 1).setValues([[sanitizeCellValue(nowIso)]]);
     } else {
@@ -10886,10 +11079,11 @@ function buildPrivateLeagueLeaderboardSnapshot_(leagueCode, period, todayUtc) {
       if (!pid) continue;
       const memberNick =
         sanitizeOpenChallengeName_(unquoteSheetCell_(memberRows[i][2])) || 'Player';
+      const joinedMs = parseSheetTimestampMs_(memberRows[i][3]);
       membersByPid.set(pid, {
         participantId: pid,
         nickname: memberNick,
-        latestTs: 0,
+        latestTs: Number.isFinite(joinedMs) ? joinedMs : 0,
         games: new Map(),
       });
     }
@@ -11057,7 +11251,72 @@ function pruneInactivePrivateLeaguesInDoc_(doc, nowMs) {
   if (leaguesSheet && leaguesSheet.getLastRow() >= 2) {
     const data = leaguesSheet.getDataRange().getValues();
     const numCols = data[0].length || PRIVATE_LEAGUE_HEADERS.length;
+    const staleCandidateCodes = new Set();
+    for (let i = 1; i < data.length; i++) {
+      const row = data[i];
+      const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[0]));
+      const lastActiveMs = parseSheetTimestampMs_(row[4]);
+      const createdMs = parseSheetTimestampMs_(row[3]);
+      const effectiveMs = Number.isFinite(lastActiveMs) ? lastActiveMs : createdMs;
+      if (code && Number.isFinite(effectiveMs) && effectiveMs < cutoffMs) {
+        staleCandidateCodes.add(code);
+      }
+    }
+
+    const latestMemberScoreMsByLeague = new Map();
+    if (staleCandidateCodes.size > 0) {
+      const membersSheet = doc.getSheetByName(PRIVATE_LEAGUE_MEMBERS_SHEET_NAME);
+      const pidToStaleLeagues = new Map();
+      if (membersSheet && membersSheet.getLastRow() >= 2) {
+        const mRows = membersSheet
+          .getRange(2, 1, membersSheet.getLastRow() - 1, PRIVATE_LEAGUE_MEMBERS_HEADERS.length)
+          .getValues();
+        for (let i = 0; i < mRows.length; i++) {
+          const rCode = normalizePrivateLeagueCode_(unquoteSheetCell_(mRows[i][0]));
+          if (!rCode || !staleCandidateCodes.has(rCode)) continue;
+          const rStatus = String(unquoteSheetCell_(mRows[i][4]) || '')
+            .trim()
+            .toLowerCase();
+          if (rStatus !== 'active') continue;
+          const rPid = String(unquoteSheetCell_(mRows[i][1]) || '').trim();
+          if (!rPid) continue;
+          if (!pidToStaleLeagues.has(rPid)) {
+            pidToStaleLeagues.set(rPid, new Set());
+          }
+          pidToStaleLeagues.get(rPid).add(rCode);
+        }
+      }
+
+      if (pidToStaleLeagues.size > 0) {
+        const lbSheet = doc.getSheetByName(DAILY_LEADERBOARD_SHEET_NAME);
+        if (lbSheet && lbSheet.getLastRow() >= 2) {
+          const sheetTz = getSpreadsheetTimeZoneSafe_(doc);
+          const lbData = lbSheet.getDataRange().getValues();
+          for (let i = 1; i < lbData.length; i++) {
+            const lbRow = lbData[i];
+            const pid = String(unquoteSheetCell_(lbRow[1]) || '').trim();
+            if (!pid || !pidToStaleLeagues.has(pid)) continue;
+            let scoreMs = parseSheetTimestampMs_(lbRow[7]);
+            if (!Number.isFinite(scoreMs)) {
+              const rowDate = normalizeSheetDateString_(lbRow[0], sheetTz);
+              if (rowDate) {
+                scoreMs = Date.parse(rowDate + 'T00:00:00.000Z');
+              }
+            }
+            if (!Number.isFinite(scoreMs) || scoreMs < cutoffMs) continue;
+            pidToStaleLeagues.get(pid).forEach((code) => {
+              const prev = latestMemberScoreMsByLeague.get(code);
+              if (!Number.isFinite(prev) || scoreMs > prev) {
+                latestMemberScoreMsByLeague.set(code, scoreMs);
+              }
+            });
+          }
+        }
+      }
+    }
+
     const keptRows = [];
+    const rescuedRowUpdates = [];
     for (let i = 1; i < data.length; i++) {
       const row = data[i];
       const code = normalizePrivateLeagueCode_(unquoteSheetCell_(row[0]));
@@ -11065,17 +11324,32 @@ function pruneInactivePrivateLeaguesInDoc_(doc, nowMs) {
       const createdMs = parseSheetTimestampMs_(row[3]);
       const effectiveMs = Number.isFinite(lastActiveMs) ? lastActiveMs : createdMs;
       if (Number.isFinite(effectiveMs) && effectiveMs < cutoffMs) {
-        prunedLeagues += 1;
-        if (code) prunedCodes.add(code);
+        const memberScoreMs = code ? latestMemberScoreMsByLeague.get(code) : NaN;
+        if (Number.isFinite(memberScoreMs) && memberScoreMs >= cutoffMs) {
+          const updatedRow = row.slice();
+          const refreshedIso = sanitizeCellValue(new Date(memberScoreMs).toISOString());
+          updatedRow[4] = refreshedIso;
+          keptRows.push(updatedRow);
+          rescuedRowUpdates.push({ rowNum: i + 1, value: refreshedIso });
+        } else {
+          prunedLeagues += 1;
+          if (code) prunedCodes.add(code);
+        }
       } else {
         keptRows.push(row);
       }
     }
     if (prunedLeagues > 0) {
       if (keptRows.length > 0) {
-        leaguesSheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows);
+        leaguesSheet.getRange(2, 1, keptRows.length, numCols).setValues(keptRows.map(sanitizeRow));
       }
       leaguesSheet.deleteRows(2 + keptRows.length, prunedLeagues);
+    } else if (rescuedRowUpdates.length > 0) {
+      for (let r = 0; r < rescuedRowUpdates.length; r++) {
+        leaguesSheet
+          .getRange(rescuedRowUpdates[r].rowNum, 5, 1, 1)
+          .setValues([[rescuedRowUpdates[r].value]]);
+      }
     }
   }
 
@@ -11096,7 +11370,9 @@ function pruneInactivePrivateLeaguesInDoc_(doc, nowMs) {
       }
       if (prunedLeagueMembers > 0) {
         if (keptMemberRows.length > 0) {
-          membersSheet.getRange(2, 1, keptMemberRows.length, mCols).setValues(keptMemberRows);
+          membersSheet
+            .getRange(2, 1, keptMemberRows.length, mCols)
+            .setValues(keptMemberRows.map(sanitizeRow));
         }
         membersSheet.deleteRows(2 + keptMemberRows.length, prunedLeagueMembers);
       }

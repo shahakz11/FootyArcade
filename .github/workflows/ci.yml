@@ -81,6 +81,7 @@ jobs:
             tests/test_player_catalog_dedupe.py \
             tests/test_player_disambiguation.py \
             tests/test_player_id_backfill_and_verifier.py \
+            tests/test_pwa_manifest_and_metadata.py \
             tests/test_pwa_manifests.py \
             tests/test_reduced_motion.py \
             tests/test_rules_modal_navigation.py \
@@ -139,7 +140,14 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-          cache: 'npm'
+
+      - name: Cache root npm dependencies
+        uses: ./.github/actions/pr-safe-cache
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-root-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-root-
 
       - name: Install root Node dependencies
         run: npm ci --no-audit --no-fund
@@ -166,8 +174,14 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: 'video_engine/package-lock.json'
+
+      - name: Cache video_engine npm dependencies
+        uses: ./.github/actions/pr-safe-cache
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-npm-video-engine-${{ hashFiles('video_engine/package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-npm-video-engine-
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -186,7 +200,7 @@ jobs:
           echo "pins=numpy-${NUMPY_VERSION}-pillow-${PILLOW_VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Cache pip packages (numpy, Pillow)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/pr-safe-cache
         with:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-video-engine-${{ hashFiles('.python-version') }}-${{ steps.video-pip-pins.outputs.pins }}
@@ -232,7 +246,7 @@ jobs:
           echo "sha=${REQS_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Cache pip packages (pipeline)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/pr-safe-cache
         with:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-pipeline-${{ hashFiles('.python-version') }}-${{ steps.pipeline-reqs.outputs.sha }}
@@ -373,7 +387,7 @@ jobs:
       - name: Cache pinned axe-core
         if: ${{ matrix.needs_axe }}
         id: axe-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/pr-safe-cache
         with:
           path: ~/.cache/axe-core
           key: ${{ runner.os }}-axe-core-${{ steps.axe-version.outputs.version }}
@@ -404,7 +418,7 @@ jobs:
           echo "Pinned Playwright version: ${PLAYWRIGHT_VERSION} (greenlet: ${GREENLET_VERSION})"
 
       - name: Cache pip packages (Playwright)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/pr-safe-cache
         with:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-playwright-${{ hashFiles('.python-version') }}-${{ steps.playwright-version.outputs.version }}-${{ steps.playwright-version.outputs.greenlet }}

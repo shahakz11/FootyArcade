@@ -1,4 +1,5 @@
 // End-game modal (win / partial / loss) & post-game reopen bar
+import '../css/lazy-tokens.css';
 import '../css/modals.css';
 import '../css/notifications-modal.css';
 import '../css/modal-daily-progress.css';
@@ -17,6 +18,7 @@ import {
   formatSolveTime,
   playSfx,
   prefersReducedMotion,
+  scrollToElement,
   todayStr,
 } from './core.js';
 import {
@@ -525,9 +527,16 @@ export function FootyModal(cfg, facade) {
     }
     const meta = getActiveGameMetadata();
     const activeGameId = opts.gameId || meta.gameId || '';
-    const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
-      (typeof window !== 'undefined' && window.location?.pathname) || ''
-    );
+    const isArchivePath =
+      typeof opts.isBackInTime === 'boolean'
+        ? opts.isBackInTime
+        : typeof window !== 'undefined' && typeof window.IS_BACK_IN_TIME === 'boolean'
+          ? window.IS_BACK_IN_TIME
+          : typeof meta.isBackInTime === 'boolean'
+            ? meta.isBackInTime
+            : /_(?:p|d)\d+\.html$/i.test(
+                (typeof window !== 'undefined' && window.location?.pathname) || ''
+              );
     const leagueApi = typeof window !== 'undefined' ? window.FootyLeagueMode : null;
     const activeLeague =
       !isArchivePath &&
@@ -1132,6 +1141,15 @@ export function FootyModal(cfg, facade) {
       if (el) el.textContent = opts.extraText;
     }
 
+    const isLiveBenchmarkEligible = Boolean(
+      !activeLeague &&
+      !isArchivePath &&
+      !opts.isPassAndPlay &&
+      !window.FootyPassAndPlay?.isActive?.() &&
+      activeGameId &&
+      resolvedPuzzleNum > 0
+    );
+
     // Rarity Score Row (open-answer modes only)
     let rarityRow = $id('modal-rarity-row');
     if (Number.isFinite(opts.rarityScore) && modalCard) {
@@ -1148,7 +1166,10 @@ export function FootyModal(cfg, facade) {
       rarityRow.classList.remove('hidden');
       const kit = typeof window !== 'undefined' && window.FootyEngineKit;
       if (kit?.renderModalRarityRow) {
-        kit.renderModalRarityRow(rarityRow, opts);
+        kit.renderModalRarityRow(rarityRow, {
+          ...opts,
+          liveBenchmarkEligible: isLiveBenchmarkEligible,
+        });
       } else {
         rarityRow.title = _tKey(
           'rarity_tooltip',
@@ -1185,16 +1206,7 @@ export function FootyModal(cfg, facade) {
         );
         benchBox.classList?.add('hidden');
         benchBox.innerHTML = '';
-        if (
-          !activeLeague &&
-          !isArchivePath &&
-          !opts.isBackInTime &&
-          !meta.isBackInTime &&
-          !opts.isPassAndPlay &&
-          !window.FootyPassAndPlay?.isActive?.() &&
-          activeGameId &&
-          resolvedPuzzleNum > 0
-        ) {
+        if (isLiveBenchmarkEligible) {
           fetchDailyBenchmark(activeGameId, resolvedPuzzleNum, {
             surface: 'post_game_modal',
           }).then((bench) => {
@@ -1490,22 +1502,10 @@ export function FootyModal(cfg, facade) {
       shareActionRow.classList?.remove('fa-modal-secondary-actions');
       shareActionRow.classList?.add('fa-modal-share-actions');
 
-      // Position share action row directly below #modal-emoji-preview and above #bit-wrapper
-      if (modalCard?.insertBefore && inCard(shareActionRow)) {
-        if (inCard(bitWrapper)) {
-          modalCard.insertBefore(shareActionRow, bitWrapper);
-        } else if (inCard(emojiPreviewEl)) {
-          modalCard.insertBefore(shareActionRow, emojiPreviewEl.nextSibling || null);
-        }
-      }
-
       // Optional Display Name input stored in localStorage for outgoing challenge links
       if (modalCard && typeof document.createElement === 'function') {
-        const nameWrap = ensureBox(
-          'fa-challenge-name-wrap',
-          'fa-challenge-name-wrap',
-          inCard(shareActionRow) ? shareActionRow : null
-        );
+        const nameAnchor = inCard(bitWrapper) ? bitWrapper : null;
+        const nameWrap = ensureBox('fa-challenge-name-wrap', 'fa-challenge-name-wrap', nameAnchor);
         const nameLabel = uiT('challenge_name_label', isEs ? 'Tu nombre' : 'Your name');
         const namePlaceholder = uiT(
           'challenge_name_placeholder',
@@ -1514,8 +1514,12 @@ export function FootyModal(cfg, facade) {
         nameWrap.innerHTML =
           `<label for="fa-challenge-name-input" class="fa-challenge-name-label">${escapeStatsHtml(nameLabel)}</label>` +
           `<input id="fa-challenge-name-input" type="text" maxlength="16" autocomplete="nickname" placeholder="${escapeStatsHtml(namePlaceholder)}" />`;
-        if (modalCard.insertBefore && inCard(shareActionRow)) {
-          modalCard.insertBefore(nameWrap, shareActionRow);
+        if (modalCard.insertBefore) {
+          if (inCard(emojiPreviewEl)) {
+            modalCard.insertBefore(nameWrap, emojiPreviewEl.nextSibling || null);
+          } else if (inCard(bitWrapper)) {
+            modalCard.insertBefore(nameWrap, bitWrapper);
+          }
         }
         const nameInput = qId(nameWrap, 'fa-challenge-name-input');
         if (nameInput) {
@@ -2277,6 +2281,10 @@ export function FootyModal(cfg, facade) {
         `<button id="fa-png-share-btn" type="button" class="fa-png-preview-btn fa-png-preview-btn--share" disabled>${escapeStatsHtml(shareImgLabel)}</button>` +
         `</div>` +
         `</div>`;
+      scrollToElement(sheet, {
+        behavior: suppressMotion ? 'auto' : 'smooth',
+        block: 'nearest',
+      });
 
       const closeBtn = qId(sheet, 'fa-png-close-btn');
       if (closeBtn) {
@@ -2490,25 +2498,30 @@ export function FootyModal(cfg, facade) {
           milestoneEl.remove?.();
         }
 
-        let progressEl = $id('fa-modal-daily-progress');
-        if (!progressEl) {
-          progressEl = $el('div');
-          progressEl.id = 'fa-modal-daily-progress';
-          progressEl.className = 'fa-modal-daily-progress';
-        }
-        if (progressEl.parentElement !== actionZone) {
-          actionZone.appendChild?.(progressEl);
-        }
-
         let ctaWrap = $id('fa-modal-next-game-wrap');
         if (!ctaWrap) {
           ctaWrap = $el('div');
           ctaWrap.id = 'fa-modal-next-game-wrap';
           ctaWrap.className = 'fa-modal-next-cta-wrap';
         }
-        if (ctaWrap.parentElement !== actionZone) {
-          actionZone.appendChild?.(ctaWrap);
+        actionZone.appendChild?.(ctaWrap);
+
+        if (
+          shareActionRow &&
+          shareActionRow !== actionZone &&
+          shareActionRow !== modalCard &&
+          shareActionRow !== modal
+        ) {
+          actionZone.appendChild?.(shareActionRow);
         }
+
+        let progressEl = $id('fa-modal-daily-progress');
+        if (!progressEl) {
+          progressEl = $el('div');
+          progressEl.id = 'fa-modal-daily-progress';
+          progressEl.className = 'fa-modal-daily-progress';
+        }
+        actionZone.appendChild?.(progressEl);
 
         // Keep async community benchmark and GIF strictly below the action zone (zero shift on CTA)
         if (inCard(actionZone)) {

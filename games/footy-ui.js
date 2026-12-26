@@ -1819,7 +1819,7 @@
     {
       id: 'transfer_destination',
       icon: 'alt_route',
-      color: '#39ff14',
+      color: '#059669',
       defaultName: 'Transfer Destination',
       defaultTagline: "Guess a player's career path",
       launchDate: '2026-07-27',
@@ -5502,12 +5502,19 @@
   function buildBackInTimeLinks(gameId, maxDays = 7, storage, currentPuzzleNum) {
     const isEs = isSpanishLocale();
     const win = getWin();
-    const m = (win?.location?.pathname || '').match(/_(?:(d)|p)(\d+)\.html$/i);
-    const isArchive = !!(m || win?.IS_BACK_IN_TIME);
+    const pathname = win?.location?.pathname || '';
+    const m = pathname.match(/_(?:(d)|p)(\d+)\.html$/i);
     const curNum =
       typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
         ? currentPuzzleNum
         : getActiveGameMetadata().puzzleNum;
+    const isArchive = m?.[1]
+      ? true
+      : m
+        ? typeof win?.IS_BACK_IN_TIME === 'boolean'
+          ? win.IS_BACK_IN_TIME
+          : resolveIsBackInTime(pathname, gameId, curNum)
+        : !!win?.IS_BACK_IN_TIME;
     const activeDay = m?.[1] ? +m[2] : win?.DAY_OFFSET > 0 ? win.DAY_OFFSET : 0;
     const readStatus = (n, arch, today) => {
       try {
@@ -10677,7 +10684,7 @@
           id: game.id,
           title: getLocalizedGameTitle(game, lang),
           icon: game.icon || 'sports_soccer',
-          color: game.color || game.accentHex || '#39ff14',
+          color: game.color || game.accentHex || '#059669',
           file: extractGameFile(game),
           url: resolveGameUrl(game, { lang, context, league: leagueCtx?.slug || '' }),
           status,
@@ -12939,10 +12946,6 @@
 
     if (res?.status === 'success' && res.league?.code) {
       trackEvent('private_league_create', { locale: curLang });
-      // Sync today's completed games in the background if any exist
-      syncOptedInDailyScores({ apiUrl: merged.apiUrl, fetchImpl: merged.fetchImpl }).catch(
-        () => {}
-      );
       setSelectedLeaderboardScope(res.league.code);
       _state.modalView = 'standings';
       _state.inviteFeedback = _t(
@@ -12952,8 +12955,14 @@
         { code: res.league.code },
         curLang
       );
+      const loadKey = _scopeKey(res.league.code, _state.period);
+      _state.loading[loadKey] = true;
       _renderLobbyCard(curLang);
       _renderFullModalContent(curLang);
+      // Sync today's completed games before fetching standings so the first render reflects real points
+      try {
+        await syncOptedInDailyScores({ apiUrl: merged.apiUrl, fetchImpl: merged.fetchImpl });
+      } catch (_) {}
       await _loadPeriod(_state.period, { scope: res.league.code, lang: curLang });
     } else if (fb) {
       fb.textContent = _formatErrorMessage(res, curLang);
@@ -13031,9 +13040,6 @@
         entry_source: isDeepLink ? 'deep_link' : 'modal',
         locale: curLang,
       });
-      syncOptedInDailyScores({ apiUrl: merged.apiUrl, fetchImpl: merged.fetchImpl }).catch(
-        () => {}
-      );
       _state.pendingInviteCode = '';
       _state.pendingInviteMeta = null;
       _state.pendingInviteError = null;
@@ -13042,8 +13048,14 @@
       _state.inviteFeedback = '';
       delete _state.snapshots[_scopeKey(res.league.code, 'daily')];
       delete _state.snapshots[_scopeKey(res.league.code, 'weekly')];
+      const loadKey = _scopeKey(res.league.code, _state.period);
+      _state.loading[loadKey] = true;
       _renderLobbyCard(curLang);
       _renderFullModalContent(curLang);
+      // Sync today's completed games before fetching standings so the first render reflects real points
+      try {
+        await syncOptedInDailyScores({ apiUrl: merged.apiUrl, fetchImpl: merged.fetchImpl });
+      } catch (_) {}
       await _loadPeriod(_state.period, { scope: res.league.code, lang: curLang });
     } else if (fb) {
       fb.textContent = _formatErrorMessage(res, curLang);
@@ -19325,12 +19337,12 @@
 
   const CARD_SIZE = 1080;
   const FONT_DISPLAY =
-    "'Barlow Condensed', 'Space Grotesk', 'Anton', system-ui, -apple-system, sans-serif";
-  const FONT_BODY = "'Space Grotesk', 'Inter', system-ui, -apple-system, sans-serif";
+    "'Barlow Condensed', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif";
+  const FONT_BODY = "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif";
   const FONT_MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, monospace";
 
   function getScorecardPalette(prefs) {
-    const theme = prefs?.theme === 'light' ? 'light' : 'dark';
+    const theme = prefs?.theme === 'dark' ? 'dark' : 'light';
     const high = prefs?.contrast === 'high';
     const isLight = theme === 'light';
 
@@ -19341,7 +19353,7 @@
         bgTop: '#f8fafc',
         bgBottom: '#e9eef5',
         pitchLine: high ? 'rgba(15, 23, 42, 0.12)' : 'rgba(15, 23, 42, 0.07)',
-        glow: high ? 'rgba(245, 121, 58, 0.16)' : 'rgba(22, 163, 74, 0.14)',
+        glow: high ? 'rgba(245, 121, 58, 0.16)' : 'rgba(5, 150, 105, 0.14)',
         cardBg: '#ffffff',
         cardBorder: high ? '#0f172a' : 'rgba(15, 23, 42, 0.14)',
         panelBg: '#f1f5f9',
@@ -19349,11 +19361,11 @@
         textPrimary: '#0f172a',
         textSecondary: '#334155',
         textMuted: '#475569',
-        accent: high ? '#ea580c' : '#15803d',
-        accentBg: high ? 'rgba(234, 88, 12, 0.14)' : 'rgba(21, 128, 61, 0.12)',
+        accent: high ? '#ea580c' : '#059669',
+        accentBg: high ? 'rgba(234, 88, 12, 0.14)' : 'rgba(5, 150, 105, 0.12)',
         accentText: '#ffffff',
-        tileWin: high ? '#f97316' : '#22c55e',
-        tileWinBorder: high ? '#c2410c' : '#15803d',
+        tileWin: high ? '#f97316' : '#10b981',
+        tileWinBorder: high ? '#c2410c' : '#059669',
         tilePartial: high ? '#0284c7' : '#eab308',
         tilePartialBorder: high ? '#0369a1' : '#a16207',
         tileLoss: high ? '#b91c1c' : '#ef4444',
@@ -19371,27 +19383,27 @@
     return {
       theme: 'dark',
       highContrast: high,
-      bgTop: '#0d1114',
-      bgBottom: '#07090b',
-      pitchLine: high ? 'rgba(255, 255, 255, 0.1)' : 'rgba(57, 255, 20, 0.06)',
-      glow: high ? 'rgba(249, 115, 22, 0.18)' : 'rgba(57, 255, 20, 0.14)',
-      cardBg: '#14181c',
-      cardBorder: high ? 'rgba(255, 255, 255, 0.34)' : 'rgba(57, 255, 20, 0.24)',
-      panelBg: '#1c2127',
-      panelBorder: high ? 'rgba(255, 255, 255, 0.26)' : 'rgba(255, 255, 255, 0.1)',
+      bgTop: '#0f172a',
+      bgBottom: '#020617',
+      pitchLine: high ? 'rgba(255, 255, 255, 0.1)' : 'rgba(16, 185, 129, 0.08)',
+      glow: high ? 'rgba(249, 115, 22, 0.18)' : 'rgba(16, 185, 129, 0.14)',
+      cardBg: '#1e293b',
+      cardBorder: high ? 'rgba(255, 255, 255, 0.34)' : 'rgba(16, 185, 129, 0.28)',
+      panelBg: '#334155',
+      panelBorder: high ? 'rgba(255, 255, 255, 0.26)' : 'rgba(148, 163, 184, 0.2)',
       textPrimary: '#f8fafc',
       textSecondary: '#cbd5e1',
       textMuted: '#94a3b8',
-      accent: high ? '#fb923c' : '#39ff14',
-      accentBg: high ? 'rgba(249, 115, 22, 0.2)' : 'rgba(57, 255, 20, 0.14)',
-      accentText: '#06120c',
-      tileWin: high ? '#f97316' : '#22c55e',
-      tileWinBorder: high ? '#fdba74' : '#4ade80',
+      accent: high ? '#fb923c' : '#10b981',
+      accentBg: high ? 'rgba(249, 115, 22, 0.2)' : 'rgba(16, 185, 129, 0.16)',
+      accentText: '#020617',
+      tileWin: high ? '#f97316' : '#10b981',
+      tileWinBorder: high ? '#fdba74' : '#34d399',
       tilePartial: high ? '#38bdf8' : '#facc15',
       tilePartialBorder: high ? '#bae6fd' : '#fde047',
       tileLoss: high ? '#f43f5e' : '#ef4444',
       tileLossBorder: high ? '#fda4af' : '#f87171',
-      tileEmpty: '#2b323b',
+      tileEmpty: '#334155',
       tileEmptyBorder: '#475569',
       rarityBg: high ? 'rgba(56, 189, 248, 0.18)' : 'rgba(139, 92, 246, 0.18)',
       rarityBorder: high ? '#38bdf8' : '#a78bfa',
@@ -24741,9 +24753,16 @@
       }
       const meta = getActiveGameMetadata();
       const activeGameId = opts.gameId || meta.gameId || '';
-      const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
-        (typeof window !== 'undefined' && window.location?.pathname) || ''
-      );
+      const isArchivePath =
+        typeof opts.isBackInTime === 'boolean'
+          ? opts.isBackInTime
+          : typeof window !== 'undefined' && typeof window.IS_BACK_IN_TIME === 'boolean'
+            ? window.IS_BACK_IN_TIME
+            : typeof meta.isBackInTime === 'boolean'
+              ? meta.isBackInTime
+              : /_(?:p|d)\d+\.html$/i.test(
+                  (typeof window !== 'undefined' && window.location?.pathname) || ''
+                );
       const leagueApi = typeof window !== 'undefined' ? window.FootyLeagueMode : null;
       const activeLeague =
         !isArchivePath &&
@@ -25354,6 +25373,15 @@
         if (el) el.textContent = opts.extraText;
       }
 
+      const isLiveBenchmarkEligible = Boolean(
+        !activeLeague &&
+        !isArchivePath &&
+        !opts.isPassAndPlay &&
+        !window.FootyPassAndPlay?.isActive?.() &&
+        activeGameId &&
+        resolvedPuzzleNum > 0
+      );
+
       // Rarity Score Row (open-answer modes only)
       let rarityRow = $id('modal-rarity-row');
       if (Number.isFinite(opts.rarityScore) && modalCard) {
@@ -25370,7 +25398,10 @@
         rarityRow.classList.remove('hidden');
         const kit = typeof window !== 'undefined' && window.FootyEngineKit;
         if (kit?.renderModalRarityRow) {
-          kit.renderModalRarityRow(rarityRow, opts);
+          kit.renderModalRarityRow(rarityRow, {
+            ...opts,
+            liveBenchmarkEligible: isLiveBenchmarkEligible,
+          });
         } else {
           rarityRow.title = _tKey(
             'rarity_tooltip',
@@ -25407,16 +25438,7 @@
           );
           benchBox.classList?.add('hidden');
           benchBox.innerHTML = '';
-          if (
-            !activeLeague &&
-            !isArchivePath &&
-            !opts.isBackInTime &&
-            !meta.isBackInTime &&
-            !opts.isPassAndPlay &&
-            !window.FootyPassAndPlay?.isActive?.() &&
-            activeGameId &&
-            resolvedPuzzleNum > 0
-          ) {
+          if (isLiveBenchmarkEligible) {
             fetchDailyBenchmark(activeGameId, resolvedPuzzleNum, {
               surface: 'post_game_modal',
             }).then((bench) => {
@@ -25712,21 +25734,13 @@
         shareActionRow.classList?.remove('fa-modal-secondary-actions');
         shareActionRow.classList?.add('fa-modal-share-actions');
 
-        // Position share action row directly below #modal-emoji-preview and above #bit-wrapper
-        if (modalCard?.insertBefore && inCard(shareActionRow)) {
-          if (inCard(bitWrapper)) {
-            modalCard.insertBefore(shareActionRow, bitWrapper);
-          } else if (inCard(emojiPreviewEl)) {
-            modalCard.insertBefore(shareActionRow, emojiPreviewEl.nextSibling || null);
-          }
-        }
-
         // Optional Display Name input stored in localStorage for outgoing challenge links
         if (modalCard && typeof document.createElement === 'function') {
+          const nameAnchor = inCard(bitWrapper) ? bitWrapper : null;
           const nameWrap = ensureBox(
             'fa-challenge-name-wrap',
             'fa-challenge-name-wrap',
-            inCard(shareActionRow) ? shareActionRow : null
+            nameAnchor
           );
           const nameLabel = uiT('challenge_name_label', isEs ? 'Tu nombre' : 'Your name');
           const namePlaceholder = uiT(
@@ -25736,8 +25750,12 @@
           nameWrap.innerHTML =
             `<label for="fa-challenge-name-input" class="fa-challenge-name-label">${escapeStatsHtml(nameLabel)}</label>` +
             `<input id="fa-challenge-name-input" type="text" maxlength="16" autocomplete="nickname" placeholder="${escapeStatsHtml(namePlaceholder)}" />`;
-          if (modalCard.insertBefore && inCard(shareActionRow)) {
-            modalCard.insertBefore(nameWrap, shareActionRow);
+          if (modalCard.insertBefore) {
+            if (inCard(emojiPreviewEl)) {
+              modalCard.insertBefore(nameWrap, emojiPreviewEl.nextSibling || null);
+            } else if (inCard(bitWrapper)) {
+              modalCard.insertBefore(nameWrap, bitWrapper);
+            }
           }
           const nameInput = qId(nameWrap, 'fa-challenge-name-input');
           if (nameInput) {
@@ -26509,6 +26527,10 @@
           `<button id="fa-png-share-btn" type="button" class="fa-png-preview-btn fa-png-preview-btn--share" disabled>${escapeStatsHtml(shareImgLabel)}</button>` +
           `</div>` +
           `</div>`;
+        scrollToElement(sheet, {
+          behavior: suppressMotion ? 'auto' : 'smooth',
+          block: 'nearest',
+        });
 
         const closeBtn = qId(sheet, 'fa-png-close-btn');
         if (closeBtn) {
@@ -26727,25 +26749,30 @@
             milestoneEl.remove?.();
           }
 
-          let progressEl = $id('fa-modal-daily-progress');
-          if (!progressEl) {
-            progressEl = $el('div');
-            progressEl.id = 'fa-modal-daily-progress';
-            progressEl.className = 'fa-modal-daily-progress';
-          }
-          if (progressEl.parentElement !== actionZone) {
-            actionZone.appendChild?.(progressEl);
-          }
-
           let ctaWrap = $id('fa-modal-next-game-wrap');
           if (!ctaWrap) {
             ctaWrap = $el('div');
             ctaWrap.id = 'fa-modal-next-game-wrap';
             ctaWrap.className = 'fa-modal-next-cta-wrap';
           }
-          if (ctaWrap.parentElement !== actionZone) {
-            actionZone.appendChild?.(ctaWrap);
+          actionZone.appendChild?.(ctaWrap);
+
+          if (
+            shareActionRow &&
+            shareActionRow !== actionZone &&
+            shareActionRow !== modalCard &&
+            shareActionRow !== modal
+          ) {
+            actionZone.appendChild?.(shareActionRow);
           }
+
+          let progressEl = $id('fa-modal-daily-progress');
+          if (!progressEl) {
+            progressEl = $el('div');
+            progressEl.id = 'fa-modal-daily-progress';
+            progressEl.className = 'fa-modal-daily-progress';
+          }
+          actionZone.appendChild?.(progressEl);
 
           // Keep async community benchmark and GIF strictly below the action zone (zero shift on CTA)
           if (inCard(actionZone)) {

@@ -1,6 +1,6 @@
 // ── Game constants ─────────────────────────────────────────
 const GAME_ID = 'transfer_destination';
-const ACCENT_HEX = '#39ff14';
+const ACCENT_HEX = '#059669';
 const INITIAL_LIVES = 5;
 
 // ── Injected data (replaced by fetch_daily.py) ─────────────

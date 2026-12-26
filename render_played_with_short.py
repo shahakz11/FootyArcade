@@ -43,6 +43,7 @@ from scripts.brand_tokens import (
     rgba,
 )
 from scripts.schedule_resolver import resolve_game_puzzle_ids
+from scripts.video_copy_i18n import extract_player_surname
 from scripts.render_helpers import (
     FFMPEG_EXE,
     build_rawvideo_pipe_cmd,
@@ -253,8 +254,8 @@ def generate_youtube_title(puzzle_data: dict, lang: str = "en") -> str:
     if norm_lang == "es":
         day_prefix = f"¿QUIÉN SOY? #{day} | " if day else "¿QUIÉN SOY? | "
         if len(steps) >= 5:
-            s4 = steps[3]["teammate_name"].split()[-1]
-            s5 = steps[4]["teammate_name"].split()[-1]
+            s4 = extract_player_surname(steps[3]["teammate_name"])
+            s5 = extract_player_surname(steps[4]["teammate_name"])
             title = f"{day_prefix}Jugué con {s4} y {s5}... ¿Me adivinas? ⚽️ #Shorts"
         else:
             title = (
@@ -274,8 +275,8 @@ def generate_youtube_title(puzzle_data: dict, lang: str = "en") -> str:
 
     day_prefix = f"WHO AM I? #{day} | " if day else "WHO AM I? | "
     if len(steps) >= 5:
-        s4 = steps[3]["teammate_name"].split()[-1]
-        s5 = steps[4]["teammate_name"].split()[-1]
+        s4 = extract_player_surname(steps[3]["teammate_name"])
+        s5 = extract_player_surname(steps[4]["teammate_name"])
         title = f"{day_prefix}I played with {s4} & {s5}... Can you guess me? ⚽️ #Shorts"
     else:
         title = (

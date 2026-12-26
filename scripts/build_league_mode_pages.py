@@ -1041,6 +1041,9 @@ def _load_world_cup_enriched_records(root_dir, base_records):
         ]
         peak_names = " & ".join(p["player_name"] for _, p in peak_entries)
         peak_nations = " / ".join(p["nationality"] for _, p in peak_entries)
+        peak_nations_es = " / ".join(
+            translate_nationality_es(p["nationality"]) for _, p in peak_entries
+        )
         peak_years = " & ".join(t.replace("FIFA World Cup ", "") for t, _ in peak_entries)
         enriched["peak"] = {
             "season": peak_years,
@@ -1048,10 +1051,22 @@ def _load_world_cup_enriched_records(root_dir, base_records):
             "clubs": peak_nations,
             "goals": peak_goals,
         }
+        enriched["peak_es"] = {
+            "season": peak_years,
+            "scorers": peak_names,
+            "clubs": peak_nations_es,
+            "goals": peak_goals,
+        }
         enriched["latest"] = {
             "season": latest_entry["selected_target"],
             "scorers": latest_top["player_name"],
             "clubs": latest_top["nationality"],
+            "goals": latest_top["goals"],
+        }
+        enriched["latest_es"] = {
+            "season": latest_entry["selected_target"].replace("FIFA World Cup ", "Mundial "),
+            "scorers": latest_top["player_name"],
+            "clubs": translate_nationality_es(latest_top["nationality"]),
             "goals": latest_top["goals"],
         }
         enriched["wc_scorers"] = wc_scorers
@@ -1117,11 +1132,14 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es):
                 t_label = entry["selected_target"].replace(
                     "FIFA World Cup ", "Mundial " if is_es else "World Cup "
                 )
+                nation_label = top.get("nationality") or top.get("club_name", "")
+                if is_es:
+                    nation_label = translate_nationality_es(nation_label)
                 rows.append(
                     (
                         t_label,
                         top["player_name"],
-                        top.get("nationality") or top.get("club_name", ""),
+                        nation_label,
                         f"{top['goals']} ({top.get('appearances', '–')})",
                     )
                 )
@@ -1181,9 +1199,10 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es):
             for r in champ_rows[:8]:
                 nation = r["nation"]
                 seen_nations.add(nation)
+                nation_label = translate_nationality_es(nation) if is_es else nation
                 rows.append(
                     (
-                        nation,
+                        nation_label,
                         r["player_name"],
                         f"{r['from_club']} → {r['to_club']}",
                         r["fee_str"],
@@ -1199,9 +1218,10 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es):
                         continue
                     t0 = transfers[0]
                     seen_nations.add(nation)
+                    nation_label = translate_nationality_es(nation) if is_es else nation
                     rows.append(
                         (
-                            nation,
+                            nation_label,
                             t0["player_name"],
                             f"{t0.get('from_club_name', '')} → {t0.get('to_club_name', '')}",
                             _format_fee_eur(t0.get("transfer_fee", 0)),
@@ -1411,7 +1431,11 @@ def _build_mode_record_table(root_dir, league_slug, game_id, records, is_es):
                 nat = translate_nationality_es(nat)
                 pos = translate_position_es(pos)
             steps = pdata.get("steps") or []
-            clubs = [s.get("club", "") for s in steps if s.get("club")]
+            clubs = [
+                translate_nationality_es(s.get("club", "")) if is_es else s.get("club", "")
+                for s in steps
+                if s.get("club")
+            ]
             total_steps = int(pdata.get("total_steps") or len(clubs))
             rows.append(
                 (
@@ -1640,8 +1664,8 @@ def _build_faqs(league_slug, mode, records, table_rows, pack_total, lives_label,
         )
     award = lmeta["award_es"] if is_es else lmeta["award_en"]
     gid = mode["game_id"]
-    peak = records["peak"]
-    latest = records["latest"]
+    peak = records.get("peak_es", records["peak"]) if is_es else records["peak"]
+    latest = records.get("latest_es", records["latest"]) if is_es else records["latest"]
     top_tr = records["top_transfer"]
     sample_match = (
         records.get("sample_match_es", records["sample_match"])
@@ -4548,6 +4572,8 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
             transfers = pdata.get("transfers") or []
             if not board_name or not transfers:
                 continue
+            if is_es and league_slug == "world-cup":
+                board_name = translate_nationality_es(board_name)
             t0 = transfers[0]
             board_tops.append(
                 (
@@ -4741,14 +4767,19 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
                 peak_entry = (top_g, lbl, sc[:3])
             for s in sc:
                 cn = s.get("club_name") or s.get("nationality") or ""
+                if is_es and league_slug == "world-cup" and cn:
+                    cn = translate_nationality_es(cn)
                 if cn:
                     club_appearances[cn] = club_appearances.get(cn, 0) + 1
             if len(sc) >= 10:
+                c10_raw = sc[9].get("club_name") or sc[9].get("nationality", "")
+                if is_es and league_slug == "world-cup" and c10_raw:
+                    c10_raw = translate_nationality_es(c10_raw)
                 cand = (
                     int(sc[9].get("goals") or 0),
                     lbl,
                     sc[9]["player_name"],
-                    sc[9].get("club_name") or sc[9].get("nationality", ""),
+                    c10_raw,
                 )
                 if highest_tenth is None or cand[0] > highest_tenth[0]:
                     highest_tenth = cand
@@ -5076,10 +5107,16 @@ def _build_verified_factoids(root_dir, league_slug, game_id, records, is_es):
             target = pdata.get("target_player", "")
             steps = pdata.get("steps") or []
             total_steps = int(pdata.get("total_steps") or len(steps))
-            clubs = [s.get("club", "") for s in steps if s.get("club")]
+            clubs = [
+                translate_nationality_es(s.get("club", "")) if is_es else s.get("club", "")
+                for s in steps
+                if s.get("club")
+            ]
             for c in clubs:
                 club_counts[c] = club_counts.get(c, 0) + 1
             nat = pdata.get("target_nationality") or ""
+            if is_es and nat:
+                nat = translate_nationality_es(nat)
             if nat:
                 nat_counts[nat] = nat_counts.get(nat, 0) + 1
             pos = pdata.get("target_position") or ""
@@ -5313,8 +5350,8 @@ def _render_editorial_article(
     base_game_href = f"/es/games/{gid}.html" if is_es else f"/games/{gid}.html"
     tactics = lmeta["tactics_es"][gid] if is_es else lmeta["tactics_en"][gid]
 
-    peak = records["peak"]
-    latest = records["latest"]
+    peak = records.get("peak_es", records["peak"]) if is_es else records["peak"]
+    latest = records.get("latest_es", records["latest"]) if is_es else records["latest"]
     top_tr = records["top_transfer"]
     linem_count = records["linem_count"]
     sample_match = (
@@ -6247,6 +6284,20 @@ def render_league_mode_page(
             count=1,
             flags=re.DOTALL,
         )
+        if entry["game_id"] in ("anyone_but", "passport_fc", "player_chain"):
+            sugg_m = re.search(
+                r'(<div\s+id="fa-game-suggestions"[^>]*>[\s\S]*?<!-- GEO:SUGGESTIONS_END -->\s*</div>)',
+                html_text,
+            )
+            if sugg_m and sugg_m.start() < html_text.find("</main>"):
+                sugg_block = sugg_m.group(1)
+                html_text = html_text[: sugg_m.start()] + html_text[sugg_m.end() :]
+                aside_label = "Más desafíos diarios" if is_es else "More Daily Challenges"
+                html_text = html_text.replace(
+                    "</main>",
+                    f'</main>\n\n    <aside class="max-w-2xl mx-auto px-4 mt-8" aria-label="{aside_label}">\n        {sugg_block}\n    </aside>',
+                    1,
+                )
 
     return html_text
 

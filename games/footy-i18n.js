@@ -643,6 +643,7 @@
       rarity_status_live: 'Live community picks · {count} players',
       rarity_status_live_generic: 'Live community picks',
       rarity_status_estimated: 'Estimated · Live picks unlock at 20 plays',
+      rarity_est: 'Estimated rarity',
       rarity_share_line: '💎 Rarity Score: {score} ({tier})',
       rarity_tier_unicorn: 'Unicorn',
       rarity_tier_deep_cut: 'Deep Cut',
@@ -657,6 +658,7 @@
       rarity_badge_rarest_live_sr: 'Rarest pick, {weight}% of players',
       rarity_badge_missed_sr: 'Missed slot penalty {weight}',
       rarity_breakdown_region: 'Per-pick rarity breakdown',
+      rarity_breakdown_toggle: 'View pick breakdown',
       rarity_breakdown_caption:
         'Per-pick rarity comparison against most popular and rarest possible answers',
       rarity_col_pick: 'Your Pick',
@@ -1307,6 +1309,7 @@
       rarity_status_live: 'Elecciones en vivo · {count} jugadores',
       rarity_status_live_generic: 'Elecciones en vivo',
       rarity_status_estimated: 'Estimado · Datos en vivo tras 20 partidas',
+      rarity_est: 'Rareza estimada',
       rarity_share_line: '💎 Rareza: {score} ({tier})',
       rarity_tier_unicorn: 'Unicornio',
       rarity_tier_deep_cut: 'Joya Oculta',
@@ -1321,6 +1324,7 @@
       rarity_badge_rarest_live_sr: 'Elección más rara, {weight}% de los jugadores',
       rarity_badge_missed_sr: 'Penalización por casilla fallada {weight}',
       rarity_breakdown_region: 'Desglose de rareza por elección',
+      rarity_breakdown_toggle: 'Ver desglose de elecciones',
       rarity_breakdown_caption:
         'Comparación de rareza por elección frente a las respuestas más populares y más raras posibles',
       rarity_col_pick: 'Tu Elección',
@@ -1678,11 +1682,9 @@
 
   function renderLanguageSwitcher() {
     const isEs = getLang() === 'es';
-    const mk = (code, active) => {
-      const up = code.toUpperCase();
-      return `<a href="${getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${t('switch_to_' + code + '_title')}" hreflang="${code}">${active ? up : `<span lang="${code}">${up}</span>`}</a>`;
-    };
-    return `<div class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">${mk('en', !isEs)}<span class="text-white/20 text-[10px] select-none">|</span>${mk('es', isEs)}</div>`;
+    const mk = (code, up, active) =>
+      `<a href="${getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${t('switch_to_' + code + '_title')}" hreflang="${code}">${active ? up : `<span lang="${code}">${up}</span>`}</a>`;
+    return `<div class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">${mk('en', 'EN', !isEs)}<span class="text-white/20 text-[10px]">|</span>${mk('es', 'ES', isEs)}</div>`;
   }
 
   function applyTranslations(root) {

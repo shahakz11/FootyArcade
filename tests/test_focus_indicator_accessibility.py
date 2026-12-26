@@ -476,10 +476,10 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         thread.start()
 
         modes = (
-            ("dark", "default", (8, 11, 18), (255, 255, 255)),
-            ("dark", "high", (8, 11, 18), (255, 255, 255)),
-            ("light", "default", (246, 247, 249), (15, 23, 42)),
-            ("light", "high", (246, 247, 249), (15, 23, 42)),
+            ("dark", "default", (15, 23, 42), (248, 250, 252)),
+            ("dark", "high", (15, 23, 42), (248, 250, 252)),
+            ("light", "default", (248, 250, 252), (15, 23, 42)),
+            ("light", "high", (248, 250, 252), (15, 23, 42)),
         )
 
         try:

@@ -77,12 +77,13 @@ const EXPECTED_DEFERRED_CSS_PARTIALS = [
   'notifications.css',
   'consent.css',
   'below-the-fold-reflow.css',
-  'daily-progress.css',
-  'lobby-secondary.css',
   'suggestions.css',
 ];
 
+const EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS = ['daily-progress.css', 'lobby-secondary.css'];
+
 const EXPECTED_LAZY_CSS_PARTIALS = [
+  'lazy-tokens.css',
   'modals.css',
   'header-overflow.css',
   'notifications-modal.css',
@@ -101,8 +102,10 @@ const EXPECTED_LAZY_CSS_PARTIALS = [
 const EXPECTED_CSS_PARTIALS = [
   'index.css',
   'deferred.css',
+  'lobby-deferred.css',
   ...EXPECTED_CRITICAL_CSS_PARTIALS,
   ...EXPECTED_DEFERRED_CSS_PARTIALS,
+  ...EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS,
   ...EXPECTED_LAZY_CSS_PARTIALS,
 ];
 
@@ -231,6 +234,19 @@ assert.deepStrictEqual(
   cssDeferredImports,
   EXPECTED_DEFERRED_CSS_PARTIALS,
   'src/footy-ui/css/deferred.css must import all deferred CSS partials in exact cascade order'
+);
+
+const cssLobbyDeferredSource = fs.readFileSync(
+  path.join(ROOT, 'src', 'footy-ui', 'css', 'lobby-deferred.css'),
+  'utf8'
+);
+const cssLobbyDeferredImports = Array.from(
+  cssLobbyDeferredSource.matchAll(/@import\s+['"]\.\/([^'"]+)['"];/g)
+).map((m) => m[1]);
+assert.deepStrictEqual(
+  cssLobbyDeferredImports,
+  EXPECTED_LOBBY_DEFERRED_CSS_PARTIALS,
+  'src/footy-ui/css/lobby-deferred.css must import all lobby deferred CSS partials in exact cascade order'
 );
 
 const generatedDevJs = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');

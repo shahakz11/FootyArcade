@@ -1154,6 +1154,46 @@ class TestLeagueModeE2E(PlaywrightE2ETestCase):
                 )
                 guard.assert_no_errors(f"503 recovery {label} daily")
 
+    def test_league_hub_lazy_css_injection_and_computed_styles(self):
+        """League hubs inject #fa-league-hub-styles and apply expected computed styles to #fa-league-hub-progress."""
+        for locale, hub_route in (
+            ("en", "/leagues/premier-league/"),
+            ("es", "/es/ligas/premier-league/"),
+        ):
+            with self.subTest(locale=locale, route=hub_route):
+                page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 860})
+                page.goto(self.url_for(hub_route), wait_until="networkidle")
+                page.wait_for_selector("#fa-league-hub-styles", state="attached", timeout=5000)
+                progress = page.locator("#fa-league-hub-progress")
+                progress.wait_for(state="visible", timeout=5000)
+
+                metrics = page.evaluate(
+                    """() => {
+                        const styleEl = document.getElementById('fa-league-hub-styles');
+                        const strip = document.getElementById('fa-league-hub-progress');
+                        const cs = getComputedStyle(strip);
+                        return {
+                            hasStyleText: Boolean(styleEl && styleEl.textContent.includes('#fa-league-hub-progress')),
+                            display: cs.display,
+                            borderRadius: cs.borderRadius,
+                            borderTopWidth: cs.borderTopWidth,
+                            backgroundColor: cs.backgroundColor,
+                        };
+                    }"""
+                )
+                self.assertTrue(
+                    metrics["hasStyleText"], f"{hub_route}: #fa-league-hub-styles missing rules"
+                )
+                self.assertEqual(metrics["display"], "flex", f"{hub_route}: {metrics}")
+                self.assertEqual(metrics["borderRadius"], "14px", f"{hub_route}: {metrics}")
+                self.assertEqual(metrics["borderTopWidth"], "1px", f"{hub_route}: {metrics}")
+                self.assertNotIn(
+                    metrics["backgroundColor"],
+                    ("", "transparent", "rgba(0, 0, 0, 0)"),
+                    f"{hub_route}: #fa-league-hub-progress backgroundColor must be non-transparent",
+                )
+                guard.assert_no_errors(f"league hub lazy CSS ({locale})")
+
 
 if __name__ == "__main__":
     os.environ.setdefault("PYTHONUNBUFFERED", "1")
