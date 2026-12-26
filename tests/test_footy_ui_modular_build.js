@@ -591,7 +591,9 @@ async function verifyFootyUiApiParity() {
           'import("./chunks/var-LAZY.js");' +
           'import("./chunks/feedback-LAZY.js");' +
           'import("./chunks/challenge-LAZY.js");' +
-          'import("./chunks/pwa-LAZY.js");',
+          'import("./chunks/pwa-LAZY.js");' +
+          'import("./chunks/delegated-analytics-ANA1.js");' +
+          'import("./chunks/header-overflow-HDR1.js");',
       },
       {
         relOut: 'games/footy-shell.min.js',
@@ -600,7 +602,20 @@ async function verifyFootyUiApiParity() {
           'import("./chunks/feedback-LAZY.js");' +
           'import("./chunks/stats-STA1.js");' +
           'import("./chunks/settings-SET1.js");' +
-          'import("./chunks/pwa-LAZY.js");',
+          'import("./chunks/pwa-LAZY.js");' +
+          'import("./chunks/delegated-analytics-ANA1.js");',
+      },
+      {
+        relOut: 'games/chunks/delegated-analytics-ANA1.js',
+        content: 'import{a}from"./chunk-BBB.js";export const init=1;',
+      },
+      {
+        relOut: 'games/chunks/header-overflow-HDR1.js',
+        content: 'import{c}from"./chunk-CSS1.js";export const _mo=1;',
+      },
+      {
+        relOut: 'games/chunks/chunk-CSS1.js',
+        content: 'export const c=1;',
       },
       {
         relOut: 'games/chunks/chunk-BBB.js',
@@ -642,8 +657,15 @@ async function verifyFootyUiApiParity() {
     const extractedPrecache = extractPrecacheFootyUiChunks(mockBuildOutputs);
     assert.deepStrictEqual(
       extractedPrecache,
-      ['chunk-AAA.js', 'chunk-BBB.js', 'chunk-CCC.js'],
-      'extractPrecacheFootyUiChunks must include only static entry chunks and transitive static deps while excluding all lazy UI and optional chunks'
+      [
+        'chunk-AAA.js',
+        'chunk-BBB.js',
+        'chunk-CCC.js',
+        'chunk-CSS1.js',
+        'delegated-analytics-ANA1.js',
+        'header-overflow-HDR1.js',
+      ],
+      'extractPrecacheFootyUiChunks must include static entry chunks plus boot chunks (delegated-analytics, header-overflow) and transitive static deps while excluding other lazy UI chunks'
     );
 
     for (const prefix of ['', '/', '../', '../../', '../../../']) {
@@ -737,6 +759,12 @@ async function verifyFootyUiApiParity() {
       !repoPrecacheEntries.some((entry) => entry.includes('footy-pass-and-play.min.js')),
       'sw.js PRECACHE_ASSETS must exclude footy-pass-and-play.min.js'
     );
+    for (const bootPrefix of ['delegated-analytics-', 'header-overflow-']) {
+      assert.ok(
+        repoPrecacheEntries.some((entry) => entry.includes(`/games/chunks/${bootPrefix}`)),
+        `sw.js PRECACHE_ASSETS must include boot chunk ${bootPrefix}*.js`
+      );
+    }
     for (const lazyPrefix of ['modal-', 'onboarding-', 'settings-', 'share-', 'stats-']) {
       assert.ok(
         !repoPrecacheEntries.some((entry) => entry.includes(`/games/chunks/${lazyPrefix}`)),

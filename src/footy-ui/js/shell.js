@@ -13,6 +13,7 @@
 
 import {
   _once,
+  bootLazyModules,
   mountStatsTrigger as _mountStatsTrigger,
   mountSettingsTrigger as _mountSettingsTrigger,
 } from './core.js';
@@ -31,13 +32,13 @@ if (import.meta.url) {
 
 // Cached dynamic imports for on-demand modal/support/PWA modules
 const _noop = () => {};
-const _isOnline = () => globalThis.navigator?.onLine !== false;
 const _open = (load, fn) => load().then(fn, notifyLoadError);
 const loadFeedback = _once(() => import('./feedback.js'));
 const loadStats = _once(() => import('./stats.js'));
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadLeaderboard = _once(() => import('./leaderboard.js'));
+const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
 
 const mountSettingsTrigger = () =>
   _mountSettingsTrigger((b) => _open(loadSettings, (m) => m.openSettingsModal(b)));
@@ -110,14 +111,12 @@ bootstrapFootyRuntime(
     mountSettingsTrigger();
     autoInitSuggestions();
     trackEvent('page_view');
-    if (_isOnline()) {
-      const loadDelegatedAnalytics = () =>
-        import('./delegated-analytics.js').then((m) => m.initDelegatedAnalyticsTracking(), _noop);
-      if (typeof requestIdleCallback === 'function') {
-        requestIdleCallback(loadDelegatedAnalytics, { timeout: 2000 });
-      } else {
-        setTimeout(loadDelegatedAnalytics, 1);
-      }
+    const startDelegatedAnalytics = () =>
+      bootLazyModules([[loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()]]);
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(startDelegatedAnalytics, { timeout: 2000 });
+    } else {
+      setTimeout(startDelegatedAnalytics, 1);
     }
   }
 );

@@ -14,6 +14,7 @@
 import {
   $id,
   _once,
+  bootLazyModules,
   mountStatsTrigger as _mountStatsTrigger,
   mountSettingsTrigger as _mountSettingsTrigger,
   formatSolveTime,
@@ -103,6 +104,8 @@ const loadOnboarding = _once(() =>
 const loadSettings = _once(() => import('./settings.js'));
 const loadPwa = _once(() => import('./pwa.js'));
 const loadModal = _once(() => import('./modal.js'));
+const loadHeaderOverflow = _once(() => import('./header-overflow.js'));
+const loadDelegatedAnalytics = _once(() => import('./delegated-analytics.js'));
 (runtimeState._st = runtimeState._st || {}).l = loadModal;
 
 function FootyModal(cfg) {
@@ -346,10 +349,10 @@ bootstrapFootyRuntime(
       _openLazy(loadChallenge, (m) => m.openOpenChallengeModal(opts))
     );
     mountSettingsTrigger();
-    if (_isOnline()) {
-      import('./header-overflow.js').then((m) => m._mo(), _noop);
-      import('./delegated-analytics.js').then((m) => m.initDelegatedAnalyticsTracking(), _noop);
-    }
+    bootLazyModules([
+      [loadHeaderOverflow, (m) => m._mo()],
+      [loadDelegatedAnalytics, (m) => m.initDelegatedAnalyticsTracking()],
+    ]);
     scheduleModalPrefetch();
     if (daily) {
       autoInitChallenge();
