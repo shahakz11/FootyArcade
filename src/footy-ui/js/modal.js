@@ -527,9 +527,16 @@ export function FootyModal(cfg, facade) {
     }
     const meta = getActiveGameMetadata();
     const activeGameId = opts.gameId || meta.gameId || '';
-    const isArchivePath = /_(?:p|d)\d+\.html$/i.test(
-      (typeof window !== 'undefined' && window.location?.pathname) || ''
-    );
+    const isArchivePath =
+      typeof opts.isBackInTime === 'boolean'
+        ? opts.isBackInTime
+        : typeof window !== 'undefined' && typeof window.IS_BACK_IN_TIME === 'boolean'
+          ? window.IS_BACK_IN_TIME
+          : typeof meta.isBackInTime === 'boolean'
+            ? meta.isBackInTime
+            : /_(?:p|d)\d+\.html$/i.test(
+                (typeof window !== 'undefined' && window.location?.pathname) || ''
+              );
     const leagueApi = typeof window !== 'undefined' ? window.FootyLeagueMode : null;
     const activeLeague =
       !isArchivePath &&
@@ -1190,8 +1197,6 @@ export function FootyModal(cfg, facade) {
         if (
           !activeLeague &&
           !isArchivePath &&
-          !opts.isBackInTime &&
-          !meta.isBackInTime &&
           !opts.isPassAndPlay &&
           !window.FootyPassAndPlay?.isActive?.() &&
           activeGameId &&

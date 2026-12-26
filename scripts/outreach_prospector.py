@@ -37,7 +37,12 @@ from outreach_discovery import (  # noqa: E402
     select_primary_email,
 )
 from outreach_domain_checks import (  # noqa: E402
+    BLOCKED_EMAIL_DOMAIN_SUFFIXES as BLOCKED_EMAIL_DOMAIN_SUFFIXES,
+    NON_EMAIL_ASSET_EXTENSIONS as NON_EMAIL_ASSET_EXTENSIONS,
+    SCRIPT_STYLE_BLOCK_REGEX as SCRIPT_STYLE_BLOCK_REGEX,
     USER_AGENT,
+    extract_emails_from_html,
+    is_blocked_email_domain,
     is_suspect_mx_host,
     resolve_mx_records,
 )
@@ -69,6 +74,8 @@ LOCK_CONTENTION_MESSAGE_REGEX = re.compile(
 )
 MAX_REDIRECT_HOPS = 3
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MiB
+DEFAULT_FETCH_TIMEOUT_SECONDS = 8
+DISCOVERY_PHASE_BUDGET_SHARE = 0.4
 REDIRECT_STATUS_CODES = frozenset({301, 302, 303, 307, 308})
 DEFAULT_ALLOWED_CONTENT_TYPES = ("text/html", "text/plain")
 CSV_FIELDNAMES = (
@@ -102,32 +109,7 @@ BLOCKED_DOMAIN_SUFFIXES = (
 EMAIL_REGEX = re.compile(
     r"(?<![a-zA-Z0-9_.+-])[a-zA-Z0-9_.+-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}(?![a-zA-Z0-9-])"
 )
-SCRIPT_STYLE_BLOCK_REGEX = re.compile(
-    r"<(script|style)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL
-)
-BLOCKED_EMAIL_DOMAIN_SUFFIXES = (
-    "sentry.io",
-    "wixpress.com",
-    "example.com",
-    "example.org",
-    "example.net",
-    "invalid",
-)
-IGNORED_EMAIL_ASSET_EXTENSIONS = (
-    ".png",
-    ".jpg",
-    ".jpeg",
-    ".webp",
-    ".svg",
-    ".gif",
-    ".css",
-    ".js",
-    ".avif",
-    ".ico",
-    ".woff2",
-    ".pdf",
-    ".json",
-)
+IGNORED_EMAIL_ASSET_EXTENSIONS = tuple(sorted(NON_EMAIL_ASSET_EXTENSIONS))
 
 # Social media pattern matchers and non-profile route exclusions
 EXCLUDED_SOCIAL_ROUTES = frozenset(
@@ -315,7 +297,7 @@ def _read_bounded_bytes(response, max_bytes: int) -> bytes:
 
 def fetch_url(
     url: str,
-    timeout: int = 8,
+    timeout: float = DEFAULT_FETCH_TIMEOUT_SECONDS,
     max_hops: int = MAX_REDIRECT_HOPS,
     max_bytes: int = MAX_RESPONSE_BYTES,
     allowed_content_types: tuple[str, ...] | list[str] | set[str] | frozenset[str] | None = (
@@ -427,12 +409,7 @@ def verify_email_domain(email: str) -> bool:
     return _check_email_domain_mx(email) is True
 
 
-def _is_blocked_email_domain(domain: str) -> bool:
-    normalized = domain.strip().lower().rstrip(".")
-    return any(
-        normalized == suffix or normalized.endswith(f".{suffix}")
-        for suffix in BLOCKED_EMAIL_DOMAIN_SUFFIXES
-    )
+_is_blocked_email_domain = is_blocked_email_domain
 
 
 PRIMARY_CONTACT_PATH_TOKENS = frozenset({"contact", "contacto", "advertise", "publicidad"})
@@ -521,12 +498,12 @@ def _rank_contact_form_urls(urls: set[str] | list[str]) -> list[str]:
 
 def _is_accepted_email(raw_email: str) -> str | None:
     clean = raw_email.strip().lower()
-    if "@" not in clean:
+    if "@" not in clean or len(clean) > 254:
         return None
-    if clean.endswith(IGNORED_EMAIL_ASSET_EXTENSIONS):
+    if any(clean.endswith(ext) for ext in NON_EMAIL_ASSET_EXTENSIONS):
         return None
     domain = clean.rsplit("@", 1)[1].strip()
-    if _is_blocked_email_domain(domain):
+    if is_blocked_email_domain(domain):
         return None
     return clean
 
@@ -539,14 +516,9 @@ def extract_contacts_from_html(html: str, base_url: str) -> dict[str, any]:
         validate_and_normalize_domain(parsed_base[2]) if parsed_base is not None else None
     )
 
-    # Strip <script> and <style> blocks and unescape HTML entities before scanning for emails
-    visible_html = html_module.unescape(SCRIPT_STYLE_BLOCK_REGEX.sub(" ", html))
-
-    # Extract emails from visible HTML
-    for em in EMAIL_REGEX.findall(visible_html):
-        accepted = _is_accepted_email(em)
-        if accepted:
-            contacts["emails"].add(accepted)
+    # Extract mailto:, Cloudflare data-cfemail, JSON-LD, __NEXT_DATA__, unicode-escaped,
+    # and visible emails using the shared extractor.
+    contacts["emails"].update(extract_emails_from_html(html))
 
     # Extract links
     parser = LinkExtractor()
@@ -604,12 +576,24 @@ def scan_prospect_domain(
     *,
     language: str = "es",
     source: str = "manual",
+    deadline: float | None = None,
 ) -> dict[str, any]:
     """Scrapes root and potential contact pages of a candidate domain and applies hygiene checks."""
     clean_domain = validate_and_normalize_domain(domain)
     base_url = f"https://{clean_domain}"
 
-    root_html, canonical_base_url = fetch_url(base_url)
+    def _fetch_within_deadline(target_url: str) -> tuple[str | None, str]:
+        if deadline is None:
+            return fetch_url(target_url)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None, ""
+        return fetch_url(
+            target_url,
+            timeout=min(float(DEFAULT_FETCH_TIMEOUT_SECONDS), remaining),
+        )
+
+    root_html, canonical_base_url = _fetch_within_deadline(base_url)
     reachable = bool(root_html and str(root_html).strip())
     effective_base_url = canonical_base_url or base_url
     all_emails = set()
@@ -681,7 +665,9 @@ def scan_prospect_domain(
             _add_candidate(urllib.parse.urljoin(effective_base_url, f"/{sub}"))
 
         for sub_url in candidate_urls:
-            sub_html, sub_base_url = fetch_url(sub_url)
+            if deadline is not None and time.monotonic() >= deadline:
+                break
+            sub_html, sub_base_url = _fetch_within_deadline(sub_url)
             if sub_html:
                 if is_parked_html(sub_html):
                     parked = True
@@ -1357,12 +1343,15 @@ def run_discovery_pipeline(
                 )
                 break
             lang_deadline: float | None = None
+            discovery_deadline: float | None = None
             if overall_deadline is not None:
                 remaining_languages = len(languages) - lang_idx
                 now = time.monotonic()
                 overall_remaining = max(0.0, overall_deadline - now)
                 lang_budget_seconds = overall_remaining / remaining_languages
                 lang_deadline = min(overall_deadline, now + lang_budget_seconds)
+                discovery_budget_seconds = lang_budget_seconds * DISCOVERY_PHASE_BUDGET_SHARE
+                discovery_deadline = min(lang_deadline, now + discovery_budget_seconds)
 
             def _is_lang_budget_exceeded(_deadline: float | None = lang_deadline) -> bool:
                 return _deadline is not None and time.monotonic() >= _deadline
@@ -1380,8 +1369,8 @@ def run_discovery_pipeline(
                 "quota_summary_out": lang_quota_summary,
                 "rotation_week": rotation_week,
             }
-            if lang_deadline is not None:
-                discover_kwargs["deadline"] = lang_deadline
+            if discovery_deadline is not None:
+                discover_kwargs["deadline"] = discovery_deadline
             candidates = discover_candidate_domains(
                 lang,
                 validate_and_normalize_domain,
@@ -1429,11 +1418,13 @@ def run_discovery_pipeline(
                 if delay > 0 and scanned_count > 0:
                     time.sleep(delay)
 
-                result = scan_prospect_domain(
-                    domain,
-                    language=lang,
-                    source=cand.get("source", "discovery"),
-                )
+                scan_kwargs: dict[str, any] = {
+                    "language": lang,
+                    "source": cand.get("source", "discovery"),
+                }
+                if lang_deadline is not None:
+                    scan_kwargs["deadline"] = lang_deadline
+                result = scan_prospect_domain(domain, **scan_kwargs)
                 scanned_count += 1
                 all_results.append(result)
 
