@@ -163,7 +163,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
       _tKey('sfx_label', isEs ? 'Efectos de Sonido' : 'Sound Effects'),
       _tKey('sfx_desc', isEs ? 'Sonidos y háptica al jugar.' : 'Audio cues & haptics.')
     ) +
-    `</div><div class="fa-settings-section fa-reminders-section">` +
+    `</div><div id="fa-settings-reminders" class="fa-settings-section fa-reminders-section">` +
     `<h3 class="fa-settings-section-title">${esc(_tKey('rem_sub', isEs ? 'RECORDATORIOS DIARIOS' : 'DAILY REMINDERS'))}</h3>` +
     `<div class="fa-settings-row fa-reminder-time-row"><div class="fa-settings-copy">` +
     `<label for="fa-reminder-time-input" id="fa-setting-reminder-label" class="fa-settings-row-label">${esc(_tKey('rem_lbl', isEs ? 'Hora del Recordatorio Diario' : 'Daily Reminder Time'))}</label>` +
@@ -207,6 +207,7 @@ export function openSettingsModal(triggerEl, opts = {}) {
     triggerEl?._faEntrySourceOverride ||
     {
       'fa-modal-reminder-btn': 'result_modal_reminder_cta',
+      'fa-streak-risk-remind-btn': 'lobby_streak_risk_banner',
       'fa-settings-btn': 'header_settings_btn',
       'stats-lobby-backup-btn': 'stats_modal_backup_btn',
     }[triggerId] ||
@@ -464,7 +465,11 @@ export function openSettingsModal(triggerEl, opts = {}) {
     labelledBy: 'fa-settings-modal-title',
     onRequestClose: closeSettingsModal,
   });
-  if (opts?.focusSection === 'backup') {
+  if (opts?.focusSection === 'reminders') {
+    const remindersSec = modal.querySelector('#fa-settings-reminders');
+    remindersSec?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
+    modal.querySelector('#fa-reminder-time-input')?.focus?.();
+  } else if (opts?.focusSection === 'backup') {
     const backupSec = modal.querySelector('#fa-backup-section');
     backupSec?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
     modal.querySelector('#fa-backup-copy-btn')?.focus?.();

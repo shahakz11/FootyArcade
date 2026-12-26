@@ -732,11 +732,33 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
                 : `${lobbyData.streakFreezes} freeze${lobbyData.streakFreezes > 1 ? 's' : ''} ready`
             )}`
           : '';
+      const nextRiskGame =
+        lobbyData.games.find((g) => g.status === 'unplayed') ||
+        lobbyData.games.find((g) => g.status === 'in_progress') ||
+        null;
+      const playCtaLabel = nextRiskGame?.name
+        ? statsT(
+            'streak_risk_play_cta',
+            { game: nextRiskGame.name },
+            isEs ? `Jugar ${nextRiskGame.name}` : `Play ${nextRiskGame.name}`
+          )
+        : statsT('streak_risk_play_fallback', isEs ? 'Jugar Siguiente' : 'Play Next Game');
+      const playCtaHtml =
+        nextRiskGame && nextRiskGame.href
+          ? `<a id="stats-streak-risk-play-btn" href="${escapeStatsHtml(nextRiskGame.href)}" class="fa-streak-risk-cta fa-streak-risk-play-cta" data-lobby-cta-game="${escapeStatsHtml(nextRiskGame.id)}" data-lobby-cta-surface="streak_risk_banner">${escapeStatsHtml(playCtaLabel)} <span aria-hidden="true">→</span></a>`
+          : '';
+      const remindCtaLabel = statsT('streak_risk_cta', isEs ? 'Recordatorio' : 'Remind Me');
       riskBannerHtml =
-        `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats" role="status">` +
+        `<div id="stats-streak-risk-banner" class="fa-streak-risk-banner fa-streak-risk-banner--stats fa-streak-risk-banner--has-actions" role="status">` +
+        `<div class="fa-streak-risk-header">` +
         `<div class="fa-streak-risk-copy"><strong class="fa-streak-risk-title">🔥 ${escapeStatsHtml(riskTitle)}</strong>` +
         `<span class="fa-streak-risk-desc">${escapeStatsHtml(riskDesc + riskFreezeNote)}</span></div>` +
-        `<button type="button" id="stats-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${escapeStatsHtml(dismissAria)}">${statsSvg(16, 2.2, ICON_CLOSE)}</button></div>`;
+        `<button type="button" id="stats-streak-risk-dismiss-btn" class="fa-streak-risk-dismiss" aria-label="${escapeStatsHtml(dismissAria)}">${statsSvg(16, 2.2, ICON_CLOSE)}</button>` +
+        `</div>` +
+        `<div class="fa-streak-risk-actions fa-streak-risk-actions--stats">` +
+        playCtaHtml +
+        `<button type="button" id="stats-streak-risk-remind-btn" class="fa-streak-risk-cta fa-streak-risk-remind-cta">${escapeStatsHtml(remindCtaLabel)}</button>` +
+        `</div></div>`;
     }
   }
 
@@ -887,6 +909,14 @@ function openLobbyStatsModal(triggerEl, opts = {}) {
     dismissStreakRiskBanner();
     modal.querySelector('#stats-streak-risk-banner')?.remove?.();
     $id('fa-streak-risk-banner')?.remove?.();
+  });
+  const statsRemindBtn = modal.querySelector('#stats-streak-risk-remind-btn');
+  statsRemindBtn?.addEventListener('click', () => {
+    closeStatsModal();
+    window.FootyUI?.openSettingsModal?.(statsRemindBtn, {
+      focusSection: 'reminders',
+      entrySource: 'stats_streak_risk_banner',
+    });
   });
   const backupBtn = modal.querySelector('#stats-lobby-backup-btn');
   backupBtn?.addEventListener('click', () => {

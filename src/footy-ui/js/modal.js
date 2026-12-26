@@ -2984,7 +2984,7 @@ export function FootyModal(cfg, facade) {
                 locale: snapshot.locale,
                 entry_source: 'result_modal_reminder_cta',
               });
-              window.FootyUI?.openSettingsModal?.(reminderBtn);
+              window.FootyUI?.openSettingsModal?.(reminderBtn, { focusSection: 'reminders' });
             });
 
             const bindDailyCta = (id, ev, to) =>

@@ -181,6 +181,9 @@ function createHarness(pathname = '/games/top_transfers.html', opts = {}) {
       focus() {
         document.activeElement = el;
       },
+      scrollIntoView(opts) {
+        el.scrolledIntoViewOpts = opts || true;
+      },
       querySelector(sel) {
         if (sel && sel.startsWith('#')) return elementsById.get(sel.slice(1)) || null;
         if (sel === '.fa-modal-card') return elementsById.get('result-modal-card') || null;
@@ -435,7 +438,7 @@ function test(name, fn) {
 
 console.log('Running daily calendar reminders unit tests...');
 
-test('builds RFC 5545 .ics with CRLF endings, RRULE:FREQ=DAILY, VALARM, timezone-aware DTSTART/DTEND, and localized URL', () => {
+test('builds RFC 5545 .ics with CRLF endings, RRULE:FREQ=DAILY, VALARM, floating local DTSTART/DTEND, and localized URL', () => {
   const h = createHarness('/games/top_transfers.html');
   const now = new Date(2026, 11, 22, 12, 0, 0);
   const icsEn = h.FootyUI.buildDailyReminderIcs({
@@ -456,15 +459,24 @@ test('builds RFC 5545 .ics with CRLF endings, RRULE:FREQ=DAILY, VALARM, timezone
     'https://playmaker.best/?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder&utm_content=ics';
   assert.ok(icsEn.includes('BEGIN:VCALENDAR\r\n'));
   assert.ok(icsEn.includes('VERSION:2.0\r\n'));
-  assert.ok(icsEn.includes('X-WR-TIMEZONE:America/New_York\r\n'));
+  assert.strictEqual(
+    icsEn.includes('X-WR-TIMEZONE:'),
+    false,
+    '.ics must not emit X-WR-TIMEZONE with floating local timestamps'
+  );
+  assert.strictEqual(
+    icsEn.includes('TZID='),
+    false,
+    '.ics must not emit orphan TZID parameters without a matching VTIMEZONE component'
+  );
   assert.ok(icsEn.includes('BEGIN:VEVENT\r\n'));
   assert.ok(
-    icsEn.includes('DTSTART;TZID=America/New_York:20261223T093000\r\n'),
-    'DTSTART must roll past reminder times forward to tomorrow with IANA TZID'
+    icsEn.includes('DTSTART:20261223T093000\r\n'),
+    'DTSTART must roll past reminder times forward to tomorrow as RFC 5545 floating local time'
   );
   assert.ok(
-    icsEn.includes('DTEND;TZID=America/New_York:20261223T094500\r\n'),
-    'DTEND must be 15 minutes after rolled-over DTSTART with IANA TZID'
+    icsEn.includes('DTEND:20261223T094500\r\n'),
+    'DTEND must be 15 minutes after rolled-over DTSTART as RFC 5545 floating local time'
   );
   assert.ok(/DTSTAMP:\d{8}T\d{6}Z\r\n/.test(icsEn), 'DTSTAMP must be UTC with Z suffix');
   assert.ok(icsEn.includes('RRULE:FREQ=DAILY\r\n'));
@@ -496,11 +508,14 @@ test('builds RFC 5545 .ics with CRLF endings, RRULE:FREQ=DAILY, VALARM, timezone
   const unfoldedEs = icsEs.replace(/\r\n /g, '');
   const expectedIcsEsUrl =
     'https://playmaker.best/es/?utm_source=calendar_reminder&utm_medium=retention&utm_campaign=daily_reminder&utm_content=ics';
-  assert.ok(icsEs.includes('DTSTART;TZID=Europe/Madrid:20261222T235000\r\n'));
-  assert.ok(
-    icsEs.includes('DTEND;TZID=Europe/Madrid:20261223T000500\r\n'),
-    'DTEND must roll over midnight cleanly'
+  assert.strictEqual(icsEs.includes('TZID='), false, 'ES .ics must not emit orphan TZID');
+  assert.strictEqual(
+    icsEs.includes('X-WR-TIMEZONE:'),
+    false,
+    'ES .ics must not emit X-WR-TIMEZONE'
   );
+  assert.ok(icsEs.includes('DTSTART:20261222T235000\r\n'));
+  assert.ok(icsEs.includes('DTEND:20261223T000500\r\n'), 'DTEND must roll over midnight cleanly');
   assert.ok(
     unfoldedEs.includes(`URL:${expectedIcsEsUrl}\r\n`),
     `Expected UTM-tagged ES URL in unfolded .ics, got:\n${unfoldedEs}`
@@ -644,12 +659,12 @@ test('rolls past or exact-minute reminder times to tomorrow while keeping future
     timeZone: 'UTC',
   });
   assert.ok(
-    futureIcs.includes('DTSTART;TZID=UTC:20261222T153000\r\n'),
-    'Future time today must keep today as DTSTART'
+    futureIcs.includes('DTSTART:20261222T153000\r\n'),
+    'Future time today must keep today as floating DTSTART'
   );
   assert.ok(
-    futureIcs.includes('DTEND;TZID=UTC:20261222T154500\r\n'),
-    'Future time today must keep today as DTEND'
+    futureIcs.includes('DTEND:20261222T154500\r\n'),
+    'Future time today must keep today as floating DTEND'
   );
   const futureGcal = new URL(
     h.FootyUI.buildGoogleCalendarUrl({ time: '15:30', isEs: false, now: midday })
@@ -665,12 +680,12 @@ test('rolls past or exact-minute reminder times to tomorrow while keeping future
     timeZone: 'UTC',
   });
   assert.ok(
-    exactIcs.includes('DTSTART;TZID=UTC:20261223T090000\r\n'),
-    'Exact-minute equality must roll DTSTART to tomorrow'
+    exactIcs.includes('DTSTART:20261223T090000\r\n'),
+    'Exact-minute equality must roll floating DTSTART to tomorrow'
   );
   assert.ok(
-    exactIcs.includes('DTEND;TZID=UTC:20261223T091500\r\n'),
-    'Exact-minute equality must roll DTEND to tomorrow'
+    exactIcs.includes('DTEND:20261223T091500\r\n'),
+    'Exact-minute equality must roll floating DTEND to tomorrow'
   );
   const exactGcal = new URL(
     h.FootyUI.buildGoogleCalendarUrl({ time: '09:00', isEs: false, now: exactNow })
@@ -686,12 +701,12 @@ test('rolls past or exact-minute reminder times to tomorrow while keeping future
     timeZone: 'UTC',
   });
   assert.ok(
-    lateNightIcs.includes('DTSTART;TZID=UTC:20261223T235000\r\n'),
-    'Past 23:50 must roll DTSTART to tomorrow 23:50'
+    lateNightIcs.includes('DTSTART:20261223T235000\r\n'),
+    'Past 23:50 must roll floating DTSTART to tomorrow 23:50'
   );
   assert.ok(
-    lateNightIcs.includes('DTEND;TZID=UTC:20261224T000500\r\n'),
-    'Past 23:50 must roll DTEND cleanly past midnight into the following day'
+    lateNightIcs.includes('DTEND:20261224T000500\r\n'),
+    'Past 23:50 must roll floating DTEND cleanly past midnight into the following day'
   );
   const lateNightGcal = new URL(
     h.FootyUI.buildGoogleCalendarUrl({ time: '23:50', isEs: false, now: lateNightNow })
@@ -707,12 +722,12 @@ test('rolls past or exact-minute reminder times to tomorrow while keeping future
     timeZone: 'UTC',
   });
   assert.ok(
-    yearEndIcs.includes('DTSTART;TZID=UTC:20270101T090000\r\n'),
-    'Dec 31 past reminder must roll DTSTART to Jan 1 next year'
+    yearEndIcs.includes('DTSTART:20270101T090000\r\n'),
+    'Dec 31 past reminder must roll floating DTSTART to Jan 1 next year'
   );
   assert.ok(
-    yearEndIcs.includes('DTEND;TZID=UTC:20270101T091500\r\n'),
-    'Dec 31 past reminder must roll DTEND to Jan 1 next year'
+    yearEndIcs.includes('DTEND:20270101T091500\r\n'),
+    'Dec 31 past reminder must roll floating DTEND to Jan 1 next year'
   );
   const yearEndGcal = new URL(
     h.FootyUI.buildGoogleCalendarUrl({ time: '09:00', isEs: false, now: yearEndNow })
@@ -970,12 +985,52 @@ test('renders Spanish DAILY REMINDERS in #fa-settings-modal and compact trigger 
 
   const settingsModal = h.document.getElementById('fa-settings-modal');
   assert.ok(settingsModal && !settingsModal.classList.contains('hidden'));
+  assert.ok(settingsModal.innerHTML.includes('id="fa-settings-reminders"'));
   assert.ok(settingsModal.innerHTML.includes('RECORDATORIOS DIARIOS'));
   assert.ok(settingsModal.innerHTML.includes('Hora del Recordatorio Diario'));
   assert.ok(settingsModal.innerHTML.includes('Descargar .ics'));
   assert.ok(
     !settingsModal.innerHTML.includes('Download .ics'),
     'Must not leak English button copy'
+  );
+  assert.deepStrictEqual(
+    { ...h.document.getElementById('fa-settings-reminders')?.scrolledIntoViewOpts },
+    { behavior: 'auto', block: 'start' },
+    'Clicking #fa-modal-reminder-btn must scroll #fa-settings-reminders into view'
+  );
+  assert.strictEqual(
+    h.document.activeElement?.id,
+    'fa-reminder-time-input',
+    'Clicking #fa-modal-reminder-btn must focus #fa-reminder-time-input'
+  );
+});
+
+test('openSettingsModal focuses #fa-reminder-time-input and maps lobby_streak_risk_banner entry_source', () => {
+  const h = createHarness('/index.html', { grantConsent: true });
+  h.fireDOMContentLoaded();
+
+  const trigger = h.document.createElement('button');
+  trigger.id = 'fa-streak-risk-remind-btn';
+  h.FootyUI.openSettingsModal(trigger, { focusSection: 'reminders' });
+
+  const remindersSec = h.document.getElementById('fa-settings-reminders');
+  assert.ok(remindersSec, 'Settings modal must render #fa-settings-reminders section');
+  assert.deepStrictEqual(
+    { ...remindersSec.scrolledIntoViewOpts },
+    { behavior: 'auto', block: 'start' },
+    'focusSection: reminders must scroll #fa-settings-reminders into view'
+  );
+  assert.strictEqual(
+    h.document.activeElement?.id,
+    'fa-reminder-time-input',
+    'focusSection: reminders must move keyboard focus to #fa-reminder-time-input'
+  );
+
+  const openEvents = h.flushAnalyticsEvents().filter((e) => e.eventName === 'settings_modal_open');
+  assert.strictEqual(
+    openEvents[openEvents.length - 1]?.entry_source,
+    'lobby_streak_risk_banner',
+    '#fa-streak-risk-remind-btn trigger must map to lobby_streak_risk_banner entry_source'
   );
 });
 
