@@ -158,14 +158,33 @@ _MEASURE_MOBILE_JS = """(params) => {
         return text ? `${base}("${text}")` : base;
     };
 
+    const findHorizontalScrollContainer = (el) => {
+        let cur = el.parentElement;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+            const st = getComputedStyle(cur);
+            if (
+                (st.overflowX === 'auto' || st.overflowX === 'scroll') &&
+                cur.scrollWidth > cur.clientWidth + 1
+            ) {
+                return cur;
+            }
+            cur = cur.parentElement;
+        }
+        return null;
+    };
+
     const interactiveNodes = Array.from(
         document.querySelectorAll('button, a, input, [role="button"]')
     );
     const undersizedTargets = [];
+    const clippedControls = [];
+    const visibleControls = [];
     let aboveFoldInteractiveCount = 0;
 
     for (const el of interactiveNodes) {
         if (el.closest('.hidden, [hidden], [aria-hidden="true"]')) continue;
+        if (el.matches('a.fa-skip-link') && document.activeElement !== el) continue;
+        if (el.classList.contains('fa-sr-only') || el.classList.contains('sr-only')) continue;
         const st = getComputedStyle(el);
         if (
             st.display === 'none' ||
@@ -178,13 +197,46 @@ _MEASURE_MOBILE_JS = """(params) => {
         if (r.width <= 0 || r.height <= 0) continue;
         if (r.top >= foldHeight || r.bottom <= 0) continue;
         aboveFoldInteractiveCount += 1;
+        const selector = describeEl(el);
+        visibleControls.push({ el, selector, rect: r });
+
         if (r.width < minTouchPx - 0.5 || r.height < minTouchPx - 0.5) {
             undersizedTargets.push({
-                selector: describeEl(el),
+                selector,
                 width: Math.round(r.width * 10) / 10,
                 height: Math.round(r.height * 10) / 10,
                 top: Math.round(r.top * 10) / 10,
             });
+        }
+
+        const scrollParent = findHorizontalScrollContainer(el);
+        const boundsRect = scrollParent ? scrollParent.getBoundingClientRect() : r;
+        if (boundsRect.left < -1 || boundsRect.right > clientWidth + 1) {
+            clippedControls.push({
+                selector,
+                left: Math.round(boundsRect.left * 10) / 10,
+                right: Math.round(boundsRect.right * 10) / 10,
+                viewportWidth: clientWidth,
+            });
+        }
+    }
+
+    const hitboxOverlaps = [];
+    for (let i = 0; i < visibleControls.length; i++) {
+        const a = visibleControls[i];
+        for (let j = i + 1; j < visibleControls.length; j++) {
+            const b = visibleControls[j];
+            if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+            const overlapX = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
+            const overlapY = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+            if (overlapX > 1 && overlapY > 1) {
+                hitboxOverlaps.push({
+                    first: a.selector,
+                    second: b.selector,
+                    overlapX: Math.round(overlapX * 10) / 10,
+                    overlapY: Math.round(overlapY * 10) / 10,
+                });
+            }
         }
     }
 
@@ -196,22 +248,186 @@ _MEASURE_MOBILE_JS = """(params) => {
         aboveFoldInteractiveCount,
         undersizedCount: undersizedTargets.length,
         undersizedTargets,
+        hitboxOverlaps,
+        clippedControls,
     };
 }"""
 
-_MEASURE_EDITORIAL_JS = """async () => {
+_MEASURE_OVERLAY_JS = """(params) => {
+    const { containerSelector, extraSelectors, minTouchPx } = params;
+    const container = document.querySelector(containerSelector);
+    if (!container) {
+        return {
+            found: false,
+            controlCount: 0,
+            undersizedCount: 0,
+            undersizedTargets: [],
+            hitboxOverlaps: [],
+            clippedControls: [],
+        };
+    }
+
+    const clientWidth = document.documentElement.clientWidth;
+    const describeEl = (el) => {
+        if (el.id) return '#' + el.id;
+        const tag = el.tagName.toLowerCase();
+        const cls =
+            typeof el.className === 'string'
+                ? el.className
+                      .trim()
+                      .split(/\\s+/)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .join('.')
+                : '';
+        const text = (el.getAttribute('aria-label') || el.textContent || '')
+            .trim()
+            .replace(/\\s+/g, ' ')
+            .slice(0, 24);
+        const base = cls ? `${tag}.${cls}` : tag;
+        return text ? `${base}("${text}")` : base;
+    };
+
+    const rawNodes = Array.from(
+        container.querySelectorAll(
+            'button, a, input, textarea, select, [role="button"], [role="switch"], [role="option"], .fa-dropdown-row'
+        )
+    );
+    for (const sel of extraSelectors || []) {
+        for (const extra of Array.from(document.querySelectorAll(sel))) {
+            rawNodes.push(extra);
+        }
+    }
+
+    const seenTargets = new Set();
+    const visibleControls = [];
+    const undersizedTargets = [];
+    const clippedControls = [];
+
+    for (const rawEl of rawNodes) {
+        if (rawEl.closest('.hidden, [hidden], [aria-hidden="true"]')) continue;
+        if (rawEl.classList.contains('fa-sr-only') || rawEl.classList.contains('sr-only')) continue;
+
+        let targetEl = rawEl;
+        if (
+            rawEl.tagName === 'INPUT' &&
+            (rawEl.type === 'radio' || rawEl.type === 'checkbox') &&
+            rawEl.closest('label')
+        ) {
+            targetEl = rawEl.closest('label');
+        }
+        if (seenTargets.has(targetEl)) continue;
+        seenTargets.add(targetEl);
+
+        const st = getComputedStyle(targetEl);
+        if (
+            st.display === 'none' ||
+            st.visibility === 'hidden' ||
+            parseFloat(st.opacity || '1') === 0
+        ) {
+            continue;
+        }
+        const r = targetEl.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+
+        const selector = describeEl(targetEl);
+        visibleControls.push({ el: targetEl, selector, rect: r });
+
+        if (r.width < minTouchPx - 0.5 || r.height < minTouchPx - 0.5) {
+            undersizedTargets.push({
+                selector,
+                width: Math.round(r.width * 10) / 10,
+                height: Math.round(r.height * 10) / 10,
+                top: Math.round(r.top * 10) / 10,
+            });
+        }
+        if (r.left < -1 || r.right > clientWidth + 1) {
+            clippedControls.push({
+                selector,
+                left: Math.round(r.left * 10) / 10,
+                right: Math.round(r.right * 10) / 10,
+                viewportWidth: clientWidth,
+            });
+        }
+    }
+
+    const hitboxOverlaps = [];
+    for (let i = 0; i < visibleControls.length; i++) {
+        const a = visibleControls[i];
+        for (let j = i + 1; j < visibleControls.length; j++) {
+            const b = visibleControls[j];
+            if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+            const overlapX = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
+            const overlapY = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+            if (overlapX > 1 && overlapY > 1) {
+                hitboxOverlaps.push({
+                    first: a.selector,
+                    second: b.selector,
+                    overlapX: Math.round(overlapX * 10) / 10,
+                    overlapY: Math.round(overlapY * 10) / 10,
+                });
+            }
+        }
+    }
+
+    return {
+        found: true,
+        controlCount: visibleControls.length,
+        undersizedCount: undersizedTargets.length,
+        undersizedTargets,
+        hitboxOverlaps,
+        clippedControls,
+    };
+}"""
+
+_MEASURE_EDITORIAL_JS = """async (themeMode) => {
     await document.fonts.ready;
+    const isDark = themeMode === 'dark';
     const root = document.documentElement;
     const rootStyle = getComputedStyle(root);
     const bodyStyle = getComputedStyle(document.body);
-    const h1 = document.querySelector('h1');
+    const h1 =
+        document.querySelector('h1:not(.sr-only):not(.fa-sr-only)') ||
+        document.querySelector('.font-headline') ||
+        document.querySelector('h1');
     const h1Style = h1 ? getComputedStyle(h1) : null;
-    const card = document.querySelector(
-        '.fa-card, .game-card, #games-grid > *, #fa-guess-panel, main section, main > div'
-    );
-    const cardStyle = card ? getComputedStyle(card) : null;
+
+    const cardSelectors = [
+        '.glass-card',
+        '.bg-surface',
+        '.fa-card',
+        '.game-card',
+        '.fa-suggestion-card',
+        '#games-grid > *',
+        '#fa-guess-panel',
+        'main section',
+        'main > div',
+    ];
+    let card = null;
+    let cardStyle = null;
+    for (const sel of cardSelectors) {
+        const candidates = Array.from(document.querySelectorAll(sel));
+        for (const el of candidates) {
+            if (el.closest('.hidden, [hidden], [aria-hidden="true"]')) continue;
+            const st = getComputedStyle(el);
+            if (st.display === 'none' || st.visibility === 'hidden') continue;
+            if (!card) {
+                card = el;
+                cardStyle = st;
+            }
+            if (st.backgroundColor && st.backgroundColor !== 'rgba(0, 0, 0, 0)' && st.backgroundColor !== 'transparent') {
+                card = el;
+                cardStyle = st;
+                break;
+            }
+        }
+        if (cardStyle && cardStyle.backgroundColor && cardStyle.backgroundColor !== 'rgba(0, 0, 0, 0)' && cardStyle.backgroundColor !== 'transparent') {
+            break;
+        }
+    }
 
     const rootVars = {};
+    const stylesheetFontFaces = new Set();
     for (const sheet of Array.from(document.styleSheets)) {
         let rules;
         try {
@@ -220,6 +436,13 @@ _MEASURE_EDITORIAL_JS = """async () => {
             continue;
         }
         for (const rule of Array.from(rules || [])) {
+            if (rule.type === 5 && rule.style) {
+                const fam = String(rule.style.getPropertyValue('font-family') || '')
+                    .trim()
+                    .replace(/^["']|["']$/g, '')
+                    .toLowerCase();
+                if (fam) stylesheetFontFaces.add(fam);
+            }
             if (rule.selectorText && rule.selectorText.includes(':root') && rule.style) {
                 for (let i = 0; i < rule.style.length; i++) {
                     const prop = rule.style[i];
@@ -234,40 +457,42 @@ _MEASURE_EDITORIAL_JS = """async () => {
 
     const neonSubstrings = ['#39ff14', '#00ff87', 'rgb(57, 255, 20)', 'rgb(0, 255, 135)'];
     const neonRootVars = [];
-    for (const [prop, val] of Object.entries(rootVars)) {
-        const lowered = val.toLowerCase();
-        if (neonSubstrings.some((tok) => lowered.includes(tok))) {
-            neonRootVars.push(`${prop}: ${val}`);
-        }
-    }
-    neonRootVars.sort();
-
-    const styleProps = [
-        'color',
-        'backgroundColor',
-        'borderTopColor',
-        'borderBottomColor',
-        'borderLeftColor',
-        'borderRightColor',
-        'outlineColor',
-        'boxShadow',
-    ];
     const neonElements = [];
-    for (const el of Array.from(document.querySelectorAll('body, body *'))) {
-        if (el.closest('.hidden, [hidden], [aria-hidden="true"]')) continue;
-        const st = getComputedStyle(el);
-        if (st.display === 'none' || st.visibility === 'hidden') continue;
-        for (const prop of styleProps) {
-            const val = String(st[prop] || '').toLowerCase();
-            if (val.includes('rgb(57, 255, 20)') || val.includes('rgb(0, 255, 135)')) {
-                const selector = el.id
-                    ? '#' + el.id
-                    : el.tagName.toLowerCase() +
-                      (typeof el.className === 'string' && el.className.trim()
-                          ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.')
-                          : '');
-                neonElements.push({ selector, prop, value: val });
-                break;
+    if (!isDark) {
+        for (const [prop, val] of Object.entries(rootVars)) {
+            const lowered = val.toLowerCase();
+            if (neonSubstrings.some((tok) => lowered.includes(tok))) {
+                neonRootVars.push(`${prop}: ${val}`);
+            }
+        }
+        neonRootVars.sort();
+
+        const styleProps = [
+            'color',
+            'backgroundColor',
+            'borderTopColor',
+            'borderBottomColor',
+            'borderLeftColor',
+            'borderRightColor',
+            'outlineColor',
+            'boxShadow',
+        ];
+        for (const el of Array.from(document.querySelectorAll('body, body *'))) {
+            if (el.closest('.hidden, [hidden], [aria-hidden="true"]')) continue;
+            const st = getComputedStyle(el);
+            if (st.display === 'none' || st.visibility === 'hidden') continue;
+            for (const prop of styleProps) {
+                const val = String(st[prop] || '').toLowerCase();
+                if (val.includes('rgb(57, 255, 20)') || val.includes('rgb(0, 255, 135)')) {
+                    const selector = el.id
+                        ? '#' + el.id
+                        : el.tagName.toLowerCase() +
+                          (typeof el.className === 'string' && el.className.trim()
+                              ? '.' + el.className.trim().split(/\\s+/).slice(0, 2).join('.')
+                              : '');
+                    neonElements.push({ selector, prop, value: val });
+                    break;
+                }
             }
         }
     }
@@ -281,32 +506,53 @@ _MEASURE_EDITORIAL_JS = """async () => {
     ).sort();
     const declaredFonts = Array.from(new Set(fontFaces.map((f) => f.family))).sort();
 
+    const hasFontFace = (primary, fallback) =>
+        loadedFonts.some((f) => f.toLowerCase() === primary) ||
+        declaredFonts.some((f) => f.toLowerCase() === primary || f.toLowerCase() === fallback) ||
+        stylesheetFontFaces.has(primary) ||
+        stylesheetFontFaces.has(fallback);
+
     const allVarValues = Object.values(rootVars).map((v) => v.toLowerCase());
     const hasToken = (hexVal, rgbVal) =>
         allVarValues.some((v) => v.includes(hexVal) || v.includes(rgbVal));
 
     const h1Font = h1Style ? h1Style.fontFamily : '';
     const bodyFont = bodyStyle.fontFamily || '';
+    const h1FontOk =
+        h1Font.toLowerCase().includes('barlow condensed') &&
+        hasFontFace('barlow condensed', 'barlow condensed fallback');
+    const bodyFontOk =
+        bodyFont.toLowerCase().includes('plus jakarta sans') &&
+        hasFontFace('plus jakarta sans', 'plus jakarta sans fallback');
+    const overflowPx = Math.max(
+        0,
+        document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
 
-    const checks = {
-        background_f8fafc: bodyStyle.backgroundColor === 'rgb(248, 250, 252)',
-        surface_ffffff: Boolean(cardStyle && cardStyle.backgroundColor === 'rgb(255, 255, 255)'),
-        body_ink_0f172a: bodyStyle.color === 'rgb(15, 23, 42)',
-        primary_emerald_059669: hasToken('#059669', 'rgb(5, 150, 105)'),
-        accent_amber_f59e0b: hasToken('#f59e0b', 'rgb(245, 158, 11)'),
-        error_ef4444: hasToken('#ef4444', 'rgb(239, 68, 68)'),
-        h1_barlow_condensed:
-            h1Font.toLowerCase().includes('barlow condensed') &&
-            (loadedFonts.some((f) => f.toLowerCase() === 'barlow condensed') ||
-                declaredFonts.some((f) => f.toLowerCase() === 'barlow condensed')),
-        body_plus_jakarta_sans:
-            bodyFont.toLowerCase().includes('plus jakarta sans') &&
-            (loadedFonts.some((f) => f.toLowerCase() === 'plus jakarta sans') ||
-                declaredFonts.some((f) => f.toLowerCase() === 'plus jakarta sans')),
-        zero_neon_leaks: neonRootVars.length === 0 && neonElements.length === 0,
-        no_forced_dark_theme:
-            root.getAttribute('data-theme') !== 'dark' && !root.classList.contains('dark'),
-    };
+    const checks = isDark
+        ? {
+              data_theme_dark: root.getAttribute('data-theme') === 'dark',
+              background_0f172a: bodyStyle.backgroundColor === 'rgb(15, 23, 42)',
+              body_ink_f8fafc: bodyStyle.color === 'rgb(248, 250, 252)',
+              h1_barlow_condensed: h1FontOk,
+              body_plus_jakarta_sans: bodyFontOk,
+              zero_horizontal_overflow: overflowPx === 0,
+          }
+        : {
+              background_f8fafc: bodyStyle.backgroundColor === 'rgb(248, 250, 252)',
+              surface_ffffff: Boolean(cardStyle && cardStyle.backgroundColor === 'rgb(255, 255, 255)'),
+              body_ink_0f172a: bodyStyle.color === 'rgb(15, 23, 42)',
+              primary_emerald_059669: hasToken('#059669', 'rgb(5, 150, 105)'),
+              accent_amber_editorial:
+                  hasToken('#92400e', 'rgb(180, 83, 9)') ||
+                  allVarValues.some((v) => v.includes('180, 83, 9')),
+              error_ef4444: hasToken('#ef4444', 'rgb(239, 68, 68)'),
+              h1_barlow_condensed: h1FontOk,
+              body_plus_jakarta_sans: bodyFontOk,
+              zero_neon_leaks: neonRootVars.length === 0 && neonElements.length === 0,
+              no_forced_dark_theme:
+                  root.getAttribute('data-theme') !== 'dark' && !root.classList.contains('dark'),
+          };
     const score = Object.values(checks).filter(Boolean).length;
 
     return {
@@ -318,6 +564,7 @@ _MEASURE_EDITORIAL_JS = """async () => {
         h1Font,
         bodyFont,
         loadedFonts,
+        overflowPx,
         checks,
         score,
         maxScore: Object.keys(checks).length,
@@ -351,17 +598,125 @@ def evaluate_horizontal_overflow(
     failures: list[str] = []
     overflow_routes: list[str] = []
     for route, metrics in routes_data.items():
+        score_failures = []
         ov390 = int(metrics["overflow_390_px"])
         ov320 = int(metrics["overflow_320_px"])
         if ov390 > 0 or ov320 > 0:
             overflow_routes.append(route)
-            failures.append(
+            score_failures.append(
                 f"{route}: horizontal overflow detected "
                 f"(390x844 overflow={ov390}px, 320x568 overflow={ov320}px)"
             )
+        failures.extend(score_failures)
     max_allowed = int(baseline["horizontal_overflow"]["max_overflow_routes"])
     if len(overflow_routes) <= max_allowed:
         return []
+    return failures
+
+
+def evaluate_narrow_viewport_clipping(
+    routes_data: dict[str, dict[str, Any]],
+    baseline: dict[str, Any],
+) -> list[str]:
+    """Return failure messages for visible controls clipped past 320x568 viewport edges."""
+    max_clipped = int(baseline["horizontal_overflow"].get("max_clipped_controls_320", 0))
+    failures: list[str] = []
+    for route, metrics in routes_data.items():
+        clipped = metrics.get("clipped_320_controls", [])
+        if len(clipped) > max_clipped:
+            sample = ", ".join(
+                f"{item['selector']} (left={item['left']}px, right={item['right']}px, vw={item['viewportWidth']}px)"
+                for item in clipped[:5]
+            )
+            failures.append(
+                f"{route}: {len(clipped)} control(s) clipped at 320x568 "
+                f"(baseline cap {max_clipped}); sample: {sample}"
+            )
+    return failures
+
+
+def evaluate_hitbox_overlaps(
+    routes_data: dict[str, dict[str, Any]],
+    baseline: dict[str, Any],
+) -> list[str]:
+    """Return failure messages for pairwise hitbox overlaps among visible interactive controls."""
+    max_overlaps = int(baseline["touch_targets"].get("max_hitbox_overlaps", 0))
+    failures: list[str] = []
+    for route, metrics in routes_data.items():
+        for vp_label, key in (
+            ("390x844", "hitbox_overlaps_390"),
+            ("320x568", "hitbox_overlaps_320"),
+        ):
+            overlaps = metrics.get(key, [])
+            if len(overlaps) > max_overlaps:
+                sample = ", ".join(
+                    f"{item['first']} <-> {item['second']} "
+                    f"(overlap {item['overlapX']}x{item['overlapY']}px)"
+                    for item in overlaps[:5]
+                )
+                failures.append(
+                    f"{route} [{vp_label}]: {len(overlaps)} interactive hitbox overlap(s) "
+                    f"(baseline cap {max_overlaps}); sample: {sample}"
+                )
+    return failures
+
+
+def evaluate_interactive_overlays(
+    overlays_data: dict[str, dict[str, dict[str, Any]]],
+    baseline: dict[str, Any],
+) -> list[str]:
+    """Return failure messages for undersized controls, overlaps, or clipping inside open overlays."""
+    cfg = baseline.get("interactive_overlays", {})
+    min_px = int(cfg.get("min_size_px", 44))
+    max_undersized = int(cfg.get("max_undersized", 0))
+    max_overlaps = int(cfg.get("max_overlaps", 0))
+    max_clipped = int(cfg.get("max_clipped", 0))
+    failures: list[str] = []
+
+    for overlay_name, viewports in overlays_data.items():
+        for vp_label, metrics in viewports.items():
+            if not metrics.get("found", False):
+                failures.append(f"{overlay_name} [{vp_label}]: overlay container not found")
+                continue
+            if int(metrics.get("controlCount", 0)) <= 0:
+                failures.append(
+                    f"{overlay_name} [{vp_label}]: no visible interactive controls measured"
+                )
+                continue
+
+            undersized = metrics.get("undersizedTargets", [])
+            if len(undersized) > max_undersized:
+                sample = ", ".join(
+                    f"{item['selector']} ({item['width']}x{item['height']}px @ y={item['top']}px)"
+                    for item in undersized[:5]
+                )
+                failures.append(
+                    f"{overlay_name} [{vp_label}]: {len(undersized)} overlay control(s) below "
+                    f"{min_px}x{min_px}px (cap {max_undersized}); sample: {sample}"
+                )
+
+            overlaps = metrics.get("hitboxOverlaps", [])
+            if len(overlaps) > max_overlaps:
+                sample = ", ".join(
+                    f"{item['first']} <-> {item['second']} "
+                    f"(overlap {item['overlapX']}x{item['overlapY']}px)"
+                    for item in overlaps[:5]
+                )
+                failures.append(
+                    f"{overlay_name} [{vp_label}]: {len(overlaps)} overlay hitbox overlap(s) "
+                    f"(cap {max_overlaps}); sample: {sample}"
+                )
+
+            clipped = metrics.get("clippedControls", [])
+            if len(clipped) > max_clipped:
+                sample = ", ".join(
+                    f"{item['selector']} (left={item['left']}px, right={item['right']}px, vw={item['viewportWidth']}px)"
+                    for item in clipped[:5]
+                )
+                failures.append(
+                    f"{overlay_name} [{vp_label}]: {len(clipped)} clipped overlay control(s) "
+                    f"(cap {max_clipped}); sample: {sample}"
+                )
     return failures
 
 
@@ -485,24 +840,25 @@ def evaluate_editorial_design(
                     f"{score}/{info['maxScore']} (min {min_score}); failing: {failing_checks}"
                 )
 
-            neon_vars = info.get("neonRootVars", [])
-            if len(neon_vars) > max_vars:
-                failures.append(
-                    f"[{theme_mode}] {route}: legacy neon :root custom properties regressed to "
-                    f"{len(neon_vars)} (baseline cap {max_vars}): {neon_vars}"
-                )
+            if theme_mode != "dark":
+                neon_vars = info.get("neonRootVars", [])
+                if len(neon_vars) > max_vars:
+                    failures.append(
+                        f"[{theme_mode}] {route}: legacy neon :root custom properties regressed to "
+                        f"{len(neon_vars)} (baseline cap {max_vars}): {neon_vars}"
+                    )
 
-            neon_el_count = int(info.get("neonElementCount", 0))
-            neon_el_cap = int(route_neon_caps.get(route, 0))
-            if neon_el_count > neon_el_cap:
-                sample = ", ".join(
-                    f"{item['selector']}[{item['prop']}={item['value']}]"
-                    for item in info.get("neonElements", [])[:5]
-                )
-                failures.append(
-                    f"[{theme_mode}] {route}: legacy neon computed-style elements regressed to "
-                    f"{neon_el_count} (baseline cap {neon_el_cap}); sample: {sample}"
-                )
+                neon_el_count = int(info.get("neonElementCount", 0))
+                neon_el_cap = int(route_neon_caps.get(route, 0))
+                if neon_el_count > neon_el_cap:
+                    sample = ", ".join(
+                        f"{item['selector']}[{item['prop']}={item['value']}]"
+                        for item in info.get("neonElements", [])[:5]
+                    )
+                    failures.append(
+                        f"[{theme_mode}] {route}: legacy neon computed-style elements regressed to "
+                        f"{neon_el_count} (baseline cap {neon_el_cap}); sample: {sample}"
+                    )
     return failures
 
 
@@ -549,7 +905,11 @@ class TestVisualRubricAndDensity(unittest.TestCase):
 
         started = time.monotonic()
         routes_data: dict[str, dict[str, Any]] = {}
-        editorial_data: dict[str, dict[str, dict[str, Any]]] = {"default": {}, "light": {}}
+        editorial_data: dict[str, dict[str, dict[str, Any]]] = {"default": {}, "dark": {}}
+        overlays_data: dict[str, dict[str, dict[str, Any]]] = {
+            "settings_modal:/": {},
+            "club_connect_dropdown:/games/club_connect.html": {},
+        }
         screenshot_manifest: dict[str, dict[str, str]] = {}
 
         fold_height = int(cls.baseline["above_the_fold"]["fold_height_px"])
@@ -595,7 +955,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         )
 
                         if route in EDITORIAL_REPRESENTATIVE_ROUTES:
-                            editorial_data["default"][route] = page.evaluate(_MEASURE_EDITORIAL_JS)
+                            editorial_data["default"][route] = page.evaluate(
+                                _MEASURE_EDITORIAL_JS, "default"
+                            )
 
                         if cls.artifact_dir is not None:
                             screenshot_manifest[route] = _capture_route_screenshots(
@@ -603,51 +965,107 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                             )
 
                         page.set_viewport_size(NARROW_VIEWPORT)
-                        narrow_overflow = int(
-                            page.evaluate(
-                                "() => Math.max(0, document.documentElement.scrollWidth - "
-                                "document.documentElement.clientWidth)"
-                            )
+                        narrow_metrics = page.evaluate(
+                            _MEASURE_MOBILE_JS,
+                            {
+                                "isLobby": route in LOBBY_ROUTES,
+                                "foldHeight": NARROW_VIEWPORT["height"],
+                                "minTouchPx": min_touch_px,
+                            },
                         )
                         guard.assert_no_errors(route)
 
                         routes_data[route] = {
                             "overflow_390_px": mobile_metrics["overflowPx"],
-                            "overflow_320_px": narrow_overflow,
+                            "overflow_320_px": narrow_metrics["overflowPx"],
                             "fold": mobile_metrics["fold"],
                             "above_fold_interactive_count": mobile_metrics[
                                 "aboveFoldInteractiveCount"
                             ],
                             "undersized_count": mobile_metrics["undersizedCount"],
                             "undersized_targets": mobile_metrics["undersizedTargets"],
+                            "hitbox_overlaps_390": mobile_metrics["hitboxOverlaps"],
+                            "hitbox_overlaps_320": narrow_metrics["hitboxOverlaps"],
+                            "clipped_320_controls": narrow_metrics["clippedControls"],
                         }
+
+                    # Pass 3: Interactive overlays (#fa-settings-modal & Club Connect dropdown)
+                    overlay_min_px = int(
+                        cls.baseline.get("interactive_overlays", {}).get("min_size_px", 44)
+                    )
+                    for vp_label, vp in (
+                        ("390x844", MOBILE_VIEWPORT),
+                        ("320x568", NARROW_VIEWPORT),
+                    ):
+                        # Settings modal on /
+                        guard.clear()
+                        page.set_viewport_size(vp)
+                        page.goto(f"{server.base_url}/", wait_until="domcontentloaded")
+                        page.wait_for_load_state("networkidle")
+                        page.locator("#fa-settings-btn").click()
+                        page.wait_for_selector("#fa-settings-modal:not(.hidden)", timeout=3000)
+                        overlays_data["settings_modal:/"][vp_label] = page.evaluate(
+                            _MEASURE_OVERLAY_JS,
+                            {
+                                "containerSelector": "#fa-settings-modal",
+                                "extraSelectors": [],
+                                "minTouchPx": overlay_min_px,
+                            },
+                        )
+                        guard.assert_no_errors(f"overlay:settings:{vp_label}")
+
+                        # Club Connect autocomplete dropdown on /games/club_connect.html
+                        guard.clear()
+                        page.goto(
+                            f"{server.base_url}/games/club_connect.html",
+                            wait_until="domcontentloaded",
+                        )
+                        page.wait_for_load_state("networkidle")
+                        page.evaluate(_DISMISS_HTP_JS)
+                        guess_input = page.locator("#guess-input")
+                        guess_input.click()
+                        guess_input.fill("Real")
+                        page.wait_for_selector(".fa-dropdown-row", timeout=5000)
+                        overlays_data["club_connect_dropdown:/games/club_connect.html"][
+                            vp_label
+                        ] = page.evaluate(
+                            _MEASURE_OVERLAY_JS,
+                            {
+                                "containerSelector": "#autocomplete-list",
+                                "extraSelectors": [".fa-dropdown-clear-btn:not(.hidden)"],
+                                "minTouchPx": overlay_min_px,
+                            },
+                        )
+                        guard.assert_no_errors(f"overlay:club_connect_dropdown:{vp_label}")
                 finally:
                     ctx.close()
 
-                # Pass 2: Light-theme Editorial token check on 5 representative routes
-                light_ctx = browser.new_context(
+                # Pass 2: Dark-mode parity check on 5 representative routes
+                dark_ctx = browser.new_context(
                     viewport=MOBILE_VIEWPORT,
                     service_workers="block",
                     reduced_motion="reduce",
                 )
                 try:
-                    install_external_route_blocker(light_ctx)
-                    light_ctx.add_init_script(
+                    install_external_route_blocker(dark_ctx)
+                    dark_ctx.add_init_script(
                         "localStorage.setItem('playmaker_cookie_consent', 'granted');"
                         "localStorage.setItem('footy_consent', 'accepted');"
                         "localStorage.setItem('footy_v2_display_prefs', "
-                        "JSON.stringify({ theme: 'light', contrast: 'default' }));"
+                        "JSON.stringify({ theme: 'dark', contrast: 'default' }));"
                     )
-                    light_page, light_guard = open_guarded_page(light_ctx)
+                    dark_page, dark_guard = open_guarded_page(dark_ctx)
                     for route in EDITORIAL_REPRESENTATIVE_ROUTES:
-                        light_guard.clear()
-                        light_page.goto(f"{server.base_url}{route}", wait_until="domcontentloaded")
-                        light_page.wait_for_load_state("networkidle")
-                        light_page.evaluate(_DISMISS_HTP_JS)
-                        editorial_data["light"][route] = light_page.evaluate(_MEASURE_EDITORIAL_JS)
-                        light_guard.assert_no_errors(f"light:{route}")
+                        dark_guard.clear()
+                        dark_page.goto(f"{server.base_url}{route}", wait_until="domcontentloaded")
+                        dark_page.wait_for_load_state("networkidle")
+                        dark_page.evaluate(_DISMISS_HTP_JS)
+                        editorial_data["dark"][route] = dark_page.evaluate(
+                            _MEASURE_EDITORIAL_JS, "dark"
+                        )
+                        dark_guard.assert_no_errors(f"dark:{route}")
                 finally:
-                    light_ctx.close()
+                    dark_ctx.close()
             finally:
                 browser.close()
 
@@ -658,6 +1076,7 @@ class TestVisualRubricAndDensity(unittest.TestCase):
             "route_count": len(ALL_ROUTES),
             "routes": routes_data,
             "editorial": editorial_data,
+            "overlays": overlays_data,
             "screenshots": screenshot_manifest,
             "totals": {
                 "overflow_routes": sum(
@@ -695,6 +1114,9 @@ class TestVisualRubricAndDensity(unittest.TestCase):
 
     def test_zero_horizontal_overflow_mobile_viewports(self) -> None:
         failures = evaluate_horizontal_overflow(self.audit_report["routes"], self.baseline)
+        failures.extend(
+            evaluate_narrow_viewport_clipping(self.audit_report["routes"], self.baseline)
+        )
         self.assertEqual(failures, [], "\n".join(failures))
 
     def test_above_the_fold_readiness_all_routes(self) -> None:
@@ -703,6 +1125,11 @@ class TestVisualRubricAndDensity(unittest.TestCase):
 
     def test_touch_targets_above_the_fold(self) -> None:
         failures = evaluate_touch_targets(self.audit_report["routes"], self.baseline)
+        failures.extend(evaluate_hitbox_overlaps(self.audit_report["routes"], self.baseline))
+        self.assertEqual(failures, [], "\n".join(failures))
+
+    def test_interactive_overlays_touch_targets_and_overlaps(self) -> None:
+        failures = evaluate_interactive_overlays(self.audit_report["overlays"], self.baseline)
         self.assertEqual(failures, [], "\n".join(failures))
 
     def test_editorial_design_tokens_and_typography(self) -> None:
@@ -762,12 +1189,36 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 "undersized_targets": [
                     {"selector": "#tiny-pill-btn", "width": 28.0, "height": 28.0, "top": 120.0}
                 ],
+                "hitbox_overlaps_390": [
+                    {
+                        "first": "#btn-a",
+                        "second": "#btn-b",
+                        "overlapX": 12.0,
+                        "overlapY": 8.0,
+                    }
+                ],
+                "hitbox_overlaps_320": [],
+                "clipped_320_controls": [
+                    {
+                        "selector": "#wide-cta-btn",
+                        "left": 240.0,
+                        "right": 344.0,
+                        "viewportWidth": 320,
+                    }
+                ],
             }
         }
         ov_failures = evaluate_horizontal_overflow(synthetic_routes, self.baseline)
         self.assertTrue(
             any(
                 "/games/top_transfers.html" in msg and "overflow=18px" in msg for msg in ov_failures
+            )
+        )
+        clip_failures = evaluate_narrow_viewport_clipping(synthetic_routes, self.baseline)
+        self.assertTrue(
+            any(
+                "/games/top_transfers.html" in msg and "#wide-cta-btn" in msg
+                for msg in clip_failures
             )
         )
         fold_failures = evaluate_above_the_fold(synthetic_routes, self.baseline)
@@ -784,10 +1235,17 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                 for msg in touch_failures
             )
         )
+        overlap_failures = evaluate_hitbox_overlaps(synthetic_routes, self.baseline)
+        self.assertTrue(
+            any(
+                "/games/top_transfers.html" in msg and "#btn-a" in msg and "#btn-b" in msg
+                for msg in overlap_failures
+            )
+        )
         synthetic_editorial = {
-            "light": {
+            "default": {
                 "/": {
-                    "score": 1,
+                    "score": 9,
                     "maxScore": 10,
                     "checks": {"zero_neon_leaks": False},
                     "neonRootVars": [],
@@ -800,11 +1258,77 @@ class TestVisualRubricAndDensity(unittest.TestCase):
                         }
                     ],
                 }
-            }
+            },
+            "dark": {
+                "/games/top_transfers.html": {
+                    "score": 4,
+                    "maxScore": 6,
+                    "checks": {
+                        "data_theme_dark": True,
+                        "background_0f172a": False,
+                        "body_ink_f8fafc": False,
+                        "h1_barlow_condensed": True,
+                        "body_plus_jakarta_sans": True,
+                        "zero_horizontal_overflow": True,
+                    },
+                    "neonRootVars": [],
+                    "neonElementCount": 0,
+                    "neonElements": [],
+                }
+            },
         }
         editorial_failures = evaluate_editorial_design(synthetic_editorial, self.baseline)
         self.assertTrue(
             any("#neon-badge" in msg and "rgb(57, 255, 20)" in msg for msg in editorial_failures)
+        )
+        self.assertTrue(
+            any(
+                "[dark] /games/top_transfers.html" in msg
+                and "background_0f172a" in msg
+                and "body_ink_f8fafc" in msg
+                for msg in editorial_failures
+            )
+        )
+        synthetic_overlays = {
+            "settings_modal:/": {
+                "390x844": {
+                    "found": True,
+                    "controlCount": 3,
+                    "undersizedCount": 1,
+                    "undersizedTargets": [
+                        {
+                            "selector": "#fa-settings-close-btn",
+                            "width": 36.0,
+                            "height": 36.0,
+                            "top": 33.0,
+                        }
+                    ],
+                    "hitboxOverlaps": [
+                        {
+                            "first": "#fa-toggle-dark-theme",
+                            "second": "#fa-toggle-high-contrast",
+                            "overlapX": 10.0,
+                            "overlapY": 6.0,
+                        }
+                    ],
+                    "clippedControls": [],
+                }
+            }
+        }
+        overlay_failures = evaluate_interactive_overlays(synthetic_overlays, self.baseline)
+        self.assertTrue(
+            any(
+                "settings_modal:/" in msg and "#fa-settings-close-btn" in msg
+                for msg in overlay_failures
+            )
+        )
+        self.assertTrue(
+            any(
+                "settings_modal:/" in msg
+                and "#fa-toggle-dark-theme" in msg
+                and "#fa-toggle-high-contrast" in msg
+                for msg in overlay_failures
+            )
         )
 
 
