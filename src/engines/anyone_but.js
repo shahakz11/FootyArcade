@@ -1,5 +1,5 @@
 const GAME_ID = 'anyone_but';
-const ACCENT_HEX = '#ff6699';
+const ACCENT_HEX = '#ff94b8';
 const INITIAL_LIVES = 5;
 
 FootyUI.bootGamePermalink(

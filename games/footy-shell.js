@@ -207,8 +207,18 @@
    * game's own accent color without hardcoding it in footy-ui.css.
    * @param {string} hex — e.g. "#39ff14" or "#00f0ff"
    */
+  const DARK_ACCESSIBLE_ACCENT_HEX = {
+    '#059669': '#34d399',
+    '#10b981': '#34d399',
+    '#ff6699': '#ff94b8',
+  };
+
   function initAccentColor(hex) {
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const normalized = String(hex || '')
+      .trim()
+      .toLowerCase();
+    const resolved = DARK_ACCESSIBLE_ACCENT_HEX[normalized] || hex;
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(resolved.slice(i, i + 2), 16));
     const st = document.documentElement.style;
     st.setProperty('--fa-accent-rgb', `${r},${g},${b}`);
     st.setProperty('--fa-accent-glow', `rgba(${r},${g},${b},0.25)`);
@@ -1040,7 +1050,7 @@
     {
       id: 'anyone_but',
       icon: 'person_off',
-      color: '#ff6699',
+      color: '#ff94b8',
       defaultName: 'Anyone But',
       defaultTagline: 'Inverse trivia: guess anyone except the star',
       launchDate: '2026-10-31',

@@ -27,14 +27,18 @@ def _synthetic_html_page(
     manifest_href: str,
     icon_href: str,
     *,
+    theme_color: str = "#f8fafc",
+    include_pwa_buffer: bool = True,
     head_extra: str = "",
     body: str = "ok",
 ) -> str:
+    pwa_buffer = "<script>window.__faPwaBuffer=[];</script>" if include_pwa_buffer else ""
     return (
         "<!DOCTYPE html><html><head>"
         f'<link rel="manifest" href="{manifest_href}"/>'
-        '<meta name="theme-color" content="#f8fafc"/>'
+        f'<meta name="theme-color" content="{theme_color}"/>'
         f'<link rel="apple-touch-icon" sizes="180x180" href="{icon_href}"/>'
+        f"{pwa_buffer}"
         f"{head_extra}"
         f"</head><body>{body}</body></html>"
     )
@@ -130,7 +134,14 @@ def _build_synthetic_staged_dist(base_dir: Path, *, include_league_pack: bool = 
             )
         elif fname == "manifest.json":
             (dist_dir / fname).write_text(
-                json.dumps({"name": "Playmaker", "short_name": "Playmaker", "start_url": "/"}),
+                json.dumps(
+                    {
+                        "name": "Playmaker",
+                        "short_name": "Playmaker",
+                        "start_url": "/",
+                        "theme_color": "#f8fafc",
+                    }
+                ),
                 encoding="utf-8",
             )
         elif fname == "index.html":
@@ -242,7 +253,12 @@ def _build_synthetic_staged_dist(base_dir: Path, *, include_league_pack: bool = 
         elif dname == "es":
             (d / "manifest.json").write_text(
                 json.dumps(
-                    {"name": "Playmaker ES", "short_name": "Playmaker", "start_url": "/es/"}
+                    {
+                        "name": "Playmaker ES",
+                        "short_name": "Playmaker",
+                        "start_url": "/es/",
+                        "theme_color": "#f8fafc",
+                    }
                 ),
                 encoding="utf-8",
             )
@@ -612,13 +628,25 @@ class TestStageHostingDist(unittest.TestCase):
                         ),
                         encoding="utf-8",
                     )
+                elif fname == "manifest.json":
+                    (fake_root / fname).write_text(
+                        json.dumps(
+                            {
+                                "name": "Playmaker",
+                                "short_name": "Playmaker",
+                                "start_url": "/",
+                                "theme_color": "#f8fafc",
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
                 elif fname.endswith(".html"):
                     (fake_root / fname).write_text(
-                        "<!DOCTYPE html><html><head>"
-                        '<link rel="manifest" href="manifest.json"/>'
-                        '<meta name="theme-color" content="#f8fafc"/>'
-                        '<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png"/>'
-                        "</head><body>ok</body></html>",
+                        _synthetic_html_page(
+                            "manifest.json",
+                            "assets/apple-touch-icon.png",
+                            include_pwa_buffer=(fname != "offline.html"),
+                        ),
                         encoding="utf-8",
                     )
                 else:
@@ -629,6 +657,7 @@ class TestStageHostingDist(unittest.TestCase):
                 d.mkdir()
                 if dname == "assets":
                     (d / "favicon.png").write_bytes(b"png")
+                    (d / "apple-touch-icon.png").write_bytes(b"png")
                     (d / "preview_short.mp4").write_bytes(b"mp4")
                     for subdir in ALLOWED_ASSET_SUBDIRS:
                         sd = d / subdir
@@ -638,13 +667,25 @@ class TestStageHostingDist(unittest.TestCase):
                     non_web_asset_dir = d / "new_video_broll"
                     non_web_asset_dir.mkdir()
                     (non_web_asset_dir / "raw.mp4").write_bytes(b"mp4")
+                elif dname == "es":
+                    (d / "manifest.json").write_text(
+                        json.dumps(
+                            {
+                                "name": "Playmaker ES",
+                                "short_name": "Playmaker",
+                                "start_url": "/es/",
+                                "theme_color": "#f8fafc",
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
+                    (d / "sample.html").write_text(
+                        _synthetic_html_page("manifest.json", "../assets/apple-touch-icon.png"),
+                        encoding="utf-8",
+                    )
                 else:
                     (d / "sample.html").write_text(
-                        "<!DOCTYPE html><html><head>"
-                        '<link rel="manifest" href="../manifest.json"/>'
-                        '<meta name="theme-color" content="#f8fafc"/>'
-                        '<link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png"/>'
-                        "</head><body>ok</body></html>",
+                        _synthetic_html_page("../manifest.json", "../assets/apple-touch-icon.png"),
                         encoding="utf-8",
                     )
                 (d / ".DS_Store").write_text("ignore-me", encoding="utf-8")
@@ -1022,6 +1063,149 @@ class TestStageHostingDist(unittest.TestCase):
                     for err in errors
                 ),
                 f"Expected missing apple-touch-icon error, got: {errors}",
+            )
+
+    def test_verify_html_pwa_metadata_enforces_locale_icon_theme_and_buffer(self):
+        """_verify_staged_html_pwa_metadata rejects cross-locale manifests, broken icons, wrong theme-color, and missing __faPwaBuffer while exempting offline pages."""
+        from scripts.stage_hosting_dist import _verify_staged_html_pwa_metadata
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = _build_synthetic_staged_dist(Path(tmp))
+            en_page = dist_dir / "about.html"
+            es_page = dist_dir / "es" / "respuestas" / "index.html"
+            orig_en = en_page.read_text(encoding="utf-8")
+            orig_es = es_page.read_text(encoding="utf-8")
+
+            # Offline fallback pages are exempt from __faPwaBuffer
+            (dist_dir / "offline.html").write_text(
+                _synthetic_html_page(
+                    "manifest.json",
+                    "assets/apple-touch-icon.png",
+                    include_pwa_buffer=False,
+                ),
+                encoding="utf-8",
+            )
+            (dist_dir / "es" / "offline.html").write_text(
+                _synthetic_html_page(
+                    "/es/manifest.json",
+                    "/assets/apple-touch-icon.png",
+                    include_pwa_buffer=False,
+                ),
+                encoding="utf-8",
+            )
+            # Case-insensitive theme-color (#F8FAFC) is accepted
+            en_page.write_text(
+                _synthetic_html_page(
+                    "manifest.json", "assets/apple-touch-icon.png", theme_color="#F8FAFC"
+                ),
+                encoding="utf-8",
+            )
+            errors, _ = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertEqual(
+                errors, [], f"Expected clean baseline with offline exemption, got: {errors}"
+            )
+            en_page.write_text(orig_en, encoding="utf-8")
+
+            # 1. Spanish page pointing to English /manifest.json
+            es_page.write_text(
+                _synthetic_html_page("/manifest.json", "/assets/apple-touch-icon.png"),
+                encoding="utf-8",
+            )
+            errors, _ = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertTrue(
+                any(
+                    "es/respuestas/index.html" in err and "/es/manifest.json" in err
+                    for err in errors
+                ),
+                f"Expected ES cross-locale manifest error, got: {errors}",
+            )
+            es_page.write_text(orig_es, encoding="utf-8")
+
+            # 2. English page pointing to Spanish /es/manifest.json
+            en_page.write_text(
+                _synthetic_html_page("/es/manifest.json", "/assets/apple-touch-icon.png"),
+                encoding="utf-8",
+            )
+            errors, _ = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertTrue(
+                any("about.html" in err and "/manifest.json" in err for err in errors),
+                f"Expected EN cross-locale manifest error, got: {errors}",
+            )
+
+            # 3. Broken apple-touch-icon target (nonexistent file)
+            en_page.write_text(
+                _synthetic_html_page("/manifest.json", "/assets/does-not-exist.png"),
+                encoding="utf-8",
+            )
+            errors, _ = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertTrue(
+                any(
+                    "apple-touch-icon" in err
+                    and "does not resolve to a staged file" in err
+                    and "about.html" in err
+                    for err in errors
+                ),
+                f"Expected broken apple-touch-icon error, got: {errors}",
+            )
+
+            # 4. External apple-touch-icon URL
+            en_page.write_text(
+                _synthetic_html_page("/manifest.json", "https://cdn.example.com/icon.png"),
+                encoding="utf-8",
+            )
+            errors, _ = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertTrue(
+                any(
+                    "invalid apple-touch-icon href" in err and "about.html" in err for err in errors
+                ),
+                f"Expected external apple-touch-icon error, got: {errors}",
+            )
+
+            # 5. Missing href on apple-touch-icon
+            en_page.write_text(
+                "<!DOCTYPE html><html><head>"
+                '<link rel="manifest" href="/manifest.json"/>'
+                '<meta name="theme-color" content="#f8fafc"/>'
+                '<link rel="apple-touch-icon" sizes="180x180"/>'
+                "<script>window.__faPwaBuffer=[];</script>"
+                "</head><body>ok</body></html>",
+                encoding="utf-8",
+            )
+            errors, _ = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertTrue(
+                any(
+                    "invalid apple-touch-icon href" in err and "about.html" in err for err in errors
+                ),
+                f"Expected missing apple-touch-icon href error, got: {errors}",
+            )
+
+            # 6. Wrong theme-color (differs from #f8fafc)
+            en_page.write_text(
+                _synthetic_html_page(
+                    "/manifest.json", "/assets/apple-touch-icon.png", theme_color="#0e0e0e"
+                ),
+                encoding="utf-8",
+            )
+            errors, _ = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertTrue(
+                any(
+                    "theme-color" in err and "#f8fafc" in err and "about.html" in err
+                    for err in errors
+                ),
+                f"Expected theme-color mismatch error, got: {errors}",
+            )
+
+            # 7. Missing __faPwaBuffer on non-offline page
+            en_page.write_text(
+                _synthetic_html_page(
+                    "/manifest.json", "/assets/apple-touch-icon.png", include_pwa_buffer=False
+                ),
+                encoding="utf-8",
+            )
+            errors, _ = _verify_staged_html_pwa_metadata(dist_dir)
+            self.assertTrue(
+                any("__faPwaBuffer" in err and "about.html" in err for err in errors),
+                f"Expected missing __faPwaBuffer error, got: {errors}",
             )
 
     def test_verify_answers_hubs_rejects_broken_internal_links_and_live_spoilers(self):
@@ -1440,13 +1624,25 @@ class TestStageHostingDist(unittest.TestCase):
                         ),
                         encoding="utf-8",
                     )
+                elif fname == "manifest.json":
+                    (dist_dir / fname).write_text(
+                        json.dumps(
+                            {
+                                "name": "Playmaker",
+                                "short_name": "Playmaker",
+                                "start_url": "/",
+                                "theme_color": "#f8fafc",
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
                 elif fname.endswith(".html"):
                     (dist_dir / fname).write_text(
-                        "<!DOCTYPE html><html><head>"
-                        '<link rel="manifest" href="manifest.json"/>'
-                        '<meta name="theme-color" content="#f8fafc"/>'
-                        '<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png"/>'
-                        "</head><body>ok</body></html>",
+                        _synthetic_html_page(
+                            "manifest.json",
+                            "assets/apple-touch-icon.png",
+                            include_pwa_buffer=(fname != "offline.html"),
+                        ),
                         encoding="utf-8",
                     )
                 else:
@@ -1457,6 +1653,15 @@ class TestStageHostingDist(unittest.TestCase):
                 '<link rel="manifest" href="/manifest.json"/>'
                 '<meta name="theme-color" content="#f8fafc"/>'
                 '<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png"/>'
+                "<script>window.__faPwaBuffer=[];</script>"
+                "</head><body>"
+            )
+            es_pwa_head = (
+                "<!DOCTYPE html><html><head>"
+                '<link rel="manifest" href="/es/manifest.json"/>'
+                '<meta name="theme-color" content="#f8fafc"/>'
+                '<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png"/>'
+                "<script>window.__faPwaBuffer=[];</script>"
                 "</head><body>"
             )
             for dname in ALLOWED_PUBLIC_DIRS:
@@ -1469,6 +1674,18 @@ class TestStageHostingDist(unittest.TestCase):
                         sd = d / subdir
                         sd.mkdir(parents=True, exist_ok=True)
                         (sd / "badge.png").write_bytes(b"png")
+                elif dname == "es":
+                    (d / "manifest.json").write_text(
+                        json.dumps(
+                            {
+                                "name": "Playmaker ES",
+                                "short_name": "Playmaker",
+                                "start_url": "/es/",
+                                "theme_color": "#f8fafc",
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
                 else:
                     (d / "placeholder.txt").write_text("ok", encoding="utf-8")
 
@@ -1477,7 +1694,7 @@ class TestStageHostingDist(unittest.TestCase):
             )
             (dist_dir / "es" / "games").mkdir(parents=True, exist_ok=True)
             (dist_dir / "es" / "games" / "top_transfers.html").write_text(
-                f"{pwa_head}ok</body></html>", encoding="utf-8"
+                f"{es_pwa_head}ok</body></html>", encoding="utf-8"
             )
             dated_hub = dist_dir / "answers" / "2026-10-21"
             dated_hub.mkdir(parents=True, exist_ok=True)
