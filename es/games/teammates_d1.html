@@ -56,15 +56,15 @@ content="Juega gratis al quiz diario de 10 rondas de retratos. Identifica a 10 c
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
 
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=79" />
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=79" />
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=80" />
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=80" />
 <link rel="modulepreload" href="../../games/chunks/chunk-6L6E4HE2.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-CMHMFDHO.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-SUC7FFMU.js"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=79"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=79" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=80"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=80" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=79"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=80"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -881,9 +881,9 @@ Ediciones por Liga · Compañeros
 <!-- GEO:GAME_FOOTER_LINKS_END -->
 </footer>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=79"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=79"></script>
-<script defer src="../../games/footy-permalink.min.js?v=79"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=80"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=80"></script>
+<script defer src="../../games/footy-permalink.min.js?v=80"></script>
 
 <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 9, "main_player": {"player_id": 648046, "name": "Evan Ferguson", "nationality": "Ireland", "position": "Attack", "peak_value_eur": 65000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/648046-1681739980.jpg?lm=1"}, "teammates": [{"player_id": 687626, "name": "Moisés Caicedo", "nationality": "Ecuador", "position": "Midfield", "peak_value_eur": 110000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/687626-1660729724.jpg?lm=1", "shared_clubs": ["Brighton"], "matches_together": 22, "flag": "🇪🇨"}, {"player_id": 284857, "name": "Marc Cucurella", "nationality": "Spain", "position": "Defender", "peak_value_eur": 55000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/284857-1765185117.jpg?lm=1", "shared_clubs": ["Brighton"], "matches_together": 3, "flag": "🇪🇸"}, {"player_id": 565093, "name": "Bart Verbruggen", "nationality": "Netherlands", "position": "Goalkeeper", "peak_value_eur": 40000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/565093-1716990260.jpg?lm=1", "shared_clubs": ["Brighton"], "matches_together": 31, "flag": "🇳🇱"}, {"player_id": 668951, "name": "Matías Soulé", "nationality": "Argentina", "position": "Attack", "peak_value_eur": 35000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/668951-1725529266.jpg?lm=1", "shared_clubs": ["Roma"], "matches_together": 22, "flag": "🇦🇷"}, {"player_id": 410425, "name": "Yves Bissouma", "nationality": "Mali", "position": "Midfield", "peak_value_eur": 35000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/410425-1665607355.jpg?lm=1", "shared_clubs": ["Brighton"], "matches_together": 2, "flag": "🇲🇱"}, {"player_id": 339314, "name": "Deniz Undav", "nationality": "Germany", "position": "Attack", "peak_value_eur": 28000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/339314-1691999036.jpg?lm=1", "shared_clubs": ["Brighton"], "matches_together": 13, "flag": "🇩🇪"}, {"player_id": 991800, "name": "Luís Guilherme", "nationality": "Brazil", "position": "Attack", "peak_value_eur": 24000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/991800-1736160163.jpg?lm=1", "shared_clubs": ["West Ham United"], "matches_together": 3, "flag": "🇧🇷"}, {"player_id": 3333, "name": "James Milner", "nationality": "England", "position": "Midfield", "peak_value_eur": 21000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/3333-1662621121.jpg?lm=1", "shared_clubs": ["Brighton"], "matches_together": 19, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 641537, "name": "Tommaso Baldanzi", "nationality": "Italy", "position": "Midfield", "peak_value_eur": 15000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/641537-1661764089.jpg?lm=1", "shared_clubs": ["Roma"], "matches_together": 7, "flag": "🇮🇹"}, {"player_id": 134270, "name": "Dan Burn", "nationality": "England", "position": "Defender", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/134270-1682340860.jpg?lm=1", "shared_clubs": ["Brighton"], "matches_together": 1, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}]};
@@ -905,7 +905,7 @@ Ediciones por Liga · Compañeros
         
     </script>
 
-<script defer src="../../games/footy-engine-kit.min.js?v=79"></script>
-<script defer src="../../games/engines/teammates.min.js?v=79"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=80"></script>
+<script defer src="../../games/engines/teammates.min.js?v=80"></script>
 </body>
 </html>

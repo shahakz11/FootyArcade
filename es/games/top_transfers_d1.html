@@ -48,14 +48,14 @@
 <noscript>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap"/>
 </noscript>
-<link rel="stylesheet" href="../../games/tailwind.min.css?v=79"/>
-<link rel="stylesheet" href="../../games/footy-ui.min.css?v=79"/>
+<link rel="stylesheet" href="../../games/tailwind.min.css?v=80"/>
+<link rel="stylesheet" href="../../games/footy-ui.min.css?v=80"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-6L6E4HE2.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-CMHMFDHO.js"/>
 <link rel="modulepreload" href="../../games/chunks/chunk-SUC7FFMU.js"/>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=79" media="print" onload="this.media='all'"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=80" media="print" onload="this.media='all'"/>
 <noscript>
-<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=79"/>
+<link rel="stylesheet" href="../../games/footy-ui-deferred.min.css?v=80"/>
 </noscript>
 <script data-footy-route-prefetch>(()=>{if(!(typeof window>"u"||typeof fetch!="function"||!window.location))try{const u=window.location,m=u.pathname||"",n=m.match(/\/(?:es\/)?games\/([a-zA-Z0-9_-]+?)(?:_(p|d)(\d+))?\.html$/i);if(!n)return;const s=n[1],d=n[2]?n[2].toLowerCase():"",f=m.includes("/es/games/")?"../../games/":"../games/",_=()=>{},$=encodeURIComponent,g=e=>e?`?v=${$(e)}`:"",c=e=>{const o=fetch(e).then(l=>{if(!l?.ok)throw 0;return l.json()});return o.catch(_),o},w=(typeof document<"u"&&document.querySelector?.('link[href*="footy-ui.min.css"]')?.getAttribute?.("href")||"").match(/[?&]v=([^&#]+)/),k=w?`?v=${w[1]}`:"";if(d==="p"){const e=+n[3];if(!(e>=1))return;const o=`${f}puzzles/${s}/p${e}.json${k}`;window.__faRoutePrefetch={type:"permalink",url:o,jsonPromise:c(o)};return}const y=u.search||"";if(d==="d"||!y)return;const r=new URLSearchParams(y),a=(r.get("league")||"").trim().toLowerCase();if(!a||!/^(?:top_scorers|top_transfers|linem_up|transfer_destination|teammates|more_or_less|passport_fc|this_and_that|club_connect|player_chain|played_with|anyone_but)$/.test(s)||!/^(?:premier-league|la-liga|champions-league|serie-a|bundesliga|ligue-1)$/.test(a)&&(a!=="world-cup"||s==="club_connect"))return;const P=(r.get("match")||"").trim(),z=parseInt(r.get("p")||r.get("idx")||"1",10),C=z>=1?z:1,x=`${f}league-packs`,I=`${x}/${a}/${s}`,v=`${I}/index.json${k}`,U=c(v),t={type:"league",manifestUrl:v,manifestPromise:U};U.then(e=>{const o=+e?.count||0;if(o<=0)return null;const l=+e?.chunk_size>0?+e.chunk_size:10;let i=Math.max(0,Math.min(o-1,C-1));if(P&&e.match_ids?.findIndex){const M=e.match_ids.findIndex(R=>R!=null&&`${R}`===P);M!==-1&&(i=M)}const b=Math.floor(i/l),H=e.chunks?.[b]||e.version||"",j=`${I}/c${b}.json${g(H)}`,h=e.puzzle_pools?.[i]?`${e.puzzle_pools[i]}`:"",p=h?`${x}/_pools/${$(h)}.json${g(e.pools?.[h]||"")}`:"";return t.chunkUrl=j,t.chunkPromise=c(j),t.poolUrl=p,t.poolPromise=p?c(p):Promise.resolve(null),Promise.all([t.chunkPromise,t.poolPromise])}).catch(_),window.__faRoutePrefetch=t}catch{}})();</script>
 <style>
@@ -770,11 +770,11 @@ Ediciones por Liga · Top Fichajes
 </div>
 </div>
 
-<script defer src="../../games/footy-i18n.es.min.js?v=79"></script>
-<script type="module" src="../../games/footy-ui.min.js?v=79"></script>
-<script defer src="../../games/footy-permalink.min.js?v=79"></script>
-<script defer src="../../games/footy-engine-kit.min.js?v=79"></script>
-<script defer src="../../games/footy-top10-engine.min.js?v=79"></script>
+<script defer src="../../games/footy-i18n.es.min.js?v=80"></script>
+<script type="module" src="../../games/footy-ui.min.js?v=80"></script>
+<script defer src="../../games/footy-permalink.min.js?v=80"></script>
+<script defer src="../../games/footy-engine-kit.min.js?v=80"></script>
+<script defer src="../../games/footy-top10-engine.min.js?v=80"></script>
 <script id="daily-game-data">
         const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Paraguay", "transfers": [{"player_id": 81455, "player_name": "Juan Iturbe", "nationality": "Paraguay", "from_club_name": "Hellas Verona", "to_club_name": "Roma", "transfer_fee": "24500000.0", "transfer_date": "2014-07-16"}, {"player_id": 272999, "player_name": "Miguel Almirón", "nationality": "Paraguay", "from_club_name": "Atlanta", "to_club_name": "Newcastle United", "transfer_fee": "24000000.0", "transfer_date": "2019-01-31"}, {"player_id": 215, "player_name": "Roque Santa Cruz", "nationality": "Paraguay", "from_club_name": "Blackburn", "to_club_name": "Manchester City", "transfer_fee": "21200000.0", "transfer_date": "2009-07-01"}, {"player_id": 996897, "player_name": "Diego Gómez", "nationality": "Paraguay", "from_club_name": "Inter Miami", "to_club_name": "Brighton", "transfer_fee": "13000000.0", "transfer_date": "2025-01-01"}, {"player_id": 745191, "player_name": "Ramón Sosa", "nationality": "Paraguay", "from_club_name": "Nottingham Forest", "to_club_name": "Palmeiras", "transfer_fee": "12500000.0", "transfer_date": "2025-07-09"}, {"player_id": 45865, "player_name": "Óscar Cardozo", "nationality": "Paraguay", "from_club_name": "Newell's", "to_club_name": "Benfica", "transfer_fee": "11670000.0", "transfer_date": "2007-07-01"}, {"player_id": 353032, "player_name": "Omar Alderete", "nationality": "Paraguay", "from_club_name": "Getafe", "to_club_name": "Sunderland AFC", "transfer_fee": "11600000.0", "transfer_date": "2025-08-12"}, {"player_id": 660867, "player_name": "Julio Enciso", "nationality": "Paraguay", "from_club_name": "Libertad", "to_club_name": "Brighton", "transfer_fee": "11600000.0", "transfer_date": "2022-07-01"}, {"player_id": 678439, "player_name": "Mauricio", "nationality": "Paraguay", "from_club_name": "Internacional", "to_club_name": "Palmeiras", "transfer_fee": "10500000.0", "transfer_date": "2024-07-10"}, {"player_id": 215390, "player_name": "Gustavo Gómez", "nationality": "Paraguay", "from_club_name": "Lanús", "to_club_name": "Milan", "transfer_fee": "9560000.0", "transfer_date": "2016-08-05"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
@@ -786,6 +786,6 @@ Ediciones por Liga · Top Fichajes
         const DAY_OFFSET       = 1;
     </script>
 <!-- Micro-interaction Script -->
-<script defer src="../../games/engines/top_transfers.min.js?v=79"></script>
+<script defer src="../../games/engines/top_transfers.min.js?v=80"></script>
 </body>
 </html>
