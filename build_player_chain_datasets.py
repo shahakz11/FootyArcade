@@ -41,8 +41,11 @@ from scripts.name_normalization import (
     prefer_canonical_display_name,
 )
 from scripts.alias_utils import (
+    CLUB_DISAMBIGUATION_MAP,
+    NON_CLUB_STATUS_NAMES,
     YOUTH_OR_RESERVE_CLUB_RE,
     build_normalized_club_alias_map,
+    canonicalize_club_name,
     canonicalize_country,
     filter_and_canonicalize_players,
     get_canonical_player_resolver,
@@ -71,156 +74,15 @@ from scripts.player_scores_utils import (
     CLUB_PREFIX_PATTERN as PREFIX_PATTERN,  # noqa: F401
     CLUB_SUFFIX_PATTERN as SUFFIX_PATTERN,  # noqa: F401
 )
-from scripts.transfermarkt_club_aliases import (
-    PLAYER_CHAIN_CLUB_ALIASES,
-    normalize_al_prefix,
-    strip_club_affixes,
-)
+from scripts.transfermarkt_club_aliases import PLAYER_CHAIN_CLUB_ALIASES
 
 YOUTH_PATTERNS = YOUTH_OR_RESERVE_CLUB_RE
 
 ALIASES = PLAYER_CHAIN_CLUB_ALIASES
 
-NON_CLUBS = {
-    "retired",
-    "without club",
-    "unattached",
-    "free agent",
-    "career break",
-    "unknown",
-    "unknown club",
-    "ban",
-    "death",
-    "suspended",
-    "disqualified",
-    "draft",
-    "end of career",
-    "special olympics",
-    "none",
-}
+NON_CLUBS = NON_CLUB_STATUS_NAMES
 
-DISAMBIGUATED_CLUBS = {
-    # Liverpool (Uruguay)
-    "Liverpool FC Montevideo": "Liverpool Montevideo",
-    "Liverpool Montevideo": "Liverpool Montevideo",
-    "Liverpool (Montevideo)": "Liverpool Montevideo",
-    "Liverpool M.": "Liverpool Montevideo",
-    "Liverpool FC (URU)": "Liverpool Montevideo",
-    "Liverpool FC (Montevideo)": "Liverpool Montevideo",
-    "Liverpool Fútbol Club": "Liverpool Montevideo",
-    "Liverpool Futbol Club": "Liverpool Montevideo",
-    # Barcelona (Ecuador)
-    "Barcelona SC": "Barcelona Guayaquil",
-    "Barcelona SC Guayaquil": "Barcelona Guayaquil",
-    "Barcelona Sporting Club": "Barcelona Guayaquil",
-    "Barcelona Guayaquil": "Barcelona Guayaquil",
-    "Barcelona de Guayaquil": "Barcelona Guayaquil",
-    # Everton (Chile / Other)
-    "Everton de Viña del Mar": "Everton de Viña",
-    "Everton (Chile)": "Everton de Viña",
-    "Everton Viña del Mar": "Everton de Viña",
-    "Everton Moldes": "Everton Moldes",
-    "CD Everton": "Everton de Viña",
-    # Arsenal (Argentina)
-    "Arsenal de Sarandí": "Arsenal de Sarandí",
-    "Arsenal Sarandí": "Arsenal de Sarandí",
-    "Arsenal Sarandi": "Arsenal de Sarandí",
-    "Arsenal FC (Sarandí)": "Arsenal de Sarandí",
-    "Arsenal Fútbol Club": "Arsenal de Sarandí",
-    "Arsenal Futbol Club": "Arsenal de Sarandí",
-    # Newcastle Jets (Australia)
-    "Newcastle United Jets": "Newcastle Jets",
-    "Newcastle Jets": "Newcastle Jets",
-    "Newcastle Jets FC": "Newcastle Jets",
-    # Athletic Club (Brazil - MG)
-    "Athletic Club (MG)": "Athletic-MG",
-    "Athletic Club MG": "Athletic-MG",
-    "Athletic-MG": "Athletic-MG",
-    # Sporting clubs
-    "Sporting Cristal": "Sporting Cristal",
-    "Sporting Gijón": "Sporting Gijón",
-    "Real Sporting de Gijón": "Sporting Gijón",
-    "Sporting de Gijón": "Sporting Gijón",
-    "Sporting Kansas City": "Sporting Kansas City",
-    # Juventus homonyms
-    "Juventus-SP": "Juventus-SP",
-    "Juventus de São Paulo": "Juventus-SP",
-    "Juve Pergamino": "Juve Pergamino",
-    "Juve Stabia": "Juve Stabia",
-    # Valencia homonyms
-    "Gran Valencia": "Gran Valencia",
-    "FCM Valencia": "FCM Valencia",
-    "IDA Valencia": "IDA Valencia",
-    # Real Madriz (Nicaragua)
-    "Real Madriz": "Real Madriz",
-    "Real Madriz FC": "Real Madriz",
-    # Inter homonyms
-    "Inter de Limeira": "Inter de Limeira",
-    "Inter de Santa Maria": "Inter de Santa Maria",
-    "Internacional": "Internacional",
-    "SC Internacional": "Internacional",
-    "Internacional de Porto Alegre": "Internacional",
-    "Inter Miami": "Inter Miami",
-    "Inter Miami CF": "Inter Miami",
-    "Club Internacional de Fútbol Miami": "Inter Miami",
-    "Miami FC": "Miami FC",
-    "Miami Fusion": "Miami Fusion",
-    # Al-Ahli homonyms (Saudi vs UAE vs Qatar vs Egypt vs Libya vs Jordan)
-    "Al-Ahli Saudi": "Al-Ahli Saudi",
-    "Al-Ahli Saudi FC": "Al-Ahli Saudi",
-    "Al-Ahli Saudi Football Club": "Al-Ahli Saudi",
-    "Al-Ahli (UAE)": "Al-Ahli (UAE)",
-    "Al-Ahli Dubai": "Al-Ahli (UAE)",
-    "Al-Ahli Doha": "Al-Ahli Doha",
-    "Al-Ahli SC (Doha)": "Al-Ahli Doha",
-    "Al-Ahli Cairo": "Al-Ahli Cairo",
-    "Al-Ahly Cairo": "Al-Ahli Cairo",
-    "Al Ahly Cairo": "Al-Ahli Cairo",
-    "Al-Ahli Tripoli": "Al-Ahli Tripoli",
-    "Al-Ahli Benghazi": "Al-Ahli Benghazi",
-    "Al-Ahli Amman": "Al-Ahli Amman",
-    "Al-Ahli Manama": "Al-Ahli Manama",
-    "Al-Ahli Khartoum": "Al-Ahli Khartoum",
-    # Al-Ittihad homonyms (Saudi vs Egypt vs Libya vs Qatar)
-    "Al-Ittihad Jeddah": "Al-Ittihad",
-    "Al-Ittihad Club (Jeddah)": "Al-Ittihad",
-    "Al-Ittihad Football Club": "Al-Ittihad",
-    "Al-Ittihad Alexandria": "Al-Ittihad Alexandria",
-    "Ittihad Alex": "Al-Ittihad Alexandria",
-    "Al-Ittihad Tripoli": "Al-Ittihad Tripoli",
-    "Al-Gharafa": "Al-Gharafa",
-    "Al-Gharafa SC": "Al-Gharafa",
-    # Nacional homonyms
-    "Atlético Nacional": "Atl. Nacional",
-    "Nacional da Madeira": "CD Nacional",
-    "CD Nacional": "CD Nacional",
-    "Club Nacional de Football": "Nacional",
-    # Torque (Uruguay)
-    "Montevideo City Torque": "Montevideo City Torque",
-    "Club Atlético Torque": "Montevideo City Torque",
-    # River Plate (Uruguay / Paraguay) & other Montevideo homonyms
-    "River Plate Montevideo": "River Plate Montevideo",
-    "CA River Plate Montevideo": "River Plate Montevideo",
-    "Club Atlético River Plate Montevideo": "River Plate Montevideo",
-    "River Plate (Montevideo)": "River Plate Montevideo",
-    "River Plate Asunción": "River Plate Asunción",
-    "Montevideo Wanderers": "Montevideo Wanderers",
-    "Montevideo Wanderers FC": "Montevideo Wanderers",
-    "Racing de Montevideo": "Racing de Montevideo",
-    "Racing Club de Montevideo": "Racing de Montevideo",
-    # National-name SC clubs (preserve SC so strip_club_affixes never collapses them to country tokens)
-    "Kuwait SC": "Kuwait SC",
-    "Qatar SC": "Qatar SC",
-    # Affix-collision guards (never collapse distinct clubs into bigger homonyms after prefix/suffix stripping)
-    "Atlético CP": "Atlético CP",
-    "Atletico CP": "Atlético CP",
-    "Atlético Clube de Portugal": "Atlético CP",
-    "Atletico Clube de Portugal": "Atlético CP",
-    "FSV Frankfurt": "FSV Frankfurt",
-    "1. FSV Frankfurt": "FSV Frankfurt",
-    "1.FSV Frankfurt": "FSV Frankfurt",
-    "FSV Frankfurt 1899": "FSV Frankfurt",
-}
+DISAMBIGUATED_CLUBS = CLUB_DISAMBIGUATION_MAP
 
 _CLUB_ALIAS_CACHE: dict[str, object] = {
     "cfg_id": None,
@@ -256,101 +118,12 @@ def _resolve_config_club_alias(name, alias_map, norm_alias_map):
 
 @lru_cache(maxsize=16384)
 def _clean_club_name_cached(val: str) -> str:
-    val = val.strip().strip(".").strip('"').strip("'")
-    if not val or val.lower() in NON_CLUBS or is_youth_or_reserve_club_name(val):
-        return ""
-
-    # Check explicit disambiguation map FIRST before any prefix/suffix stripping or alias lookup
-    if val in DISAMBIGUATED_CLUBS:
-        return DISAMBIGUATED_CLUBS[val]
-
-    val_lower = val.lower()
-    if (
-        ("liverpool" in val_lower and "montevideo" in val_lower)
-        or "liverpool futbol club" in val_lower
-        or "liverpool fútbol club" in val_lower
-        or "liverpool fc (uru)" in val_lower
-    ):
-        return "Liverpool Montevideo"
-    if (
-        "guayaquil" in val_lower
-        or "barcelona sc" in val_lower
-        or "barcelona sporting club" in val_lower
-    ):
-        return "Barcelona Guayaquil"
-    if (
-        "sarandi" in val_lower
-        or "sarandí" in val_lower
-        or "arsenal futbol club" in val_lower
-        or "arsenal fútbol club" in val_lower
-    ):
-        return "Arsenal de Sarandí"
-    if "viña del mar" in val_lower or "vina del mar" in val_lower or "cd everton" in val_lower:
-        return "Everton de Viña"
-    if "newcastle jets" in val_lower or "newcastle united jets" in val_lower:
-        return "Newcastle Jets"
-    if "athletic club (mg)" in val_lower or "athletic club mg" in val_lower:
-        return "Athletic-MG"
-    if "sporting cristal" in val_lower:
-        return "Sporting Cristal"
-    if (
-        "sporting gijon" in val_lower
-        or "sporting gijón" in val_lower
-        or "sporting de gijon" in val_lower
-        or "sporting de gijón" in val_lower
-    ):
-        return "Sporting Gijón"
-    if "sporting kansas" in val_lower:
-        return "Sporting Kansas City"
-    if "juventus-sp" in val_lower or "juve pergamino" in val_lower or "juve stabia" in val_lower:
-        return (
-            "Juventus-SP"
-            if "juventus-sp" in val_lower
-            else ("Juve Pergamino" if "pergamino" in val_lower else "Juve Stabia")
-        )
-    if (
-        val_lower in ("atlético cp", "atletico cp")
-        or "atlético clube de portugal" in val_lower
-        or "atletico clube de portugal" in val_lower
-    ):
-        return "Atlético CP"
-    if "fsv frankfurt" in val_lower:
-        return "FSV Frankfurt"
-
-    alias_map, norm_alias_map = _get_config_club_alias_maps()
-
-    # Authoritative data/aliases_config.json lookup (exact then normalized)
-    cfg_match = _resolve_config_club_alias(val, alias_map, norm_alias_map)
-    if cfg_match:
-        return cfg_match
-
-    if val in ALIASES:
-        aliased = ALIASES[val]
-        return _resolve_config_club_alias(aliased, alias_map, norm_alias_map) or aliased
-
-    cleaned = strip_club_affixes(val)
-
-    if not cleaned or cleaned.lower() in NON_CLUBS or is_youth_or_reserve_club_name(cleaned):
-        return ""
-
-    if cleaned in DISAMBIGUATED_CLUBS:
-        return DISAMBIGUATED_CLUBS[cleaned]
-
-    cfg_cleaned = _resolve_config_club_alias(cleaned, alias_map, norm_alias_map)
-    if cfg_cleaned:
-        return cfg_cleaned
-
-    if cleaned in ALIASES:
-        aliased = ALIASES[cleaned]
-        return _resolve_config_club_alias(aliased, alias_map, norm_alias_map) or aliased
-
-    cleaned = normalize_al_prefix(cleaned)
-
-    cfg_al = _resolve_config_club_alias(cleaned, alias_map, norm_alias_map)
-    if cfg_al:
-        return cfg_al
-
-    return cleaned if cleaned else val
+    return canonicalize_club_name(
+        val,
+        filter_youth=True,
+        filter_non_clubs=True,
+        use_config_aliases=True,
+    )
 
 
 def clean_club_name(val):

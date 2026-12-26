@@ -292,7 +292,9 @@
         "display_name": "Lyon",
         "aliases": [
           "Olympique Lyon",
-          "Lyon Décines"
+          "Lyon Décines",
+          "Ol. Lyon",
+          "Olymp. Lyon"
         ],
         "hidden": false
       },
@@ -955,6 +957,7 @@
         "aliases": [
           "Athletico Paranaense",
           "Atlético Paranaense",
+          "Atlético-PR",
           "Clube Atlético Paranaense"
         ],
         "hidden": false
@@ -1192,16 +1195,79 @@
         "hidden": false
       },
       {
-        "display_name": "RSC Anderlecht",
+        "display_name": "08 Homburg",
         "aliases": [
-          "Anderlecht"
+          "FC 08 Homburg"
         ],
         "hidden": false
       },
       {
-        "display_name": "Sporting Gijón",
+        "display_name": "AC Milan",
         "aliases": [
-          "Sporting de Gijón"
+          "Milan"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Aberdeen",
+        "aliases": [
+          "Aberdeen FC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Agersani",
+        "aliases": [
+          "AO Agersani"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Al-Duhail",
+        "aliases": [
+          "Al-Duhail SC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Al-Ittihad Alexandria",
+        "aliases": [
+          "Ittihad Alex"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Almería",
+        "aliases": [
+          "UD Almería"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Amiens",
+        "aliases": [
+          "Amiens SC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Analipsis",
+        "aliases": [
+          "AO Analipsis"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Anatolis",
+        "aliases": [
+          "AO Anatolis"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Anderlecht",
+        "aliases": [
+          "RSC Anderlecht"
         ],
         "hidden": false
       },
@@ -1209,6 +1275,1221 @@
         "display_name": "Arsenal de Sarandí",
         "aliases": [
           "Arsenal Sarandí"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Atalanta",
+        "aliases": [
+          "Atalanta BC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Athinais",
+        "aliases": [
+          "AO Athinais"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Atlantis",
+        "aliases": [
+          "AO Atlantis"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Avlonariou",
+        "aliases": [
+          "AO Avlonariou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Barcelona Guayaquil",
+        "aliases": [
+          "Guayaquil",
+          "Guayaquil City",
+          "LDU Guayaquil"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Benevento",
+        "aliases": [
+          "Benevento Calcio"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Bizertin",
+        "aliases": [
+          "CA Bizertin"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Bochum",
+        "aliases": [
+          "VfL Bochum"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Boulogne",
+        "aliases": [
+          "US Boulogne"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Bujumbura",
+        "aliases": [
+          "AO Bujumbura"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Cagliari",
+        "aliases": [
+          "Cagliari Calcio"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Chaidar",
+        "aliases": [
+          "AO Chaidar"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Chaidariou",
+        "aliases": [
+          "AO Chaidariou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Chalkis",
+        "aliases": [
+          "AO Chalkis"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Chania",
+        "aliases": [
+          "AO Chania"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Chaniotis",
+        "aliases": [
+          "AO Chaniotis"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Chemnitzer",
+        "aliases": [
+          "Chemnitzer FC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Copenhagen",
+        "aliases": [
+          "FC Copenhagen"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Cruz Azul",
+        "aliases": [
+          "CD Cruz Azul"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Dafni",
+        "aliases": [
+          "AO Dafni"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Dallas",
+        "aliases": [
+          "FC Dallas"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Damastas",
+        "aliases": [
+          "AO Damastas"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Diana",
+        "aliases": [
+          "AO Diana"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Diavolitsiou",
+        "aliases": [
+          "AO Diavolitsiou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Dikeou",
+        "aliases": [
+          "AO Dikeou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Dimitra",
+        "aliases": [
+          "AO Dimitra"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "ETO Győr",
+        "aliases": [
+          "ETO FC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Egaleo",
+        "aliases": [
+          "AO Egaleo"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Eibar",
+        "aliases": [
+          "SD Eibar"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Elefthere",
+        "aliases": [
+          "AO Elefthere"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Eleofytou",
+        "aliases": [
+          "AO Eleofytou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Emirates",
+        "aliases": [
+          "Emirates Club"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Empoli",
+        "aliases": [
+          "FC Empoli"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Episkopi",
+        "aliases": [
+          "AO Episkopi"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Falesias",
+        "aliases": [
+          "AO Falesias"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Feyenoord",
+        "aliases": [
+          "Feyenoord Rotterdam"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Filotheis",
+        "aliases": [
+          "AO Filotheis"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Fiorentina",
+        "aliases": [
+          "ACF Fiorentina"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Frosinone",
+        "aliases": [
+          "Frosinone Calcio"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Fátima",
+        "aliases": [
+          "CD Fátima"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Fénix",
+        "aliases": [
+          "CA Fénix"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Giouchtas",
+        "aliases": [
+          "AO Giouchtas"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Glyfadas",
+        "aliases": [
+          "AO Glyfadas"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Glykon Neron",
+        "aliases": [
+          "AO Glykon Neron"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Goa",
+        "aliases": [
+          "FC Goa"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Granada",
+        "aliases": [
+          "Granada CF"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Groningen",
+        "aliases": [
+          "FC Groningen"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Göteborg",
+        "aliases": [
+          "IFK Göteborg"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Halmstads",
+        "aliases": [
+          "Halmstads BK"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Heidenheim 1846",
+        "aliases": [
+          "Fußballclub Heidenheim 1846"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Hoffenheim",
+        "aliases": [
+          "TSG Hoffenheim"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Iason",
+        "aliases": [
+          "AO Iason"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Ippokratis",
+        "aliases": [
+          "AO Ippokratis"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Istres",
+        "aliases": [
+          "FC Istres"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Junior",
+        "aliases": [
+          "Junior FC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Kaiserslautern",
+        "aliases": [
+          "1. FC Kaiserslautern"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Kalamakiou",
+        "aliases": [
+          "AO Kalamakiou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Kaminion",
+        "aliases": [
+          "AO Kaminion"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Karavas",
+        "aliases": [
+          "AO Karavas"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Kardias",
+        "aliases": [
+          "AO Kardias"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Karditsa",
+        "aliases": [
+          "AO Karditsa"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Karlsruher",
+        "aliases": [
+          "Karlsruher SC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Karystou",
+        "aliases": [
+          "AO Karystou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Kassiopi",
+        "aliases": [
+          "AO Kassiopi"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Katastariou",
+        "aliases": [
+          "AO Katastariou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Kavala",
+        "aliases": [
+          "AO Kavala"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Keramotis",
+        "aliases": [
+          "AO Keramotis"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Kerateas",
+        "aliases": [
+          "AO Kerateas"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Kerkyra",
+        "aliases": [
+          "AO Kerkyra"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Koropi",
+        "aliases": [
+          "AO Koropi"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Krylya Sovetov Samara",
+        "aliases": [
+          "PFK Krylya Sovetov Samara"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Kymis",
+        "aliases": [
+          "AO Kymis"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Kyparissias",
+        "aliases": [
+          "AO Kyparissias"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Köln",
+        "aliases": [
+          "1. FC Köln"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "LA Galaxy",
+        "aliases": [
+          "Los Angeles Galaxy"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Las Palmas",
+        "aliases": [
+          "UD Las Palmas"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Le Havre",
+        "aliases": [
+          "Le Havre AC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Leganés",
+        "aliases": [
+          "CD Leganés"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Levante",
+        "aliases": [
+          "AO Levante"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Liefering",
+        "aliases": [
+          "FC Liefering"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Lille",
+        "aliases": [
+          "LOSC Lille"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Limonest",
+        "aliases": [
+          "FC Limonest"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Lommel",
+        "aliases": [
+          "Lommel SK"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Lorient",
+        "aliases": [
+          "FC Lorient"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Los Angeles",
+        "aliases": [
+          "Los Angeles FC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Loukisia",
+        "aliases": [
+          "AO Loukisia"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Loutraki",
+        "aliases": [
+          "AO Loutraki"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Luzern",
+        "aliases": [
+          "FC Luzern"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Lviv",
+        "aliases": [
+          "PFK Lviv"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Mainz 05",
+        "aliases": [
+          "1.FSV Mainz 05"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Mallorca",
+        "aliases": [
+          "RCD Mallorca"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Manis",
+        "aliases": [
+          "AO Manis"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Mavrovouniou",
+        "aliases": [
+          "AO Mavrovouniou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Melission",
+        "aliases": [
+          "AO Melission"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Metz",
+        "aliases": [
+          "FC Metz"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Miltiadis",
+        "aliases": [
+          "AO Miltiadis"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Mirandés",
+        "aliases": [
+          "CD Mirandés"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Mykonos",
+        "aliases": [
+          "AO Mykonos"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Nancy",
+        "aliases": [
+          "AS Nancy"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Nantes",
+        "aliases": [
+          "FC Nantes"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Neas Ionias",
+        "aliases": [
+          "AO Neas Ionias"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Neos Asteras",
+        "aliases": [
+          "AO Neos Asteras"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Newcastle Jets",
+        "aliases": [
+          "Newcastle United Jets"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Novi",
+        "aliases": [
+          "RFK Novi"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Nuremberg",
+        "aliases": [
+          "1. FC Nürnberg",
+          "1.FC Nuremberg"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Oleksandria",
+        "aliases": [
+          "PFK Oleksandria"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Paleochoras",
+        "aliases": [
+          "AO Paleochoras"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Palermo",
+        "aliases": [
+          "US Palermo"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Panorama",
+        "aliases": [
+          "AO Panorama"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Parma",
+        "aliases": [
+          "Parma Calcio 1913"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Patrai",
+        "aliases": [
+          "APS Patrai"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Pefkis",
+        "aliases": [
+          "AO Pefkis"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Peristeriou",
+        "aliases": [
+          "AO Peristeriou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Platanias",
+        "aliases": [
+          "AO Platanias"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Porou",
+        "aliases": [
+          "AO Porou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Potamias",
+        "aliases": [
+          "AO Potamias"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Pune City",
+        "aliases": [
+          "FC Pune City"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Pyliou",
+        "aliases": [
+          "AO Pyliou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Pyrgos",
+        "aliases": [
+          "AO Pyrgos"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "R Charleroi",
+        "aliases": [
+          "R Charleroi SC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "RB Leipzig",
+        "aliases": [
+          "Leipzig"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Rennes",
+        "aliases": [
+          "Stade Rennais"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Romanos",
+        "aliases": [
+          "AO Romanos"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Rosenborg",
+        "aliases": [
+          "Rosenborg BK"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Saarbrücken",
+        "aliases": [
+          "1. FC Saarbrücken"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Schalke",
+        "aliases": [
+          "FC Schalke 04",
+          "Schalke 04"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Sellanon",
+        "aliases": [
+          "AO Sellanon"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Sheriff Tiraspol",
+        "aliases": [
+          "FC Sheriff Tiraspol"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Sinaradon",
+        "aliases": [
+          "AO Sinaradon"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Slavia Prague",
+        "aliases": [
+          "Slavia Praha"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Sochaux",
+        "aliases": [
+          "FC Sochaux"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Stal Kamyanske (-2018)",
+        "aliases": [
+          "PFK Stal Kamyanske (-2018)"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Stuttgart",
+        "aliases": [
+          "VfB Stuttgart"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Stylidas",
+        "aliases": [
+          "AO Stylidas"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Sumy",
+        "aliases": [
+          "PFK Sumy"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Sydney",
+        "aliases": [
+          "Sydney FC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Symis",
+        "aliases": [
+          "AO Symis"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Syrou",
+        "aliases": [
+          "AO Syrou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "TSC",
+        "aliases": [
+          "FK TSC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Talleres",
+        "aliases": [
+          "CA Talleres"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Tambov (-2021)",
+        "aliases": [
+          "PFK Tambov (-2021)"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Terpsithea",
+        "aliases": [
+          "AO Terpsithea"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Thiva",
+        "aliases": [
+          "AO Thiva"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Tijuana",
+        "aliases": [
+          "Club Tijuana"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Tokyo",
+        "aliases": [
+          "FC Tokyo"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Toronto FC",
+        "aliases": [
+          "Toronto"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Trikala",
+        "aliases": [
+          "AO Trikala"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Tsilivi",
+        "aliases": [
+          "AO Tsilivi"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Twente",
+        "aliases": [
+          "FC Twente"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Tympakiou",
+        "aliases": [
+          "AO Tympakiou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "U Craiova",
+        "aliases": [
+          "Univ. Craiova"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Udinese",
+        "aliases": [
+          "Udinese Calcio"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Valenciennes",
+        "aliases": [
+          "Valenciennes FC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Vejle",
+        "aliases": [
+          "Vejle BK"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Velissariou",
+        "aliases": [
+          "AO Velissariou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Verona",
+        "aliases": [
+          "Hellas Verona"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Vicenza",
+        "aliases": [
+          "LR Vicenza"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Xanthi",
+        "aliases": [
+          "AO Xanthi"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Xenofon",
+        "aliases": [
+          "AO Xenofon"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Xorazm",
+        "aliases": [
+          "Xorazm FC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Yalta",
+        "aliases": [
+          "PFK Yalta"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Yokohama",
+        "aliases": [
+          "Yokohama FC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Ypatou",
+        "aliases": [
+          "AO Ypatou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Zakynthos",
+        "aliases": [
+          "APS Zakynthos"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Zaqatala",
+        "aliases": [
+          "PFK Zaqatala"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Zarou",
+        "aliases": [
+          "AO Zarou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Zavlani",
+        "aliases": [
+          "APS Zavlani"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Zevgolatiou",
+        "aliases": [
+          "AO Zevgolatiou"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Zoodochos",
+        "aliases": [
+          "AO Zoodochos"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Zvyagel",
+        "aliases": [
+          "PFK Zvyagel"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Logroñés",
+        "aliases": [
+          "CD Logroñés"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Vasas",
+        "aliases": [
+          "Vasas SC"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Sporting Gijón",
+        "aliases": [
+          "Sporting de Gijón"
         ],
         "hidden": false
       },
