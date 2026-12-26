@@ -141,12 +141,158 @@ function createGasSandbox(opts = {}) {
       cacheStore.set(k, String(v));
       cacheTtls.set(k, ttl);
     },
+    putAll: (map, ttl) => {
+      rpcCounts.cachePutAll += 1;
+      Object.keys(map || {}).forEach((k) => {
+        cacheStore.set(k, String(map[k]));
+        cacheTtls.set(k, ttl);
+      });
+    },
     remove: (k) => {
       cacheStore.delete(k);
       cacheTtls.delete(k);
     },
     removeAll: (ks) => (ks || []).forEach((k) => cacheStore.delete(k)),
   };
+
+  const rpcCounts = {
+    getActiveSpreadsheet: 0,
+    v4Get: 0,
+    v4BatchGet: 0,
+    v4Append: 0,
+    v4BatchUpdate: 0,
+    cachePutAll: 0,
+  };
+  const v4Calls = [];
+  const v4Faults = {
+    get: null,
+    batchGet: null,
+    append: null,
+    batchUpdate: null,
+  };
+
+  function colLettersToIndex(letters) {
+    let idx = 0;
+    const up = String(letters || '').toUpperCase();
+    for (let i = 0; i < up.length; i++) {
+      idx = idx * 26 + (up.charCodeAt(i) - 64);
+    }
+    return idx - 1;
+  }
+
+  function parseA1Range(a1) {
+    const str = String(a1 || '');
+    const bangIdx = str.indexOf('!');
+    const rawSheet = bangIdx !== -1 ? str.slice(0, bangIdx) : str;
+    const sheetName = rawSheet.replace(/^'+|'+$/g, '');
+    const cellPart = bangIdx !== -1 ? str.slice(bangIdx + 1) : 'A1:Z';
+    const parts = cellPart.split(':');
+    const parseRef = (ref) => {
+      const m = /^([A-Z]+)(\d+)?$/i.exec(String(ref || '').trim());
+      if (!m) return { col: 0, row: null };
+      return {
+        col: colLettersToIndex(m[1]),
+        row: m[2] ? parseInt(m[2], 10) : null,
+      };
+    };
+    const start = parseRef(parts[0]);
+    const end = parts[1] ? parseRef(parts[1]) : start;
+    return {
+      sheetName,
+      startRow: start.row || 1,
+      endRow: end.row,
+      startCol: start.col,
+      endCol: end.col,
+    };
+  }
+
+  function readA1Range(a1) {
+    const parsed = parseA1Range(a1);
+    const sheet = sheets.get(parsed.sheetName);
+    if (!sheet) {
+      throw new Error(`Unable to parse range: ${a1}`);
+    }
+    const maxRow = parsed.endRow ? Math.min(parsed.endRow, sheet._rows.length) : sheet._rows.length;
+    const out = [];
+    for (let r = parsed.startRow - 1; r < maxRow; r++) {
+      const src = sheet._rows[r] || [];
+      const slice = [];
+      for (let c = parsed.startCol; c <= parsed.endCol; c++) {
+        slice.push(src[c] !== undefined ? src[c] : '');
+      }
+      out.push(slice);
+    }
+    return out;
+  }
+
+  function writeA1Range(a1, values) {
+    const parsed = parseA1Range(a1);
+    const sheet = sheets.get(parsed.sheetName);
+    if (!sheet) {
+      throw new Error(`Unable to parse range: ${a1}`);
+    }
+    for (let r = 0; r < values.length; r++) {
+      const rowIdx = parsed.startRow - 1 + r;
+      while (sheet._rows.length <= rowIdx) sheet._rows.push([]);
+      for (let c = 0; c < values[r].length; c++) {
+        sheet._rows[rowIdx][parsed.startCol + c] = values[r][c];
+      }
+    }
+  }
+
+  const disabledV4 = new Set(opts.disableV4Methods || []);
+  const sheetsV4Values = {};
+  if (opts.enableSheetsV4) {
+    if (!disabledV4.has('get')) {
+      sheetsV4Values.get = (spreadsheetId, range) => {
+        rpcCounts.v4Get += 1;
+        v4Calls.push({ method: 'get', spreadsheetId, range });
+        if (v4Faults.get) throw v4Faults.get;
+        const values = readA1Range(range);
+        return values.length > 0 ? { range, values } : { range };
+      };
+    }
+    if (!disabledV4.has('batchGet')) {
+      sheetsV4Values.batchGet = (spreadsheetId, params) => {
+        rpcCounts.v4BatchGet += 1;
+        const ranges = Array.from((params && params.ranges) || []);
+        v4Calls.push({ method: 'batchGet', spreadsheetId, ranges });
+        if (v4Faults.batchGet) throw v4Faults.batchGet;
+        return {
+          spreadsheetId,
+          valueRanges: ranges.map((range) => {
+            const values = readA1Range(range);
+            return values.length > 0 ? { range, values } : { range };
+          }),
+        };
+      };
+    }
+    if (!disabledV4.has('append')) {
+      sheetsV4Values.append = (resource, spreadsheetId, range) => {
+        rpcCounts.v4Append += 1;
+        v4Calls.push({ method: 'append', spreadsheetId, range, values: resource.values });
+        if (v4Faults.append) throw v4Faults.append;
+        const parsed = parseA1Range(range);
+        const sheet = sheets.get(parsed.sheetName);
+        if (!sheet) {
+          throw new Error(`Unable to parse range: ${range}`);
+        }
+        (resource.values || []).forEach((row) => sheet._rows.push([...row]));
+        return { spreadsheetId };
+      };
+    }
+    if (!disabledV4.has('batchUpdate')) {
+      sheetsV4Values.batchUpdate = (resource, spreadsheetId) => {
+        rpcCounts.v4BatchUpdate += 1;
+        v4Calls.push({ method: 'batchUpdate', spreadsheetId, data: resource.data });
+        if (v4Faults.batchUpdate) throw v4Faults.batchUpdate;
+        (resource.data || []).forEach((item) => {
+          writeA1Range(item.range, item.values || []);
+        });
+        return { spreadsheetId };
+      };
+    }
+  }
 
   const makeLock = () => ({
     tryLock: () => true,
@@ -157,9 +303,13 @@ function createGasSandbox(opts = {}) {
     console: { log: () => {}, warn: () => {}, error: () => {} },
     Logger: { log: () => {} },
     SpreadsheetApp: {
-      getActiveSpreadsheet: () => doc,
+      getActiveSpreadsheet: () => {
+        rpcCounts.getActiveSpreadsheet += 1;
+        return doc;
+      },
       openById: () => doc,
     },
+    ...(opts.enableSheetsV4 ? { Sheets: { Spreadsheets: { Values: sheetsV4Values } } } : {}),
     CacheService: {
       getScriptCache: () => cache,
     },
@@ -246,6 +396,9 @@ function createGasSandbox(opts = {}) {
     sheetReadCounts,
     sheetWriteCounts,
     triggers,
+    rpcCounts,
+    v4Calls,
+    v4Faults,
   };
 }
 
@@ -4536,6 +4689,477 @@ async function run() {
       assert.strictEqual(ev.params.reason, 'chunk_load_failed');
       assert.strictEqual(ev.params.locale, 'en');
     }
+  });
+
+  await test('GAS Private Leagues Sheets v4: warm cache miss uses 1 batchGet and 0 SpreadsheetApp calls, with clean fallback on cold start or v4 error', () => {
+    const sb = createGasSandbox({ enableSheetsV4: true });
+    const { ctx, post, get, cacheStore, rpcCounts, v4Calls, v4Faults } = sb;
+    const todayUtc = new Date().toISOString().slice(0, 10);
+
+    // Seed spreadsheet ID & sheets via initial cold create + score submit
+    const created = post({
+      type: 'create_private_league',
+      participantId: 'p_v4_owner',
+      nickname: 'Owner',
+      leagueName: 'BatchGet FC',
+    });
+    assert.strictEqual(created.status, 'success');
+    const code = created.league.code;
+
+    post({
+      type: 'join_private_league',
+      participantId: 'p_v4_mate',
+      nickname: 'Mate',
+      leagueCode: code,
+    });
+    post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_v4_owner',
+      nickname: 'Owner',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_transfers', score: 9, maxScore: 10 }],
+    });
+
+    // Verify all 3 sheet-init cache keys are warm
+    assert.strictEqual(cacheStore.get('sheet_init_v1_private_leagues'), 'true');
+    assert.strictEqual(cacheStore.get('sheet_init_v1_private_league_members'), 'true');
+    assert.strictEqual(cacheStore.get('sheet_init_v1_daily_leaderboard'), 'true');
+
+    // Clear only the league snapshot cache to force a warm cache miss
+    cacheStore.delete(`priv_league_v1_${code}_daily_${todayUtc}`);
+    rpcCounts.getActiveSpreadsheet = 0;
+    rpcCounts.v4BatchGet = 0;
+    rpcCounts.v4Get = 0;
+    rpcCounts.cachePutAll = 0;
+    v4Calls.length = 0;
+
+    const res = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_v4_owner',
+    });
+    assert.strictEqual(res.status, 'success');
+    assert.strictEqual(res.cached, false);
+    assert.strictEqual(res.league.code, code);
+    assert.strictEqual(res.entries.length, 2);
+    assert.strictEqual(res.entries[0].nickname, 'Owner');
+    assert.strictEqual(res.entries[0].totalPoints, 90);
+    assert.strictEqual(
+      rpcCounts.v4BatchGet,
+      1,
+      'Warm private league cache miss must execute exactly 1 Sheets.Spreadsheets.Values.batchGet call'
+    );
+    assert.strictEqual(
+      rpcCounts.getActiveSpreadsheet,
+      0,
+      'Warm private league cache miss must execute 0 SpreadsheetApp.getActiveSpreadsheet calls'
+    );
+    assert.strictEqual(rpcCounts.v4Get, 0, 'Warm cache miss must not issue sequential Values.get');
+    assert.deepStrictEqual(v4Calls[0].ranges, [
+      "'Private_Leagues'!A2:E",
+      "'Private_League_Members'!A2:E",
+      "'Daily_Leaderboard_Entries'!A2:H",
+    ]);
+    assert.ok(
+      rpcCounts.cachePutAll >= 1,
+      'Caching private league snapshot must populate per-participant membership keys via putAll'
+    );
+    assert.deepStrictEqual(JSON.parse(cacheStore.get('priv_league_v1_member_p_v4_owner')), [code]);
+    assert.deepStrictEqual(JSON.parse(cacheStore.get('priv_league_v1_member_p_v4_mate')), [code]);
+
+    // Fault injection: batchGet throws -> falls back cleanly to SpreadsheetApp and clears init keys
+    cacheStore.delete(`priv_league_v1_${code}_daily_${todayUtc}`);
+    rpcCounts.getActiveSpreadsheet = 0;
+    rpcCounts.v4BatchGet = 0;
+    v4Faults.batchGet = new Error('Simulated v4 outage');
+
+    const fallbackRes = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_v4_owner',
+    });
+    assert.strictEqual(fallbackRes.status, 'success');
+    assert.strictEqual(fallbackRes.entries[0].totalPoints, 90);
+    assert.strictEqual(rpcCounts.v4BatchGet, 1);
+    assert.strictEqual(
+      rpcCounts.getActiveSpreadsheet,
+      1,
+      'Sheets v4 error must fall back to SpreadsheetApp'
+    );
+    v4Faults.batchGet = null;
+
+    // Cold init cache -> falls back cleanly to SpreadsheetApp without calling batchGet
+    cacheStore.delete(`priv_league_v1_${code}_daily_${todayUtc}`);
+    cacheStore.delete('sheet_init_v1_private_leagues');
+    rpcCounts.getActiveSpreadsheet = 0;
+    rpcCounts.v4BatchGet = 0;
+    const coldRes = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code,
+      participantId: 'p_v4_owner',
+    });
+    assert.strictEqual(coldRes.status, 'success');
+    assert.strictEqual(rpcCounts.v4BatchGet, 0);
+    assert.strictEqual(rpcCounts.getActiveSpreadsheet, 1);
+    assert.strictEqual(
+      ctx.safeCacheGetJson_('sheet_init_v1_private_leagues'),
+      true,
+      'Fallback read must re-warm sheet init cache key'
+    );
+  });
+
+  await test('GAS Private Leagues: global score submit runs 0 Private_League_Members reads for zero-league and cached active-league players while invalidating active league caches', () => {
+    const sb = createGasSandbox({ enableSheetsV4: true });
+    const { post, get, cacheStore, sheetReadCounts, v4Calls } = sb;
+    const todayUtc = new Date().toISOString().slice(0, 10);
+
+    // Create 2 leagues for p_active_member so multi-league membership is verified too
+    const l1 = post({
+      type: 'create_private_league',
+      participantId: 'p_active_member',
+      nickname: 'ActiveOne',
+      leagueName: 'League Alpha',
+    });
+    const l2 = post({
+      type: 'create_private_league',
+      participantId: 'p_active_member',
+      nickname: 'ActiveOne',
+      leagueName: 'League Beta',
+    });
+    const code1 = l1.league.code;
+    const code2 = l2.league.code;
+
+    // Warm Daily_Leaderboard_Entries sheet
+    post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_active_member',
+      nickname: 'ActiveOne',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_transfers', score: 6, maxScore: 10 }],
+    });
+
+    // View both private leagues to cache snapshots & populate per-participant membership cache
+    const view1 = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code1,
+      participantId: 'p_active_member',
+    });
+    const view2 = get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: code2,
+      participantId: 'p_active_member',
+    });
+    assert.strictEqual(view1.status, 'success');
+    assert.strictEqual(view2.status, 'success');
+    assert.ok(cacheStore.has(`priv_league_v1_${code1}_daily_${todayUtc}`));
+    assert.ok(cacheStore.has(`priv_league_v1_${code2}_daily_${todayUtc}`));
+
+    // 1. Player in ZERO leagues submits a global score -> 0 Private_League_Members reads
+    sheetReadCounts.clear();
+    v4Calls.length = 0;
+    const zeroSub = post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_zero_leagues',
+      nickname: 'SoloPlayer',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_transfers', score: 8, maxScore: 10 }],
+    });
+    assert.strictEqual(zeroSub.status, 'success');
+    const zeroMemberV4Reads = v4Calls.filter(
+      (c) =>
+        (c.method === 'get' && String(c.range).includes('Private_League_Members')) ||
+        (c.method === 'batchGet' &&
+          (c.ranges || []).some((r) => String(r).includes('Private_League_Members')))
+    );
+    assert.strictEqual(
+      zeroMemberV4Reads.length,
+      0,
+      'Zero-league submit must run 0 Sheets v4 reads on Private_League_Members'
+    );
+    assert.strictEqual(
+      sheetReadCounts.get('Private_League_Members') || 0,
+      0,
+      'Zero-league submit must run 0 SpreadsheetApp reads on Private_League_Members'
+    );
+    // Unrelated league caches must remain untouched
+    assert.ok(cacheStore.has(`priv_league_v1_${code1}_daily_${todayUtc}`));
+    assert.ok(cacheStore.has(`priv_league_v1_${code2}_daily_${todayUtc}`));
+
+    // 2. Player in CACHED ACTIVE leagues submits a global score -> 0 Private_League_Members reads,
+    //    AND both active league caches are invalidated!
+    sheetReadCounts.clear();
+    v4Calls.length = 0;
+    const activeSub = post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_active_member',
+      nickname: 'ActiveOne',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_scorers', score: 10, maxScore: 10 }],
+    });
+    assert.strictEqual(activeSub.status, 'success');
+    const activeMemberV4Reads = v4Calls.filter(
+      (c) =>
+        (c.method === 'get' && String(c.range).includes('Private_League_Members')) ||
+        (c.method === 'batchGet' &&
+          (c.ranges || []).some((r) => String(r).includes('Private_League_Members')))
+    );
+    assert.strictEqual(
+      activeMemberV4Reads.length,
+      0,
+      'Active-member submit must run 0 Sheets v4 reads on Private_League_Members'
+    );
+    assert.strictEqual(
+      sheetReadCounts.get('Private_League_Members') || 0,
+      0,
+      'Active-member submit must run 0 SpreadsheetApp reads on Private_League_Members'
+    );
+    assert.strictEqual(
+      cacheStore.has(`priv_league_v1_${code1}_daily_${todayUtc}`),
+      false,
+      'Expected League Alpha daily cache to be invalidated'
+    );
+    assert.strictEqual(
+      cacheStore.has(`priv_league_v1_${code2}_daily_${todayUtc}`),
+      false,
+      'Expected League Beta daily cache to be invalidated'
+    );
+  });
+
+  await test('GAS Private Leagues Sheets v4: create, join, and leave use 1 batchGet + 1 batched write on warm paths and fall back cleanly on v4 error or cold start', () => {
+    const sb = createGasSandbox({ enableSheetsV4: true });
+    const { post, cacheStore, sheets, rpcCounts, v4Faults } = sb;
+
+    // Cold create warms spreadsheet ID and sheet-init cache keys
+    const coldCreate = post({
+      type: 'create_private_league',
+      participantId: 'p_warm_owner',
+      nickname: 'WarmOwner',
+      leagueName: 'Cold Seed FC',
+    });
+    assert.strictEqual(coldCreate.status, 'success');
+
+    // Warm create -> 1 batchGet + 1 batchUpdate + 0 SpreadsheetApp
+    rpcCounts.getActiveSpreadsheet = 0;
+    rpcCounts.v4BatchGet = 0;
+    rpcCounts.v4BatchUpdate = 0;
+    rpcCounts.v4Append = 0;
+    const warmCreate = post({
+      type: 'create_private_league',
+      participantId: 'p_warm_owner',
+      nickname: 'WarmOwner',
+      leagueName: 'Warm V4 FC',
+    });
+    assert.strictEqual(warmCreate.status, 'success');
+    const code = warmCreate.league.code;
+    assert.strictEqual(rpcCounts.v4BatchGet, 1);
+    assert.strictEqual(rpcCounts.v4BatchUpdate, 1);
+    assert.strictEqual(rpcCounts.getActiveSpreadsheet, 0);
+    assert.ok(
+      JSON.parse(cacheStore.get('priv_league_v1_member_p_warm_owner')).includes(code),
+      'Create must update participant membership cache'
+    );
+
+    // Warm join -> 1 batchGet + 1 batchUpdate + 0 SpreadsheetApp
+    rpcCounts.getActiveSpreadsheet = 0;
+    rpcCounts.v4BatchGet = 0;
+    rpcCounts.v4BatchUpdate = 0;
+    const warmJoin = post({
+      type: 'join_private_league',
+      participantId: 'p_warm_joiner',
+      nickname: 'Joiner',
+      leagueCode: code,
+    });
+    assert.strictEqual(warmJoin.status, 'success');
+    assert.strictEqual(warmJoin.alreadyMember, false);
+    assert.strictEqual(warmJoin.league.memberCount, 2);
+    assert.strictEqual(rpcCounts.v4BatchGet, 1);
+    assert.strictEqual(rpcCounts.v4BatchUpdate, 1);
+    assert.strictEqual(rpcCounts.getActiveSpreadsheet, 0);
+    assert.deepStrictEqual(JSON.parse(cacheStore.get('priv_league_v1_member_p_warm_joiner')), [
+      code,
+    ]);
+
+    // Warm leave -> 1 batchGet + 1 batchUpdate + 0 SpreadsheetApp
+    rpcCounts.getActiveSpreadsheet = 0;
+    rpcCounts.v4BatchGet = 0;
+    rpcCounts.v4BatchUpdate = 0;
+    const warmLeave = post({
+      type: 'leave_private_league',
+      participantId: 'p_warm_joiner',
+      leagueCode: code,
+    });
+    assert.strictEqual(warmLeave.status, 'success');
+    assert.strictEqual(warmLeave.wasMember, true);
+    assert.strictEqual(rpcCounts.v4BatchGet, 1);
+    assert.strictEqual(rpcCounts.v4BatchUpdate, 1);
+    assert.strictEqual(rpcCounts.getActiveSpreadsheet, 0);
+    assert.deepStrictEqual(
+      JSON.parse(cacheStore.get('priv_league_v1_member_p_warm_joiner')),
+      [],
+      'Leave must remove league from participant membership cache'
+    );
+
+    // Fallback on v4 batchUpdate error during rejoin
+    rpcCounts.getActiveSpreadsheet = 0;
+    rpcCounts.v4BatchGet = 0;
+    rpcCounts.v4BatchUpdate = 0;
+    v4Faults.batchUpdate = new Error('Simulated v4 write failure');
+    const fallbackRejoin = post({
+      type: 'join_private_league',
+      participantId: 'p_warm_joiner',
+      nickname: 'JoinerBack',
+      leagueCode: code,
+    });
+    assert.strictEqual(fallbackRejoin.status, 'success');
+    assert.strictEqual(fallbackRejoin.league.memberCount, 2);
+    assert.strictEqual(rpcCounts.v4BatchGet, 1);
+    assert.strictEqual(rpcCounts.v4BatchUpdate, 1);
+    assert.strictEqual(
+      rpcCounts.getActiveSpreadsheet,
+      1,
+      'v4 batchUpdate failure must fall back cleanly to SpreadsheetApp'
+    );
+    const memberRow = sheets
+      .get('Private_League_Members')
+      ._rows.find((r) => r[0] === code && r[1] === 'p_warm_joiner');
+    assert.strictEqual(memberRow[4], 'active');
+    v4Faults.batchUpdate = null;
+
+    // Fallback on v4 batchGet error during leave
+    rpcCounts.getActiveSpreadsheet = 0;
+    v4Faults.batchGet = new Error('Simulated v4 read failure');
+    const fallbackLeave = post({
+      type: 'leave_private_league',
+      participantId: 'p_warm_joiner',
+      leagueCode: code,
+    });
+    assert.strictEqual(fallbackLeave.status, 'success');
+    assert.strictEqual(fallbackLeave.wasMember, true);
+    assert.strictEqual(rpcCounts.getActiveSpreadsheet, 1);
+    v4Faults.batchGet = null;
+
+    // Warm create with append-only (batchUpdate disabled) uses Sheets v4 append
+    const sbAppend = createGasSandbox({
+      enableSheetsV4: true,
+      disableV4Methods: ['batchUpdate'],
+    });
+    sbAppend.post({
+      type: 'create_private_league',
+      participantId: 'p_append_owner',
+      nickname: 'Appender',
+      leagueName: 'Seed League',
+    });
+    sbAppend.rpcCounts.getActiveSpreadsheet = 0;
+    sbAppend.rpcCounts.v4BatchGet = 0;
+    sbAppend.rpcCounts.v4Append = 0;
+    const appendCreate = sbAppend.post({
+      type: 'create_private_league',
+      participantId: 'p_append_owner',
+      nickname: 'Appender',
+      leagueName: 'Append League',
+    });
+    assert.strictEqual(appendCreate.status, 'success');
+    assert.strictEqual(sbAppend.rpcCounts.v4BatchGet, 1);
+    assert.strictEqual(sbAppend.rpcCounts.v4Append, 2);
+    assert.strictEqual(sbAppend.rpcCounts.getActiveSpreadsheet, 0);
+  });
+
+  await test('GAS Private Leagues RPC-count regression: batched v4 RPC counts stay strictly below sequential SpreadsheetApp baseline', () => {
+    const todayUtc = new Date().toISOString().slice(0, 10);
+
+    // 1. Baseline (SpreadsheetApp only, Sheets v4 disabled): count sequential RPCs on cache miss
+    const baselineSb = createGasSandbox({ enableSheetsV4: false });
+    const baseCreated = baselineSb.post({
+      type: 'create_private_league',
+      participantId: 'p_bench_01',
+      nickname: 'BenchOne',
+      leagueName: 'Baseline FC',
+    });
+    baselineSb.post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_bench_01',
+      nickname: 'BenchOne',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_transfers', score: 8, maxScore: 10 }],
+    });
+    baselineSb.rpcCounts.getActiveSpreadsheet = 0;
+    baselineSb.sheetReadCounts.clear();
+    baselineSb.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: baseCreated.league.code,
+      participantId: 'p_bench_01',
+    });
+    const baselineMissRpcs =
+      baselineSb.rpcCounts.getActiveSpreadsheet +
+      (baselineSb.sheetReadCounts.get('Private_Leagues') || 0) +
+      (baselineSb.sheetReadCounts.get('Private_League_Members') || 0) +
+      (baselineSb.sheetReadCounts.get('Daily_Leaderboard_Entries') || 0);
+    assert.ok(
+      baselineMissRpcs >= 4,
+      `Expected baseline sequential cache miss to require >= 4 RPCs, got ${baselineMissRpcs}`
+    );
+
+    // 2. Post-fix warm Sheets v4 path: strictly 1 batchGet RPC and 0 SpreadsheetApp calls
+    const v4Sb = createGasSandbox({ enableSheetsV4: true });
+    const v4Created = v4Sb.post({
+      type: 'create_private_league',
+      participantId: 'p_bench_01',
+      nickname: 'BenchOne',
+      leagueName: 'Batched FC',
+    });
+    v4Sb.post({
+      type: 'submit_daily_leaderboard_score',
+      participantId: 'p_bench_01',
+      nickname: 'BenchOne',
+      utcDate: todayUtc,
+      entries: [{ gameId: 'top_transfers', score: 8, maxScore: 10 }],
+    });
+    v4Sb.cacheStore.delete(`priv_league_v1_${v4Created.league.code}_daily_${todayUtc}`);
+    v4Sb.rpcCounts.getActiveSpreadsheet = 0;
+    v4Sb.rpcCounts.v4BatchGet = 0;
+    v4Sb.rpcCounts.v4Get = 0;
+    v4Sb.sheetReadCounts.clear();
+
+    const v4MissRes = v4Sb.get({
+      action: 'get_daily_leaderboard',
+      period: 'daily',
+      leagueCode: v4Created.league.code,
+      participantId: 'p_bench_01',
+    });
+    assert.strictEqual(v4MissRes.status, 'success');
+    const postFixMissRpcs =
+      v4Sb.rpcCounts.getActiveSpreadsheet +
+      v4Sb.rpcCounts.v4BatchGet +
+      v4Sb.rpcCounts.v4Get +
+      (v4Sb.sheetReadCounts.get('Private_Leagues') || 0) +
+      (v4Sb.sheetReadCounts.get('Private_League_Members') || 0) +
+      (v4Sb.sheetReadCounts.get('Daily_Leaderboard_Entries') || 0);
+    assert.strictEqual(postFixMissRpcs, 1, 'Warm cache miss must execute exactly 1 total RPC');
+    assert.ok(
+      postFixMissRpcs < baselineMissRpcs,
+      `Post-fix RPC count (${postFixMissRpcs}) must be strictly lower than baseline (${baselineMissRpcs})`
+    );
+
+    // 3. Static regression guard: invalidatePrivateLeagueCachesForParticipant_ must not scan Sheets
+    assert.ok(
+      !GAS_CODE.includes('PRIVATE_LEAGUE_CACHE_ACTIVE_KEY'),
+      'Global PRIVATE_LEAGUE_CACHE_ACTIVE_KEY flag must remain removed'
+    );
+    const invalidateFnMatch = GAS_CODE.match(
+      /function invalidatePrivateLeagueCachesForParticipant_\([\s\S]*?\n\}/
+    );
+    assert.ok(invalidateFnMatch, 'Expected invalidatePrivateLeagueCachesForParticipant_ in GAS');
+    assert.ok(
+      !invalidateFnMatch[0].includes('Sheets.Spreadsheets.Values.get') &&
+        !invalidateFnMatch[0].includes('getActiveSpreadsheet'),
+      'invalidatePrivateLeagueCachesForParticipant_ must not revert to full-sheet Scans'
+    );
   });
 
   console.log(`\nAll ${passed} Daily & Weekly Leaderboard tests passed!`);
