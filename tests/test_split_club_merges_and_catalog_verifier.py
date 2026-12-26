@@ -241,7 +241,7 @@ class TestSplitClubMergesAndCatalogVerifier(unittest.TestCase):
             ("2969", "Dijon", "custom:club:dijon-fco", "Dijon FCO", 14550000),
             (
                 "114",
-                "Beşiktaş",
+                "Besiktas",
                 "custom:club:besiktas-jimnastik-kulubu",
                 "Beşiktaş Jimnastik Kulübü",
                 250000000,

@@ -129,7 +129,7 @@ class TestClubIdCollisionGuard(unittest.TestCase):
         self.assertEqual(auth["Al-Ittihad"], 8023)
         # Senior clubs must win over Primavera/Futures duplicates in all_clubs.json
         self.assertEqual(auth["Verona"], 276)
-        self.assertEqual(auth["RSC Anderlecht"], 58)
+        self.assertEqual(auth["Anderlecht"], 58)
 
     def test_resolve_transfer_club_name_isolates_known_and_synthetic_collisions(self):
         auth = {

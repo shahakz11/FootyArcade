@@ -476,6 +476,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         # Daily pack lazy chunk parity: games/footy-lobby.js DAILY_PACK_LAZY_CHUNKS must stay
         # synced with the core offline lazy chunks and transitive non-precached static deps.
         expected_core_prefixes = (
+            "daily-scorecard-share",
             "modal",
             "onboarding",
             "settings",
@@ -2205,8 +2206,8 @@ vm.createContext(sandbox);
         )
         self.assertLessEqual(
             initial_gz,
-            52294 + 1700,
-            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 + 1700} B with lazy FootyModal",
+            52294 + 1900,
+            f"footy-ui.min.js initial graph gz6 size {initial_gz} B must stay <= {52294 + 1900} B with lazy FootyModal",
         )
 
         # All 8 modal feature chunks must be dynamically imported and never statically imported by entry

@@ -830,17 +830,21 @@ async function runTests() {
   {
     let inFlight = 0;
     let maxConcurrent = 0;
+    let dayTag = 'day1';
+    let failTopTransfers = false;
     const fetchedUrls = [];
-    const harness = createSwHarness(async (url) => {
+    const fetchedRequests = [];
+    const harness = createSwHarness(async (url, options) => {
       fetchedUrls.push(url);
+      fetchedRequests.push({ url, options });
       inFlight += 1;
       maxConcurrent = Math.max(maxConcurrent, inFlight);
       await new Promise((resolve) => setTimeout(resolve, 5));
       inFlight -= 1;
-      if (url.includes('fail_game')) {
+      if (url.includes('fail_game') || (failTopTransfers && url.includes('top_transfers.html'))) {
         return createMockResponse('Error', { status: 500 });
       }
-      return createMockResponse(`body:${url}`, { status: 200 });
+      return createMockResponse(`body:${dayTag}:${url}`, { status: 200 });
     });
 
     const urls = [
@@ -879,6 +883,11 @@ async function runTests() {
       cacheMap.has('https://playmaker.best/games/top_transfers.html'),
       'HTML page must be stored under canonicalHtmlKey (stripping query string)'
     );
+    assert.strictEqual(
+      cacheMap.get('https://playmaker.best/games/top_transfers.html')._body,
+      'body:day1:https://playmaker.best/games/top_transfers.html?utm_source=test',
+      'Initial HTML cache entry must store Day 1 response body'
+    );
     assert.ok(
       cacheMap.has('https://playmaker.best/games/engines/top_transfers.min.js?v=41'),
       'Versioned engine JS must be stored under exact query key'
@@ -896,8 +905,10 @@ async function runTests() {
       'Header logo must be stored under exact URL in active CACHE_NAME'
     );
 
-    // Repeat CACHE_DAILY_PACK for already-cached HTML, header logo, versioned JS, and immutable chunks must skip network fetches within the active CACHE_NAME
-    const fetchedBeforeRepeat = fetchedUrls.length;
+    // Repeat CACHE_DAILY_PACK on Day D+1 must fetch HTML routes from network with cache: 'no-cache'
+    // and update CACHE_NAME, while making zero network fetches for already-cached non-HTML assets
+    dayTag = 'day2';
+    const fetchedBeforeRepeat = fetchedRequests.length;
     const repeatRes = await harness.dispatchMessage({
       type: 'CACHE_DAILY_PACK',
       urls: [
@@ -916,31 +927,59 @@ async function runTests() {
       ready: true,
       dateKey: '2026-12-25',
     });
+    const repeatFetches = fetchedRequests.slice(fetchedBeforeRepeat);
+    assert.deepStrictEqual(
+      repeatFetches.map((r) => r.url).sort(),
+      [
+        'https://playmaker.best/games/club_connect.html',
+        'https://playmaker.best/games/top_transfers.html',
+      ],
+      'Repeat CACHE_DAILY_PACK must refresh HTML routes from network and make zero network fetches for already-cached ?v= assets, /games/chunks/*.js, and /assets/playmaker_header_logo.png'
+    );
+    for (const req of repeatFetches) {
+      assert.strictEqual(
+        req.options?.cache,
+        'no-cache',
+        `HTML refresh fetch for ${req.url} must use cache: 'no-cache'`
+      );
+    }
     assert.strictEqual(
-      fetchedUrls.length,
-      fetchedBeforeRepeat,
-      'Already-cached HTML pages, header logo, immutable /games/chunks/*.js, and ?v= assets inside active CACHE_NAME must not trigger redundant network fetches'
+      cacheMap.get('https://playmaker.best/games/top_transfers.html')._body,
+      'body:day2:https://playmaker.best/games/top_transfers.html',
+      'Repeat CACHE_DAILY_PACK must overwrite cached HTML with Day D+1 response'
+    );
+    assert.strictEqual(
+      cacheMap.get('https://playmaker.best/games/club_connect.html')._body,
+      'body:day2:https://playmaker.best/games/club_connect.html',
+      'Repeat CACHE_DAILY_PACK must overwrite club_connect HTML with Day D+1 response'
     );
 
-    // Partial failure must not block caching remaining assets and reports ready: false
+    // Partial failure during HTML refresh must not overwrite existing cached HTML and reports ready: false
+    failTopTransfers = true;
     const partialRes = await harness.dispatchMessage({
       type: 'CACHE_DAILY_PACK',
-      urls: ['/games/fail_game.html', '/games/played_with.html'],
-      dateKey: '2026-12-24',
+      urls: ['/games/top_transfers.html', '/games/fail_game.html', '/games/played_with.html'],
+      dateKey: '2026-12-26',
     });
+    failTopTransfers = false;
     assert.deepStrictEqual(JSON.parse(JSON.stringify(partialRes.replies[0])), {
       type: 'DAILY_PACK_STATUS',
       cachedCount: 1,
-      totalCount: 2,
+      totalCount: 3,
       ready: false,
-      dateKey: '2026-12-24',
+      dateKey: '2026-12-26',
     });
+    assert.strictEqual(
+      cacheMap.get('https://playmaker.best/games/top_transfers.html')._body,
+      'body:day2:https://playmaker.best/games/top_transfers.html',
+      'Failed HTML refresh must preserve existing cached HTML instead of overwriting with an error response'
+    );
     assert.ok(
       cacheMap.has('https://playmaker.best/games/played_with.html'),
       'Partial failure must not prevent other games from being cached'
     );
     console.log(
-      '✓ 7. sw.js CACHE_DAILY_PACK batches <=4, uses canonical HTML & exact query keys, filters cross-origin, and tolerates partial failures'
+      '✓ 7. sw.js CACHE_DAILY_PACK refreshes HTML with cache: no-cache, reuses cached non-HTML assets, filters cross-origin, and preserves cached HTML on partial failure'
     );
   }
 
@@ -1023,7 +1062,7 @@ async function runTests() {
       `Expected cached ES lobby HTML for offline start_url, got ${esStartNav.response._body}`
     );
 
-    // Verify both source and minified FootyLobby.buildDailyPackUrls include only the active localized lobby route (52 URLs, including footy-gameplay-deferred.min.css)
+    // Verify both source and minified FootyLobby.buildDailyPackUrls include only the active localized lobby route (53 URLs, including footy-gameplay-deferred.min.css and daily-scorecard-share-*.js)
     for (const relPath of ['games/footy-lobby.js', 'games/footy-lobby.min.js']) {
       const lobbyCode = fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
       const lobbySandbox = {
@@ -1053,10 +1092,14 @@ async function runTests() {
         enPack.some((u) => u.startsWith('/games/footy-gameplay-deferred.min.css')),
         `${relPath}: EN daily pack must include footy-gameplay-deferred.min.css`
       );
+      assert.ok(
+        enPack.some((u) => /^\/games\/chunks\/daily-scorecard-share-[^/]+\.js$/.test(u)),
+        `${relPath}: EN daily pack must include /games/chunks/daily-scorecard-share-*.js`
+      );
       assert.strictEqual(
         enPack.length,
-        52,
-        `${relPath}: EN daily pack must contain 52 URLs, got ${enPack.length}`
+        53,
+        `${relPath}: EN daily pack must contain 53 URLs, got ${enPack.length}`
       );
       assert.ok(esPack.includes('/es/'), `${relPath}: ES daily pack must include '/es/'`);
       assert.ok(!esPack.includes('/'), `${relPath}: ES daily pack must not include '/'`);
@@ -1064,15 +1107,19 @@ async function runTests() {
         esPack.some((u) => u.startsWith('/games/footy-gameplay-deferred.min.css')),
         `${relPath}: ES daily pack must include footy-gameplay-deferred.min.css`
       );
+      assert.ok(
+        esPack.some((u) => /^\/games\/chunks\/daily-scorecard-share-[^/]+\.js$/.test(u)),
+        `${relPath}: ES daily pack must include /games/chunks/daily-scorecard-share-*.js`
+      );
       assert.strictEqual(
         esPack.length,
-        52,
-        `${relPath}: ES daily pack must contain 52 URLs, got ${esPack.length}`
+        53,
+        `${relPath}: ES daily pack must contain 53 URLs, got ${esPack.length}`
       );
     }
 
     console.log(
-      '✓ 8. sw.js CACHE_DAILY_PACK caches / and /es/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 52 localized URLs'
+      '✓ 8. sw.js CACHE_DAILY_PACK caches / and /es/ under canonical keys, replays offline start_url navigations, and buildDailyPackUrls emits 53 localized URLs'
     );
   }
 

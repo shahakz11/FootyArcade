@@ -10,7 +10,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v90';
+const CACHE_NAME = 'playmaker-v96';
 const PRECACHE_ASSETS = [
   './offline.html',
   './es/offline.html',
@@ -18,19 +18,19 @@ const PRECACHE_ASSETS = [
   './es/manifest.json',
   './favicon.ico',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=90',
-  './games/footy-ui.min.css?v=90',
-  './games/fonts/material-symbols-outlined.woff2?v=90',
-  './games/footy-shell.min.js?v=90',
-  './games/footy-ui.min.js?v=90',
-  './games/chunks/chunk-QOOFGAVA.js',
-  './games/chunks/chunk-UDUO6XZM.js',
+  './games/tailwind.min.css?v=96',
+  './games/footy-ui.min.css?v=96',
+  './games/fonts/material-symbols-outlined.woff2?v=96',
+  './games/footy-shell.min.js?v=96',
+  './games/footy-ui.min.js?v=96',
+  './games/chunks/chunk-5MYJ3TS2.js',
   './games/chunks/chunk-W6CXWXHT.js',
-  './games/chunks/chunk-XQDVUWS7.js',
-  './games/chunks/delegated-analytics-5LIMSIC6.js',
-  './games/chunks/header-overflow-BXWSIM3L.js',
-  './games/footy-lobby.min.js?v=90',
-  './games/footy-sfx.min.js?v=90',
+  './games/chunks/chunk-WVEMUTF6.js',
+  './games/chunks/chunk-ZQE6UEO2.js',
+  './games/chunks/delegated-analytics-KL7DOYVU.js',
+  './games/chunks/header-overflow-P7ADDVMH.js',
+  './games/footy-lobby.min.js?v=96',
+  './games/footy-sfx.min.js?v=96',
 ];
 const CRITICAL_PRECACHE_ASSETS = new Set(['./offline.html', './es/offline.html']);
 
@@ -134,11 +134,13 @@ async function handleCacheDailyPack(data, event) {
           const cacheKey = isHtml
             ? urlObj.origin + getCanonicalHtmlPathname(urlObj.pathname)
             : urlObj.href;
-          const existing = await cache.match(cacheKey);
-          if (existing && existing.status === 200) {
-            return true;
+          if (!isHtml) {
+            const existing = await cache.match(cacheKey);
+            if (existing && existing.status === 200) {
+              return true;
+            }
           }
-          const response = await fetch(urlObj.href);
+          const response = await fetch(urlObj.href, isHtml ? { cache: 'no-cache' } : undefined);
           if (!response || response.status !== 200) {
             return false;
           }
