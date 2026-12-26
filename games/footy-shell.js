@@ -4139,12 +4139,18 @@
       if (!urlSource) {
         const rawC = readRawChallengeParam();
         const rawOc = !rawC && readRawOpenChallengeParam();
+        const rawLeague = !rawC && !rawOc && readRawParam('league', false, loc);
+        const trimmedLeague = rawLeague ? rawLeague.trim() : '';
         urlSource =
           rawC && rawC.length % 4 !== 1 && /^[\w-]{1,200}$/.test(rawC)
             ? 'challenge_link'
             : rawOc && /^[\w-]{6,24}$/.test(rawOc.trim())
               ? 'open_challenge_link'
-              : '';
+              : trimmedLeague &&
+                  /^[a-z0-9]{6}$/i.test(trimmedLeague) &&
+                  !normalizeLeagueId(trimmedLeague)
+                ? 'private_league_invite'
+                : '';
         isChallengeFallback = !!urlSource;
       }
       if (urlSource) setSess('fa_url_source', urlSource);
@@ -4365,7 +4371,7 @@
   );
   const isProtectedPreConsent = (e) =>
     PROTECTED_PRE_CONSENT_EVENTS.has(e) ||
-    /^(?:open_challenge|pass_and_play|daily_leaderboard)_/.test(e);
+    /^(?:open_challenge|pass_and_play|daily_leaderboard|private_league)_/.test(e);
   const BATCH_MAX_COUNT = 10;
   const BATCH_FLUSH_DELAY_MS = 5000;
   const BATCH_MAX_BYTES = 50000;
@@ -4748,7 +4754,29 @@
     safeTry(() => {
       const u = new URL(cleanEventUrl);
       u.searchParams.delete('c');
-      if (u.hash && new URLSearchParams(u.hash.slice(1)).has('c')) u.hash = '';
+      if (u.searchParams.has('league')) {
+        const allLeagues = u.searchParams.getAll('league');
+        const validLeagues = allLeagues.filter((v) => normalizeLeagueId(v));
+        if (validLeagues.length !== allLeagues.length) {
+          u.searchParams.delete('league');
+          for (const v of validLeagues) u.searchParams.append('league', v);
+        }
+      }
+      if (u.hash) {
+        const hp = new URLSearchParams(u.hash.slice(1));
+        if (hp.has('c')) {
+          u.hash = '';
+        } else if (hp.has('league')) {
+          const allHashLeagues = hp.getAll('league');
+          const validHashLeagues = allHashLeagues.filter((v) => normalizeLeagueId(v));
+          if (validHashLeagues.length !== allHashLeagues.length) {
+            hp.delete('league');
+            for (const v of validHashLeagues) hp.append('league', v);
+            const nextHash = hp.toString();
+            u.hash = nextHash ? `#${nextHash}` : '';
+          }
+        }
+      }
       cleanEventUrl = u.toString();
     });
 
@@ -6863,16 +6891,27 @@
     }
   }
 
+  const CLASSIFIED_LEADERBOARD_ERROR_CODES = new Set([
+    'invalid_nickname',
+    'http_error',
+    'invalid_payload',
+    'fetch_unavailable',
+    'network_error',
+    'league_not_found',
+    'league_full',
+    'max_leagues_reached',
+    'invalid_league_code',
+    'invalid_league_name',
+  ]);
+
+  function _scopeAnalyticsType(scope = _state.scope) {
+    return scope && scope !== 'global' ? 'private_league' : 'global';
+  }
+
   function _classifyLeaderboardError(res) {
     if (!res) return 'network_error';
     if (res.status === 'rate_limited') return 'rate_limited';
-    if (
-      res.code === 'invalid_nickname' ||
-      res.code === 'http_error' ||
-      res.code === 'invalid_payload' ||
-      res.code === 'fetch_unavailable' ||
-      res.code === 'network_error'
-    ) {
+    if (CLASSIFIED_LEADERBOARD_ERROR_CODES.has(res.code)) {
       return res.code;
     }
     const msg = String(res.message || '');
@@ -8650,6 +8689,7 @@
             method: 'fetch',
             value: period,
             reason: _classifyLeaderboardError(res),
+            extraDetails: `scope: ${_scopeAnalyticsType(scope)}`,
             locale: lang,
           });
         }
@@ -8670,6 +8710,7 @@
   }
 
   function _switchScope(nextScope, opts = {}) {
+    const prevScope = _state.scope || 'global';
     const resolved = setSelectedLeaderboardScope(nextScope);
     _clearInviteFeedbackTimer();
     _state.modalView = 'standings';
@@ -8677,6 +8718,16 @@
     _state.inviteFeedback = '';
     _state.inviteFeedbackError = false;
     const lang = _getLang(opts.lang);
+    if (resolved !== prevScope) {
+      const scopeType = _scopeAnalyticsType(resolved);
+      const prevScopeType = _scopeAnalyticsType(prevScope);
+      trackEvent('private_league_scope_switch', {
+        surface: opts.surface || 'lobby_card',
+        value: scopeType,
+        extraDetails: `from_scope: ${prevScopeType} | scope: ${scopeType}`,
+        locale: lang,
+      });
+    }
     _renderLobbyCard(lang);
     _renderFullModalContent(lang);
     const key = _scopeKey(resolved, _state.period);
@@ -8751,6 +8802,7 @@
         trackEvent('daily_leaderboard_tab_switch', {
           surface: 'full_modal',
           value: nextPeriod,
+          extraDetails: `scope: ${_scopeAnalyticsType()}`,
           locale: curLang,
         });
         _renderLobbyCard(curLang);
@@ -8789,7 +8841,7 @@
       }
       const nextScope = target.getAttribute?.('data-lb-scope');
       if (nextScope) {
-        _switchScope(nextScope, { lang: curLang });
+        _switchScope(nextScope, { lang: curLang, surface: 'full_modal' });
         return;
       }
       const nextPeriod = target.getAttribute?.('data-lb-period');
@@ -8802,6 +8854,7 @@
         trackEvent('daily_leaderboard_retry', {
           surface: 'full_modal',
           value: _state.period,
+          extraDetails: `scope: ${_scopeAnalyticsType()}`,
           locale: curLang,
         });
         _loadPeriod(_state.period, { lang: curLang, force: true, surface: 'full_modal' });
@@ -8827,6 +8880,12 @@
       if (action === 'copy-code') {
         const code = target.getAttribute?.('data-lb-code') || _state.scope;
         const copied = await _copyTextToClipboard(code);
+        trackEvent('private_league_invite_shared', {
+          method: 'copy_code',
+          surface: 'full_modal',
+          outcome: copied ? 'success' : 'failed',
+          locale: curLang,
+        });
         const feedback = copied
           ? _t('lb_code_copied', 'Invite code copied!', '¡Código copiado!', null, curLang)
           : _t(
@@ -8843,6 +8902,12 @@
         const code = target.getAttribute?.('data-lb-code') || _state.scope;
         const url = buildPrivateLeagueInviteUrl(code, curLang, 'copy_link', 'invite');
         const copied = await _copyTextToClipboard(url);
+        trackEvent('private_league_invite_shared', {
+          method: 'copy_invite_link',
+          surface: 'full_modal',
+          outcome: copied ? 'success' : 'failed',
+          locale: curLang,
+        });
         const feedback = copied
           ? _t(
               'lb_link_copied',
@@ -8858,16 +8923,6 @@
               null,
               curLang
             );
-        const ctx = _resolveShareContext({ scope: code });
-        trackEvent('daily_leaderboard_invite_clicked', {
-          locale: curLang,
-          value: ctx.period,
-          share_channel: 'copy_link',
-          share_surface: 'lb_modal_invite_bar',
-          method: copied ? 'clipboard' : 'failed',
-          shareUrl: url,
-          ..._buildShareAnalyticsMeta(ctx, 'copy_link', 'lb_modal_invite_bar'),
-        });
         _setInviteFeedback(feedback, !copied, curLang);
         return;
       }
@@ -8936,9 +8991,15 @@
         _state.confirmLeaveCode = '';
         if (res?.status === 'success') {
           trackEvent('private_league_leave', { locale: curLang });
-          _switchScope('global', { lang: curLang });
+          _switchScope('global', { lang: curLang, surface: 'full_modal' });
         } else {
           target.disabled = false;
+          trackEvent('private_league_error', {
+            method: 'leave',
+            surface: 'full_modal',
+            reason: _classifyLeaderboardError(res),
+            locale: curLang,
+          });
           _state.inviteFeedback = _formatErrorMessage(res, curLang);
           _renderFullModalContent(curLang);
         }
@@ -8947,7 +9008,7 @@
       if (action === 'remove-stale-league') {
         const code = target.getAttribute?.('data-lb-code') || _state.scope;
         _removeLocalLeague(code);
-        _switchScope('global', { lang: curLang });
+        _switchScope('global', { lang: curLang, surface: 'full_modal' });
         return;
       }
       if (action && _handleShareActionClick(action, target, { shareSurface: 'lb_modal' })) {
@@ -9146,6 +9207,12 @@
     );
 
     if (leagueName.length < 2) {
+      trackEvent('private_league_error', {
+        method: 'create',
+        surface: 'full_modal',
+        reason: 'invalid_league_name',
+        locale: curLang,
+      });
       if (fb) {
         fb.textContent = _t(
           'lb_invalid_league_name',
@@ -9161,6 +9228,12 @@
       return;
     }
     if (nickname.length < 2) {
+      trackEvent('private_league_error', {
+        method: 'create',
+        surface: 'full_modal',
+        reason: 'invalid_nickname',
+        locale: curLang,
+      });
       if (fb) {
         fb.textContent = _t(
           'lb_nickname_invalid',
@@ -9213,13 +9286,25 @@
       _renderFullModalContent(curLang);
       // Sync today's completed games before fetching standings so the first render reflects real points
       try {
-        await syncOptedInDailyScores({ apiUrl: merged.apiUrl, fetchImpl: merged.fetchImpl });
+        await syncOptedInDailyScores({
+          apiUrl: merged.apiUrl,
+          fetchImpl: merged.fetchImpl,
+          entrySource: 'private_league_create',
+        });
       } catch (_) {}
       await _loadPeriod(_state.period, { scope: res.league.code, lang: curLang });
-    } else if (fb) {
-      fb.textContent = _formatErrorMessage(res, curLang);
-      fb.classList.remove('hidden', 'is-ok');
-      fb.classList.add('is-error');
+    } else {
+      trackEvent('private_league_error', {
+        method: 'create',
+        surface: 'full_modal',
+        reason: _classifyLeaderboardError(res),
+        locale: curLang,
+      });
+      if (fb) {
+        fb.textContent = _formatErrorMessage(res, curLang);
+        fb.classList.remove('hidden', 'is-ok');
+        fb.classList.add('is-error');
+      }
     }
   }
 
@@ -9229,6 +9314,7 @@
     const nickInput = form.querySelector(isDeepLink ? '#fa-lb-deeplink-nick' : '#fa-lb-join-nick');
     const submitBtn = form.querySelector('button[type="submit"]');
     const fb = form.querySelector(isDeepLink ? '#fa-lb-deeplink-feedback' : '#fa-lb-join-feedback');
+    const joinMethod = isDeepLink ? 'deep_link_join' : 'join';
 
     const rawCode = isDeepLink ? _state.pendingInviteCode || codeInput?.value : codeInput?.value;
     const leagueCode = normalizePrivateLeagueCode(rawCode);
@@ -9237,6 +9323,12 @@
     );
 
     if (!leagueCode) {
+      trackEvent('private_league_error', {
+        method: joinMethod,
+        surface: 'full_modal',
+        reason: 'invalid_league_code',
+        locale: curLang,
+      });
       if (fb) {
         fb.textContent = _t(
           'lb_invalid_league_code',
@@ -9252,6 +9344,12 @@
       return;
     }
     if (nickname.length < 2) {
+      trackEvent('private_league_error', {
+        method: joinMethod,
+        surface: 'full_modal',
+        reason: 'invalid_nickname',
+        locale: curLang,
+      });
       if (fb) {
         fb.textContent = _t(
           'lb_nickname_invalid',
@@ -9306,13 +9404,25 @@
       _renderFullModalContent(curLang);
       // Sync today's completed games before fetching standings so the first render reflects real points
       try {
-        await syncOptedInDailyScores({ apiUrl: merged.apiUrl, fetchImpl: merged.fetchImpl });
+        await syncOptedInDailyScores({
+          apiUrl: merged.apiUrl,
+          fetchImpl: merged.fetchImpl,
+          entrySource: 'private_league_join',
+        });
       } catch (_) {}
       await _loadPeriod(_state.period, { scope: res.league.code, lang: curLang });
-    } else if (fb) {
-      fb.textContent = _formatErrorMessage(res, curLang);
-      fb.classList.remove('hidden', 'is-ok');
-      fb.classList.add('is-error');
+    } else {
+      trackEvent('private_league_error', {
+        method: joinMethod,
+        surface: 'full_modal',
+        reason: _classifyLeaderboardError(res),
+        locale: curLang,
+      });
+      if (fb) {
+        fb.textContent = _formatErrorMessage(res, curLang);
+        fb.classList.remove('hidden', 'is-ok');
+        fb.classList.add('is-error');
+      }
     }
   }
 
@@ -9982,6 +10092,7 @@
       entry_source: opts.entrySource || (opts.focusNickname ? 'edit_nickname' : 'direct'),
       surface: 'full_modal',
       value: _state.period,
+      extraDetails: `scope: ${_scopeAnalyticsType()}`,
       locale: lang,
     });
 
@@ -10058,6 +10169,7 @@
           trackEvent('daily_leaderboard_tab_switch', {
             surface: 'lobby_card',
             value: nextPeriod,
+            extraDetails: `scope: ${_scopeAnalyticsType()}`,
             locale: curLang,
           });
           _renderLobbyCard(curLang);
@@ -10079,7 +10191,7 @@
         const curLang = _getLang();
         const nextScope = target.getAttribute?.('data-lb-scope');
         if (nextScope) {
-          _switchScope(nextScope, { ...opts, lang: curLang });
+          _switchScope(nextScope, { ...opts, lang: curLang, surface: 'lobby_card' });
           return;
         }
         const nextPeriod = target.getAttribute?.('data-lb-period');
@@ -10092,6 +10204,7 @@
           trackEvent('daily_leaderboard_retry', {
             surface: 'lobby_card',
             value: _state.period,
+            extraDetails: `scope: ${_scopeAnalyticsType()}`,
             locale: _getLang(),
           });
           _loadPeriod(_state.period, { ...opts, force: true, surface: 'lobby_card' });
@@ -10113,7 +10226,7 @@
         } else if (action === 'remove-stale-league') {
           const code = target.getAttribute?.('data-lb-code') || _state.scope;
           _removeLocalLeague(code);
-          _switchScope('global', { ...opts, lang: curLang });
+          _switchScope('global', { ...opts, lang: curLang, surface: 'lobby_card' });
         } else if (action === 'edit-nickname') {
           openDailyLeaderboardModal({
             triggerEl: target,
@@ -10136,14 +10249,24 @@
       if (joined.some((l) => l.code === deepLinkCode)) {
         setSelectedLeaderboardScope(deepLinkCode);
         _renderLobbyCard(lang);
-        openDailyLeaderboardModal({ scope: deepLinkCode, lang, ...opts });
+        openDailyLeaderboardModal({
+          ...opts,
+          scope: deepLinkCode,
+          lang,
+          entrySource: opts.entrySource || 'private_league_deep_link',
+        });
         return _loadPeriod(_state.period, { ...opts, scope: deepLinkCode, lang });
       }
       _state.pendingInviteCode = deepLinkCode;
       _state.pendingInviteMeta = null;
       _state.pendingInviteError = null;
       _renderLobbyCard(lang);
-      openDailyLeaderboardModal({ view: 'deep-link-join', lang, ...opts });
+      openDailyLeaderboardModal({
+        ...opts,
+        view: 'deep-link-join',
+        lang,
+        entrySource: opts.entrySource || 'private_league_deep_link',
+      });
       fetchDailyLeaderboard({
         period: 'daily',
         leagueCode: deepLinkCode,
@@ -10156,11 +10279,29 @@
             _state.pendingInviteMeta = res.league;
             _state.pendingInviteError = null;
           } else {
-            _state.pendingInviteError = res || { status: 'error', code: 'league_not_found' };
+            const errRes = res || { status: 'error', code: 'league_not_found' };
+            _state.pendingInviteError = errRes;
+            trackEvent('private_league_error', {
+              method: 'deep_link_preview',
+              surface: 'full_modal',
+              reason: _classifyLeaderboardError(errRes),
+              locale: _getLang(),
+            });
           }
           _renderFullModalContent(_getLang());
         })
-        .catch(() => {});
+        .catch(() => {
+          if (_state.pendingInviteCode !== deepLinkCode) return;
+          const errRes = { status: 'error', code: 'network_error' };
+          _state.pendingInviteError = errRes;
+          trackEvent('private_league_error', {
+            method: 'deep_link_preview',
+            surface: 'full_modal',
+            reason: 'network_error',
+            locale: _getLang(),
+          });
+          _renderFullModalContent(_getLang());
+        });
       return _loadPeriod(_state.period, opts);
     }
 
