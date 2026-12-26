@@ -7255,5 +7255,153 @@
     ],
     "player_id": "custom:player:tom-starke-germany-goalkeeper",
     "wikidata_qid": "Q312115"
+  },
+  "Allan Simonsen": {
+    "nationality": "Denmark",
+    "position": "Attack",
+    "clubs": [
+      "Vejle BK",
+      "Borussia Mönchengladbach",
+      "Barcelona",
+      "Charlton"
+    ],
+    "player_id": "custom:player:allan-simonsen-denmark-attack",
+    "wikidata_qid": "Q153463"
+  },
+  "Denis Law": {
+    "nationality": "Scotland",
+    "position": "Attack",
+    "clubs": [
+      "Huddersfield Town",
+      "Manchester City",
+      "Torino",
+      "Manchester United"
+    ],
+    "player_id": "custom:player:denis-law-scotland-attack",
+    "wikidata_qid": "Q233565"
+  },
+  "Flórián Albert": {
+    "nationality": "Hungary",
+    "position": "Attack",
+    "clubs": [
+      "Ferencváros"
+    ],
+    "player_id": "custom:player:florian-albert-hungary-attack",
+    "wikidata_qid": "Q201534"
+  },
+  "Gianni Rivera": {
+    "nationality": "Italy",
+    "position": "Midfield",
+    "clubs": [
+      "Alessandria",
+      "AC Milan"
+    ],
+    "player_id": "custom:player:gianni-rivera-italy-midfield",
+    "wikidata_qid": "Q230046"
+  },
+  "Igor Belanov": {
+    "nationality": "Russia",
+    "position": "Attack",
+    "clubs": [
+      "SKA Odesa",
+      "Chornomorets Odesa",
+      "Dynamo Kyiv",
+      "Borussia Mönchengladbach",
+      "Eintracht Braunschweig"
+    ],
+    "player_id": "custom:player:igor-belanov-russia-attack",
+    "wikidata_qid": "Q311410"
+  },
+  "Josef Masopust": {
+    "nationality": "Czech Republic",
+    "position": "Midfield",
+    "clubs": [
+      "Teplice",
+      "Dukla Prague"
+    ],
+    "player_id": "custom:player:josef-masopust-czech-republic-midfield",
+    "wikidata_qid": "Q223158"
+  },
+  "Kevin Keegan": {
+    "nationality": "England",
+    "position": "Attack",
+    "clubs": [
+      "Scunthorpe",
+      "Liverpool",
+      "Hamburger SV",
+      "Southampton",
+      "Newcastle United"
+    ],
+    "player_id": "custom:player:kevin-keegan-england-attack",
+    "wikidata_qid": "Q152832"
+  },
+  "Luis Suárez Miramontes": {
+    "nationality": "Spain",
+    "position": "Midfield",
+    "clubs": [
+      "Deportivo La Coruña",
+      "Barcelona",
+      "Inter",
+      "Sampdoria"
+    ],
+    "player_id": "custom:player:luis-suarez-miramontes-spain-midfield",
+    "wikidata_qid": "Q270367"
+  },
+  "Oleg Blokhin": {
+    "nationality": "Russia",
+    "position": "Attack",
+    "clubs": [
+      "Dynamo Kyiv",
+      "Vorwärts Steyr",
+      "Aris Limassol"
+    ],
+    "player_id": "custom:player:oleg-blokhin-russia-attack",
+    "wikidata_qid": "Q186691"
+  },
+  "Omar Sívori": {
+    "nationality": "Argentina",
+    "position": "Attack",
+    "clubs": [
+      "River Plate",
+      "Juventus",
+      "Napoli"
+    ],
+    "player_id": "custom:player:omar-sivori-argentina-attack",
+    "wikidata_qid": "Q220700"
+  },
+  "Paolo Rossi": {
+    "nationality": "Italy",
+    "position": "Attack",
+    "clubs": [
+      "Juventus",
+      "Como",
+      "Vicenza",
+      "Perugia",
+      "AC Milan",
+      "Hellas Verona"
+    ],
+    "player_id": 116757,
+    "wikidata_qid": "Q178628"
+  },
+  "Raymond Kopa": {
+    "nationality": "France",
+    "position": "Midfield",
+    "clubs": [
+      "Angers SCO",
+      "Stade Reims",
+      "Real Madrid"
+    ],
+    "player_id": "custom:player:raymond-kopa-france-midfield",
+    "wikidata_qid": "Q123118"
+  },
+  "Stanley Matthews": {
+    "nationality": "England",
+    "position": "Attack",
+    "clubs": [
+      "Stoke City",
+      "Blackpool"
+    ],
+    "player_id": "custom:player:stanley-matthews-england-attack",
+    "wikidata_qid": "Q216140"
   }
 }
