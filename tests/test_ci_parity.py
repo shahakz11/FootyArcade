@@ -19,6 +19,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from scripts.lint_composite_actions import parse_composite_action
 from scripts.run_unittest import (
     DEFAULT_MAX_JOBS,
     discover_target_test_ids,
@@ -54,6 +55,7 @@ SYNC_APPROVED_OVERRIDES_WORKFLOW_PATH = WORKFLOWS_DIR / "sync_approved_overrides
 DAILY_PUZZLE_AI_AUDIT_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_puzzle_ai_audit.yml"
 SYNC_BRANCH_PROTECTION_WORKFLOW_PATH = WORKFLOWS_DIR / "sync_branch_protection.yml"
 FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH = WORKFLOWS_DIR / "fetch_footballer_broll.yml"
+WEEKLY_OUTREACH_DISCOVERY_WORKFLOW_PATH = WORKFLOWS_DIR / "weekly_outreach_discovery.yml"
 SYNC_AUTOMATION_PR_ACTION_PATH = ACTIONS_DIR / "sync-automation-pr" / "action.yml"
 PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 PRETTIER_IGNORE_PATH = REPO_ROOT / ".prettierignore"
@@ -820,6 +822,173 @@ def _parse_workflow_write_permissions_and_checkouts(workflow_text: str) -> dict:
         "top_level_contents_write": top_level_contents_write,
         "jobs": jobs,
     }
+
+
+def _parse_workflow_upload_artifact_steps(workflow_text: str) -> list[dict[str, object]]:
+    """Parse `actions/upload-artifact` steps and their `with:` parameters using stdlib only."""
+    uploads: list[dict[str, object]] = []
+    in_jobs = False
+    job_indent: int | None = None
+    current_job: str | None = None
+    prop_indent: int | None = None
+    in_steps = False
+    step_item_indent: int | None = None
+    in_upload_step = False
+    upload_prop_indent: int | None = None
+    in_upload_with = False
+    upload_with_indent: int | None = None
+    block_scalar_parent_indent: int | None = None
+
+    for line_no, raw_line in enumerate(workflow_text.splitlines(), start=1):
+        stripped = raw_line.strip()
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+
+        if block_scalar_parent_indent is not None:
+            if not stripped or indent > block_scalar_parent_indent:
+                continue
+            block_scalar_parent_indent = None
+
+        if not stripped or stripped.startswith("#"):
+            continue
+
+        if indent == 0:
+            if re.match(r"^jobs:\s*(?:#.*)?$", stripped):
+                in_jobs = True
+                job_indent = None
+                current_job = None
+            else:
+                in_jobs = False
+                current_job = None
+                if _BLOCK_SCALAR_RE.search(stripped):
+                    block_scalar_parent_indent = indent
+            continue
+
+        if not in_jobs:
+            if _BLOCK_SCALAR_RE.search(stripped):
+                block_scalar_parent_indent = indent
+            continue
+
+        if job_indent is None:
+            job_indent = indent
+
+        if indent == job_indent:
+            job_match = _JOB_KEY_RE.match(stripped)
+            if job_match:
+                current_job = job_match.group(1)
+                prop_indent = None
+                in_steps = False
+                step_item_indent = None
+                in_upload_step = False
+                upload_prop_indent = None
+                in_upload_with = False
+                upload_with_indent = None
+            continue
+
+        if current_job is None or indent < job_indent:
+            continue
+
+        if prop_indent is None:
+            prop_indent = indent
+
+        if indent == prop_indent:
+            in_steps = False
+            step_item_indent = None
+            in_upload_step = False
+            upload_prop_indent = None
+            in_upload_with = False
+            upload_with_indent = None
+
+            if re.match(r"^steps:\s*(?:#.*)?$", stripped):
+                in_steps = True
+            elif _BLOCK_SCALAR_RE.search(stripped):
+                block_scalar_parent_indent = indent
+            continue
+
+        if in_steps:
+            if stripped.startswith("- ") and (
+                step_item_indent is None or indent == step_item_indent
+            ):
+                step_item_indent = indent
+                in_upload_step = False
+                upload_prop_indent = None
+                in_upload_with = False
+                upload_with_indent = None
+
+            if re.match(r"^(?:-\s*)?uses:\s*['\"]?actions/upload-artifact@", stripped):
+                uploads.append(
+                    {
+                        "job": current_job,
+                        "line": line_no,
+                        "name": None,
+                        "retention_days": None,
+                        "overwrite": None,
+                    }
+                )
+                in_upload_step = True
+                upload_prop_indent = indent + (2 if stripped.startswith("- ") else 0)
+                in_upload_with = False
+                upload_with_indent = None
+            elif in_upload_step:
+                if (
+                    upload_prop_indent is not None
+                    and indent <= upload_prop_indent
+                    and re.match(r"^with:\s*(?:#.*)?$", stripped)
+                ):
+                    in_upload_with = True
+                    upload_with_indent = indent
+                elif in_upload_with:
+                    if upload_with_indent is not None and indent <= upload_with_indent:
+                        in_upload_with = False
+                    else:
+                        name_match = re.match(r"^name:\s*(.+)$", stripped)
+                        if name_match:
+                            uploads[-1]["name"] = _unquote_yaml_scalar(name_match.group(1))
+                        else:
+                            retention_match = re.match(r"^retention-days:\s*(.+)$", stripped)
+                            if retention_match:
+                                uploads[-1]["retention_days"] = _unquote_yaml_scalar(
+                                    retention_match.group(1)
+                                )
+                            else:
+                                overwrite_match = re.match(r"^overwrite:\s*(.+)$", stripped)
+                                if overwrite_match:
+                                    raw_overwrite = _unquote_yaml_scalar(
+                                        overwrite_match.group(1)
+                                    ).lower()
+                                    if raw_overwrite == "true":
+                                        uploads[-1]["overwrite"] = True
+                                    elif raw_overwrite == "false":
+                                        uploads[-1]["overwrite"] = False
+                                    else:
+                                        uploads[-1]["overwrite"] = raw_overwrite
+
+        if _BLOCK_SCALAR_RE.search(stripped):
+            block_scalar_parent_indent = indent
+
+    return uploads
+
+
+def _find_upload_artifact_safety_violations(workflow_name: str, workflow_text: str) -> list[str]:
+    """Return violations for `actions/upload-artifact` steps missing retention or rerun safety."""
+    violations: list[str] = []
+    uploads = _parse_workflow_upload_artifact_steps(workflow_text)
+    for upload in uploads:
+        location = f"{workflow_name}:{upload['line']} (job {upload['job']})"
+        retention_days = upload["retention_days"]
+        if retention_days is None or not re.fullmatch(r"[1-9]\d*", str(retention_days)):
+            violations.append(
+                f"{location}: actions/upload-artifact must set a positive integer retention-days "
+                f"(got {retention_days!r})"
+            )
+        name = upload["name"]
+        has_run_attempt = isinstance(name, str) and "github.run_attempt" in name
+        has_overwrite = upload["overwrite"] is True
+        if not (has_overwrite or has_run_attempt):
+            violations.append(
+                f"{location}: actions/upload-artifact must set overwrite: true or include "
+                f"github.run_attempt in name (got name={name!r}, overwrite={upload['overwrite']!r})"
+            )
+    return violations
 
 
 def _strip_yaml_comment(value: str) -> str:
@@ -2135,12 +2304,68 @@ jobs:
         )
 
         pkg = json.loads(PACKAGE_JSON_PATH.read_text(encoding="utf-8"))
-        lint_js_script = pkg.get("scripts", {}).get("lint:js", "")
+        scripts = pkg.get("scripts", {})
+        lint_js_script = scripts.get("lint:js", "")
         self.assertIn(
             "--max-warnings=0",
             lint_js_script,
             "package.json scripts['lint:js'] must pass --max-warnings=0 to eslint",
         )
+
+        check_hygiene_script = scripts.get("check:hygiene", "")
+        self.assertIn(
+            "actionlint",
+            check_hygiene_script,
+            "package.json scripts['check:hygiene'] must run actionlint",
+        )
+        self.assertIn(
+            "bash -n",
+            check_hygiene_script,
+            "package.json scripts['check:hygiene'] must run bash -n on tracked shell scripts",
+        )
+        hygiene_loop_match = re.search(
+            r"for hook in (?P<hooks>[^;]+);\s*do\s+pre-commit run \"\$hook\" --all-files \|\| exit 1;\s*done",
+            check_hygiene_script,
+        )
+        self.assertIsNotNone(
+            hygiene_loop_match,
+            "package.json scripts['check:hygiene'] must loop over hooks with pre-commit run \"$hook\" --all-files || exit 1",
+        )
+        assert hygiene_loop_match is not None
+        hygiene_hooks_in_pkg = {
+            token for token in hygiene_loop_match.group("hooks").split() if token
+        }
+        self.assertEqual(
+            hygiene_hooks_in_pkg,
+            pre_commit_hooks_in_ci,
+            "package.json scripts['check:hygiene'] pre-commit hooks must match .github/workflows/lint.yml repo-hygiene hooks",
+        )
+
+        check_all_script = scripts.get("check:all", "")
+        self.assertIn(
+            "npm run check:hygiene",
+            check_all_script,
+            "package.json scripts['check:all'] must invoke npm run check:hygiene",
+        )
+
+        hygiene_doc_match = re.search(
+            r"(?m)^\|\s*`npm run check:hygiene`\s*\|[^\n]+$",
+            agents_text,
+        )
+        self.assertIsNotNone(
+            hygiene_doc_match,
+            "AGENTS.md must document npm run check:hygiene in Verification Commands",
+        )
+        assert hygiene_doc_match is not None
+        hygiene_doc_row = hygiene_doc_match.group(0)
+        self.assertIn("actionlint", hygiene_doc_row)
+        self.assertIn("bash -n", hygiene_doc_row)
+        for hook_id in sorted(pre_commit_hooks_in_ci):
+            self.assertIn(
+                hook_id,
+                hygiene_doc_row,
+                f"AGENTS.md npm run check:hygiene row must document pre-commit hook {hook_id!r}",
+            )
 
         eslint_config_text = ESLINT_CONFIG_PATH.read_text(encoding="utf-8")
         self.assertRegex(
@@ -2427,6 +2652,7 @@ jobs:
         }
         seen_names: list[str] = []
         seen_targets: dict[tuple[Path, str | None], str] = {}
+        ci_shard_targets: dict[tuple[str, str], list[tuple[Path, str | None]]] = {}
         overlaps: list[str] = []
         for shard_id, body in zip(shard_ids, shard_bodies):
             name_match = re.search(r"(?m)^\s*name:\s*([A-Za-z0-9_-]+)\s*$", body)
@@ -2464,6 +2690,7 @@ jobs:
                 0,
                 f"Playwright shard {shard_id} must declare at least one test target",
             )
+            ci_shard_targets[(shard_id, shard_name)] = targets
             for target in targets:
                 if target in seen_targets:
                     rel = target[0].relative_to(REPO_ROOT)
@@ -2490,6 +2717,47 @@ jobs:
             [],
             f"Playwright shards have overlapping targets: {overlaps}",
         )
+
+        # Verify AGENTS.md Playwright E2E shard commands match ci.yml targets exactly
+        agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")
+        agents_e2e_block_match = re.search(
+            r"Playwright E2E Tests[\s\S]*?```bash\n(?P<block>[\s\S]*?)```",
+            agents_text,
+        )
+        self.assertIsNotNone(
+            agents_e2e_block_match,
+            "AGENTS.md must contain a bash code block under Playwright E2E Tests",
+        )
+        assert agents_e2e_block_match is not None
+        agents_shard_parts = re.split(
+            r"(?m)^\s*#\s*Shard\s+(\d+)\s+\(([A-Za-z0-9_-]+)[^)]*\)\s*$",
+            agents_e2e_block_match.group("block"),
+        )
+        doc_shard_ids = agents_shard_parts[1::3]
+        doc_shard_names = agents_shard_parts[2::3]
+        doc_shard_bodies = agents_shard_parts[3::3]
+        self.assertEqual(
+            doc_shard_ids,
+            shard_ids,
+            f"AGENTS.md Playwright E2E shard IDs {doc_shard_ids} must match ci.yml {shard_ids}",
+        )
+        self.assertEqual(
+            doc_shard_names,
+            seen_names,
+            f"AGENTS.md Playwright E2E shard names {doc_shard_names} must match ci.yml {seen_names}",
+        )
+        for doc_id, doc_name, doc_body in zip(doc_shard_ids, doc_shard_names, doc_shard_bodies):
+            self.assertIn(
+                "scripts/run_unittest.py --fail-on-skip",
+                doc_body,
+                f"AGENTS.md Shard {doc_id} ({doc_name}) must use scripts/run_unittest.py --fail-on-skip",
+            )
+            doc_targets = _extract_python_test_targets(doc_body)
+            self.assertEqual(
+                doc_targets,
+                ci_shard_targets[(doc_id, doc_name)],
+                f"AGENTS.md Shard {doc_id} ({doc_name}) targets must match .github/workflows/ci.yml",
+            )
 
         # Verify Node setup, targeted pinned axe-core cache/install, and AXE_CORE_PATH are gated on matrix.needs_axe
         self.assertRegex(
@@ -2556,6 +2824,142 @@ jobs:
         self.assertIn("if: ${{ !cancelled() }}", aggregator_block)
         self.assertNotIn("if: always()", aggregator_block)
         self.assertIn("needs.playwright-e2e-shard.result", aggregator_block)
+
+    def test_setup_playwright_chromium_cache_recovery_branches(self):
+        action_path = ACTIONS_DIR / "setup-playwright-chromium" / "action.yml"
+        parsed = parse_composite_action(action_path.read_text(encoding="utf-8"), action_path)
+        install_steps = [
+            step for step in parsed.steps if step.name == "Install Playwright Chromium dependencies"
+        ]
+        self.assertEqual(
+            len(install_steps),
+            1,
+            "setup-playwright-chromium must define the Install Playwright Chromium dependencies step",
+        )
+        install_step = install_steps[0]
+        self.assertEqual(install_step.shell, "bash")
+        self.assertIsNotNone(install_step.run)
+        step_script = install_step.run
+
+        def _run_step(
+            *,
+            cache_hit: str,
+            setup_cache: str,
+            ldd_mode: str = "ok",
+        ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                tmp_path = Path(tmpdir)
+                fake_home = tmp_path / "home"
+                fake_home.mkdir()
+                bin_dir = tmp_path / "bin"
+                bin_dir.mkdir()
+                log_file = tmp_path / "python3_calls.log"
+
+                python3_stub = bin_dir / "python3"
+                python3_stub.write_text(
+                    '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$STUB_PYTHON_LOG"\n',
+                    encoding="utf-8",
+                )
+                python3_stub.chmod(0o755)
+
+                ldd_stub = bin_dir / "ldd"
+                ldd_stub.write_text(
+                    "#!/usr/bin/env bash\n"
+                    'case "${STUB_LDD_MODE:-ok}" in\n'
+                    "  ok)\n"
+                    '    echo "    libnss3.so => /usr/lib/x86_64-linux-gnu/libnss3.so (0x00007f)"\n'
+                    "    exit 0\n"
+                    "    ;;\n"
+                    "  missing)\n"
+                    '    echo "    libgbm.so.1 => not found"\n'
+                    "    exit 0\n"
+                    "    ;;\n"
+                    "  fail)\n"
+                    '    echo "ldd: failed" >&2\n'
+                    "    exit 1\n"
+                    "    ;;\n"
+                    "esac\n",
+                    encoding="utf-8",
+                )
+                ldd_stub.chmod(0o755)
+
+                cache_root = fake_home / ".cache" / "ms-playwright"
+                if setup_cache == "empty":
+                    cache_root.mkdir(parents=True)
+                elif setup_cache == "corrupted":
+                    chrome_bin = cache_root / "chromium-1255" / "chrome-linux" / "chrome"
+                    chrome_bin.parent.mkdir(parents=True)
+                    chrome_bin.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+                    chrome_bin.chmod(0o644)
+                elif setup_cache == "executable":
+                    chrome_bin = cache_root / "chromium-1255" / "chrome-linux" / "chrome"
+                    chrome_bin.parent.mkdir(parents=True)
+                    chrome_bin.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+                    chrome_bin.chmod(0o755)
+
+                env = os.environ.copy()
+                env.update(
+                    {
+                        "HOME": str(fake_home),
+                        "PATH": f"{bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
+                        "CACHE_HIT": cache_hit,
+                        "STUB_PYTHON_LOG": str(log_file),
+                        "STUB_LDD_MODE": ldd_mode,
+                    }
+                )
+                proc = subprocess.run(
+                    ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step_script],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                calls = (
+                    log_file.read_text(encoding="utf-8").splitlines() if log_file.exists() else []
+                )
+                return proc, calls
+
+        cases = [
+            (
+                "cache_miss",
+                {"cache_hit": "false", "setup_cache": "none", "ldd_mode": "ok"},
+                ["-m playwright install --with-deps chromium"],
+            ),
+            (
+                "empty_cache_hit",
+                {"cache_hit": "true", "setup_cache": "empty", "ldd_mode": "ok"},
+                ["-m playwright install --with-deps chromium"],
+            ),
+            (
+                "corrupted_non_executable_cache_hit",
+                {"cache_hit": "true", "setup_cache": "corrupted", "ldd_mode": "ok"},
+                ["-m playwright install --with-deps chromium"],
+            ),
+            (
+                "cache_hit_missing_ldd_library",
+                {"cache_hit": "true", "setup_cache": "executable", "ldd_mode": "missing"},
+                ["-m playwright install-deps chromium"],
+            ),
+            (
+                "healthy_cache_hit",
+                {"cache_hit": "true", "setup_cache": "executable", "ldd_mode": "ok"},
+                [],
+            ),
+        ]
+
+        for label, kwargs, expected_calls in cases:
+            with self.subTest(case=label):
+                proc, calls = _run_step(**kwargs)
+                self.assertEqual(
+                    proc.returncode,
+                    0,
+                    f"{label} exited with {proc.returncode}: stdout={proc.stdout!r}, stderr={proc.stderr!r}",
+                )
+                self.assertEqual(
+                    calls,
+                    expected_calls,
+                    f"Unexpected playwright commands for {label}: {calls!r}",
+                )
 
     def test_deploy_workflow_hardens_artifact_integrity_provenance_and_firebase_cli(self):
         workflow_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -4658,6 +5062,70 @@ updates:
             ),
             "scripts/sync_fixtures_calendar.py validation must remain in compile_and_stage",
         )
+
+    def test_deploy_and_scheduled_artifact_uploads_are_rerun_safe_with_bounded_retention(self):
+        scoped_workflows = (
+            DEPLOY_WORKFLOW_PATH,
+            DAILY_PUZZLE_AI_AUDIT_WORKFLOW_PATH,
+            FETCH_FOOTBALLER_BROLL_WORKFLOW_PATH,
+            WEEKLY_OUTREACH_DISCOVERY_WORKFLOW_PATH,
+            DAILY_SHORTS_WORKFLOW_PATH,
+        )
+
+        all_violations: list[str] = []
+        uploads_by_workflow: dict[str, list[dict[str, object]]] = {}
+        for wf_path in scoped_workflows:
+            self.assertTrue(wf_path.is_file(), f"Missing workflow file: {wf_path}")
+            wf_text = wf_path.read_text(encoding="utf-8")
+            uploads = _parse_workflow_upload_artifact_steps(wf_text)
+            self.assertGreaterEqual(
+                len(uploads),
+                1,
+                f"Expected at least one actions/upload-artifact step in {wf_path.name}",
+            )
+            uploads_by_workflow[wf_path.name] = uploads
+            all_violations.extend(_find_upload_artifact_safety_violations(wf_path.name, wf_text))
+
+        self.assertEqual(
+            all_violations,
+            [],
+            "Deploy and scheduled artifact uploads must set retention-days and be rerun-safe:\n"
+            + "\n".join(all_violations),
+        )
+
+        # deploy.yml must keep the static compiled-site name with overwrite: true for partial reruns
+        deploy_uploads = uploads_by_workflow["deploy.yml"]
+        self.assertEqual(len(deploy_uploads), 1)
+        self.assertEqual(deploy_uploads[0]["name"], "compiled-site")
+        self.assertIs(deploy_uploads[0]["overwrite"], True)
+        self.assertEqual(deploy_uploads[0]["retention_days"], "1")
+
+        # daily_puzzle_ai_audit.yml must bound retention to 14 days and scope by run_attempt
+        audit_uploads = uploads_by_workflow["daily_puzzle_ai_audit.yml"]
+        self.assertEqual(len(audit_uploads), 1)
+        self.assertEqual(audit_uploads[0]["retention_days"], "14")
+        self.assertIn("github.run_attempt", str(audit_uploads[0]["name"]))
+
+        # Negative regression checks: ensure missing retention-days or static rerun-unsafe uploads fail
+        unsafe_workflow = (
+            "name: Synthetic\n"
+            "jobs:\n"
+            "  build:\n"
+            "    runs-on: ubuntu-latest\n"
+            "    steps:\n"
+            "      - name: Upload without retention or rerun safety\n"
+            "        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9\n"
+            "        with:\n"
+            "          name: static-report\n"
+            "          path: /tmp/report.json\n"
+            "          overwrite: false\n"
+        )
+        synthetic_violations = _find_upload_artifact_safety_violations(
+            "synthetic.yml", unsafe_workflow
+        )
+        self.assertEqual(len(synthetic_violations), 2, synthetic_violations)
+        self.assertTrue(any("retention-days" in v for v in synthetic_violations))
+        self.assertTrue(any("overwrite: true" in v for v in synthetic_violations))
 
 
 class TestRunUnittestParallelRunner(unittest.TestCase):

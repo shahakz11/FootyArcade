@@ -2,7 +2,7 @@
   "version": 1,
   "routes": {
     "about.html": {
-      "sha256": "8aa4e10f81e0116e11d22c0442838d919bb55eba1a2fd4d1c6ea7d969f92e2b5",
+      "sha256": "9dbbac3871b3e6833ff890818e2a86070f07519a24d5bbf625309dd4ef2c1dcc",
       "lastmod": "2026-12-25"
     },
     "awards/ballon-dor/index.html": {
@@ -178,7 +178,7 @@
       "lastmod": "2026-12-25"
     },
     "es/about.html": {
-      "sha256": "1563a16c48053fada2e81a065bdbb3caa6cf4c9dc69fae976bcdf14156e9fbab",
+      "sha256": "de79e7a0a8b952c4543372794398da4e80f5ecf98463bf5172a0ea309d896ef2",
       "lastmod": "2026-12-25"
     },
     "es/clubes/ac-milan/index.html": {
@@ -434,7 +434,7 @@
       "lastmod": "2026-12-25"
     },
     "es/jugar/reto-online/index.html": {
-      "sha256": "a7ebb40959268922bde6957d6e3099e0317f22b3336708350324eacfbfc4686e",
+      "sha256": "c868993c90d5d13d25e5e5bdc986173128b58cf051b409c70a379dcf0dbaace2",
       "lastmod": "2026-12-25"
     },
     "es/ligas/bundesliga/cadena-de-jugadores/index.html": {
@@ -1414,7 +1414,7 @@
       "lastmod": "2026-12-25"
     },
     "play/online-challenge/index.html": {
-      "sha256": "197d859efbd66c97cb8329bfe5b2c82a00d55ed15cce25746f5a3b7b3f055b74",
+      "sha256": "fe2bcdb8158d25e1b8fe89d68cec25ab4ddfa1c4755135ab2a74dc1f2199e219",
       "lastmod": "2026-12-25"
     },
     "play/pass-and-play/index.html": {

@@ -970,6 +970,22 @@ def _verify_curated_league_mode_pages(dist_dir: Path) -> list[str]:
     sitemap_text = sitemap_path.read_text(encoding="utf-8") if sitemap_path.is_file() else ""
     llms_path = dist_dir / "llms.txt"
     llms_text = llms_path.read_text(encoding="utf-8") if llms_path.is_file() else ""
+    llms_full_path = dist_dir / "llms-full.txt"
+    llms_full_text = llms_full_path.read_text(encoding="utf-8") if llms_full_path.is_file() else ""
+
+    if llms_path.is_file():
+        llms_bytes = llms_path.stat().st_size
+        if llms_bytes >= 10240:
+            errors.append(
+                f"dist/llms.txt exceeds 10,240-byte concise manifest budget: {llms_bytes} bytes"
+            )
+        for required_ptr in (
+            f"{SITE_URL}/leagues/",
+            f"{SITE_URL}/es/ligas/",
+            f"{SITE_URL}/llms-full.txt",
+        ):
+            if required_ptr not in llms_text:
+                errors.append(f"dist/llms.txt missing directory pointer: {required_ptr}")
 
     for _, en_path, es_path in CURATED_LEAGUE_MODE_ROUTES:
         en_url = f"{SITE_URL}{en_path}"
@@ -1007,9 +1023,9 @@ def _verify_curated_league_mode_pages(dist_dir: Path) -> list[str]:
                 errors.append(
                     f"Curated League x Mode URL missing from dist/sitemap.xml: {expected_canon}"
                 )
-            if llms_text and expected_canon not in llms_text:
+            if llms_full_text and expected_canon not in llms_full_text:
                 errors.append(
-                    f"Curated League x Mode URL missing from dist/llms.txt: {expected_canon}"
+                    f"Curated League x Mode URL missing from dist/llms-full.txt: {expected_canon}"
                 )
 
     return errors
@@ -1068,6 +1084,19 @@ def _verify_entity_hubs(dist_dir: Path) -> list[str]:
     sitemap_text = sitemap_path.read_text(encoding="utf-8") if sitemap_path.is_file() else ""
     llms_path = dist_dir / "llms.txt"
     llms_text = llms_path.read_text(encoding="utf-8") if llms_path.is_file() else ""
+    llms_full_path = dist_dir / "llms-full.txt"
+    llms_full_text = llms_full_path.read_text(encoding="utf-8") if llms_full_path.is_file() else ""
+    if llms_text:
+        for required_dir in (
+            f"{SITE_URL}/clubs/",
+            f"{SITE_URL}/es/clubes/",
+            f"{SITE_URL}/nations/",
+            f"{SITE_URL}/es/selecciones/",
+        ):
+            if required_dir not in llms_text:
+                errors.append(
+                    f"Entity directory pointer missing from dist/llms.txt: {required_dir}"
+                )
     og_image_re = re.compile(r'<meta\s+property="og:image"\s+content="([^"]+)"')
     max_og_bytes = 150 * 1024
 
@@ -1103,8 +1132,8 @@ def _verify_entity_hubs(dist_dir: Path) -> list[str]:
                     )
             if sitemap_text and f"<loc>{expected_canon}</loc>" not in sitemap_text:
                 errors.append(f"Entity hub URL missing from dist/sitemap.xml: {expected_canon}")
-            if llms_text and expected_canon not in llms_text:
-                errors.append(f"Entity hub URL missing from dist/llms.txt: {expected_canon}")
+            if llms_full_text and expected_canon not in llms_full_text:
+                errors.append(f"Entity hub URL missing from dist/llms-full.txt: {expected_canon}")
 
             og_match = og_image_re.search(html_text)
             if not og_match:

@@ -256,9 +256,12 @@ class TestExpansionRollout(unittest.TestCase):
             self.assertNotIn(f"/es/clubes/{blocked_slug}/", sitemap_core)
 
     def test_europa_league_and_ballon_dor_hubs_verified_data_and_schema(self):
-        """UEFA Europa League and Ballon d'Or EN/ES hubs exist with verified tables, zero empty tbodies, JSON-LD, and sitemap/llms parity."""
+        """UEFA Europa League and Ballon d'Or EN/ES hubs exist with verified tables, zero empty tbodies, JSON-LD, and sitemap/llms-full parity."""
         sitemap_core = (REPO_ROOT / "sitemap-core.xml").read_text(encoding="utf-8")
         llms_txt = (REPO_ROOT / "llms.txt").read_text(encoding="utf-8")
+        llms_full_txt = (REPO_ROOT / "llms-full.txt").read_text(encoding="utf-8")
+        self.assertLess(len(llms_txt.encode("utf-8")), 10240)
+        self.assertIn(f"{SITE_ORIGIN}/llms-full.txt", llms_txt)
         for rel_path, expected_token in (
             ("/leagues/europa-league/", "140"),
             ("/es/ligas/europa-league/", "140"),
@@ -282,7 +285,7 @@ class TestExpansionRollout(unittest.TestCase):
                 f"{rel_path} missing required JSON-LD types; got {types}",
             )
             self.assertIn(rel_path, sitemap_core, f"{rel_path} missing from sitemap-core.xml")
-            self.assertIn(rel_path, llms_txt, f"{rel_path} missing from llms.txt")
+            self.assertIn(rel_path, llms_full_txt, f"{rel_path} missing from llms-full.txt")
 
     def test_6_playable_modifier_hubs_and_crosslinks(self):
         """All 6 EN/ES playable modifier hubs exist with instant launchers and cross-links."""
