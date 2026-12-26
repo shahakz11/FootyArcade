@@ -4962,9 +4962,10 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
     """
     Renders the VAR-grounded Football Trivia Mistakes & Traps pillar page
     (/guides/football-trivia-mistakes/ & /es/guias/errores-trivia-futbol/)
-    with 5 verified 134-167 word citable Transfermarkt answer blocks,
-    a quick-reference myth-vs-fact table, 5 FAQs, and Article + Dataset +
-    BreadcrumbList + FAQPage JSON-LD.
+    with 16 verified 134-167 word citable Transfermarkt/Wikidata answer blocks
+    (4,500+ words per locale), a 16-row myth-vs-fact table, chapter jump links,
+    inline links to daily game modes and club/league/award hubs, 10 FAQs, and
+    Article + Dataset + BreadcrumbList + FAQPage JSON-LD.
     """
     from scripts import build_entity_hubs
 
@@ -4988,60 +4989,128 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
         else GUIDE_ROUTES["guides_index"]["en_path"]
     )
     game_prefix = "/es/games/" if is_es else "/games/"
-    var_modes, fixed_modes = get_var_mode_lists(games, lang=lang)
+    var_modes, _fixed_modes = get_var_mode_lists(games, lang=lang)
     var_list_str = format_localized_list(var_modes, lang=lang)
 
     if is_es:
-        title = "Errores de Trivia de Fútbol y Trampas VAR | Playmaker"
+        title = "16 Errores de Trivia de Fútbol y Trampas VAR | Playmaker"
         description = (
-            "Guía VAR de Playmaker: 5 errores clave en trivia de fútbol "
-            "(cesiones, euros vs. libras, cantera, doble nacionalidad y cortes de época)."
+            "Guía VAR definitiva de Playmaker con 16 trampas verificadas en Transfermarkt y "
+            "Wikidata: cesiones, euros vs. libras, cantera, Europa League, Balón de Oro y más."
         )
         h1_html = (
-            'ERRORES Y TRAMPAS DE <span class="text-primary-container neon-text-glow">'
+            '16 ERRORES Y TRAMPAS DE <span class="text-primary-container neon-text-glow">'
             "TRIVIA DE FÚTBOL</span>"
         )
         subtitle = (
-            "Los 5 fallos más repetidos en el motor VAR de Playmaker, explicados con bloques "
-            "verificados en Transfermarkt (actualizados a junio de 2026) para proteger tu racha."
+            "Manual completo del motor VAR de Playmaker: 16 capítulos verificados con registros de "
+            "Transfermarkt y Wikidata (actualizados a junio de 2026) para proteger tu racha diaria."
         )
         crumb_label = "Errores y Trampas VAR"
-        table_h2 = "RESUMEN VAR: 5 TRAMPAS FRECUENTES FRENTE A LA REGLA VERIFICADA"
-        table_pill = "TRANSFERMARKT · JUNIO 2026"
+        toc_h2 = "ÍNDICE RÁPIDO DE LOS 16 CAPÍTULOS VAR"
+        table_h2 = "RESUMEN VAR: 16 TRAMPAS FRECUENTES FRENTE A LA REGLA VERIFICADA"
+        table_pill = "TRANSFERMARKT & WIKIDATA · JUNIO 2026"
         th_cat = "Categoría VAR"
         th_myth = "Error Habitual del Jugador"
         th_rule = "Regla Verificada en Playmaker"
         th_example = "Ejemplo Verificado"
+        practice_label = "PRACTICA Y VERIFICA:"
         summary_rows = [
             (
-                "Cesiones vs. Traspasos Permanentes",
+                "1. Cesiones vs. Traspasos Permanentes",
                 "Contar préstamos con opción o cesiones previas en Top Fichajes y Conexión de Clubes.",
                 "Solo entran traspasos permanentes con coste en euros (€) en el año de compra definitiva.",
                 "Kylian Mbappé: 2018 (€180.0M), no la cesión de 2017.",
             ),
             (
-                "Euros (€) vs. Libras Esterlinas (£)",
+                "2. Euros (€) vs. Libras Esterlinas (£)",
                 "Ordenar fichajes ingleses según titulares en libras con variables máximas.",
                 "Todos los importes se normalizan en euros (€) según Transfermarkt sin variables no cumplidas.",
                 "Declan Rice (€116.6M) supera a Moisés Caicedo (€116.0M).",
             ),
             (
-                "Cantera vs. Partidos Sénior",
+                "3. Cantera vs. Partidos Sénior",
                 "Usar etapas juveniles, Primavera o filiales sin debut oficial con el primer equipo.",
                 "Pasaporte FC, Esto y Aquello y Cadena de Jugadores exigen partidos oficiales sénior.",
                 "Solo cuentan presencias sénior oficiales desde 1990 en Pasaporte FC.",
             ),
             (
-                "Doble Nacionalidad y Pasaportes",
+                "4. Doble Nacionalidad y Pasaportes",
                 "Asumir que un pasaporte comunitario europeo cuenta como selección en Pasaporte FC.",
                 "Cada futbolista se asigna únicamente a su nacionalidad FIFA principal en Transfermarkt.",
                 "Alexis Sánchez es el sello único de Chile en el Arsenal.",
             ),
             (
-                "Cortes de Época y Rondas Previas",
+                "5. Cortes de Época y Rondas Previas",
                 "Incluir goles de rondas previas de Champions o suplentes de prórroga en Once Inicial.",
                 "Máximos Goleadores cubre 2012/13–2025/26 desde fase de grupos; Once Inicial usa solo titulares.",
                 "14 temporadas verificadas de liga y Champions (2012/13–2025/26).",
+            ),
+            (
+                "6. Cláusulas de Recompra y Trueques",
+                "Restar el precio neto en trueques o ignorar el importe bruto de una recompra oficial.",
+                "Transfermarkt registra cada movimiento permanente por su valoración contable oficial en euros.",
+                "Arthur (€80.6M) y Miralem Pjanić (€60.0M) cuentan por separado.",
+            ),
+            (
+                "7. Agentes Libres y Ley Bosman (€0)",
+                "Introducir fichajes a coste cero como Lionel Messi al PSG en tableros de Top Fichajes.",
+                "Los traspasos gratuitos (€0) quedan fuera de Top Fichajes pero valen en modos de apariciones.",
+                "Messi al PSG (€0) vale en Esto y Aquello, no en Top Fichajes.",
+            ),
+            (
+                "8. Champions vs. UEFA Europa League",
+                "Mezclar goleadores de Europa League con tableros de Champions o rondas previas.",
+                "Europa League tiene su propio registro verificado de 140 filas en 14 temporadas (2012/13–2025/26).",
+                "140 registros verificados de Europa League separados de la UCL.",
+            ),
+            (
+                "9. Eras del Balón de Oro (1956–2025)",
+                "Suponer que Pelé o Maradona ganaron el trofeo original o confundir la edición cancelada de 2020.",
+                "Hasta 1994 solo votaban europeos; 2020 no tuvo ganador y el registro suma 34 leyendas resueltas.",
+                "George Weah (1995) fue el primer ganador no europeo oficial.",
+            ),
+            (
+                "10. Puentes Sudamérica–Europa (CONMEBOL)",
+                "Olvidar la venta directa desde Palmeiras, River Plate o Flamengo al comparar récords.",
+                "Las ventas verificadas desde clubes sudamericanos entran en el libro global de Transfermarkt.",
+                "Palmeiras, River Plate y Flamengo superan el corte VAR de Playmaker.",
+            ),
+            (
+                "11. Mercado de Invierno y Goles Divididos",
+                "Sumar goles de dos ligas distintas en una misma temporada de Máximos Goleadores.",
+                "Cada tablero de Máximos Goleadores cuenta solo goles marcados en esa competición y temporada.",
+                "Un traspaso en enero mantiene separados los goles de cada liga.",
+            ),
+            (
+                "12. Minutos Compartidos vs. Mismo Vestuario",
+                "Asumir que coincidir en una plantilla sin compartir minutos cuenta en Jugó Con.",
+                "Jugó Con ordena compañeros según partidos oficiales compartidos sobre el césped.",
+                "Lesiones largas o banquillo sin minutos reducen el puesto en Jugó Con.",
+            ),
+            (
+                "13. Alias de Clubes y Nombres Oficiales",
+                "Creer que AS Monaco y Monaco o Inter y FC Internazionale son entidades distintas.",
+                "Playmaker normaliza alias oficiales y nombres históricos hacia un único identificador de club.",
+                "AS Monaco, Sporting CP y Bayer 04 Leverkusen unifican sus alias.",
+            ),
+            (
+                "14. Internacionalidades vs. Clubes",
+                "Confundir partidos con la selección absoluta con apariciones de club en Pasaporte FC.",
+                "Pasaporte FC combina apariciones sénior de club desde 1990 con nacionalidad FIFA principal.",
+                "No hace falta debutar en un Mundial para sellar un país en Pasaporte FC.",
+            ),
+            (
+                "15. Valor de Mercado vs. Precio de Traspaso",
+                "Usar el precio histórico pagado en vez de la tasación vigente en Más o Menos.",
+                "Más o Menos compara valores de mercado actualizados, no el importe de traspasos pasados.",
+                "Un jugador fichado libre puede liderar el valor de mercado actual.",
+            ),
+            (
+                "16. Trivia Inversa en Cualquiera Menos",
+                "Nombrar al astro excluido o desperdiciar vidas en respuestas de una sola columna.",
+                "En Cualquiera Menos el jugador vetado resta vida; los perfiles comodín resuelven varias tablas.",
+                "Un centrocampista con doble paso de club acelera tableros de 3 criterios.",
             ),
         ]
         var_blocks = [
@@ -5064,6 +5133,19 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     "ese club sí cuenta en Esto y Aquello, Jugó Con y Pasaporte FC. Distinguir entre "
                     "traspasos permanentes con coste y apariciones sénior evita perder vidas evitables."
                 ),
+                (
+                    "Antes de confirmar una respuesta en modos de mercado, pregúntate si el club comprador "
+                    "adquirió los derechos federativos definitivos en esa ventana o si la operación se firmó "
+                    "como cesión con opción de compra posterior. En el caso de grandes ventas del AS Monaco "
+                    "o del Atlético de Madrid, verificar el año exacto de ejecución definitiva te ahorra "
+                    "fallos en los últimos huecos de Top Fichajes y Destino de Fichaje."
+                ),
+                [
+                    (f"{game_prefix}top_transfers.html", "Jugar Top Fichajes"),
+                    (f"{game_prefix}transfer_destination.html", "Jugar Destino de Fichaje"),
+                    ("/es/clubes/paris-saint-germain/", "Hub de PSG"),
+                    ("/es/clubes/as-monaco/", "Hub de AS Monaco"),
+                ],
             ),
             (
                 "euro-vs-pound",
@@ -5085,6 +5167,18 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     "Si detectas una discrepancia real en un fichaje reciente, puedes activar el botón "
                     "Revisar VAR en cualquiera de los modos habilitados."
                 ),
+                (
+                    "La diferencia cambiaria histórica explica por qué dos fichajes anunciados en Inglaterra "
+                    "por £100M en años distintos aparecen separados por varios millones en euros dentro de "
+                    "Transfermarkt. Consultar los hubs de Chelsea, Arsenal, Liverpool o Newcastle United "
+                    "permite memorizar los tramos exactos en euros antes de afrontar el reto diario."
+                ),
+                [
+                    (f"{game_prefix}top_transfers.html", "Jugar Top Fichajes"),
+                    ("/es/ligas/premier-league/", "Hub Premier League"),
+                    ("/es/clubes/arsenal/", "Hub de Arsenal"),
+                    ("/es/clubes/chelsea/", "Hub de Chelsea"),
+                ],
             ),
             (
                 "academy-vs-senior",
@@ -5105,6 +5199,18 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     "Chelsea, Manchester City, Real Madrid o Juventus, donde comprobar si existió "
                     "debut sénior real protege tus vidas y mantiene intacta tu racha diaria."
                 ),
+                (
+                    "Un truco fiable para no caer en la trampa de la cantera consiste en recordar un partido "
+                    "oficial concreto —liga, copa doméstica o competición europea— en el que el jugador "
+                    "saltó al campo con el primer equipo. Si solo recuerdas partidos de Youth League o "
+                    "amistosos de pretemporada, busca un perfil sénior consolidado para asegurar la casilla."
+                ),
+                [
+                    (f"{game_prefix}passport_fc.html", "Jugar Pasaporte FC"),
+                    (f"{game_prefix}this_and_that.html", "Jugar Esto y Aquello"),
+                    ("/es/clubes/real-madrid/", "Hub de Real Madrid"),
+                    ("/es/clubes/barcelona/", "Hub de Barcelona"),
+                ],
             ),
             (
                 "dual-nationality",
@@ -5126,6 +5232,18 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     "camiseta defendió en torneos oficiales FIFA resuelve la mayoría de dudas antes "
                     "de arriesgar una vida en el nivel Difícil o El Unicornio."
                 ),
+                (
+                    "Esta regla es especialmente útil en selecciones con fuerte diáspora futbolística como "
+                    "Marruecos, Francia, España, Italia o Estados Unidos. Si un jugador cambió de federación "
+                    "antes de un Mundial o una Copa África, piensa siempre en la bandera FIFA bajo la que "
+                    "compite en la categoría absoluta actual."
+                ),
+                [
+                    (f"{game_prefix}passport_fc.html", "Jugar Pasaporte FC"),
+                    ("/es/selecciones/", "Las 16 Selecciones"),
+                    ("/es/selecciones/espana/", "Hub de España"),
+                    ("/es/selecciones/marruecos/", "Hub de Marruecos"),
+                ],
             ),
             (
                 "era-cutoffs",
@@ -5147,6 +5265,348 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     "casilla oculta. Recordar estas fronteras temporales te ahorra fallos frustrantes "
                     "en los retos diarios y en los packs por competición."
                 ),
+                (
+                    "Cuando juegues Once Inicial en finales míticas, desconfía de los revulsivos famosos "
+                    "que marcaron entrando en la segunda parte. Reconstruye primero la línea defensiva y "
+                    "el portero titular desde el saque inicial antes de completar los atacantes."
+                ),
+                [
+                    (f"{game_prefix}linem_up.html", f"Jugar {linem_name}"),
+                    (f"{game_prefix}top_scorers.html", "Jugar Máximos Goleadores"),
+                    ("/es/ligas/champions-league/", "Hub Champions League"),
+                ],
+            ),
+            (
+                "buyback-and-swaps",
+                "TRAMPA VAR #6 · INGENIERÍA DE FICHAJES",
+                "Cláusulas de recompra, trueques contables y pagos fraccionados en Transfermarkt",
+                "#10b981",
+                (
+                    "Los intercambios de jugadores y las cláusulas de recompra generan algunas de las "
+                    "sorpresas más frecuentes en Top Fichajes y Conexión de Clubes porque los aficionados "
+                    "recuerdan el saldo neto en efectivo y no la cifra bruta registrada por los clubes. "
+                    "En la base histórica de Transfermarkt actualizada a junio de 2026, cada movimiento "
+                    "permanente dentro de un trueque se contabiliza como un traspaso independiente con "
+                    "su valoración oficial declarada en euros (€). El paradigma moderno es la operación "
+                    "de 2020 entre FC Barcelona y Juventus: Arthur Melo figura como venta de €80.6M y "
+                    "Miralem Pjanić como llegada de €60.0M, sin compensarse entre sí en el libro de "
+                    "traspasos. Exactamente igual ocurre con las recompras ejecutadas por Real Madrid, "
+                    "Chelsea o Juventus, donde el precio de retorno vuelve a computar como fichaje "
+                    "permanente completo. Recordar que los libros contables de Transfermarkt nunca "
+                    "restan trueques explica por qué ciertos centrocampistas aparecen inesperadamente "
+                    "en los diez fichajes más caros de su club."
+                ),
+                (
+                    "Si un tablero de Top Fichajes del Barcelona, la Juventus o el Atlético de Madrid "
+                    "te deja un hueco alto difícil de explicar por fama deportiva, piensa en grandes "
+                    "operaciones cruzadas o recompras de la última década valoradas por encima de €50M."
+                ),
+                [
+                    (f"{game_prefix}top_transfers.html", "Jugar Top Fichajes"),
+                    (f"{game_prefix}club_connect.html", "Jugar Conexión de Clubes"),
+                    ("/es/clubes/juventus/", "Hub de Juventus"),
+                    ("/es/clubes/barcelona/", "Hub de Barcelona"),
+                ],
+            ),
+            (
+                "free-bosman-transfers",
+                "TRAMPA VAR #7 · AGENTES LIBRES",
+                "Traspasos gratuitos, Ley Bosman (€0) y diferencia entre fichaje pagado y carrera",
+                "#06b6d4",
+                (
+                    "Desde la sentencia Bosman de 1995, algunos de los movimientos más mediáticos de la "
+                    "historia reciente se cerraron con carta de libertad y prima de fichaje privada sin "
+                    "traspaso entre clubes. Lionel Messi al Paris Saint-Germain, Robert Lewandowski al "
+                    "Bayern de Múnich, Kylian Mbappé al Real Madrid o David Alaba al Santiago Bernabéu "
+                    "se registran con coste oficial de €0 en Transfermarkt. Como consecuencia directa, "
+                    "ningún agente libre entra jamás en los tableros de Top Fichajes ni en las listas de "
+                    "fichajes récord de los hubs de clubes, por muy alto que fuese su salario o su bono "
+                    "de firma. Sin embargo, en cuanto disputan su primer partido oficial sénior con el "
+                    "nuevo escudo, esos mismos futbolistas pasan a ser totalmente válidos en Esto y "
+                    "Aquello, Pasaporte FC, Cadena de Jugadores, Compañeros y Jugó Con. Separar prima "
+                    "de fichaje privada de traspaso oficial entre clubes te protege de un error muy "
+                    "habitual en rondas de presión."
+                ),
+                (
+                    "Cuando dudes si una superestrella entra en Top Fichajes del Real Madrid, PSG o Bayern "
+                    "de Múnich, recuerda si agotó su contrato anterior. Las llegadas libres brillan en "
+                    "Esto y Aquello y Pasaporte FC, pero nunca ocupan casillas de coste en euros."
+                ),
+                [
+                    (f"{game_prefix}this_and_that.html", "Jugar Esto y Aquello"),
+                    (f"{game_prefix}player_chain.html", "Jugar Cadena de Jugadores"),
+                    ("/es/clubes/bayern-munich/", "Hub de Bayern Munich"),
+                    ("/es/clubes/real-madrid/", "Hub de Real Madrid"),
+                ],
+            ),
+            (
+                "ucl-vs-europa-league",
+                "TRAMPA VAR #8 · COMPETICIONES UEFA",
+                "UEFA Champions League frente a UEFA Europa League en goleadores y cruces europeos",
+                "#f97316",
+                (
+                    "Muchos jugadores mezclan goles marcados en la UEFA Europa League con la tabla de "
+                    "la UEFA Champions League cuando un gran club desciende desde la fase de grupos o "
+                    "disputa una campaña brillante los jueves. Playmaker mantiene ambas competiciones "
+                    "estrictamente separadas en sus registros verificados de Transfermarkt: la Champions "
+                    "League cuenta con su propio tablero de 14 temporadas (2012/13–2025/26), mientras "
+                    "que la UEFA Europa League dispone de un hub dedicado respaldado por 140 filas "
+                    "verificadas de goleadores en las mismas 14 campañas desde la fase de grupos hasta "
+                    "la final. Goleadores destacados de jueves europeos con Sevilla FC, AS Roma, Benfica, "
+                    "Villarreal CF o Manchester United no suman sus tantos de Europa League en el ranking "
+                    "de Champions League ni viceversa. Consultar qué torneo UEFA jugó un delantero cada "
+                    "primavera evita confundir botas de oro continentales y mejora tu precisión en "
+                    "Máximos Goleadores y en los packs europeos."
+                ),
+                (
+                    "Clubes especialistas en Europa League como Sevilla FC, Villarreal CF, AS Roma o "
+                    "Benfica concentran decenas de goleadores verificados en nuestro hub de Europa League. "
+                    "Repasar esas 14 temporadas te da una ventaja enorme en preguntas de competiciones UEFA."
+                ),
+                [
+                    ("/es/ligas/europa-league/", "Hub UEFA Europa League"),
+                    ("/es/clubes/sevilla/", "Hub de Sevilla FC"),
+                    ("/es/clubes/roma/", "Hub de AS Roma"),
+                    (f"{game_prefix}top_scorers.html", "Jugar Máximos Goleadores"),
+                ],
+            ),
+            (
+                "ballon-dor-eligibility",
+                "TRAMPA VAR #9 · PALMARÉS HISTÓRICO",
+                "Reglas históricas del Balón de Oro (1956–2025), cambios de 1995 y el vacío de 2020",
+                "#eab308",
+                (
+                    "El Balón de Oro es una fuente constante de trampas históricas en trivias de fútbol "
+                    "porque sus criterios de elegibilidad cambiaron tres veces desde 1956. Entre 1956 y "
+                    "1994, France Football solo permitió votar a futbolistas de nacionalidad europea que "
+                    "jugaran en clubes europeos, dejando fuera del palmarés oficial a leyendas como Pelé "
+                    "y Diego Maradona (aunque años después se publicaran reevaluaciones simbólicas). En "
+                    "1995 el premio se abrió a cualquier jugador de ligas europeas y George Weah hizo "
+                    "historia como primer ganador no europeo; en 2007 pasó a ser global y entre 2010 y "
+                    "2015 se fusionó temporalmente como FIFA Ballon d'Or. Además, la edición de 2020 fue "
+                    "cancelada oficialmente sin ganador por la pandemia. El hub del Balón de Oro de "
+                    "Playmaker documenta 34 leyendas resueltas entre 1956 y 2025 cruzando Wikidata y "
+                    "Transfermarkt, permitiendo verificar ganadores, nacionalidades y clubes sin caer en "
+                    "mitos de premios honoríficos."
+                ),
+                (
+                    "Si una pregunta te pide ganadores oficiales del Balón de Oro por país o club, no "
+                    "incluyas premios simbólicos retrospectivos ni asignes un ganador a 2020. Nuestro hub "
+                    "de Balón de Oro resume el palmarés verificado completo desde Stanley Matthews hasta 2025."
+                ),
+                [
+                    ("/es/premios/balon-de-oro/", "Hub del Balón de Oro"),
+                    ("/es/selecciones/argentina/", "Hub de Argentina"),
+                    ("/es/selecciones/brasil/", "Hub de Brasil"),
+                    (f"{game_prefix}played_with.html", "Jugar Jugó Con"),
+                ],
+            ),
+            (
+                "latam-to-europe-bridges",
+                "TRAMPA VAR #10 · PUENTE CONMEBOL–EUROPA",
+                "Traspasos directos desde Palmeiras, River Plate y Flamengo hacia Europa",
+                "#22c55e",
+                (
+                    "En los retos de Transfermarkt y Conexión de Clubes, muchos aficionados piensan solo "
+                    "en compras entre clubes europeos y pasan por alto las grandes exportaciones directas "
+                    "desde Sudamérica. Playmaker integra registros verificados de ventas y leyendas de "
+                    "gigantes de la CONMEBOL que superan nuestro umbral estricto de calidad: SE Palmeiras, "
+                    "River Plate y CR Flamengo cuentan con 10 fichajes verificados cada uno y más de 60 "
+                    "registros cruzados en los modos diarios. Estrellas como Vinícius Júnior desde Flamengo, "
+                    "Julián Álvarez y Enzo Fernández desde River Plate, o Endrick y Estêvão desde Palmeiras "
+                    "aparecen en el libro oficial de Transfermarkt en el año en que se formaliza su "
+                    "traspaso permanente a Europa, no cuando se anuncia un preacuerdo siendo menores de "
+                    "18 años. Conocer estos puentes directos entre Sudamérica y las cinco grandes ligas "
+                    "desbloquea respuestas decisivas en Cadena de Jugadores y Top Fichajes."
+                ),
+                (
+                    "Fíjate especialmente en los fichajes de jóvenes prodigios sudamericanos acordados a "
+                    "los 16 o 17 años: Transfermarkt asigna el traspaso a la ventana en la que cumplen la "
+                    "mayoría de edad y se incorporan oficialmente a su nuevo club europeo."
+                ),
+                [
+                    ("/es/clubes/palmeiras/", "Hub de Palmeiras"),
+                    ("/es/clubes/river-plate/", "Hub de River Plate"),
+                    ("/es/clubes/flamengo/", "Hub de Flamengo"),
+                    (f"{game_prefix}club_connect.html", "Jugar Conexión de Clubes"),
+                ],
+            ),
+            (
+                "winter-window-transfers",
+                "TRAMPA VAR #11 · MERCADO DE INVIERNO",
+                "Fichajes de enero y goles repartidos entre dos ligas en Máximos Goleadores",
+                "#38bdf8",
+                (
+                    "Los traspasos cerrados en el mercado de invierno de enero generan una doble trampa "
+                    "en trivia diaria: en modos de fichajes afectan al año natural del movimiento, y en "
+                    "Máximos Goleadores dividen la cosecha goleadora de una misma temporada. En Playmaker, "
+                    "cada tablero de Máximos Goleadores mide estrictamente los goles anotados dentro de "
+                    "una sola competición y una sola campaña entre 2012/13 y 2025/26. Si un delantero "
+                    "anota 14 goles en la Bundesliga durante el otoño y ficha por un club de la Premier "
+                    "League en enero para sumar otros 8 goles en primavera, nunca aparece con 22 tantos "
+                    "en ninguno de los dos tableros: cada liga conserva solo los goles marcados en sus "
+                    "propias jornadas. En cambio, si el traspaso invernal ocurre entre dos clubes de la "
+                    "misma liga doméstica, sus goles sí se acumulan dentro del mismo campeonato. Verificar "
+                    "si el cambio de enero cruzó fronteras nacionales evita sobrestimar totales de temporada."
+                ),
+                (
+                    "Un ejemplo clásico son delanteros fichados en enero entre Serie A, Bundesliga y "
+                    "Premier League: antes de elegir a un goleador de mitad de curso, recuerda cuántos "
+                    "meses jugó realmente en la liga que exige el tablero."
+                ),
+                [
+                    (f"{game_prefix}top_scorers.html", "Jugar Máximos Goleadores"),
+                    (f"{game_prefix}transfer_destination.html", "Jugar Destino de Fichaje"),
+                    ("/es/ligas/bundesliga/", "Hub Bundesliga"),
+                    ("/es/ligas/serie-a/", "Hub Serie A"),
+                ],
+            ),
+            (
+                "shared-appearances-vs-squad",
+                "TRAMPA VAR #12 · COMPAÑEROS EN EL CÉSPED",
+                "Partidos compartidos en Jugó Con y Compañeros frente a coincidir en la plantilla",
+                "#c084fc",
+                (
+                    "Uno de los malentendidos más sutiles en Jugó Con y Compañeros aparece cuando dos "
+                    "futbolistas figuraron en la misma plantilla durante dos o tres temporadas pero "
+                    "apenas coincidieron sobre el césped por lesiones prolongadas, cesiones o rotaciones "
+                    "de portería. El algoritmo de Jugó Con revela las 5 pistas del jugador misterioso "
+                    "ordenadas desde su 20.º hasta su 1.º compañero más frecuente en partidos oficiales "
+                    "compartidos, no por años en nómina. Por eso un portero suplente o un canterano "
+                    "convocado sin minutos rara vez figura entre los socios principales de una estrella, "
+                    "mientras que un compañero de club y selección nacional —como un bloque compartido en "
+                    "el Real Madrid y España o en el Bayern y Alemania— escala rápidamente hasta el podio "
+                    "de coincidencias. Leer las cartas en orden de frecuencia real te permite detectar "
+                    "primero la liga, luego el club principal y finalmente la generación exacta del jugador."
+                ),
+                (
+                    "Si las pistas iniciales de Jugó Con mezclan jugadores de un mismo club con compañeros "
+                    "de una selección concreta, prioriza a titulares indiscutibles que jugaron más de 100 "
+                    "partidos juntos tanto en liga como en torneos internacionales."
+                ),
+                [
+                    (f"{game_prefix}played_with.html", "Jugar Jugó Con"),
+                    (f"{game_prefix}teammates.html", "Jugar Compañeros"),
+                    ("/es/guias/estrategia-jugo-con/", "Guía de Jugó Con"),
+                ],
+            ),
+            (
+                "club-name-aliases",
+                "TRAMPA VAR #13 · IDENTIDAD DE CLUBES",
+                "Alias oficiales, nombres históricos y clubes con denominaciones múltiples",
+                "#14b8a6",
+                (
+                    "Los aficionados hispanohablantes e ingleses utilizan a menudo nombres distintos para "
+                    "el mismo club: Inter de Milán o Internazionale, Bayern de Múnich o FC Bayern, "
+                    "Atlético de Madrid o Atleti, AS Monaco o Monaco, Sporting de Lisboa o Sporting CP "
+                    "y Bayer Leverkusen o Bayer 04. En Playmaker, la base de datos normaliza estos alias "
+                    "históricos y lingüísticos hacia una única entidad verificada para que nunca pierdas "
+                    "una respuesta correcta por una variante ortográfica o idiomática. Donde sí existe "
+                    "una trampa real es al confundir clubes de la misma ciudad con historiales distintos "
+                    "—como AC Milan frente a Inter, Benfica frente a Sporting CP, AS Roma frente a SS "
+                    "Lazio o Everton frente a Liverpool— o al olvidar que un club cambió de nombre "
+                    "comercial sin perder su linaje. Comprobar el escudo exacto en nuestros 40 hubs de "
+                    "clubes evita mezclar rivales ciudadanos en Esto y Aquello y Cadena de Jugadores."
+                ),
+                (
+                    "En derbis históricos como Roma–Lazio, Benfica–Sporting CP, Milan–Inter o Liverpool–Everton, "
+                    "solo unos pocos futbolistas cruzaron directamente de acera. Esos 'puentes de derbi' "
+                    "son oro puro para desbloquear casillas difíciles de Esto y Aquello."
+                ),
+                [
+                    ("/es/clubes/", "Los 40 Hubs de Clubes"),
+                    ("/es/clubes/sporting-cp/", "Hub de Sporting CP"),
+                    ("/es/clubes/benfica/", "Hub de Benfica"),
+                    ("/es/clubes/lazio/", "Hub de SS Lazio"),
+                ],
+            ),
+            (
+                "international-caps-vs-club",
+                "TRAMPA VAR #14 · SELECCIONES VS. CLUBES",
+                "Partidos internacionales con la selección frente a presencias de club en Pasaporte FC",
+                "#f43f5e",
+                (
+                    "Muchos jugadores creen erróneamente que para validar un país en Pasaporte FC el "
+                    "futbolista debe haber disputado un Mundial o acumulado decenas de partidos con su "
+                    "selección absoluta. En realidad, Pasaporte FC cruza dos variables claras verificadas "
+                    "en Transfermarkt: haber disputado al menos un partido oficial sénior con el club "
+                    "seleccionado desde 1990 y poseer esa nacionalidad FIFA principal en su ficha. No es "
+                    "necesario haber jugado una Copa del Mundo para ser válido en Pasaporte FC ni en los "
+                    "tableros de nacionalidad de Esto y Aquello. Al revés, brillar con la selección "
+                    "absoluta no sirve para validar un club en el que el futbolista solo estuvo cedido "
+                    "sin debutar o en categorías inferiores. Entender que las casillas de club dependen "
+                    "de apariciones sénior de club y la bandera depende de la ficha FIFA amplía tu "
+                    "repertorio de unicornios en los 40 clubes del directorio."
+                ),
+                (
+                    "Para superar el nivel El Unicornio en Pasaporte FC, busca especialistas extranjeros "
+                    "que jugaron una o dos temporadas en clubes como West Ham United, Valencia CF, PSV "
+                    "Eindhoven o Fiorentina aunque apenas sumaran internacionalidades con su país."
+                ),
+                [
+                    (f"{game_prefix}passport_fc.html", "Jugar Pasaporte FC"),
+                    ("/es/clubes/valencia/", "Hub de Valencia CF"),
+                    ("/es/clubes/psv-eindhoven/", "Hub de PSV Eindhoven"),
+                    ("/es/clubes/fiorentina/", "Hub de Fiorentina"),
+                ],
+            ),
+            (
+                "market-value-vs-transfer-fee",
+                "TRAMPA VAR #15 · VALORACIÓN EN MÁS O MENOS",
+                "Valor de mercado actual en Más o Menos frente al precio histórico pagado en fichajes",
+                "#8b5cf6",
+                (
+                    "Un error clásico al saltar de Top Fichajes a Más o Menos consiste en comparar el "
+                    "precio que pagó un club hace cinco temporadas en lugar del valor de mercado vigente "
+                    "en Transfermarkt. El valor de mercado refleja la edad, duración de contrato, "
+                    "rendimiento reciente y proyección deportiva actual, por lo que evoluciona cada "
+                    "temporada al alza o a la baja. Así, un futbolista fichado por €100M a los 26 años "
+                    "puede valer hoy menos de €25M tras superar la treintena, mientras que un canterano "
+                    "o un fichaje gratuito de €0 puede superar ampliamente los €100M de valoración actual. "
+                    "Playmaker documenta en cada pie de página y en llms.txt la fecha exacta de corte "
+                    "de Más o Menos (actualizada a junio de 2026) para que sepas qué ciclo de mercado "
+                    "rige cada duelo. Pensar en edad y momento actual —y no en el titular del fichaje "
+                    "original— dispara tus rachas en Más o Menos."
+                ),
+                (
+                    "Cuando veas un duelo parejo en Más o Menos, evalúa primero la edad y la liga actual "
+                    "de ambos jugadores: los talentos sub-23 consolidados en Premier League, La Liga o "
+                    "Champions suelen superar en tasación a veteranos ilustres con historiales más caros."
+                ),
+                [
+                    (f"{game_prefix}more_or_less.html", "Jugar Más o Menos"),
+                    ("/es/guias/estrategia-mas-o-menos/", "Guía de Más o Menos"),
+                    ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
+                ],
+            ),
+            (
+                "inverse-trivia-anyone-but",
+                "TRAMPA VAR #16 · TRIVIA INVERSA",
+                "Cómo evitar penalizaciones en Cualquiera Menos usando jugadores comodín multicriterio",
+                "#ec4899",
+                (
+                    "Cualquiera Menos invierte la lógica habitual de la trivia futbolística: te presenta "
+                    "tres tablas simultáneas de criterios y un astro excluido que jamás puedes nombrar. "
+                    "El fallo más frecuente es teclear por reflejo al protagonista obvio del titular o "
+                    "gastar intentos en futbolistas que solo cumplen una columna cuando existen perfiles "
+                    "comodín capaces de resolver dos o tres criterios a la vez. Cada respuesta válida "
+                    "está respaldada por los mismos cortes estrictos de Transfermarkt que el resto del "
+                    "arcade: partidos sénior oficiales, nacionalidad FIFA principal y traspasos permanentes "
+                    "verificados. Además, Cualquiera Menos integra el botón Revisar VAR para auditar "
+                    "cualquier candidato fronterizo sin perder tu progresión si el criterio se cumple. "
+                    "Entrenar tu memoria con jugadores que pasaron por dos grandes ligas y una selección "
+                    "mundialista convierte un tablero exigente de tres tablas en una victoria limpia."
+                ),
+                (
+                    "Empieza siempre leyendo las tres tablas antes de introducir el primer nombre: un "
+                    "jugador que encaje en la intersección de dos clubes o club más nacionalidad reduce "
+                    "el riesgo de error y conserva intactas tus vidas para la última fila."
+                ),
+                [
+                    (f"{game_prefix}anyone_but.html", "Jugar Cualquiera Menos"),
+                    ("/es/guias/estrategia-cualquiera-menos/", "Guía de Cualquiera Menos"),
+                    ("/es/clubes/bayer-leverkusen/", "Hub de Bayer Leverkusen"),
+                ],
             ),
         ]
         faqs = [
@@ -5170,69 +5630,164 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                 "¿Qué pasa si un jugador tiene doble nacionalidad en Esto y Aquello o Pasaporte FC?",
                 "Se valida únicamente su nacionalidad deportiva FIFA principal en Transfermarkt, no pasaportes comunitarios secundarios ni ascendencia familiar.",
             ),
+            (
+                "¿Se mezclan los goles de UEFA Europa League con la Champions League en Máximos Goleadores?",
+                "No: ambas competiciones se auditan por separado en Transfermarkt. La UEFA Europa League cuenta con su propio hub verificado de 140 filas en 14 temporadas (2012/13–2025/26).",
+            ),
+            (
+                "¿Por qué Pelé y Maradona no figuran como ganadores originales del Balón de Oro?",
+                "Entre 1956 y 1994 France Football limitó el premio a jugadores europeos en clubes europeos; George Weah (1995) fue el primer ganador no europeo y 2020 quedó cancelado sin ganador.",
+            ),
+            (
+                "¿Por qué un agente libre como Messi al PSG (€0) no entra en Top Fichajes?",
+                "Top Fichajes y los récords de traspaso solo incluyen transferencias permanentes pagadas entre clubes. Los agentes libres sí cuentan en modos de apariciones como Esto y Aquello y Pasaporte FC.",
+            ),
+            (
+                "¿Por qué los trueques como Arthur y Pjanić cuentan con sus cifras brutas en euros?",
+                "Transfermarkt registra cada traspaso definitivo de un intercambio con su valoración contable oficial en euros (€) sin restar el saldo neto de la operación cruzada.",
+            ),
+            (
+                "¿En qué se diferencia Más o Menos de Top Fichajes?",
+                "Más o Menos compara el valor de mercado actualizado en Transfermarkt (que cambia según edad y rendimiento), mientras que Top Fichajes usa el importe histórico definitivo pagado por el traspaso.",
+            ),
         ]
         modes_h2 = f"PRACTICA ESTAS REGLAS EN LOS {mode_count} MODOS DIARIOS"
-        explore_h2 = "EXPLORA HUBS DE CLUBES, SELECCIONES Y GUÍAS RELACIONADAS"
+        explore_h2 = "EXPLORA HUBS DE CLUBES, PREMIOS, SELECCIONES Y GUÍAS"
         companion_links = [
+            ("/es/ligas/europa-league/", "Hub UEFA Europa League", "#f97316"),
+            ("/es/premios/balon-de-oro/", "Ganadores del Balón de Oro", "#eab308"),
+            (
+                "/es/clubes/",
+                f"Los {len(build_entity_hubs.CLUB_HUB_CONFIGS)} Hubs de Clubes",
+                "#00f0ff",
+            ),
             (GUIDE_ROUTES["transfer_fact_check"]["es_path"], "Verificación de Fichajes", "#10b981"),
             (
                 GUIDE_ROUTES["how_to_play"]["es_path"],
                 f"Cómo Jugar los {mode_count} Modos",
                 "#f59e0b",
             ),
-            ("/es/ligas/", "Hubs de Ligas y Mundial", "#00f0ff"),
+            ("/es/ligas/", "Hubs de Ligas y Mundial", "#a855f7"),
         ]
     else:
-        title = "Football Trivia Mistakes & VAR Traps | Playmaker"
+        title = "16 Football Trivia Mistakes & VAR Traps | Playmaker"
         description = (
-            "Playmaker's VAR guide to 5 common football trivia traps: loans vs. fees, "
-            "EUR vs. GBP, academy caps, dual nationality, and era cutoffs."
+            "Playmaker's complete 16-chapter VAR guide grounded in Transfermarkt & Wikidata: "
+            "loans vs. fees, EUR vs. GBP, academy caps, Europa League, Ballon d'Or, and more."
         )
         h1_html = (
-            'FOOTBALL TRIVIA <span class="text-primary-container neon-text-glow">'
+            '16 FOOTBALL TRIVIA <span class="text-primary-container neon-text-glow">'
             "MISTAKES &amp; VAR TRAPS</span>"
         )
         subtitle = (
-            "The 5 most common near-misses submitted to Playmaker's VAR engine—explained with "
-            "Transfermarkt-verified answers (updated to June 2026) so you never lose a streak."
+            "The complete manual to Playmaker's VAR engine—16 Transfermarkt- and Wikidata-verified "
+            "chapters (updated to June 2026) designed to eliminate near-misses and protect your streak."
         )
         crumb_label = "Trivia Mistakes & VAR Traps"
-        table_h2 = "VAR QUICK REFERENCE: 5 COMMON TRAPS VS. VERIFIED PLAYMAKER RULES"
-        table_pill = "TRANSFERMARKT · JUNE 2026"
+        toc_h2 = "QUICK JUMP: ALL 16 VAR TRAP CHAPTERS"
+        table_h2 = "VAR QUICK REFERENCE: 16 COMMON TRAPS VS. VERIFIED PLAYMAKER RULES"
+        table_pill = "TRANSFERMARKT & WIKIDATA · JUNE 2026"
         th_cat = "VAR Trap Category"
         th_myth = "Common Player Mistake"
         th_rule = "Verified Playmaker Rule"
         th_example = "Verified Benchmark"
+        practice_label = "TEST THIS RULE:"
         summary_rows = [
             (
-                "Loan vs. Permanent Fees",
+                "1. Loan vs. Permanent Fees",
                 "Guessing loan-fee moves or initial loans in Top Transfers and Club Connect.",
                 "Only paid permanent transfers in Euros (€) count, recorded in the permanent purchase year.",
                 "Kylian Mbappé: 2018 (€180.0M), not his 2017 loan.",
             ),
             (
-                "Euro (€) vs. Pound (£) Conversions",
+                "2. Euro (€) vs. Pound (£) Conversions",
                 "Ranking Premier League deals by British tabloid GBP totals including max add-ons.",
                 "All fees are standardized in Euros (€) via Transfermarkt's base permanent ledger.",
                 "Declan Rice (€116.6M) ranks above Moisés Caicedo (€116.0M).",
             ),
             (
-                "Academy vs. Senior Appearances",
+                "3. Academy vs. Senior Appearances",
                 "Counting U19, Primavera, or B-team spells without an official first-team debut.",
                 "Passport FC, This & That, and Player Chain require official senior first-team appearances.",
                 "Passport FC tracks official senior club apps since 1990.",
             ),
             (
-                "Dual-Nationality Caps",
+                "4. Dual-Nationality Caps",
                 "Assuming an EU second passport counts as a player's nationality in Passport FC.",
                 "Every player maps strictly to their primary FIFA sporting nationality on Transfermarkt.",
                 "Alexis Sánchez is Arsenal's single verified Chile unicorn.",
             ),
             (
-                "Competition-Era Cutoffs",
+                "5. Competition-Era Cutoffs",
                 "Counting UCL qualifying-round goals or extra-time subs in Lin'em Up lineups.",
                 "Top Scorers covers 2012/13–2025/26 group stage onward; Lin'em Up uses starting XIs only.",
                 "14 verified league & UCL seasons (2012/13–2025/26).",
+            ),
+            (
+                "6. Buy-Back Clauses & Swap Deals",
+                "Using net cash outlay in swap deals or ignoring gross buy-back fees.",
+                "Transfermarkt logs each permanent leg at its official gross Euro (€) accounting valuation.",
+                "Arthur (€80.6M) and Miralem Pjanić (€60.0M) count separately.",
+            ),
+            (
+                "7. Free & Bosman Transfers (€0)",
+                "Guessing free-agent signings like Lionel Messi to PSG inside Top Transfers boards.",
+                "Zero-fee Bosman moves are excluded from Top Transfers but valid in appearance modes.",
+                "Messi to PSG (€0) counts in This & That, not Top Transfers.",
+            ),
+            (
+                "8. Champions League vs. Europa League",
+                "Mixing UEFA Europa League scorers into Champions League boards or counting qualifiers.",
+                "Europa League is tracked separately with 140 verified rows across 14 seasons (2012/13–2025/26).",
+                "140 verified Europa League scorer rows kept separate from UCL.",
+            ),
+            (
+                "9. Ballon d'Or Eligibility Eras",
+                "Assuming Pelé or Maradona won original trophies or guessing a 2020 winner.",
+                "European-only until 1994; 2020 was cancelled; Playmaker tracks 34 resolved legends (1956–2025).",
+                "George Weah (1995) was the first official non-European winner.",
+            ),
+            (
+                "10. South America–Europe Bridges",
+                "Overlooking direct transfers from Palmeiras, River Plate, or Flamengo in global boards.",
+                "Verified CONMEBOL exports appear in the Transfermarkt ledger when permanent moves complete.",
+                "Palmeiras, River Plate & Flamengo clear Playmaker's VAR gate.",
+            ),
+            (
+                "11. January Transfers & Split Goals",
+                "Combining autumn and spring goals from two different leagues in Top Scorers.",
+                "Top Scorers counts only goals scored within that single domestic league campaign.",
+                "Cross-league January moves keep each league's tally separate.",
+            ),
+            (
+                "12. Shared Minutes vs. Same Squad",
+                "Assuming injured or unused squadmates rank high in Played With clues.",
+                "Played With ranks teammates strictly by shared official competitive appearances.",
+                "Club + national team regulars top Played With rankings.",
+            ),
+            (
+                "13. Club Name Aliases & City Rivals",
+                "Treating AS Monaco vs. Monaco or Inter vs. Internazionale as different clubs.",
+                "Playmaker unifies official aliases while keeping city rivals strictly distinct.",
+                "AS Monaco, Sporting CP & Bayer Leverkusen aliases resolve cleanly.",
+            ),
+            (
+                "14. International Caps vs. Club Apps",
+                "Thinking Passport FC requires World Cup appearances for a player's nation.",
+                "Passport FC combines senior club appearances since 1990 with primary FIFA nationality.",
+                "Uncapped players still qualify for their primary FIFA nation.",
+            ),
+            (
+                "15. Market Value vs. Transfer Fee",
+                "Using a player's old transfer fee instead of current valuation in More or Less.",
+                "More or Less compares live Transfermarkt market value, not historical fees paid.",
+                "Free transfers and academy stars can top current market values.",
+            ),
+            (
+                "16. Inverse Trivia in Anyone But",
+                "Reflexively naming the excluded superstar or ignoring multi-table combo players.",
+                "Naming the banned player costs a life; combo players clear multiple criteria safely.",
+                "Cross-league internationals unlock 2–3 criteria tables at once.",
             ),
         ]
         var_blocks = [
@@ -5256,6 +5811,18 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     "This & That, Played With, and Passport FC. Separating permanent paid transfers "
                     "from senior appearances immediately protects your daily lives."
                 ),
+                (
+                    "Before locking in a transfer-mode guess, ask whether the buying club acquired full "
+                    "permanent registration in that window or used an initial loan with an obligation to "
+                    "buy a year later. Checking the exact permanent purchase year is especially valuable "
+                    "on Paris Saint-Germain, AS Monaco, and Atletico Madrid transfer boards."
+                ),
+                [
+                    (f"{game_prefix}top_transfers.html", "Play Top Transfers"),
+                    (f"{game_prefix}transfer_destination.html", "Play Transfer Destination"),
+                    ("/clubs/paris-saint-germain/", "PSG Club Hub"),
+                    ("/clubs/as-monaco/", "AS Monaco Hub"),
+                ],
             ),
             (
                 "euro-vs-pound",
@@ -5277,6 +5844,18 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     "confirmed permanent move looks off, you can submit a live Check VAR appeal in "
                     "any VAR-enabled Playmaker mode."
                 ),
+                (
+                    "Historical EUR/GBP exchange swings explain why two signings reported as £100M in "
+                    "different summers can sit millions apart on a Euro-denominated board. Reviewing our "
+                    "Arsenal, Chelsea, Liverpool, and Newcastle United hubs helps lock in exact Euro tiers "
+                    "before you tackle a daily Premier League puzzle."
+                ),
+                [
+                    (f"{game_prefix}top_transfers.html", "Play Top Transfers"),
+                    ("/leagues/premier-league/", "Premier League Hub"),
+                    ("/clubs/arsenal/", "Arsenal Club Hub"),
+                    ("/clubs/chelsea/", "Chelsea Club Hub"),
+                ],
             ),
             (
                 "academy-vs-senior",
@@ -5297,6 +5876,18 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     "actually stepped onto the pitch in an official senior match for Chelsea, "
                     "Real Madrid, Manchester City, or Juventus saves crucial lives on hard boards."
                 ),
+                (
+                    "A reliable mental check is to picture a specific competitive league, domestic cup, "
+                    "or European fixture where the player took the pitch for the senior first team. If "
+                    "you only recall UEFA Youth League games or summer friendlies, pick a confirmed "
+                    "senior squad member instead."
+                ),
+                [
+                    (f"{game_prefix}passport_fc.html", "Play Passport FC"),
+                    (f"{game_prefix}this_and_that.html", "Play This & That"),
+                    ("/clubs/real-madrid/", "Real Madrid Hub"),
+                    ("/clubs/barcelona/", "Barcelona Hub"),
+                ],
             ),
             (
                 "dual-nationality",
@@ -5318,6 +5909,18 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     "Thinking strictly about senior international caps—rather than dual passports "
                     "or family heritage—eliminates guesswork on Hard and Unicorn tiers."
                 ),
+                (
+                    "Pay extra attention to nations with large European-born diasporas such as Morocco, "
+                    "France, Spain, Italy, and the United States. Whenever a player completed a FIFA "
+                    "one-time switch prior to a World Cup or AFCON, their current senior national team "
+                    "flag is the sole valid country."
+                ),
+                [
+                    (f"{game_prefix}passport_fc.html", "Play Passport FC"),
+                    ("/nations/", "All 16 Nation Hubs"),
+                    ("/nations/spain/", "Spain Nation Hub"),
+                    ("/nations/morocco/", "Morocco Nation Hub"),
+                ],
             ),
             (
                 "era-cutoffs",
@@ -5328,7 +5931,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     "A final cluster of near-misses comes from mixing competition eras, preliminary "
                     "qualifiers, or impact substitutes who entered after kickoff. Every Playmaker "
                     "mode publishes explicit dataset boundaries so daily runs stay fair and "
-                    "verifiable. Top Scorers covers 14 complete verified campaigns from 2012/14 "
+                    "verifiable. Top Scorers covers 14 complete verified campaigns from 2012/13 "
                     "through 2025/26 across Europe's top five leagues and the UEFA Champions "
                     "League, counting Champions League goals strictly from the group stage or "
                     "league phase through the final while excluding preliminary qualifying rounds. "
@@ -5340,6 +5943,357 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     "competition cutoffs and match-sheet rules in mind turns frustrating near-misses "
                     "into clean sweeps across both daily and league-pack boards."
                 ),
+                (
+                    "When solving classic finals in Lin'em Up, resist naming famous super-subs who scored "
+                    "off the bench in the second half. Lock in the starting goalkeeper and back four from "
+                    "kickoff first, then work forward into midfield and attack."
+                ),
+                [
+                    (f"{game_prefix}linem_up.html", f"Play {linem_name}"),
+                    (f"{game_prefix}top_scorers.html", "Play Top Scorers"),
+                    ("/leagues/champions-league/", "Champions League Hub"),
+                ],
+            ),
+            (
+                "buyback-and-swaps",
+                "VAR TRAP #6 · DEAL STRUCTURES",
+                "Buy-back clauses, accounting swap valuations, and installment structures",
+                "#10b981",
+                (
+                    "Player-exchange deals and buy-back clauses routinely catch veteran trivia players "
+                    "off guard in Top Transfers and Club Connect because supporters remember the net "
+                    "cash difference rather than the gross fee logged on club balance sheets. Inside "
+                    "Transfermarkt's verified ledger (updated to June 2026), each permanent leg of a "
+                    "swap transaction is recorded as a standalone Euro (€) transfer at its official "
+                    "accounting valuation. The textbook 2020 example between FC Barcelona and Juventus "
+                    "logs Arthur Melo at €80.6M and Miralem Pjanić at €60.0M independently—never "
+                    "netted down to a €20M cash balance. Likewise, when clubs such as Real Madrid, "
+                    "Chelsea, or Juventus trigger a buy-back clause, the return move counts as a full "
+                    "permanent signing at the exact buy-back figure. Knowing that Transfermarkt logs "
+                    "gross permanent fees explains why swap midfielders and returning academy stars "
+                    "appear surprisingly high on top-ten club transfer boards."
+                ),
+                (
+                    "Whenever a Barcelona, Juventus, or Atletico Madrid Top Transfers board has an "
+                    "unexpectedly high €50M–€80M slot left unfilled, scan your memory for headline "
+                    "accounting swaps or big-money returns over the past decade."
+                ),
+                [
+                    (f"{game_prefix}top_transfers.html", "Play Top Transfers"),
+                    (f"{game_prefix}club_connect.html", "Play Club Connect"),
+                    ("/clubs/juventus/", "Juventus Club Hub"),
+                    ("/clubs/barcelona/", "Barcelona Club Hub"),
+                ],
+            ),
+            (
+                "free-bosman-transfers",
+                "VAR TRAP #7 · FREE AGENTS",
+                "Free transfers, Bosman moves (€0), and signing-on bonuses vs. transfer fees",
+                "#06b6d4",
+                (
+                    "Since the landmark 1995 Bosman ruling, several of modern football's biggest "
+                    "superstar switches have occurred on free transfers with private signing bonuses "
+                    "rather than club-to-club fees. Lionel Messi joining Paris Saint-Germain, Robert "
+                    "Lewandowski moving to Bayern Munich, Kylian Mbappé arriving at Real Madrid, and "
+                    "David Alaba signing in Madrid all sit at €0 in Transfermarkt's transfer ledger. "
+                    "Because no transfer fee changed hands between clubs, free agents never qualify "
+                    "for Top Transfers rankings or club record-signing tables regardless of wage bills "
+                    "or reported signing-on bonuses. The moment they make a competitive senior "
+                    "appearance, however, those exact same players become fully eligible in This & "
+                    "That, Passport FC, Player Chain, Teammates, and Played With. Keeping €0 Bosman "
+                    "arrivals out of paid transfer boards while deploying them freely in appearance "
+                    "grids and career-chain puzzles prevents costly late-game strikes and preserves "
+                    "your daily winning streak."
+                ),
+                (
+                    "Before guessing a marquee superstar on a Real Madrid, PSG, or Bayern Munich Top "
+                    "Transfers board, confirm they did not arrive at the end of an expired contract. "
+                    "Save those iconic Bosman moves for This & That and Passport FC."
+                ),
+                [
+                    (f"{game_prefix}this_and_that.html", "Play This & That"),
+                    (f"{game_prefix}player_chain.html", "Play Player Chain"),
+                    ("/clubs/bayern-munich/", "Bayern Munich Hub"),
+                    ("/clubs/real-madrid/", "Real Madrid Hub"),
+                ],
+            ),
+            (
+                "ucl-vs-europa-league",
+                "VAR TRAP #8 · UEFA COMPETITIONS",
+                "UEFA Champions League vs. UEFA Europa League scoring & competition boundaries",
+                "#f97316",
+                (
+                    "Football fans frequently blend UEFA Europa League scoring runs into UEFA Champions "
+                    "League memory—especially when a powerhouse drops down from a Champions League "
+                    "group or dominates Thursday nights in spring. Playmaker keeps both UEFA "
+                    "competitions cleanly separated across its verified Transfermarkt datasets. The "
+                    "Champions League hub tracks 14 complete campaigns (2012/13–2025/26) from the "
+                    "group stage onward, while the dedicated UEFA Europa League hub is powered by "
+                    "140 verified scorer rows across those same 14 seasons from group stage through "
+                    "the final. Prolific Thursday-night strikers for Sevilla FC, AS Roma, Benfica, "
+                    "Villarreal CF, or Manchester United do not carry Europa League goals onto "
+                    "Champions League leaderboards or vice versa, and preliminary qualifying goals "
+                    "are excluded from both tables. Checking which UEFA competition a club contested "
+                    "each spring keeps your Top Scorers guesses razor-sharp and unlocks our dedicated "
+                    "Europa League archive."
+                ),
+                (
+                    "Europa League specialists like Sevilla FC, Villarreal CF, AS Roma, and Benfica "
+                    "supply dozens of recurring golden-boot contenders across our 140 verified rows. "
+                    "Studying the UEFA Europa League hub gives you an immediate edge on European trivia."
+                ),
+                [
+                    ("/leagues/europa-league/", "UEFA Europa League Hub"),
+                    ("/clubs/sevilla/", "Sevilla FC Hub"),
+                    ("/clubs/roma/", "AS Roma Hub"),
+                    (f"{game_prefix}top_scorers.html", "Play Top Scorers"),
+                ],
+            ),
+            (
+                "ballon-dor-eligibility",
+                "VAR TRAP #9 · HONOURS REGISTRY",
+                "Ballon d'Or eligibility eras (1956–2025), the 1995 expansion, and the 2020 gap",
+                "#eab308",
+                (
+                    "Few topics create more trivia arguments than the Ballon d'Or because France "
+                    "Football revised its eligibility rules three distinct times after launching the "
+                    "award in 1956. From 1956 through 1994, only European nationals playing for "
+                    "European clubs were eligible—meaning Pelé and Diego Maradona never won official "
+                    "contemporary Ballons d'Or despite later magazine retrospectives. In 1995, voting "
+                    "opened to all players at European clubs and George Weah became the first "
+                    "non-European winner; in 2007 eligibility became worldwide, and from 2010 to 2015 "
+                    "the award briefly merged into the FIFA Ballon d'Or. Crucially, the 2020 edition "
+                    "was officially cancelled with no winner due to the pandemic. Playmaker's Ballon "
+                    "d'Or hub documents 34 resolved legends from 1956 to 2025 via Wikidata and "
+                    "Transfermarkt, letting you verify official winners, nationalities, and club "
+                    "timelines without confusing honorary re-evaluations for official trophies."
+                ),
+                (
+                    "When a puzzle or trivia question references official Ballon d'Or winners by nation "
+                    "or club, exclude retrospective re-evaluations and never assign a 2020 trophy. Our "
+                    "Ballon d'Or hub lists every resolved official winner from 1956 through 2025."
+                ),
+                [
+                    ("/awards/ballon-dor/", "Ballon d'Or Winners Hub"),
+                    ("/nations/argentina/", "Argentina Nation Hub"),
+                    ("/nations/brazil/", "Brazil Nation Hub"),
+                    (f"{game_prefix}played_with.html", "Play Played With"),
+                ],
+            ),
+            (
+                "latam-to-europe-bridges",
+                "VAR TRAP #10 · CONMEBOL–EUROPE BRIDGES",
+                "Direct South American transfers from Palmeiras, River Plate, and Flamengo",
+                "#22c55e",
+                (
+                    "In transfer-ledger and career-bridge modes, many players fixate on intra-European "
+                    "moves and forget direct record exports from South America's biggest academies. "
+                    "Playmaker's verified club directory now includes three CONMEBOL giants that clear "
+                    "our strict verified-data quality gate—SE Palmeiras, River Plate, and CR Flamengo—"
+                    "each backed by 10 verified permanent transfers, verified club legends, and more "
+                    "than 60 cross-mode records across Playmaker's daily datasets. Landmark transfers "
+                    "such as Vinícius Júnior from Flamengo, Julián Álvarez and Enzo Fernández from "
+                    "River Plate, and Endrick or Estêvão from Palmeiras enter Transfermarkt's ledger "
+                    "in the window when the permanent transfer formally executes after the player "
+                    "turns eighteen, not when an early pre-agreement is announced for a 16-year-old. "
+                    "Recognizing these direct South America-to-Europe career bridges unlocks high-value "
+                    "links in Club Connect, Player Chain, and Top Transfers while avoiding premature "
+                    "pre-agreement dates."
+                ),
+                (
+                    "Watch the calendar carefully on teenage South American prodigies: FIFA international "
+                    "transfer rules mean a deal agreed at age 16 or 17 is logged in the transfer window "
+                    "when the player turns 18 and officially registers in Europe."
+                ),
+                [
+                    ("/clubs/palmeiras/", "Palmeiras Club Hub"),
+                    ("/clubs/river-plate/", "River Plate Hub"),
+                    ("/clubs/flamengo/", "Flamengo Club Hub"),
+                    (f"{game_prefix}club_connect.html", "Play Club Connect"),
+                ],
+            ),
+            (
+                "winter-window-transfers",
+                "VAR TRAP #11 · JANUARY TRANSFERS",
+                "Mid-season January moves and split-league tallies in Top Scorers",
+                "#38bdf8",
+                (
+                    "January transfer moves create a two-sided trivia trap: they shift calendar-year "
+                    "transfer dates and split a striker's seasonal goal tally across competitions. "
+                    "Inside Playmaker, every Top Scorers board measures strictly the goals scored "
+                    "within one single domestic league or UEFA competition during a single campaign "
+                    "from 2012/13 through 2025/26. If a forward nets 14 goals in the Bundesliga "
+                    "before Christmas and moves to the Premier League in January to score 8 more in "
+                    "spring, those totals never merge into a 22-goal line on either leaderboard—each "
+                    "league counts only goals scored in its own fixtures. By contrast, a January "
+                    "switch between two clubs inside the same domestic division does combine both "
+                    "halves into one league season total. Checking whether a winter move crossed a "
+                    "national border prevents overestimating a striker's single-league goal count "
+                    "and protects your six daily lives."
+                ),
+                (
+                    "Before naming a mid-season signing on a Premier League, Serie A, or Bundesliga Top "
+                    "Scorers board, double-check whether they played the full 38 or 34 matches in that "
+                    "division or arrived halfway through the campaign."
+                ),
+                [
+                    (f"{game_prefix}top_scorers.html", "Play Top Scorers"),
+                    (f"{game_prefix}transfer_destination.html", "Play Transfer Destination"),
+                    ("/leagues/bundesliga/", "Bundesliga Hub"),
+                    ("/leagues/serie-a/", "Serie A Hub"),
+                ],
+            ),
+            (
+                "shared-appearances-vs-squad",
+                "VAR TRAP #12 · ON-PITCH TEAMMATES",
+                "Shared competitive appearances in Played With vs. merely sharing a dressing room",
+                "#c084fc",
+                (
+                    "One of the most subtle traps in Played With and Teammates happens when two "
+                    "players sat on the same club roster for multiple seasons yet rarely shared the "
+                    "pitch due to long-term injuries, loan spells, or backup-goalkeeper duties. "
+                    "Played With reveals five ranked teammate cards ordered from the mystery player's "
+                    "20th down to their 1st most frequent career teammate by shared competitive "
+                    "appearances—not simply years under contract at the same club. As a result, an "
+                    "injured squadmate or unused reserve goalkeeper seldom cracks the top twenty, "
+                    "whereas a player who shared both a club dynasty and a senior national team "
+                    "(such as Real Madrid plus Spain or Bayern Munich plus Germany) climbs rapidly "
+                    "into the top five clues. Reading the five cards by on-pitch appearance volume "
+                    "lets you pinpoint the mystery player's club core and exact era much faster."
+                ),
+                (
+                    "When early Played With cards blend teammates from one dominant club with regulars "
+                    "from a single national team, prioritize durable multi-year starters who logged "
+                    "over 100 shared matches across domestic and international football."
+                ),
+                [
+                    (f"{game_prefix}played_with.html", "Play Played With"),
+                    (f"{game_prefix}teammates.html", "Play Teammates"),
+                    ("/guides/played-with-strategy/", "Played With Strategy"),
+                ],
+            ),
+            (
+                "club-name-aliases",
+                "VAR TRAP #13 · CLUB IDENTITIES",
+                "Official club aliases, historic names, and city-rival mix-ups",
+                "#14b8a6",
+                (
+                    "English and Spanish football fans routinely refer to the same institution by "
+                    "different names: Inter Milan versus FC Internazionale, Bayern Munich versus "
+                    "FC Bayern, AS Monaco versus Monaco, Sporting Lisbon versus Sporting CP, or "
+                    "Bayer Leverkusen versus Bayer 04. Playmaker normalizes these official and "
+                    "localized club aliases into a single canonical club identifier across every "
+                    "Transfermarkt table so spelling variants or language differences never penalize "
+                    "a valid answer. The real danger lies in confusing cross-city rivals with "
+                    "separate histories—such as AC Milan versus Inter, Benfica versus Sporting CP, "
+                    "AS Roma versus SS Lazio, or Everton versus Liverpool—or forgetting when a player "
+                    "crossed a derby divide. Reviewing the crest, league affiliation, and verified "
+                    "transfer history across our 40 club hubs keeps city rivals distinct while "
+                    "helping you spot rare derby-bridge players for This & That and Player Chain."
+                ),
+                (
+                    "In fierce city rivalries like Roma–Lazio, Benfica–Sporting CP, Milan–Inter, and "
+                    "Liverpool–Everton, only a select list of players represented both sides. Memorizing "
+                    "two or three derby bridges gives you effortless answers on tough grids."
+                ),
+                [
+                    ("/clubs/", "All 40 Club Hubs"),
+                    ("/clubs/sporting-cp/", "Sporting CP Hub"),
+                    ("/clubs/benfica/", "Benfica Club Hub"),
+                    ("/clubs/lazio/", "SS Lazio Hub"),
+                ],
+            ),
+            (
+                "international-caps-vs-club",
+                "VAR TRAP #14 · CAPS VS. CLUB APPS",
+                "Senior international caps vs. senior club appearances in Passport FC",
+                "#f43f5e",
+                (
+                    "A surprisingly common misconception in Passport FC is assuming that a player "
+                    "must have earned senior international caps or appeared at a FIFA World Cup to "
+                    "count for their country. In fact, Passport FC combines two crisp Transfermarkt "
+                    "requirements: at least one official senior first-team appearance for the target "
+                    "club since 1990 and that player's primary FIFA sporting nationality on record. "
+                    "Uncapped professionals qualify just as validly as 100-cap World Cup captains in "
+                    "both Passport FC and nationality cells of This & That. Conversely, winning 50 "
+                    "international caps never qualifies a player for a club where they only spent "
+                    "academy years or reserve fixtures without a competitive senior debut. "
+                    "Understanding that club eligibility depends on senior club minutes while country "
+                    "eligibility follows primary FIFA nationality dramatically expands your Hard and "
+                    "Unicorn options across all 40 verified clubs."
+                ),
+                (
+                    "To crack The Unicorn tier in Passport FC, look for squad specialists from smaller "
+                    "footballing nations who spent a season or two at clubs like West Ham United, "
+                    "Valencia CF, PSV Eindhoven, or Fiorentina even if they earned few international caps."
+                ),
+                [
+                    (f"{game_prefix}passport_fc.html", "Play Passport FC"),
+                    ("/clubs/valencia/", "Valencia CF Hub"),
+                    ("/clubs/psv-eindhoven/", "PSV Eindhoven Hub"),
+                    ("/clubs/fiorentina/", "Fiorentina Hub"),
+                ],
+            ),
+            (
+                "market-value-vs-transfer-fee",
+                "VAR TRAP #15 · LIVE VALUATION VS. FEE",
+                "Current Transfermarkt market value in More or Less vs. historical fees paid",
+                "#8b5cf6",
+                (
+                    "Switching straight from Top Transfers into More or Less often triggers a mental "
+                    "trap: comparing what a club paid years ago instead of the player's current "
+                    "Transfermarkt market value. Historical transfer fees are frozen at the moment "
+                    "a deal is signed, whereas market value fluctuates continuously based on age, "
+                    "contract length, current form, league strength, and resale ceiling. Consequently, "
+                    "a €100M signing from five seasons ago can sit below €25M once past age thirty, "
+                    "while a homegrown teenager or €0 free transfer can command a valuation well "
+                    "above €100M. Playmaker publishes the exact More or Less dataset cutoff (updated "
+                    "to June 2026) in its methodology footer and llms.txt so every comparison stays "
+                    "transparent and auditable. Judging each matchup by age curve, contract length, "
+                    "and current form—rather than old transfer headlines—immediately extends your "
+                    "daily More or Less streaks."
+                ),
+                (
+                    "Whenever a More or Less matchup looks close, weigh age and current league first: "
+                    "regular under-23 starters in the Premier League, La Liga, or Champions League "
+                    "typically outrank older legends whose historic transfer fees were higher."
+                ),
+                [
+                    (f"{game_prefix}more_or_less.html", "Play More or Less"),
+                    ("/guides/more-or-less-strategy/", "More or Less Strategy"),
+                    ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
+                ],
+            ),
+            (
+                "inverse-trivia-anyone-but",
+                "VAR TRAP #16 · INVERSE TRIVIA",
+                "Avoiding strikes in Anyone But with multi-table combo players",
+                "#ec4899",
+                (
+                    "Anyone But flips standard football trivia on its head by presenting three "
+                    "concurrent criteria tables alongside one excluded superstar you are forbidden "
+                    "to name. The most frequent mistake is reflexively typing the headline icon "
+                    "associated with that club or trophy—or burning lives on narrow single-table "
+                    "guesses when versatile combo players satisfy two or three criteria at once. "
+                    "Every valid answer in Anyone But follows the exact same verified Transfermarkt "
+                    "standards used across Playmaker: official senior appearances, primary FIFA "
+                    "nationality, and verified permanent transfer ledgers. Crucially, Anyone But "
+                    "supports live Check VAR appeals so borderline candidates can be verified "
+                    "fairly without derailing a clean run. Building a mental shortlist of players "
+                    "who bridged two top-five leagues and a major national team turns tricky "
+                    "three-table puzzles into high-percentage daily wins without losing unnecessary "
+                    "lives or risking an accidental strike."
+                ),
+                (
+                    "Scan all three criteria tables before entering your very first name: picking a "
+                    "versatile player who satisfies two tables simultaneously preserves your lives "
+                    "and leaves the broadest pool for the final slot."
+                ),
+                [
+                    (f"{game_prefix}anyone_but.html", "Play Anyone But"),
+                    ("/guides/anyone-but-strategy/", "Anyone But Strategy"),
+                    ("/clubs/bayer-leverkusen/", "Bayer Leverkusen Hub"),
+                ],
             ),
         ]
         faqs = [
@@ -5363,10 +6317,33 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                 "How are dual-nationality players handled in Passport FC and This & That?",
                 "Every footballer maps exclusively to their primary FIFA sporting nationality in Transfermarkt—EU registration passports and secondary heritage do not qualify.",
             ),
+            (
+                "Are UEFA Europa League goals combined with Champions League goals in Top Scorers?",
+                "No. Playmaker keeps both UEFA competitions separate; the UEFA Europa League has its own dedicated hub backed by 140 verified scorer rows across 14 seasons (2012/13–2025/26).",
+            ),
+            (
+                "Why aren't Pelé or Diego Maradona listed as original Ballon d'Or winners?",
+                "From 1956 to 1994 France Football restricted eligibility to European nationals at European clubs; George Weah (1995) was the first non-European winner, and 2020 was cancelled with no winner.",
+            ),
+            (
+                "Why don't free transfers like Lionel Messi to PSG (€0) appear in Top Transfers?",
+                "Top Transfers and club record-signing tables include only paid permanent club-to-club transfers. Free agents remain fully eligible in appearance modes like This & That and Passport FC.",
+            ),
+            (
+                "How are swap deals like Arthur and Miralem Pjanić valued in Transfermarkt?",
+                "Each permanent leg of a swap deal is logged separately at its official gross Euro (€) accounting valuation rather than netted into a single cash balance.",
+            ),
+            (
+                "What is the difference between More or Less and Top Transfers?",
+                "More or Less compares current Transfermarkt market value (which shifts with age and form), whereas Top Transfers ranks historical permanent transfer fees paid.",
+            ),
         ]
         modes_h2 = f"PUT THESE RULES TO THE TEST ACROSS ALL {mode_count} DAILY MODES"
-        explore_h2 = "EXPLORE CLUB HUBS, NATION HUBS & COMPANION GUIDES"
+        explore_h2 = "EXPLORE CLUB HUBS, AWARDS, NATION HUBS & COMPANION GUIDES"
         companion_links = [
+            ("/leagues/europa-league/", "UEFA Europa League Hub", "#f97316"),
+            ("/awards/ballon-dor/", "Ballon d'Or Winners Hub", "#eab308"),
+            ("/clubs/", f"All {len(build_entity_hubs.CLUB_HUB_CONFIGS)} Club Hubs", "#00f0ff"),
             (
                 GUIDE_ROUTES["transfer_fact_check"]["en_path"],
                 "Transfer Trivia Fact-Check",
@@ -5377,7 +6354,7 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                 f"How to Play All {mode_count} Modes",
                 "#f59e0b",
             ),
-            ("/leagues/", "League & World Cup Hubs", "#00f0ff"),
+            ("/leagues/", "League & World Cup Hubs", "#a855f7"),
         ]
 
     jsonld_obj = {
@@ -5431,14 +6408,31 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
                     </tbody>
                 </table>"""
 
-    blocks_html = "\n".join(
-        f"""            <article id="{esc(bid)}" data-var-trap-block="true" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-3">
-                <div class="font-mono text-xs uppercase tracking-widest font-bold fa-accent-{accent_hue_from_hex(col)}">{esc(badge)}</div>
+    toc_pills_html = "\n".join(
+        f'                <a href="#{esc(bid)}" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 font-mono text-xs text-on-background hover:text-accent transition-colors">{esc(badge.split("·")[0].strip())} · {esc(heading[:34])}{"…" if len(heading) > 34 else ""}</a>'
+        for bid, badge, heading, _col, _body, _applied, _links in var_blocks
+    )
+
+    blocks_parts = []
+    for bid, badge, heading, col, body, applied, links in var_blocks:
+        hue = accent_hue_from_hex(col)
+        links_html = " ".join(
+            f'<a href="{href}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 hover:border-accent/40 font-mono text-xs text-on-background hover:text-accent transition-colors">{esc(lbl)}<span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>'
+            for href, lbl in links
+        )
+        blocks_parts.append(
+            f"""            <article id="{esc(bid)}" data-var-trap-block="true" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+                <div class="font-mono text-xs uppercase tracking-widest font-bold fa-accent-{hue}">{esc(badge)}</div>
                 <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">{esc(heading)}</h2>
                 <p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(body)}</p>
+                <p class="font-body text-sm text-on-background/90 leading-relaxed pt-2 border-t border-white/10">{esc(applied)}</p>
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <span class="font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">{esc(practice_label)}</span>
+                    {links_html}
+                </div>
             </article>"""
-        for bid, badge, heading, col, body in var_blocks
-    )
+        )
+    blocks_html = "\n".join(blocks_parts)
 
     mode_pills_html = "\n".join(
         f"""                <a href="{game_prefix}{g["id"]}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
@@ -5500,6 +6494,13 @@ def render_var_mistakes_pillar(games, lang, date_modified=None):
             </nav>
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
             <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{esc(subtitle)}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-6 space-y-4 border border-white/10">
+            <h2 class="font-title text-xs font-bold uppercase tracking-widest text-on-surface-variant">{esc(toc_h2)}</h2>
+            <div class="flex flex-wrap gap-2">
+{toc_pills_html}
+            </div>
         </section>
 
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
@@ -6973,14 +7974,20 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         </section>
 
         <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"HUBS DE CLUBES GLOBALES (8)" if is_es else "GLOBAL CLUB TRIVIA HUBS (8)"}</h2>
+            <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">{f"HUBS DE CLUBES GLOBALES ({len(build_entity_hubs.CLUB_HUB_CONFIGS)})" if is_es else f"GLOBAL CLUB TRIVIA HUBS ({len(build_entity_hubs.CLUB_HUB_CONFIGS)})"}</h2>
+                <a href="{"/es/clubes/" if is_es else "/clubs/"}" class="font-mono text-xs text-accent hover:underline">{"Ver directorio completo →" if is_es else "View full directory →"}</a>
+            </div>
             <div class="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-3">
                 {entity_clubs_grid}
             </div>
         </section>
 
         <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"SELECCIONES CAMPEONAS DEL MUNDO (8)" if is_es else "WORLD CUP CHAMPION NATION HUBS (8)"}</h2>
+            <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant">{f"SELECCIONES MUNDIALISTAS ({len(build_entity_hubs.NATION_HUB_CONFIGS)})" if is_es else f"WORLD CUP NATION HUBS ({len(build_entity_hubs.NATION_HUB_CONFIGS)})"}</h2>
+                <a href="{"/es/selecciones/" if is_es else "/nations/"}" class="font-mono text-xs text-accent hover:underline">{"Ver las 16 selecciones →" if is_es else "View all 16 nations →"}</a>
+            </div>
             <div class="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-3">
                 {entity_nations_grid}
             </div>
@@ -6996,6 +8003,14 @@ def render_leagues_index(games, records_by_league, lang, date_modified=None):
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(hubs_heading)}</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="{"/es/ligas/europa-league/" if is_es else "/leagues/europa-league/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{"UEFA Europa League" if is_es else "UEFA Europa League Hub"}</span>
+                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{"/es/premios/balon-de-oro/" if is_es else "/awards/ballon-dor/"}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-white/25 transition-colors">
+                    <span class="font-headline text-lg italic uppercase fa-accent-amber">{"Ganadores del Balón de Oro" if is_es else "Ballon d'Or Winners Hub"}</span>
+                    <span class="material-symbols-outlined fa-accent-amber text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
                 <a href="{guides_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 fa-accent-hover-cyan transition-colors">
                     <span class="font-headline text-lg italic uppercase fa-accent-cyan">{esc(guides_lbl)}</span>
                     <span class="material-symbols-outlined fa-accent-cyan text-[18px]" aria-hidden="true">arrow_forward</span>
