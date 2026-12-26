@@ -235,6 +235,40 @@ class TestLinemUpDataset(unittest.TestCase):
                         f"Day {day} ({side}): '{club}' has a matching badge on disk",
                     )
 
+    def test_validate_enriched_match_rejects_unvalued_hidden_players(self):
+        from build_linem_up_datasets import validate_enriched_match
+
+        def _make_side(hidden_mv=10000000.0, visible_mv=5000000.0):
+            side = []
+            for idx in range(11):
+                is_hidden = idx < 3
+                side.append(
+                    {
+                        "player_id": 1000 + idx,
+                        "player_name": f"Player {idx}",
+                        "autocomplete_name": f"Player {idx}",
+                        "flag": "🇩🇪",
+                        "in_autocomplete": True,
+                        "is_hidden": is_hidden,
+                        "market_value": hidden_mv if is_hidden else visible_mv,
+                    }
+                )
+            return side
+
+        self.assertTrue(validate_enriched_match(_make_side(), _make_side()))
+        self.assertTrue(
+            validate_enriched_match(_make_side(visible_mv=None), _make_side()),
+            "Non-hidden unverified null market_value should remain allowed",
+        )
+        self.assertFalse(
+            validate_enriched_match(_make_side(hidden_mv=None), _make_side()),
+            "Hidden player with market_value=None must be rejected",
+        )
+        self.assertFalse(
+            validate_enriched_match(_make_side(hidden_mv=0.0), _make_side()),
+            "Hidden player with market_value=0.0 must be rejected",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

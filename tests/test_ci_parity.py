@@ -4023,6 +4023,8 @@ updates:
         )
         self.assertIn("'data/approved_override_ledger.json'", top_level_block)
         self.assertIn("'data/player_career_stats_summary.json'", top_level_block)
+        self.assertIn("'games/league-packs/**'", top_level_block)
+        self.assertIn("'games/pools/**'", top_level_block)
 
         parsed_perms = _parse_workflow_write_permissions_and_checkouts(workflow_text)
         self.assertFalse(parsed_perms["top_level_contents_write"])
@@ -4076,16 +4078,17 @@ updates:
 
         self.assertIn("if: steps.changes.outputs.has_changes == 'true'", prep_block)
         self.assertIn(
-            "git checkout -- games/ es/games/ sitemap.xml 2>/dev/null || true", prep_block
+            "git checkout -- 'games/' ':!games/league-packs/' ':!games/pools/' es/games/ sitemap.xml 2>/dev/null || true",
+            prep_block,
         )
         self.assertIn("OVERRIDE_SYNC_MANIFEST_START", prep_block)
         self.assertIn("REVIEW_SYNC_MANIFEST_START", prep_block)
         self.assertIn("/tmp/override_pr_body.md", prep_block)
 
         self.assertIn(
-            "git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json",
+            "git status --porcelain -- daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/",
             sync_job_block,
-            "sync-approved-overrides must track data/player_career_stats_summary.json in git status",
+            "sync-approved-overrides must track data/player_career_stats_summary.json, games/league-packs/, and games/pools/ in git status",
         )
 
         # Commit and PR step must delegate to ./.github/actions/sync-automation-pr with expected inputs
@@ -4094,7 +4097,7 @@ updates:
         self.assertNotIn("GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}", step_block)
         for expected_input in (
             "branch: chore/sync-approved-overrides",
-            "add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json'",
+            "add-paths: 'daily_*_games.csv data/approved_override_ledger.json data/player_career_stats_summary.json games/league-packs/ games/pools/'",
             "commit-message: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews into daily CSVs'",
             "pr-title: 'chore(overrides): sync human-approved AI VAR overrides & puzzle reviews'",
             "pr-body-file: /tmp/override_pr_body.md",
@@ -4492,12 +4495,17 @@ updates:
                         r"printf '%s' \"\$TIKTOK_CONFIG\" > private/tiktok_config\.json",
                         "chmod 600 private/tiktok_config.json",
                     ),
+                    (
+                        r"printf '%s' \"\$TIKTOK_BUSINESS_CONFIG\" > private/tiktok_business_config\.json",
+                        "chmod 600 private/tiktok_business_config.json",
+                    ),
                 ),
                 (
                     "private/youtube_token.json",
                     "private/youtube_token.pickle",
                     "private/instagram_config.json",
                     "private/tiktok_config.json",
+                    "private/tiktok_business_config.json",
                     '"$RUNNER_TEMP/tiktok_config.sha256"',
                 ),
                 ("- name: Sync Rotated TikTok Secret", "- name: Save Automation State"),
@@ -4517,11 +4525,16 @@ updates:
                         r"printf '%s' \"\$INSTAGRAM_CONFIG\" > private/instagram_config\.json",
                         "chmod 600 private/instagram_config.json",
                     ),
+                    (
+                        r"printf '%s' \"\$TIKTOK_BUSINESS_CONFIG\" > private/tiktok_business_config\.json",
+                        "chmod 600 private/tiktok_business_config.json",
+                    ),
                 ),
                 (
                     "private/youtube_token.json",
                     "private/youtube_token.pickle",
                     "private/instagram_config.json",
+                    "private/tiktok_business_config.json",
                 ),
                 ("- name: Save Automation State",),
             ),
@@ -4555,7 +4568,7 @@ updates:
         # Reject echo-based secret writes/pipes
         self.assertNotRegex(
             restore_action_text,
-            r"\becho\b[^\n]*\$\{?(?:YOUTUBE_TOKEN_JSON|YOUTUBE_TOKEN_BASE64|INSTAGRAM_CONFIG|TIKTOK_CONFIG)\}?\b[^\n]*(?:>|\|)",
+            r"\becho\b[^\n]*\$\{?(?:YOUTUBE_TOKEN_JSON|YOUTUBE_TOKEN_BASE64|INSTAGRAM_CONFIG|TIKTOK_CONFIG|TIKTOK_BUSINESS_CONFIG)\}?\b[^\n]*(?:>|\|)",
             "restore-social-credentials action must not write or pipe secrets using echo",
         )
 
@@ -4591,6 +4604,54 @@ updates:
                     restore_block,
                     f"{workflow_path.name} must delegate credential restoration to ./.github/actions/restore-social-credentials",
                 )
+                self.assertIn(
+                    "tiktok-business-config: ${{ secrets.TIKTOK_BUSINESS_CONFIG }}",
+                    restore_block,
+                    f"{workflow_path.name} must pass secrets.TIKTOK_BUSINESS_CONFIG to restore-social-credentials",
+                )
+                self.assertIn(
+                    "require-tiktok-business: ${{ vars.REQUIRE_TIKTOK_AUTO_REPLY == 'true' && 'true' || 'false' }}",
+                    restore_block,
+                    f"{workflow_path.name} must pass vars.REQUIRE_TIKTOK_AUTO_REPLY via require-tiktok-business",
+                )
+
+                if workflow_path == DAILY_SHORTS_WORKFLOW_PATH:
+                    auto_reply_marker = "- name: Auto-Reply to Correct Answers on Recent Reels"
+                    self.assertIn(
+                        auto_reply_marker,
+                        workflow_text,
+                        f"{workflow_path.name} must define {auto_reply_marker!r}",
+                    )
+                    auto_reply_start = workflow_text.index(auto_reply_marker)
+                    auto_reply_next = re.search(
+                        r"\n\s+- name:",
+                        workflow_text[auto_reply_start + len(auto_reply_marker) :],
+                    )
+                    self.assertIsNotNone(
+                        auto_reply_next,
+                        f"{workflow_path.name} must have steps after {auto_reply_marker!r}",
+                    )
+                    assert auto_reply_next is not None
+                    auto_reply_block = workflow_text[
+                        auto_reply_start : auto_reply_start
+                        + len(auto_reply_marker)
+                        + auto_reply_next.start()
+                    ]
+                    self.assertIn(
+                        "if: steps.resolve-slot.outputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'",
+                        auto_reply_block,
+                        f"{workflow_path.name} auto-reply step must gate on steps.resolve-slot.outputs.dry_run",
+                    )
+                    self.assertNotIn(
+                        "github.event.inputs.dry_run",
+                        auto_reply_block,
+                        f"{workflow_path.name} auto-reply step must not gate on raw github.event.inputs.dry_run",
+                    )
+                    self.assertIn(
+                        "REQUIRE_TIKTOK_AUTO_REPLY: ${{ vars.REQUIRE_TIKTOK_AUTO_REPLY == 'true' && 'true' || 'false' }}",
+                        auto_reply_block,
+                        f"{workflow_path.name} auto-reply step must pass REQUIRE_TIKTOK_AUTO_REPLY in env",
+                    )
 
                 # Require printf '%s' + chmod 600 for every secret file in the shared composite action
                 for write_pattern, chmod_cmd in secret_writes:

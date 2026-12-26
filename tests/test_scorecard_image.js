@@ -1842,39 +1842,39 @@ async function runTests() {
       },
       game_league_rarity__es_light: {
         count: 70,
-        hash: 'b7de786a39c3caef785bd3102600c240c712d16fdf347c7d026e85699bec203f',
+        hash: '8f576b405262992827702664bc9d489057962885dddf2f018140a619bf1cf725',
       },
       game_plain__es_light: {
         count: 60,
-        hash: '57074e25adbe52c86c09524b8e1c520639a6f42e91db40fdb611484c5fd92a06',
+        hash: '86355963bbcbc02d4eca4d7db4d7f6b082e367e1e33e29fbb88510134e4dd8e8',
       },
       daily__es_light: {
         count: 109,
-        hash: 'fe13394aaeab1025fd3e341129fdfe0fc278ed02265fa83f5fe4489dda1e420f',
+        hash: '97ac17d9f3ab899e0e7989addf486d4e4c44088fe4adb74e6bfe80e00896a2a0',
       },
       pass_and_play_full__es_light: {
         count: 49,
-        hash: 'a00cbbb61ba7a587de6600f2c1365f266f0f722a71e9a11485393ce4f2e5eb34',
+        hash: '6eb2fb7bfccf218db94e4c38213e46693882bc74d128c3e078c2a41d779d8131',
       },
       pass_and_play_draw__es_light: {
         count: 42,
-        hash: 'a5864c1bbb2ccc7bf8470033a551855505b140b4cc6485f5695d0ea94e0ff7cb',
+        hash: '7ff640100cff28705015a1cae4140b4ceb164805a165c16d9fc445c59a8b1926',
       },
       h2h_win_rarity__es_light: {
         count: 52,
-        hash: '461718082e0005e014cbf39d428c9c1fb62a8661b55b255d09e1834820325cdd',
+        hash: '280b49d2b37643df0f72f648965abb961b52a343ad2fcda47ee9c6da8ae1eed7',
       },
       h2h_loss_time__es_light: {
         count: 47,
-        hash: '93045c489c76096898a63d4932ff2ae4634fecb6ecc4d0e3401e1b4918508c2e',
+        hash: '84ae580ba78fd8835308ac64dd7db87e069633e601b571635db0c46347cd2d19',
       },
       open_challenge_top5_pinned__es_light: {
         count: 101,
-        hash: '41d3e61090c2876245a19d534c8332bfaeebe229f8f4e2faf233ff2ebf56f820',
+        hash: '1147438c5c43e8ce4d3ed65e623e96b9f78bd13ec0a8ff91118dcf37aa26f14c',
       },
       open_challenge_empty__es_light: {
         count: 42,
-        hash: '67ce6656d39722b43ba13d26f97a80cf7d0c1e3a9f3ed9dd06283b5c480c8c84',
+        hash: '38f1b9e8d434e5092a4c8cc80bab4366030d73a229f556018b44b57bff6d56ce',
       },
       game_league_rarity__en_hc_dark: {
         count: 70,
@@ -1914,39 +1914,39 @@ async function runTests() {
       },
       game_league_rarity__es_hc_light: {
         count: 70,
-        hash: 'ffe28e744bcc42edf59b798635bd6135fd130f4b3792cb6a8bda942c0192f0c4',
+        hash: '28a7268f518ec023fe0c019390d463322d7a57f2249b9a310eb592f51a49db97',
       },
       game_plain__es_hc_light: {
         count: 60,
-        hash: '834165b2546e8b41cfb028273da19debae998f2f9876ab3e825b6a3713a3c050',
+        hash: 'e576978ed0727e893ac9d5d5b4525ebf7e26ad37024e32340e2636fb4542e588',
       },
       daily__es_hc_light: {
         count: 109,
-        hash: 'f0d350834c4119bd618a307430ce045453e3413f8eb0292e1e5f19a676aeef34',
+        hash: '036a577c48e031785cdce73097317a5c071d08a6913e7c377ba3df969d1a5640',
       },
       pass_and_play_full__es_hc_light: {
         count: 49,
-        hash: '310339ce56c1386895cbddf32190bcbac424e4d560e6d7b249eb494843824452',
+        hash: 'e4f398bb2f34123d6097f357abedde0b4b3a2eccc02dad573095f9b8e8776fe0',
       },
       pass_and_play_draw__es_hc_light: {
         count: 42,
-        hash: '771ae53f5e23e9e144278c64e54be1fe72ebdf254d893fb33387e50b14ae1908',
+        hash: '1484f1da95191799ec33671404b18f42606afa7adf0b0d53f247b0218fb97976',
       },
       h2h_win_rarity__es_hc_light: {
         count: 52,
-        hash: '6afb8125bcc9df33b9057373be7329edf92c739ba40a859048282bc786eef43f',
+        hash: '12d0f751beec9c9327c5b4ea9c2ca3b1de9905b8f622f7a54946e2c375beabf1',
       },
       h2h_loss_time__es_hc_light: {
         count: 47,
-        hash: 'fcfa5a318bc80c54d12f4e0d8e3c7a0028a56f8add02d3e78d99baa3af68613b',
+        hash: '2e13bed7910d0fd9f9aadeaf0ab07f950c255466b1f2f91cc310318847166ecb',
       },
       open_challenge_top5_pinned__es_hc_light: {
         count: 101,
-        hash: '130aefa5630288b9b64750999e93f1d1ff36eec14b42523c70f94d1fbe727686',
+        hash: 'afabc3599bfbb73478f7aa3ffafe0d1f13010847b0e4d9e84348a7cbfc508a54',
       },
       open_challenge_empty__es_hc_light: {
         count: 42,
-        hash: '60449b7ef4eaefc2fe26cbdd9bfc31dd5546831f23cbb0197fb045ce501b6a8a',
+        hash: '1cc4346dc65b938dd3547ba96b8396975fe86b35a6ba250f6cd91c337b45f1ca',
       },
     };
 
@@ -3066,6 +3066,342 @@ async function runTests() {
         `Pass & Play (${lang}) PNG must omit shot clock when 0`
       );
     }
+  }
+
+  // 22. WCAG 2.1 AA contrast checks for light & light high-contrast Game and Daily scorecards
+  {
+    const relLuminance = (hex) => {
+      const [r, g, b] = [1, 3, 5]
+        .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrastRatio = (a, b) => {
+      const [l1, l2] = [relLuminance(a), relLuminance(b)].sort((x, y) => y - x);
+      return (l1 + 0.05) / (l2 + 0.05);
+    };
+
+    for (const contrast of ['default', 'high']) {
+      const pal = scorecardMod.getScorecardPalette({ theme: 'light', contrast });
+      // Outcome pills & Daily badge circles (must meet >= 4.5:1 for normal badge text & >= 3.0:1 for large pill text)
+      assert.ok(
+        contrastRatio(pal.tileWin, pal.pillTextWin) >= 4.5,
+        `Light (${contrast}) win pill/badge contrast too low: ${contrastRatio(pal.tileWin, pal.pillTextWin).toFixed(2)}`
+      );
+      assert.ok(
+        contrastRatio(pal.tilePartial, pal.pillTextPartial) >= 4.5,
+        `Light (${contrast}) partial pill/badge contrast too low: ${contrastRatio(pal.tilePartial, pal.pillTextPartial).toFixed(2)}`
+      );
+      assert.ok(
+        contrastRatio(pal.tileLoss, pal.pillTextLoss) >= 4.5,
+        `Light (${contrast}) loss pill/badge contrast too low: ${contrastRatio(pal.tileLoss, pal.pillTextLoss).toFixed(2)}`
+      );
+      // Daily status labels on panelBg (#f1f5f9) are 16px normal text -> >= 4.5:1
+      assert.ok(
+        contrastRatio(pal.panelBg, pal.statusWinText) >= 4.5,
+        `Light (${contrast}) Daily win label contrast too low: ${contrastRatio(pal.panelBg, pal.statusWinText).toFixed(2)}`
+      );
+      assert.ok(
+        contrastRatio(pal.panelBg, pal.statusPartialText) >= 4.5,
+        `Light (${contrast}) Daily partial label contrast too low: ${contrastRatio(pal.panelBg, pal.statusPartialText).toFixed(2)}`
+      );
+      assert.ok(
+        contrastRatio(pal.panelBg, pal.statusLossText) >= 4.5,
+        `Light (${contrast}) Daily loss label contrast too low: ${contrastRatio(pal.panelBg, pal.statusLossText).toFixed(2)}`
+      );
+    }
+
+    // Verify rendered light-mode Game pill and Daily labels actually use the accessible ink colors
+    const { factory: lightGameFactory } = createMockCanvasFactory();
+    const lightGameCanvas = scorecardMod.renderGameScorecardCanvas(
+      {
+        gameId: 'passport_fc',
+        gameName: 'Passport FC',
+        puzzleNum: 10,
+        emojiGrid: '🟩🟩🟨⬛⬛',
+        score: 3,
+        maxScore: 5,
+        lives: 1,
+        outcome: 'partial',
+        lang: 'en',
+        displayPrefs: { theme: 'light', contrast: 'default' },
+      },
+      lightGameFactory
+    );
+    assert.ok(
+      lightGameCanvas._fillStyles.includes('#06120c'),
+      'Light partial outcome pill must render with dark #06120c foreground'
+    );
+
+    const { factory: lightDailyFactory } = createMockCanvasFactory();
+    const lightDailyCanvas = scorecardMod.renderDailyScorecardCanvas(
+      {
+        games: [
+          { id: 'a', title: 'A', status: 'won' },
+          { id: 'b', title: 'B', status: 'partial' },
+          { id: 'c', title: 'C', status: 'loss' },
+        ],
+        completed: 3,
+        total: 12,
+        dateStr: '2026-12-26',
+        lang: 'en',
+        displayPrefs: { theme: 'light', contrast: 'default' },
+      },
+      lightDailyFactory
+    );
+    assert.ok(lightDailyCanvas._fillStyles.includes('#047857'), 'Daily light win label ink');
+    assert.ok(lightDailyCanvas._fillStyles.includes('#854d0e'), 'Daily light partial label ink');
+    assert.ok(lightDailyCanvas._fillStyles.includes('#b91c1c'), 'Daily light loss label ink');
+  }
+
+  // 23. Strict finite-number guards (null / '' rarityScore & solvedPct, empty Open Challenge entries)
+  {
+    for (const badRarity of [null, '', '   ', undefined]) {
+      const payload = scorecardMod.buildGameScorecardPayload({
+        opts: { score: 8, maxScore: 10, lives: 3, won: true, rarityScore: badRarity },
+        resolvedGameId: 'passport_fc',
+        resolvedPuzzleNum: 42,
+        lang: 'en',
+        gameName: 'Passport FC',
+        emojiGrid: '🟩🟩🟩🟩🟩',
+      });
+      assert.strictEqual(
+        payload.rarityScore,
+        undefined,
+        `buildGameScorecardPayload must not coerce ${JSON.stringify(badRarity)} to 0`
+      );
+
+      const { factory } = createMockCanvasFactory();
+      const canvas = scorecardMod.renderGameScorecardCanvas(
+        {
+          gameId: 'passport_fc',
+          gameName: 'Passport FC',
+          puzzleNum: 42,
+          emojiGrid: '🟩🟩🟩🟩🟩',
+          score: 8,
+          maxScore: 10,
+          lives: 3,
+          won: true,
+          rarityScore: badRarity,
+          lang: 'en',
+        },
+        factory
+      );
+      assert.ok(
+        !canvas._texts.some((t) => /RARITY SCORE|RAREZA/i.test(t)),
+        `renderGameScorecardCanvas must omit rarity pill for ${JSON.stringify(badRarity)}`
+      );
+    }
+
+    // Open Challenge: empty entries with totalPlayers: 5 must never produce NaN%
+    const { factory: emptyOcFactory } = createMockCanvasFactory();
+    const emptyOcCanvas = scorecardMod.renderOpenChallengeScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Transfers',
+        puzzleNum: 10,
+        totalPlayers: 5,
+        solvedPct: null,
+        entries: [],
+        lang: 'en',
+      },
+      emptyOcFactory
+    );
+    assert.ok(
+      !emptyOcCanvas._texts.some((t) => t.includes('NaN')),
+      `Open Challenge must never render NaN%: ${JSON.stringify(emptyOcCanvas._texts)}`
+    );
+    assert.ok(emptyOcCanvas._texts.includes('0%'), 'Empty entries must render 0% solved');
+
+    // Open Challenge: solvedPct: null with valid entries must compute from entries (2/4 = 50%)
+    const { factory: validOcFactory } = createMockCanvasFactory();
+    const validOcCanvas = scorecardMod.renderOpenChallengeScorecardCanvas(
+      {
+        gameId: 'top_transfers',
+        gameName: 'Top Transfers',
+        puzzleNum: 10,
+        totalPlayers: null,
+        solvedPct: null,
+        entries: [
+          { name: 'Ana', score: 10, maxScore: 10, won: true },
+          { name: 'Bob', score: 10, maxScore: 10, won: true },
+          { name: 'Cam', score: 4, maxScore: 10, won: false },
+          { name: 'Dan', score: 2, maxScore: 10, won: false },
+        ],
+        lang: 'en',
+      },
+      validOcFactory
+    );
+    assert.ok(
+      validOcCanvas._texts.includes('50%'),
+      `solvedPct: null must compute 50% from valid entries, got: ${JSON.stringify(validOcCanvas._texts)}`
+    );
+    assert.ok(
+      validOcCanvas._texts.includes('4'),
+      'totalPlayers: null must fall back to entries.length (4)'
+    );
+  }
+
+  // 24. Localized Spanish footer (playmaker.best/es) across all 6 drawFooter renderers
+  {
+    const renderers = [
+      [
+        'Game',
+        (f) =>
+          scorecardMod.renderGameScorecardCanvas(
+            {
+              gameId: 'top_transfers',
+              gameName: 'Top Fichajes',
+              score: 10,
+              maxScore: 10,
+              won: true,
+              lang: 'es',
+            },
+            f
+          ),
+      ],
+      [
+        'Daily',
+        (f) =>
+          scorecardMod.renderDailyScorecardCanvas(
+            {
+              games: [{ id: 'a', title: 'A', status: 'won' }],
+              completed: 1,
+              total: 12,
+              lang: 'es',
+            },
+            f
+          ),
+      ],
+      [
+        'PassAndPlay',
+        (f) =>
+          scorecardMod.renderPassAndPlayScorecardCanvas(
+            {
+              gameId: 'top_transfers',
+              gameName: 'Top Fichajes',
+              p1: { name: 'Ana', score: 6, lives: 4, maxLives: 5 },
+              p2: { name: 'Luis', score: 4, lives: 2, maxLives: 5 },
+              winnerIndex: 0,
+              lang: 'es',
+            },
+            f
+          ),
+      ],
+      [
+        'H2H',
+        (f) =>
+          scorecardMod.renderH2HScorecardCanvas(
+            {
+              gameId: 'top_transfers',
+              gameName: 'Top Fichajes',
+              verdict: 'win',
+              player: { name: 'Tú', score: 10, maxScore: 10, lives: 4, won: true },
+              challenger: { name: 'Luis', score: 8, maxScore: 10, lives: 2, won: false },
+              lang: 'es',
+            },
+            f
+          ),
+      ],
+      [
+        'OpenChallenge',
+        (f) =>
+          scorecardMod.renderOpenChallengeScorecardCanvas(
+            { gameId: 'top_transfers', gameName: 'Top Fichajes', entries: [], lang: 'es' },
+            f
+          ),
+      ],
+      [
+        'GlobalLeaderboard',
+        (f) =>
+          scorecardMod.renderGlobalLeaderboardScorecardCanvas(
+            { period: 'daily', entries: [], lang: 'es' },
+            f
+          ),
+      ],
+    ];
+    for (const [name, fn] of renderers) {
+      const { factory } = createMockCanvasFactory();
+      const c = fn(factory);
+      assert.ok(
+        c._texts.includes('playmaker.best/es'),
+        `${name} Spanish scorecard must render playmaker.best/es footer`
+      );
+      assert.ok(
+        !c._texts.includes('playmaker.best'),
+        `${name} Spanish scorecard must not render unlocalized playmaker.best footer`
+      );
+    }
+  }
+
+  // 25. Solo Game PNG enrichment (solveTimeSec, rarestPick, isLiveRarity, liveSampleCount) within 1080x1080 bounds
+  {
+    const payload = scorecardMod.buildGameScorecardPayload({
+      opts: {
+        score: 8,
+        maxScore: 10,
+        lives: 2,
+        won: false,
+        isPartial: true,
+        streak: 4,
+        rarityScore: 91,
+        rarestPick: { name: 'Guti', weight: 2 },
+        isLiveRarity: true,
+        liveSampleCount: 148,
+        solveTimeSec: 84,
+      },
+      resolvedGameId: 'passport_fc',
+      resolvedPuzzleNum: 142,
+      lang: 'en',
+      gameName: 'Passport FC',
+      leagueName: 'Premier League',
+      emojiGrid: '🟩🟩🟩🟩🟩\n🟩🟩🟩⬛⬛',
+      rarityTier: 'Legendary',
+    });
+    assert.strictEqual(payload.solveTimeSec, 84);
+    assert.deepStrictEqual(payload.rarestPick, { name: 'Guti', weight: 2 });
+    assert.strictEqual(payload.isLiveRarity, true);
+    assert.strictEqual(payload.liveSampleCount, 148);
+
+    const textYs = [];
+    const boundsFactory = (w, h) => {
+      const { factory } = createMockCanvasFactory();
+      const c = factory(w, h);
+      const origGetContext = c.getContext;
+      c.getContext = (type) => {
+        const ctx = origGetContext(type);
+        const origFillText = ctx.fillText;
+        ctx.fillText = (text, x, y) => {
+          textYs.push({ text: String(text), y });
+          return origFillText.call(ctx, text, x, y);
+        };
+        return ctx;
+      };
+      return c;
+    };
+
+    const canvas = scorecardMod.renderGameScorecardCanvas(payload, boundsFactory);
+    assert.ok(canvas._texts.includes('1:24'), 'Solo Game PNG must render formatted solveTimeSec');
+    assert.ok(canvas._texts.includes('TIME'), 'Solo Game PNG must render TIME stat label');
+    assert.ok(
+      canvas._texts.some((t) => t.includes('RARITY SCORE: 91') && t.includes('LIVE (148)')),
+      `Solo Game PNG must render live rarity indicator, got: ${JSON.stringify(canvas._texts)}`
+    );
+    assert.ok(
+      canvas._texts.some((t) => t.includes('RAREST PICK: Guti (2%)')),
+      `Solo Game PNG must render rarest pick, got: ${JSON.stringify(canvas._texts)}`
+    );
+    for (const item of textYs) {
+      assert.ok(
+        item.y >= 0 && item.y <= 1080,
+        `Text "${item.text}" overflowed 1080x1080 bounds at y=${item.y}`
+      );
+    }
+    const timeItem = textYs.find((i) => i.text === 'TIME');
+    assert.ok(
+      timeItem && timeItem.y < 934,
+      `Stats row must stay above footer divider (y=934), got y=${timeItem?.y}`
+    );
   }
 
   console.log('✓ All scorecard image generator tests passed!');
