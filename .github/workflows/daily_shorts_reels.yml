@@ -211,10 +211,12 @@ jobs:
         with:
           platform: 'all'
           enable-tiktok: 'true'
+          require-tiktok-business: ${{ vars.REQUIRE_TIKTOK_AUTO_REPLY == 'true' && 'true' || 'false' }}
           youtube-token-json: ${{ secrets.YOUTUBE_TOKEN_JSON }}
           youtube-token-base64: ${{ secrets.YOUTUBE_TOKEN_BASE64 }}
           instagram-config: ${{ secrets.INSTAGRAM_CONFIG }}
           tiktok-config: ${{ secrets.TIKTOK_CONFIG }}
+          tiktok-business-config: ${{ secrets.TIKTOK_BUSINESS_CONFIG }}
           secrets-write-token: ${{ secrets.SECRETS_WRITE_TOKEN }}
 
       - name: Verify Credentials Health
@@ -359,7 +361,9 @@ jobs:
             --force "$INPUT_FORCE"
 
       - name: Auto-Reply to Correct Answers on Recent Reels
-        if: github.event.inputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'
+        if: steps.resolve-slot.outputs.dry_run != 'true' && steps.slot-guard.outputs.skip != 'true'
+        env:
+          REQUIRE_TIKTOK_AUTO_REPLY: ${{ vars.REQUIRE_TIKTOK_AUTO_REPLY == 'true' && 'true' || 'false' }}
         run: python3 -u scripts/auto_reply_comments.py --limit 20
 
       - name: Prepare Sanitized Failure Diagnostics
@@ -404,4 +408,5 @@ jobs:
             private/youtube_token.pickle \
             private/instagram_config.json \
             private/tiktok_config.json \
+            private/tiktok_business_config.json \
             "$RUNNER_TEMP/tiktok_config.sha256"
