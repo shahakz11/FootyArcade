@@ -307,4 +307,160 @@ console.log('\n--- Testing Club Autocomplete Market Value Prioritization ---');
   );
 }
 
+// 6. Cross-club disambiguation guards & merged legal-name duplicate verification
+console.log('\n--- Testing Legal-Name Duplicate Merges & Disambiguation Guards ---');
+
+assert.strictEqual(
+  FootyUI.isClubMatch('Vitória FC', 'EC Vitória'),
+  false,
+  'Vitória FC must NOT match EC Vitória'
+);
+assert.strictEqual(
+  FootyUI.isClubMatch('EC Vitória', 'Vitória FC'),
+  false,
+  'EC Vitória must NOT match Vitória FC'
+);
+assert.strictEqual(
+  FootyUI.isClubMatch('Atlético CP', 'Atletico Madrid'),
+  false,
+  'Atlético CP must NOT match Atletico Madrid'
+);
+
+const atleticoMadrid = allClubs.find((c) => c.club_id === 13);
+assert(atleticoMadrid, 'Atletico Madrid (#13) must exist in all_clubs.json');
+assert(
+  !(atleticoMadrid.aliases || []).includes('Atlético CP'),
+  'Atletico Madrid (#13) must not list Atlético CP in aliases'
+);
+
+const mergedTargets = [
+  {
+    query: 'Cruzeiro',
+    expectedId: 609,
+    expectedName: 'Cruzeiro',
+    bannedCustomId: 'custom:club:cruzeiro-esporte-clube',
+  },
+  {
+    query: 'Botafogo',
+    expectedId: 537,
+    expectedName: 'Botafogo',
+    bannedCustomId: 'custom:club:s-a-f-botafogo',
+  },
+  {
+    query: 'Panathinaikos',
+    expectedId: 265,
+    expectedName: 'Panathinaikos',
+    bannedCustomId: 'custom:club:panathinaikos-athlitikos-omilos',
+  },
+  {
+    query: 'Toluca',
+    expectedId: 1804,
+    expectedName: 'Toluca',
+    bannedCustomId: 'custom:club:deportivo-toluca',
+  },
+  {
+    query: 'Sturm Graz',
+    expectedId: 122,
+    expectedName: 'Sturm Graz',
+    bannedCustomId: 'custom:club:sportklub-puntigamer-sturm-graz',
+  },
+  {
+    query: 'Dijon',
+    expectedId: 2969,
+    expectedName: 'Dijon',
+    bannedCustomId: 'custom:club:dijon-fco',
+  },
+  {
+    query: 'Beşiktaş',
+    expectedId: 114,
+    expectedName: 'Beşiktaş',
+    bannedCustomId: 'custom:club:besiktas-jimnastik-kulubu',
+  },
+  {
+    query: 'Palmeiras',
+    expectedId: 1023,
+    expectedName: 'Palmeiras',
+    bannedCustomId: 'custom:club:sociedade-esportiva-palmeiras',
+  },
+  {
+    query: 'Flamengo',
+    expectedId: 614,
+    expectedName: 'Flamengo',
+    bannedCustomId: 'custom:club:clube-de-regatas-do-flamengo',
+  },
+  {
+    query: 'Anzhi',
+    expectedId: 2700,
+    expectedName: 'Anzhi',
+    bannedCustomId: 'custom:club:anzhi-makhachkala-2022',
+  },
+  {
+    query: 'Wigan',
+    expectedId: 1071,
+    expectedName: 'Wigan',
+    bannedCustomId: 'custom:club:wigan-athletic',
+  },
+  {
+    query: 'Dnipro',
+    expectedId: 339,
+    expectedName: 'Dnipro',
+    bannedCustomId: 'custom:club:dnipro-dnipropetrovsk-2020',
+  },
+  {
+    query: 'Atlético-MG',
+    expectedId: 330,
+    expectedName: 'Atlético-MG',
+    bannedCustomId: 'custom:club:clube-atletico-mineiro',
+  },
+  {
+    query: 'Athletico-PR',
+    expectedId: 679,
+    expectedName: 'Athletico-PR',
+    bannedCustomId: 'custom:club:clube-atletico-paranaense',
+  },
+  {
+    query: 'Estoril',
+    expectedId: 1465,
+    expectedName: 'Estoril',
+    bannedCustomId: 'custom:club:gd-estoril-praia',
+  },
+  {
+    query: 'EC Vitória',
+    expectedId: 2125,
+    expectedName: 'EC Vitória',
+    bannedCustomId: 'custom:club:esporte-clube-vitoria',
+  },
+  {
+    query: 'Red Star',
+    expectedId: 159,
+    expectedName: 'Red Star',
+    bannedCustomId: 'custom:club:red-star-belgrade',
+  },
+  {
+    query: 'Grêmio',
+    expectedId: 210,
+    expectedName: 'Grêmio',
+    bannedCustomId: 'custom:club:gremio-foot-ball-porto-alegrense',
+  },
+];
+
+for (const { query, expectedId, expectedName, bannedCustomId } of mergedTargets) {
+  const results = searchAndRankClubs(query);
+  assert(results.length > 0, `Should return results for '${query}'`);
+  assert.strictEqual(
+    results[0].item.club_id,
+    expectedId,
+    `Top autocomplete result for '${query}' must be numeric club_id ${expectedId}, got ${results[0].item.club_id} (${results[0].label})`
+  );
+  assert.strictEqual(
+    FootyUI.isClubMatch(results[0].item, { club_id: expectedId, name: expectedName }),
+    true,
+    `Top autocomplete result for '${query}' must match target ${expectedName} (#${expectedId})`
+  );
+  assert(
+    !results.some((r) => r.item.club_id === bannedCustomId),
+    `Duplicate custom club ${bannedCustomId} must not appear for '${query}'`
+  );
+}
+
 console.log('\n✅ All club market value prioritization tests PASSED!');

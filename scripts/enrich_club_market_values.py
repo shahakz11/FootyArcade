@@ -17,6 +17,7 @@ try:
     from scripts.alias_utils import (
         canonicalize_club_key,
         filter_and_canonicalize_clubs,
+        is_cross_club_alias_leak,
         is_numeric_entity_id,
         is_placeholder_or_punctuation_club_name,
         is_youth_or_reserve_club_name,
@@ -29,6 +30,7 @@ except ImportError:
     from alias_utils import (
         canonicalize_club_key,
         filter_and_canonicalize_clubs,
+        is_cross_club_alias_leak,
         is_numeric_entity_id,
         is_placeholder_or_punctuation_club_name,
         is_youth_or_reserve_club_name,
@@ -51,53 +53,118 @@ def normalize_name(name):
     return normalize_search_text(name)
 
 
-def _load_local_transfermarkt_club_ids(base_dir):
+def _build_club_id_crosswalk(base_dir):
     """
-    Collects authoritative senior Transfermarkt club_ids deterministically from:
-      1. Transfermarkt clubs.csv in local Kaggle cache (if present), excluding youth/reserve squads
-      2. daily_linem_up_games.csv (authoritative top-flight senior club IDs)
-      3. daily_destination_games.csv (deterministic senior selection by highest frequency,
-         breaking ties by lowest numeric Transfermarkt club_id, excluding youth/reserve names)
-    Returns: dict[canonical_club_key, (int_club_id, preferred_name)]
-    """
-    by_canon = {}
+    Builds a deterministic ID-first club crosswalk from local Transfermarkt CSVs
+    (clubs.csv, players.csv, transfers.csv when present in local Kaggle cache) and
+    daily puzzle CSVs (daily_linem_up_games.csv, daily_destination_games.csv).
 
-    def _reg_authoritative(raw_cid, raw_name):
+    For every numeric Transfermarkt club_id observed across these sources:
+      - Collects all observed legal and short names (excluding youth/reserve squads).
+      - Picks a deterministic preferred display name per club_id (preferring concise
+        daily puzzle display names over verbose Transfermarkt legal names).
+      - Indexes every observed name by both exact normalized name (`by_norm`) and
+        canonical club key (`by_canon`) -> (int_club_id, preferred_name).
+
+    Returns: dict with keys:
+      - "by_norm": dict[norm_name, (int_club_id, preferred_name)]
+      - "by_canon": dict[canonical_club_key, (int_club_id, preferred_name)]
+      - "by_id": dict[int_club_id, {"name": preferred_name, "observed_names": list[str]}]
+    """
+    # Per-club_id aggregation: cid -> {"names": dict[str, dict], "best_priority": int}
+    # Lower priority number = higher preference for display name
+    # Priority 1: daily_linem_up_games.csv (curated top-flight short names)
+    # Priority 2: daily_destination_games.csv (curated daily transfer puzzle short names)
+    # Priority 3: Transfermarkt clubs.csv (authoritative legal names)
+    # Priority 4: Transfermarkt players.csv / transfers.csv
+    id_records = {}
+
+    def _observe(raw_cid, raw_name, source_priority, authoritative=True):
         cid = normalize_entity_id(raw_cid)
         name = str(raw_name or "").strip()
-        if not is_numeric_entity_id(cid) or not name:
+        if not is_numeric_entity_id(cid) or not name or name.lower() == "nan":
             return
         if is_youth_or_reserve_club_name(name):
             return
-        ckey = canonicalize_club_key(name)
-        if not ckey:
-            return
-        if ckey not in by_canon or cid < by_canon[ckey][0]:
-            by_canon[ckey] = (cid, name)
+        rec = id_records.setdefault(cid, {"names": {}, "authoritative": False})
+        if authoritative:
+            rec["authoritative"] = True
+        meta = rec["names"].setdefault(
+            name, {"count": 0, "priority": source_priority, "authoritative": authoritative}
+        )
+        meta["count"] += 1
+        if source_priority < meta["priority"]:
+            meta["priority"] = source_priority
+        if authoritative:
+            meta["authoritative"] = True
 
-    # 1. Transfermarkt clubs.csv from local Kaggle cache (highest authority when present)
+    # 1. Transfermarkt clubs.csv from local Kaggle cache
     clubs_csv = resolve_kaggle_dataset_file("davidcariboo/player-scores", "clubs.csv")
     if clubs_csv:
         try:
             with open(clubs_csv, encoding="utf-8") as f:
                 for row in csv.DictReader(f):
-                    _reg_authoritative(row.get("club_id"), row.get("name"))
+                    _observe(
+                        row.get("club_id"), row.get("name"), source_priority=3, authoritative=True
+                    )
         except Exception:
             pass
 
-    # 2. daily_linem_up_games.csv (authoritative top-flight senior club IDs)
+    # 2. Transfermarkt players.csv and transfers.csv from local Kaggle cache (legal name observations)
+    players_csv = resolve_kaggle_dataset_file("davidcariboo/player-scores", "players.csv")
+    if players_csv:
+        try:
+            with open(players_csv, encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    _observe(
+                        row.get("current_club_id"),
+                        row.get("current_club_name"),
+                        source_priority=4,
+                        authoritative=True,
+                    )
+        except Exception:
+            pass
+
+    transfers_csv = resolve_kaggle_dataset_file("davidcariboo/player-scores", "transfers.csv")
+    if transfers_csv:
+        try:
+            with open(transfers_csv, encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    for id_col, name_col in (
+                        ("from_club_id", "from_club_name"),
+                        ("to_club_id", "to_club_name"),
+                    ):
+                        _observe(
+                            row.get(id_col),
+                            row.get(name_col),
+                            source_priority=4,
+                            authoritative=False,
+                        )
+        except Exception:
+            pass
+
+    # 3. daily_linem_up_games.csv (authoritative top-flight senior club IDs & concise names)
     lu_path = os.path.join(base_dir, "daily_linem_up_games.csv")
     if os.path.exists(lu_path):
         try:
             with open(lu_path, encoding="utf-8") as f:
                 for row in csv.DictReader(f):
-                    _reg_authoritative(row.get("home_club_id"), row.get("home_club_name"))
-                    _reg_authoritative(row.get("away_club_id"), row.get("away_club_name"))
+                    _observe(
+                        row.get("home_club_id"),
+                        row.get("home_club_name"),
+                        source_priority=1,
+                        authoritative=True,
+                    )
+                    _observe(
+                        row.get("away_club_id"),
+                        row.get("away_club_name"),
+                        source_priority=1,
+                        authoritative=True,
+                    )
         except Exception:
             pass
 
-    # 3. daily_destination_games.csv (deterministic senior selection: highest frequency, then lowest numeric ID)
-    dest_candidates = {}  # ckey -> dict[cid, {"count": int, "name": str}]
+    # 4. daily_destination_games.csv (daily puzzle club IDs & concise names)
     dest_path = os.path.join(base_dir, "daily_destination_games.csv")
     if os.path.exists(dest_path):
         try:
@@ -107,33 +174,69 @@ def _load_local_transfermarkt_club_ids(base_dir):
                         ("from_club_id", "from_club_name"),
                         ("to_club_id", "to_club_name"),
                     ):
-                        cid = normalize_entity_id(row.get(id_col))
-                        name = str(row.get(name_col) or "").strip()
-                        if not is_numeric_entity_id(cid) or not name:
-                            continue
-                        if is_youth_or_reserve_club_name(name):
-                            continue
-                        ckey = canonicalize_club_key(name)
-                        if not ckey or ckey in by_canon:
-                            continue
-                        bucket = dest_candidates.setdefault(ckey, {})
-                        if cid not in bucket:
-                            bucket[cid] = {"count": 0, "name": name}
-                        bucket[cid]["count"] += 1
+                        _observe(
+                            row.get(id_col),
+                            row.get(name_col),
+                            source_priority=2,
+                            authoritative=False,
+                        )
         except Exception:
             pass
 
-    for ckey, cid_map in dest_candidates.items():
-        if ckey in by_canon:
-            continue
-        # Deterministic senior-club selection: most frequent numeric ID, then lowest Transfermarkt ID
-        best_cid, best_meta = min(
-            cid_map.items(),
-            key=lambda kv: (-kv[1]["count"], kv[0]),
-        )
-        by_canon[ckey] = (best_cid, best_meta["name"])
+    by_id = {}
+    norm_candidates = {}  # norm -> dict[cid, (is_auth, count, best_priority)]
+    canon_candidates = {}  # ckey -> dict[cid, (is_auth, count, best_priority)]
 
-    return by_canon
+    for cid, rec in id_records.items():
+        # Pick preferred display name for this club_id: lowest source_priority, then highest count, then shortest name
+        preferred_name, _ = min(
+            rec["names"].items(),
+            key=lambda kv: (kv[1]["priority"], -kv[1]["count"], len(kv[0]), kv[0].lower()),
+        )
+        observed_names = sorted(
+            rec["names"].keys(),
+            key=lambda n: (rec["names"][n]["priority"], -rec["names"][n]["count"], n.lower()),
+        )
+        by_id[cid] = {"name": preferred_name, "observed_names": observed_names}
+
+        for obs_name, meta in rec["names"].items():
+            norm = normalize_search_text(obs_name)
+            ckey = canonicalize_club_key(obs_name)
+            score = (
+                0 if rec["authoritative"] else 1,
+                meta["priority"],
+                -meta["count"],
+                cid,
+            )
+            if norm:
+                prev = norm_candidates.setdefault(norm, {}).get(cid)
+                if prev is None or score < prev:
+                    norm_candidates[norm][cid] = score
+            if ckey:
+                prev = canon_candidates.setdefault(ckey, {}).get(cid)
+                if prev is None or score < prev:
+                    canon_candidates[ckey][cid] = score
+
+    by_norm = {}
+    for norm, cid_scores in norm_candidates.items():
+        best_cid = min(cid_scores.items(), key=lambda kv: kv[1])[0]
+        by_norm[norm] = (best_cid, by_id[best_cid]["name"])
+
+    by_canon = {}
+    for ckey, cid_scores in canon_candidates.items():
+        best_cid = min(cid_scores.items(), key=lambda kv: kv[1])[0]
+        by_canon[ckey] = (best_cid, by_id[best_cid]["name"])
+
+    return {"by_norm": by_norm, "by_canon": by_canon, "by_id": by_id}
+
+
+def _load_local_transfermarkt_club_ids(base_dir):
+    """
+    Collects authoritative senior Transfermarkt club_ids deterministically via
+    the ID-first club crosswalk.
+    Returns: dict[canonical_club_key, (int_club_id, preferred_name)]
+    """
+    return _build_club_id_crosswalk(base_dir)["by_canon"]
 
 
 def main():
@@ -311,21 +414,33 @@ def main():
         ckey = canonicalize_club_key(c_name)
         market_val_by_canon[ckey] = max(market_val_by_canon.get(ckey, 0), bench_val)
 
-    # Load authoritative local Transfermarkt club IDs
-    local_club_ids = _load_local_transfermarkt_club_ids(base_dir)
-    print(f"Loaded {len(local_club_ids):,} authoritative local Transfermarkt club IDs.")
+    # Build deterministic ID-first club crosswalk across Transfermarkt & daily puzzle CSVs
+    crosswalk = _build_club_id_crosswalk(base_dir)
+    crosswalk_by_norm = crosswalk["by_norm"]
+    local_club_ids = crosswalk["by_canon"]
+    crosswalk_by_id = crosswalk["by_id"]
+    print(
+        f"Loaded ID-first club crosswalk: {len(crosswalk_by_id):,} numeric Transfermarkt IDs, "
+        f"{len(crosswalk_by_norm):,} normalized names, {len(local_club_ids):,} canonical keys."
+    )
 
     # Attach Transfermarkt club_ids and valuations before canonical merging
     raw_with_ids = []
     for item in existing_clubs:
         name = item["name"]
+        norm_name = normalize_search_text(name)
         ckey = canonicalize_club_key(name)
         orig_cid = item.get("club_id")
         cid = orig_cid
-        item_aliases = list(item.get("aliases") or [])
+        item_aliases = [
+            a
+            for a in (item.get("aliases") or [])
+            if not is_cross_club_alias_leak(name, a, orig_cid)
+        ]
         is_auth_senior = False
-        if ckey in local_club_ids:
-            cid, auth_name = local_club_ids[ckey]
+        matched_crosswalk = crosswalk_by_norm.get(norm_name) or local_club_ids.get(ckey)
+        if matched_crosswalk:
+            cid, auth_name = matched_crosswalk
             is_auth_senior = True
             if not is_numeric_entity_id(orig_cid) and auth_name and auth_name != name:
                 item_aliases.append(name)
@@ -359,14 +474,17 @@ def main():
             }
         )
 
-    # Ensure all clubs referenced in local Transfermarkt CSVs are present
-    for ckey, (cid, cname) in local_club_ids.items():
+    # Ensure all clubs referenced in local Transfermarkt & daily CSVs are present with observed legal aliases
+    for cid, meta in crosswalk_by_id.items():
+        cname = meta["name"]
+        ckey = canonicalize_club_key(cname)
+        obs_aliases = [n for n in meta["observed_names"] if n != cname]
         raw_with_ids.append(
             {
                 "club_id": cid,
                 "name": cname,
                 "market_value": int(market_val_by_cid.get(cid, market_val_by_canon.get(ckey, 0))),
-                "aliases": [],
+                "aliases": obs_aliases,
                 "authoritative_senior_id": True,
             }
         )
