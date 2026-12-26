@@ -283,9 +283,11 @@ def select_lineup_with_missing(club_starters, player_meta, ap_lookup, match_date
         dob = pm.get("date_of_birth")
         age = calculate_age(dob, match_date)
 
-        mv = pm.get("highest_market_value_in_eur") or ap.get("MarketValue", 0)
-        if pd.isna(mv):
-            mv = 0.0
+        mv = _parse_positive_market_value(pm.get("highest_market_value_in_eur"))
+        if mv is None:
+            mv = _parse_positive_market_value(pm.get("market_value_in_eur"))
+        if mv is None:
+            mv = _parse_positive_market_value(ap.get("MarketValue"))
 
         zone = categorize_position(p["position"])
 
@@ -307,25 +309,43 @@ def select_lineup_with_missing(club_starters, player_meta, ap_lookup, match_date
                 "nationality": nat,
                 "flag": get_flag(nat),
                 "age_at_match": age,
-                "market_value": float(mv),
+                "market_value": mv,
                 "in_autocomplete": bool(ap),
             }
         )
 
     # Positional Rule: Goalkeeper (GK) is NEVER hidden.
-    # Hide 1 DEF, 1 MID, 1 FWD with highest peak market value among players resolved in all_players.json
+    # Hide 1 DEF, 1 MID, 1 FWD with highest verified positive peak market value among players resolved in all_players.json
     def_players = sorted(
-        [p for p in enriched if p["zone"] == "DEF" and p["in_autocomplete"]],
+        [
+            p
+            for p in enriched
+            if p["zone"] == "DEF"
+            and p["in_autocomplete"]
+            and _parse_positive_market_value(p["market_value"]) is not None
+        ],
         key=lambda x: x["market_value"],
         reverse=True,
     )
     mid_players = sorted(
-        [p for p in enriched if p["zone"] == "MID" and p["in_autocomplete"]],
+        [
+            p
+            for p in enriched
+            if p["zone"] == "MID"
+            and p["in_autocomplete"]
+            and _parse_positive_market_value(p["market_value"]) is not None
+        ],
         key=lambda x: x["market_value"],
         reverse=True,
     )
     fwd_players = sorted(
-        [p for p in enriched if p["zone"] == "FWD" and p["in_autocomplete"]],
+        [
+            p
+            for p in enriched
+            if p["zone"] == "FWD"
+            and p["in_autocomplete"]
+            and _parse_positive_market_value(p["market_value"]) is not None
+        ],
         key=lambda x: x["market_value"],
         reverse=True,
     )
@@ -338,13 +358,16 @@ def select_lineup_with_missing(club_starters, player_meta, ap_lookup, match_date
     if fwd_players:
         missing_ids.append(fwd_players[0]["player_id"])
 
-    # Safeguard: if a non-standard formation lacks DEF/MID/FWD, fill up to 3 autocomplete-resolved outfielders
+    # Safeguard: if a non-standard formation lacks DEF/MID/FWD, fill up to 3 autocomplete-resolved valued outfielders
     if len(missing_ids) < 3:
         outfield_pool = sorted(
             [
                 p
                 for p in enriched
-                if p["player_id"] not in missing_ids and p["zone"] != "GK" and p["in_autocomplete"]
+                if p["player_id"] not in missing_ids
+                and p["zone"] != "GK"
+                and p["in_autocomplete"]
+                and _parse_positive_market_value(p["market_value"]) is not None
             ],
             key=lambda x: x["market_value"],
             reverse=True,
@@ -466,6 +489,20 @@ def _normalize_linem_up_club_name(club_name: str) -> str:
     return raw
 
 
+def _parse_positive_market_value(val):
+    if val is None or isinstance(val, bool):
+        return None
+    if pd is not None and pd.isna(val):
+        return None
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return None
+    if num != num or num <= 0:
+        return None
+    return num
+
+
 def _is_present(val) -> bool:
     if pd is not None:
         return bool(pd.notna(val))
@@ -539,6 +576,8 @@ def validate_enriched_match(home_enriched, away_enriched, all_players_norm=None)
     if len(hidden) != 6:
         return False
     if any(not p.get("in_autocomplete") for p in hidden):
+        return False
+    if any(_parse_positive_market_value(p.get("market_value")) is None for p in hidden):
         return False
     if all_players_norm is not None:
         for p in all_starters:
