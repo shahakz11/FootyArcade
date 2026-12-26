@@ -1386,11 +1386,18 @@ def get_hidden_players(config):
 
 YOUTH_OR_RESERVE_CLUB_RE = re.compile(
     r"(?:^|\s)(?:"
-    r"U-?\d{2}|Under-?\s*\d{2}|Sub-?\s*\d{2}|S(?:1[5-9]|2[0-3])|"
-    r"Youth|Yth|Academy|Junioren|Juvenil|Primavera|Next\s+Gen|Futuro|"
-    r"Reserves|Res\.?|Castilla|Atl[eé]tico\s+B|Amateure|Amateurs|Amat\.?|Am\.\s*\d+|"
-    r"II|III|B"
-    r")(?:\s|$|\.)"
+    r"U-?\s*(?:1[0-9]|2[0-3]|[7-9])|Under-?\s*(?:1[0-9]|2[0-3]|[7-9])|"
+    r"Sub-?\s*(?:1[0-9]|2[0-3]|[7-9])|S(?:1[5-9]|2[0-3])|"
+    r"Youth|Yth|Yout|Academy|Aca|Junioren|Juniores|Jugend|Jgd|Juvenil|Primavera|Next\s+Gen|Futuro|"
+    r"Reserves?|Res\.?|Castilla|Atl[eé]tico\s+B|Amateure|Amateurs|Amat\.?|Am\.\s*\d+|"
+    r"EDS|Berretti|Allievi|Infantil|Cadete|Promesas|Mestalla|Vetusta|Fabril|Sanse|Mirandilla|"
+    r"B[- ]Team|Polvor[ií]n|FC\s+Barcelona\s+Atl[eè]tic|Chertanovo\s+2|CJ|"
+    r"High\s+School|University|College|School\s+Team"
+    r")(?:\s|$|\.|\)|-)"
+    r"|\s+(?:II|III|IV|B)(?:\s*\([^)]*\))?\.?$"
+    r"|^B$"
+    r"|\s+(?:HS|MS)(?:\s*\([^)]*\))?(?:\s+[BC])?\.?$"
+    r"|\s+(?:Univ|Uni)\.?$"
     r"|(?<!S\.\sA\.)(?<!S\.A\.)\s+(?:C|D)$"
     r"|\s+(?:Atl[eè]tic|Atlco|Atl\.?|You|Yo|Y\.?|2)$"
     r"|^(?:Jong|U\d{2})\s+"
@@ -1416,6 +1423,11 @@ SENIOR_CLUB_ALLOWLIST = {
     "b sad",
     "shakhtar d",
     "shakhtar d.",
+    "metalurg d",
+    "metalurg d.",
+    "paris fc",
+    "club brugge",
+    "toronto fc",
 }
 
 
@@ -2380,9 +2392,11 @@ KNOWN_CANONICAL_CLUBS = {
     "milan": "AC Milan",
     "ac milan": "AC Milan",
     "rm": "Real Madrid",
-    "real madrid castilla": "Real Madrid",
-    "castilla": "Real Madrid",
-    "real madrid b": "Real Madrid",
+    "paris fc": "Paris FC",
+    "athletic club": "Athletic Club",
+    "athletic bilbao": "Athletic Club",
+    "club brugge": "Club Brugge",
+    "toronto fc": "Toronto FC",
     "atletico pr": "Athletico-PR",
     "athletico pr": "Athletico-PR",
     "atletico paranaense": "Athletico-PR",
@@ -2419,7 +2433,7 @@ CLUB_PREFIX_RE = re.compile(
     re.I,
 )
 CLUB_SUFFIX_RE = re.compile(
-    r"\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD|Res|Reserves|Youth|Yth|Academy|Junioren|Castilla|(?<!Willem )II|B|U-?\d+|Sub-?\d+|Sub\s*\d+|Under-?\d+|Under\s*\d+)\b",
+    r"\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD)\b",
     re.I,
 )
 
@@ -2435,11 +2449,13 @@ def build_normalized_club_alias_map(alias_map):
 
 
 def canonical_club_name(c, alias_map=None, normalized_alias_map=None):
-    """Returns canonical display name for a club, stripping diacritics / aliases / youth prefixes & suffixes."""
+    """Returns canonical display name for a senior club, rejecting youth/reserve squads with ''."""
     if not c or not isinstance(c, str):
         return ""
     c_clean = c.strip().strip(".").strip('"').strip("'")
     if not c_clean or c_clean.lower() in DUMMY_STATUS_CLUBS:
+        return ""
+    if is_youth_or_reserve_club_name(c_clean):
         return ""
     if alias_map and c_clean in alias_map:
         return alias_map[c_clean]
