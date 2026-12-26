@@ -1,73 +1,70 @@
 {
   "schema_version": 1,
-  "description": "Ratchet baseline for Playmaker visual rubric & mobile density CI gate. Any new regression above these caps fails CI immediately; lower caps toward 0 as UI remediation PRs land.",
+  "description": "Ratchet baseline for Playmaker visual rubric & mobile density CI gate. Zero dead slack above measured counts; any regression fails CI immediately.",
   "horizontal_overflow": {
-    "max_overflow_routes": 0
+    "max_overflow_routes": 0,
+    "max_clipped_controls_320": 0
   },
   "above_the_fold": {
     "fold_height_px": 844,
     "lobby_max_grid_top_px": 500,
-    "max_below_fold_routes": 2,
-    "allowed_below_fold_routes": {
-      "/games/more_or_less.html": 1240,
-      "/es/games/more_or_less.html": 1240
-    }
+    "max_below_fold_routes": 0,
+    "allowed_below_fold_routes": {}
   },
   "touch_targets": {
     "min_size_px": 44,
-    "max_total_undersized": 216,
+    "max_total_undersized": 0,
+    "max_hitbox_overlaps": 0,
     "per_route_max_undersized": {
-      "/": 4,
-      "/es/": 4,
-      "/games/top_transfers.html": 17,
-      "/games/transfer_destination.html": 7,
-      "/games/top_scorers.html": 19,
-      "/games/club_connect.html": 6,
-      "/games/player_chain.html": 6,
-      "/games/passport_fc.html": 8,
-      "/games/played_with.html": 9,
-      "/games/linem_up.html": 4,
-      "/games/teammates.html": 4,
-      "/games/this_and_that.html": 12,
-      "/games/anyone_but.html": 11,
-      "/games/more_or_less.html": 2,
-      "/es/games/top_transfers.html": 17,
-      "/es/games/transfer_destination.html": 7,
-      "/es/games/top_scorers.html": 19,
-      "/es/games/club_connect.html": 6,
-      "/es/games/player_chain.html": 6,
-      "/es/games/passport_fc.html": 8,
-      "/es/games/played_with.html": 9,
-      "/es/games/linem_up.html": 4,
-      "/es/games/teammates.html": 4,
-      "/es/games/this_and_that.html": 10,
-      "/es/games/anyone_but.html": 11,
-      "/es/games/more_or_less.html": 2
+      "/": 0,
+      "/es/": 0,
+      "/games/top_transfers.html": 0,
+      "/games/transfer_destination.html": 0,
+      "/games/top_scorers.html": 0,
+      "/games/club_connect.html": 0,
+      "/games/player_chain.html": 0,
+      "/games/passport_fc.html": 0,
+      "/games/played_with.html": 0,
+      "/games/linem_up.html": 0,
+      "/games/teammates.html": 0,
+      "/games/this_and_that.html": 0,
+      "/games/anyone_but.html": 0,
+      "/games/more_or_less.html": 0,
+      "/es/games/top_transfers.html": 0,
+      "/es/games/transfer_destination.html": 0,
+      "/es/games/top_scorers.html": 0,
+      "/es/games/club_connect.html": 0,
+      "/es/games/player_chain.html": 0,
+      "/es/games/passport_fc.html": 0,
+      "/es/games/played_with.html": 0,
+      "/es/games/linem_up.html": 0,
+      "/es/games/teammates.html": 0,
+      "/es/games/this_and_that.html": 0,
+      "/es/games/anyone_but.html": 0,
+      "/es/games/more_or_less.html": 0
     }
+  },
+  "interactive_overlays": {
+    "min_size_px": 44,
+    "max_undersized": 0,
+    "max_overlaps": 0,
+    "max_clipped": 0
   },
   "editorial_design": {
     "min_compliance_score": {
-      "default": 2,
-      "light": 1
+      "default": 10,
+      "dark": 6
     },
     "max_neon_root_vars": {
-      "default": 5,
-      "light": 0
+      "default": 0
     },
     "max_neon_elements_per_route": {
       "default": {
-        "/": 20,
-        "/es/": 20,
-        "/games/top_transfers.html": 6,
-        "/games/more_or_less.html": 2,
-        "/games/passport_fc.html": 2
-      },
-      "light": {
         "/": 0,
         "/es/": 0,
-        "/games/top_transfers.html": 1,
-        "/games/more_or_less.html": 1,
-        "/games/passport_fc.html": 1
+        "/games/top_transfers.html": 0,
+        "/games/more_or_less.html": 0,
+        "/games/passport_fc.html": 0
       }
     }
   }

@@ -450,7 +450,7 @@
     'header-overflow-A44BFVDT.js',
     'modal-QX5D4I4S.js',
     'onboarding-KAM7FVGI.js',
-    'settings-7SJEXGFD.js',
+    'settings-XLCIN44J.js',
     'share-MARYZ7AK.js',
     'stats-ZM27R7H6.js',
     'var-LNASAXFF.js',
