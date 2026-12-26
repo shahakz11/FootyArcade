@@ -1383,6 +1383,10 @@ class TestLobbyAndI18nE2E(unittest.TestCase):
                     # 1. Lobby filter pills scroll cue opaque backdrop
                     page.goto(f"{self.base_url}{lobby_route}", wait_until="domcontentloaded")
                     page.wait_for_selector(".fa-filter-pills-cue", timeout=5000)
+                    page.wait_for_selector(
+                        ".fa-filter-pills-wrap.has-overflow-right",
+                        timeout=5000,
+                    )
                     page.evaluate(
                         """([t, c]) => {
                             document.documentElement.setAttribute('data-theme', t);
