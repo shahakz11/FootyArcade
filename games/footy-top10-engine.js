@@ -44,7 +44,17 @@
     };
     const setRowPlayerName = (el, name, isVar) => {
       if (isVar) {
-        el.innerHTML = `<span class="inline-flex items-center gap-2"><span>${name}</span><span class="var-approved-badge">VAR</span></span>`;
+        el.textContent = '';
+        const wrap = document.createElement('span');
+        wrap.className = 'inline-flex items-center gap-2';
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = name;
+        const badge = document.createElement('span');
+        badge.className = 'var-approved-badge';
+        badge.textContent = 'VAR';
+        wrap.appendChild(nameSpan);
+        wrap.appendChild(badge);
+        el.appendChild(wrap);
       } else {
         el.textContent = name;
       }
@@ -1168,6 +1178,7 @@
           const pnpActive = global.FootyEngineKit?.isPassAndPlayActive?.();
           if (puzzleId !== bootPuzzleId || pnpActive || gameOver) return;
           let changed = false;
+          let evictedGuessed = false;
           const items = getItems();
           overrides.forEach((ov) => {
             const playerName = ov.player_name;
@@ -1184,7 +1195,11 @@
             const parsedOv = config.parseCloudOverride?.(ov, activeGameData, allPlayersPool);
             if (!parsedOv?.record) return;
 
+            const prevGuessedSize = guessedPlayers.size;
             insertAndTrim(items, parsedOv.record, parsedOv.sortValue);
+            if (guessedPlayers.size < prevGuessedSize) {
+              evictedGuessed = true;
+            }
 
             if (parsedOv.poolEntry) {
               FootyUI.upsertOverridePlayer(allPlayersPool, ov, parsedOv.poolEntry);
@@ -1193,8 +1208,14 @@
           });
 
           if (changed) {
+            score = Array.from(guessedPlayers).filter((k) => !manuallyRevealed.has(k)).length;
+            const scoreEl = $('score-counter');
+            if (scoreEl) scoreEl.textContent = score;
             dropdown.setData(allPlayersPool);
             renderTable();
+            if (evictedGuessed) {
+              saveCurrentProgress();
+            }
           }
         });
       }
