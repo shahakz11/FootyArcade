@@ -19012,5 +19012,2543 @@
     ],
     "source": "espn",
     "fetched_at": "2026-12-22T01:00:16Z"
+  },
+  "EL": {
+    "competition": {
+      "code": "EL"
+    },
+    "matches": [
+      {
+        "utcDate": "2026-09-16T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Ararat-Armenia"
+        },
+        "awayTeam": {
+          "name": "Sparta Prague"
+        }
+      },
+      {
+        "utcDate": "2026-09-16T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Omonia Nicosia"
+        },
+        "awayTeam": {
+          "name": "Celta Vigo"
+        }
+      },
+      {
+        "utcDate": "2026-09-16T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AC Milan"
+        },
+        "awayTeam": {
+          "name": "Benfica"
+        }
+      },
+      {
+        "utcDate": "2026-09-16T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Anderlecht"
+        },
+        "awayTeam": {
+          "name": "Lyon"
+        }
+      },
+      {
+        "utcDate": "2026-09-16T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Bayer Leverkusen"
+        },
+        "awayTeam": {
+          "name": "NK Celje"
+        }
+      },
+      {
+        "utcDate": "2026-09-16T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Hapoel Be'er"
+        },
+        "awayTeam": {
+          "name": "Dinamo Zagreb"
+        }
+      },
+      {
+        "utcDate": "2026-09-16T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Olympiacos"
+        },
+        "awayTeam": {
+          "name": "Jagiellonia Bialystok"
+        }
+      },
+      {
+        "utcDate": "2026-09-16T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "SK Sturm Graz"
+        },
+        "awayTeam": {
+          "name": "Stade Rennais"
+        }
+      },
+      {
+        "utcDate": "2026-09-16T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Sunderland"
+        },
+        "awayTeam": {
+          "name": "AZ Alkmaar"
+        }
+      },
+      {
+        "utcDate": "2026-09-17T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Levski Sofia"
+        },
+        "awayTeam": {
+          "name": "RB Salzburg"
+        }
+      },
+      {
+        "utcDate": "2026-09-17T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "OFI Crete"
+        },
+        "awayTeam": {
+          "name": "TSG Hoffenheim"
+        }
+      },
+      {
+        "utcDate": "2026-09-17T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Besiktas"
+        },
+        "awayTeam": {
+          "name": "Marseille"
+        }
+      },
+      {
+        "utcDate": "2026-09-17T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Celtic"
+        },
+        "awayTeam": {
+          "name": "Ferencvaros"
+        }
+      },
+      {
+        "utcDate": "2026-09-17T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Crystal Palace"
+        },
+        "awayTeam": {
+          "name": "Lech Poznan"
+        }
+      },
+      {
+        "utcDate": "2026-09-17T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Juventus"
+        },
+        "awayTeam": {
+          "name": "NEC Nijmegen"
+        }
+      },
+      {
+        "utcDate": "2026-09-17T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Lillestrom"
+        },
+        "awayTeam": {
+          "name": "Torreense"
+        }
+      },
+      {
+        "utcDate": "2026-09-17T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Real Sociedad"
+        },
+        "awayTeam": {
+          "name": "AFC Bournemouth"
+        }
+      },
+      {
+        "utcDate": "2026-09-17T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Viktoria Plzen"
+        },
+        "awayTeam": {
+          "name": "Union St.-Gilloise"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AZ Alkmaar"
+        },
+        "awayTeam": {
+          "name": "Hapoel Be'er"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Lech Poznan"
+        },
+        "awayTeam": {
+          "name": "Bayer Leverkusen"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Lyon"
+        },
+        "awayTeam": {
+          "name": "Crystal Palace"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "NK Celje"
+        },
+        "awayTeam": {
+          "name": "Omonia Nicosia"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "RB Salzburg"
+        },
+        "awayTeam": {
+          "name": "AC Milan"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Sparta Prague"
+        },
+        "awayTeam": {
+          "name": "Lillestrom"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Torreense"
+        },
+        "awayTeam": {
+          "name": "Sunderland"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Union St.-Gilloise"
+        },
+        "awayTeam": {
+          "name": "Real Sociedad"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AFC Bournemouth"
+        },
+        "awayTeam": {
+          "name": "SK Sturm Graz"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Benfica"
+        },
+        "awayTeam": {
+          "name": "Celtic"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Celta Vigo"
+        },
+        "awayTeam": {
+          "name": "Juventus"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Dinamo Zagreb"
+        },
+        "awayTeam": {
+          "name": "Anderlecht"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Ferencvaros"
+        },
+        "awayTeam": {
+          "name": "Viktoria Plzen"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Jagiellonia Bialystok"
+        },
+        "awayTeam": {
+          "name": "Ararat-Armenia"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Marseille"
+        },
+        "awayTeam": {
+          "name": "Olympiacos"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "NEC Nijmegen"
+        },
+        "awayTeam": {
+          "name": "Levski Sofia"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Stade Rennais"
+        },
+        "awayTeam": {
+          "name": "OFI Crete"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "TSG Hoffenheim"
+        },
+        "awayTeam": {
+          "name": "Besiktas"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Ararat-Armenia"
+        },
+        "awayTeam": {
+          "name": "AZ Alkmaar"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Dinamo Zagreb"
+        },
+        "awayTeam": {
+          "name": "NEC Nijmegen"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Ferencvaros"
+        },
+        "awayTeam": {
+          "name": "Torreense"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Juventus"
+        },
+        "awayTeam": {
+          "name": "Stade Rennais"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Lech Poznan"
+        },
+        "awayTeam": {
+          "name": "Sunderland"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "OFI Crete"
+        },
+        "awayTeam": {
+          "name": "Bayer Leverkusen"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "SK Sturm Graz"
+        },
+        "awayTeam": {
+          "name": "Marseille"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Union St.-Gilloise"
+        },
+        "awayTeam": {
+          "name": "Hapoel Be'er"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AFC Bournemouth"
+        },
+        "awayTeam": {
+          "name": "AC Milan"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Besiktas"
+        },
+        "awayTeam": {
+          "name": "Crystal Palace"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Celtic"
+        },
+        "awayTeam": {
+          "name": "Celta Vigo"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Jagiellonia Bialystok"
+        },
+        "awayTeam": {
+          "name": "Anderlecht"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Lillestrom"
+        },
+        "awayTeam": {
+          "name": "Real Sociedad"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "NK Celje"
+        },
+        "awayTeam": {
+          "name": "RB Salzburg"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Olympiacos"
+        },
+        "awayTeam": {
+          "name": "Sparta Prague"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Omonia Nicosia"
+        },
+        "awayTeam": {
+          "name": "Benfica"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "TSG Hoffenheim"
+        },
+        "awayTeam": {
+          "name": "Lyon"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Viktoria Plzen"
+        },
+        "awayTeam": {
+          "name": "Levski Sofia"
+        }
+      },
+      {
+        "utcDate": "2026-11-04T15:30:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Stade Rennais"
+        },
+        "awayTeam": {
+          "name": "Olympiacos"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AC Milan"
+        },
+        "awayTeam": {
+          "name": "Ferencvaros"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Anderlecht"
+        },
+        "awayTeam": {
+          "name": "RB Salzburg"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Crystal Palace"
+        },
+        "awayTeam": {
+          "name": "TSG Hoffenheim"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Levski Sofia"
+        },
+        "awayTeam": {
+          "name": "Jagiellonia Bialystok"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Lillestrom"
+        },
+        "awayTeam": {
+          "name": "Viktoria Plzen"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "NEC Nijmegen"
+        },
+        "awayTeam": {
+          "name": "Omonia Nicosia"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Real Sociedad"
+        },
+        "awayTeam": {
+          "name": "Lyon"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Sparta Prague"
+        },
+        "awayTeam": {
+          "name": "AFC Bournemouth"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AZ Alkmaar"
+        },
+        "awayTeam": {
+          "name": "Juventus"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Bayer Leverkusen"
+        },
+        "awayTeam": {
+          "name": "Marseille"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Benfica"
+        },
+        "awayTeam": {
+          "name": "Lech Poznan"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Celta Vigo"
+        },
+        "awayTeam": {
+          "name": "Union St.-Gilloise"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Celtic"
+        },
+        "awayTeam": {
+          "name": "Besiktas"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Hapoel Be'er"
+        },
+        "awayTeam": {
+          "name": "OFI Crete"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "SK Sturm Graz"
+        },
+        "awayTeam": {
+          "name": "NK Celje"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Sunderland"
+        },
+        "awayTeam": {
+          "name": "Dinamo Zagreb"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Torreense"
+        },
+        "awayTeam": {
+          "name": "Ararat-Armenia"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Besiktas"
+        },
+        "awayTeam": {
+          "name": "Hapoel Be'er"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Celta Vigo"
+        },
+        "awayTeam": {
+          "name": "AFC Bournemouth"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Dinamo Zagreb"
+        },
+        "awayTeam": {
+          "name": "Bayer Leverkusen"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Marseille"
+        },
+        "awayTeam": {
+          "name": "Levski Sofia"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Olympiacos"
+        },
+        "awayTeam": {
+          "name": "AC Milan"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "RB Salzburg"
+        },
+        "awayTeam": {
+          "name": "Ararat-Armenia"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Union St.-Gilloise"
+        },
+        "awayTeam": {
+          "name": "Lech Poznan"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Viktoria Plzen"
+        },
+        "awayTeam": {
+          "name": "Benfica"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Crystal Palace"
+        },
+        "awayTeam": {
+          "name": "Real Sociedad"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Ferencvaros"
+        },
+        "awayTeam": {
+          "name": "NK Celje"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Juventus"
+        },
+        "awayTeam": {
+          "name": "Omonia Nicosia"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Lyon"
+        },
+        "awayTeam": {
+          "name": "Lillestrom"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "NEC Nijmegen"
+        },
+        "awayTeam": {
+          "name": "Stade Rennais"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "OFI Crete"
+        },
+        "awayTeam": {
+          "name": "Anderlecht"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Sparta Prague"
+        },
+        "awayTeam": {
+          "name": "AZ Alkmaar"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Sunderland"
+        },
+        "awayTeam": {
+          "name": "Jagiellonia Bialystok"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "TSG Hoffenheim"
+        },
+        "awayTeam": {
+          "name": "SK Sturm Graz"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Torreense"
+        },
+        "awayTeam": {
+          "name": "Celtic"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AZ Alkmaar"
+        },
+        "awayTeam": {
+          "name": "SK Sturm Graz"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Anderlecht"
+        },
+        "awayTeam": {
+          "name": "TSG Hoffenheim"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Ararat-Armenia"
+        },
+        "awayTeam": {
+          "name": "NEC Nijmegen"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Hapoel Be'er"
+        },
+        "awayTeam": {
+          "name": "Juventus"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Jagiellonia Bialystok"
+        },
+        "awayTeam": {
+          "name": "Crystal Palace"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Marseille"
+        },
+        "awayTeam": {
+          "name": "Celta Vigo"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "NK Celje"
+        },
+        "awayTeam": {
+          "name": "Olympiacos"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Omonia Nicosia"
+        },
+        "awayTeam": {
+          "name": "Celtic"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Stade Rennais"
+        },
+        "awayTeam": {
+          "name": "Dinamo Zagreb"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AC Milan"
+        },
+        "awayTeam": {
+          "name": "Sunderland"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AFC Bournemouth"
+        },
+        "awayTeam": {
+          "name": "Viktoria Plzen"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Bayer Leverkusen"
+        },
+        "awayTeam": {
+          "name": "Besiktas"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Benfica"
+        },
+        "awayTeam": {
+          "name": "OFI Crete"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Lech Poznan"
+        },
+        "awayTeam": {
+          "name": "Ferencvaros"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Levski Sofia"
+        },
+        "awayTeam": {
+          "name": "Lillestrom"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Lyon"
+        },
+        "awayTeam": {
+          "name": "Union St.-Gilloise"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "RB Salzburg"
+        },
+        "awayTeam": {
+          "name": "Sparta Prague"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Real Sociedad"
+        },
+        "awayTeam": {
+          "name": "Torreense"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T17:45:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Ararat-Armenia"
+        },
+        "awayTeam": {
+          "name": "NK Celje"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T17:45:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Besiktas"
+        },
+        "awayTeam": {
+          "name": "Union St.-Gilloise"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T17:45:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Ferencvaros"
+        },
+        "awayTeam": {
+          "name": "Juventus"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T17:45:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Jagiellonia Bialystok"
+        },
+        "awayTeam": {
+          "name": "Lyon"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T17:45:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Lillestrom"
+        },
+        "awayTeam": {
+          "name": "AFC Bournemouth"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T17:45:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "NEC Nijmegen"
+        },
+        "awayTeam": {
+          "name": "Benfica"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T17:45:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Olympiacos"
+        },
+        "awayTeam": {
+          "name": "TSG Hoffenheim"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T17:45:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Real Sociedad"
+        },
+        "awayTeam": {
+          "name": "Viktoria Plzen"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T17:45:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "SK Sturm Graz"
+        },
+        "awayTeam": {
+          "name": "OFI Crete"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "AZ Alkmaar"
+        },
+        "awayTeam": {
+          "name": "Dinamo Zagreb"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Anderlecht"
+        },
+        "awayTeam": {
+          "name": "Sunderland"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Bayer Leverkusen"
+        },
+        "awayTeam": {
+          "name": "RB Salzburg"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Celtic"
+        },
+        "awayTeam": {
+          "name": "Marseille"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Crystal Palace"
+        },
+        "awayTeam": {
+          "name": "Sparta Prague"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Hapoel Be'er"
+        },
+        "awayTeam": {
+          "name": "Celta Vigo"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Lech Poznan"
+        },
+        "awayTeam": {
+          "name": "Torreense"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Levski Sofia"
+        },
+        "awayTeam": {
+          "name": "AC Milan"
+        }
+      },
+      {
+        "utcDate": "2027-01-21T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Stade Rennais"
+        },
+        "awayTeam": {
+          "name": "Omonia Nicosia"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "AC Milan"
+        },
+        "awayTeam": {
+          "name": "Ararat-Armenia"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "AFC Bournemouth"
+        },
+        "awayTeam": {
+          "name": "Hapoel Be'er"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Benfica"
+        },
+        "awayTeam": {
+          "name": "AZ Alkmaar"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Celta Vigo"
+        },
+        "awayTeam": {
+          "name": "Lillestrom"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Dinamo Zagreb"
+        },
+        "awayTeam": {
+          "name": "SK Sturm Graz"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Juventus"
+        },
+        "awayTeam": {
+          "name": "Real Sociedad"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Lyon"
+        },
+        "awayTeam": {
+          "name": "Bayer Leverkusen"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Marseille"
+        },
+        "awayTeam": {
+          "name": "Anderlecht"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "NK Celje"
+        },
+        "awayTeam": {
+          "name": "NEC Nijmegen"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "OFI Crete"
+        },
+        "awayTeam": {
+          "name": "Lech Poznan"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Omonia Nicosia"
+        },
+        "awayTeam": {
+          "name": "Besiktas"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "RB Salzburg"
+        },
+        "awayTeam": {
+          "name": "Crystal Palace"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Sparta Prague"
+        },
+        "awayTeam": {
+          "name": "Stade Rennais"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Sunderland"
+        },
+        "awayTeam": {
+          "name": "Levski Sofia"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "TSG Hoffenheim"
+        },
+        "awayTeam": {
+          "name": "Ferencvaros"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Torreense"
+        },
+        "awayTeam": {
+          "name": "Olympiacos"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Union St.-Gilloise"
+        },
+        "awayTeam": {
+          "name": "Celtic"
+        }
+      },
+      {
+        "utcDate": "2027-01-28T20:00:00Z",
+        "status": "SCHEDULED",
+        "homeTeam": {
+          "name": "Viktoria Plzen"
+        },
+        "awayTeam": {
+          "name": "Jagiellonia Bialystok"
+        }
+      }
+    ],
+    "source": "espn",
+    "fetched_at": "2026-12-26T16:32:52Z"
+  },
+  "ECL": {
+    "competition": {
+      "code": "ECL"
+    },
+    "matches": [
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "CSKA Sofia"
+        },
+        "awayTeam": {
+          "name": "AS Monaco"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Egnatia"
+        },
+        "awayTeam": {
+          "name": "FC Midtjylland"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Lugano"
+        },
+        "awayTeam": {
+          "name": "Red Star Belgrade"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Hajduk Split"
+        },
+        "awayTeam": {
+          "name": "Ajax Amsterdam"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "KAA Gent"
+        },
+        "awayTeam": {
+          "name": "AGF"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "KuPS Kuopio"
+        },
+        "awayTeam": {
+          "name": "Trabzonspor"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Mjällby AIF"
+        },
+        "awayTeam": {
+          "name": "Inter D'Escaldes"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Panathinaikos"
+        },
+        "awayTeam": {
+          "name": "Borac Banja Luka"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Riga FC"
+        },
+        "awayTeam": {
+          "name": "Kairat Almaty"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Universitatea Craiova"
+        },
+        "awayTeam": {
+          "name": "Getafe"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Atalanta"
+        },
+        "awayTeam": {
+          "name": "Pafos"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Brighton & Hove Albion"
+        },
+        "awayTeam": {
+          "name": "Kauno Zalgiris"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "F.C. København"
+        },
+        "awayTeam": {
+          "name": "Braga"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Twente"
+        },
+        "awayTeam": {
+          "name": "FC Thun"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Heart of Midlothian"
+        },
+        "awayTeam": {
+          "name": "FC Nordsjælland"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "SC Freiburg"
+        },
+        "awayTeam": {
+          "name": "Jablonec"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "SK Brann"
+        },
+        "awayTeam": {
+          "name": "Lincoln Red Imps"
+        }
+      },
+      {
+        "utcDate": "2026-10-15T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Sint-Truidense"
+        },
+        "awayTeam": {
+          "name": "Iberia 1999"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T14:30:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Kairat Almaty"
+        },
+        "awayTeam": {
+          "name": "Panathinaikos"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Nordsjælland"
+        },
+        "awayTeam": {
+          "name": "CSKA Sofia"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Getafe"
+        },
+        "awayTeam": {
+          "name": "FC Lugano"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Iberia 1999"
+        },
+        "awayTeam": {
+          "name": "Mjällby AIF"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Inter D'Escaldes"
+        },
+        "awayTeam": {
+          "name": "Universitatea Craiova"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Jablonec"
+        },
+        "awayTeam": {
+          "name": "Brighton & Hove Albion"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Kauno Zalgiris"
+        },
+        "awayTeam": {
+          "name": "SK Brann"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Pafos"
+        },
+        "awayTeam": {
+          "name": "Riga FC"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Red Star Belgrade"
+        },
+        "awayTeam": {
+          "name": "F.C. København"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T16:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Trabzonspor"
+        },
+        "awayTeam": {
+          "name": "Heart of Midlothian"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AGF"
+        },
+        "awayTeam": {
+          "name": "Egnatia"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AS Monaco"
+        },
+        "awayTeam": {
+          "name": "SC Freiburg"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Ajax Amsterdam"
+        },
+        "awayTeam": {
+          "name": "Atalanta"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Borac Banja Luka"
+        },
+        "awayTeam": {
+          "name": "KuPS Kuopio"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Braga"
+        },
+        "awayTeam": {
+          "name": "KAA Gent"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Midtjylland"
+        },
+        "awayTeam": {
+          "name": "Sint-Truidense"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Thun"
+        },
+        "awayTeam": {
+          "name": "Hajduk Split"
+        }
+      },
+      {
+        "utcDate": "2026-10-22T19:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Lincoln Red Imps"
+        },
+        "awayTeam": {
+          "name": "FC Twente"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AGF"
+        },
+        "awayTeam": {
+          "name": "Braga"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Atalanta"
+        },
+        "awayTeam": {
+          "name": "Kairat Almaty"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Midtjylland"
+        },
+        "awayTeam": {
+          "name": "Ajax Amsterdam"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Thun"
+        },
+        "awayTeam": {
+          "name": "Heart of Midlothian"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "KuPS Kuopio"
+        },
+        "awayTeam": {
+          "name": "KAA Gent"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Lincoln Red Imps"
+        },
+        "awayTeam": {
+          "name": "Hajduk Split"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Mjällby AIF"
+        },
+        "awayTeam": {
+          "name": "Borac Banja Luka"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Red Star Belgrade"
+        },
+        "awayTeam": {
+          "name": "Inter D'Escaldes"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Trabzonspor"
+        },
+        "awayTeam": {
+          "name": "SC Freiburg"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AS Monaco"
+        },
+        "awayTeam": {
+          "name": "FC Nordsjælland"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "F.C. København"
+        },
+        "awayTeam": {
+          "name": "Iberia 1999"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Lugano"
+        },
+        "awayTeam": {
+          "name": "Kauno Zalgiris"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Twente"
+        },
+        "awayTeam": {
+          "name": "Pafos"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Getafe"
+        },
+        "awayTeam": {
+          "name": "Brighton & Hove Albion"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Panathinaikos"
+        },
+        "awayTeam": {
+          "name": "CSKA Sofia"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Riga FC"
+        },
+        "awayTeam": {
+          "name": "Jablonec"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Sint-Truidense"
+        },
+        "awayTeam": {
+          "name": "SK Brann"
+        }
+      },
+      {
+        "utcDate": "2026-11-05T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Universitatea Craiova"
+        },
+        "awayTeam": {
+          "name": "Egnatia"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T15:30:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Kairat Almaty"
+        },
+        "awayTeam": {
+          "name": "Mjällby AIF"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Ajax Amsterdam"
+        },
+        "awayTeam": {
+          "name": "FC Thun"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Brighton & Hove Albion"
+        },
+        "awayTeam": {
+          "name": "Universitatea Craiova"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Egnatia"
+        },
+        "awayTeam": {
+          "name": "Lincoln Red Imps"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Heart of Midlothian"
+        },
+        "awayTeam": {
+          "name": "AS Monaco"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Iberia 1999"
+        },
+        "awayTeam": {
+          "name": "Getafe"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Jablonec"
+        },
+        "awayTeam": {
+          "name": "FC Lugano"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Kauno Zalgiris"
+        },
+        "awayTeam": {
+          "name": "Riga FC"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Pafos"
+        },
+        "awayTeam": {
+          "name": "FC Midtjylland"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "SK Brann"
+        },
+        "awayTeam": {
+          "name": "AGF"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Borac Banja Luka"
+        },
+        "awayTeam": {
+          "name": "Atalanta"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Braga"
+        },
+        "awayTeam": {
+          "name": "KuPS Kuopio"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "CSKA Sofia"
+        },
+        "awayTeam": {
+          "name": "Trabzonspor"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Nordsjælland"
+        },
+        "awayTeam": {
+          "name": "Panathinaikos"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Hajduk Split"
+        },
+        "awayTeam": {
+          "name": "Sint-Truidense"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Inter D'Escaldes"
+        },
+        "awayTeam": {
+          "name": "F.C. København"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "KAA Gent"
+        },
+        "awayTeam": {
+          "name": "Red Star Belgrade"
+        }
+      },
+      {
+        "utcDate": "2026-11-26T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "SC Freiburg"
+        },
+        "awayTeam": {
+          "name": "FC Twente"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T15:30:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Kairat Almaty"
+        },
+        "awayTeam": {
+          "name": "Universitatea Craiova"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "F.C. København"
+        },
+        "awayTeam": {
+          "name": "FC Lugano"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Getafe"
+        },
+        "awayTeam": {
+          "name": "Inter D'Escaldes"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Iberia 1999"
+        },
+        "awayTeam": {
+          "name": "Red Star Belgrade"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "KuPS Kuopio"
+        },
+        "awayTeam": {
+          "name": "CSKA Sofia"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Lincoln Red Imps"
+        },
+        "awayTeam": {
+          "name": "FC Midtjylland"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Riga FC"
+        },
+        "awayTeam": {
+          "name": "Atalanta"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "SC Freiburg"
+        },
+        "awayTeam": {
+          "name": "Panathinaikos"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "SK Brann"
+        },
+        "awayTeam": {
+          "name": "Braga"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T17:45:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Trabzonspor"
+        },
+        "awayTeam": {
+          "name": "Jablonec"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AGF"
+        },
+        "awayTeam": {
+          "name": "FC Twente"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Brighton & Hove Albion"
+        },
+        "awayTeam": {
+          "name": "AS Monaco"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Egnatia"
+        },
+        "awayTeam": {
+          "name": "Kauno Zalgiris"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Thun"
+        },
+        "awayTeam": {
+          "name": "KAA Gent"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Hajduk Split"
+        },
+        "awayTeam": {
+          "name": "FC Nordsjælland"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Heart of Midlothian"
+        },
+        "awayTeam": {
+          "name": "Borac Banja Luka"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Mjällby AIF"
+        },
+        "awayTeam": {
+          "name": "Pafos"
+        }
+      },
+      {
+        "utcDate": "2026-12-10T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Sint-Truidense"
+        },
+        "awayTeam": {
+          "name": "Ajax Amsterdam"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "AS Monaco"
+        },
+        "awayTeam": {
+          "name": "Lincoln Red Imps"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Ajax Amsterdam"
+        },
+        "awayTeam": {
+          "name": "Getafe"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Atalanta"
+        },
+        "awayTeam": {
+          "name": "Mjällby AIF"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Borac Banja Luka"
+        },
+        "awayTeam": {
+          "name": "Riga FC"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Braga"
+        },
+        "awayTeam": {
+          "name": "Egnatia"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "CSKA Sofia"
+        },
+        "awayTeam": {
+          "name": "FC Thun"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Lugano"
+        },
+        "awayTeam": {
+          "name": "Sint-Truidense"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Midtjylland"
+        },
+        "awayTeam": {
+          "name": "Hajduk Split"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Nordsjælland"
+        },
+        "awayTeam": {
+          "name": "KuPS Kuopio"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "FC Twente"
+        },
+        "awayTeam": {
+          "name": "Kairat Almaty"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Inter D'Escaldes"
+        },
+        "awayTeam": {
+          "name": "AGF"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Jablonec"
+        },
+        "awayTeam": {
+          "name": "Iberia 1999"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "KAA Gent"
+        },
+        "awayTeam": {
+          "name": "SK Brann"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Kauno Zalgiris"
+        },
+        "awayTeam": {
+          "name": "SC Freiburg"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Pafos"
+        },
+        "awayTeam": {
+          "name": "Heart of Midlothian"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Panathinaikos"
+        },
+        "awayTeam": {
+          "name": "Brighton & Hove Albion"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Red Star Belgrade"
+        },
+        "awayTeam": {
+          "name": "Trabzonspor"
+        }
+      },
+      {
+        "utcDate": "2026-12-17T20:00:00Z",
+        "status": "FINISHED",
+        "homeTeam": {
+          "name": "Universitatea Craiova"
+        },
+        "awayTeam": {
+          "name": "F.C. København"
+        }
+      }
+    ],
+    "source": "espn",
+    "fetched_at": "2026-12-26T16:32:52Z"
   }
 }
