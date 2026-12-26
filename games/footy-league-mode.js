@@ -257,6 +257,14 @@
     return res;
   }
 
+  function normalizeLeagueSlug(raw) {
+    const s = String(raw || '')
+      .trim()
+      .toLowerCase();
+    if (!s) return '';
+    return s === 'mundial' ? 'world-cup' : s;
+  }
+
   function getStaticLeagueSlug() {
     if (typeof document === 'undefined') return '';
     let raw = '';
@@ -269,9 +277,7 @@
         raw = el.getAttribute('data-league-slug') || '';
       }
     }
-    const slug = String(raw || '')
-      .trim()
-      .toLowerCase();
+    const slug = normalizeLeagueSlug(raw);
     return slug && Object.prototype.hasOwnProperty.call(LEAGUE_MODES, slug) ? slug : '';
   }
 
@@ -301,7 +307,7 @@
       }
     }
 
-    const querySlug = params ? (params.get('league') || '').trim().toLowerCase() : '';
+    const querySlug = params ? normalizeLeagueSlug(params.get('league')) : '';
     const allowStaticFallback = !(typeof pathname === 'string' && /\/games\//i.test(pathname));
     const staticSlug = !querySlug && allowStaticFallback ? getStaticLeagueSlug() : '';
     const slug = querySlug || staticSlug;
@@ -582,7 +588,7 @@
       bar.setAttribute('aria-label', navAria);
       bar.setAttribute('data-league', state.slug);
       const replayBadgeHtml = state.isReplay
-        ? `<span id="fa-lm-replay-badge" class="fa-lm-replay-badge">${es ? 'REPETICION' : 'REPLAY'}</span>`
+        ? `<span id="fa-lm-replay-badge" class="fa-lm-replay-badge">${es ? 'REPETICIÓN' : 'REPLAY'}</span>`
         : '';
 
       bar.innerHTML =
