@@ -386,7 +386,14 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
 
   // Complete all remaining games for today
   FootyUI.GAMES_REGISTRY.forEach((g) => {
-    new FootyUI.FootyStorage(g.id).recordResult(10, true, 5, 5, false, 'win');
+    new FootyUI.FootyStorage(g.id).recordResult(
+      FootyUI.getGamePuzzleNum(g) || 10,
+      true,
+      5,
+      5,
+      false,
+      'win'
+    );
   });
   const snapAll = dp.getSnapshot({ context: 'hub', lang: 'en' });
   assert.strictEqual(snapAll.completed, totalLive);
@@ -483,7 +490,14 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
 
   // Complete all games and reopen modal -> next-game CTA must be hidden and replaced by all-done hub link
   FootyUI.GAMES_REGISTRY.forEach((g) => {
-    new FootyUI.FootyStorage(g.id).recordResult(10, true, 5, 5, false, 'win');
+    new FootyUI.FootyStorage(g.id).recordResult(
+      FootyUI.getGamePuzzleNum(g) || 10,
+      true,
+      5,
+      5,
+      false,
+      'win'
+    );
   });
   modal.show({
     won: true,
@@ -709,7 +723,14 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
   // All 12 completed in Spanish -> completion badge + primary share button + ES scorecard text
   const esEnv = createEnv({ url: 'https://playmaker.best/es/', includeLobby: true });
   esEnv.FootyUI.GAMES_REGISTRY.forEach((g) => {
-    new esEnv.FootyUI.FootyStorage(g.id).recordResult(10, true, 5, 5, false, 'win');
+    new esEnv.FootyUI.FootyStorage(g.id).recordResult(
+      esEnv.FootyUI.getGamePuzzleNum(g) || 10,
+      true,
+      5,
+      5,
+      false,
+      'win'
+    );
   });
   const allDoneSnap = esEnv.FootyLobby.renderDailyProgressStrip({ lang: 'es', arcadeStreak: 4 });
   assert.strictEqual(allDoneSnap.allCompleted, true);
