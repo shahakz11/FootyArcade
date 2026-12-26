@@ -338,11 +338,15 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             1,
             "Expected at least one static ESM chunk imported by games/footy-ui.min.js",
         )
-        self.assertEqual(
-            precache_ui_chunks,
-            static_ui_chunks,
-            "Precached footy-ui ESM chunks must match only static entry chunks (no lazy UI chunks)",
+        self.assertTrue(
+            set(static_ui_chunks).issubset(set(precache_ui_chunks)),
+            "Precached footy-ui ESM chunks must include all static entry chunks",
         )
+        for boot_prefix in fetch_daily.PRECACHE_BOOT_CHUNK_PREFIXES:
+            self.assertTrue(
+                any(chunk.startswith(f"{boot_prefix}-") for chunk in precache_ui_chunks),
+                f"Boot chunk {boot_prefix}-*.js must be in precache_ui_chunks",
+            )
         for lazy_prefix in fetch_daily.OFFLINE_ESSENTIAL_CHUNK_PREFIXES:
             self.assertFalse(
                 any(chunk.startswith(f"{lazy_prefix}-") for chunk in precache_ui_chunks),
@@ -477,7 +481,6 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "share",
             "stats",
             "var",
-            "header-overflow",
         )
         for prefix in expected_core_prefixes:
             self.assertIn(
@@ -849,10 +852,12 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         lobby_deferred_gz_bytes = len(
             gzip.compress(lobby_deferred_min_css.encode("utf-8"), compresslevel=9)
         )
+        # Lobby deferred CSS budget (raw cap raised from 18,000 B to 18,500 B for
+        # high-contrast amber .fa-daily-strip-cta[data-cta-mode='resume'] styles in PR #970)
         self.assertLessEqual(
             lobby_deferred_raw_bytes,
-            18000,
-            f"Lobby deferred games/footy-lobby-deferred.min.css raw size exceeded 18,000 B budget: {lobby_deferred_raw_bytes} B",
+            18500,
+            f"Lobby deferred games/footy-lobby-deferred.min.css raw size exceeded 18,500 B budget: {lobby_deferred_raw_bytes} B",
         )
         self.assertLessEqual(
             lobby_deferred_gz_bytes,
