@@ -113,6 +113,7 @@ class TestDeterministicRarityBuild(unittest.TestCase):
             "rarity_status_live",
             "rarity_status_live_generic",
             "rarity_status_estimated",
+            "rarity_est",
             "rarity_badge_pick_live_sr",
             "rarity_badge_popular_live_sr",
             "rarity_badge_rarest_live_sr",

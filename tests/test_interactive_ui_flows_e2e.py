@@ -30,6 +30,7 @@ import unittest
 from urllib.parse import parse_qs, urlparse
 
 from tests._playwright_e2e_helpers import (
+    REPO_ROOT,
     PlaywrightE2ETestCase,
     trigger_and_verify_scorecard_png_download,
 )
@@ -50,6 +51,10 @@ for (const gid of [
   'linem_up',
   'teammates',
   'more_or_less',
+  'passport_fc',
+  'player_chain',
+  'this_and_that',
+  'anyone_but',
 ]) {
   localStorage.setItem(`footy_v2_${gid}_htp_seen`, '1');
 }
@@ -1020,6 +1025,403 @@ class TestInteractiveUIFlowsE2E(PlaywrightE2ETestCase):
                 )
 
                 self.assert_no_page_errors(guard, f"benchmark gate ({label})")
+
+    def test_pre_modal_rarity_badge_computed_styles_across_open_answer_modes(self):
+        """All 4 open-answer modes render styled .fa-pick-rarity-badge pills before any modal opens."""
+        mode_cases = (
+            (
+                "passport_fc",
+                "/games/passport_fc.html",
+                """() => {
+                    const g = typeof DAILY_PASSPORT_GAME !== 'undefined' ? DAILY_PASSPORT_GAME : window.DAILY_PASSPORT_GAME;
+                    return g?.steps?.[0]?.valid_players?.[0] || null;
+                }""",
+            ),
+            (
+                "player_chain",
+                "/games/player_chain.html",
+                """() => {
+                    const g = typeof DAILY_CHAIN_GAME !== 'undefined' ? DAILY_CHAIN_GAME : window.DAILY_CHAIN_GAME;
+                    return g?.steps?.[0]?.valid_players?.[0] || null;
+                }""",
+            ),
+            (
+                "this_and_that",
+                "/games/this_and_that.html",
+                """() => {
+                    const g = typeof DAILY_THISANDTHAT_GAME !== 'undefined' ? DAILY_THISANDTHAT_GAME : window.DAILY_THISANDTHAT_GAME;
+                    return g?.answer_names?.[0] || null;
+                }""",
+            ),
+            (
+                "anyone_but",
+                "/games/anyone_but.html",
+                """() => {
+                    const g = typeof DAILY_ANYONEBUT_GAME !== 'undefined' ? DAILY_ANYONEBUT_GAME : window.DAILY_ANYONEBUT_GAME;
+                    const tbl = g?.tables?.[0];
+                    if (!tbl?.answers?.length) return null;
+                    const banned = new Set((tbl.banned || []).map((b) => String(b).toLowerCase()));
+                    return tbl.answers.find((a) => !banned.has(String(a).toLowerCase())) || tbl.answers[0];
+                }""",
+            ),
+        )
+
+        for mode, route, answer_js in mode_cases:
+            with self.subTest(mode=mode, route=route):
+                page, guard = self._open_game_page(route)
+                answer = page.evaluate(answer_js)
+                self.assertTrue(answer, f"{route}: expected a valid initial answer for {mode}")
+
+                guess_input = page.locator("#guess-input")
+                guess_input.wait_for(state="visible", timeout=5000)
+                guess_input.fill(answer)
+                page.keyboard.press("Enter")
+
+                badge = page.locator(".fa-pick-rarity-badge").first
+                badge.wait_for(state="visible", timeout=5000)
+
+                metrics = page.evaluate(
+                    """() => {
+                        const el = document.querySelector('.fa-pick-rarity-badge');
+                        const cs = getComputedStyle(el);
+                        const rootPickBg = getComputedStyle(document.documentElement)
+                            .getPropertyValue('--fa-rarity-pick-bg')
+                            .trim();
+                        const probe = document.createElement('span');
+                        probe.className = 'fa-pick-rarity-badge fa-pick-rarity-badge--pick';
+                        probe.textContent = '25';
+                        document.body.appendChild(probe);
+                        const probeCs = getComputedStyle(probe);
+                        const probeDisplay = probeCs.display;
+                        probe.remove();
+                        return {
+                            display: cs.display,
+                            probeDisplay,
+                            bg: cs.backgroundColor,
+                            borderTopWidth: cs.borderTopWidth,
+                            borderRadius: cs.borderRadius,
+                            rootPickBg,
+                        };
+                    }"""
+                )
+                self.assertIn(
+                    metrics["display"],
+                    ("inline-flex", "flex"),
+                    f"{route}: expected flex/inline-flex display on in-game badge, got {metrics}",
+                )
+                self.assertEqual(
+                    metrics["probeDisplay"],
+                    "inline-flex",
+                    f"{route}: standalone .fa-pick-rarity-badge must compute display: inline-flex",
+                )
+                self.assertNotIn(
+                    metrics["bg"],
+                    ("", "transparent", "rgba(0, 0, 0, 0)"),
+                    f"{route}: badge backgroundColor must be non-transparent, got {metrics}",
+                )
+                self.assertEqual(metrics["borderTopWidth"], "1px", f"{route}: {metrics}")
+                self.assertEqual(metrics["borderRadius"], "4px", f"{route}: {metrics}")
+                self.assertTrue(
+                    bool(metrics["rootPickBg"]),
+                    f"{route}: --fa-rarity-pick-bg token must be non-empty before modal open",
+                )
+
+                if mode == "passport_fc":
+                    for theme, contrast, expected_token in (
+                        ("dark", None, "#0f172a"),
+                        (None, "high", "#fff7ed"),
+                        ("dark", "high", "#18110c"),
+                    ):
+                        theme_metrics = page.evaluate(
+                            """([theme, contrast]) => {
+                                const root = document.documentElement;
+                                if (theme) root.setAttribute('data-theme', theme);
+                                else root.removeAttribute('data-theme');
+                                if (contrast) root.setAttribute('data-contrast', contrast);
+                                else root.removeAttribute('data-contrast');
+                                const el = document.querySelector('.fa-pick-rarity-badge');
+                                return {
+                                    token: getComputedStyle(root)
+                                        .getPropertyValue('--fa-rarity-pick-bg')
+                                        .trim(),
+                                    bg: getComputedStyle(el).backgroundColor,
+                                };
+                            }""",
+                            [theme, contrast],
+                        )
+                        self.assertEqual(
+                            theme_metrics["token"].lower(),
+                            expected_token,
+                            f"Expected --fa-rarity-pick-bg={expected_token} for theme={theme}, contrast={contrast}",
+                        )
+                        self.assertNotIn(
+                            theme_metrics["bg"],
+                            ("", "transparent", "rgba(0, 0, 0, 0)"),
+                        )
+
+                self.assert_no_page_errors(guard, f"pre-modal rarity badge ({mode})")
+
+    def test_daily_open_answer_modal_live_rarity_hydration(self):
+        """Daily open-answer result modal upgrades #modal-rarity-row to live percentages on ready slotPicks."""
+        page, guard, requests_log = self._open_game_page_with_benchmark_mock(
+            "/games/passport_fc.html",
+            lambda gid, pnum: {
+                "status": "success",
+                "ready": True,
+                "gameId": gid,
+                "puzzleNum": pnum,
+                "sampleCount": 184,
+                "winRate": 72,
+                "avgScore": 3.2,
+                "maxScore": 4,
+                "scoreHistogram": {"4": 80, "3": 60, "2": 30, "1": 10, "0": 4},
+                "slotPicks": {
+                    "0": {
+                        "total": 184,
+                        "top": {"name": "David Silva", "pct": 68},
+                        "rates": {"Carlos Soler": 7, "David Silva": 68},
+                    },
+                    "1": {
+                        "total": 184,
+                        "top": {"name": "Ferran Torres", "pct": 52},
+                        "rates": {"Rodrigo": 24, "Ferran Torres": 52},
+                    },
+                },
+            },
+        )
+        page.wait_for_function(
+            "() => Boolean(window.FootyUI && window.FootyUI.FootyModal && window.FootyEngineKit)"
+        )
+        page.evaluate(
+            """() => {
+                const meta = window.FootyUI.getActiveGameMetadata();
+                const kit = window.FootyEngineKit;
+                const summary = kit.computeRaritySummary(
+                    [
+                        { label: 'Step 1', name: 'Carlos Soler', weight: 35, solved: true },
+                        { label: 'Step 2', name: 'Rodrigo', weight: 50, solved: true },
+                    ],
+                    2
+                );
+                const modal = new window.FootyUI.FootyModal({});
+                modal.show({
+                    gameId: meta.gameId || 'passport_fc',
+                    puzzleNum: meta.puzzleNum || 1,
+                    won: true,
+                    outcome: 'win',
+                    score: 2,
+                    maxScore: 2,
+                    totalSlots: 2,
+                    lives: 5,
+                    initialLives: 5,
+                    streak: 2,
+                    skipConfetti: true,
+                    ...summary,
+                });
+            }"""
+        )
+
+        page.locator('#modal-rarity-row[data-rarity-source="live"]').wait_for(
+            state="visible", timeout=5000
+        )
+        status_text = page.locator("#modal-rarity-status").inner_text()
+        self.assertIn("184", status_text)
+        breakdown_text = page.locator("#modal-rarity-breakdown").text_content() or ""
+        self.assertIn("%", breakdown_text)
+        self.assertEqual(len(requests_log), 1)
+        self.assert_no_page_errors(guard, "daily open-answer live rarity hydration")
+
+    def test_non_daily_routes_gate_benchmarks_and_show_static_rarity_copy_en_es(self):
+        """Archive (_d1), Permalink (_p1), and League (?league=) modals skip benchmark fetches and hide 20-play unlock copy."""
+        cases = (
+            ("archive_en", "/games/passport_fc_d1.html", None, "Estimated rarity", "20 plays"),
+            ("archive_es", "/es/games/passport_fc_d1.html", None, "Rareza estimada", "20 partidas"),
+            (
+                "permalink_en",
+                "/games/passport_fc_p1.html",
+                "/games/passport_fc_d1.html",
+                "Estimated rarity",
+                "20 plays",
+            ),
+            (
+                "permalink_es",
+                "/es/games/passport_fc_p1.html",
+                "/es/games/passport_fc_d1.html",
+                "Rareza estimada",
+                "20 partidas",
+            ),
+            (
+                "league_en",
+                "/games/passport_fc.html?league=premier-league",
+                None,
+                "Estimated rarity",
+                "20 plays",
+            ),
+            (
+                "league_es",
+                "/es/games/passport_fc.html?league=premier-league",
+                None,
+                "Rareza estimada",
+                "20 partidas",
+            ),
+        )
+        for label, route, rewrite_source, expected_text, forbidden_text in cases:
+            with self.subTest(case=label, route=route):
+                page, guard = self.open_isolated_page(viewport={"width": 1280, "height": 860})
+                page.context.add_init_script(_INIT_SUPPRESS_MODALS_SCRIPT)
+                requests_log: list[str] = []
+
+                def _mock_bench(r, _log=requests_log):
+                    _log.append(r.request.url)
+                    r.fulfill(
+                        status=200,
+                        content_type="application/json",
+                        body=json.dumps({"status": "success", "ready": True, "sampleCount": 99}),
+                    )
+
+                page.route("**/exec?*action=get_daily_benchmarks*", _mock_bench)
+                if rewrite_source:
+                    src_html = (REPO_ROOT / rewrite_source.lstrip("/")).read_text(encoding="utf-8")
+
+                    def _fulfill_permalink(r, _req=None, html=src_html):
+                        r.fulfill(
+                            status=200,
+                            content_type="text/html; charset=utf-8",
+                            body=html,
+                        )
+
+                    page.route(f"**{route}", _fulfill_permalink)
+                    page.route(
+                        "**/games/puzzles/passport_fc/p1.json*",
+                        lambda r: r.fulfill(
+                            status=200,
+                            content_type="application/json",
+                            body=json.dumps({"puzzleNum": 1, "puzzleId": 1}),
+                        ),
+                    )
+
+                page.goto(self.url_for(route), wait_until="networkidle")
+                page.wait_for_function(
+                    "() => Boolean(window.FootyUI && window.FootyUI.FootyModal && window.FootyEngineKit)"
+                )
+                if "league=" in route:
+                    page.wait_for_function(
+                        "() => Boolean(window.FootyLeagueMode && window.FootyLeagueMode.active)",
+                        timeout=10000,
+                    )
+
+                page.evaluate(
+                    """() => {
+                        const kit = window.FootyEngineKit;
+                        const summary = kit.computeRaritySummary(
+                            [{ label: 'Step 1', name: 'Carlos Soler', weight: 25, solved: true }],
+                            1
+                        );
+                        const modal = new window.FootyUI.FootyModal({});
+                        modal.show({
+                            gameId: 'passport_fc',
+                            puzzleNum: 1,
+                            won: true,
+                            outcome: 'win',
+                            score: 1,
+                            maxScore: 1,
+                            lives: 5,
+                            initialLives: 5,
+                            streak: 1,
+                            skipConfetti: true,
+                            ...summary,
+                        });
+                    }"""
+                )
+                status_el = page.locator("#modal-rarity-status")
+                status_el.wait_for(state="visible", timeout=5000)
+                page.wait_for_timeout(250)
+
+                status_text = status_el.inner_text().strip()
+                self.assertEqual(
+                    len(requests_log),
+                    0,
+                    f"{route}: non-daily modal must fire zero get_daily_benchmarks requests",
+                )
+                self.assertEqual(status_text, expected_text, f"{route}: got {status_text!r}")
+                self.assertNotIn(forbidden_text, status_text)
+                self.assert_no_page_errors(guard, f"non-daily rarity gating ({label})")
+
+    def test_lazy_css_injection_applies_computed_styles_on_modals(self):
+        """Opening settings and result modals injects lazy CSS via adoptedStyleSheets and applies computed styles."""
+        page, guard = self._open_game_page("/games/passport_fc.html")
+
+        # 1. Open settings modal and verify lazy CSS injection + computed layout
+        page.locator("#fa-settings-btn").click()
+        settings_modal = page.locator("#fa-settings-modal")
+        settings_modal.wait_for(state="visible", timeout=5000)
+        settings_metrics = page.evaluate(
+            """() => {
+                const closeBtn = document.querySelector('#fa-settings-close-btn');
+                const cs = closeBtn ? getComputedStyle(closeBtn) : null;
+                return {
+                    adoptedCount: document.adoptedStyleSheets.length,
+                    closeDisplay: cs ? cs.display : '',
+                };
+            }"""
+        )
+        self.assertGreater(
+            settings_metrics["adoptedCount"],
+            0,
+            "Settings modal must inject lazy CSS via document.adoptedStyleSheets",
+        )
+        self.assertIn(settings_metrics["closeDisplay"], ("inline-flex", "flex"))
+        page.locator("#fa-settings-close-btn").click()
+        settings_modal.wait_for(state="hidden", timeout=5000)
+
+        # 2. Open result modal and verify modals.css lazy rules apply computed styles
+        page.evaluate(
+            """() => {
+                const kit = window.FootyEngineKit;
+                const summary = kit.computeRaritySummary(
+                    [{ label: 'Step 1', name: 'Carlos Soler', weight: 25, solved: true }],
+                    1
+                );
+                const modal = new window.FootyUI.FootyModal({});
+                modal.show({
+                    gameId: 'passport_fc',
+                    puzzleNum: 1,
+                    won: true,
+                    outcome: 'win',
+                    score: 1,
+                    maxScore: 1,
+                    lives: 5,
+                    initialLives: 5,
+                    streak: 1,
+                    skipConfetti: true,
+                    ...summary,
+                });
+            }"""
+        )
+        page.locator("#modal-rarity-status").wait_for(state="visible", timeout=5000)
+        modal_metrics = page.evaluate(
+            """() => {
+                const statusEl = document.getElementById('modal-rarity-status');
+                const closeBtn = document.getElementById('modal-close-btn');
+                const statusCs = getComputedStyle(statusEl);
+                const closeCs = getComputedStyle(closeBtn);
+                return {
+                    adoptedCount: document.adoptedStyleSheets.length,
+                    statusDisplay: statusCs.display,
+                    closeMinWidth: closeCs.minWidth,
+                    closeMinHeight: closeCs.minHeight,
+                };
+            }"""
+        )
+        self.assertGreater(
+            modal_metrics["adoptedCount"],
+            1,
+            "Result modal must inject lazy modal CSS via document.adoptedStyleSheets",
+        )
+        self.assertEqual(modal_metrics["statusDisplay"], "inline-flex")
+        self.assertEqual(modal_metrics["closeMinWidth"], "44px")
+        self.assertEqual(modal_metrics["closeMinHeight"], "44px")
+        self.assert_no_page_errors(guard, "lazy modal CSS injection")
 
 
 if __name__ == "__main__":
